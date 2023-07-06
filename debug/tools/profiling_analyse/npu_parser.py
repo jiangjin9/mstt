@@ -26,8 +26,8 @@ class NpuProfilingParser:
                 ts = dic.get('ts')
                 min_ts = ts if ts < min_ts else min_ts
                 max_ts = ts if ts > max_ts else max_ts
-        self.profiling_info.e2e_time = (max_ts - min_ts) / 10 ** 6
-        self.profiling_info.communication_not_overlapped = event_wait_sqe.get(min(event_wait_sqe)) / 10 ** 6
+        self.profiling_info.e2e_time = (max_ts - min_ts) / 1000 / 1000
+        self.profiling_info.communication_not_overlapped = event_wait_sqe.get(min(event_wait_sqe)) / 1000 / 1000
         time_required = (self.profiling_info.cube_time + self.profiling_info.vector_time) + \
             self.profiling_info.communication_not_overlapped
         self.profiling_info.scheduling_time = (self.npu_step_time - time_required) if self.npu_step_time \
