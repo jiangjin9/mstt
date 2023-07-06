@@ -13,7 +13,7 @@ def parse_command():
     parser.add_argument('-g', '--gpu', required=False, default='', metavar='(FILE)', help='Gpu profiling json file.')
     parser.add_argument('-n', '--npu', required=False, default='', metavar='(FILE)',
                         help='Npu single core profiling root path.')
-    parser.add_argument('-ns', '--npu_step', required=False, default='', metavar='(FILE)', 
+    parser.add_argument('-ns', '--npu_step', required=False, default='', metavar='(FILE)', type=float, 
                         help='Npu one step time(s).')
     return parser.parse_args()
 
