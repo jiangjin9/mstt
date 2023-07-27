@@ -29,4 +29,4 @@ class Config:
             if hasattr(self, key):
                 setattr(self, key, value)
             else:
-                raise ValueError(f"Invalid key {key}")
+                raise ValueError(f"Invalid key '{key}'")
