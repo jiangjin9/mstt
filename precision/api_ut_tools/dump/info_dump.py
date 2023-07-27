@@ -12,17 +12,17 @@ def write_api_info_json(api_info):
         file_path = os.path.join(dump_path, 'forward_info.json')
         stack_file_path = os.path.join(dump_path, 'stack_info.json')
         write_json(file_path, api_info.api_info_struct)
-        write_json(stack_file_path, api_info.stack_info_struct)
+        write_json(stack_file_path, api_info.stack_info_struct, indent=4)
 
     elif isinstance(api_info, BackwardAPIInfo):
         file_path = os.path.join(dump_path, 'backward_info.json')
-        write_json(file_path, api_info.grads_info_struct)
+        write_json(file_path, api_info.grad_info_struct)
     else:
-        raise ValueError("Invalid api_info type")
+        raise ValueError(f"Invalid api_info type {type(api_info)}")
 
 def check_path(dump_path):
     if not os.path.exists(dump_path):
-        raise ValueError("Path does not exist")
+        raise ValueError(f"Path {dump_path} does not exist")
 
 def write_npy(name, tensor):
     dump_path = DumpUtil.dump_path
@@ -33,7 +33,7 @@ def write_npy(name, tensor):
     npy_path = os.path.join(npy_folder, name)
     np.save(npy_path, tensor)
 
-def write_json(file_path, data):
+def write_json(file_path, data, indent=None):
     if not os.path.exists(file_path):
         with open(file_path, 'w') as f:
             f.write("{\n}")
@@ -45,4 +45,4 @@ def write_json(file_path, data):
             f.seek(f.tell() - 1, os.SEEK_SET)
             f.truncate()
             f.write(',\n')
-        f.write(json.dumps(data)[1:-1] + '\n}')
+        f.write(json.dumps(data, indent=indent)[1:-1] + '\n}')
