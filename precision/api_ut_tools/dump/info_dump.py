@@ -6,8 +6,7 @@ from .api_info import ForwardAPIInfo, BackwardAPIInfo
 
 def write_api_info_json(api_info):
     dump_path = DumpUtil.dump_path
-    check_path(dump_path)
-
+    initialize_output_json(dump_path)
     if isinstance(api_info, ForwardAPIInfo):
         file_path = os.path.join(dump_path, 'forward_info.json')
         stack_file_path = os.path.join(dump_path, 'stack_info.json')
@@ -20,17 +19,16 @@ def write_api_info_json(api_info):
     else:
         raise ValueError(f"Invalid api_info type {type(api_info)}")
 
-def check_path(dump_path):
-    if not os.path.exists(dump_path):
-        raise ValueError(f"Path {dump_path} does not exist")
-
 def write_npy(name, tensor):
     dump_path = DumpUtil.dump_path
-    check_path(dump_path)
+    if not os.path.exists(dump_path):
+        raise ValueError(f"Path {dump_path} does not exist")
     npy_folder = os.path.join(dump_path, 'npy')
     if not os.path.exists(npy_folder):
         os.makedirs(npy_folder, mode=0o750)
     npy_path = os.path.join(npy_folder, name)
+    if os.path.exists(npy_path):
+        raise ValueError(f"File {npy_path} already exists")
     np.save(npy_path, tensor)
 
 def write_json(file_path, data, indent=None):
@@ -46,3 +44,12 @@ def write_json(file_path, data, indent=None):
             f.truncate()
             f.write(',\n')
         f.write(json.dumps(data, indent=indent)[1:-1] + '\n}')
+
+def initialize_output_json(dump_path):
+    if not os.path.exists(dump_path):
+        raise ValueError(f"Path {dump_path} does not exist")
+    files = ['forward_info.json', 'backward_info.json', 'stack_info.json']
+    for file in files:
+        file_path = os.path.join(dump_path, file)
+        if os.path.exists(file_path):
+            raise ValueError(f"file {file_path} already exists, please remove it first or use a new dump path")
