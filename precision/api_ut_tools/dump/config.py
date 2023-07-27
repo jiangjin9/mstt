@@ -14,6 +14,16 @@ class Config:
         self.real_data = config['real_data']
         self.dump_step = config['dump_step']
 
+    def __str__(self):
+        return (
+            f"dump_path={self.dump_path}\n"
+            f"jit_compile={self.jit_compile}\n"
+            f"compile_option={self.compile_option}\n"
+            f"compare_algorithm={self.compare_algorithm}\n"
+            f"real_data={self.real_data}\n"
+            f"dump_step={self.dump_step}\n"
+        )
+
     def update_config(self, **kwargs):
         for key, value in kwargs.items():
             if hasattr(self, key):
