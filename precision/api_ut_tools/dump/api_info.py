@@ -28,8 +28,8 @@ class APIInfo:
         else:
             msg = f"Type {type(element)} is unsupported at analyze_element"
             print_error_log(msg)
-            return None
-            # raise NotImplementedError(msg)
+
+            raise NotImplementedError(msg)
         return out
 
     def analyze_tensor(self, arg, save_real_data):
