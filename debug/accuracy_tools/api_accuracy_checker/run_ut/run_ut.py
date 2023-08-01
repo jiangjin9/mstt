@@ -3,10 +3,9 @@ import os
 import sys
 sys.path.append("..")
 import yaml
-import json
 import torch
 from data_generate import gen_api_params, gen_args
-from common.utils import print_info_log
+from common.utils import print_info_log, get_json_contents
 from compare.compare import Comparator
 
 cur_path = os.path.dirname(os.path.realpath(__file__))
@@ -47,63 +46,58 @@ def generate_npu_params(cpu_args, cpu_kwargs, need_backward):
     return npu_args, cpu_kwargs
 
 
-def run_ut(forward_file, backward_file, out_path, save_error_data, compare_alg):
+def run_ut(forward_file, backward_file, out_path, save_error_data):
     print_info_log("start UT test")
-    with open(forward_file, "r") as file_handler:
-        forward_content = json.load(file_handler)
-    with open(backward_file, "r") as file_handler:
-        backward_content = json.load(file_handler)
-    with open("torch_ut_setting.json", 'r') as file_handler:
-        api_setting_dict = json.load(file_handler)
+    forward_content = get_json_contents(forward_file)
+    backward_content = get_json_contents(backward_file)
+    api_setting_dict = get_json_contents("torch_ut_setting.json")
     compare = Comparator(out_path)
-    for key, value in forward_content.items():
-        [api_type, api_name, index] = key.split("*")
-        api_feature = key
-        args, kwargs = gen_api_params(value, api_name[-1] != "_")
-        inplace = kwargs.get("inplace") if kwargs.get("inplace") else None
-        need_backward = api_feature in backward_content and api_name[-1] != "_" and inplace is not True
-        npu_args, npu_kwargs = generate_npu_params(args, kwargs, need_backward)
-        grad_out, npu_grad_out = None, None
-
-        # run cpu
-        out = exec_api(api_type, api_name, args, kwargs)
-
-        # run npu
-        npu_out = exec_api(api_type, api_name, npu_args, npu_kwargs)
-
-        grad_input_index = api_setting_dict.get(api_name)
-        grad_index = None
-        if grad_input_index is not None:
-            grad_index = grad_input_index.get('grad_index')
-
-        # backward
-        if need_backward:
-            backward_args = backward_content[api_feature]
-            grad = gen_args(backward_args)[0]
-            if grad_index is not None:
-                out[grad_index].backward(grad)
-            else:
-                out.backward(grad)
-            args_grad = []
-            for arg in args:
-                if isinstance(arg, torch.Tensor):
-                    args_grad.append(arg.grad)
-            grad_out = args_grad
-
-            npu_grad = grad.clone().detach().npu()
-            if grad_index is not None:
-                npu_out[grad_index].backward(npu_grad)
-            else:
-                npu_out.backward(npu_grad)
-            npu_args_grad = []
-            for arg in npu_args:
-                if isinstance(arg, torch.Tensor):
-                    npu_args_grad.append(arg.grad)
-            npu_grad_out = npu_args_grad
-        compare.compare_output(api_feature, out, npu_out, grad_out, npu_grad_out)
+    for api_full_name, value in forward_content.items():
+        grad_out, npu_grad_out, npu_out, out = run_torch_api(api_full_name, api_setting_dict, backward_content, value)
+        compare.compare_output(api_full_name, out, npu_out, grad_out, npu_grad_out)
 
     compare.print_pretest_result()
     compare.write_compare_csv()
+
+
+def run_torch_api(api_full_name, api_setting_dict, backward_content, value):
+    [api_type, api_name, _] = api_full_name.split("*")
+    args, kwargs = gen_api_params(value, api_name[-1] != "_")
+    inplace = kwargs.get("inplace") if kwargs.get("inplace") else None
+    need_backward = api_full_name in backward_content and api_name[-1] != "_" and inplace is not True
+    npu_args, npu_kwargs = generate_npu_params(args, kwargs, need_backward)
+    grad_out, npu_grad_out = None, None
+    out = exec_api(api_type, api_name, args, kwargs)
+    npu_out = exec_api(api_type, api_name, npu_args, npu_kwargs)
+    grad_input_index = api_setting_dict.get(api_name)
+    grad_index = None
+    if grad_input_index is not None:
+        grad_index = grad_input_index.get('grad_index')
+
+    if need_backward:
+        backward_args = backward_content[api_full_name]
+        grad = gen_args(backward_args)[0]
+        if grad_index is not None:
+            out[grad_index].backward(grad)
+        else:
+            out.backward(grad)
+        args_grad = []
+        for arg in args:
+            if isinstance(arg, torch.Tensor):
+                args_grad.append(arg.grad)
+        grad_out = args_grad
+
+        npu_grad = grad.clone().detach().npu()
+        if grad_index is not None:
+            npu_out[grad_index].backward(npu_grad)
+        else:
+            npu_out.backward(npu_grad)
+        npu_args_grad = []
+        for arg in npu_args:
+            if isinstance(arg, torch.Tensor):
+                npu_args_grad.append(arg.grad)
+        npu_grad_out = npu_args_grad
+    return grad_out, npu_grad_out, npu_out, out
 
 
 def _run_ut_parser(parser):
@@ -120,10 +114,6 @@ def _run_ut_parser(parser):
                         required=False)
     parser.add_argument('-save_error_data', dest="save_error_data", action="store_true",
                         help="<optional> Save compare failed api output.", required=False)
-    parser.add_argument("-alg", "--compare_alg", dest="compare_alg", choices=['cosine', 'relative_error'],
-                        default='cosine',
-                        help="<optional> The tensor compare algorithm, default is cosine.",
-                        required=False)
     parser.add_argument("-c", "--jit_compile", dest="jit_compile", help="<optional> whether to turn on jit compile",
                         default=True, required=False)
 
@@ -138,8 +128,7 @@ def _run_ut():
     backward_file = os.path.realpath(args.backward_input_file)
     out_path = os.path.realpath(args.out_path) if args.out_path else "./"
     save_error_data = args.save_error_data
-    compare_alg = args.compare_alg
-    run_ut(forward_file, backward_file, out_path, save_error_data, compare_alg)
+    run_ut(forward_file, backward_file, out_path, save_error_data)
 
 
 if __name__ == '__main__':
