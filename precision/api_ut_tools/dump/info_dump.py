@@ -3,10 +3,14 @@ import json
 import numpy as np
 from .utils import DumpUtil
 from .api_info import ForwardAPIInfo, BackwardAPIInfo
+import threading
+import fcntl
+
+lock = threading.Lock()
 
 def write_api_info_json(api_info):
-    initialize_output_json()
     dump_path = DumpUtil.dump_path
+    initialize_output_json(dump_path)
     if isinstance(api_info, ForwardAPIInfo):
         file_path = os.path.join(dump_path, 'forward_info.json')
         stack_file_path = os.path.join(dump_path, 'stack_info.json')
@@ -43,10 +47,15 @@ def write_json(file_path, data, indent=None):
             f.seek(f.tell() - 1, os.SEEK_SET)
             f.truncate()
             f.write(',\n')
-        f.write(json.dumps(data, indent=indent)[1:-1] + '\n}')
+        lock.acquire()
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.write(json.dumps(data, indent=indent)[1:-1] + '\n}')
+            fcntl.flock(f, fcntl.LOCK_UN)
+        finally:
+            lock.release()
 
-def initialize_output_json():
-    dump_path = DumpUtil.dump_path
+def initialize_output_json(dump_path):
     if not os.path.exists(dump_path):
         raise ValueError(f"Path {dump_path} does not exist")
     files = ['forward_info.json', 'backward_info.json', 'stack_info.json']
