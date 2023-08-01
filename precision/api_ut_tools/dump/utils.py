@@ -18,22 +18,24 @@ class DumpConst:
     backward = 'backward' 
 
 
-def write_npy(name, tensor):
-    dump_path = DumpUtil.dump_path
-    check_path(dump_path)
-    npy_folder = os.path.join(dump_path, 'npy')
-    if not os.path.exists(npy_folder):
-        os.makedirs(npy_folder, mode=0o750)
-    npy_path = os.path.join(npy_folder, name)
-    np.save(npy_path, tensor)
-    full_path = os.path.abspath(npy_path+'.npy')
+def create_folder(path):
+    if not os.path.exists(path):
+        os.makedirs(path, mode=0o750)
+    return path
+
+def write_npy(file_path, tensor):
+    np.save(file_path, tensor)
+    full_path = os.path.abspath(file_path+'.npy')
     return full_path
+
 
 def check_path(dump_path):
     if not os.path.exists(dump_path):
         raise ValueError(f"Path {dump_path} does not exist")
-
-
+    else:
+        current_permission = oct(os.stat(dump_path).st_mode)[-3:]
+        if current_permission != '750':
+            raise ValueError(f"Path {dump_path} does not have the required 0o750 permissions")
 
 class DumpUtil(object):
     save_real_data = False
@@ -58,4 +60,3 @@ class DumpUtil(object):
     @staticmethod
     def get_dump_switch():
         return DumpUtil.dump_switch == "ON"
-
