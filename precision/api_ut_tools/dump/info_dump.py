@@ -45,8 +45,7 @@ def write_json(file_path, data, indent=None):
 
 def initialize_output_json():
     dump_path = DumpUtil.dump_path
-    if not os.path.exists(dump_path):
-        raise ValueError(f"Path {dump_path} does not exist")
+    DumpUtil.check_path(dump_path)
     files = ['forward_info.json', 'backward_info.json', 'stack_info.json']
     for file in files:
         file_path = os.path.join(dump_path, file)
