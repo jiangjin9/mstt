@@ -52,8 +52,8 @@ def cosine_sim(cpu_output, npu_output):
     if len(n_value) == 1:
         print_warn_log("All the data in npu dump data is scalar. Compare by relative error.")
         return get_max_rel_err(n_value, b_value)
-    n_value = n_value / np.max(np.abs(n_value))
-    b_value = b_value / np.max(np.abs(b_value))
+    n_value = n_value / (np.max(np.abs(n_value)) + np.finfo(float).eps)
+    b_value = b_value / (np.max(np.abs(b_value)) + np.finfo(float).eps)
     num = n_value.dot(b_value)
     a_norm = np.linalg.norm(n_value)
     b_norm = np.linalg.norm(b_value)
