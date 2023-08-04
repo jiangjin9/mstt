@@ -64,9 +64,8 @@ def cosine_sim(cpu_output, npu_output):
         return get_max_rel_err(n_value, b_value)
     elif b_norm <= np.finfo(float).eps:
         print_warn_log("All the data is Zero in bench dump data. Compare by relative error.")
-    else:
+    else: 
         cos = num / (a_norm * b_norm)
-        print(cos)
         if np.isnan(cos):
             print_warn_log("Dump data has NaN when comparing with Cosine Similarity.")
         return cos, cos > 0.99
