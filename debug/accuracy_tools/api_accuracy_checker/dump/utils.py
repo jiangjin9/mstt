@@ -27,7 +27,7 @@ def set_dump_switch(switch):
     DumpUtil.set_dump_switch(switch)
 
 class DumpUtil(object):
-    dump_switch = "None"
+    dump_switch = None
     target_iter_range = 1
     call_num = 0
 
