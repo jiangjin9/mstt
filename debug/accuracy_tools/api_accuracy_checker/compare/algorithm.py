@@ -47,25 +47,29 @@ def cosine_standard(compare_result):
 def cosine_sim(cpu_output, npu_output):
     n_value = npu_output.cpu().detach().numpy().reshape(-1)
     b_value = cpu_output.detach().numpy().reshape(-1)
-    cos = CompareConst.NA 
-    np.seterr(divide="ignore", invalid="ignore")
+    cos = CompareConst.NA
+    np.seterr(divide='ignore', invalid='ignore')
     if len(n_value) == 1:
-        print_warn_log("All the data in npu dump data is scalar. Compare by relative error.")
-        return get_max_rel_err(n_value, b_value)
+        print_warn_log('All the data in npu dump data is scalar. Compare by relative error.')
+        return get_max_rel_err_scalar(n_value, b_value)
+    n_value = n_value / np.max(np.abs(n_value))
+    b_value = b_value / np.max(np.abs(b_value))
     num = n_value.dot(b_value)
     a_norm = np.linalg.norm(n_value)
     b_norm = np.linalg.norm(b_value)
     if a_norm <= np.finfo(float).eps and b_norm <= np.finfo(float).eps:
-        return cos, True 
-    elif a_norm <= np.finfo(float).eps: 
-        print_warn_log("All the data is Zero in npu dump data. Compare by relative error.")
-        return get_max_rel_err(n_value, b_value)
+        return cos, True
+    elif a_norm <= np.finfo(float).eps:
+        print_warn_log('All the data is Zero in npu dump data. Compare by relative error')
+        return get_max_rel_err_scalar(n_value, b_value)
     elif b_norm <= np.finfo(float).eps:
-        print_warn_log("All the data is Zero in bench dump data. Compare by relative error.")
-    else: 
+        print_warn_log('All the data is Zero in bench dump data. Compare by relative error')
+        return get_max_rel_err_scalar(n_value, b_value)
+    else:
         cos = num / (a_norm * b_norm)
+        print(cos)
         if np.isnan(cos):
-            print_warn_log("Dump data has NaN when comparing with Cosine Similarity.")
+            print_warn_log('Cannot compare by Cosine Similarity, the dump data has NaN.')
         return cos, cos > 0.99
 
 
