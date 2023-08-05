@@ -30,26 +30,25 @@ def exec_api(api_type, api_name, args, kwargs):
     return out
 
 
+def arg_to_npu_recursive(arg_in):
+    if isinstance(arg_in, list) or isinstance(arg_in, tuple):
+        return [arg_to_npu_recursive(item) for item in arg_in]
+    elif isinstance(arg_in, torch.Tensor):
+        return arg_to_npu(arg_in)
+    else:
+        return arg_in
+
 def generate_npu_params(cpu_args, cpu_kwargs, need_backward):
     npu_args = []
     npu_kwargs = {}
     if need_backward:
-        for arg_in in cpu_args:
-            arg_in = arg_to_npu(arg_in)
-            npu_args.append(arg_in)
-        for key, value in cpu_kwargs.items():
-            value = arg_to_npu(value)
-            npu_kwargs[key] = value
+        npu_args = [arg_to_npu_recursive(arg_in) for arg_in in cpu_args]
+        npu_kwargs = {key: arg_to_npu_recursive(value) for key, value in cpu_kwargs.items()}
     else:
-        for arg_in in cpu_args:
-            if isinstance(arg_in, torch.Tensor):
-                arg_in = arg_in.clone().detach().to("npu")
-            npu_args.append(arg_in)
-        for key, value in cpu_kwargs.items():
-            if isinstance(value, torch.Tensor):
-                value = value.clone().detach().to("npu")
-            npu_kwargs[key] = value
+        npu_args = [arg_in.clone().detach().to("npu") if isinstance(arg_in, torch.Tensor) else arg_in for arg_in in cpu_args]
+        npu_kwargs = {key: value.clone().detach().to("npu") if isinstance(value, torch.Tensor) else value for key, value in cpu_kwargs.items()}
     return npu_args, npu_kwargs
+
 
 
 def arg_to_npu(arg_in):
