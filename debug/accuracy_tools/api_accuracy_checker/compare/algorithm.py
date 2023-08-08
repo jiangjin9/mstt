@@ -45,8 +45,8 @@ def cosine_standard(compare_result):
 
 
 def cosine_sim(cpu_output, npu_output):
-    n_value = npu_output.cpu().detach().numpy().flatten()
-    b_value = cpu_output.detach().numpy().flatten()
+    n_value = npu_output.cpu().detach().numpy().reshape(-1)
+    b_value = cpu_output.detach().numpy().reshape(-1)
     cos = CompareConst.NA
     np.seterr(divide="ignore", invalid="ignore")
     if len(n_value) == 1:
