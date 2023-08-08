@@ -58,7 +58,7 @@ def cosine_sim(cpu_output, npu_output):
     if n_max <= np.finfo(float).eps and b_max <= np.finfo(float).eps:
         return cos, True
     elif n_max <= np.finfo(float).eps or b_max <= np.finfo(float).eps:
-        print_warn_log("All the data is Zero in either npu dump data or bench dump data. Compare by relative error.")
+        print_warn_log("All the data is Zero in either npu or bench dump data. Compare by relative error.")
         return get_max_rel_err(n_value, b_value)
     else:
         n_value = n_value.astype(float) / n_max
