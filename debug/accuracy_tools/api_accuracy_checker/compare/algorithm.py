@@ -45,8 +45,8 @@ def cosine_standard(compare_result):
 
 
 def cosine_sim(cpu_output, npu_output):
-    n_value = npu_output.cpu().detach().numpy().reshape(-1)
-    b_value = cpu_output.detach().numpy().reshape(-1)
+    n_value = npu_output.cpu().detach().numpy().flatten()
+    b_value = cpu_output.detach().numpy().flatten()
     cos = CompareConst.NA
     np.seterr(divide="ignore", invalid="ignore")
     if len(n_value) == 1:
@@ -54,15 +54,12 @@ def cosine_sim(cpu_output, npu_output):
         return get_max_rel_err(n_value, b_value)
     if n_value.dtype == np.uint8:
         return compare_uint8_data(n_value, b_value)
-    n_max = np.max(np.abs(n_value))
-    b_max = np.max(np.abs(b_value))
+    n_max, b_max = np.max(np.abs(n_value)), np.max(np.abs(b_value))
     if n_max <= np.finfo(float).eps and b_max <= np.finfo(float).eps:
         return cos, True
-    elif n_max <= np.finfo(float).eps:
-        print_warn_log("All the data is Zero in npu dump data. Compare by relative error.")
+    elif n_max <= np.finfo(float).eps or b_max <= np.finfo(float).eps:
+        print_warn_log("All the data is Zero in either npu dump data or bench dump data. Compare by relative error.")
         return get_max_rel_err(n_value, b_value)
-    elif b_max <= np.finfo(float).eps:
-        print_warn_log("All the data is Zero in bench dump data. Compare by relative error.")
     else:
         n_value = n_value.astype(float) / n_max
         b_value = b_value.astype(float) / b_max
