@@ -45,8 +45,11 @@ class FormDataProcessor:
             # 读取CSV文件
             df = pd.read_csv(f)
             # 保留需要的列
-            df = df[columns_to_keep]
-
+            try:
+                df = df[columns_to_keep]
+            except KeyError:
+                print(f"{f}文件没有所需的列，请确认profiling数据的正确性:\n,以下列可能不存在{columns_to_keep}\n")
+                continue
             # 从文件名提取设备ID
             # 添加新列 "device_id"
             df['device_id'] = self.getDeviceId(f)
@@ -106,7 +109,7 @@ class ViewInfoManager:
                 'TimeToCsvAnalyzer':
                     {'columns_to_group': ["Op Name", "Input Shapes", "Input Data Types", "Output Shapes"],
                      'extend_attr_to_group': ["device_id", "node_id"],
-                     "columns_to_view": ["aicore_time(us)"],
+                     "columns_to_view": ["Task Duration(us)"],
                      'calculate_fun': ['mean', 'var', 'max', 'min']
                      },
                 'StatisticalInfoToHtmlAnalyzer':
@@ -210,15 +213,13 @@ class StatisticalInfoToHtmlAnalyzer(OpSummaryAnalyzerBase):
                              col=(i % col_num) + 1)
         fig.update_layout(margin=dict(l=20, r=20, t=20, b=20),
                           height=int(500 * row_num),
-                          width=int(rank_num * 50 * col_num),
+                          width=int(rank_num * 100 * col_num),
                           title_text="Op Performance Comparison")
         plot(fig, filename=self.result_dir + "/" + column + "_Info.html")
 
     def getCalNum(self, rank_num):
         # 计算每行应该画多少个子图
-        if rank_num <= 8:
-            return 3
-        elif rank_num <= 16:
+        if rank_num <= 16:
             return 2
         else:
             return 1
@@ -271,3 +272,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+

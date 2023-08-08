@@ -1,15 +1,6 @@
 import os
-import shutil
-import sys
-from pathlib import Path
 import numpy as np
-from api_accuracy_checker.common.utils import print_error_log, CompareException, DumpException, Const, get_time, print_info_log, \
-    check_mode_valid, get_api_name_from_matcher
 
-class DumpConst:
-    delimiter = '*'
-    forward = 'forward'
-    backward = 'backward' 
 
 def create_folder(path):
     if not os.path.exists(path):
