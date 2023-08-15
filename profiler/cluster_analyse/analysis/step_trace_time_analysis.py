@@ -56,7 +56,7 @@ class StepTraceTimeAnalysis:
         FileManager.create_csv_file(self.collection_path, self.step_data_list, self.CLUSTER_TRACE_TIME_CSV, headers)
 
     def load_step_trace_time_data(self):
-        for rank_id, profiling_dir_path in self.data_map:
+        for rank_id, profiling_dir_path in self.data_map.items():
             step_time_file = os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT, Constant.STEP_TIME_CSV)
             if step_time_file:
                 self.step_time_dict[rank_id] = FileManager.read_csv_file(step_time_file, StepTraceTimeBean)
