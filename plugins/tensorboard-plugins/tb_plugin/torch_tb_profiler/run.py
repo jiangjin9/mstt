@@ -1,5 +1,22 @@
 # -------------------------------------------------------------------------
 # Copyright (c) Microsoft Corporation. All rights reserved.
+#
+# Copyright(c) 2023 Huawei Technologies.
+# All rights reserved
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Modifications: Add visualization of PyTorch Ascend profiling.
 # --------------------------------------------------------------------------
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
@@ -48,9 +65,9 @@ class Run(object):
                 if v.display_name == view:
                     worker_set.add(profile.worker)
                     if not temp_span_view.get(profile.worker):
-                        temp_span_view[profile.worker] = [profile.span]
+                        temp_span_view[profile.worker] = [str(profile.span)]
                     else:
-                        temp_span_view[profile.worker].append(profile.span)
+                        temp_span_view[profile.worker].append(str(profile.span))
                     break
         self.span_view = temp_span_view
         return sorted(list(worker_set))
@@ -144,6 +161,10 @@ class RunProfile(object):
         self.memory_all_curve = None
         self.memory_div_curve = None
         self.memory_events = None
+
+        self.step_to_overlap = None
+        self.step_to_wait = None
+        self.comm_op = None
 
     def append_gpu_metrics(self, raw_data: bytes):
         counter_json_str = ', {}'.format(', '.join(self.gpu_metrics))
