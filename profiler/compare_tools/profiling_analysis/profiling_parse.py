@@ -18,9 +18,9 @@ import os
 
 from prettytable import PrettyTable
 
-from gpu_parser import GpuProfilingParser
-from npu_parser import NpuProfilingParser
-from parser_helper import ProfilingInfo
+from compare_tools.profiling_analysis.gpu_parser import GpuProfilingParser
+from compare_tools.profiling_analysis.npu_parser import NpuProfilingParser
+from compare_tools.profiling_analysis.parser_helper import ProfilingInfo
 from compare_tools.utils.args_manager import ArgsManager
 from compare_tools.utils.constant import Constant
 
@@ -69,8 +69,9 @@ def parse_npu(args, npu_path):
     return npu_parser.profiling_info
 
 
-def prof_main():
-    args = parse_command()
+def prof_main(args):
+    if not args:
+        args = parse_command()
     if ArgsManager().base_profiling_type == Constant.NPU:
         args.npu = ArgsManager().base_profiling
     elif ArgsManager().base_profiling_type == Constant.GPU:
