@@ -36,9 +36,9 @@ class StepTraceTimeAnalysis:
         if not data_group_list:
             return []
         ret = []
-        for idx in len(data_group_list[0]):
+        for idx in range(len(data_group_list[0])):
             max_val = 0
-            for idy in len(data_group_list):
+            for idy in range(len(data_group_list)):
                 max_val = max(max_val, data_group_list[idy][idx])
             ret.append(max_val)
         return ret
@@ -81,7 +81,7 @@ class StepTraceTimeAnalysis:
             step_group_dict.setdefault(key, []).append(data_list[3:])
 
         for key, data_group_list in step_group_dict.items():
-            self.step_time_list.append([key[0], Constant.STAGE, key[1]] + self.get_max_data_row(data_group_list))
+            self.step_data_list.append([key[0], Constant.STAGE, key[1]] + self.get_max_data_row(data_group_list))
 
     def get_headers(self):
         if self.step_time_dict:
