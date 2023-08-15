@@ -27,7 +27,7 @@ class Interface:
         self.communication_group = {}
 
     def run(self):
-        FileManager.remove_and_make_output_dir(self.param.get(Constant.COLLECTION_PATH))
+        FileManager.create_output_dir(self.collection_path)
         data_map = PytorchDataPreprocessor(self.collection_path).get_data_map()
         if not data_map:
             print("Can not get rank info or profiling data.")
