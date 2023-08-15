@@ -16,7 +16,7 @@
 
 class StepTraceTimeBean:
     STEP = "Step"
-    COMPLEMENT_HEADER = ["Type", "Index"]
+    COMPLEMENT_HEADER = ["Step", "Type", "Index"]
 
     def __init__(self, data: list):
         self._data = data
@@ -27,7 +27,7 @@ class StepTraceTimeBean:
         for field_name in self._data.keys():
             if field_name == self.STEP:
                 continue
-            row.append(self._data.get(field_name, ))
+            row.append(float(self._data.get(field_name, )))
         return row
 
     @property
@@ -36,4 +36,4 @@ class StepTraceTimeBean:
 
     @property
     def all_headers(self) -> list:
-        return list(self._data.keys()[0] + self.COMPLEMENT_HEADER + self._data.keys()[1:])
+        return self.COMPLEMENT_HEADER + list(self._data.keys())[1:]
