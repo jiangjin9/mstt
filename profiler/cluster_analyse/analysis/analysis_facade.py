@@ -25,4 +25,4 @@ class AnalysisFacade:
 
     def cluster_analyze(self):
         for analysis in self.analysis_module:
-            analysis.run()
+            analysis(self.param).run()
