@@ -63,32 +63,32 @@ class CommunicationAnalysis:
         total_rank_dict = {}
         for communication_op, rank_dict in comm_ops.items():
             for rank_id, communication_op_info in rank_dict.items():
-                total_rank_dict.setdefault(rank_id, {}).setdefault(self.COMMUNICATION_TIME_INFO, defaultdict(float))
-                total_rank_dict.setdefault(rank_id, {}).setdefault(self.COMMUNICATION_BANDWIDTH_INFO, {})
+                total_rank_dict.setdefault(rank_id, {}).setdefault(Constant.COMMUNICATION_TIME_INFO, defaultdict(float))
+                total_rank_dict.setdefault(rank_id, {}).setdefault(Constant.COMMUNICATION_BANDWIDTH_INFO, {})
                 for com_info, com_info_dict in communication_op_info.items():
-                    if com_info == self.COMMUNICATION_TIME_INFO:
+                    if com_info == Constant.COMMUNICATION_TIME_INFO:
                         self.combine_time_info(com_info_dict, total_rank_dict[rank_id][com_info])
-                    if com_info == self.COMMUNICATION_BANDWIDTH_INFO:
+                    if com_info == Constant.COMMUNICATION_BANDWIDTH_INFO:
                         self.combine_bandwidth_info(com_info_dict, total_rank_dict[rank_id][com_info])
-                self.compute_time_ratio(total_rank_dict[rank_id][self.COMMUNICATION_TIME_INFO])
-                self.compute_bandwidth_ratio(total_rank_dict[rank_id][self.COMMUNICATION_BANDWIDTH_INFO])
+                self.compute_time_ratio(total_rank_dict[rank_id][Constant.COMMUNICATION_TIME_INFO])
+                self.compute_bandwidth_ratio(total_rank_dict[rank_id][Constant.COMMUNICATION_BANDWIDTH_INFO])
         comm_ops[Constant.TOTAL_OP_INFO] = total_rank_dict
 
     def combine_time_info(self, com_info_dict: dict, total_time_info_dict: dict):
-        ratio_list = [self.WAIT_TIME_RATIO, self.SYNCHRONIZATION_TIME_RATIO]
+        ratio_list = [Constant.WAIT_TIME_RATIO, Constant.SYNCHRONIZATION_TIME_RATIO]
         for time_info in com_info_dict:
-            if time_info not in ratio_list and time_info != self.START_TIMESTAMP:
+            if time_info not in ratio_list and time_info != Constant.START_TIMESTAMP:
                 total_time_info_dict[time_info] += com_info_dict.get(time_info)
 
     def combine_bandwidth_info(self, com_info_dict: dict, total_bandwidth_info_dict: dict):
-        add_list = [self.TRANSIT_TIME_MS, self.TRANSIT_SIZE_MB]
-        dict_list = [self.SIZE_DISTRIBUTION]
+        add_list = [Constant.TRANSIT_TIME_MS, Constant.TRANSIT_SIZE_MB]
+        dict_list = [Constant.SIZE_DISTRIBUTION]
         for transport_type, part_transport_dict in com_info_dict.items():
             if transport_type not in total_bandwidth_info_dict:
                 total_bandwidth_info_dict[transport_type] = {
-                    self.TRANSIT_TIME_MS: 0,
-                    self.TRANSIT_SIZE_MB: 0,
-                    self.SIZE_DISTRIBUTION: defaultdict(lambda: [0, 0])
+                    Constant.TRANSIT_TIME_MS: 0,
+                    Constant.TRANSIT_SIZE_MB: 0,
+                    Constant.SIZE_DISTRIBUTION: defaultdict(lambda: [0, 0])
                 }
             for bandwidth_msg, value in part_transport_dict.items():
                 if bandwidth_msg in add_list:
@@ -97,24 +97,24 @@ class CommunicationAnalysis:
                     self.combine_size_distribution(value, total_bandwidth_info_dict[transport_type][bandwidth_msg])
 
     def compute_time_ratio(self, total_time_info_dict: dict):
-        if total_time_info_dict[self.WAIT_TIME_MS] + total_time_info_dict[self.TRANSIT_TIME_MS] == 0:
-            total_time_info_dict[self.WAIT_TIME_RATIO] = 0
+        if total_time_info_dict[Constant.WAIT_TIME_MS] + total_time_info_dict[Constant.TRANSIT_TIME_MS] == 0:
+            total_time_info_dict[Constant.WAIT_TIME_RATIO] = 0
         else:
-            total_time_info_dict[self.WAIT_TIME_RATIO] = \
-                round(total_time_info_dict[self.WAIT_TIME_MS] /
-                      (total_time_info_dict[self.WAIT_TIME_MS] + total_time_info_dict[self.TRANSIT_TIME_MS]), 4)
-        if total_time_info_dict[self.SYNCHRONIZATION_TIME_MS] + total_time_info_dict[self.TRANSIT_TIME_MS] == 0:
-            total_time_info_dict[self.SYNCHRONIZATION_TIME_RATIO] = 0
+            total_time_info_dict[Constant.WAIT_TIME_RATIO] = \
+                round(total_time_info_dict[Constant.WAIT_TIME_MS] /
+                      (total_time_info_dict[Constant.WAIT_TIME_MS] + total_time_info_dict[Constant.TRANSIT_TIME_MS]), 4)
+        if total_time_info_dict[Constant.SYNCHRONIZATION_TIME_MS] + total_time_info_dict[Constant.TRANSIT_TIME_MS] == 0:
+            total_time_info_dict[Constant.SYNCHRONIZATION_TIME_RATIO] = 0
         else:
-            total_time_info_dict[self.SYNCHRONIZATION_TIME_RATIO] = \
-                round(total_time_info_dict[self.WAIT_TIME_MS] /
-                      (total_time_info_dict[self.SYNCHRONIZATION_TIME_MS] +
-                       total_time_info_dict[self.TRANSIT_TIME_MS]), 4)
+            total_time_info_dict[Constant.SYNCHRONIZATION_TIME_RATIO] = \
+                round(total_time_info_dict[Constant.WAIT_TIME_MS] /
+                      (total_time_info_dict[Constant.SYNCHRONIZATION_TIME_MS] +
+                       total_time_info_dict[Constant.TRANSIT_TIME_MS]), 4)
 
     def compute_bandwidth_ratio(self, total_bandwidth_info_dict: dict):
         for transport_type, bandwidth_dict in total_bandwidth_info_dict.items():
-            if bandwidth_dict[self.TRANSIT_TIME_MS] == 0:
-                bandwidth_dict[self.BANDWIDTH_GB_S] = 0
+            if bandwidth_dict[Constant.TRANSIT_TIME_MS] == 0:
+                bandwidth_dict[Constant.BANDWIDTH_GB_S] = 0
             else:
-                bandwidth_dict[self.BANDWIDTH_GB_S] = \
-                    round(bandwidth_dict[self.TRANSIT_SIZE_MB] / bandwidth_dict[self.TRANSIT_TIME_MS], 4)
+                bandwidth_dict[Constant.BANDWIDTH_GB_S] = \
+                    round(bandwidth_dict[Constant.TRANSIT_SIZE_MB] / bandwidth_dict[Constant.TRANSIT_TIME_MS], 4)
