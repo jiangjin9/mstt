@@ -28,6 +28,12 @@ class CommunicationAnalysis:
         self.communication_ops = param.get(Constant.COMMUNICATION_OPS)
         self.comm_ops_struct = {}
 
+    @staticmethod
+    def combine_size_distribution(op_dict: dict, total_dict: dict):
+        for size, size_info in op_dict.items():
+            total_dict[size][0] += size_info[0]
+            total_dict[size][1] += size_info[1]
+
     def run(self):
         self.split_op_by_group()
         self.combine_ops_total_info()
