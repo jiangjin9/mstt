@@ -63,7 +63,7 @@ def parse_gpu(gpu_path):
 
 
 def parse_npu(npu_path):
-    npu_parser = NpuProfilingParser(0, False, npu_path)
+    npu_parser = NpuProfilingParser(0, [], npu_path)
     npu_parser.parse_npu_csv_events()
     npu_parser.parse_npu_json_events()
     return npu_parser.profiling_info
@@ -73,16 +73,16 @@ def prof_main(npu_path, gpu_path):
     if not npu_path or not gpu_path:
         return
 
-    npu_path = {'trace_view': None, 'memory_record': None, 'op_summary': None}
+    npu_dir = {'trace_view': None, 'memory_record': None, 'op_summary': None}
     for root, _, files in os.walk(npu_path):
         for file in files:
             if file == 'trace_view.json':
-                npu_path['trace_view'] = os.path.join(root, file)
+                npu_dir['trace_view'] = os.path.join(root, file)
             if file == 'memory_record.csv':
-                npu_path['memory_record'] = os.path.join(root, file)
+                npu_dir['memory_record'] = os.path.join(root, file)
             if 'op_summary_' in file:
-                npu_path['op_summary'] = os.path.join(root, file)
-    show_table(parse_gpu(gpu_path), parse_npu(npu_path))
+                npu_dir['op_summary'] = os.path.join(root, file)
+    show_table(parse_gpu(gpu_path), parse_npu(npu_dir))
 
 
 if __name__ == '__main__':
