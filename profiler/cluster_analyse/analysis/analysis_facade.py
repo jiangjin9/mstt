@@ -13,19 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
-from communication_group.communication_group_generator import CommunicationGroupGenerator
-from common_func.file_manager import FileManager
-from common_func.constant import Constant
+from analysis.communication_analysis import CommunicationAnalysis
+from analysis.step_trace_time_analysis import StepTraceTimeAnalysis
 
 
 class AnalysisFacade:
-    analysis_module = {}
+    analysis_module = {CommunicationAnalysis, StepTraceTimeAnalysis}
 
     def __init__(self, param: dict):
         self.param = param
 
     def cluster_analyze(self):
-
-        pass
-
+        for analysis in self.analysis_module:
+            analysis.run()
