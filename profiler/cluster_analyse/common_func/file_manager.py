@@ -94,7 +94,7 @@ class FileManager:
             return
         output_path = os.path.join(profiler_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         output_file = os.path.join(output_path, file_name)
-        cls.check_file_or_directory_path(output_path)
+        cls.check_file_or_directory_path(output_path, isdir=True)
         try:
             with os.fdopen(os.open(output_file, os.O_WRONLY | os.O_CREAT, Constant.FILE_AUTHORITY), "w",
                            newline="") as file:
@@ -111,7 +111,7 @@ class FileManager:
             return
         output_path = os.path.join(profiler_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         output_file = os.path.join(output_path, file_name)
-        cls.check_file_or_directory_path(os.path.join(output_path, Constant.CLUSTER_ANALYSIS_OUTPUT))
+        cls.check_file_or_directory_path(os.path.join(output_path, Constant.CLUSTER_ANALYSIS_OUTPUT), isdir=True)
         try:
             with os.fdopen(os.open(output_file, os.O_WRONLY | os.O_CREAT, Constant.FILE_AUTHORITY), "w") as file:
                 json.dump(data, file)
@@ -123,7 +123,7 @@ class FileManager:
         output_path = os.path.join(collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         if os.path.isdir(output_path):
             try:
-                cls.check_file_or_directory_path(output_path)
+                cls.check_file_or_directory_path(output_path, isdir=True)
                 shutil.rmtree(output_path)
                 os.makedirs(output_path, mode=Constant.DIR_AUTHORITY)
             except Exception:
