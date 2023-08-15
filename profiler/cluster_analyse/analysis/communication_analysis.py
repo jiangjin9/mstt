@@ -19,7 +19,7 @@ from common_func.file_manager import FileManager
 
 
 class CommunicationAnalysis:
-    CLUSTER_COMMUNICATION_JSON = "cluster_commnunication.json"
+    CLUSTER_COMMUNICATION_JSON = "cluster_communication.json"
 
     def __init__(self, param: dict):
         self.collection_path = param.get(Constant.COLLECTION_PATH)
@@ -79,8 +79,9 @@ class CommunicationAnalysis:
                         self.combine_time_info(com_info_dict, total_rank_dict[rank_id][com_info])
                     if com_info == Constant.COMMUNICATION_BANDWIDTH_INFO:
                         self.combine_bandwidth_info(com_info_dict, total_rank_dict[rank_id][com_info])
-                self.compute_time_ratio(total_rank_dict[rank_id][Constant.COMMUNICATION_TIME_INFO])
-                self.compute_bandwidth_ratio(total_rank_dict[rank_id][Constant.COMMUNICATION_BANDWIDTH_INFO])
+        for rank_id in total_rank_dict:
+            self.compute_time_ratio(total_rank_dict[rank_id][Constant.COMMUNICATION_TIME_INFO])
+            self.compute_bandwidth_ratio(total_rank_dict[rank_id][Constant.COMMUNICATION_BANDWIDTH_INFO])
         comm_ops[Constant.TOTAL_OP_INFO] = total_rank_dict
 
     def combine_time_info(self, com_info_dict: dict, total_time_info_dict: dict):

@@ -70,12 +70,14 @@ class CommunicationGroupGenerator:
         stage_group = {}
         for rank_set in self.collective_group_dict.values():
             unioned_set = {}
+            remove_key = []
             for first_rank, stage in stage_group.items():
-                if UnionFind.is_connectedt(rank_set, stage):
-                    unioned_set = UnionFind.union(rank_set, stage)
-                    del stage_group[first_rank]
-                    break
+                if UnionFind.is_connected(rank_set, stage):
+                    unioned_set = UnionFind.union(rank_set, stage, unioned_set)
+                    remove_key.append(first_rank)
             if unioned_set:
+                for key in remove_key:
+                    del stage_group[key]
                 stage_group[min(unioned_set)] = unioned_set
             else:
                 stage_group[min(rank_set)] = rank_set
@@ -108,9 +110,9 @@ class CommunicationGroupGenerator:
 class UnionFind(object):
     """Disjoint Set Union"""
     @classmethod
-    def union(cls, p: set, q: set):
+    def union(cls, p: set, q: set, o: set):
         """make p and q the same set"""
-        return p | q
+        return p | q | o
 
     @classmethod
     def is_connected(cls, p: set, q: set):
