@@ -43,7 +43,10 @@ class CommunicationAnalysis:
         if not self.comm_ops_struct:
             print("There is no final comm ops data generated")
             return
-        FileManager.create_json_file(self.collection_path, self.comm_ops_struct, self.CLUSTER_COMMUNICATION_JSON)
+        output_comm_data = {}
+        for key in self.comm_ops_struct:
+            output_comm_data[str(key)] = self.comm_ops_struct.get(key)
+        FileManager.create_json_file(self.collection_path, output_comm_data, self.CLUSTER_COMMUNICATION_JSON)
 
     def split_op_by_group(self):
         for single_op in self.communication_ops:
