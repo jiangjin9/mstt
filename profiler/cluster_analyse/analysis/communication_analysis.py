@@ -40,7 +40,7 @@ class CommunicationAnalysis:
         self.dump_data()
 
     def dump_data(self):
-        if self.comm_ops_struct:
+        if not self.comm_ops_struct:
             print("There is no final comm ops data generated")
             return
         FileManager.create_json_file(self.collection_path, self.comm_ops_struct, self.CLUSTER_COMMUNICATION_JSON)

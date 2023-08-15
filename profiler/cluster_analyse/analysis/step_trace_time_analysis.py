@@ -62,7 +62,7 @@ class StepTraceTimeAnalysis:
             if not self.step_time_dict.get(rank_id):
                 print(f"rank {rank_id} does not have a valid step_trace_time.json.")
 
-    def analyze_step_time(self, ):
+    def analyze_step_time(self):
         for rank_id, data_bean_list in self.step_time_dict.items():
             for data_bean in data_bean_list:
                 self.step_data_list.append([data_bean.step, Constant.RANK, rank_id] + data_bean.row)
@@ -73,8 +73,8 @@ class StepTraceTimeAnalysis:
         for data_list in self.step_data_list:
             stage_group = 'None'
             for stage in stage_list:
-                if data_list[1] in stage:
-                    stage_group = stage
+                if data_list[2] in stage:
+                    stage_group = tuple(stage)
                     break
             key = (data_list[0], stage_group)
             step_group_dict.setdefault(key, []).append(data_list[3:])
