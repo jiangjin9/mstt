@@ -18,6 +18,7 @@ from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreproc
 from communication_group.communication_group_generator import CommunicationGroupGenerator
 from common_func.constant import Constant
 from common_func.file_manager import FileManager
+from analysis.analysis_facade import AnalysisFacade
 
 
 class Interface:
@@ -44,6 +45,7 @@ class Interface:
             Constant.COMMUNICATION_OPS: communication_ops,
             Constant.COMMUNICATION_GROUP: communication_group
         }
+        AnalysisFacade(params).cluster_analyze()
 
 
 if __name__ == "__main__":
