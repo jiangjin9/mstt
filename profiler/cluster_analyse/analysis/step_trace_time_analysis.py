@@ -64,8 +64,9 @@ class StepTraceTimeAnalysis:
                 print(f"rank {rank_id} does not have a valid step_trace_time.json.")
 
     def analyze_step_time(self, ):
-        for rank_id, data_bean in self.step_time_dict.items():
-            self.step_data_list.append([data_bean.step, Constant.rank, rank_id] + data_bean.row)
+        for rank_id, data_bean_list in self.step_time_dict.items():
+            for data_bean in data_bean_list:
+                self.step_data_list.append([data_bean.step, Constant.rank, rank_id] + data_bean.row)
         stage_list = self.communication_group.get(Constant.P2P)
         if not stage_list:
             return
