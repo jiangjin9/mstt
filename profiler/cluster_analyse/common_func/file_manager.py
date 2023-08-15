@@ -106,12 +106,12 @@ class FileManager:
             raise RuntimeError(f"Can't create file: {output_file}")
 
     @classmethod
-    def create_json_file(cls, profiler_path: str, data: list, file_name: str) -> None:
+    def create_json_file(cls, profiler_path: str, data: dict, file_name: str) -> None:
         if not data:
             return
         output_path = os.path.join(profiler_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         output_file = os.path.join(output_path, file_name)
-        cls.check_file_or_directory_path(os.path.join(output_path, Constant.CLUSTER_ANALYSIS_OUTPUT), isdir=True)
+        cls.check_file_or_directory_path(output_path, isdir=True)
         try:
             with os.fdopen(os.open(output_file, os.O_WRONLY | os.O_CREAT, Constant.FILE_AUTHORITY), "w") as file:
                 json.dump(data, file)

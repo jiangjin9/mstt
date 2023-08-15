@@ -43,7 +43,8 @@ class Constant(object):
     DATA_MAP = "data_map"
     COLLECTIVE_GROUP = "collective_group"
     COMMUNICATION_OPS = "communication_ops"
-    COLLECTION_PATH = 'collection_path'
+    COLLECTION_PATH = "collection_path"
+    COMMUNICATION_GROUP = "communication_group"
 
     # step time
     RANK = 'rank'

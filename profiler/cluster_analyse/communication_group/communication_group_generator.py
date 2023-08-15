@@ -26,7 +26,7 @@ class CommunicationGroupGenerator:
         self.collection_path = collection_path
         self.data_map = data_map
         self.communication_group = {}
-        self.collective_group_dict = defaultdict(list)
+        self.collective_group_dict = defaultdict(set)
         self.p2p_group_dict = defaultdict(list)
         self.rank_comm_dir_dict = {}
         self.communication_ops = []
@@ -42,7 +42,7 @@ class CommunicationGroupGenerator:
     def analyze_communication_ops(self):
         for rank_id, rank_id_dict in self.rank_comm_dir_dict.items():
             for step_id, step_id_dict in rank_id_dict.items():
-                if isinstance(step_id_dict, dict):
+                if not isinstance(step_id_dict, dict):
                     print(f"rank{rank_id}'s communication.json has a wrong data struct.")
                     continue
                 for comm_op_type, comm_op_dict in step_id_dict.items():
@@ -56,7 +56,7 @@ class CommunicationGroupGenerator:
                     self.add_communication_ops(rank_id, step_id, comm_op_type, comm_op_dict)
 
     def load_communication_json(self):
-        for rank_id, profiling_dir_path in self.data_map:
+        for rank_id, profiling_dir_path in self.data_map.items():
             comm_dir = os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT, Constant.COMM_JSON)
             if comm_dir:
                 self.rank_comm_dir_dict[rank_id] = FileManager.read_json_file(comm_dir)
@@ -64,30 +64,31 @@ class CommunicationGroupGenerator:
                 print(f"rank {rank_id} does not have a valid communication.json.")
 
     def generate_collective_communication_group(self):
-        self.communication_group[Constant.COLLECTIVE] = list(self.collective_group_dict.values())
+        self.communication_group[Constant.COLLECTIVE] = [list(group) for group in self.collective_group_dict.values()]
 
     def generate_p2p_communication_group(self):
         stage_group = {}
-        for rank_list in self.collective_group_dict.values():
+        for rank_set in self.collective_group_dict.values():
             unioned_set = {}
             for first_rank, stage in stage_group.items():
-                if UnionFind.is_connected(set(rank_list), stage):
-                    unioned_set = UnionFind.union(set(rank_list), stage)
+                if UnionFind.is_connectedt(rank_set, stage):
+                    unioned_set = UnionFind.union(rank_set, stage)
                     del stage_group[first_rank]
                     break
             if unioned_set:
                 stage_group[min(unioned_set)] = unioned_set
             else:
-                stage_group[min(rank_list)] = set(rank_list)
+                stage_group[min(rank_set)] = rank_set
         first_rank_sort_list = sorted([first_rank for first_rank in stage_group])
-        self.communication_group[Constant.P2P] = [stage_group.get(first_rank) for first_rank in first_rank_sort_list]
+        self.communication_group[Constant.P2P] = \
+            [list(stage_group.get(first_rank, {})) for first_rank in first_rank_sort_list]
 
     def get_collective_ops_name(self, rank_id: int, comm_op_dict: dict):
         for comm_op in comm_op_dict:
             if comm_op.startswith('Total'):
                 continue
             group_name = comm_op.split('@')[-1]
-            self.collective_group_dict[group_name].append(rank_id)
+            self.collective_group_dict[group_name].add(rank_id)
 
     def add_communication_ops(self, rank_id: str, step_id: str, comm_op_type: str, comm_op_dict: dict):
         for comm_op in comm_op_dict:
