@@ -66,7 +66,7 @@ class StepTraceTimeAnalysis:
     def analyze_step_time(self, ):
         for rank_id, data_bean_list in self.step_time_dict.items():
             for data_bean in data_bean_list:
-                self.step_data_list.append([data_bean.step, Constant.rank, rank_id] + data_bean.row)
+                self.step_data_list.append([data_bean.step, Constant.RANK, rank_id] + data_bean.row)
         stage_list = self.communication_group.get(Constant.P2P)
         if not stage_list:
             return
@@ -81,7 +81,7 @@ class StepTraceTimeAnalysis:
             step_group_dict.setdefault(key, []).append(data_list[3:])
 
         for key, data_group_list in step_group_dict.items():
-            self.step_time_dict.append([key[0], Constant.STAGE, key[1]] + self.get_max_data_row(data_group_list))
+            self.step_time_list.append([key[0], Constant.STAGE, key[1]] + self.get_max_data_row(data_group_list))
 
     def get_headers(self):
         if self.step_time_dict:
