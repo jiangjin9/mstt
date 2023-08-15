@@ -7,13 +7,15 @@ import time
 
 from generation.comparison_generator import ComparisonGenerator
 from utils.args_manager import ArgsManager
-
+from profiling_analysis.profiling_parse import prof_main
 
 def main():
     sys.path.append(os.path.dirname(__file__))
     parser = argparse.ArgumentParser(description="Compare trace of GPU and NPU")
     parser.add_argument("base_profiling_path", type=str, default='', help="base profiling file path")
     parser.add_argument("comparison_profiling_path", type=str, default='', help="comparison profiling file path")
+    parser.add_argument("--disable_profiling_compare", default=False, action='store_true',
+                        help="不进行GPU与NPU的性能拆解")
     parser.add_argument("--disable_operator_compare", default=False, action='store_true',
                         help="do not compare operator execution time")
     parser.add_argument("--disable_memory_compare", default=False, action='store_true',
@@ -29,6 +31,7 @@ def main():
     args = parser.parse_args()
 
     ArgsManager().init(args)
+    prof_main()
     dir_path = args.output_path if args.output_path else "./"
     file_name = "performance_comparison_result_{}.xlsx".format(time.strftime("%Y%m%d%H%M%S", time.localtime(time.time())))
     result_file_path = os.path.join(dir_path, file_name)
