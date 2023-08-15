@@ -51,7 +51,6 @@ class StepTraceTimeAnalysis:
     def dump_data(self):
         if not self.step_data_list:
             print("Can't get step time info!")
-        self.step_data_list = [row[:3].extend(row[4:]) for row in self.step_data_list]
         headers = self.get_headers()
         FileManager.create_csv_file(self.collection_path, self.step_data_list, self.CLUSTER_TRACE_TIME_CSV, headers)
 
