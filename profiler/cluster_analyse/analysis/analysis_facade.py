@@ -15,19 +15,17 @@
 
 from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 from communication_group.communication_group_generator import CommunicationGroupGenerator
+from common_func.file_manager import FileManager
+from common_func.constant import Constant
 
 
 class AnalysisFacade:
     analysis_module = {}
 
-    def __init__(self,  collection_path: str, data_map: dict, communication_group: dict):
-        self.collection_path = collection_path
-        self.data_map = data_map
-        self.communication_group = communication_group
+    def __init__(self, param: dict):
+        self.param = param
 
     def cluster_analyze(self):
-        data_map = PytorchDataPreprocessor(self.collection_path).get_data_map()
-        if not data_map:
-            print("Can not get rank info or profiling data.")
-        communication_group = CommunicationGroupGenerator(self.collection_path, data_map).generate()
+
+        pass
 

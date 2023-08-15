@@ -17,12 +17,34 @@
 class Constant(object):
     # dir name
     FRAMEWORK_DIR = "FRAMEWORK"
-    OUTPUT_DIR = "ASCEND_PROFILER_OUTPUT"
+    CLUSTER_ANALYSIS_OUTPUT = "cluster_analysis_output"
+    SINGLE_OUTPUT = "ASCEND_PROFILER_OUTPUT"
     COMM_JSON = "communication.json"
-    STEP_TIME_CSV == "step_time.csv"
+    STEP_TIME_CSV = "step_trace_time.csv"
 
     # file authority
     FILE_AUTHORITY = 0o640
     DIR_AUTHORITY = 0o750
     MAX_JSON_SIZE = 1024 * 1024 * 1024 * 10
     MAX_CSV_SIZE = 1024 * 1024 * 1024 * 5
+
+    # communication
+    P2P = "p2p"
+    COLLECTIVE = "collective"
+    STEP_ID = "step_id"
+    RANK_ID = "rank_id"
+    GROUP_NAME = "group_name"
+    COMM_OP_TYPE = "comm_op_type"
+    COMM_OP_NAME = "comm_op_name"
+    COMM_OP_INFO = "comm_op_info"
+    TOTAL_OP_INFO = "Total Op Info"
+
+    # params
+    DATA_MAP = "data_map"
+    COLLECTIVE_GROUP = "collective_group"
+    COMMUNICATION_OPS = "communication_ops"
+    COLLECTION_PATH = 'collection_path'
+
+    # step time
+    RANK = 'rank'
+    STAGE = 'stage'
