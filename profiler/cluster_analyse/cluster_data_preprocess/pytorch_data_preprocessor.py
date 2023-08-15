@@ -16,6 +16,7 @@
 from collections import defaultdict
 import os
 
+
 class PytorchDataPreprocessor:
     PROFILER_INFO_HEAD = 'profiler_info_'
     PROFILER_INFO_EXTENSION = '.json'
