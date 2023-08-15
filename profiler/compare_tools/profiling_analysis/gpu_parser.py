@@ -20,8 +20,8 @@ import parser_helper
 
 
 class GpuProfilingParser:
-    def __init__(self, args):
-        self.trace_events = self.read_profiling_json_file(args.gpu)
+    def __init__(self, gpu_path):
+        self.trace_events = self.read_profiling_json_file(gpu_path)
         self.compute_stream_id = self.infer_compute_stream_id()
         self.one_step_time = 0
         self.profiling_info = parser_helper.ProfilingInfo()

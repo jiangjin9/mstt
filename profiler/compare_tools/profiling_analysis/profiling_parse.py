@@ -53,39 +53,28 @@ def show_table(gpu_profiling_info, npu_profiling_info):
     print(table)
 
 
-def parse_gpu(args):
-    if args.gpu:
-        gpu_parser = GpuProfilingParser(args)
+def parse_gpu(gpu_path):
+    if gpu_path:
+        gpu_parser = GpuProfilingParser(gpu_path)
         gpu_parser.parse_events()
         return gpu_parser.profiling_info
     print('Gpu trace json file is not specified.')
     return ProfilingInfo()
 
 
-def parse_npu(args, npu_path):
+def parse_npu(npu_path):
     npu_parser = NpuProfilingParser(0, False, npu_path)
     npu_parser.parse_npu_csv_events()
     npu_parser.parse_npu_json_events()
     return npu_parser.profiling_info
 
 
-def prof_main(args):
-    if not args:
-        args = parse_command()
-    if ArgsManager().base_profiling_type == Constant.NPU:
-        args.npu = ArgsManager().base_profiling
-    elif ArgsManager().base_profiling_type == Constant.GPU:
-        args.gpu = ArgsManager().base_profiling
-    if ArgsManager().comparison_profiling_type == Constant.NPU:
-        args.npu = ArgsManager().comparison_profiling
-    elif ArgsManager().comparison_profiling_type == Constant.GPU:
-        args.gpu = ArgsManager().comparison_profiling
-
-    if not args.npu or not args.gpu:
+def prof_main(npu_path, gpu_path):
+    if not npu_path or not gpu_path:
         return
 
     npu_path = {'trace_view': None, 'memory_record': None, 'op_summary': None}
-    for root, _, files in os.walk(args.npu):
+    for root, _, files in os.walk(npu_path):
         for file in files:
             if file == 'trace_view.json':
                 npu_path['trace_view'] = os.path.join(root, file)
@@ -93,7 +82,7 @@ def prof_main(args):
                 npu_path['memory_record'] = os.path.join(root, file)
             if 'op_summary_' in file:
                 npu_path['op_summary'] = os.path.join(root, file)
-    show_table(parse_gpu(args), parse_npu(args, npu_path))
+    show_table(parse_gpu(gpu_path), parse_npu(npu_path))
 
 
 if __name__ == '__main__':

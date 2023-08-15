@@ -8,6 +8,21 @@ import time
 from generation.comparison_generator import ComparisonGenerator
 from utils.args_manager import ArgsManager
 from profiling_analysis.profiling_parse import prof_main
+from utils.constant import Constant
+
+
+def performance_compare():
+    npu_path = ''
+    gpu_path = ''
+    if ArgsManager().base_profiling_type == Constant.NPU:
+        npu_path = ArgsManager().base_profiling
+    elif ArgsManager().base_profiling_type == Constant.GPU:
+        npu_path = ArgsManager().base_profiling
+    if ArgsManager().comparison_profiling_type == Constant.NPU:
+        gpu_path = ArgsManager().comparison_profiling
+    elif ArgsManager().comparison_profiling_type == Constant.GPU:
+        gpu_path = ArgsManager().comparison_profiling
+    prof_main(npu_path, gpu_path)
 
 
 def main():
@@ -32,7 +47,7 @@ def main():
     args = parser.parse_args()
 
     ArgsManager().init(args)
-    prof_main(args)
+
     dir_path = args.output_path if args.output_path else "./"
     file_name = "performance_comparison_result_{}.xlsx".format(time.strftime("%Y%m%d%H%M%S", time.localtime(time.time())))
     result_file_path = os.path.join(dir_path, file_name)
