@@ -33,6 +33,18 @@ class FileManager:
         Exception Description:
             when invalid data throw exception
         """
+        if not os.access(path, os.R_OK):
+            raise RuntimeError(
+                'The path {} does not have permission to read. Please check the path permission'.format(path))
+
+        if len(path) > Constant.MAX_PATH_LENGTH:
+            msg = f"The length of file path exceeded the maximum value {Constant.MAX_PATH_LENGTH}: {path}"
+            raise RuntimeError(msg)
+
+        if os.path.islink(path):
+            msg = f"Invalid profiling path is soft link: {path}"
+            raise RuntimeError(msg)
+
         if isdir:
             if not os.path.exists(path):
                 raise RuntimeError('The path {} is not exist.'.format(path))
@@ -46,10 +58,6 @@ class FileManager:
         else:
             if not os.path.isfile(path):
                 raise RuntimeError('{} is an invalid file or non-exist.'.format(path))
-
-        if not os.access(path, os.R_OK):
-            raise RuntimeError(
-                'The path {} does not have permission to read. Please check the path permission'.format(path))
 
     @classmethod
     def read_csv_file(cls, file_path: str, class_bean: any) -> list:
