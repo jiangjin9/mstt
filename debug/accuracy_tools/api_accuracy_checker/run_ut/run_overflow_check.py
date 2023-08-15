@@ -15,6 +15,31 @@ NO_GRAD_APIS = ["hardtanh"]
 init_environment()
 
 
+def check_tensor_overflow(x):
+    if isinstance(x, torch.Tensor) and x.numel() != 0 and x.dtype != torch.bool:
+        if len(x.shape) == 0:
+            tensor_max = x.cpu().detach().float().numpy().tolist()
+            tensor_min = tensor_max
+        else:
+            tensor_max = torch._C._VariableFunctionsClass.max(x).cpu().detach().float().numpy().tolist()
+            tensor_min = torch._C._VariableFunctionsClass.min(x).cpu().detach().float().numpy().tolist()
+        # inf
+        if tensor_max == float('inf') or tensor_min == float('-inf'):
+            return True
+        # nan
+        elif tensor_max != tensor_max or tensor_min != tensor_min:
+            return True
+        else:
+            return False
+    elif isinstance(x, bool) or isinstance(x, int) or isinstance(x, float):
+        if x == float('inf') or x == float('-inf') or x != x:
+            return True
+        else:
+            return False
+    else:
+        return False
+
+
 def check_data_overflow(x):
     if isinstance(x, (tuple, list)) and x:
         for i, item in enumerate(x):
@@ -22,28 +47,7 @@ def check_data_overflow(x):
                 return True
         return False
     else:
-        if isinstance(x, torch.Tensor) and x.numel() != 0 and x.dtype != torch.bool:
-            if len(x.shape) == 0:
-                tensor_max = x.cpu().detach().float().numpy().tolist()
-                tensor_min = tensor_max
-            else:
-                tensor_max = torch._C._VariableFunctionsClass.max(x).cpu().detach().float().numpy().tolist()
-                tensor_min = torch._C._VariableFunctionsClass.min(x).cpu().detach().float().numpy().tolist()
-            # inf
-            if tensor_max == float('inf') or tensor_min == float('-inf'):
-                return True
-            # nan
-            elif tensor_max != tensor_max or tensor_min != tensor_min:
-                return True
-            else:
-                return False
-        elif isinstance(x, bool) or isinstance(x, int) or isinstance(x, float):
-            if x == float('inf') or x == float('-inf') or x != x:
-                return True
-            else:
-                return False
-        else:
-            return False
+        return check_tensor_overflow(x)
 
 
 def run_overflow_check(forward_file, backward_file):
