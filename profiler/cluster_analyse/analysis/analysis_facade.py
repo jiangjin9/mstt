@@ -13,21 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
-from communication_group.communication_group_generator import CommunicationGroupGenerator
+from analysis.communication_analysis import CommunicationAnalysis
+from analysis.step_trace_time_analysis import StepTraceTimeAnalysis
 
 
 class AnalysisFacade:
-    analysis_module = {}
+    analysis_module = {CommunicationAnalysis, StepTraceTimeAnalysis}
 
-    def __init__(self,  collection_path: str, data_map: dict, communication_group: dict):
-        self.collection_path = collection_path
-        self.data_map = data_map
-        self.communication_group = communication_group
+    def __init__(self, param: dict):
+        self.param = param
 
     def cluster_analyze(self):
-        data_map = PytorchDataPreprocessor(self.collection_path).get_data_map()
-        if not data_map:
-            print("Can not get rank info or profiling data.")
-        communication_group = CommunicationGroupGenerator(self.collection_path, data_map).generate()
-
+        for analysis in self.analysis_module:
+            analysis(self.param).run()
