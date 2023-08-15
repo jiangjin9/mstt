@@ -2,25 +2,17 @@ import argparse
 import os
 import sys
 import torch_npu
-import yaml
 import torch
 from tqdm import tqdm
-from api_accuracy_checker.run_ut.data_generate import gen_api_params, gen_args
-from api_accuracy_checker.run_ut.run_ut import exec_api, generate_npu_params
+from api_accuracy_checker.run_ut.run_ut import exec_api, generate_npu_params, run_backward, init_environment, \
+    get_api_info
 from api_accuracy_checker.common.utils import print_info_log, print_warn_log, get_json_contents, api_info_preprocess, \
     print_error_log
 
 
 NO_GRAD_APIS = ["hardtanh"]
 
-cur_path = os.path.dirname(os.path.realpath(__file__))
-yaml_path = os.path.join(cur_path, "../hook_module/support_wrap_ops.yaml")
-with open(yaml_path, 'r') as f:
-    WrapFunctionalOps = yaml.safe_load(f).get('functional')
-
-for f in dir(torch.nn.functional):
-    if f != "__name__":
-        locals().update({f: getattr(torch.nn.functional, f)})
+init_environment()
 
 
 def check_data_overflow(x):
@@ -54,7 +46,7 @@ def check_data_overflow(x):
             return False
 
 
-def run_ut(forward_file, backward_file):
+def run_overflow_check(forward_file, backward_file):
     print_info_log("start UT test")
     forward_content = get_json_contents(forward_file)
     backward_content = {}
@@ -80,14 +72,7 @@ def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_di
     torch.npu.clear_npu_overflow_flag()
     api_type = api_full_name.split("_")[0]
     api_name = api_full_name.split("_", 1)[1].rsplit("_", 2)[0]
-    convert_type, api_info_dict = api_info_preprocess(api_name, api_info_dict)
-    need_grad = True
-    if api_info_dict.get("kwargs") and "out" in api_info_dict.get("kwargs"):
-        need_grad = False
-    if api_name[-1] == "_" or api_name in NO_GRAD_APIS:
-        need_grad = False
-    args, kwargs = gen_api_params(api_info_dict, need_grad, convert_type)
-    inplace = kwargs.get("inplace") if kwargs.get("inplace") else None
+    args, inplace, kwargs, need_grad = get_api_info(api_info_dict, api_name)
     need_backward = api_full_name.replace("forward", "backward") in backward_content and api_name[-1] != "_" and \
                     inplace is not True
     need_backward = need_backward and need_grad
@@ -113,30 +98,7 @@ def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_di
         if grad_input_index is not None:
             grad_index = grad_input_index.get('grad_index')
 
-        backward_args = backward_content[api_full_name]
-        grad = gen_args(backward_args)[0]
-        if grad_index is not None:
-            out[grad_index].backward(grad)
-        elif isinstance(out, (list, tuple)):
-            raise NotImplementedError("Multiple backward is not supported.")
-        else:
-            out.backward(grad)
-        args_grad = []
-        for arg in args:
-            if isinstance(arg, torch.Tensor):
-                args_grad.append(arg.grad)
-        grad_out = args_grad
-
-        npu_grad = grad.clone().detach().npu()
-        if grad_index is not None:
-            npu_out[grad_index].backward(npu_grad)
-        else:
-            npu_out.backward(npu_grad)
-        npu_args_grad = []
-        for arg in npu_args:
-            if isinstance(arg, torch.Tensor):
-                npu_args_grad.append(arg.grad)
-        npu_grad_out = npu_args_grad
+        grad_out, npu_grad_out = run_backward(api_full_name, args, backward_content, grad_index, npu_args, npu_out, out)
 
         cpu_overflow = check_data_overflow(grad_out)
         npu_overflow = torch_npu.npu.utils.npu_check_overflow(npu_grad_out)
@@ -162,7 +124,7 @@ def _run_ut_parser(parser):
                         default=0, required=False)
 
 
-def _run_ut():
+def _run_overflow_check():
     parser = argparse.ArgumentParser()
     _run_ut_parser(parser)
     args = parser.parse_args(sys.argv[1:])
@@ -181,9 +143,9 @@ def _run_ut():
     except Exception:
         print_error_log(f"Set NPU device id failed. device id is: {args.device_id}")
         raise NotImplementedError
-    run_ut(forward_file, backward_file)
+    run_overflow_check(forward_file, backward_file)
 
 
 if __name__ == '__main__':
-    _run_ut()
+    _run_overflow_check()
     print_info_log("UT task completed.")
