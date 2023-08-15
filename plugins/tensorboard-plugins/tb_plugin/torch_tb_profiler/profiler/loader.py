@@ -1,5 +1,22 @@
 # -------------------------------------------------------------------------
 # Copyright (c) Microsoft Corporation. All rights reserved.
+#
+# Copyright(c) 2023 Huawei Technologies.
+# All rights reserved
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Modifications: Add visualization of PyTorch Ascend profiling.
 # --------------------------------------------------------------------------
 import bisect
 import os
@@ -30,11 +47,12 @@ class RunLoader(object):
         spans_by_workers = defaultdict(list)
         if self.device_target == 'Ascend':
             for path in io.listdir(self.run_dir):
-                if io.isdir(io.join(self.run_dir, path)) and utils.is_worker_span_dir(path):
+                if io.isdir(io.join(self.run_dir, path)) and utils.is_worker_span_dir(path) and io.isdir(
+                        io.join(self.run_dir, path, 'ASCEND_PROFILER_OUTPUT')):
                     data_path = io.join(self.run_dir, path, 'ASCEND_PROFILER_OUTPUT')
                     for file in io.listdir(data_path):
                         if utils.is_npu_trace_path(file) or str(file) in (
-                                'kernel_details.csv', 'memory_record.csv', 'operator_memory.csv',
+                                'kernel_details.csv', 'memory_record.csv', 'memory_record.csv',
                                 'operator_details.csv'):
                             match = consts.WORKER_SPAN_PATTERN.match(path)
                             worker = match.group(1)
@@ -110,6 +128,10 @@ class RunLoader(object):
 
             generator = RunGenerator(worker, span, data, self.device_target)
             profile = generator.generate_run_profile()
+            if self.device_target == 'Ascend':
+                data.step_to_overlap = profile.step_to_overlap
+                data.step_to_wait = profile.step_to_wait
+                data.comm_op = profile.comm_op
             dist_data = DistributedRunProfileData(data)
 
             logger.debug('Sending back profile via mp.Queue')
@@ -141,6 +163,18 @@ class RunLoader(object):
             return span_profiles
 
     def _process_distributed_profiles(self, profiles: List[DistributedRunProfileData], span):
+        if self.device_target != 'Ascend':
+            return self._gpu_distributed(profiles, span)
+        else:
+            for data in profiles:
+                if not data.has_communication:
+                    logger.debug('There is no communication profile in this NPU run.')
+                    return None
+            generator = DistributedRunGenerator(profiles, span, self.device_target)
+            profile = generator.generate_run_profile()
+            return profile
+
+    def _gpu_distributed(self, profiles, span):
         has_communication = True
         comm_node_lists: List[List[CommunicationNode]] = []
         for data in profiles:
@@ -157,7 +191,7 @@ class RunLoader(object):
             logger.debug('Processing profile data finish')
 
         if not has_communication:
-            logger.debug('There is no communication profile in this run.')
+            logger.debug('There is no communication profile in this GPU run.')
             return None
 
         worker_num = len(comm_node_lists)
@@ -184,6 +218,6 @@ class RunLoader(object):
         for data in profiles:
             data.communication_parse()
 
-        generator = DistributedRunGenerator(profiles, span)
+        generator = DistributedRunGenerator(profiles, span, self.device_target)
         profile = generator.generate_run_profile()
         return profile
