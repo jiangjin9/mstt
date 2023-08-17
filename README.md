@@ -5,7 +5,7 @@ Ascend Training Tools，昇腾训练工具链
 针对训练&大模型场景，提供端到端命令行&可视化调试调优工具，帮助用户快速提高模型开发效率
 
 #### 模型训练迁移全流程
-![输入图片说明](https://foruda.gitee.com/images/1688630725924321015/4c9b3290_11551447.png "屏幕截图")
+![image-20230817143551592](C:\Users\h00613304\AppData\Roaming\Typora\typora-user-images\image-20230817143551592.png)
 
 #### 使用说明
 
