@@ -16,7 +16,7 @@
 from collections import Counter, defaultdict
 import pandas as pd
 
-import parser_helper
+import profiling_analysis.parser_helper as parser_helper
 
 
 class GpuProfilingParser:

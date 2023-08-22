@@ -16,7 +16,7 @@
 import sys
 import pandas as pd
 from collections import defaultdict
-import parser_helper
+import profiling_analysis.parser_helper as parser_helper
 
 
 class NpuProfilingParser:

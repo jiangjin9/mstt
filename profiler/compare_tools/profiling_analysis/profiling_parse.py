@@ -18,11 +18,9 @@ import os
 
 from prettytable import PrettyTable
 
-from compare_tools.profiling_analysis.gpu_parser import GpuProfilingParser
-from compare_tools.profiling_analysis.npu_parser import NpuProfilingParser
-from compare_tools.profiling_analysis.parser_helper import ProfilingInfo
-from compare_tools.utils.args_manager import ArgsManager
-from compare_tools.utils.constant import Constant
+from profiling_analysis.gpu_parser import GpuProfilingParser
+from profiling_analysis.npu_parser import NpuProfilingParser
+from profiling_analysis.parser_helper import ProfilingInfo
 
 
 def parse_command():
