@@ -151,7 +151,7 @@ class CommMatrixAnalysis(BaseCommAnalysis):
 
     def __init__(self, param: dict):
         super().__init__(param)
-        self.communication_ops = {}
+        self.communication_ops = []
 
     @staticmethod
     def combine_link(link_info_dict: dict, single_link_dict: dict):
@@ -235,9 +235,9 @@ class CommMatrixAnalysis(BaseCommAnalysis):
         project_local_global_rank_map = dict()
         for op_name, op_dict in step_dict.items():
             link_info = defaultdict(lambda: {
-                self.TRANSPORT_TYPE: '',
-                self.TRANSIT_TIME_MS: 0,
-                self.TRANSIT_SIZE_MB: 0
+                Constant.TRANSPORT_TYPE: '',
+                Constant.TRANSIT_TIME_MS: 0,
+                Constant.TRANSIT_SIZE_MB: 0
             })
             for rank_id, rank_dict in op_dict.items():
                 process_link_key()
@@ -245,9 +245,9 @@ class CommMatrixAnalysis(BaseCommAnalysis):
 
     def combine_link_info(self, step_dict: dict):
         total_op_info = defaultdict(lambda: {
-            self.TRANSPORT_TYPE: '',
-            self.TRANSIT_TIME_MS: 0,
-            self.TRANSIT_SIZE_MB: 0
+            Constant.TRANSPORT_TYPE: '',
+            Constant.TRANSIT_TIME_MS: 0,
+            Constant.TRANSIT_SIZE_MB: 0
         })
         for op_name, op_dict in step_dict.items():
             for link_key, link_dict in op_dict.items():
