@@ -47,7 +47,7 @@ class BaseCommAnalysis:
         output_comm_data = {}
         for key in self.comm_ops_struct:
             output_comm_data[str(key)] = self.comm_ops_struct.get(key)
-        FileManager.create_json_file(self.collection_path, output_comm_data, self.CLUSTER_COMMUNICATION_JSON)
+        FileManager.create_json_file(self.collection_path, output_comm_data, self.SAVED_JSON)
 
     def split_op_by_group(self):
         for single_op in self.communication_ops:
@@ -142,7 +142,7 @@ class CommunicationAnalysis(BaseCommAnalysis):
     def compute_bandwidth_ratio(self, total_bandwidth_info_dict: dict):
         for transport_type, bandwidth_dict in total_bandwidth_info_dict.items():
             bandwidth_dict[Constant.BANDWIDTH_GB_S] = \
-                self.compute_ratio(bandwidth_dict.get(Constant.TRANSIT_SIZE_MB, 0) /
+                self.compute_ratio(bandwidth_dict.get(Constant.TRANSIT_SIZE_MB, 0),
                                    bandwidth_dict.get(Constant.TRANSIT_TIME_MS, 0))
 
 
