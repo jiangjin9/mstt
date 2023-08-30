@@ -181,7 +181,7 @@ class CommMatrixAnalysis(BaseCommAnalysis):
 
     def add_comm_ops(self, rank_id: int, step_id: int, step_id_dict: dict):
         for comm_op_type, comm_dict in step_id_dict.items():
-            if comm_op_type != Constant.COLLECTIVE or comm_op_type != Constant.P2P:
+            if comm_op_type != Constant.COLLECTIVE and comm_op_type != Constant.P2P:
                 print(f"Unknown communication opertors type!")
                 continue
             for op_name, op_link_info in comm_dict.items():
