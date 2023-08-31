@@ -214,8 +214,7 @@ class CommMatrixAnalysis(BaseCommAnalysis):
                         project_local_global_rank_map[src_rank] = rank_id
                     elif project_local_global_rank_map.get(src_rank) != rank_id:
                         print(f"In the same communication group, local ranks projecting to global ranks repeat!")
-                else:
-                    self.combine_link(link_info[link_key], rank_dict[link_key])
+                self.combine_link(link_info[link_key], rank_dict[link_key])
 
         def convert_local_to_global_rank():
             tmp_link = {}
