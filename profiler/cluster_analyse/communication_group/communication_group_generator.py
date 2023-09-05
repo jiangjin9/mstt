@@ -83,7 +83,7 @@ class CommunicationGroupGenerator:
                 stage_group[min(rank_set)] = rank_set
         first_rank_sort_list = sorted([first_rank for first_rank in stage_group])
         self.communication_group[Constant.P2P] = \
-            [list(stage_group.get(first_rank, {})) for first_rank in first_rank_sort_list]
+            [list(stage_group.get(first_rank, set())) for first_rank in first_rank_sort_list]
 
     def get_collective_ops_name(self, rank_id: int, comm_op_dict: dict):
         for comm_op in comm_op_dict:
@@ -111,7 +111,7 @@ class UnionFind(object):
     """Disjoint Set Union"""
     @classmethod
     def union(cls, p: set, q: set, o: set):
-        """make p and q the same set"""
+        """union p,q and o as the same set"""
         return p | q | o
 
     @classmethod

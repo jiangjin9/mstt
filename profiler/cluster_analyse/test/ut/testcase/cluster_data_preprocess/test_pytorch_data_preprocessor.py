@@ -26,13 +26,18 @@ class TestPytorchDataPreprocessor(unittest.TestCase):
     DIR_PATH = os.path.join(os.path.dirname(__file__), 'DT_CLUSTER_PREPROCESS')
 
     def setUp(self) -> None:
-        shutil.rmtree(self.DIR_PATH)
-        os.makedirs(os.path.join(self.DIR_PATH, 'worker1_ascend_pt'))
-        os.mknod(os.path.join(self.DIR_PATH, 'worker1_ascend_pt', 'profiler_info_1.json'))
-        os.makedirs(os.path.join(self.DIR_PATH, 'worker2_ascend_pt'))
-        os.mknod(os.path.join(self.DIR_PATH, 'worker2_ascend_pt', 'profiler_info_2.json'))
-        os.makedirs(os.path.join(self.DIR_PATH, 'single_worker_ascend_pt'))
-        os.mknod(os.path.join(self.DIR_PATH, 'single_worker_ascend_pt', 'profiler_info.json'))
+        if os.path.exists(self.DIR_PATH):
+            shutil.rmtree(self.DIR_PATH)
+        os.makedirs(os.path.join(self.DIR_PATH, 'worker1_11111111_ascend_pt'))
+        open(os.path.join(self.DIR_PATH, 'worker1_11111111_ascend_pt', 'profiler_info_1.json'), 'w')
+        os.makedirs(os.path.join(self.DIR_PATH, 'worker2_11111112_ascend_pt'))
+        open(os.path.join(self.DIR_PATH, 'worker2_11111112_ascend_pt', 'profiler_info_2.json'), 'w')
+        os.makedirs(os.path.join(self.DIR_PATH, 'single_worker_11111111_ascend_pt'))
+        open(os.path.join(self.DIR_PATH, 'single_worker_11111111_ascend_pt', 'profiler_info.json'), 'w')
+        os.makedirs(os.path.join(self.DIR_PATH, 'worker1_11111112_ascend_pt'))
+        open(os.path.join(self.DIR_PATH, 'worker1_11111112_ascend_pt', 'profiler_info_1.json'), 'w')
+        os.makedirs(os.path.join(self.DIR_PATH, 'worker2_11111113_ascend_pt'))
+        open(os.path.join(self.DIR_PATH, 'worker2_11111113_ascend_pt', 'profiler_info_2.json'), 'w')
 
     def tearDown(self) -> None:
         shutil.rmtree(self.DIR_PATH)
@@ -42,5 +47,19 @@ class TestPytorchDataPreprocessor(unittest.TestCase):
 
     def test_get_rank_id_cluster(self):
         check = PytorchDataPreprocessor(self.DIR_PATH)
-        ret = check.get_rank_id('worker1_ascend_pt')
+        ret = check.get_rank_id('worker1_11111111_ascend_pt')
         self.assertEqual(ret, 1)
+
+    def test_get_rank_id_single(self):
+        check = PytorchDataPreprocessor(self.DIR_PATH)
+        ret = check.get_rank_id('single_worker_11111111_ascend_pt')
+        self.assertEqual(ret, -1)
+
+    def test_get_data_map(self):
+        check = PytorchDataPreprocessor(self.DIR_PATH)
+        with mock.patch("common_func.file_manager.FileManager.check_file_or_directory_path", return_value=True):
+            ret = check.get_data_map()
+            self.assertIn(1, ret.keys())
+            self.assertIn(2, ret.keys())
+            self.assertIn(os.path.join(self.DIR_PATH, 'worker1_11111111_ascend_pt'), ret.values())
+            self.assertIn(os.path.join(self.DIR_PATH, 'worker2_11111112_ascend_pt'), ret.values())
