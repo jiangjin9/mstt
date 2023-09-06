@@ -146,6 +146,10 @@ def set_dump_path(fpath=None, dump_tag='ptdbg_dump'):
         return
     check_file_valid(fpath)
     real_path = os.path.realpath(fpath)
+    if not os.path.exists(real_path):
+        os.makedirs(real_path)
+        os.chmod(real_path, 0o750)
+        print_info_log("create a directory named '{}' as dump_path.".format(real_path))
     if not os.path.isdir(real_path):
         print_error_log(
             "set_dump_path '{}' error, the path is not a directory please set a valid directory.".format(real_path))
