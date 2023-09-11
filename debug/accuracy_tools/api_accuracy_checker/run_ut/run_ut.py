@@ -1,8 +1,19 @@
 import argparse
+import hashlib
+import json
 import os
 import copy
+import pickle
 import sys
-import torch_npu
+from urllib.parse import urljoin
+
+import requests
+try:
+    import torch_npu
+except ImportError:
+    IS_GPU = True
+else:
+    IS_GPU = False
 import yaml
 import torch
 from tqdm import tqdm
@@ -13,7 +24,7 @@ from api_accuracy_checker.compare.compare import Comparator
 from api_accuracy_checker.hook_module.wrap_tensor import TensorOPTemplate
 from api_accuracy_checker.hook_module.wrap_functional import FunctionalOPTemplate
 from api_accuracy_checker.hook_module.wrap_torch import TorchOPTemplate
-from ut_api_info import UtAPIInfo
+from api_accuracy_checker.run_ut.ut_api_info import UtAPIInfo
 from api_accuracy_checker.common.config import msCheckerConfig
 
 NO_GRAD_APIS = ["hardtanh"]
@@ -45,25 +56,26 @@ def exec_api(api_type, api_name, args, kwargs):
     return out
 
 
-def generate_npu_params(input_args, input_kwargs, need_backward):
-    def recursive_arg_to_npu(arg_in):
+def generate_device_params(input_args, input_kwargs, need_backward, device_id):
+    def recursive_arg_to_device(arg_in):
         if isinstance(arg_in, (list, tuple)):
-            return type(arg_in)(recursive_arg_to_npu(arg) for arg in arg_in)
+            return type(arg_in)(recursive_arg_to_device(arg) for arg in arg_in)
         elif isinstance(arg_in, torch.Tensor):
             if need_backward and arg_in.requires_grad:
-                arg_in = arg_in.clone().detach().to("npu").requires_grad_()
+                arg_in = arg_in.clone().detach().to(device_id).requires_grad_()
                 temp_arg_in = arg_in * 1
                 arg_in = temp_arg_in.type_as(arg_in)
                 arg_in.retain_grad()
                 return arg_in
             else:
-                return arg_in.clone().detach().to("npu")
+                return arg_in.clone().detach().to(device_id)
         else:
             return arg_in
 
-    npu_args = recursive_arg_to_npu(input_args)
-    npu_kwargs = {key: recursive_arg_to_npu(value) for key, value in input_kwargs.items()}
+    npu_args = recursive_arg_to_device(input_args)
+    npu_kwargs = {key: recursive_arg_to_device(value) for key, value in input_kwargs.items()}
     return npu_args, npu_kwargs
+
 
 def generate_cpu_params(input_args, input_kwargs, need_backward):
     def recursive_arg_to_cpu(arg_in):
@@ -72,7 +84,8 @@ def generate_cpu_params(input_args, input_kwargs, need_backward):
         elif isinstance(arg_in, torch.Tensor):
             if need_backward and arg_in.requires_grad:
                 if str(arg_in.dtype) in Const.RAISE_PRECISION.keys():
-                    arg_in = arg_in.clone().type(eval(Const.RAISE_PRECISION[str(arg_in.dtype)])).detach().requires_grad_()
+                    arg_in = arg_in.clone().type(
+                        eval(Const.RAISE_PRECISION[str(arg_in.dtype)])).detach().requires_grad_()
                 else:
                     arg_in = arg_in.clone().detach().requires_grad_()
                 temp_arg_in = arg_in * 1
@@ -89,6 +102,7 @@ def generate_cpu_params(input_args, input_kwargs, need_backward):
     cpu_args = recursive_arg_to_cpu(input_args)
     cpu_kwargs = {key: recursive_arg_to_cpu(value) for key, value in input_kwargs.items()}
     return cpu_args, cpu_kwargs
+
 
 def run_ut(forward_file, backward_file, out_path, save_error_data):
     print_info_log("start UT test")
@@ -129,7 +143,6 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
         UtAPIInfo(api_full_name + '.backward.output.npu', data_info.npu_grad_out)
 
 
-
 def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict):
     in_fwd_data_list = []
     [api_type, api_name, _] = api_full_name.split("*")
@@ -141,24 +154,54 @@ def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_di
     if inplace or not need_grad:
         print_warn_log("%s involves in-place operations, skip backward" % api_full_name)
     cpu_args, cpu_kwargs = generate_cpu_params(args, kwargs, need_backward)
-    npu_args, npu_kwargs = generate_npu_params(args, kwargs, need_backward)
+    npu_args, npu_kwargs = generate_device_params(args, kwargs, need_backward, "npu:0")
+    grad_input_index = api_setting_dict.get(api_name)
+    grad_index = None
+    grad, cpu_grad = None, None
+    if grad_input_index is not None:
+        grad_index = grad_input_index.get("grad_index")
+    if need_backward:
+        backward_args = backward_content[api_full_name]
+        grad = gen_args(backward_args)[0]
+        cpu_grad, _ = generate_cpu_params(grad, {}, False)
+
+    transfer_input_data = {"args": cpu_args, "kwargs": cpu_kwargs, "grad": cpu_grad, "grad_index": grad_index,
+                           "api_type": api_type, "api_name": api_name}
+    store_file = store_testcase(transfer_input_data, "inputs")
     grad_out, npu_grad_out = None, None
     if kwargs.get("device"):
         del kwargs["device"]
-    out = exec_api(api_type, api_name, cpu_args, cpu_kwargs)
-    npu_out = exec_api(api_type, api_name, npu_args, npu_kwargs)
-    grad_input_index = api_setting_dict.get(api_name)
-    grad_index = None
-    grad = None
-    if grad_input_index is not None:
-        grad_index = grad_input_index.get('grad_index')
 
+    # run torch api in npu
+    npu_out = exec_api(api_type, api_name, npu_args, npu_kwargs)
     if need_backward:
-        grad_out, npu_grad_out, grad, npu_grad = run_backward(api_full_name, cpu_args, backward_content, grad_index, npu_args,
-                                                              npu_out, out)
-    if grad_index is not None:
-        return UtDataInfo(grad_out, npu_grad_out, npu_out[grad_index], out[grad_index], grad, in_fwd_data_list)
-    return UtDataInfo(grad_out, npu_grad_out, npu_out, out, grad, in_fwd_data_list)
+        npu_grad_out = run_backward_npu(grad, grad_index, npu_args, npu_out)
+
+    gpu_out, gpu_grad_out = run_gpu_remote(api_full_name, store_file)
+
+    return UtDataInfo(gpu_grad_out, npu_grad_out, npu_out, gpu_out, grad, in_fwd_data_list)
+
+
+def store_testcase(input_data, store_path):
+    fname = hashlib.sha1(str(input_data).encode('utf-8')).hexdigest() + '.p'
+    store_file = os.path.join(store_path, fname)
+    with open(store_file, 'wb') as f:
+        pickle.dump(input_data, f)
+    return store_file
+
+
+def run_gpu_remote(api_full_name, input_file):
+    with open(input_file, 'rb') as file1:
+        files = {"up_input_file": file1}
+        data = {"api_name": api_full_name, "gpu_id": Const.GPU_ID}
+        print_info_log(f"start upload {input_file}")
+        try:
+            result = requests.post(url=urljoin(Const.URL, "run-api"), files=files, data=data).content
+            res = pickle.loads(result)
+            gpu_out, gpu_grad_out = res['out'], res['grad_out']
+            return gpu_out, gpu_grad_out
+        except Exception as e:
+            print_error_log("Can't get remote result")
 
 
 def get_api_info(api_info_dict, api_name):
@@ -173,21 +216,7 @@ def get_api_info(api_info_dict, api_name):
     return args, inplace, kwargs, need_grad
 
 
-def run_backward(api_full_name, args, backward_content, grad_index, npu_args, npu_out, out):
-    backward_args = backward_content[api_full_name]
-    grad = gen_args(backward_args)[0]
-    cpu_grad, _ = generate_cpu_params(grad, {}, False)
-    if grad_index is not None:
-        out[grad_index].backward(cpu_grad)
-    elif isinstance(out, (list, tuple)):
-        raise NotImplementedError("Multiple backward is not supported.")
-    else:
-        out.backward(cpu_grad)
-    args_grad = []
-    for arg in args:
-        if isinstance(arg, torch.Tensor):
-            args_grad.append(arg.grad)
-    grad_out = args_grad
+def run_backward_npu(grad, grad_index, npu_args, npu_out):
     npu_grad = grad.clone().detach().npu()
     if grad_index is not None:
         npu_out[grad_index].backward(npu_grad)
@@ -198,7 +227,7 @@ def run_backward(api_full_name, args, backward_content, grad_index, npu_args, np
         if isinstance(arg, torch.Tensor):
             npu_args_grad.append(arg.grad)
     npu_grad_out = npu_args_grad
-    return grad_out, npu_grad_out, grad, npu_grad
+    return npu_grad_out
 
 
 def initialize_save_error_data():
@@ -257,6 +286,7 @@ class UtDataInfo:
         self.bench_out = bench_out
         self.grad_in = grad_in
         self.in_fwd_data_list = in_fwd_data_list
+
 
 if __name__ == '__main__':
     _run_ut()
