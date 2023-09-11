@@ -17,6 +17,7 @@
 import collections
 import json
 import os
+import pickle
 import random
 import re
 import stat
@@ -92,6 +93,10 @@ class Const:
     CONVERT_API = {
         "int32_to_int64": ["cross_entropy"]
     }
+
+    # gpu remote
+    URL: str = "http://10.175.118.91:8081"
+    GPU_ID: int = 1
 
 class CompareConst:
     """
@@ -594,6 +599,7 @@ def cross_entropy_process(api_info_dict):
             api_info_dict['args'][1]['Min'] = 0 #The second argument in cross_entropy should be -100 or not less than 0.
     return api_info_dict
 
+
 def initialize_save_path(save_path, dir_name):
     data_path = os.path.join(save_path, dir_name)
     if os.path.exists(data_path):
@@ -602,9 +608,22 @@ def initialize_save_path(save_path, dir_name):
         os.mkdir(data_path, mode = 0o750)
     check_file_or_directory_path(data_path, True)
 
+
 def write_pt(file_path, tensor):
     if os.path.exists(file_path):
         raise ValueError(f"File {file_path} already exists")
     torch.save(tensor, file_path)
     full_path = os.path.abspath(file_path)
     return full_path
+
+
+def load_file(file):
+    if not file.exists():
+        raise FileNotFoundError
+    data = None
+    if file.suffix == ".pt":
+        data = torch.load(file)
+    elif file.suffix == ".p" or file.suffix == ".pickle":
+        with open(file, 'rb') as f:
+            data = pickle.load(f)
+    return data
