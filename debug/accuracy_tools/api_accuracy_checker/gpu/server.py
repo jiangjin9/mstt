@@ -1,0 +1,32 @@
+import tempfile
+
+import uvicorn
+from fastapi import Form, FastAPI, UploadFile, File, status
+from fastapi.responses import JSONResponse, PlainTextResponse
+
+from api_accuracy_checker.gpu.service import load_and_run_api, accept_store_temp
+from api_accuracy_checker.common.utils import print_info_log, print_error_log
+
+app = FastAPI()
+
+
+@app.post("/run-api")
+def run_api_by_file(api_name, up_input_file, gpu_id):
+    with tempfile.TemporaryDirectory() as temp_dir:
+        try:
+            _input_file = accept_store_temp(temp_dir, [up_input_file])
+            print_info_log.info(f"Test {api_name}: input: {_input_file}")
+            res = load_and_run_api(_input_file, f"cuda:{gpu_id}")
+        except Exception as e:
+            print_error_log(e)
+            return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content={"error": str(e)})
+        return PlainTextResponse(content=res)
+
+
+@app.get("/hello")
+def hello_world():
+    return {"result": "hello"}
+
+
+if __name__ == '__main__':
+    uvicorn.run(app, host="0.0.0.0", port=8000)
