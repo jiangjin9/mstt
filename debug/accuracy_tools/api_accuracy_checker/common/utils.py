@@ -101,9 +101,6 @@ class Const:
         "int32_to_int64": ["cross_entropy"]
     }
 
-    # gpu remote
-    URL: str = "http://10.175.118.91:8081"
-    GPU_ID: int = 1
 
 class CompareConst:
     """

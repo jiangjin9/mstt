@@ -7,3 +7,6 @@ dump_step: 1000
 error_data_path: './'
 enable_dataloader: True
 target_iter: 1
+url: 'http://10.175.118.91:8081'
+gpu_id: 0
+npu_id: 0

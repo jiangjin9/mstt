@@ -72,9 +72,9 @@ def generate_device_params(input_args, input_kwargs, need_backward, device_id):
         else:
             return arg_in
 
-    npu_args = recursive_arg_to_device(input_args)
-    npu_kwargs = {key: recursive_arg_to_device(value) for key, value in input_kwargs.items()}
-    return npu_args, npu_kwargs
+    device_args = recursive_arg_to_device(input_args)
+    device_kwargs = {key: recursive_arg_to_device(value) for key, value in input_kwargs.items()}
+    return device_args, device_kwargs
 
 
 def generate_cpu_params(input_args, input_kwargs, need_backward):
@@ -153,7 +153,7 @@ def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_di
     if inplace or not need_grad:
         print_warn_log("%s involves in-place operations, skip backward" % api_full_name)
     cpu_args, cpu_kwargs = generate_cpu_params(args, kwargs, need_backward)
-    npu_args, npu_kwargs = generate_device_params(args, kwargs, need_backward, "npu:0")
+    npu_args, npu_kwargs = generate_device_params(args, kwargs, need_backward, f"npu:{msCheckerConfig.npu_id}")
     grad_input_index = api_setting_dict.get(api_name)
     grad_index = None
     grad, cpu_grad = None, None
@@ -194,10 +194,10 @@ def store_testcase(input_data, store_path):
 def run_gpu_remote(api_full_name, input_file):
     with open(input_file, 'rb') as file1:
         files = {"up_input_file": file1}
-        data = {"api_name": api_full_name, "gpu_id": Const.GPU_ID}
+        data = {"api_name": api_full_name, "gpu_id": msCheckerConfig.gpu_id}
         print_info_log(f"start upload {input_file}")
         try:
-            result = requests.post(url=urljoin(Const.URL, "run-api"), files=files, data=data).content
+            result = requests.post(url=urljoin(msCheckerConfig.url, "run-api"), files=files, data=data).content
             res = pickle.loads(result)
             gpu_out, gpu_grad_out = res['out'], res['grad_out']
             return gpu_out, gpu_grad_out
