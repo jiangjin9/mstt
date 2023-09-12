@@ -142,7 +142,6 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
         UtAPIInfo(api_full_name + '.backward.output.bench', data_info.bench_grad_out)
         UtAPIInfo(api_full_name + '.backward.output.npu', data_info.npu_grad_out)
 
-
 def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict):
     in_fwd_data_list = []
     [api_type, api_name, _] = api_full_name.split("*")
