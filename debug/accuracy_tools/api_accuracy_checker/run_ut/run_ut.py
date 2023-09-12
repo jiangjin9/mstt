@@ -201,7 +201,7 @@ def run_gpu_remote(api_full_name, input_file):
             gpu_out, gpu_grad_out = res['out'], res['grad_out']
             return gpu_out, gpu_grad_out
         except Exception as e:
-            print_error_log("Can't get remote result")
+            print_error_log("Can't get remote result.")
 
 
 def get_api_info(api_info_dict, api_name):

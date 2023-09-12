@@ -18,8 +18,7 @@ def run_api_by_file(api_name, up_input_file, gpu_id):
             print_info_log.info(f"Test {api_name}: input: {_input_file}")
             res = load_and_run_api(_input_file, f"cuda:{gpu_id}")
         except Exception as e:
-            print_error_log(e)
-            return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content={"error": str(e)})
+            print_error_log("Http 500 Internal Server Error.")
         return PlainTextResponse(content=res)
 
 
