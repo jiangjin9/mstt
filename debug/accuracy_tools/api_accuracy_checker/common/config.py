@@ -19,7 +19,10 @@ class Config:
             'dump_step': int,
             'error_data_path': str,
             'enable_dataloader': bool,
-            'target_iter': int
+            'target_iter': int,
+            'url': str,
+            'gpu_id': int,
+            'npu_id': int
         }
         if not isinstance(value, validators[key]):
             raise ValueError(f"{key} must be {validators[key].__name__} type")
