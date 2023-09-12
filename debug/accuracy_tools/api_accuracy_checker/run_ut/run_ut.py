@@ -177,7 +177,9 @@ def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_di
     if need_backward:
         npu_grad_out = run_backward_npu(grad, grad_index, npu_args, npu_out)
 
+    # run torch api in remote gpu
     gpu_out, gpu_grad_out = run_gpu_remote(api_full_name, store_file)
+    os.remove(store_file)
 
     return UtDataInfo(gpu_grad_out, npu_grad_out, npu_out, gpu_out, grad, in_fwd_data_list)
 

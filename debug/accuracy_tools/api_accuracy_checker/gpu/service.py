@@ -27,7 +27,7 @@ def load_and_run_api(input_file, device):
     gpu_grad, _ = generate_device_params(data['grad'], {}, False, device)
     out, grad_out = run_gpu(data['api_type'], data['api_name'], gpu_args, gpu_kwargs, gpu_grad, data['grad_index'])
     res = {'out': out, 'grad_out': grad_out}
-    return pickle.dumps(res)
+    return pickle.dumps(res, protocol=4)
 
 
 def run_gpu(api_type, api_name, gpu_args, gpu_kwargs, grad, grad_index):
