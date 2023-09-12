@@ -1,3 +1,7 @@
+# !/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright (c) Huawei Technologies Co., Ltd. 2023-2023. All rights reserved.
+
 import tempfile
 
 import uvicorn
@@ -14,8 +18,8 @@ app = FastAPI()
 def run_api_by_file(api_name, up_input_file, gpu_id):
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
-            _input_file = accept_store_temp(temp_dir, [up_input_file])
-            print_info_log.info(f"Test {api_name}: input: {_input_file}")
+            _input_file = accept_store_temp(temp_dir, [up_input_file])[0]
+            print_info_log(f"Test {api_name}: input: {_input_file}")
             res = load_and_run_api(_input_file, f"cuda:{gpu_id}")
         except Exception as e:
             print_error_log("Http 500 Internal Server Error.")
