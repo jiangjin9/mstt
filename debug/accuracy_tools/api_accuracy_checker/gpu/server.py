@@ -5,8 +5,8 @@
 import tempfile
 
 import uvicorn
-from fastapi import Form, FastAPI, UploadFile, File, status
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi import Form, FastAPI, UploadFile, File
+from fastapi.responses import PlainTextResponse
 
 from api_accuracy_checker.gpu.service import load_and_run_api, accept_store_temp
 from api_accuracy_checker.common.utils import print_info_log, print_error_log
@@ -15,7 +15,8 @@ app = FastAPI()
 
 
 @app.post("/run-api")
-def run_api_by_file(api_name, up_input_file, gpu_id):
+def run_api_by_file(api_name: str = Form(description="api name"), up_input_file: UploadFile = File(),
+                    gpu_id: int = Form(default=0, description="gpu id")):
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
             _input_file = accept_store_temp(temp_dir, [up_input_file])[0]

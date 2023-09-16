@@ -8,6 +8,8 @@ import sys
 from urllib.parse import urljoin
 
 import requests
+from requests import RequestException
+
 try:
     import torch_npu
 except ImportError:
@@ -142,6 +144,7 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
         UtAPIInfo(api_full_name + '.backward.output.bench', data_info.bench_grad_out)
         UtAPIInfo(api_full_name + '.backward.output.npu', data_info.npu_grad_out)
 
+
 def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict):
     in_fwd_data_list = []
     [api_type, api_name, _] = api_full_name.split("*")
@@ -201,7 +204,7 @@ def run_gpu_remote(api_full_name, input_file):
             res = pickle.loads(result)
             gpu_out, gpu_grad_out = res['out'], res['grad_out']
             return gpu_out, gpu_grad_out
-        except Exception as e:
+        except RequestException:
             print_error_log("Can't get remote result.")
 
 
