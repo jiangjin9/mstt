@@ -5,6 +5,8 @@ import sys
 import torch_npu
 import yaml
 import torch
+import multiprocessing
+from multiprocessing import Pool, Manager
 from tqdm import tqdm
 from api_accuracy_checker.run_ut.data_generate import gen_api_params, gen_args
 from api_accuracy_checker.common.utils import print_info_log, print_warn_log, get_json_contents, api_info_preprocess, \
@@ -90,7 +92,6 @@ def generate_cpu_params(input_args, input_kwargs, need_backward):
     cpu_kwargs = {key: recursive_arg_to_cpu(value) for key, value in input_kwargs.items()}
     return cpu_args, cpu_kwargs
 
-from multiprocessing import Pool, Manager
 
 def run_ut(forward_file, backward_file, out_path, save_error_data):
     print_info_log("start UT test")
@@ -98,7 +99,7 @@ def run_ut(forward_file, backward_file, out_path, save_error_data):
     backward_content = get_json_contents(backward_file)
     api_setting_dict = get_json_contents("torch_ut_setting.json")
     compare = Comparator(out_path)
-    pool = Pool(processes=4)
+    pool = Pool(processes=int((multiprocessing.cpu_count() + 1) / 2))
     manager = Manager()
     cpu_results_queue = manager.Queue()
 
