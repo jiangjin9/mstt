@@ -99,6 +99,10 @@ class Const:
     ASCEND_WORK_PATH = "ASCEND_WORK_PATH"
     DUMP_DIR = "dump_data"
 
+    OVERFLOW_DEBUG_MODE_ENABLE = "OVERFLOW_DEBUG_MODE_ENABLE"
+    ENV_ENABLE = "1"
+    ENV_DISABLE = "0"
+
 class CompareConst:
     """
     Class for compare module const
