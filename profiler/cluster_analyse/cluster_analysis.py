@@ -14,10 +14,12 @@
 # limitations under the License.
 
 import argparse
+
 from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 from communication_group.communication_group_generator import CommunicationGroupGenerator
 from common_func.constant import Constant
 from common_func.file_manager import FileManager
+from common_func.path_manager import PathManager
 from analysis.analysis_facade import AnalysisFacade
 
 
@@ -56,4 +58,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="cluster analysis module")
     parser.add_argument('-d', '--collection_path', type=str, required=True, help="profiling data path")
     args = parser.parse_args()
+    collection_path = PathManager.get_realpath(args.collection_path)
+    PathManager.check_input_directory_path(collection_path)
+    PathManager.check_path_owner_consistent(collection_path)
     Interface(args).run()

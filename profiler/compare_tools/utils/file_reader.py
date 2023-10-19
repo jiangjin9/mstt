@@ -2,6 +2,7 @@ import csv
 import json
 import os
 
+from path_manager import PathManager
 from utils.constant import Constant
 
 
@@ -9,6 +10,7 @@ class FileReader:
 
     @classmethod
     def read_trace_file(cls, file_path: str) -> any:
+        PathManager.check_path_readable(file_path)
         if not os.path.isfile(file_path):
             msg = f"File not exists: {file_path}"
             raise RuntimeError(msg)
@@ -29,6 +31,7 @@ class FileReader:
 
     @classmethod
     def read_csv_file(cls, file_path: str) -> any:
+        PathManager.check_path_readable(file_path)
         if not os.path.isfile(file_path):
             return []
         file_size = os.path.getsize(file_path)
