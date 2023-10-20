@@ -133,14 +133,14 @@ def check_path_readability(path):
     real_path = os.path.realpath(path)
     if not os.access(real_path, os.R_OK):
         print_error_log('The file path %s is not readable.' % path)
-        raise FileCheckException(FileCheckException.PERMISSION_ERROR)
+        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
 
 
 def check_path_writability(path):
     real_path = os.path.realpath(path)
     if not os.access(real_path, os.W_OK):
         print_error_log('The file path %s is not writable.' % path)
-        raise FileCheckException(FileCheckException.PERMISSION_ERROR)
+        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
 
 
 def _user_interactive_confirm(message):
@@ -164,7 +164,7 @@ def check_path_owner_consistent(path):
 
 
 def check_path_pattern_vaild(path):
-    if not re.match(FileCheckConst.FILE_PATTERN, os.path.realpath(path)):
+    if not re.match(FileCheckConst.FILE_VALID_PATTERN, os.path.realpath(path)):
         print_error_log('The file path {} contains special characters.'.format(path))
         raise FileCheckException(FileCheckException.INVALID_PATH_ERROR)
 
@@ -227,7 +227,7 @@ def create_directory(dir_path):
 
 
 def change_mode(path, mode):
-    if not os.path.exists(path) or os.islink(path):
+    if not os.path.exists(path) or os.path.islink(path):
         return
     try:
         os.chmod(path, mode)
