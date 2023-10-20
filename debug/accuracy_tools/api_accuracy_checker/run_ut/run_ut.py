@@ -16,12 +16,16 @@ from api_accuracy_checker.hook_module.wrap_torch import TorchOPTemplate
 from ut_api_info import UtAPIInfo
 from api_accuracy_checker.common.config import msCheckerConfig
 
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileChecker, FileCheckConst
+
 NO_GRAD_APIS = ["hardtanh"]
 
 
 def init_environment():
     cur_path = os.path.dirname(os.path.realpath(__file__))
     yaml_path = os.path.join(cur_path, "../hook_module/support_wrap_ops.yaml")
+    yaml_path_checker = FileChecker(yaml_path, FileCheckConst.FILE, ability=FileCheckConst.READ_ABLE)
+    yaml_path = yaml_path_checker.common_check()
     with open(yaml_path, 'r') as f:
         WrapFunctionalOps = yaml.safe_load(f).get('functional')
     for f in dir(torch.nn.functional):
@@ -136,7 +140,6 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
         UtAPIInfo(api_full_name + '.backward.output.npu', data_info.npu_grad_out)
 
 
-
 def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict):
     in_fwd_data_list = []
     [api_type, api_name, _] = api_full_name.split("*")
@@ -208,8 +211,9 @@ def run_backward(api_full_name, args, backward_content, grad_index, npu_args, np
 
 
 def initialize_save_error_data():
-    error_data_path = os.path.realpath(msCheckerConfig.error_data_path)
-    check_file_or_directory_path(error_data_path, True)
+    error_data_path_checker = FileChecker(msCheckerConfig.error_data_path, FileCheckConst.DIR,
+                                          ability=FileCheckConst.WRITE_ABLE)
+    error_data_path = error_data_path_checker.common_check()
     initialize_save_path(error_data_path, 'ut_error_data')
 
 
@@ -244,11 +248,15 @@ def _run_ut():
     except Exception:
         print_error_log(f"Set NPU device id failed. device id is: {args.device_id}")
         raise NotImplementedError
-    forward_file = os.path.realpath(args.forward_input_file)
-    backward_file = os.path.realpath(args.backward_input_file)
-    if not forward_file.endswith(".json") or not backward_file.endswith(".json"):
-        raise ValueError("The forward_input_file and backward_input_file should be a json file!")
+    forward_file_checker = FileChecker(args.forward_input_file, FileCheckConst.FILE, ability=FileCheckConst.READ_ABLE,
+                                       file_type=FileCheckConst.JSON_SUFFIX)
+    forward_file = forward_file_checker.common_check()
+    backward_file_checker = FileChecker(args.backward_input_file, FileCheckConst.FILE,
+                                        ability=FileCheckConst.READ_ABLE, file_type=FileCheckConst.JSON_SUFFIX)
+    backward_file = backward_file_checker.common_check()
     out_path = os.path.realpath(args.out_path) if args.out_path else "./"
+    out_path_checker = FileChecker(out_path, FileCheckConst.DIR,  ability=FileCheckConst.WRITE_ABLE)
+    out_path = out_path_checker.common_check()
     save_error_data = args.save_error_data
     if save_error_data:
         initialize_save_error_data()
