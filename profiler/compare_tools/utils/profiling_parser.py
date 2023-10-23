@@ -4,6 +4,7 @@ from math import ceil
 from utils.compare_event import KernelEvent
 from utils.constant import Constant
 from utils.file_reader import FileReader
+from utils.trace_event_data import TraceEventData
 
 
 class ProfilingParser(metaclass=ABCMeta):
@@ -52,7 +53,7 @@ class GPUProfilingParser(ProfilingParser):
         return self._kernel_dict
 
     @property
-    def memory_list(self) -> dict:
+    def memory_list(self) -> list:
         if self._memory_list is None:
             self.get_memory_list()
         return self._memory_list
@@ -74,7 +75,7 @@ class GPUProfilingParser(ProfilingParser):
         json_data = FileReader.read_trace_file(self._json_path)
         total_events = json_data.get("traceEvents", [])
         for event in total_events:
-            if event.get("cat") == "cpu_op":
+            if event.get("cat", "").lower() == "cpu_op" or event.get("cat", "").lower() == "user_annotation":
                 torch_op_list.append(event)
         self._torch_op_data = torch_op_list
 
@@ -82,15 +83,15 @@ class GPUProfilingParser(ProfilingParser):
         flow_kernel_dict = {}
         json_data = FileReader.read_trace_file(self._json_path)
         total_events = json_data.get("traceEvents", [])
-        flow_cat = self._args.gpu_flow_cat if self._args.gpu_flow_cat else "async_gpu"
+        flow_cat = (self._args.gpu_flow_cat,) if self._args.gpu_flow_cat else ("async_gpu", "async_cpu_to_gpu", "ac2g")
 
         flow_start_dict, flow_end_dict, kernel_dict = {}, {}, {}
         for event in total_events:
-            if event.get("cat") == flow_cat and event.get("ph") == "s":
+            if event.get("cat", "") in flow_cat and event.get("ph") == "s":
                 flow_start_dict[event.get("id")] = event
-            elif event.get("cat") == flow_cat and event.get("ph") == "f":
+            elif event.get("cat", "") in flow_cat and event.get("ph") == "f":
                 flow_end_dict[event.get("id")] = event
-            elif event.get("cat", "").capitalize() == "Kernel".capitalize():
+            elif event.get("cat", "").lower() == "kernel" and event.get("name", "").split("_")[0].lower() != "ncclkernel":
                 kernel_dict["{}-{}-{}".format(event.get("pid"), event.get("tid"), event.get("ts"))] = event
 
         for flow_id, start_flow in flow_start_dict.items():
@@ -110,7 +111,7 @@ class GPUProfilingParser(ProfilingParser):
         json_data = FileReader.read_trace_file(self._json_path)
         total_events = json_data.get("traceEvents", [])
         for event in total_events:
-            if event.get("name", "") == "[memory]":
+            if event.get("name", "").lower() == "[memory]":
                 memory_events.append(event)
         memory_events.sort(key=lambda x: x.get("ts", 0))
         addr_dict = {}
@@ -137,7 +138,7 @@ class GPUProfilingParser(ProfilingParser):
         json_data = FileReader.read_trace_file(self._json_path)
         total_events = json_data.get("traceEvents", [])
         for data in total_events:
-            if data.get("cat", "") == "Kernel" and data.get("name", "").split("_")[0] == "ncclKernel":
+            if data.get("cat", "").lower() == "kernel" and data.get("name", "").split("_")[0].lower() == "ncclkernel":
                 self._communication_data.append(data)
 
 
@@ -174,7 +175,7 @@ class NPUProfilingParser(ProfilingParser):
         return self._kernel_dict
 
     @property
-    def memory_list(self) -> dict:
+    def memory_list(self) -> list:
         if self._memory_list is None:
             self.get_memory_list()
         return self._memory_list
@@ -195,7 +196,7 @@ class NPUProfilingParser(ProfilingParser):
         torch_op_list = []
         json_data = FileReader.read_trace_file(self._json_path)
         for event in json_data:
-            if event.get("cat") == "cpu_op":
+            if event.get("cat", "").lower() == "cpu_op":
                 torch_op_list.append(event)
         self._torch_op_data = torch_op_list
 
@@ -206,11 +207,11 @@ class NPUProfilingParser(ProfilingParser):
 
         flow_start_dict, flow_end_dict, kernel_dict = {}, {}, {}
         for event in json_data:
-            if event.get("cat") == flow_cat and event.get("ph") == "s":
+            if event.get("cat", "") == flow_cat and event.get("ph") == "s":
                 flow_start_dict[event.get("id")] = event
-            elif event.get("cat") == flow_cat and event.get("ph") == "f":
+            elif event.get("cat", "") == flow_cat and event.get("ph") == "f":
                 flow_end_dict[event.get("id")] = event
-            elif event.get("ph") == "X" and event.get("cat") != 'cpu_op':
+            elif event.get("ph") == "X" and event.get("cat", "") != 'cpu_op':
                 kernel_dict["{}-{}-{}".format(event.get("pid"), event.get("tid"), event.get("ts"))] = event
 
         for flow_id, start_flow in flow_start_dict.items():
@@ -229,15 +230,17 @@ class NPUProfilingParser(ProfilingParser):
         enqueue_dict, dequeue_data = {}, []
         json_data = FileReader.read_trace_file(self._json_path)
         for data in json_data:
-            if data.get("cat", "enqueue"):
+            if data.get("cat", "").lower() == "enqueue":
                 enqueue_dict[data.get("args", {}).get("correlation_id", "")] = data
-            elif data.get("cat", "dequeue"):
+            elif data.get("cat", "").lower() == "dequeue":
                 dequeue_data.append(data)
 
         if not self._memory_data_path:
             return
         memory_data = FileReader.read_csv_file(self._memory_data_path)
         for data in memory_data:
+            if not data.get(Constant.ALLOCATION_TIME, 0):
+                continue
             if "cann::" in data.get("Name", ""):
                 ts_time = float(data.get(Constant.ALLOCATION_TIME, 0))
                 match_dequeue_data = self._match_cann_memory_data(dequeue_data, ts_time)
@@ -270,27 +273,52 @@ class NPUProfilingParser(ProfilingParser):
 
     def get_communication_data(self):
         self._communication_data, self._communication_task_data = [], {}
-        pid, tid = None, None
         json_data = FileReader.read_trace_file(self._json_path)
+        pid = None
         for data in json_data:
-            if data.get("ph", "") == "M" and data.get("name", "") == "thread_name" \
-                    and data.get("args", {}).get("name", "") == "Communication OP":
-                pid = data.get("pid", "")
-                tid = data.get("tid", "")
-        if not pid or not tid:
+            trace_event = TraceEventData(data)
+            if not trace_event.is_process_meta():
+                continue
+            if trace_event.is_hccl_process():
+                pid = trace_event.pid
+                break
+        if pid is None:
             return
+        tid_list = []
         for data in json_data:
-            if data.get("ph", "") == "X" and data.get("pid", "") == pid and data.get("tid", "") == tid:
+            trace_event = TraceEventData(data)
+            if not trace_event.is_thread_meta():
+                continue
+            if trace_event.pid != pid:
+                continue
+            if trace_event.is_communication_op_thread():
+                tid_list.append(trace_event.tid)
+
+        if not tid_list:
+            return
+
+        for data in json_data:
+            trace_event = TraceEventData(data)
+            if not trace_event.is_x_mode():
+                continue
+            if trace_event.pid != pid:
+                continue
+            if trace_event.tid in tid_list:
                 self._communication_data.append(data)
         if not self._communication_data:
             return
         for data in json_data:
-            if data.get("ph", "") != "X" or data.get("pid", "") != pid or data.get("tid", "") == tid:
+            trace_event = TraceEventData(data)
+            if not trace_event.is_x_mode():
                 continue
-            ts = data.get("ts", 0)
+            if trace_event.pid != pid:
+                continue
+            if trace_event.tid in tid_list:
+                continue
+            ts = trace_event.start_time
             for communication_op in self._communication_data:
-                if ts < communication_op.get("ts", 0) or ts - communication_op.get("ts", 0) > communication_op.get(
-                        "dur", 0):
+                comm_op_event = TraceEventData(communication_op)
+                if ts < comm_op_event.start_time or ts > comm_op_event.end_time:
                     continue
                 name_list = communication_op.get("name", "").split("_")
                 if len(name_list) >= 2:
