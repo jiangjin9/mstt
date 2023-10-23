@@ -16,7 +16,7 @@ from api_accuracy_checker.hook_module.wrap_torch import TorchOPTemplate
 from ut_api_info import UtAPIInfo
 from api_accuracy_checker.common.config import msCheckerConfig
 
-from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileChecker, FileCheckConst
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileChecker, FileCheckConst, FileOpen
 
 NO_GRAD_APIS = ["hardtanh"]
 
@@ -26,7 +26,7 @@ def init_environment():
     yaml_path = os.path.join(cur_path, "../hook_module/support_wrap_ops.yaml")
     yaml_path_checker = FileChecker(yaml_path, FileCheckConst.FILE, ability=FileCheckConst.READ_ABLE)
     yaml_path = yaml_path_checker.common_check()
-    with open(yaml_path, 'r') as f:
+    with FileOpen(yaml_path, 'r') as f:
         WrapFunctionalOps = yaml.safe_load(f).get('functional')
     for f in dir(torch.nn.functional):
         if f != "__name__":
