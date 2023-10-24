@@ -6,11 +6,12 @@
 ### 快速安装说明
 1. 插件方式安装
 
+* 插件下载地址 \
+  正式版：https://mindstudio-sample.obs.cn-north-4.myhuaweicloud.com/torch-tb-profiler-ascend/v0.4.0/torch_tb_profiler_ascend-0.4.0-py3-none-any.whl \
+  离线版：https://mindstudio-sample.obs.cn-north-4.myhuaweicloud.com/torch-tb-profiler-ascend/v0.4.0/offline/torch_tb_profiler_ascend-0.4.0-py3-none-any.whl
+
 * 安装相关依赖：
-  pandas >= 1.0.0 ，tensorboard >= 1.15, != 2.1.0
-* 使用依赖：
-  torch >= 1.8，
-  torchvision >= 0.8
+  pandas >= 1.0.0 ，tensorboard >= 2.11.0
 
 * 插件形式为whl包，使用指令安装
 
@@ -20,38 +21,38 @@
 
 * 从仓库下载源码:
 
-  `git clone https://gitee.com/ascend/amtt`
+  `git clone https://gitee.com/ascend/att.git`
 
-*  进入目录 `/tb_plugins/profiling/tb_plugin` 下.
+*  进入目录 `/plugins/tensorboard_plugins/tb_plugin` 下.
 
 *  执行安装命令:
 
   `pip install .`
 * 构建whl包
   - `python setup.py build_fe sdist bdist_wheel` \
-   注意: build_fe步骤需要setup yarn和Node.js
+   注意: build_fe步骤需要安装yarn和Node.js环境
   - `python setup.py sdist bdist_wheel`
 
   在 `/tb_plugins/profiling/tb_plugin/dist` 目录下取出whl包，使用方式1进行安装
-### 
+###
 
 * 准备profiling数据
   
   需要在读取的目录下放置指定格式的profiling数据。格式为包含3个层级的目录结构：runs层级为最外层目录（我们将一个完整的Profiling数据视为一个runs\
-  进行可视化处理），其子目录为worker_span层级（命名格式为{worker}_{span}），下一层级为规定命名的ASCEND_PROFILER_OUTPUT目录，此目录中包含\
+  进行可视化处理），其子目录为worker_span层级（命名格式为{worker}_{span}_ascend_pt），下一层级为规定命名的ASCEND_PROFILER_OUTPUT目录，此目录中包含\
   此插件加载展示的数据文件，如trace_view.json、kernel_details.csv、operator_details.csv等。目录结构如下：
 *  E.g. there are 2 runs: run1, run2 \
             `run1` \
-                `--[worker1]_[span1]` \
+                `--[worker1]_[span1]_ascend_pt` \
                     `----ASCEND_PROFILER_OUTPUT` \
                         `------trace_view.json` \
                         `------kernel_details.csv` \
-                `--[worker2]_[span1]` \
+                `--[worker2]_[span1]_ascend_pt` \
                     `----ASCEND_PROFILER_OUTPUT` \
                         `------trace_view.json` \
                         `------operator_details.csv` \
             `run2` \
-                `--[worker1]_[span1]` \
+                `--[worker1]_[span1]_ascend_pt` \
                     `----ASCEND_PROFILER_OUTPUT` \
                         `------memory_record.csv` \
                         `------operator_memory.csv` 
@@ -66,7 +67,7 @@
 
   注意：确保默认端口6006对浏览器的主机打开。
 
-  如果需要切换端口号需要在尾部加上指定的端口号`--port=6007`
+  如果需要切换端口号需要在尾部加上指定的端口号，如`--port=6007`
 
   `tensorboard --logdir=./samples --port=6007`
 
@@ -197,3 +198,54 @@ Workers-Spans: 多线程的情况下Profiling可能包含多组数据，通过Wo
     * Component
 
       图展示的是PTA和GE组件内存使用，表格为各个组件内存使用峰值。
+
+* Diff View
+
+    Diff视图提供了Profiling数据比对功能。适用于同一网络不同迭代之间采集数据比对算子耗时情况，网络进行优化前后相同位置算子耗时情况比对、单机多卡不同卡之间采集数据比对以及相同网络不同硬件平台上运行性能情况比对等场景。
+    ![Alt text](./docs/images/diff_view.png)
+    
+    * 最上方为整体比对，以采集的step为周期比较两份数据各类算子的耗时情况以及累计耗时变化趋势。点击其中某块柱形，可以单点查看对应详情。
+    
+     ![Alt text](./docs/images/diff_detail.png)
+
+    * 中间视图为差异图，由红蓝两块区域构成。横坐标与上方视图对应，蓝色区域为每类算子的耗时差值，红色区域表示当前所有算子耗时差的累加值。
+
+    * 最下方为算子比对明细表，显示相关差值以及相差比例信息。由于数据条目较多，支持选择是否显示Host Duration、Self Host Duration、Device Duration以及Self Device Duration相关比对信息。
+        * Host Duration：算子在Host侧的累计耗时，包括子算子耗时。
+        * Self Host Duration：算子在Host侧的累计耗时，不包括子算子耗时。
+        * Device Duration：算子在Device侧的累计耗时，包括子算子耗时。
+        * Self Device Duration：算子在Device侧的累计耗时，不包括子算子耗时。
+
+* Distributed View
+
+    Distributed视图展示的是多卡采集数据情况，包括每张卡的计算、通信信息以及通信算子的详细信息，界面由两张柱状图和一个通信算子信息表构成，如下图。
+    ![Alt text](./docs/images/distributed_view.PNG)
+    
+    * 左侧柱状图呈现了每张卡计算和通信等项的耗时，各项定义如下：
+
+    | 字段 | 含义 |
+    |------|------|
+    | Computation   | 计算时间：在NPU上的计算时间减去和通信重叠的时间。|
+    | Communication | 通信时间：总通讯时间减去和计算重叠的时间。|
+    | Overlapp      | 重叠时间：计算和通信重叠的时间。此项占比越大代表计算和通信的并行性越好，理想情况下计算和通信完全重叠。|
+    | Other         | 除去计算和通信的其他部分耗时，包括初始化、数据加载等。|
+    
+    * 右侧柱状图将通信时间分为数据传输时间和同步时间进行统计，定义如下：
+    
+    | 字段 | 含义 |
+    |------|------|
+    | Data Transfer Time | 通信时间中实际的数据传输时间。     |
+    | Synchronizing Time | 通信时间中等待以及和其他卡同步的时间。 | 
+
+    * 界面下方为通信算子信息表，统计了各张卡的通信算子详情。
+
+    | 字段 | 含义 |
+    |------|------|
+    | Name | 通信算子名称       |
+    | Calls | 调用次数。        |
+    | Total Transit Size(bytes) | 传输的总数据大小。    |
+    | Avg Transit Size(bytes) | 平均每次传输的数据大小。 |
+    | Elapse Time(us) | 此类算子总耗时。     |
+    | Avg Elapse Time(us) | 单个算子平均耗时。    |
+    | Transit Time(us) | 此类算子传输总耗时。   |
+    | Avg Transit Time(us) | 单个算子平均传输耗时。  |

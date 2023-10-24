@@ -27,7 +27,10 @@ from datetime import datetime, timezone
 
 import numpy as np
 import torch
-import pandas as pd
+import csv
+
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckConst, FileChecker, FileOpen
+from ptdbg_ascend.src.python.ptdbg_ascend.common import file_check_util
 
 try:
     import torch_npu
@@ -36,7 +39,14 @@ except ImportError:
 else:
     IS_GPU = False
 
-if not IS_GPU:
+torch_without_guard_version_list = ['2.1']
+for version in torch_without_guard_version_list:
+    if torch.__version__.startswith(version):
+        torch_without_guard_version = True
+        break
+    else:
+        torch_without_guard_version = False
+if not IS_GPU and not torch_without_guard_version:
     from torch_npu.utils.device_guard import torch_device_guard as torch_npu_device_guard
 
 device = collections.namedtuple('device', ['type', 'index'])
@@ -62,7 +72,7 @@ class Const:
     OFF = 'OFF'
     BACKWARD = 'backward'
     FORWARD = 'forward'
-    FLOAT_TYPE = [np.half, np.single, float, np.double, np.float64, np.longdouble]
+    FLOAT_TYPE = [np.half, np.single, float, np.double, np.float64, np.longdouble, np.float32, np.float16]
     BOOL_TYPE = [bool, np.uint8]
     INT_TYPE = [np.int32, np.int64]
 
@@ -80,13 +90,16 @@ class Const:
     WRITE_FLAGS = os.O_WRONLY | os.O_CREAT
     WRITE_MODES = stat.S_IWUSR | stat.S_IRUSR
 
+    RAISE_PRECISION = {
+        "torch.float16" : "torch.float32",
+        "torch.bfloat16" : "torch.float32",
+        "torch.float32" : "torch.float64"
+    }
     CONVERT = {
-        "fp16_to_fp32": ["torch.float16", "torch.float32"],
-        "int32_to_int64": ["torch.int32", "torch.int64"]
+        "int32_to_int64": ["torch.int32", "torch.int64"],
     }
 
     CONVERT_API = {
-        "fp16_to_fp32": ["conv2d", "batch_norm", "relu", "max_pool2d", "interpolate", "group_norm", "layer_norm", "bmm", "tanh",  "cross_entropy", "linear", "numel"],
         "int32_to_int64": ["cross_entropy"]
     }
 
@@ -182,13 +195,14 @@ class DumpException(CompareException):
     pass
 
 def read_json(file):
-    with open(file, 'r') as f:
+    with FileOpen(file, 'r') as f:
         obj = json.load(f)
     return obj
 
 def write_csv(data, filepath):
-    data_frame = pd.DataFrame(columns=data)
-    data_frame.to_csv(filepath, index=False)
+    with FileOpen(filepath, 'a') as f:
+        writer = csv.writer(f)
+        writer.writerows(data)
 
 def _print_log(level, msg):
     current_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(int(time.time())))
@@ -366,7 +380,7 @@ def create_directory(dir_path):
     """
     if not os.path.exists(dir_path):
         try:
-            os.makedirs(dir_path, mode=0o700)
+            os.makedirs(dir_path, mode=FileCheckConst.DATA_DIR_AUTHORITY)
         except OSError as ex:
             print_error_log(
                 'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
@@ -452,7 +466,7 @@ def format_value(value):
 
 
 def torch_device_guard(func):
-    if IS_GPU:
+    if IS_GPU or torch_without_guard_version:
         return func
     # Parse args/kwargs matched torch.device objects
 
@@ -502,8 +516,7 @@ def get_json_contents(file_path):
 
 
 def get_file_content_bytes(file):
-    check_input_file_valid(file)
-    with open(file, 'rb') as file_handle:
+    with FileOpen(file, 'rb') as file_handle:
         return file_handle.read()
 
 
@@ -589,3 +602,21 @@ def cross_entropy_process(api_info_dict):
         if api_info_dict['args'][1]['Min'] <= 0:
             api_info_dict['args'][1]['Min'] = 0 #The second argument in cross_entropy should be -100 or not less than 0.
     return api_info_dict
+
+def initialize_save_path(save_path, dir_name):
+    data_path = os.path.join(save_path, dir_name)
+    if os.path.exists(data_path):
+        raise ValueError(f"file {data_path} already exists, please remove it first")
+    else:
+        os.mkdir(data_path, mode=FileCheckConst.DATA_DIR_AUTHORITY)
+    data_path_checker = FileChecker(data_path, FileCheckConst.DIR)
+    data_path_checker.common_check()
+
+
+def write_pt(file_path, tensor):
+    if os.path.exists(file_path):
+        raise ValueError(f"File {file_path} already exists")
+    torch.save(tensor, file_path)
+    full_path = os.path.realpath(file_path)
+    file_check_util.change_mode(full_path, FileCheckConst.DATA_FILE_AUTHORITY)
+    return full_path
