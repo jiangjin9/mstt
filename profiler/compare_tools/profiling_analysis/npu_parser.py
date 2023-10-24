@@ -18,6 +18,8 @@ import pandas as pd
 from collections import defaultdict
 import profiling_analysis.parser_helper as parser_helper
 from utils.file_reader import FileReader
+from path_manager import PathManager
+from file_manager import FileManager
 
 
 class NpuProfilingParser:
@@ -65,7 +67,13 @@ class NpuProfilingParser:
                 communication_time += dur
                 min_ts = ts if ts < min_ts else min_ts
                 max_ts = (ts + dur) if (ts + dur) > max_ts else max_ts
+        self.update_npu_info(
+            ai_core_dict, max_ts - min_ts, communication_time, ai_core_res,
+            event_wait_sqe, event_wait_sqe_res, compute_time, is_cluster)
 
+    def update_npu_info(
+        self, ai_core_dict, ts_dur, communication_time, ai_core_res,
+        event_wait_sqe, event_wait_sqe_res, compute_time, is_cluster):
         # AI_CORE和EVENT_WAIT_SQE共存为计算流
         compute_stream = []
         parallel_stream = []
@@ -87,7 +95,7 @@ class NpuProfilingParser:
                 self.parallel_time = self.interval_intersection(cs_event_wait_sqe_list, cs_ai_core_list)
         self.profiling_info.compute_time = compute_time / 10 ** 6 if is_cluster else \
             ai_core_res[compute_stream[0]] / 10 ** 6
-        self.profiling_info.e2e_time = (max_ts - min_ts) / 10 ** 6 if is_cluster else \
+        self.profiling_info.e2e_time = ts_dur / 10 ** 6 if is_cluster else \
             (self.max_stream_ts - self.min_stream_ts) / 10 ** 6
         self.profiling_info.communication_not_overlapped = communication_time / 10 ** 6 \
             if is_cluster else (event_wait_sqe_res[compute_stream[0]] - self.parallel_time) / 10 ** 6
@@ -116,6 +124,8 @@ class NpuProfilingParser:
         if not self.npu_summary_file:
             print('[WARNING] Npu kernel details csv file is not available.')
             return
+        PathManager.check_path_readable(self.npu_summary_file)
+        FileManager.check_file_size(self.npu_summary_file)
         info = pd.read_csv(self.npu_summary_file, index_col=None)
         cube_time = 0.0
         vec_time = 0.0
@@ -155,6 +165,8 @@ class NpuProfilingParser:
             print('[INFO] Npu op memory csv file is not available.')
             return
         try:
+            PathManager.check_path_readable(self.npu_mem_file)
+            FileManager.check_file_size(self.npu_mem_file)
             info = pd.read_csv(self.npu_mem_file, usecols=['Total Reserved(MB)'], index_col=None)
         except ValueError:
             print('[ERROR] Load memory info failed.')

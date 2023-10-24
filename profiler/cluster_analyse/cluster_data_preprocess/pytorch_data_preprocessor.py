@@ -14,8 +14,9 @@
 # limitations under the License.
 
 from collections import defaultdict
-from common_func.file_manager import FileManager
 import os
+from common_func.file_manager import FileManager
+from common_func.path_manager import PathManager
 
 
 class PytorchDataPreprocessor:
@@ -23,7 +24,7 @@ class PytorchDataPreprocessor:
     PROFILER_INFO_EXTENSION = '.json'
 
     def __init__(self, path: str):
-        self.path = os.path.realpath(path)
+        self.path = PathManager.get_realpath(path)
 
     def get_data_map(self) -> dict:
         ascend_pt_dirs = []
