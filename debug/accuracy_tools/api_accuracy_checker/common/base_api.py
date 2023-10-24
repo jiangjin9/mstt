@@ -118,6 +118,8 @@ class BaseAPIInfo:
                 return True in data
             elif operator == 'min':
                 return False not in data
+        if data.dtype is torch.bfloat16:
+            data = data.to(torch.float32)
         if operator == 'max':
             return torch._C._VariableFunctionsClass.max(data).item()
         else:
