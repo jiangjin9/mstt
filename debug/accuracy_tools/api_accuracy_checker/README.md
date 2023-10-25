@@ -21,7 +21,7 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
    export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
    ```
 
-   安装依赖tqdm、prettytable、pyyaml
+   安装依赖tqdm、rich、pyyaml
 
    ```bash
    pip3 install tqdm prettytable pyyaml
