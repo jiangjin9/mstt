@@ -22,6 +22,8 @@ from common_func.path_manager import PathManager
 
 
 class FileManager:
+    DATA_FILE_AUTHORITY = 0o640
+    DATA_DIR_AUTHORITY = 0o750
 
     @classmethod
     def read_csv_file(cls, file_path: str, class_bean: any) -> list:
@@ -31,7 +33,7 @@ class FileManager:
             return []
         if file_size > Constant.MAX_CSV_SIZE:
             check_msg = input(
-                f"The file({file_path}) size exceeds the preset max value, do you continue reading the file? [y/n]")
+                f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
                 print(f"[WARNING] The user choose not to read the file: {file_path}")
                 return []
@@ -53,7 +55,7 @@ class FileManager:
             return {}
         if file_size > Constant.MAX_JSON_SIZE:
             check_msg = input(
-                f"The file({file_path}) size exceeds the preset max value, do you continue reading the file? [y/n]")
+                f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
                 print(f"[WARNING] The user choose not to read the file: {file_path}")
                 return []
@@ -68,12 +70,15 @@ class FileManager:
     def create_csv_file(cls, profiler_path: str, data: list, file_name: str, headers: list = None) -> None:
         if not data:
             return
-        output_path = os.path.join(profiler_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        output_path = os.path.join(
+            profiler_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         output_file = os.path.join(output_path, file_name)
-        PathManager.create_file_safety(output_file)
-        PathManager.check_path_writeable(output_file)
+        PathManager.check_path_writeable(output_path)
         try:
-            with open(output_file, "w", newline="") as file:
+            with os.fdopen(
+                os.open(output_file, os.O_WRONLY | os.O_CREAT, cls.DATA_FILE_AUTHORITY),
+                'w', newline=""
+            ) as file:
                 writer = csv.writer(file)
                 if headers:
                     writer.writerow(headers)
@@ -87,16 +92,33 @@ class FileManager:
             return
         output_path = os.path.join(profiler_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         output_file = os.path.join(output_path, file_name)
-        PathManager.create_file_safety(output_file)
-        PathManager.check_path_writeable(output_file)
+        PathManager.check_path_writeable(output_path)
         try:
-            with open(output_file, "w") as file:
+            with os.fdopen(
+                os.open(output_file, os.O_WRONLY | os.O_CREAT, cls.DATA_FILE_AUTHORITY), 'w'
+            ) as file:
                 json.dump(data, file)
         except Exception:
             raise RuntimeError(f"Can't create the file: {output_file}")
 
     @classmethod
     def create_output_dir(cls, collection_path: str) -> None:
-        output_path = os.path.join(collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        output_path = os.path.join(
+            collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         PathManager.remove_path_safety(output_path)
         PathManager.make_dir_safety(output_path)
+
+    @classmethod
+    def check_file_size(cls, file_path):
+        suffix = os.path.splitext(file_path)
+        if suffix == Constant.CSV_SUFFIX:
+            limit_size = Constant.MAX_JSON_SIZE
+        else:
+            limit_size = Constant.MAX_CSV_SIZE
+        file_size = os.path.getsize(file_path)
+        if file_size > limit_size:
+            check_msg = input(
+                f"The file({file_path}) size exceeds the preset max value, do you want to continue? [y/n]")
+            if check_msg.lower() != "y":
+                msg = f"[ERROR] The user choose to stop."
+                raise RuntimeError(msg)
