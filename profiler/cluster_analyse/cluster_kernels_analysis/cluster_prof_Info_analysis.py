@@ -27,17 +27,22 @@ import shutil
 
 import warnings
 
+from common_func.path_manager import PathManager
+from common_func.file_manager import FileManager
 MAX_READ_FILE_BYTES = 64 * 1024 * 1024
 
 
 class FormDataProcessor:
     def __init__(self, path, form_name):
         self.form_name = form_name
+        path = PathManager().get_realpath(path)
         self.files = self.get_files_with_prefix_recursive(path, form_name)
 
     def get_files_with_prefix_recursive(self, csv_path, match_str):
         matched_ir_files = list(Path(csv_path).rglob(match_str))
-        assert len(matched_ir_files) > 0, f"Didn't find any file in folder {csv_path} that matches {match_str}"
+        if not matched_ir_files:
+            msg = f"Didn't find any file in folder {csv_path} that matches {match_str}"
+            raise RuntimeError(msg)
         return [str(item) for item in matched_ir_files]
 
     def readSummaryData(self, columns_to_keep):
@@ -51,6 +56,7 @@ class FormDataProcessor:
                 continue
 
             # 读取CSV文件
+            PathManager.check_path_readable(f)
             df = pd.read_csv(f)
             # 保留需要的列
             try:
@@ -76,6 +82,8 @@ class FormDataProcessor:
 
     def getChipType(self):
         file = self.files[0]
+        PathManager.check_path_readable(file)
+        FileManager.check_file_size(file)
         df = pd.read_csv(file)
         if 'aiv_time(us)' in df.columns:
             return "ASCEND_NEW"
@@ -151,6 +159,10 @@ class ViewInfoManager:
 class OpSummaryAnalyzerBase:
     def __init__(self, chip_type, analyzer_type, dir_path):
         self.chip_type = chip_type
+        result_dir = os.path.join(dir_path, "result")
+        self.result_dir = PathManager.get_realpath(result_dir)
+        PathManager.check_path_writeable(dir_path)
+        PathManager.make_dir_safety(self.result_dir)
         view_info = ViewInfoManager(chip_type).getColumnsInfo(analyzer_type)
         self.columns_to_view = view_info['columns_to_view']
         self.calculate_fun = view_info['calculate_fun']
@@ -194,9 +206,9 @@ class TimeToCsvAnalyzer(OpSummaryAnalyzerBase):
         view_data.columns = [''.join(col) if col[1] == "" else '_'.join(col) for col in view_data.columns]
         for column in self.columns_to_view:
             view_data[column + '_range'] = view_data[column + '_max'] - view_data[column + '_min']
-        view_data.to_csv(self.result_dir + "/cluster_duration_time_analysis.csv", index=False)
-        # 该文件权限设置为只读权限，不允许修改
-        os.chmod(self.result_dir + "/cluster_duration_time_analysis.csv", stat.S_IROTH)
+        csv_save_path = os.path.join(self.result_dir, "cluster_duration_time_analysis.csv")
+        PathManager.create_file_safety(csv_save_path)
+        view_data.to_csv(csv_save_path, index=False)
         return view_data
 
 
@@ -244,9 +256,9 @@ class StatisticalInfoToHtmlAnalyzer(OpSummaryAnalyzerBase):
                           height=int(500 * row_num),
                           width=int(rank_num * 100 * col_num),
                           title_text="Op Performance Comparison")
-        plot(fig, filename=self.result_dir + "/" + column + "_Info.html")
-        # 该文件权限设置为只读权限，不允许修改
-        os.chmod(self.result_dir + "/" + column + "_Info.html", stat.S_IROTH)
+        save_path = os.path.join(self.result_dir, column + "_Info.html")
+        PathManager.create_file_safety(save_path)
+        plot(fig, filename=save_path)
 
     def getCalNum(self, rank_num):
         # 计算每行应该画多少个子图
@@ -254,6 +266,7 @@ class StatisticalInfoToHtmlAnalyzer(OpSummaryAnalyzerBase):
             return 2
         else:
             return 1
+
 
 class DeliverableGenerator:
     def __init__(self, args):
