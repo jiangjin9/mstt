@@ -29,6 +29,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .file_check_util import FileOpen, FileChecker, FileCheckConst
+
 try:
     import torch_npu
 except ImportError:
@@ -98,6 +100,9 @@ class Const:
     # env dump path
     ASCEND_WORK_PATH = "ASCEND_WORK_PATH"
     DUMP_DIR = "dump_data"
+
+    MAX_SEED_VALUE = 2**32 - 1
+
 
 class CompareConst:
     """
@@ -251,7 +256,7 @@ def print_warn_log(warn_msg):
 def check_mode_valid(mode, scope=[], api_list=[]):
     if not isinstance(scope, list):
         raise ValueError("scope param set invalid, it's must be a list.")
-    elif not isinstance(api_list, list):
+    if not isinstance(api_list, list):
         raise ValueError("api_list param set invalid, it's must be a list.")
     mode_check = {
         Const.ALL: lambda: None,
@@ -259,7 +264,7 @@ def check_mode_valid(mode, scope=[], api_list=[]):
         Const.LIST: lambda:  ValueError("set_dump_switch, scope param set invalid, it's should not be an empty list.") if len(scope) == 0 else None,
         Const.STACK: lambda:  ValueError("set_dump_switch, scope param set invalid, it's must be [start, end] or [].") if len(scope) > 2 else None,
         Const.ACL: lambda:  ValueError("set_dump_switch, scope param set invalid, only one api name is supported in acl mode.") if len(scope) != 1 else None,
-        Const.API_LIST: lambda:  ValueError("Current dump mode is 'api_list', but the content of api_list parameter is empty or valid.") if not isinstance(api_list, list) or len(api_list) < 1 else None,
+        Const.API_LIST: lambda:  ValueError("Current dump mode is 'api_list', but the content of api_list parameter is empty or valid.") if len(api_list) < 1 else None,
         Const.API_STACK: lambda: None,
     }
     if mode not in Const.DUMP_MODE:
@@ -270,9 +275,11 @@ def check_mode_valid(mode, scope=[], api_list=[]):
     if mode_check[mode]() is not None:
         raise mode_check[mode]()
 
+
 def check_switch_valid(switch):
     if switch not in ["ON", "OFF"]:
-        raise ValueError("Please set switch with 'ON' or 'OFF'.")
+        print_error_log("Please set switch with 'ON' or 'OFF'.")
+        raise CompareException(CompareException.INVALID_PARAM_ERROR)
 
 def check_dump_mode_valid(dump_mode):
     if not isinstance(dump_mode, list):
@@ -290,7 +297,7 @@ def check_dump_mode_valid(dump_mode):
 
 def check_summary_only_valid(summary_only):
     if not isinstance(summary_only, bool):
-        print_error_log("Params auto_analyze only support True or False.")
+        print_error_log("Params summary_only only support True or False.")
         raise CompareException(CompareException.INVALID_PARAM_ERROR)
     return summary_only
 
@@ -327,29 +334,10 @@ def check_file_or_directory_path(path, isdir=False):
         when invalid data throw exception
     """
     if isdir:
-        if not os.path.exists(path):
-            print_error_log('The path {} is not exist.'.format(path))
-            raise CompareException(CompareException.INVALID_PATH_ERROR)
-
-        if not os.path.isdir(path):
-            print_error_log('The path {} is not a directory.'.format(path))
-            raise CompareException(CompareException.INVALID_PATH_ERROR)
-
-        if not os.access(path, os.W_OK):
-            print_error_log(
-                'The path {} does not have permission to write. Please check the path permission'.format(path))
-            raise CompareException(CompareException.INVALID_PATH_ERROR)
+        path_checker = FileChecker(path, FileCheckConst.DIR, FileCheckConst.WRITE_ABLE)
     else:
-        if not os.path.isfile(path):
-            print_error_log('{} is an invalid file or non-exist.'.format(path))
-            raise CompareException(CompareException.INVALID_PATH_ERROR)
-
-    check_file_valid(path)
-
-    if not os.access(path, os.R_OK):
-        print_error_log(
-            'The path {} does not have permission to read. Please check the path permission'.format(path))
-        raise CompareException(CompareException.INVALID_PATH_ERROR)
+        path_checker = FileChecker(path, FileCheckConst.FILE, FileCheckConst.READ_ABLE)
+    path_checker.common_check()
 
 
 def _check_pkl(pkl_file_handle, file_name):
@@ -545,6 +533,7 @@ def torch_device_guard(func):
 
 
 def seed_all(seed=1234, mode=False):
+    check_seed_all(seed, mode)
     random.seed(seed)
     os.environ['PYTHONHASHSEED'] = str(seed)
     np.random.seed(seed)
@@ -559,6 +548,19 @@ def seed_all(seed=1234, mode=False):
     else:
         torch_npu.npu.manual_seed_all(seed)
         torch_npu.npu.manual_seed(seed)
+
+
+def check_seed_all(seed, mode):
+    if isinstance(seed, int):
+        if seed < 0 or seed > Const.MAX_SEED_VALUE:
+            print_error_log(f"Seed must be between 0 and {Const.MAX_SEED_VALUE}.")
+            raise CompareException(CompareException.INVALID_PARAM_ERROR)
+    else:
+        print_error_log(f"Seed must be integer.")
+        raise CompareException(CompareException.INVALID_PARAM_ERROR)
+    if not isinstance(mode, bool):
+        print_error_log(f"seed_all mode must be bool.")
+        raise CompareException(CompareException.INVALID_PARAM_ERROR)
 
 
 def get_process_rank(model):
@@ -613,7 +615,7 @@ def generate_compare_script(dump_path, pkl_file_path, dump_switch_mode):
     is_api_stack = "True" if dump_switch_mode == Const.API_STACK else "False"
 
     try:
-        with open(template_path, 'r') as ftemp, \
+        with FileOpen(template_path, 'r') as ftemp, \
            os.fdopen(os.open(compare_script_path, Const.WRITE_FLAGS, Const.WRITE_MODES), 'w+') as fout:
             code_temp = ftemp.read()
             fout.write(code_temp % (pkl_file_path, dump_path, is_api_stack))

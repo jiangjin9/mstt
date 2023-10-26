@@ -1,12 +1,13 @@
 import os
 import torch
-from ..common.utils import Const, check_switch_valid, generate_compare_script, check_is_npu
+from ..common.utils import Const, check_switch_valid, generate_compare_script, check_is_npu, print_error_log, \
+    CompareException
 from ..dump.dump import DumpUtil, acc_cmp_dump, write_to_disk, get_pkl_file_path
 from ..dump.utils import set_dump_path, set_dump_switch_print_info, generate_dump_path_str, \
         set_dump_switch_config, set_backward_input
 from ..overflow_check.utils import OverFlowUtil
 from ..overflow_check.overflow_check import overflow_check
-from ..hook_module.register_hook import register_hook_core
+from ..hook_module.register_hook import register_hook_core, init_overflow_nums
 from ..hook_module.hook_module import HOOKModule
 from .debugger_config import DebuggerConfig
 
@@ -28,6 +29,9 @@ class PrecisionDebugger:
         DumpUtil.target_rank = self.config.rank
         set_dump_path(self.config.dump_path)
         PrecisionDebugger.hook_func = overflow_check if self.config.hook_name == "overflow_check" else acc_cmp_dump
+        if not isinstance(enable_dataloader, bool):
+            print_error_log("Params enable_dataloader only support True or False.")
+            raise CompareException(CompareException.INVALID_PARAM_ERROR)
         if enable_dataloader:
             DumpUtil.iter_num -= 1
             torch.utils.data.dataloader._BaseDataLoaderIter.__next__ = iter_tracer(torch.utils.data.dataloader._BaseDataLoaderIter.__next__)
@@ -41,9 +45,7 @@ class PrecisionDebugger:
         set_dump_switch_config(mode=mode, scope=scope, api_list=api_list,
                                filter_switch=filter_switch, dump_mode=input_output_mode, summary_only=summary_only)
         if mode == 'acl':
-            if not acl_config:
-                raise ValueError("acl_config must be configured when mode is 'acl'")
-            DumpUtil.dump_config = acl_config
+            DumpUtil.set_acl_config(acl_config)
             if not scope or not isinstance(scope, list) or len(scope) != 1:
                 raise ValueError("scope must be congfigured as a list with one api name")
             if isinstance(scope[0], str) and 'backward' in scope[0] and not backward_input:
@@ -54,13 +56,8 @@ class PrecisionDebugger:
     def configure_overflow_dump(self, mode="api", acl_config=None, overflow_nums=1, filter_switch = Const.OFF):
         if mode == "acl":
             DumpUtil.dump_switch_mode = mode
-            DumpUtil.dump_config = acl_config
-            if acl_config is None:
-                raise ValueError("acl_config must be configured when mode is 'acl'")
-        if isinstance(overflow_nums, int) and overflow_nums >= -1:
-            OverFlowUtil.overflow_nums = overflow_nums
-        else:
-            raise ValueError("overflow_nums must be int")
+            DumpUtil.set_acl_config(acl_config)
+        init_overflow_nums(overflow_nums)
         check_switch_valid(filter_switch)
         OverFlowUtil.overflow_filter_switch = filter_switch
 
