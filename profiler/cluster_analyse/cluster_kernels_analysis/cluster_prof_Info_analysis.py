@@ -13,19 +13,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
-
-import pandas as pd
+import sys
 import argparse
 import re
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
-from plotly.offline import plot
 import os
 import stat
 import shutil
-
 import warnings
+from pathlib import Path
+
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from plotly.offline import plot
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from common_func.path_manager import PathManager
 
 MAX_READ_FILE_BYTES = 64 * 1024 * 1024
 
@@ -37,7 +41,9 @@ class FormDataProcessor:
 
     def get_files_with_prefix_recursive(self, csv_path, match_str):
         matched_ir_files = list(Path(csv_path).rglob(match_str))
-        assert len(matched_ir_files) > 0, f"Didn't find any file in folder {csv_path} that matches {match_str}"
+        if not matched_ir_files:
+            msg = f"Didn't find any file in folder {csv_path} that matches {match_str}"
+            raise RuntimeError(msg)
         return [str(item) for item in matched_ir_files]
 
     def readSummaryData(self, columns_to_keep):
@@ -47,9 +53,7 @@ class FormDataProcessor:
             if "mindstudio_profiler_output" in f:
                 continue
             # 判断csv文件大小
-            if not self.check_file_readable(f):
-                continue
-
+            PathManager.check_path_readable(f)
             # 读取CSV文件
             df = pd.read_csv(f)
             # 保留需要的列
@@ -61,13 +65,13 @@ class FormDataProcessor:
             # 从文件名提取设备ID
             try:
                 df['device_id'] = self.getDeviceId(f)
-            except:
+            except Exception:
                 print(f"文件 \"{f}\" 的路径或者是文件夹名没有按照要求，请确保存在[device_]这一级文件夹,具体操作指导见readme\n")
                 continue
             # 添加新列 "device_id"
             try:
                 df['node_id'] = self.getNodeId(f)
-            except:
+            except Exception:
                 print(f"文件 \"{f}\" 的路径或者是文件夹名没有按照要求，请确保存在[node*]这一级文件夹,具体操作指导见readme\n")
                 continue
             # 将数据添加到最终的数据框中
@@ -92,20 +96,12 @@ class FormDataProcessor:
     def getRankNum(self):
         return len(self.files)
 
-    def check_file_readable(self, file_path):
-        if not os.access(file_path, os.R_OK):
-            print(f"the path \"{file_path}\" does not have permission to read")
-            return False
-        if os.path.getsize(file_path) > MAX_READ_FILE_BYTES:
-            print(f"the path \"{file_path}\" is to large, Please check the path")
-            return False
-        return True
 
 # 表驱动，获取不同芯片类型不同交付件的所需的列
 class ViewInfoManager:
     def __init__(self, chip_type):
         self.chip_type = chip_type
-        self.op_summary_columns_dict = []
+        self.op_summary_columns_dict = {}
         self.setOpSummaryColumnsParams()
 
     def setOpSummaryColumnsParams(self):
@@ -145,7 +141,7 @@ class ViewInfoManager:
         }
 
     def getColumnsInfo(self, analyzer_type):
-        return self.op_summary_columns_dict[self.chip_type][analyzer_type]
+        return self.op_summary_columns_dict.get(self.chip_type, {}).get(analyzer_type)
 
 
 class OpSummaryAnalyzerBase:
@@ -160,10 +156,12 @@ class OpSummaryAnalyzerBase:
             extend_attr_to_group = view_info['extend_attr_to_group']
             self.attrs_to_group.extend(extend_attr_to_group)
         # 创建结果文件
-        self.result_dir = f"{dir_path}/result"
+        self.result_dir = os.path.join(dir_path, "result")
+        PathManager.check_path_length(self.result_dir)
         if os.path.exists(self.result_dir):
             shutil.rmtree(self.result_dir, onerror=self.on_rm_error)
-        os.makedirs(self.result_dir, exist_ok=True)  # 文件路径不存在则创建
+        PathManager.check_path_writeable(dir_path)
+        PathManager.make_dir_safety(self.result_dir)
 
     def getColumnsToGroup(self):
         return self.columns_to_group
@@ -192,11 +190,16 @@ class TimeToCsvAnalyzer(OpSummaryAnalyzerBase):
         view_data = self.calculateViewData(summary_data)
         # 规范化列名
         view_data.columns = [''.join(col) if col[1] == "" else '_'.join(col) for col in view_data.columns]
-        for column in self.columns_to_view:
-            view_data[column + '_range'] = view_data[column + '_max'] - view_data[column + '_min']
-        view_data.to_csv(self.result_dir + "/cluster_duration_time_analysis.csv", index=False)
+        try:
+            for column in self.columns_to_view:
+                view_data[column + '_range'] = view_data[column + '_max'] - view_data[column + '_min']
+        except Exception as e:
+            raise RuntimeError("Invalid view data!") from e
+        save_path = os.path.join(self.result_dir, "cluster_duration_time_analysis.csv")
+        PathManager.check_path_length(save_path)
+        view_data.to_csv(save_path, index=False)
         # 该文件权限设置为只读权限，不允许修改
-        os.chmod(self.result_dir + "/cluster_duration_time_analysis.csv", stat.S_IROTH)
+        os.chmod(save_path, stat.S_IROTH)
         return view_data
 
 
@@ -244,9 +247,11 @@ class StatisticalInfoToHtmlAnalyzer(OpSummaryAnalyzerBase):
                           height=int(500 * row_num),
                           width=int(rank_num * 100 * col_num),
                           title_text="Op Performance Comparison")
-        plot(fig, filename=self.result_dir + "/" + column + "_Info.html")
+        save_plot_path = os.path.join(self.result_dir, column + "_Info.html")
+        PathManager.check_path_length(save_plot_path)
+        plot(fig, filename=save_plot_path)
         # 该文件权限设置为只读权限，不允许修改
-        os.chmod(self.result_dir + "/" + column + "_Info.html", stat.S_IROTH)
+        os.chmod(save_plot_path, stat.S_IROTH)
 
     def getCalNum(self, rank_num):
         # 计算每行应该画多少个子图
@@ -254,6 +259,7 @@ class StatisticalInfoToHtmlAnalyzer(OpSummaryAnalyzerBase):
             return 2
         else:
             return 1
+
 
 class DeliverableGenerator:
     def __init__(self, args):
@@ -281,6 +287,7 @@ class DeliverableGenerator:
             print(f"The file: \"{args.dir}\" is link. Please check the path.")
             return
         prof_path = os.path.realpath(args.dir)
+        PathManager.input_path_common_check(prof_path)
         if args.type == "all":
             self.analyzers = [TimeToCsvAnalyzer(chip_type, prof_path), StatisticalInfoToHtmlAnalyzer(chip_type, args.top_n, prof_path)]
         elif args.type == "html":
