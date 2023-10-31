@@ -185,10 +185,11 @@ def run_backward(api_full_name, args, backward_content, grad_index, npu_args, np
     backward_args = backward_content[api_full_name]
     grad = gen_args(backward_args)[0]
     cpu_grad, _ = generate_cpu_params(grad, {}, False)
-    if grad_index is not None:
+    if isinstance(out, tuple):
+        grad_outputs = tuple(torch.randn_like(out_item) for out_item in out)
+        torch.autograd.backward(out, grad_outputs=grad_outputs)
+    elif grad_index is not None:
         out[grad_index].backward(cpu_grad)
-    elif isinstance(out, (list, tuple)):
-        raise NotImplementedError("Multiple backward is not supported.")
     else:
         out.backward(cpu_grad)
     args_grad = []
@@ -197,7 +198,10 @@ def run_backward(api_full_name, args, backward_content, grad_index, npu_args, np
             args_grad.append(arg.grad)
     grad_out = args_grad
     npu_grad = grad.clone().detach().npu()
-    if grad_index is not None:
+    if isinstance(npu_out, tuple):
+        npu_grad_outputs = tuple(torch.randn_like(npu_out_item) for npu_out_item in npu_out)
+        torch.autograd.backward(npu_out, grad_outputs=npu_grad_outputs)
+    elif grad_index is not None:
         npu_out[grad_index].backward(npu_grad)
     else:
         npu_out.backward(npu_grad)
