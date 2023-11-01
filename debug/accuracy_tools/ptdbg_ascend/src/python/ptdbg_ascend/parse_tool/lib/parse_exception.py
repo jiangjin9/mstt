@@ -39,14 +39,12 @@ def catch_exception(func):
     def inner(*args, **kwargs):
         log = logging.getLogger()
         line = args[-1] if len(args) == 2 else ""
-        result = None
         try:
-            result = func(*args, **kwargs)
+            return func(*args, **kwargs)
         except OSError:
             log.error("%s: command not found" % line)
         except ParseException:
             log.error("Command execution failed")
         except SystemExit:
             log.warning("Please enter the correct command")
-        return result
     return inner
