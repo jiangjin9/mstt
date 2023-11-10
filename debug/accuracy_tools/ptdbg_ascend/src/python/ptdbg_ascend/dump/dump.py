@@ -32,7 +32,7 @@ else:
     is_gpu = False
 
 from .utils import DumpUtil, check_if_in_api_list, make_dump_data_dir, get_tensor_rank, create_dirs_if_not_exist
-from ..common.utils import print_warn_log, Const, print_info_log, modify_dump_path
+from ..common.utils import print_warn_log, Const, print_info_log, modify_dump_path, get_md5_for_tensor
 from ..dump.utils import check_writable
 from ..common.file_check_util import FileOpen, change_mode, FileCheckConst, check_path_pattern_vaild, check_path_length
 
@@ -70,7 +70,8 @@ def get_not_float_tensor_info(data):
         tensor_max = torch._C._VariableFunctionsClass.max(data).cpu().detach().float().numpy().tolist()
         tensor_min = torch._C._VariableFunctionsClass.min(data).cpu().detach().float().numpy().tolist()
         tensor_mean = torch._C._VariableFunctionsClass.mean(data.float()).cpu().detach().float().numpy().tolist()
-    return get_tensor_data_info(data, tensor_max, tensor_min, tensor_mean)
+    data_md5 = get_md5_for_tensor(data)
+    return get_tensor_data_info(data, tensor_max, tensor_min, tensor_mean, data_md5)
 
 
 def get_scalar_data_info(data):
@@ -82,17 +83,18 @@ def get_float_tensor_info(data):
     tensor_max = torch._C._VariableFunctionsClass.max(data).cpu().detach().float().numpy().tolist()
     tensor_min = torch._C._VariableFunctionsClass.min(data).cpu().detach().float().numpy().tolist()
     tensor_mean = torch._C._VariableFunctionsClass.mean(data).cpu().detach().float().numpy().tolist()
-    return get_tensor_data_info(data, tensor_max, tensor_min, tensor_mean)
+    data_md5 = get_md5_for_tensor(data)
+    return get_tensor_data_info(data, tensor_max, tensor_min, tensor_mean, data_md5)
 
 
-def get_tensor_data_info(data, tensor_max, tensor_min, tensor_mean):
+def get_tensor_data_info(data, tensor_max, tensor_min, tensor_mean, data_md5):
     summary_data = []
     saved_tensor = data.contiguous().cpu().detach()
     if data.dtype == torch.bfloat16:
         saved_numpy = saved_tensor.to(torch.float32).numpy()
     else:
         saved_numpy = saved_tensor.numpy()
-    summary_data.extend([tensor_max, tensor_min, tensor_mean])
+    summary_data.extend([tensor_max, tensor_min, tensor_mean, data_md5])
     return DataInfo(data, saved_numpy, summary_data, str(data.dtype), tuple(data.shape))
 
 
