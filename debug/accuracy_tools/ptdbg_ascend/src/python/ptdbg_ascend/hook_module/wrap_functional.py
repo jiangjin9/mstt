@@ -26,7 +26,7 @@ from ..common.file_check_util import FileOpen
 
 
 def remove_dropout():
-    if torch.__version__ > "1.11":
+    if torch.__version__ > "1.8":
         print_info_log("For precision comparison, the probability p in the dropout method is set to 0.")
         import torch.nn.functional as F
         from torch import _VF
