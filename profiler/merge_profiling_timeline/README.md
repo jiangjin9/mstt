@@ -1,8 +1,6 @@
-# Profiling merge timeline tool
+# 合并大json工具
 
-## 简介
-
-本工具支持合并Profiling的timeline数据，支持合并指定rank的timline、合并指定timeline中的item。
+merge_profiling_timeline（合并大json工具）支持合并Profiling的timeline数据，支持合并指定rank的timline、合并指定timeline中的item。
 
 
 ## 多timeline融合

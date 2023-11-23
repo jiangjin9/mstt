@@ -1,7 +1,7 @@
-# 功能介绍
-集群场景下，通过此工具来进行集群数据的分析，当前主要对基于通信域的迭代内耗时分析、通信时间分析以及通信矩阵分析为主， 从而定位慢卡、慢节点以及慢链路问题。
+# 集群分析工具
+cluster_analyse（集群分析工具）是在集群场景下，通过此工具来进行集群数据的分析，当前主要对基于通信域的迭代内耗时分析、通信时间分析以及通信矩阵分析为主， 从而定位慢卡、慢节点以及慢链路问题。
 
-# 数据采集
+## 性能数据采集
 当前集群调优工具主要支持Ascend Pytorch Profiler采集方式下的集群数据。
 
 我们要求至少是L1级别的数据。
@@ -23,7 +23,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 
 确认这几个文件生成后，继续下面的集群分析。
 
-# 数据汇聚与集群解析
+## 数据汇聚与集群解析
 
 将所有卡的数据拷贝并汇集到一个目录下，在本目录下运行以下命令即可生成cluster_analysis_output文件夹。
 
@@ -36,7 +36,7 @@ python3 cluster_analysis.py -d {cluster profiling data path}
 | ----------------------  | --------------------------------------- |
 | --collection_path (-d)  | profiling数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 |
 
-# 交付件
+## 交付件
 
 ### cluster_step_trace_time.csv
 
