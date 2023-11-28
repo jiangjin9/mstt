@@ -10,6 +10,7 @@
 
 ### **使用须知
 1.使用工具前应提前安装pstree工具，参考命令yum install -y psmisc或apt -y install psmisc
+
 2.使用前手动执行npu-smi info -t topo，出现如下样例结果，说明环境支持绑核，否则请将环境驱动包升级到
 
 
