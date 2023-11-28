@@ -114,7 +114,7 @@ def get_npu_affinity_cpus():
         cpu_list = info.split('-')
         NPU_AFFINITY_CPUs[NPU_IDs[npu_index]] = cpu_list[0] + '-' + str(int(cpu_list[1]) + cpu_compensating)
         npu_index += 1
-    for k in NPU_AFFINITY_CPUs.keys:
+    for k in NPU_AFFINITY_CPUs.keys():
         write_log_to_file('[INFO] Affinity CPU list {} for NPU {}'.format(NPU_AFFINITY_CPUs[k], k))
 
 # get npu list and affinity CPU info
@@ -147,7 +147,7 @@ def get_running_pids_on_npu():
                     continue
 
                 if id not in RUNNINT_PIDs:
-                    RUNNINT_PIDs[id] = pid
+                    RUNNINT_PIDs[id] = [ pid ]
                 else:
                     RUNNINT_PIDs[id].append(pid)
         if RUNNINT_PIDs:
@@ -168,7 +168,7 @@ def run_bind_cpu_cores():
             for pid in pid_tree:
                 current_affinity_cpu_info = subprocess_cmd('taskset -pc {}'.format(pid))
                 if '-' in current_affinity_cpu_info:
-                    current_start_cpu, current_end_cpu = re.findall(r'\d+-\d+', current_affinity_cpu_info).split('-')
+                    current_start_cpu, current_end_cpu = current_affinity_cpu_info.split(' ')[-1].split('-')
                     if start_cpu_id == current_start_cpu and end_cpu_id == current_end_cpu:
                         continue
                 write_log_to_file('[INFO] Start to bind CPU cores for process {} on NPU {}'.format(pid, npu_id))
