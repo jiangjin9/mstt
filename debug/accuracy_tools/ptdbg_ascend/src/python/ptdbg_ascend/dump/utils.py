@@ -61,7 +61,6 @@ class DumpUtil(object):
     dump_switch_mode = Const.ALL # all, api_stack, list, stack...
     dump_switch_scope = []
     dump_init_enable = False
-    dump_api_list = []
     dump_filter_switch = None
     dump_mode = ['forward', 'backward', 'input', 'output']
     backward_input = {}
@@ -89,15 +88,13 @@ class DumpUtil(object):
         DumpUtil.dump_config = acl_config
 
     @staticmethod
-    def set_dump_switch(switch, mode=None, scope=None, api_list=None, filter_switch=None, dump_mode=None, summary_only=False):
+    def set_dump_switch(switch, mode=None, scope=None, filter_switch=None, dump_mode=None, summary_only=False):
         DumpUtil.dump_switch = switch
         if mode is not None:
             DumpUtil.dump_switch_mode = mode
         DumpUtil.dump_init_enable = True
         if scope is not None:
             DumpUtil.dump_switch_scope = scope
-        if api_list is not None:
-            DumpUtil.dump_api_list = [api.lower() for api in api_list]
         if filter_switch is not None:
             DumpUtil.dump_filter_switch = filter_switch
         if dump_mode is not None:
@@ -200,12 +197,10 @@ def generate_dump_path_str():
     return dump_path
 
 
-def set_dump_switch(switch, mode=Const.ALL, scope=None, api_list=None, filter_switch=Const.OFF, dump_mode=None,
+def set_dump_switch(switch, mode=Const.ALL, scope=None, filter_switch=Const.OFF, dump_mode=None,
                     summary_only=False):
     if scope is None:
         scope = []
-    if api_list is None:
-        api_list = []
     if dump_mode is None:
         dump_mode = [Const.ALL]
     check_switch_valid(switch)
@@ -218,20 +213,18 @@ def set_dump_switch(switch, mode=Const.ALL, scope=None, api_list=None, filter_sw
         if check_is_npu() and DumpUtil.dump_switch_mode in [Const.ALL, Const.API_STACK, Const.LIST, Const.RANGE]:
             generate_compare_script(DumpUtil.dump_data_dir, dump.get_pkl_file_path(), DumpUtil.dump_switch_mode)
     set_dump_switch_print_info(switch, mode, dump_path_str)
-    set_dump_switch_config(mode=mode, scope=scope, api_list=api_list, filter_switch=filter_switch, dump_mode=dump_mode,
+    set_dump_switch_config(mode=mode, scope=scope, filter_switch=filter_switch, dump_mode=dump_mode,
                            summary_only=summary_only)
 
 
-def set_dump_switch_config(mode=Const.ALL, scope=None, api_list=None, filter_switch=Const.OFF, dump_mode=None,
+def set_dump_switch_config(mode=Const.ALL, scope=None, filter_switch=Const.OFF, dump_mode=None,
                            summary_only=False):
     if scope is None:
         scope = []
-    if api_list is None:
-        api_list = []
     if dump_mode is None:
         dump_mode = [Const.ALL]
     try:
-        check_mode_valid(mode, scope, api_list)
+        check_mode_valid(mode, scope)
         check_switch_valid(filter_switch)
         dump_mode = check_dump_mode_valid(dump_mode)
         summary_only = check_summary_only_valid(summary_only)
@@ -239,7 +232,7 @@ def set_dump_switch_config(mode=Const.ALL, scope=None, api_list=None, filter_swi
         print_error_log(str(err))
         raise CompareException(CompareException.INVALID_PARAM_ERROR) from err
     switch = DumpUtil.dump_switch
-    DumpUtil.set_dump_switch("OFF", mode=mode, scope=scope, api_list=api_list, filter_switch=filter_switch,
+    DumpUtil.set_dump_switch("OFF", mode=mode, scope=scope, filter_switch=filter_switch,
                              dump_mode=dump_mode, summary_only=summary_only)
     DumpUtil.dump_switch = switch
 
@@ -256,10 +249,10 @@ def set_dump_switch_print_info(switch, mode, dump_path_str):
             print_info_log("The number of matched dump is {}".format(dump_count))
 
 
-def check_if_in_api_list(name):
-    if not DumpUtil.dump_api_list:
-        return False
-    for api in DumpUtil.dump_api_list:
+def check_if_name_in_api_list(name):
+    if not DumpUtil.dump_switch_scope:
+        raise DumpException(DumpException.INVALID_PARAM_ERROR)
+    for api in DumpUtil.dump_switch_scope:
         if api.lower() in name.lower():
             return True
     return False

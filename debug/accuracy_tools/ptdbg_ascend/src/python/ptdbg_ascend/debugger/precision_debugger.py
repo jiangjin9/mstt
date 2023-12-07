@@ -43,13 +43,12 @@ class PrecisionDebugger:
         hook_dict = {"dump": self.configure_full_dump, "overflow_check": self.configure_overflow_dump}
         return hook_dict.get(hook_name, lambda: ValueError("hook name {} is not in ['dump', 'overflow_check']".format(hook_name)))
 
-    def configure_full_dump(self, mode='api_stack', scope=None, api_list=None, filter_switch=Const.OFF,
+    def configure_full_dump(self, mode='api_stack', scope=None, filter_switch=Const.OFF,
             input_output_mode=[Const.ALL], acl_config=None, backward_input=None, summary_only=False):
-        scope = scope or [] 
-        api_list = api_list or []
+        scope = scope or []
         backward_input = backward_input or []
-        set_dump_switch_config(mode=mode, scope=scope, api_list=api_list,
-                               filter_switch=filter_switch, dump_mode=input_output_mode, summary_only=summary_only)
+        set_dump_switch_config(mode=mode, scope=scope, filter_switch=filter_switch, dump_mode=input_output_mode,
+                               summary_only=summary_only)
         if mode == 'acl':
             DumpUtil.set_acl_config(acl_config)
             if not scope or not isinstance(scope, list) or len(scope) != 1:

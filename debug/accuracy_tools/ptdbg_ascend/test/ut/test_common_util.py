@@ -24,7 +24,7 @@ class TestCommonUtilsMethods(unittest.TestCase):
         self.assertEqual(mode_check("range", scope=["Tensor_abs_1_forward", "Tensor_transpose_3_forward"]), None)
         self.assertEqual(mode_check("stack",scope=["Tensor_abs_1_forward", "Tensor_transpose_3_forward"]), None)
         self.assertEqual(mode_check("acl",scope=["Tensor_permute_1_forward"]), None)
-        self.assertEqual(mode_check("api_list",api_list=["relu"]), None)
+        self.assertEqual(mode_check("api_list",scope=["relu"]), None)
         self.assertEqual(mode_check("api_stack"), None)
         self.assertRaises(common.CompareException, mode_check, "api_stack_123")
 
