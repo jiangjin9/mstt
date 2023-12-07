@@ -27,5 +27,5 @@ with FileOpen(yaml_path, 'r') as f:
     WrapFunctionalOps = Ops.get('functional')
     WrapTensorOps = Ops.get('tensor')
     WrapTorchOps = Ops.get('torch')
-    WrapDistributedOps = yaml.safe_load(f).get('distributed')
-    WrapNpuOps = yaml.safe_load(f).get('torch_npu')
+    WrapDistributedOps = Ops.get('distributed')
+    WrapNpuOps = Ops.get('torch_npu')
