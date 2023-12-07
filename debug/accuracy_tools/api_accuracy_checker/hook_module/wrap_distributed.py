@@ -36,7 +36,7 @@ def get_distributed_ops():
     global WrapDistributedOps
     _all_distributed_ops = dir(dist)
     if msCheckerConfig.white_list:
-        set(WrapDistributedOps) & set(_all_distributed_ops) & set(msCheckerConfig.white_list)
+        return set(WrapDistributedOps) & set(_all_distributed_ops) & set(msCheckerConfig.white_list)
     else:
         return set(WrapDistributedOps) & set(_all_distributed_ops)
 
