@@ -116,6 +116,8 @@ def run_ut(forward_file, backward_file, out_path, save_error_data):
                 [_, api_name, _] = api_full_name.split("*")
                 if api_name not in set(msCheckerConfig.white_list):
                     continue
+            if "Distributed" in api_full_name or "NPU" in api_full_name:
+                continue
             data_info = run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict)
             is_fwd_success, is_bwd_success = compare.compare_output(api_full_name,
                                                                     data_info.bench_out,
@@ -249,13 +251,13 @@ def _run_ut_parser(parser):
 def _run_ut():
     parser = argparse.ArgumentParser()
     _run_ut_parser(parser)
-    args = parser.parse_args(sys.argv[1:])   
+    args = parser.parse_args(sys.argv[1:])
     if not is_gpu:
         torch.npu.set_compile_mode(jit_compile=args.jit_compile)
     used_device = current_device + ":" + str(args.device_id)
     try:
         if is_gpu:
-            torch.cuda.set_device(used_device) 
+            torch.cuda.set_device(used_device)
         else:
             torch.npu.set_device(used_device)
     except Exception as error:
