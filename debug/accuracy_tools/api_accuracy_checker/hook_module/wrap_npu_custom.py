@@ -24,7 +24,7 @@ from api_accuracy_checker.hook_module.hook_module import HOOKModule
 from api_accuracy_checker.common.utils import torch_device_guard, torch_without_guard_version
 from api_accuracy_checker.common.config import msCheckerConfig
 from api_accuracy_checker.hook_module.utils import WrapNpuOps
-from ..common.file_check_util import FileOpen
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
 
 cur_path = os.path.dirname(os.path.realpath(__file__))
 yaml_path = os.path.join(cur_path, "support_wrap_ops.yaml")
