@@ -1,15 +1,13 @@
 import unittest
 from unittest.mock import patch, MagicMock
-from ptdbg_ascend.online_dispatch.utils import *
-import torch
 import numpy as np
-import os
-import logging
-from ptdbg_ascend.common.utils import CompareConst
+import torch
+from ptdbg_ascend.online_dispatch.utils import *
 
-COLOR_YELLOW='\033[33m'
-COLOR_RED='\033[31m'
-COLOR_RESET='\033[0m'
+COLOR_YELLOW = '\033[33m'
+COLOR_RED = '\033[31m'
+COLOR_RESET = '\033[0m'
+
 
 class TestUtils(unittest.TestCase):
 
@@ -30,7 +28,7 @@ class TestUtils(unittest.TestCase):
     def test_data_to_cpu(self):
         tensor = torch.tensor([1, 2, 3], device='npu:0')
         result = data_to_cpu(tensor, 0, [])
-        self.assertTrue(result.device.type == 'cpu')
+        self.assertEqual(result.device.type, 'cpu')
 
     @patch('logging.getLogger')
     def test_get_mp_logger(self, mock_get_logger):
@@ -84,7 +82,7 @@ class TestUtils(unittest.TestCase):
     @patch('psutil.virtual_memory')
     @patch('psutil.cpu_percent')
     def test_get_sys_info(self, mock_cpu_percent, mock_virtual_memory):
-        mock_virtual_memory.return_value = MagicMock(total=8*1024*1024, available=4*1024*1024, used=4*1024*1024)
+        mock_virtual_memory.return_value = MagicMock(total = 8 * 1024 * 1024, available = 4 * 1024 * 1024, used = 4 * 1024 * 1024)
         mock_cpu_percent.return_value = 50
         sys_info = get_sys_info()
         self.assertIn('Total:', sys_info)

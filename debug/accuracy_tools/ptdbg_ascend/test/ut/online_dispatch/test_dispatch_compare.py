@@ -1,8 +1,9 @@
 import unittest
 import torch
-import numpy as np
-from unittest.mock import patch, MagicMock,Mock
+from unittest.mock import patch, MagicMock
 from ptdbg_ascend.online_dispatch.dump_compare import *
+
+
 class TestDumpCompare(unittest.TestCase):
 
     def setUp(self):
@@ -26,7 +27,7 @@ class TestDumpCompare(unittest.TestCase):
         cpu_data = torch.tensor([1.0, 2.0])
         summery_list = []
         save_summery(self.run_param, npu_data, cpu_data, 'prefix', summery_list, True)
-        self.assertTrue(len(summery_list) > 0)
+        self.assertNotEqual(len(summery_list), 0)
 
     def test_support_basic_type(self):
         self.assertTrue(support_basic_type(1))
