@@ -21,7 +21,7 @@ import torch.distributed as dist
 import yaml
 
 from api_accuracy_checker.hook_module.hook_module import HOOKModule
-from api_accuracy_checker.common.utils import torch_device_guard, Const
+from api_accuracy_checker.common.utils import torch_device_guard
 from api_accuracy_checker.common.config import msCheckerConfig
 from api_accuracy_checker.hook_module.utils import WrapDistributedOps
 from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
@@ -50,8 +50,6 @@ class DistributedOPTemplate(HOOKModule):
         self.op_name_ = op_name
         self.prefix_op_name_ = "Distributed_" + str(op_name) + "_"
         super().__init__(hook)
-        if self.op_name_ in Const.INPLACE_LIST:
-            self.register_forward_pre_hook(hook(self.prefix + Const.PRE_FORWARD))
 
     @torch_device_guard
     def forward(self, *args, **kwargs):
