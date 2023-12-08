@@ -70,7 +70,7 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
 
    若有需要，用户可以通过msCheckerConfig.update_config来配置dump路径以及开启真实数据模式、指定dump某个step或配置API dump白名单，详细请参见“**msCheckerConfig.update_config**”。
 
-3. 将API信息输入给run_ut模块运行精度检测并比对，运行如下命令： 
+3. 将API信息输入给run_ut模块运行精度检测并比对，单进程运行如下命令： 
 
    ```bash
    cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
@@ -81,18 +81,30 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
    | -------------------------------- | ------------------------------------------------------------ | -------- |
    | -forward或--forward_input_file   | 指定前向API信息文件forward_info_{pid}.json。                 | 是       |
    | -backward或--backward_input_file | 指定反向API信息文件backward_info_{pid}.json。                | 是       |
-   | -save_error_data                 | 保存精度未达标的API输入输出数据。                            | 否       |
+   | -s或--save_error_data                 | 保存精度未达标的API输入输出数据。                            | 否       |
    | -o或--out_path                   | 指指定run_ut执行结果存盘路径，默认“./”（相对于run_ut的路径）。 | 否       |
    | -j或--jit_compile                | 开启jit编译。                                                | 否       |
    | -d或--device                     | 指定Device ID，选择UT代码运行所在的卡，默认值为0。           | 否       |
-   | -csv_path或--result_csv_path            | 指定本次运行中断时生成的accuracy_checking_result_{timestamp}.csv文件路径，执行run_ut中断时，若想从中断处继续执行，配置此参数即可。           | 否       |
+   | -c或--result_csv_path            | 指定本次运行中断时生成的accuracy_checking_result_{timestamp}.csv文件路径，执行run_ut中断时，若想从中断处继续执行，配置此参数即可。           | 否       |
 
    run_ut执行结果包括`accuracy_checking_result_{timestamp}.csv`和`accuracy_checking_details_{timestamp}.csv`两个文件。`accuracy_checking_result_{timestamp}.csv`是API粒度的，标明每个API是否通过测试。建议用户先查看`accuracy_checking_result_{timestamp}.csv`文件，对于其中没有通过测试的或者特定感兴趣的API，根据其API name字段在`accuracy_checking_details_{timestamp}.csv`中查询其各个输出的达标情况以及比较指标。API达标情况介绍请参考“**API预检指标**”。
 
-4. 如果需要保存比对不达标的输入和输出数据，可以在run_ut执行命令结尾添加-save_error_data，例如：
+4. 可使用多进程进行加速，多进程运行命令如下：
 
    ```bash
-   python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json -save_error_data
+   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   python multi_run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json
+   ```
+ | 参数名称                         | 说明                                                         | 是否必选 |
+   | -------------------------------- | ------------------------------------------------------------ | -------- |
+   | -n或--num_splits            | 指定本次运行中多进程的进程数量，默认为8           | 否       |
+
+   其他参数于run_ut相同
+
+5. 如果需要保存比对不达标的输入和输出数据，可以在run_ut执行命令结尾添加--save_error_data或-s，例如：
+
+   ```bash
+   python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json --save_error_data
    ```
    数据默认会存盘到'./ut_error_data'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过msCheckerConfig.update_config来配置保存路径，参数为error_data_path。
 
