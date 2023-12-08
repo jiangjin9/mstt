@@ -1,6 +1,6 @@
 import unittest
-import torch
 from unittest.mock import patch, MagicMock
+import torch
 from ptdbg_ascend.online_dispatch.dump_compare import *
 
 

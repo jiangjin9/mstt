@@ -13,7 +13,7 @@ class TestUtils(unittest.TestCase):
 
     def test_get_callstack(self):
         stack = get_callstack()
-        self.assertTrue(isinstance(stack, list))
+        self.assertIsInstance(stack, list)
         self.assertTrue(all(isinstance(item, list) for item in stack))
 
     @patch('numpy.save')
@@ -82,7 +82,7 @@ class TestUtils(unittest.TestCase):
     @patch('psutil.virtual_memory')
     @patch('psutil.cpu_percent')
     def test_get_sys_info(self, mock_cpu_percent, mock_virtual_memory):
-        mock_virtual_memory.return_value = MagicMock(total = 8 * 1024 * 1024, available = 4 * 1024 * 1024, used = 4 * 1024 * 1024)
+        mock_virtual_memory.return_value = MagicMock(total=8 * 1024 * 1024, available=4 * 1024 * 1024, used=4 * 1024 * 1024)
         mock_cpu_percent.return_value = 50
         sys_info = get_sys_info()
         self.assertIn('Total:', sys_info)
