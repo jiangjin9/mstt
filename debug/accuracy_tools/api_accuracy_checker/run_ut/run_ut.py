@@ -300,7 +300,7 @@ def _run_ut_parser(parser):
     parser.add_argument("-o", "--out_path", dest="out_path", default="", type=str,
                         help="<optional> The ut task result out path.",
                         required=False)
-    parser.add_argument('-s','--save_error_data', dest="save_error_data", action="store_true",
+    parser.add_argument("-s", "--save_error_data", dest="save_error_data", action="store_true",
                         help="<optional> Save compare failed api output.", required=False)
     parser.add_argument("-j", "--jit_compile", dest="jit_compile", action="store_true",
                         help="<optional> whether to turn on jit compile", required=False)
