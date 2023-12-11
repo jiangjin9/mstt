@@ -15,6 +15,7 @@
 2.使用工具前应提前安装pstree工具，参考命令yum install -y psmisc或apt -y install psmisc。
 
 3.使用前手动执行npu-smi info -t topo，出现如下样例结果，说明环境支持绑核，否则请将环境驱动包升级到。
+
         NPU0       NPU1       NPU2       NPU3       NPU4       NPU5       NPU6       NPU7       CPU Affinity
 NPU0    X          HCCS       HCCS       HCCS       PHB        SYS        SYS        SYS        144-167
 NPU1    HCCS       X          HCCS       HCCS       SYS        PHB        SYS        SYS        96-119
