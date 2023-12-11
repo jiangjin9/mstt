@@ -152,7 +152,7 @@ def get_running_pids_on_npu():
                     RUNNINT_PIDs[id].append(pid)
         if RUNNINT_PIDs:
             return True
-        write_log_to_file('[WARNING] Find no running process on all NPUs, retry time {}, wait for 5 s'.format(times + 1))
+        write_log_to_file('[WARNING] Find no running process on all NPUs, retry time {}, wait for 5s'.format(times + 1))
         time.sleep(5)
     print('[WARNING] Find no running process on all NPUs, exit')
     return False
