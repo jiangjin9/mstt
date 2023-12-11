@@ -26,7 +26,7 @@ from api_accuracy_checker.hook_module.wrap_torch import TorchOPTemplate
 from api_accuracy_checker.run_ut.ut_api_info import UtAPIInfo
 from api_accuracy_checker.common.config import msCheckerConfig
 
-from common.file_check_util import FileCheckConst, FileChecker, \
+from common.file_check_util import FileOpen, FileCheckConst, FileChecker, \
     change_mode, check_file_suffix, check_link
 
 ut_error_data_dir = 'ut_error_data'
