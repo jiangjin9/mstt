@@ -9,7 +9,7 @@ import torch.distributed as dist
 from ..dump import dump
 from ..common.utils import print_error_log, CompareException, DumpException, Const, get_time, print_info_log, \
     check_mode_valid, get_api_name_from_matcher, check_switch_valid, check_dump_mode_valid, check_summary_only_valid, generate_compare_script, \
-    check_is_npu, check_file_valid, make_dump_path_if_not_exists, check_path_before_create
+    check_is_npu, check_file_valid, make_dump_path_if_not_exists, check_path_before_create, print_warn_log
 from ..common.file_check_util import FileChecker, FileCheckConst, check_path_length, check_path_pattern_vaild
 
 from ..common.version import __version__
@@ -74,6 +74,7 @@ class DumpUtil(object):
     target_rank = None
     summary_only = False
     need_replicate = False
+    summary_mode = "all"
 
     @staticmethod
     def set_dump_path(save_path):
@@ -90,7 +91,8 @@ class DumpUtil(object):
         DumpUtil.dump_config = acl_config
 
     @staticmethod
-    def set_dump_switch(switch, mode=None, scope=None, api_list=None, filter_switch=None, dump_mode=None, summary_only=False):
+    def set_dump_switch(switch, mode=None, scope=None, api_list=None, filter_switch=None, dump_mode=None,
+                        summary_only=False, summary_mode="all"):
         DumpUtil.dump_switch = switch
         if mode is not None:
             DumpUtil.dump_switch_mode = mode
@@ -106,7 +108,9 @@ class DumpUtil(object):
 
         if mode == Const.ACL:
             DumpUtil.dump_switch_scope = [api_name.replace("backward", "forward") for api_name in scope]
+
         DumpUtil.summary_only = summary_only
+        DumpUtil.summary_mode = summary_mode
 
     check_mapper = {
         Const.LIST: check_list_or_acl_mode,
@@ -227,7 +231,7 @@ def set_dump_switch(switch, mode=Const.ALL, scope=None, api_list=None, filter_sw
 
 
 def set_dump_switch_config(mode=Const.ALL, scope=None, api_list=None, filter_switch=Const.OFF, dump_mode=None,
-                           summary_only=False):
+                           summary_only=False, summary_mode="all"):
     if scope is None:
         scope = []
     if api_list is None:
@@ -244,7 +248,7 @@ def set_dump_switch_config(mode=Const.ALL, scope=None, api_list=None, filter_swi
         raise CompareException(CompareException.INVALID_PARAM_ERROR) from err
     switch = DumpUtil.dump_switch
     DumpUtil.set_dump_switch("OFF", mode=mode, scope=scope, api_list=api_list, filter_switch=filter_switch,
-                             dump_mode=dump_mode, summary_only=summary_only)
+                             dump_mode=dump_mode, summary_only=summary_only, summary_mode=summary_mode)
     DumpUtil.dump_switch = switch
 
 
