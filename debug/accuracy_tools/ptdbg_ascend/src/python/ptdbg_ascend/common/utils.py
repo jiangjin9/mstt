@@ -23,6 +23,7 @@ import stat
 import subprocess
 import sys
 import time
+import hashlib
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
@@ -711,6 +712,12 @@ def check_file_valid(file_path):
         if file_path.endswith(Const.NUMPY_SUFFIX) and file_size > Const.TEN_GB:
             print_error_log('The file {} size is greater than 10GB.'.format(file_path))
             raise CompareException(CompareException.INVALID_PATH_ERROR)
+
+
+def get_md5_for_tensor(x):
+    tensor_bytes = x.cpu().detach().float().numpy().tobytes()
+    md5_hash = hashlib.md5(tensor_bytes)
+    return md5_hash.hexdigest()
 
 
 def check_path_before_create(path):
