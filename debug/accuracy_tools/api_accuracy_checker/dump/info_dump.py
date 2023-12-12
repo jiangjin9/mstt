@@ -5,11 +5,10 @@ import threading
 
 from api_accuracy_checker.dump.api_info import ForwardAPIInfo, BackwardAPIInfo
 from api_accuracy_checker.common.utils import check_file_or_directory_path, initialize_save_path, create_directory
-from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import check_path_before_create
 from api_accuracy_checker.common.config import msCheckerConfig
 
 
-from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen, FileCheckConst, FileChecker
+from common.file_check_util import FileOpen, FileCheckConst, FileChecker, check_path_before_create
 
 lock = threading.Lock()
 

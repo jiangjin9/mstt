@@ -16,13 +16,12 @@ except ImportError:
 else:
     is_npu = True
 
-from ..common.utils import Const, CompareConst, add_time_as_suffix, check_file_or_directory_path, \
-    check_path_before_create
+from ..common.utils import Const, CompareConst, add_time_as_suffix, check_file_or_directory_path
 from ..common.version import __version__
 from .dump_compare import dispatch_workflow, dispatch_multiprocess, error_call, TimeStatistics, \
     DispatchRunParam, save_csv
 from .utils import get_callstack, data_to_cpu, logger_debug, logger_error, logger_warn, logger_logo, get_sys_info
-from ..common.file_check_util import FileOpen
+from ..common.file_check_util import FileOpen, check_path_before_create
 
 
 class PtdbgDispatch(TorchDispatchMode):

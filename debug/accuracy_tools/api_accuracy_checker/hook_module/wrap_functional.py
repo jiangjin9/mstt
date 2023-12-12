@@ -24,7 +24,6 @@ from api_accuracy_checker.hook_module.hook_module import HOOKModule
 from api_accuracy_checker.common.utils import torch_device_guard
 from api_accuracy_checker.common.config import msCheckerConfig
 from api_accuracy_checker.hook_module.utils import WrapFunctionalOps
-from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
 
 for f in dir(torch.nn.functional):
     locals().update({f: getattr(torch.nn.functional, f)})

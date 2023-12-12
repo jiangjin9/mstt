@@ -2,7 +2,7 @@ import os
 from api_accuracy_checker.common.config import msCheckerConfig
 from api_accuracy_checker.common.base_api import BaseAPIInfo
 from api_accuracy_checker.common.utils import write_pt, create_directory
-from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import check_path_before_create
+from common.file_check_util import check_path_before_create
 
 
 class UtAPIInfo(BaseAPIInfo):

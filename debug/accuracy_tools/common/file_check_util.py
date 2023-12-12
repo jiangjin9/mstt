@@ -36,6 +36,7 @@ class FileCheckConst:
     PT_SUFFIX = ".pt"
     CSV_SUFFIX = ".csv"
     YAML_SUFFIX = ".yaml"
+    FILE_PATTERN = r'^[a-zA-Z0-9_./-]+$'
     MAX_PKL_SIZE = 1 * 1024 * 1024 * 1024
     MAX_NUMPY_SIZE = 10 * 1024 * 1024 * 1024
     MAX_JSON_SIZE = 1 * 1024 * 1024 * 1024
@@ -296,3 +297,13 @@ def change_mode(path, mode):
         print_error_log('Failed to change {} authority. {}'.format(path, str(ex)))
         raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
 
+
+def check_path_before_create(path):
+    if len(os.path.realpath(path)) > FileCheckConst.DIRECTORY_LENGTH or len(os.path.basename(path)) > \
+            FileCheckConst.FILE_NAME_LENGTH:
+        print_error_log('The file path length exceeds limit.')
+        raise CompareException(CompareException.INVALID_PATH_ERROR)
+
+    if not re.match(FileCheckConst.FILE_PATTERN, os.path.realpath(path)):
+        print_error_log('The file path {} contains special characters.'.format(path))
+        raise CompareException(CompareException.INVALID_PATH_ERROR)
