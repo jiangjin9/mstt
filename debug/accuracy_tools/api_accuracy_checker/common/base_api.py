@@ -45,7 +45,7 @@ class BaseAPIInfo:
 
     def analyze_tensor(self, arg):
         single_arg = {}
-        if not self.is_save_data and self.api_name not in msCheckerConfig.real_data_list:
+        if not self.is_save_data and all(name not in self.api_name for name in msCheckerConfig.real_data_list):
 
             single_arg.update({'type': 'torch.Tensor'})
             single_arg.update({'dtype': str(arg.dtype)})
