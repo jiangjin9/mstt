@@ -92,19 +92,7 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
 4. 可使用多进程进行加速，多进程运行命令如下：
 
    ```bash
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
-   python multi_run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json
-   ```
- | 参数名称                         | 说明                                                         | 是否必选 |
-   | -------------------------------- | ------------------------------------------------------------ | -------- |
-   | -n或--num_splits            | 指定本次运行中多进程的进程数量，默认为8           | 否       |
-
-   其他参数于run_ut相同
-
-5. 如果需要保存比对不达标的输入和输出数据，可以在run_ut执行命令结尾添加--save_error_data或-s，例如：
-
-   ```bash
-   python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json --save_error_data
+   python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json -save_error_data
    ```
    数据默认会存盘到'./ut_error_data'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过msCheckerConfig.update_config来配置保存路径，参数为error_data_path。
 
