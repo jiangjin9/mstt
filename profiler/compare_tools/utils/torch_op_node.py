@@ -1,6 +1,6 @@
 from math import ceil
 
-from utils.compare_event import MemoryEvent
+from compare_bean.origin_data_bean.compare_event import MemoryEvent
 from utils.constant import Constant
 
 

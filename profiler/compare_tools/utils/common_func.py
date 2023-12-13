@@ -4,3 +4,9 @@ def calculate_diff_ratio(base_value: float, comparison_value: float):
     else:
         ratio = float('inf') if not base_value else comparison_value / base_value
     return [comparison_value - base_value, ratio]
+
+
+def update_order_id(data_list: list):
+    for index, data in enumerate(data_list):
+        if data:
+            data[0] = index + 1

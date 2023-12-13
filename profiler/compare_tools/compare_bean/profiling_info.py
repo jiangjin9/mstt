@@ -12,12 +12,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
-import json
-import os
+from utils.constant import Constant
 
 
 class ProfilingInfo:
+    TABLE_NAME = Constant.PERFORMANCE_TABLE
+    HEADERS = []
+    OVERHEAD = []
+
     def __init__(self, profiling_type: str):
         self.profiling_type = profiling_type
         self.cube_time = 0.0
@@ -30,7 +32,6 @@ class ProfilingInfo:
         self.fa_num_bwd = 0
         self.compute_time = 0.0
         self.communication_not_overlapped = 0.0
-        self.scheduling_ratio = 0.0
         self.memory_used = 0.0
         self.e2e_time = 0.0
         self.sdma_time = 0.0
