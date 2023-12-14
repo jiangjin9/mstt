@@ -1,6 +1,7 @@
 import subprocess
 import json
 import os
+import sys
 import argparse
 import glob
 from collections import namedtuple
@@ -40,7 +41,7 @@ def run_parallel_ut(config):
 
     def create_cmd(fwd, bwd):
         cmd = [
-            'python', 'run_ut.py',
+            sys.executable, 'run_ut.py',
             '-forward', fwd,
             '-backward' if bwd else '',
             bwd if bwd else '',
@@ -59,7 +60,7 @@ def run_parallel_ut(config):
         processes.append(subprocess.Popen(cmd))
 
     for process in processes:
-        process.wait()
+        process.communicate()
 
     for file in config.forward_files:
         os.remove(file)
