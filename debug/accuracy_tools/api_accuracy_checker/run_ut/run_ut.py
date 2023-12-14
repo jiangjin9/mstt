@@ -1,9 +1,10 @@
 import argparse
 import os
-import copy
+import csv
+import re
 import sys
 import time
-
+from collections import namedtuple
 try:
     import torch_npu
 except ImportError:
@@ -12,7 +13,6 @@ except ImportError:
 else:
     is_gpu = False
     current_device = "npu"
-
 import yaml
 import torch
 from tqdm import tqdm
@@ -25,11 +25,32 @@ from api_accuracy_checker.hook_module.wrap_functional import FunctionalOPTemplat
 from api_accuracy_checker.hook_module.wrap_torch import TorchOPTemplate
 from api_accuracy_checker.run_ut.ut_api_info import UtAPIInfo
 from api_accuracy_checker.common.config import msCheckerConfig
+from api_accuracy_checker.compare.compare_utils import CompareConst
 
 from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen, FileCheckConst, FileChecker, \
     change_mode, check_file_suffix, check_link
 
-ut_error_data_dir = 'ut_error_data'
+current_time = time.strftime("%Y%m%d%H%M%S")
+UT_ERROR_DATA_DIR = 'ut_error_data' + current_time
+RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
+DETAILS_FILE_NAME = "accuracy_checking_details_" + current_time + ".csv"
+RunUTConfig = namedtuple('RunUTConfig', ['forward_content', 'backward_content', 'result_csv_path', 'details_csv_path',
+                                         'save_error_data', 'is_continue_run_ut', 'test_result_cnt'])
+
+tqdm_params = {
+    'smoothing': 0,  # 平滑进度条的预计剩余时间，取值范围0到1
+    'desc': 'Processing',  # 进度条前的描述文字
+    'leave': True,  # 迭代完成后保留进度条的显示
+    'ncols': 75,  # 进度条的固定宽度
+    'mininterval': 0.1,  # 更新进度条的最小间隔秒数
+    'maxinterval': 1.0,  # 更新进度条的最大间隔秒数
+    'miniters': 1,  # 更新进度条之间的最小迭代次数
+    'ascii': None,  # 根据环境自动使用ASCII或Unicode字符
+    'unit': 'it',  # 迭代单位
+    'unit_scale': True,  # 自动根据单位缩放
+    'dynamic_ncols': True,  # 动态调整进度条宽度以适应控制台
+    'bar_format': '{l_bar}{bar}| {n}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]'  # 自定义进度条输出格式
+}
 
 
 def exec_api(api_type, api_name, args, kwargs):
@@ -104,13 +125,18 @@ def generate_cpu_params(input_args, input_kwargs, need_backward):
     return cpu_args, cpu_kwargs
 
 
-def run_ut(forward_file, backward_file, out_path, save_error_data):
+def run_ut(config):
     print_info_log("start UT test")
-    forward_content = get_json_contents(forward_file)
-    backward_content = get_json_contents(backward_file)
     api_setting_dict = get_json_contents("torch_ut_setting.json")
-    compare = Comparator(out_path)
-    for api_full_name, api_info_dict in tqdm(forward_content.items()):
+    compare = Comparator(config.result_csv_path, config.details_csv_path, config.is_continue_run_ut,
+                         config.test_result_cnt)
+    with FileOpen(config.result_csv_path, 'r') as file:
+        csv_reader = csv.reader(file)
+        next(csv_reader)
+        api_name_set = {row[0] for row in csv_reader}
+    for i, (api_full_name, api_info_dict) in enumerate(tqdm(config.forward_content.items(), **tqdm_params)):
+        if api_full_name in api_name_set:
+            continue
         try:
             if msCheckerConfig.white_list:
                 [_, api_name, _] = api_full_name.split("*")
@@ -118,13 +144,13 @@ def run_ut(forward_file, backward_file, out_path, save_error_data):
                     continue
             if "Distributed" in api_full_name or "NPU" in api_full_name:
                 continue
-            data_info = run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict)
+            data_info = run_torch_api(api_full_name, api_setting_dict, config.backward_content, api_info_dict)
             is_fwd_success, is_bwd_success = compare.compare_output(api_full_name,
                                                                     data_info.bench_out,
                                                                     data_info.device_out,
                                                                     data_info.bench_grad_out,
                                                                     data_info.device_grad_out)
-            if save_error_data:
+            if config.save_error_data:
                 do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
         except Exception as err:
             [_, api_name, _] = api_full_name.split("*")
@@ -143,12 +169,12 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
     if not is_fwd_success or not is_bwd_success:
         api_full_name = api_full_name.replace("*", ".")
         for element in data_info.in_fwd_data_list:
-            UtAPIInfo(api_full_name + '.forward.input', element, ut_error_data_dir)
-        UtAPIInfo(api_full_name + '.forward.output.bench', data_info.bench_out, ut_error_data_dir)
-        UtAPIInfo(api_full_name + '.forward.output.device', data_info.device_out, ut_error_data_dir)
-        UtAPIInfo(api_full_name + '.backward.input', data_info.grad_in, ut_error_data_dir)
-        UtAPIInfo(api_full_name + '.backward.output.bench', data_info.bench_grad_out, ut_error_data_dir)
-        UtAPIInfo(api_full_name + '.backward.output.device', data_info.device_grad_out, ut_error_data_dir)
+            UtAPIInfo(api_full_name + '.forward.input', element, UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.forward.output.bench', data_info.bench_out, UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.forward.output.device', data_info.device_out, UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.backward.input', data_info.grad_in, UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.backward.output.bench', data_info.bench_grad_out, UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.backward.output.device', data_info.device_grad_out, UT_ERROR_DATA_DIR)
 
 
 def run_torch_api(api_full_name, api_setting_dict, backward_content, api_info_dict):
@@ -223,9 +249,60 @@ def initialize_save_error_data():
     error_data_path_checker = FileChecker(msCheckerConfig.error_data_path, FileCheckConst.DIR,
                                           ability=FileCheckConst.WRITE_ABLE)
     error_data_path = error_data_path_checker.common_check()
-    global ut_error_data_dir
-    ut_error_data_dir = 'ut_error_data' + time.strftime("%Y%m%d%H%M%S")
-    initialize_save_path(error_data_path, ut_error_data_dir)
+    initialize_save_path(error_data_path, UT_ERROR_DATA_DIR)
+
+
+def get_validated_result_csv_path(result_csv_path):
+    result_csv_path_checker = FileChecker(result_csv_path, FileCheckConst.FILE, ability=FileCheckConst.READ_WRITE_ABLE,
+                                          file_type=FileCheckConst.CSV_SUFFIX)
+    validated_result_csv_path = result_csv_path_checker.common_check()
+    result_csv_name = os.path.basename(validated_result_csv_path)
+    pattern = r"^accuracy_checking_result_\d{14}\.csv$"
+    if not re.match(pattern, result_csv_name):
+        raise ValueError("When continue run ut, please do not modify the result csv name.")
+    return validated_result_csv_path
+
+
+def get_validated_details_csv_path(validated_result_csv_path):
+    result_csv_name = os.path.basename(validated_result_csv_path)
+    details_csv_name = result_csv_name.replace('result', 'details')
+    details_csv_path = os.path.join(os.path.dirname(validated_result_csv_path), details_csv_name)
+    details_csv_path_checker = FileChecker(details_csv_path, FileCheckConst.FILE,
+                                           ability=FileCheckConst.READ_WRITE_ABLE, file_type=FileCheckConst.CSV_SUFFIX)
+    validated_details_csv_path = details_csv_path_checker.common_check()
+    return validated_details_csv_path
+
+
+def get_statistics_from_result_csv(validated_result_csv_path):
+    test_result_cnt = {
+        "forward_fail_num": 0, "backward_fail_num": 0, "forward_and_backward_fail_num": 0, "success_num": 0,
+        "total_num": 0, "forward_or_backward_fail_num": 0
+    }
+    with FileOpen(validated_result_csv_path, 'r') as file:
+        reader = csv.reader(file)
+        result_csv_rows = [row for row in reader]
+    result_csv_name = os.path.basename(validated_result_csv_path)
+    for item in result_csv_rows[1:]:
+        if not isinstance(item, list) or len(item) < 3:
+            raise ValueError("The number of columns in %s is incorrect" % result_csv_name)
+        if item[1] not in ['True', 'False', CompareConst.NA, 'SKIP'] \
+                or item[2] not in ['True', 'False', CompareConst.NA, 'SKIP']:
+            raise ValueError("The value in the 2nd or 3rd column of %s is wrong, it must be TRUE, FALSE or N/A"
+                             % result_csv_name)
+        if item[1] == 'SKIP':
+            continue
+        test_result_cnt["total_num"] += 1
+        if item[1] == 'True' and item[2] in ['True', 'N/A']:
+            test_result_cnt['success_num'] += 1
+        elif item[1] == 'False' and item[2] == 'False':
+            test_result_cnt['forward_and_backward_fail_num'] += 1
+        elif item[1] == 'False':
+            test_result_cnt['forward_fail_num'] += 1
+            test_result_cnt['forward_or_backward_fail_num'] += 1
+        else:
+            test_result_cnt['backward_fail_num'] += 1
+            test_result_cnt['forward_or_backward_fail_num'] += 1
+    return test_result_cnt
 
 
 def _run_ut_parser(parser):
@@ -246,6 +323,10 @@ def _run_ut_parser(parser):
                         help="<optional> whether to turn on jit compile", required=False)
     parser.add_argument("-d", "--device", dest="device_id", type=int, help="<optional> set device id to run ut",
                         default=0, required=False)
+    parser.add_argument("-csv_path", "--result_csv_path", dest="result_csv_path", default="", type=str,
+                        help="<optional> The path of accuracy_checking_result_{timestamp}.csv, "
+                             "when run ut is interrupted, enter the file path to continue run ut.",
+                        required=False)
 
 
 def _run_ut():
@@ -273,9 +354,26 @@ def _run_ut():
     out_path_checker = FileChecker(out_path, FileCheckConst.DIR, ability=FileCheckConst.WRITE_ABLE)
     out_path = out_path_checker.common_check()
     save_error_data = args.save_error_data
+    forward_content = get_json_contents(forward_file)
+    backward_content = get_json_contents(backward_file)
+    result_csv_path = os.path.join(out_path, RESULT_FILE_NAME)
+    details_csv_path = os.path.join(out_path, DETAILS_FILE_NAME)
+    test_result_cnt = None
+    if args.result_csv_path:
+        result_csv_path = get_validated_result_csv_path(args.result_csv_path)
+        details_csv_path = get_validated_details_csv_path(result_csv_path)
+        test_result_cnt = get_statistics_from_result_csv(result_csv_path)
     if save_error_data:
+        if args.result_csv_path:
+            time_info = result_csv_path.split('.')[0].split('_')[-1]
+            ut_error_data_dir_name = 'ut_error_data' + time_info
+            ut_error_data_dir_path = os.path.join(os.path.dirname(result_csv_path), ut_error_data_dir_name)
+            global UT_ERROR_DATA_DIR
+            UT_ERROR_DATA_DIR = ut_error_data_dir_path
         initialize_save_error_data()
-    run_ut(forward_file, backward_file, out_path, save_error_data)
+    run_ut_config = RunUTConfig(forward_content, backward_content, result_csv_path, details_csv_path, save_error_data,
+                                args.result_csv_path, test_result_cnt)
+    run_ut(run_ut_config)
 
 
 class UtDataInfo:
