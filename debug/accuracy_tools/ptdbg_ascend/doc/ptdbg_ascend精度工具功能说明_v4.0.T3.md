@@ -1487,7 +1487,7 @@ Parse >>>
 - 支持交互式指定pkl文件中API对应dump数据查看。
 - 支持API进行可选层级比对和打印（统计级和像素级）。
 
-Ctrl+C可以退出parse交互式界面。不退出parse交互式界面若需要执行非该界面下的Shell命令，可以加上run前缀，如下示例：
+Ctrl+C可以退出parse交互式界面。不退出parse交互式界面若需要执行非该界面下的Shell命令，且命令与parse交互式界面命令冲突时，非该界面命令需要加上run前缀，如下示例：
 
 ```bash
 python -m ptdbg_ascend.parse
@@ -1507,12 +1507,12 @@ Parse >>> vim cli.py
   vc -m my_dump_path -g golden_dump_path [-out output_path]
   ```
   
-  | 参数名称 | 说明                                                         | 是否必选 |
-  | -------- | ------------------------------------------------------------ | -------- |
-  | -m       | 待比对dump数据目录。                                         | 是       |
-  | -g       | dump数据目录。                                               | 是       |
-  | -out     | 结果输出目录。                                               | 否       |
-  | -asc     | 指定msaccucmp路径，默认路径为：/usr/local/Ascend/ascend-toolkit/latest/tools/operator_cmp/compare/msaccucmp.py。 | 否       |
+  | 参数名称  | 说明                                                         | 是否必选 |
+  | --------- | ------------------------------------------------------------ | -------- |
+  | -m        | 待比对dump数据目录。                                         | 是       |
+  | -g        | dump数据目录。                                               | 是       |
+  | -out      | 结果输出目录。                                               | 否       |
+  | -cmp_path | 指定msaccucmp路径，默认路径为：/usr/local/Ascend/ascend-toolkit/latest/tools/operator_cmp/compare/msaccucmp.py。 | 否       |
   
   - 输出结果：result_{timestamp}.csv文件。
   - 若指定-out参数需要用户传入输出路径，并且路径需要已存在。
@@ -1540,12 +1540,12 @@ Parse >>> vc -m ./my_dump_path -g ./golden_data_path
   dc -n file_name/file_path [-f format] [-out output_path]
   ```
 
-  | 参数名称 | 说明                                                         | 是否必选 |
-  | -------- | ------------------------------------------------------------ | -------- |
-  | -n       | 需转换的dump数据文件或dump数据文件目录。                     | 是       |
-  | -f       | 开启format转换，指定该参数时需要配置format格式，若未指定该参数，则直接转换为npy格式。 | 否       |
-  | -out     | 结果输出目录。                                               | 否       |
-  | -asc     | 指定msaccucmp路径，默认路径为：/usr/local/Ascend/ascend-toolkit/latest/tools/operator_cmp/compare/msaccucmp.py | 否       |
+  | 参数名称  | 说明                                                         | 是否必选 |
+  | --------- | ------------------------------------------------------------ | -------- |
+  | -n        | 需转换的dump数据文件或dump数据文件目录。                     | 是       |
+  | -f        | 开启format转换，指定该参数时需要配置format格式，若未指定该参数，则直接转换为npy格式。 | 否       |
+  | -out      | 结果输出目录。                                               | 否       |
+  | -cmp_path | 指定msaccucmp路径，默认路径为：/usr/local/Ascend/ascend-toolkit/latest/tools/operator_cmp/compare/msaccucmp.py | 否       |
 
   [^]: 若传入单个dump文件，则转换单个文件，若传入dump文件目录则转换目录下所有dump文件。
 
@@ -1563,7 +1563,7 @@ Parse >>> vc -m ./my_dump_path -g ./golden_data_path
   | -------- | ------------- | -------- |
   | -n       | npy文件路径。 | 是       |
 
-  打印统计信息：shape, dtype, max, min和mean。
+  打印统计信息：shape, dtype, max, min和mean。默认在npy文件路径下将该数据保存为txt文件。
 
 **示例1**
 
