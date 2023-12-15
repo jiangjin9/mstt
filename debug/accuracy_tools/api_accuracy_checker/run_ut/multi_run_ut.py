@@ -8,7 +8,7 @@ from collections import namedtuple
 from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckConst, FileChecker, \
     check_file_suffix, check_link, FileOpen
 from api_accuracy_checker.compare.compare import Comparator
-from api_accuracy_checker.run_ut.run_ut import get_statistics_from_result_csv
+from api_accuracy_checker.run_ut.run_ut import get_statistics_from_result_csv, _run_ut_parser
 from api_accuracy_checker.dump.info_dump import write_json
 
 
@@ -60,7 +60,7 @@ def run_parallel_ut(config):
         processes.append(subprocess.Popen(cmd))
 
     for process in processes:
-        process.communicate()
+        process.communicate(TimeoutError=30)
 
     for file in config.forward_files:
         os.remove(file)
@@ -85,14 +85,8 @@ def process_csv_and_print_results(out_path, csv_file=None):
 
 def main():
     parser = argparse.ArgumentParser(description='Run UT in parallel')
-    parser.add_argument('-forward', '--forward_input_file', required=True, help='The forward input JSON file.')
-    parser.add_argument('-backward', '--backward_input_file', required=False, help='The backward input JSON file.')
-    parser.add_argument('-o', '--out_path', default="./", help='The UT task result output path.')
-    parser.add_argument('-n', '--num_splits', type=int, choices=range(1, 21), default=10, help='Number of splits for parallel processing. Range: 1-8')
-    parser.add_argument('-s', '--save_error_data', action='store_true', help='Flag to save error data.')
-    parser.add_argument('-j', '--jit_compile', action='store_true', help='Flag to turn on jit compile.')
-    parser.add_argument('-d', '--device_id', type=int, default=0, help='Device id.')
-    parser.add_argument('-c', '--csv_file', type=str, help='CSV file to exclude APIs already tested.')
+    _run_ut_parser(parser)  # 假设这是从run_ut.py导入的函数
+    parser.add_argument('-n', '--num_splits', type=int, choices=range(1, 21), default=10, help='Number of splits for parallel processing. Range: 1-20')
     args = parser.parse_args()
 
     check_link(args.forward_input_file)
