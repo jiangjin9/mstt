@@ -85,7 +85,7 @@ def process_csv_and_print_results(out_path, csv_file=None):
 
 def main():
     parser = argparse.ArgumentParser(description='Run UT in parallel')
-    _run_ut_parser(parser)  # 假设这是从run_ut.py导入的函数
+    _run_ut_parser(parser)
     parser.add_argument('-n', '--num_splits', type=int, choices=range(1, 21), default=10, help='Number of splits for parallel processing. Range: 1-20')
     args = parser.parse_args()
 
