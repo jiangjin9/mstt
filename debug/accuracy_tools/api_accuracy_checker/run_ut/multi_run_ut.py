@@ -60,7 +60,7 @@ def run_parallel_ut(config):
         processes.append(subprocess.Popen(cmd))
 
     for process in processes:
-        process.communicate(TimeoutError=30)
+        process.wait()
 
     for file in config.forward_files:
         os.remove(file)
