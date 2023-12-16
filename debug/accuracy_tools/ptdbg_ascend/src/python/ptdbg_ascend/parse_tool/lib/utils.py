@@ -23,6 +23,9 @@ import numpy as np
 from .config import Const
 from .file_desc import DumpDecodeFileDesc, FileDesc
 from .parse_exception import ParseException
+from ...common.file_check_util import change_mode, check_other_user_writable,\
+    check_path_executable, check_path_owner_consistent
+from ...common.file_check_util import FileCheckConst
 
 try:
     from rich.traceback import install
@@ -37,7 +40,8 @@ except ImportError as err:
     Table = None
     Columns = None
     rich_print = None
-    print("[Warning] Failed to import rich, Some features may not be available. Please run 'pip install rich' to fix it.")
+    print("[Warning] Failed to import rich, Some features may not be available. "
+          "Please run 'pip install rich' to fix it.")
 
 
 class Util:
@@ -68,6 +72,12 @@ class Util:
     @staticmethod
     def _gen_numpy_file_info(name, math, dir_path):
         return FileDesc(name, dir_path)
+
+    @staticmethod
+    def check_executable_file(path):
+        check_path_owner_consistent(path)
+        check_other_user_writable(path)
+        check_path_executable(path)
 
     def execute_command(self, cmd):
         if not cmd:
@@ -128,6 +138,7 @@ class Util:
             pad_array = np.zeros((align - data.size % align,))
             data = np.append(data, pad_array)
         np.savetxt(dst_file, data.reshape((-1, align)), delimiter=' ', fmt='%g')
+        change_mode(dst_file, FileCheckConst.DATA_FILE_AUTHORITY)
 
     def list_convert_files(self, path, external_pattern=""):
         return self._list_file_with_pattern(
