@@ -24,6 +24,7 @@ class Config:
             'target_iter': list,
             'precision': int,
             'white_list': list,
+            'real_data_list': list,
             'enable_dataloader': bool
         }
         if not isinstance(value, validators.get(key)):
@@ -47,6 +48,11 @@ class Config:
             invalid_api = [i for i in value if i not in WrapApi]
             if invalid_api:
                 raise ValueError(f"{', '.join(invalid_api)} is not in support_wrap_ops.yaml, please check the white_list")
+        if key == 'real_data_list':
+            if not isinstance(value, list):
+                raise ValueError("real_data_list must be a list type")
+            if not all(isinstance(i, str) for i in value):
+                raise ValueError("All elements in real_data_list must be of str type")
         return value
 
     def __getattr__(self, item):

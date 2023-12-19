@@ -45,13 +45,13 @@ class BaseAPIInfo:
 
     def analyze_tensor(self, arg):
         single_arg = {}
-        if not self.is_save_data:
+        if not self.is_save_data and all(name not in self.api_name for name in msCheckerConfig.real_data_list):
 
-            single_arg.update({'type' : 'torch.Tensor'})
-            single_arg.update({'dtype' : str(arg.dtype)})
-            single_arg.update({'shape' : arg.shape})
-            single_arg.update({'Max' : self.transfer_types(self.get_tensor_extremum(arg, 'max'), str(arg.dtype))})
-            single_arg.update({'Min' : self.transfer_types(self.get_tensor_extremum(arg, 'min'), str(arg.dtype))})
+            single_arg.update({'type': 'torch.Tensor'})
+            single_arg.update({'dtype': str(arg.dtype)})
+            single_arg.update({'shape': arg.shape})
+            single_arg.update({'Max': self.transfer_types(self.get_tensor_extremum(arg, 'max'), str(arg.dtype))})
+            single_arg.update({'Min': self.transfer_types(self.get_tensor_extremum(arg, 'min'), str(arg.dtype))})
             single_arg.update({'requires_grad': arg.requires_grad})
 
         else:
@@ -69,8 +69,8 @@ class BaseAPIInfo:
                 file_path = os.path.join(backward_real_data_path, f'{api_args}.pt')
             self.args_num += 1
             pt_path = write_pt(file_path, arg.contiguous().cpu().detach())
-            single_arg.update({'type' : 'torch.Tensor'})
-            single_arg.update({'datapath' : pt_path})
+            single_arg.update({'type': 'torch.Tensor'})
+            single_arg.update({'datapath': pt_path})
             single_arg.update({'requires_grad': arg.requires_grad})
         return single_arg
 
