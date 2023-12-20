@@ -47,6 +47,7 @@ class StepTraceTimeAnalysis:
         self.load_step_trace_time_data()
         self.analyze_step_time()
         self.dump_data()
+        return 1
 
     def dump_data(self):
         if not self.step_data_list:
