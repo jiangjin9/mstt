@@ -85,6 +85,7 @@ class CommunicationAnalysis(BaseCommAnalysis):
         self.split_op_by_group()
         self.combine_ops_total_info()
         self.dump_data()
+        return 1
 
     def compute_total_info(self, comm_ops: dict):
         if not comm_ops:
@@ -161,6 +162,7 @@ class CommMatrixAnalysis(BaseCommAnalysis):
         self.split_op_by_group()
         self.combine_ops_total_info()
         self.dump_data()
+        return 1
 
     def compute_total_info(self, step_dict: dict):
         self.merge_same_links(step_dict)
