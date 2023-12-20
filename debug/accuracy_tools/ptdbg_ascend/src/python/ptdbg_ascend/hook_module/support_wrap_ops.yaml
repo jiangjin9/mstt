@@ -272,7 +272,6 @@ tensor:
   - deg2rad
   - deg2rad_
   - det
-  - detach
   - diag
   - diag_embed
   - diagflat
