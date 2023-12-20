@@ -68,7 +68,6 @@ class Interface:
             Constant.COMM_DATA_DICT: comm_data_dict
         }
         AnalysisFacade(params).cluster_analyze()
-        print(f"[INFO] Cluster analysis success! Result is saved to {self.collection_path}.")
 
 
 if __name__ == "__main__":
