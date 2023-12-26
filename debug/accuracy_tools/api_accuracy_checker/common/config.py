@@ -1,85 +1,71 @@
-import yaml
 import os
+import yaml
 from api_accuracy_checker.common.utils import check_file_or_directory_path
+from api_accuracy_checker.hook_module.utils import WrapFunctionalOps, WrapTensorOps, WrapTorchOps
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
+
+WrapApi = set(WrapFunctionalOps) | set(WrapTensorOps) | set(WrapTorchOps)
+
 
 class Config:
     def __init__(self, yaml_file):
         check_file_or_directory_path(yaml_file, False)
-        with open(yaml_file, 'r') as file:
+        with FileOpen(yaml_file, 'r') as file:
             config = yaml.safe_load(file)
-        self.dump_path = self.validate_dump_path(config['dump_path'])
-        self.jit_compile = self.validate_jit_compile(config['jit_compile'])
-        self.compile_option = self.validate_compile_option(config['compile_option'])
-        self.compare_algorithm = self.validate_compare_algorithm(config['compare_algorithm'])
-        self.real_data = self.validate_real_data(config['real_data'])
-        self.dump_step = self.validate_dump_step(config['dump_step'])
-        self.error_data_path = self.validate_error_data_path(config['error_data_path'])
+        self.config = {key: self.validate(key, value) for key, value in config.items()}
 
-    def validate_dump_path(self, dump_path):
-        if not isinstance(dump_path, str):
-            raise ValueError("dump_path mast be string type")
-        return dump_path
+    def validate(self, key, value):
+        validators = {
+            'dump_path': str,
+            'real_data': bool,
+            'enable_dataloader': bool,
+            'target_iter': list,
+            'white_list': list,
+            'error_data_path': str,
+            'jit_compile': bool,
+            'precision': int
+        }
+        if not isinstance(value, validators.get(key)):
+            raise ValueError(f"{key} must be {validators[key].__name__} type")
+        if key == 'target_iter':
+            if not isinstance(value, list):
+                raise ValueError("target_iter must be a list type")
+            if any(isinstance(i, bool) for i in value):
+                raise ValueError("target_iter cannot contain boolean values")
+            if not all(isinstance(i, int) for i in value):
+                raise ValueError("All elements in target_iter must be of int type")
+            if any(i < 0 for i in value):
+                raise ValueError("All elements in target_iter must be greater than or equal to 0")
+        if key == 'precision' and value < 0:
+            raise ValueError("precision must be greater than 0")
+        if key == 'white_list':
+            if not isinstance(value, list):
+                raise ValueError("white_list must be a list type")
+            if not all(isinstance(i, str) for i in value):
+                raise ValueError("All elements in white_list must be of str type")
+            invalid_api = [i for i in value if i not in WrapApi]
+            if invalid_api:
+                raise ValueError(f"{', '.join(invalid_api)} is not in support_wrap_ops.yaml, please check the white_list")
+        return value
 
-    def validate_jit_compile(self, jit_compile):
-        if not isinstance(jit_compile, bool):
-            raise ValueError("jit_compile mast be bool type")
-        return jit_compile
-
-    def validate_compile_option(self, compile_option):
-        if not isinstance(compile_option, str):
-            raise ValueError("compile_option mast be string type")
-        return compile_option
-
-    def validate_compare_algorithm(self, compare_algorithm):
-        if not isinstance(compare_algorithm, str):
-            raise ValueError("compare_algorithm mast be string type")
-        return compare_algorithm
-
-    def validate_real_data(self, real_data):
-        if not isinstance(real_data, bool):
-            raise ValueError("real_data mast be bool type")
-        return real_data
-
-    def validate_dump_step(self, dump_step):
-        if not isinstance(dump_step, int):
-            raise ValueError("dump_step mast be int type")
-        return dump_step
-    
-    def validate_error_data_path(self, error_data_path):
-        if not isinstance(error_data_path, str):
-            raise ValueError("error_data_path mast be string type")
-        return error_data_path
-
+    def __getattr__(self, item):
+        return self.config[item]
 
     def __str__(self):
-        return (
-            f"dump_path={self.dump_path}\n"
-            f"jit_compile={self.jit_compile}\n"
-            f"compile_option={self.compile_option}\n"
-            f"compare_algorithm={self.compare_algorithm}\n"
-            f"real_data={self.real_data}\n"
-            f"dump_step={self.dump_step}\n"
-        )
+        return '\n'.join(f"{key}={value}" for key, value in self.config.items())
 
-    def update_config(self, **kwargs):
-        for key, value in kwargs.items():
-            if hasattr(self, key):
-                if key == 'dump_path':
-                    self.validate_dump_path(value)
-                elif key == 'jit_compile':
-                    self.validate_jit_compile(value)
-                elif key == 'compile_option':
-                    self.validate_compile_option(value)
-                elif key == 'compare_algorithm':
-                    self.validate_compare_algorithm(value)
-                elif key == 'real_data':
-                    self.validate_real_data(value)
-                elif key == 'dump_step':
-                    self.validate_dump_step(value)
-                setattr(self, key, value)
+    def update_config(self, dump_path=None, real_data=False, target_iter=None, white_list=None):
+        args = {
+            "dump_path": dump_path if dump_path else self.config.get("dump_path", './'),
+            "real_data": real_data,
+            "target_iter": target_iter if target_iter else self.config.get("target_iter", [1]),
+            "white_list": white_list if white_list else self.config.get("white_list", [])
+        }
+        for key, value in args.items():
+            if key in self.config:
+                self.config[key] = self.validate(key, value)
             else:
                 raise ValueError(f"Invalid key '{key}'")
-
 
 
 cur_path = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))

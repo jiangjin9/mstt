@@ -35,10 +35,10 @@ class Operator(metaclass=ABCMeta):
             yield OpAgg(
                 agg.name,
                 agg.calls,
-                agg.host_duration,
-                agg.device_duration,
-                agg.self_host_duration,
-                agg.self_device_duration)
+                round(agg.host_duration, 3),
+                round(agg.device_duration, 3),
+                round(agg.self_host_duration, 3),
+                round(agg.self_device_duration, 3))
 
     def get_operators_and_kernels(self) -> Tuple[List[OperatorNode], List[DeviceNode]]:
         return [], []
@@ -111,8 +111,8 @@ class Operators(Operator):
         ops: List[OperatorNode] = []
         kernels: List[DeviceNode] = []
         for n in nodes:
-            o, k = n.get_operator_and_kernels()
-            ops.extend(o)
+            op, k = n.get_operator_and_kernels()
+            ops.extend(op)
             kernels.extend(k)
         return ops, kernels
 

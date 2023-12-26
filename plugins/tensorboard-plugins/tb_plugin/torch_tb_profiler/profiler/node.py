@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple
 from .. import utils
 from .tensor_core import TC_Allowlist, TC_OP_Allowlist
 from .trace import (DurationEvent, EventTypes, KernelEvent, ModuleEvent,
-                    OperatorEvent, PLProfileEvent)
+                    OperatorEvent, PLProfileEvent, NcclOpNameSet, GlooOpNameSet)
 
 logger = utils.get_logger()
 
@@ -68,13 +68,11 @@ class CommunicationNode(BaseNode):
 class HostNode(BaseNode):
     def __init__(self, device_duration: int = 0, **kwargs):
         super().__init__(**kwargs)
-        self.device_duration = device_duration  # Total time of Kernel, GPU Memcpy, GPU Memset. TODO: parallel multi-stream? # noqa: E501
+        self.device_duration = device_duration  # Total time of Kernel, GPU Memcpy, GPU Memset.
 
 
 class OperatorNode(HostNode):
     # Don't use [] as default parameters
-    # https://stackoverflow.com/questions/1132941/least-astonishment-and-the-mutable-default-argument?page=1&tab=votes#tab-top
-    # https://web.archive.org/web/20200221224620/http://effbot.org/zone/default-values.htm
     def __init__(self, children=None, runtimes=None, input_shape: Optional[List[List[int]]] = None,
                  input_type: Optional[List[str]] = None, callstack: Optional[str] = None,
                  self_host_duration: int = 0, self_device_duration: int = 0, **kwargs):
@@ -92,7 +90,6 @@ class OperatorNode(HostNode):
         self.tc_total_duration = 0  # Time of TC kernels launched by this op including its children operators.
 
     def fill_stats(self):
-        # TODO: Replace recursive by using a stack, in case of too deep callstack.
         self.children.sort(key=lambda x: (x.start_time, -x.end_time))
         self.runtimes.sort(key=lambda x: (x.start_time, -x.end_time)
                            if x.start_time and x.end_time else (sys.maxsize, -sys.maxsize - 1))
@@ -299,6 +296,11 @@ def create_operator_node(event: OperatorEvent):
         return DataLoaderNode.create(event)
     elif event.name.startswith('Optimizer.step'):
         return OptimizerNode.create(event)
+    elif event.type == EventTypes.USER_ANNOTATION:
+        if event.name in GlooOpNameSet or event.name in NcclOpNameSet:
+            return OperatorNode.create(event)
+        else:
+            return None
     else:
         return OperatorNode.create(event)
 

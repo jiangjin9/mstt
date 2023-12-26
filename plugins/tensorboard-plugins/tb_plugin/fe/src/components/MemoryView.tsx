@@ -450,7 +450,7 @@ export const MemoryView: React.FC<IProps> = React.memo((props) => {
                         </Grid>
                       }
                     </Grid>
-                    {showCurve() && lineChartData && (
+                    {showCurve() && lineChartData && lineChartData.columns.length > 0 && (
                       <Grid item>
                         <div>
                           <LineChart
@@ -481,6 +481,9 @@ export const MemoryView: React.FC<IProps> = React.memo((props) => {
                           onChange={onSearchEventOperatorChanged}
                           type="search"
                           label="Search by Name"
+                          inputProps={{
+                            maxLength: 200
+                          }}
                         />
                       </Grid>
                     </Grid>
@@ -560,6 +563,9 @@ export const MemoryView: React.FC<IProps> = React.memo((props) => {
                       onChange={onSearchOperatorChanged}
                       type="search"
                       label="Search by Name"
+                      inputProps={{
+                        maxLength: 200
+                      }}
                     />
                   </Grid>
                 </Grid>

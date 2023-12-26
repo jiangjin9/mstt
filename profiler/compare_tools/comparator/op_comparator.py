@@ -34,8 +34,8 @@ class OpComparator:
     def _matching_op(cls, base_ops: list, comparison_ops: list, name_func: any) -> list:
         if not comparison_ops:
             result_data = [None] * len(base_ops)
-            for index in range(len(base_ops)):
-                result_data[index] = [base_ops[index], None]
+            for index, value in enumerate(base_ops):
+                result_data[index] = [value, None]
             return result_data
 
         result_data = []
@@ -90,11 +90,11 @@ class OpComparator:
         root_node = TreeBuilder.build_tree(torch_op_data)
 
         kernel_dict, memory_list = {}, []
-        if not self._args.disable_operator_compare:
+        if self._args.enable_operator_compare:
             kernel_dict = profiling_instance.kernel_dict
             if not kernel_dict:
                 print(f"[WARNING] Can't find any flow event in the file: {profiling_instance.json_path}")
-        if not self._args.disable_memory_compare:
+        if self._args.enable_memory_compare:
             memory_list = profiling_instance.memory_list
             if not memory_list:
                 print(f"[WARNING] Can't find any memory event in the file: {profiling_instance.file_path}")

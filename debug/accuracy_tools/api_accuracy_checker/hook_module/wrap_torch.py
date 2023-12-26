@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-# Copyright (C) 2019-2020. Huawei Technologies Co., Ltd. All rights reserved.
+# Copyright (C) 2023-2023. Huawei Technologies Co., Ltd. All rights reserved.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -22,17 +22,18 @@ import yaml
 
 from api_accuracy_checker.hook_module.hook_module import HOOKModule
 from api_accuracy_checker.common.utils import torch_device_guard
-
-cur_path = os.path.dirname(os.path.realpath(__file__))
-yaml_path = os.path.join(cur_path, "support_wrap_ops.yaml")
-with open(yaml_path, 'r') as f:
-    WrapTorchOps = yaml.safe_load(f).get('torch')
+from api_accuracy_checker.common.config import msCheckerConfig
+from api_accuracy_checker.hook_module.utils import WrapTorchOps
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
 
 
 def get_torch_ops():
     global WrapTorchOps
     _torch_ops = dir(torch._C._VariableFunctionsClass)
-    return set(WrapTorchOps) & set(_torch_ops)
+    if msCheckerConfig.white_list:
+        return set(WrapTorchOps) & set(_torch_ops) & set(msCheckerConfig.white_list)
+    else:
+        return set(WrapTorchOps) & set(_torch_ops)
 
 
 class HOOKTorchOP(object):
@@ -48,7 +49,7 @@ class TorchOPTemplate(HOOKModule):
             super().__init__(hook)
 
     def input_param_need_adapt(self):
-        special_op_list = ["broadcast_tensors"]
+        special_op_list = ["broadcast_tensors", "block_diag"]
         for item in special_op_list:
             if item in self.op_name_:
                 return True

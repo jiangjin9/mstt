@@ -1,7 +1,9 @@
 dump_path: './'
-jit_compile: True
-compile_option: -O3
-compare_algorithm: cosine_similarity
 real_data: False
-dump_step: 1000
+enable_dataloader: True
+target_iter: [1]
+white_list: []
 error_data_path: './'
+jit_compile: True
+precision: 14
+ 

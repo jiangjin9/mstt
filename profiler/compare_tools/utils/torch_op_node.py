@@ -15,11 +15,11 @@ class TorchOpNode:
 
     @property
     def start_time(self):
-        return self._event.get("ts", 0)
+        return float(self._event.get("ts", 0))
 
     @property
     def end_time(self):
-        return self._event.get("ts", 0) + self._event.get("dur", 0)
+        return float(self._event.get("ts", 0)) + self._event.get("dur", 0)
 
     @property
     def name(self):
@@ -65,7 +65,7 @@ class TorchOpNode:
         self._child_nodes.append(child_node)
 
     def set_kernel_list(self, kernel_list: list):
-        self._kernel_list = kernel_list
+        self._kernel_list.extend(kernel_list)
 
     def add_kernel_num(self, kernel_num: int):
         self._kernel_num += kernel_num
