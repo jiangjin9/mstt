@@ -33,6 +33,15 @@ def set_dump_switch(switch):
     DumpUtil.set_dump_switch(switch)
 
 
+def incr_iter_num_maybe_exit():
+    if DumpUtil.call_num in msCheckerConfig.target_iter:
+        set_dump_switch("ON")
+    elif DumpUtil.call_num > max(msCheckerConfig.target_iter):
+        raise Exception("Model pretest: exit after iteration {}".format(DumpUtil.call_num - 1))
+    else:
+        set_dump_switch("OFF")
+
+
 def check_dataloader_status():
     if msCheckerConfig.enable_dataloader:
         error_info = ("If you want to use this  function, set enable_dataloader "
