@@ -1,7 +1,7 @@
 # dump范围控制
 import torch 
 from torch.utils.data.dataloader import _BaseDataLoaderIter 
-from api_accuracy_checker.dump.dump import DumpUtil 
+from api_accuracy_checker.dump.dump_utils import DumpUtil
 from api_accuracy_checker.common.config import msCheckerConfig
 
 
