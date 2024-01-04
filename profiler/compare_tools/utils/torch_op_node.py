@@ -1,11 +1,12 @@
 from math import ceil
 
-from utils.compare_event import MemoryEvent
+from compare_bean.origin_data_bean.compare_event import MemoryEvent
+from compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from utils.constant import Constant
 
 
 class TorchOpNode:
-    def __init__(self, event=None, parent_node=None):
+    def __init__(self, event=TraceEventBean, parent_node=None):
         self._event = event
         self._parent_node = parent_node
         self._child_nodes = []
@@ -15,31 +16,31 @@ class TorchOpNode:
 
     @property
     def start_time(self):
-        return float(self._event.get("ts", 0))
+        return self._event.start_time
 
     @property
     def end_time(self):
-        return float(self._event.get("ts", 0)) + self._event.get("dur", 0)
+        return self._event.end_time
 
     @property
     def name(self):
-        return str(self._event.get("name", Constant.NA))
+        return self._event.name
 
     @property
     def input_shape(self):
-        return str(self._event.get("args", {}).get("Input Dims", Constant.NA))
+        return str(self._event.args.get("Input Dims", Constant.NA))
 
     @property
     def origin_input_shape(self):
-        return self._event.get("args", {}).get("Input Dims", Constant.NA)
+        return self._event.args.get("Input Dims", Constant.NA)
 
     @property
     def input_type(self):
-        return str(self._event.get("args", {}).get("Input type", Constant.NA))
+        return str(self._event.args.get("Input type", Constant.NA))
 
     @property
     def call_stack(self):
-        return str(self._event.get("args", {}).get("Call stack", Constant.NA))
+        return str(self._event.args.get("Call stack", Constant.NA))
 
     @property
     def parent(self):
