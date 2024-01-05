@@ -3,6 +3,7 @@ import torch
 from api_accuracy_checker.common.utils import print_error_log, write_pt, create_directory
 from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import check_path_before_create
 from api_accuracy_checker.common.config import msCheckerConfig
+from api_accuracy_checker.dump.dump_utils import DumpUtil
 
 
 class BaseAPIInfo:
@@ -55,7 +56,6 @@ class BaseAPIInfo:
             single_arg.update({'requires_grad': arg.requires_grad})
         else:
             api_args = self.api_name + '.' + str(self.args_num)
-            from api_accuracy_checker.dump.dump import DumpUtil
             step_dir = "step" + str(DumpUtil.call_num - 1 if msCheckerConfig.enable_dataloader else DumpUtil.call_num)
             rank_dir = f"rank{self.rank}"
             if self.is_forward:

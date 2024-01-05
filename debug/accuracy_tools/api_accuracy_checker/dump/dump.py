@@ -20,6 +20,7 @@ from api_accuracy_checker.dump.info_dump import write_api_info_json, initialize_
 from api_accuracy_checker.common.utils import print_error_log, CompareException
 from api_accuracy_checker.hook_module.register_hook import initialize_hook
 from api_accuracy_checker.common.config import msCheckerConfig
+from api_accuracy_checker.dump.dump_utils import DumpUtil, DumpConst
 
 
 def set_dump_switch(switch):
@@ -30,6 +31,15 @@ def set_dump_switch(switch):
         initialize_hook(pretest_hook)
         initialize_output_json()
     DumpUtil.set_dump_switch(switch)
+
+
+def incr_iter_num_maybe_exit():
+    if DumpUtil.call_num in msCheckerConfig.target_iter:
+        set_dump_switch("ON")
+    elif DumpUtil.call_num > max(msCheckerConfig.target_iter):
+        raise Exception("Model pretest: exit after iteration {}".format(DumpUtil.call_num - 1))
+    else:
+        set_dump_switch("OFF")
 
 
 def check_dataloader_status():
@@ -54,34 +64,6 @@ def stop():
 def step():
     check_dataloader_status()
     DumpUtil.call_num += 1
-
-
-class DumpUtil(object):
-    dump_switch = None
-    call_num = 0
-
-    @staticmethod
-    def set_dump_switch(switch):
-        DumpUtil.dump_switch = switch
-
-    @staticmethod
-    def get_dump_switch():
-        return DumpUtil.dump_switch == "ON"
-
-    @staticmethod
-    def incr_iter_num_maybe_exit():
-        if DumpUtil.call_num in msCheckerConfig.target_iter:
-            set_dump_switch("ON")
-        elif DumpUtil.call_num > max(msCheckerConfig.target_iter):
-            raise Exception("Model pretest: exit after iteration {}".format(DumpUtil.call_num - 1))
-        else:
-            set_dump_switch("OFF")
-
-
-class DumpConst:
-    delimiter = '*'
-    forward = 'forward'
-    backward = 'backward'
 
 
 def pretest_info_dump(name, out_feat, module, phase):
