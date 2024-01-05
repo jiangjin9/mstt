@@ -23,6 +23,7 @@ import stat
 import subprocess
 import sys
 import time
+import hashlib
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
@@ -743,3 +744,8 @@ def check_inplace_op(prefix):
     match_op = re.findall(r"Distributed_(.+?)_\d", prefix)
     op_name = match_op[0] if match_op else None
     return op_name in Const.INPLACE_LIST
+
+def get_md5_for_tensor(x):
+    tensor_bytes = x.cpu().detach().float().numpy().tobytes()
+    md5_hash = hashlib.md5(tensor_bytes)
+    return md5_hash.hexdigest()
