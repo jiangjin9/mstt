@@ -23,11 +23,11 @@ import stat
 import subprocess
 import sys
 import time
+import csv
 from datetime import datetime, timezone
 
 import numpy as np
 import torch
-import csv
 
 try:
     import torch_npu
@@ -86,14 +86,13 @@ class Const:
     API_STACK = "api_stack"
     DUMP_MODE = [ALL, LIST, RANGE, STACK, ACL, API_LIST, API_STACK]
 
-    API_PATTERN = r"^[A-Za-z0-9]+[_]+([A-Za-z0-9]+[_]*[A-Za-z0-9]+)[_]+[0-9]+[_]+[A-Za-z0-9]+"
     WRITE_FLAGS = os.O_WRONLY | os.O_CREAT
     WRITE_MODES = stat.S_IWUSR | stat.S_IRUSR
 
     RAISE_PRECISION = {
-        "torch.float16" : "torch.float32",
-        "torch.bfloat16" : "torch.float32",
-        "torch.float32" : "torch.float64"
+        torch.float16: torch.float32,
+        torch.bfloat16: torch.float32,
+        torch.float32: torch.float64
     }
     CONVERT = {
         "int32_to_int64": ["torch.int32", "torch.int64"],
@@ -361,12 +360,6 @@ def get_dump_data_path(dump_dir):
     return dump_data_path, file_is_exist
 
 
-def get_api_name_from_matcher(name):
-    api_matcher = re.compile(Const.API_PATTERN)
-    match = api_matcher.match(name)
-    return match.group(1) if match else ""
-
-
 def modify_dump_path(dump_path, mode):
     if mode == Const.ALL:
         return dump_path
@@ -378,19 +371,18 @@ def modify_dump_path(dump_path, mode):
 def create_directory(dir_path):
     """
     Function Description:
-        creating a directory with specified permissions
+        creating a directory with specified permissions in a thread-safe manner
     Parameter:
         dir_path: directory path
     Exception Description:
         when invalid data throw exception
     """
-    if not os.path.exists(dir_path):
-        try:
-            os.makedirs(dir_path, mode=FileCheckConst.DATA_DIR_AUTHORITY)
-        except OSError as ex:
-            print_error_log(
-                'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
-            raise CompareException(CompareException.INVALID_PATH_ERROR) from ex
+    try:
+        os.makedirs(dir_path, mode=FileCheckConst.DATA_DIR_AUTHORITY, exist_ok=True)
+    except OSError as ex:
+        print_error_log(
+            'Failed to create {}. Please check the path permission or disk space. {}'.format(dir_path, str(ex)))
+        raise CompareException(CompareException.INVALID_PATH_ERROR) from ex
 
 
 def execute_command(cmd):
@@ -616,7 +608,8 @@ def cross_entropy_process(api_info_dict):
     """
     if 'args' in api_info_dict and len(api_info_dict['args']) > 1 and 'Min' in api_info_dict['args'][1]:
         if api_info_dict['args'][1]['Min'] <= 0:
-            api_info_dict['args'][1]['Min'] = 0 #The second argument in cross_entropy should be -100 or not less than 0.
+            # The second argument in cross_entropy should be -100 or not less than 0
+            api_info_dict['args'][1]['Min'] = 0
     return api_info_dict
 
 

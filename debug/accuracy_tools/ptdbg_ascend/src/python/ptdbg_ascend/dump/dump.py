@@ -40,8 +40,6 @@ from ..common.file_check_util import FileOpen, change_mode, FileCheckConst, chec
 forward_init_status = False
 backward_init_status = False
 
-backward_threading_id = 0
-
 api_list = []
 thread_lock = threading.Lock()
 pkl_name = ""
@@ -102,16 +100,7 @@ def get_tensor_data_info(data, *tensor_args):
     return DataInfo([], summary_data, str(data.dtype), tuple(data.shape))
 
 
-def json_dump_condition(prefix):
-    cur_threading_id = threading.current_thread().ident
-    global backward_threading_id
-    if not backward_threading_id and Const.BACKWARD in prefix:
-        backward_threading_id = cur_threading_id
-    return (Const.BACKWARD in prefix and backward_threading_id == cur_threading_id) or 'forward' in prefix
-
-
 def dump_tensor(x, prefix, dump_step):
-    global data_info
     if isinstance(x, (tuple, list)) and x:
         for i, item in enumerate(x):
             dump_tensor(item, "{}.{}".format(prefix, i), dump_step)
@@ -140,15 +129,14 @@ def dump_data(dump_step, prefix, data_info):
     global api_list
     thread_lock.acquire()
     try:
-        if json_dump_condition(prefix):
-            output_path = os.path.join(DumpUtil.dump_data_dir, f'{prefix}.npy')
-            check_path_length(output_path)
-            check_path_pattern_vaild(output_path)
-            if not DumpUtil.summary_only:
-                np.save(output_path, data_info.save_data)
-                change_mode(output_path, FileCheckConst.DATA_FILE_AUTHORITY)
-            api_list.append([prefix, dump_step, [], data_info.dtype, data_info.shape, data_info.summary_data])
-            print_info_log(f"ptdbg is analyzing rank{rank} api: {prefix}" + " " * 10, end='\r')
+        output_path = os.path.join(DumpUtil.dump_data_dir, f'{prefix}.npy')
+        check_path_length(output_path)
+        check_path_pattern_vaild(output_path)
+        if not DumpUtil.summary_only:
+            np.save(output_path, data_info.save_data)
+            change_mode(output_path, FileCheckConst.DATA_FILE_AUTHORITY)
+        api_list.append([prefix, dump_step, [], data_info.dtype, data_info.shape, data_info.summary_data])
+        print_info_log(f"ptdbg is analyzing rank{rank} api: {prefix}" + " " * 10, end='\r')
     except Exception as e:
         print_warn_log("Dump data failed, error: {}".format(e))
     finally:
@@ -173,10 +161,9 @@ def dump_stack_info(name_template):
 
     prefix = name_template.format("stack_info")
     if DumpUtil.dump_switch_mode in Const.DUMP_MODE:
-        if json_dump_condition(prefix):
-            complement_set = set(['forward', 'backward', 'input', 'output']) - set(DumpUtil.dump_mode)
-            if not any(mode in prefix for mode in complement_set):
-                api_list.append([prefix, stack_str])
+        complement_set = set(['forward', 'backward', 'input', 'output']) - set(DumpUtil.dump_mode)
+        if not any(mode in prefix for mode in complement_set):
+            api_list.append([prefix, stack_str])
     else:
         api_list.append([prefix, stack_str])
 
@@ -210,12 +197,8 @@ def rename_():
     global rank
     global pkl_name
     if rank is not None and pkl_name is not None:
-        if DumpUtil.target_iter:
-            dir_name = os.path.join(DumpUtil.dump_root, "step{}".format(DumpUtil.iter_num), "rank{}".format(os.getpid()))
-            new_name = os.path.join(DumpUtil.dump_root, "step{}".format(DumpUtil.iter_num), "rank{}".format(rank))
-        else:
-            dir_name = os.path.join(DumpUtil.dump_root, "rank{}".format(os.getpid()))
-            new_name = os.path.join(DumpUtil.dump_root, "rank{}".format(rank))
+        dir_name = os.path.join(DumpUtil.dump_root, "step{}".format(DumpUtil.iter_num), "rank{}".format(os.getpid()))
+        new_name = os.path.join(DumpUtil.dump_root, "step{}".format(DumpUtil.iter_num), "rank{}".format(rank))
         if not os.path.exists(new_name) and os.path.exists(dir_name):
             _, file_name = os.path.split(pkl_name)
             os.rename(dir_name, new_name)
@@ -223,61 +206,63 @@ def rename_():
 
 
 def dump_acc_cmp(name, in_feat, out_feat, dump_step, module):
-    dump_file = DumpUtil.get_dump_path()
-    dump_file = modify_dump_path(dump_file, DumpUtil.dump_switch_mode)
+    if not DumpUtil.get_dump_switch():
+        return
     if DumpUtil.dump_switch_mode == Const.API_LIST and not check_if_in_api_list(name):
         return
-    if DumpUtil.get_dump_switch():
-        global rank
-        dump_dir, dump_filename = os.path.split(dump_file)
-        if DumpUtil.target_iter:
-            dump_dir = os.path.join(dump_dir, "step{}".format(DumpUtil.iter_num))
-            if not os.path.exists(dump_dir):
-                Path(dump_dir).mkdir(mode=FileCheckConst.DATA_DIR_AUTHORITY, exist_ok=True)
-            dump_file = os.path.join(dump_dir, dump_filename)
-        rank_this = get_tensor_rank(in_feat, out_feat)
-        DumpUtil.dump_root = os.path.dirname(DumpUtil.dump_path)
-        if rank_this is not None and rank != rank_this:
-            rank = rank_this
-            rename_()
-            if not DumpUtil.dump_init_enable:
-                if '.pkl' in dump_filename:
-                    npy_dir = dump_filename[:-4]
-                else:
-                    npy_dir = dump_filename
-                if DumpUtil.target_iter:
-                    DumpUtil.dump_data_dir = os.path.join(DumpUtil.dump_root, "step{}".format(DumpUtil.iter_num), "rank{}".format(rank), npy_dir)
-                else:
-                    DumpUtil.dump_data_dir = os.path.join(DumpUtil.dump_root, "rank{}".format(rank), npy_dir)
-        if DumpUtil.target_rank is not None:
-            if rank != DumpUtil.target_rank:
-                return
-        dump_file = create_dirs_if_not_exist(rank, dump_file)
-        check_path_pattern_vaild(dump_file)
-        check_path_length(dump_file)
-        global pkl_name
-        pkl_name = dump_file
-        if DumpUtil.dump_init_enable:
-            DumpUtil.dump_init_enable = False
-            DumpUtil.dump_data_dir = make_dump_data_dir(dump_file) \
-                if DumpUtil.dump_switch_mode not in [Const.STACK, Const.ACL] and not DumpUtil.summary_only else ""
-            if os.path.exists(dump_file) and not os.path.isdir(dump_file):
-                check_writable(dump_file)
+    if DumpUtil.dump_switch_mode in [Const.LIST, Const.ACL, Const.RANGE, Const.STACK] and not DumpUtil.check_switch_scope(name):
+        return
+    dump_file = DumpUtil.get_dump_path()
+    dump_file = modify_dump_path(dump_file, DumpUtil.dump_switch_mode)
+    global rank
+    dump_dir, dump_filename = os.path.split(dump_file)
+    dump_dir = os.path.join(dump_dir, "step{}".format(DumpUtil.iter_num))
+    if not os.path.exists(dump_dir):
+        Path(dump_dir).mkdir(mode=FileCheckConst.DATA_DIR_AUTHORITY, exist_ok=True)
+    dump_file = os.path.join(dump_dir, dump_filename)
+    rank_this = get_tensor_rank(in_feat, out_feat)
+    DumpUtil.dump_root = os.path.dirname(DumpUtil.dump_path)
+    if rank_this is not None and rank != rank_this:
+        rank = rank_this
+        rename_()
+        if not DumpUtil.dump_init_enable:
+            if '.pkl' in dump_filename:
+                npy_dir = dump_filename[:-4]
+            else:
+                npy_dir = dump_filename
+            DumpUtil.dump_data_dir = os.path.join(DumpUtil.dump_root, "step{}".format(DumpUtil.iter_num), "rank{}".format(rank), npy_dir)
+    if DumpUtil.target_rank is not None:
+        if rank != DumpUtil.target_rank:
+            return
+    dump_file = create_dirs_if_not_exist(rank, dump_file)
+    check_path_pattern_vaild(dump_file)
+    check_path_length(dump_file)
+    global pkl_name
+    pkl_name = dump_file
+    if DumpUtil.dump_init_enable:
+        DumpUtil.dump_init_enable = False
+        DumpUtil.dump_data_dir = make_dump_data_dir(dump_file) \
+            if DumpUtil.dump_switch_mode not in [Const.STACK, Const.ACL] and not DumpUtil.summary_only else ""
+        if os.path.exists(dump_file) and not os.path.isdir(dump_file):
+            check_writable(dump_file)
+            try:
                 os.remove(dump_file)
+            except FileNotFoundError as e:
+                print_warn_log("The file does not exist, error: {}".format(e))
 
-        name_prefix = name
-        name_template = f"{name_prefix}" + "_{}"
-        if DumpUtil.dump_switch_mode in [Const.ALL, Const.API_LIST]:
+    name_prefix = name
+    name_template = f"{name_prefix}" + "_{}"
+    if DumpUtil.dump_switch_mode in [Const.ALL, Const.API_LIST]:
+        dump_api_tensor(dump_step, in_feat, name_template, out_feat)
+    elif DumpUtil.dump_switch_mode == Const.API_STACK:
+        dump_api_tensor(dump_step, in_feat, name_template, out_feat)
+        dump_stack_info(name_template)
+    else:
+        if DumpUtil.dump_switch_mode == Const.ACL:
+            acl_dump(module, name, name_prefix)
+        elif DumpUtil.dump_switch_mode != Const.STACK:
             dump_api_tensor(dump_step, in_feat, name_template, out_feat)
-        elif DumpUtil.dump_switch_mode == Const.API_STACK:
-            dump_api_tensor(dump_step, in_feat, name_template, out_feat)
-            dump_stack_info(name_template)
-        elif DumpUtil.check_switch_scope(name_prefix):
-            if DumpUtil.dump_switch_mode == Const.ACL:
-                acl_dump(module, name, name_prefix)
-            elif DumpUtil.dump_switch_mode != Const.STACK:
-                dump_api_tensor(dump_step, in_feat, name_template, out_feat)
-            dump_stack_info(name_template)
+        dump_stack_info(name_template)
 
 
 def acl_dump(module, module_name, name_prefix):

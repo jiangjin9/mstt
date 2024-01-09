@@ -8,7 +8,7 @@ import torch.distributed as dist
 
 from ..dump import dump
 from ..common.utils import print_error_log, CompareException, DumpException, Const, get_time, print_info_log, \
-    check_mode_valid, get_api_name_from_matcher, check_switch_valid, check_dump_mode_valid, check_summary_only_valid, generate_compare_script, \
+    check_mode_valid, check_switch_valid, check_dump_mode_valid, check_summary_only_valid, generate_compare_script, \
     check_is_npu, check_file_valid, make_dump_path_if_not_exists, check_path_before_create
 from ..common.file_check_util import FileChecker, FileCheckConst, check_path_length, check_path_pattern_vaild
 
@@ -159,7 +159,7 @@ def set_dump_path(fpath=None, dump_tag='ptdbg_dump'):
 def get_tensor_rank(in_feat, out_feat):
     if dist.is_initialized():
         return dist.get_rank()
-        
+
     def get_tensor_rank_single(x):
         if isinstance(x, (list, tuple)):
             if len(x) > 0:
@@ -219,7 +219,7 @@ def set_dump_switch(switch, mode=Const.ALL, scope=None, api_list=None, filter_sw
     dump_path_str = generate_dump_path_str()
     if switch == "OFF":
         dump.write_to_disk()
-        if check_is_npu() and DumpUtil.dump_switch_mode in [Const.ALL, Const.API_STACK, Const.LIST, Const.RANGE]:
+        if check_is_npu() and DumpUtil.dump_switch_mode in [Const.ALL, Const.API_STACK, Const.LIST, Const.RANGE, Const.API_LIST]:
             generate_compare_script(DumpUtil.dump_data_dir, dump.get_pkl_file_path(), DumpUtil.dump_switch_mode)
     set_dump_switch_print_info(switch, mode, dump_path_str)
     set_dump_switch_config(mode=mode, scope=scope, api_list=api_list, filter_switch=filter_switch, dump_mode=dump_mode,

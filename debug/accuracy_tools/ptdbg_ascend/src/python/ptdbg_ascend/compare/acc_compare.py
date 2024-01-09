@@ -28,7 +28,8 @@ from .match import graph_mapping
 from ..advisor.advisor import Advisor
 from ..common.utils import check_compare_param, add_time_as_suffix, \
     print_warn_log, print_error_log, CompareException, Const,\
-    CompareConst, format_value, check_file_not_exists, check_configuration_param
+    CompareConst, format_value, check_file_not_exists, check_configuration_param, \
+    is_summary_compare
 from ..common.file_check_util import FileChecker, FileCheckConst, change_mode, FileOpen
 
 
@@ -304,7 +305,12 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False):
             n_struct = n_dict[key][index]
             b_struct = b_dict[key][index]
             err_msg = ""
-            result_item = [n_name, b_name, n_struct[0], b_struct[0], n_struct[1], b_struct[1], " ", " ", " ", " ", " "]
+            if summary_compare:
+                result_item = [n_name, b_name, n_struct[0], b_struct[0], n_struct[1], b_struct[1],
+                               " ", " ", " ", " "]
+            else:
+                result_item = [n_name, b_name, n_struct[0], b_struct[0], n_struct[1], b_struct[1],
+                               " ", " ", " ", " ", " "]
 
             npu_summery_data = n_dict.get("summery")[n_start + index]
             result_item.extend(npu_summery_data)
@@ -313,8 +319,11 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False):
 
             if summary_compare:
                 start_idx = CompareConst.SUMMARY_COMPARE_RESULT_HEADER.index(CompareConst.MAX_DIFF)
-                end_idx = CompareConst.SUMMARY_COMPARE_RESULT_HEADER.index(CompareConst.MEAN_DIFF) + 1
-                result_item[start_idx:end_idx] = [val[0] - val[1] for val in zip(npu_summery_data, bench_summery_data)]
+                for i, val in enumerate(zip(npu_summery_data, bench_summery_data)):
+                    if isinstance(val[0], (float, int)) and isinstance(val[1], (float, int)):
+                        result_item[start_idx + i] = val[0] - val[1]
+                    else:
+                        result_item[start_idx + i] = "Nan"
 
             result_item.append(CompareConst.ACCURACY_CHECK_YES)
             result_item.append(err_msg)
@@ -490,9 +499,9 @@ def compare_by_op(op_name, op_name_mapping_dict, input_parma):
         n_path = os.path.join(input_parma.get("npu_dump_data_dir"), npu_bench_name_list[0] + ".npy")
         b_path = os.path.join(input_parma.get("bench_dump_data_dir"), npu_bench_name_list[1] + ".npy")
         n_path_checker = FileChecker(n_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                     FileCheckConst.NUMPY_SUFFIX)
+                                     FileCheckConst.NUMPY_SUFFIX, False)
         b_path_checker = FileChecker(b_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                     FileCheckConst.NUMPY_SUFFIX)
+                                     FileCheckConst.NUMPY_SUFFIX, False)
         n_path = n_path_checker.common_check()
         b_path = b_path_checker.common_check()
         n_value = np.load(n_path)
@@ -519,7 +528,7 @@ def compare_by_op(op_name, op_name_mapping_dict, input_parma):
 
     n_value, b_value = handle_inf_nan(n_value, b_value)
     if n_value is CompareConst.NAN or b_value is CompareConst.NAN:
-        return "N/A", "N/A", "N/A",  "The position of inf or nan in NPU and bench Tensor do not match.", "N/A", "N/A"
+        return "N/A", "N/A", "N/A", "The position of inf or nan in NPU and bench Tensor do not match.", "N/A", "N/A"
 
     n_value = n_value.reshape(-1).astype(float)
     b_value = b_value.reshape(-1).astype(float)
@@ -559,10 +568,11 @@ def handle_inf_nan(n_value, b_value):
 
 
 def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
-            fuzzy_match=False, summary_compare=False):
+            fuzzy_match=False):
     try:
+        summary_compare = is_summary_compare(input_parma)
+        check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
         check_compare_param(input_parma, output_path, stack_mode, summary_compare)
-        check_configuration_param(stack_mode, auto_analyze, fuzzy_match, summary_compare)
     except CompareException as error:
         print_error_log('Compare failed. Please check the arguments and do it again!')
         sys.exit(error.code)
@@ -572,6 +582,7 @@ def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
 
 def compare_core(input_parma, output_path, stack_mode=False, auto_analyze=True,
                  suffix='', fuzzy_match=False, summary_compare=False):
+    print_warn_log("Please check whether the input data belongs to you. If not, there may be security risks.")
     file_name = add_time_as_suffix("compare_result" + suffix)
     file_path = os.path.join(os.path.realpath(output_path), file_name)
     check_file_not_exists(file_path)
@@ -647,7 +658,7 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
         un_match_data = npu_ops_queue[0: n_match_point]
         for npu_data in un_match_data:
             get_un_match_accuracy(result, npu_data)
-        get_accuracy(result, n_match_data, b_match_data)
+        get_accuracy(result, n_match_data, b_match_data, summary_compare)
         del npu_ops_queue[0: n_match_point + 1]
         del bench_ops_queue[0: b_match_point + 1]
     if npu_ops_queue:

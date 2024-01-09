@@ -85,11 +85,12 @@ class FileChecker:
         ability(str): FileCheckConst.WRITE_ABLE or FileCheckConst.READ_ABLE to set file has writability or readability
         file_type(str): The correct file type for file
     """
-    def __init__(self, file_path, path_type, ability=None, file_type=None):
+    def __init__(self, file_path, path_type, ability=None, file_type=None, is_script=True):
         self.file_path = file_path
         self.path_type = self._check_path_type(path_type)
         self.ability = ability
         self.file_type = file_type
+        self.is_script = is_script
 
     @staticmethod
     def _check_path_type(path_type):
@@ -109,7 +110,8 @@ class FileChecker:
         check_path_length(self.file_path)
         check_path_type(self.file_path, self.path_type)
         self.check_path_ability()
-        check_path_owner_consistent(self.file_path)
+        if self.is_script:
+            check_path_owner_consistent(self.file_path)
         check_path_pattern_vaild(self.file_path)
         check_common_file_size(self.file_path)
         check_file_suffix(self.file_path, self.file_type)
@@ -210,6 +212,20 @@ def check_path_writability(path):
         raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
 
 
+def check_path_executable(path):
+    if not os.access(path, os.X_OK):
+        print_error_log('The file path %s is not executable.' % path)
+        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
+
+
+def check_other_user_writable(path):
+    st = os.stat(path)
+    if st.st_mode & 0o002:
+        _user_interactive_confirm(
+            'The file path %s may be insecure because other users have write permissions. '
+            'Do you want to continue?' % path)
+
+
 def _user_interactive_confirm(message):
     while True:
         check_message = input(message + " Enter 'c' to continue or enter 'e' to exit: ")
@@ -284,7 +300,7 @@ def create_directory(dir_path):
         except OSError as ex:
             print_error_log(
                 'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
-            raise FileCheckException(FileCheckException.INVALID_PATH_ERROR)
+            raise FileCheckException(FileCheckException.INVALID_PATH_ERROR) from ex
 
 
 def change_mode(path, mode):
@@ -294,5 +310,5 @@ def change_mode(path, mode):
         os.chmod(path, mode)
     except PermissionError as ex:
         print_error_log('Failed to change {} authority. {}'.format(path, str(ex)))
-        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
+        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR) from ex
 

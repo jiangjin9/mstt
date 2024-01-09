@@ -50,6 +50,7 @@ class NpuProfilingParser:
     FLASH_ATTENTION = "flashattention"
     ACLNNINPLACE_COPY = "aclnninplacecopy"
     TENSORMOVE = "tensormove"
+    MATMUL = "matmul"
 
     def __init__(self, npu_step_time, npu_file_path):
         self.npu_json_file = npu_file_path.get('trace_view')
@@ -209,7 +210,7 @@ class NpuProfilingParser:
             name = info.loc[i, 'Name']
             aiv_vec_time = info.loc[i, 'aiv_vec_time(us)'] if info.get('aiv_vec_time(us)') is not None else None
             mac_time = info.loc[i, 'mac_time(us)'] if info.get('mac_time(us)') is not None else None
-            if (aiv_vec_time is None or mac_time is None) and pd.isna(op_type):
+            if pd.isna(aiv_vec_time) and pd.isna(mac_time):
                 continue
             task_durations = info.loc[i, 'Duration(us)']
             if self.FLASH_ATTENTION in op_type.lower():
@@ -219,6 +220,9 @@ class NpuProfilingParser:
                 else:
                     fa_time_fwd += task_durations
                     fa_num_fwd += 1
+            elif self.MATMUL in op_type.lower():
+                cube_time += task_durations
+                cube_num += 1
             elif name.lower().startswith(self.ACLNNINPLACE_COPY) and self.TENSORMOVE in name.lower():
                 sdma_time += task_durations
                 sdma_num += 1
