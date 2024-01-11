@@ -236,7 +236,7 @@ def run_backward(api_full_name, args, backward_content, grad_index, device_args,
     if grad_index is not None:
         out[grad_index].backward(cpu_grad)
     elif isinstance(out, (list, tuple)):
-        return None, None, None, None
+        return (None,) * 4
     else:
         out.backward(cpu_grad)
     args_grad = []
