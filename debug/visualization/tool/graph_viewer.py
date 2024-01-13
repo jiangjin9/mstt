@@ -26,6 +26,8 @@ class GraphViewer():
         dot.attr(rankdir='TB')
         node_queue = queue.Queue()
         node_queue.put(graph.root)
+        if graph.root.pair:
+            node_queue.put(graph.root.pair)
         display_ids = set()
         for _ in range(level + 1):
             GraphViewer._search(display_ids, node_queue)  
@@ -41,7 +43,7 @@ class GraphViewer():
     
     @staticmethod
     def save_full_level_pdf(graph:Graph, output_path):
-        level = graph.depth
+        level = graph.depth - 1
         for i in range(level):
             GraphViewer.save_pdf(graph, i, f'{output_path}/level_{i}')
     
@@ -49,10 +51,6 @@ class GraphViewer():
     def save_tree(graph, output_file):
         dot = Digraph()
         dot.attr(rankdir='TB')
-        node = graph.root
-        dot.node(node.id, node.get_info())
-        for subnode in node.subnodes:
-            dot.edge(node.id, subnode.id, style='dashed')
         for node_id in graph.node_map:
             node = graph.node_map.get(node_id)
             info = node.get_info()

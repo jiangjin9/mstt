@@ -15,17 +15,23 @@
 
 import torch
 
-from test_net import LeNet2
+from test_net import LeNet2, AddOne, AddThree
 from graph.graph import Graph
+from builder.graph_builder import GraphBuilder
 from tool.graph_viewer import GraphViewer
 
 
 if __name__ == '__main__':
-    net = LeNet2()
-    x = torch.randn(3, 32, 32)
+    # net = LeNet2()
+    # x = torch.randn((3, 32, 32), requires_grad=True)
+    # target = torch.randn(1, 10)
+    # loss = torch.nn.CrossEntropyLoss()
 
-    graph = Graph()
-    graph.build_graph(net, x)
+    net = AddOne()
+    x = torch.randn((4, 4), requires_grad=True)
+    target = torch.randn(4, 4)
+    loss = torch.nn.CrossEntropyLoss()
 
+    graph = GraphBuilder().build(net, x, loss, target)
     GraphViewer.save_full_level_pdf(graph, './output/')
     GraphViewer.save_tree(graph, './output/tree')
