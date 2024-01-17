@@ -7,7 +7,7 @@ from ptdbg_ascend.common.utils import CompareException
 from ptdbg_ascend.hook_module import register_hook
 from ptdbg_ascend.dump.dump import acc_cmp_dump
 from ptdbg_ascend.overflow_check import overflow_check
-from pptdbg_ascend.overflow_check.utils import OverFlowUtil
+from ptdbg_ascend.overflow_check.utils import OverFlowUtil
 
 
 class TestRegisterHook(unittest.TestCase):
