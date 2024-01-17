@@ -1,6 +1,8 @@
 import unittest
 import torch.distributed as dist
-from ptdbg_ascend.src.python.ptdbg_ascend.hook_module.wrap_distributed import *
+from ptdbg_ascend.src.python.ptdbg_ascend.hook_module.wrap_distributed import get_distributed_ops, \
+    wrap_distributed_op, wrap_distributed_ops_and_bind, DistributedOPTemplate, HOOKDistributedOP
+
 
 class TestWrapDistributed(unittest.TestCase):
     def setUp(self):
