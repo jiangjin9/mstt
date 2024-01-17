@@ -1,7 +1,9 @@
 import unittest
 import torch
 import yaml
-from ptdbg_ascend.hook_module.wrap_torch import *
+from ptdbg_ascend.src.python.ptdbg_ascend.hook_module.wrap_torch import wrap_torch_op, get_torch_ops, \
+    wrap_torch_ops_and_bind, TorchOPTemplate, HOOKTorchOP
+
 
 class TestWrapTorch(unittest.TestCase):
 

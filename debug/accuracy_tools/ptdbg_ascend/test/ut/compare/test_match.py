@@ -1,6 +1,6 @@
 import unittest
 import os
-from ptdbg_ascend.compare import match
+from ptdbg_ascend.src.python.ptdbg_ascend.compare import match
 
 
 class TestMatch(unittest.TestCase):

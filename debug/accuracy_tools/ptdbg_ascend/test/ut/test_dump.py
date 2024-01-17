@@ -1,7 +1,9 @@
 import unittest
 import torch
 import numpy as np
-from ptdbg_ascend.dump.dump import *
+from ptdbg_ascend.src.python.ptdbg_ascend.dump.dump import get_not_float_tensor_info, get_scalar_data_info, \
+    get_float_tensor_info, get_tensor_data_info, get_pkl_file_path
+
 
 class TestDump(unittest.TestCase):
 

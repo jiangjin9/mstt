@@ -2,8 +2,8 @@ import unittest
 import pytest
 import ptdbg_ascend.common.utils as utils
 
-from ptdbg_ascend.common.utils import CompareException
-from ptdbg_ascend.common.file_check_util import FileCheckException
+from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import CompareException
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckException
 
 
 class TestUtilsMethods(unittest.TestCase):

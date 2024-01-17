@@ -1,8 +1,8 @@
 # coding=utf-8
 import pytest
 import unittest
-from ptdbg_ascend.overflow_check import utils
-from ptdbg_ascend.overflow_check.utils import OverFlowUtil, dump_overflow
+from ptdbg_ascend.src.python.ptdbg_ascend.overflow_check import utils
+from ptdbg_ascend.src.python.ptdbg_ascend.overflow_check.utils import OverFlowUtil, dump_overflow
 
 ON = "ON"
 OFF = "OFF"
