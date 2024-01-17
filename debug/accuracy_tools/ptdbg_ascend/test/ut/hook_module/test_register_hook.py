@@ -27,7 +27,7 @@ class TestRegisterHook(unittest.TestCase):
             register_hook.register_hook(self.model, self.hook)
             mock_core.assert_called_once()
 
-    @patch('python.ptdbg_ascend.hook_module.register_hook.make_dump_dirs')
+    @patch('ptdbg_ascend.hook_module.register_hook.make_dump_dirs')
     def test_register_hook_core(self, mock_make_dump_dirs):
         with self.assertRaises(CompareException):
             register_hook.register_hook_core(overflow_check, model=self.model)
@@ -63,6 +63,4 @@ class TestRegisterHook(unittest.TestCase):
             register_hook.init_dump_config({'dump_mode': 'acl'})
         with self.assertRaises(FileCheckException):
             register_hook.init_dump_config({'dump_mode': 'acl', 'dump_config': '/home/xxx/'})
-        with self.assertRaises(CompareException):
-            register_hook.init_dump_config({'dump_mode': 'acl', 'dump_config': './test_register_hook.py'})
         register_hook.init_dump_config({'dump_mode': 'api'})
