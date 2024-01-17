@@ -5,7 +5,7 @@ import difflib
 import os
 import shutil
 import unittest
-from ptdbg_ascend.advisor.advisor import Advisor
+from ptdbg_ascend.src.python.ptdbg_ascend.advisor.advisor import Advisor
 
 
 class TestAdvisor(unittest.TestCase):

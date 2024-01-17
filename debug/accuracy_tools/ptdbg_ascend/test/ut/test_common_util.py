@@ -2,7 +2,7 @@
 import unittest
 import time
 from datetime import datetime, timezone
-from ptdbg_ascend.common import utils as common
+from ptdbg_ascend.src.python.ptdbg_ascend.common import utils as common
 #from ptdbg_ascend.common import CompareException
 
 class TestCommonUtilsMethods(unittest.TestCase):

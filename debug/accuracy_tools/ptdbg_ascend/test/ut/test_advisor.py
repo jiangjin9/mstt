@@ -4,8 +4,8 @@
 import os
 import shutil
 import unittest
-from ptdbg_ascend.advisor.advisor import Advisor
-from ptdbg_ascend.common.file_check_util import FileCheckException
+from ptdbg_ascend.src.python.ptdbg_ascend.advisor.advisor import Advisor
+from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckException
 
 
 class TestAdvisor(unittest.TestCase):

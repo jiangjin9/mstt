@@ -1,6 +1,6 @@
 import unittest
 import torch
-from ptdbg_ascend.hook_module.wrap_aten import AtenOPTemplate, AtenOPPacketTemplate
+from ptdbg_ascend.src.python.ptdbg_ascend.hook_module.wrap_aten import AtenOPTemplate, AtenOPPacketTemplate
 
 
 def noop_hook_wrapper(name):

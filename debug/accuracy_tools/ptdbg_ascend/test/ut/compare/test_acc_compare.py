@@ -2,8 +2,8 @@
 import unittest
 import numpy as np
 import os
-from ptdbg_ascend.compare import acc_compare as compare
-from ptdbg_ascend.common.utils import CompareConst
+from ptdbg_ascend.src.python.ptdbg_ascend.compare import acc_compare as compare
+from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import CompareConst
 
 
 npu_dict = {'op_name': ['Functional_conv2d_0_forward_input.0', 'Functional_conv2d_0_forward_input.1', 'Functional_conv2d_0_forward_input.2', 'Functional_conv2d_0_forward_output'],\

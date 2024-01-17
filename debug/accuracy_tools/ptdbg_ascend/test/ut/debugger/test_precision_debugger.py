@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch, MagicMock
-from ptdbg_ascend.debugger.precision_debugger import PrecisionDebugger
-from ptdbg_ascend.dump.dump import DumpUtil
+from ptdbg_ascend.src.python.ptdbg_ascend.debugger.precision_debugger import PrecisionDebugger
+from ptdbg_ascend.src.python.ptdbg_ascend.dump.dump import DumpUtil
 
 class TestPrecisionDebugger(unittest.TestCase):
 

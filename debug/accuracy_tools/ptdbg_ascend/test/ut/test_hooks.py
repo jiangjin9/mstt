@@ -1,7 +1,7 @@
 # coding=utf-8
 import os
 import unittest
-from ptdbg_ascend.dump import utils as hooks
+from ptdbg_ascend.src.python.ptdbg_ascend.dump import utils as hooks
 
 
 class TestUtilsMethods(unittest.TestCase):

@@ -1,6 +1,6 @@
 import unittest
 import torch
-from ptdbg_ascend.hook_module import wrap_functional as wf
+from ptdbg_ascend.src.python.ptdbg_ascend.hook_module import wrap_functional as wf
 
 class TestWrapFunctional(unittest.TestCase):
 
