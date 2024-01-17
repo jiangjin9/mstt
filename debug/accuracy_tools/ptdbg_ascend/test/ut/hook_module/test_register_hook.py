@@ -18,23 +18,22 @@ class TestRegisterHook(unittest.TestCase):
 
     def test_clear_overflow(self):
         wrapped_func = register_hook.add_clear_overflow(self.model, os.getpid())
-        with patch('ptdbg_ascend.src.python.ptdbg_ascend.hook_module.register_hook.clear_overflow_npu') \
-                as mock_clear_overflow:
+        with patch('ptdbg_ascend.hook_module.register_hook.clear_overflow_npu') as mock_clear_overflow:
             wrapped_func()
             mock_clear_overflow.assert_called_once()
 
     def test_register_hook(self):
-        with patch('ptdbg_ascend.src.python.ptdbg_ascend.hook_module.register_hook.register_hook_core') as mock_core:
+        with patch('ptdbg_ascend.hook_module.register_hook.register_hook_core') as mock_core:
             register_hook.register_hook(self.model, self.hook)
             mock_core.assert_called_once()
 
-    @patch('ptdbg_ascend.src.python.ptdbg_ascend.hook_module.register_hook.make_dump_dirs')
+    @patch('python.ptdbg_ascend.hook_module.register_hook.make_dump_dirs')
     def test_register_hook_core(self, mock_make_dump_dirs):
         with self.assertRaises(CompareException):
             register_hook.register_hook_core(overflow_check, model=self.model)
         with self.assertRaises(CompareException):
             register_hook.register_hook_core(self.hook, model=self.model)
-        with patch('ptdbg_ascend.src.python.ptdbg_ascend.hook_module.register_hook.remove_dropout') as remove_dropout:
+        with patch('ptdbg_ascend.hook_module.register_hook.remove_dropout') as remove_dropout:
             register_hook.register_hook_core(self.hook)
             remove_dropout.assert_called_once()
 
