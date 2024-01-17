@@ -85,10 +85,10 @@ PyTorch训练场景的精度问题分析建议参考以下思路进行精度比�
    ```python
    from ptdbg_ascend import *
    dump_result_param={
-   "npu_pkl_path": "./npu_dump/all_v2.0/rank0/api_stack_dump.pkl",
-   "bench_pkl_path": "./gpu_dump/all_v2.0/rank0/api_stack_dump.pkl",
-   "npu_dump_data_dir": "./npu_dump/all_v2.0/rank0/api_stack_dump",
-   "bench_dump_data_dir": "./gpu_dump/all_v2.0/rank0/api_stack_dump",
+   "npu_pkl_path": "./npu_dump/all_v4.0/step0/rank0/api_stack_dump.pkl",
+   "bench_pkl_path": "./gpu_dump/all_v4.0/step0/rank0/api_stack_dump.pkl",
+   "npu_dump_data_dir": "./npu_dump/all_v4.0/step0/rank0/api_stack_dump",
+   "bench_dump_data_dir": "./gpu_dump/all_v4.0/step0/rank0/api_stack_dump",
    "is_print_compare_log": True
    }
    compare(dump_result_param, "./output", stack_mode=True)
@@ -120,7 +120,7 @@ PyTorch训练场景的精度问题分析建议参考以下思路进行精度比�
    from ptdbg_ascend import *
    
    # 提取dump信息中第1次调用的API：Torch_batch_normal的堆栈信息及数据统计信息
-   parse("./npu_dump/all_v2.0/rank0/api_stack_dump.pkl", "Torch_batch_normal_1_forward")
+   parse("./npu_dump/all_v4.0/step0/rank0/api_stack_dump.pkl", "Torch_batch_normal_1_forward")
    ```
 
    执行提取：
@@ -163,7 +163,7 @@ PyTorch训练场景的精度问题分析建议参考以下思路进行精度比�
      
      # dump指定反向API的ACL级别数据、bool和整型的tensor以及浮点、bool和整型的标量
      set_dump_switch("ON", mode="acl", scope=["Functional_conv2d_1_backward"], filter_switch="OFF")
-     set_backward_input(["./npu_dump/all_v2.0/rank0/api_stack_dump/Functional_conv2d_1_backward_input.0.npy"])
+     set_backward_input(["./npu_dump/all_v4.0/step0/rank0/api_stack_dump/Functional_conv2d_1_backward_input.0.npy"])
      
      ...
      
@@ -185,20 +185,13 @@ PyTorch训练场景的精度问题分析建议参考以下思路进行精度比�
 
 说明：多机多卡场景需要每个设备单独执行比对操作。
 
-假设NPU dump npy数据目录为npu_dump/dump_conv2d_v3.0，GPU dump npy数据目录为gpu_dump/dump_conv2d_v3.0。
+假设NPU dump npy数据目录为npu_dump/dump_conv2d_v4.0，GPU dump npy数据目录为gpu_dump/dump_conv2d_v4.0。
 
 1. 创建比对脚本，例如compare_distributed.py，拷贝如下代码。
 
    ```python
    from ptdbg_ascend import *
-   compare_distributed('./npu_dump/dump_conv2d_v3.0', './gpu_dump/dump_conv2d_v3.0', './output')
-   ```
-
-   若使用debugger方式dump数据，且配置了PrecisionDebugger模块的step参数，则compare_distributed指定到step目录层级，如下示例：
-
-   ```python
-   from ptdbg_ascend import *
-   compare_distributed('./npu_dump/step0', './gpu_dump/step0', './output')
+   compare_distributed('./npu_dump/dump_conv2d_v4.0', './gpu_dump/dump_conv2d_v4.0', './output')
    ```
 
 2. 执行比对：
@@ -395,7 +388,7 @@ set_dump_switch("ON", mode="api_list", api_list=["distributed"])
         # dump指定反向API的ACL级别溢出数据
         register_hook(model, acc_cmp_dump, dump_mode='acl', dump_config='./dump.json')
         set_dump_switch("ON", mode="acl", scope=["Functional_conv2d_1_backward"])
-        set_backward_input(["./npu_dump/ptdbg_dump_v2.0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
+        set_backward_input(["./npu_dump/ptdbg_dump_v4.0/step0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
         ```
 
    针对前向溢出API，可以通过overflow_nums，配置允许的溢出次数，并将每次溢出API的全部ACL数据dump下来，到达指定溢出次数后停止，停止后会看到堆栈打印包含如下字段。
@@ -501,42 +494,42 @@ configure_hook可配置多种dump模式，示例如下：
 - 示例1：dump指定API列表
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="list", scope=["Tensor_permute_1_forward", "Tensor_transpose_2_forward", "Torch_relu_3_backward"])
   ```
 
 - 示例2：dump指定范围
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="range", scope=["Tensor_abs_1_forward", "Tensor_transpose_3_forward"])
   ```
 
 - 示例3：STACK模式，只dump堆栈信息
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="stack", scope=["Tensor_abs_1_forward", "Tensor_transpose_3_forward"])
   ```
 
 - 示例4：dump指定前向API的ACL级别数据
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="acl", scope=["Tensor_permute_1_forward"], acl_config="./dump.json")
   ```
 
 - 示例5：dump指定反向API的ACL级别数据
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
-  debugger.configure_hook(mode="acl", scope=["Functional_conv2d_1_backward"], acl_config="./dump.json", backward_input=["./npu_dump/dump_conv2d_v2.0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
+  debugger.configure_hook(mode="acl", scope=["Functional_conv2d_1_backward"], acl_config="./dump.json", backward_input=["./npu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump/Functional_conv2d_1_backward_input.0.npy"])
   ```
 
 - 示例6：dump指定某一类API的API级别输入输出数据
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="api_list", api_list=["relu"])
   ```
 
@@ -545,7 +538,7 @@ configure_hook可配置多种dump模式，示例如下：
 - 示例7：dump全部API级别输入输出数据以及相应堆栈信息
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="api_stack")
   ```
 
@@ -554,7 +547,7 @@ configure_hook可配置多种dump模式，示例如下：
 - 示例8： dump全部API级别输入输出数据并包含bool和整型的tensor以及浮点、bool和整型的标量，配置为OFF，会dump bool和整型数据
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(filter_switch="OFF")
   ```
 
@@ -563,21 +556,21 @@ configure_hook可配置多种dump模式，示例如下：
 - 示例9：仅保存dump的数据文件名包含“backward”的反向.npy文件
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(input_output_mode=["backward"])
   ```
 
 - 示例10：仅dump pkl文件
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="dump", step=[0], enable_dataloader=True)
   debugger.configure_hook(summary_only=True)
   ```
 
 - 示例11：溢出检测dump
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="overflow_check", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="overflow_check", step=[0], enable_dataloader=True)
   debugger.configure_hook(overflow_nums=1)
   ```
 
@@ -590,7 +583,7 @@ configure_hook可配置多种dump模式，示例如下：
 - 示例11：dump溢出API的ACL级别数据
 
   ```python
-  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="overflow_check", step=[0])
+  debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="overflow_check", step=[0], enable_dataloader=True)
   debugger.configure_hook(mode="acl", acl_config="./dump.json")
   ```
   
@@ -670,7 +663,7 @@ debugger.stop()
   debugger.stop()
   debugger.start()
 
-  # 需要dump的代码片段1
+  # 需要dump的代码片段2
 
   debugger.stop()
   debugger.step()
@@ -692,7 +685,7 @@ debugger.stop()
   debugger.stop()
   debugger.start()
 
-  # 需要dump的代码片段1
+  # 需要dump的代码片段2
 
   debugger.stop()
   debugger.step()
@@ -968,7 +961,7 @@ set_dump_switch可配置多种dump模式，示例如下：
   ```python
   register_hook(model, acc_cmp_dump, dump_mode='acl', dump_config='./dump.json')
   set_dump_switch("ON", mode="acl", scope=["Functional_conv2d_1_backward"])
-  set_backward_input(["./npu_dump/dump_conv2d_v2.0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
+  set_backward_input(["./npu_dump/dump_conv2d_v4.0/step0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
   ```
 
   需要配置register_hook的dump_mode='acl'和dump_config配置文件，并通过set_backward_input设置反向API输入的.npy文件。
@@ -1123,7 +1116,7 @@ set_backward_input(backward_input)
 ```python
 register_hook(model, acc_cmp_dump, dump_mode='acl', dump_config='./dump.json')
 set_dump_switch("ON", mode="acl", scope=["Functional_conv2d_1_backward"])
-set_backward_input(["./npu_dump/dump_conv2d_v2.0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
+set_backward_input(["./npu_dump/dump_conv2d_v4.0/step0/rank0/dump/Functional_conv2d_1_backward_input.0.npy"])
 ```
 
 ## dump.json配置文件说明
@@ -1362,8 +1355,8 @@ compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs)
 
 | 参数名         | 说明                                                         | 是否必选 |
 | -------------- | ------------------------------------------------------------ | -------- |
-| npu_dump_dir   | 配置NPU环境下的dump目录，即set_dump_path函数的dump_tag参数对应的目录名称。参数示例：'./npu_dump/dump_conv2d_v2.0'。 | 是       |
-| bench_dump_dir | 配置CPU、GPU或NPU环境下的dump目录，即set_dump_path函数的dump_tag参数对应的目录名称。参数示例：'./gpu_dump/dump_conv2d_v2.0'。 | 是       |
+| npu_dump_dir   | 配置NPU环境下的dump目录。参数示例：'./npu_dump/ptdbg_dump_v4.0'。register_hook方式可通过set_dump_path函数的dump_tag参数修改该目录名称。 | 是       |
+| bench_dump_dir | 配置CPU、GPU或NPU环境下的dump目录。参数示例：'./gpu_dump/ptdbg_dump_v4.0'。register_hook方式可通过set_dump_path函数的dump_tag参数修改该目录名称。 | 是       |
 | output_path    | 配置比对结果csv文件存盘目录。需要预先创建output_path目录。参数示例：'./output'。文件名称基于时间戳自动生成，格式为：`compare_result_rank{npu_ID}-rank{cpu/gpu/npu_ID}_{timestamp}.csv`。 | 是       |
 | **kwargs       | 支持compare的所有可选参数。                                  | 否       |
 
@@ -1373,7 +1366,7 @@ compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs)
 
 ```python
 from ptdbg_ascend import *
-compare_distributed('./npu_dump/ptdbg_dump_v2.0', './gpu_dump/ptdbg_dump_v2.0', './output')
+compare_distributed('./npu_dump/ptdbg_dump_v4.0', './gpu_dump/ptdbg_dump_v4.0', './output')
 ```
 
 ### compare
@@ -1392,9 +1385,9 @@ compare(input_param, output_path, stack_mode=False, auto_analyze=True, fuzzy_mat
 
 | 参数名       | 说明                                                         | 是否必选 |
 | ------------ | ------------------------------------------------------------ | -------- |
-| input_param  | 配置dump数据文件及目录。配置参数包括：<br/>- "npu_pkl_path"：指定NPU dump目录下的.pkl文件。参数示例："npu_pkl_path": "./npu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump.pkl"。必选。<br/>- "bench_pkl_path"：指定CPU、GPU或NPU dump目录下的.pkl文件。参数示例："bench_pkl_path": "./gpu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump.pkl"。必选。<br/>- "npu_dump_data_dir"："指定NPU dump目录下的dump数据目录。参数示例："npu_dump_data_dir": "./npu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump"。可选，仅比对pkl文件时不选。<br/>- "bench_dump_data_dir"："指定CPU、GPU或NPU dump目录下的dump数据目录。参数示例："npu_dump_data_dir": "./gpu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump"。可选，仅比对pkl文件时不选。<br/>- "is_print_compare_log"：配置是否开启日志打屏。可取值True或False。可选。 | 是       |
+| input_param  | 配置dump数据文件及目录。配置参数包括：<br/>- "npu_pkl_path"：指定NPU dump目录下的.pkl文件。参数示例："npu_pkl_path": "./npu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump.pkl"。必选。<br/>- "bench_pkl_path"：指定CPU、GPU或NPU dump目录下的.pkl文件。参数示例："bench_pkl_path": "./gpu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump.pkl"。必选。<br/>- "npu_dump_data_dir"："指定NPU dump目录下的dump数据目录。参数示例："npu_dump_data_dir": "./npu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump"。可选，仅比对pkl文件时不选。<br/>- "bench_dump_data_dir"："指定CPU、GPU或NPU dump目录下的dump数据目录。参数示例："npu_dump_data_dir": "./gpu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump"。可选，仅比对pkl文件时不选。<br/>- "is_print_compare_log"：配置是否开启日志打屏。可取值True或False。可选。 | 是       |
 | output_path  | 配置比对结果csv文件存盘目录。参数示例：'./output'。文件名称基于时间戳自动生成，格式为：`compare_result_{timestamp}.csv`。 | 是       |
-| stack_mode   | 配置stack_mode的开关。仅当dump数据时配置set_dump_switch的mode="api_stack"时需要开启。参数示例：stack_mode=True，默认为False。 | 否       |
+| stack_mode   | 配置stack_mode的开关。仅当dump数据时配置debugger.configure_hook或set_dump_switch的mode="api_stack"时需要开启。参数示例：stack_mode=True，默认为False。 | 否       |
 | auto_analyze | 自动精度分析，开启后工具自动针对比对结果进行分析，识别到第一个精度不达标节点（在比对结果文件中的“Accuracy Reached or Not”列显示为No），并给出问题可能产生的原因（打屏展示并生成advisor_{timestamp}.txt文件）。可取值True或False，参数示例：auto_analyze=False，默认为True。 | 否       |
 | fuzzy_match  | 模糊匹配。开启后，对于网络中同一层级且命名仅调用次数不同的API，可匹配并进行比对。可取值True或False，参数示例：fuzzy_match=True，默认为False。 | 否       |
 
@@ -1405,10 +1398,10 @@ compare(input_param, output_path, stack_mode=False, auto_analyze=True, fuzzy_mat
 ```python
 from ptdbg_ascend import *
 dump_result_param={
-"npu_pkl_path": "./npu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump.pkl",
-"bench_pkl_path": "./gpu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump.pkl",
-"npu_dump_data_dir": "./npu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump",
-"bench_dump_data_dir": "./gpu_dump/ptdbg_dump_v2.0/rank0/api_stack_dump",
+"npu_pkl_path": "./npu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump.pkl",
+"bench_pkl_path": "./gpu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump.pkl",
+"npu_dump_data_dir": "./npu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump",
+"bench_dump_data_dir": "./gpu_dump/ptdbg_dump_v4.0/step0/rank0/api_stack_dump",
 "is_print_compare_log": True
 }
 compare(dump_result_param, "./output", stack_mode=True)
@@ -1434,7 +1427,7 @@ parse(pkl_file, moudule_name_prefix)
 
 | 参数名              | 说明                                                         | 是否必选 |
 | ------------------- | ------------------------------------------------------------ | -------- |
-| pkl_file            | 指定dump数据文件中的pkl文件名。参数示例："./npu_dump/ptdbg_dump_v2.0/rank0/dump.pkl"。 | 是       |
+| pkl_file            | 指定dump数据文件中的pkl文件名。参数示例："./npu_dump/ptdbg_dump_v4.0/step0/rank0/dump.pkl"。 | 是       |
 | moudule_name_prefix | 指定待提取的API接口前缀。参数示例："Torch_norm_1_forward"。  | 是       |
 
 **函数示例**
@@ -1443,7 +1436,7 @@ parse(pkl_file, moudule_name_prefix)
 
 ```python
 from ptdbg_ascend import *
-parse("./npu_dump/ptdbg_dump_v2.0/rank0/dump.pkl", "Torch_batch_normal_1_forward")
+parse("./npu_dump/ptdbg_dump_v4.0/step0/rank0/dump.pkl", "Torch_batch_normal_1_forward")
 ```
 
 ### 计算精度评价指标
