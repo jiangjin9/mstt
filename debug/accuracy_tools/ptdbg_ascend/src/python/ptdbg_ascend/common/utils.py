@@ -23,6 +23,8 @@ import stat
 import subprocess
 import sys
 import time
+import hashlib
+import json
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
@@ -142,6 +144,9 @@ class CompareConst:
     ERROR_MESSAGE = "Err_message"
     ONE_THOUSANDTH_ERR_RATIO = "One Thousandth Err Ratio"
     FIVE_THOUSANDTHS_ERR_RATIO = "Five Thousandths Err Ratio"
+    NPU_MD5 = "NPU MD5"
+    BENCH_MD5 = "BENCH MD5"
+    RESULT = "Result"
 
     COMPARE_RESULT_HEADER = [
         NPU_NAME, BENCH_NAME, NPU_DTYPE, BENCH_DTYPE, NPU_SHAPE, BENCH_SHAPE, COSINE, MAX_ABS_ERR, MAX_RELATIVE_ERR,
@@ -152,6 +157,10 @@ class CompareConst:
     SUMMARY_COMPARE_RESULT_HEADER = [
         NPU_NAME, BENCH_NAME, NPU_DTYPE, BENCH_DTYPE, NPU_SHAPE, BENCH_SHAPE, MAX_DIFF, MIN_DIFF, MEAN_DIFF, NORM_DIFF,
         NPU_MAX, NPU_MIN, NPU_MEAN, NPU_NORM, BENCH_MAX, BENCH_MIN, BENCH_MEAN, BENCH_NORM, ACCURACY, ERROR_MESSAGE
+    ]
+
+    MD5_COMPARE_RESULT_HEADER = [
+        NPU_NAME, BENCH_NAME, NPU_DTYPE, BENCH_DTYPE, NPU_SHAPE, BENCH_SHAPE, NPU_MD5, BENCH_MD5, RESULT
     ]
 
     # compare result data
@@ -373,6 +382,14 @@ def is_summary_compare(input_param):
         return False
     print_error_log(f"Please check the dump data dir is valid.")
     raise CompareException(CompareException.INVALID_PATH_ERROR)
+
+
+def is_md5_compare(input_parma):
+    with FileOpen(input_parma.get("npu_pkl_path"), "r") as npu_pkl:
+        line = json.loads(npu_pkl.readline())
+    if line[2]:
+        return True
+    return False
 
 
 def check_configuration_param(stack_mode=False, auto_analyze=True, fuzzy_match=False):
@@ -724,6 +741,12 @@ def check_file_valid(file_path):
         if file_path.endswith(Const.NUMPY_SUFFIX) and file_size > Const.TEN_GB:
             print_error_log('The file {} size is greater than 10GB.'.format(file_path))
             raise CompareException(CompareException.INVALID_PATH_ERROR)
+
+
+def get_md5_for_tensor(x):
+    tensor_bytes = x.cpu().detach().float().numpy().tobytes()
+    md5_hash = hashlib.md5(tensor_bytes)
+    return md5_hash.hexdigest()
 
 
 def check_path_before_create(path):
