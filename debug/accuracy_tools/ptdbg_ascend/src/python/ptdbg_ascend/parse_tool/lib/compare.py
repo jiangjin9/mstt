@@ -162,22 +162,33 @@ class Compare:
         if shape != bench_shape or dtype != bench_dtype:
             return False
         md5_consistency = False
+        if self.util.get_md5_for_numpy(data) and self.util.get_md5_for_numpy(bench_data):
+            md5_consistency = True
+        data_mean = np.mean(data)
         abs_error = np.abs(data - bench_data)
-        rel_error = abs_error / bench_data
+        rel_error = 0
+        if not np.any(bench_data == 0):
+            rel_error = abs_error / bench_data
         abs_diff_max = abs_error.max()
         rel_diff_max = np.max(rel_error)
-        compare_result = [[filename, bench_filename, 0, md5_consistency, abs_diff_max, rel_diff_max]]
+        compare_result = [[filename, bench_filename, data_mean, md5_consistency, abs_diff_max, rel_diff_max]]
+        self.util.write_csv(compare_result,output_path)
         return True
 
     def compare_all_file_in_directory(self, my_dump_dir, golden_dump_dir, output_path):
         if self.util.is_subdir_count_equal(my_dump_dir, golden_dump_dir) and self.util.check_npy_files_valid_in_dir(my_dump_dir) and self.util.check_npy_files_valid_in_dir(golden_dump_dir):
             my_npy_files = self.util.get_sorted_files_names(my_dump_dir)
-            golden_dump_dir = self.util.get_sorted_files_names(golden_dump_dir)
-            for my_npy_file_name, golden_npy_file_name in zip(my_npy_files, golden_dump_dir):
+            golden_npy_files = self.util.get_sorted_files_names(golden_dump_dir)
+            for my_npy_file_name, golden_npy_file_name in zip(my_npy_files, golden_npy_files):
                 my_npy_path = os.path.join(my_dump_dir, my_npy_file_name)
                 golden_npy_path = os.path.join(golden_dump_dir, golden_npy_file_name)
-                self.compare_npy(my_npy_path, golden_npy_path, output_path)
+                if not self.compare_npy(my_npy_path, golden_npy_path, output_path):
+                    if os.path.exists(output_path):
+                        os.remove(output_path)
+                    raise ParseException("Inconsistent shape or dtype")
         else:
+            if os.path.exists(output_path):
+                os.remove(output_path)
             raise ParseException("Inconsistent directory structure")
 
     def compare_timestamp_directory(self, my_dump_dir, golden_dump_dir, output_path):
@@ -189,6 +200,8 @@ class Compare:
                 golden_subdir_path = os.path.join(golden_dump_dir, golden_subdir_name)
                 self.compare_all_file_in_directory(my_subdir_path, golden_subdir_path, output_path)
         else:
+            if os.path.exists(output_path):
+                os.remove(output_path)
             raise ParseException("Inconsistent directory structure")
 
     def compare_converted_dir(self, my_dump_dir, golden_dump_dir, output_dir):
@@ -217,11 +230,15 @@ class Compare:
                     golden_subdir_path = os.path.join(golden_dump_dir, golden_subdir_name)
                     self.compare_timestamp_directory(my_subdir_path, golden_subdir_path, output_path)
                 else:
+                    if os.path.exists(output_path):
+                        os.remove(output_path)
                     raise ParseException("Inconsistent acl dump files")
         else:
+            if os.path.exists(output_path):
+                os.remove(output_path)
             raise ParseException("Inconsistent directory structure")
 
-    def convert_api_dir_to_npy(self, dump_dir, param, output_path, msaccucmp_path):
+    def convert_api_dir_to_npy(self, dump_dir, param, output_dir, msaccucmp_path):
         dump_dir = self.util.path_strip(dump_dir)
         for root, dirs, files in os.walk(dump_dir):
             for file in files:
@@ -229,5 +246,5 @@ class Compare:
                 file_name = os.path.basename(file_path)
                 op_name = file_name.split('.')[1]
                 timestamp = file_name.split('.')[-1]
-                output_path = os.path.join(output_path, op_name, timestamp)
+                output_path = os.path.join(output_dir, op_name, timestamp)
                 self.convert_dump_to_npy(file_path, param, output_path, msaccucmp_path)

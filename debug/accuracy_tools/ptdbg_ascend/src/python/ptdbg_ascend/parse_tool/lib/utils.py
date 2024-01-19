@@ -193,6 +193,7 @@ class Util:
             if path.endswith(Const.NPY_SUFFIX) and file_size > Const.TEN_GB:
                 self.log.error('The file {} size is greater than 10GB.'.format(path))
                 raise ParseException(ParseException.PARSE_INVALID_PATH_ERROR)
+        return True
 
     def check_files_in_path(self, path):
         if os.path.isdir(path) and len(os.listdir(path)) == 0:
@@ -302,14 +303,17 @@ class Util:
         files = []
         for item in os.listdir(directory):
             item_path = os.path.join(directory,item)
-            if os.path.isdir(item_path):
+            if os.path.isfile(item_path):
                 files.append(item)
         return sorted(files)
 
     def check_npy_files_valid_in_dir(self, dir_path):
         for file_name in os.listdir(dir_path):
             file_path = os.path.join(dir_path, file_name)
-            if not self.check_path_valid(file_path) or not file_name.endswith('.npy'):
+            if not self.check_path_valid(file_path):
+                return False
+            _, file_extension = os.path.splitext(file_path)
+            if not file_extension == '.npy':
                 return False
         return True
 

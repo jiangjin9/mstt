@@ -141,7 +141,7 @@ class ParseTool:
         self.compare.compare_data(args.my_dump_path, args.golden_dump_path, args.save, args.rtol, args.atol, args.count)
 
     @catch_exception
-    def do_compare_converted_dir(self, argv):
+    def do_compare_converted_dir(self, argv=None):
         """compare two dir"""
         parser = argparse.ArgumentParser()
         parser.add_argument(
