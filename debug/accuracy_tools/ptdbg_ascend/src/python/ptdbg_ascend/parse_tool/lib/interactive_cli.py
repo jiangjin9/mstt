@@ -65,3 +65,11 @@ class InteractiveCli(cmd.Cmd):
 
     def do_cn(self, line=''):
         self.parse_tool.do_compare_data(self._parse_argv(line))
+
+    def do_cad(self,line=''):
+        self.parse_tool.do_convert_api_dir(self._parse_argv(line))
+
+    def do_ccd(self, line=''):
+        self.parse_tool.do_compare_converted_dir(self._parse_argv(line))
+
+
