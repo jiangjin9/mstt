@@ -16,9 +16,12 @@
 """
 import logging
 import os
+import io
 import re
 import sys
 import subprocess
+import hashlib
+import csv
 import numpy as np
 from .config import Const
 from .file_desc import DumpDecodeFileDesc, FileDesc
@@ -26,6 +29,7 @@ from .parse_exception import ParseException
 from ...common.file_check_util import change_mode, check_other_user_writable,\
     check_path_executable, check_path_owner_consistent
 from ...common.file_check_util import FileCheckConst
+from ...common.file_check_util import FileOpen
 
 try:
     from rich.traceback import install
@@ -189,6 +193,7 @@ class Util:
             if path.endswith(Const.NPY_SUFFIX) and file_size > Const.TEN_GB:
                 self.log.error('The file {} size is greater than 10GB.'.format(path))
                 raise ParseException(ParseException.PARSE_INVALID_PATH_ERROR)
+        return True
 
     def check_files_in_path(self, path):
         if os.path.isdir(path) and len(os.listdir(path)) == 0:
@@ -251,3 +256,73 @@ class Util:
         if not re.match(Const.FILE_PATTERN, param):
             self.log.error('The parameter {} contains special characters.'.format(param))
             raise ParseException(ParseException.PARSE_INVALID_PARAM_ERROR)
+
+    def get_timestamp_from_str(self, str):
+        ts_pattern = r'\d+'
+        match = re.search(ts_pattern, str)
+        if match:
+            return int(match.group)
+        else:
+            return 0
+
+    def get_sorted_files_in_dir(self, directory):
+        files = os.listdir(directory)
+        sorted_files = sorted(files, key=lambda x: self.get_timestamp_from_str(x))
+        return sorted_files
+
+    def get_subdir_count(self, directory):
+        subdir_count = 0
+        for root, dirs, files in os.walk(directory):
+            subdir_count += len(dirs)
+            break
+        return subdir_count
+
+    def get_subfiles_count(self, directory):
+        file_count = 0
+        for root, dirs, files in os.walk(directory):
+            file_count += len(files)
+        return file_count
+
+    def is_subdir_count_equal(self, dir1, dir2):
+        dir1_count = self.get_subdir_count(dir1)
+        dir2_count = self.get_subdir_count(dir2)
+        if dir1_count == dir2_count:
+            return True
+        else:
+            return False
+
+    def get_sorted_subdirectories_names(self, directory):
+        subdirectories = []
+        for item in os.listdir(directory):
+            item_path = os.path.join(directory, item)
+            if os.path.isdir(item_path):
+                subdirectories.append(item)
+        return sorted(subdirectories)
+
+    def get_sorted_files_names(self, directory):
+        files = []
+        for item in os.listdir(directory):
+            item_path = os.path.join(directory,item)
+            if os.path.isfile(item_path):
+                files.append(item)
+        return sorted(files)
+
+    def check_npy_files_valid_in_dir(self, dir_path):
+        for file_name in os.listdir(dir_path):
+            file_path = os.path.join(dir_path, file_name)
+            if not self.check_path_valid(file_path):
+                return False
+            _, file_extension = os.path.splitext(file_path)
+            if not file_extension == '.npy':
+                return False
+        return True
+
+    def get_md5_for_numpy(self, obj):
+        np_bytes = obj.tobytes()
+        md5_hash = hashlib.md5(np_bytes)
+        return md5_hash.hexdigest()
+
+    def write_csv(self, data, filepath):
+        with FileOpen(filepath, 'a') as f:
+            writer = csv.writer(f)
+            writer.writerows(data)
