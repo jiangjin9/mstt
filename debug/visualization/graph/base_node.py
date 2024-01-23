@@ -16,49 +16,57 @@
 import torch.fx as fx
 
 from tool.id_manager import IdManager
-from tool.dynamo_parser import DynamoParser
+from tool.log import print_error_log
 from graph.node_op import NodeOp
 
 
 class BaseNode:
-    def __init__(self, input_arg, up_node=None):
-        if isinstance(input_arg, fx.Node):
-            self.op = DynamoParser.get_op(input_arg)
-            self.type = DynamoParser.get_type(input_arg)
-        elif isinstance(input_arg, str):
-            self.op = NodeOp.module
-            self.type = input_arg.lower()
-        else:
-            self.op = NodeOp.default
-            self.type = "default"
-        self.id = IdManager.get_id(self.type)
+    def __init__(self, node_op, node_type, up_node=None, is_forward=True):
+        self.op = node_op
+        self.type = node_type
+        self.id = IdManager.get_id(self.type, is_forward)
         self.data = {}
         self.outputs = []
         self.inputs = []
         self.upnode = up_node
         self.subnodes = []
+        if up_node:
+            up_node.add_subnode(self)
+        self.is_forward = is_forward
+        self.pair = None
     
     def __str__(self):
         info = f'id:\t{self.id}'
         return info
     
     def get_info(self):
-        info = f'{self.id}\t{self.op}\n'
+        info = f'{self.id}\t{self.op}'
+        if not self.is_forward:
+            info += '(b)'
         for key in self.data:
-            info += f'{key}:\t{self.data.get(key)}'
+            info += f'\n{key}:\t{self.data.get(key)}'
         return info
-
-    def add_output(self, node):
-        if node.id == self.id:
-            return
-        self.outputs.append(node)
-
-    def add_input(self, node):
-        if node.id == self.id:
-            return
-        self.inputs.append(node)
 
     def add_subnode(self, node):
         if node.id == self.id:
             return 
         self.subnodes.append(node)
+    
+    @staticmethod
+    def add_data_flow(inode, onode):
+        if not inode or not onode:
+            return
+        if inode.id == onode.id:
+            return
+        inode.outputs.append(onode)
+        onode.inputs.append(inode)
+    
+    @staticmethod
+    def add_direciton_pair(node1, node2):
+        if not node1 or not node2:
+            return
+        if node1.type != node2.type or node1.is_forward == node2.is_forward:
+            print_error_log("Error in add_direction_pair")
+            return
+        node1.pair = node2
+        node2.pair = node1
