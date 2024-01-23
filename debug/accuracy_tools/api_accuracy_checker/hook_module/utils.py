@@ -27,3 +27,5 @@ with FileOpen(yaml_path, 'r') as f:
     WrapFunctionalOps = Ops.get('functional')
     WrapTensorOps = Ops.get('tensor')
     WrapTorchOps = Ops.get('torch')
+    WrapDistributedOps = Ops.get('distributed')
+    WrapNpuOps = Ops.get('torch_npu')

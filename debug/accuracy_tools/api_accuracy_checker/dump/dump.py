@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """
+import torch.distributed as dist
 
 from api_accuracy_checker.dump.api_info import ForwardAPIInfo, BackwardAPIInfo
 from api_accuracy_checker.dump.info_dump import write_api_info_json, initialize_output_json
@@ -88,6 +89,14 @@ def pretest_info_dump(name, out_feat, module, phase):
     if not DumpUtil.get_dump_switch():
         return
     if phase == DumpConst.forward:
+        if "Distributed" in name:
+            if module.input_kwargs.get("op"):
+                module.input_kwargs["op"] = module.input_kwargs["op"].name
+            if module.input_kwargs.get("group"):
+                if isinstance(module.input_kwargs["group"], dist.distributed_c10d.ProcessGroup):
+                    module.input_kwargs["group"] = module.input_kwargs["group"].size()
+            else:
+                module.input_kwargs["group"] = dist.distributed_c10d.get_world_size()
         api_info = ForwardAPIInfo(name, module.input_args, module.input_kwargs)
     elif phase == DumpConst.backward:
         api_info = BackwardAPIInfo(name, out_feat)

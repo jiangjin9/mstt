@@ -15,8 +15,18 @@
 # limitations under the License.
 """
 import torch
+import torch.distributed as dist
 
-from api_accuracy_checker.hook_module import wrap_torch, wrap_functional, wrap_tensor
+from api_accuracy_checker.hook_module import wrap_torch, wrap_functional, wrap_tensor, wrap_distributed
+from api_accuracy_checker.common.utils import torch_without_guard_version
+
+try:
+    import torch_npu
+except ImportError:
+    is_gpu = True
+else:
+    is_gpu = False
+    from . import wrap_npu_custom
 
 
 def initialize_hook(hook):
@@ -35,3 +45,18 @@ def initialize_hook(hook):
         if attr_name.startswith("wrap_"):
             setattr(torch.nn.functional, attr_name[5:], getattr(wrap_functional.HOOKFunctionalOP, attr_name))
 
+    wrap_distributed.wrap_distributed_ops_and_bind(hook)
+    for attr_name in dir(wrap_distributed.HOOKDistributedOP):
+        if attr_name.startswith("wrap_"):
+            setattr(dist, attr_name[5:], getattr(wrap_distributed.HOOKDistributedOP, attr_name))
+            setattr(dist.distributed_c10d, attr_name[5:], getattr(wrap_distributed.HOOKDistributedOP, attr_name))
+            if not is_gpu and not torch_without_guard_version:
+                setattr(torch_npu.distributed, attr_name[5:], getattr(wrap_distributed.HOOKDistributedOP, attr_name))
+                setattr(torch_npu.distributed.distributed_c10d, attr_name[5:],
+                        getattr(wrap_distributed.HOOKDistributedOP, attr_name))
+
+    if not is_gpu:
+        wrap_npu_custom.wrap_npu_ops_and_bind(hook)
+        for attr_name in dir(wrap_npu_custom.HOOKNpuOP):
+            if attr_name.startswith("wrap_"):
+                setattr(torch_npu, attr_name[5:], getattr(wrap_npu_custom.HOOKNpuOP, attr_name))

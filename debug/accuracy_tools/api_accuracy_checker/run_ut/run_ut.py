@@ -154,6 +154,8 @@ def run_ut(config):
                 [_, api_name, _] = api_full_name.split("*")
                 if api_name not in set(msCheckerConfig.white_list):
                     continue
+            if "Distributed" in api_full_name or "NPU" in api_full_name:
+                continue
             data_info = run_torch_api(api_full_name, api_setting_dict, config.backward_content, api_info_dict)
             is_fwd_success, is_bwd_success = compare.compare_output(api_full_name,
                                                                     data_info.bench_out,
