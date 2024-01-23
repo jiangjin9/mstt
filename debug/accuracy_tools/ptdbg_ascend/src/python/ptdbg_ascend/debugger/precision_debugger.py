@@ -58,6 +58,12 @@ class PrecisionDebugger:
         scope = scope or [] 
         api_list = api_list or []
         backward_input = backward_input or []
+        # make the api_list model can also use scope parameter temporarily.
+        if mode == Const.API_LIST:
+            if len(api_list) > 0:
+                print_warn_log("The 'api_list' parameter will be deprecated, it would be better to use 'scope'")
+            else:
+                api_list = scope
         set_dump_switch_config(mode=mode, scope=scope, api_list=api_list,
                                filter_switch=filter_switch, dump_mode=input_output_mode, summary_only=summary_only)
         if mode == 'acl':
