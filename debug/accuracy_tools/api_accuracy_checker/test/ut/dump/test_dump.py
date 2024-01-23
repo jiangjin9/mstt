@@ -1,5 +1,6 @@
 import unittest
 from api_accuracy_checker.dump.dump import *
+from api_accuracy_checker.common.utils import DumpUtil
 
 class TestDumpUtil(unittest.TestCase):
     def test_set_dump_switch(self):
@@ -20,13 +21,13 @@ class TestDumpUtil(unittest.TestCase):
 
         DumpUtil.call_num = 6
         with self.assertRaises(Exception):
-            DumpUtil.incr_iter_num_maybe_exit()
+            incr_iter_num_maybe_exit()
 
         DumpUtil.call_num = 4
-        DumpUtil.incr_iter_num_maybe_exit()
+        incr_iter_num_maybe_exit()
         self.assertEqual(DumpUtil.dump_switch, "OFF")
 
         msCheckerConfig.enable_dataloader = False
         DumpUtil.call_num = 5
-        DumpUtil.incr_iter_num_maybe_exit()
+        incr_iter_num_maybe_exit()
         self.assertEqual(DumpUtil.dump_switch, "ON")
