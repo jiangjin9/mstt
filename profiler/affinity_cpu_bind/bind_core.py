@@ -13,180 +13,237 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import re
-import pwd
-import sys
-import time
-import signal
-import argparse
-import datetime
 import subprocess
+import re
+import argparse
+import os
+import datetime
+import sys
+# import signal
+import time
 
-NPU_IDs = []
-RUNNINT_PIDs = {}
-NPU_AFFINITY_CPUs = {}
-CURRENT_USER = ''
-BIND_CORE_RESULT_FILE = ''
+NUP_IDS = []
+RUNNING_PIDS = {}
+NPU_CPU_DICT = {}
+BIND_CORES_WAIT_TIME = 0
+RUNNING_USER_NAME = ''
 
-signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+# signal.signal(signal.SIGCHLD, signal.SIG_IGN)
 
-def create_log_file():
-    global BIND_CORE_RESULT_FILE
-    time = datetime.datetime.now()
-    BIND_CORE_RESULT_FILE = 'bind_core_' + \
-                            str(time.year) + '_' + \
-                            str(time.month) + '_' + \
-                            str(time.day) + '_' + \
-                            str(time.hour) + '_' + \
-                            str(time.minute) + '_' + \
-                            str(time.second) + '_' + '.txt'
+# binding core log file
+nowtime = datetime.datetime.now()
+BIND_CORE_RESULT_FILE = 'bind_core_' + \
+                        str(nowtime.year) + '_' + \
+                        str(nowtime.month) + '_' + \
+                        str(nowtime.day) + '_' + \
+                        str(nowtime.hour) + '_' + \
+                        str(nowtime.minute) + '_' + \
+                        str(nowtime.second) + '.txt'
+tmp = sys.stdout
 
-def write_log_to_file(str):
-    global BIND_CORE_RESULT_FILE
-    file = open(BIND_CORE_RESULT_FILE, 'w')
-    file.write(str)
-    file.close()
+PRINT_FILE = open(BIND_CORE_RESULT_FILE, 'w')
 
-def launch_cmd(cmd):
-    write_log_to_file('[INFO] Start to launch cmd: {}'.format(cmd))
+# get process user
+def get_process_user(pid):
+     cmd = 'ps -ef | grep {}'.format(pid)
+     p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+     res = p.communicate()[0].decode('utf-8').strip().split()
+     return res[0]
+
+# print log to stdout
+def print_log_to_stdout_and_exit(msg):
+    sys.stdout = tmp
+    print(msg)
+    exit()
+
+# print log to logfile
+def print_log_to_file(msg):
+    sys.stdout = PRINT_FILE
+    print(msg)
+    sys.stdout = tmp
+
+# launch training or inference process
+def launch_process(cmd):
+    global RUNNING_CMD_PID
+    print_log_to_file('[INFO] Start to execute cmd: {}'.format(cmd))
     subprocess.Popen(cmd, shell=True)
-    write_log_to_file('[INFO] Succeed to launch cmd: {}.'.format(cmd))
 
+# parse input cmd
 def args_parse():
-    parser = argparse.ArgumentParser(description='Description: Ascend Affinity-CPU-Cores Binding Script.')
-    parser.add_argument('-app', '--application', metavar='', nargs='+', help='Training or inference project command that you want to run. If there are more than one argument, write them in \" \".')
+    global BIND_CORES_WAIT_TIME
+    parser = argparse.ArgumentParser(description='This is a sample program.')
+    parser.add_argument('-t', '--time', type=int, metavar='', nargs='+', help='Wait time before bind cores that you want to set. |nThe unit is \'s\'')
+    parser.add_argument('-app', '--application', metavar='', nargs='+', help='Training or inference command that you want to run.\" \"')
     args = parser.parse_args()
     if args.application:
         application_cmd = ' '.join(args.application)
-        launch_cmd(application_cmd)
-    
+        launch_process(application_cmd)
+        time.sleep(10)
+    if args.time:
+        BIND_CORES_WAIT_TIME = int(args.time[0])
 
-def get_current_user():
-    global CURRENT_USER
-    CURRENT_USER = os.getuid()
+    # if time is set, wait for setting time before bind cores
+    if BIND_CORES_WAIT_TIME != 0:
+        time.sleep(BIND_CORES_WAIT_TIME)
 
-def subprocess_cmd(cmd):
-    res = ''
-    try:
-        res = subprocess.getoutput(cmd)
-        if re.search("Traceback", res):
-            write_log_to_file('[ERROR] Failed to run cmd: {}.'.format(cmd))
-    except(Exception, TimeoutError) as err:
-        write_log_to_file('[ERROR] Failed to run cmd: {}.'.format(cmd))
-    finally:
-        pass
-    return res
+# get npu affinity
+def get_npu_affinity():
+    global NPU_CPU_DICT
+    global NUP_IDS
 
-def get_total_npu_ids():
-    global NPU_IDs
+    cmd = 'uname -m'
+    p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    res = p.communicate()[0].decode('utf-8').strip().split()
+    cpu_compensating = 0
 
-    NPU_IDs = re.findall(r'\d+', subprocess_cmd('npu-smi info -l | grep "NPU ID"'))
-    if not NPU_IDs:
-        write_log_to_file('[ERROR] Failed to get npu ids on this device, please check!')
-        exit()
-    NPU_IDs = list(map(int, NPU_IDs))
-    write_log_to_file('[INFO] Total npu ids on this device {}'.format(NPU_IDs))
+    # arm: need cpu compensating
+    if res[0] == 'aarch64':
+        cmd = 'lscpu | grep "CPU:"'
+        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        res = p.communicate()[0].decode('utf-8').strip().split()
+        cpu_num = int(res[1])
+        cmd = 'lscpu | grep "NUMA"'
+        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        res = p.communicate()[0].decode('utf-8').strip().split()
+        node_num = int(res[2])
+        print(node_num)
 
-def get_npu_affinity_cpus():
-    global NPU_AFFINITY_CPUs
-    global NPU_IDs
+        cpu_compensating = int(cpu_num / node_num)
 
-    cpu_nums = re.findall(r'\d+', subprocess_cmd('lscpu | grep "CPU(s)"'))
-    if not cpu_nums:
-        write_log_to_file('[ERROR] Failed to get cpu nums on this device, please check!')
-        exit()
-    total_cpu_num = int(cpu_nums[0])
-    node_nums = re.findall(r'\d+', subprocess_cmd('lscpu | grep "node(s)"'))
-    if not node_nums:
-        write_log_to_file('[ERROR] Failed to get node nums on this device, please check!')
-        exit()
-    total_node_num = int(node_nums[0])
-    cpu_compensating = int(total_cpu_num / total_node_num)
+    cmd = 'npu-smi info -t topo'
+    p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    res = p.communicate()[0].decode('utf-8').strip().split()
 
-    npu_topo_info = re.findall(r'\d+-\d+', subprocess_cmd('npu-smi info -t topo'))
-    if not npu_topo_info:
-        write_log_to_file('[ERROR] Failed to get npu topo info on this device, please check!')
-        exit()
+    i = 0
+    for v in res:
+        if '-' in v:
+            cpu_list = v.split('-')
+            v = cpu_list[0] + '-' + str(int(cpu_list[1]) + cpu_compensating)
+            NPU_CPU_DICT[NUP_IDS[i]] = v
+            i += 1
+    for k in NPU_CPU_DICT.keys():
+        print_log_to_file('[INFO] Affinity CPU list {} for NPU {}'.format(NPU_CPU_DICT[k], k))
 
-    npu_index = 0
-    for info in npu_topo_info:
-        cpu_list = info.split('-')
-        NPU_AFFINITY_CPUs[NPU_IDs[npu_index]] = cpu_list[0] + '-' + str(int(cpu_list[1]) + cpu_compensating)
-        npu_index += 1
-    for k in NPU_AFFINITY_CPUs.keys():
-        write_log_to_file('[INFO] Affinity CPU list {} for NPU {}'.format(NPU_AFFINITY_CPUs[k], k))
+# get total npu id
+def get_total_npu_id():
+    global NUP_IDS
+    cmd = 'npu-smi info -l | grep "NPU ID"'
+    p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    res = p.communicate()[0].decode('utf-8').strip().split()
+    for i in res:
+        if i.isdigit():
+            NUP_IDS.append(int(i))
+    if not NUP_IDS:
+        print_log_to_stdout_and_exit('[ERROR] Failed to get total NPU id list, please make sure there is NPU on this device')
+    print_log_to_file('[INFO] NPU total id list: {}'.format(NUP_IDS))
 
-# get npu list and affinity CPU info
-def get_current_dev_info():
-    get_total_npu_ids()
-    get_npu_affinity_cpus()
-
-def get_process_user(pid):
-    try:
-        stat = os.stat(f'/proc/{pid}')
-        return stat.st_uid
-    except FileNotFoundError:
-        return None
-
-#get running pid on npu
-def get_running_pids_on_npu():
-    global RUNNINT_PIDs
-    global NPU_IDs
-    write_log_to_file('[INFO] Start to find running pids on all NPUs')
-    RUNNINT_PIDs.clear()
-
+# get app pid on npu
+def get_pid_on_npu():
+    global RUNNING_PIDS
+    global NUP_IDS
+    print_log_to_file('[INFO] Begin to find running process on all NPUs')
+    RUNNING_PIDS.clear()
+    # get process pid on NPUs, retry times : 5
     for times in range(5):
-        for id in NPU_IDs:
-            pids = re.findall(r'id:\d+', subprocess_cmd('npu-smi info -t proc-mem -i {} -c 0'.format(id)))
-            if not pids:
-                continue
-            for pid in pids:
-                pid = int(pid.split(':')[1])
-                if get_process_user(pid) != CURRENT_USER:
-                    continue
+        for i in NUP_IDS:
+            cmd = 'npu-smi info -t proc-mem -i {} -c 0'.format(int(i))
+            p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            res = p.communicate()[0].decode('utf-8').strip().split()
 
-                if id not in RUNNINT_PIDs:
-                    RUNNINT_PIDs[id] = [ pid ]
-                else:
-                    RUNNINT_PIDs[id].append(pid)
-        if RUNNINT_PIDs:
-            return True
-        write_log_to_file('[WARNING] Find no running process on all NPUs, retry time {}, wait for 5s'.format(times + 1))
+            if 'Process' in res:
+                for v in res:
+                    if v.startswith('id:'):
+                        pid_on_npu = v.split(':')[1]
+                        if get_process_user(int(pid_on_npu)) != RUNNING_USER_NAME:
+                            continue
+                        if i not in RUNNING_PIDS:
+                            RUNNING_PIDS[i] = [int(pid_on_npu)]
+                        else:
+                            RUNNING_PIDS[i].append(int(pid_on_npu))
+
+        if RUNNING_PIDS:
+            break
+        print_log_to_file('[WARNING] Found no running process on all NPUs, retry times: {}, wait for 5 s'.format(times + 1))
+        # wait 5 s for each time
         time.sleep(5)
-    print('[WARNING] Find no running process on all NPUs, exit')
-    return False
 
-def run_bind_cpu_cores():
-    global NPU_IDs
-    global NPU_AFFINITY_CPUs
-    for npu_id, pid_list in RUNNINT_PIDs.items():
-        start_cpu_id, end_cpu_id = NPU_AFFINITY_CPUs[npu_id].split('-')
+    # no running process on NPUs, stop
+    if not RUNNING_PIDS:
+        print_log_to_file('[INFO] Found no running process on all NPUs, stop bind cores')
+        print_log_to_stdout_and_exit('[INFO] Now there is no running process on all NPUs, stop bind cores, you can see bind core results in ' + BIND_CORE_RESULT_FILE)
+
+    # delete repeat pid
+    for i in NUP_IDS:
+        if i in RUNNING_PIDS:
+            pids_npu = RUNNING_PIDS[i]
+            for n, pid in RUNNING_PIDS.items():
+                if n != i and pid in pids_npu:
+                    RUNNING_PIDS[n].remove(pid)
+
+    for k in RUNNING_PIDS.keys():
+        print_log_to_file('[INFO] Succeed to find running process {} on NPU {}'.format(RUNNING_PIDS[k], k))
+
+# get device info
+def get_dev_info():
+    get_total_npu_id()
+    get_npu_affinity()
+
+# get process affinity
+def get_process_affinity(pid):
+    cmd = 'taskset -pc {} '.format(pid)
+    p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    res = p.communicate()[0].decode('utf-8').strip().split()
+    if res:
+        return res[len(res) - 1]
+
+# run bind core
+def run_bind_core():
+    global NUP_IDS
+    global NPU_CPU_DICT
+    for k, pid_list in RUNNING_PIDS.items():
+        cpu_list = NPU_CPU_DICT[k].split('-')
+        start_cpu_id = cpu_list[0]
+        end_cpu_id = cpu_list[1]
 
         for pid in pid_list:
-            pid_tree = re.findall(r'(\d+)', subprocess_cmd('pstree {} -p -T'.format(pid)))
-            for pid in pid_tree:
-                current_affinity_cpu_info = subprocess_cmd('taskset -pc {}'.format(pid))
-                if '-' in current_affinity_cpu_info:
-                    current_start_cpu, current_end_cpu = current_affinity_cpu_info.split(' ')[-1].split('-')
-                    if start_cpu_id == current_start_cpu and end_cpu_id == current_end_cpu:
-                        continue
-                write_log_to_file('[INFO] Start to bind CPU cores for process {} on NPU {}'.format(pid, npu_id))
-                res = subprocess_cmd('taskset -pc {}-{} {}'.format(start_cpu_id, end_cpu_id, pid))
-                if 'failed' in res:
-                    write_log_to_file('[WARNING] Failed to bind CPU cores for process {} on NPU {}'.format(pid, npu_id))
-                write_log_to_file('[INFO] Succeed to bind CPU cores for process {} on NPU {} with CPU {}'.format(pid, npu_id, NPU_AFFINITY_CPUs[npu_id]))
+            cmd = 'pstree {} -p -T'.format(pid)
+            p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            res = p.communicate()[0].decode('utf-8').strip().split()
+            for ele in res:
+                ele = re.sub(u"\\(|\\)", ",", ele)
+                ele_list = ele.split(',')
+                for sub_p in ele_list:
+                    if sub_p.isdigit():
+                        sub_p = int(sub_p)
+
+                        # if process has set to right affinity, continue
+                        current_affinity_cpu_list = get_process_affinity(sub_p)
+                        if not current_affinity_cpu_list:
+                            continue
+                        current_cpu_list = current_affinity_cpu_list.split('-')
+                        if current_cpu_list and current_cpu_list[0] == start_cpu_id and current_cpu_list[1] == end_cpu_id:
+                            continue
+                        print_log_to_file('[INFO] Begin to bind cores for process {} on NPU {}'.format(str(sub_p), k))
+                        cmd = 'taskset -pc {}-{} {}'.format(int(start_cpu_id), int(end_cpu_id), sub_p)
+                        p = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                        print_log_to_file(p.stdout.decode('utf-8'))
+
+                        print_log_to_file('[INFO] Succeed to bind process {} on NPU {} with cpu cores list {}'.format(str(sub_p), k, NPU_CPU_DICT[k]))
+
+# get current process user
+def get_current_user():
+    global RUNNING_USER_NAME
+    RUNNING_USER_NAME = get_process_user(os.getpid())
 
 if __name__ == '__main__':
-    print('[INFO] Start to run Ascend_affinity_cpu_core_binding script...')
-    create_log_file()
+    print("[INFO] Begin to run bind-cores script...")
     args_parse()
     get_current_user()
-    get_current_dev_info()
+    get_dev_info()
 
-    while(True):
-        ret = get_running_pids_on_npu()
-        if not ret:
-            exit()
-        run_bind_cpu_cores()  
-    
+    while True:
+        get_pid_on_npu()
+        run_bind_core()
+
+    print("[INFO] Finished to bind cores, you can see bind core results in " + BIND_CORE_RESULT_FILE)
+
