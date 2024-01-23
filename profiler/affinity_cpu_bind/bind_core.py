@@ -106,7 +106,6 @@ def get_npu_affinity():
         p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         res = p.communicate()[0].decode('utf-8').strip().split()
         node_num = int(res[2])
-        print(node_num)
 
         cpu_compensating = int(cpu_num / node_num)
 
