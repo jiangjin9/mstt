@@ -18,7 +18,7 @@ from enum import Enum
 
 class NodeOp(Enum):
     module = 1
-    function = 2
-    tensor = 3
-    constant = 4
-    default = 5
+    function_api = 2
+    module_api = 3
+    tensor = 4
+    output = 5

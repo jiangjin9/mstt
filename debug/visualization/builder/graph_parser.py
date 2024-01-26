@@ -32,12 +32,7 @@ class GraphParser(ABC):
 
     def _update_stack(self, stack_info, is_forward=True):
         self.graph.depth = max(self.graph.depth, len(stack_info) + 1)
-        self.graph.recent_node = None
-        if not is_forward and not self.graph.root.pair:
-            raw_id = self.graph.root.id + 'b'
-            self._add_module(raw_id, self.graph.root.type, False)
-        else:
-            self.graph.recent_node = self.graph.root if is_forward else self.graph.root.pair
+        self.graph.recent_node = self.graph.root if is_forward else self.graph.root.pair
         for key, module_class in stack_info:
             if key in self.graph.rawid_map:
                 node = self.graph.rawid_map.get(key)
@@ -45,6 +40,11 @@ class GraphParser(ABC):
             else:
                 self._add_module(key, module_class, is_forward)
     
+    def _get_default_stack(self, is_forward):
+        root_rawid = self.graph.root.id if is_forward else self.graph.root.id + 'b'
+        root_type = self.graph.root.type
+        return [(root_rawid, root_type)]
+
     def _add_module(self, raw_id, module_class, is_forward=True):
         module_node = self._add_node(NodeOp.module, module_class, raw_id, is_forward)
         self.graph.recent_node = module_node

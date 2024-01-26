@@ -17,7 +17,6 @@ import torch.fx as fx
 
 from tool.id_manager import IdManager
 from tool.log import print_error_log
-from graph.node_op import NodeOp
 
 
 class BaseNode:
@@ -58,6 +57,9 @@ class BaseNode:
             return
         if inode.id == onode.id:
             return
+        for early_inode in onode.inputs:
+            if inode.id == early_inode.id:
+                return
         inode.outputs.append(onode)
         onode.inputs.append(inode)
     
