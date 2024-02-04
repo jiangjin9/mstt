@@ -34,7 +34,11 @@ class Graph:
                 continue
             node = self.node_map.get(key)
             for sub_key in info_map.get(key):
-                node.data[sub_key] = info_map.get(key).get(sub_key)
+                info = info_map.get(key).get(sub_key)
+                if sub_key != 'input_edge':
+                    node.data[sub_key] = info
+                else:
+                    node.update_edge(info)
 
     def _is_root(self, node):
         is_foward_root = node.id == self.root.id

@@ -18,6 +18,7 @@ from abc import ABC, abstractmethod
 from graph.graph import Graph
 from graph.base_node import BaseNode
 from graph.node_op import NodeOp
+from graph.edge_manager import EdgeManager
 from tool.id_manager import IdManager
 from tool.log import print_warn_log
 
@@ -66,23 +67,13 @@ class GraphParser(ABC):
         return this_node
     
     def _connect(self, input_id, output_id):
+        # 这个函数要用edge_manager替换
         if input_id not in self.graph.node_map or output_id not in self.graph.node_map:
             return
         inode = self.graph.node_map.get(input_id)
         onode = self.graph.node_map.get(output_id)
-        istack = []
-        while not self.graph._is_root(inode):
-            istack.append(inode)
-            inode = inode.upnode
-        ostack = []
-        while not self.graph._is_root(onode):
-            ostack.append(onode)
-            onode = onode.upnode
-        while istack or ostack:
-            if istack:
-                inode = istack.pop()
-            if ostack:
-                onode = ostack.pop()
-            if (inode.id == onode.id):
-                continue
-            BaseNode.add_data_flow(inode, onode)
+        # 根据EdgeManger获取需要连接的节点
+        pairs = EdgeManager.get_edge_pairs(inode, onode)
+        data_id = -1
+        for (inode, onode) in pairs:
+            data_id = BaseNode.add_data_flow(inode, onode, data_id)

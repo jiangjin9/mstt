@@ -25,7 +25,7 @@ class IdManager:
     def get_id(cls, type_name: str, is_forward=True):
         if not is_forward and not cls.forward_end:
             cls.start_backward()
-        if type_name not in cls.type_count:
+        if type_name not in cls.type_count: 
             cls.type_count[type_name] = -1
         cls.type_count[type_name] += 1
         return f'{type_name}_{cls.type_count.get(type_name)}'

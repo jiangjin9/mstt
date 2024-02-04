@@ -17,6 +17,7 @@ import torch.fx as fx
 
 from tool.id_manager import IdManager
 from tool.log import print_error_log
+from graph.edge_manager import EdgeManager
 
 
 class BaseNode:
@@ -51,17 +52,35 @@ class BaseNode:
             return 
         self.subnodes.append(node)
     
+    def update_edge(self, info):
+        for edge_id in info:
+            EdgeManager.set_edge(edge_id, info.get(edge_id))
+    
+    def get_yaml_dict(self):
+        result = {}
+        result['id'] = self.id
+        result['node_type'] = self.op.value
+        result['type'] = self.type
+        result['data'] = self.data
+        result['outputs'] = [(edge_id, node.id) for edge_id, node in self.outputs]
+        result['inputs'] = [(edge_id, node.id) for edge_id, node in self.inputs]
+        result['upnode'] = self.upnode.id if self.upnode else 'None'
+        result['subnodes'] = [node.id for node in self.subnodes]
+        result['is_forward'] = self.is_forward
+        result['pair'] = self.pair.id if self.pair else 'None'
+        return result
+
     @staticmethod
-    def add_data_flow(inode, onode):
+    def add_data_flow(inode, onode, edge_id=-1):
         if not inode or not onode:
-            return
+            return -1
         if inode.id == onode.id:
-            return
-        for early_inode in onode.inputs:
-            if inode.id == early_inode.id:
-                return
-        inode.outputs.append(onode)
-        onode.inputs.append(inode)
+            return -1
+        if edge_id == -1:
+            edge_id = EdgeManager.init_data_flow()
+        inode.outputs.append((edge_id, onode))
+        onode.inputs.append((edge_id, inode))
+        return edge_id
     
     @staticmethod
     def add_direciton_pair(node1, node2):

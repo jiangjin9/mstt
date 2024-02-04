@@ -17,6 +17,7 @@ import queue
 from graphviz import Digraph
 
 from graph.graph import Graph
+from graph.edge_manager import EdgeManager
 
 
 class GraphViewer():
@@ -31,14 +32,21 @@ class GraphViewer():
         display_ids = set()
         for _ in range(level + 1):
             GraphViewer._search(display_ids, node_queue)  
+        connected = {}
         while not node_queue.empty():
             node = node_queue.get()
             info = node.get_info()
             dot.node(node.id, info, shape='rectangle')
-            for input_node in node.inputs:
+            for edge_id, input_node in node.inputs:
                 if input_node.id not in display_ids:
                     continue
-                dot.edge(input_node.id, node.id)
+                if node.id in connected.get(input_node.id, set()):
+                    continue
+                edge_info = EdgeManager.get_edge(edge_id)
+                dot.edge(input_node.id, node.id, edge_info)
+                if input_node.id not in connected:
+                    connected[input_node.id] = set()
+                connected.get(input_node.id).add(node.id)
         dot.render(output_file)
     
     @staticmethod
@@ -51,14 +59,20 @@ class GraphViewer():
     def save_tree(graph, output_file):
         dot = Digraph()
         dot.attr(rankdir='TB')
+        connected = {}
         for node_id in graph.node_map:
             node = graph.node_map.get(node_id)
             info = node.get_info()
             dot.node(node.id, info, shape='rectangle')
             for subnode in node.subnodes:
                 dot.edge(node.id, subnode.id, style='dashed')
-            for input_node in node.inputs:
+            for _, input_node in node.inputs:
+                if node.id in connected.get(input_node.id, set()):
+                    continue
                 dot.edge(input_node.id, node.id)
+                if input_node.id not in connected:
+                    connected[input_node.id] = set()
+                connected.get(input_node.id).add(node.id)
         dot.render(output_file)
 
     @staticmethod
