@@ -13,10 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from multiprocessing import Process
+from multiprocessing import Pool
 from analysis.communication_analysis import CommunicationAnalysis
 from analysis.step_trace_time_analysis import StepTraceTimeAnalysis
 from analysis.communication_analysis import CommMatrixAnalysis
+from common_func.constant import Constant 
 
 
 class AnalysisFacade:
@@ -27,11 +28,11 @@ class AnalysisFacade:
 
     def cluster_analyze(self):
         # 多个profiler用多进程处理
-        process_list = []
-        for analysis in self.analysis_module:
-            process = Process(target=analysis(self.param).run)
-            process.start()
-            process_list.append(process)
-
-        for process in process_list:
-            process.join()
+        with Pool(processes=len(self.analysis_module)) as pool:
+            results = [pool.apply_async(analysis(self.param).run) for analysis in self.analysis_module]
+            outputs = [result.get() for result in results]
+            for i in outputs:
+                if i != 1:
+                    return 
+            print(f"[INFO] Cluster analysis success! Result is saved to {self.param.get(Constant.COLLECTION_PATH)}")
+            
