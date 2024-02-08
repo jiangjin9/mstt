@@ -141,8 +141,8 @@ def run_torch_api(api_full_name, real_data_path, backward_content, api_info_dict
     need_backward = need_backward and need_grad
     if kwargs.get("device"):
         del kwargs["device"]
-    cpu_args, cpu_kwargs = GenerateParams(args, kwargs, need_backward, api_name, True).generate_params()
-    device_args, device_kwargs = GenerateParams(args, kwargs, need_backward, api_name, False).generate_params()
+    cpu_args, cpu_kwargs = GenerateParams(args, kwargs, need_backward, api_name).generate_params()
+    device_args, device_kwargs = GenerateParams(args, kwargs, need_backward, api_name, is_cpu=False).generate_params()
     bench_grad_out, device_grad_out = None, None
     out = exec_api(api_type, api_name, cpu_args, cpu_kwargs)
     device_out = exec_api(api_type, api_name, device_args, device_kwargs)
@@ -156,7 +156,7 @@ def run_torch_api(api_full_name, real_data_path, backward_content, api_info_dict
     if need_backward:
         backward_args = backward_content[api_full_name]
         grad = gen_args(backward_args, real_data_path=real_data_path)[0]
-        bench_grad, _ = GenerateParams(grad, {}, False, api_name, True).generate_params()
+        bench_grad, _ = GenerateParams(grad, {}, False, api_name).generate_params()
         bench_grad_out = run_backward(cpu_args, bench_grad, grad_index, out)
         device_grad = grad.clone().detach().to(current_device)
         device_grad_out = run_backward(device_args, device_grad, grad_index, device_out)
@@ -327,7 +327,7 @@ class UtAPIInfo(APIInfo):
 
 
 class GenerateParams:
-    def __init__(self, input_args, input_kwargs, need_backward, api_name, is_cpu):
+    def __init__(self, input_args, input_kwargs, need_backward, api_name, is_cpu=True):
         self.input_args = input_args
         self.input_kwargs = input_kwargs
         self.need_backward = need_backward
