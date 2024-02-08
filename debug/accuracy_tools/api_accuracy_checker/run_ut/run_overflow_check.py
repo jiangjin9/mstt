@@ -4,7 +4,7 @@ import sys
 import torch_npu
 import torch
 from tqdm import tqdm
-from api_accuracy_checker.run_ut.run_ut import exec_api, generate_device_params, get_api_info
+from api_accuracy_checker.run_ut.run_ut import exec_api, get_api_info, GenerateParams
 from api_accuracy_checker.common.utils import print_info_log, print_warn_log, get_json_contents, print_error_log
 from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import check_link
 
@@ -70,7 +70,7 @@ def run_torch_api(api_full_name, api_info_dict):
     if not need_grad:
         print_warn_log("%s function with out=... arguments don't support automatic differentiation, skip backward." 
                        % api_full_name)
-    npu_args, npu_kwargs = generate_device_params(args, kwargs, False, api_name)
+    npu_args, npu_kwargs = GenerateParams(args, kwargs, False, api_name, False).generate_params()
     if kwargs.get("device"):
         del kwargs["device"]
     out = exec_api(api_type, api_name, args, kwargs)
