@@ -76,6 +76,7 @@ class Const:
     BACKWARD = 'backward'
     FORWARD = 'forward'
     PRE_FORWARD = "pre_forward"
+    NA = 'N/A'
 
     # dump mode
     ALL = "all"
