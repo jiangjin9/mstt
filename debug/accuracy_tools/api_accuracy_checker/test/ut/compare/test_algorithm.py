@@ -74,7 +74,7 @@ class TestAlgorithmMethods(unittest.TestCase):
         self.assertEqual(alg.get_rel_err_ratio(rel_err, 0.0001), (1.0, True))
 
     def test_get_finite_and_infinite_mask(self):
-        both_finite_mask, inf_nan_mask = alg.get_finite_and_infinite_mask(sekf.bench_data, self.device_data)
+        both_finite_mask, inf_nan_mask = alg.get_finite_and_infinite_mask(self.bench_data, self.device_data)
         self.assertListEqual(list(both_finite_mask), [True, True, True])
         self.assertListEqual(list(inf_nan_mask), [False, False, False])
         
