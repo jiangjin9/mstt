@@ -27,7 +27,7 @@ class TestAlgorithmMethods(unittest.TestCase):
         self.assertAlmostEqual(alg.get_rmse(self.abs_err, inf_nan_mask), 5.196, 3)
         
     def test_get_error_balance(self):
-        self.assertEqual(alg.get_error_balance(self.bench_data, self.device_data), 1/3)
+        self.assertEqual(alg.get_error_balance(self.bench_data, self.device_data), 1 / 3)
     
     def test_get_small_value_err_ratio(self):
         small_value_mask = [True, True, True, False, True]
