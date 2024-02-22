@@ -30,6 +30,7 @@ class Constant(object):
     MAX_JSON_SIZE = 1024 * 1024 * 1024 * 10
     MAX_CSV_SIZE = 1024 * 1024 * 1024 * 5
     MAX_PATH_LENGTH = 4096
+    MAX_READ_DB_FILE_BYTES = 1024 * 1024 * 1024 * 8
 
     # communication
     P2P = "p2p"
@@ -76,3 +77,12 @@ class Constant(object):
     # file suffix
     JSON_SUFFIX = ".json"
     CSV_SUFFIX = ".csv"
+
+    # db name
+    DB_COMMUNICATION_ANALYZER = 'communication_analyzer.db'
+    DB_CLUSTER_COMMUNICATION_ANALYZER = 'cluster_communication_analyzer.db'
+
+    # db tables
+    TABLE_COMM_ANALYZER_BANDWIDTH = 'CommAnalyzerBandwidth'
+    TABLE_COMM_ANALYZER_TIME = 'CommAnalyzerTime'
+    TABLE_COMM_ANALYZER_MATRIX = 'CommAnalyzerMatrix'
