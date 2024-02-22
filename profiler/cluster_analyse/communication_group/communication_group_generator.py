@@ -24,7 +24,7 @@ from common_func.file_manager import FileManager
 class CommunicationGroupGenerator:
     COMMUNICATION_GROUP_JSON = "communication_group.json"
 
-    def __init__(self, collection_path: str, data_map: dict):
+    def __init__(self, collection_path: str, data_map: dict, data_type: str):
         self.collection_path = collection_path
         self.data_map = data_map
         self.communication_group = {}
@@ -35,6 +35,7 @@ class CommunicationGroupGenerator:
         self.p2p_comm_group = []
         self.p2p_link = []
         self.matrix_ops = []
+        self.data_type = data_type
 
     def generate(self):
         self.load_communication_json()

@@ -66,6 +66,7 @@ class Constant(object):
     COMMUNICATION_GROUP = "communication_group"
     TRANSPORT_TYPE = "Transport Type"
     COMM_DATA_DICT = "comm_data_dict"
+    DATA_TYPE = "data_type"
 
     # step time
     RANK = 'rank'
@@ -77,6 +78,10 @@ class Constant(object):
     # file suffix
     JSON_SUFFIX = ".json"
     CSV_SUFFIX = ".csv"
+
+    # result files type
+    TEXT = "text"
+    DB = "db"
 
     # db name
     DB_COMMUNICATION_ANALYZER = 'communication_analyzer.db'
