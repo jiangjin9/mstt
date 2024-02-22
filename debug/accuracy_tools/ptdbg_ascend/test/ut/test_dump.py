@@ -15,7 +15,7 @@ class TestDump(unittest.TestCase):
     def test_get_not_float_tensor_info(self):
         data_info = get_not_float_tensor_info(self.tensor)
         self.assertEqual(data_info.save_data.tolist(), self.tensor.numpy().tolist())
-        self.assertEqual(data_info.summary_data, [3.0, 1.0, 2.0, 'Nan'])
+        self.assertEqual(data_info.summary_data, [3.0, 1.0, 2.0, 'N/A'])
         self.assertEqual(data_info.dtype, 'torch.float32')
         self.assertEqual(data_info.shape, (3,))
 
