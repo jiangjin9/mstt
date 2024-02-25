@@ -84,8 +84,8 @@ class Constant(object):
     DB = "db"
 
     # db name
-    DB_COMMUNICATION_ANALYZER = 'communication_analyzer.db'
-    DB_CLUSTER_COMMUNICATION_ANALYZER = 'cluster_communication_analyzer.db'
+    DB_COMMUNICATION_ANALYZER = 'analysis.db'
+    DB_CLUSTER_COMMUNICATION_ANALYZER = 'cluster_analysis.db'
 
     # db tables
     TABLE_COMM_ANALYZER_BANDWIDTH = 'CommAnalyzerBandwidth'

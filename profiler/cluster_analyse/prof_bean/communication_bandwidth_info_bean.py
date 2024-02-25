@@ -18,6 +18,8 @@ class CommunicationBandwidthInfo:
     """
     The class represents a Communication Bandwidth Info object
     """
+    step: str
+    type: str
     hccl_op_name: str
     group_name: str
     transport_type: str

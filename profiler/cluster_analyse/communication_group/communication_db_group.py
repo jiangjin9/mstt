@@ -1,0 +1,99 @@
+# Copyright (c) 2023, Huawei Technologies Co., Ltd
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import os
+
+from common_func.DBManager import DBManager
+from common_func.constant import Constant
+from communication_group.base_communication_group import BaseCommunicationGroup
+from prof_bean.communication_bandwidth_info_bean import CommunicationBandwidthInfo
+from prof_bean.communication_matrix_bean import CommunicationMatrix
+from prof_bean.communication_time_info_bean import CommunicationTimeInfo
+
+
+class CommunicationDBGroup(BaseCommunicationGroup):
+    COMMUNICATION_GROUP_TABLE = "CommunicationGroup"
+
+    def __init__(self, collection_path: str, data_map: dict, data_type: str):
+        super().__init__(collection_path, data_map, data_type)
+
+    def read_communication_func(self, params: tuple):
+        if len(params) < 3:
+            return -1, {}, {}
+        rank_id = params[0]
+        db_path = params[1]
+        time_data = {}
+        bandwidth_data = {}
+        matrix_data = {}
+        if DBManager.check_tables_in_db(db_path, (Constant.TABLE_COMM_ANALYZER_TIME,
+                                                  Constant.TABLE_COMM_ANALYZER_BANDWIDTH,
+                                                  Constant.TABLE_COMM_ANALYZER_MATRIX)):
+            conn, cursor = DBManager.create_connect_db(db_path)
+            time_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_TIME)
+            bandwidth_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_BANDWIDTH)
+            matrix_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_MATRIX)
+            time_data = DBManager.fetch_all_data(cursor, time_info_sql, dto_class=CommunicationTimeInfo)
+            bandwidth_data = DBManager.fetch_all_data(cursor, bandwidth_info_sql, dto_class=CommunicationBandwidthInfo)
+            matrix_data = DBManager.fetch_all_data(cursor, matrix_info_sql, dto_class=CommunicationMatrix)
+            DBManager.destroy_db_connect(conn, cursor)
+        return (rank_id, self.data_group_by_step(time_data), self.data_group_by_step(bandwidth_data),
+                self.data_group_by_step(matrix_data))
+
+    @staticmethod
+    def data_group_by_step(data: any) -> any:
+        res = {}
+        for item in data:
+            res.setdefault(item.step, []).append(item)
+        return res
+
+    def dump_data(self):
+        output_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        result_db = os.path.join(output_path, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER)
+        DBManager.create_tables(result_db, self.COMMUNICATION_GROUP_TABLE)
+        res = []
+        conn, cursor = DBManager.create_connect_db(result_db)
+        for data_type, data_list in self.communication_group.items():
+            for data in data_list:
+                data = [data_type, data]
+                res.append(data)
+        if res:
+            sql = "insert into {} values ({value})".format(self.COMMUNICATION_GROUP_TABLE,
+                                                           value="?," * (len(res[0]) - 1) + "?")
+            DBManager.execute_sql(conn, sql, res)
+        DBManager.destroy_db_connect(conn, cursor)
+
+    def analyze_communication_data(self):
+        for rank_id, time_data, bandwidth_data, matrix_data in self.rank_comm_dir_dict:
+            for step, data_list in time_data.items():
+                self.add_p2p_and_rank(rank_id, step, matrix_data)
+                for data in data_list:
+                    if data.type == Constant.COLLECTIVE:
+                        self.collective_group_dict[data.group_name].add(rank_id)
+                    setattr(data, "rank_id", rank_id)
+                for data in bandwidth_data[step]:
+                    setattr(data, "rank_id", rank_id)
+
+    def add_p2p_and_rank(self, rank_id: int, step: str, data_dict: dict):
+        data_list = data_dict[step]
+        for data in data_list:
+            if data.type != Constant.COLLECTIVE and data.type != Constant.P2P:
+                print(f"[WARNING] Unknown communication operators type!")
+                continue
+            setattr(data, "rank_id", rank_id)
+            if data.type == Constant.P2P:
+                if data.src_rank != data.dst_rank:
+                    rank_set = {data.src_rank, data.dst_rank}
+                    if rank_set not in self.p2p_link:
+                        self.p2p_link.append(rank_set)

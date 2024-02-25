@@ -18,6 +18,8 @@ class CommunicationMatrix:
     """
     The class represents a Communication Matrix object
     """
+    step: str
+    type: str
     hccl_op_name: str
     group_name: str
     src_rank: str

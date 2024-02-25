@@ -20,6 +20,7 @@ from dataclasses import fields
 
 from common_func.constant import Constant
 from common_func.empty_class import EmptyClass
+from common_func.tables_config import TablesConfig
 
 
 class DBManager:
@@ -66,6 +67,57 @@ class DBManager:
                 conn.close()
         except sqlite3.Error as err:
             print(f"[ERROR] {err}")
+
+    @staticmethod
+    def judge_table_exists(curs: any, table_name: str) -> any:
+        """
+        judge table exists
+        """
+        if not isinstance(curs, sqlite3.Cursor):
+            return False
+        try:
+            curs.execute("select count(*) from sqlite_master where type='table' and name=?", table_name)
+            return curs.fetchone()[0]
+        except sqlite3.Error as err:
+            print("[ERROR] {}".format(err))
+            return False
+
+    @staticmethod
+    def sql_generate_table(table_map: str):
+        header_with_type_begin = "("
+        header_with_type_end = ")"
+        header_with_type_list = []
+        if table_map in TablesConfig.DATA:
+            items = TablesConfig.DATA[table_map]
+            for item in items:
+                header_with_type_list.append(item[0] + " " + item[1].split(",")[0])
+            header_with_type_begin += ",".join(header_with_type_list)
+            header_with_type_begin += header_with_type_end
+            return header_with_type_begin
+
+    @classmethod
+    def check_tables_in_db(cls, db_path: any, *tables: any) -> bool:
+        check_db_path_valid(db_path)
+        conn, curs = cls.create_connect_db(db_path)
+        if not (conn and curs):
+            return False
+        res = True
+        for table in tables:
+            if not cls.judge_table_exists(curs, table):
+                res = False
+                break
+        cls.destroy_db_connect(conn, curs)
+        return res
+
+    @classmethod
+    def create_tables(cls, db_path: any, *tables: any) -> bool:
+        conn, curs = cls.create_connect_db(db_path)
+        for table_name in tables:
+            if not cls.judge_table_exists(curs, table_name):
+                table_map = "{0}Map".format(table_name)
+                header_with_type = cls.sql_generate_table(table_map)
+                sql = "CREATE TABLE IF NOT EXISTS " + table_name + header_with_type
+                cls.execute_sql(conn, sql)
 
     @staticmethod
     def execute_sql(conn: any, sql: str, params: any = None) -> bool:
@@ -124,14 +176,11 @@ class DBManager:
             curs.row_factory = None
 
 
-def check_db_path_valid(path: str, max_size: int = Constant.MAX_READ_DB_FILE_BYTES) -> bool:
-    if not os.path.exists(path):
-        print(f'[ERROR] The db file path: {path} does not exist. Please check the path')
-        return False
+def check_db_path_valid(path: str, is_create: bool = False, max_size: int = Constant.MAX_READ_DB_FILE_BYTES) -> bool:
     if os.path.islink(path):
         print(f'[ERROR] The db file path: {path} is link. Please check the path')
         return False
-    if os.path.getsize(path) > max_size:
+    if not is_create and not os.path.exists(path) and os.path.getsize(path) > max_size:
         print(f'[ERROR] The db file: {path} is too large to read. Please check the file')
         return False
     return True
