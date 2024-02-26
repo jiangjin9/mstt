@@ -90,7 +90,8 @@ class Interface:
         params = {
             Constant.COLLECTION_PATH: self.collection_path,
             Constant.DATA_MAP: data_map,
-            Constant.COMM_DATA_DICT: comm_data_dict
+            Constant.COMM_DATA_DICT: comm_data_dict,
+            Constant.DATA_TYPE: data_type
         }
         AnalysisFacade(params).cluster_analyze()
 

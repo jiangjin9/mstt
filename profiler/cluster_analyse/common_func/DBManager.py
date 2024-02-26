@@ -138,6 +138,22 @@ class DBManager:
         print("[ERROR] conn is invalid param")
         return False
 
+    @staticmethod
+    def executemany_sql(conn: any, sql: str, params: any) -> bool:
+        """
+        execute many sql once
+        """
+        try:
+            if isinstance(conn, sqlite3.Connection):
+                conn.cursor().executemany(sql, params)
+                conn.commit()
+                return True
+        except sqlite3.Error as err:
+            print(f"[ERROR] {err}")
+            return False
+        print("[ERROR] conn is invalid param")
+        return False
+
     @classmethod
     def fetch_all_data(cls: any, curs: any, sql: str, param: tuple = None, dto_class: any = None) -> list:
         """

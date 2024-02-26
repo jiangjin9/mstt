@@ -28,6 +28,9 @@ class CommunicationDBGroup(BaseCommunicationGroup):
 
     def __init__(self, collection_path: str, data_map: dict, data_type: str):
         super().__init__(collection_path, data_map, data_type)
+        self.communication_bandwidth_info = []
+        self.communication_time_info = []
+        self.matrix_info = []
 
     def read_communication_func(self, params: tuple):
         if len(params) < 3:
@@ -66,13 +69,22 @@ class CommunicationDBGroup(BaseCommunicationGroup):
         conn, cursor = DBManager.create_connect_db(result_db)
         for data_type, data_list in self.communication_group.items():
             for data in data_list:
-                data = [data_type, data]
+                rank_set = "(" + ",".join(str(i) for i in data) + ")"
+                data = [data_type, rank_set]
                 res.append(data)
         if res:
             sql = "insert into {} values ({value})".format(self.COMMUNICATION_GROUP_TABLE,
                                                            value="?," * (len(res[0]) - 1) + "?")
-            DBManager.execute_sql(conn, sql, res)
+            DBManager.executemany_sql(conn, sql, res)
         DBManager.destroy_db_connect(conn, cursor)
+        comm_data_dict = {
+            Constant.COLLECTIVE_GROUP: self.collective_group_dict,
+            Constant.COMMUNICATION_TIME_INFO: self.communication_time_info,
+            Constant.COMMUNICATION_BANDWIDTH_INFO: self.communication_bandwidth_info,
+            Constant.MATRIX_OPS: self.matrix_info,
+            Constant.COMMUNICATION_GROUP: self.communication_group
+        }
+        return comm_data_dict
 
     def analyze_communication_data(self):
         for rank_id, time_data, bandwidth_data, matrix_data in self.rank_comm_dir_dict:
@@ -82,8 +94,12 @@ class CommunicationDBGroup(BaseCommunicationGroup):
                     if data.type == Constant.COLLECTIVE:
                         self.collective_group_dict[data.group_name].add(rank_id)
                     setattr(data, "rank_id", rank_id)
+                    setattr(data, "step", step)
+                    self.communication_time_info.append(data)
                 for data in bandwidth_data[step]:
                     setattr(data, "rank_id", rank_id)
+                    setattr(data, "step", step)
+                    self.communication_bandwidth_info.append(data)
 
     def add_p2p_and_rank(self, rank_id: int, step: str, data_dict: dict):
         data_list = data_dict[step]
@@ -92,6 +108,8 @@ class CommunicationDBGroup(BaseCommunicationGroup):
                 print(f"[WARNING] Unknown communication operators type!")
                 continue
             setattr(data, "rank_id", rank_id)
+            setattr(data, "step", step)
+            self.matrix_info.append(data)
             if data.type == Constant.P2P:
                 if data.src_rank != data.dst_rank:
                     rank_set = {data.src_rank, data.dst_rank}

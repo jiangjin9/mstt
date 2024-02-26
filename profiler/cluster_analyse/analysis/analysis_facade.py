@@ -14,9 +14,9 @@
 # limitations under the License.
 
 from multiprocessing import Process
-from analysis.communication_analysis import CommunicationAnalysis
+from analysis.communication.communication_analysis import CommunicationAnalysis
+from analysis.communication_matrix.comm_matrix_analysis import CommMatrixAnalysis
 from analysis.step_trace_time_analysis import StepTraceTimeAnalysis
-from analysis.communication_analysis import CommMatrixAnalysis
 
 
 class AnalysisFacade:

@@ -14,11 +14,10 @@
 # limitations under the License.
 
 import os
-from collections import defaultdict
 
 from common_func.constant import Constant
 from common_func.file_manager import FileManager
-from communication_group.base_communication_group import BaseCommunicationGroup, UnionFind
+from communication_group.base_communication_group import BaseCommunicationGroup
 
 
 class CommunicationJsonGroup(BaseCommunicationGroup):
@@ -26,7 +25,6 @@ class CommunicationJsonGroup(BaseCommunicationGroup):
 
     def __init__(self, collection_path: str, data_map: dict, data_type: str):
         super().__init__(collection_path, data_map, data_type)
-        self.p2p_group_dict = defaultdict(list)
         self.communication_ops = []
         self.matrix_ops = []
 

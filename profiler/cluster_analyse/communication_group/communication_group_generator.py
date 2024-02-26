@@ -19,7 +19,7 @@ from communication_group.communication_json_group import CommunicationJsonGroup
 
 
 class CommunicationGroupGenerator:
-    COMMUNICATION_GROUP_JSON = "communication_group.json"
+
     GROUP_MAP = {
         Constant.DB: CommunicationDBGroup,
         Constant.TEXT: CommunicationJsonGroup
