@@ -25,8 +25,8 @@ class CommunicationGroupGenerator:
         Constant.TEXT: CommunicationJsonGroup
     }
 
-    def __init__(self, collection_path: str, data_map: dict, data_type: str):
-        self.processor = self.GROUP_MAP[data_type](collection_path, data_map, data_type)
+    def __init__(self, params: dict):
+        self.processor = self.GROUP_MAP[params.get(Constant.DATA_TYPE)](params)
 
     def generate(self):
         return self.processor.generate()

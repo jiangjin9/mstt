@@ -18,7 +18,7 @@ from common_func.constant import Constant
 from common_func.file_manager import FileManager
 
 
-class BaseAnalysis:
+class BaseJsonAnalysis:
 
     def __init__(self, param: dict):
         self.collection_path = param.get(Constant.COLLECTION_PATH)

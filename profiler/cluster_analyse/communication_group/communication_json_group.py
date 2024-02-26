@@ -23,8 +23,8 @@ from communication_group.base_communication_group import BaseCommunicationGroup
 class CommunicationJsonGroup(BaseCommunicationGroup):
     COMMUNICATION_GROUP_JSON = "communication_group.json"
 
-    def __init__(self, collection_path: str, data_map: dict, data_type: str):
-        super().__init__(collection_path, data_map, data_type)
+    def __init__(self, params: dict):
+        super().__init__(params)
         self.communication_ops = []
         self.matrix_ops = []
 
@@ -44,12 +44,18 @@ class CommunicationJsonGroup(BaseCommunicationGroup):
                 if not isinstance(step_id_dict, dict):
                     print(f"[WARNING] rank{rank_id}'s communication.json has a wrong data struct.")
                     continue
-                self.set_p2p_link(rank_id, step_id, rank_id_matrix_dict)
                 self.get_collective_ops_name(rank_id, step_id_dict.get(Constant.COLLECTIVE))
                 for comm_op_type, comm_op_dict in step_id_dict.items():
                     self.add_communication_ops(rank_id, step_id, comm_op_type, comm_op_dict)
 
-    def read_communication_func(self, params: tuple):
+            for step_id, step_id_dict in rank_id_matrix_dict.items():
+                if not isinstance(step_id_dict, dict):
+                    print(f"[WARNING] rank{rank_id}'s communication_matrix.json has a wrong data struct.")
+                    continue
+                self.set_p2p_link(rank_id, step_id, rank_id_matrix_dict)
+                self.get_collective_ops_name(rank_id, step_id_dict.get(Constant.COLLECTIVE))
+
+    def read_communication_func(self: any, params: tuple):
         if len(params) < 3:
             return -1, {}, {}
         rank_id = params[0]
@@ -57,9 +63,9 @@ class CommunicationJsonGroup(BaseCommunicationGroup):
         matrix_json_path = params[2]
         comm_data = {}
         matrix_data = {}
-        if os.path.exists(comm_json_path):
+        if os.path.exists(comm_json_path) and self.analysis_mode in ["all", "communication_time"]:
             comm_data = FileManager.read_json_file(comm_json_path)
-        if os.path.exists(matrix_json_path):
+        if os.path.exists(matrix_json_path) and self.analysis_mode in ["all", "communication_matrix"]:
             matrix_data = FileManager.read_json_file(matrix_json_path)
         return rank_id, comm_data, matrix_data
 

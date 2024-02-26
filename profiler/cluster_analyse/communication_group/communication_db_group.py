@@ -26,8 +26,8 @@ from prof_bean.communication_time_info_bean import CommunicationTimeInfo
 class CommunicationDBGroup(BaseCommunicationGroup):
     COMMUNICATION_GROUP_TABLE = "CommunicationGroup"
 
-    def __init__(self, collection_path: str, data_map: dict, data_type: str):
-        super().__init__(collection_path, data_map, data_type)
+    def __init__(self, params: dict):
+        super().__init__(params)
         self.communication_bandwidth_info = []
         self.communication_time_info = []
         self.matrix_info = []
@@ -47,9 +47,12 @@ class CommunicationDBGroup(BaseCommunicationGroup):
             time_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_TIME)
             bandwidth_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_BANDWIDTH)
             matrix_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_MATRIX)
-            time_data = DBManager.fetch_all_data(cursor, time_info_sql, dto_class=CommunicationTimeInfo)
-            bandwidth_data = DBManager.fetch_all_data(cursor, bandwidth_info_sql, dto_class=CommunicationBandwidthInfo)
-            matrix_data = DBManager.fetch_all_data(cursor, matrix_info_sql, dto_class=CommunicationMatrix)
+            if self.analysis_mode in ["all", "communication_time"]:
+                time_data = DBManager.fetch_all_data(cursor, time_info_sql, dto_class=CommunicationTimeInfo)
+                bandwidth_data = DBManager.fetch_all_data(cursor, bandwidth_info_sql,
+                                                          dto_class=CommunicationBandwidthInfo)
+            if self.analysis_mode in ["all", "communication_matrix"]:
+                matrix_data = DBManager.fetch_all_data(cursor, matrix_info_sql, dto_class=CommunicationMatrix)
             DBManager.destroy_db_connect(conn, cursor)
         return (rank_id, self.data_group_by_step(time_data), self.data_group_by_step(bandwidth_data),
                 self.data_group_by_step(matrix_data))
@@ -89,26 +92,32 @@ class CommunicationDBGroup(BaseCommunicationGroup):
     def analyze_communication_data(self):
         for rank_id, time_data, bandwidth_data, matrix_data in self.rank_comm_dir_dict:
             for step, data_list in time_data.items():
+                for data in data_list:
+                    if data.type == Constant.COLLECTIVE:
+                        self.collective_group_dict[data.group_name].add(rank_id)
+                    data = data.replace(rank_id=rank_id)
+                    self.communication_time_info.append(data)
+                for data in bandwidth_data[step]:
+                    if data.type == Constant.COLLECTIVE:
+                        self.collective_group_dict[data.group_name].add(rank_id)
+                    data = data.replace(rank_id=rank_id)
+                    self.communication_bandwidth_info.append(data)
+            for step, data_list in matrix_data.items():
                 self.add_p2p_and_rank(rank_id, step, matrix_data)
                 for data in data_list:
                     if data.type == Constant.COLLECTIVE:
                         self.collective_group_dict[data.group_name].add(rank_id)
-                    setattr(data, "rank_id", rank_id)
-                    setattr(data, "step", step)
-                    self.communication_time_info.append(data)
-                for data in bandwidth_data[step]:
-                    setattr(data, "rank_id", rank_id)
-                    setattr(data, "step", step)
-                    self.communication_bandwidth_info.append(data)
 
     def add_p2p_and_rank(self, rank_id: int, step: str, data_dict: dict):
         data_list = data_dict[step]
+        if not data_list:
+            print(f"[WARNING] rank {rank_id} {step} don't have communication matrix ops data")
+            return
         for data in data_list:
             if data.type != Constant.COLLECTIVE and data.type != Constant.P2P:
                 print(f"[WARNING] Unknown communication operators type!")
                 continue
-            setattr(data, "rank_id", rank_id)
-            setattr(data, "step", step)
+            data = data.replace(rank_id=rank_id)
             self.matrix_info.append(data)
             if data.type == Constant.P2P:
                 if data.src_rank != data.dst_rank:

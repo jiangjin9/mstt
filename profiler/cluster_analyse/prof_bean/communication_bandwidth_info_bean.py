@@ -18,15 +18,17 @@ class CommunicationBandwidthInfo:
     """
     The class represents a Communication Bandwidth Info object
     """
-    step: str
-    type: str
-    hccl_op_name: str
-    group_name: str
-    transport_type: str
-    transit_size: float
-    transit_time: float
-    bandwidth: float
-    large_packet_ratio: float
-    package_size: float
-    count: float
-    total_duration: float
+    rank_set: str = ""
+    rank_id: int = 0
+    step: str = ""
+    type: str = ""
+    hccl_op_name: str = ""
+    group_name: str = ""
+    band_type: str = ""
+    transit_size: float = 0.0
+    transit_time: float = 0.0
+    bandwidth: float = 0.0
+    large_packet_ratio: float = 0.0
+    package_size: float = 0.0
+    count: float = 0.0
+    total_duration: float = 0.0

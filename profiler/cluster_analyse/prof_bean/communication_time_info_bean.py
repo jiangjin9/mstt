@@ -18,6 +18,11 @@ class CommunicationTimeInfo:
     """
     The class represents a Communication Time Info object
     """
+    rank_set: str = ""
+    rank_id: int = 0
+    start_timestamp: float = 0.0
+    synchronization_time_ratio: float = 0.0
+    wait_time_ratio: float = 0.0
     step: str
     type: str
     hccl_op_name: str

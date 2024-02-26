@@ -14,7 +14,7 @@
 # limitations under the License.
 
 from analysis.communication.communication_analysis_db import CommunicationAnalysisDB
-from analysis.communication.communication_analysis_json import CommunicationAnalysisJson
+from analysis.communication.communication_analysis_json import CommunicationJsonAnalysisJson
 from common_func.constant import Constant
 
 
@@ -22,11 +22,11 @@ class CommunicationAnalysis:
 
     GROUP_MAP = {
         Constant.DB: CommunicationAnalysisDB,
-        Constant.TEXT: CommunicationAnalysisJson
+        Constant.TEXT: CommunicationJsonAnalysisJson
     }
 
-    def __init__(self, param: dict):
-        self.generator = self.GROUP_MAP[param[Constant.DATA_TYPE]](param)
+    def __init__(self, params: dict):
+        self.generator = self.GROUP_MAP[params[Constant.DATA_TYPE]](params)
 
     def run(self):
         self.generator.run()

@@ -54,6 +54,7 @@ class Constant(object):
     TRANSIT_SIZE_MB = "Transit Size(MB)"
     SIZE_DISTRIBUTION = "Size Distribution"
     WAIT_TIME_MS = "Wait Time(ms)"
+    OP_NAME = "Op Name"
     BANDWIDTH_GB_S = "Bandwidth(GB/s)"
     COMMUNICATION = "communication.json"
 
@@ -67,6 +68,7 @@ class Constant(object):
     TRANSPORT_TYPE = "Transport Type"
     COMM_DATA_DICT = "comm_data_dict"
     DATA_TYPE = "data_type"
+    ANALYSIS_MODE = "analysis_mode"
 
     # step time
     RANK = 'rank'

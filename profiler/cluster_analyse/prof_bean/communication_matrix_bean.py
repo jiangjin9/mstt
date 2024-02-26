@@ -18,13 +18,15 @@ class CommunicationMatrix:
     """
     The class represents a Communication Matrix object
     """
-    step: str
-    type: str
-    hccl_op_name: str
-    group_name: str
-    src_rank: str
-    dst_rank: str
-    transport_type: str
-    transit_size: float
-    transit_time: float
-    bandwidth: float
+    rank_set: str = ""
+    rank_id: int = 0
+    step: str = ""
+    type: str = ""
+    hccl_op_name: str = ""
+    group_name: str = ""
+    src_rank: str = ""
+    dst_rank: str = ""
+    transport_type: str = ""
+    transit_size: float = 0.0
+    transit_time: float = 0.0
+    bandwidth: float = 0.0

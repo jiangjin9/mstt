@@ -12,12 +12,21 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+from analysis.communication_matrix.comm_matrix_analysis_db import CommMatrixAnalysisDB
+from analysis.communication_matrix.comm_matrix_analysis_json import CommMatrixJsonAnalysisJson
 from common_func.constant import Constant
 
 
 class CommMatrixAnalysis:
 
     GROUP_MAP = {
-        Constant.DB: CommunicationAnalysisDB,
-        Constant.TEXT: CommMatrixAnalysisJson
+        Constant.DB: CommMatrixAnalysisDB,
+        Constant.TEXT: CommMatrixJsonAnalysisJson
     }
+
+    def __init__(self, params: dict):
+        self.generator = self.GROUP_MAP[params[Constant.DATA_TYPE]](params)
+
+    def run(self):
+        self.generator.run()

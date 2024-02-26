@@ -12,14 +12,17 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 from collections import defaultdict
 
-from analysis.base_analysis import BaseAnalysis
+from analysis.base_json_analysis import BaseJsonAnalysis
 from common_func.constant import Constant
 
 
-class CommMatrixAnalysisJson(BaseAnalysis):
+class CommMatrixJsonAnalysisJson(BaseJsonAnalysis):
     SAVED_JSON = "cluster_communication_matrix.json"
+    STAT_LIST = ["middle", "top", "bottom", "total"]
+    TOTAL = "total"
 
     def __init__(self, param: dict):
         super().__init__(param)
@@ -28,10 +31,13 @@ class CommMatrixAnalysisJson(BaseAnalysis):
     @staticmethod
     def combine_link(link_info_dict: dict, single_link_dict: dict):
         link_info_dict[Constant.TRANSPORT_TYPE] = single_link_dict.get(Constant.TRANSPORT_TYPE)
+        link_info_dict[Constant.OP_NAME] = single_link_dict.get(Constant.OP_NAME, '')
         link_info_dict[Constant.TRANSIT_TIME_MS] += single_link_dict.get(Constant.TRANSIT_TIME_MS, 0)
         link_info_dict[Constant.TRANSIT_SIZE_MB] += single_link_dict.get(Constant.TRANSIT_SIZE_MB, 0)
 
     def run(self):
+        if not self.communication_ops:
+            return
         self.split_op_by_group()
         self.combine_ops_total_info()
         self.dump_data()
@@ -76,7 +82,8 @@ class CommMatrixAnalysisJson(BaseAnalysis):
             link_info = defaultdict(lambda: {
                 Constant.TRANSPORT_TYPE: '',
                 Constant.TRANSIT_TIME_MS: 0,
-                Constant.TRANSIT_SIZE_MB: 0
+                Constant.TRANSIT_SIZE_MB: 0,
+                Constant.OP_NAME: ''
             })
             for rank_id, rank_dict in op_dict.items():
                 process_link_key()
@@ -86,13 +93,25 @@ class CommMatrixAnalysisJson(BaseAnalysis):
         total_op_info = defaultdict(lambda: {
             Constant.TRANSPORT_TYPE: '',
             Constant.TRANSIT_TIME_MS: 0,
-            Constant.TRANSIT_SIZE_MB: 0
+            Constant.TRANSIT_SIZE_MB: 0,
+            Constant.OP_NAME: ''
         })
         for op_name, op_dict in step_dict.items():
-            for link_key, link_dict in op_dict.items():
-                self.combine_link(total_op_info[link_key], link_dict)
+            if self.check_add_op(op_name):
+                for link_key, link_dict in op_dict.items():
+                    self.combine_link(total_op_info[link_key], link_dict)
         for link_key, link_dict in total_op_info.items():
             link_dict[Constant.BANDWIDTH_GB_S] = \
                 self.compute_ratio(link_dict.get(Constant.TRANSIT_SIZE_MB, 0),
                                    link_dict.get(Constant.TRANSIT_TIME_MS, 0))
         step_dict[Constant.TOTAL_OP_INFO] = total_op_info
+
+    def check_add_op(self: any, op_name: str):
+        """
+        兼容2个版本，判断是否需要将此算子信息相加
+        """
+        for stat_name in self.STAT_LIST:
+            if stat_name in op_name:
+                if stat_name != self.TOTAL:
+                    return False
+            return True

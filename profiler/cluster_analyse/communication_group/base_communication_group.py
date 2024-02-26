@@ -14,6 +14,7 @@
 # limitations under the License.
 
 import os
+from abc import abstractmethod
 from collections import defaultdict
 from copy import deepcopy
 from multiprocessing import Pool
@@ -22,10 +23,11 @@ from common_func.constant import Constant
 
 
 class BaseCommunicationGroup:
-    def __init__(self, collection_path: str, data_map: dict, data_type: str):
-        self.collection_path = collection_path
-        self.data_map = data_map
-        self.data_type = data_type
+    def __init__(self, params: dict):
+        self.collection_path = params.get(Constant.COLLECTION_PATH)
+        self.data_map = params.get(Constant.DATA_MAP)
+        self.data_type = params.get(Constant.DATA_TYPE)
+        self.analysis_mode = params.get(Constant.ANALYSIS_MODE)
         self.rank_comm_dir_dict = {}
         self.p2p_link = []
         self.collective_group_dict = defaultdict(set)
@@ -96,12 +98,15 @@ class BaseCommunicationGroup:
                 return False
         return True
 
+    @abstractmethod
     def read_communication_func(self, params: tuple):
         pass
 
+    @abstractmethod
     def analyze_communication_data(self):
         pass
 
+    @abstractmethod
     def dump_data(self):
         pass
 
