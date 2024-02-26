@@ -14,11 +14,15 @@
 # limitations under the License.
 
 from analysis.base_analysis import BaseAnalysis
+from common_func.constant import Constant
 
 
 class CommunicationAnalysisDB(BaseAnalysis):
+    def __init__(self, params: any):
+        super().__init__(params)
+        self.communication_time_info = params.get(Constant.COMM_DATA_DICT, {}).get(Constant.COMMUNICATION_TIME_INFO)
+        self.communication_bandwidth_info = params.get(Constant.COMM_DATA_DICT, {}).get(
+            Constant.COMMUNICATION_BANDWIDTH_INFO)
+
     def run(self):
         pass
-
-    def __init__(self, param: any):
-        super().__init__(param)

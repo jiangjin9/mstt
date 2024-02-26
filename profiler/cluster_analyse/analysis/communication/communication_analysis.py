@@ -25,8 +25,8 @@ class CommunicationAnalysis:
         Constant.TEXT: CommunicationAnalysisJson
     }
 
-    def __init__(self, param: dict):
-        self.generator = self.GROUP_MAP[param[Constant.DATA_TYPE]](param)
+    def __init__(self, params: dict):
+        self.generator = self.GROUP_MAP[params[Constant.DATA_TYPE]](params)
 
     def run(self):
         self.generator.run()

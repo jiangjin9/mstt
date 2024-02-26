@@ -33,6 +33,8 @@ class CommunicationAnalysisJson(BaseAnalysis):
             total_dict[size][1] += size_info[1]
 
     def run(self):
+        if not self.communication_ops:
+            return
         self.split_op_by_group()
         self.combine_ops_total_info()
         self.dump_data()
@@ -93,4 +95,3 @@ class CommunicationAnalysisJson(BaseAnalysis):
             bandwidth_dict[Constant.BANDWIDTH_GB_S] = \
                 self.compute_ratio(bandwidth_dict.get(Constant.TRANSIT_SIZE_MB, 0),
                                    bandwidth_dict.get(Constant.TRANSIT_TIME_MS, 0))
-
