@@ -22,8 +22,8 @@ from prof_bean.communication_time_info_bean import CommunicationTimeInfo
 
 
 class CommunicationAnalysisDB:
-    COMMUNICATION_BANDWIDTH_TABLE = "CommAnalyzerBandwidth"
-    COMMUNICATION_TIME_TABLE = "CommAnalyzerTime"
+    COMMUNICATION_BANDWIDTH_TABLE = "ClusterCommAnalyzerBandwidth"
+    COMMUNICATION_TIME_TABLE = "ClusterCommAnalyzerTime"
     TIME_EXTENSION = "time"
     RANK_BAND_TYPE = "{}-{}"
 
@@ -50,9 +50,9 @@ class CommunicationAnalysisDB:
         res_time, res_bandwidth = [], []
         conn, cursor = DBManager.create_connect_db(result_db)
         for data in self.res_comm_time:
-            res_time.append([*data])
+            res_time.append(list(data[:3] + data[4:]))
         for data in self.res_comm_bandwidth:
-            res_bandwidth.append([*data])
+            res_bandwidth.append(list(data[:3] + data[4:]))
         if res_time:
             sql = "insert into {} values ({value})".format(self.COMMUNICATION_TIME_TABLE,
                                                            value="?," * (len(res_time[0]) - 1) + "?")
@@ -90,14 +90,17 @@ class CommunicationAnalysisDB:
                     self.compute_rank_set_total_time_info(data_list, rank_set, step, True)
         for rank_tuple, op_dict in self.comm_bandwidth_struct:
             for step, data_list in op_dict.items():
-                self.compute_rank_set_total_bandwidth_info(data_list, rank_tuple, step)
+                if rank_tuple != Constant.P2P:
+                    self.compute_rank_set_total_bandwidth_info(data_list, rank_tuple, step)
+                else:
+                    self.compute_rank_set_total_bandwidth_info(data_list, rank_tuple, step, True)
 
     def compute_rank_set_total_bandwidth_info(self, data_list, rank_tuple, step, is_p2p=False):
         if not data_list:
             return
         data_dict = {}
         total_list = []
-        rank_tuple = "(" + ",".join(str(i) for i in rank_tuple) + ")"
+        rank_tuple = "(" + ",".join(str(i) for i in rank_tuple) + ")" if not is_p2p else Constant.P2P
         for data in data_list:
             data = data.replace(rank_set=rank_tuple)
             rank_band_type = self.RANK_BAND_TYPE.format(data.rank_id, data.band_type)
@@ -111,10 +114,7 @@ class CommunicationAnalysisDB:
                 transit_time, transit_size, count, total_duration = 0.0, 0.0, 0.0, 0.0
                 total_comm_bandwidth_info = \
                     CustomizedNamedtupleFactory.generate_named_tuple_from_dto(CommunicationBandwidthInfo)
-                if not is_p2p:
-                    total_comm_bandwidth_info = total_comm_bandwidth_info.replace(rankset=rank_tuple)
-                else:
-                    total_comm_bandwidth_info = total_comm_bandwidth_info.replace(rankset=Constant.P2P)
+                total_comm_bandwidth_info = total_comm_bandwidth_info.replace(rankset=rank_tuple)
                 for data in bandwidth_list:
                     transit_time += data.transit_time
                     transit_size += data.transit_size
@@ -140,13 +140,10 @@ class CommunicationAnalysisDB:
         if not data_list:
             return
         total_list = []
-        rank_set = "(" + ",".join(str(i) for i in rank_tuple) + ")"
+        rank_set = "(" + ",".join(str(i) for i in rank_tuple) + ")" if not is_p2p else Constant.P2P
         for rank_id in rank_tuple:
             total_comm_time_info = CustomizedNamedtupleFactory.generate_named_tuple_from_dto(CommunicationTimeInfo)
-            if not is_p2p:
-                total_comm_time_info = total_comm_time_info.replace(rank_set=rank_set)
-            else:
-                total_comm_time_info = total_comm_time_info.replace(rank_set=Constant.P2P)
+            total_comm_time_info = total_comm_time_info.replace(rank_set=rank_set)
             for data in data_list:
                 if data.rank_id == rank_id:
                     data = data.replace(rank_set=rank_set)

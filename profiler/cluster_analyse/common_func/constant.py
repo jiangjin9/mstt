@@ -93,3 +93,4 @@ class Constant(object):
     TABLE_COMM_ANALYZER_BANDWIDTH = 'CommAnalyzerBandwidth'
     TABLE_COMM_ANALYZER_TIME = 'CommAnalyzerTime'
     TABLE_COMM_ANALYZER_MATRIX = 'CommAnalyzerMatrix'
+    TABLE_STEP_TRACE = 'StepTraceTime'

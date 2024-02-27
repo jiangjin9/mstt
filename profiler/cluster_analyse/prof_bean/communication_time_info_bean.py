@@ -19,17 +19,16 @@ class CommunicationTimeInfo:
     The class represents a Communication Time Info object
     """
     rank_set: str = ""
+    step: str = ""
     rank_id: int = 0
+    type: str = ""
+    hccl_op_name: str = ""
+    group_name: str = ""
     start_timestamp: float = 0.0
+    elapse_time: float = 0.0
+    transit_time: float = 0.0
+    wait_time: float = 0.0
+    synchronization_time: float = 0.0
+    idle_time: float = 0.0
     synchronization_time_ratio: float = 0.0
     wait_time_ratio: float = 0.0
-    step: str
-    type: str
-    hccl_op_name: str
-    group_name: str
-    start_timestamp: float
-    elapse_time: float
-    transit_time: float
-    wait_time: float
-    synchronization_time: float
-    idle_time: float

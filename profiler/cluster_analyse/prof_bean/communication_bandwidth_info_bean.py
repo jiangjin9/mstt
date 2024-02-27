@@ -19,8 +19,8 @@ class CommunicationBandwidthInfo:
     The class represents a Communication Bandwidth Info object
     """
     rank_set: str = ""
-    rank_id: int = 0
     step: str = ""
+    rank_id: int = 0
     type: str = ""
     hccl_op_name: str = ""
     group_name: str = ""

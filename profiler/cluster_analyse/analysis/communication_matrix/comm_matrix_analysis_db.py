@@ -21,7 +21,7 @@ from prof_bean.communication_matrix_bean import CommunicationMatrix
 
 
 class CommMatrixAnalysisDB:
-    COMMUNICATION_MATRIX_TABLE = "CommAnalyzerMatrix"
+    COMMUNICATION_MATRIX_TABLE = "ClusterCommAnalyzerMatrix"
     STAT_LIST = ["middle", "top", "bottom", "total"]
     TOTAL = "total"
 
@@ -44,8 +44,7 @@ class CommMatrixAnalysisDB:
         conn, cursor = DBManager.create_connect_db(result_db)
         res = []
         for data in self.res_comm_matrix:
-            res.append([data.rank_set, data.step, data.hccl_op_name, data.group_name, data.src_rank, data.dst_rank,
-                        data.transit_time, data.transit_size, data.bandwidth, data.transport_type])
+            res.append(list(data[:2] + data[4:]))
         if res:
             sql = "insert into {} values ({value})".format(self.COMMUNICATION_MATRIX_TABLE,
                                                            value="?," * (len(res[0]) - 1) + "?")
