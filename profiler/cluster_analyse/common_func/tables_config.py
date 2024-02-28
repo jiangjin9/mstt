@@ -62,5 +62,18 @@ class TablesConfig:
             ("bandwidth", "NUMERIC, null"),
             ("transport_type", "TEXT, null"),
             ("op_name", "TEXT, null")
+        ],
+        "ClusterStepTraceTimeMap": [
+            ("step", "TEXT, null"),
+            ("type", "TEXT, null"),
+            ("index", "TEXT, null"),
+            ("computing", "NUMERIC, null"),
+            ("communication_not_overlapped", "NUMERIC, null"),
+            ("overlapped", "NUMERIC, null"),
+            ("communication", "NUMERIC, null"),
+            ("free", "NUMERIC, null"),
+            ("stage", "NUMERIC, null"),
+            ("bubble", "NUMERIC, null"),
+            ("communication_not_overlapped_and_exclude_receive", "NUMERIC, null")
         ]
     }
