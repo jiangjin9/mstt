@@ -71,8 +71,8 @@ class Constant(object):
     ANALYSIS_MODE = "analysis_mode"
 
     # step time
-    RANK = 'rank'
-    STAGE = 'stage'
+    RANK = "rank"
+    STAGE = "stage"
 
     # epsilon
     EPS = 1e-15
@@ -86,11 +86,11 @@ class Constant(object):
     DB = "db"
 
     # db name
-    DB_COMMUNICATION_ANALYZER = 'analysis.db'
-    DB_CLUSTER_COMMUNICATION_ANALYZER = 'cluster_analysis.db'
+    DB_COMMUNICATION_ANALYZER = "analysis.db"
+    DB_CLUSTER_COMMUNICATION_ANALYZER = "cluster_analysis.db"
 
     # db tables
-    TABLE_COMM_ANALYZER_BANDWIDTH = 'CommAnalyzerBandwidth'
-    TABLE_COMM_ANALYZER_TIME = 'CommAnalyzerTime'
-    TABLE_COMM_ANALYZER_MATRIX = 'CommAnalyzerMatrix'
-    TABLE_STEP_TRACE = 'StepTraceTime'
+    TABLE_COMM_ANALYZER_BANDWIDTH = "CommAnalyzerBandwidth"
+    TABLE_COMM_ANALYZER_TIME = "CommAnalyzerTime"
+    TABLE_COMM_ANALYZER_MATRIX = "CommAnalyzerMatrix"
+    TABLE_STEP_TRACE = "StepTraceTime"

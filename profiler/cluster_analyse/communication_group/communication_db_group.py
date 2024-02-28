@@ -15,12 +15,10 @@
 
 import os
 
-from common_func.DBManager import DBManager
+from common_func.db_manager import DBManager
 from common_func.constant import Constant
+from common_func.table_constant import TableConstant
 from communication_group.base_communication_group import BaseCommunicationGroup
-from prof_bean.communication_bandwidth_info_bean import CommunicationBandwidthInfo
-from prof_bean.communication_matrix_bean import CommunicationMatrix
-from prof_bean.communication_time_info_bean import CommunicationTimeInfo
 
 
 class CommunicationDBGroup(BaseCommunicationGroup):
@@ -40,19 +38,18 @@ class CommunicationDBGroup(BaseCommunicationGroup):
         time_data = {}
         bandwidth_data = {}
         matrix_data = {}
-        if DBManager.check_tables_in_db(db_path, (Constant.TABLE_COMM_ANALYZER_TIME,
-                                                  Constant.TABLE_COMM_ANALYZER_BANDWIDTH,
-                                                  Constant.TABLE_COMM_ANALYZER_MATRIX)):
+        if DBManager.check_tables_in_db(db_path, Constant.TABLE_COMM_ANALYZER_TIME,
+                                        Constant.TABLE_COMM_ANALYZER_BANDWIDTH,
+                                        Constant.TABLE_COMM_ANALYZER_MATRIX):
             conn, cursor = DBManager.create_connect_db(db_path)
             time_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_TIME)
             bandwidth_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_BANDWIDTH)
             matrix_info_sql = "select * from {0}".format(Constant.TABLE_COMM_ANALYZER_MATRIX)
             if self.analysis_mode in ["all", "communication_time"]:
-                time_data = DBManager.fetch_all_data(cursor, time_info_sql, dto_class=CommunicationTimeInfo)
-                bandwidth_data = DBManager.fetch_all_data(cursor, bandwidth_info_sql,
-                                                          dto_class=CommunicationBandwidthInfo)
+                time_data = DBManager.fetch_all_data(cursor, time_info_sql)
+                bandwidth_data = DBManager.fetch_all_data(cursor, bandwidth_info_sql)
             if self.analysis_mode in ["all", "communication_matrix"]:
-                matrix_data = DBManager.fetch_all_data(cursor, matrix_info_sql, dto_class=CommunicationMatrix)
+                matrix_data = DBManager.fetch_all_data(cursor, matrix_info_sql)
             DBManager.destroy_db_connect(conn, cursor)
         return (rank_id, self.data_group_by_step(time_data), self.data_group_by_step(bandwidth_data),
                 self.data_group_by_step(matrix_data))
@@ -61,7 +58,7 @@ class CommunicationDBGroup(BaseCommunicationGroup):
     def data_group_by_step(data: any) -> any:
         res = {}
         for item in data:
-            res.setdefault(item.step, []).append(item)
+            res.setdefault(item[TableConstant.STEP], []).append(item)
         return res
 
     def dump_data(self):
@@ -93,20 +90,19 @@ class CommunicationDBGroup(BaseCommunicationGroup):
         for rank_id, time_data, bandwidth_data, matrix_data in self.rank_comm_dir_dict:
             for step, data_list in time_data.items():
                 for data in data_list:
-                    if data.type == Constant.COLLECTIVE:
-                        self.collective_group_dict[data.group_name].add(rank_id)
-                    data = data.replace(rank_id=rank_id)
-                    self.communication_time_info.append(data)
+                    self.compute_collective_group(data, rank_id, self.communication_time_info)
                 for data in bandwidth_data[step]:
-                    if data.type == Constant.COLLECTIVE:
-                        self.collective_group_dict[data.group_name].add(rank_id)
-                    data = data.replace(rank_id=rank_id)
-                    self.communication_bandwidth_info.append(data)
+                    self.compute_collective_group(data, rank_id, self.communication_bandwidth_info)
             for step, data_list in matrix_data.items():
                 self.add_p2p_and_rank(rank_id, step, matrix_data)
                 for data in data_list:
-                    if data.type == Constant.COLLECTIVE:
-                        self.collective_group_dict[data.group_name].add(rank_id)
+                    self.compute_collective_group(data, rank_id, self.matrix_info)
+
+    def compute_collective_group(self, data, rank_id, res_list):
+        if data[TableConstant.TYPE] == Constant.COLLECTIVE:
+            self.collective_group_dict[data[TableConstant.GROUP_NAME]].add(rank_id)
+            data[TableConstant.RANK_ID] = rank_id
+            res_list.append(data)
 
     def add_p2p_and_rank(self, rank_id: int, step: str, data_dict: dict):
         data_list = data_dict[step]
@@ -114,13 +110,11 @@ class CommunicationDBGroup(BaseCommunicationGroup):
             print(f"[WARNING] rank {rank_id} {step} don't have communication matrix ops data")
             return
         for data in data_list:
-            if data.type != Constant.COLLECTIVE and data.type != Constant.P2P:
+            if data[TableConstant.TYPE] != Constant.COLLECTIVE and data[TableConstant.TYPE] != Constant.P2P:
                 print(f"[WARNING] Unknown communication operators type!")
                 continue
-            data = data.replace(rank_id=rank_id)
-            self.matrix_info.append(data)
-            if data.type == Constant.P2P:
-                if data.src_rank != data.dst_rank:
-                    rank_set = {data.src_rank, data.dst_rank}
+            if data[TableConstant.TYPE] == Constant.P2P:
+                if data[TableConstant.SRC_RANK] != data[TableConstant.DST_RANK]:
+                    rank_set = {data[TableConstant.SRC_RANK], data[TableConstant.DST_RANK]}
                     if rank_set not in self.p2p_link:
                         self.p2p_link.append(rank_set)

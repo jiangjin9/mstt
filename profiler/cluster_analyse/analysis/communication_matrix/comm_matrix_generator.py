@@ -13,16 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from analysis.communication.communication_analysis_db import CommunicationAnalysisDB
-from analysis.communication.communication_analysis_json import CommunicationJsonAnalysisJson
+from analysis.communication_matrix.comm_matrix_analysis_db import CommMatrixAnalysisDB
+from analysis.communication_matrix.comm_matrix_analysis_json import CommMatrixAnalysisJson
 from common_func.constant import Constant
 
 
-class CommunicationAnalysis:
+class CommMatrixAnalysisGenerator:
 
     GROUP_MAP = {
-        Constant.DB: CommunicationAnalysisDB,
-        Constant.TEXT: CommunicationJsonAnalysisJson
+        Constant.DB: CommMatrixAnalysisDB,
+        Constant.TEXT: CommMatrixAnalysisJson
     }
 
     def __init__(self, params: dict):

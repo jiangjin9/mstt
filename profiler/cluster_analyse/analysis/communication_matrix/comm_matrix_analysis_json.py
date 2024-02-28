@@ -15,14 +15,12 @@
 
 from collections import defaultdict
 
-from analysis.base_json_analysis import BaseJsonAnalysis
+from analysis.base_analysis_json import BaseAnalysisJson
 from common_func.constant import Constant
 
 
-class CommMatrixJsonAnalysisJson(BaseJsonAnalysis):
+class CommMatrixAnalysisJson(BaseAnalysisJson):
     SAVED_JSON = "cluster_communication_matrix.json"
-    STAT_LIST = ["middle", "top", "bottom", "total"]
-    TOTAL = "total"
 
     def __init__(self, param: dict):
         super().__init__(param)
@@ -105,13 +103,3 @@ class CommMatrixJsonAnalysisJson(BaseJsonAnalysis):
                 self.compute_ratio(link_dict.get(Constant.TRANSIT_SIZE_MB, 0),
                                    link_dict.get(Constant.TRANSIT_TIME_MS, 0))
         step_dict[Constant.TOTAL_OP_INFO] = total_op_info
-
-    def check_add_op(self: any, op_name: str):
-        """
-        兼容2个版本，判断是否需要将此算子信息相加
-        """
-        for stat_name in self.STAT_LIST:
-            if stat_name in op_name:
-                if stat_name != self.TOTAL:
-                    return False
-            return True

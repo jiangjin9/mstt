@@ -18,7 +18,7 @@ from common_func.constant import Constant
 from common_func.file_manager import FileManager
 
 
-class BaseJsonAnalysis:
+class BaseAnalysisJson:
 
     def __init__(self, param: dict):
         self.collection_path = param.get(Constant.COLLECTION_PATH)
@@ -33,6 +33,19 @@ class BaseJsonAnalysis:
             return 0
         else:
             return round(dividend / divisor, 4)
+
+    @staticmethod
+    def check_add_op(op_name: str):
+        """
+        兼容2个版本，判断是否需要将此算子信息相加
+        """
+        stat_list = ["middle", "top", "bottom", "total"]
+        total = "total"
+        for stat_name in stat_list:
+            if stat_name in op_name:
+                if stat_name != total:
+                    return False
+            return True
 
     @abstractmethod
     def run(self):

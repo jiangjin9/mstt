@@ -14,9 +14,8 @@
 # limitations under the License.
 
 import os
-from collections import defaultdict
 
-from common_func.DBManager import DBManager
+from common_func.db_manager import DBManager
 from common_func.constant import Constant
 from common_func.file_manager import FileManager
 from prof_bean.step_trace_time_bean import StepTraceTimeBean
@@ -67,8 +66,6 @@ class StepTraceTimeAnalysis:
             DBManager.executemany_sql(conn, sql, self.step_data_list)
             DBManager.destroy_db_connect(conn, cursor)
 
-
-
     def load_step_trace_time_data(self):
         for rank_id, profiling_dir_path in self.data_map.items():
             if self.data_type == Constant.TEXT:
@@ -76,12 +73,13 @@ class StepTraceTimeAnalysis:
                 if step_time_file:
                     self.step_time_dict[rank_id] = FileManager.read_csv_file(step_time_file, StepTraceTimeBean)
             else:
-                step_time_file = os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT, Constant.DB_COMMUNICATION_ANALYZER)
+                step_time_file = os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT,
+                                              Constant.DB_COMMUNICATION_ANALYZER)
                 if step_time_file and DBManager.check_tables_in_db(step_time_file, Constant.TABLE_STEP_TRACE):
                     conn, cursor = DBManager.create_connect_db(step_time_file)
                     sql = "select * from {0}".format(Constant.TABLE_STEP_TRACE)
-                    data = DBManager.fetch_all_data(cursor, sql)
-                    self.step_time_dict[rank_id] = StepTraceTimeBean(data)
+                    data = DBManager.fetch_all_data(cursor, sql, is_dict=False)
+                    self.step_time_dict[rank_id] = data
                     DBManager.destroy_db_connect(conn, cursor)
             if not self.step_time_dict.get(rank_id):
                 print(f"[WARNING] Rank {rank_id} does not have a valid step_trace_time.json.")
@@ -92,7 +90,7 @@ class StepTraceTimeAnalysis:
                 if self.data_type == Constant.TEXT:
                     self.step_data_list.append([data_bean.step, Constant.RANK, rank_id] + data_bean.row)
                 else:
-                    self.step_data_list.append([data_bean[0], Constant.RANK, rank_id] + data_bean[1:])
+                    self.step_data_list.append([data_bean[0], Constant.RANK, rank_id] + list(data_bean[1:]))
         stage_list = self.communication_group.get(Constant.P2P)
         if not stage_list:
             return
@@ -110,7 +108,7 @@ class StepTraceTimeAnalysis:
             if self.data_type == Constant.TEXT:
                 self.step_data_list.append([key[0], Constant.STAGE, key[1]] + self.get_max_data_row(data_group_list))
             else:
-                index = "(" + ",".join(str(i) for i in key[1])
+                index = "(" + ",".join(str(i) for i in key[1]) + ")"
                 self.step_data_list.append([key[0], Constant.STAGE, index] + self.get_max_data_row(data_group_list))
 
     def get_headers(self):

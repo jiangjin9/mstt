@@ -45,6 +45,7 @@ class Interface:
         type_db_count = 0
         type_text_count = 0
         for _, folder_path in data_map.items():
+            folder_path = os.path.join(folder_path, Constant.SINGLE_OUTPUT)
             db_files = glob.glob(os.path.join(folder_path, self.DB_RESULT_INFO))
             all_files = glob.glob(os.path.join(folder_path, self.ALL_RESULT_INFO))
             if all_files and db_files and len(all_files) != len(db_files):

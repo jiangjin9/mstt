@@ -15,9 +15,6 @@
 
 
 class EmptyClass:
-    """
-    Empty class
-    """
 
     def __init__(self: any, info: str = "") -> None:
         self._info = info
@@ -32,15 +29,8 @@ class EmptyClass:
 
     @property
     def info(self: any) -> str:
-        """
-        get info
-        :return: _info
-        """
         return self._info
 
     @staticmethod
     def is_empty() -> bool:
-        """
-        return this is an empty class
-        """
         return True

@@ -15,11 +15,11 @@
 
 from collections import defaultdict
 
-from analysis.base_json_analysis import BaseJsonAnalysis
+from analysis.base_analysis_json import BaseAnalysisJson
 from common_func.constant import Constant
 
 
-class CommunicationJsonAnalysisJson(BaseJsonAnalysis):
+class CommunicationJsonAnalysis(BaseAnalysisJson):
     SAVED_JSON = "cluster_communication.json"
 
     def __init__(self, param: dict):
