@@ -11,6 +11,13 @@
 source set_env.sh
 ```
 
+## 目录说明
+
+| 目录 | 说明 |
+|---|---|
+| normal_sample | 可正常执行的算子样例 |
+| sanitizer_sample | 用于异常检测的异常算子样例，详见[异常检测样例介绍](./sanitizer_sample/README.md) |
+
 ## 算子调优
 算子调优工具可以支持上板和仿真算子的调优，下面将以vec_only中的算子为例，进行工具使用的实战命令讲解
 
@@ -94,20 +101,35 @@ source set_env.sh
     修改为：
     COMPILER_FLAG		:= -xcce -O0 -std=c++17 -g -mllvm -cce-aicore-function-stack-size=0x8000 -mllvm -cce-aicore-stack-size=0x8000 -mllvm -cce-aicore-jump-expand=true
 
-## 内存检测 sanitizer
-### sanitizer_sample目录介绍
+## 异常检测 mssanitizer
 
-此目录下为sanitizer对应的样例库，包含竞争检测和内存检测相关的样例。
+### 使用前准备
+若使用 mssanitizer 对算子进行异常检测，还需要加入额外编译选项，具体如下：
 
-#### Racecheck目录介绍
+在 `sample\normal_sample\vec_only` 相对路径下的 `Makefile` 文件中修改如下内容：
 
-Racecheck为竞争检测相关的样例。
+1. 编译阶段增加 `-g --cce-enable-sanitizer` 选项启用检测功能
+    ``` makefile
+    COMPILER_FLAG		:= -xcce -O2 -std=c++17
+    # 修改为：
+    COMPILER_FLAG		:= -xcce -O2 -std=c++17 --cce-enable-sanitizer -g
+    ```
+2. 链接阶段增加 `--cce-enable-sanitizer` 选项启用检测功能
+    ``` makefile
+    LINK_FLAG					:= --cce-fatobj-link
+    # 修改为：
+    LINK_FLAG                   := --cce-fatobj-link --cce-enable-sanitizer
+    ```
 
-raw_error_kernel.cpp文件为UB上先读后写竞争和GM上先写后读竞争问题的样例。
+`sample\sanitizer_sample` 目录下的样例均已支持检测功能，也可参考此目录下的样例进行修改。
 
+### 运行异常检测工具
 
-运行阶段：
-
-```
-/usr/local/Ascend/ascend-toolkit/latest/tools/mssanitizer/bin/mssanitizer --tool=racecheck ./raw_error.fatbin
-```
+1. 内存检测
+    ``` bash
+    mssanitizer -t memcheck ./illegal_align.fatbin
+    ```
+2. 竞争检测
+    ``` bash
+    mssanitizer -t racecheck ./raw_error.fatbin
+    ```

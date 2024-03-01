@@ -33,6 +33,6 @@ cd ${TOP_DIR}/sanitizer_sample/memcheck/illegal_align
 make
 mv *.fatbin ${TOP_DIR}/build
 
-cd ${TOP_DIR}/sanitizer_sample/Racecheck
+cd ${TOP_DIR}/sanitizer_sample/racecheck/raw_race
 make
 mv *.fatbin ${TOP_DIR}/build
