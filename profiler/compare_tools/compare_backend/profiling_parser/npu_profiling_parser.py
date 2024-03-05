@@ -125,7 +125,7 @@ class NPUProfilingParser(BaseProfilingParser):
         total_time = 0
         for commu_event in self._not_overlaped_commu_event:
             commu_event_start_time = float(commu_event.start_time)
-            commu_event_end_time = float(commu_event.end_time)
+            commu_event_end_time = float(commu_event.start_time) + commu_event.dur
             wait_time_list = []
 
             for plane_id, events in notify_wait_event_dict.items():
