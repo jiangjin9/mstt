@@ -65,7 +65,7 @@ class CommunicationAnalysisDB:
         for data in self.res_comm_bandwidth:
             res_bandwidth.append([data[TableConstant.RANK_SET], data[TableConstant.STEP], data[TableConstant.RANK_ID],
                                   data[TableConstant.HCCL_OP_NAME], data[TableConstant.GROUP_NAME],
-                                  data[TableConstant.BAND_TYPE], data[TableConstant.TRANSIT_SIZE],
+                                  data[TableConstant.TRANSPORT_TYPE], data[TableConstant.TRANSIT_SIZE],
                                   data[TableConstant.TRANSIT_TIME], data[TableConstant.BANDWIDTH],
                                   data[TableConstant.LARGE_PACKET_RATIO], data[TableConstant.PACKAGE_SIZE],
                                   data[TableConstant.COUNT], data[TableConstant.TOTAL_DURATION]])
@@ -108,7 +108,8 @@ class CommunicationAnalysisDB:
         rank_tuple = "(" + ",".join(str(i) for i in rank_tuple) + ")" if not is_p2p else Constant.P2P
         for data in data_list:
             data[TableConstant.RANK_SET] = rank_tuple
-            rank_band_type = self.RANK_BAND_TYPE.format(data[TableConstant.RANK_ID], data[TableConstant.BAND_TYPE])
+            rank_band_type = self.RANK_BAND_TYPE.format(data[TableConstant.RANK_ID],
+                                                        data[TableConstant.TRANSPORT_TYPE])
             data_dict.setdefault(rank_band_type, []).append(data)
             self.res_comm_bandwidth.append(data)
         for rank_band_type, bandwidth_list in data_dict.items():
@@ -119,7 +120,8 @@ class CommunicationAnalysisDB:
                 total_comm_bandwidth_info = dict()
                 for data in bandwidth_list:
                     self.compute_bandwidth(total_comm_bandwidth_info, data, package)
-                bandwidth = BaseAnalysisJson.compute_ratio(TableConstant.TRANSIT_SIZE, TableConstant.TRANSIT_TIME)
+                bandwidth = BaseAnalysisJson.compute_ratio(total_comm_bandwidth_info[TableConstant.TRANSIT_SIZE],
+                                                           total_comm_bandwidth_info[TableConstant.TRANSIT_TIME])
                 total_comm_bandwidth_info[TableConstant.BANDWIDTH] = bandwidth
                 total_comm_bandwidth_info[TableConstant.PACKAGE_SIZE] = package
                 total_comm_bandwidth_info[TableConstant.HCCL_OP_NAME] = Constant.TOTAL_OP_INFO

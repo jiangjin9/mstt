@@ -93,7 +93,6 @@ class DBManager:
                     header_with_type_list.append('"' + item[0] + '" ' + item[1].split(",")[0])
                 else:
                     header_with_type_list.append(item[0] + ' ' + item[1].split(",")[0])
-                header_with_type_list.append(item[0] + " " + item[1].split(",")[0])
             header_with_type_begin += ",".join(header_with_type_list)
             header_with_type_begin += header_with_type_end
             return header_with_type_begin

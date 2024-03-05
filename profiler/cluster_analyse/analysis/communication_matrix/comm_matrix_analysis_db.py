@@ -44,10 +44,11 @@ class CommMatrixAnalysisDB:
         conn, cursor = DBManager.create_connect_db(result_db)
         res = []
         for data in self.res_comm_matrix:
+            op_name = data.get(TableConstant.OPNAME) if data.get(TableConstant.OPNAME) is not None else ""
             res.append([data[TableConstant.RANK_SET], data[TableConstant.STEP], data[TableConstant.HCCL_OP_NAME],
                         data[TableConstant.GROUP_NAME], data[TableConstant.SRC_RANK], data[TableConstant.DST_RANK],
                         data[TableConstant.TRANSIT_SIZE], data[TableConstant.TRANSIT_TIME],
-                        data[TableConstant.BANDWIDTH], data[TableConstant.TRANSPORT_TYPE], data[TableConstant.OPNAME]])
+                        data[TableConstant.BANDWIDTH], data[TableConstant.TRANSPORT_TYPE], op_name])
         if res:
             sql = "insert into {} values ({value})".format(self.COMMUNICATION_MATRIX_TABLE,
                                                            value="?," * (len(res[0]) - 1) + "?")
@@ -74,8 +75,9 @@ class CommMatrixAnalysisDB:
             total_matrix_info[TableConstant.TRANSIT_SIZE] = 0.0
             total_matrix_info[TableConstant.TRANSIT_TIME] = 0.0
             for op_name, matrix_dict in step_dict.items():
-                total_matrix_info[TableConstant.RANK_SET] = matrix_dict[link_key][TableConstant.RANK_SET]
-                self.combine_link_info(total_matrix_info, matrix_dict[link_key])
+                if link_key in matrix_dict.keys():
+                    total_matrix_info[TableConstant.RANK_SET] = matrix_dict[link_key][TableConstant.RANK_SET]
+                    self.combine_link_info(total_matrix_info, matrix_dict[link_key])
             bandwidth = BaseAnalysisJson.compute_ratio(total_matrix_info[TableConstant.TRANSIT_SIZE],
                                                        total_matrix_info[TableConstant.TRANSIT_TIME])
             total_matrix_info[TableConstant.HCCL_OP_NAME] = Constant.TOTAL_OP_INFO
