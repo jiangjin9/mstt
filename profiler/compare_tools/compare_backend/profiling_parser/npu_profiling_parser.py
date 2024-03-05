@@ -133,19 +133,21 @@ class NPUProfilingParser(BaseProfilingParser):
                 idx = 0
                 for notify_event in events:
                     notify_event_start_time = float(notify_event.start_time)
-                    notify_event_end_time = float(notify_event.end_time)
-                    if notify_event_start_time < commu_event_start_time and notify_event_end_time > commu_event_end_time:
+                    notify_event_end_time = float(notify_event.start_time) + notify_event.dur
+                    if notify_event_start_time < commu_event_start_time and notify_event_end_time > \
+                            commu_event_end_time:
                         wait_time = commu_event_end_time - commu_event_start_time
                         break
-                    elif notify_event_start_time < commu_event_start_time and  commu_event_start_time <= notify_event_end_time <= commu_event_end_time:
+                    elif notify_event_start_time < commu_event_start_time <= notify_event_end_time <= \
+                            commu_event_end_time:
                         wait_time += notify_event_end_time - commu_event_start_time
                         idx += 1
-                    elif commu_event_start_time <= notify_event_start_time <= commu_event_end_time and notify_event_end_time > commu_event_end_time:
+                    elif commu_event_start_time <= notify_event_start_time <= commu_event_end_time < \
+                            notify_event_end_time:
                         wait_time += commu_event_end_time - commu_event_start_time
                         break
-                    elif notify_event_start_time >= commu_event_start_time and notify_event_end_time <= commu_event_end_time:
-                        wait_time += notify_event_end_time - notify_event_start_time
-                    elif notify_event_start_time >= commu_event_start_time and notify_event_end_time <= commu_event_end_time:
+                    elif notify_event_start_time >= commu_event_start_time and notify_event_end_time <= \
+                            commu_event_end_time:
                         wait_time += notify_event_end_time - notify_event_start_time
                         idx += 1
                     elif notify_event_end_time < commu_event_start_time:
@@ -156,7 +158,7 @@ class NPUProfilingParser(BaseProfilingParser):
                 wait_time_list.append(wait_time)
                 notify_wait_event_dict[plane_id] = notify_wait_event_dict[plane_id][idx:]
             total_time += max(wait_time_list)
-        self._result_data.overall_metrics.update_comm_not_overlap(total_time)
+        self._result_data.overall_metrics.update_comm_not_overlap_wait_time(total_time)
 
     def _picking_hccl_event(self, event: TraceEventBean):
         if event.pid != self._hccl_pid or not event.is_x_mode():
