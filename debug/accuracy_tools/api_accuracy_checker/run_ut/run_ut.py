@@ -373,10 +373,7 @@ def preprocess_forward_content(forward_content):
     return processed_content
 
 
-def _run_ut():
-    parser = argparse.ArgumentParser()
-    _run_ut_parser(parser)
-    args = parser.parse_args(sys.argv[1:])
+def run_ut_command(args):
     if not is_gpu:
         torch.npu.set_compile_mode(jit_compile=args.jit_compile)
     used_device = current_device + ":" + str(args.device_id[0])
@@ -421,6 +418,12 @@ def _run_ut():
                                 args.result_csv_path, args.real_data_path)
     run_ut(run_ut_config)
 
+def _run_ut(parser = None):
+    if not parser:
+        parser = argparse.ArgumentParser()
+    parser = _run_ut_parser(parser)
+    args = parser.parse_args(sys.argv[1:])
+    run_ut_command(args)
 
 class UtDataInfo:
     def __init__(self, bench_grad_out, device_grad_out, device_out, bench_out, grad_in, in_fwd_data_list):
