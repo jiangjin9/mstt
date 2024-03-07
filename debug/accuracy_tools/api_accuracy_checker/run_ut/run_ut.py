@@ -217,9 +217,9 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
 
 
 def save_api_with_absolute_standard(api_full_name, data_info):
-    UtAPIInfo(api_full_name + '.forward.output.device', data_info.device_out,
+    UtAPIInfo(api_full_name + '.forward.output', data_info.device_out,
      msCheckerConfig.absolute_standard_api_data_path, ABSOLUTE_STANDARD_API_DATA_DIR)
-    UtAPIInfo(api_full_name + '.backward.output.device', data_info.device_grad_out, 
+    UtAPIInfo(api_full_name + '.backward.output', data_info.device_grad_out, 
     msCheckerConfig.absolute_standard_api_data_path, ABSOLUTE_STANDARD_API_DATA_DIR)
 
 
