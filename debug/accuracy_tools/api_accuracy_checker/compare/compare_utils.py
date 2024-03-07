@@ -9,11 +9,6 @@ BENCHMARK_COMPARE_RESULT_FILE_NAME = "benchmark_compare_result_" + current_time 
 BENCHMARK_COMPARE_DETAILS_FILE_NAME = "benchmark_compare_details_" + current_time + ".csv"
 Benchmark_Compare_Support_List = ['torch.float16', 'torch.bfloat16', 'torch.float32']
 Benchmark_Compare_Unsupport_List = ['torch.float64']
-result_mapping = {
-    'pass' : True,
-    'warning': False,
-    'error' :  False
-}
 
 
 DETAIL_TEST_ROWS = [[
