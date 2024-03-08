@@ -5,7 +5,6 @@ import re
 import sys
 import time
 import gc
-import yaml
 from collections import namedtuple
 try:
     import torch_npu
@@ -17,6 +16,7 @@ else:
     current_device = "npu"
 import torch
 from tqdm import tqdm
+import yaml
 from api_accuracy_checker.run_ut.data_generate import gen_api_params, gen_args
 from api_accuracy_checker.common.utils import print_info_log, print_warn_log, get_json_contents, api_info_preprocess, \
     print_error_log, initialize_save_path, Const, create_directory
