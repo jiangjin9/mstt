@@ -25,8 +25,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   mul_:
     torch.float32:
       rtol: 0.000001
@@ -38,8 +38,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __mul__:
     torch.float32:
       rtol: 0.000001
@@ -51,8 +51,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __imul__:
     torch.float32:
       rtol: 0.000001
@@ -64,8 +64,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __rmul__:
     torch.float32:
       rtol: 0.000001
@@ -77,8 +77,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   add:
     torch.float32:
       rtol: 0.000001
@@ -90,8 +90,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   add_:
     torch.float32:
       rtol: 0.000001
@@ -103,8 +103,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __add__:
     torch.float32:
       rtol: 0.000001
@@ -116,8 +116,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __iadd__:
     torch.float32:
       rtol: 0.000001
@@ -129,8 +129,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __radd__:
     torch.float32:
       rtol: 0.000001
@@ -142,8 +142,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   div:
     torch.float32:
       rtol: 0.000001
@@ -155,8 +155,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   div_:
     torch.float32:
       rtol: 0.000001
@@ -168,8 +168,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __div__:
     torch.float32:
       rtol: 0.000001
@@ -181,8 +181,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __idiv__:
     torch.float32:
       rtol: 0.000001
@@ -194,8 +194,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   divide:
     torch.float32:
       rtol: 0.000001
@@ -207,8 +207,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   divide_:
     torch.float32:
       rtol: 0.000001
@@ -220,8 +220,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   floor_divide:
     torch.float32:
       rtol: 0.000001
@@ -233,8 +233,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   floor_divide_:
     torch.float32:
       rtol: 0.000001
@@ -246,8 +246,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   true_divide:
     torch.float32:
       rtol: 0.000001
@@ -259,8 +259,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   true_divide_:
     torch.float32:
       rtol: 0.000001
@@ -272,8 +272,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   leaky_relu:
     torch.float32:
       rtol: 0.000001
@@ -285,8 +285,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   leaky_relu_:
     torch.float32:
       rtol: 0.000001
@@ -298,8 +298,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   prelu:
     torch.float32:
       rtol: 0.000001
@@ -311,8 +311,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   reciprocal:
     torch.float32:
       rtol: 0.000001
@@ -324,8 +324,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   reciprocal_:
     torch.float32:
       rtol: 0.000001
@@ -337,8 +337,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   rsqrt:
     torch.float32:
       rtol: 0.000001
@@ -350,8 +350,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   rsqrt_:
     torch.float32:
       rtol: 0.000001
@@ -363,8 +363,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   square:
     torch.float32:
       rtol: 0.000001
@@ -376,8 +376,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   square_:
     torch.float32:
       rtol: 0.000001
@@ -389,8 +389,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   sub:
     torch.float32:
       rtol: 0.000001
@@ -402,8 +402,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   sub_:
     torch.float32:
       rtol: 0.000001
@@ -415,8 +415,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   rsub:
     torch.float32:
       rtol: 0.000001
@@ -428,8 +428,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __isub__:
     torch.float32:
       rtol: 0.000001
@@ -441,8 +441,8 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   __sub__:
     torch.float32:
       rtol: 0.000001
@@ -454,6 +454,6 @@ AbsoluteThreshStandard:
       small_value_atol: 0.001
     torch.bfloat16:
       rtol: 0.004
-      small_value: 0.000001
-      small_value_atol: 0.004
+      small_value: 0.001
+      small_value_atol: 0.001
   
