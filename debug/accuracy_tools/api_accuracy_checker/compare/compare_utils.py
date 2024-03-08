@@ -9,6 +9,7 @@ BENCHMARK_COMPARE_RESULT_FILE_NAME = "api_precision_compare_result_" + current_t
 BENCHMARK_COMPARE_DETAILS_FILE_NAME = "api_precision_compare_details_" + current_time + ".csv"
 Benchmark_Compare_Support_List = ['torch.float16', 'torch.bfloat16', 'torch.float32']
 Benchmark_Compare_Unsupport_List = ['torch.float64']
+Binary_Compare_Unsupport_List = ['torch.float16', 'torch.bfloat16', 'torch.float32', 'torch.float64']
 
 
 DETAIL_TEST_ROWS = [[
