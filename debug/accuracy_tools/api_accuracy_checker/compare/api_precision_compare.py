@@ -13,7 +13,7 @@ from api_accuracy_checker.common.utils import print_info_log, print_warn_log, pr
 from api_accuracy_checker.common.config import msCheckerConfig
 from api_accuracy_checker.compare.compare_utils import CompareConst, BENCHMARK_COMPARE_RESULT_FILE_NAME, \
 BENCHMARK_COMPARE_DETAILS_FILE_NAME, Benchmark_Compare_Support_List, Benchmark_Compare_Unsupport_List, \
-    BenchmarkCompareColumn
+    BenchmarkCompareColumn, Binary_Compare_Unsupport_List
 from api_accuracy_checker.run_ut.run_ut import get_validated_result_csv_path
 from api_accuracy_checker.run_ut.data_generate import gen_real_tensor
 from api_accuracy_checker.compare.algorithm import  get_rel_err, get_abs_err, get_finite_and_infinite_mask, \
@@ -239,7 +239,9 @@ def analyse_csv(npu_data, gpu_data, config):
             raise CompareException(CompareException.INVALID_DATA_ERROR, msg)
         row_gpu = row_gpu.iloc[0]
         _, dedicated_api_name, _ = api_name.split("*")
-        if dedicated_api_name in AbsoluteStandardApiName:
+        if row_npu[BenchmarkCompareColumn.DEVICE_DTYPE] not in Binary_Compare_Unsupport_List:
+            binary_consistency_check = True
+        elif dedicated_api_name in AbsoluteStandardApiName:
             if not config.npu_abs_data_path or not config.gpu_abs_data_path:
                 message = f'The comparison method of {part_api_name} is absolute threshold method. ' + \
                 f'Please provide the data path.'
@@ -257,8 +259,6 @@ def analyse_csv(npu_data, gpu_data, config):
             bs = BenchmarkStandard(part_api_name, row_npu, row_gpu)
             bs.get_result()
             write_detail_csv(bs.to_column_value(), config.details_csv_path)
-        else:
-            binary_consistency_check = True
 
         if last_api_name is not None and api_name != last_api_name:
             if last_api_dtype in Benchmark_Compare_Unsupport_List:
