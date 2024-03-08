@@ -3,11 +3,11 @@ import os
 import sys
 import csv
 import math
-import yaml
 from collections import namedtuple
 import pandas as pd
 import numpy as np
 import torch
+import yaml
 from api_accuracy_checker.common.utils import print_info_log, print_warn_log, print_error_log, write_csv, \
     CompareException, create_directory
 from api_accuracy_checker.common.config import msCheckerConfig
@@ -16,7 +16,7 @@ BENCHMARK_COMPARE_DETAILS_FILE_NAME, Benchmark_Compare_Support_List, Benchmark_C
     BenchmarkCompareColumn, Binary_Compare_Unsupport_List
 from api_accuracy_checker.run_ut.run_ut import get_validated_result_csv_path
 from api_accuracy_checker.run_ut.data_generate import gen_real_tensor
-from api_accuracy_checker.compare.algorithm import  get_rel_err, get_abs_err, get_finite_and_infinite_mask, \
+from api_accuracy_checker.compare.algorithm import get_rel_err, get_abs_err, get_finite_and_infinite_mask, \
     get_small_value_mask, get_abs_bench_with_eps
 from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckConst, FileChecker, change_mode, FileOpen
 from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import check_path_before_create
@@ -136,7 +136,7 @@ class BenchmarkStandard:
 
 class AbsoluteThresholdStandard:
     @classmethod
-    def _check_inf_nan_value(cls, inf_nan_mask, npu_abs_data, gpu_abs_data, dtype ,rtol):
+    def _check_inf_nan_value(cls, inf_nan_mask, npu_abs_data, gpu_abs_data, dtype, rtol):
         abs_gpu_with_eps = get_abs_bench_with_eps(gpu_abs_data, dtype)
         golden_same_dtype = gpu_abs_data.astype(npu_abs_data.dtype)
         a_min = np.finfo(npu_abs_data.dtype).min if dtype != torch.bfloat16 else -3.3895313892515355e+38
@@ -216,7 +216,6 @@ def api_precision_compare(config):
     try:
         analyse_csv(npu_data, gpu_data, config)
     except Exception as err:
-        import traceback;traceback.print_exc()
         print_error_log(f"Analyse csv Error: %s" % str(err))
     change_mode(config.result_csv_path, FileCheckConst.DATA_FILE_AUTHORITY)
     change_mode(config.details_csv_path, FileCheckConst.DATA_FILE_AUTHORITY)
@@ -225,6 +224,9 @@ def api_precision_compare(config):
 def analyse_csv(npu_data, gpu_data, config):
     forward_status, backward_status = [], []
     last_api_name, last_api_dtype = None, None
+    enable_absolute_threshold = True if config.npu_abs_data_path and config.gpu_abs_data_path else False
+    disable_absolute_threshold_message = f'The comparison method of this api is absolute threshold method. ' + \
+                f'Please provide the data path.'
     for _, row_npu in npu_data.iterrows():
         message = ''
         part_api_name = row_npu[BenchmarkCompareColumn.API_NAME]
@@ -242,27 +244,28 @@ def analyse_csv(npu_data, gpu_data, config):
         if row_npu[BenchmarkCompareColumn.DEVICE_DTYPE] not in Binary_Compare_Unsupport_List:
             binary_consistency_check = True
         elif dedicated_api_name in AbsoluteStandardApiName:
-            if not config.npu_abs_data_path or not config.gpu_abs_data_path:
-                message = f'The comparison method of {part_api_name} is absolute threshold method. ' + \
-                f'Please provide the data path.'
-                write_csv([[last_api_name, "skip", "skip", message]], config.result_csv_path)
-                message = ''
-                continue
             if pd.isna(row_npu[BenchmarkCompareColumn.DEVICE_DTYPE]):
                 continue
-            npu_abs_data, gpu_abs_data, npu_dtype = load_api_data(part_api_name, config.npu_abs_data_path, 
-            config.gpu_abs_data_path)
-            inf_nan_value_checker, small_value_checker, norm_value_checker = AbsoluteThresholdStandard.check(
-                dedicated_api_name, npu_abs_data, gpu_abs_data, npu_dtype)
-            absolute_threshold_check = True
+            if enable_absolute_threshold:
+                npu_abs_data, gpu_abs_data, npu_dtype = load_api_data(part_api_name, config.npu_abs_data_path, 
+                config.gpu_abs_data_path)
+                inf_nan_value_checker, small_value_checker, norm_value_checker = AbsoluteThresholdStandard.check(
+                    dedicated_api_name, npu_abs_data, gpu_abs_data, npu_dtype)
+                absolute_threshold_check = True
         elif row_npu[BenchmarkCompareColumn.DEVICE_DTYPE] in Benchmark_Compare_Support_List:
             bs = BenchmarkStandard(part_api_name, row_npu, row_gpu)
             bs.get_result()
             write_detail_csv(bs.to_column_value(), config.details_csv_path)
 
         if last_api_name is not None and api_name != last_api_name:
+            _, last_dedicated_api_name, _ = last_api_name.split("*")
             if last_api_dtype in Benchmark_Compare_Unsupport_List:
                 message = unsupported_message
+                write_csv([[last_api_name, "skip", "skip", message]], config.result_csv_path)
+                forward_status, backward_status = [], []
+                message = ''
+            elif last_dedicated_api_name in AbsoluteStandardApiName and not enable_absolute_threshold:
+                message = disable_absolute_threshold_message
                 write_csv([[last_api_name, "skip", "skip", message]], config.result_csv_path)
                 forward_status, backward_status = [], []
                 message = ''
@@ -324,38 +327,6 @@ def get_api_checker_result(status):
             return const
     return CompareConst.PASS
 
-
-def check_small_value(abs_err, small_value_mask, small_value_atol):
-    greater_mask = np.greater(abs_err, small_value_atol)
-    err_mask = np.logical_and(greater_mask, small_value_mask)
-    err_cnt = np.sum(err_mask)
-    return err_cnt > 0
-
-
-def check_inf_nan_value(inf_nan_mask, npu_abs_data, gpu_abs_data, dtype ,rtol):
-    abs_gpu_with_eps = get_abs_bench_with_eps(gpu_abs_data, dtype)
-    golden_same_dtype = gpu_abs_data.astype(npu_abs_data.dtype)
-    a_min = np.finfo(npu_abs_data.dtype).min if dtype != torch.bfloat16 else -3.3895313892515355e+38
-    a_max = np.finfo(npu_abs_data.dtype).max if dtype != torch.bfloat16 else 3.3895313892515355e+38
-    golden_clip = np.clip(golden_same_dtype, a_min, a_max)
-    npu_clip = np.clip(npu_abs_data, a_min, a_max)
-    clipped_abs_ae = np.abs(npu_clip - golden_clip)
-    clipped_re = clipped_abs_ae / abs_gpu_with_eps
-    pass_mask = np.less_equal(clipped_re, rtol)
-    both_nan_mask = np.logical_and(np.isnan(npu_abs_data), np.isnan(golden_clip))
-    pass_mask = np.logical_or(pass_mask, both_nan_mask)
-    not_pass_mask = np.logical_not(pass_mask)
-    not_pass_mask = np.logical_and(not_pass_mask, inf_nan_mask)
-
-    inf_nan_err_cnt = np.sum(not_pass_mask)
-    return inf_nan_err_cnt > 0
-
-
-def check_norm_value(normal_value_mask, rel_err, rtol):
-    err_mask = np.greater(rel_err, rtol)
-    err_mask = np.logical_and(err_mask, normal_value_mask)
-    err_cnt = np.sum(err_mask)
-    return err_cnt > 0
 
 def load_api_data(part_api_name, npu_path, gpu_path):
     api_data_name = part_api_name + ".pt"
