@@ -5,15 +5,11 @@ from api_accuracy_checker.common.utils import Const, print_warn_log
 
 
 current_time = time.strftime("%Y%m%d%H%M%S")
-BENCHMARK_COMPARE_RESULT_FILE_NAME = "benchmark_compare_result_" + current_time + ".csv"
-BENCHMARK_COMPARE_DETAILS_FILE_NAME = "benchmark_compare_details_" + current_time + ".csv"
+BENCHMARK_COMPARE_RESULT_FILE_NAME = "api_precision_compare_result_" + current_time + ".csv"
+BENCHMARK_COMPARE_DETAILS_FILE_NAME = "api_precision_compare_details_" + current_time + ".csv"
 Benchmark_Compare_Support_List = ['torch.float16', 'torch.bfloat16', 'torch.float32']
 Benchmark_Compare_Unsupport_List = ['torch.float64']
-result_mapping = {
-    'pass' : True,
-    'warning': False,
-    'error' :  False
-}
+Binary_Compare_Unsupport_List = ['torch.float16', 'torch.bfloat16', 'torch.float32', 'torch.float64']
 
 
 DETAIL_TEST_ROWS = [[

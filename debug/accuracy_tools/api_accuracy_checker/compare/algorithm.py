@@ -119,3 +119,10 @@ def get_small_value_mask(abs_bench, both_finite_mask, small_value_threshold):
     small_value_mask = np.less_equal(abs_bench, small_value_threshold)
     small_value_mask = np.logical_and(small_value_mask, both_finite_mask)
     return small_value_mask
+
+
+def get_abs_bench_with_eps(bench, dtype):
+    abs_bench = np.abs(bench)
+    eps = np.finfo(bench.dtype).eps if dtype != torch.bfloat16 else 2 ** -8
+    abs_bench_with_eps = abs_bench + eps
+    return abs_bench_with_eps

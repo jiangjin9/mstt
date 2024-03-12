@@ -16,6 +16,7 @@ else:
     current_device = "npu"
 import torch
 from tqdm import tqdm
+import yaml
 from api_accuracy_checker.run_ut.data_generate import gen_api_params, gen_args
 from api_accuracy_checker.common.utils import print_info_log, print_warn_log, get_json_contents, api_info_preprocess, \
     print_error_log, initialize_save_path, Const, create_directory
@@ -33,10 +34,12 @@ from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
 
 current_time = time.strftime("%Y%m%d%H%M%S")
 UT_ERROR_DATA_DIR = 'ut_error_data' + current_time
+ABSOLUTE_STANDARD_API_DATA_DIR = 'absolute_standard_api_data' + current_time
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
 DETAILS_FILE_NAME = "accuracy_checking_details_" + current_time + ".csv"
 RunUTConfig = namedtuple('RunUTConfig', ['forward_content', 'backward_content', 'result_csv_path', 'details_csv_path',
-                                         'save_error_data', 'is_continue_run_ut', 'real_data_path'])
+                                         'save_error_data', 'is_continue_run_ut', 'real_data_path', 
+                                         'save_abs_standard_api'])
 not_backward_list = ['repeat_interleave']
 not_detach_set = {'resize_', 'resize_as_', 'set_', 'transpose_', 't_', 'squeeze_', 'unsqueeze_'}
 
@@ -54,6 +57,15 @@ tqdm_params = {
     'dynamic_ncols': True,  # 动态调整进度条宽度以适应控制台
     'bar_format': '{l_bar}{bar}| {n}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]'  # 自定义进度条输出格式
 }
+
+
+cur_path = os.path.dirname(os.path.realpath(__file__))
+tool_path = os.path.dirname(cur_path)
+standard_yaml_path = os.path.join(tool_path, "common/api_precision_standard.yaml")
+with FileOpen(standard_yaml_path, 'r') as f:
+    Apis = yaml.safe_load(f)
+    AbsoluteStandardApi = Apis.get('AbsoluteThreshStandard')
+    AbsoluteStandardApiName = list(AbsoluteStandardApi.keys())
 
 
 def exec_api(api_type, api_name, args, kwargs):
@@ -154,8 +166,8 @@ def run_ut(config):
         if api_full_name in api_name_set:
             continue
         try:
-            if msCheckerConfig.white_list:
-                [_, api_name, _] = api_full_name.split("*")
+            [_, api_name, _] = api_full_name.split("*")
+            if msCheckerConfig.white_list:                
                 if api_name not in set(msCheckerConfig.white_list):
                     continue
             data_info = run_torch_api(api_full_name, config.real_data_path, config.backward_content, api_info_dict)
@@ -164,6 +176,8 @@ def run_ut(config):
                                                                     data_info.device_out,
                                                                     data_info.bench_grad_out,
                                                                     data_info.device_grad_out)
+            if config.save_abs_standard_api and api_name in AbsoluteStandardApiName:
+                save_api_with_absolute_standard(api_full_name, data_info)
             if config.save_error_data:
                 do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
         except Exception as err:
@@ -189,12 +203,24 @@ def do_save_error_data(api_full_name, data_info, is_fwd_success, is_bwd_success)
     if not is_fwd_success or not is_bwd_success:
         api_full_name = api_full_name.replace("*", ".")
         for element in data_info.in_fwd_data_list:
-            UtAPIInfo(api_full_name + '.forward.input', element)
-        UtAPIInfo(api_full_name + '.forward.output.bench', data_info.bench_out)
-        UtAPIInfo(api_full_name + '.forward.output.device', data_info.device_out)
-        UtAPIInfo(api_full_name + '.backward.input', data_info.grad_in)
-        UtAPIInfo(api_full_name + '.backward.output.bench', data_info.bench_grad_out)
-        UtAPIInfo(api_full_name + '.backward.output.device', data_info.device_grad_out)
+            UtAPIInfo(api_full_name + '.forward.input', element, msCheckerConfig.error_data_path, UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.forward.output.bench', data_info.bench_out, msCheckerConfig.error_data_path, 
+        UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.forward.output.device', data_info.device_out, msCheckerConfig.error_data_path, 
+        UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.backward.input', data_info.grad_in, msCheckerConfig.error_data_path, 
+        UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.backward.output.bench', data_info.bench_grad_out, msCheckerConfig.error_data_path, 
+        UT_ERROR_DATA_DIR)
+        UtAPIInfo(api_full_name + '.backward.output.device', data_info.device_grad_out, msCheckerConfig.error_data_path, 
+        UT_ERROR_DATA_DIR)
+
+
+def save_api_with_absolute_standard(api_full_name, data_info):
+    UtAPIInfo(api_full_name + '.forward.output', data_info.device_out,
+     msCheckerConfig.absolute_standard_api_data_path, ABSOLUTE_STANDARD_API_DATA_DIR)
+    UtAPIInfo(api_full_name + '.backward.output', data_info.device_grad_out, 
+    msCheckerConfig.absolute_standard_api_data_path, ABSOLUTE_STANDARD_API_DATA_DIR)
 
 
 def run_torch_api(api_full_name, real_data_path, backward_content, api_info_dict):
@@ -278,6 +304,13 @@ def initialize_save_error_data():
     initialize_save_path(error_data_path, UT_ERROR_DATA_DIR)
 
 
+def initialize_save_abs_standard_api_data():
+    data_path_checker = FileChecker(msCheckerConfig.absolute_standard_api_data_path, FileCheckConst.DIR,
+                                          ability=FileCheckConst.WRITE_ABLE)
+    data_path = data_path_checker.common_check()
+    initialize_save_path(data_path, ABSOLUTE_STANDARD_API_DATA_DIR)
+    
+
 def get_validated_result_csv_path(result_csv_path, mode):
     if mode not in ['result', 'detail']:
         raise ValueError("The csv mode must be result or detail")
@@ -342,6 +375,8 @@ def _run_ut_parser(parser):
                         required=False)
     parser.add_argument("-f", "--filter_api", dest="filter_api", action="store_true",
                         help="<optional> Whether to filter the api in the forward_input_file.", required=False)
+    parser.add_argument('-save_abs_standard_api', dest="save_abs_standard_api", action="store_true",
+                        help="<optional> Save api with absolute standard.", required=False)
 
 
 def preprocess_forward_content(forward_content):
@@ -402,6 +437,7 @@ def run_ut_command(args):
     out_path_checker = FileChecker(out_path, FileCheckConst.DIR, ability=FileCheckConst.WRITE_ABLE)
     out_path = out_path_checker.common_check()
     save_error_data = args.save_error_data
+    save_abs_standard_api = args.save_abs_standard_api
     forward_content = get_json_contents(forward_file)
     if args.filter_api:
         forward_content = preprocess_forward_content(forward_content)
@@ -422,8 +458,10 @@ def run_ut_command(args):
             global UT_ERROR_DATA_DIR
             UT_ERROR_DATA_DIR = 'ut_error_data' + time_info
         initialize_save_error_data()
+    if save_abs_standard_api:
+        initialize_save_abs_standard_api_data()
     run_ut_config = RunUTConfig(forward_content, backward_content, result_csv_path, details_csv_path, save_error_data,
-                                args.result_csv_path, args.real_data_path)
+                                args.result_csv_path, args.real_data_path, save_abs_standard_api)
     run_ut(run_ut_config)
 
 
@@ -438,9 +476,9 @@ class UtDataInfo:
 
 
 class UtAPIInfo(APIInfo):
-    def __init__(self, api_name, element):
+    def __init__(self, api_name, element, parent_path, dir_name):
         super().__init__(api_name,
-                         save_path=self.get_full_save_path(msCheckerConfig.error_data_path, UT_ERROR_DATA_DIR),
+                         save_path=self.get_full_save_path(parent_path, dir_name),
                          is_save_data=True)
         self.analyze_element(element)
 

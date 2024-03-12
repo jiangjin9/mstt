@@ -633,7 +633,7 @@ def write_pt(file_path, tensor):
 
 
 def get_real_data_path(file_path):
-    targets = ['forward_real_data', 'backward_real_data', 'ut_error_data\d+']
+    targets = ['forward_real_data', 'backward_real_data', 'ut_error_data\d+', 'absolute_standard_api_data\d+']
     pattern = re.compile(r'({})'.format('|'.join(targets)))
     match = pattern.search(file_path)
     if match:
