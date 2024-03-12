@@ -19,7 +19,7 @@ import os
 
 import torch.distributed as dist
 import yaml
-
+from functools import wraps
 from .hook_module import HOOKModule
 from ..common.utils import torch_device_guard, Const
 from ..common.file_check_util import FileOpen
@@ -60,9 +60,12 @@ class DistributedOPTemplate(HOOKModule):
 
 
 def wrap_distributed_op(op_name, hook):
+    
+    @wraps(DistributedOPTemplate)
     def distributed_op_template(*args, **kwargs):
         return DistributedOPTemplate(op_name, hook)(*args, **kwargs)
-
+    
+    distributed_op_template.__name__ = op_name
     return distributed_op_template
 
 
