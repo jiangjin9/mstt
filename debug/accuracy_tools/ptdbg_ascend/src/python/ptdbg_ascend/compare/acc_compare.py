@@ -410,7 +410,7 @@ def read_dump_path(result_path):
 
 def _handle_multi_process(func, input_parma, result_path, lock):
     try:
-        ulimit_output = subprocess.check_output(['ulimit', '-u'], shell=True)
+        ulimit_output = subprocess.check_output(['bash', '-c', 'ulimit -u'])
         max_user_processes = int(ulimit_output.strip())
     except subprocess.CalledProcessError as e:
         print_warn_log(f"Failed to get ulimit: {e}")
@@ -449,10 +449,7 @@ def _handle_multi_process(func, input_parma, result_path, lock):
         print_error_log(f"Error starting new tasks: {e}")
         pool.terminate()
         if os.path.exists(result_path):
-            try:
-                os.remove(result_path)
-            except OSError as e:
-                print_error_log(f"Error removing result path: {e}")
+            os.remove(result_path)
         return
     pool.close()
     pool.join()
