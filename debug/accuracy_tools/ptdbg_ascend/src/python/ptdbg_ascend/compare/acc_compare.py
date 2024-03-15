@@ -410,7 +410,7 @@ def read_dump_path(result_path):
 
 def _handle_multi_process(func, input_parma, result_path, lock):
     try:
-        ulimit_output = subprocess.check_output(['bash', '-c', 'ulimit -u'])
+        ulimit_output = subprocess.check_output(['ulimit', '-u'], shell=False)
         max_user_processes = int(ulimit_output.strip())
     except subprocess.CalledProcessError as e:
         print_warn_log(f"Failed to get ulimit: {e}")
