@@ -1,0 +1,7 @@
+torch.Tensor.set_
+torch.Tensor.unsqueeze
+torch.norm
+torch.Tensor.view
+torch.Tensor.view_as
+torch.Tensor.copy_
+torch.Tensor.copy
