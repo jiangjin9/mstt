@@ -1,0 +1,11 @@
+---
+version: 2.0
+steps:
+  pre_codecheck:
+    - checkout
+params:
+  - name: exclude # 排除检查文件目录
+    value: (tests|__init__)
+tool_params:
+  secsolar:
+    source_dir: ./
