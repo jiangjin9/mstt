@@ -4,7 +4,7 @@
 
 ## 工具安装
 
-精度工具合一软件包名称为：`ascend_training_accuracy_tools-{version}-py3-none-any.whl`
+精度工具合一软件包名称：`ascend_training_accuracy_tools-{version}-py3-none-any.whl`
 
 1. whl包获取。
 
