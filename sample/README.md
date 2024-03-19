@@ -25,9 +25,7 @@ source set_env.sh
   |- pytorch_adapter    # 适配pytorch的AscendC单算子极简工程，可配合msdebug和msprof工具
     |- jit_compile      # jit模式，运行时编译使用
     |- with_setuptools  # 编译成wheel包安装使用
-  |- sanitizer_sample   # 异常样例，用于配合mssanitizer工具
-    |- racecheck        # 含竞争问题的样例
-    |- xx               # 其他异常样例 
+  |- sanitizer_sample   # 用于异常检测的异常算子样例，详见[异常检测样例介绍](./sanitizer_sample/README.md)
 ```
 
 如果你关注自定义算子的pytorch框架适配，详见[此处](./pytorch_adapter/README.md)
@@ -48,17 +46,38 @@ source set_env.sh
 msdebug ./*.fatbin
 ```
 
-## 内存检测 sanitizer
-1. 编译阶段：在编译过程中添加```--cce-enable-sanitizer -g```参数, 在链接过程中添加```--cce-enable-sanitizer```参数。（现样例中已在Makefile中添加），执行如下命令：
-```
-make
-```
+## 异常检测 mssanitizer
 
-2. 运行阶段：
-```
-mssanitizer ./*.fatbin  # 默认进行memcheck检查
-```
+### 使用前准备
+若使用 mssanitizer 对算子进行异常检测，还需要加入额外编译选项，具体如下：
 
+在 `sample\normal_sample\vec_only` 相对路径下的 `Makefile` 文件中修改如下内容：
+
+1. 编译阶段增加 `-g --cce-enable-sanitizer` 选项启用检测功能
+    ``` makefile
+    COMPILER_FLAG		:= -xcce -O2 -std=c++17
+    # 修改为：
+    COMPILER_FLAG		:= -xcce -O2 -std=c++17 --cce-enable-sanitizer -g
+    ```
+2. 链接阶段增加 `--cce-enable-sanitizer` 选项启用检测功能
+    ``` makefile
+    LINK_FLAG					:= --cce-fatobj-link
+    # 修改为：
+    LINK_FLAG                   := --cce-fatobj-link --cce-enable-sanitizer
+    ```
+
+`sample\sanitizer_sample` 目录下的样例均已支持检测功能，也可参考此目录下的样例进行修改。
+
+### 运行异常检测工具
+
+1. 内存检测
+    ``` bash
+    mssanitizer -t memcheck ./illegal_align.fatbin
+    ```
+2. 竞争检测
+    ``` bash
+    mssanitizer -t racecheck ./raw_error.fatbin
+    ```
 
 ## 算子调优
 算子调优工具可以支持上板和仿真算子的调优，下面将以vec_only中的算子为例，进行工具使用的实战命令讲解

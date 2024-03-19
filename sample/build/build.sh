@@ -33,6 +33,21 @@ cd ${TOP_DIR}/sanitizer_sample/memcheck/illegal_align
 make
 mv *.fatbin ${TOP_DIR}/build
 
+# memory leak sample
+cd ${TOP_DIR}/sanitizer_sample/memcheck/memory_leak
+make
+mv *.fatbin ${TOP_DIR}/build
+
+# illegal free sample
+cd ${TOP_DIR}/sanitizer_sample/memcheck/illegal_free
+make
+mv *.fatbin ${TOP_DIR}/build
+
+# memory ununsed sample
+cd ${TOP_DIR}/sanitizer_sample/memcheck/memory_unused
+make
+mv *.fatbin ${TOP_DIR}/build
+
 cd ${TOP_DIR}/sanitizer_sample/Racecheck
 make
 mv *.fatbin ${TOP_DIR}/build
