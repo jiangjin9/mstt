@@ -14,9 +14,7 @@
 ### **使用须知**
 1.该脚本会在拉起后查找使用到NPU卡的进程，每次查找10s，循环5次。如果找不到进程，会超时退出。
 
-2.使用工具前应提前安装pstree工具，参考命令yum install -y psmisc或apt -y install psmisc。
-
-3.使用前手动执行npu-smi info -t topo，出现如下类似信息，说明环境支持绑核，否则请将环境驱动包升级到Ascend HDK 23.0.RC2以上版本。
+2.使用前手动执行npu-smi info -t topo，出现如下类似信息，说明环境支持绑核，否则请将环境驱动包升级到Ascend HDK 23.0.RC2以上版本。
 
             NPU0   NPU1    NPU2    NPU3    NPU4    NPU5    NPU6    NPU7    CPU Affinity 
     NPU0    X      HCCS    HCCS    HCCS    HCCS    HCCS    HCCS    HCCS    xx-xx
