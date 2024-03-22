@@ -17,7 +17,7 @@
 
 import torch
 import torch.distributed as dist
-from . import wrap_torch, wrap_functional, wrap_tensor, wrap_vf, wrap_distributed, wrap_aten
+from . import wrap_torch, wrap_functional, wrap_tensor, wrap_vf, wrap_distributed, wrap_aten, wrap_linalg
 from .wrap_torch import get_torch_ops
 from .wrap_functional import get_functional_ops
 from .wrap_tensor import get_tensor_ops
@@ -47,6 +47,7 @@ class ApiRegistry:
         self.vf_ori_attr = {}
         self.aten_ori_attr = {}
         self.torch_npu_ori_attr = {}
+        self.linalg_ori_attr = {}
 
         self.tensor_hook_attr = {}
         self.torch_hook_attr = {}
@@ -56,6 +57,7 @@ class ApiRegistry:
         self.vf_hook_attr = {}
         self.aten_hook_attr = {}
         self.torch_npu_hook_attr = {}
+        self.linalg_hook_attr = {}
 
     @staticmethod
     def store_ori_attr(ori_api_group, api_list, api_ori_attr):
@@ -68,6 +70,7 @@ class ApiRegistry:
             setattr(api_group, api, api_attr)
 
     def api_modularity(self):
+        self.set_api_attr(torch.linalg, self.linalg_hook_attr)
         self.set_api_attr(torch.Tensor, self.tensor_hook_attr)
         self.set_api_attr(torch, self.torch_hook_attr)
         self.set_api_attr(torch.nn.functional, self.functional_hook_attr)
@@ -83,6 +86,7 @@ class ApiRegistry:
             self.set_api_attr(torch_npu, self.torch_npu_hook_attr)
 
     def api_originality(self):
+        self.set_api_attr(torch.linalg, self.linalg_ori_attr)
         self.set_api_attr(torch.Tensor, self.tensor_ori_attr)
         self.set_api_attr(torch, self.torch_ori_attr)
         self.set_api_attr(torch.nn.functional, self.functional_ori_attr)
@@ -98,6 +102,12 @@ class ApiRegistry:
             self.set_api_attr(torch_npu, self.torch_npu_ori_attr)
 
     def initialize_hook(self, hook):
+    self.store_ori_attr(torch.linalg, ["vector_norm"], self.linalg_ori_attr)
+    wrap_linalg.wrap_linalg_ops_and_bind(hook)
+    for attr_name in dir(wrap_linalg.HOOKLinalgOP):
+        if attr_name.startswith("wrap_"):
+            self.linalg_hook_attr[attr_name[5:]] = getattr(wrap_linalg.HOOKLinalgOP, attr_name)
+
         self.store_ori_attr(torch.Tensor, get_tensor_ops(), self.tensor_ori_attr)
         wrap_tensor.wrap_tensor_ops_and_bind(hook)
         for attr_name in dir(wrap_tensor.HOOKTensor):
