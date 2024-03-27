@@ -43,10 +43,17 @@ ptdbg_ascend工具主要支持PyTorch API精度数据dump、溢出检测、精�
 PyTorch训练场景的精度问题分析建议参考以下思路进行精度比对和比对结果分析：
 
 1. 整网比对：dump整网数据并进行精度比对，初步定位异常范围。
+
+   若模型数据庞大（比如达到T级别），整网dump可能导致磁盘不足，请预留足够的存储空间，或者分多次dump。
+
 2. 缩小范围：根据Accuracy Reached or Not找出不符合精度标准的API。
+
 3. 范围比对：对不符合精度标准的API重新dump详细信息。
+
 4. 分析原因并优化：分析API精度不符合标准的原因并进行优化调整。
+
 5. 整网比对：重新进行整网比对，判断优化后的API是否已符合精度标准以及是否出现新的精度问题。
+
 6. 重复1~5步，直到不存在精度问题为止。
 
 **精度分析示例**
@@ -993,18 +1000,18 @@ debugger.stop()
   from ptdbg_ascend import *
   debugger = PrecisionDebugger(dump_path="./dump_path", hook_name="overflow_check", step=[0])
   # 请勿将以上初始化流程插入到循环代码中
-
+  
   # 模型初始化
   # 下面代码也可以用PrecisionDebugger.start()和PrecisionDebugger.stop()
   debugger.start()
-
+  
   # 需要dump的代码片段1
-
+  
   debugger.stop()
   debugger.start()
-
+  
   # 需要dump的代码片段2
-
+  
   debugger.stop()
   debugger.step()
   ```
@@ -1403,9 +1410,9 @@ set_overflow_check_switch(switch, filter_switch='OFF')
   ```python
   register_hook(model, overflow_check, dump_mode='acl', dump_config='./dump.json')
   set_overflow_check_switch("ON")
-
+  
   ...
-
+  
   set_overflow_check_switch("OFF")
   ```
 
