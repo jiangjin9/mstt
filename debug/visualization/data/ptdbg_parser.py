@@ -138,8 +138,8 @@ class PtdbgCell:
         name = "_".join(words[1:-3]) # 合并Function/Tensor以后，编号以前的所有名字，因为可能会有下划线
         return [words[0]] + [name] + words[-3:]
     
-    @classmethod
-    def _name_map(cls, api_name, api_cnt):
+    @staticmethod
+    def _name_map(api_name, api_cnt):
         # 这里会删除apiname的下划线，从而匹配的更多
         api_name.replace('_', '')
         return f'{api_name}_{api_cnt}'

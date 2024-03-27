@@ -24,9 +24,6 @@ class FileCheckConst:
     """
     Class for file check const
     """
-    READ_ABLE = "read"
-    WRITE_ABLE = "write"
-    READ_WRITE_ABLE = "read and write"
     DIRECTORY_LENGTH = 4096
     FILE_NAME_LENGTH = 255
     FILE_VALID_PATTERN = r"^[a-zA-Z0-9_.:/-]+$"
@@ -73,58 +70,6 @@ class FileCheckException(Exception):
 
     def __str__(self):
         return self.error_info
-
-
-class FileChecker:
-    """
-    The class for check file.
-
-    Attributes:
-        file_path: The file or dictionary path to be verified.
-        path_type: file or dictionary
-        ability(str): FileCheckConst.WRITE_ABLE or FileCheckConst.READ_ABLE to set file has writability or readability
-        file_type(str): The correct file type for file
-    """
-    def __init__(self, file_path, path_type, ability=None, file_type=None, is_script=True):
-        self.file_path = file_path
-        self.path_type = self._check_path_type(path_type)
-        self.ability = ability
-        self.file_type = file_type
-        self.is_script = is_script
-
-    @staticmethod
-    def _check_path_type(path_type):
-        if path_type not in [FileCheckConst.DIR, FileCheckConst.FILE]:
-            print_error_log(f'The path_type must be {FileCheckConst.DIR} or {FileCheckConst.FILE}.')
-            raise FileCheckException(FileCheckException.INVALID_PARAM_ERROR)
-        return path_type
-
-    def common_check(self):
-        """
-        功能：用户校验基本文件权限：软连接、文件长度、是否存在、读写权限、文件属组、文件特殊字符
-        注意：文件后缀的合法性，非通用操作，可使用其他独立接口实现
-        """
-        check_path_exists(self.file_path)
-        check_link(self.file_path)
-        self.file_path = os.path.realpath(self.file_path)
-        check_path_length(self.file_path)
-        check_path_type(self.file_path, self.path_type)
-        self.check_path_ability()
-        if self.is_script:
-            check_path_owner_consistent(self.file_path)
-        check_path_pattern_vaild(self.file_path)
-        check_common_file_size(self.file_path)
-        check_file_suffix(self.file_path, self.file_type)
-        return self.file_path
-
-    def check_path_ability(self):
-        if self.ability == FileCheckConst.WRITE_ABLE:
-            check_path_writability(self.file_path)
-        if self.ability == FileCheckConst.READ_ABLE:
-            check_path_readability(self.file_path)
-        if self.ability == FileCheckConst.READ_WRITE_ABLE:
-            check_path_readability(self.file_path)
-            check_path_writability(self.file_path)
 
 
 class FileOpen:
@@ -212,20 +157,6 @@ def check_path_writability(path):
         raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
 
 
-def check_path_executable(path):
-    if not os.access(path, os.X_OK):
-        print_error_log('The file path %s is not executable.' % path)
-        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR)
-
-
-def check_other_user_writable(path):
-    st = os.stat(path)
-    if st.st_mode & 0o002:
-        _user_interactive_confirm(
-            'The file path %s may be insecure because other users have write permissions. '
-            'Do you want to continue?' % path)
-
-
 def _user_interactive_confirm(message):
     while True:
         check_message = input(message + " Enter 'c' to continue or enter 'e' to exit: ")
@@ -264,51 +195,3 @@ def check_common_file_size(file_path):
             if file_path.endswith(suffix):
                 check_file_size(file_path, max_size)
                 break
-
-
-def check_file_suffix(file_path, file_suffix):
-    if file_suffix:
-        if not file_path.endswith(file_suffix):
-            print_error_log(f"The {file_path} should be a {file_suffix} file!")
-            raise FileCheckException(FileCheckException.INVALID_FILE_TYPE_ERROR)
-
-
-def check_path_type(file_path, file_type):
-    if file_type == FileCheckConst.FILE:
-        if not os.path.isfile(file_path):
-            print_error_log(f"The {file_path} should be a file!")
-            raise FileCheckException(FileCheckException.INVALID_FILE_TYPE_ERROR)
-    if file_type == FileCheckConst.DIR:
-        if not os.path.isdir(file_path):
-            print_error_log(f"The {file_path} should be a dictionary!")
-            raise FileCheckException(FileCheckException.INVALID_FILE_TYPE_ERROR)
-
-
-def create_directory(dir_path):
-    """
-    Function Description:
-        creating a directory with specified permissions
-    Parameter:
-        dir_path: directory path
-    Exception Description:
-        when invalid data throw exception
-    """
-    dir_path = os.path.realpath(dir_path)
-    if not os.path.exists(dir_path):
-        try:
-            os.makedirs(dir_path, mode=FileCheckConst.DATA_DIR_AUTHORITY)
-        except OSError as ex:
-            print_error_log(
-                'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
-            raise FileCheckException(FileCheckException.INVALID_PATH_ERROR) from ex
-
-
-def change_mode(path, mode):
-    if not os.path.exists(path) or os.path.islink(path):
-        return
-    try:
-        os.chmod(path, mode)
-    except PermissionError as ex:
-        print_error_log('Failed to change {} authority. {}'.format(path, str(ex)))
-        raise FileCheckException(FileCheckException.INVALID_PERMISSION_ERROR) from ex
-

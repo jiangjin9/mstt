@@ -43,7 +43,7 @@ class GraphViewer():
                 if node.id in connected.get(input_node.id, set()):
                     continue
                 edge_info = EdgeManager.get_edge(edge_id)
-                dot.edge(input_node.id, node.id, edge_info)
+                dot.edge(input_node.id, node.id, str(edge_info))
                 if input_node.id not in connected:
                     connected[input_node.id] = set()
                 connected.get(input_node.id).add(node.id)
