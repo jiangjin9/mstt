@@ -566,6 +566,7 @@ torch:
   - _aminmax
   - _batch_norm_impl_index
   - _convolution
+  - _foreach_norm
   - _softmax_backward_data
   - abs
   - abs_
@@ -1018,6 +1019,9 @@ torch:
 
 _VF:
   - lstm
+
+torch.linalg:
+  - vector_norm
 
 torch_npu:
   - one_

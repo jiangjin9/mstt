@@ -24,6 +24,7 @@ from .wrap_tensor import get_tensor_ops
 from .wrap_vf import get_vf_ops
 from .wrap_distributed import get_distributed_ops
 from .wrap_aten import get_aten_ops
+from .wrap_linalg import get_linalg_ops
 from ..common.utils import torch_without_guard_version, npu_distributed_api
 torch_version_above_2 = torch.__version__.split('+')[0] > '2.0'
 
@@ -102,7 +103,7 @@ class ApiRegistry:
             self.set_api_attr(torch_npu, self.torch_npu_ori_attr)
 
     def initialize_hook(self, hook):
-    self.store_ori_attr(torch.linalg, ["vector_norm"], self.linalg_ori_attr)
+    self.store_ori_attr(torch.linalg, get_linalg_ops(), self.linalg_ori_attr)
     wrap_linalg.wrap_linalg_ops_and_bind(hook)
     for attr_name in dir(wrap_linalg.HOOKLinalgOP):
         if attr_name.startswith("wrap_"):
