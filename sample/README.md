@@ -135,15 +135,15 @@ mssanitizer ./*.fatbin  # 默认进行memcheck检查
 4. 更多指标信息请参考算子开发工具使用手册。
 
 ### 性能建模
-用户可参照mskpp_sample中的参考案例，根据实际用户算子的数学逻辑，编写算子dsl语言的Python脚本，
+用户可参照sample/mskpp_sample中的参考案例，根据实际用户算子的数学逻辑，编写算子dsl语言的Python脚本，
 即可对昇腾算子进行理论性能建模，获得算子的极限性能参考
 
-1. 编写算子dsl语言的Python脚本，并执行，以sample中的softmax为例
+1. 编写算子dsl语言的Python脚本，并执行，以sample/mskpp_sample中的vec_softmax为例
    ```
    cd ./sample/mskpp_sample/
    python3 softmax.py
    ```
-2. 执行完成后，在当前目录下生成如下生成件：
+2. 执行完成后，在sample/mskpp_sample目录下生成如下生成件：
     ```
     [WorkSpace]
     ├── Pipe_Statistic.csv                      # 以Pipe维度统计cycle耗时
