@@ -18,22 +18,25 @@ from mskpp import *
 
 
 def softmax_func(gm_input):
+    # 创建输入输出的临时变量
     ub_input = Tensor("UB", dtype="FP16")
     ub_temp = Tensor("UB", dtype="FP16")
     ub_cast = Tensor("UB", dtype="FP32")
     ub_input.load(gm_input)
+    # softmax numpy 实现方式：softmax = np.exp(x) / np.sum(np.exp(x), axis=0)
+    # 下面是以mskpp语言实现的softmax算子伪代码
     vmax_output = vmax(ub_input, ub_input, ub_temp)()
     vsub_output = vsub(ub_input, vmax_output[0], ub_temp)()
     vexp_output = vexp(vsub_output[0], ub_temp)()
+    # 昇腾softmax算子中，在exp指令计算之前，是以fp16计算，后转成fp32计算，因此除公式所需步骤外，插入vconv的指令
     vconv_output = vconv(vexp_output[0], ub_cast, "FP32")()
     vadd_output = vadd(vconv_output[0], vconv_output[0], ub_cast)()
     vdiv_output = vdiv(vconv_output[0],vadd_output[0], ub_cast)()
-    softmax_output = Tensor("UB")
-    softmax_output = vdiv(vdiv_output[0], vadd_output[0], softmax_output)()
-    return softmax_output[0]
+    return vdiv_output[0]
 
 
 def ascend910b1_test(input_shape):
+    # Ascend910B1分两个vector核，通过with语句将其分开，并分别定义全局的输入输出
     with Chip("Ascend910B1") as chip:
         chip.enable_trace()
         chip.enable_metrics()
