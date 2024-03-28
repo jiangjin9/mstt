@@ -133,3 +133,29 @@ mssanitizer ./*.fatbin  # 默认进行memcheck检查
         └── trace.json                          # 算子所有核的流水图
     ```
 4. 更多指标信息请参考算子开发工具使用手册。
+
+### 性能建模
+用户可参照mskpp_sample中的参考案例，根据实际用户算子的数学逻辑，编写算子dsl语言的Python脚本，
+即可对昇腾算子进行理论性能建模，获得算子的极限性能参考
+
+1. 编写算子dsl语言的Python脚本，并执行，以sample中的softmax为例
+   ```
+   python3 ./mskpp_sample/softmax.py
+   ```
+2. 执行完成后，在当前目录下生成如下生成件：
+    ```
+    [WorkSpace]
+    ├── Pipe_Statistic.csv                      # 以Pipe维度统计cycle耗时
+    └── Instruction_Statistic.csv               # 以指令维度统计cycle耗时
+    ├── trace.json                              # 理想流水图
+    └── instruction_cycle_consumption.html      # 当安装plotly三方库后，可生成该文件，输出各指令、Pipe的耗时比例
+    ```
+3. 以softmax为例，mskpp建模数据与实际算子性能数据比较：
+
+| 测试用例名 | 类型 | 端到端时间 (us) | 数据量 (KB) | aiv_vec_cycles | aiv_MTE2_cycles | aiv_MTE3_cycles |
+|----|----|----|----|----|----|----|
+| 实测softmax | FP16 | 94.98 | 51200 | 7835157 | 1256661 | 1062680 |
+| mskpp建模softmax | FP16 | 95.85 | 51200 | 5916350 | 1118750 | 1595580 |
+
+近期还会新增对GM相关的核外内存搬运指令地精细化建模，进一步提高GM核外搬运Pipe的理论耗时精准度，并对外展示L2Cache命中率的情况，
+敬请期待~
