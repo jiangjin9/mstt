@@ -83,7 +83,7 @@ class BaseNode:
         return edge_id
     
     @staticmethod
-    def add_direciton_pair(node1, node2):
+    def add_direction_pair(node1, node2):
         if not node1 or not node2:
             return
         if node1.type != node2.type or node1.is_forward == node2.is_forward:

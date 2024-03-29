@@ -40,7 +40,7 @@ class EdgeManager:
         if edge_id >= len(cls.data_list):
             print_error_log("Index out of range in EdgeManger")
             return {}
-        return str(cls.data_list[edge_id])
+        return cls.data_list[edge_id]
     
     @classmethod
     def set_edge(cls, edge_id, data):

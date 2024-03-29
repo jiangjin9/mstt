@@ -62,3 +62,9 @@ class IdManager:
             print_error_log('cnt is too big or small')
             return ''
         return f'{node_type}_{2 * base_cnt + 1 - type_count}'
+
+    @classmethod
+    def clear(cls):
+        cls.type_count.clear()
+        cls.forward_count.clear()
+        cls.forward_end = False

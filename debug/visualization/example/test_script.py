@@ -15,7 +15,7 @@
 
 import torch
 
-from test_net import LeNet2, AddOne, AddThree
+from example.test_net import AddThree
 from graph.graph import Graph
 from builder.graph_builder import GraphBuilder
 from tool.graph_viewer import GraphViewer
@@ -25,16 +25,8 @@ from data.ptdbg_parser import PtdbgParser
 if __name__ == '__main__':
     net = AddThree()
     x = torch.randn((4, 4), requires_grad=True)
-
-    # 普通构建
-    # graph = GraphBuilder().build(net, x, need_backward=False)
-
-    # 基于ptdbg数据构建 
-    # PtdbgParser().run(net, x, './output/')
-    pkl_path = './output/ptdbg_dump_v4.0.T1/rank779468/api_stack_dump.pkl'
-    graph = GraphBuilder().build(net, x, need_backward=False, data_path=pkl_path)
+    graph = GraphBuilder().build(net, x, need_backward=False)
 
     GraphBuilder.export_to_yaml('./output/export.yaml', graph)
     GraphViewer.save_full_level_pdf(graph, './output/')
     GraphViewer.save_tree(graph, './output/tree')
-    # data = GraphBuilder.build_dict_from_yaml('./output/export.yaml')
