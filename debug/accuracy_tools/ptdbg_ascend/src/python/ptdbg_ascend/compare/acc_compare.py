@@ -619,9 +619,8 @@ def compare_core(input_parma, output_path, stack_mode=False, auto_analyze=True,
         compare_process([npu_pkl, bench_pkl, fout], stack_mode, fuzzy_match, summary_compare, md5_compare)
         if summary_compare:
             print_info_log(f"Summary compare result is {file_path}")
-            return
 
-    if not md5_compare:
+    if not md5_compare and not summary_compare:
         _do_multi_process(input_parma, file_path)
     change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
     if auto_analyze:
