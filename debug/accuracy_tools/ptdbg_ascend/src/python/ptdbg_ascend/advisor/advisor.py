@@ -44,9 +44,9 @@ class Advisor:
         data_columns = df.columns.values
         if {CompareConst.ACCURACY, CompareConst.NPU_NAME}.issubset(data_columns):
             self.file_type = 'accuracy'
-        elif "Result" in data_columns and CompareConst.NPU_NAME in data_columns and CompareConst.ACCURACY not in data_columns:
+        elif {CompareConst.RESULT, CompareConst.NPU_MD5}.issubset(data_columns):
             self.file_type = 'md5'
-        elif {"Max diff", "Min diff", "Mean diff", CompareConst.NPU_NAME}.issubset(data_columns) and "Result" not in data_columns:
+        elif {CompareConst.MAX_DIFF, CompareConst.RESULT}.issubset(data_columns):
             self.file_type = 'summary'
         else:
             print_error_log('Compare result file does not meet the required conditions.')
@@ -96,9 +96,9 @@ class Advisor:
         if self.file_type == 'accuracy':
             accuracy_unmatched = analyze_data[analyze_data[CompareConst.ACCURACY] == CompareConst.ACCURACY_CHECK_UNMATCH]
         elif self.file_type == 'md5':
-            accuracy_unmatched = analyze_data[analyze_data["Result"] == False]
+            accuracy_unmatched = analyze_data[analyze_data[CompareConst.RESULT] == False]
         elif self.file_type == 'summary':
-            accuracy_unmatched = analyze_data[(analyze_data["Max diff"] != 0) | (analyze_data["Min diff"] != 0) | (analyze_data["Mean diff"] != 0)]
+            accuracy_unmatched = analyze_data[analyze_data[CompareConst.RESULT] == "warning"]
         num_unmatch = len(accuracy_unmatched)
         if num_unmatch != 0:
             for i in range(len(accuracy_unmatched)):
@@ -123,9 +123,9 @@ class Advisor:
         if self.file_type == 'accuracy':
             failing_data = analyze_data[analyze_data[CompareConst.ACCURACY] == CompareConst.ACCURACY_CHECK_NO]
         elif self.file_type == 'md5':
-            failing_data = analyze_data[analyze_data["Result"] == False]
+            failing_data = analyze_data[analyze_data[CompareConst.RESULT] == False]
         elif self.file_type == 'summary':
-            failing_data = analyze_data[(analyze_data["Max diff"] != 0) | (analyze_data["Min diff"] != 0) | (analyze_data["Mean diff"] != 0)]
+            failing_data = analyze_data[analyze_data[CompareConst.RESULT] == "warning"]
         if failing_data.empty:
             print_info_log("All data from api input/output accuracy reached")
             result = AdvisorResult(AdvisorConst.NO_ERROR_API, AdvisorConst.NO_ERROR_API, AdvisorConst.NO_ERR_SUGGEST)

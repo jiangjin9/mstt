@@ -333,16 +333,26 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
 
             if summary_compare:
                 start_idx = CompareConst.SUMMARY_COMPARE_RESULT_HEADER.index(CompareConst.MAX_DIFF)
+                warning_flag = False
                 for i, val in enumerate(zip(npu_summery_data, bench_summery_data)):
                     if all(isinstance(value, (float, int)) for value in val):
-                        result_item[start_idx + i] = val[0] - val[1]
+                        diff = val[0] - val[1]
+                        result_item[start_idx + i] = diff
+                        magnitude_diff = abs(diff) / max(abs(val[0]), abs(val[1])) + 1e-6
+                        if magnitude_diff > 0.1:
+                            warning_flag = True 
                     else:
                         result_item[start_idx + i] = CompareConst.NAN
+                if warning_flag:
+                    accuracy_check = "warning"
+                    err_msg += "Need double check api accuracy."
+                else:
+                    accuracy_check = ""
                 replace_res = map(lambda x: f'{str(x)}\t' if str(x) in ('inf', '-inf', 'nan') else x,
                                   result_item[start_idx:])
                 result_item[start_idx:] = list(replace_res)
 
-            result_item.append(CompareConst.ACCURACY_CHECK_YES)
+            result_item.append(accuracy_check if summary_compare else "")
             result_item.append(err_msg)
             if has_stack and index == 0 and key == "input_struct":
                 result_item.extend(npu_stack_info)
@@ -701,10 +711,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
     if stack_mode:
         header.append(CompareConst.STACK)
     result_df = pd.DataFrame(result, columns=header)
-    if summary_compare and not md5_compare:
-        header.remove(CompareConst.ACCURACY)
-        header.remove(CompareConst.ERROR_MESSAGE)
-        result_df = result_df[header]
     result_df.to_csv(output_csv_handle, index=False)
 
 
