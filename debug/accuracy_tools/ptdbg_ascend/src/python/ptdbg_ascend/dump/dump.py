@@ -74,33 +74,27 @@ class APIList(list):
             self.pkl_mode_changed = True
         self.clear()
 
-    def process_data(self, data, chunks):
-        data_stack =  torch._C._VariableFunctionsClass.stack(
-            [summary[1] for summary in data], dim=0).cpu()
+    def process_data(self, data):
+        data_stack = torch._C._VariableFunctionsClass.stack([summary[1] for summary in data], dim=0).cpu()
         ubind_data = torch._C._VariableFunctionsClass.unbind(data_stack, dim=0)
         for i, tensor_stat in enumerate(ubind_data):
             index = data[i][0]
             stat_data = [
-                stat.item() for stat in torch._C._VariableFunctionsClass.chunk(tensor_stat, chunks=chunks, dim=0)
+                stat.item() for stat in torch._C._VariableFunctionsClass.unbind(tensor_stat)
             ]
             self[index][5] = stat_data
 
     def process(self):
-        float_data = []
-        not_float_data = []
+        data_summary = []
         for index, data in enumerate(self):
             if len(data) != Const.SUMMARY_COLUMN_NUM:
                 continue
-            if isinstance(data[5], torch.Tensor) and data[5].device.type != "cpu":
-                if data[5].numel() == 3:
-                    not_float_data.append((index, data[5]))
-                if data[5].numel() == 4:
-                    float_data.append((index, data[5]))
-
-        if float_data:
-            self.process_data(float_data, 4)
-        if not_float_data:
-            self.process_data(not_float_data, 3)
+            tensor_stat = data[5]
+            if isinstance(tensor_stat, torch.Tensor) and tensor_stat.device.type != "cpu":
+                data_summary.append((index, tensor_stat))
+                
+        if data_summary:
+            self.process_data(data_summary)
 
     def append(self, data):
         list.append(self, data)
@@ -130,29 +124,30 @@ def get_not_float_tensor_info(data):
         tensor_max = []
         tensor_min = []
         tensor_mean = []
-        tensor_stat = [tensor_max, tensor_min, tensor_mean, CompareConst.NAN]
+        tensor_norm = []
+        tensor_stat = [tensor_max, tensor_min, tensor_mean, tensor_norm]
     elif len(data.shape) == 0:
         if data.device.type == "cpu":
             item = data.item()
-            tensor_stat = [item, item, item, CompareConst.NAN]
+            tensor_stat = [item, item, item, item]
         else:
-            item = torch._C._VariableFunctionsClass.unsqueeze(data, 0)
-            tensor_stat = torch._C._VariableFunctionsClass.cat([item, item, item], dim=0)
+            tensor_stat = torch._C._VariableFunctionsClass.stack([data, data, data, data])
     else:
         if data.device.type == "cpu":
-            tensor_max = torch._C._VariableFunctionsClass.max(data).float().item()
-            tensor_min = torch._C._VariableFunctionsClass.min(data).float().item()
-            tensor_mean = torch._C._VariableFunctionsClass.mean(data.float()).float().item()
-            tensor_stat = [tensor_max, tensor_min, tensor_mean, CompareConst.NAN]
+            tensor_max = torch._C._VariableFunctionsClass.max(data).item()
+            tensor_min = torch._C._VariableFunctionsClass.min(data).item()
+            tensor_mean = torch._C._VariableFunctionsClass.mean(data.float()).item()
+            tensor_norm = torch._C._VariableFunctionsClass.norm(data.float()).item()
+            tensor_stat = [tensor_max, tensor_min, tensor_mean, tensor_norm]
         else:
-            tensor_max = torch._C._VariableFunctionsClass.unsqueeze(
-                torch._C._VariableFunctionsClass.max(data), 0)
-            tensor_min = torch._C._VariableFunctionsClass.unsqueeze(
-                torch._C._VariableFunctionsClass.min(data), 0)
-            tensor_mean = torch._C._VariableFunctionsClass.unsqueeze(
-                torch._C._VariableFunctionsClass.mean(data.float()), 0)
-            tensor_stat = torch._C._VariableFunctionsClass.cat(
-                [tensor_max, tensor_min, tensor_mean], dim=0)
+            tensor_stat = torch._C._VariableFunctionsClass.stack(
+                [
+                    torch._C._VariableFunctionsClass.max(data),
+                    torch._C._VariableFunctionsClass.min(data),
+                    torch._C._VariableFunctionsClass.mean(data.float()),
+                    torch._C._VariableFunctionsClass.norm(data.float())
+                ]
+            )
     return get_tensor_data_info(data, tensor_stat)
 
 
@@ -172,16 +167,14 @@ def get_float_tensor_info(data):
         tensor_norm = torch._C._VariableFunctionsClass.norm(data).item()
         tensor_stat = [tensor_max, tensor_min, tensor_mean, tensor_norm]
     else:
-        tensor_max = torch._C._VariableFunctionsClass.unsqueeze(
-            torch._C._VariableFunctionsClass.max(data), 0)
-        tensor_min = torch._C._VariableFunctionsClass.unsqueeze(
-            torch._C._VariableFunctionsClass.min(data), 0)
-        tensor_mean = torch._C._VariableFunctionsClass.unsqueeze(
-            torch._C._VariableFunctionsClass.mean(data), 0)
-        tensor_norm = torch._C._VariableFunctionsClass.unsqueeze(
-            torch._C._VariableFunctionsClass.norm(data), 0)
-        tensor_stat = torch._C._VariableFunctionsClass.cat(
-            [tensor_max, tensor_min, tensor_mean, tensor_norm], dim=0)
+        tensor_stat = torch._C._VariableFunctionsClass.stack(
+            [
+                torch._C._VariableFunctionsClass.max(data),
+                torch._C._VariableFunctionsClass.min(data),
+                torch._C._VariableFunctionsClass.mean(data),
+                torch._C._VariableFunctionsClass.norm(data)
+            ]
+        )
     return get_tensor_data_info(data, tensor_stat)
 
 
@@ -255,23 +248,17 @@ def dump_data_by_rank_count(dump_step, prefix, data_info):
 
 
 def dump_stack_info(name_template):
-    if Const.BACKWARD in name_template:
-        return
     if check_inplace_op(name_template) and Const.PRE_FORWARD in name_template:
         return
 
     stack_str = []
     try:
-        current_frame = inspect.currentframe()
-        for _ in range(6):
-            current_frame = current_frame.f_back
-
-        while current_frame:
-            frame_info = inspect.getframeinfo(current_frame)
-            path, line, func, code = frame_info.filename, frame_info.lineno, frame_info.function, frame_info.code_context
-            code_str = code[0].strip() if code else code
-            stack_str.append([path, line, func, code_str])
-            current_frame = current_frame.f_back
+        for (_, path, line, func, code, _) in inspect.stack()[4:]:
+            if code:
+                stack_line = [path, str(line), func, code[0].strip() if code else code]
+            else:
+                stack_line = [path, str(line), func, code]
+            stack_str.append(stack_line)
     except Exception as e:
         print_warn_log("Dump stack info failed, error: {}".format(e))
         stack_str.append('')
@@ -283,7 +270,7 @@ def dump_stack_info(name_template):
             api_list.append([prefix, stack_str])
     else:
         api_list.append([prefix, stack_str])
-
+        
 
 def dump_api_tensor(dump_step, in_feat, name_template, out_feat):
     if check_inplace_op(name_template):
