@@ -14,15 +14,15 @@ def auto_complete_cli(shell_type):
 
     \b
     # print bash auto complete command to terminal
-    msprof-analyze auto-completion Bash
+    ma-advisor auto-completion Bash
     """
     click.echo("Tips: please paste following shell command to your terminal to activate auto completion.\n")
     if shell_type.lower() == "bash":
-        bash_str = 'eval "$(_MSPROF_ANALYZE_COMPLETE=bash_source msprof-analyze)"'
+        bash_str = 'eval "$(_advisor_COMPLETE=bash_source ma-advisor)"'
     elif shell_type.lower() == "zsh":
-        bash_str = 'eval "$(_MSPROF_ANALYZE_COMPLETE=zsh_source msprof-analyze)"'
+        bash_str = 'eval "$(_advisor_COMPLETE=zsh_source ma-advisor)"'
     elif shell_type.lower() == "fish":
-        bash_str = 'eval (env _MSPROF_ANALYZE_COMPLETE=fish_source msprof-analyze)'
+        bash_str = 'eval (env _advisor_COMPLETE=fish_source ma-advisor)'
     else:
         click.echo(f'Unsupported shell type {shell_type}.')
         return
