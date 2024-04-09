@@ -2,7 +2,6 @@ import logging
 from typing import List
 
 import ijson
-from profiler.advisor.dataset.dataset import Dataset
 from tqdm import tqdm
 
 from profiler.advisor.common import constant as const
@@ -14,17 +13,17 @@ logger = logging.getLogger()
 
 
 @singleton
-class TimelineEventDataset(Dataset):
+class TimelineEventDataset:
 
-    def __init__(self, collection_path, data: dict, **kwargs) -> None:
+    def __init__(self, root_dir, **kwargs) -> None:
         self._ops_with_task_type = {}
         self._ops_with_stack = {}
         self._torch_to_npu = {}
         self._acl_to_npu = set()
         self._aten: List[str] = []
         self._optimizer: List[str] = []
-        self.timeline_dir = collection_path
-        self.timeline_data_list = get_file_path_from_directory(collection_path, lambda file: file.endswith("trace_view.json"))
+        self.timeline_dir = root_dir
+        self.timeline_data_list = get_file_path_from_directory(root_dir, lambda file: file.endswith("trace_view.json"))
         self.dataset_len = None
         self.analysis_mode = kwargs.get("analysis_mode")
         self.task_type = kwargs.get("task_type")
@@ -35,13 +34,12 @@ class TimelineEventDataset(Dataset):
             logger.info("Load fusion operators database for cann version '%s' and torch version  '%s'",
                         self.cann_version, self.torch_version)
 
-        super().__init__(collection_path, data)
+        self.parse()
 
         if self.analysis_mode in ["op_stack", "all"]:
             self._task_op_names = list(set([event_key.split("-")[0] for event_key in self._ops_with_task_type.keys()]))
 
         self._post_process()
-
 
     @property
     def ops_with_stack(self):
@@ -71,15 +69,23 @@ class TimelineEventDataset(Dataset):
     def aten(self):
         return self._aten
 
-    def _parse(self):
+    @classmethod
+    def get_key(cls):
+        """
+        get key of dataset
+        :return: key
+        """
+        return cls.__module__.rsplit('.', maxsplit=1)[-1]
+
+    def parse(self):
 
         if len(self.timeline_data_list) == 0:
             logger.warning("Please ensure trace_view.json in %s, skip timeline analysis.", self.timeline_dir)
             return False
 
         if len(self.timeline_data_list) > 1:
-            logger.warning("Please ensure only one trace_view.json in %s, there will analysis first timeline profiling data.", self.timeline_dir)
-            self.timeline_data_list = [self.timeline_data_list[0]]
+            logger.warning("Please ensure only one trace_view.json in %s,  skip timeline analysis.", self.timeline_dir)
+            return False
 
         result = self.parse_data_with_generator(self._add_event)
 
