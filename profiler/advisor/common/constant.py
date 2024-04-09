@@ -1,18 +1,3 @@
-# Copyright (c) 2023, Huawei Technologies Co., Ltd.
-# All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0  (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # timeline
 DEQUEUE = "Dequeue"
 DEQUEUE_SEP = "@"
@@ -47,7 +32,7 @@ NO_STACK_REASON_MAP = {
     TIMELINE_BACKWARD_NO_STACK_CODE: "Backward broadcast, without call stacks in profiling.",
     TIMELINE_ACL_TO_NPU_NO_STACK_CODE: "Incoming flow is 'acl_to_npu', without call stacks in profiling."
 }
-TIMELINE_API_DOC_URL = "https://support.huaweicloud.com/bestpractice-modelarts/modelarts_10_2516.html"
+TIMELINE_API_DOC_URL = "https://3ms.huawei.com/hi/group/3942456/wiki_7680982.html"
 AFFINITY_TRAINING_API = "Affinity training api"
 TIMELINE_WITH_STACK_DOC_URL = "https://www.hiascend.com/document/detail/zh/canncommercial/" \
                               "70RC1/modeldevpt/ptmigr/AImpug_0067.html"
@@ -71,8 +56,8 @@ CANN_VERSION_C13 = '7.0.RC1'
 CANN_VERSION_C15 = '7.0.0'
 CANN_VERSION_C17 = '8.0.0'
 SUPPORTED_CANN_VERSION = [CANN_VERSION_C30, CANN_VERSION_C13, CANN_VERSION_C15, CANN_VERSION_C17]
-DEFAULT_CANN_VERSION = CANN_VERSION_C17
-ASCEND_PYTORCH_PROFILER = "ascend_pytorch_profiler"
+DEFAULT_CANN_VERSION = CANN_VERSION_C15
+ASCEND_PYTORCH_PROFILER = "ascend_pytorch_proflier"
 MSLITE = "mslite"
 MSPROF = "msprof"
 SUPPORTED_PROFILING_TYPE = [ASCEND_PYTORCH_PROFILER, MSLITE, MSPROF]
@@ -98,24 +83,16 @@ ADVISOR_LOG_LEVEL = "ADVISOR_LOG_LEVEL"
 DEFAULT_LOG_LEVEL = "INFO"
 SUPPORTED_LOG_LEVEL = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
-RULE_BUCKET = "RULE-BUCKET"
 CLOUD_RULE_REGION_CN_NORTH_9 = "cn-north-9"
 CLOUD_RULE_REGION_CN_NORTH_7 = "cn-north-7"
 CLOUD_RULE_REGION_CN_SOUTHWEST_2 = "cn-southwest-2"
 CLOUD_RULE_REGION_LIST = [CLOUD_RULE_REGION_CN_NORTH_7, CLOUD_RULE_REGION_CN_NORTH_9, CLOUD_RULE_REGION_CN_SOUTHWEST_2]
-INNER_REGION_LIST = [CLOUD_RULE_REGION_CN_NORTH_7]
 DEFAULT_CLOUD_RULE_REGION = CLOUD_RULE_REGION_CN_SOUTHWEST_2
 
-HTTP_PREFIXES = "http://"
-HTTPS_PREFIXES = "https://"
-COMMON_YAML_DIR = "modelarts/solution/ma_advisor_rules/"
-COMMON_ENDPOINT_SUFFIX = "obs.{}.myhuaweicloud.com"
-INNER_ENDPOINT_SUFFIX= "obs.{}.ulanqab.huawei.com"
-
 AICPU_RULES_YAML_NAME = "aicpu_rules.yaml"
-FUSION_PASS_YAML_NAME = "op_fusion_pass.yaml"
+FUSSION_PASS_YAML_NAME = "op_fussion_pass.yaml"
 TIMELINE_FUSION_OPS_YAML_NAME = "timeline_fusion_ops.yaml"
-CLOUD_YAML_NAME_LIST = [AICPU_RULES_YAML_NAME, FUSION_PASS_YAML_NAME, TIMELINE_FUSION_OPS_YAML_NAME]
+CLOUD_YAML_NAME_LIST = [AICPU_RULES_YAML_NAME, FUSSION_PASS_YAML_NAME, TIMELINE_FUSION_OPS_YAML_NAME]
 
 MAX_RETRIES = 3
 TIMEOUT = 3
@@ -127,14 +104,3 @@ DEFAULT_RULE_PATH = "./rules/"
 TIMELINE_FUSION_OPS_INVALID_UNIQUE_ID = -1
 
 DEFAULT_TEMPLATE_HEADER = "Performance Optimization Suggestions"
-
-PT_PROF_SUFFIX = "ascend_pt"
-ASCEND_PROFILER_OUTPUT = "ASCEND_PROFILER_OUTPUT"
-COLLECTION_PATH = "collection_path"
-CLUSTER_ANALYSIS_OUTPUT = "cluster_analysis_output"
-KERNEL_DETAILS_CSV = "kernel_details.csv"
-CLUSTER_STEP_TIME_CSV = "cluster_step_trace_time.csv"
-CLUSTER_COMM_JSON = "cluster_communication.json"
-
-BOTTLENECK = "bottleneck"
-DATA = "data"

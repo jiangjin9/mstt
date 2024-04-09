@@ -90,8 +90,7 @@ class SheetRecoder:
 
         if not isinstance(self._sheet_data[sheet_name].get("data"), list):
             self._sheet_data[sheet_name]["data"] = []
-        if data not in self._sheet_data[sheet_name]["data"]:
-            self._sheet_data[sheet_name]["data"].append(data)
+        self._sheet_data[sheet_name]["data"].append(data)
 
 
 @singleton
@@ -102,10 +101,6 @@ class OptimizeResult:
         self.sheet_recorder = SheetRecoder()
         self.page_dict = False
         self._tune_op_list = []
-
-    @property
-    def data(self):
-        return self.sheet_recorder.sheet_data
 
     def add_tune_op_list(self, tune_op_list) -> None:
         """
@@ -195,6 +190,8 @@ class TerminalResult:
         table_row_cnt = 0
         for result in self.result_list:
             table_row_cnt += 1
+            result[1] = fill(result[1], width=40)
+            result[2] = fill(result[2], width=40)
             self.table.add_row([table_row_cnt] + result)
         self.table.align = "l"
 
