@@ -25,7 +25,7 @@ from common_func.path_manager import PathManager
 from analysis.analysis_facade import AnalysisFacade
 
 
-class Interface:
+class ClusterAnalysis:
     ASCEND_PT = "ascend_pt"
     ASCEND_MS = "ascend_ms"
 
@@ -88,4 +88,4 @@ if __name__ == "__main__":
         Constant.COLLECTION_PATH: args_parsed.collection_path,
         Constant.ANALYSIS_MODE: args_parsed.mode
     }
-    Interface(parameter).run()
+    ClusterAnalysis(parameter).run()
