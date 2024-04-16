@@ -9,38 +9,21 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "cluste
 from profiler.advisor.utils.tools import CONTEXT_SETTINGS, ClickAliasedGroup
 from profiler.advisor.common import constant
 from profiler.advisor.utils.utils import debug_option
-from profiler.advisor.common.module_lib import AnalysisScope
 from profiler.advisor.interface.interface import Interface
 
 logger = logging.getLogger()
 
 
 def _analyze(dimensions, **kwargs):
-    is_inference = kwargs.get("is_inference", False)
-    user_input_mode = kwargs.get("mode")
     result_list = []
     job_list = []
 
     for dimension in dimensions:
-
-        valid_modes = AnalysisScope.analyzer_list(dimension, is_inference)
-        if not valid_modes:
-            logger.info("Skip analysis of dimension %s, no analyzer", dimension)
-            continue
-        if user_input_mode and user_input_mode not in valid_modes:
-            logger.error("Got error mode %s for analysis dimension %s, optionals are %s", user_input_mode, dimension,
-                         valid_modes)
-            continue
-
-        analysis_modes = [user_input_mode] if user_input_mode else valid_modes
-
-        for mode in analysis_modes:
             interface = Interface(**kwargs)
-            job_list.append((dimension, mode, interface))
+            job_list.append((dimension, interface))
 
-    for i, (dimension, mode, interface) in enumerate(job_list[::-1]):
-        result_list.append(
-            interface.get_result(dimension, mode, render_html=i == len(job_list) - 1, is_inference=is_inference))
+    for i, (dimension, interface) in enumerate(job_list[::-1]):
+        result_list += interface.get_result(dimension, render_html=i == len(job_list) - 1)
 
     for result in result_list[::-1]:
         if result and hasattr(result, "show"):
@@ -76,7 +59,7 @@ def analyze_all(**kwargs) -> None:
     if not kwargs.get("benchmark_profiling_path"):
         kwargs["benchmark_profiling_path"] = kwargs.get("profiling_path")
 
-    _analyze(AnalysisScope.supported_dims, **kwargs)
+    _analyze(Interface.all_dimension, **kwargs)
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,

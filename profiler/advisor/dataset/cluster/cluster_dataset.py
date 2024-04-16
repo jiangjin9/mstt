@@ -2,22 +2,23 @@ import logging
 
 import os
 
-from profiler.advisor.dataset.dataset import Dataset
+import profiler.advisor.dataset.cluster.cluster_step_trace_time_bean
 from profiler.advisor.utils.utils import singleton
 from profiler.cluster_analyse.common_func.file_manager import FileManager
-from profiler.advisor.common import constant as const
 from profiler.cluster_analyse.common_func.constant import Constant
 from collections import defaultdict
-from profiler.cluster_analyse.cluster_analysis import Interface
+from profiler.cluster_analyse.cluster_analysis import ClusterAnalysis
 from profiler.advisor.dataset.cluster.cluster_step_trace_time_bean import ClusterStepTraceTimeBean
 
 logger = logging.getLogger()
 
 
-class ClusterDataset(Dataset):
+class ClusterDataset:
 
-    def __init__(self, collection_path, data: dict, **kwargs) -> None:
-        super().__init__(collection_path, data)
+    def __init__(self, collection_path, **kwargs) -> None:
+        self.collection_path = os.path.realpath(collection_path)
+        if not self.is_cluster_analysis_output_exist():
+            self.cluster_analyze()
 
     def is_cluster_analysis_output_exist(self):
         """
@@ -32,20 +33,18 @@ class ClusterDataset(Dataset):
         return False
 
     def cluster_analyze(self):
-        if self.is_cluster_analysis_output_exist():
-            return
         parameter = {
             Constant.COLLECTION_PATH: self.collection_path,
             Constant.ANALYSIS_MODE: "all"
         }
         print("[INFO] cluster analysis is in the process, please wait...")
         try:
-            Interface(parameter).run()
+            ClusterAnalysis(parameter).run()
         except Exception as e:
             raise ValueError(f"Cluster analyze backend failed:{e}") from e
 
     def load_csv_data(self, file_name, dataBean):
-        csv_path = os.path.join(self.collection_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
+        csv_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT, file_name)
         if not os.path.exists(csv_path):
             msg = "[ERROR] cluster_step_trace_time.csv doesn't exist, terminate analysis."
             raise RuntimeError(msg)
@@ -53,7 +52,7 @@ class ClusterDataset(Dataset):
         return data
 
     def load_json_data(self, file_name):
-        json_path = os.path.join(self.collection_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
+        json_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT, file_name)
         if not os.path.exists(json_path):
             msg = "[ERROR] cluster_communication.json doesn't exist, terminate analysis."
             raise RuntimeError(msg)
@@ -65,23 +64,17 @@ class ClusterDataset(Dataset):
 class ClusterStepTraceTimeDataSet(ClusterDataset):
     RANK = "rank"
 
-    def __init__(self, collection_path: str, data: dict, kwargs: dict = None):
+    def __init__(self, collection_path: str, kwargs: dict = None):
+        super().__init__(collection_path)
         self._step_dict = defaultdict()
-        super().__init__(collection_path, data)
 
-    def _parse(self):
-        self.cluster_analyze()
-        try:
-            step_data = self.load_csv_data(const.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
-        except RuntimeError as e:
-            print("捕获到异常：", e)
-            self._step_dict = None
-            return False
-        self._step_dict = self.formate_data(step_data)
-        return True
+    def parse(self):
+        self.path_check()
+        step_data = self.load_csv_data(Constant.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
+        self.step_dict = self.formate_data(step_data)
 
     def formate_data(self, step_data: list):
-        step_dict = defaultdict(lambda: [0, 0, 0])
+        step_dict = defaultdict(lambda: [0, 0, 0, 0])
         for step_bean in step_data:
             if step_bean.type == self.RANK:
                 step_dict[step_bean.index][0] += step_bean.compute
@@ -107,14 +100,14 @@ class ClusterCommunicationDataSet(ClusterDataset):
     SDMA = "SDMA"
     RDMA = "RDMA"
 
-    def __init__(self, collection_path: str, data: dict, kwargs: dict = None):
+    def __init__(self, collection_path: str, kwargs: dict = None):
+        super().__init__(collection_path)
         self.rank_bw_dict = defaultdict(lambda: {
             self.RDMA_TIME_MS: 0,
             self.RDMA_SIZE_MB: 0,
             self.SDMA_TIME_MS: 0,
             self.SDMA_SIZE_MB: 0,
         })
-        super().__init__(collection_path, data)
 
     @staticmethod
     def compute_ratio(dividend: float, divisor: float):
@@ -123,16 +116,10 @@ class ClusterCommunicationDataSet(ClusterDataset):
         else:
             return round(dividend / divisor, 4)
 
-    def _parse(self):
-        self.cluster_analyze()
-        try:
-            communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
-        except RuntimeError as e:
-            print("捕获到异常：", e)
-            self.rank_bw_dict = None
-            return False
+    def parse(self):
+        self.path_check()
+        communication_json = self.load_json_data()
         self.process(communication_json)
-        return True
 
     def process(self, communication_json: dict):
         for comm_group, group_dict in communication_json.items():

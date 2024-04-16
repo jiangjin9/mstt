@@ -53,7 +53,7 @@ def parse_specific_params(analysis_name, analysis_args):
     specific_params.update(analysis_class[1].parse_argument(args_parsed))
     return specific_params
 
-class Interface:
+class ClusterAnalysis:
     ASCEND_PT = "ascend_pt"
     ASCEND_MS = "ascend_ms"
 
@@ -135,14 +135,4 @@ def cluster_analysis_main(args=None):
         Constant.COLLECTION_PATH: args_parsed.collection_path,
         Constant.ANALYSIS_MODE: args_parsed.mode
     }
-    if args_parsed.mode in COMM_FEATURE_LIST:
-        if args_remained:
-            print(f"[ERROR] The specific argument {args_remained} is not supported for communication analysis.")
-            return
-    else:
-        parameter.update(parse_specific_params(args_parsed.mode, args_remained))
-    Interface(parameter).run()
-
-
-if __name__ == "__main__":
-    cluster_analysis_main()
+    ClusterAnalysis(parameter).run()
