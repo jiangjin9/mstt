@@ -14,9 +14,7 @@
 # limitations under the License.
 
 from collections import defaultdict
-from typing import Dict, List
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.common import constant
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataSet
@@ -37,24 +35,16 @@ class SlowLinkAnalyzer(BaseAnalyzer):
     SLOW_LINK_ANALYSIS = "slow_link_analysis"
     dataset_cls_list = [ClusterCommunicationDataSet]
 
-    def __init__(self, collection_path, n_processes: int = 1, cann_version=constant.DEFAULT_CANN_VERSION,
-                 torch_version=constant.DEFAULT_TORCH_VERSION, **kwargs):
-        super().__init__(collection_path, n_processes, cann_version, torch_version, **kwargs)
-        key = ClusterCommunicationDataSet.get_key()
-        self.communication_data_class = self.get_first_data_by_key(self.dataset_list, key)
+    def __init__(self, collection_path, n_processes: int = 1, cann_version=None, torch_version=None, **kwargs):
+        super().__init__(collection_path, self.dataset_cls_list, n_processes, cann_version, torch_version, **kwargs)
+        self.communication_data_class =  self.event_dataset_list[ClusterCommunicationDataSet]
         self.rank_bw_dict = self.communication_data_class.get_data()
         self.result = OptimizeResult()
         self.bottelneck = ''
         self.suggestion = ''
-        self.format_datas = []
 
     def optimize(self, **kwargs):
-        if self.rank_bw_dict is None:
-            print("slow_link 分析失败，原因是数据加载失败，请检查你的cluster_analysis_outpu文件夹, \
-                   如不关心这类数据请忽略")
-            return self.result
         self.process()
-        self.format_datas = self.format_details()
         self.make_record()
         self.make_render()
         return self.result
@@ -70,28 +60,22 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         if avg_bw == 0:
             return
         self.bottelneck += f'{link_type}: \n' \
-                           f'    The average is {avg_bw}, \n' \
-                           f'    while the maximum  is {round(max(data_list), 3)}GB/s \n' \
-                           f'    and the minimum is {round(min(data_list), 3)}GB/s. \n' \
-                           f'    the difference is {round(max(data_list) - min(data_list), 3)}GB/s. \n'
+                           f'The average is {avg_bw}, ' \
+                           f'while the maximum  is {round(max(data_list), 3)}GB/s and ' \
+                           f'the minimum is {round(min(data_list), 3)}GB/s. ' \
+                           f'the difference is {round(max(data_list) - min(data_list), 3)}GB/s. \n'
 
     def format_details(self):
-        if not self.rank_bw_dict:
-            return {
-                "headers": [],
-                "data": []
-            }
-
         details_dict = {}
-        headers = list({k for rank_bw_value in self.rank_bw_dict.values() for k in rank_bw_value.keys()})
-        headers.sort()
-        data_list = [[rank_id] + [rank_bw.get(k, 0) for k in headers] for rank_id, rank_bw in self.rank_bw_dict.items()]
-        data_list.sort(key = lambda x: x[0]) # 按rank_id排序
-        
-        details_dict["headers"] = ["rank_id"] + headers
+        headers = ['rank_id'] + list(self.rank_bw_dict[0].keys())
+        data_list = []
+        for rank_id, rank_bw in self.rank_bw_dict.items():
+            data_list.append([rank_id] + list(rank_bw.keys()))
+
+        details_dict["headers"] = headers
         details_dict["data"] = data_list
 
-        return details_dict
+        return [details_dict]
     
     def make_record(self):
         """
@@ -100,18 +84,15 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         optimization_item = OptimizeItem(
             SlowLinkAnalyzer.SLOW_LINK_ANALYSIS,
             self.bottelneck,
-            self.suggestion
+            [""]
         )
         self.result.add(OptimizeRecord(optimization_item))
-
-        for i, data in enumerate(self.format_datas["data"]):
-            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, self.format_datas["headers"], data)
 
     def make_render(self):
         result_for_html = {
             "Description" : self.bottelneck,
             "suggestion" : self.suggestion,
-            "details" : [self.format_datas]
+            "details" : self.format_details()
         }
 
         self.html_render.render_template(key="cluster",

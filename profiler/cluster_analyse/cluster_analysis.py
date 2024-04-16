@@ -29,30 +29,6 @@ COMM_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix']
 ALL_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix', 'cann_api_sum', 'hccl_sum', 'compute_op_sum',
                     'mstx_sum']
 
-
-def get_analysis_args(analysis_class, analysis_args):
-    parser = argparse.ArgumentParser(description="custom analysis args")
-    parser.add_argument("--parallel_mode", type=str, help="context mode", default="concurrent")
-    parser.add_argument("--export_type", type=str, help="export type", default="db")
-    analysis_class[1].add_parser_argument(parser)
-    return parser.parse_args(analysis_args)
-
-def parse_specific_params(analysis_name, analysis_args):
-    analysis_class = analysis_loader.get_class_from_name(analysis_name)
-    if not analysis_class:
-        print("[ERROR] undefined analysis.")
-        return None
-    
-    args_parsed = get_analysis_args(analysis_class, analysis_args)
-    specific_params = {
-        Constant.RECIPE_NAME: analysis_class[0],
-        Constant.RECIPE_CLASS: analysis_class[1],
-        Constant.PARALLEL_MODE: args_parsed.parallel_mode,
-        Constant.EXPORT_TYPE: args_parsed.export_type
-    }
-    specific_params.update(analysis_class[1].parse_argument(args_parsed))
-    return specific_params
-
 class ClusterAnalysis:
     ASCEND_PT = "ascend_pt"
     ASCEND_MS = "ascend_ms"

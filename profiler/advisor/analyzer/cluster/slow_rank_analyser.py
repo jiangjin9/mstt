@@ -15,10 +15,13 @@
 
 from collections import defaultdict
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.advisor.result.result import OptimizeResult
+from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterStepTraceTimeDataSet
 
 
 class SlowRankAnalyzer(BaseAnalyzer):
+    SLOW_RANK_ANALYSIS = "slow_rank_analysis"
     RANK = "rank"
     RATIO_THRESHOLD = 0.05
     BOTTLENECK_LIST = ['Computing', 'Communication', "Free"]
@@ -26,26 +29,25 @@ class SlowRankAnalyzer(BaseAnalyzer):
 
     def __init__(self, collection_path, n_processes: int = 1, cann_version=None, torch_version=None, **kwargs):
         super().__init__(collection_path, self.dataset_cls_list, n_processes, cann_version, torch_version, **kwargs)
-        self.step_trace_timeData =  self.event_dataset_list[ClusterStepTraceTimeDataSet]
+        self.step_trace_class =  self.event_dataset_list[ClusterStepTraceTimeDataSet]
+        self.step_trace_dict = self.step_trace_class.get_data()
+        self.result = OptimizeResult()
+        self.bottelneck = ''
+        self.suggestion = ''
 
     def optimize(self, **kwargs):
-        step_dict = self.process()
-        self.output(step_dict)
-        return self.output_format_data
+        self.process()
 
+        self.make_record()
+        self.make_render()
+        return self.result
+ 
     def process(self):
-        step_dict = defaultdict(lambda: [0, 0, 0, 0])
-        for step_bean in self.step_trace_timeData:
-            if step_bean.type == self.RANK:
-                step_dict[step_bean.index][0] += step_bean.compute
-                step_dict[step_bean.index][1] += step_bean.communication
-                step_dict[step_bean.index][2] += step_bean.free
-        total_time_list = [sum(data_tuple) for rank_id, data_tuple in step_dict.items()]
+        total_time_list = [sum(data_tuple) for rank_id, data_tuple in self.step_trace_dict.items()]
         if total_time_list:
             mean_total_time = sum(total_time_list) / len(total_time_list)
             for i in range(len(self.BOTTLENECK_LIST)):
-                self.produce_bottleneck(step_dict, i, mean_total_time)
-        return step_dict
+                self.produce_bottleneck(self.step_trace_dict, i, mean_total_time)
 
     def produce_bottleneck(self, step_dict: dict, produce_type: int, mean_total_time: float):
         data_list = [data_tuple[produce_type] for rank_id, data_tuple in step_dict.items()]
@@ -55,15 +57,45 @@ class SlowRankAnalyzer(BaseAnalyzer):
                                f'because the max difference of {self.BOTTLENECK_LIST[produce_type]} time ' \
                                f'has reached {round(max_ratio * mean_total_time / 1000, 3)}ms. \n'
 
-    def output(self, step_dict: dict):
-        self.output_format_data[self.DATA] = step_dict
-        self.output_format_data[self.BOTTLENECK] = self.bottelneck
-
     def make_record(self):
         """
         make record for what and how to optimize
         """
-        pass
+        optimization_item = OptimizeItem(
+            SlowRankAnalyzer.SLOW_RANK_ANALYSIS,
+            self.bottelneck,
+            [""]
+        )
+        self.result.add(OptimizeRecord(optimization_item))
+
+    def format_details(self):
+        details_dict = {}
+        headers = ["rank_id", "comupte", "communication", "free"]
+        data_list = []
+        for key,value in self.step_trace_dict.items():
+            data_list.append([key] + value)
+        details_dict["headers"] = headers
+        details_dict["data"] = data_list
+        return [details_dict]
 
     def make_render(self):
-        pass
+        result_for_html = {
+            "Description" : self.bottelneck,
+            "suggestion" : self.suggestion,
+            "details" : self.format_details()
+        }
+
+        self.html_render.render_template(key="cluster",
+                                         title=SlowRankAnalyzer.SLOW_RANK_ANALYSIS,
+                                         template_dir="templates",
+                                         template_name="cluster_analysis.html",
+                                         cann_version=self.cann_version,
+                                         torch_version=self.torch_version,
+                                         result=result_for_html)
+
+    @staticmethod
+    def compute_max_gap_ratio(data: list, mean: float):
+        if mean == 0:
+            return 0
+        else:
+            return (max(data) - min(data)) / mean
