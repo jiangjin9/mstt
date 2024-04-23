@@ -22,6 +22,7 @@ git clone https://gitee.com/ascend/ModelLink.git
 git clone https://gitee.com/ascend/AscendSpeed.git
 
 cd AscendSpeed
+git checkout 1.0
 pip3 install -r requirements.txt
 pip3 install -e .
 cd ..
