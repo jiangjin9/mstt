@@ -11,38 +11,32 @@ from profiler.advisor.dataset.timeline_event_dataset import TimelineEventDataset
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.utils.utils import format_timeline_result
-from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.utils.utils import init_timeline_ops_db
 
 logger = logging.getLogger()
 
 
 class TimelineFusionOpsAnalyzer(BaseAnalyzer):
+    dataset_cls_list = [TimelineEventDataset]
 
-    def __init__(self, n_processes: int = 1, cann_version=None, torch_version=None, **kwargs):
-        self.n_processes = n_processes
+    def __init__(self, collection_path, n_processes: int = 1, cann_version=None, torch_version=None, **kwargs):
+        super().__init__(collection_path, self.dataset_cls_list, n_processes, cann_version, torch_version, **kwargs)
         self._matched_op_index = {} if self.n_processes <= 1 else multiprocessing.Manager().dict()
         self.matched_op_stacks = {}
-        self.cann_version = cann_version
-        self.torch_version = torch_version
         self.empty_stacks = True
-        self.event_dataset = None
-        self.html_render = HTMLRender()
         self.result = OptimizeResult()
+        self.timeline_event_dataset = self.event_dataset_list[TimelineEventDataset]
 
-    def optimize(self, timeline_dataset, **kwargs):
-
-        self.event_dataset = timeline_dataset
-
+    def optimize(self, **kwargs):
         for mode in [const.ATEN.lower(), const.OPTIMIZER.lower()]:
 
             for op_combined, npu_apis in tqdm(getattr(init_timeline_ops_db(self.cann_version, self.torch_version),
                                                       f"_{mode}_op_api_map").items(), leave=False, ncols=100,
                                               desc="Scanning timeline for affinity apis"):
                 for npu_api in npu_apis.split("/"):
-                    self.find_fusion_ops(self.event_dataset, op_combined, npu_api, mode)
+                    self.find_fusion_ops(self.timeline_event_dataset, op_combined, npu_api, mode)
 
-        self.query_stack(self.event_dataset)
+        self.query_stack(self.timeline_event_dataset)
 
         logger.info("Finish timeline analysis")
         self.make_record()
