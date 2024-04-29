@@ -87,15 +87,17 @@ class DumpConst:
 def pretest_info_dump(name, out_feat, module, phase):
     if not DumpUtil.get_dump_switch():
         return
+    replaced_name = name.replace('*', '.')
+    # Replacing symbols to unify the format of ptdbg and pretest
     if phase == DumpConst.forward:
-        api_info = ForwardAPIInfo(name, module.input_args, module.input_kwargs)
+        api_info = ForwardAPIInfo(replaced_name, module.input_args, module.input_kwargs)
     elif phase == DumpConst.backward:
-        api_info = BackwardAPIInfo(name, out_feat)
+        api_info = BackwardAPIInfo(replaced_name, out_feat)
     else:
         msg = "Unexpected training phase {}.".format(phase)
         print_error_log(msg)
         raise NotImplementedError(msg)
-    print_info_log(f"tools is dumping api: {name}" + " " * 10, end='\r')
+    print_info_log(f"tools is dumping api: {replaced_name}" + " " * 10, end='\r')
     write_api_info_json(api_info)
 
 
