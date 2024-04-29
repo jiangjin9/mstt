@@ -37,7 +37,8 @@ class TestDump(unittest.TestCase):
         tensor_max = 3.0
         tensor_min = 1.0
         tensor_mean = 2.0
-        data_info = get_tensor_data_info(self.tensor, tensor_max, tensor_min, tensor_mean)
+        tensor_stat = [tensor_max, tensor_min, tensor_mean]
+        data_info = get_tensor_data_info(self.tensor, tensor_stat)
         self.assertEqual(data_info.save_data.tolist(), self.tensor.numpy().tolist())
         self.assertEqual(data_info.summary_data, [tensor_max, tensor_min, tensor_mean])
         self.assertEqual(data_info.dtype, 'torch.float32')
