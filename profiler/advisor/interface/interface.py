@@ -6,6 +6,7 @@ from profiler.advisor.dataset.timeline_event_dataset import TimelineEventDataset
 from profiler.advisor.utils.utils import Timer
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
+from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
 
 
 class Interface:
@@ -15,7 +16,7 @@ class Interface:
         "communication": [],
         "overall": [],
         "dataloader": [],
-        "cluster": [SlowRankAnalyzer]
+        "cluster": [SlowRankAnalyzer, SlowLinkAnalyzer]
     }
 
     all_dimension = supported_analysiser.keys()
@@ -33,11 +34,11 @@ class Interface:
         """
         result_list = []
         analysiser_list = self.get_analyzer(dimension, kwargs.get("is_inference", False))
-        for clss in analysiser_list:
+        for idx, clss in enumerate(analysiser_list):
             if clss and callable(clss):
-                analysiser = clss(collection_path = self.collection_path, render_html=render_html, **kwargs)
+                analysiser = clss(collection_path = self.collection_path, **kwargs)
                 result_list.append(analysiser.optimize())
-                if render_html:
+                if render_html and idx == len(analysiser_list) - 1:
                     if hasattr(analysiser, "html_render"):
                         analysiser.html_render.render_html()
                     analysiser.html_render.save_to_file(f'att_advisor_{Timer().strftime}.html')

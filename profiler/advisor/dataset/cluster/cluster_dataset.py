@@ -2,9 +2,9 @@ import logging
 
 import os
 
-import profiler.advisor.dataset.cluster.cluster_step_trace_time_bean
 from profiler.advisor.utils.utils import singleton
 from profiler.cluster_analyse.common_func.file_manager import FileManager
+from profiler.advisor.common import constant as const
 from profiler.cluster_analyse.common_func.constant import Constant
 from collections import defaultdict
 from profiler.cluster_analyse.cluster_analysis import ClusterAnalysis
@@ -44,7 +44,7 @@ class ClusterDataset:
             raise ValueError(f"Cluster analyze backend failed:{e}") from e
 
     def load_csv_data(self, file_name, dataBean):
-        csv_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT, file_name)
+        csv_path = os.path.join(self.collection_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
         if not os.path.exists(csv_path):
             msg = "[ERROR] cluster_step_trace_time.csv doesn't exist, terminate analysis."
             raise RuntimeError(msg)
@@ -52,7 +52,7 @@ class ClusterDataset:
         return data
 
     def load_json_data(self, file_name):
-        json_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT, file_name)
+        json_path = os.path.join(self.collection_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
         if not os.path.exists(json_path):
             msg = "[ERROR] cluster_communication.json doesn't exist, terminate analysis."
             raise RuntimeError(msg)
@@ -67,14 +67,14 @@ class ClusterStepTraceTimeDataSet(ClusterDataset):
     def __init__(self, collection_path: str, kwargs: dict = None):
         super().__init__(collection_path)
         self._step_dict = defaultdict()
+        self.parse()
 
     def parse(self):
-        self.path_check()
-        step_data = self.load_csv_data(Constant.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
-        self.step_dict = self.formate_data(step_data)
+        step_data = self.load_csv_data(const.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
+        self._step_dict = self.formate_data(step_data)
 
     def formate_data(self, step_data: list):
-        step_dict = defaultdict(lambda: [0, 0, 0, 0])
+        step_dict = defaultdict(lambda: [0, 0, 0])
         for step_bean in step_data:
             if step_bean.type == self.RANK:
                 step_dict[step_bean.index][0] += step_bean.compute
@@ -108,6 +108,7 @@ class ClusterCommunicationDataSet(ClusterDataset):
             self.SDMA_TIME_MS: 0,
             self.SDMA_SIZE_MB: 0,
         })
+        self.parse()
 
     @staticmethod
     def compute_ratio(dividend: float, divisor: float):
@@ -117,8 +118,7 @@ class ClusterCommunicationDataSet(ClusterDataset):
             return round(dividend / divisor, 4)
 
     def parse(self):
-        self.path_check()
-        communication_json = self.load_json_data()
+        communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
         self.process(communication_json)
 
     def process(self, communication_json: dict):
