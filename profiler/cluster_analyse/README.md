@@ -29,23 +29,35 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 
 确认这几个文件生成后，继续下面的集群分析。
 
-## 数据汇聚与集群解析
+## 数据汇聚与解析
 
-将所有卡的数据拷贝并汇集到一个目录下，在本目录下运行以下命令即可生成cluster_analysis_output文件夹。
+### 操作步骤
 
-```shell
-python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
-```
-### 参数说明
+1. 参见《[性能工具](../README.md)》完成工具安装。
 
-|           参数名        |                     说明                 |                 是否必选                 |
-| ----------------------  | --------------------------------------- | --------------------------------------- |
-| --collection_path或-d  | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是 |
-| --mode或-m | 数据解析模式。取值为：communication_matrix（解析通信矩阵数据）、communication_time（解析通信耗时数据）、all（同时解析通信矩阵和通信耗时数据），默认值为all。 | 否 |
+2. 将所有卡的数据拷贝并汇集到一个目录下，在本目录下运行以下命令即可生成cluster_analysis_output文件夹。
+
+   ```shell
+   msprof-analyze cluster -d {cluster profiling data path} -m {mode}
+   ```
+
+   或
+
+   ```shell
+   python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
+   ```
+   参数说明：
+
+   | 参数名                | 说明                                                         | 是否必选 |
+   | --------------------- | ------------------------------------------------------------ | -------- |
+   | --collection_path或-d | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
+   | --mode或-m            | 数据解析模式。取值为：communication_matrix（解析通信矩阵数据）、communication_time（解析通信耗时数据）、default（同时解析通信矩阵和通信耗时数据）、recipe（），默认值为default。 | 否       |
+   | --parallel_mode       | 设置收集多卡db数据时的并发方式。取值为concurrent（使用xxx进程池实现并发）和single（），默认值为concurrent。 | 否       |
+   | --output_type         | 设置到处的数据形式。取值为db（）和notebook（），默认值为xxx。 | 否       |
 
 ### 交付件
 
-集群分析工具的交付件通过Ascend Insight工具展示，详见《MindStudio 可视化调优工具指南（Ascend Insight）》。
+集群分析工具的交付件通过Ascend Insight工具展示，详见《MindStudio Ascend Insight用户指南》。
 
 #### cluster_step_trace_time.csv
 
@@ -72,6 +84,8 @@ I列：Stage时间，I、J、K列属于pp并行时有效的数值，stage时间�
 J列：Bubble时间，指receive时间的总和。
 
 K列：Communication（Not Overlapped and Exclude Receive）指剔除recieve算子外的并且不被掩盖的通信时间。
+
+L列：Preparing，指迭代开始到首个计算或通信算子运行的时间。
 
 **Tips**：先筛选B列type为stage， 看stage间是否有问题，再筛选B列type为rank，看rank是否有问题，根据以下几点排查。
 
@@ -120,6 +134,28 @@ K列：Communication（Not Overlapped and Exclude Receive）指剔除recieve算�
 - ClusterCommAnalyzerMatrix：集群通信矩阵数据。
 - CommunicationGroup：通信组信息。
 - ClusterStepTraceTime：集群迭代轨迹数据。
+
+#### cann_api_stats
+
+--output_type=db时cluster_analysis_output目录下生成cann_api_stats.db文件，--output_type=notebook时cluster_analysis_output目录下生成cann_api_stats.ipynb文件。文件内容如下：
+
+| 字段       | 说明           |
+| ---------- | -------------- |
+| Name       | API名称        |
+| Time       | 耗时占比       |
+| Total Time | 总耗时         |
+| Num Calls  | AIP调用次数    |
+| Avg        | 平均耗时       |
+| Q1         | Q1分位数       |
+| Med        | 中位数         |
+| Q3         | Q3分位数       |
+| Min        | 最小耗时       |
+| Max        | 最大耗时       |
+| StdDcv     | 标准差         |
+| Min Rank   | 耗时最小的Rank |
+| Max Rank   | 耗时最大的Rank |
+
+
 
 
 

@@ -84,20 +84,38 @@ ascend pytorch profiler数据目录结构如下：
 
 ### 性能数据比对
 
-将att代码仓下载到本地，执行以下命令：
+性能比对工具将总体性能拆解为训练耗时和内存占用，其中训练耗时可拆分为算子（包括算子和nn.Module）、通信、调度三个维度，以打屏的形式输出总体指标，帮助用户定界劣化的方向。与此同时，工具还会生成performance_comparison_result_*.xlsl，展示每个算子在执行耗时、通信耗时、内存占用的优劣，可通过DIFF列大于0筛选出劣化算子。详细介绍请参见“**比对结果说明**”。
+
+性能比对工具支持使用**命令行**和**脚本**两种方式执行性能数据比对操作，这两种方式均支持**通用参数**和**算子性能比对特有参数**。
+
+#### 命令行方式
+
+1. 参见《[性能工具](../README.md)》完成工具安装。
+
+2. 执行如下命令进行性能数据比对：
+
+   ```
+   msprof-analyze compare -d [比对性能数据文件所在路径] -bp [基准性能数据文件所在路径] --output_path=[比对结果文件存放路径]
+   ```
+
+   - -d（必选）：比对性能数据文件所在路径。可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
+   - -bp（必选）：基准性能数据文件所在路径。基准性能数据文件若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件与-d一致。
+   - --output_path（可选）：性能比对结果存放的路径，默认保存在当前目录。
+
+#### 脚本方式
+
+将att代码仓下载到本地，执行如下命令：
 
 ```bash
 # 进入att代码仓目录下的compare_tools目录
 cd att/profiler/compare_tools
 # 执行最简比对命令
-python performance_compare.py [基准性能数据文件] [比对性能数据文件] --output_path=./result_dir
+python performance_compare.py [基准性能数据文件所在路径] [比对性能数据文件所在路径] --output_path=[比对结果文件存放路径]
 ```
 
-- 基准性能数据文件（必选）：若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件参考**比对性能数据文件**。
-- 比对性能数据文件（必选）：可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
+- 基准性能数据文件所在路径（必选）：若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件参考**比对性能数据文件所在路径**。
+- 比对性能数据文件所在路径（必选）：可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
 - --output_path（可选）：性能比对结果存放的路径，默认保存在当前目录。
-
-工具将总体性能拆解为训练耗时和内存占用，其中训练耗时可拆分为算子（包括算子和nn.Module）、通信、调度三个维度，以打屏的形式输出总体指标，帮助用户定界劣化的方向。与此同时，工具还会生成performance_comparison_result_*.xlsl，展示每个算子在执行耗时、通信耗时、内存占用的优劣，可通过DIFF列大于0筛选出劣化算子。详细介绍请参见“**比对结果说明**”。
 
 #### 通用参数说明
 
@@ -109,6 +127,12 @@ python performance_compare.py [基准性能数据文件] [比对性能数据文�
 | --enable_memory_compare        | 开启算子内存比对。 | 否    |
 
 说明：以上4个开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
+
+```bash
+msprof-analyze compare -d [比对性能数据文件所在路径] -bp [基准性能数据文件所在路径] --output_path=./result_dir --enable_profiling_compare
+```
+
+或
 
 ```bash
 python performance_compare.py [基准性能数据文件] [比对性能数据文件] --output_path=./result_dir --enable_profiling_compare
@@ -135,9 +159,10 @@ python performance_compare.py [基准性能数据文件] [比对性能数据文�
 | --------------------------------------- | ------------------------------------------------------------ |
 | Cube Time(Num)                          | Cube算子总耗时，Num表示计算的次数。                          |
 | Vector Time(Num)                        | Vector算子总耗时，Num表示计算的次数。                        |
-| Other Time                              | AI CPU、DSA等其他非cube vector算子耗时。                     |
-| Flash Attention Time(Forward)           | Flash Attention算子前向耗时。                                |
-| Flash Attention Time(Backward)          | Flash Attention算子反向耗时。                                |
+| Corv Time(Forward)(Num)                 |                                                              |
+| Corv Time(Backward)(Num)                |                                                              |
+| Flash Attention Time(Forward)(Num)      | Flash Attention算子前向耗时。                                |
+| Flash Attention Time(Backward)(Num)     | Flash Attention算子反向耗时。                                |
 | Computing Time                          | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。 |
 | Mem Usage                               | 内存使用。GPU上的内存使用可以使用nvidia-smi查看，NPU上的内存使用可以使用npu-smi查看，Profiling信息采集时打开profile_memory=True开关，mem usage显示的是memory_record里面的最大resevered值，一般来说是进程级内存。 |
 | Uncovered Communication Time(Wait Time) | 通信未掩盖耗时，包含Wait Time（只有采集性能数据的Level等级为L1以上并且采集NPU数据时才会存在）为同步时间。 |
@@ -167,6 +192,8 @@ activities配置仅采集NPU数据，不配置experimental_config参数以及其
 
 ### 算子性能
 
+#### 比对数据无Python Function
+
 算子性能比对结果在performance_comparison_result_*.xlsl中OperatorCompare和OperatorCompareStatistic的sheet页呈现。
 
 - OperatorCompareStatistic：算子为粒度的统计呈现，按照算子在device上的总耗时与基准算子的差距值（Diff Duration(ms)列）进行逆序。
@@ -177,13 +204,11 @@ activities配置仅采集NPU数据，不配置experimental_config参数以及其
 步骤1：查看OperatorCompareStatistic页，找出耗时差距TOP的算子。
 步骤2：查看OperatorCompare页，搜索耗时差距TOP的算子，查看具体执行的kernel耗时，寻找可优化点。
 
-### nn.Module性能
+#### 比对数据有Python Function
 
-nn.Module是所有神经网络模块的基类，使用PyTorch构建神经网络需要继承nn.Module类来实现，性能比对工具支持模块级的比对（包含优化器和nn.Module），帮助优化模型结构。
+算子性能比对结果在performance_comparison_result_*.xlsl中ModuleCompareStatistic、ModuleCompare的sheet页呈现。
 
-当用户采集时开启with_stack开关，会上报python function事件，当比对的双方数据都存在python function的事件时，可进行模块级别的比对。
-
-nn.Module性能比对结果在performance_comparison_result_*.xlsl中ModuleCompareStatistic的sheet页呈现。
+ModuleCompareStatistic：模块及模块下算子为力度的统计呈现，按照模块的执行顺序进行排序。
 
 - Module Class：Module名，如nn.Module: Linear。
 - Module Level：Module的层级。
@@ -198,6 +223,31 @@ nn.Module性能比对结果在performance_comparison_result_*.xlsl中ModuleCompa
 - Total Time Ratio：GPU与NPU的Device Total Time(ms)比值。
 - Base Call Stack：基准文件模块的调用栈。
 - Comparison Call Stack：比较文件模块的调用栈。
+
+ModuleCompare：模块及模块下算子比对的明细展示，可以查看每一个算子对应的kernel详情。
+
+- Module Class：Module名，如nn.Module: Linear。
+- Module Level：Module的层级。
+- Module Name：Module唯一标识名，如/ DynamicNet_0/ Linear_0。
+- Operator Name：框架侧算子名，如aten::add。字段为[ TOTAL ]代表该module的总体情况。
+- Kernel Detail：算子详细信息。
+- Device Self Time(us)：该模块调用的算子（排除子模块）在device侧执行的总耗时，单位us。
+- Device Total Time(us)：该模块调用的算子（包含子模块）在device侧执行的总耗时，单位us。
+- Device Total Time Diff(us)：GPU与NPU的Device Total Time(us)差值。
+- Device Self Time Diff(us)：GPU与NPU的Device Self Time(us)差值。
+- Total Time Ratio：GPU与NPU的Device Total Time(us)比值。
+- Base Call Stack：有劣化的模块或算子，基准文件模块的调用栈。
+- Comparison Call Stack：有劣化的模块或算子，比较文件模块的调用栈。
+
+步骤1：查看ModuleCompareStatistic页，找出耗时差距TOP的模块。
+
+​	筛选Operator Name字段为[ TOTAL ]，将模块总体情况按照Device Self Time(ms)字段逆序，可识别出耗时差距TOP的模块。
+
+​	恢复数据，可按照Order Id字段升序。
+
+步骤2：查看ModuleCompare页，查找耗时差距TOP模块下的劣化算子。
+
+步骤3：通过调用栈找到对应的代码行。
 
 ### 通信性能
 

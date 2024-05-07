@@ -1,6 +1,46 @@
 # 性能分析工具
 
-性能分析工具是将Ascend PyTorch Profiler采集的性能数据进行分析，并输出性能调优建议的工具 。使用方式如下：
+性能分析工具是将Ascend PyTorch Profiler采集的性能数据进行分析，并输出性能调优建议的工具 。
+
+## 工具使用（命令行方式方式）
+
+1. 参见《[性能工具](../README.md)》完成工具安装。
+
+2. 执行分析。
+
+   - 总体性能瓶颈
+
+      ```bash
+      msprof-analyze advisor all -d [待分析性能数据文件所在路径] -bp [基准性能数据文件所在路径]
+      ```
+
+   - 计算瓶颈
+
+     ```bash
+     msprof-analyze advisor computation -d [待分析性能数据文件所在路径] -bp [基准性能数据文件所在路径]
+     ```
+
+   - 通信瓶颈
+
+     ```bash
+     msprof-analyze advisor communication -d [待分析性能数据文件所在路径] -bp [基准性能数据文件所在路径]
+     ```
+
+   - 调度瓶颈
+
+     ```bash
+     msprof-analyze advisor schedule -d [待分析性能数据文件所在路径] -bp [基准性能数据文件所在路径]
+     ```
+
+     -d（必选）：待分析性能数据文件所在路径。
+
+     -bp（可选）：基准性能数据文件所在路径。
+
+3. 查看结果。
+
+   分析结果打屏展示并生成html和csv文件。
+
+## 工具使用（jupyter notebook工具方式）
 
 下列以Windows环境下执行为例介绍。
 
@@ -14,7 +54,7 @@
 
 2. 在环境下安装ATT工具。
 
-   ```
+   ```bash
    git clone https://gitee.com/ascend/att.git
    ```
 
