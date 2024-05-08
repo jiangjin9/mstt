@@ -47,3 +47,12 @@ class TestDump(unittest.TestCase):
         result = get_pkl_file_path()
         self.assertEqual(result, "")
 
+    def test_underscore_replacement(self):
+        prefix = "Torch_matmul_605_forward_input.0"
+        replaced_prefix = underscore_replacement(prefix)
+        self.assertEqual(replaced_prefix, "Torch.matmul.605.forward.input.0")
+
+        prefix = "Tensor___getitem___488_forward_stack_info"
+        replaced_prefix = underscore_replacement(prefix)
+        self.assertEqual(replaced_prefix, "Tensor.__getitem__.488.forward.stack_info")
+

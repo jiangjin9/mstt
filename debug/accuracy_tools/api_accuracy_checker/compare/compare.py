@@ -160,7 +160,7 @@ class Comparator:
         self.write_detail_csv(args)
 
     def compare_output(self, full_api_name, data_info):
-        _, api_name, _ = full_api_name.split("*")
+        _, api_name, _ = full_api_name.split(".")
         bench_output = data_info.bench_output
         device_output = data_info.device_output
         bench_grad = data_info.bench_grad
