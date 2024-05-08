@@ -53,7 +53,7 @@ advisor_cli.add_command(compare_cli, name="compare")
 
 if __name__ == '__main__':
     advisor_cli.main(
-        ["analyze", "scheduling", "-d",
+        ["analyze", "schedule", "-d",
          r"/home/ma-user/work/profiling",
          ]
     )
