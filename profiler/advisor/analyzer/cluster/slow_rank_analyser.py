@@ -14,7 +14,9 @@
 # limitations under the License.
 
 from collections import defaultdict
+from typing import Dict, List
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.advisor.common import constant
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterStepTraceTimeDataSet
@@ -27,9 +29,11 @@ class SlowRankAnalyzer(BaseAnalyzer):
     BOTTLENECK_LIST = ['Computing', 'Communication', "Free"]
     dataset_cls_list = [ClusterStepTraceTimeDataSet]
 
-    def __init__(self, collection_path, n_processes: int = 1, cann_version=None, torch_version=None, **kwargs):
-        super().__init__(collection_path, self.dataset_cls_list, n_processes, cann_version, torch_version, **kwargs)
-        self.step_trace_class =  self.event_dataset_list[ClusterStepTraceTimeDataSet]
+    def __init__(self, collection_path, n_processes: int = 1, cann_version=constant.DEFAULT_CANN_VERSION,
+                 torch_version=constant.DEFAULT_TORCH_VERSION, **kwargs):
+        super().__init__(collection_path, n_processes, cann_version, torch_version, **kwargs)
+        key = ClusterStepTraceTimeDataSet.get_key()
+        self.step_trace_class =  self.get_first_data_by_key(self.dataset_list, key)
         self.step_trace_dict = self.step_trace_class.get_data()
         self.result = OptimizeResult()
         self.bottelneck = ''
