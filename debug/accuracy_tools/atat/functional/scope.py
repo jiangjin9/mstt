@@ -1,0 +1,111 @@
+from abc import ABC, abstractmethod
+from ..common.exceptions import ScopeException
+
+def build_scope(scope_class, scope=[], api_str=""):
+    if not scope and not api_str:
+        return None
+    return scope_class(scope, api_str)
+
+class BaseScope(ABC):
+    Module_Type_Module = "module"
+    Module_Type_API = "api"
+
+    @staticmethod
+    def rectify_args(scope, api_str):
+        if not isinstance(api_str, str):
+            raise ScopeException(ScopeException.InvalidApiStr,
+                f"api_str参数须配置为字符串，实际类型为{type(api_str)}.")
+        if isinstance(scope, str):
+            scope = [scope]
+            return scope, api_str
+        if not isinstance(scope, list):
+            raise ScopeException(ScopeException.InvalidScope,
+                f"scope参数须配置为字符串或列表，实际类型为{type(scope)}.")
+        for s in scope:
+            if not isinstance(s, str):
+                raise ScopeException(ScopeException.InvalidScope,
+                f"scope列表元素要求类型为字符串，实际类型为{type(s)}.")
+        return scope, api_str
+
+    def __init__(self, scope, api_str):
+        scope, api_str = self.rectify_args(scope, api_str)
+        self.scope = scope
+        self.api_str = api_str
+
+    @abstractmethod
+    def check(self, name):
+        pass
+
+
+class ListScope(BaseScope):
+    @staticmethod
+    def rectify_args(scope, api_str):
+        if scope and api_str:
+            raise ScopeException(ScopeException.ArgConflict,
+                f"scope和api_str不可以同时配置，实际配置为scope={scope}, api_str={api_str}.")
+        return super(ListScope, ListScope).rectify_args(scope, api_str)
+
+    def check(self, module_name):
+        if not self.scope or module_name in self.scope:
+            if self.api_str in module_name:
+                return True
+        return False
+
+
+class RangeScope(BaseScope, ABC):
+    @staticmethod
+    def rectify_args(scope, api_str):
+        scope, api_str = super(RangeScope, RangeScope).rectify_args(scope, api_str)
+        if isinstance(scope, list):
+            if len(scope) == 1:
+                scope.append(scope[0])
+            elif len(scope) > 2:
+                raise ScopeException(ScopeException.InvalidScope,
+                    f"scope参数指定区间断电，须传入长度为1或2的列表，实际长度为{len(scope)}.")
+
+        return scope, api_str
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.in_scope = False
+
+
+class APIRangeScope(RangeScope):
+    def check(self, api_name):
+        if self.scope and api_name == self.scope[0]:
+            self.in_scope = True
+        if not self.scope or self.in_scope:
+            result = self.api_str in api_name
+        else:
+            result = False
+        if self.scope and api_name == self.scope[1]:
+            self.in_scope = False
+        return result
+
+
+class ModuleRangeScope(RangeScope):
+    """
+        模块与api不同的是，模块内部还有子结构需要dump，
+        需要用pre_hook和full_backward_hook来精确控制module的开始和结束，
+        在这些hook触发时调用begin_module和end_module做区间控制
+    """
+    def begin_module(self, module_name):
+        if not self.scope:
+            return
+        if module_name == self.scope[0]:
+            self.in_scope = True
+
+    def end_module(self, module_name):
+        if not self.scope:
+            return
+        if module_name == self.scope[1]:
+            self.in_scope = False
+
+    def check(self, module_name):
+        if not self.scope or self.in_scope:
+            if self.api_str in module_name:
+                return True
+        return False
+
+
+
