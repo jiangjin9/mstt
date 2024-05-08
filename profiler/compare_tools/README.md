@@ -208,7 +208,9 @@ activities配置仅采集NPU数据，不配置experimental_config参数以及其
 
 算子性能比对结果在performance_comparison_result_*.xlsl中ModuleCompareStatistic、ModuleCompare的sheet页呈现。
 
-ModuleCompareStatistic：模块及模块下算子为力度的统计呈现，按照模块的执行顺序进行排序。
+当用户采集时开启with_stack开关，会上报python function事件，当比对的双方数据都存在python function的事件时，可进行模块级别的比对。
+
+nn.Module性能比对结果在performance_comparison_result_*.xlsx中ModuleCompareStatistic的sheet页呈现。
 
 - Module Class：Module名，如nn.Module: Linear。
 - Module Level：Module的层级。
@@ -251,7 +253,7 @@ ModuleCompare：模块及模块下算子比对的明细展示，可以查看每�
 
 ### 通信性能
 
-通信性能比对结果在performance_comparison_result_*.xlsl中CommunicationCompare的sheet页呈现。
+通信性能比对结果在performance_comparison_result_*.xlsx中CommunicationCompare的sheet页呈现。
 
 - 第二行表头：通信算子的summary信息，包括通信算子名称、调用总次数、通信算子总耗时（单位：us）、通信算子平均耗时（单位：us）、通信算子最大耗时（单位：us）、通信算子最小耗时（单位：us）。
 - 无背景色的记录行：通信算子的detail信息，仅支持NPU，包含了该通信算子下的所有Task信息，包括Task名称、Task调用次数、Task总耗时（单位：us）、Task平均耗时（单位：us）、Task最大耗时（单位：us）、Task最小耗时（单位：us）。
@@ -259,7 +261,7 @@ ModuleCompare：模块及模块下算子比对的明细展示，可以查看每�
 
 ### 算子内存
 
-算子内存比对结果在performance_comparison_result_*.xlsl中MemoryCompare和MemoryCompareStatistic的sheet页呈现。
+算子内存比对结果在performance_comparison_result_*.xlsx中MemoryCompare和MemoryCompareStatistic的sheet页呈现。
 
 - MemoryCompareStatistic：算子为粒度的统计呈现，按照算子占用的总内存与基准算子的差距值(Diff Memory(MB))进行逆序。
 
