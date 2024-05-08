@@ -188,7 +188,7 @@ def dump_data(prefix, data_info):
 def thread_dump_data(prefix, data_info):
     DumpUtil.dump_thread_pool.submit(dump_data, prefix, data_info)
 
-def underscore_replacement(prefix):
+def underscore_replace(prefix):
     """
     Replacing symbols to unify the format of ptdbg and pretest
     """
@@ -220,11 +220,9 @@ def underscore_replacement(prefix):
             # Not an underscore, reset the count
             consecutive_underscore_count = 0
             replaced_prefix.append(char)
-    replaced_prefix = ''.join(replaced_prefix).replace("stack.info", "stack_info")
-    return replaced_prefix
+    return ''.join(replaced_prefix)
 
 def dump_data_by_rank_count(dump_step, prefix, data_info):
-    prefix = underscore_replacement(prefix)
     print_info_log(f"ptdbg is analyzing rank{rank} api: {prefix}" + " " * 10, end='\r')
     if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool:
         thread_dump_data(prefix, data_info)
@@ -248,7 +246,7 @@ def dump_stack_info(name_template):
     except Exception as e:
         print_warn_log("Dump stack info failed, error: {}".format(e))
         stack_str.append('')
-
+    
     prefix = name_template.format("stack_info")
     if DumpUtil.dump_switch_mode in Const.DUMP_MODE:
         complement_set = set(['forward', 'backward', 'input', 'output']) - set(DumpUtil.dump_mode)
@@ -339,7 +337,7 @@ def dump_acc_cmp(name, in_feat, out_feat, dump_step, module):
                 print_warn_log("The file does not exist, error: {}".format(e))
 
     name_prefix = name
-    name_template = f"{name_prefix}" + "_{}"
+    name_template = f"{underscore_replace(name_prefix)}" + ".{}"
     if DumpUtil.is_single_rank is None:
         DumpUtil.is_single_rank = check_single_rank_folder(dump_dir)
     if DumpUtil.dump_switch_mode in [Const.ALL, Const.API_LIST]:
