@@ -19,8 +19,8 @@ def _analyze(dimensions, **kwargs):
     job_list = []
 
     for dimension in dimensions:
-            interface = Interface(**kwargs)
-            job_list.append((dimension, interface))
+        interface = Interface(**kwargs)
+        job_list.append((dimension, interface))
 
     for i, (dimension, interface) in enumerate(job_list[::-1]):
         result_list += interface.get_result(dimension, render_html=i == len(job_list) - 1)
@@ -41,8 +41,9 @@ def analyze_cli(**kwargs):
                      name="all",
                      short_help='Analyze timeline, operators and graph.')
 @click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
-              help='path of trace_view.json in profiling')
-@click.option('--benchmark_profiling_path', '-bp', 'benchmark_profiling_path', type=click.Path())
+              help='Directory of profiling data')
+@click.option('--benchmark_profiling_path', '-bp', 'benchmark_profiling_path', type=click.Path(),
+              help='Directory of benchmark profiling data, used for compare performance')
 @click.option('--cann_version', '-cv', 'cann_version',
               type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
               default=constant.DEFAULT_CANN_VERSION,
@@ -52,7 +53,14 @@ def analyze_cli(**kwargs):
               type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
               default=constant.DEFAULT_TORCH_VERSION,
               help='The runtime torch version, which can be detected by exec command "pip show torch"')
-@click.option('--is_inference', is_flag=True)
+# @click.option('--is_inference', is_flag=True, help="Enable performance analysis of inference task")
+@click.option("-pt",
+              "--profiling_type",
+              metavar="",
+              default=constant.ASCEND_PYTORCH_PROFILER,
+              required=False,
+              type=click.Choice(constant.SUPPORTED_PROFILING_TYPE),
+              help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
 @debug_option
 def analyze_all(**kwargs) -> None:
     # 当前compare_tools必须输入两个profiling路径，att-advisor有等价功能支持输入一个Profiling路径，后续替换成对应实现
@@ -66,8 +74,7 @@ def analyze_all(**kwargs) -> None:
                      name="communication",
                      short_help='Analyze timeline, operators and graph.')
 @click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
-              help='path of trace_view.json in profiling')
-@click.option('--benchmark_profiling_path', '-bp', 'benchmark_profiling_path', type=click.Path())
+              help='Directory of profiling data')
 @click.option('--cann_version', '-cv', 'cann_version',
               type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
               default=constant.DEFAULT_CANN_VERSION,
@@ -77,19 +84,16 @@ def analyze_all(**kwargs) -> None:
               type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
               default=constant.DEFAULT_TORCH_VERSION,
               help='The runtime torch version, which can be detected by exec command "pip show torch"')
-@click.option('--mode', '-m', 'mode', default=None)
-@click.option('--is_inference', is_flag=True)
 @debug_option
 def analyze_communication(**kwargs) -> None:
     _analyze(["communication"], **kwargs)
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,
-                     name="scheduling",
+                     name="schedule",
                      short_help='Analyze timeline, operators and graph.')
 @click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
-              help='path of trace_view.json in profiling')
-@click.option('--benchmark_profiling_path', '-bp', 'benchmark_profiling_path', type=click.Path())
+              help='Directory of profiling data')
 @click.option('--cann_version', '-cv', 'cann_version',
               type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
               default=constant.DEFAULT_CANN_VERSION,
@@ -99,19 +103,16 @@ def analyze_communication(**kwargs) -> None:
               type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
               default=constant.DEFAULT_TORCH_VERSION,
               help='The runtime torch version, which can be detected by exec command "pip show torch"')
-@click.option('--mode', '-m', 'mode', default=None)
-@click.option('--is_inference', is_flag=True)
 @debug_option
-def analyze_scheduling(**kwargs) -> None:
-    _analyze(["scheduling"], **kwargs)
+def analyze_schedule(**kwargs) -> None:
+    _analyze(["schedule"], **kwargs)
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,
-                     name="computing",
+                     name="computation",
                      short_help='Analyze timeline, operators and graph.')
 @click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
-              help='path of trace_view.json in profiling')
-@click.option('--benchmark_profiling_path', '-bp', 'benchmark_profiling_path', type=click.Path())
+              help='Directory of profiling data')
 @click.option('--cann_version', '-cv', 'cann_version',
               type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
               default=constant.DEFAULT_CANN_VERSION,
@@ -121,8 +122,33 @@ def analyze_scheduling(**kwargs) -> None:
               type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
               default=constant.DEFAULT_TORCH_VERSION,
               help='The runtime torch version, which can be detected by exec command "pip show torch"')
-@click.option('--mode', '-m', 'mode', default=None)
-@click.option('--is_inference', is_flag=True)
+@click.option("-pt",
+              "--profiling_type",
+              metavar="",
+              default=constant.ASCEND_PYTORCH_PROFILER,
+              required=False,
+              type=click.Choice(constant.SUPPORTED_PROFILING_TYPE),
+              help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
 @debug_option
-def analyze_computing(**kwargs) -> None:
-    _analyze(["computing"], **kwargs)
+def analyze_computation(**kwargs) -> None:
+    _analyze(["computation"], **kwargs)
+
+
+@analyze_cli.command(context_settings=CONTEXT_SETTINGS,
+                     name="dataloader",
+                     short_help='Analyze timeline, operators and graph.')
+@click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
+              help='Directory of profiling data')
+@click.option('--cann_version', '-cv', 'cann_version',
+              type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
+              default=constant.DEFAULT_CANN_VERSION,
+              help='The CANN software version, which can be viewed by executing the following command: '
+                   '"cat /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/ascend_toolkit_install.info"')
+@click.option('--torch_version', '-tv', 'torch_version',
+              type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
+              default=constant.DEFAULT_TORCH_VERSION,
+              help='The runtime torch version, which can be detected by exec command "pip show torch"')
+@click.option('--is_inference', is_flag=True, help="Enable performance analysis of inference task")
+@debug_option
+def analyze_dataloader(**kwargs) -> None:
+    _analyze(["dataloader"], **kwargs)

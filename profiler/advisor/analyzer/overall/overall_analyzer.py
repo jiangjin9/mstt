@@ -1,4 +1,5 @@
 import logging
+from typing import Dict, List
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
 from profiler.advisor.display.html.render import HTMLRender

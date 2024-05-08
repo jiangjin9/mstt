@@ -2,6 +2,7 @@ import logging
 
 import os
 
+from profiler.advisor.dataset.dataset import Dataset
 from profiler.advisor.utils.utils import singleton
 from profiler.cluster_analyse.common_func.file_manager import FileManager
 from profiler.advisor.common import constant as const
@@ -13,10 +14,10 @@ from profiler.advisor.dataset.cluster.cluster_step_trace_time_bean import Cluste
 logger = logging.getLogger()
 
 
-class ClusterDataset:
+class ClusterDataset(Dataset):
 
-    def __init__(self, collection_path, **kwargs) -> None:
-        self.collection_path = os.path.realpath(collection_path)
+    def __init__(self, collection_path, data: dict, **kwargs) -> None:
+        super().__init__(collection_path, data)
         if not self.is_cluster_analysis_output_exist():
             self.cluster_analyze()
 
@@ -64,14 +65,14 @@ class ClusterDataset:
 class ClusterStepTraceTimeDataSet(ClusterDataset):
     RANK = "rank"
 
-    def __init__(self, collection_path: str, kwargs: dict = None):
-        super().__init__(collection_path)
+    def __init__(self, collection_path: str, data: dict, kwargs: dict = None):
         self._step_dict = defaultdict()
-        self.parse()
+        super().__init__(collection_path, data)
 
-    def parse(self):
+    def _parse(self):
         step_data = self.load_csv_data(const.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
         self._step_dict = self.formate_data(step_data)
+        return True
 
     def formate_data(self, step_data: list):
         step_dict = defaultdict(lambda: [0, 0, 0])
@@ -100,15 +101,14 @@ class ClusterCommunicationDataSet(ClusterDataset):
     SDMA = "SDMA"
     RDMA = "RDMA"
 
-    def __init__(self, collection_path: str, kwargs: dict = None):
-        super().__init__(collection_path)
+    def __init__(self, collection_path: str, data: dict, kwargs: dict = None):
         self.rank_bw_dict = defaultdict(lambda: {
             self.RDMA_TIME_MS: 0,
             self.RDMA_SIZE_MB: 0,
             self.SDMA_TIME_MS: 0,
             self.SDMA_SIZE_MB: 0,
         })
-        self.parse()
+        super().__init__(collection_path, data)
 
     @staticmethod
     def compute_ratio(dividend: float, divisor: float):
@@ -117,9 +117,10 @@ class ClusterCommunicationDataSet(ClusterDataset):
         else:
             return round(dividend / divisor, 4)
 
-    def parse(self):
+    def _parse(self):
         communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
         self.process(communication_json)
+        return True
 
     def process(self, communication_json: dict):
         for comm_group, group_dict in communication_json.items():

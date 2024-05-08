@@ -1,3 +1,4 @@
+import inspect
 import json
 import logging
 import multiprocessing as mp
@@ -17,7 +18,6 @@ from requests.adapters import HTTPAdapter
 from tqdm import tqdm
 
 from profiler.advisor.common import constant as const
-from profiler.advisor.common.timeline.fusion_ops_db import FusionOperatorDB
 from profiler.advisor.common.version_control import VersionControl
 from profiler.advisor.utils.log import init_logger, get_log_level
 
@@ -51,17 +51,63 @@ def debug_option(f):
                         help="Debug Mode. Shows full stack trace when error occurs.")(f)
 
 
+def get_class_absolute_path(cls):
+    module = inspect.getmodule(cls)
+    if module is not None:
+        module_path = module.__name__
+        class_name = cls.__name__
+        return f"{module_path}.{class_name}"
+    else:
+        return None
+
+
+def is_static_func(function_obj):
+    return isinstance(function_obj, staticmethod)
+
+
 def singleton(cls):
     """
     :param cls: any class
     :return: singleton handle
+
+    When using the singleton function, you need to manually specify arg='dataSet_path'. Otherwise, the singleton function
+     is initialized by class name.
+    if cls has 'arg' property, _instance map will build by class_name and 'arg', the default value of
+    collection path is class absolute path.
+
+    _instance = {cls.name: {collection_path: instance}}
     """
     _instance = {}
 
     def _singleton(*args: any, **kw: any) -> any:
+        collection_path = kw.get("collection_path")
+        if not collection_path:
+            collection_path = get_class_absolute_path(cls)
+        if cls in _instance and collection_path in _instance[cls]:
+            return _instance[cls].get(collection_path)
         if cls not in _instance:
-            _instance[cls] = cls(*args, **kw)
-        return _instance.get(cls)
+            _instance[cls] = {collection_path: cls(*args, **kw)}
+        else:
+            _instance[cls][collection_path] = cls(*args, **kw)
+        return _instance[cls].get(collection_path)
+
+    # 保留原始类的属性和方法
+    _singleton.__name__ = cls.__name__
+    _singleton.__module__ = cls.__module__
+    _singleton.__doc__ = cls.__doc__
+
+    # 拷贝原始类的类方法和静态方法
+    _singleton.__dict__.update(cls.__dict__)
+    for base_class in inspect.getmro(cls)[::-1]:
+        # 获取类的所有成员
+        members = inspect.getmembers(base_class)
+        
+        # 过滤出函数对象
+        function_objs = [member[1] for member in members if inspect.isfunction(member[1]) or inspect.ismethod(member[1])]
+        for function_obj in function_objs:
+            if inspect.isfunction(function_obj) and not is_static_func(function_obj):
+                continue
+            setattr(_singleton, function_obj.__name__, function_obj)
 
     return _singleton
 
@@ -136,14 +182,8 @@ class Timer:
 
 
 def get_analyze_processes():
-    # n_processes not exposed to user through ma-advisor command arguments now
+    # n_processes not exposed to user through att-advisor command arguments now
     return min(int(os.getenv(const.MA_ADVISOR_ANALYZE_PROCESSES, 1)), const.MA_ADVISOR_MAX_PROCESSES)
-
-
-def init_timeline_ops_db(cann_version=None, torch_version=None):
-    logger.debug("init operators database")
-
-    return FusionOperatorDB(cann_version=cann_version, torch_version=torch_version)
 
 
 def format_timeline_result(result: dict, dump_html=False):
@@ -176,17 +216,17 @@ class ParallelJob:
 
     def start(self, n_proccesses):
 
-        queue = mp.Queue(len(self.ops_api_list))
+        job_queue = mp.Queue(len(self.ops_api_list))
         completed_queue = mp.Queue()
         for i in range(len(self.ops_api_list)):
-            queue.put(i)
+            job_queue.put(i)
 
         processes = []
         listen = mp.Process(target=self.listener, args=(completed_queue, len(self.ops_api_list),))
         listen.start()
 
         for i in range(n_proccesses):
-            p = mp.Process(target=self.parallel_queue, args=(queue, completed_queue,))
+            p = mp.Process(target=self.parallel_queue, args=(job_queue, completed_queue,))
             processes.append(p)
             p.start()
 
@@ -437,17 +477,17 @@ def save_downloaded_file(response, url_path, file_save_path):
     else:
         # 若响应码不为预期的数值, 显示相应告警
         logger.warning("Failed to save the response body. The response status code is %s. "
-                       "Please check the network or file URL", response.status_code)
+                       "Please check the network or try another region", response.status_code)
 
 
-def request_with_retry(url_path):
+def request_with_retry(url_path, region_name=None):
     """使用requests请求获取文件, 失败则进行重试, 最多请求 max_retries+1 次
 
     参数:
        url_path: URL路径
        file_save_path: 云文件保存路径
     """
-    logger.debug("Requesting or retrying to get %s", url_path)
+    logger.debug("Requesting or retrying to get file from region: %s", region_name)
 
     # 若从环境变量指定了保存路径，优先从环境变量中获取，若为空则使用默认的云文件保存路径constant.CLOUD_RULE_PATH
     file_save_path = os.path.join(os.path.expanduser("~"), const.CLOUD_RULE_PATH)
@@ -457,8 +497,8 @@ def request_with_retry(url_path):
     session = requests.Session()
     # 使用session发起的所有请求, 默认最多会重试 max_retries 次, 计入最初请求, 最差情况下请求 max_retries+1 次
     adapter = HTTPAdapter(max_retries=const.MAX_RETRIES)
-    session.mount('http://', adapter)
-    session.mount('https://', adapter)
+    session.mount(const.HTTP_PREFIXES, adapter)
+    session.mount(const.HTTPS_PREFIXES, adapter)
 
     logger.debug('Session try to get response')
     response = None
@@ -468,9 +508,9 @@ def request_with_retry(url_path):
         logger.debug("Error: %s: %s", e, traceback.format_exc())
 
     if response is None:
-        logger.warning("Fail to download: %s, response is None, "
+        logger.warning("Fail to download file from region: %s, response is None, "
                        "please use the environment variable %s for more detailed information",
-                       url_path, const.ADVISOR_LOG_LEVEL)
+                       region_name, const.ADVISOR_LOG_LEVEL)
     else:
         try:
             # 若响应码为400~600之间，response.raise_for_status抛出HTTPError错误, 跳过调用save_downloaded_file函数逻辑
@@ -497,3 +537,13 @@ def read_csv(file):
             return []
 
     return raw_data
+
+
+def get_file_path_by_walk(root, filename):
+    file_path = ""
+    for root, _, files in os.walk(root, topdown=True):
+        for name in files:
+            if name == filename:
+                file_path = os.path.join(root, name)
+                return file_path
+    return file_path
