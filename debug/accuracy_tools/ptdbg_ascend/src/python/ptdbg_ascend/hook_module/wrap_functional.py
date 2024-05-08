@@ -84,7 +84,7 @@ class HOOKFunctionalOP(object):
 class FunctionalOPTemplate(HOOKModule):
     def __init__(self, op_name, hook):
         self.op_name_ = op_name
-        self.prefix_op_name_ = "Functional_" + str(op_name) + "_"
+        self.prefix_op_name_ = "Functional." + str(op_name) + "."
         super().__init__(hook)
 
     @torch_device_guard

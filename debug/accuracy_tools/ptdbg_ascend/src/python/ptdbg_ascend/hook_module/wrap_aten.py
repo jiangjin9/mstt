@@ -56,7 +56,7 @@ class AtenOPTemplate(HOOKModule):
             if not '.' + overload_name in op_name_:
                 op_name_ = op_name_ + '.' + overload_name
         self.op = op
-        self.prefix_op_name_ = "Aten_" + str(op_name_) + "_"
+        self.prefix_op_name_ = "Aten." + str(op_name_) + "."
         super().__init__(hook)
 
     @torch_device_guard

@@ -310,7 +310,7 @@ def dump_acc_cmp(name, in_feat, out_feat, dump_step, module):
                 print_warn_log("The file does not exist, error: {}".format(e))
 
     name_prefix = name
-    name_template = f"{name_prefix}" + "_{}"
+    name_template = f"{name_prefix}" + ".{}"
     if DumpUtil.is_single_rank is None:
         DumpUtil.is_single_rank = check_single_rank_folder(dump_dir)
     if DumpUtil.dump_switch_mode in [Const.ALL, Const.API_LIST]:

@@ -43,10 +43,10 @@ class HOOKModule(nn.Module):
 
             if self.prefix not in HOOKModule.module_count:
                 HOOKModule.module_count[self.prefix] = 1
-                self.prefix += '0_'
+                self.prefix += '0.'
             else:
                 HOOKModule.module_count[self.prefix] += 1
-                self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + '_'
+                self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + '.'
             self.register_forward_hook(hook(self.prefix + "forward"))
             self.register_backward_hook(hook(self.prefix + "backward"))
 
