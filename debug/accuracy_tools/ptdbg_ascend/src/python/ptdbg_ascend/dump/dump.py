@@ -188,8 +188,43 @@ def dump_data(prefix, data_info):
 def thread_dump_data(prefix, data_info):
     DumpUtil.dump_thread_pool.submit(dump_data, prefix, data_info)
 
+def underscore_replacement(prefix):
+    """
+    Replacing symbols to unify the format of ptdbg and pretest
+    """
+    replaced_prefix = []
+    consecutive_underscore_count = 0
+    three_underscore_time = 0
+
+    for char in prefix:
+        if char == '_':
+            consecutive_underscore_count += 1
+            if consecutive_underscore_count == 2:
+                # Two consecutive underscores, leave them unchanged
+                replaced_prefix.pop()
+                replaced_prefix.append('__')
+            elif consecutive_underscore_count == 3:
+                # Three consecutive underscores
+                three_underscore_time += 1
+                replaced_prefix.pop()
+                if three_underscore_time % 2 == 1:
+                    # Even index, replace the first underscore
+                    replaced_prefix.append('.__')
+                else:
+                    # Odd index, replace the third underscore
+                    replaced_prefix.append('__.')
+            else:
+                # Single underscore, replace with a period
+                replaced_prefix.append('.')
+        else:
+            # Not an underscore, reset the count
+            consecutive_underscore_count = 0
+            replaced_prefix.append(char)
+    replaced_prefix = ''.join(replaced_prefix).replace("stack.info", "stack_info")
+    return replaced_prefix
 
 def dump_data_by_rank_count(dump_step, prefix, data_info):
+    prefix = underscore_replacement(prefix)
     print_info_log(f"ptdbg is analyzing rank{rank} api: {prefix}" + " " * 10, end='\r')
     if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool:
         thread_dump_data(prefix, data_info)
