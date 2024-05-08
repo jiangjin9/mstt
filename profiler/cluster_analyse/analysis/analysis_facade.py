@@ -14,10 +14,10 @@
 # limitations under the License.
 
 from multiprocessing import Process
-from common_func.constant import Constant
+
 from analysis.communication_analysis import CommunicationAnalysis
+from analysis.comm_matrix_analysis import CommMatrixAnalysis
 from analysis.step_trace_time_analysis import StepTraceTimeAnalysis
-from analysis.communication_analysis import CommMatrixAnalysis
 
 
 class AnalysisFacade:

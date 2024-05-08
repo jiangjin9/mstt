@@ -47,25 +47,31 @@ class Interface:
                     ascend_pt_dirs.append(os.path.join(root, dir_name))
                 if dir_name.endswith(self.ASCEND_MS):
                     ascend_ms_dirs.append(os.path.join(root, dir_name))
-        pt_data_map = PytorchDataPreprocessor(ascend_pt_dirs).get_data_map()
+        pytorch_processor = PytorchDataPreprocessor(ascend_pt_dirs)
+        pt_data_map = pytorch_processor.get_data_map()
+        data_type = pytorch_processor.get_data_type()
         ms_data_map = MindsporeDataPreprocessor(ascend_ms_dirs).get_data_map()
         if pt_data_map and ms_data_map:
             print("[ERROR] Can not analyze pytorch and mindspore meantime.")
-            return[]
-        return pt_data_map if pt_data_map else ms_data_map
+            return []
+        return (pt_data_map, data_type) if pt_data_map else (ms_data_map, Constant.TEXT)
 
     def run(self):
         PathManager.check_input_directory_path(self.collection_path)
         PathManager.check_path_owner_consistent(self.collection_path)
         FileManager.create_output_dir(self.collection_path)
-        data_map = self.allocate_prof_data()
+        data_map, data_type = self.allocate_prof_data()
         if not data_map:
             print("[WARNING] Can not get rank info or profiling data.")
+            return
+        if data_type == Constant.INVALID:
+            print("[ERROR] The current folder contains both DB and other files. Please check.")
             return
         params = {
             Constant.COLLECTION_PATH: self.collection_path,
             Constant.DATA_MAP: data_map,
-            Constant.ANALYSIS_MODE: self.analysis_mode
+            Constant.ANALYSIS_MODE: self.analysis_mode,
+            Constant.DATA_TYPE: data_type
         }
         comm_data_dict = CommunicationGroupGenerator(params).generate()
         params[Constant.COMM_DATA_DICT] = comm_data_dict
