@@ -5,8 +5,10 @@ from ..common.exceptions import StepException
 def run_parallel_ut(config):
     pass
 
+
 def compare_distrbuted(config):
     pass
+
 
 def build_step_post_process(config):
     if not config.on_step_end:
