@@ -1,16 +1,20 @@
 from unittest import TestCase
-import pytest
+from unittest.mock import Mock
 import torch
 # import torch_npu
 from calibrator.functional.repair import build_repair
 from calibrator.functional.scope import BaseScope
 from calibrator.common.exceptions import RepairException
 
+
 class Config():
     def __init__(self, repair_type, repair_scope=[], repair_api_str=''):
         self.repair_type = repair_type
         self.repair_scope = repair_scope
         self.repair_api_str = repair_api_str
+
+
+torch.distributed.get_rank = Mock(return_value=0)
 
 
 class TestNoRepair(TestCase):
@@ -92,7 +96,7 @@ class TestRepairDtypeWithScope(TestCase):
         args, kwargs = self.repair.convert("a", BaseScope.Module_Type_API, args, kwargs)
         self.assertEqual(args[0].dtype, torch.float32)
         self.assertEqual(kwargs['k'].dtype, torch.float32)
-        self.assertEqual(self.repair.saved, torch.float32)
+        self.assertEqual(self.repair.saved, torch.float16)
         self.assertEqual(self.repair.towards, torch.float32)
 
     def testInvert(self):
@@ -120,7 +124,7 @@ class TestRepairDtypeWithApiStr(TestCase):
         args, kwargs = self.repair.convert("a", BaseScope.Module_Type_API, args, kwargs)
         self.assertEqual(args[0].dtype, torch.float32)
         self.assertEqual(kwargs['k'].dtype, torch.float32)
-        self.assertEqual(self.repair.saved, torch.float32)
+        self.assertEqual(self.repair.saved, torch.float16)
         self.assertEqual(self.repair.towards, torch.float32)
 
     def testInvert(self):
