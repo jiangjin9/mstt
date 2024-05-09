@@ -76,7 +76,7 @@ class TestAPIRangeScopeWith2ListScope(TestCase):
 
 class TestAPIRangeScopeWith2ListScope(TestCase):
     def setUp(self):
-        self.scope = build_scope(APIRangeScope, api_Str='a')
+        self.scope = build_scope(APIRangeScope, api_str='a')
 
     def testCheck(self):
         self.assertTrue(self.scope.check('ab'))
