@@ -47,7 +47,7 @@ class TestRepairCpuWithScope(TestCase):
         self.repair.saved = torch.device("npu:0")
         out = torch.randn(10)
         out = self.repair.invert("a", BaseScope.Module_Type_API, out)
-        self.assertEqual(out.device, torch.device("cpu"))
+        self.assertEqual(out.device, torch.device("npu:0"))
 
     def testModule(self):
         out = torch.randn(10)
