@@ -26,7 +26,7 @@ class PrecisionDebugger:
             cls._instance.enable_dataloader = False
         return cls._instance
 
-    def __init__(self, dump_path, task, dump_path=None, hook_name=None, rank=None, step=None, enable_dataloader=False, model=None):
+    def __init__(self, dump_path=None, hook_name=None, rank=None, step=None, enable_dataloader=False, model=None):
         if not hasattr(self, 'initialized'):
             self.initialized = True
             if hook_name is None:

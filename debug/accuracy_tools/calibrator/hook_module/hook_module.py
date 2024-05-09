@@ -47,8 +47,10 @@ class HOOKModule(nn.Module):
             else:
                 HOOKModule.module_count[self.prefix] += 1
                 self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + '_'
-            self.register_forward_hook(hook(self.prefix + "forward"))
-            self.register_backward_hook(hook(self.prefix + "backward"))
+            forward_pre_hook, forward_hook, backward_hook = hook(self.prefix)
+            self.register_forward_pre_hook(forward_pre_hook)
+            self.register_forward_hook(forward_hook)
+            self.register_backward_hook(backward_hook)
 
     def __call__(self, *input, **kwargs):
         changed = False

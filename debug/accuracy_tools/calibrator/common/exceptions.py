@@ -7,6 +7,14 @@ class CodedException(Exception):
         return self.error_info
 
 
+class CalibratorException(CodedException):
+    INVALID_PARAM_ERROR = 0
+
+    err_strs = {
+        INVALID_PARAM_ERROR: "[calibrator] 无效参数： "
+    }
+
+
 class FileCheckException(CodedException):
     INVALID_FILE_ERROR = 0
     FILE_PERMISSION_ERROR = 1

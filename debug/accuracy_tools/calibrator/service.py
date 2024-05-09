@@ -2,41 +2,117 @@ import os
 import functools
 import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
+from .functional.scope import BaseScope
+from .dump.utils import make_dump_dirs, DumpUtil
+from .common import print_info_log_rank_0, print_error_log_rank_0
+from .common.exceptions import CalibratorException
+from .hook_module.api_registry import api_register
+from .hook_module import remove_dropout
+from .pytorch.data_collector import DataWriter
+from calibrator import is_gpu
 
 
-class Service():
-    def __init__(self, config):
+class Service:
+    make_dir_flag = True
+    REGISTER_HOOK_KWARGS = ["overflow_nums", "dump_mode", "dump_config"]
+
+    def __init__(self, model, config):
+        self.model = model
         self.config = config
         self.repair = build_repair(config)
         self.collect_data = build_collect_data(config)
         self.step_post_process = build_step_post_process(config)
         self.switch = False
+        self.current_iter = 0
+        self.first_start = True
 
-    def build_hook(self, name, module_type):
-        pid = os.getpid()
-
-        def pre_hook(repair, module, args, kwargs):
+    def build_hook(self, module_type, name):
+        def pre_hook(repair, name_template, module, args, kwargs):
             if repair:
-                args, kwargs = repair.convert(name, module_type, args, kwargs)
+                args, kwargs = repair.convert(name_template, module_type, args, kwargs)
             return args, kwargs
 
-        def hook(repair, module, in_feat, out_feat):
-            nonlocal name, module_type, pid
+        def hook(repair, name_template, module, in_feat, out_feat):
+            nonlocal module_type, pid
             if not self.switch:
                 return
             if self.collect_data:
-                self.collect_data(name, module_type, pid, in_feat, out_feat)
+                self.collect_data(name_template, module_type, pid, in_feat, out_feat)
             if repair:
-                out_feat = repair.invert(name, module_type, out_feat)
+                out_feat = repair.invert(name_template, module_type, out_feat)
 
             return out_feat
 
-        pre_forward_hook = functools.partial(hook, self.repair)
-        forward_hook = functools.partial(hook, self.repair)
-        backward_hook = functools.partial(hook, None)
+        pid = os.getpid()
+        forward_name_template = name + "_{}_forward"
+        backward_name_template = name + "_{}_backward"
+        pre_forward_hook = functools.partial(hook, self.repair, forward_name_template)
+        forward_hook = functools.partial(hook, self.repair, forward_name_template)
+        backward_hook = functools.partial(hook, None, backward_name_template)
         return pre_forward_hook, forward_hook, backward_hook
 
     def step(self):
+        self.current_iter += 1
         if self.step_post_process:
             self.step_post_process()
-            
+
+    def start(self):
+        if self.config.step and self.current_iter not in self.config.step:
+            return
+        if self.first_start:
+            self.register_hook_new(self.build_hook, self.model)
+            self.first_start = False
+            self.switch = True
+
+    def stop(self):
+        self.switch = False
+        writer = DataWriter()
+        writer.write_json()
+
+        if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool: # todo: dumputil 拆分
+            DumpUtil.dump_thread_pool.shutdown(wait=True)
+        if check_is_npu():
+            generate_compare_script(DumpUtil.dump_data_dir, get_pkl_file_path(), DumpUtil.dump_switch_mode)
+
+    def register_hook_new(self):
+        pid = os.getpid()
+        need_clear = True
+        if Service.make_dir_flag:
+            make_dump_dirs()
+            Service.make_dir_flag = False
+        hook_name = self.config.task
+
+        if "overflow_check" in hook_name and not is_gpu:
+            pass # 自提单： clear overflow
+            # if hasattr(torch_npu._C, "_enable_overflow_npu"):
+            #     torch_npu._C._enable_overflow_npu()
+            #     print_info_log("Enable overflow function success.")
+            # else:
+            #     print_warn_log("Api '_enable_overflow_npu' is not exist, "
+            #                    "the overflow detection function on milan platform maybe not work! "
+            #                    "please check the version of software torch_npu.")
+            # # In NPU scene, clear the overflow flag before overflow detection
+            # if need_clear:
+            #     HOOKModule.__init__ = add_clear_overflow(HOOKModule.__init__, pid)
+
+        print_info_log_rank_0("The {} hook function is successfully mounted to the model.".format(hook_name))
+
+        if self.config.level in ["L1", "L2"]:
+            assert self.model is not None  # TODO assert
+            print_info_log_rank_0("The init dump mode is enabled, and the module dump function will not be available")
+            if not isinstance(self.model, torch.nn.Module):
+                raise CalibratorException(CalibratorException.INVALID_PARAM_ERROR,
+                                          "The argument model must be an object of torch.nn.Module")
+            for name, module in self.model.named_modules():
+                if module == self.model:
+                    continue
+                prefix = name + "_" + module.__class__.__name__
+                pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
+                module.register_forward_hook(forward_hook)
+                module.register_backward_hook(backward_hook)
+        if self.config.level in ["L2", "API"]:
+            api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
+            api_register.api_modularity()
+
+        if "acc_cmp_dump" in hook_name:
+            remove_dropout()
