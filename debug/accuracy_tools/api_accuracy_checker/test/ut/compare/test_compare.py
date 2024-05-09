@@ -70,7 +70,7 @@ class TestCompare(unittest.TestCase):
     def test_compare_output(self):
         bench_out, npu_out = torch.randn(100, 100), torch.randn(100, 100)
         bench_grad, npu_grad = [torch.randn(100, 100)], [torch.randn(100, 100)]
-        api_name = 'Functional*conv2d*0'
+        api_name = 'Functional.conv2d.0'
         data_info = UtDataInfo(bench_grad, npu_grad, bench_out, npu_out, None, None, None)
         is_fwd_success, is_bwd_success = self.compare.compare_output(api_name, data_info)
         self.assertFalse(is_fwd_success)
