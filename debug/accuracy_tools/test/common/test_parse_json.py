@@ -1,12 +1,13 @@
+import os
 from unittest import TestCase
 from calibrator.common import parse_json_info_forward_backward
 
 
 class TestParseJsonIntoForwardAndBackward(TestCase):
     def test_forward_backward_module_real_data(self):
-        # import os
-        # breakpoint()
-        dump_json_path = './test_data/dump.json'
+        current_file_path = __file__
+        current_dir = os.path.dirname(current_file_path)
+        dump_json_path = os.path.join(current_dir, '..', 'test_data',  'dump.json')
         forward, backward, real_data_path = parse_json_info_forward_backward(dump_json_path)
         expected_forward = {"Torch.matmul.0": {
                 "input_args": [
