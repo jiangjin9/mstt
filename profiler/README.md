@@ -1,6 +1,6 @@
 # 性能工具
 
-ATT工具针对训练&大模型场景，提供端到端调优工具：用户采集到性能数据后，由ATT工具提供统计、分析以及相关的调优建议。
+ATT工具针对训练&大模型场景，提供端到端性能调优工具：用户采集到性能数据后，由ATT性能工具提供统计、分析以及相关的调优建议。
 
 ## NPU性能数据采集
 
@@ -81,13 +81,17 @@ ascend pytorch profiler数据目录结构如下：
 
 ## 工具安装
 
+性能工具的安装方式包括：**下载whl包安装**和**源代码编译安装**。
+
+#### 下载whl包安装
+
 1. whl包获取。
 
    请通过下表链接下载profiler工具whl包。
 
-   | profiler版本 | 发布日期   | 支持PyTorch版本    | 下载链接                                | 校验码 |
-   | ------------ | ---------- | ------------------ | --------------------------------------- | ------ |
-   | 1.0          | 2024-05-09 | 1.11.0/2.0/2.1/2.2 | [msprof_analyze-1.0-py3-none-any.whl]() |        |
+   | profiler版本 | 发布日期   | 支持PyTorch版本    | 下载链接                                  | 校验码 |
+   | ------------ | ---------- | ------------------ | ----------------------------------------- | ------ |
+   | 0.0.2        | 2024-05-09 | 1.11.0/2.0/2.1/2.2 | [msprof_analyze-0.0.2-py3-none-any.whl]() |        |
 
    
 
@@ -103,11 +107,11 @@ ascend pytorch profiler数据目录结构如下：
 
       {name}为whl包名称。
 
-      若回显呈现对应版本whl包一致的**校验码**，则表示下载了正确的ptdbg_ascend精度工具whl安装包。示例如下：
+      若回显呈现对应版本whl包一致的**校验码**，则表示下载了正确的性能工具whl安装包。示例如下：
 
       ```
-      sha256sum msprof_analyze-1.0-py3-none-any.whl
-      xx *msprof_analyze-1.0-py3-none-any.whl
+      sha256sum msprof_analyze-0.0.2-py3-none-any.whl
+      xx *msprof_analyze-0.0.2-py3-none-any.whl
       ```
 
 3. whl包安装。
@@ -128,6 +132,39 @@ ascend pytorch profiler数据目录结构如下：
 
    ```
    Successfully installed msprof_analyze-{version}
+   ```
+
+#### 源代码编译安装
+
+1. 安装依赖。
+
+   编译前需要安装wheel。
+
+   ```bash
+   pip3 install wheel
+   ```
+
+2. 下载源码。
+
+   ```bash
+   git clone https://gitee.com/ascend/att.git
+   ```
+
+3. 编译whl包。
+
+   ```bash
+   cd att/profiler
+   python3 setup.py bdist_wheel
+   ```
+
+   以上命令执行完成后在att/profiler/dist目录下生成性能工具whl安装包`msprof_analyze-{version}-py3-none-any.whl`。
+
+4. 安装。
+
+   执行如下命令进行性能工具安装。
+
+   ```bash
+   pip3 install /msprof_analyze-{version}-py3-none-any.whl --upgrade --force-reinstall
    ```
 
 ## 工具使用

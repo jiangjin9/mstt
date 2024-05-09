@@ -12,7 +12,7 @@ compare_tools（性能比对工具）支持比较GPU与NPU之间、NPU与NPU之�
 
 ### 环境依赖
 
-使用本工具前需要安装的依赖包：prettytable、xlsxwriter、pandas、numpy
+使用本工具前需要安装的依赖包：
 
 ```bash
 pip3 install prettytable
@@ -84,7 +84,7 @@ ascend pytorch profiler数据目录结构如下：
 
 ### 性能数据比对
 
-性能比对工具将总体性能拆解为训练耗时和内存占用，其中训练耗时可拆分为算子（包括算子和nn.Module）、通信、调度三个维度，以打屏的形式输出总体指标，帮助用户定界劣化的方向。与此同时，工具还会生成performance_comparison_result_*.xlsl，展示每个算子在执行耗时、通信耗时、内存占用的优劣，可通过DIFF列大于0筛选出劣化算子。详细介绍请参见“**比对结果说明**”。
+性能比对工具将总体性能拆解为训练耗时和内存占用，其中训练耗时可拆分为算子（包括算子和nn.Module）、通信、调度三个维度，以打屏的形式输出总体指标，帮助用户定界劣化的方向。与此同时，工具还会生成performance_comparison_result_*.xlsx，展示每个算子在执行耗时、通信耗时、内存占用的优劣，可通过DIFF列大于0筛选出劣化算子。详细介绍请参见“**比对结果说明**”。
 
 性能比对工具支持使用**命令行**和**脚本**两种方式执行性能数据比对操作，这两种方式均支持**通用参数**和**算子性能比对特有参数**。
 
@@ -159,8 +159,8 @@ python performance_compare.py [基准性能数据文件] [比对性能数据文�
 | --------------------------------------- | ------------------------------------------------------------ |
 | Cube Time(Num)                          | Cube算子总耗时，Num表示计算的次数。                          |
 | Vector Time(Num)                        | Vector算子总耗时，Num表示计算的次数。                        |
-| Corv Time(Forward)(Num)                 |                                                              |
-| Corv Time(Backward)(Num)                |                                                              |
+| Corv Time(Forward)(Num)                 | conv前向算子耗时，Num表示计算的次数。                        |
+| Corv Time(Backward)(Num)                | conv反向算子耗时，Num表示计算的次数。                        |
 | Flash Attention Time(Forward)(Num)      | Flash Attention算子前向耗时。                                |
 | Flash Attention Time(Backward)(Num)     | Flash Attention算子反向耗时。                                |
 | Computing Time                          | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。 |
@@ -194,7 +194,7 @@ activities配置仅采集NPU数据，不配置experimental_config参数以及其
 
 #### 比对数据无Python Function
 
-算子性能比对结果在performance_comparison_result_*.xlsl中OperatorCompare和OperatorCompareStatistic的sheet页呈现。
+算子性能比对结果在performance_comparison_result_*.xlsx中OperatorCompare和OperatorCompareStatistic的sheet页呈现。
 
 - OperatorCompareStatistic：算子为粒度的统计呈现，按照算子在device上的总耗时与基准算子的差距值（Diff Duration(ms)列）进行逆序。
 - OperatorCompare：算子比对的明细展示，可以查看每一个算子对应的kernel详情。
@@ -206,11 +206,9 @@ activities配置仅采集NPU数据，不配置experimental_config参数以及其
 
 #### 比对数据有Python Function
 
-算子性能比对结果在performance_comparison_result_*.xlsl中ModuleCompareStatistic、ModuleCompare的sheet页呈现。
+算子性能比对结果在performance_comparison_result_*.xlsx中ModuleCompareStatistic、ModuleCompare的sheet页呈现。
 
 当用户采集时开启with_stack开关，会上报python function事件，当比对的双方数据都存在python function的事件时，可进行模块级别的比对。
-
-nn.Module性能比对结果在performance_comparison_result_*.xlsx中ModuleCompareStatistic的sheet页呈现。
 
 - Module Class：Module名，如nn.Module: Linear。
 - Module Level：Module的层级。
