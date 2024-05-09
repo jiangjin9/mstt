@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 import torch
-# import torch_npu
+import torch_npu
 from calibrator.functional.repair import build_repair
 from calibrator.functional.scope import BaseScope
 from calibrator.common.exceptions import RepairException
