@@ -16,6 +16,7 @@ def recursive_apply_transform(args, transform):
             _recursive_key_stack.append(str(k))
             transform_result[k] = recursive_apply_transform(arg, transform)
             _recursive_key_stack.pop()
+        return transform_result
     elif isinstance(args, torch.Tensor):
         arg_transform = transform(args, _recursive_key_stack)
         return arg_transform

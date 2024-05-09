@@ -24,16 +24,16 @@ class TestRecursiveApplyTransform(TestCase):
 
     def testElement(self):
         arg = torch.tensor(3)
-        self.assertEqual(recursive_apply_transform(arg, self.transform, torch.tensor(9)))
+        self.assertEqual(recursive_apply_transform(arg, self.transform), torch.tensor(9))
 
     def testTupleAndList(self):
         arg = (torch.tensor(1), torch.tensor(4))
-        self.assertEqual(recursive_apply_transform(arg, self.transform, (torch.tensor(1), torch.tensor(16))))
+        self.assertEqual(recursive_apply_transform(arg, self.transform), (torch.tensor(1), torch.tensor(16)))
 
         arg = [torch.tensor(1), torch.tensor(4)]
-        self.assertEqual(recursive_apply_transform(arg, self.transform, [torch.tensor(1), torch.tensor(16)]))
+        self.assertEqual(recursive_apply_transform(arg, self.transform), [torch.tensor(1), torch.tensor(16)])
 
     def testDict(self):
         arg = {"a": torch.tensor(4), "b": torch.tensor(10)}
-        self.assertEqual(recursive_apply_transform(arg, self.transform, {"a": torch.tensor(16), "b": torch.tensor(100)}))
+        self.assertEqual(recursive_apply_transform(arg, self.transform), {"a": torch.tensor(16), "b": torch.tensor(100)})
 
