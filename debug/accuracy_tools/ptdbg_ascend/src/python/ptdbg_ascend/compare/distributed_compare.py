@@ -18,7 +18,7 @@ import os
 import sys
 import re
 from ..common.utils import print_error_log, CompareException, check_compare_param, check_file_or_directory_path, \
-    check_configuration_param, is_summary_compare, is_md5_compare
+    check_configuration_param, is_summary_compare, is_md5_compare, task_dumppath_get
 from .acc_compare import compare_core
 
 
@@ -60,6 +60,24 @@ def compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs):
         return pkl_path, dump_data_dir
 
 
+    def extract_json(dirname, stack_json=False):
+        json_path = ''
+        for fname in os.listdir(dirname):
+            full_path = os.path.join(dirname, fname)
+            if full_path.endswith('.json'):
+                json_path = full_path
+                if not stack_json and 'stack' not in json_path:
+                    break
+                if stack_json and 'stack' in json_path:
+                    break
+
+        # Provide robustness on invalid directory inputs
+        if not json_path:
+            print_error_log(f'No file is found in dump dir {dirname}. ')
+            raise CompareException(CompareException.NO_DUMP_FILE_ERROR)
+        return json_path
+
+
     if kwargs.get('suffix'):
         print_error_log("Argument 'suffix' is not supported for compare_distributed.")
         raise CompareException(CompareException.INVALID_PARAM_ERROR)
@@ -77,18 +95,23 @@ def compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs):
     for nr, br in zip(npu_ranks, bench_ranks):
         n_dir = os.path.join(npu_dump_dir, nr)
         b_dir = os.path.join(bench_dump_dir, br)
-        npu_pkl_path, npu_dump_data_dir = extract_pkl_and_data_dir(n_dir)
-        bench_pkl_path, bench_dump_data_dir = extract_pkl_and_data_dir(b_dir)
+        s_dir = b_dir
+        # npu_pkl_path, npu_dump_data_dir = extract_pkl_and_data_dir(n_dir)
+        # bench_pkl_path, bench_dump_data_dir = extract_pkl_and_data_dir(b_dir)
+        npu_json_path = extract_json(n_dir, stack_json=False)
+        bench_json_path = extract_json(b_dir, stack_json=False)
+        stack_json_path = extract_json(s_dir, stack_json=True)
+
         dump_result_param = {
-            'npu_pkl_path': npu_pkl_path,
-            'bench_pkl_path': bench_pkl_path,
-            'npu_dump_data_dir': npu_dump_data_dir,
-            'bench_dump_data_dir': bench_dump_data_dir,
+            'npu_json_path': npu_json_path,
+            'bench_json_path': bench_json_path,
+            'stack_json_path': stack_json_path,
             'is_print_compare_log': True
         }
         try:
-            summary_compare = is_summary_compare(dump_result_param)
-            md5_compare = is_md5_compare(dump_result_param)
+            # summary_compare = is_summary_compare(dump_result_param)
+            # md5_compare = is_md5_compare(dump_result_param)
+            summary_compare, md5_compare = task_dumppath_get(dump_result_param)
             check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
             check_compare_param(dump_result_param, output_path, stack_mode=stack_mode, summary_compare=summary_compare)
         except CompareException as error:
