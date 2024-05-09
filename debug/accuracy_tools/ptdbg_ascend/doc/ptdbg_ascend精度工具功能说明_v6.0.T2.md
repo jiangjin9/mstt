@@ -839,15 +839,15 @@ if __name__ == "__main__":
 
 **落盘数据说明**
 
-该模式下dump数据命名格式为：`{Layer_name}_{Module_name}_{call_num}_{forward/backward}_{input/output}.npy`
+该模式下dump数据命名格式为：`{Layer_name}.{Module_name}.{call_num}.{forward/backward}.{input/output}.npy`
 
 ```
 # 按照上述用例代码进行dump，落盘数据命名示例如下：
-conv1_Conv2d_0_forward_input.0.npy
-conv1_Conv2d_0_forward_output.npy
-relu1_ReLU_0_forward_input.0.npy
+conv1.Conv2d.0.forward.input.0.npy
+conv1.Conv2d.0.forward.output.npy
+relu1.ReLU.0.forward.input.0.npy
 .......
-bn1_BatchNorm2d_0_backward_output.2.npy
+bn1.BatchNorm2d.0.backward.output.2.npy
 ```
 
 ### configure_hook函数（可选）
@@ -880,7 +880,7 @@ debugger.configure_hook(mode=None, acl_config=None, overflow_nums=1, need_replic
 | scope或api_list   | dump范围。根据model配置的模式选择dump的API范围，mode="api_list"时，需要配置api_list=[]，其他模式有需要时配置scope=[]。参数示例：scope=["Tensor_permute_1_forward", "Tensor_transpose_2_forward"]、api_list=["relu"]。默认为空。数据类型：List[str]。 | 否       |
 | filter_switch     | dump bool和整型的tensor以及浮点、bool和整型的标量的过滤开关。可取值"ON"（表示开启过滤，即不dump）或"OFF"（表示关闭过滤）。参数示例：filter_switch="ON"。默认不配置，即filter_switch="OFF"，表示dump上述数据。数据类型：str。 | 否       |
 | acl_config        | acl dump的配置文件。mode="acl"时，该参数必选；mode为其他值时，该参数不选。参数示例：acl_config='./dump.json'。dump.json配置文件详细介绍请参见“**dump.json配置文件说明**”。数据类型：str。 | 否       |
-| backward_input    | 该输入文件为首次运行训练dump得到反向API输入的.npy文件。例如若需要dump Functional_conv2d_1 API的反向过程的输入输出，则需要在dump目录下查找命名包含Functional_conv2d_1、backward和input字段的.npy文件。数据类型：str。 | 否       |
+| backward_input    | 该输入文件为首次运行训练dump得到反向API输入的.npy文件。例如若需要dump Functional_conv2d_1 API的反向过程的输入输出，则需要在dump目录下查找命名包含Functional.conv2d.1、backward和input字段的.npy文件。数据类型：str。 | 否       |
 | input_output_mode | dump数据过滤。可取值"all"、"forward"、"backward"、"input"和"output"，表示仅保存dump的数据中文件名包含"forward"、"backward"、"input"和"output"的前向、反向、输入或输出的.npy文件。参数示例input_output_mode=["backward"]或input_output_mode=["forward", "backward"]。默认为["all"]，即保存所有dump的数据。除了all参数只能单独配置外，其他参数可以自由组合。数据类型：list。 | 否       |
 | summary_only      | dump npy文件过滤，可取值True或False，配置为True后仅dump保存API统计信息的pkl文件，参数示例：summary_only=False，默认为False。数据类型：bool。 | 否       |
 | summary_mode      | 控制dump文件输出的模式，可取值md5（dump仅输出包含md5值的pkl文件，用于验证数据的完整性）、summary（dump仅输出包含API统计信息的pkl文件）、all（dump输出包含API统计信息的pkl文件以及具体的npy文件），参数示例：summary_mode="md5"，默认为"all"。summary_only=True时，不允许配置该参数。数据类型：str。 | 否       |
@@ -1515,7 +1515,7 @@ set_backward_input(backward_input)
 
 | 参数名         | 说明                                                         | 是否必选 |
 | -------------- | ------------------------------------------------------------ | -------- |
-| backward_input | 该输入文件为首次运行训练dump得到反向API输入的.npy文件。例如若需要dump Functional_conv2d_1 API的反向过程的输入输出，则需要在dump目录下查找命名包含Functional_conv2d_1、backward和input字段的.npy文件。数据类型：str。 | 是       |
+| backward_input | 该输入文件为首次运行训练dump得到反向API输入的.npy文件。例如若需要dump Functional_conv2d_1 API的反向过程的输入输出，则需要在dump目录下查找命名包含Functional.conv2d.1、backward和input字段的.npy文件。数据类型：str。 | 是       |
 
 **函数示例**
 
@@ -1669,10 +1669,10 @@ dump结果目录结构示例如下：
 │       ├── step0
 │       |   ├── rank0
 │       |   │   ├── dump
-|       |   |   |    ├── Tensor_permute_1_forward.npy
-|       |   |   |    ├── MyModule_0_forward_input.npy    # 开启模块级精度数据dump时存在模块级的dump数据文件
+|       |   |   |    ├── Tensor_permute.1.forward.npy
+|       |   |   |    ├── MyModule.0.forward.input.npy    # 开启模块级精度数据dump时存在模块级的dump数据文件
 |       |   |   |    ...
-|       |   |   |    └── Fcuntion_linear_5_backward_output.npy
+|       |   |   |    └── Fcuntion.linear.5.backward.output.npy
 │       |   │   └── dump.pkl
 │       |   ├── rank1
 |       |   |   ├── dump
