@@ -89,9 +89,9 @@ ascend pytorch profiler数据目录结构如下：
 
    请通过下表链接下载profiler工具whl包。
 
-   | profiler版本 | 发布日期   | 支持PyTorch版本    | 下载链接                                  | 校验码 |
-   | ------------ | ---------- | ------------------ | ----------------------------------------- | ------ |
-   | 0.0.2        | 2024-05-09 | 1.11.0/2.0/2.1/2.2 | [msprof_analyze-0.0.2-py3-none-any.whl]() |        |
+   | profiler版本 | 发布日期   | 下载链接                                                     | 校验码                                                       |
+   | ------------ | ---------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+   | 1.0          | 2024-05-10 | [msprof_analyze-1.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/profiler/package/1.0/msprof_analyze-1.0-py3-none-any.whl) | bcded626f639cea32ba814f88cbc563b48609d2c832a9f9b12c455c0626137ed |
 
    
 
@@ -110,8 +110,8 @@ ascend pytorch profiler数据目录结构如下：
       若回显呈现对应版本whl包一致的**校验码**，则表示下载了正确的性能工具whl安装包。示例如下：
 
       ```
-      sha256sum msprof_analyze-0.0.2-py3-none-any.whl
-      xx *msprof_analyze-0.0.2-py3-none-any.whl
+      sha256sum msprof_analyze-1.0-py3-none-any.whl
+      xx *msprof_analyze-1.0-py3-none-any.whl
       ```
 
 3. whl包安装。
@@ -164,7 +164,8 @@ ascend pytorch profiler数据目录结构如下：
    执行如下命令进行性能工具安装。
 
    ```bash
-   pip3 install /msprof_analyze-{version}-py3-none-any.whl --upgrade --force-reinstall
+   cd dist
+   pip3 install ./msprof_analyze-{version}-py3-none-any.whl --force-reinstall
    ```
 
 ## 工具使用
