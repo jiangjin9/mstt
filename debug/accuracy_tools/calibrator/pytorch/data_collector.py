@@ -80,6 +80,93 @@ class DataCollecter:
         self.data_info = {}
         self.data_processer = DataProcesser(summary_mode, False, real_data)
 
+    @property
+    def att2dict(self):
+        return {
+            "collection_mode": self.collection_mode,
+            "summary_mode": self.summary_mode,
+            "data_path": self.data_path,
+            "data": self.data_info
+        }
+
+    def module_count_func(self, name, name_template):
+        module_name = name.split(".")[-3]
+        if "forward" in name_template:
+            if module_name not in self.module_count:
+                self.module_count[module_name] = [0, [0]]
+            else:
+                if self.module_count[module_name][-1] and \
+                    self.module_count[module_name][0] != self.module_count[module_name][-1][-1]:
+                    self.module_count[module_name][-1].pop()
+                self.module_count[module_name][0] += 1
+                self.module_count[module_name][-1].append(self.module_count[module_name][0])
+            index = self.module_count[module_name][0]
+        else:
+            backward_stack = self.module_count[module_name][-1] if module_name in self.module_count else []
+            if not backward_stack:
+                index = "abnormal"
+            else:
+                index = backward_stack.pop()
+        return index
+
+    def collect_data(self, name, **kwargs):
+        pid = kwargs.get("pid")
+        name_template = name
+        if not pid:
+            return RuntimeError("Not get the specified process pid.")
+
+        def dump_hook(module, args, kwargs, output=None)
+            nonlocal name, name_template
+            if "_{}_" in name_template:
+                try:
+                    index = self.module_count_func(name, name_template)
+                except IndexError as e:
+                    pass
+                name = name_template.format(index)
+            if pid == os.getpid():
+                self.process_dir(args, output)
+                if "forward" in name:
+                    data_info = self.data_processer.analyze_forward(name, args, kwargs, output)
+                    self.data_writer.update_stack(self.data_processer.analyze_api_call_stack(name))
+                else:
+                    data_info = self.data_processer.analyze_backward(name, args, output)
+                self.data_writer.update_data(data_info)
+                self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
+                self.data_writer.update_construct(ModuleProcesser.module_node)
+
+            if hasattr(module, "input_args"):
+                del module.input_args
+            if hasattr(module, "input_kwargs"):
+                del module.input_kwargs
+
+        return dump_hook
+
+    def process_dir(self, in_feat, out_feat):
+        dump_dir = os.path.join(DumpUtil.dump_path, f"step{DumpUtil.iter_num}", f"rank{self.rank}")
+        if not os.path.exists(dump_dir):
+            Path(dump_dir).mkdir(mode=0o750, parents=True, exist_ok=True)
+        tensor_rank = DumpUtil.get_tensor_rank(in_feat, out_feat)
+        if tensor_rank is not None and self.rank != tensor_rank:
+            DataCollecter.rank = tensor_rank
+            new_dump_dir = os.path.join(DumpUtil.dump_path, f"step{DumpUtil.iter_num}", f"rank{tensor_rank}")
+            if not os.path.exists(new_dump_dir) and os.path.exists(dump_dir):
+                os.rename(dump_dir, new_dump_dir)
+                dump_dir = new_dump_dir
+            if not DumpUtil.dump_init_enable:
+                DumpUtil.dump_data_dir = os.path.join(dump_dir, "dump_data")
+        if DumpUtil.target_rank is not None and self.rank != DumpUtil.target_rank:
+            return
+        DumpUtil.dump_file_path = os.path.join(dump_dir, "dump.json")
+        DumpUtil.stack_file_path = os.path.join(dump_dir, "stack.json")
+        DumpUtil.construct_file_path = os.path.join(dump_dir, "construct.json")
+
+        if DumpUtil.dump_init_enable:
+            DumpUtil.dump_init_enable = False
+            DumpUtil.dump_data_dir = DumpUtil.make_dump_data_dir(dump_dir)
+            DumpUtil.clear_json_file(DumpUtil.dump_file_path)
+            DumpUtil.clear_json_file(DumpUtil.stack_file_path)
+            DumpUtil.clear_json_file(DumpUtil.construct_file_path)
+
 
 class DataProcesser:
     def __init__(self, mode, need_api_checker=False, is_save_data=False):
