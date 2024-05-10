@@ -56,7 +56,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 
 ### 交付件
 
-集群分析工具的交付件通过Ascend Insight工具展示，详见《MindStudio Ascend Insight用户指南》。
+集群分析工具的交付件通过Ascend Insight工具展示，详见《[MindStudio Ascend Insight用户指南](https://www.hiascend.com/document/detail/zh/mindstudio/70RC1/GUI-baseddevelopmenttool/msascendinsightug/AscendInsight_0002.html)》。
 
 #### cluster_step_trace_time.csv
 
