@@ -1,14 +1,16 @@
 import os
+from pathlib import Path
 import functools
 import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
-from .dump.utils import make_dump_dirs, DumpUtil
-from .common import print_info_log_rank_0, print_error_log_rank_0
+from .common.utils import generate_compare_script, clear_json_file
+# from .dump.utils import make_dump_dirs, DumpUtil
+from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
 from .hook_module import remove_dropout
-from .pytorch.data_collector import DataWriter
+from calibrator.functional.data_collector import DataWriter
 from calibrator import is_gpu
 
 
@@ -25,6 +27,8 @@ class Service:
         self.switch = False
         self.current_iter = 0
         self.first_start = True
+        self.current_rank = None
+        self.first_touch_dir = True
 
     def build_hook(self, module_type, name):
         def pre_hook(repair, name_template, module, args, kwargs):
@@ -32,21 +36,21 @@ class Service:
                 args, kwargs = repair.convert(name_template, module_type, args, kwargs)
             return args, kwargs
 
-        def hook(repair, name_template, module, in_feat, out_feat):
+        def hook(repair, name_template, module, args, kwargs, output):
             nonlocal module_type, pid
             if not self.switch:
                 return
             if self.collect_data:
-                self.collect_data(name_template, module_type, pid, in_feat, out_feat)
+                self.collect_data(name_template, module_type, module, pid, args, kwargs, output)
             if repair:
-                out_feat = repair.invert(name_template, module_type, out_feat)
+                output = repair.invert(name_template, module_type, output)
 
-            return out_feat
+            return output
 
         pid = os.getpid()
         forward_name_template = name + "_{}_forward"
         backward_name_template = name + "_{}_backward"
-        pre_forward_hook = functools.partial(hook, self.repair, forward_name_template)
+        pre_forward_hook = functools.partial(pre_hook, self.repair, forward_name_template)
         forward_hook = functools.partial(hook, self.repair, forward_name_template)
         backward_hook = functools.partial(hook, None, backward_name_template)
         return pre_forward_hook, forward_hook, backward_hook
@@ -60,30 +64,56 @@ class Service:
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.first_start:
-            self.register_hook_new(self.build_hook, self.model)
+            self.current_rank = torch.distributed.get_rank()  # TODO: if not initialized
+            if self.current_rank not in self.config.rank:
+                return
+            self.register_hook_new()
             self.first_start = False
-            self.switch = True
+        self.switch = True
+        self.create_dirs()
 
     def stop(self):
         self.switch = False
-        writer = DataWriter()
+        writer = DataWriter(self.config.dump_path)
         writer.write_json()
 
-        if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool: # todo: dumputil 拆分
-            DumpUtil.dump_thread_pool.shutdown(wait=True)
-        if check_is_npu():
-            generate_compare_script(DumpUtil.dump_data_dir, get_pkl_file_path(), DumpUtil.dump_switch_mode)
+        # if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool: # todo: 多线程dump
+        #     DumpUtil.dump_thread_pool.shutdown(wait=True)
+        if not is_gpu:
+            generate_compare_script(self.collect_data.dump_data_dir, self.collect_data.dump_file_path, self.config.task)
+
+    def create_dirs(self):
+        dump_dir = os.path.join(self.config.dump_path, f"step{self.current_iter}", f"rank{self.current_rank}")
+        if not os.path.exists(dump_dir):
+            Path(dump_dir).mkdir(mode=0o750, parents=True, exist_ok=True)
+        if self.config.task in self.collect_data.tasks_need_tensor_data:
+            dump_data_dir = os.path.join(dump_dir, "dump_tensor_data")
+            Path(dump_data_dir).mkdir(mode=0o750, exist_ok=True)
+        else:
+            dump_data_dir = None
+
+        dump_file_path = os.path.join(dump_dir, "dump.json")
+        stack_file_path = os.path.join(dump_dir, "stack.json")
+        construct_file_path = os.path.join(dump_dir, "construct.json")
+        self.clear_dump_jsons_on_first_touch_dir(dump_file_path, stack_file_path, construct_file_path)
+        self.collect_data.update_dump_paths(dump_file_path, stack_file_path, construct_file_path, dump_data_dir)
+
+    @staticmethod
+    def clear_dump_jsons_on_first_touch_dir(dump_file_path, stack_file_path, construct_file_path):
+        clear_json_file(dump_file_path)
+        clear_json_file(stack_file_path)
+        clear_json_file(construct_file_path)
 
     def register_hook_new(self):
-        pid = os.getpid()
-        need_clear = True
-        if Service.make_dir_flag:
-            make_dump_dirs()
-            Service.make_dir_flag = False
+        # pid = os.getpid()
+        # need_clear = True
+        # if Service.make_dir_flag:
+        #     make_dump_dirs()
+        #     Service.make_dir_flag = False
         hook_name = self.config.task
 
         if "overflow_check" in hook_name and not is_gpu:
-            pass # 自提单： clear overflow
+            pass  # 自提单： todo: clear overflow
             # if hasattr(torch_npu._C, "_enable_overflow_npu"):
             #     torch_npu._C._enable_overflow_npu()
             #     print_info_log("Enable overflow function success.")
@@ -96,7 +126,6 @@ class Service:
             #     HOOKModule.__init__ = add_clear_overflow(HOOKModule.__init__, pid)
 
         print_info_log_rank_0("The {} hook function is successfully mounted to the model.".format(hook_name))
-
         if self.config.level in ["L1", "L2"]:
             assert self.model is not None  # TODO assert
             print_info_log_rank_0("The init dump mode is enabled, and the module dump function will not be available")

@@ -1,6 +1,6 @@
 
 class CodedException(Exception):
-    def __init__(self, code, error_info):
+    def __init__(self, code, error_info=''):
         self.error_info = self.err_strs.get(code) + error_info
 
     def __str__(self):

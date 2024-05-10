@@ -78,7 +78,7 @@ class FileChecker:
     def _check_path_type(path_type):
         if path_type not in [FileCheckConst.DIR, FileCheckConst.FILE]:
             print_error_log(f'The path_type must be {FileCheckConst.DIR} or {FileCheckConst.FILE}.')
-            raise FileCheckException(FileCheckException.INVALID_PARAM_ERROR)
+            raise FileCheckException(FileCheckException.ILLEGAL_PARAM_ERROR)
         return path_type
 
     def common_check(self):
@@ -144,7 +144,7 @@ class FileOpen:
         support_mode = self.SUPPORT_READ_MODE + self.SUPPORT_WRITE_MODE + self.SUPPORT_READ_WRITE_MODE
         if self.mode not in support_mode:
             print_error_log("File open not support %s mode" % self.mode)
-            raise FileCheckException(FileCheckException.INVALID_PARAM_ERROR)
+            raise FileCheckException(FileCheckException.ILLEGAL_PARAM_ERROR)
         check_link(self.file_path)
         self.file_path = os.path.realpath(self.file_path)
         check_path_length(self.file_path)
@@ -179,13 +179,13 @@ def check_path_length(path, name_length=None):
     if len(path) > FileCheckConst.DIRECTORY_LENGTH or \
             len(os.path.basename(path)) > file_max_name_length:
         print_error_log('The file path length exceeds limit.')
-        raise FileCheckException(FileCheckException.INVALID_PATH_ERROR)
+        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR)
 
 
 def check_path_exists(path):
     if not os.path.exists(path):
         print_error_log('The file path %s does not exist.' % path)
-        raise FileCheckException(FileCheckException.INVALID_PATH_ERROR)
+        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR)
 
 
 def check_path_readability(path):
@@ -212,6 +212,7 @@ def check_other_user_writable(path):
         print_error_log('The file path %s may be insecure because other users have write permissions. ' % path)
         raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR)
 
+
 def check_path_owner_consistent(path):
     file_owner = os.stat(path).st_uid
     if file_owner != os.getuid():
@@ -222,7 +223,7 @@ def check_path_owner_consistent(path):
 def check_path_pattern_vaild(path):
     if not re.match(FileCheckConst.FILE_VALID_PATTERN, path):
         print_error_log('The file path {} contains special characters.'.format(path))
-        raise FileCheckException(FileCheckException.INVALID_PATH_ERROR)
+        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR)
 
 
 def check_file_size(file_path, max_size):
@@ -273,7 +274,7 @@ def create_directory(dir_path):
     except OSError as ex:
         print_error_log(
             'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
-        raise FileCheckException(FileCheckException.INVALID_PATH_ERROR) from ex
+        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR) from ex
 
 
 def change_mode(path, mode):
