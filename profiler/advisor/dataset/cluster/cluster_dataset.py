@@ -120,6 +120,7 @@ class ClusterCommunicationDataSet(ClusterDataset):
     def _parse(self):
         communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
         self.process(communication_json)
+        return True
 
     def process(self, communication_json: dict):
         for comm_group, group_dict in communication_json.items():
