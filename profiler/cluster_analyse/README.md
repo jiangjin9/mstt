@@ -53,6 +53,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
    | --------------------- | ------------------------------------------------------------ | -------- |
    | --collection_path或-d | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
    | --mode或-m            | 数据解析模式，取值详见“**--mode参数说明**”表。               | 否       |
+   | --parallel_mode       | 设置收集多卡、多节点db数据时的并发方式。取值为concurrent（使用concurrent.feature进程池实现并发）。<br/>**只有-m配置cann_api_sum时可配置此参数。** | 否       |
    
    --mode参数说明：
    
@@ -62,7 +63,6 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
    | communication_time   | 解析通信耗时数据。                                           | 否       |
    | all                  | 同时解析通信矩阵communication_matrix和通信耗时数据communication_time，--mode参数默认值为all。 | 否       |
    | cann_api_sum         | 集群汇总数据分析。该参数暂无交付件，待后续补充。             | 否       |
-   | --parallel_mode      | 设置收集多卡、多节点db数据时的并发方式。取值为concurrent（使用concurrent.feature进程池实现并发）。<br/>**只有配置cann_api_sum时可配置此参数。** | 否       |
 
    --parallel_mode参数示例如下：
 
