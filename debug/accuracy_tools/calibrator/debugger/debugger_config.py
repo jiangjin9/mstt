@@ -1,5 +1,5 @@
 import os
-from ..common.utils import print_warn_log
+from ..common import print_warn_log_rank_0
 
 
 class DebuggerConfig:
@@ -35,7 +35,7 @@ class DebuggerConfig:
             if not isinstance(self.rank, int) or self.rank < 0:
                 raise ValueError(f"rank {self.rank} must be a positive integer.")
             else:
-                print_warn_log(f"Rank argument is provided. Only rank {self.rank} data will be dumpped.")
+                print_warn_log_rank_0(f"Rank argument is provided. Only rank {self.rank} data will be dumpped.")
 
     def _check_step(self):
         if not isinstance(self.step, list):
