@@ -37,22 +37,46 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 
 2. 将所有卡的数据拷贝并汇集到一个目录下，在本目录下运行以下命令即可生成cluster_analysis_output文件夹。
 
-   ```shell
-   msprof-analyze cluster -d {cluster profiling data path} -m {mode}
-   ```
+   支持解析通信数据和集群汇总分析功能：
 
-   或
+   - 解析通信数据
 
-   ```shell
-   python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
-   ```
-   参数说明：
+     ```bash
+     msprof-analyze cluster -d {cluster profiling data path} -m {mode}
+     ```
 
-   | 参数名                | 说明                                                         | 是否必选 |
-   | --------------------- | ------------------------------------------------------------ | -------- |
-   | --collection_path或-d | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
-   | --mode或-m            | 数据解析模式。取值为：communication_matrix（解析通信矩阵数据）、communication_time（解析通信耗时数据）、all（同时解析通信矩阵和通信耗时数据）、cann_api_sum（多节点汇总分析），默认值为all。 | 否       |
-   | --parallel_mode       | 设置收集多卡、多节点db数据时的并发方式。取值为concurrent（使用concurrent.feature进程池实现并发）。-m参数配置为cann_api_sum时可配置此参数。 | 否       |
+     或
+
+     ```bash
+     python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
+     ```
+
+     参数说明：
+
+     | 参数名                | 说明                                                         | 是否必选 |
+     | --------------------- | ------------------------------------------------------------ | -------- |
+     | --collection_path或-d | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
+     | --mode或-m            | 数据解析模式。取值为：communication_matrix（解析通信矩阵数据）、communication_time（解析通信耗时数据）、all（同时解析通信矩阵和通信耗时数据），默认值为all。 | 否       |
+
+   - 集群汇总分析
+
+     ```bash
+     msprof-analyze cluster -d {cluster profiling data path} -m cann_api_sum --parallel_mode concurrent
+     ```
+
+     或
+
+     ```bash
+     python3 cluster_analysis.py -d {cluster profiling data path} -m cann_api_sum --parallel_mode concurrent
+     ```
+
+     参数说明：
+
+     | 参数名                | 说明                                                         | 是否必选 |
+     | --------------------- | ------------------------------------------------------------ | -------- |
+     | --collection_path或-d | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
+     | --mode或-m            | 数据解析模式。取值为：cann_api_sum（多节点汇总分析）。       | 否       |
+     | --parallel_mode       | 设置收集多卡、多节点db数据时的并发方式。取值为concurrent（使用concurrent.feature进程池实现并发）。配置-m参数时可配置此参数。 | 否       |
 
 ### 交付件
 
