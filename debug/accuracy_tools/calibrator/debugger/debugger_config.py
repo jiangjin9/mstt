@@ -1,5 +1,5 @@
 import os
-from ..common.utils import print_warn_log
+from ..common.log import print_warn_log
 
 
 class DebuggerConfig:
