@@ -63,3 +63,9 @@ class PrecisionDebugger:
             print_warn_log_rank_0("DataLoader is enabled, stop() skipped.")
         else:
             instance.service.stop()
+
+    @classmethod
+    def step(cls):
+        if not cls._instance:
+            raise Exception("PrecisionDebugger instance is not created.")
+        cls._instance.service.step()

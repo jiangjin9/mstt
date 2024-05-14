@@ -8,7 +8,9 @@ from pathlib import Path
 from ..pytorch.module_processer import ModuleProcesser
 # import ..dump.utils import DumpUtil
 from .scope import BaseScope
-from ..common.log import print_info_log
+from ..common.log import print_info_log, print_info_log_rank_0, print_error_log_rank_0
+from ..common.utils import Const
+from ..common.file_check import FileOpen
 
 
 def build_collect_data(config):
@@ -28,6 +30,7 @@ class DataCollector:
     tasks_need_tensor_data = ["overflow_check", "full"]
 
     def __init__(self, config):
+        self.config = config
         self.data_writer = DataWriter()
         self.data_processer = DataProcesser(self.data_writer)
         self.module_count = {}
@@ -88,6 +91,22 @@ class DataCollector:
 
     def update_dump_paths(self, *args):
         self.data_writer.update_dump_paths(*args)
+
+    def generate_compare_script(self, dump_path, pkl_file_path, dump_switch_mode):
+        template_path = os.path.join(os.path.dirname(__file__), "compare_script.template")
+        pkl_dir = os.path.dirname(self.dump_file_path)
+        compare_script_path = os.path.join(pkl_dir, "compare_data.py")
+        is_api_stack = "True" if self.config.task == Const.API_STACK else "False"
+
+        try:
+            with FileOpen(template_path, 'r') as ftemp, \
+                    os.fdopen(os.open(compare_script_path, Const.WRITE_FLAGS, Const.WRITE_MODES), 'w+') as fout:
+                code_temp = ftemp.read()
+                fout.write(code_temp % (self.dump_file_path, self.dump_data_dir, is_api_stack))
+        except OSError:
+            print_error_log_rank_0(f"Failed to open file. Please check file {template_path} or path {pkl_dir}.")
+
+        print_info_log_rank_0(f"Generate compare script successfully which is {compare_script_path}.")
 
 
 class DataWriter:  # TODO: UT

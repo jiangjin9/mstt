@@ -81,7 +81,7 @@ class Service:
         # if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool: # todo: 多线程dump
         #     DumpUtil.dump_thread_pool.shutdown(wait=True)
         if not is_gpu:
-            generate_compare_script(self.collect_data.dump_data_dir, self.collect_data.dump_file_path, self.config.task)
+            self.collect_data.generate_compare_script()
 
     def create_dirs(self):
         self.dump_iter_dir = os.path.join(self.config.dump_path, f"step{self.current_iter}")
@@ -147,3 +147,4 @@ class Service:
 
         if "acc_cmp_dump" in hook_name:
             remove_dropout()
+

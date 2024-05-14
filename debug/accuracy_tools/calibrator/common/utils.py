@@ -4,8 +4,6 @@ import stat
 import torch
 import numpy as np
 from functools import wraps
-from .file_check import FileOpen
-from .log import print_error_log_rank_0, print_info_log_rank_0
 try:
     import torch_npu
 except ImportError:
@@ -78,23 +76,6 @@ def clear_json_file(file_name):
     if os.path.exists(file_name) and not os.path.isdir(file_name):
         if get_rank_if_initialized() == 0:
             os.remove(file_name)
-
-
-def generate_compare_script(dump_path, pkl_file_path, dump_switch_mode):
-    template_path = os.path.join(os.path.dirname(__file__), "compare_script.template")
-    pkl_dir = os.path.dirname(pkl_file_path)
-    compare_script_path = os.path.join(pkl_dir, "compare_data.py")
-    is_api_stack = "True" if dump_switch_mode == Const.API_STACK else "False"
-
-    try:
-        with FileOpen(template_path, 'r') as ftemp, \
-           os.fdopen(os.open(compare_script_path, Const.WRITE_FLAGS, Const.WRITE_MODES), 'w+') as fout:
-            code_temp = ftemp.read()
-            fout.write(code_temp % (pkl_file_path, dump_path, is_api_stack))
-    except OSError:
-        print_error_log_rank_0(f"Failed to open file. Please check file {template_path} or path {pkl_dir}.")
-
-    print_info_log_rank_0(f"Generate compare script successfully which is {compare_script_path}.")
 
 
 class Const:
