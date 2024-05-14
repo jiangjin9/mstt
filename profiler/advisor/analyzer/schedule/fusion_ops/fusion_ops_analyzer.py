@@ -6,6 +6,7 @@ from tqdm import tqdm
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
 from profiler.advisor.common import constant as const
+from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.common.timeline.event import TimelineEvent
 from profiler.advisor.dataset.timeline_event_dataset import TimelineEventDataset
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
@@ -155,7 +156,7 @@ class TimelineFusionOpsAnalyzer(BaseAnalyzer):
             )
 
         optimization_item = OptimizeItem(
-            const.AFFINITY_TRAINING_API,
+            SupportedScopes.TIMELINE_FUSION_OPS,
             desc,
             [suggestion]
         )
@@ -163,16 +164,16 @@ class TimelineFusionOpsAnalyzer(BaseAnalyzer):
         self.result.add(OptimizeRecord(optimization_item))
 
         record_title = ["Affinity API", "Code stacks", "Stack called counts"]
-        self.result.add_detail(const.AFFINITY_TRAINING_API, headers=record_title)
+        self.result.add_detail(SupportedScopes.TIMELINE_FUSION_OPS, headers=record_title)
 
         for api_name, stacks_info in format_timeline_result(self.matched_op_stacks).items():
             if not stacks_info:
                 detail = [api_name, "null", "null"]
-                self.result.add_detail(const.AFFINITY_TRAINING_API, detail=detail)
+                self.result.add_detail(SupportedScopes.TIMELINE_FUSION_OPS, detail=detail)
             else:
                 for stack in stacks_info:
                     detail = [api_name, *stack]
-                    self.result.add_detail(const.AFFINITY_TRAINING_API, detail=detail)
+                    self.result.add_detail(SupportedScopes.TIMELINE_FUSION_OPS, detail=detail)
 
     def make_render(self):
         format_result_for_html = format_timeline_result(dict(self.matched_op_stacks), dump_html=True)

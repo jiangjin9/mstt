@@ -1,6 +1,8 @@
+from collections import OrderedDict
 import os
 
 from profiler.advisor.analyzer.schedule.fusion_ops.fusion_ops_analyzer import TimelineFusionOpsAnalyzer
+from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.utils.utils import Timer
 from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
@@ -8,38 +10,51 @@ from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyze
 
 class Interface:
     supported_analyzer = {
-        "schedule": [TimelineFusionOpsAnalyzer],
-        "computation": [],
-        "communication": [],
-        "overall": [],
-        "dataloader": [],
-        "cluster": [SlowRankAnalyzer, SlowLinkAnalyzer]
+        "schedule": OrderedDict({
+            SupportedScopes.TIMELINE_FUSION_OPS: TimelineFusionOpsAnalyzer
+        }),
+        "computation": OrderedDict(),
+        "communication": OrderedDict(),
+        "overall": OrderedDict(),
+        "dataloader": OrderedDict(),
+        "cluster": OrderedDict({
+            SupportedScopes.SKOW_RANK: SlowRankAnalyzer,
+            SupportedScopes.SLOW_LINK: SlowLinkAnalyzer
+        })
     }
 
-    all_dimension = supported_analyzer.keys()
+    all_dimension = list(supported_analyzer.keys())
 
     def __init__(self, **kwargs):
         self.collection_path = os.path.realpath(kwargs.get("profiling_path"))
 
     @staticmethod
-    def get_analyzer(dimension):
-        return Interface.supported_analyzer.get(dimension, [])
+    def get_scope(dimension):
+        return list(Interface.supported_analyzer.get(dimension).keys())
 
-    def get_result(self: any, dimension: str, render_html=False, **kwargs):
+    @staticmethod
+    def get_analyzer(dimension, scope):
+        return Interface.supported_analyzer.get(dimension).get(scope)
+
+    def get_result(self: any, dimension: str, scope: str, render_html=False, output_dict=True, **kwargs):
         """
         :Param mode: affinity apis, ai cpu and so on.
         """
-        result_list = []
-        analyzer_list = self.get_analyzer(dimension)
-        for idx, clss in enumerate(analyzer_list):
-            if clss and callable(clss):
-                analyzer = clss(collection_path = self.collection_path, **kwargs)
-                result_list.append(analyzer.optimize(**kwargs))
-                if render_html and idx == len(analyzer_list) - 1:
-                    if hasattr(analyzer, "html_render"):
-                        analyzer.html_render.render_html()
-                    analyzer.html_render.save_to_file(f'att_advisor_{Timer().strftime}.html')
-        return result_list
+        if dimension not in self.all_dimension:
+            raise ValueError(f"Error dimension {dimension}, supported dimensions are {self.all_dimension}")
+
+        supported_scopes = self.get_scope(dimension)
+        if scope not in supported_scopes:
+            raise ValueError(f"Error scope {scope}, supported scopes are {supported_scopes}")
+
+        analyzer = self.get_analyzer(dimension, scope)(collection_path=self.collection_path, **kwargs)
+        result = analyzer.optimize(**kwargs)
+
+        if render_html:
+            if hasattr(analyzer, "html_render"):
+                analyzer.html_render.render_html()
+            analyzer.html_render.save_to_file(f'att_advisor_{Timer().strftime}.html')
+        return result if not output_dict else result.data.get(getattr(SupportedScopes, scope.upper()))
 
 
 if __name__ == "__main__":
