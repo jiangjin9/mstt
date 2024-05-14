@@ -365,16 +365,17 @@ class DataProcesser:
     def analyze_forward(self, name, args, kwargs, output):
         self.api_name = name
         self.args_num = 0
-        input_info_list = self.analyze_element(input)
+        args_info_list = self.analyze_element(args)
+        kwargs_info_list = self.analyze_element(kwargs)
         output_info_list = self.analyze_element(output)
-        api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}
+        api_info_struct = {name: {"input_args": args_info_list, "input_kwargs": kwargs_info_list, "output": output_info_list}}
         return api_info_struct
 
-    def analyze_backward(self, name, input, output):
+    def analyze_backward(self, name, grad_input, grad_output):
         self.api_name = name
         self.args_num = 0
-        input_info_list = self.analyze_element(input)
-        output_info_list = self.analyze_element(output)
+        input_info_list = self.analyze_element(grad_input)
+        output_info_list = self.analyze_element(grad_output)
         api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}
         return api_info_struct
 
