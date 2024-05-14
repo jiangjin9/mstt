@@ -42,6 +42,9 @@ class DataCollector:
     def dump_file_path(self):
         return self.data_writer.dump_file_path
 
+    def write_json(self):
+        self.data_writer.write_json()
+
     def __call__(self, name_template, module_type, module, pid, args, kwargs, output):
         name = name_template
         if module_type == BaseScope.Module_Type_Module:
@@ -109,10 +112,6 @@ class DataCollector:
 
 
 class DataWriter:  # TODO: UT
-    batch_size = 1000
-    cache_data = {"data": {}}
-    cache_stack = {}
-    cache_construct = {}
     # dump_json_name = "dump.json"
     # stack_json_name = "stack.json"
     # construct_json_name = "construct.json"
@@ -124,23 +123,27 @@ class DataWriter:  # TODO: UT
         self.stack_file_path = None  # os.path.join(dump_dir, DataWriter.stack_json_name)
         self.construct_file_path = None  # os.path.join(dump_dir, DataWriter.construct_json_name)
         self.dump_tensor_data_dir = None
+        self.batch_size = 1000
+        self.cache_data = {"data": {}}
+        self.cache_stack = {}
+        self.cache_construct = {}
 
     def update_dump_paths(self, dump_file_path, stack_file_path, construct_file_path, dump_data_dir):
         self.dump_file_path = dump_file_path
         self.stack_file_path = stack_file_path
         self.construct_file_path = construct_file_path
         self.dump_tensor_data_dir = dump_data_dir
-        
+
     def update_data(self, new_data):
-        DataWriter.cache_data["data"].update(new_data)
+        self.cache_data["data"].update(new_data)
         if len(self.cache_data["data"]) >= self.batch_size:
             self.write_data_json(self.dump_file_path)
 
     def update_stack(self, new_data):
-        DataWriter.cache_stack.update(new_data)
+        self.cache_stack.update(new_data)
 
     def update_construct(self, new_data):
-        DataWriter.cache_construct.update(new_data)
+        self.cache_construct.update(new_data)
 
     def write_data_json(self, file_path):
         import fcntl
@@ -158,7 +161,7 @@ class DataWriter:  # TODO: UT
             json.dump(data_to_write, f, indent=1)
             fcntl.flock(f, fcntl.LOCK_UN)
 
-        DataWriter.cache_data["data"].clear()
+        self.cache_data["data"].clear()
 
     def write_stack_info_json(self, file_path):
         import fcntl
@@ -223,7 +226,7 @@ class DataProcesser:
             np.bool_: bool,
             np.complexfloating: complex,
             np.str_: str,
-            np.bytes: bytes,
+            np.byte: bytes,
             np.unicode_: str
         }
         for numpy_type, builtin_type in type_mapping.items():

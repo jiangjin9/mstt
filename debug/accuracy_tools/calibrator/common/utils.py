@@ -82,6 +82,7 @@ class Const:
     """
     Class for const
     """
+    SEP = "."
     MODEL_TYPE = ['.onnx', '.pb', '.om']
     DIM_PATTERN = r"^(-?[0-9]+)(,-?[0-9]+)*"
     SEMICOLON = ";"

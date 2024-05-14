@@ -20,6 +20,7 @@ import threading
 import torch
 import torch.nn as nn
 import torch.utils.hooks as full_hooks
+from ..common.utils import Const
 
 
 class HOOKModule(nn.Module):
@@ -43,10 +44,10 @@ class HOOKModule(nn.Module):
 
             if self.prefix not in HOOKModule.module_count:
                 HOOKModule.module_count[self.prefix] = 1
-                self.prefix += '0_'
+                self.prefix += '0' + Const.SEP
             else:
                 HOOKModule.module_count[self.prefix] += 1
-                self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + '_'
+                self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + Const.SEP
             forward_pre_hook, forward_hook, backward_hook = hook(self.prefix)
             self.register_forward_pre_hook(forward_pre_hook, with_kwargs=True)
             self.register_forward_hook(forward_hook, with_kwargs=True)

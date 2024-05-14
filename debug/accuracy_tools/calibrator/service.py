@@ -82,8 +82,7 @@ class Service:
 
     def stop(self):
         self.switch = False
-        writer = DataWriter(self.config.dump_path)
-        writer.write_json()
+        self.collect_data.write_json()
 
         # if DumpUtil.is_single_rank and DumpUtil.dump_thread_pool: # todo: 多线程dump
         #     DumpUtil.dump_thread_pool.shutdown(wait=True)

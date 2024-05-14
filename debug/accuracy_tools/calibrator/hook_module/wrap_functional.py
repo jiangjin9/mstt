@@ -21,7 +21,7 @@ import torch
 import yaml
 
 from .hook_module import HOOKModule
-from ..common.utils import torch_device_guard
+from ..common.utils import torch_device_guard, Const
 from ..common.log import print_info_log_rank_0
 from ..common.file_check import FileOpen
 
@@ -85,7 +85,7 @@ class HOOKFunctionalOP(object):
 class FunctionalOPTemplate(HOOKModule):
     def __init__(self, op_name, hook):
         self.op_name_ = op_name
-        self.prefix_op_name_ = "Functional_" + str(op_name) + "_"
+        self.prefix_op_name_ = "Functional" + Const.SEP + str(op_name) + Const.SEP
         super().__init__(hook)
 
     @torch_device_guard
