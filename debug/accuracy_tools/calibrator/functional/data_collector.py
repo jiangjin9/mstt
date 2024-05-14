@@ -95,7 +95,7 @@ class DataCollector:
         self.data_writer.update_dump_paths(*args)
         self.data_writer.initialize_json_file(task=self.config.task, level=self.config.level)
 
-    def generate_compare_script(self, dump_path, pkl_file_path, dump_switch_mode):
+    def generate_compare_script(self):
         template_path = os.path.join(os.path.dirname(__file__), "compare_script.template")
         pkl_dir = os.path.dirname(self.dump_file_path)
         compare_script_path = os.path.join(pkl_dir, "compare_data.py")
