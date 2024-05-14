@@ -1,5 +1,5 @@
 import os
-import shutil
+from pathlib import Path
 import stat
 import torch
 import numpy as np
@@ -66,16 +66,14 @@ def torch_device_guard(func):
         return func(*args, **kwargs)
     return wrapper
 
+
 def get_rank_if_initialized():
     if torch.distributed.is_initialized():
         return torch.distributed.get_rank()
     return None
 
 
-def clear_json_file(file_name):
-    if os.path.exists(file_name) and not os.path.isdir(file_name):
-        if get_rank_if_initialized() == 0:
-            os.remove(file_name)
+
 
 
 class Const:

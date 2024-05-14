@@ -8,7 +8,7 @@ from ..pytorch.module_processer import ModuleProcesser
 # import ..dump.utils import DumpUtil
 from .scope import BaseScope
 from ..common.log import print_info_log, print_info_log_rank_0, print_error_log_rank_0
-from ..common.utils import Const
+from ..common.utils import Const, get_rank_if_initialized
 from ..common.file_check import FileOpen
 
 
@@ -93,6 +93,7 @@ class DataCollector:
 
     def update_dump_paths(self, *args):
         self.data_writer.update_dump_paths(*args)
+        self.data_writer.initialize_json_file(task=self.config.task, level=self.config.level)
 
     def generate_compare_script(self, dump_path, pkl_file_path, dump_switch_mode):
         template_path = os.path.join(os.path.dirname(__file__), "compare_script.template")
@@ -127,6 +128,19 @@ class DataWriter:  # TODO: UT
         self.cache_data = {"data": {}}
         self.cache_stack = {}
         self.cache_construct = {}
+
+    def initialize_json_file(self, **kwargs):
+        kwargs.update({"dump_data_dir": self.dump_tensor_data_dir, "data": {}})
+        with open(self.dump_file_path, 'w') as f:
+            json.dump(kwargs, f)
+
+        if os.path.exists(self.stack_file_path):
+            os.remove(self.stack_file_path)
+        Path(self.stack_file_path).touch()
+
+        if os.path.exists(self.construct_file_path):
+            os.remove(self.construct_file_path)
+        Path(self.construct_file_path).touch()
 
     def update_dump_paths(self, dump_file_path, stack_file_path, construct_file_path, dump_data_dir):
         self.dump_file_path = dump_file_path

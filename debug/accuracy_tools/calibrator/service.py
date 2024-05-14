@@ -4,7 +4,7 @@ import functools
 import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
-from .common.utils import clear_json_file, get_rank_if_initialized, is_gpu, Const
+from .common.utils import get_rank_if_initialized, is_gpu, Const
 # from .dump.utils import make_dump_dirs, DumpUtil
 from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
@@ -109,12 +109,6 @@ class Service:
         construct_file_path = os.path.join(dump_dir, "construct.json")
         self.clear_dump_jsons_on_first_touch_dir(dump_file_path, stack_file_path, construct_file_path)
         self.collect_data.update_dump_paths(dump_file_path, stack_file_path, construct_file_path, dump_data_dir)
-
-    @staticmethod
-    def clear_dump_jsons_on_first_touch_dir(dump_file_path, stack_file_path, construct_file_path):
-        clear_json_file(dump_file_path)
-        clear_json_file(stack_file_path)
-        clear_json_file(construct_file_path)
 
     def register_hook_new(self):
         # pid = os.getpid()
