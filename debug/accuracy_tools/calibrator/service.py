@@ -4,7 +4,7 @@ import functools
 import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
-from .common.utils import clear_json_file, get_rank_if_initialized, is_gpu
+from .common.utils import clear_json_file, get_rank_if_initialized, is_gpu, Const
 # from .dump.utils import make_dump_dirs, DumpUtil
 from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
@@ -55,11 +55,11 @@ class Service:
 
         pid = os.getpid()
         if module_type == BaseScope.Module_Type_Module:
-            forward_name_template = name + "{}.forward"
-            backward_name_template = name + "{}.backward"
+            forward_name_template = name + "{}" + Const.SEP + "forward"
+            backward_name_template = name + "{}" + Const.SEP + "backward"
         else:
-            forward_name_template = name + ".forward"
-            backward_name_template = name + ".backward"
+            forward_name_template = name + "forward"
+            backward_name_template = name + "backward"
         pre_forward_hook = functools.partial(pre_hook, self.repair, forward_name_template)
         forward_hook = functools.partial(forward_hook, self.repair, forward_name_template)
         backward_hook = functools.partial(backward_hook, None, backward_name_template)
