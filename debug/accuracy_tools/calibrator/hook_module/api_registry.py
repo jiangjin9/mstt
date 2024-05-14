@@ -28,6 +28,7 @@ from ..common.utils import torch_without_guard_version, npu_distributed_api, is_
 torch_version_above_2 = torch.__version__.split('+')[0] > '2.0'
 
 if not is_gpu:
+    import torch_npu
     from . import wrap_npu_custom
     from .wrap_npu_custom import get_npu_ops
 
