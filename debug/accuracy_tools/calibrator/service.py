@@ -4,14 +4,13 @@ import functools
 import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
-from .common.utils import generate_compare_script, clear_json_file, get_rank_if_initialized
+from .common.utils import generate_compare_script, clear_json_file, get_rank_if_initialized, is_gpu
 # from .dump.utils import make_dump_dirs, DumpUtil
 from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
 from .hook_module import remove_dropout
-from calibrator.functional.data_collector import DataWriter
-from calibrator import is_gpu
+from .functional.data_collector import DataWriter
 
 
 class Service:
