@@ -107,7 +107,6 @@ class Service:
         dump_file_path = os.path.join(dump_dir, "dump.json")
         stack_file_path = os.path.join(dump_dir, "stack.json")
         construct_file_path = os.path.join(dump_dir, "construct.json")
-        self.clear_dump_jsons_on_first_touch_dir(dump_file_path, stack_file_path, construct_file_path)
         self.collect_data.update_dump_paths(dump_file_path, stack_file_path, construct_file_path, dump_data_dir)
 
     def register_hook_new(self):
