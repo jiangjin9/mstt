@@ -54,8 +54,12 @@ class Service:
                 self.collect_data(name_template, module_type, module, pid, grad_input, grad_output)
 
         pid = os.getpid()
-        forward_name_template = name + ".{}.forward"
-        backward_name_template = name + ".{}.backward"
+        if module_type == BaseScope.Module_Type_Module:
+            forward_name_template = name + "{}.forward"
+            backward_name_template = name + "{}.backward"
+        else:
+            forward_name_template = name + ".forward"
+            backward_name_template = name + ".backward"
         pre_forward_hook = functools.partial(pre_hook, self.repair, forward_name_template)
         forward_hook = functools.partial(forward_hook, self.repair, forward_name_template)
         backward_hook = functools.partial(backward_hook, None, backward_name_template)
