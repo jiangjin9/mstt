@@ -336,6 +336,9 @@ class DataProcesser:
 
         converted_numpy, numpy_type = self._convert_numpy_to_builtin(element)
         if converted_numpy is not element:
+            return self._analyze_numpy(converted_numpy, numpy_type)
+
+        if isinstance(element, torch.Tensor):
             return self._analyze_tensor(element)
 
         if isinstance(element, (bool, int, float, str, slice)):
