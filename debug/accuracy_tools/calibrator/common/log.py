@@ -1,12 +1,13 @@
 import os
 import time
 import sys
-import torch
+from .utils import get_rank_if_initialized
 
 
 def on_rank_0(func):
     def func_rank_0(*args, **kwargs):
-        if torch.distributed.get_rank() == 0:
+        current_rank = get_rank_if_initialized()
+        if current_rank is None or current_rank == 0:
             return func(*args, **kwargs)
 
     return func_rank_0
@@ -15,7 +16,11 @@ def on_rank_0(func):
 def _print_log(level, msg, end='\n'):
     current_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(int(time.time())))
     pid = os.getpid()
-    print(current_time + "(" + str(pid) + ")-[" + level + "]" + msg, end=end)
+    full_msg = current_time + "(" + str(pid) + ")-[" + level + "]" + msg
+    current_rank = get_rank_if_initialized()
+    if current_rank:
+        full_msg = f"[rank {current_rank}]-" + full_msg
+    print(full_msg, end=end)
     sys.stdout.flush()
 
 

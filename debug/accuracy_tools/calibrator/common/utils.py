@@ -1,13 +1,20 @@
 import os
 import shutil
 import torch
+import numpy as np
 from .file_check import FileOpen
 from .log import print_error_log_rank_0, print_info_log_rank_0
 
 
+def get_rank_if_initialized():
+    if torch.distributed.is_initialized():
+        return torch.distributed.get_rank()
+    return None
+
+
 def clear_json_file(file_name):
     if os.path.exists(file_name) and not os.path.isdir(file_name):
-        if torch.distributed.get_rank() == 0:
+        if get_rank_if_initialized() == 0:
             os.remove(file_name)
 
 

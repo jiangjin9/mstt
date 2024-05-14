@@ -5,9 +5,10 @@ import inspect
 import fcntl
 import json
 from pathlib import Path
-from calibrator.pytorch.module_processer import ModuleProcesser
+from ..pytorch.module_processer import ModuleProcesser
 # import ..dump.utils import DumpUtil
 from .scope import BaseScope
+from ..common.log import print_info_log
 
 
 def build_collect_data(config):
@@ -48,6 +49,7 @@ class DataCollector:
                 index = None
                 pass
             name = name_template.format(index)
+        print_info_log(f"Calibrator is collecting data on {name}.")
         if pid == os.getpid():
             # self.data_writer.process_dir(args, output)
             if "forward" in name:

@@ -4,7 +4,7 @@ import functools
 import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
-from .common.utils import generate_compare_script, clear_json_file
+from .common.utils import generate_compare_script, clear_json_file, get_rank_if_initialized
 # from .dump.utils import make_dump_dirs, DumpUtil
 from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
@@ -64,13 +64,15 @@ class Service:
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.first_start:
-            self.current_rank = torch.distributed.get_rank()  # TODO: if not initialized
-            if self.current_rank not in self.config.rank:
+            self.current_rank = get_rank_if_initialized()
+            if self.config.rank and self.current_rank not in self.config.rank:
                 return
             self.register_hook_new()
             self.first_start = False
         self.switch = True
         self.create_dirs()
+        print_info_log_rank_0(f"Dump switch is turned on at step {self.current_iter}. "
+                              f"Dump data will be saved in {self.dump_iter_dir}.")
 
     def stop(self):
         self.switch = False
@@ -83,7 +85,8 @@ class Service:
             generate_compare_script(self.collect_data.dump_data_dir, self.collect_data.dump_file_path, self.config.task)
 
     def create_dirs(self):
-        dump_dir = os.path.join(self.config.dump_path, f"step{self.current_iter}", f"rank{self.current_rank}")
+        self.dump_iter_dir = os.path.join(self.config.dump_path, f"step{self.current_iter}")
+        dump_dir = os.path.join(self.dump_iter_dir, f"rank{self.current_rank}")
         if not os.path.exists(dump_dir):
             Path(dump_dir).mkdir(mode=0o750, parents=True, exist_ok=True)
         if self.config.task in self.collect_data.tasks_need_tensor_data:
