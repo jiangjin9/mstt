@@ -35,7 +35,7 @@ class Service:
                 args, kwargs = repair.convert(name_template, module_type, args, kwargs)
             return args, kwargs
 
-        def hook(repair, name_template, module, args, kwargs, output):
+        def forward_hook(repair, name_template, module, args, kwargs, output):
             nonlocal module_type, pid
             if not self.switch:
                 return
@@ -46,12 +46,19 @@ class Service:
 
             return output
 
+        def backward_hook(repair, name_template, module, grad_input, grad_output):
+            nonlocal module_type, pid
+            if not self.switch:
+                return
+            if self.collect_data:
+                self.collect_data(name_template, module_type, module, pid, grad_input, grad_output)
+
         pid = os.getpid()
-        forward_name_template = name + "_{}_forward"
-        backward_name_template = name + "_{}_backward"
+        forward_name_template = name + ".{}.forward"
+        backward_name_template = name + ".{}.backward"
         pre_forward_hook = functools.partial(pre_hook, self.repair, forward_name_template)
-        forward_hook = functools.partial(hook, self.repair, forward_name_template)
-        backward_hook = functools.partial(hook, None, backward_name_template)
+        forward_hook = functools.partial(forward_hook, self.repair, forward_name_template)
+        backward_hook = functools.partial(backward_hook, None, backward_name_template)
         return pre_forward_hook, forward_hook, backward_hook
 
     def step(self):
@@ -137,7 +144,7 @@ class Service:
             for name, module in self.model.named_modules():
                 if module == self.model:
                     continue
-                prefix = name + "_" + module.__class__.__name__
+                prefix = name + "." + module.__class__.__name__
                 pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
                 module.register_forward_hook(forward_hook)
                 module.register_backward_hook(backward_hook)
