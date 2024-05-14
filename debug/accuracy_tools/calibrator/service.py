@@ -10,7 +10,7 @@ from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
 from .hook_module import remove_dropout
-from .functional.data_collector import DataWriter
+from .functional.data_collector import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
 
 
 class Service:
@@ -40,7 +40,8 @@ class Service:
             if not self.switch:
                 return
             if self.collect_data:
-                self.collect_data(name_template, module_type, module, pid, args, kwargs, output)
+                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
+                self.collect_data(name_template, module_type, module, pid, module_input_output)
             if repair:
                 output = repair.invert(name_template, module_type, output)
 
@@ -51,7 +52,8 @@ class Service:
             if not self.switch:
                 return
             if self.collect_data:
-                self.collect_data(name_template, module_type, module, pid, grad_input, grad_output)
+                module_input_output = ModuleBackwardInputsOutputs(grad_input=grad_input, grad_output=grad_output)
+                self.collect_data(name_template, module_type, module, pid, module_input_output)
 
         pid = os.getpid()
         if module_type == BaseScope.Module_Type_Module:

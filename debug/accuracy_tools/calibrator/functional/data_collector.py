@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from typing import Tuple, List, Dict, Optional, Union
 import os
 import torch
 import numpy as np
@@ -24,6 +26,19 @@ def build_collect_data(config):
     #     return FullCollector(config)
 
 
+@dataclass
+class ModuleForwardInputsOutputs:
+    args: Optional[Tuple]
+    kwargs: Optional[Dict]
+    output: Union[Tuple, torch.Tensor]
+
+
+@dataclass
+class ModuleBackwardInputsOutputs:
+    grad_output: Optional[Tuple]
+    grad_input: Optional[Tuple]
+
+
 class DataCollector:
     tasks = ["overflow_check", "summary", "md5", "full"]
     tasks_need_tensor_data = ["overflow_check", "full"]
@@ -45,7 +60,7 @@ class DataCollector:
     def write_json(self):
         self.data_writer.write_json()
 
-    def __call__(self, name_template, module_type, module, pid, args, kwargs, output):
+    def __call__(self, name_template, module_type, module, pid, module_input_output):
         name = name_template
         if module_type == BaseScope.Module_Type_Module:
             try:  # ??todo why try except
@@ -58,10 +73,10 @@ class DataCollector:
         if pid == os.getpid():
             # self.data_writer.process_dir(args, output)
             if "forward" in name:
-                data_info = self.data_processer.analyze_forward(name, args, kwargs, output)
+                data_info = self.data_processer.analyze_forward(name, module_input_output)
                 self.data_writer.update_stack(self.data_processer.analyze_api_call_stack(name))
             else:
-                data_info = self.data_processer.analyze_backward(name, args, output)
+                data_info = self.data_processer.analyze_backward(name, module_input_output)
             self.data_writer.update_data(data_info)
             self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
             self.data_writer.update_construct(ModuleProcesser.module_node)
@@ -362,20 +377,24 @@ class DataProcesser:
         stack_info_struct = {name: stack_str}
         return stack_info_struct
 
-    def analyze_forward(self, name, args, kwargs, output):
+    def analyze_forward(self, name,
+                        module_input_output: Union[ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs]):
         self.api_name = name
         self.args_num = 0
-        args_info_list = self.analyze_element(args)
-        kwargs_info_list = self.analyze_element(kwargs)
-        output_info_list = self.analyze_element(output)
-        api_info_struct = {name: {"input_args": args_info_list, "input_kwargs": kwargs_info_list, "output": output_info_list}}
+        args_info_list = self.analyze_element(module_input_output.args)
+        kwargs_info_list = self.analyze_element(module_input_output.kwargs)
+        output_info_list = self.analyze_element(module_input_output.output)
+        api_info_struct = {name: {"input_args": args_info_list,
+                                  "input_kwargs": kwargs_info_list,
+                                  "output": output_info_list}}
         return api_info_struct
 
-    def analyze_backward(self, name, grad_input, grad_output):
+    def analyze_backward(self, name,
+                         module_input_output: Union[ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs]):
         self.api_name = name
         self.args_num = 0
-        input_info_list = self.analyze_element(grad_input)
-        output_info_list = self.analyze_element(grad_output)
-        api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}
+        input_info_list = self.analyze_element(module_input_output.grad_input)
+        output_info_list = self.analyze_element(module_input_output.grad_output)
+        api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}  # TODO: magic str
         return api_info_struct
 
