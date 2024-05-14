@@ -3,7 +3,7 @@ from ..common import print_warn_log_rank_0
 
 
 class DebuggerConfig:
-    def __init__(self, dump_path, task, level=None, scope=None, api_list=None,
+    def __init__(self, dump_path, task, level=None, scope=None, api_list=None, on_step_end=None,
                  rank=None, step=None, repair_type=None, repair_scope=None, repair_api_str=None):
         self.dump_path = dump_path
         self.task = task
@@ -15,6 +15,7 @@ class DebuggerConfig:
         self.repair_type = repair_type
         self.repair_scope = repair_scope
         self.repair_api_str = repair_api_str
+        self.on_step_end = on_step_end
 
         self.check()
         if self.step:

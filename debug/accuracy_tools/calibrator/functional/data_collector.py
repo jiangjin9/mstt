@@ -2,7 +2,6 @@ import os
 import torch
 import numpy as np
 import inspect
-import fcntl
 import json
 from pathlib import Path
 from ..pytorch.module_processer import ModuleProcesser
@@ -131,33 +130,7 @@ class DataWriter:  # TODO: UT
         self.stack_file_path = stack_file_path
         self.construct_file_path = construct_file_path
         self.dump_tensor_data_dir = dump_data_dir
-
-    # def process_dir(self, in_feat, out_feat):
-    #     dump_dir = os.path.join(self.dump_path, f"step{DumpUtil.iter_num}", f"rank{self.rank}")
-    #     if not os.path.exists(dump_dir):
-    #         Path(dump_dir).mkdir(mode=0o750, parents=True, exist_ok=True)
-    #     tensor_rank = DumpUtil.get_tensor_rank(in_feat, out_feat)
-    #     if tensor_rank is not None and self.rank != tensor_rank:
-    #         DataCollector.rank = tensor_rank
-    #         new_dump_dir = os.path.join(DumpUtil.dump_path, f"step{DumpUtil.iter_num}", f"rank{tensor_rank}")
-    #         if not os.path.exists(new_dump_dir) and os.path.exists(dump_dir):
-    #             os.rename(dump_dir, new_dump_dir)
-    #             dump_dir = new_dump_dir
-    #         if not DumpUtil.dump_init_enable:
-    #             DumpUtil.dump_data_dir = os.path.join(dump_dir, "dump_data")
-    #     if DumpUtil.target_rank is not None and self.rank != DumpUtil.target_rank:
-    #         return
-    #     DumpUtil.dump_file_path = os.path.join(dump_dir, "dump.json")
-    #     DumpUtil.stack_file_path = os.path.join(dump_dir, "stack.json")
-    #     DumpUtil.construct_file_path = os.path.join(dump_dir, "construct.json")
-    #
-    #     if DumpUtil.dump_init_enable:
-    #         DumpUtil.dump_init_enable = False
-    #         DumpUtil.dump_data_dir = DumpUtil.make_dump_data_dir(dump_dir)
-    #         DumpUtil.clear_json_file(DumpUtil.dump_file_path)
-    #         DumpUtil.clear_json_file(DumpUtil.stack_file_path)
-    #         DumpUtil.clear_json_file(DumpUtil.construct_file_path)
-
+        
     def update_data(self, new_data):
         DataWriter.cache_data["data"].update(new_data)
         if len(self.cache_data["data"]) >= self.batch_size:
@@ -170,6 +143,7 @@ class DataWriter:  # TODO: UT
         DataWriter.cache_construct.update(new_data)
 
     def write_data_json(self, file_path):
+        import fcntl
         if Path(file_path).exists() and os.path.getsize(file_path) > 0:
             with open(file_path, "r+") as f:
                 fcntl.flock(f, fcntl.LOCK_EX)
@@ -187,12 +161,14 @@ class DataWriter:  # TODO: UT
         DataWriter.cache_data["data"].clear()
 
     def write_stack_info_json(self, file_path):
+        import fcntl
         with open(file_path, 'w+') as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             json.dump(self.cache_stack, f, indent=1)
             fcntl.flock(f, fcntl.LOCK_UN)
 
     def write_construct_info_json(self, file_path):
+        import fcntl
         with open(file_path, 'w+') as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             json.dump(self.cache_construct, f, indent=1)

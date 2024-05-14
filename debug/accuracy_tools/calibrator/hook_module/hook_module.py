@@ -48,8 +48,8 @@ class HOOKModule(nn.Module):
                 HOOKModule.module_count[self.prefix] += 1
                 self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + '_'
             forward_pre_hook, forward_hook, backward_hook = hook(self.prefix)
-            self.register_forward_pre_hook(forward_pre_hook)
-            self.register_forward_hook(forward_hook)
+            self.register_forward_pre_hook(forward_pre_hook, with_kwargs=True)
+            self.register_forward_hook(forward_hook, with_kwargs=True)
             self.register_backward_hook(backward_hook)
 
     def __call__(self, *input, **kwargs):
@@ -67,11 +67,13 @@ class HOOKModule(nn.Module):
         if len(self._backward_hooks) > 0:
             full_backward_hooks, non_full_backward_hooks = self._get_backward_hooks()
         for hook in self._forward_pre_hooks.values():
-            result = hook(self, input)
-            if result is not None:
-                if not isinstance(result, tuple):
-                    result = (result,)
-                input = result
+            result_input, result_kwargs = hook(self, input, kwargs)
+            if result_input is not None:
+                if not isinstance(result_input, tuple):
+                    result_input = (result_input,)
+                input = result_input
+            if result_kwargs is not None:
+                kwargs = result_kwargs
         bw_hook = None
         if len(full_backward_hooks) > 0:
             bw_hook = full_hooks.BackwardHook(self, full_backward_hooks)
@@ -85,7 +87,7 @@ class HOOKModule(nn.Module):
         input_list = list(input)
         input_list.extend(kwargs.values())
         for hook in self._forward_hooks.values():
-            hook_result = hook(self, input_list, result)
+            hook_result = hook(self, input, kwargs, result)
             if hook_result is not None:
                 result = hook_result
         if bw_hook:

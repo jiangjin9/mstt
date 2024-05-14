@@ -17,7 +17,7 @@ class PrecisionDebugger:
     def __init__(self, *args, **kwargs):
         if not hasattr(self, 'initialized'):
             self.initialized = True
-            self.config = DebuggerConfig(**kwargs)
+            self.config = DebuggerConfig(*args, **kwargs)
 
             self.model = kwargs.get('model')
             self.enable_dataloader = kwargs.get('enable_dataloader')
