@@ -102,6 +102,10 @@ class OptimizeResult:
         self.page_dict = False
         self._tune_op_list = []
 
+    @property
+    def data(self):
+        return self.sheet_recorder.sheet_data
+
     def add_tune_op_list(self, tune_op_list) -> None:
         """
         add tune op name to tune op list
