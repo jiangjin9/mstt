@@ -17,10 +17,12 @@ class PrecisionDebugger:
     def __init__(self, *args, **kwargs):
         if not hasattr(self, 'initialized'):
             self.initialized = True
+            if 'model' in kwargs:
+                self.model = kwargs.pop('model')
+            if 'enable_dataloader' in kwargs:
+                self.enable_dataloader = kwargs.pop('enable_dataloader')
             self.config = DebuggerConfig(*args, **kwargs)
 
-            self.model = kwargs.get('model')
-            self.enable_dataloader = kwargs.get('enable_dataloader')
             self.service = Service(self.model, self.config)
             # if not isinstance(enable_dataloader, bool):
             #     print_error_log("Params enable_dataloader only support True or False.")
