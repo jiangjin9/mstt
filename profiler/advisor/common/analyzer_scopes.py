@@ -5,3 +5,4 @@ class SupportedScopes:
     TIMELINE_FUSION_OPS = "timeline_fusion_ops"
     SLOW_RANK = "slow_rank"
     SLOW_LINK = "slow_link"
+    PORFILING_OPERATOR_ANALYSIS = "profiling_operator_analysis"

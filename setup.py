@@ -16,7 +16,7 @@ extras = {
 with open('requirements/build.txt', 'r') as f:
     requires = f.read().splitlines()
 
-with open('requirements/test.txt', 'r') as f:
+with open('requirements/tests.txt', 'r') as f:
     tests_requires = f.read().splitlines()
 tests_requires.extend(set(requires))
 
@@ -24,7 +24,7 @@ with open('version.txt', 'r') as f:
     version = f.read().strip()
 
 setup(
-    name="att-advisor",
+    name="msprof-analyze",
     version=version,
     description="Ascend advisor tools",
     packages=find_packages(),
@@ -35,7 +35,7 @@ setup(
     tests_require=tests_requires,
     entry_points="""
         [console_scripts]
-        att-advisor=profiler.cli.entrance:advisor_cli
+        msprof-analyze=profiler.cli.entrance:advisor_cli
     """
 )
 
