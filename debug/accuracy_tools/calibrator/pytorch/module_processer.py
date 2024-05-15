@@ -1,3 +1,25 @@
+from functools import wraps
+import torch
+from torch.utils.hooks import BackwardHook
+
+
+def clone_return_value(func):
+    @wraps(func)
+    def clone_return_value_func(*args, **kwargs):
+        result = func(*args, **kwargs)
+        if isinstance(result, torch.Tensor):
+            result = result.clone()
+        elif isinstance(result, tuple):
+            result = (r.clone() for r in result)
+        return result
+
+    return clone_return_value_func(func)
+
+
+BackwardHook.setup_input_hook = clone_return_value(BackwardHook.setup_input_hook)
+BackwardHook.setup_output_hook = clone_return_value(BackwardHook.setup_output_hook)
+
+
 class ModuleProcesser:
     module_stack = []
     api_parent_node = ""
