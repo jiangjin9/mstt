@@ -11,6 +11,7 @@ from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
 from .hook_module import remove_dropout
 from .functional.data_collector import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
+from .pytorch.module_processer import ModuleProcesser
 
 
 class Service:
@@ -20,6 +21,7 @@ class Service:
     def __init__(self, model, config):
         self.model = model
         self.config = config
+        self.module_processor = ModuleProcesser()
         self.repair = build_repair(config)
         self.collect_data = build_collect_data(config)
         self.step_post_process = build_step_post_process(config)
@@ -143,9 +145,18 @@ class Service:
                 if module == self.model:
                     continue
                 prefix = name + "." + module.__class__.__name__
+
+                module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "_forward_start"))
+                module.register_forward_hook(self.module_processor.node_hook(prefix + "_forward_stop"))
+                module.register_full_backward_pre_hook(self.module_processor.node_hook(prefix + "_backward_start"))
+                module.register_full_backward_hook(self.module_processor.node_hook(prefix + "_backward_start"))
+
                 pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
                 module.register_forward_hook(forward_hook)
                 module.register_backward_hook(backward_hook)
+
+
+
         if self.config.level in ["L2", "API"]:
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
             api_register.api_modularity()
