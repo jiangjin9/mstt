@@ -457,8 +457,8 @@ def task_dumppath_get(input_param):
         elif npu_json_data['task'] == 'md5':
             summary_compare = False
             md5_compare = True
-        input_param['npu_dump_data_dir'] = npu_json_data['data_path']
-        input_param['bench_dump_data_dir'] = bench_json_data['data_path']
+        input_param['npu_dump_data_dir'] = npu_json_data['dump_data_dir']
+        input_param['bench_dump_data_dir'] = bench_json_data['dump_data_dir']
         return summary_compare, md5_compare
     print_error_log(f"Please check the dump data dir is valid.")
     raise CompareException(CompareException.INVALID_PATH_ERROR)

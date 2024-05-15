@@ -258,7 +258,7 @@ def rename_api(npu_name, process):
 #     return op_dict
 
 
-def merge_tensor(tensor_list):
+def merge_tensor(tensor_list, summary_compare, md5_compare):
     op_dict = {}
     op_dict["op_name"] = []
     op_dict["input_struct"] = []
@@ -266,7 +266,10 @@ def merge_tensor(tensor_list):
     op_dict["output_struct"] = []
     op_dict["summery"] = []
     op_dict["stack_info"] = []
-    op_dict["data_name"] = []
+
+    all_mode_bool = summary_compare == False and md5_compare == False
+    if all_mode_bool:
+        op_dict["data_name"] = []
 
     for tensor in tensor_list:
         if len(tensor) == 2:
@@ -281,44 +284,46 @@ def merge_tensor(tensor_list):
             op_dict["output_struct"].append((tensor['dtype'], tensor['shape']))
 
         op_dict["summery"].append([tensor['Max'], tensor['Min'], tensor['Mean'], tensor['Norm']])
-        op_dict["data_name"].append(tensor['data_name'])
+
+        if all_mode_bool:
+            op_dict["data_name"].append(tensor['data_name'])
 
     if not op_dict["kwargs_struct"]:
         del op_dict["kwargs_struct"]
     return op_dict
 
 
-def read_op(ops_queue, pkl_file_handle, stack_mode):
-    tensor_list = []
-    read_err = False
-    read_output_flag = {"last_line": False, "curr_line": False}
-    end_flag = "stack_info" if stack_mode is True else "output"
-
-    while True:
-        curr_pos = pkl_file_handle.tell()
-        tensor_line = pkl_file_handle.readline()
-        if len(tensor_line) == 0 and not read_output_flag.get("curr_line"):
-            read_err = True
-            break
-        if tensor_line == '\n':
-            continue
-        if len(tensor_line) != 0:
-            tensor_data = json.loads(tensor_line)
-            if not isinstance(tensor_data, list):
-                print_error_log(f"This data is not a list, please check the dump data pkl file. {tensor_data}")
-                raise CompareException(CompareException.INVALID_DATA_ERROR) 
-            read_output_flag["last_line"] = read_output_flag.get("curr_line")
-            read_output_flag["curr_line"] = True if tensor_data[0].find(end_flag) != -1 else False
-
-        if (read_output_flag.get("last_line") and not read_output_flag.get("curr_line")) \
-                or (len(tensor_line) == 0 and read_output_flag.get("curr_line")):  # end of file scenario
-            ops_queue.append(merge_tensor(tensor_list))
-            # the pos of the handle needs to restore to the start of the next api.
-            pkl_file_handle.seek(curr_pos, 0)
-            break
-        tensor_list.append(tensor_data)
-
-    return not read_err
+# def read_op(ops_queue, pkl_file_handle, stack_mode):
+#     tensor_list = []
+#     read_err = False
+#     read_output_flag = {"last_line": False, "curr_line": False}
+#     end_flag = "stack_info" if stack_mode is True else "output"
+#
+#     while True:
+#         curr_pos = pkl_file_handle.tell()
+#         tensor_line = pkl_file_handle.readline()
+#         if len(tensor_line) == 0 and not read_output_flag.get("curr_line"):
+#             read_err = True
+#             break
+#         if tensor_line == '\n':
+#             continue
+#         if len(tensor_line) != 0:
+#             tensor_data = json.loads(tensor_line)
+#             if not isinstance(tensor_data, list):
+#                 print_error_log(f"This data is not a list, please check the dump data pkl file. {tensor_data}")
+#                 raise CompareException(CompareException.INVALID_DATA_ERROR)
+#             read_output_flag["last_line"] = read_output_flag.get("curr_line")
+#             read_output_flag["curr_line"] = True if tensor_data[0].find(end_flag) != -1 else False
+#
+#         if (read_output_flag.get("last_line") and not read_output_flag.get("curr_line")) \
+#                 or (len(tensor_line) == 0 and read_output_flag.get("curr_line")):  # end of file scenario
+#             ops_queue.append(merge_tensor(tensor_list))
+#             # the pos of the handle needs to restore to the start of the next api.
+#             pkl_file_handle.seek(curr_pos, 0)
+#             break
+#         tensor_list.append(tensor_data)
+#
+#     return not read_err
 
 
 def match_op(npu_queue, bench_queue, fuzzy_match):
@@ -815,19 +820,20 @@ def parse(pkl_file, module_name_prefix):
 
 def op_item_parse(item, op_name, index, item_list=[]):
     if item == None:
-        tmp = {'full_op_name': op_name, 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+        tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
         item_list.append(tmp)
         return item_list
 
     if index == None:
         if isinstance(item, dict):
-            full_op_name = op_name + '.0'
+            full_op_name = op_name + '.0'       # ????
             if 'dtype' not in item:
+                item_list1 = []
                 for key in item:
-                    tmp = op_item_parse(item[key], full_op_name + '.' + key, None)
-                    item_list += tmp
+                    tmp = op_item_parse(item[key], full_op_name + '.' + key, 0)
+                    item_list1 += tmp
                     tmp.clear()
-                return item_list
+                return item_list1
         else:
             full_op_name = op_name
     else:
@@ -921,7 +927,7 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             else:
                 npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info':None})
 
-            npu_ops_queue.append(merge_tensor(npuop_parsed_list))
+            npu_ops_queue.append(merge_tensor(npuop_parsed_list, summary_compare, md5_compare))
         except StopIteration:
             read_err_npu = False
             continue
@@ -960,7 +966,7 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             else:
                 benchop_parsed_list.append({'full_op_name': opname_ward_bench, 'full_info': None})
 
-            bench_ops_queue.append(merge_tensor(benchop_parsed_list))
+            bench_ops_queue.append(merge_tensor(benchop_parsed_list, summary_compare, md5_compare))
         except StopIteration:
             read_err_bench = False
             continue
@@ -990,13 +996,27 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
         header = CompareConst.SUMMARY_COMPARE_RESULT_HEADER[:]
     else:
         header = CompareConst.COMPARE_RESULT_HEADER[:]
+
+    all_mode_bool = summary_compare == False and md5_compare == False
     if stack_mode:
-        header.append(CompareConst.STACK)
-        header.append(CompareConst.DATA_NAME)
+        if all_mode_bool:
+            header.append(CompareConst.STACK)
+            header.append(CompareConst.DATA_NAME)
+        else:
+            header.append(CompareConst.STACK)
     else:
-        for row in result:
-            del row[-2]
-        header.append(CompareConst.DATA_NAME)
+        if all_mode_bool:
+            for row in result:
+                del row[-2]
+            header.append(CompareConst.DATA_NAME)
+
+    # if stack_mode:
+    #     header.append(CompareConst.STACK)
+    #     header.append(CompareConst.DATA_NAME)
+    # else:
+    #     for row in result:
+    #         del row[-2]
+    #     header.append(CompareConst.DATA_NAME)
 
     result_df = pd.DataFrame(result, columns=header)
     result_df.to_csv(output_csv_handle, index=False)
