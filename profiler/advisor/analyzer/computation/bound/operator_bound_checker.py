@@ -44,7 +44,7 @@ class OperatorBoundChecker(OperatorChecker):
         return True
 
     def make_render(self, html_render, record):
-        html_render.render_template(key="computation",
+        html_render.render_template(key="operator",
                                     template_dir="templates",
                                     template_name="operator_no_bound.html",
                                     format_result=self.format_operator_result(record, constant.OPERATOR_OUT_TOPK))

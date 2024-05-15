@@ -42,7 +42,7 @@ class AicpuChecker(OperatorChecker):
     def load_aicpu_rules(self, rule_path="rules/aicpu_rules.yaml") -> Dict:
         if not os.path.isabs(rule_path):
             rule_path = os.path.join(os.path.dirname(__file__),
-                                     "../../../", rule_path)
+                                     "../../computation/", "../", rule_path)
 
         if not os.path.exists(rule_path):
             logger.warning("Skip analyze aicpu issues, because %s does not exist.", rule_path)
@@ -64,8 +64,8 @@ class AicpuChecker(OperatorChecker):
         support_checkers = []
         for checkers in aicpu_rules['CommonChecker']:
             for key, value in checkers.items():
-                if key == 'DataTypeChecker' and self.cann_version in value['cann_version']:
-                    support_checkers.append(checkers)
+                if key == 'DataTypeChecker' and value['cann_version'] != self.cann_verson: continue
+                support_checkers.append(checkers)
         aicpu_rules['CommonChecker'] = support_checkers
         return
 
@@ -146,7 +146,7 @@ class AicpuChecker(OperatorChecker):
         return True
 
     def make_render(self, html_render, record):
-        html_render.render_template(key="computation",
+        html_render.render_template(key="operator",
                                     template_dir="templates",
                                     template_name="operator_ai_cpu.html",
                                     format_result=self.format_operator_result(record, constant.OPERATOR_LIST_UNLIMIT))

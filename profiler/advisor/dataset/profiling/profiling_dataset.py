@@ -45,11 +45,8 @@ class ProfilingDataset(Dataset):
                 data_class = globals()[self.current_version_pattern.get('class_attr').get(item)]
                 data_class.FILE_PATTERN = self.current_version_pattern.get('file_attr').get(item)
                 data_object = data_class(current_path)
-                is_success = data_object.parse_data()
-                if is_success:
-                    setattr(self, item, data_object)
-                else:
-                    logger.warning("Skip parse %s from local path %s", self.current_version_pattern.get('class_attr').get(item), current_path)
+                data_object.parse_data()
+                setattr(self, item, data_object)
         else:
             logger.warning(f"Unsupported arguments : %s to build %s", dirs_pattern, self.__class__.__name__)
 

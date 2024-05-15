@@ -1,6 +1,7 @@
 from collections import OrderedDict
 import os
 
+from profiler.advisor.analyzer.computation.profiling_analyzer import ProfilingAnalyzer
 from profiler.advisor.analyzer.schedule.fusion_ops.fusion_ops_analyzer import TimelineFusionOpsAnalyzer
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.utils.utils import Timer
@@ -13,12 +14,14 @@ class Interface:
         "schedule": OrderedDict({
             SupportedScopes.TIMELINE_FUSION_OPS: TimelineFusionOpsAnalyzer
         }),
-        "computation": OrderedDict(),
+        "computation": OrderedDict({
+            SupportedScopes.PORFILING_OPERATOR_ANALYSIS: ProfilingAnalyzer
+        }),
         "communication": OrderedDict(),
         "overall": OrderedDict(),
         "dataloader": OrderedDict(),
         "cluster": OrderedDict({
-            SupportedScopes.SKOW_RANK: SlowRankAnalyzer,
+            SupportedScopes.SLOW_RANK: SlowRankAnalyzer,
             SupportedScopes.SLOW_LINK: SlowLinkAnalyzer
         })
     }

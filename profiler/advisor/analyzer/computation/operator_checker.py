@@ -38,7 +38,7 @@ class OperatorChecker(VersionControl):
     _tune_op_list: List[str] = []
 
     def __init__(self, cann_version: str):
-        self.cann_version = cann_version
+        self.cann_verson = cann_version
         self._op_list: List[OpInfo] = []
 
     def check(self, profiling_data: ProfilingDataset) -> bool:
@@ -243,7 +243,7 @@ class OperatorChecker(VersionControl):
         return op_type_list
 
     def _check_summary(self, data: ProfilingDataset):
-        if not hasattr(data, "op_summary"):
+        if not data.op_summary:
             logger.warning(self.SKIP_CHECK_MSG, self._CHECKER, "op summary")
             return False
         return True
