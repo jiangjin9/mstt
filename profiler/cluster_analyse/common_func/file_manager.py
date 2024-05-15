@@ -17,8 +17,8 @@ import os
 import csv
 import json
 
-from common_func.constant import Constant
-from common_func.path_manager import PathManager
+from profiler.cluster_analyse.common_func.constant import Constant
+from profiler.cluster_analyse.common_func.path_manager import PathManager
 
 
 class FileManager:
