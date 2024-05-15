@@ -144,7 +144,7 @@ class Service:
                 module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "_forward_start"))
                 module.register_forward_hook(self.module_processor.node_hook(prefix + "_forward_stop"))
                 module.register_full_backward_pre_hook(self.module_processor.node_hook(prefix + "_backward_start"))
-                module.register_full_backward_hook(self.module_processor.node_hook(prefix + "_backward_start"))
+                module.register_full_backward_hook(self.module_processor.node_hook(prefix + "_backward_stop"))
 
                 pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
                 module.register_forward_hook(forward_hook, with_kwargs=True)
