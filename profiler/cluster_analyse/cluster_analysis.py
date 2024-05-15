@@ -16,13 +16,13 @@
 import argparse
 import os
 
-from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
-from cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
-from communication_group.communication_group_generator import CommunicationGroupGenerator
-from common_func.constant import Constant
-from common_func.file_manager import FileManager
-from common_func.path_manager import PathManager
-from analysis.analysis_facade import AnalysisFacade
+from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
+from profiler.cluster_analyse.cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
+from profiler.cluster_analyse.communication_group.communication_group_generator import CommunicationGroupGenerator
+from profiler.cluster_analyse.common_func.constant import Constant
+from profiler.cluster_analyse.common_func.file_manager import FileManager
+from profiler.cluster_analyse.common_func.path_manager import PathManager
+from profiler.cluster_analyse.analysis.analysis_facade import AnalysisFacade
 
 
 class ClusterAnalysis:
