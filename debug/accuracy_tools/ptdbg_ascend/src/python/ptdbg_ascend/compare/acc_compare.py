@@ -345,12 +345,15 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
         bench_stack_info = b_dict.get("stack_info", None)
         has_stack = npu_stack_info and bench_stack_info
 
-        npu_data_name = n_dict.get("data_name", None)
-        bench_data_name = b_dict.get("data_name", None)
+        all_mode_bool = summary_compare == False and md5_compare == False
+        if all_mode_bool:
+            npu_data_name = n_dict.get("data_name", None)
+            bench_data_name = b_dict.get("data_name", None)
+        has_data_name = False
 
         for index in range(min_len):
-
-            has_data_name = npu_data_name[n_start + index] and bench_data_name[b_start + index]
+            if all_mode_bool:
+                has_data_name = npu_data_name[n_start + index] and bench_data_name[b_start + index]
 
             n_name = n_dict['op_name'][n_start + index]
             b_name = b_dict['op_name'][b_start + index]
@@ -364,7 +367,7 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                     result_item.extend(npu_stack_info)
                 else:
                     result_item.append(CompareConst.NONE)
-                if has_data_name:
+                if all_mode_bool and has_data_name:
                     result_item.append(npu_data_name[n_start + index])
                 result.append(result_item)
                 continue
@@ -404,15 +407,15 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                 result_item.extend(npu_stack_info)
             else:
                 result_item.append(CompareConst.NONE)
-            if has_data_name:
+            if all_mode_bool and has_data_name:
                 result_item.append(npu_data_name[n_start + index])
 
             result.append(result_item)
 
         if n_len > b_len:
             for index in range(b_len, n_len):
-
-                has_data_name = npu_data_name[n_start + index] and bench_data_name[b_start + index]
+                if all_mode_bool:
+                    has_data_name = npu_data_name[n_start + index] and bench_data_name[b_start + index]
 
                 n_name = n_dict['op_name'][n_start + index]
                 n_struct = n_dict[key][index]
@@ -436,7 +439,7 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                     result_item.extend(npu_stack_info)
                 else:
                     result_item.append(CompareConst.NONE)
-                if has_data_name:
+                if all_mode_bool and has_data_name:
                     result_item.append(npu_data_name[n_start + index])
 
                 result.append(result_item)
