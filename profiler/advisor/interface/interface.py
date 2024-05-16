@@ -1,10 +1,11 @@
-from collections import OrderedDict
 import os
+from collections import OrderedDict
 
+from profiler.advisor.utils.utils import Timer
 from profiler.advisor.analyzer.computation.profiling_analyzer import ProfilingAnalyzer
 from profiler.advisor.analyzer.schedule.fusion_ops.fusion_ops_analyzer import TimelineFusionOpsAnalyzer
+from profiler.advisor.analyzer.graph_fusion.graph_fusion_analyzer import FusionOPAnalyzer
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
-from profiler.advisor.utils.utils import Timer
 from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
 
@@ -15,7 +16,8 @@ class Interface:
             SupportedScopes.TIMELINE_FUSION_OPS: TimelineFusionOpsAnalyzer
         }),
         "computation": OrderedDict({
-            SupportedScopes.PORFILING_OPERATOR_ANALYSIS: ProfilingAnalyzer
+            SupportedScopes.PORFILING_OPERATOR_ANALYSIS: ProfilingAnalyzer,
+            SupportedScopes.GRAPH: FusionOPAnalyzer
         }),
         "communication": OrderedDict(),
         "overall": OrderedDict(),

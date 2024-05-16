@@ -31,8 +31,6 @@ class FusionOPAnalyzer(BaseAnalyzer):
 
     def _check(self, graph_data: List[GraphDataset],
                profiling_data: List[ProfilingDataset] = None) -> None:
-        if len(graph_data) == 0 or graph_data[0].is_empty():
-            return
         for _, rule in self.RULES.items():
             checker = rule()
             if profiling_data is None:

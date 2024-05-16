@@ -76,7 +76,7 @@ class DynamicShapeChecker(OperatorChecker):
         return format_result
 
     def make_render(self, html_render, record):
-        html_render.render_template(key="operator",
+        html_render.render_template(key="computation",
                                     template_dir="templates",
                                     template_name="operator_dynamic_shape.html",
                                     format_result=self.format_operator_result(record))
