@@ -1,33 +1,43 @@
-import os
-from ..common.utils import print_warn_log
+from ..common import print_warn_log_rank_0, seed_all
 
 
 class DebuggerConfig:
-    def __init__(self, dump_path, hook_name, rank=None, step=None):
-        self.dump_path = dump_path
-        self.hook_name = hook_name
-        self.rank = rank
-        self.step = step if step is not None else []
+    def __init__(self, common_config, task_config):
+        self.dump_path = common_config.dump_path
+        self.task = common_config.task
+        self.rank = common_config.rank
+        self.step = common_config.step
+        self.level = common_config.level
+        self.seed = common_config.seed
+        self.is_deterministic = common_config.is_deterministic
+        self.scope = task_config.scope
+        self.list = task_config.list
+        self.data_mode =  task_config.data_mode
+        self.baackward_input = task_config.backward_input
+        self.summary_mode = task_config.summary_mode
+        self.overflow_check = task_config.overflow_check
+        self.repair_type = None
+        self.repair_scope = None
+        self.repair_api_str = None
+        self.on_step_end = None
+
         self.check()
         if self.step:
             self.step.sort()
+        seed_all(self.seed, self.is_deterministic)
 
     def check(self):
-        self._check_hook_name()
         self._check_rank()
         self._check_step()
         return True
 
-    def _check_hook_name(self):
-        if self.hook_name not in ["dump", "overflow_check"]:
-            raise ValueError(f"hook_name should be in ['dump', 'overflow_check'], got {self.hook_name}")
-
     def _check_rank(self):
-        if self.rank is not None:
-            if not isinstance(self.rank, int) or self.rank < 0:
-                raise ValueError(f"rank {self.rank} must be a positive integer.")
+        if self.rank:
+            for rank_id in self.rank:
+                if not isinstance(rank_id, int) or rank_id < 0:
+                    raise ValueError(f"rank {self.rank} must be a positive integer.")
             else:
-                print_warn_log(f"Rank argument is provided. Only rank {self.rank} data will be dumpped.")
+                print_warn_log_rank_0(f"Rank argument is provided. Only rank {self.rank} data will be dumpped.")
 
     def _check_step(self):
         if not isinstance(self.step, list):
