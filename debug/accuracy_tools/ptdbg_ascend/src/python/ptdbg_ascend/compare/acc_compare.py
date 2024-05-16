@@ -921,14 +921,14 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
 
             if 'output' in npu_json_data['data'][opname_ward_npu]:
                 output_item = npu_json_data['data'][opname_ward_npu]['output']
-                output_parsed_list = op_item_parse(output_item, opname_ward_npu+'_input', None)
+                output_parsed_list = op_item_parse(output_item, opname_ward_npu+'_output', None)
                 npuop_parsed_list += output_parsed_list
                 output_parsed_list.clear()
 
             if opname_ward_npu in stack_json_data:
-                npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info':stack_json_data[opname_ward_npu]})
+                npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info': stack_json_data[opname_ward_npu]})
             else:
-                npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info':None})
+                npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info': None})
 
             npu_ops_queue.append(merge_tensor(npuop_parsed_list, summary_compare, md5_compare))
         except StopIteration:
@@ -959,7 +959,7 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
 
             if 'output' in bench_json_data['data'][opname_ward_bench]:
                 output_item = bench_json_data['data'][opname_ward_bench]['output']
-                output_parsed_list = op_item_parse(output_item, opname_ward_bench + '_input', None)
+                output_parsed_list = op_item_parse(output_item, opname_ward_bench + '_output', None)
                 benchop_parsed_list += output_parsed_list
                 output_parsed_list.clear()
 
