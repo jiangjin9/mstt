@@ -50,7 +50,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
                         return None
 
                 logger.info("Enable analysis %s with %s", self.__class__.__name__, ",".join(data_list))
-                return func(self, data)
+                return func(self)
 
             return wrapper
 
@@ -76,7 +76,11 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
 
         for dataset_cls in dataset_cls_list:
             if dataset_cls and callable(dataset_cls):
-                dataset_cls(collection_path=self.collection_path, data=self.dataset_list, **self.kwargs)
+                dataset = dataset_cls(collection_path=self.collection_path, data=self.dataset_list, **self.kwargs)
+                key = dataset_cls.get_key()
+                if key not in self.dataset_list:
+                    self.dataset_list[key] = []
+                self.dataset_list[key].append(dataset)
 
     @staticmethod
     def get_first_data_by_key(data, key) -> Union[Dataset, None]:

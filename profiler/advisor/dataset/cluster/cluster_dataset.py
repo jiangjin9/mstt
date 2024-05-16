@@ -18,8 +18,6 @@ class ClusterDataset(Dataset):
 
     def __init__(self, collection_path, data: dict, **kwargs) -> None:
         super().__init__(collection_path, data)
-        if not self.is_cluster_analysis_output_exist():
-            self.cluster_analyze()
 
     def is_cluster_analysis_output_exist(self):
         """
@@ -34,6 +32,8 @@ class ClusterDataset(Dataset):
         return False
 
     def cluster_analyze(self):
+        if self.is_cluster_analysis_output_exist():
+            return
         parameter = {
             Constant.COLLECTION_PATH: self.collection_path,
             Constant.ANALYSIS_MODE: "all"
@@ -70,6 +70,7 @@ class ClusterStepTraceTimeDataSet(ClusterDataset):
         super().__init__(collection_path, data)
 
     def _parse(self):
+        self.cluster_analyze()
         step_data = self.load_csv_data(const.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
         self._step_dict = self.formate_data(step_data)
         return True
@@ -118,6 +119,7 @@ class ClusterCommunicationDataSet(ClusterDataset):
             return round(dividend / divisor, 4)
 
     def _parse(self):
+        self.cluster_analyze()
         communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
         self.process(communication_json)
         return True
