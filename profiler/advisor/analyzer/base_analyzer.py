@@ -80,7 +80,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
                 key = dataset_cls.get_key()
                 if key not in self.dataset_list:
                     self.dataset_list[key] = []
-                self.dataset_list[key].append(dataset)
+                    self.dataset_list[key].append(dataset)
 
     @staticmethod
     def get_first_data_by_key(data, key) -> Union[Dataset, None]:
