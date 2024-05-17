@@ -6,7 +6,7 @@ import csv
 import unittest
 
 from advisor_backend.interface import Interface
-from advisor_backend.compute_advice.npu_slow_advice import 
+from advisor_backend.compute_advice.npu_slow_advice import NpuSlowAdvice
 
 
 class TestNpuSlowAdvice(unittest.TestCase):
@@ -186,7 +186,7 @@ class TestNpuSlowAdvice(unittest.TestCase):
         self.create_kernel_details()
         interface = Interface(self.ASCEND_PT_DIR)
         data = interface.get_data('compute', 'npu_slow')
-        call_stack = (self.ASCEND_PT_DIR).get_call_stack(data, index_id=0, ts_col="Start Time(us)")
+        call_stack = NpuSlowAdvice(self.ASCEND_PT_DIR).get_call_stack(data, index_id=0, ts_col="Start Time(us)")
         self.assertEqual(9, len(data))
         self.assertEqual("", call_stack)
 
@@ -197,8 +197,8 @@ class TestNpuSlowAdvice(unittest.TestCase):
         interface = Interface(self.ASCEND_PT_DIR)
         data = interface.get_data('compute', 'npu_slow')
         slow_op_data = data[data["color"] == "RED"]
-        .save_to_excel(data, file_path=os.path.join(self.ASCEND_PT_DIR, "slow_op.xlsx"))
-        call_stack = (self.ASCEND_PT_DIR).get_call_stack(data, index_id=0, ts_col="Start Time(us)")
+        NpuSlowAdvice.save_to_excel(data, file_path=os.path.join(self.ASCEND_PT_DIR, "slow_op.xlsx"))
+        call_stack = NpuSlowAdvice(self.ASCEND_PT_DIR).get_call_stack(data, index_id=0, ts_col="Start Time(us)")
         self.assertEqual(9, len(data))
         self.assertEqual(2, len(slow_op_data))
         print(call_stack)
@@ -213,8 +213,8 @@ class TestNpuSlowAdvice(unittest.TestCase):
         interface = Interface(self.ASCEND_PT_DIR)
         data = interface.get_data('compute', 'npu_slow')
         slow_op_data = data[data["color"] == "RED"]
-        .save_to_excel(data, file_path=os.path.join(self.ASCEND_PT_DIR, "slow_op.xlsx"))
-        call_stack = (self.ASCEND_PT_DIR).get_call_stack(data, index_id=0, ts_col="Start Time(us)")
+        NpuSlowAdvice.save_to_excel(data, file_path=os.path.join(self.ASCEND_PT_DIR, "slow_op.xlsx"))
+        call_stack = NpuSlowAdvice(self.ASCEND_PT_DIR).get_call_stack(data, index_id=0, ts_col="Start Time(us)")
         self.assertEqual(9, len(data))
         self.assertEqual(2, len(slow_op_data))
         print(call_stack)
