@@ -8,7 +8,6 @@ from profiler.advisor.utils.utils import Timer
 from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
 from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
-from profiler.advisor.analyzer.computation.npu_fused.npu_slow_advice import NpuSlowAnalyzer
 
 class Interface:
     supported_analyzer = {
