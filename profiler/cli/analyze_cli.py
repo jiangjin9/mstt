@@ -10,6 +10,7 @@ from profiler.advisor.utils.tools import CONTEXT_SETTINGS, ClickAliasedGroup
 from profiler.advisor.common import constant
 from profiler.advisor.utils.utils import debug_option
 from profiler.advisor.interface.interface import Interface
+from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 
 logger = logging.getLogger()
 
@@ -18,12 +19,26 @@ def _analyze(dimensions, **kwargs):
     result_list = []
     job_list = []
 
-    for dimension in dimensions:
-        interface = Interface(**kwargs)
-        job_list.append((dimension, interface))
+    def is_cluster():
+        profiling_path = kwargs.get("profiling_path")
+        path_list = [os.path.join(profiling_path, dir_name) for dir_name in os.listdir(profiling_path)]
+        dir_list = [path for path in path_list if os.path.isdir(path)]
+        data_processor = PytorchDataPreprocessor(dir_list)
+        data_map = data_processor.get_data_map()
+        return len(data_map) > 1
 
-    for i, (dimension, interface) in enumerate(job_list[::-1]):
-        result_list += interface.get_result(dimension, render_html=i == len(job_list) - 1)
+    is_cluster = is_cluster()
+
+    for dimension in dimensions:
+        if not is_cluster and dimension == "cluster":
+            continue
+        for scope in Interface.get_scope(dimension):
+            interface = Interface(**kwargs)
+            job_list.append((dimension, scope, interface))
+
+    for i, (dimension, scope, interface) in enumerate(job_list[::-1]):
+        result_list.append(
+            interface.get_result(dimension, scope, render_html=i == len(job_list) - 1, output_dict=False))
 
     for result in result_list[::-1]:
         if result and hasattr(result, "show"):

@@ -70,9 +70,9 @@ def singleton(cls):
     :param cls: any class
     :return: singleton handle
 
-    When using the singleton function, you need to manually specify arg='dataSet_path'. Otherwise, the singleton function
+    When using the singleton function, you need to manually specify collection_path='dataSet_path'. Otherwise, the singleton function
      is initialized by class name.
-    if cls has 'arg' property, _instance map will build by class_name and 'arg', the default value of
+    if cls has 'collection_path' property, _instance map will build by class_name and 'collection_path', the default value of
     collection path is class absolute path.
 
     _instance = {cls.name: {collection_path: instance}}
@@ -277,7 +277,8 @@ def load_parameter(parameter, default):
 
 def get_supported_subclass(clazz: VersionControl.__class__, cann_version: str):
     """
-        Returns a list of subclasses that support the specified version
+        Returns a list of subclasses that support the specified version, because of the __subclasses__(), 
+        you need to import the all subclass first
         :param clazz: Class name which is extends to VersionControl.__class__
         :param cann_version: The CANN software version
         :return: The list of subclasses that support the specified CANN version
