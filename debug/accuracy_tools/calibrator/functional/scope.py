@@ -1,23 +1,31 @@
 from abc import ABC, abstractmethod
 from ..common.exceptions import ScopeException
 
-def build_scope(scope_class, scope=[], api_str=""):
-    if not scope and not api_str:
+
+def build_scope(scope_class, scope=[], api_list=[]):
+    # if not scope_class:
+
+    if not scope and not api_list:
         return None
-    return scope_class(scope, api_str)
+    return scope_class(scope, api_list)
+
 
 class BaseScope(ABC):
     Module_Type_Module = "module"
     Module_Type_API = "api"
 
     @staticmethod
-    def rectify_args(scope, api_str):
-        if not isinstance(api_str, str):
+    def rectify_args(scope, api_list):
+        if not isinstance(api_list, list):
             raise ScopeException(ScopeException.InvalidApiStr,
-                f"api_str参数须配置为字符串，实际类型为{type(api_str)}.")
+                f"api_list参数须配置为列表，实际类型为{type(api_list)}.")
+        for api_str in api_list:
+            if not isinstance(api_str, str):
+                raise ScopeException(ScopeException.InvalidApiStr,
+                    f"api_list中的元素须配置为字符串，实际类型为{type(api_str)}.")
         if isinstance(scope, str):
             scope = [scope]
-            return scope, api_str
+            return scope, api_list
         if not isinstance(scope, list):
             raise ScopeException(ScopeException.InvalidScope,
                 f"scope参数须配置为字符串或列表，实际类型为{type(scope)}.")
@@ -25,7 +33,7 @@ class BaseScope(ABC):
             if not isinstance(s, str):
                 raise ScopeException(ScopeException.InvalidScope,
                 f"scope列表元素要求类型为字符串，实际类型为{type(s)}.")
-        return scope, api_str
+        return scope, api_list
 
     def __init__(self, scope, api_str):
         scope, api_str = self.rectify_args(scope, api_str)

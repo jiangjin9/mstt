@@ -139,7 +139,7 @@ class Service:
             for name, module in self.model.named_modules():
                 if module == self.model:
                     continue
-                prefix = name + "." + module.__class__.__name__
+                prefix = BaseScope.Module_Type_Module + name + "." + module.__class__.__name__
 
                 module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "_forward_start"))
                 module.register_forward_hook(self.module_processor.node_hook(prefix + "_forward_stop"))

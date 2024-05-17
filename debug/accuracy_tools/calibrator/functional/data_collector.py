@@ -2,13 +2,14 @@ from dataclasses import dataclass
 from typing import Tuple, List, Dict, Optional, Union
 import os
 import torch
+import zlib
 import numpy as np
 import inspect
 import json
 from pathlib import Path
 from ..pytorch.module_processer import ModuleProcesser
 # import ..dump.utils import DumpUtil
-from .scope import BaseScope
+from .scope import BaseScope, APIRangeScope, ModuleRangeScope, build_scope
 from ..common.log import print_info_log, print_info_log_rank_0, print_error_log_rank_0
 from ..common.utils import Const, get_rank_if_initialized
 from ..common.file_check import FileOpen
@@ -48,6 +49,7 @@ class DataCollector:
         self.data_writer = DataWriter()
         self.data_processer = DataProcesser(self.data_writer)
         self.module_count = {}
+        self.scope = ModuleRangeScope(self.config.scope, self.config.api_list)
 
     @property
     def dump_data_dir(self):
@@ -69,18 +71,20 @@ class DataCollector:
                 index = None
                 pass
             name = name_template.format(index)
-        print_info_log(f"Calibrator is collecting data on {name}.")
-        if pid == os.getpid():
-            # self.data_writer.process_dir(args, output)
-            if "forward" in name:
-                data_info = self.data_processer.analyze_forward(name, module_input_output)
-                self.data_writer.update_stack(self.data_processer.analyze_api_call_stack(name))
-            else:
-                data_info = self.data_processer.analyze_backward(name, module_input_output)
-            self.data_writer.update_data(data_info)
-            self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
-            self.data_writer.update_construct(ModuleProcesser.module_node)
-
+        self.scope.begin_module(name)
+        if self.scope.check(name):
+            print_info_log(f"Calibrator is collecting data on {name}.")
+            if pid == os.getpid():
+                # self.data_writer.process_dir(args, output)
+                if "forward" in name:
+                    data_info = self.data_processer.analyze_forward(name, module_input_output)
+                    self.data_writer.update_stack(self.data_processer.analyze_api_call_stack(name))
+                else:
+                    data_info = self.data_processer.analyze_backward(name, module_input_output)
+                self.data_writer.update_data(data_info)
+                self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
+                self.data_writer.update_construct(ModuleProcesser.module_node)
+        self.scope.end_module(name)
         if hasattr(module, "input_args"):
             del module.input_args
         if hasattr(module, "input_kwargs"):
@@ -227,6 +231,14 @@ class DataProcesser:
         self.api_name = None
 
     @staticmethod
+    def get_md5_for_tensor(x):
+        if x.dtype == torch.bfloat16:
+            x = x.float()
+        tensor_bytes = x.cpu().detach().numpy().tobytes()
+        crc32_hash = zlib.crc32(tensor_bytes)
+        return f"{crc32_hash:08x}"
+
+    @staticmethod
     def analyze_device_in_kwargs(element):
         single_arg = {}
         single_arg.update({'type': "torch.device"})
@@ -274,7 +286,7 @@ class DataProcesser:
     def get_stat_info(self, data):
         if data.is_meta:
             return
-        data_clone = data.clone().detach()
+        data_clone = data.detach()
         if data_clone.numel() == 0:
             tensor_max = None
             tensor_min = None
@@ -297,7 +309,11 @@ class DataProcesser:
             tensor_mean = torch._C._VariableFunctionsClass.mean(data_clone).item()
             tensor_norm = torch._C._VariableFunctionsClass.norm(data_clone).item()
 
-        return tensor_max, tensor_min, tensor_mean, tensor_norm
+        if self.config.task_config.md5:
+            tensor_md5 = self.get_md5_for_tensor(data)
+        else:
+            tensor_md5 = None
+        return tensor_max, tensor_min, tensor_mean, tensor_norm, tensor_md5
 
     def _analyze_builtin(self, arg):
         single_arg = {}
@@ -312,7 +328,7 @@ class DataProcesser:
         return single_arg
 
     def _analyze_tensor(self, arg):
-        tensor_max, tensor_min, tensor_mean, tensor_norm = self.get_stat_info(arg)
+        tensor_max, tensor_min, tensor_mean, tensor_norm, tensor_md5 = self.get_stat_info(arg)
 
         single_arg = {}
         single_arg.update({'type': 'torch.Tensor'})
@@ -323,6 +339,8 @@ class DataProcesser:
         single_arg.update({"Mean": tensor_mean})
         single_arg.update({"Norm": tensor_norm})
         single_arg.update({"requires_grad": arg.requires_grad})
+        if tensor_md5:
+            single_arg.update({"md5": tensor_md5})
 
         if self.is_save_data:
             self.data_path = self.data_writer.dump_tensor_data_dir
