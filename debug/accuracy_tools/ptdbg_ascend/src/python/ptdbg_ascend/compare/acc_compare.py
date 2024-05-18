@@ -822,7 +822,7 @@ def parse(pkl_file, module_name_prefix):
 
 
 def op_item_parse(item, op_name, index, item_list=[]):
-    if item == None:
+    if item == None or (isinstance(item, dict) and len(item) == 0):
         tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
         item_list.append(tmp)
         return item_list
@@ -830,13 +830,13 @@ def op_item_parse(item, op_name, index, item_list=[]):
     if index == None:
         if isinstance(item, dict):
             full_op_name = op_name + '.0'       # ????
-            if 'dtype' not in item:
-                item_list1 = []
-                for key in item:
-                    tmp = op_item_parse(item[key], full_op_name + '.' + key, 0)
-                    item_list1 += tmp
-                    tmp.clear()
-                return item_list1
+            # if 'dtype' not in item:
+            #     item_list1 = []
+            #     for key in item:
+            #         tmp = op_item_parse(item[key], full_op_name + '.' + key, 0)
+            #         item_list1 += tmp
+            #         tmp.clear()
+            #     return item_list1
         else:
             full_op_name = op_name
     else:
@@ -874,6 +874,35 @@ def op_item_parse(item, op_name, index, item_list=[]):
     return item_list
 
 
+def read_op(op_data, opname):
+    if 'input_args' in op_data:
+        input_item = op_data['input_args']
+        input_parsed_list = op_item_parse(input_item, opname + '_input', None)
+        op_parsed_list = input_parsed_list.copy()
+        input_parsed_list.clear()
+
+    if 'input_kwargs' in op_data:
+        kwargs_item = op_data['input_kwargs']
+        if kwargs_item:
+            for kwarg in kwargs_item:
+                kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname + '_input.' + kwarg, None)
+                op_parsed_list += kwarg_parsed_list
+                kwarg_parsed_list.clear()
+
+    # if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
+    #     kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
+    #     kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_npu + '.kwarg', None)
+    #     npuop_parsed_list += kwarg_parsed_list
+    #     kwarg_parsed_list.clear()
+
+    if 'output' in op_data:
+        output_item = op_data['output']
+        output_parsed_list = op_item_parse(output_item, opname + '_output', None)
+        op_parsed_list += output_parsed_list
+        output_parsed_list.clear()
+    return op_parsed_list
+
+
 def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False, md5_compare=False):
     npu_json_handle, bench_json_handle, stack_json_handle, output_csv_handle = file_handles
     npu_json_data = json.load(npu_json_handle)
@@ -896,78 +925,82 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
         if not read_err_npu or not read_err_bench:
             break
         try:
-            opname_ward_npu = next(ops_npu_iter)
+            opname_npu = next(ops_npu_iter)
             read_err_npu = True
 
-            if 'input_args' in npu_json_data['data'][opname_ward_npu]:
-                input_item = npu_json_data['data'][opname_ward_npu]['input_args']
-                input_parsed_list = op_item_parse(input_item, opname_ward_npu+'_input', None)
-                npuop_parsed_list = input_parsed_list.copy()
-                input_parsed_list.clear()
-
+            npuop_data = npu_json_data['data'][opname_npu]
+            npuop_parsed_list = read_op(npuop_data, opname_npu)
+            # if 'input_args' in npu_json_data['data'][opname_ward_npu]:
+            #     input_item = npu_json_data['data'][opname_ward_npu]['input_args']
+            #     input_parsed_list = op_item_parse(input_item, opname_ward_npu+'_input', None)
+            #     npuop_parsed_list = input_parsed_list.copy()
+            #     input_parsed_list.clear()
+            #
             # if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
             #     kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
             #     if kwargs_item:
             #         for kwarg in kwargs_item:
-            #             kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname_ward_npu+'.kwarg'+kwarg, None)
+            #             kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname_ward_npu + '_input.' + kwarg, None)
             #             npuop_parsed_list += kwarg_parsed_list
             #             kwarg_parsed_list.clear()
+            #
+            # # if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
+            # #     kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
+            # #     kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_npu + '.kwarg', None)
+            # #     npuop_parsed_list += kwarg_parsed_list
+            # #     kwarg_parsed_list.clear()
+            #
+            # if 'output' in npu_json_data['data'][opname_ward_npu]:
+            #     output_item = npu_json_data['data'][opname_ward_npu]['output']
+            #     output_parsed_list = op_item_parse(output_item, opname_ward_npu+'_output', None)
+            #     npuop_parsed_list += output_parsed_list
+            #     output_parsed_list.clear()
 
-            if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
-                kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
-                kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_npu + '.kwarg', None)
-                npuop_parsed_list += kwarg_parsed_list
-                kwarg_parsed_list.clear()
-
-            if 'output' in npu_json_data['data'][opname_ward_npu]:
-                output_item = npu_json_data['data'][opname_ward_npu]['output']
-                output_parsed_list = op_item_parse(output_item, opname_ward_npu+'_output', None)
-                npuop_parsed_list += output_parsed_list
-                output_parsed_list.clear()
-
-            if opname_ward_npu in stack_json_data:
-                npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info': stack_json_data[opname_ward_npu]})
+            if opname_npu in stack_json_data:
+                npuop_parsed_list.append({'full_op_name': opname_npu, 'full_info': stack_json_data[opname_npu]})
             else:
-                npuop_parsed_list.append({'full_op_name': opname_ward_npu, 'full_info': None})
+                npuop_parsed_list.append({'full_op_name': opname_npu, 'full_info': None})
 
             npu_ops_queue.append(merge_tensor(npuop_parsed_list, summary_compare, md5_compare))
         except StopIteration:
             read_err_npu = False
             continue
         try:
-            opname_ward_bench = next(ops_bench_iter)
+            opname_bench = next(ops_bench_iter)
             read_err_bench = True
 
-            if 'input_args' in bench_json_data['data'][opname_ward_bench]:
-                input_item = bench_json_data['data'][opname_ward_bench]['input_args']
-                input_parsed_list = op_item_parse(input_item, opname_ward_bench + '_input', None)
-                benchop_parsed_list = input_parsed_list.copy()
-                input_parsed_list.clear()
-
+            benchop_data = bench_json_data['data'][opname_bench]
+            benchop_parsed_list = read_op(benchop_data, opname_bench)
+            # if 'input_args' in bench_json_data['data'][opname_ward_bench]:
+            #     input_item = bench_json_data['data'][opname_ward_bench]['input_args']
+            #     input_parsed_list = op_item_parse(input_item, opname_ward_bench + '_input', None)
+            #     benchop_parsed_list = input_parsed_list.copy()
+            #     input_parsed_list.clear()
+            #
             # if 'input_kwargs' in bench_json_data['data'][opname_ward_bench]:
             #     kwargs_item = bench_json_data['data'][opname_ward_bench]['input_kwargs']
             #     if kwargs_item:
             #         for kwarg in kwargs_item:
-            #             kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname_ward_bench + '.kwarg' + kwarg, None)
+            #             kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname_ward_bench + '_input.' + kwarg, None)
             #             benchop_parsed_list += kwarg_parsed_list
             #             kwarg_parsed_list.clear()
-            if 'input_kwargs' in bench_json_data['data'][opname_ward_bench]:
-                kwargs_item = bench_json_data['data'][opname_ward_bench]['input_kwargs']
-                kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_bench + '.kwarg', None)
-                benchop_parsed_list += kwarg_parsed_list
-                kwarg_parsed_list.clear()
+            # # if 'input_kwargs' in bench_json_data['data'][opname_ward_bench]:
+            # #     kwargs_item = bench_json_data['data'][opname_ward_bench]['input_kwargs']
+            # #     kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_bench + '.kwarg', None)
+            # #     benchop_parsed_list += kwarg_parsed_list
+            # #     kwarg_parsed_list.clear()
+            #
+            # if 'output' in bench_json_data['data'][opname_ward_bench]:
+            #     output_item = bench_json_data['data'][opname_ward_bench]['output']
+            #     output_parsed_list = op_item_parse(output_item, opname_ward_bench + '_output', None)
+            #     benchop_parsed_list += output_parsed_list
+            #     output_parsed_list.clear()
 
-            if 'output' in bench_json_data['data'][opname_ward_bench]:
-                output_item = bench_json_data['data'][opname_ward_bench]['output']
-                output_parsed_list = op_item_parse(output_item, opname_ward_bench + '_output', None)
-                benchop_parsed_list += output_parsed_list
-                output_parsed_list.clear()
-
-            if opname_ward_bench in stack_json_data:
+            if opname_bench in stack_json_data:
                 benchop_parsed_list.append(
-                    {'full_op_name': opname_ward_bench, 'full_info': stack_json_data[opname_ward_bench]})
+                    {'full_op_name': opname_bench, 'full_info': stack_json_data[opname_bench]})
             else:
-                benchop_parsed_list.append({'full_op_name': opname_ward_bench, 'full_info': None})
+                benchop_parsed_list.append({'full_op_name': opname_bench, 'full_info': None})
 
             bench_ops_queue.append(merge_tensor(benchop_parsed_list, summary_compare, md5_compare))
         except StopIteration:
