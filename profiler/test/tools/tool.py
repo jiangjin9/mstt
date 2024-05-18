@@ -20,7 +20,7 @@ def recover_env(work_path="./"):
     if os.path.exists("./tune_ops_file.cfg"):
         os.remove("./tune_ops_file.cfg")
 
-    delete_file(r"ma_advisor_+", work_path)
+    delete_file(r"att_advisor_+", work_path)
 
 
 def run_command(cmd):

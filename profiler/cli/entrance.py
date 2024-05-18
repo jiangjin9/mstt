@@ -54,6 +54,6 @@ advisor_cli.add_command(compare_cli, name="compare")
 if __name__ == '__main__':
     advisor_cli.main(
         ["analyze", "all", "-d",
-         r"C:/xxx/profiling_data",
+         r"C:\Users\admin\Downloads\llama-13B\llama-13b",
          ]
     )
