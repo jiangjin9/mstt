@@ -38,7 +38,7 @@ class OperatorChecker(VersionControl):
     _tune_op_list: List[str] = []
 
     def __init__(self, cann_version: str):
-        self.cann_verson = cann_version
+        self.cann_version = cann_version
         self._op_list: List[OpInfo] = []
 
     def check(self, profiling_data: ProfilingDataset) -> bool:

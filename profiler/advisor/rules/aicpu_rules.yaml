@@ -1,8 +1,9 @@
 DataTypeSuggeation: &DataTypeSuggeation "Data type {} in {} operator may cause AICPU issues, Try to convert to {} if possible."
+AICPU_DOC_URL: &AICPU_DOC_URL "https://support.huaweicloud.com/bestpractice-modelarts/modelarts_10_2517.html"
 
 CommonChecker:
   - DataTypeChecker:
-      cann_version: 7.0.RC1
+      cann_version: [7.0.RC1]
       op_type: [ __ALL__ ]
       ignore_type: [ cast, tensorequal, equal, nonzero, mul ]
       input: [ float, float32, float16, bool, int32, uint32, int64, uint64, int8, uint8, int16, uint16, dt_bf16 ]
@@ -10,42 +11,42 @@ CommonChecker:
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.RC1
+      cann_version: [7.0.RC1]
       op_type: [ cast ]
       input: [ float, float32, float16, bool, int32, uint32, int64, uint64, uint8, dt_bf16 ]
       output: [ float, float32, float16, bool, int32, uint32, int64, uint64, uint8, dt_bf16 ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.RC1
+      cann_version: [7.0.RC1]
       op_type: [ tensorequal ]
       input: [ float, float32, float16, bool, int32, int8, uint8 ]
       output: [ bool ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.RC1
+      cann_version: [7.0.RC1]
       op_type: [ equal ]
       input: [ float, float32, float16, bool, int32, int64, int8, uint8 ]
       output: [ bool ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.RC1
+      cann_version: [7.0.RC1]
       op_type: [ nonzero ]
       input: [ float16, bool, dt_bf16 ]
       output: [ int64 ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.RC1
+      cann_version: [7.0.RC1]
       op_type: [ mul ]
       input: [ float, float32, float16, bool, int32, uint32, int64, uint64, int8, uint8, dt_bf16 ]
       output: [ float, float32, float16, bool, int32, uint32, int64, uint64, int8, uint8, dt_bf16 ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.0
+      cann_version: [8.0.0, 7.0.0]
       op_type: [ __ALL__ ]
       ignore_type: [ cast, tensorequal, equal, nonzero, mul ]
       input: [ float, float32, float16, dt_bf16, float64, bool, int32, int64, int8, uint8, int16, complex64, complex128 ]
@@ -53,28 +54,28 @@ CommonChecker:
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.0
+      cann_version: [8.0.0, 7.0.0]
       op_type: [ cast ]
       input: [ float, float32, float16, bool, int32, uint32, int64, uint64, uint8, dt_bf16 ]
       output: [ float, float32, float16, bool, int32, uint32, int64, uint64, uint8, dt_bf16 ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.0
+      cann_version: [8.0.0, 7.0.0]
       op_type: [ tensorequal ]
       input: [ float, float32, float16, dt_bf16, float64, bool, int32, int8, uint8 ]
       output: [ bool ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.0
+      cann_version: [8.0.0, 7.0.0]
       op_type: [ equal ]
       input: [ float, float32, float16, dt_bf16, float64, bool, int32, int64, int8, uint8 ]
       output: [ bool ]
       suggestion: *DataTypeSuggeation
 
   - DataTypeChecker:
-      cann_version: 7.0.0
+      cann_version: [8.0.0, 7.0.0]
       op_type: [ mul ]
       input: [ float, float32, float16, dt_bf16, float64, bool, int32, int64, int8, uint8, complex64 ]
       output: [ float, float32, float16, dt_bf16, float64, bool, int32, int64, int8, uint8, complex64 ]
@@ -83,25 +84,20 @@ CommonChecker:
 ExampleGuideChecker:
   - IndexPutChecker:
       op_type: [index]
-      url: "https://wiki.huawei.com/domains/41510/wiki/76339/WIKI202311152358721?title=Index"
+      url: *AICPU_DOC_URL
       suggestion: 'Please modify source code followed by this <a href="{}">LINK</a>, try to replace index operator with equivalent operator.'
 
   - NonzeroChecker:
       op_type: [ indexput, indexputv2 ]
-      url: "https://wiki.huawei.com/domains/41510/wiki/76339/WIKI202311152358721?title=IndexPut"
+      url: *AICPU_DOC_URL
       suggestion: 'Please modify source code followed by this <a href="{}">LINK</a>, try to replace indexput operator with equivalent operator.'
 
   - CastChecker:
       op_type: [ argmin ]
-      url: "https://wiki.huawei.com/domains/41510/wiki/76339/WIKI202311152358721?title=ArgMin"
+      url: *AICPU_DOC_URL
       suggestion: 'Please update your cann-tookit to at least 7.0.RC1 version by this <a href="{}">LINK</a>.'
 
   - CastChecker:
-      op_type: [ unique ]
-      url: "https://wiki.huawei.com/domains/41510/wiki/76339/WIKI202311152358721?title=unique"
-      suggestion: 'Please modify source code followed by this <a href="{}">LINK</a>, try to replace unique operator with equivalent operator.'
-
-  - CastChecker:
       op_type: [ nonzero ]
-      url: "https://wiki.huawei.com/domains/41510/wiki/76339/WIKI202311152358721?title=unique"
+      url: *AICPU_DOC_URL
       suggestion: 'Please modify source code followed by this <a href="{}">LINK</a>, try to replace nonzero operator with equivalent operator.'
