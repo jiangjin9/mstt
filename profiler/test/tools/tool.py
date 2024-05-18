@@ -28,11 +28,3 @@ def run_command(cmd):
     p = Popen(shlex.split(cmd, posix=False), stdout=PIPE, bufsize=0, universal_newlines=False)
     p.wait()
 
-
-def init_env():
-    test_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../", "data",
-                                            "asight-0.3.52.dev0+ge3f3b41.d20231111-py3-none-any.whl"))
-    try:
-        import asight
-    except Exception:
-        run_command(f"pip install {test_dir}")

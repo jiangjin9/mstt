@@ -64,8 +64,8 @@ class AicpuChecker(OperatorChecker):
         support_checkers = []
         for checkers in aicpu_rules['CommonChecker']:
             for key, value in checkers.items():
-                if key == 'DataTypeChecker' and value['cann_version'] != self.cann_verson: continue
-                support_checkers.append(checkers)
+                if key == 'DataTypeChecker' and self.cann_version in value['cann_version']:
+                    support_checkers.append(checkers)
         aicpu_rules['CommonChecker'] = support_checkers
         return
 
