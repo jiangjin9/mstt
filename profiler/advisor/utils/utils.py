@@ -395,10 +395,12 @@ def join_prof_path(root_dir: str, sub_dir: str) -> str:
         for root, _, _ in os.walk(root_dir, onerror=walk_error_handler):
             if re.match(sub_dir, os.path.basename(root)):
                 return root
+        logger.error("Fail to get profiling path %s from local path %s by regular expression matching", sub_dir, root_dir)
     else:
         sub_dir = os.path.join(root_dir, sub_dir)
         if os.path.exists(sub_dir):
             return sub_dir
+        logger.error("Fail to get profiling path %s from local path %s", sub_dir, root_dir)
     return ""
 
 
