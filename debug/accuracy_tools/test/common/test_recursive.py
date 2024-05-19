@@ -11,7 +11,7 @@ class TestRecursiveApplyTransform(TestCase):
         self.transform = transform
         self.index = 0
         self.nested_data = {"a": [0, 1], "b": (2, 3)}
-        self.expected_recursive_stack = [["a", 0], ["a", 1], ["b", 0], ["b", 1]]
+        self.expected_recursive_stack = [["a", "0"], ["a", "1"], ["b", "0"], ["b", "1"]]
         self.expected_data_item = [0, 1, 2, 3]
 
     def check_transform_inputs(self, x, stack):

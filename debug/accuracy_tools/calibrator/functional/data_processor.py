@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Tuple, List, Dict, Optional, Union
 from ..common.exceptions import CalibratorException
 from ..common.utils import Const
+from ..common import recursive_apply_transform
 
 def build_data_processor(task, task_config, data_writer):
     if task == DataProcessor.full:
@@ -29,11 +30,28 @@ class ModuleForwardInputsOutputs:
     kwargs: Optional[Dict]
     output: Union[Tuple, torch.Tensor]
 
+    def __init__(self, args, kwargs, output):
+        if not isinstance(args, tuple):
+            args = (args, )
+        if not isinstance(output, tuple):
+            output = (output, )
+        self.args = args
+        self.kwargs = kwargs
+        self.output = output
+
 
 @dataclass
 class ModuleBackwardInputsOutputs:
     grad_output: Optional[Tuple]
     grad_input: Optional[Tuple]
+
+    def __init__(self, grad_input, grad_output):
+        if not isinstance(grad_input, tuple):
+            grad_input = (grad_input, )
+        if not isinstance(grad_output, tuple):
+            grad_output = (grad_output,)
+        self.grad_input = grad_input
+        self.grad_output = grad_output
 
 
 class DataProcessor:
@@ -41,11 +59,8 @@ class DataProcessor:
     summary = "summary"
     overflow = "overflow"
 
-    def __init__(self, task_config, data_writer, need_api_checker=False, is_save_data=False):
+    def __init__(self, task_config, data_writer):
         self.data_writer = data_writer
-        self.is_save_data = is_save_data
-        self.need_api_checker = need_api_checker
-        self.args_num = 0
         self.api_info_struct = {}
         self.stack_info_struct = {}
         self.torch_object_key = {
@@ -54,6 +69,7 @@ class DataProcessor:
         }
         self.api_name = None
         self.task_config = task_config
+        self.api_data_category = None
 
     @staticmethod
     def get_md5_for_tensor(x):
@@ -102,8 +118,6 @@ class DataProcessor:
 
     def _analyze_numpy(self, value, numpy_type):
         single_arg = {}
-        if not self.need_api_checker or self.is_save_data:
-            self.args_num += 1
         single_arg.update({"type": numpy_type})
         single_arg.update({"value": value})
         return single_arg
@@ -134,16 +148,10 @@ class DataProcessor:
             tensor_mean = torch._C._VariableFunctionsClass.mean(data_clone).item()
             tensor_norm = torch._C._VariableFunctionsClass.norm(data_clone).item()
 
-        if self.task_config.md5:
-            tensor_md5 = self.get_md5_for_tensor(data)
-        else:
-            tensor_md5 = None
-        return tensor_max, tensor_min, tensor_mean, tensor_norm, tensor_md5
+        return tensor_max, tensor_min, tensor_mean, tensor_norm
 
     def _analyze_builtin(self, arg):
         single_arg = {}
-        if self.is_save_data:
-            self.args_num += 1
         if isinstance(arg, slice):
             single_arg.update({"type": "slice"})
             single_arg.update({"value": [arg.start, arg.stop, arg.step]})
@@ -152,8 +160,8 @@ class DataProcessor:
             single_arg.update({"value": arg})
         return single_arg
 
-    def _analyze_tensor(self, tensor):
-        tensor_max, tensor_min, tensor_mean, tensor_norm, tensor_md5 = self.get_stat_info(tensor)
+    def _analyze_tensor(self, tensor, suffix):
+        tensor_max, tensor_min, tensor_mean, tensor_norm = self.get_stat_info(tensor)
 
         tensor_json = {}
         tensor_json.update({'type': 'torch.Tensor'})
@@ -164,35 +172,28 @@ class DataProcessor:
         tensor_json.update({"Mean": tensor_mean})
         tensor_json.update({"Norm": tensor_norm})
         tensor_json.update({"requires_grad": tensor.requires_grad})
-        if tensor_md5:
+        if self.task_config.md5:
+            tensor_md5 = self.get_md5_for_tensor(tensor)
             tensor_json.update({"md5": tensor_md5})
 
         return tensor_json
 
-    def analyze_element(self, element):
-        if isinstance(element, (list, tuple)):
-            out = [self.analyze_element(item) for item in element]
-            return out
-
-        if isinstance(element, dict):
-            out_dict = {}
-            for key, value in element.items():
-                if key in self.torch_object_key.keys():
-                    fun = self.torch_object_key[key]
-                    out_dict[key] = fun(value)
-                else:
-                    out_dict[key] = self.analyze_element(value)
-            return out_dict
+    def analyze_single_element(self, element, suffix_stack):
+        if suffix_stack and suffix_stack[-1] in self.torch_object_key:
+            return self.torch_object_key[suffix_stack[-1]](element)
 
         converted_numpy, numpy_type = self._convert_numpy_to_builtin(element)
         if converted_numpy is not element:
             return self._analyze_numpy(converted_numpy, numpy_type)
 
         if isinstance(element, torch.Tensor):
-            return self._analyze_tensor(element)
+            return self._analyze_tensor(element, Const.SEP.join(suffix_stack))
 
         if isinstance(element, (bool, int, float, str, slice)):
             return self._analyze_builtin(element)
+
+    def analyze_element(self, element):
+        return recursive_apply_transform(element, self.analyze_single_element)
 
     @staticmethod
     def analyze_api_call_stack(name):
@@ -215,9 +216,11 @@ class DataProcessor:
     def analyze_forward(self, name,
                         module_input_output: Union[ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs]):
         self.api_name = name
-        self.args_num = 0
+        self.api_data_category = "input"
         args_info_list = self.analyze_element(module_input_output.args)
+        self.api_data_category = "kwargs"
         kwargs_info_list = self.analyze_element(module_input_output.kwargs)
+        self.api_data_category = "output"
         output_info_list = self.analyze_element(module_input_output.output)
         api_info_struct = {name: {"input_args": args_info_list,
                                   "input_kwargs": kwargs_info_list,
@@ -227,20 +230,21 @@ class DataProcessor:
     def analyze_backward(self, name,
                          module_input_output: Union[ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs]):
         self.api_name = name
-        self.args_num = 0
+        self.api_data_category = "output"
         input_info_list = self.analyze_element(module_input_output.grad_input)
+        self.api_data_category = "input"
         output_info_list = self.analyze_element(module_input_output.grad_output)
         api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}  # TODO: magic str
         return api_info_struct
 
 
 class FullTensorDataProcessor(DataProcessor):
-    def _analyze_tensor(self, tensor):
+    def _analyze_tensor(self, tensor, suffix):
 
         self.data_path = self.data_writer.dump_tensor_data_dir
-        dump_data_name = self.api_name + Const.SEP + str(self.args_num) + ".pt"
+        dump_data_name = (self.api_name + Const.SEP + self.api_data_category + Const.SEP +
+                          suffix + ".pt")
         file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
         torch.save(tensor, file_path)
-        self.args_num += 1
-        single_arg = super()._analyze_tensor(tensor)
+        single_arg = super()._analyze_tensor(tensor, suffix)
         single_arg.update({"data_name": dump_data_name})

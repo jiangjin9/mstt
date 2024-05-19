@@ -23,9 +23,9 @@ class TestDataCollector(TestCase):
         module_input_output = ModuleForwardInputsOutputs(args=mock_args, kwargs=mock_kwargs, output=mock_output)
         name_template, module_type, module, pid = "forward", Mock(), Mock(), os.getpid()
         self.data_collector(name_template, module_type, module, pid, module_input_output)
-        mock_analyze_element.assert_any_call(mock_args)
+        mock_analyze_element.assert_any_call((mock_args, ))
         mock_analyze_element.assert_any_call(mock_kwargs)
-        mock_analyze_element.assert_any_call(mock_output)
+        mock_analyze_element.assert_any_call((mock_output, ))
 
     @patch.object(data_processor.DataProcessor, "analyze_element")
     def test_data_collector_should_call_twice_analyze_element_when_backward(self, mock_analyze_element: Mock):
@@ -36,8 +36,11 @@ class TestDataCollector(TestCase):
         module_input_output = ModuleBackwardInputsOutputs(grad_input=grad_input, grad_output=grad_output)
         name_template, module_type, module, pid = "backward", Mock(), Mock(), os.getpid()
         self.data_collector(name_template, module_type, module, pid, module_input_output)
-        mock_analyze_element.assert_any_call(grad_input)
-        mock_analyze_element.assert_any_call(grad_output)
+        mock_analyze_element.assert_any_call((grad_input, ))
+        mock_analyze_element.assert_any_call((grad_output, ))
+
+    # def test
+
 
 # class TestDataWriter(TestCase):
     # @patch('calibrator.functional.data_collector.open', m)

@@ -56,12 +56,16 @@ class RepairAPI(ABC):
 
 class RepairAPI_toCPU(RepairAPI):
     def fx(self, arg, _):
-        self.saved = arg.device
-        self.towards = torch.device("cpu")
-        return arg.cpu()
+        if isinstance(arg, torch.Tensor):
+            self.saved = arg.device
+            self.towards = torch.device("cpu")
+            return arg.cpu()
+        return arg
 
     def inv_fx(self, arg, _):
-        return arg.to(self.saved)
+        if isinstance(arg, torch.Tensor):
+            return arg.to(self.saved)
+        return arg
 
 
 class RepairAPI_raise(RepairAPI):
@@ -71,12 +75,16 @@ class RepairAPI_raise(RepairAPI):
     }
 
     def fx(self, arg, _):
-        self.saved = arg.dtype
-        self.towards = RepairAPI_raise.raise_dtype_map.get(self.saved)
-        # bug: nested input may be of various dtypes. which to save and invert?
-        return arg.to(self.towards)
+        if isinstance(arg, torch.Tensor):
+            self.saved = arg.dtype
+            self.towards = RepairAPI_raise.raise_dtype_map.get(self.saved)
+            # bug: nested input may be of various dtypes. which to save and invert?
+            return arg.to(self.towards)
+        return arg
 
     def inv_fx(self, arg, _):
-        return arg.to(self.saved)
+        if isinstance(arg, torch.Tensor):
+            return arg.to(self.saved)
+        return arg
 
 
