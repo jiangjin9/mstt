@@ -2,9 +2,12 @@ import os
 from ..common import print_warn_log_rank_0
 
 
+
 class DebuggerConfig:
-    def __init__(self, dump_path, task, level=None, scope=None, api_list=None, on_step_end=None,
-                 rank=None, step=None, repair_type=None, repair_scope=None, repair_api_str=None):
+    def __init__(self, dump_path, task, level=None, scope=[], api_list=[], on_step_end=None,
+                 rank=None, step=None, repair_type=None, repair_scope=None, repair_api_str=None,
+                 task_config=None):
+        self.task_config = task_config
         self.dump_path = dump_path
         self.task = task
         self.rank = rank

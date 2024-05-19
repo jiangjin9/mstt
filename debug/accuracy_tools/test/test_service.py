@@ -29,9 +29,11 @@ class SampleModel(torch.nn.Module):
 
 class TestService(TestCase):
     def setUp(self):
-        config = DebuggerConfig(dump_path="./dump_path", task="summary", level="API")
+        config = DebuggerConfig(dump_path="./dump_path", task="summary",
+                                task_config=Mock(md5=False), level="API")
         self.service_api = Service(Mock(), config)
-        config = DebuggerConfig(dump_path="./dump_path", task="summary", level="L1")
+        config = DebuggerConfig(dump_path="./dump_path", task="summary",
+                                task_config=Mock(md5=False), level="L1")
         self.model = SampleModel()
         self.service_L1 = Service(self.model, config)
 
@@ -40,7 +42,6 @@ class TestService(TestCase):
         self.service_L1.start()
         y = self.model(x).sum()
         # self.service_L1.stop()
-        breakpoint()
 
     @patch.multiple(api_register, initialize_hook=DEFAULT, api_modularity=DEFAULT)
     def test_start_when_level_is_API(self, initialize_hook: Mock, api_modularity: Mock):
@@ -49,12 +50,13 @@ class TestService(TestCase):
         initialize_hook.assert_called_once()
         api_modularity.assert_called_once()
 
-    @patch.object(DataWriter, "write_json")
-    def test_stop_when_level_is_API(self, write_json):
+    @patch.multiple(DataWriter, write_json=DEFAULT, initialize_json_file=DEFAULT)
+    def test_stop_when_level_is_API(self, write_json, initialize_json_file):
         dump_file_path = Mock()
         other_file_path = Mock()
         self.service_api.collect_data.update_dump_paths(dump_file_path, other_file_path, other_file_path, other_file_path)
         self.service_api.stop()
+        initialize_json_file.assert_called_once()
         write_json.assert_called_once()
 
     # def test_build_hook

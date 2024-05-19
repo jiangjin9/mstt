@@ -10,7 +10,7 @@ from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
 from .hook_module import remove_dropout
-from .functional.data_collector import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
+from .functional.data_processor import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
 from .pytorch.module_processer import ModuleProcesser
 
 
@@ -74,7 +74,7 @@ class Service:
         if self.step_post_process:
             self.step_post_process()
 
-    def start(self):
+    def start(self): # todo: polite exit on last step
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.first_start:
@@ -148,7 +148,7 @@ class Service:
 
                 pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
                 module.register_forward_hook(forward_hook, with_kwargs=True)
-                module.register_backward_hook(backward_hook)
+                module.register_full_backward_hook(backward_hook)
 
         if self.config.level in ["L2", "API"]:
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))

@@ -19,10 +19,10 @@ class BaseScope(ABC):
         if not isinstance(api_list, list):
             raise ScopeException(ScopeException.InvalidApiStr,
                 f"api_list参数须配置为列表，实际类型为{type(api_list)}.")
-        for api_str in api_list:
-            if not isinstance(api_str, str):
+        for api_list in api_list:
+            if not isinstance(api_list, str):
                 raise ScopeException(ScopeException.InvalidApiStr,
-                    f"api_list中的元素须配置为字符串，实际类型为{type(api_str)}.")
+                    f"api_list中的元素须配置为字符串，实际类型为{type(api_list)}.")
         if isinstance(scope, str):
             scope = [scope]
             return scope, api_list
@@ -35,10 +35,17 @@ class BaseScope(ABC):
                 f"scope列表元素要求类型为字符串，实际类型为{type(s)}.")
         return scope, api_list
 
-    def __init__(self, scope, api_str):
-        scope, api_str = self.rectify_args(scope, api_str)
+    def __init__(self, scope, api_list):
+        scope, api_list = self.rectify_args(scope, api_list)
         self.scope = scope
-        self.api_str = api_str
+        self.api_list = api_list
+
+    def check_api_list(self, api_name):
+        if not self.api_list:
+            return True
+        for api_str in self.api_list:
+            if api_str in api_name:
+                return True
 
     @abstractmethod
     def check(self, name):
@@ -47,23 +54,22 @@ class BaseScope(ABC):
 
 class ListScope(BaseScope):
     @staticmethod
-    def rectify_args(scope, api_str):
-        if scope and api_str:
+    def rectify_args(scope, api_list):
+        if scope and api_list:
             raise ScopeException(ScopeException.ArgConflict,
-                f"scope和api_str不可以同时配置，实际配置为scope={scope}, api_str={api_str}.")
-        return super(ListScope, ListScope).rectify_args(scope, api_str)
+                f"scope和api_list不可以同时配置，实际配置为scope={scope}, api_list={api_list}.")
+        return super(ListScope, ListScope).rectify_args(scope, api_list)
 
     def check(self, module_name):
         if not self.scope or module_name in self.scope:
-            if self.api_str in module_name:
-                return True
+            return self.check_api_list(module_name)
         return False
 
 
 class RangeScope(BaseScope, ABC):
     @staticmethod
-    def rectify_args(scope, api_str):
-        scope, api_str = super(RangeScope, RangeScope).rectify_args(scope, api_str)
+    def rectify_args(scope, api_list):
+        scope, api_list = super(RangeScope, RangeScope).rectify_args(scope, api_list)
         if isinstance(scope, list):
             if len(scope) == 1:
                 scope.append(scope[0])
@@ -71,7 +77,7 @@ class RangeScope(BaseScope, ABC):
                 raise ScopeException(ScopeException.InvalidScope,
                     f"scope参数指定区间断电，须传入长度为1或2的列表，实际长度为{len(scope)}.")
 
-        return scope, api_str
+        return scope, api_list
 
     def __init__(self, *args):
         super().__init__(*args)
@@ -82,10 +88,12 @@ class APIRangeScope(RangeScope):
     def check(self, api_name):
         if self.scope and api_name == self.scope[0]:
             self.in_scope = True
+
         if not self.scope or self.in_scope:
-            result = self.api_str in api_name
+            result = self.check_api_list(api_name)
         else:
             result = False
+
         if self.scope and api_name == self.scope[1]:
             self.in_scope = False
         return result
@@ -111,8 +119,7 @@ class ModuleRangeScope(RangeScope):
 
     def check(self, module_name):
         if not self.scope or self.in_scope:
-            if self.api_str in module_name:
-                return True
+            return self.check_api_list(module_name)
         return False
 
 

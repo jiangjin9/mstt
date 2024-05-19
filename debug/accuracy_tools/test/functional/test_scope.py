@@ -35,7 +35,7 @@ class TestListScopeWithStrScope(TestCase):
 
 class TestListScopeWithApiStr(TestCase):
     def setUp(self):
-        self.scope = build_scope(ListScope, api_str='a')
+        self.scope = build_scope(ListScope, api_list=['a'])
 
     def testCheck(self):
         self.assertTrue(self.scope.check('ab'))
@@ -51,7 +51,7 @@ class TestListScopeMisc(TestCase):
         with self.assertRaises(ScopeException):
             scope = build_scope(ListScope, torch.nn.ReLU())
         with self.assertRaises(ScopeException):
-            scope = build_scope(ListScope, api_str=[torch.tensor(1)])
+            scope = build_scope(ListScope, api_list=[torch.tensor(1)])
 
 
 class TestAPIRangeScopeWithStrScope(TestCase):
@@ -76,7 +76,7 @@ class TestAPIRangeScopeWith2ListScope(TestCase):
 
 class TestAPIRangeScopeWith2ListScope(TestCase):
     def setUp(self):
-        self.scope = build_scope(APIRangeScope, api_str='a')
+        self.scope = build_scope(APIRangeScope, api_list=['a'])
 
     def testCheck(self):
         self.assertTrue(self.scope.check('ab'))
@@ -85,8 +85,8 @@ class TestAPIRangeScopeWith2ListScope(TestCase):
 
 class TestAPIRangeScopeWith2ListScopeAndApiStr(TestCase):
     def setUp(self):
-        self.scope1 = build_scope(APIRangeScope, ['a', 'b'], api_str='c')
-        self.scope2 = build_scope(APIRangeScope, ['ac', 'bc'], api_str='c')
+        self.scope1 = build_scope(APIRangeScope, ['a', 'b'], api_list=['c'])
+        self.scope2 = build_scope(APIRangeScope, ['ac', 'bc'], api_list=['c'])
 
     def testCheckWhenScopeNotContainApiStr(self):
         self.assertFalse(self.scope1.check('a'))
@@ -137,7 +137,7 @@ class TestModuleRangeScopeWith2ListScope(TestCase):
 
 class TestModuleRangeScopeWith2ListScopeAndApiStr(TestCase):
     def setUp(self):
-        self.scope = build_scope(ModuleRangeScope, ['a', 'b'], api_str='c')
+        self.scope = build_scope(ModuleRangeScope, ['a', 'b'], api_list=['c'])
 
     def testCheck(self):
         self.assertFalse(self.scope.check('a'))

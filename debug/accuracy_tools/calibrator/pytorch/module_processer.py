@@ -13,7 +13,7 @@ class ModuleProcesser:
         BackwardHook.setup_input_hook = ModuleProcesser.clone_return_value(BackwardHook.setup_input_hook)
         BackwardHook.setup_output_hook = ModuleProcesser.clone_return_value(BackwardHook.setup_output_hook)
 
-    @classmethod
+    @staticmethod
     def clone_return_value(func):
         @wraps(func)
         def clone_return_value_func(*args, **kwargs):
