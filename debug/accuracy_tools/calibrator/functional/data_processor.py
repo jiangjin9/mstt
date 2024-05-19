@@ -5,7 +5,7 @@ import os, inspect
 from dataclasses import dataclass
 from typing import Tuple, List, Dict, Optional, Union
 from ..common.exceptions import CalibratorException
-
+from ..common.utils import Const
 
 def build_data_processor(task, task_config, data_writer):
     if task == DataProcessor.full:
@@ -152,30 +152,22 @@ class DataProcessor:
             single_arg.update({"value": arg})
         return single_arg
 
-    def _analyze_tensor(self, arg):
-        tensor_max, tensor_min, tensor_mean, tensor_norm, tensor_md5 = self.get_stat_info(arg)
+    def _analyze_tensor(self, tensor):
+        tensor_max, tensor_min, tensor_mean, tensor_norm, tensor_md5 = self.get_stat_info(tensor)
 
-        single_arg = {}
-        single_arg.update({'type': 'torch.Tensor'})
-        single_arg.update({'dtype': str(arg.dtype)})
-        single_arg.update({"shape": arg.shape})
-        single_arg.update({"Max": tensor_max})
-        single_arg.update({"Min": tensor_min})
-        single_arg.update({"Mean": tensor_mean})
-        single_arg.update({"Norm": tensor_norm})
-        single_arg.update({"requires_grad": arg.requires_grad})
+        tensor_json = {}
+        tensor_json.update({'type': 'torch.Tensor'})
+        tensor_json.update({'dtype': str(tensor.dtype)})
+        tensor_json.update({"shape": tensor.shape})
+        tensor_json.update({"Max": tensor_max})
+        tensor_json.update({"Min": tensor_min})
+        tensor_json.update({"Mean": tensor_mean})
+        tensor_json.update({"Norm": tensor_norm})
+        tensor_json.update({"requires_grad": tensor.requires_grad})
         if tensor_md5:
-            single_arg.update({"md5": tensor_md5})
+            tensor_json.update({"md5": tensor_md5})
 
-        if self.is_save_data:
-            self.data_path = self.data_writer.dump_tensor_data_dir
-            dump_data_name = self.api_name + "." + str(self.args_num) + ".pt"
-            file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
-
-            torch.save(arg, file_path)
-            self.args_num += 1
-            single_arg.update({"data_name": dump_data_name})
-        return single_arg
+        return tensor_json
 
     def analyze_element(self, element):
         if isinstance(element, (list, tuple)):
@@ -241,3 +233,14 @@ class DataProcessor:
         api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}  # TODO: magic str
         return api_info_struct
 
+
+class FullTensorDataProcessor(DataProcessor):
+    def _analyze_tensor(self, tensor):
+
+        self.data_path = self.data_writer.dump_tensor_data_dir
+        dump_data_name = self.api_name + Const.SEP + str(self.args_num) + ".pt"
+        file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
+        torch.save(tensor, file_path)
+        self.args_num += 1
+        single_arg = super()._analyze_tensor(tensor)
+        single_arg.update({"data_name": dump_data_name})
