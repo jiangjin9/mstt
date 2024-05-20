@@ -8,13 +8,14 @@ import json
 from pathlib import Path
 from ..pytorch.module_processer import ModuleProcesser
 # import ..dump.utils import DumpUtil
-from .scope import BaseScope, APIRangeScope, ModuleRangeScope, build_scope
+from .scope import BaseScope, RangeScope, build_scope
 from .json_writer import DataWriter
 from ..common.log import print_info_log, print_info_log_rank_0, print_error_log_rank_0
 from ..common.utils import Const, get_rank_if_initialized
 from ..common.file_check import FileOpen
 from ..common.exceptions import CalibratorException
 from .data_processor import build_data_processor
+
 
 def build_collect_data(config):
     return DataCollector(config)
@@ -28,7 +29,6 @@ def build_collect_data(config):
     #     return FullCollector(config)
 
 
-
 class DataCollector:
     tasks = ["overflow_check", "summary", "md5", "full"]
     tasks_need_tensor_data = ["overflow_check", "full"]
@@ -38,7 +38,7 @@ class DataCollector:
         self.data_writer = DataWriter()
         self.data_processor = build_data_processor(config.task, config.task_config, self.data_writer)
         self.module_count = {}
-        self.scope = ModuleRangeScope(self.config.scope, self.config.api_list)
+        self.scope = build_scope(RangeScope, self.config.scope, self.config.api_list)
 
     @property
     def dump_data_dir(self):
@@ -60,8 +60,9 @@ class DataCollector:
                 index = None
                 pass
             name = name_template.format(index)
-        self.scope.begin_module(name)
-        if self.scope.check(name):
+        if self.scope:
+            self.scope.begin_module(name)
+        if self.scope and self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():
                 # self.data_writer.process_dir(args, output)
@@ -73,7 +74,8 @@ class DataCollector:
                 self.data_writer.update_data(data_info)
                 self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
                 self.data_writer.update_construct(ModuleProcesser.module_node)
-        self.scope.end_module(name)
+        if self.scope:
+            self.scope.end_module(name)
         if hasattr(module, "input_args"):
             del module.input_args
         if hasattr(module, "input_kwargs"):

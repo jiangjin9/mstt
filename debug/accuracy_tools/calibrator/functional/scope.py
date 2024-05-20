@@ -66,7 +66,7 @@ class ListScope(BaseScope):
         return False
 
 
-class RangeScope(BaseScope, ABC):
+class RangeScope(BaseScope):
     @staticmethod
     def rectify_args(scope, api_list):
         scope, api_list = super(RangeScope, RangeScope).rectify_args(scope, api_list)
@@ -82,6 +82,23 @@ class RangeScope(BaseScope, ABC):
     def __init__(self, *args):
         super().__init__(*args)
         self.in_scope = False
+
+    def begin_module(self, module_name):
+        if not self.scope:
+            return
+        if module_name == self.scope[0]:
+            self.in_scope = True
+
+    def end_module(self, module_name):
+        if not self.scope:
+            return
+        if module_name == self.scope[1]:
+            self.in_scope = False
+
+    def check(self, module_name):
+        if not self.scope or self.in_scope:
+            return self.check_api_list(module_name)
+        return False
 
 
 class APIRangeScope(RangeScope):
