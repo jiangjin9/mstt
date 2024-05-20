@@ -34,7 +34,7 @@ class ModuleProcesser:
         return clone_return_value_func
 
     def node_hook(self, name_template, **kwargs):
-        prefix = name_template.rsplit(Const.SEP, 2)[0]  # _下划线???
+        prefix = name_template.rsplit('_', 2)[0]  # _下划线???
 
         def pre_hook(module, input, output=None):
             try:  # ??todo why try except
