@@ -829,10 +829,12 @@ def parse(pkl_file, module_name_prefix):
 #     result_df.to_csv(output_csv_handle, index=False)
 
 
-def op_item_parse(item, op_name, index, item_list=[]):
+def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
     if item == None or (isinstance(item, dict) and len(item) == 0):
-        # tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
-        tmp = {'full_op_name': op_name + '.0', 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+        if not top_bool:
+            tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+        else:
+            tmp = {'full_op_name': op_name + '.0', 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
         item_list.append(tmp)
         return item_list
 
@@ -879,7 +881,7 @@ def op_item_parse(item, op_name, index, item_list=[]):
                 item_list.append(parsed_item)
     else:
         for j in range(len(item)):
-            op_item_parse(item[j], full_op_name, j)
+            op_item_parse(item[j], full_op_name, j, top_bool=False)
     return item_list
 
 
