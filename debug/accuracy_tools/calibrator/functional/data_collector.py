@@ -46,15 +46,23 @@ class DataCollector:
             self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
             self.data_writer.update_construct(ModuleProcesser.module_node)
         if not self.scope or self.scope.check(name):
-            print_info_log(f"Calibrator is collecting data on {name}.")
+            msg = f"Calibrator is collecting data on {name}. "
             if pid == os.getpid():
                 if "forward" in name:
                     data_info = self.data_processor.analyze_forward(name, module_input_output)
                     self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
                 else:
                     data_info = self.data_processor.analyze_backward(name, module_input_output)
-                if not self.config.task == DataProcessor.overflow or data_info is not None:
+                if self.config.task == DataProcessor.overflow:
+                    if data_info:
+                        self.data_writer.update_data(data_info)
+                        msg += "Overflow detected."
+                    else:
+                        msg += "Overflow not detected."
+                else:
                     self.data_writer.update_data(data_info)
+                print_info_log(msg)
+
 
     def module_count_func(self, name, name_template):
         module_name = name.split(Const.SEP)[-3]
