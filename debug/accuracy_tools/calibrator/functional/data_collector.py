@@ -30,6 +30,7 @@ def build_collect_data(config):
 
 
 class DataCollector:
+    overflow_task = "overflow"
     tasks_need_tensor_data = ["overflow", "tensor"]
     level_without_construct = "API"
 
@@ -56,6 +57,10 @@ class DataCollector:
             name = module.mindstudio_reserved_name
         else:
             name = name_template
+
+        if self.config.level != DataCollector.level_without_construct:
+            self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
+            self.data_writer.update_construct(ModuleProcesser.module_node)
         if not self.scope or self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():
@@ -64,10 +69,8 @@ class DataCollector:
                     self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
                 else:
                     data_info = self.data_processor.analyze_backward(name, module_input_output)
-                self.data_writer.update_data(data_info)
-                if self.config.level != DataCollector.level_without_construct:
-                    self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
-                    self.data_writer.update_construct(ModuleProcesser.module_node)
+                if not self.config.task == DataCollector.overflow_task or data_info is not None:
+                    self.data_writer.update_data(data_info)
 
     def module_count_func(self, name, name_template):
         module_name = name.split(Const.SEP)[-3]
