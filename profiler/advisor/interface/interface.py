@@ -8,7 +8,7 @@ from profiler.advisor.analyzer.graph_fusion.graph_fusion_analyzer import FusionO
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
-
+from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
 
 class Interface:
     supported_analyzer = {
