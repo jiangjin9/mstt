@@ -74,7 +74,10 @@ class Service:
         if self.step_post_process:
             self.step_post_process()
 
-    def start(self): # todo: polite exit on last step
+    def start(self):  # todo: polite exit on last step
+        if self.config.step and self.current_iter > max(self.config.step):
+            self.stop()
+            raise Exception("ptdbg: exit after iteration {}".format(max(self.config.step)))
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.first_start:
