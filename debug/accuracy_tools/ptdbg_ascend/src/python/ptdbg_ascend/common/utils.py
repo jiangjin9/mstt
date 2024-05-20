@@ -387,14 +387,14 @@ def check_summary_only_valid(summary_only):
 #         check_pkl_file(input_parma, npu_pkl, bench_pkl, stack_mode)
 
 
-def check_compare_param(input_parma, output_path, stack_mode=False, summary_compare=False):  # 添加默认值来让不传参时能通过参数检查
+def check_compare_param(input_parma, output_path, stack_mode=False, summary_compare=False, md5_compare=False):  # 添加默认值来让不传参时能通过参数检查
     if not (isinstance(input_parma, dict) and isinstance(output_path, str)):
         print_error_log("Invalid input parameters")
         raise CompareException(CompareException.INVALID_PARAM_ERROR)
     check_file_or_directory_path(input_parma.get("npu_json_path"), False)
     check_file_or_directory_path(input_parma.get("bench_json_path"), False)
     check_file_or_directory_path(input_parma.get("stack_json_path"), False)
-    if not summary_compare:
+    if not summary_compare and not md5_compare:
         check_file_or_directory_path(input_parma.get("npu_dump_data_dir"), True)
         check_file_or_directory_path(input_parma.get("bench_dump_data_dir"), True)
     check_file_or_directory_path(output_path, True)

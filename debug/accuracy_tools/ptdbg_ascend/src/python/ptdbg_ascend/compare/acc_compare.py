@@ -276,12 +276,20 @@ def merge_tensor(tensor_list, summary_compare, md5_compare):
             op_dict['stack_info'].append(tensor['full_info'])
             break
         op_dict["op_name"].append(tensor['full_op_name'])
-        if tensor['full_op_name'].find("input") != -1:
-            op_dict["input_struct"].append((tensor['dtype'], tensor['shape']))
-        elif tensor['full_op_name'].find("kwarg") != -1:
-            op_dict["kwargs_struct"].append((tensor['dtype'], tensor['shape']))
-        elif tensor['full_op_name'].find("output") != -1:
-            op_dict["output_struct"].append((tensor['dtype'], tensor['shape']))
+        if not md5_compare:
+            if tensor['full_op_name'].find("input") != -1:
+                op_dict["input_struct"].append((tensor['dtype'], tensor['shape']))
+            elif tensor['full_op_name'].find("kwarg") != -1:
+                op_dict["kwargs_struct"].append((tensor['dtype'], tensor['shape']))
+            elif tensor['full_op_name'].find("output") != -1:
+                op_dict["output_struct"].append((tensor['dtype'], tensor['shape']))
+        else:
+            if tensor['full_op_name'].find("input") != -1:
+                op_dict["input_struct"].append((tensor['dtype'], tensor['shape'], tensor['md5']))
+            elif tensor['full_op_name'].find("kwarg") != -1:
+                op_dict["kwargs_struct"].append((tensor['dtype'], tensor['shape'], tensor['md5']))
+            elif tensor['full_op_name'].find("output") != -1:
+                op_dict["output_struct"].append((tensor['dtype'], tensor['shape'], tensor['md5']))
 
         op_dict["summery"].append([tensor['Max'], tensor['Min'], tensor['Mean'], tensor['Norm']])
 
@@ -690,7 +698,7 @@ def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
     try:
         summary_compare, md5_compare = task_dumppath_get(input_parma)
         check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
-        check_compare_param(input_parma, output_path, stack_mode, summary_compare)
+        check_compare_param(input_parma, output_path, stack_mode, summary_compare, md5_compare)
     except CompareException as error:
         print_error_log('Compare failed. Please check the arguments and do it again!')
         sys.exit(error.code)
