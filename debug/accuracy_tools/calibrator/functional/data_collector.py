@@ -58,7 +58,7 @@ class DataCollector:
                         self.data_writer.update_data(data_info)
                         msg += "Overflow detected."
                     else:
-                        msg += "Overflow not detected."
+                        msg += "No Overflow, OK."
                 else:
                     self.data_writer.update_data(data_info)
                 print_info_log(msg)
