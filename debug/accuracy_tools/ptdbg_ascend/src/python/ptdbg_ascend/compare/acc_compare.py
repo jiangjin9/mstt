@@ -831,7 +831,8 @@ def parse(pkl_file, module_name_prefix):
 
 def op_item_parse(item, op_name, index, item_list=[]):
     if item == None or (isinstance(item, dict) and len(item) == 0):
-        tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+        # tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+        tmp = {'full_op_name': op_name + '.0', 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
         item_list.append(tmp)
         return item_list
 
