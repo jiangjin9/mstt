@@ -8,9 +8,10 @@ from ..common.exceptions import CalibratorException
 from ..common.utils import Const
 from ..common import recursive_apply_transform
 
+
 def build_data_processor(task, task_config, data_writer):
     if task == DataProcessor.full:
-        pass
+        return FullTensorDataProcessor(task_config, data_writer)
     elif task == DataProcessor.summary:
         return DataProcessor(task_config, data_writer)
     elif task == DataProcessor.overflow:
