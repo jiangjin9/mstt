@@ -62,7 +62,7 @@ class DataCollector:
             name = name_template.format(index)
         if self.scope:
             self.scope.begin_module(name)
-        if self.scope and self.scope.check(name):
+        if not self.scope or self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():
                 # self.data_writer.process_dir(args, output)
