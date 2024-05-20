@@ -142,7 +142,8 @@ class DataProcessor:
             tensor_mean = tensor_max
             tensor_norm = tensor_max
         else:
-            data_clone = data_clone.float() #???
+            if not data_clone.is_floating_point():
+                data_clone = data_clone.float()
             tensor_max = torch._C._VariableFunctionsClass.max(data_clone).item()
             tensor_min = torch._C._VariableFunctionsClass.min(data_clone).item()
             tensor_mean = torch._C._VariableFunctionsClass.mean(data_clone).item()

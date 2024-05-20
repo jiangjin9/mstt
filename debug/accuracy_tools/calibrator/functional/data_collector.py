@@ -68,10 +68,6 @@ class DataCollector:
                 if self.config.level != DataCollector.level_without_construct:
                     self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
                     self.data_writer.update_construct(ModuleProcesser.module_node)
-        if hasattr(module, "input_args"):
-            del module.input_args
-        if hasattr(module, "input_kwargs"):
-            del module.input_kwargs
 
     def module_count_func(self, name, name_template):
         module_name = name.split(Const.SEP)[-3]

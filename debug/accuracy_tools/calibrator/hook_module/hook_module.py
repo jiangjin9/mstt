@@ -29,8 +29,6 @@ class HOOKModule(nn.Module):
     def __init__(self, build_hook) -> None:
         super(HOOKModule, self).__init__()
         self.has_overflow = False
-        self.input_args = tuple()
-        self.input_kwargs = dict()
         self.prefix = ""
         self.current_thread = threading.current_thread().ident
         if self.current_thread not in HOOKModule.inner_stop_hook:
@@ -78,8 +76,6 @@ class HOOKModule(nn.Module):
         if len(full_backward_hooks) > 0:
             bw_hook = full_hooks.BackwardHook(self, full_backward_hooks)
             input = bw_hook.setup_input_hook(input)
-        self.input_args = input
-        self.input_kwargs = kwargs
         if torch._C._get_tracing_state():
             result = self._slow_forward(*input, **kwargs)
         else:
