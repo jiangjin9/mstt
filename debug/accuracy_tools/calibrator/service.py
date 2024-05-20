@@ -5,7 +5,7 @@ import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
 from .common.utils import get_rank_if_initialized, is_gpu, Const
-# from .dump.utils import make_dump_dirs, DumpUtil
+from .common.file_check import FileChecker, FileCheckConst
 from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
@@ -74,12 +74,19 @@ class Service:
         if self.step_post_process:
             self.step_post_process()
 
-    def start(self):  # todo: polite exit on last step
+    @staticmethod
+    def check_model_valid(model):
+        if isinstance(model, torch.nn.Module):
+            return model
+        raise CalibratorException(CalibratorException.INVALID_PARAM_ERROR, "model 参数必须是torch.nn.Module类型。")
+
+    def start(self, model):
         if self.config.step and self.current_iter > max(self.config.step):
             self.stop()
             raise Exception("ptdbg: exit after iteration {}".format(max(self.config.step)))
         if self.config.step and self.current_iter not in self.config.step:
             return
+        self.model = self.check_model_valid(model)
         if self.first_start:
             self.current_rank = get_rank_if_initialized()
             if self.config.rank and self.current_rank not in self.config.rank:
@@ -101,6 +108,10 @@ class Service:
             self.collect_data.generate_compare_script()
 
     def create_dirs(self):
+        if not os.path.exists(self.config.dump_path):
+            Path(self.config.dump_path).mkdir(mode=0o750, exist_ok=True)
+        file_check = FileChecker(self.config.dump_path, FileCheckConst.DIR)
+        file_check.common_check()
         self.dump_iter_dir = os.path.join(self.config.dump_path, f"step{self.current_iter}")
         dump_dir = os.path.join(self.dump_iter_dir, f"rank{self.current_rank}")
         if not os.path.exists(dump_dir):

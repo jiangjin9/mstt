@@ -31,6 +31,7 @@ def build_collect_data(config):
 
 class DataCollector:
     tasks_need_tensor_data = ["overflow", "tensor"]
+    level_without_construct = "API"
 
     def __init__(self, config):
         self.config = config
@@ -38,7 +39,6 @@ class DataCollector:
         self.data_processor = build_data_processor(config.task, config.task_config, self.data_writer)
         self.module_count = {}
         self.scope = build_scope(None, self.config.scope, self.config.api_list)
-
 
     @property
     def dump_data_dir(self):
@@ -65,8 +65,9 @@ class DataCollector:
                 else:
                     data_info = self.data_processor.analyze_backward(name, module_input_output)
                 self.data_writer.update_data(data_info)
-                self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
-                self.data_writer.update_construct(ModuleProcesser.module_node)
+                if self.config.level != DataCollector.level_without_construct:
+                    self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
+                    self.data_writer.update_construct(ModuleProcesser.module_node)
         if hasattr(module, "input_args"):
             del module.input_args
         if hasattr(module, "input_kwargs"):
