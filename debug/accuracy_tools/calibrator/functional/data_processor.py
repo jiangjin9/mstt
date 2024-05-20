@@ -164,11 +164,11 @@ class DataProcessor:
         return single_arg
 
     def _analyze_maybe_overflow_tensor(self, tensor_json, tensor):
-        if np.isinf(tensor_json['max']) or np.isnan(tensor_json['max']):
-            tensor_json['max_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "max")
+        if np.isinf(tensor_json['Max']) or np.isnan(tensor_json['Max']):
+            tensor_json['Max_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "max")
             self.has_overflow = True
-        if np.isinf(tensor_json['min']) or np.isnan(tensor_json['min']):
-            tensor_json['max_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "min")
+        if np.isinf(tensor_json['Min']) or np.isnan(tensor_json['Min']):
+            tensor_json['Min_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "min")
             self.has_overflow = True
 
     def _analyze_tensor(self, tensor, suffix):
