@@ -1,13 +1,29 @@
 from abc import ABC, abstractmethod
 from ..common.exceptions import ScopeException
+from ..common.utils import Const
 
 
 def build_scope(scope_class, scope=[], api_list=[]):
-    # if not scope_class:
-
     if not scope and not api_list:
         return None
-    return scope_class(scope, api_list)
+    if scope_class:
+        return scope_class(scope, api_list)
+    return build_range_scope_according_to_scope_name(scope, api_list)
+
+
+def build_range_scope_according_to_scope_name(scope, api_list):
+    api_range_scope = APIRangeScope(scope, api_list)
+    module_range_scope = ModuleRangeScope(scope, api_list)
+    if not scope:  # 如果没有scope参数则用哪类scope都一样
+        return api_range_scope
+    if api_range_scope.is_valid and module_range_scope.is_valid:
+        raise ScopeException(ScopeException.InvalidScope, f"scope={scope}.")
+    elif api_range_scope.is_valid:
+        return api_range_scope
+    elif module_range_scope.is_valid:
+        return module_range_scope
+    else:
+        raise ScopeException(ScopeException.InvalidScope, f"scope={scope}")
 
 
 class BaseScope(ABC):
@@ -75,13 +91,19 @@ class RangeScope(BaseScope, ABC):
                 scope.append(scope[0])
             elif len(scope) > 2:
                 raise ScopeException(ScopeException.InvalidScope,
-                    f"scope参数指定区间断电，须传入长度为1或2的列表，实际长度为{len(scope)}.")
+                    f"scope参数指定区间断点，须传入长度为1或2的列表，实际长度为{len(scope)}.")
 
         return scope, api_list
+
+    @abstractmethod
+    def check_scope_is_valid(self):
+        pass
 
     def __init__(self, *args):
         super().__init__(*args)
         self.in_scope = False
+        self.is_valid = True
+        self.check_scope_is_valid()
 
     def begin_module(self, module_name):
         pass
@@ -91,6 +113,14 @@ class RangeScope(BaseScope, ABC):
 
 
 class APIRangeScope(RangeScope):
+    def check_scope_is_valid(self):
+        scope_start_type = self.scope[0].split(Const.SEP)[0]
+        if scope_start_type == BaseScope.Module_Type_Module:
+            return False
+        scope_stop_type = self.scope[1].split(Const.SEP)[0]
+        if scope_stop_type == BaseScope.Module_Type_Module:
+            return False
+
     def check(self, api_name):
         if self.scope and api_name == self.scope[0]:
             self.in_scope = True
@@ -111,6 +141,14 @@ class ModuleRangeScope(RangeScope):
         需要用pre_hook和full_backward_hook来精确控制module的开始和结束，
         在这些hook触发时调用begin_module和end_module做区间控制
     """
+    def check_scope_is_valid(self):
+        scope_start_type = self.scope[0].split(Const.SEP)[0]
+        scope_stop_type = self.scope[1].split(Const.SEP)[0]
+        if scope_start_type == BaseScope.Module_Type_Module and \
+                scope_stop_type == BaseScope.Module_Type_Module:
+            return True
+        return False
+
     def begin_module(self, module_name):
         if not self.scope:
             return

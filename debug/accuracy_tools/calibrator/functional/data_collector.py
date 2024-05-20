@@ -37,7 +37,8 @@ class DataCollector:
         self.data_writer = DataWriter()
         self.data_processor = build_data_processor(config.task, config.task_config, self.data_writer)
         self.module_count = {}
-        self.scope = build_scope(APIRangeScope, self.config.scope, self.config.api_list)
+        self.scope = build_scope(None, self.config.scope, self.config.api_list)
+
 
     @property
     def dump_data_dir(self):

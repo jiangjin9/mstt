@@ -21,9 +21,9 @@ class Service:
     def __init__(self, model, config):
         self.model = model
         self.config = config
-        self.module_processor = ModuleProcesser()
-        self.repair = build_repair(config)
         self.collect_data = build_collect_data(config)
+        self.module_processor = ModuleProcesser(self.collect_data.scope)
+        self.repair = build_repair(config)
         self.step_post_process = build_step_post_process(config)
         self.switch = False
         self.current_iter = 0
