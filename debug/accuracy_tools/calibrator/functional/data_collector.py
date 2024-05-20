@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from ..pytorch.module_processer import ModuleProcesser
 # import ..dump.utils import DumpUtil
-from .scope import BaseScope, RangeScope, build_scope
+from .scope import BaseScope, APIRangeScope, build_scope
 from .json_writer import DataWriter
 from ..common.log import print_info_log, print_info_log_rank_0, print_error_log_rank_0
 from ..common.utils import Const, get_rank_if_initialized
@@ -38,7 +38,7 @@ class DataCollector:
         self.data_writer = DataWriter()
         self.data_processor = build_data_processor(config.task, config.task_config, self.data_writer)
         self.module_count = {}
-        self.scope = build_scope(RangeScope, self.config.scope, self.config.api_list)
+        self.scope = build_scope(APIRangeScope, self.config.scope, self.config.api_list)
 
     @property
     def dump_data_dir(self):
