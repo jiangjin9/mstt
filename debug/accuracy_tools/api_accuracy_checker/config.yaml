@@ -6,4 +6,9 @@ white_list: []
 error_data_path: './'
 jit_compile: True
 precision: 14
+is_online: False
+is_benchmark_device: True
+host: ""
+port: -1
+rank_list: [0]
  

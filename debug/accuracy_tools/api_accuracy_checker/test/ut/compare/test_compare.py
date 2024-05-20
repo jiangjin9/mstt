@@ -86,8 +86,8 @@ class TestCompare(unittest.TestCase):
     def test_record_results(self):
         args = ('Functional*conv2d*0', False, 'N/A', [['torch.float64', 'torch.float32', (32, 64, 112, 112), 1.0,
                                                        0.012798667686, 'N/A', 0.81631212311, 0.159979121213, 'N/A',
-                                                       'error', '\n']], None)
-        self.compare.record_results(*args)
+                                                       'error', '\n']], None, 0)
+        self.compare.record_results(args)
         with open(self.details_csv_path, 'r') as file:
             csv_reader = csv.reader(file)
             next(csv_reader)
@@ -112,3 +112,11 @@ class TestCompare(unittest.TestCase):
         npu_out = 1
         status, compare_result, message = self.compare._compare_builtin_type(bench_out, npu_out, compare_column)
         self.assertEqual((status, compare_result.error_rate, message), ('pass', 0, ''))
+    
+    def test_compare_float_tensor(self):
+        cpu_output = torch.Tensor([1.0, 2.0, 3.0])
+        npu_output = torch.Tensor([1.0, 2.0, 3.0])
+        compare_column = CompareColumn()
+        status, compare_column, message = self.compare._compare_float_tensor("api", cpu_output.numpy(), npu_output.numpy(),
+                                                                             compare_column, npu_output.dtype)
+        self.assertEqual(status, "pass")
