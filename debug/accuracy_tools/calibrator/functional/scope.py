@@ -102,8 +102,7 @@ class RangeScope(BaseScope, ABC):
     def __init__(self, *args):
         super().__init__(*args)
         self.in_scope = False
-        self.is_valid = True
-        self.check_scope_is_valid()
+        self.is_valid = self.check_scope_is_valid()
 
     def begin_module(self, module_name):
         pass
