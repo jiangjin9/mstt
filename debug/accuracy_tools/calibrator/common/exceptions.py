@@ -47,9 +47,9 @@ class ScopeException(CodedException):
     InvalidScope = 0
     ArgConflict = 0
     err_strs = {
-        InvalidApiStr: "[calibrator] Invalid api_str: ",
+        InvalidApiStr: "[calibrator] Invalid api_list: ",
         InvalidScope: "[calibrator] Invalid scope: ",
-        ArgConflict: "[calibrator] Scope and api_str conflict: ",
+        ArgConflict: "[calibrator] Scope and api_list conflict: ",
     }
 
 

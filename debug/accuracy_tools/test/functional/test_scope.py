@@ -153,3 +153,8 @@ class TestModuleRangeScopeWith2ListScopeAndApiStr(TestCase):
         self.scope.end_module('b')
         self.assertFalse(self.scope.check('c'))
         self.assertFalse(self.scope.check('d'))
+
+
+class TestRangeScopeWithOnlyApiList(TestCase):
+    def test_range_scope_with_only_api_list(self):
+        scope = build_scope(APIRangeScope, api_list=['a'])
