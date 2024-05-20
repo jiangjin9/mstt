@@ -44,8 +44,8 @@ class ParseJsonException(CodedException):
 
 class ScopeException(CodedException):
     InvalidApiStr = 0
-    InvalidScope = 0
-    ArgConflict = 0
+    InvalidScope = 1
+    ArgConflict = 2
     err_strs = {
         InvalidApiStr: "[calibrator] Invalid api_list: ",
         InvalidScope: "[calibrator] Invalid scope: ",

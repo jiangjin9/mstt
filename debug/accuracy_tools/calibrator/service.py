@@ -132,16 +132,6 @@ class Service:
 
         if "overflow_check" in hook_name and not is_gpu:
             pass  # 自提单： todo: clear overflow
-            # if hasattr(torch_npu._C, "_enable_overflow_npu"):
-            #     torch_npu._C._enable_overflow_npu()
-            #     print_info_log("Enable overflow function success.")
-            # else:
-            #     print_warn_log("Api '_enable_overflow_npu' is not exist, "
-            #                    "the overflow detection function on milan platform maybe not work! "
-            #                    "please check the version of software torch_npu.")
-            # # In NPU scene, clear the overflow flag before overflow detection
-            # if need_clear:
-            #     HOOKModule.__init__ = add_clear_overflow(HOOKModule.__init__, pid)
 
         print_info_log_rank_0("The {} hook function is successfully mounted to the model.".format(hook_name))
         if self.config.level in ["L1", "L2"]:
@@ -156,15 +146,14 @@ class Service:
                 prefix = BaseScope.Module_Type_Module + Const.SEP + name + Const.SEP +\
                          module.__class__.__name__ + Const.SEP
 
-                module._mindstudio_reserved_module_type = BaseScope.Module_Type_Module
+                pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
+                module.register_forward_hook(forward_hook, with_kwargs=True)
+                module.register_full_backward_hook(backward_hook)
+
                 module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "forward", "start"))
                 module.register_forward_hook(self.module_processor.node_hook(prefix + "forward", "stop"))
                 module.register_full_backward_pre_hook(self.module_processor.node_hook(prefix + "backward", "start"))
                 module.register_full_backward_hook(self.module_processor.node_hook(prefix + "backward", "stop"))
-
-                pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
-                module.register_forward_hook(forward_hook, with_kwargs=True)
-                module.register_full_backward_hook(backward_hook)
 
         if self.config.level in ["L2", "API"]:
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))

@@ -119,6 +119,7 @@ class APIRangeScope(RangeScope):
         scope_stop_type = self.scope[1].split(Const.SEP)[0]
         if scope_stop_type == BaseScope.Module_Type_Module:
             return False
+        return True
 
     def check(self, api_name):
         if self.scope and api_name == self.scope[0]:
