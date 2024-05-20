@@ -1,35 +1,20 @@
 
 import os
-import torch
-import zlib
-import numpy as np
-import inspect
-import json
-from pathlib import Path
 from ..pytorch.module_processer import ModuleProcesser
-# import ..dump.utils import DumpUtil
-from .scope import BaseScope, APIRangeScope, build_scope
+from .scope import BaseScope, build_scope
 from .json_writer import DataWriter
 from ..common.log import print_info_log, print_info_log_rank_0, print_error_log_rank_0
-from ..common.utils import Const, get_rank_if_initialized
+from ..common.utils import Const
 from ..common.file_check import FileOpen
-from ..common.exceptions import CalibratorException
-from .data_processor import build_data_processor
+from .data_processor import build_data_processor, DataProcessor
 
 
 def build_collect_data(config):
     return DataCollector(config)
-    # if config.task == "overflow_check":
-    #     return OverflowCollector(config)
-    # elif config.task == "summary":
-    #     return SummaryCollector(config)
-    # elif config.task == "md5":
-    #     return MD5Collector(config)
-    # elif config.task == "full":
-    #     return FullCollector(config)
 
 
 class DataCollector:
+    overflow_task = "overflow"
     tasks_need_tensor_data = ["overflow", "tensor"]
     level_without_construct = "API"
 
@@ -56,6 +41,10 @@ class DataCollector:
             name = module.mindstudio_reserved_name
         else:
             name = name_template
+
+        if self.config.level != DataCollector.level_without_construct:
+            self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
+            self.data_writer.update_construct(ModuleProcesser.module_node)
         if not self.scope or self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():
@@ -64,14 +53,8 @@ class DataCollector:
                     self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
                 else:
                     data_info = self.data_processor.analyze_backward(name, module_input_output)
-                self.data_writer.update_data(data_info)
-                if self.config.level != DataCollector.level_without_construct:
-                    self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
-                    self.data_writer.update_construct(ModuleProcesser.module_node)
-        if hasattr(module, "input_args"):
-            del module.input_args
-        if hasattr(module, "input_kwargs"):
-            del module.input_kwargs
+                if not self.config.task == DataProcessor.overflow or data_info is not None:
+                    self.data_writer.update_data(data_info)
 
     def module_count_func(self, name, name_template):
         module_name = name.split(Const.SEP)[-3]

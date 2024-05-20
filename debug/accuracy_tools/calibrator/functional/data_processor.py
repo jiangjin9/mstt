@@ -15,7 +15,7 @@ def build_data_processor(task, task_config, data_writer):
     elif task == DataProcessor.summary:
         return DataProcessor(task_config, data_writer)
     elif task == DataProcessor.overflow:
-        pass
+        return OverflowTensorDataProcessor(task_config, data_writer)
     else:
         raise CalibratorException(CalibratorException.INVALID_PARAM_ERROR,
                                   "task should be in [{}, {}, {}]".format(
@@ -71,6 +71,7 @@ class DataProcessor:
         self.api_name = None
         self.task_config = task_config
         self.api_data_category = None
+        self.has_overflow = False
 
     @staticmethod
     def get_md5_for_tensor(x):
@@ -143,7 +144,8 @@ class DataProcessor:
             tensor_mean = tensor_max
             tensor_norm = tensor_max
         else:
-            data_clone = data_clone.float() #???
+            if not data_clone.is_floating_point():
+                data_clone = data_clone.float()
             tensor_max = torch._C._VariableFunctionsClass.max(data_clone).item()
             tensor_min = torch._C._VariableFunctionsClass.min(data_clone).item()
             tensor_mean = torch._C._VariableFunctionsClass.mean(data_clone).item()
@@ -161,6 +163,14 @@ class DataProcessor:
             single_arg.update({"value": arg})
         return single_arg
 
+    def _analyze_maybe_overflow_tensor(self, tensor_json, tensor):
+        if np.isinf(tensor_json['max']) or np.isnan(tensor_json['max']):
+            tensor_json['max_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "max")
+            self.has_overflow = True
+        if np.isinf(tensor_json['min']) or np.isnan(tensor_json['min']):
+            tensor_json['max_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "min")
+            self.has_overflow = True
+
     def _analyze_tensor(self, tensor, suffix):
         tensor_max, tensor_min, tensor_mean, tensor_norm = self.get_stat_info(tensor)
 
@@ -170,6 +180,7 @@ class DataProcessor:
         tensor_json.update({"shape": tensor.shape})
         tensor_json.update({"Max": tensor_max})
         tensor_json.update({"Min": tensor_min})
+        self._analyze_maybe_overflow_tensor(tensor_json, tensor)
         tensor_json.update({"Mean": tensor_mean})
         tensor_json.update({"Norm": tensor_norm})
         tensor_json.update({"requires_grad": tensor.requires_grad})
@@ -215,7 +226,7 @@ class DataProcessor:
         return stack_info_struct
 
     def analyze_forward(self, name,
-                        module_input_output: Union[ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs]):
+                        module_input_output: ModuleForwardInputsOutputs):
         self.api_name = name
         self.api_data_category = "input"
         args_info_list = self.analyze_element(module_input_output.args)
@@ -229,7 +240,7 @@ class DataProcessor:
         return api_info_struct
 
     def analyze_backward(self, name,
-                         module_input_output: Union[ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs]):
+                         module_input_output: ModuleBackwardInputsOutputs):
         self.api_name = name
         self.api_data_category = "output"
         input_info_list = self.analyze_element(module_input_output.grad_input)
@@ -241,7 +252,6 @@ class DataProcessor:
 
 class FullTensorDataProcessor(DataProcessor):
     def _analyze_tensor(self, tensor, suffix):
-
         self.data_path = self.data_writer.dump_tensor_data_dir
         dump_data_name = (self.api_name + Const.SEP + self.api_data_category + Const.SEP +
                           suffix + ".pt")
@@ -249,3 +259,43 @@ class FullTensorDataProcessor(DataProcessor):
         torch.save(tensor, file_path)
         single_arg = super()._analyze_tensor(tensor, suffix)
         single_arg.update({"data_name": dump_data_name})
+
+
+class OverflowTensorDataProcessor(FullTensorDataProcessor):
+    __slots__ = ["cached_tensors_and_file_paths"]
+
+    def __init__(self, task_config, data_writer):
+        super().__init__(task_config, data_writer)
+        self.cached_tensors_and_file_paths = {}
+
+    def _analyze_tensor(self, tensor, suffix):
+        self.data_path = self.data_writer.dump_tensor_data_dir
+        dump_data_name = (self.api_name + Const.SEP + self.api_data_category + Const.SEP +
+                          suffix + ".pt")
+        file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
+        self.cached_tensors_and_file_paths.update({file_path: tensor})
+        single_arg = super()._analyze_tensor(tensor, suffix)
+        single_arg.update({"data_name": dump_data_name})
+
+    def analyze_forward(self, name,
+                        module_input_output: ModuleForwardInputsOutputs):
+        self.has_overflow = False
+        api_info_struct = super().analyze_forward(name, module_input_output)
+        if self.has_overflow:
+            self.save_overflow_data()
+            return api_info_struct
+        return None
+
+    def analyze_backward(self, name,
+                        module_input_output: ModuleBackwardInputsOutputs):
+        self.has_overflow = False
+        api_info_struct = super().analyze_backward(name, module_input_output)
+        if self.has_overflow:
+            self.save_overflow_data()
+            return api_info_struct
+        return None
+
+    def save_overflow_data(self):
+        for file_path, tensor in self.cached_tensors_and_file_paths.items():
+            torch.save(tensor, file_path)
+        self.cached_tensors_and_file_paths = {}
