@@ -832,9 +832,9 @@ def parse(pkl_file, module_name_prefix):
 def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
     if item == None or (isinstance(item, dict) and len(item) == 0):
         if not top_bool:
-            tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+            tmp = {'full_op_name': op_name + '.' + str(index), 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'md5': None, 'data_name': '-1'}
         else:
-            tmp = {'full_op_name': op_name + '.0', 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'data_name': '-1'}
+            tmp = {'full_op_name': op_name + '.0', 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'md5': None, 'data_name': '-1'}
         item_list.append(tmp)
         return item_list
 
@@ -863,6 +863,7 @@ def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
                 parsed_item['full_op_name'] = full_op_name
                 parsed_item['dtype'] = 'slice'
                 parsed_item['shape'] = str(np.shape(np.array(item['value'])))
+                parsed_item['md5'] = None
                 parsed_item['Max'] = None
                 parsed_item['Min'] = None
                 parsed_item['Mean'] = None
@@ -873,6 +874,7 @@ def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
                 parsed_item['full_op_name'] = full_op_name
                 parsed_item['dtype'] = str(type(item['value']))
                 parsed_item['shape'] = '[]'
+                parsed_item['md5'] = None
                 parsed_item['Max'] = item['value']
                 parsed_item['Min'] = item['value']
                 parsed_item['Mean'] = item['value']
