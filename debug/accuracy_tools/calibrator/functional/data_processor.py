@@ -259,6 +259,7 @@ class FullTensorDataProcessor(DataProcessor):
         torch.save(tensor, file_path)
         single_arg = super()._analyze_tensor(tensor, suffix)
         single_arg.update({"data_name": dump_data_name})
+        return single_arg
 
 
 class OverflowTensorDataProcessor(FullTensorDataProcessor):
