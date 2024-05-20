@@ -27,7 +27,7 @@ def build_range_scope_according_to_scope_name(scope, api_list):
 
 
 class BaseScope(ABC):
-    Module_Type_Module = "module"
+    Module_Type_Module = "Module"
     Module_Type_API = "api"
 
     @staticmethod
