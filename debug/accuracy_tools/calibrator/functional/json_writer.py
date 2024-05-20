@@ -53,7 +53,7 @@ class DataWriter:  # TODO: UT
 
     def write_data_json(self, file_path):
         import fcntl
-        print_info_log_rank_0(f"dump.json is at {os.dirname(os.dirname(file_path))}. ")
+        print_info_log_rank_0(f"dump.json is at {os.path.dirname(os.path.dirname(file_path))}. ")
         if Path(file_path).exists() and os.path.getsize(file_path) > 0:
             with open(file_path, "r+") as f:
                 fcntl.flock(f, fcntl.LOCK_EX)
