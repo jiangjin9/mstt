@@ -44,10 +44,10 @@ class GraphDataset(Dataset):
             graph.build()
             graphs.append(graph)
         graphs.sort(key=lambda g: g.name)
-        del self.graph_files[0]  # remove previous useless data
+        if len(self.graph_files) >= 1:
+            del self.graph_files[0]  # remove previous useless data
         return graphs
 
-    @property
     def is_empty(self) -> bool:
         """check empty graph dataset"""
-        return len(self.graphs()) == 0
+        return len(self.graph_files) == 0 
