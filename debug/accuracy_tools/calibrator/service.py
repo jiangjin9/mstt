@@ -142,13 +142,14 @@ class Service:
             for name, module in self.model.named_modules():
                 if module == self.model:
                     continue
-                prefix = BaseScope.Module_Type_Module + Const.SEP + name + Const.SEP + module.__class__.__name__
+                prefix = BaseScope.Module_Type_Module + Const.SEP + name + Const.SEP +\
+                         module.__class__.__name__ + Const.SEP
 
                 module._mindstudio_reserved_module_type = BaseScope.Module_Type_Module
-                module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "_forward_start"))
-                module.register_forward_hook(self.module_processor.node_hook(prefix + "_forward_stop"))
-                module.register_full_backward_pre_hook(self.module_processor.node_hook(prefix + "_backward_start"))
-                module.register_full_backward_hook(self.module_processor.node_hook(prefix + "_backward_stop"))
+                module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "forward", "start"))
+                module.register_forward_hook(self.module_processor.node_hook(prefix + "forward", "stop"))
+                module.register_full_backward_pre_hook(self.module_processor.node_hook(prefix + "backward", "start"))
+                module.register_full_backward_hook(self.module_processor.node_hook(prefix + "backward", "stop"))
 
                 pre_forward_hook, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
                 module.register_forward_hook(forward_hook, with_kwargs=True)

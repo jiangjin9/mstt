@@ -33,16 +33,15 @@ class ModuleProcesser:
 
         return clone_return_value_func
 
-    def node_hook(self, name_template, **kwargs):
-        prefix = name_template.rsplit('_', 2)[0]  # _下划线???
+    def node_hook(self, name_prefix, start_or_stop, **kwargs):
 
         def pre_hook(module, input, output=None):
             try:  # ??todo why try except
-                index = self.module_count_func(prefix)
+                index = self.module_count_func(name_prefix)
             except IndexError as e:
                 index = None
                 pass
-            module.mindstudio_reserved_name = full_name = prefix.format(index)
+            module.mindstudio_reserved_name = full_name = name_prefix + Const.SEP + str(index)
             if self.module_stack:
                 ModuleProcesser.module_node[full_name] = self.module_stack[-1]
             else:
@@ -64,27 +63,14 @@ class ModuleProcesser:
             if self.scope:
                 self.scope.end_module(module.mindstudio_reserved_name)
 
-        if "start" in name_template:
+        if "start" in start_or_stop:
             return pre_hook
         else:
             return end_hook
 
-    def module_count_func(self, name_template):
-        module_name = name_template.split(Const.SEP)[-3]
-        if "forward" in name_template:
-            if module_name not in self.module_count:
-                self.module_count[module_name] = [0, [0]]
-            else:
-                if self.module_count[module_name][-1] and \
-                        self.module_count[module_name][0] != self.module_count[module_name][-1][-1]:
-                    self.module_count[module_name][-1].pop()
-                self.module_count[module_name][0] += 1
-                self.module_count[module_name][-1].append(self.module_count[module_name][0])
-            index = self.module_count[module_name][0]
+    def module_count_func(self, module_name):
+        if module_name not in self.module_count:
+            self.module_count[module_name] = 0
         else:
-            backward_stack = self.module_count[module_name][-1] if module_name in self.module_count else []
-            if not backward_stack:
-                index = "abnormal"
-            else:
-                index = backward_stack.pop()
-        return index
+            self.module_count[module_name] += 1
+        return self.module_count[module_name]
