@@ -63,7 +63,6 @@ class DataCollector:
         if not self.scope or self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():
-                # self.data_writer.process_dir(args, output)
                 if "forward" in name:
                     data_info = self.data_processor.analyze_forward(name, module_input_output)
                     self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
