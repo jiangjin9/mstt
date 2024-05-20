@@ -30,6 +30,7 @@ def build_collect_data(config):
 
 
 class DataCollector:
+    tasks_need_tensor_data = ["overflow", "tensor"]
 
     def __init__(self, config):
         self.config = config
