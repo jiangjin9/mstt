@@ -19,6 +19,7 @@ import re
 
 from .log import print_error_log
 from .exceptions import FileCheckException
+from calibrator.common.utils import Const
 
 
 class FileCheckConst:
@@ -272,9 +273,18 @@ def create_directory(dir_path):
     try:
         os.makedirs(dir_path, mode=FileCheckConst.DATA_DIR_AUTHORITY, exist_ok=True)
     except OSError as ex:
-        print_error_log(
-            'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
-        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR) from ex
+        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR,
+            'Failed to create {}. Please check the path permission or disk space .{}'.format(dir_path, str(ex))) from ex
+
+
+def check_path_before_create(path):
+    if len(os.path.realpath(path)) > Const.DIRECTORY_LENGTH or len(os.path.basename(path)) > \
+            Const.FILE_NAME_LENGTH:
+        raise FileCheckException(FileCheckException.INVALID_PATH_ERROR, 'The file path length exceeds limit.')
+
+    if not re.match(Const.FILE_PATTERN, os.path.realpath(path)):
+        raise FileCheckException(FileCheckException.INVALID_PATH_ERROR,
+                                 'The file path {} contains special characters.'.format(path))
 
 
 def change_mode(path, mode):
@@ -283,6 +293,6 @@ def change_mode(path, mode):
     try:
         os.chmod(path, mode)
     except PermissionError as ex:
-        print_error_log('Failed to change {} authority. {}'.format(path, str(ex)))
-        raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR) from ex
+        raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR,
+                                 'Failed to change {} authority. {}'.format(path, str(ex))) from ex
 

@@ -5,7 +5,7 @@ import torch
 from .functional import build_repair, build_collect_data, build_step_post_process
 from .functional.scope import BaseScope
 from .common.utils import get_rank_if_initialized, is_gpu, Const
-from .common.file_check import FileChecker, FileCheckConst
+from .common.file_check import FileChecker, FileCheckConst, check_path_before_create
 from .common import print_info_log_rank_0
 from .common.exceptions import CalibratorException
 from .hook_module.api_registry import api_register
@@ -108,6 +108,7 @@ class Service:
             self.collect_data.generate_compare_script()
 
     def create_dirs(self):
+        check_path_before_create(self.config.dump_path)
         if not os.path.exists(self.config.dump_path):
             Path(self.config.dump_path).mkdir(mode=0o750, exist_ok=True)
         file_check = FileChecker(self.config.dump_path, FileCheckConst.DIR)

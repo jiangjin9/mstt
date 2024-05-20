@@ -1,5 +1,4 @@
 import json
-import torch
 from .exceptions import ParseJsonException
 
 
