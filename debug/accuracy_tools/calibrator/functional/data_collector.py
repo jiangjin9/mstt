@@ -60,8 +60,6 @@ class DataCollector:
                 index = None
                 pass
             name = name_template.format(index)
-        if self.scope:
-            self.scope.begin_module(name)
         if not self.scope or self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():
@@ -74,15 +72,13 @@ class DataCollector:
                 self.data_writer.update_data(data_info)
                 self.data_writer.update_construct({name: ModuleProcesser.api_parent_node})
                 self.data_writer.update_construct(ModuleProcesser.module_node)
-        if self.scope:
-            self.scope.end_module(name)
         if hasattr(module, "input_args"):
             del module.input_args
         if hasattr(module, "input_kwargs"):
             del module.input_kwargs
 
     def module_count_func(self, name, name_template):
-        module_name = name.split(".")[-3]
+        module_name = name.split(Const.SEP)[-3]
         if "forward" in name_template:
             if module_name not in self.module_count:
                 self.module_count[module_name] = [0, [0]]

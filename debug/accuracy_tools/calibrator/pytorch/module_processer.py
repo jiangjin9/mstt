@@ -21,7 +21,7 @@ class ModuleProcesser:
             if isinstance(result, torch.Tensor):
                 result = result.clone()
             elif isinstance(result, tuple):
-                result = (r.clone() for r in result)
+                result = tuple(r.clone() for r in result)
             return result
 
         return clone_return_value_func
