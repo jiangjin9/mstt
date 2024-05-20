@@ -52,14 +52,10 @@ class DataCollector:
         self.data_writer.write_json()
 
     def __call__(self, name_template, module_type, module, pid, module_input_output):
-        name = name_template
         if module_type == BaseScope.Module_Type_Module:
-            try:  # ??todo why try except
-                index = self.module_count_func(name, name_template)
-            except IndexError as e:
-                index = None
-                pass
-            name = name_template.format(index)
+            name = module.mindstudio_reserved_name
+        else:
+            name = name_template
         if not self.scope or self.scope.check(name):
             print_info_log(f"Calibrator is collecting data on {name}.")
             if pid == os.getpid():

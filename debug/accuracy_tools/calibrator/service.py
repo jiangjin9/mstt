@@ -144,6 +144,7 @@ class Service:
                     continue
                 prefix = BaseScope.Module_Type_Module + Const.SEP + name + Const.SEP + module.__class__.__name__
 
+                module._mindstudio_reserved_module_type = BaseScope.Module_Type_Module
                 module.register_forward_pre_hook(self.module_processor.node_hook(prefix + "_forward_start"))
                 module.register_forward_hook(self.module_processor.node_hook(prefix + "_forward_stop"))
                 module.register_full_backward_pre_hook(self.module_processor.node_hook(prefix + "_backward_start"))

@@ -4,6 +4,7 @@ from torch.utils.hooks import BackwardHook
 from calibrator.functional.scope import ModuleRangeScope
 from calibrator.common.utils import Const
 
+
 class ModuleProcesser:
     module_stack = []
     api_parent_node = ""
@@ -17,6 +18,7 @@ class ModuleProcesser:
             self.scope = None
         BackwardHook.setup_input_hook = ModuleProcesser.clone_return_value(BackwardHook.setup_input_hook)
         BackwardHook.setup_output_hook = ModuleProcesser.clone_return_value(BackwardHook.setup_output_hook)
+        self.module_count = {}
 
     @staticmethod
     def clone_return_value(func):
@@ -31,21 +33,26 @@ class ModuleProcesser:
 
         return clone_return_value_func
 
-    def node_hook(self, name, **kwargs):
-        name_template = name
+    def node_hook(self, name_template, **kwargs):
         prefix = name_template.rsplit(Const.SEP, 2)[0]  # _下划线???
 
         def pre_hook(module, input, output=None):
+            try:  # ??todo why try except
+                index = self.module_count_func(prefix)
+            except IndexError as e:
+                index = None
+                pass
+            module.mindstudio_reserved_name = full_name = prefix.format(index)
             if self.module_stack:
-                ModuleProcesser.module_node[prefix] = self.module_stack[-1]
+                ModuleProcesser.module_node[full_name] = self.module_stack[-1]
             else:
-                ModuleProcesser.module_node[prefix] = None
+                ModuleProcesser.module_node[full_name] = None
 
-            ModuleProcesser.module_stack.append(prefix)
+            ModuleProcesser.module_stack.append(full_name)
             if self.module_stack:
                 ModuleProcesser.api_parent_node = self.module_stack[-1]
             if self.scope:
-                self.scope.begin_module(prefix)
+                self.scope.begin_module(full_name)
 
         def end_hook(module, input, output=None):
             if self.module_stack:
@@ -55,9 +62,29 @@ class ModuleProcesser:
             else:
                 ModuleProcesser.api_parent_node = None
             if self.scope:
-                self.scope.end_module(prefix)
+                self.scope.end_module(module.mindstudio_reserved_name)
 
-        if "start" in name:
+        if "start" in name_template:
             return pre_hook
         else:
             return end_hook
+
+    def module_count_func(self, name_template):
+        module_name = name_template.split(Const.SEP)[-3]
+        if "forward" in name_template:
+            if module_name not in self.module_count:
+                self.module_count[module_name] = [0, [0]]
+            else:
+                if self.module_count[module_name][-1] and \
+                        self.module_count[module_name][0] != self.module_count[module_name][-1][-1]:
+                    self.module_count[module_name][-1].pop()
+                self.module_count[module_name][0] += 1
+                self.module_count[module_name][-1].append(self.module_count[module_name][0])
+            index = self.module_count[module_name][0]
+        else:
+            backward_stack = self.module_count[module_name][-1] if module_name in self.module_count else []
+            if not backward_stack:
+                index = "abnormal"
+            else:
+                index = backward_stack.pop()
+        return index
