@@ -163,12 +163,27 @@ class DataProcessor:
             single_arg.update({"value": arg})
         return single_arg
 
+    @staticmethod
+    def handle_tensor_extremum_nan_inf(data_clone, operator):
+        data_nan = torch._C._VariableFunctionsClass.isnan(data_clone)
+        if int(torch._C._VariableFunctionsClass.sum(data_nan)) == data_clone.numel():
+            return float('nan')
+        finite_mask = torch._C._VariableFunctionsClass.isfinite(data_clone)
+        if int(torch._C._VariableFunctionsClass.sum(finite_mask)) > 0:
+            finite_values = data_clone[finite_mask]
+            return torch._C._VariableFunctionsClass.max(finite_values).item() if operator == 'max' else \
+                torch._C._VariableFunctionsClass.min(finite_values).item()
+        else:
+            data_no_nan = data_clone[~data_nan]
+            return torch._C._VariableFunctionsClass.max(data_no_nan).item() if operator == 'max' else \
+                torch._C._VariableFunctionsClass.min(data_no_nan).item()
+
     def _analyze_maybe_overflow_tensor(self, tensor_json, tensor):
         if np.isinf(tensor_json['Max']) or np.isnan(tensor_json['Max']):
-            tensor_json['Max_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "max")
+            tensor_json['Max_except_inf_nan'] = self.handle_tensor_extremum_nan_inf(tensor, "max")
             self.has_overflow = True
         if np.isinf(tensor_json['Min']) or np.isnan(tensor_json['Min']):
-            tensor_json['Min_except_inf_nan'] = OverflowTensorDataProcessor.handle_tensor_extremum_nan_inf(tensor, "min")
+            tensor_json['Min_except_inf_nan'] = self.handle_tensor_extremum_nan_inf(tensor, "min")
             self.has_overflow = True
 
     def _analyze_tensor(self, tensor, suffix):
