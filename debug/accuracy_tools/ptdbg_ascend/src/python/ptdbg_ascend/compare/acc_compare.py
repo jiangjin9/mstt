@@ -1053,6 +1053,9 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             for row in result:
                 del row[-2]
             header.append(CompareConst.DATA_NAME)
+        else:
+            for row in result:
+                del row[-1]
 
     # if stack_mode:
     #     header.append(CompareConst.STACK)
