@@ -243,7 +243,7 @@ class OperatorChecker(VersionControl):
         return op_type_list
 
     def _check_summary(self, data: ProfilingDataset):
-        if not data.op_summary:
+        if not hasattr(data, "op_summary"):
             logger.warning(self.SKIP_CHECK_MSG, self._CHECKER, "op summary")
             return False
         return True
