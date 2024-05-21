@@ -17,13 +17,9 @@ class PrecisionDebugger:
     def __init__(self, *args, **kwargs):
         if not hasattr(self, 'initialized'):
             self.initialized = True
-            if 'model' in kwargs:
-                self.model = kwargs.pop('model')
-            if 'enable_dataloader' in kwargs:
-                self.enable_dataloader = kwargs.pop('enable_dataloader')
             self.config = DebuggerConfig(*args, **kwargs)
 
-            self.service = Service(self.model, self.config)  # todo: enable dataloader功能
+            self.service = Service(self.config)  # todo: enable dataloader功能
 
     @classmethod
     def start(cls, model):

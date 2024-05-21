@@ -253,14 +253,13 @@ def run_torch_api(api_full_name, real_data_path, backward_content, api_info_dict
 def get_api_info(api_info_dict, api_name, real_data_path):
     convert_type, api_info_dict = api_info_preprocess(api_name, api_info_dict)
     need_grad = True
-    if api_info_dict.get("kwargs") and "out" in api_info_dict.get("kwargs"):
+    if api_info_dict.get("input_kwargs") and "out" in api_info_dict.get("input_kwargs"):
         need_grad = False
     args, kwargs = gen_api_params(api_info_dict, need_grad, convert_type, real_data_path)
     return args, kwargs, need_grad
 
 
 def run_backward(args, grad, grad_index, out):
-
     if grad_index is not None:
         out[grad_index].backward(grad)
     elif isinstance(out, (list, tuple)):

@@ -245,7 +245,7 @@ def gen_kwargs(api_info, convert_type=None, real_data_path=None):
         real_data_path: the root directory for storing real data.
     """
     check_object_type(api_info, dict)
-    kwargs_params = api_info.get("kwargs")
+    kwargs_params = api_info.get("input_kwargs")
     for key, value in kwargs_params.items():
         if isinstance(value, (list, tuple)):
             kwargs_params[key] = gen_list_kwargs(value, convert_type, real_data_path)

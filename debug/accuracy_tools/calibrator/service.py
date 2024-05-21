@@ -18,8 +18,8 @@ class Service:
     make_dir_flag = True
     REGISTER_HOOK_KWARGS = ["overflow_nums", "dump_mode", "dump_config"]
 
-    def __init__(self, model, config):
-        self.model = model
+    def __init__(self, config):
+        self.model = None
         self.config = config
         self.collect_data = build_collect_data(config)
         self.module_processor = ModuleProcesser(self.collect_data.scope)
