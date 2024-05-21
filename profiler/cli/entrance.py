@@ -6,7 +6,7 @@ import click
 from profiler.cli.analyze_cli import analyze_cli
 from profiler.cli.complete_cli import auto_complete_cli
 from profiler.cli.compare_cli import compare_cli
-
+from profiler.cli.cluster_cli import cluster_cli
 from profiler.advisor.version import print_version_callback, cli_version
 
 logger = logging.getLogger()
@@ -14,9 +14,9 @@ CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'],
                         max_content_width=160)
 
 COMMAND_PRIORITY = {
-    "analyze": 1,
-    "query": 2,
-    "env": 3,
+    "advisor": 1,
+    "compare": 2,
+    "cluster": 3,
     "auto-completion": 4
 }
 
@@ -47,13 +47,7 @@ def advisor_cli(**kwargs):
     pass
 
 
-advisor_cli.add_command(analyze_cli, name="analyze")
-advisor_cli.add_command(auto_complete_cli, name="auto-completion")
+advisor_cli.add_command(analyze_cli, name="advisor")
 advisor_cli.add_command(compare_cli, name="compare")
-
-if __name__ == '__main__':
-    advisor_cli.main(
-        ["analyze", "all", "-d",
-         "C:\xxx\profiling_data"
-         ]
-    )
+advisor_cli.add_command(cluster_cli, name="cluster")
+advisor_cli.add_command(auto_complete_cli, name="auto-completion")

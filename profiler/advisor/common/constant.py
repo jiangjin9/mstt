@@ -47,7 +47,7 @@ NO_STACK_REASON_MAP = {
     TIMELINE_BACKWARD_NO_STACK_CODE: "Backward broadcast, without call stacks in profiling.",
     TIMELINE_ACL_TO_NPU_NO_STACK_CODE: "Incoming flow is 'acl_to_npu', without call stacks in profiling."
 }
-TIMELINE_API_DOC_URL = "https://3ms.huawei.com/hi/group/3942456/wiki_7680982.html"
+TIMELINE_API_DOC_URL = "https://support.huaweicloud.com/bestpractice-modelarts/modelarts_10_2516.html"
 AFFINITY_TRAINING_API = "Affinity training api"
 TIMELINE_WITH_STACK_DOC_URL = "https://www.hiascend.com/document/detail/zh/canncommercial/" \
                               "70RC1/modeldevpt/ptmigr/AImpug_0067.html"
@@ -113,9 +113,9 @@ COMMON_ENDPOINT_SUFFIX = "obs.{}.myhuaweicloud.com"
 INNER_ENDPOINT_SUFFIX= "obs.{}.ulanqab.huawei.com"
 
 AICPU_RULES_YAML_NAME = "aicpu_rules.yaml"
-FUSSION_PASS_YAML_NAME = "op_fussion_pass.yaml"
+FUSION_PASS_YAML_NAME = "op_fusion_pass.yaml"
 TIMELINE_FUSION_OPS_YAML_NAME = "timeline_fusion_ops.yaml"
-CLOUD_YAML_NAME_LIST = [AICPU_RULES_YAML_NAME, FUSSION_PASS_YAML_NAME, TIMELINE_FUSION_OPS_YAML_NAME]
+CLOUD_YAML_NAME_LIST = [AICPU_RULES_YAML_NAME, FUSION_PASS_YAML_NAME, TIMELINE_FUSION_OPS_YAML_NAME]
 
 MAX_RETRIES = 3
 TIMEOUT = 3

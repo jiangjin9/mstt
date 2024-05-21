@@ -10,15 +10,8 @@ from profiler.advisor.utils.utils import debug_option
 from profiler.advisor.common.timeline.event import AdvisorDict
 from profiler.compare_tools.compare_backend.comparison_generator import ComparisonGenerator
 
-
-@click.group(name="compare", cls=ClickAliasedGroup)
-def compare_cli(**kwargs):
-    """Query operator details from timeline."""
-    pass
-
-
-@compare_cli.command(context_settings=CONTEXT_SETTINGS,
-                     name="profiling",
+@click.command(context_settings=CONTEXT_SETTINGS,
+                     name="compare",
                      short_help='Analyze timeline for specific operator and report detail code stacks.')
 @click.option('--profiling_path', '-d', 'base_profiling_path', type=click.Path(), required=True,
               help='path of trace_view.json in profiling')
@@ -33,6 +26,6 @@ def compare_cli(**kwargs):
 @click.option('--use_input_shape', is_flag=True)
 @click.option('--gpu_flow_cat', type=str, default='', help="gpu flow event的分类标识")
 @debug_option
-def compare_profiling(**kwargs) -> None:
+def compare_cli(**kwargs) -> None:
     args = AdvisorDict(kwargs)
     ComparisonGenerator(args).run()
