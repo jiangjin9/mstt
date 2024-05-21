@@ -746,7 +746,11 @@ def read_op(op_data, opname):
         input_parsed_list.clear()
     if 'input_kwargs' in op_data:
         kwargs_item = op_data['input_kwargs']
-        if kwargs_item:
+        if isinstance(kwargs_item, dict) and "type" in kwargs_item or isinstance(kwargs_item, list):
+            kwarg_parsed_list = op_item_parse(kwargs_item, opname + '_input', None)
+            op_parsed_list += kwarg_parsed_list
+            kwarg_parsed_list.clear()
+        elif kwargs_item:
             for kwarg in kwargs_item:
                 kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname + '_input.' + kwarg, None)
                 op_parsed_list += kwarg_parsed_list

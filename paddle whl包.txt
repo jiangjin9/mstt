@@ -1,1 +1,0 @@
-wget https://sys-p0.bj.bcebos.com/paddle_custom_npu-0.0.0-cp39-cp39-linux_aarch64.whl
