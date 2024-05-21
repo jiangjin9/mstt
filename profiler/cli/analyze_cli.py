@@ -86,25 +86,6 @@ def analyze_all(**kwargs) -> None:
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,
-                     name="communication",
-                     short_help='Analyze timeline, operators and graph.')
-@click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
-              help='Directory of profiling data')
-@click.option('--cann_version', '-cv', 'cann_version',
-              type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
-              default=constant.DEFAULT_CANN_VERSION,
-              help='The CANN software version, which can be viewed by executing the following command: '
-                   '"cat /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/ascend_toolkit_install.info"')
-@click.option('--torch_version', '-tv', 'torch_version',
-              type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
-              default=constant.DEFAULT_TORCH_VERSION,
-              help='The runtime torch version, which can be detected by exec command "pip show torch"')
-@debug_option
-def analyze_communication(**kwargs) -> None:
-    _analyze(["communication"], **kwargs)
-
-
-@analyze_cli.command(context_settings=CONTEXT_SETTINGS,
                      name="schedule",
                      short_help='Analyze timeline, operators and graph.')
 @click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
@@ -147,23 +128,3 @@ def analyze_schedule(**kwargs) -> None:
 @debug_option
 def analyze_computation(**kwargs) -> None:
     _analyze(["computation"], **kwargs)
-
-
-@analyze_cli.command(context_settings=CONTEXT_SETTINGS,
-                     name="dataloader",
-                     short_help='Analyze timeline, operators and graph.')
-@click.option('--profiling_path', '-d', 'profiling_path', type=click.Path(), required=True,
-              help='Directory of profiling data')
-@click.option('--cann_version', '-cv', 'cann_version',
-              type=click.Choice(constant.SUPPORTED_CANN_VERSION, case_sensitive=False),
-              default=constant.DEFAULT_CANN_VERSION,
-              help='The CANN software version, which can be viewed by executing the following command: '
-                   '"cat /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/ascend_toolkit_install.info"')
-@click.option('--torch_version', '-tv', 'torch_version',
-              type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
-              default=constant.DEFAULT_TORCH_VERSION,
-              help='The runtime torch version, which can be detected by exec command "pip show torch"')
-@click.option('--is_inference', is_flag=True, help="Enable performance analysis of inference task")
-@debug_option
-def analyze_dataloader(**kwargs) -> None:
-    _analyze(["dataloader"], **kwargs)
