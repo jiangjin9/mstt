@@ -228,36 +228,6 @@ def rename_api(npu_name, process):
     return torch_func
 
 
-# def merge_tensor(tensor_list):
-#     op_dict = {}
-#     op_dict["op_name"] = []
-#     op_dict["input_struct"] = []
-#     op_dict["output_struct"] = []
-#     op_dict["summery"] = []
-#     op_dict["stack_info"] = []
-#
-#     for tensor in tensor_list:
-#         if tensor[0].find("stack_info") != -1:
-#             if len(tensor) != Const.STACK_COLUMN_NUM:
-#                 print_error_log(f"This stack_info data is not complete. {tensor}")
-#                 raise CompareException(CompareException.INVALID_DATA_ERROR)
-#             op_dict["stack_info"].append(tensor[1])
-#             break
-#         op_dict["op_name"].append(tensor[0])
-#         if len(tensor) != Const.SUMMARY_COLUMN_NUM:
-#             print_error_log(f"This summary data is not complete. {tensor}")
-#             raise CompareException(CompareException.INVALID_DATA_ERROR)
-#         if tensor[0].find("input") != -1:
-#             op_dict["input_struct"].append((tensor[3], tensor[4], tensor[2]))
-#         elif tensor[0].find("output") != -1:
-#             op_dict["output_struct"].append((tensor[3], tensor[4], tensor[2]))
-#
-#         if tensor[1] <= Const.DUMP_RATIO_MAX:
-#             op_dict["summery"].append(tensor[5])
-#
-#     return op_dict
-
-
 def merge_tensor(tensor_list, summary_compare, md5_compare):
     op_dict = {}
     op_dict["op_name"] = []
@@ -299,39 +269,6 @@ def merge_tensor(tensor_list, summary_compare, md5_compare):
     if not op_dict["kwargs_struct"]:
         del op_dict["kwargs_struct"]
     return op_dict
-
-
-# def read_op(ops_queue, pkl_file_handle, stack_mode):
-#     tensor_list = []
-#     read_err = False
-#     read_output_flag = {"last_line": False, "curr_line": False}
-#     end_flag = "stack_info" if stack_mode is True else "output"
-#
-#     while True:
-#         curr_pos = pkl_file_handle.tell()
-#         tensor_line = pkl_file_handle.readline()
-#         if len(tensor_line) == 0 and not read_output_flag.get("curr_line"):
-#             read_err = True
-#             break
-#         if tensor_line == '\n':
-#             continue
-#         if len(tensor_line) != 0:
-#             tensor_data = json.loads(tensor_line)
-#             if not isinstance(tensor_data, list):
-#                 print_error_log(f"This data is not a list, please check the dump data pkl file. {tensor_data}")
-#                 raise CompareException(CompareException.INVALID_DATA_ERROR)
-#             read_output_flag["last_line"] = read_output_flag.get("curr_line")
-#             read_output_flag["curr_line"] = True if tensor_data[0].find(end_flag) != -1 else False
-#
-#         if (read_output_flag.get("last_line") and not read_output_flag.get("curr_line")) \
-#                 or (len(tensor_line) == 0 and read_output_flag.get("curr_line")):  # end of file scenario
-#             ops_queue.append(merge_tensor(tensor_list))
-#             # the pos of the handle needs to restore to the start of the next api.
-#             pkl_file_handle.seek(curr_pos, 0)
-#             break
-#         tensor_list.append(tensor_data)
-#
-#     return not read_err
 
 
 def match_op(npu_queue, bench_queue, fuzzy_match):
@@ -678,21 +615,6 @@ def handle_inf_nan(n_value, b_value):
     return n_value, b_value
 
 
-# def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
-#             fuzzy_match=False):
-#     try:
-#         summary_compare = is_summary_compare(input_parma)
-#         md5_compare = is_md5_compare(input_parma)
-#         check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
-#         check_compare_param(input_parma, output_path, stack_mode, summary_compare)
-#     except CompareException as error:
-#         print_error_log('Compare failed. Please check the arguments and do it again!')
-#         sys.exit(error.code)
-#     compare_core(input_parma, output_path, stack_mode=stack_mode,
-#                  auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
-#                  md5_compare=md5_compare)
-
-
 def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
             fuzzy_match=False):
     try:
@@ -705,29 +627,6 @@ def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
     compare_core(input_parma, output_path, stack_mode=stack_mode,
                  auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
                  md5_compare=md5_compare)
-
-
-# def compare_core(input_parma, output_path, stack_mode=False, auto_analyze=True,
-#                  suffix='', fuzzy_match=False, summary_compare=False, md5_compare=False):
-#     print_info_log("Please check whether the input data belongs to you. If not, there may be security risks.")
-#     file_name = add_time_as_suffix("compare_result" + suffix)
-#     file_path = os.path.join(os.path.realpath(output_path), file_name)
-#     check_file_not_exists(file_path)
-#
-#     with FileOpen(input_parma.get("npu_pkl_path"), "r") as npu_pkl, \
-#             FileOpen(input_parma.get("bench_pkl_path"), "r") as bench_pkl, \
-#             os.fdopen(os.open(file_path, os.O_RDWR | os.O_CREAT, stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP), 'w+') \
-#                     as fout:
-#         compare_process([npu_pkl, bench_pkl, fout], stack_mode, fuzzy_match, summary_compare, md5_compare)
-#         if summary_compare:
-#             print_info_log(f"Summary compare result is {file_path}")
-#
-#     if not md5_compare and not summary_compare:
-#         _do_multi_process(input_parma, file_path)
-#     change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
-#     if auto_analyze:
-#         advisor = Advisor(file_path, output_path)
-#         advisor.analysis()
 
 
 def compare_core(input_parma, output_path, stack_mode=False, auto_analyze=True,
@@ -788,46 +687,6 @@ def parse(pkl_file, module_name_prefix):
                     title_printed = True
                 print(summery_info)
 
-# def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False, md5_compare=False):
-#     npu_pkl_handle, bench_pkl_handle, output_csv_handle = file_handles
-#     if fuzzy_match:
-#         print_warn_log("This task uses fuzzy matching, which may affect the accuracy of the comparison.")
-#     npu_ops_queue = []
-#     bench_ops_queue = []
-#     result = []
-#     while True:
-#         npu_file_flag = read_op(npu_ops_queue, npu_pkl_handle, stack_mode)
-#         bench_file_flag = read_op(bench_ops_queue, bench_pkl_handle, stack_mode)
-#         if (not npu_file_flag and not bench_file_flag) \
-#                 or (len(npu_ops_queue) == 0 or len(bench_ops_queue) == 0):
-#             break
-#         n_match_point, b_match_point = match_op(npu_ops_queue, bench_ops_queue, fuzzy_match)
-#         if n_match_point == -1 and b_match_point == -1:
-#             continue
-#         n_match_data = npu_ops_queue[n_match_point]
-#         b_match_data = bench_ops_queue[b_match_point]
-#         un_match_data = npu_ops_queue[0: n_match_point]
-#         for npu_data in un_match_data:
-#             get_un_match_accuracy(result, npu_data, md5_compare, summary_compare)
-#         get_accuracy(result, n_match_data, b_match_data, summary_compare, md5_compare)
-#         del npu_ops_queue[0: n_match_point + 1]
-#         del bench_ops_queue[0: b_match_point + 1]
-#     if npu_ops_queue:
-#         for npu_data in npu_ops_queue:
-#             get_un_match_accuracy(result, npu_data, md5_compare, summary_compare)
-#
-#     header = []
-#     if md5_compare:
-#         header = CompareConst.MD5_COMPARE_RESULT_HEADER[:]
-#     elif summary_compare:
-#         header = CompareConst.SUMMARY_COMPARE_RESULT_HEADER[:]
-#     else:
-#         header = CompareConst.COMPARE_RESULT_HEADER[:]
-#     if stack_mode:
-#         header.append(CompareConst.STACK)
-#     result_df = pd.DataFrame(result, columns=header)
-#     result_df.to_csv(output_csv_handle, index=False)
-
 
 def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
     if item == None or (isinstance(item, dict) and len(item) == 0):
@@ -837,17 +696,9 @@ def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
             tmp = {'full_op_name': op_name + '.0', 'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'dtype': None, 'shape': None, 'md5': None, 'data_name': '-1'}
         item_list.append(tmp)
         return item_list
-
     if index == None:
         if isinstance(item, dict):
-            full_op_name = op_name + '.0'       # ????
-            # if 'dtype' not in item:
-            #     item_list1 = []
-            #     for key in item:
-            #         tmp = op_item_parse(item[key], full_op_name + '.' + key, 0)
-            #         item_list1 += tmp
-            #         tmp.clear()
-            #     return item_list1
+            full_op_name = op_name + '.0'
         else:
             full_op_name = op_name
     else:
@@ -893,7 +744,6 @@ def read_op(op_data, opname):
         input_parsed_list = op_item_parse(input_item, opname + '_input', None)
         op_parsed_list = input_parsed_list.copy()
         input_parsed_list.clear()
-
     if 'input_kwargs' in op_data:
         kwargs_item = op_data['input_kwargs']
         if kwargs_item:
@@ -901,13 +751,6 @@ def read_op(op_data, opname):
                 kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname + '_input.' + kwarg, None)
                 op_parsed_list += kwarg_parsed_list
                 kwarg_parsed_list.clear()
-
-    # if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
-    #     kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
-    #     kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_npu + '.kwarg', None)
-    #     npuop_parsed_list += kwarg_parsed_list
-    #     kwarg_parsed_list.clear()
-
     if 'output' in op_data:
         output_item = op_data['output']
         output_parsed_list = op_item_parse(output_item, opname + '_output', None)
@@ -943,32 +786,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
 
             npuop_data = npu_json_data['data'][opname_npu]
             npuop_parsed_list = read_op(npuop_data, opname_npu)
-            # if 'input_args' in npu_json_data['data'][opname_ward_npu]:
-            #     input_item = npu_json_data['data'][opname_ward_npu]['input_args']
-            #     input_parsed_list = op_item_parse(input_item, opname_ward_npu+'_input', None)
-            #     npuop_parsed_list = input_parsed_list.copy()
-            #     input_parsed_list.clear()
-            #
-            # if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
-            #     kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
-            #     if kwargs_item:
-            #         for kwarg in kwargs_item:
-            #             kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname_ward_npu + '_input.' + kwarg, None)
-            #             npuop_parsed_list += kwarg_parsed_list
-            #             kwarg_parsed_list.clear()
-            #
-            # # if 'input_kwargs' in npu_json_data['data'][opname_ward_npu]:
-            # #     kwargs_item = npu_json_data['data'][opname_ward_npu]['input_kwargs']
-            # #     kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_npu + '.kwarg', None)
-            # #     npuop_parsed_list += kwarg_parsed_list
-            # #     kwarg_parsed_list.clear()
-            #
-            # if 'output' in npu_json_data['data'][opname_ward_npu]:
-            #     output_item = npu_json_data['data'][opname_ward_npu]['output']
-            #     output_parsed_list = op_item_parse(output_item, opname_ward_npu+'_output', None)
-            #     npuop_parsed_list += output_parsed_list
-            #     output_parsed_list.clear()
-
             if opname_npu in stack_json_data:
                 npuop_parsed_list.append({'full_op_name': opname_npu, 'full_info': stack_json_data[opname_npu]})
             else:
@@ -984,31 +801,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
 
             benchop_data = bench_json_data['data'][opname_bench]
             benchop_parsed_list = read_op(benchop_data, opname_bench)
-            # if 'input_args' in bench_json_data['data'][opname_ward_bench]:
-            #     input_item = bench_json_data['data'][opname_ward_bench]['input_args']
-            #     input_parsed_list = op_item_parse(input_item, opname_ward_bench + '_input', None)
-            #     benchop_parsed_list = input_parsed_list.copy()
-            #     input_parsed_list.clear()
-            #
-            # if 'input_kwargs' in bench_json_data['data'][opname_ward_bench]:
-            #     kwargs_item = bench_json_data['data'][opname_ward_bench]['input_kwargs']
-            #     if kwargs_item:
-            #         for kwarg in kwargs_item:
-            #             kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], opname_ward_bench + '_input.' + kwarg, None)
-            #             benchop_parsed_list += kwarg_parsed_list
-            #             kwarg_parsed_list.clear()
-            # # if 'input_kwargs' in bench_json_data['data'][opname_ward_bench]:
-            # #     kwargs_item = bench_json_data['data'][opname_ward_bench]['input_kwargs']
-            # #     kwarg_parsed_list = op_item_parse(kwargs_item, opname_ward_bench + '.kwarg', None)
-            # #     benchop_parsed_list += kwarg_parsed_list
-            # #     kwarg_parsed_list.clear()
-            #
-            # if 'output' in bench_json_data['data'][opname_ward_bench]:
-            #     output_item = bench_json_data['data'][opname_ward_bench]['output']
-            #     output_parsed_list = op_item_parse(output_item, opname_ward_bench + '_output', None)
-            #     benchop_parsed_list += output_parsed_list
-            #     output_parsed_list.clear()
-
             if opname_bench in stack_json_data:
                 benchop_parsed_list.append(
                     {'full_op_name': opname_bench, 'full_info': stack_json_data[opname_bench]})
@@ -1061,14 +853,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
         else:
             for row in result:
                 del row[-1]
-
-    # if stack_mode:
-    #     header.append(CompareConst.STACK)
-    #     header.append(CompareConst.DATA_NAME)
-    # else:
-    #     for row in result:
-    #         del row[-2]
-    #     header.append(CompareConst.DATA_NAME)
 
     result_df = pd.DataFrame(result, columns=header)
     result_df.to_csv(output_csv_handle, index=False)
