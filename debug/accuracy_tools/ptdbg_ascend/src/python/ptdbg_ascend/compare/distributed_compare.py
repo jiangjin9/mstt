@@ -36,29 +36,6 @@ def compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs):
                 raise CompareException(CompareException.INVALID_PATH_ERROR)
         return contents
 
-    # def extract_pkl_and_data_dir(dirname):
-    #     pkl_path, dump_data_dir, pkl_name, dump_data_dirname = '', '', '', ''
-    #     for fname in os.listdir(dirname):
-    #         full_path = os.path.join(dirname, fname)
-    #         if os.path.isdir(full_path):
-    #             dump_data_dir = full_path
-    #             dump_data_dirname = fname
-    #         elif full_path.endswith('.pkl'):
-    #             pkl_path = full_path
-    #             pkl_name = fname
-    #     # Provide robustness on invalid directory inputs
-    #     if not pkl_path:
-    #         print_error_log(f'No file is found in dump dir {dirname}. ')
-    #         raise CompareException(CompareException.NO_DUMP_FILE_ERROR)
-    #     name_body, ext = os.path.splitext(pkl_name)
-    #     pattern = re.compile(f'{name_body}$')
-    #     match = pattern.match(dump_data_dirname)
-    #     if dump_data_dir and match is None:
-    #         print_error_log('The names of pkl and directory do not match! '
-    #             f'Please check the names and remove irrelevant files in {dirname}. ')
-    #         raise CompareException(CompareException.INVALID_FILE_ERROR)
-    #     return pkl_path, dump_data_dir
-
 
     def extract_json(dirname, stack_json=False):
         json_path = ''
