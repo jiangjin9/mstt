@@ -1,8 +1,7 @@
 import os
-from pathlib import Path
 from unittest import TestCase
-from unittest.mock import Mock, mock_open, patch, DEFAULT
-from calibrator.functional.data_collector import build_collect_data
+from unittest.mock import Mock, mock_open, patch
+from calibrator.pytorch.functional.data_collector import build_collect_data
 import calibrator.functional.data_processor as data_processor
 from calibrator.functional.data_processor import \
     ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
@@ -43,7 +42,7 @@ class TestDataCollector(TestCase):
 
 
 # class TestDataWriter(TestCase):
-    # @patch('calibrator.functional.data_collector.open', m)
+    # @patch('msacc.functional.data_collector.open', m)
     # @patch("json.dump")
     # def test_data_writer_initialize_json_file(self, mock_write):
     #     dump_file_path, stack_file_path, construct_file_path, dump_data_dir = Mock(), Mock(), Mock(), Mock()

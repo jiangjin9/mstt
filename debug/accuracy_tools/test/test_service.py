@@ -1,10 +1,10 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch, DEFAULT
 import torch
-from calibrator.service import Service
+from pytorch.service import Service
 from calibrator.hook_module.api_registry import api_register
 from calibrator.debugger.debugger_config import DebuggerConfig
-from calibrator.functional.data_collector import DataWriter
+from calibrator.pytorch.functional.data_collector import DataWriter
 
 
 class MyModel(torch.nn.Module):

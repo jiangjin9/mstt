@@ -1,7 +1,5 @@
 from unittest import TestCase
-import pytest
-import torch
-from calibrator.functional.step_post_process import build_step_post_process
+from calibrator.pytorch.functional.step_post_process import build_step_post_process
 from calibrator.common.exceptions import StepException
 
 

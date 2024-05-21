@@ -2,9 +2,9 @@
 # from unittest.mock import Mock
 # import torch
 # import torch_npu
-# from calibrator.functional.repair import build_repair
-# from calibrator.functional.scope import BaseScope
-# from calibrator.common.exceptions import RepairException
+# from msacc.functional.repair import build_repair
+# from msacc.functional.scope import BaseScope
+# from msacc.common.exceptions import RepairException
 #
 #
 # class Config():
