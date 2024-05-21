@@ -261,7 +261,7 @@ class DataProcessor:
         input_info_list = self.analyze_element(module_input_output.grad_input)
         self.api_data_category = "input"
         output_info_list = self.analyze_element(module_input_output.grad_output)
-        api_info_struct = {name: {"input_args": input_info_list, "output": output_info_list}}  # TODO: magic str
+        api_info_struct = {name: {"grad_input": input_info_list, "grad_output": output_info_list}}  # TODO: magic str
         return api_info_struct
 
 

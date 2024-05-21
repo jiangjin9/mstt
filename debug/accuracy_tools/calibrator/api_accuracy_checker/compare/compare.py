@@ -5,7 +5,7 @@ import torch
 import numpy as np
 from rich.table import Table
 from rich.console import Console
-from calibrator.api_accuracy_checker.common.utils import get_json_contents, write_csv, print_warn_log
+from calibrator.api_accuracy_checker.common.utils import get_json_contents, write_csv, print_warn_log, Const
 from calibrator.api_accuracy_checker.compare.compare_utils import CompareConst, check_dtype_comparable, DETAIL_TEST_ROWS, \
     precision_configs, BENCHMARK_COMPARE_SUPPORT_LIST, AbsoluteStandardApi, BinaryStandardApi, apis_threshold
 from calibrator.api_accuracy_checker.compare.compare_column import CompareColumn
@@ -159,7 +159,7 @@ class Comparator:
         self.write_detail_csv(args)
 
     def compare_output(self, full_api_name, bench_output, device_output, bench_grad=None, npu_grad=None):
-        _, api_name, _ = full_api_name.split("*")
+        _, api_name, _ = full_api_name.split(Const.SEP)
         compare_func = self._compare_dropout if "dropout" in full_api_name else self._compare_core_wrapper
         fwd_success_status, fwd_compare_alg_results = compare_func(api_name, bench_output, device_output)
         if not (bench_grad and npu_grad):
