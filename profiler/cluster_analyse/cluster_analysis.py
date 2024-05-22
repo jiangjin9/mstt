@@ -16,14 +16,14 @@
 import argparse
 import os
 
-from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
-from cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
-from communication_group.communication_group_generator import CommunicationGroupGenerator
-from common_func.constant import Constant
-from common_func.file_manager import FileManager
-from common_func.path_manager import PathManager
-from common_func import analysis_loader
-from analysis.analysis_facade import AnalysisFacade
+from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
+from profiler.cluster_analyse.cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
+from profiler.cluster_analyse.communication_group.communication_group_generator import CommunicationGroupGenerator
+from profiler.cluster_analyse.common_func.constant import Constant
+from profiler.cluster_analyse.common_func.file_manager import FileManager
+from profiler.cluster_analyse.common_func.path_manager import PathManager
+from profiler.cluster_analyse.analysis.analysis_facade import AnalysisFacade
+from profiler.cluster_analyse.common_func import analysis_loader
 
 COMM_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix', 'host_info']
 ALL_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix', 'host_info', 'cann_api_sum', 'hccl_sum']
@@ -40,7 +40,7 @@ def parse_recipe_params(analysis_name, analysis_args):
     if not analysis_class:
         print("[ERROR] undefined analysis.")
         return None
-    
+
     args_parsed = get_analysis_args(analysis_class, analysis_args)
     recipe_params = {
         Constant.RECIPE_NAME: analysis_class[0],
@@ -50,7 +50,7 @@ def parse_recipe_params(analysis_name, analysis_args):
     }
     return recipe_params
 
-class Interface:
+class ClusterAnalysis:
     ASCEND_PT = "ascend_pt"
     ASCEND_MS = "ascend_ms"
 
@@ -132,4 +132,4 @@ if __name__ == "__main__":
     }
     if args_parsed.mode not in COMM_FEATURE_LIST:
         parameter.update(parse_recipe_params(args_parsed.mode, args_remained))
-    Interface(parameter).run()
+    ClusterAnalysis(parameter).run()
