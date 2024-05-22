@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
+import copy
 
 import logging
 from typing import Dict, List
@@ -24,14 +25,15 @@ from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
 from profiler.compare_tools.compare_backend.utils.constant import Constant
 from profiler.advisor.common import constant as const
 from profiler.compare_tools.compare_interface.comparison_interface import ComparisonInterface
+from profiler.advisor.utils.utils import get_file_path_from_directory, load_parameter
 
 
 class OverallSummaryAnalyzer(BaseAnalyzer):
     OVERALL_SUMMARY_ANALYZER = "overall_summary_analysis"
     advice_map = {
-        "Computing Time": "if you want more detailed advice please go to compute_perf_analysis.ipynb.",
-        "Uncovered Communication Time": "if you want more detailed advice please go to cluster_perf_analysis.ipynb.",
-        "Free Time": "if you want more detailed advice please go to timeline_perf_analysis.ipynb."
+        "Computing Time": "if you want more detailed advice please go to att_advisor_*.html",
+        "Uncovered Communication Time": "if you want more detailed advice please go to att_advisor_*.html",
+        "Free Time": "if you want more detailed advice please go to att_advisor_*.html"
     }
     time_name_map = {
         "Computing Time": "computing",
@@ -53,7 +55,8 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
 
     def __init__(self, collection_path: str, n_processes: int = 1, cann_version=const.DEFAULT_CANN_VERSION,
                  torch_version=const.DEFAULT_TORCH_VERSION, **kwargs):
-        super().__init__(collection_path, n_processes, cann_version, torch_version, **kwargs)
+        profile_path = get_profile_path(collection_path)
+        super().__init__(profile_path, n_processes, cann_version, torch_version, **kwargs)
         self.base_collection_path = kwargs.get("base_collection_path", "")
         self._has_base_collection = False
         self._is_minimal_profiling = False
@@ -204,14 +207,16 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
     def format_cur_data(self):
         if not self.cur_data:
             return
-        data_table = {}
         for data_type, data in self.cur_data.items():
-            if data:
-                headers = [key for key in data]
-                data_list = [data[key] for key in data]
-                data_table["headers"] = headers
-                data_table["data"] = [data_list]
-                self.cur_data_table[data_type] = data_table
+            if not data:
+                continue
+            if data_type not in list(self.time_name_map.values()):
+                data_list = list(data.values())
+            else:
+                data_list = [','.join(map(str, value)) for value in data.values()]
+            headers = list(data.keys())
+            data_table = {"headers": headers, "data": [data_list]}
+            self.cur_data_table[data_type] = copy.deepcopy(data_table)
 
 
     def make_record(self):
@@ -226,9 +231,9 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         self.result.add(OptimizeRecord(optimization_item))
 
         self.result.add_detail(const.BOTTLENECK,  self.bottleneck_table["headers"], self.bottleneck_table["data"][0])
-        for data_type, data in self.cur_data.items():
-            if data:
-                self.result.add_detail(const.DATA + data_type, self.cur_data_table[data_type]["headers"], self.cur_data_table[data_type]["data"][0])
+        for data_type, data_dict in self.cur_data_table.items():
+            if data_dict:
+                self.result.add_detail(const.DATA + data_type, data_dict["headers"], data_dict["data"][0])
 
     def make_render(self):
         result_for_html = {
@@ -244,3 +249,10 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
                                          cann_version=self.cann_version,
                                          torch_version=self.torch_version,
                                          result=result_for_html)
+
+def get_profile_path(collection_path):
+    for root, dirs, files in os.walk(collection_path):
+        for file in files:
+            if file.startswith("profiler_info"):
+                return root
+    return None

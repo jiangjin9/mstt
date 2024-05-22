@@ -71,7 +71,12 @@ class ClusterStepTraceTimeDataSet(ClusterDataset):
 
     def _parse(self):
         self.cluster_analyze()
-        step_data = self.load_csv_data(const.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
+        try:
+            step_data = self.load_csv_data(const.CLUSTER_STEP_TIME_CSV, ClusterStepTraceTimeBean)
+        except RuntimeError as e:
+            print("捕获到异常：", e)
+            self._step_dict = None
+            return False
         self._step_dict = self.formate_data(step_data)
         return True
 
@@ -120,7 +125,12 @@ class ClusterCommunicationDataSet(ClusterDataset):
 
     def _parse(self):
         self.cluster_analyze()
-        communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
+        try:
+            communication_json = self.load_json_data(const.CLUSTER_COMM_JSON)
+        except RuntimeError as e:
+            print("捕获到异常：", e)
+            self.rank_bw_dict = None
+            return False
         self.process(communication_json)
         return True
 

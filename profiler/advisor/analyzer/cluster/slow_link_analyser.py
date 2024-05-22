@@ -46,9 +46,15 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         self.result = OptimizeResult()
         self.bottelneck = ''
         self.suggestion = ''
+        self.format_datas = []
 
     def optimize(self, **kwargs):
+        if self.rank_bw_dict is None:
+            print("slow_link 分析失败，原因是数据加载失败，请检查你的cluster_analysis_outpu文件夹, \
+                   如不关心这类数据请忽略")
+            return self.result
         self.process()
+        self.format_datas = self.format_details()
         self.make_record()
         self.make_render()
         return self.result
@@ -74,12 +80,12 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         headers = ['rank_id'] + list(self.rank_bw_dict[0].keys())
         data_list = []
         for rank_id, rank_bw in self.rank_bw_dict.items():
-            data_list.append([rank_id] + list(rank_bw.keys()))
+            data_list.append([rank_id] + list(rank_bw.values()))
 
         details_dict["headers"] = headers
         details_dict["data"] = data_list
 
-        return [details_dict]
+        return details_dict
     
     def make_record(self):
         """
@@ -92,11 +98,14 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         )
         self.result.add(OptimizeRecord(optimization_item))
 
+        for i, data in enumerate(self.format_datas["data"]):
+            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, self.format_datas["headers"], data)
+
     def make_render(self):
         result_for_html = {
             "Description" : self.bottelneck,
             "suggestion" : self.suggestion,
-            "details" : self.format_details()
+            "details" : [self.format_datas]
         }
 
         self.html_render.render_template(key="cluster",

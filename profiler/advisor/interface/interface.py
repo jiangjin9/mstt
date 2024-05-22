@@ -23,7 +23,7 @@ class Interface:
             SupportedScopes.GRAPH: FusionOPAnalyzer
         }),
         "communication": OrderedDict(),
-        "overall": OrderedDict(),
+        "overall": OrderedDict({SupportedScopes.OVER_ALL: OverallSummaryAnalyzer}),
         "dataloader": OrderedDict(),
         "cluster": OrderedDict({
             SupportedScopes.SLOW_RANK: SlowRankAnalyzer,
