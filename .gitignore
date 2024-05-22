@@ -25,6 +25,7 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+.vscode
 
 # PyInstaller
 #  Usually these files are written by a python script from a template
@@ -136,3 +137,9 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# advisor analysis output
+att_advisor*.html
+*.xlsx
+operator_tuning_file*.cfg
+.ipynb_checkpoints/
