@@ -90,7 +90,8 @@ class SheetRecoder:
 
         if not isinstance(self._sheet_data[sheet_name].get("data"), list):
             self._sheet_data[sheet_name]["data"] = []
-        self._sheet_data[sheet_name]["data"].append(data)
+        if data not in self._sheet_data[sheet_name]["data"]:
+            self._sheet_data[sheet_name]["data"].append(data)
 
 
 @singleton

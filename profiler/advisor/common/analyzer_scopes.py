@@ -6,4 +6,4 @@ class SupportedScopes:
     GRAPH = "graph"
     SLOW_RANK = "slow_rank"
     SLOW_LINK = "slow_link"
-    PORFILING_OPERATOR_ANALYSIS = "profiling_operator_analysis"
+    PROFILING_OPERATOR_ANALYSIS = "profiling_operator_analysis"

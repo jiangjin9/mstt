@@ -1,10 +1,14 @@
-from collections import OrderedDict
 import os
+from collections import OrderedDict
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))), "cluster_analyse"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))), "compare_tools"))
 
+from profiler.advisor.utils.utils import Timer
 from profiler.advisor.analyzer.computation.profiling_analyzer import ProfilingAnalyzer
 from profiler.advisor.analyzer.schedule.fusion_ops.fusion_ops_analyzer import TimelineFusionOpsAnalyzer
+from profiler.advisor.analyzer.graph_fusion.graph_fusion_analyzer import FusionOPAnalyzer
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
-from profiler.advisor.utils.utils import Timer
 from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
 from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
@@ -15,7 +19,8 @@ class Interface:
             SupportedScopes.TIMELINE_FUSION_OPS: TimelineFusionOpsAnalyzer
         }),
         "computation": OrderedDict({
-            SupportedScopes.PORFILING_OPERATOR_ANALYSIS: ProfilingAnalyzer
+            SupportedScopes.PROFILING_OPERATOR_ANALYSIS: ProfilingAnalyzer,
+            SupportedScopes.GRAPH: FusionOPAnalyzer
         }),
         "communication": OrderedDict(),
         "overall": OrderedDict(),
@@ -57,7 +62,8 @@ class Interface:
             if hasattr(analyzer, "html_render"):
                 analyzer.html_render.render_html()
             analyzer.html_render.save_to_file(f'att_advisor_{Timer().strftime}.html')
-        return result if not output_dict else result.data.get(getattr(SupportedScopes, scope.upper()))
+
+        return result if not output_dict else dict(result.data)
 
 
 if __name__ == "__main__":
