@@ -424,7 +424,9 @@ def md5_find(data):
         for key_xxput in data[key_op]:
             if isinstance(data[key_op][key_xxput], list):
                 for i in range(len(data[key_op][key_xxput])):
-                    if 'md5' in data[key_op][key_xxput][i]:
+                    if data[key_op][key_xxput][i] == None:
+                        continue
+                    elif 'md5' in data[key_op][key_xxput][i]:
                         return True
             elif 'md5' in data[key_op][key_xxput]:
                 return True
