@@ -419,6 +419,18 @@ def is_md5_compare(input_parma):
     return False
 
 
+def md5_find(data):
+    for key_op in data:
+        for key_xxput in data[key_op]:
+            if isinstance(data[key_op][key_xxput], list):
+                for i in range(len(data[key_op][key_xxput])):
+                    if 'md5' in data[key_op][key_xxput][i]:
+                        return True
+            elif 'md5' in data[key_op][key_xxput]:
+                return True
+    return False
+
+
 def task_dumppath_get(input_param):
     npu_json_path = input_param.get("npu_json_path", None)
     bench_json_path = input_param.get("bench_json_path", None)
@@ -433,15 +445,18 @@ def task_dumppath_get(input_param):
         print_error_log(f"Please check the dump task is consistent.")
         raise CompareException(CompareException.INVALID_TASK_ERROR)
     else:
-        if npu_json_data['task'] == 'all':
+        if npu_json_data['task'] == 'tensor':
             summary_compare = False
             md5_compare = False
-        elif npu_json_data['task'] == 'summary':
-            summary_compare = True
-            md5_compare = False
-        elif npu_json_data['task'] == 'md5':
-            summary_compare = False
-            md5_compare = True
+        elif npu_json_data['task'] == 'statistics':
+            md5_compare = md5_find(npu_json_data['data'])
+            if md5_compare:
+                summary_compare = False
+            else:
+                summary_compare = True
+        else:
+            print_error_log(f"Compare is not required for overflow_check.")
+            raise CompareException(CompareException.INVALID_TASK_ERROR)
         input_param['npu_dump_data_dir'] = npu_json_data['dump_data_dir']
         input_param['bench_dump_data_dir'] = bench_json_data['dump_data_dir']
         return summary_compare, md5_compare
