@@ -38,10 +38,15 @@ class SlowRankAnalyzer(BaseAnalyzer):
         self.result = OptimizeResult()
         self.bottelneck = ''
         self.suggestion = ''
+        self.format_datas = []
 
     def optimize(self, **kwargs):
+        if self.step_trace_dict is None:
+            print("slow_rank 分析失败，原因是数据加载失败，请检查你的cluster_analysis_outpu文件夹 \
+                  如不关心这类数据请忽略")
+            return self.result
         self.process()
-
+        self.format_datas = self.format_details()
         self.make_record()
         self.make_render()
         return self.result
@@ -71,6 +76,8 @@ class SlowRankAnalyzer(BaseAnalyzer):
             [""]
         )
         self.result.add(OptimizeRecord(optimization_item))
+        for i, data in enumerate(self.format_datas["data"]):
+            self.result.add_detail(SlowRankAnalyzer.SLOW_RANK_ANALYSIS, self.format_datas["headers"], data)
 
     def format_details(self):
         details_dict = {}
@@ -80,13 +87,13 @@ class SlowRankAnalyzer(BaseAnalyzer):
             data_list.append([key] + value)
         details_dict["headers"] = headers
         details_dict["data"] = data_list
-        return [details_dict]
+        return details_dict
 
     def make_render(self):
         result_for_html = {
             "Description" : self.bottelneck,
             "suggestion" : self.suggestion,
-            "details" : self.format_details()
+            "details" : [self.format_datas]
         }
 
         self.html_render.render_template(key="cluster",
