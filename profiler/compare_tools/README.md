@@ -6,7 +6,7 @@ compare_tools（性能比对工具）支持比较GPU与NPU之间、NPU与NPU之�
 
 场景一：PyTorch训练工程从GPU迁移至NPU后出现性能劣化，通过工具分析出劣化点。
 
-场景二：PyTorch训练工程在NPU上，不同版本之间存在性能差距，通过工具定位具体差异。
+场景二：PyTorch或MindSpore训练工程在NPU上，不同版本之间存在性能差距，通过工具定位具体差异。
 
 场景三：PyTorch训练工程从GPU迁移至MindSpore NPU后出现性能劣化，通过工具分析出劣化点。
 
