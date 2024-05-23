@@ -87,7 +87,7 @@ Ascend PyTorch Profiler采集结果数据目录结构如下：
 
 #### NPU性能数据采集
 
-当前MindSpore场景仅支持采集NPU环境性能数据，与PyTorch GPU性能数据进行比对；以及MindSpore训练工程在NPU上，不同版本之间的性能数据进行比对。
+当前MindSpore场景仅支持NPU环境性能数据与PyTorch GPU性能数据进行比对；以及MindSpore训练工程在NPU上，不同版本之间的性能数据进行比对。
 
 通过MindSpore性能调试工具采集NPU的性能数据，参考链接：[性能调试（Ascend）](https://www.mindspore.cn/mindinsight/docs/zh-CN/r2.3/performance_profiling_ascend.html)。
 
@@ -99,6 +99,8 @@ MindSpore性能调试工具采集结果数据目录结构如下：
       |- kernel_details.csv
       |- trace_view.json
 ```
+
+进行性能比对时，MindSpore采集的性能数据须指定到`profiler/{rank-*}_{timestamps}_ascend_ms`或`ASCEND_PROFILER_OUTPUT`层级。
 
 ### 性能数据比对
 
