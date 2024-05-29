@@ -3,6 +3,7 @@
 CUR_DIR=$(dirname $(readlink -f $0))
 TOP_DIR=$(readlink -f $CUR_DIR/../)
 
+
 # add
 cd ${TOP_DIR}/normal_sample/vec_only
 make
