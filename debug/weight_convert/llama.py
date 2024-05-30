@@ -24,10 +24,10 @@ import torch_npu
 
 def add_arguments(parser):
     group = parser.add_argument_group(title='Megatron saver')
-    group.add_argument('--target-tensor-parallel-size', type=int,
+    group.add_argument('--target-tensor-parallel-size', type=int, default=1,
                        help='Target tensor model parallel size, defaults to the tensor parallel size '
                        'in the input checkpoint if provided by the loader, otherwise to 1')
-    group.add_argument('--target-pipeline-parallel-size', type=int,
+    group.add_argument('--target-pipeline-parallel-size', type=int, default=1,
                        help='Target tensor model parallel size, default to the pipeline parall size '
                        'in the input checkpoint if provided by the loader, otherwise to 1')
     group.add_argument("--w-pack", type=bool,
