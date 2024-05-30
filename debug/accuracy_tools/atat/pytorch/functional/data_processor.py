@@ -278,7 +278,7 @@ class FullTensorDataProcessor(DataProcessor):
         return single_arg
 
 
-class OverflowTensorDataProcessor(FullTensorDataProcessor):
+class OverflowTensorDataProcessor(DataProcessor):
     __slots__ = ["cached_tensors_and_file_paths"]
 
     def __init__(self, config, data_writer):
@@ -293,6 +293,7 @@ class OverflowTensorDataProcessor(FullTensorDataProcessor):
         self.cached_tensors_and_file_paths.update({file_path: tensor})
         single_arg = super()._analyze_tensor(tensor, suffix)
         single_arg.update({"data_name": dump_data_name})
+        return single_arg
 
     def analyze_forward(self, name,
                         module_input_output: ModuleForwardInputsOutputs):
