@@ -206,6 +206,7 @@ def display_stats_per_rank_groups_combobox(rank_stats_gdf):
     else:
         print("cluster_display func:input rank_stats_gdf names is null so no need to display")
 
+
 def __display_stats_per_rank_group(selected, rank_stats_gdf):
     df = rank_stats_gdf.get_group(selected)
     df = df.reset_index(drop=True)
