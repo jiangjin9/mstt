@@ -10,6 +10,12 @@ from atat.pytorch.free_benchmark.common.enums import (
     FuzzLevel,
     DeviceType,
 )
+from atat.pytorch.free_benchmark.compare.grad_saver import GradSaver
+from atat.pytorch.free_benchmark.perturbed_layers.layer_factory import LayerFactory
+from atat.pytorch.free_benchmark.result_handlers.handler_factory import (
+    FuzzHandlerFactory,
+)
+
 
 class FreeBenchmarkCheck(ABC):
 
@@ -34,6 +40,12 @@ class FreeBenchmarkCheck(ABC):
         origin_func = (
             module._slow_forward if torch._C._get_tracing_state() else module.forward
         )
+        handler_params = make_handler_params(name, self.config, self.current_iter)
+        grad_saver = GradSaver(origin_func, handler_params)
+        grad_saver.kwargs = kwargs
+        grad_saver.register_compare_func_for_inputs(args, data_processor)
+        grad_saver.cache_backward_input(args)
+        setattr(module, "grad_saver", grad_saver)
 
     def forward(self, name, module, args, kwargs, output):
         if not self.config.fuzz_stage == Const.FORWARD:
@@ -47,6 +59,14 @@ class FreeBenchmarkCheck(ABC):
         data_params.original_result = output
         data_params.fuzz_stage = self.config.fuzz_stage
 
+        layer = LayerFactory.create(
+            name, self.config.fuzz_device, self.config.pert_mode
+        )
+        layer.handle(data_params)
+        handler_params = make_handler_params(name, self.config, self.current_iter)
+        handler = FuzzHandlerFactory.create(handler_params)
+        handler.handle(data_params)
+        return output, handler.get_unequal_rows()
 
     def backward(self, name, module, grad_output):
 
