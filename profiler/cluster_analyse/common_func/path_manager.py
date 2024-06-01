@@ -107,8 +107,8 @@ class PathManager:
         """
         base_name = os.path.basename(path)
         if not os.path.exists(path):
-            msg = f"Invalid path: {base_name}"
-            raise RuntimeError(msg)
+            print(f"Error: Invalid path: {base_name}")
+            sys.exit(1)
         if platform.system().lower() == cls.WINDOWS:
             return
         if os.stat(path).st_uid != os.getuid():
