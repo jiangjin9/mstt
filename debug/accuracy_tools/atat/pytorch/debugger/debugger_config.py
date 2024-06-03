@@ -13,13 +13,15 @@ class DebuggerConfig:
         self.is_deterministic = common_config.is_deterministic if common_config.is_deterministic else False
         self.scope = task_config.scope if task_config.scope else []
         self.list = task_config.list if task_config.list else []
-        self.data_mode =  task_config.data_mode if task_config.data_mode else ["all"]
+        self.data_mode = task_config.data_mode if task_config.data_mode else ["all"]
         self.backward_input = task_config.backward_input
         self.summary_mode = task_config.summary_mode if task_config.summary_mode else Const.STATISTICS
         self.overflow_num = task_config.overflow_num if task_config.overflow_num else 1
         self.repair_scope = None
         self.repair_api_str = None
-        self.on_step_end = None
+        self.on_step_end = common_config.on_step_end
+        self.bench_dump_path = common_config.bench_dump_path
+        self.on_step_end_path = common_config.on_step_end_path
         self.repair_type = None
 
         self.check()
