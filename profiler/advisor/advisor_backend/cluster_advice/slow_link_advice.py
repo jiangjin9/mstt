@@ -99,11 +99,12 @@ class SlowLinkAdvice(ClusterAdviceBase):
         avg_bw = round(sum(data_list) / len(data_list), 3)
         if avg_bw == 0:
             return
-        self.bottelneck += f'{link_type}: \n' \
+        self.bottelneck += f"""{link_type}: """ \
                            f'The average is {avg_bw}, ' \
                            f'while the maximum  is {round(max(data_list), 3)}GB/s and ' \
                            f'the minimum is {round(min(data_list), 3)}GB/s. ' \
-                           f'the difference is {round(max(data_list) - min(data_list), 3)}GB/s. \n'
+                           f"""the difference is {round(max(data_list) - min(data_list), 3)}GB/s.
+                            """
 
     def output(self):
         self.output_format_data[self.DATA] = self.rank_bw_dict
