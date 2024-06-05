@@ -13,9 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import re
-import json
-
 
 class BaseNode:
     def __init__(self, node_op, node_type, up_node=None, is_forward=True):
@@ -59,7 +56,7 @@ class BaseNode:
         result['id'] = self.id
         result['node_type'] = self.op.value
         result['type'] = self.type
-        result['data'] = json.dumps(self.data)
+        result['data'] = self.data
         result['output_data'] = self._del_item(self.output_data)
         result['input_data'] = self._del_item(self.input_data)
         result['outputs'] = [(edge_id, node.id) for edge_id, node in self.outputs]
@@ -69,7 +66,7 @@ class BaseNode:
         result['is_forward'] = self.is_forward
         result['pair'] = self.pair.id if self.pair else 'None'
         result['matched_node_link'] = self.matched_node_link
-        result['suggestions'] = json.dumps(self.suggestions)
+        result['suggestions'] = self.suggestions
         return result
 
     @staticmethod
@@ -82,8 +79,6 @@ class BaseNode:
                 if item in value:
                     del value[item]
             BaseNode._formate_floats(value)
-            # 匹配冒号后面跟着的，由负数符号、字母和空格组成的字符串，直到遇到逗号或闭合大括号为止，例如将"A": a替换成"A": "a"
-            data_dict[key] = re.sub(r'(?<=: )([-a-zA-Z\s]+)(?=[,}])', r'"\1"', json.dumps(value))
 
         return data_dict
 
@@ -92,3 +87,4 @@ class BaseNode:
         for key, value in data_dict.items():
             if isinstance(value, float):
                 data_dict[key] = round(value, 6)
+            data_dict[key] = str(value).replace("'", "")

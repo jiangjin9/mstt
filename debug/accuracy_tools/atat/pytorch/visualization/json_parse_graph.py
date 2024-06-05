@@ -121,7 +121,7 @@ def build_graph(construct_path, data_path, output_path):
     graph = Graph()
     graph.root = root_node
     graph.node_map = created_nodes
-    GraphBuilder.export_to_yaml(output_path, graph)
+    GraphBuilder.export_to_json(output_path, graph)
 
 
 def do_compare_graph(construct_n_path, data_n_path, construct_b_path, data_b_path, stack_path, output_path, csv_path):
@@ -179,7 +179,7 @@ def do_compare_graph(construct_n_path, data_n_path, construct_b_path, data_b_pat
     graph_b.root = root_b_node
     graph_n.node_map = created_b_nodes
     start_time = time.time()
-    GraphBuilder.export_graphs_to_yaml(output_path, graph_n, graph_b, compare_tree.get_tool_tip())
+    GraphBuilder.export_graphs_to_json(output_path, graph_n, graph_b, compare_tree.get_tool_tip())
     end_time = time.time()
     print('export_graphs_to_yaml', end_time - start_time)
 

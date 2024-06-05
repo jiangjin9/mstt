@@ -12,8 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
-import yaml
+import json
 
 from ....core.file_check_util import FileOpen
 
@@ -21,13 +20,13 @@ from ....core.file_check_util import FileOpen
 class GraphBuilder:
 
     @staticmethod
-    def export_to_yaml(filename, graph):
+    def export_to_json(filename, graph):
         result = {}
         result['root'] = graph.root.id if graph.root else 'None'
         result['node'] = {}
         GraphBuilder._export_dfs(graph.root, result['node'])
         with FileOpen(filename, 'w') as f:
-            yaml.dump(data=result, stream=f, allow_unicode=True, encoding='utf-8')
+            f.write(json.dumps(result, indent=4))
 
     @staticmethod
     def get_graph_result(graph):
@@ -38,13 +37,13 @@ class GraphBuilder:
         return result
 
     @staticmethod
-    def export_graphs_to_yaml(filename, graph_n, graph_b, tool_tip):
+    def export_graphs_to_json(filename, graph_n, graph_b, tool_tip):
         result = {}
         result['NPU'] = GraphBuilder.get_graph_result(graph_n)
         result['Bench'] = GraphBuilder.get_graph_result(graph_b)
         result['Tooltip'] = tool_tip
         with FileOpen(filename, 'w') as f:
-            yaml.dump(data=result, stream=f, allow_unicode=True, encoding='utf-8')
+            f.write(json.dumps(result, indent=4))
 
     @staticmethod
     def _export_dfs(node, result):

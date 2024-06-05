@@ -103,6 +103,9 @@ class CompareTree:
             precision_index = min(precision_index_in, precision_index_out)
             node.data['precision_status'] = precision_status
             node.data['precision_index'] = precision_index
+            if not precision_status:
+                self.add_summary_compare_node_error_key(node.output_data)
+                self.add_real_compare_suggestions(node)
 
     def add_summary_compare_data(self, node_data, compare_data_dict):
         precision_status = True
@@ -199,6 +202,14 @@ class CompareTree:
             if not isinstance(value, dict):
                 continue
             value['error_key'] = [CompareConst.ONE_THOUSANDTH_ERR_RATIO, CompareConst.FIVE_THOUSANDTHS_ERR_RATIO]
+            node_data[key] = value
+
+    @staticmethod
+    def add_summary_compare_node_error_key(node_data):
+        for key, value in node_data.items():
+            if not isinstance(value, dict):
+                continue
+            value['error_key'] = ['Max Magnitude Diff', 'Min Magnitude Diff', 'Mean Magnitude Diff', 'L2norm Magnitude Diff']
             node_data[key] = value
 
     @staticmethod
