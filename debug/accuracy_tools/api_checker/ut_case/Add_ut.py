@@ -31,7 +31,7 @@ class AddUT(UTBase):
         input_pt_y = args[1]
         if not isinstance(input_pt_x, torch.Tensor):
             input_pt_x = torch.tensor(input_pt_x)
-        output = torch.add(input_py_x, input_pt_y)
+        output = torch.add(input_pt_x, input_pt_y)
         if output.dtype == torch.bfloat16:
             return output.float()
         return output
