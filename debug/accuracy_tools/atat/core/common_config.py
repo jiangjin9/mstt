@@ -11,6 +11,9 @@ class CommonConfig:
         self.level = json_config.get('level')
         self.seed = json_config.get('seed')
         self.is_deterministic = json_config.get('is_deterministic')
+        self.on_step_end = json_config.get('on_step_end')
+        self.bench_dump_path = json_config.get('bench_dump_path')
+        self.on_step_end_path = json_config.get('on_step_end_path')
         self._check_config()
 
     def _check_config(self):

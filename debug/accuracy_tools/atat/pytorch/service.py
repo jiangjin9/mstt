@@ -78,9 +78,10 @@ class Service:
         return pre_forward_hook, forward_hook, backward_hook
 
     def step(self):
+        self.config.current_iter = self.current_iter
         self.current_iter += 1
         if self.step_post_process:
-            self.step_post_process()
+            self.step_post_process.run()
 
     @staticmethod
     def check_model_valid(model):
