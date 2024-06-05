@@ -162,6 +162,8 @@ def run_ut(config):
     for i, (api_full_name, api_info_dict) in enumerate(tqdm(config.forward_content.items(), **tqdm_params)):
         if api_full_name in api_name_set:
             continue
+        if api_full_name.split(Const.SEP)[0] == Const.NPU: # TODO run_ut does not support to the npu fusion operator
+            continue
         try:
             if msCheckerConfig.white_list:
                 [_, api_name, _] = api_full_name.split(Const.SEP)
