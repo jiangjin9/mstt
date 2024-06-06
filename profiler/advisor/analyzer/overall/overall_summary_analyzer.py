@@ -37,7 +37,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
     }
     time_name_map = {
         "Computing Time": "computing",
-        "Uncovered Communication Time": "communication",
+        "Uncovered Communication Time(Wait Time)": "communication",
         "Free Time": "free",
         'Cube Time(Num)': 'Cube Time',
         'Vector Time(Num)': 'Vector Time',
@@ -56,7 +56,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
     def __init__(self, collection_path: str, n_processes: int = 1, cann_version=const.DEFAULT_CANN_VERSION,
                  torch_version=const.DEFAULT_TORCH_VERSION, **kwargs):
         profile_path = get_profile_path(collection_path)
-        super().__init__(profile_path, n_processes, cann_version, torch_version, **kwargs)
+        super().__init__(profile_path, n_processes, **kwargs)
         self.base_collection_path = kwargs.get("base_collection_path", "")
         self._has_base_collection = False
         self._is_minimal_profiling = False
@@ -161,9 +161,10 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         comparison_bottleneck = ""
         for time_type, time_value in overall_data.items():
             # add subtype time bottleneck
-            self.cur_bottleneck[self.time_name_map.get(time_type)] = f"{time_type} is {time_value}s.\n"
+            advice = self.advice_map.get(time_type, "")
+            self.cur_bottleneck[self.time_name_map.get(time_type)] = f"{time_type} is {time_value}s.\n{advice}"
             # add overall bottleneck
-            overall_bottleneck += f"    -- {time_type} is {time_value}s\n"
+            overall_bottleneck += f"  -- {time_type} is {time_value}s\n"
             if time_type == "Free Time" and self._is_minimal_profiling and self.calculate_ratio(time_value,
                                                                                                 e2e_time) > 0.1:
                 overall_bottleneck += "percentage of free time exceed the threshold 10%."
@@ -177,9 +178,9 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
                 ratio = "{:.2%}".format(self.calculate_ratio(time_value - base_duration, base_duration))
                 comparison_bottleneck += f"{time_type} exceeds the benchmark by {ratio}\n"
         self.cur_bottleneck["overall_data"] = overall_bottleneck
-        if comparison_bottleneck:
-            self.cur_bottleneck["comparison_result"] = comparison_bottleneck
-    def optimize(self):
+        self.cur_bottleneck["comparison_result"] = comparison_bottleneck
+
+    def optimize(self, **kwargs):
         if self.path_check():
             self.process()
         self.identify_bottleneck()
@@ -195,8 +196,6 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         data_list = []
         data = []
         for key, value in self.cur_bottleneck.items():
-            if not value:
-                continue
             result += f'{key}: {value} \n'
             headers.append(key)
             data.append(value)
@@ -224,8 +223,6 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         """
         make record for what and how to optimize
         """
-        if not self.bottleneck_str and not self.cur_advices:
-            return
         optimization_item = OptimizeItem(
             OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
             self.bottleneck_str,
@@ -239,15 +236,13 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
                 self.result.add_detail(const.DATA + data_type, data_dict["headers"], data_dict["data"][0])
 
     def make_render(self):
-        if not self.bottleneck_str and not self.cur_advices:
-            return
         result_for_html = {
             "Description" : self.bottleneck_str,
             "suggestion" : self.cur_advices,
             "details" : [self.bottleneck_table]
         }
 
-        self.html_render.render_template(key="overall",
+        self.html_render.render_template(key="cluster",
                                          title=OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
                                          template_dir="templates",
                                          template_name="cluster_analysis.html",
@@ -260,4 +255,4 @@ def get_profile_path(collection_path):
         for file in files:
             if file.startswith("profiler_info"):
                 return root
-    return ""
+    return None

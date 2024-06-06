@@ -1,19 +1,5 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
-# All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0  (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 import logging
 import click
 
@@ -57,11 +43,11 @@ class SpecialHelpOrder(click.Group):
 @click.option('--version', '-V', '-v', is_flag=True,
               callback=print_version_callback, expose_value=False,
               is_eager=True, help=cli_version())
-def msprof_analyze_cli(**kwargs):
+def advisor_cli(**kwargs):
     pass
 
 
-msprof_analyze_cli.add_command(analyze_cli, name="advisor")
-msprof_analyze_cli.add_command(compare_cli, name="compare")
-msprof_analyze_cli.add_command(cluster_cli, name="cluster")
-msprof_analyze_cli.add_command(auto_complete_cli, name="auto-completion")
+advisor_cli.add_command(analyze_cli, name="advisor")
+advisor_cli.add_command(compare_cli, name="compare")
+advisor_cli.add_command(cluster_cli, name="cluster")
+advisor_cli.add_command(auto_complete_cli, name="auto-completion")

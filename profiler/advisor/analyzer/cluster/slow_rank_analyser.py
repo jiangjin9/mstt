@@ -31,7 +31,7 @@ class SlowRankAnalyzer(BaseAnalyzer):
 
     def __init__(self, collection_path, n_processes: int = 1, cann_version=constant.DEFAULT_CANN_VERSION,
                  torch_version=constant.DEFAULT_TORCH_VERSION, **kwargs):
-        super().__init__(collection_path, n_processes, cann_version, torch_version, **kwargs)
+        super().__init__(collection_path, n_processes, **kwargs)
         key = ClusterStepTraceTimeDataSet.get_key()
         self.step_trace_class =  self.get_first_data_by_key(self.dataset_list, key)
         self.step_trace_dict = self.step_trace_class.get_data()
@@ -62,10 +62,9 @@ class SlowRankAnalyzer(BaseAnalyzer):
         data_list = [data_tuple[produce_type] for rank_id, data_tuple in step_dict.items()]
         max_ratio = self.compute_max_gap_ratio(data_list, mean_total_time)
         if max_ratio > self.RATIO_THRESHOLD:
-            self.bottelneck += f'{self.BOTTLENECK_LIST[produce_type]} \n' \
-                               f'    has some issues in the cluster, \n' \
-                               f'    because the max difference of {self.BOTTLENECK_LIST[produce_type]} time \n' \
-                               f'    has reached {round(max_ratio * mean_total_time / 1000, 3)}ms. \n'
+            self.bottelneck += f'{self.BOTTLENECK_LIST[produce_type]} has some issues in the cluster, ' \
+                               f'because the max difference of {self.BOTTLENECK_LIST[produce_type]} time ' \
+                               f'has reached {round(max_ratio * mean_total_time / 1000, 3)}ms. \n'
 
     def make_record(self):
         """
@@ -74,7 +73,7 @@ class SlowRankAnalyzer(BaseAnalyzer):
         optimization_item = OptimizeItem(
             SlowRankAnalyzer.SLOW_RANK_ANALYSIS,
             self.bottelneck,
-            self.suggestion
+            [""]
         )
         self.result.add(OptimizeRecord(optimization_item))
         for i, data in enumerate(self.format_datas["data"]):
@@ -82,7 +81,7 @@ class SlowRankAnalyzer(BaseAnalyzer):
 
     def format_details(self):
         details_dict = {}
-        headers = ["rank_id", "compute", "communication", "free"]
+        headers = ["rank_id", "comupte", "communication", "free"]
         data_list = []
         for key,value in self.step_trace_dict.items():
             data_list.append([key] + value)

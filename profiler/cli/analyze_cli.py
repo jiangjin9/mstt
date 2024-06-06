@@ -2,7 +2,6 @@ import click
 import sys
 import os
 import logging
-from pathlib import Path
 
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "compare_tools"))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "cluster_analyse"))
@@ -19,15 +18,12 @@ logger = logging.getLogger()
 def _analyze(dimensions, **kwargs):
     result_list = []
     job_list = []
-    if not Path(kwargs.get("profiling_path")).exists():
-        print(f"[ERROR] Profiling_path is not existed. Invalid profiling path: {kwargs.get('profiling_path')}")
-        return
 
     def is_cluster():
         profiling_path = kwargs.get("profiling_path")
         path_list = [os.path.join(profiling_path, dir_name) for dir_name in os.listdir(profiling_path)]
-        ascend_pt_dirs = [path for path in path_list if os.path.isdir(path) and path.endswith("ascend_pt")]
-        data_processor = PytorchDataPreprocessor(ascend_pt_dirs)
+        dir_list = [path for path in path_list if os.path.isdir(path)]
+        data_processor = PytorchDataPreprocessor(dir_list)
         data_map = data_processor.get_data_map()
         return len(data_map) > 1
 
@@ -42,7 +38,7 @@ def _analyze(dimensions, **kwargs):
 
     for i, (dimension, scope, interface) in enumerate(job_list[::-1]):
         result_list.append(
-            interface.get_result(dimension, scope, render_html=i == len(job_list) - 1, output_dict=False))
+            interface.get_result(dimension, scope, render_html=i == len(job_list) - 1, output_dict=False, **kwargs))
 
     for result in result_list[::-1]:
         if result and hasattr(result, "show"):
@@ -85,10 +81,8 @@ def analyze_all(**kwargs) -> None:
     # 当前compare_tools必须输入两个profiling路径，att-advisor有等价功能支持输入一个Profiling路径，后续替换成对应实现
     if not kwargs.get("benchmark_profiling_path"):
         kwargs["benchmark_profiling_path"] = kwargs.get("profiling_path")
-    try:
-        _analyze(Interface.all_dimension, **kwargs)
-    except RuntimeError as e:
-        print(f"[ERROR] {e}")
+
+    _analyze(Interface.all_dimension, **kwargs)
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,

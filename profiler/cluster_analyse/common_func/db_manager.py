@@ -15,6 +15,9 @@
 
 import os
 import sqlite3
+import sys
+
+sys.path.append("../../")
 
 from common_func.constant import Constant
 from common_func.empty_class import EmptyClass
