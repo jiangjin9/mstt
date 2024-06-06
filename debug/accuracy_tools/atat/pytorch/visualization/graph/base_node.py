@@ -56,8 +56,14 @@ class BaseNode:
         for key, value in data_dict.items():
             if isinstance(value, float):
                 data_dict[key] = round(value, 6)
-            # 将单引号删掉避免前端解析错误
-            data_dict[key] = str(value).replace("'", "")
+            if isinstance(value, str):
+                # 将单引号删掉，None换成null避免前端解析错误
+                value = value.replace("'", "").replace('None', 'null')
+            if value is None:
+                value = 'null'
+            if not isinstance(value, (list, tuple, dict, str)):
+                value = str(value)
+            data_dict[key] = value
 
     def get_info(self):
         info = f'{self.id}\t{self.op}'
