@@ -24,6 +24,7 @@ class PrecisionDebugger:
         level=None,
         model=None,
         step=None,
+        enbale_dataloader=None,
     ):
         if not hasattr(self, "initialized"):
             self.initialized = True
