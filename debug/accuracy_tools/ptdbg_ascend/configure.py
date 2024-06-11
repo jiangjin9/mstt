@@ -15,7 +15,6 @@ import os
 import subprocess
 import sys
 
-_PYTORCH_VERSION_1_8 = "1.8"
 _PYTORCH_VERSION_1_11 = "1.11"
 _PYTORCH_VERSION_2_0 = "2.0"
 _PYTORCH_VERSION_2_1 = "2.1"
@@ -77,8 +76,7 @@ def setup_python(env_path):
                 python_bin_path, '-c',
                 'import distutils.sysconfig; import torch; print(torch.__version__ + "|" +'
                 ' "|".join(torch.__path__) + "|" + distutils.sysconfig.get_python_inc())']).split("|")
-            if (not compile_args[0].startswith(_PYTORCH_VERSION_1_8)) and \
-                    (not compile_args[0].startswith(_PYTORCH_VERSION_1_11)) and \
+            if (not compile_args[0].startswith(_PYTORCH_VERSION_1_11)) and \
                     (not compile_args[0].startswith(_PYTORCH_VERSION_2_0)) and \
                     (not compile_args[0].startswith(_PYTORCH_VERSION_2_1)):
                 print('Currently supported Pytorch version is %s/%s, we got %s.'
