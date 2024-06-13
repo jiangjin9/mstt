@@ -1,0 +1,62 @@
+from unittest import TestCase
+from unittest.mock import Mock, patch, DEFAULT
+import torch
+from pytorch.service import Service
+from calibrator.hook_module.api_registry import api_register
+from calibrator.debugger.debugger_config import DebuggerConfig
+from calibrator.pytorch.functional.data_collector import DataWriter
+
+
+class MyModel(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.linear = torch.nn.Linear(10, 10)
+        self.relu = torch.nn.ReLU()
+
+    def forward(self, x):
+        return self.relu(self.linear(x))
+
+
+class SampleModel(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.linear = torch.nn.Linear(10, 10)
+        self.model = MyModel()
+
+    def forward(self, x):
+        return self.linear(self.model(x))
+
+
+class TestService(TestCase):
+    def setUp(self):
+        config = DebuggerConfig(dump_path="./dump_path", task="summary",
+                                task_config=Mock(md5=False), level="API")
+        self.service_api = Service(Mock(), config)
+        config = DebuggerConfig(dump_path="./dump_path", task="summary",
+                                task_config=Mock(md5=False), level="L1")
+        self.model = SampleModel()
+        self.service_L1 = Service(self.model, config)
+
+    def test_start_when_level_is_L1(self):
+        x = torch.randn(10, 10)
+        self.service_L1.start()
+        y = self.model(x).sum()
+        # self.service_L1.stop()
+
+    @patch.multiple(api_register, initialize_hook=DEFAULT, api_modularity=DEFAULT)
+    def test_start_when_level_is_API(self, initialize_hook: Mock, api_modularity: Mock):
+        self.service_api.start()
+        # self.assertIsInstance(torch.cat, )
+        initialize_hook.assert_called_once()
+        api_modularity.assert_called_once()
+
+    @patch.multiple(DataWriter, write_json=DEFAULT, initialize_json_file=DEFAULT)
+    def test_stop_when_level_is_API(self, write_json, initialize_json_file):
+        dump_file_path = Mock()
+        other_file_path = Mock()
+        self.service_api.collect_data.update_dump_paths(dump_file_path, other_file_path, other_file_path, other_file_path)
+        self.service_api.stop()
+        initialize_json_file.assert_called_once()
+        write_json.assert_called_once()
+
+    # def test_build_hook
