@@ -29,10 +29,10 @@ class SampleModel(torch.nn.Module):
 
 class TestService(TestCase):
     def setUp(self):
-        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="summary",
+        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="statistics",
                                 task_config=Mock(md5=False), level="L1")
         self.service_api = Service(config)
-        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="summary",
+        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="statistics",
                                 task_config=Mock(md5=False), level="mix")
         self.model = SampleModel()
         self.service_L1 = Service(config)
@@ -41,12 +41,10 @@ class TestService(TestCase):
         x = torch.randn(10, 10)
         self.service_L1.start(self.model)
         y = self.model(x).sum()
-        # self.service_L1.stop()
 
     @patch.multiple(api_register, initialize_hook=DEFAULT, api_modularity=DEFAULT)
     def test_start_when_level_is_API(self, initialize_hook: Mock, api_modularity: Mock):
         self.service_api.start(None)
-        # self.assertIsInstance(torch.cat, )
         initialize_hook.assert_called_once()
         api_modularity.assert_called_once()
 
