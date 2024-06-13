@@ -1,10 +1,10 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch, DEFAULT
 import torch
-from pytorch.service import Service
-from calibrator.hook_module.api_registry import api_register
-from calibrator.debugger.debugger_config import DebuggerConfig
-from calibrator.pytorch.functional.data_collector import DataWriter
+from atat.pytorch.service import Service
+from atat.pytorch.hook_module.api_registry import api_register
+from atat.pytorch.debugger.debugger_config import DebuggerConfig
+from atat.pytorch.functional.data_collector import DataWriter
 
 
 class MyModel(torch.nn.Module):
@@ -29,23 +29,23 @@ class SampleModel(torch.nn.Module):
 
 class TestService(TestCase):
     def setUp(self):
-        config = DebuggerConfig(dump_path="./dump_path", task="summary",
-                                task_config=Mock(md5=False), level="API")
-        self.service_api = Service(Mock(), config)
-        config = DebuggerConfig(dump_path="./dump_path", task="summary",
+        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="summary",
                                 task_config=Mock(md5=False), level="L1")
+        self.service_api = Service(config)
+        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="summary",
+                                task_config=Mock(md5=False), level="mix")
         self.model = SampleModel()
-        self.service_L1 = Service(self.model, config)
+        self.service_L1 = Service(config)
 
-    def test_start_when_level_is_L1(self):
+    def test_start_when_level_is_mix(self):
         x = torch.randn(10, 10)
-        self.service_L1.start()
+        self.service_L1.start(self.model)
         y = self.model(x).sum()
         # self.service_L1.stop()
 
     @patch.multiple(api_register, initialize_hook=DEFAULT, api_modularity=DEFAULT)
     def test_start_when_level_is_API(self, initialize_hook: Mock, api_modularity: Mock):
-        self.service_api.start()
+        self.service_api.start(None)
         # self.assertIsInstance(torch.cat, )
         initialize_hook.assert_called_once()
         api_modularity.assert_called_once()
@@ -59,4 +59,3 @@ class TestService(TestCase):
         initialize_json_file.assert_called_once()
         write_json.assert_called_once()
 
-    # def test_build_hook
