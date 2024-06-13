@@ -29,10 +29,10 @@ class SampleModel(torch.nn.Module):
 
 class TestService(TestCase):
     def setUp(self):
-        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="statistics",
+        config = DebuggerConfig(common_config=Mock(rank=None, step=None), dump_path="./dump_path", task="statistics",
                                 task_config=Mock(md5=False), level="L1")
         self.service_api = Service(config)
-        config = DebuggerConfig(common_config=Mock(), dump_path="./dump_path", task="statistics",
+        config = DebuggerConfig(common_config=Mock(rank=None, step=None), dump_path="./dump_path", task="statistics",
                                 task_config=Mock(md5=False), level="mix")
         self.model = SampleModel()
         self.service_L1 = Service(config)
