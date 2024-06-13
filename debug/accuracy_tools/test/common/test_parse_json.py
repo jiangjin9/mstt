@@ -1,6 +1,6 @@
 import os
 from unittest import TestCase
-from calibrator.common import parse_json_info_forward_backward
+from atat.pytorch.common import parse_json_info_forward_backward
 
 
 class TestParseJsonIntoForwardAndBackward(TestCase):

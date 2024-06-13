@@ -1,6 +1,6 @@
 from unittest import TestCase
 import torch
-from calibrator.common import recursive_apply_transform
+from atat.pytorch.common import recursive_apply_transform
 
 
 class TestRecursiveApplyTransform(TestCase):

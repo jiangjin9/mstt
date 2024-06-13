@@ -1,6 +1,6 @@
 from unittest import TestCase
-from calibrator.pytorch.functional.step_post_process import build_step_post_process
-from calibrator.common.exceptions import StepException
+from atat.pytorch.functional.step_post_process import build_step_post_process
+from atat.pytorch.common.exceptions import StepException
 
 
 class Config():

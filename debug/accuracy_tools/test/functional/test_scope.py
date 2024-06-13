@@ -1,8 +1,8 @@
 from unittest import TestCase
 import pytest
 import torch
-from calibrator.common.exceptions import ScopeException
-from calibrator.functional.scope import build_scope, ListScope, ModuleRangeScope, APIRangeScope
+from atat.pytorch.common.exceptions import ScopeException
+from atat.pytorch.functional.scope import build_scope, ListScope, ModuleRangeScope, APIRangeScope
 
 
 class TestNoScope(TestCase):
@@ -74,7 +74,7 @@ class TestAPIRangeScopeWith2ListScope(TestCase):
         self.assertFalse(self.scope.check('c'))
 
 
-class TestAPIRangeScopeWith2ListScope(TestCase):
+class TestAPIRangeScopeWith2ListScopeAndApilist(TestCase):
     def setUp(self):
         self.scope = build_scope(APIRangeScope, api_list=['a'])
 
