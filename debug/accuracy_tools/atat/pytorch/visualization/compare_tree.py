@@ -133,6 +133,7 @@ class CompareTree:
 
     @staticmethod
     def _summary_compare_judgment(data_dict, precision_status, precision_index):
+        max_magnitude_diff = 0
         item_dict = {(CompareConst.NPU_MAX, CompareConst.BENCH_MAX): (CompareConst.MAX_DIFF, 'Max Magnitude Diff'),
                      (CompareConst.NPU_MIN, CompareConst.BENCH_MIN): (CompareConst.MIN_DIFF, 'Min Magnitude Diff'),
                      (CompareConst.NPU_MEAN, CompareConst.BENCH_MEAN): (CompareConst.MEAN_DIFF, 'Mean Magnitude Diff'),
@@ -147,7 +148,8 @@ class CompareTree:
                 data_dict[value[1]] = magnitude_diff
                 if magnitude_diff > 0.3:
                     precision_status = False
-                precision_index = 1 - max(precision_index, magnitude_diff)
+                max_magnitude_diff = max(max_magnitude_diff, magnitude_diff)
+                precision_index = 1 - max_magnitude_diff
         return precision_status, precision_index
 
     def add_md5_compare_data(self, node_data, compare_data_dict):
