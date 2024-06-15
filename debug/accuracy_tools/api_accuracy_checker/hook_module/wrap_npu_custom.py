@@ -37,11 +37,13 @@ def get_npu_ops():
         _npu_ops = dir(torch.ops.npu)
     else:
         _npu_ops = dir(torch_npu._C._VariableFunctionsClass)
-
+    available_ops = set(WrapNPUOps) & set(_npu_ops)
+    if msCheckerConfig.black_list:
+        available_ops = available_ops - set(msCheckerConfig.black_list)
     if msCheckerConfig.white_list:
-        return set(WrapNPUOps) & set(_npu_ops) & set(msCheckerConfig.white_list)
+        return available_ops & set(msCheckerConfig.white_list)
     else:
-        return set(WrapNPUOps) & set(_npu_ops)
+        return available_ops
 
 
 class HOOKNpuOP(object):
