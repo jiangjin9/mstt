@@ -205,6 +205,10 @@ def run_api_offline(config, compare, api_name_set):
         if api_full_name in api_name_set:
             continue
         try:
+            if msCheckerConfig.black_list:
+                [_, api_name, _] = api_full_name.split(Const.DELIMITER)
+                if api_name in set(msCheckerConfig.black_list):
+                    continue
             if msCheckerConfig.white_list:
                 [_, api_name, _] = api_full_name.split(Const.DELIMITER)
                 if api_name not in set(msCheckerConfig.white_list):
@@ -252,7 +256,10 @@ def run_api_online(config, compare):
             if not isinstance(api_data, ApiData):
                 continue
             api_full_name = api_data.name
-
+            if msCheckerConfig.black_list:
+                [_, api_name, _] = api_full_name.split(Const.DELIMITER)
+                if api_name in set(msCheckerConfig.black_list):
+                    continue
             if msCheckerConfig.white_list:
                 [_, api_name, _] = api_full_name.split(Const.DELIMITER)
                 if api_name not in set(msCheckerConfig.white_list):
