@@ -19,6 +19,7 @@ import torch
 
 from api_accuracy_checker.hook_module.hook_module import HOOKModule
 from api_accuracy_checker.common.utils import torch_device_guard
+from api_accuracy_checker.common.config import msCheckerConfig
 from api_accuracy_checker.hook_module.utils import WrapAtenOps, WhiteAtenOps
 from api_accuracy_checker.common.function_factory import npu_custom_grad_functions
 
@@ -31,7 +32,13 @@ for f in dir(torch.ops.aten):
 def get_aten_ops():
     global WrapAtenOps
     _all_aten_ops = dir(torch.ops.aten)
-    return set(WrapAtenOps) & set(_all_aten_ops)
+    available_ops = set(WrapAtenOps) & set(_all_aten_ops)
+    if msCheckerConfig.black_list:
+        available_ops = available_ops - set(msCheckerConfig.black_list)
+    if msCheckerConfig.white_list:
+        return available_ops & set(msCheckerConfig.white_list)
+    else:
+        return available_ops
 
 
 class HOOKAtenOP(object):
