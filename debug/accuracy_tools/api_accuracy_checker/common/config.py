@@ -73,8 +73,8 @@ class Config:
     def __str__(self):
         return '\n'.join(f"{key}={value}" for key, value in self.config.items())
 
-    def update_config(self, dump_path=None, real_data=None, target_iter=None, white_list=None, enable_dataloader=None,
-                      is_online=None, is_benchmark_device=True, port=None, host=None, rank_list=None):
+    def update_config(self, dump_path=None, real_data=None, target_iter=None, white_list=None, black_list=None,
+     enable_dataloader=None, is_online=None, is_benchmark_device=True, port=None, host=None, rank_list=None):
         args = {
             "dump_path": dump_path if dump_path is not None else self.config.get("dump_path", './'),
             "real_data": real_data if real_data is not None else self.config.get("real_data", False),
