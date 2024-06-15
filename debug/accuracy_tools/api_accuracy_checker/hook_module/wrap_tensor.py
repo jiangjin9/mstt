@@ -31,10 +31,13 @@ from ptdbg_ascend.src.python.ptdbg_ascend.common.utils import parameter_adapter
 def get_tensor_ops():
     global WrapTensorOps
     _tensor_ops = dir(torch._C._TensorBase)
+    available_ops = set(WrapTensorOps) & set(_tensor_ops)
+    if msCheckerConfig.black_list:
+        available_ops = available_ops - set(msCheckerConfig.black_list)
     if msCheckerConfig.white_list:
-        return set(WrapTensorOps) & set(_tensor_ops) & set(msCheckerConfig.white_list)
+        return available_ops & set(msCheckerConfig.white_list)
     else:
-        return set(WrapTensorOps) & set(_tensor_ops)
+        return available_ops
 
 
 class HOOKTensor(object):
