@@ -21,6 +21,7 @@ class Config:
             'enable_dataloader': bool,
             'target_iter': list,
             'white_list': list,
+            'black_list': list,
             'error_data_path': str,
             'precision': int,
             'is_online': bool,
@@ -53,6 +54,14 @@ class Config:
             invalid_api = [i for i in value if i not in WrapApi]
             if invalid_api:
                 raise ValueError(f"{', '.join(invalid_api)} is not in support_wrap_ops.yaml, please check the white_list")
+        if key == 'black_list':
+            if not isinstance(value, list):
+                raise ValueError("black_list must be a list type")
+            if not all(isinstance(i, str) for i in value):
+                raise ValueError("All elements in black_list must be of str type")
+            invalid_api = [i for i in value if i not in WrapApi]
+            if invalid_api:
+                raise ValueError(f"{', '.join(invalid_api)} is not in support_wrap_ops.yaml, please check the black_list")
         if key == 'nfs_path':
             if value and not os.path.exists(value):
                 raise ValueError(f"nfs path {value} doesn't exist.")
@@ -71,6 +80,7 @@ class Config:
             "real_data": real_data if real_data is not None else self.config.get("real_data", False),
             "target_iter": target_iter if target_iter is not None else self.config.get("target_iter", [1]),
             "white_list": white_list if white_list is not None else self.config.get("white_list", []),
+            "black_list": black_list if black_list is not None else self.config.get("black_list", []),
             "enable_dataloader": enable_dataloader
             if enable_dataloader is not None else self.config.get("enable_dataloader", False),
             "is_online": is_online if is_online is not None else self.config.get("is_online", False),
