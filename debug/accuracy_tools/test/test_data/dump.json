@@ -1,0 +1,45 @@
+{
+    "level": "API",
+    "task": "md5",
+    "data_path": null,
+    "data":{
+        "Torch.matmul.0.forward":{
+            "input_args":[
+                    {
+                        "type": "torch.Tensor", "shape": [3, 5], "dtype": "torch.float32", "Max": 5.0,
+                        "Min": -3.0, "Mean": 1.5, "Norm": 200, "requires_grad": true
+                    },
+                    {
+                        "type": "torch.Tensor", "shape": [5, 3], "dtype": "torch.float32", "Max": 3.3,
+                        "Min": -3.1, "Mean": 0.5, "Norm": 2020, "requires_grad": true
+                    }
+                ],
+          "input_kwargs": {},
+          "output": [
+                {
+                    "type": "torch.Tensor", "shape": [3, 5], "dtype": "torch.float32", "Max": 3.3,
+                            "Min": -3.1, "Mean": 0.5, "Norm": 202, "requires_grad": true
+                }
+          ]
+        },
+        "Torch.matmul.0.backward": {
+            "input_args": [
+                {
+                    "type": "torch.Tensor", "shape": [3, 5], "dtype": "torch.float32", "Max": 3.3,
+                            "Min": -3.1, "Mean": 0.5, "Norm": 202, "requires_grad": true
+                }
+            ],
+            "output": [
+                {
+                    "type": "torch.Tensor", "shape": [3, 5], "dtype": "torch.float32", "Max": 5.0,
+                    "Min": -3.0, "Mean": 1.5, "Norm": 200, "requires_grad": true
+                },
+                {
+                    "type": "torch.Tensor", "shape": [5, 3], "dtype": "torch.float32", "Max": 3.3,
+                    "Min": -3.1, "Mean": 0.5, "Norm": 2020, "requires_grad": true
+                }
+            ]
+
+        }
+    }
+}
