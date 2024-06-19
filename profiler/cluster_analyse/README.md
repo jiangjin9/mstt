@@ -21,27 +21,74 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 - ./ASCEND_PROFILER_OUTPUT/communication.json,
 - ./ASCEND_PROFILER_OUTPUT/communication_matrix.json
 
+或者具备：
+
+- analysis.db
+- ascend_pytorch_profiler_{rank_id}.db
+
+以上csv、json文件与db文件只能存在一类，否则集群分析工具解析异常。
+
 确认这几个文件生成后，继续下面的集群分析。
 
-## 数据汇聚与集群解析
+## 数据汇聚与解析
 
-将所有卡的数据拷贝并汇集到一个目录下，在本目录下运行以下命令即可生成cluster_analysis_output文件夹。
+### 操作步骤
 
-```shell
-python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
-```
-### 参数说明
+1. 参见《[性能工具](../README.md)》完成工具安装。建议安装最新版本。
 
-|           参数名        |                     说明                 |                 是否必选                 |
-| ----------------------  | --------------------------------------- | --------------------------------------- |
-| --collection_path或-d  | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是 |
-| --mode或-m | 数据解析模式。取值为：communication_matrix（解析通信矩阵数据）、communication_time（解析通信耗时数据）、all（同时解析通信矩阵和通信耗时数据），默认值为all。 | 否 |
+2. 将所有卡的数据拷贝并汇集到一个目录下，在本目录下运行以下命令即可生成cluster_analysis_output文件夹。
 
-## 交付件
+   ```bash
+   msprof-analyze cluster -d {cluster profiling data path} -m {mode}
+   ```
 
-集群分析工具的交付件通过Ascend Insight工具展示，详见《MindStudio 可视化调优工具指南（Ascend Insight）》。
+   或
+   
+   ```bash
+   python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
+   ```
 
-### cluster_step_trace_time.csv
+   参数说明：
+   
+   | 参数名                | 说明                                                         | 是否必选 |
+   | --------------------- | ------------------------------------------------------------ | -------- |
+   | --collection_path或-d | 性能数据汇集目录，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
+   | --mode或-m            | 数据解析模式，取值详见“**--mode参数说明**”表。               | 否       |
+   | --parallel_mode       | 设置收集多卡、多节点db数据时的并发方式。取值为concurrent（使用concurrent.feature进程池实现并发）。<br/>**只有-m配置cann_api_sum、compute_op_sum、hccl_sum、mstx_sum时可配置此参数。** | 否       |
+   | --export_type         | 设置导出的数据形式。取值为db（.db格式文件）和notebook（Jupyter Notebook文件），默认值为db。<br/>**只有-m配置cann_api_sum、compute_op_sum、hccl_sum、mstx_sum时可配置此参数。** | 否       |
+   | --rank_list           | 对特定Rank上的数据进行统计，默认值为all（表示对所有Rank进行统计），须根据实际卡的Rank ID配置。应配置为大于等于0的整数，若所配置的值大于实际训练所运行的卡的Rank ID，则仅解析合法的RankID的数据，比如当前环境Rank ID为0到7，实际训练运行0到3卡，此时若配置Rank ID为0, 3, 4或不存在的10等其他值，则仅解析0和3。配置示例：--rank_list 0, 1, 2。<br/>**只有-m配置cann_api_sum、compute_op_sum、hccl_sum、mstx_sum时可配置此参数。** | 否       |
+   | --top_num             | 设置TopN耗时的通信算子的数量，默认值为15，配置示例：--top_num 20。<br/>**只有-m配置hccl_sum时可配置此参数。** | 否       |
+   
+   --mode参数说明：
+   
+   | 参数名               | 说明                                                         | 是否必选 |
+   | -------------------- | ------------------------------------------------------------ | -------- |
+   | communication_matrix | 解析通信矩阵数据。                                           | 否       |
+   | communication_time   | 解析通信耗时数据。                                           | 否       |
+   | all                  | 同时解析通信矩阵communication_matrix和通信耗时数据communication_time，--mode参数默认值为all。 | 否       |
+   | cann_api_sum         | 集群API性能数据汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。--export_type为db时，输出交付件cluster_analysis.db；--export_type为notebook时，在cluster_analysis_output/CannApiSum目录下输出交付件stats.ipynb。 | 否       |
+   | compute_op_sum       | 集群场景性能数据的device运行算子信息汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。--export_type为db时，输出交付件cluster_analysis.db；--export_type为notebook时，在cluster_analysis_output/ComputeOpSum目录下输出交付件stats.ipynb。 | 否       |
+   | hccl_sum             | 集合通信算子耗时分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。--export_type为db时，输出交付件cluster_analysis.db；--export_type为notebook时，在cluster_analysis_output/HcclSum目录下输出交付件stats.ipynb。 | 否       |
+   | mstx_sum             | 集群场景mstx打点信息汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。--export_type为db时，输出交付件cluster_analysis.db；--export_type为notebook时，在cluster_analysis_output/MstxSum目录下输出交付件stats.ipynb。 | 否       |
+   
+   --parallel_mode参数示例如下：
+   
+   ```bash
+   msprof-analyze cluster -d {cluster profiling data path} -m cann_api_sum --parallel_mode concurrent
+   ```
+   
+   或
+   
+   ```bash
+   python3 cluster_analysis.py -d {cluster profiling data path} -m cann_api_sum --parallel_mode concurrent
+   ```
+   
+
+### 交付件
+
+集群分析工具的交付件通过Ascend Insight工具展示，详见《[MindStudio Ascend Insight用户指南](https://www.hiascend.com/document/detail/zh/mindstudio/70RC1/GUI-baseddevelopmenttool/msascendinsightug/AscendInsight_0002.html)》。
+
+#### cluster_step_trace_time.csv
 
 数据解析模式为communication_matrix、communication_time或all时均生成。
 
@@ -67,6 +114,8 @@ J列：Bubble时间，指receive时间的总和。
 
 K列：Communication（Not Overlapped and Exclude Receive）指剔除recieve算子外的并且不被掩盖的通信时间。
 
+L列：Preparing，指迭代开始到首个计算或通信算子运行的时间。
+
 **Tips**：先筛选B列type为stage， 看stage间是否有问题，再筛选B列type为rank，看rank是否有问题，根据以下几点排查。
 
 * 根据Computing的时间差异判断是否有慢卡，或者有负载不均衡的现象。
@@ -79,7 +128,7 @@ K列：Communication（Not Overlapped and Exclude Receive）指剔除recieve算�
 
 以上时间理论上都应该处于持平状态，即最大值小于最小值5%，否则就可能出现慢卡。
 
-### cluster_communication_matrix.json
+#### cluster_communication_matrix.json
 
 数据解析模式为communication_matrix或all时生成。
 
@@ -99,8 +148,33 @@ K列：Communication（Not Overlapped and Exclude Receive）指剔除recieve算�
 - “HCCS”或“PCIE”是节点内片间拷贝，速度在18GB左右或以上比较正常。
 - “RDMA”是节点间拷贝，910A速度在12GB左右或以上。
 
-### cluster_communication.json
+#### cluster_communication.json
 
 数据解析模式为communication_time或all时生成。
 
 主要为通信耗时数据。
+
+#### cluster_analysis.db
+
+解析analysis.db或ascend_pytorch_profiler_{rank_id}.db生成的交付件，根据数据解析模式不同而解析不同的数据，可以使用Ascend Insight工具展示。
+
+#### stats.ipynb
+
+- 数据解析模式为cann_api_sum时生成，保存在cluster_analysis_output/CannApiSum目录下。
+
+  可使用jupyter notebook工具或Ascend Insight工具打开，主要展示集群API耗时信息。
+
+- 数据解析模式为compute_op_sum时生成，保存在cluster_analysis_output/ComputeOpSum目录下。
+
+  可使用jupyter notebook工具或Ascend Insight工具打开，主要展示集群计算算子耗时分析（将集群所有计算算子进行汇总并以图表展示），集群Rank计算算子耗时分析（将每个Rank的计算算子进行各自汇总）。
+  
+- 数据解析模式为hccl_sum时生成，保存在cluster_analysis_output/HcclSum目录下。
+
+  可使用jupyter notebook工具或Ascend Insight工具打开，主要展示集群通信算子耗时分析（将集群所有通信算子进行汇总并以图表展示），集群Rank通信算子耗时分析（将每个Rank的通信算子进行各自汇总）、Top通信算子信息展示。
+  
+- 数据解析模式为mstx_sum时生成，保存在cluster_analysis_output/MstxSum目录下。
+
+  可使用jupyter notebook工具或Ascend Insight工具打开，主要展示集群场景mstx打点信息，分为框架侧、CANN侧和Device侧三部分的打点信息。
+
+
+

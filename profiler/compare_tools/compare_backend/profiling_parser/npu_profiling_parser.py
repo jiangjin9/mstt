@@ -41,6 +41,9 @@ class NPUProfilingParser(BaseProfilingParser):
         if self._enable_operator_compare or self._args.max_kernel_num:
             func_list.add(self._picking_kernel_event)
             func_list.add(self._picking_flow_event)
+        if self._enable_operator_compare:
+            func_list.add(self._picking_python_function_event)
+            func_list.add(self._picking_fwdbwd_flow_event)
         if self._enable_memory_compare:
             func_list.add(self._picking_task_queue_data)
         if self._enable_communication_compare:
@@ -48,6 +51,7 @@ class NPUProfilingParser(BaseProfilingParser):
         if self._enable_profiling_compare:
             func_list.add(self._picking_overlap_analysis_data)
             func_list.add(self._picking_kernel_event)
+            func_list.add(self._picking_hccl_event)
         return list(func_list)
 
     def _update_memory_list(self):
@@ -96,8 +100,11 @@ class NPUProfilingParser(BaseProfilingParser):
         self.__parse_info_json()
         self.__parse_mem_csv()
         self.__parse_kernel_csv()
+        self.__add_lccl_time()
         self.__add_sdma_time()
         self.__add_overlap_analysis_time()
+        self._picking_notify_wait_event_and_not_overlap_event()
+        self.__add_overlap_wait_time()
         self._result_data.overall_metrics.calculate_other_time()
         self._result_data.overall_metrics.calculate_schedule_time()
         self._result_data.overall_metrics.trans_time_to_s()
@@ -168,6 +175,11 @@ class NPUProfilingParser(BaseProfilingParser):
             return
         self._result_data.overall_metrics.minimal_profiling = True
 
+    def __add_lccl_time(self):
+        for event in self._all_kernels.values():
+            if event.is_lccl():
+                self._result_data.overall_metrics.update_lccl_info(event.dur)
+
     def __parse_kernel_csv(self):
         try:
             kernel_details = FileReader.read_csv_file(self._kernel_detail_path, KernelDetailsBean)
@@ -185,10 +197,17 @@ class NPUProfilingParser(BaseProfilingParser):
                     self._result_data.overall_metrics.update_fa_bwd_info(kernel.duration)
                 else:
                     self._result_data.overall_metrics.update_fa_fwd_info(kernel.duration)
+            elif kernel.is_conv():
+                if kernel.is_conv_bwd():
+                    self._result_data.overall_metrics.update_conv_bwd_info(kernel.duration)
+                else:
+                    self._result_data.overall_metrics.update_conv_fwd_info(kernel.duration)
             elif kernel.is_cube():
                 self._result_data.overall_metrics.update_cube_info(kernel.duration)
             elif kernel.is_sdma():
                 self._result_data.overall_metrics.update_sdma_info(kernel.duration)
+            elif kernel.is_page_attention():
+                self._result_data.overall_metrics.update_pa_info(kernel.duration)
             elif kernel.is_vector():
                 self._result_data.overall_metrics.update_vec_info(kernel.duration)
             else:
