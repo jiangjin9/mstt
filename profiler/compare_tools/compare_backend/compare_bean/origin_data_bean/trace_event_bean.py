@@ -181,11 +181,28 @@ class TraceEventBean:
         return self.task_type == 'EVENT_WAIT_SQE'
 
     def is_backward(self):
-        bwd_list = ["bwd", "backward"]
-        for bwd in bwd_list:
-            if bwd in self.lower_name:
-                return True
-        return False
+        return any(bwd in self.lower_name for bwd in Constant.BWD_LIST)
+
+    def is_python_function(self):
+        return self.lower_cat == "python_function"
+
+    def is_optimizer(self):
+        return self.lower_name.startswith("optimizer")
+
+    def is_fwdbwd(self):
+        return self.lower_cat == "fwdbwd"
+
+    def is_step_profiler(self):
+        return self.name.find("ProfilerStep#") != -1
+
+    def reset_name(self, name):
+        self._name = name
+
+    def is_conv(self):
+        return self.name.lower().startswith("aten::conv")
+
+    def is_lccl(self):
+        return self.lower_name == "kernel_aivec"
 
     def init(self):
         if isinstance(self._event, dict):

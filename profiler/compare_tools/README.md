@@ -6,13 +6,15 @@ compare_tools（性能比对工具）支持比较GPU与NPU之间、NPU与NPU之�
 
 场景一：PyTorch训练工程从GPU迁移至NPU后出现性能劣化，通过工具分析出劣化点。
 
-场景二：PyTorch训练工程在NPU上，不同版本之间存在性能差距，通过工具定位具体差异。
+场景二：PyTorch或MindSpore训练工程在NPU上，不同版本之间存在性能差距，通过工具定位具体差异。
+
+场景三：PyTorch训练工程从GPU迁移至MindSpore NPU后出现性能劣化，通过工具分析出劣化点。
 
 ## 使用指导
 
 ### 环境依赖
 
-使用本工具前需要安装的依赖包：prettytable、xlsxwriter、pandas、numpy
+使用本工具前需要安装的依赖包：
 
 ```bash
 pip3 install prettytable
@@ -21,9 +23,9 @@ pip3 install pandas
 pip3 install numpy
 ```
 
-### 性能数据采集
+### PyTorch框架性能数据采集
 
-使用本工具之前需要采集GPU或者NPU的性能数据，然后进行性能比对分析。
+使用本工具之前需要采集GPU或者NPU的性能数据，建议只采集一个step的性能数据，然后进行性能比对分析。
 
 #### GPU性能数据采集
 
@@ -58,7 +60,7 @@ for step in range(step_number):
         prof.stop()
 ```
 
-pytorch profiler数据目录结构如下：
+PyTorch Profiler采集结果数据目录结构如下：
 
 ```Python
 |- pytorch_profiling
@@ -66,13 +68,12 @@ pytorch profiler数据目录结构如下：
 ```
 
 #### NPU性能数据采集
-通过Ascend PyTorch Profiler工具（与PyTorch Profiler工具对标）采集NPU的性能数据，采集参数配置跟GPU一致，具体可以参考链接：[Profiling数据采集](https://gitee.com/ascend/att/tree/master/profiler)。
 
-将GPU的性能数据采集代码中torch.profiler替换成torch_npu.profiler。
+通过Ascend PyTorch Profiler工具采集NPU的性能数据，采集参数配置与GPU基本一致，只需将GPU的性能数据采集代码中torch.profiler替换成torch_npu.profiler。，参考链接：[Profiling数据采集](https://gitee.com/ascend/att/tree/master/profiler)。
 
-ascend pytorch profiler数据目录结构如下：
+Ascend PyTorch Profiler采集结果数据目录结构如下：
 
-```
+```bash
 |- ascend_pytorch_profiling
     |- * _ascend_pt
         |- ASCEND_PROFILER_OUTPUT
@@ -82,33 +83,76 @@ ascend pytorch profiler数据目录结构如下：
     |- * _ascend_pt
 ```
 
+### MindSpore框架性能数据采集
+
+#### NPU性能数据采集
+
+当前MindSpore场景仅支持NPU环境性能数据与PyTorch GPU性能数据进行比对；以及MindSpore训练工程在NPU上，不同版本之间的性能数据进行比对。
+
+通过MindSpore性能调试工具采集NPU的性能数据，建议只采集或只解析一个step的性能数据，参考链接：[性能调试（Ascend）](https://www.mindspore.cn/mindinsight/docs/zh-CN/r2.3/performance_profiling_ascend.html)。
+
+MindSpore性能调试工具采集结果数据目录结构如下：
+
+```
+|- profiler/{rank-*}_{timestamps}_ascend_ms
+   |- ASCEND_PROFILER_OUTPUT
+      |- kernel_details.csv
+      |- trace_view.json
+```
+
+进行性能比对时，MindSpore采集的性能数据须指定到`profiler/{rank-*}_{timestamps}_ascend_ms`或`ASCEND_PROFILER_OUTPUT`层级。
+
 ### 性能数据比对
 
-将att代码仓下载到本地，执行以下命令：
+性能比对工具将总体性能拆解为训练耗时和内存占用，其中训练耗时可拆分为算子（包括算子和nn.Module）、通信、调度三个维度，以打屏的形式输出总体指标，帮助用户定界劣化的方向。与此同时，工具还会生成performance_comparison_result_*.xlsx，展示每个算子在执行耗时、通信耗时、内存占用的优劣，可通过DIFF列大于0筛选出劣化算子。详细介绍请参见“**比对结果说明**”。
+
+性能比对工具支持使用**命令行**和**脚本**两种方式执行性能数据比对操作，这两种方式均支持**通用参数**和**算子性能比对特有参数**。
+
+#### 命令行方式
+
+1. 参见《[性能工具](../README.md)》完成工具安装。
+
+2. 执行如下命令进行性能数据比对：
+
+   ```
+   msprof-analyze compare -d [比对性能数据文件所在路径] -bp [基准性能数据文件所在路径] --output_path=[比对结果文件存放路径]
+   ```
+
+   - -d（必选）：比对性能数据文件所在路径。可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
+   - -bp（必选）：基准性能数据文件所在路径。基准性能数据文件若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件与-d一致。
+   - --output_path（可选）：性能比对结果存放的路径，默认保存在当前目录。
+
+#### 脚本方式
+
+将att代码仓下载到本地，执行如下命令：
 
 ```bash
 # 进入att代码仓目录下的compare_tools目录
 cd att/profiler/compare_tools
 # 执行最简比对命令
-python performance_compare.py [基准性能数据文件] [比对性能数据文件] --output_path=./result_dir
+python performance_compare.py [基准性能数据文件所在路径] [比对性能数据文件所在路径] --output_path=[比对结果文件存放路径]
 ```
 
-- 基准性能数据文件（必选）：若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件参考**比对性能数据文件**。
-- 比对性能数据文件（必选）：可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
+- 基准性能数据文件所在路径（必选）：若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件参考**比对性能数据文件所在路径**。
+- 比对性能数据文件所在路径（必选）：可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
 - --output_path（可选）：性能比对结果存放的路径，默认保存在当前目录。
-
-工具将总体性能拆解为训练耗时和内存占用，其中训练耗时可拆分为算子、通信、调度三个维度，以打屏的形式输出总体指标，帮助用户定界劣化的方向。与此同时，工具还会生成performance_comparison_result_*.xlsl，展示每个算子在执行耗时、通信耗时、内存占用的优劣，可通过DIFF列大于0筛选出劣化算子。详细介绍请参见“**比对结果说明**”。
 
 #### 通用参数说明
 
-| 参数名                            | 说明        | 是否必选 |
-|--------------------------------|-----------|------|
-| --enable_profiling_compare     | 开启总体性能比对。 | 否    |
-| --enable_operator_compare      | 开启算子性能比对。 | 否    |
-| --enable_communication_compare | 开启通信性能比对。 | 否    |
-| --enable_memory_compare        | 开启算子内存比对。 | 否    |
+| 参数名                         | 说明                                                | 是否必选 |
+| ------------------------------ |---------------------------------------------------| -------- |
+| --enable_profiling_compare     | 开启总体性能比对。                                         | 否       |
+| --enable_operator_compare      | 开启算子性能比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
+| --enable_communication_compare | 开启通信性能比对。                                         | 否       |
+| --enable_memory_compare        | 开启算子内存比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
 
 说明：以上4个开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
+
+```bash
+msprof-analyze compare -d [比对性能数据文件所在路径] -bp [基准性能数据文件所在路径] --output_path=./result_dir --enable_profiling_compare
+```
+
+或
 
 ```bash
 python performance_compare.py [基准性能数据文件] [比对性能数据文件] --output_path=./result_dir --enable_profiling_compare
@@ -120,30 +164,36 @@ python performance_compare.py [基准性能数据文件] [比对性能数据文�
 
 | 参数名            | 说明                                                         | 是否必选 |
 | ----------------- | ------------------------------------------------------------ | -------- |
-| --gpu_flow_cat    | 配置GPU trace中cpu侧算子与device kernel的连线标识，当GPU的kernel均为空时设置。根据timeline的json文件在chrome://tracing上的Flow events的选项配置。使用示例：--gpu_flow_cat=async_gpu | 否       |
+| --gpu_flow_cat    | 配置GPU trace中CPU侧算子与device kernel的连线标识，当GPU的Device Duration(us)均为0时设置。使用chrome://tracing打开GPU的json，右上角Flow events找到连线标识，将标识配置进该参数。使用示例：--gpu_flow_cat=async_gpu | 否       |
 | --use_input_shape | 开启算子精准匹配，默认关闭。使用示例：--use_input_shape      | 否       |
-| --max_kernel_num  | 设置CPU侧算子下发的最大kernel数量，当超过设定值时工具会自动往下找子算子，直至满足条件，默认仅比对最上层算子。使用示例：--max_kernel_num=10 | 否       |
-| --op_name_map     | 设置GPU与NPU等价的算子名称的映射关系，以字典形式存入。使用示例：--op_name_map='{"Optimizer.step#SGD.step":"Optimizer.step#NpuFusedSGD.step"}' | 否       |
+| --max_kernel_num  | 设置CPU侧算子下发的最大kernel数量，当超过设定值时工具会自动往下找子算子，直至满足条件。默认仅比对最上层算子，粒度较粗；若想要更细粒度的算子比对，可设置该参数，参数值不得小于4，参数值设置越小，比对粒度越细。使用示例：--max_kernel_num=10 | 否       |
+| --op_name_map     | 设置GPU与NPU等价的算子名称的映射关系，以字典形式存入。使用示例：--op_name_map={'Optimizer.step#SGD.step':'Optimizer.step#NpuFusedSGD.step'} | 否       |
 
 ## 比对结果说明
+
+MindSpore场景仅支持**总体性能**和**通信性能**的对比。
 
 ### 总体性能
 
 总体性能比对结果以打屏的形式呈现。
 
-| 字段                            | 说明                                                         |
-| ------------------------------- | ------------------------------------------------------------ |
-| Cube Time(Num)                  | Cube算子总耗时，Num表示计算的次数。                          |
-| Vector Time(Num)                | Vector算子总耗时，Num表示计算的次数。                        |
-| Other Time                      | AI CPU、DSA等其他非cube vector算子耗时。                     |
-| Flash Attention Time(Forward)   | Flash Attention算子前向耗时。                                |
-| Flash Attention Time(Backward)  | Flash Attention算子反向耗时。                                |
-| Computing Time                  | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。 |
-| Mem Usage                       | 内存使用。gpu上的内存使用可以使用nvidia-smi查看，npu上的内存使用可以使用npu-smi查看，Profiling信息采集时打开profile_memory=True开关，mem usage显示的是memory_record里面的最大resevered值，一般来说是进程级内存。 |
-| Uncovered Communication Time    | 通信未掩盖耗时。                                             |
-| SDMA Time(Num)                  | 拷贝类任务耗时，Num表示计算的次数。                          |
-| Free Time                       | 调度耗时 = E2E耗时 - 算子耗时 - 通信不可掩盖耗时。Free的定义为Device侧既不在通信又不在计算的时间，因此包含拷贝时间（SDMA Time）。 |
-| E2E Time(Not minimal profiling) | E2E总耗时，计算流端到端耗时。当存在Not minimal profiling时，表示该时间存在性能膨胀，会影响通信和调度耗时。 |
+| 字段                                    | 说明                                                         |
+| --------------------------------------- | ------------------------------------------------------------ |
+| Cube Time(Num)                          | Cube算子总耗时，Num表示计算的次数。                          |
+| Vector Time(Num)                        | Vector算子总耗时，Num表示计算的次数。                        |
+| Conv Time(Forward)(Num)                 | conv前向算子耗时，Num表示计算的次数。                        |
+| Conv Time(Backward)(Num)                | conv反向算子耗时，Num表示计算的次数。                        |
+| Flash Attention Time(Forward)(Num)      | Flash Attention算子前向耗时，Num表示计算的次数。             |
+| Flash Attention Time(Backward)(Num)     | Flash Attention算子反向耗时，Num表示计算的次数。             |
+| Paged Attention Time(Num)               | Paged Attention算子耗时，Num表示计算的次数。                 |
+| Lccl Time(Num)                          | Lccl算子耗时，Num表示计算的次数。                            |
+| Computing Time                          | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。 |
+| Mem Usage                               | 内存使用。GPU上的内存使用可以使用nvidia-smi查看，NPU上的内存使用可以使用npu-smi查看，Profiling信息采集时打开profile_memory=True开关，mem usage显示的是memory_record里面的最大resevered值，一般来说是进程级内存。 |
+| Uncovered Communication Time(Wait Time) | 通信未掩盖耗时，包含Wait Time（只有采集性能数据的Level等级为L1以上并且采集NPU数据时才会存在）为同步时间。 |
+| SDMA Time(Num)                          | 拷贝类任务耗时，Num表示计算的次数。                          |
+| Free Time                               | 调度耗时 = E2E耗时 - 算子耗时 - 通信不可掩盖耗时。Free的定义为Device侧既不在通信又不在计算的时间，因此包含拷贝时间（SDMA Time）。 |
+| E2E Time(Not minimal profiling)         | E2E总耗时，计算流端到端耗时。当存在Not minimal profiling时，表示该时间存在性能膨胀，会影响通信和调度耗时。 |
+| Other Time                              | AI CPU、DSA、TensorMove等其他算子耗时。                      |
 
 可以采取最简性能数据采集的方式来减少E2E耗时的性能膨胀，示例代码如下：
 
@@ -160,40 +210,92 @@ with torch_npu.profiler.profile(
 
 activities配置仅采集NPU数据，不配置experimental_config参数以及其他可选开关。
 
+- 当Computing Time耗时增大，分析**算子性能**。
+- 当Uncovered Communication Time耗时增大，分析**通信性能**，若通信性能分析没有劣化的通信算子，代表通信与计算的并行度较差，继续进行NPU的集群性能分析。
+- 当Mem Usage增大，分析**算子内存**，若没有明显占用较大的算子，则代表算子内存申请量没有差异，问题在于内存的释放（持有时间过久），可以使用tensorboard或ascend insight继续进行NPU内存的分析。
+
 ### 算子性能
 
-算子性能比对结果在performance_comparison_result_*.xlsl中OperatorCompare和OperatorCompare（TOP）的sheet页呈现。
+MindSpore场景暂不支持。
 
-- OperatorCompare(TOP)：算子为粒度的统计呈现，按照算子在device上的总耗时与基准算子的差距值（Diff Duration(ms)列）进行逆序。
+#### 比对数据无Python Function
+
+算子性能比对结果在performance_comparison_result_*.xlsx中OperatorCompare和OperatorCompareStatistic的sheet页呈现。
+
+- OperatorCompareStatistic：算子为粒度的统计呈现，按照算子在device上的总耗时与基准算子的差距值（Diff Duration(ms)列）进行逆序。
 - OperatorCompare：算子比对的明细展示，可以查看每一个算子对应的kernel详情。
 - Diff Ratio：比较算子在device上执行总耗时 / 基准算子在device上执行总耗时，红色代表劣化。
+- Device Duration(us)：该算子下发到device上执行的所有kernel耗时的总和。
 
-#### Device Duration(us)
+步骤1：查看OperatorCompareStatistic页，找出耗时差距TOP的算子。
+步骤2：查看OperatorCompare页，搜索耗时差距TOP的算子，查看具体执行的kernel耗时，寻找可优化点。
 
-```
-该算子下发到device上执行的所有kernel耗时的总和
-```
+#### 比对数据有Python Function
+
+算子性能比对结果在performance_comparison_result_*.xlsx中ModuleCompareStatistic、ModuleCompare的sheet页呈现。
+
+当用户采集时开启with_stack开关，会上报python function事件，当比对的双方数据都存在python function的事件时，可进行模块级别的比对。
+
+- Module Class：Module名，如nn.Module: Linear。
+- Module Level：Module的层级。
+- Module Name：Module唯一标识名，如/ DynamicNet_0/ Linear_0。
+- Operator Name：框架侧算子名，如aten::add。字段为[ TOTAL ]代表该module的总体情况。
+- Kernel Detail：算子详细信息。
+- Device Self Time(ms)：该模块调用的算子（排除子模块）在device侧执行的总耗时，单位ms。
+- Number：该Module或算子被调用的次数。
+- Device Total Time(ms)：该模块调用的算子（包含子模块）在device侧执行的总耗时，单位ms。
+- Device Total Time Diff(ms)：GPU与NPU的Device Total Time(ms)差值。
+- Device Self Time Diff(ms)：GPU与NPU的Device Self Time(ms)差值。
+- Total Time Ratio：GPU与NPU的Device Total Time(ms)比值。
+- Base Call Stack：基准文件模块的调用栈。
+- Comparison Call Stack：比较文件模块的调用栈。
+
+ModuleCompare：模块及模块下算子比对的明细展示，可以查看每一个算子对应的kernel详情。
+
+- Module Class：Module名，如nn.Module: Linear。
+- Module Level：Module的层级。
+- Module Name：Module唯一标识名，如/ DynamicNet_0/ Linear_0。
+- Operator Name：框架侧算子名，如aten::add。字段为[ TOTAL ]代表该module的总体情况。
+- Kernel Detail：算子详细信息。
+- Device Self Time(us)：该模块调用的算子（排除子模块）在device侧执行的总耗时，单位us。
+- Device Total Time(us)：该模块调用的算子（包含子模块）在device侧执行的总耗时，单位us。
+- Device Total Time Diff(us)：GPU与NPU的Device Total Time(us)差值。
+- Device Self Time Diff(us)：GPU与NPU的Device Self Time(us)差值。
+- Total Time Ratio：GPU与NPU的Device Total Time(us)比值。
+- Base Call Stack：有劣化的模块或算子，基准文件模块的调用栈。
+- Comparison Call Stack：有劣化的模块或算子，比较文件模块的调用栈。
+
+步骤1：查看ModuleCompareStatistic页，找出耗时差距TOP的模块。
+
+​	筛选Operator Name字段为[ TOTAL ]，将模块总体情况按照Device Self Time(ms)字段逆序，可识别出耗时差距TOP的模块。
+
+​	恢复数据，可按照Order Id字段升序。
+
+步骤2：查看ModuleCompare页，查找耗时差距TOP模块下的劣化算子。
+
+步骤3：通过调用栈找到对应的代码行。
 
 ### 通信性能
 
-通信性能比对结果在performance_comparison_result_*.xlsl中CommunicationCompare的sheet页呈现。
+通信性能比对结果在performance_comparison_result_*.xlsx中CommunicationCompare的sheet页呈现。
 
-- 淡蓝色背景的记录行：通信算子的summary信息，包括通信算子名称、调用总次数、通信算子总耗时（单位：us）、通信算子平均耗时（单位：us）、通信算子最大耗时（单位：us）、通信算子最小耗时（单位：us）。
+- 第二行表头：通信算子的summary信息，包括通信算子名称、调用总次数、通信算子总耗时（单位：us）、通信算子平均耗时（单位：us）、通信算子最大耗时（单位：us）、通信算子最小耗时（单位：us）。
 - 无背景色的记录行：通信算子的detail信息，仅支持NPU，包含了该通信算子下的所有Task信息，包括Task名称、Task调用次数、Task总耗时（单位：us）、Task平均耗时（单位：us）、Task最大耗时（单位：us）、Task最小耗时（单位：us）。
 - Diff Ratio: 比较通信算子的总耗时 / 基准通信算子的总耗时，红色代表劣化。
 
 ### 算子内存
 
-算子内存比对结果在performance_comparison_result_*.xlsl中MemoryCompare和MemoryCompare（TOP）的sheet页呈现。
+MindSpore场景暂不支持。
 
-- MemoryCompare(TOP)：算子为粒度的统计呈现，按照算子占用的总内存与基准算子的差距值(Diff Memory(MB))进行逆序。
+算子内存比对结果在performance_comparison_result_*.xlsx中MemoryCompare和MemoryCompareStatistic的sheet页呈现。
+
+- MemoryCompareStatistic：算子为粒度的统计呈现，按照算子占用的总内存与基准算子的差距值(Diff Memory(MB))进行逆序。
 
 - MemoryCompare：算子内存比对的明细展示，可以查看每一个算子申请内存的详情。
 
 - Diff Ratio: 比较算子占用的总内存 / 基准算子占用的总内存，红色代表劣化。
 
-#### Size(KB)
+- Size(KB)：该算子占用的device内存大小，单位KB。
 
-```
-该算子占用的device内存大小，单位KB
-```
+步骤1：查看MemoryCompareStatistic页，找出内存占用差距TOP的算子。
+步骤2：查看MemoryCompare页，搜索内存占用差距TOP的算子，查看具体占用的子算子。
