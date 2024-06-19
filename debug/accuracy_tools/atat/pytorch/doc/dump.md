@@ -55,7 +55,7 @@ def _init_(self) -> None:
     self.linear_2 = nn.Linear(in_features=4,out_features=2)
 def forward(self,x):
     x1 = self.linear_1(x)
-    x2 = self.Linear_2(x1)
+    x2 = self.linear_2(x1)
     r1 = F.relu(x2)
     return r1
 
