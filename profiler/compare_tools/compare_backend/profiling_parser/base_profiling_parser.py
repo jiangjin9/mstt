@@ -4,7 +4,6 @@ from decimal import Decimal
 from compare_backend.compare_bean.origin_data_bean.compare_event import KernelEvent, MemoryEvent
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
-from compare_backend.utils.args_manager import ArgsManager
 from compare_backend.utils.constant import Constant
 from compare_backend.utils.file_reader import FileReader
 
@@ -18,10 +17,18 @@ class ProfilingResult:
         self.memory_list = []
         self.communication_dict = {}
         self.overall_metrics = ProfilingInfo(profiling_type)
+        self.python_function_data = []
+        self.fwdbwd_dict = {}
 
     def update_torch_op_data(self, event: TraceEventBean):
         event.is_torch_op = True
         self.torch_op_data.append(event)
+
+    def update_python_function_data(self, event: TraceEventBean):
+        self.python_function_data.append(event)
+
+    def update_fwdbwd_data(self, flow_type: str, event: TraceEventBean):
+        self.fwdbwd_dict.setdefault(event.id, {})[flow_type] = event
 
     def update_kernel_dict(self, start_time: Decimal, kernel_event: TraceEventBean):
         self.kernel_dict.setdefault(start_time, []).append(KernelEvent(kernel_event, self._profiling_type))
@@ -45,14 +52,15 @@ class BaseProfilingParser(ABC):
         self._profiling_path = path_dict.get(Constant.PROFILING_PATH)
         self._json_path = path_dict.get(Constant.TRACE_PATH)
         self._trace_events = [] if self._profiling_path == Constant.NPU else {}
-        self._enable_profiling_compare = ArgsManager().enable_profiling_compare
-        self._enable_operator_compare = ArgsManager().enable_operator_compare
-        self._enable_memory_compare = ArgsManager().enable_memory_compare
-        self._enable_communication_compare = ArgsManager().enable_communication_compare
+        self._enable_profiling_compare = args.enable_profiling_compare
+        self._enable_operator_compare = args.enable_operator_compare
+        self._enable_memory_compare = args.enable_memory_compare
+        self._enable_communication_compare = args.enable_communication_compare
         self._dispatch_func = self._get_dispatch_func()
         self._result_data = ProfilingResult(self._profiling_type)
         self._memory_events = []
         self._flow_dict = {}
+        self._fwdbwd_dict = {}
         self._all_kernels = {}
         self._comm_task_list = []
         self._comm_list = []
@@ -131,6 +139,21 @@ class BaseProfilingParser(ABC):
                 self._flow_dict.setdefault(event.id, {})["start"] = event
             elif event.is_flow_end():
                 self._flow_dict.setdefault(event.id, {})["end"] = event
+            return True
+        return False
+
+    def _picking_python_function_event(self, event: TraceEventBean):
+        if event.is_python_function():
+            self._result_data.update_python_function_data(event)
+            return True
+        return False
+
+    def _picking_fwdbwd_flow_event(self, event: TraceEventBean):
+        if event.is_fwdbwd():
+            if event.is_flow_start():
+                self._result_data.update_fwdbwd_data("start", event)
+            elif event.is_flow_end():
+                self._result_data.update_fwdbwd_data("end", event)
             return True
         return False
 

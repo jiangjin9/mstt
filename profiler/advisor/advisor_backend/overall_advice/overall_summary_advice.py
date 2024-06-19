@@ -21,9 +21,9 @@ from compare_interface.comparison_interface import ComparisonInterface
 
 class OverallSummaryAdvice(AdviceBase):
     advice_map = {
-        "Computing Time": "if you want more detailed advice please go to compute_perf_analysis.ipynb.",
-        "Uncovered Communication Time": "if you want more detailed advice please go to cluster_perf_analysis.ipynb.",
-        "Free Time": "if you want more detailed advice please go to timeline_perf_analysis.ipynb."
+        "Computing Time": "if you want more detailed advice please use msprof-analyze advisor computation.",
+        "Uncovered Communication Time": "if you want more detailed advice, please use msprof-analyze advisor schedule.",
+        "Free Time": "if you want more detailed advice please use msprof-analyze advisor schedule."
     }
     time_name_map = {
         "Computing Time": "computing",
@@ -39,7 +39,7 @@ class OverallSummaryAdvice(AdviceBase):
     performance_time_dict = {
         "Computing Time": ['Cube Time(Num)', 'Vector Time(Num)', 'Flash Attention Time(Forward)(Num)',
                            'Flash Attention Time(Backward)(Num)', 'Other Time'],
-        "Uncovered Communication Time": [],
+        "Uncovered Communication Time(Wait Time)": [],
         "Free Time": ['SDMA Time(Num)']
     }
 
@@ -112,6 +112,7 @@ class OverallSummaryAdvice(AdviceBase):
             if time_value == Constant.INVALID_VALUE:
                 continue
             duration, _ = self.split_duration_and_num(time_value)
+            time_category = time_category.split("(")[0]
             time_category_dict[time_category] = duration
             self.get_sub_category_time(time_category, time_list, duration)
         self.cur_data["overall_data"] = time_category_dict
@@ -145,7 +146,7 @@ class OverallSummaryAdvice(AdviceBase):
         overall_data = self.cur_data.get("overall_data")
         if not overall_data:
             return
-        e2e_time = sum([data for data in overall_data.values()])
+        e2e_time = '%.3f' % sum([data for data in overall_data.values()])
         overall_bottleneck = f"The Model E2E Time is {e2e_time}s.\n"
         comparison_bottleneck = ""
         for time_type, time_value in overall_data.items():
@@ -160,7 +161,9 @@ class OverallSummaryAdvice(AdviceBase):
             if not self._has_base_collection:
                 continue
             # add comparison bottleneck
-            base_duration, _ = self.split_duration_and_num(self.get_time_value(time_type, self._base_data))
+            time_type_origin = "Uncovered Communication Time(Wait Time)" \
+                if time_type == "Uncovered Communication Time" else time_type
+            base_duration, _ = self.split_duration_and_num(self.get_time_value(time_type_origin, self._base_data))
             if time_value > base_duration:
                 ratio = "{:.2%}".format(self.calculate_ratio(time_value - base_duration, base_duration))
                 comparison_bottleneck += f"{time_type} exceeds the benchmark by {ratio}\n"
