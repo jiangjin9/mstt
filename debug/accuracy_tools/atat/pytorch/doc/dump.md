@@ -49,8 +49,8 @@ from atat.pytorch import PrecisionDebugger
 torch.npu.set_device("npu:0")
 #定义一个简单的网络
 class ModuleOP(nn.Module)
-def _init_(self) -> None:
-    super()._init_()
+def __init__(self) -> None:
+    super().__init__()
     self.linear_1 = nn.Linear(in_features=8,out_features=4)
     self.linear_2 = nn.Linear(in_features=4,out_features=2)
 def forward(self,x):
@@ -59,7 +59,7 @@ def forward(self,x):
     r1 = F.relu(x2)
     return r1
 
-if _name_ == "_main_"
+if __name__ == "__main__"
 module = ModuleOP()
 
 #注册工具
