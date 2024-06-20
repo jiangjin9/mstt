@@ -41,6 +41,9 @@ class NPUProfilingParser(BaseProfilingParser):
         if self._enable_operator_compare or self._args.max_kernel_num:
             func_list.add(self._picking_kernel_event)
             func_list.add(self._picking_flow_event)
+        if self._enable_operator_compare:
+            func_list.add(self._picking_python_function_event)
+            func_list.add(self._picking_fwdbwd_flow_event)
         if self._enable_memory_compare:
             func_list.add(self._picking_task_queue_data)
         if self._enable_communication_compare:
@@ -48,6 +51,7 @@ class NPUProfilingParser(BaseProfilingParser):
         if self._enable_profiling_compare:
             func_list.add(self._picking_overlap_analysis_data)
             func_list.add(self._picking_kernel_event)
+            func_list.add(self._picking_hccl_event)
         return list(func_list)
 
     def _update_memory_list(self):
@@ -96,11 +100,75 @@ class NPUProfilingParser(BaseProfilingParser):
         self.__parse_info_json()
         self.__parse_mem_csv()
         self.__parse_kernel_csv()
+        self.__add_lccl_time()
         self.__add_sdma_time()
         self.__add_overlap_analysis_time()
+        self._picking_notify_wait_event_and_not_overlap_event()
+        self.__add_overlap_wait_time()
         self._result_data.overall_metrics.calculate_other_time()
         self._result_data.overall_metrics.calculate_schedule_time()
         self._result_data.overall_metrics.trans_time_to_s()
+
+    def _picking_notify_wait_event_and_not_overlap_event(self):
+        self.notify_event_cache = []
+        self._not_overlaped_commu_event = []
+        for event in self._comm_task_list:
+            if event.name == 'Notify_Wait' and event.args.get('rdma_type', 0) != 'RDMA_PAYLOAD_CHECK' \
+                    and event.args.get('rdma_type', 0) != 'RDMA_PAYLOAD_ACK':
+                self.notify_event_cache.append(event)
+        for event in self._overlap_analysis:
+            if event.is_comm_not_overlap():
+                self._not_overlaped_commu_event.append(event)
+        self._not_overlaped_commu_event.sort(key=lambda x: x.start_time)
+
+    def __add_overlap_wait_time(self):
+        notify_wait_event_dict = dict()
+        for notify_event in self.notify_event_cache:
+            if notify_event.tid in notify_wait_event_dict:
+                notify_wait_event_dict[notify_event.tid].append(notify_event)
+            else:
+                notify_wait_event_dict[notify_event.tid] = [notify_event]
+
+        if self._result_data.overall_metrics.is_level0:
+            return
+
+        total_time = 0
+        for commu_event in self._not_overlaped_commu_event:
+            wait_time_list = [0]
+            commu_event_start_time = float(commu_event.start_time)
+            commu_event_end_time = float(commu_event.start_time) + commu_event.dur
+
+            for plane_id, events in notify_wait_event_dict.items():
+                wait_time = 0
+                idx = 0
+                for notify_event in events:
+                    notify_event_start_time = float(notify_event.start_time)
+                    notify_event_end_time = float(notify_event.start_time) + notify_event.dur
+                    if notify_event_start_time < commu_event_start_time and notify_event_end_time > \
+                            commu_event_end_time:
+                        wait_time = commu_event_end_time - commu_event_start_time
+                        break
+                    elif notify_event_start_time < commu_event_start_time <= notify_event_end_time <= \
+                            commu_event_end_time:
+                        wait_time += notify_event_end_time - commu_event_start_time
+                        idx += 1
+                    elif commu_event_start_time <= notify_event_start_time <= commu_event_end_time < \
+                            notify_event_end_time:
+                        wait_time += commu_event_end_time - notify_event_start_time
+                        break
+                    elif notify_event_start_time >= commu_event_start_time and notify_event_end_time <= \
+                            commu_event_end_time:
+                        wait_time += notify_event_end_time - notify_event_start_time
+                        idx += 1
+                    elif notify_event_end_time < commu_event_start_time:
+                        idx += 1
+                    else:
+                        break
+
+                wait_time_list.append(wait_time)
+                notify_wait_event_dict[plane_id] = notify_wait_event_dict[plane_id][idx:]
+            total_time += max(wait_time_list)
+        self._result_data.overall_metrics.update_comm_not_overlap_wait_time(total_time)
 
     def _picking_hccl_event(self, event: TraceEventBean):
         if event.pid != self._hccl_pid or not event.is_x_mode():
@@ -162,11 +230,18 @@ class NPUProfilingParser(BaseProfilingParser):
         if not isinstance(json_data, dict) or not json_data:
             print('[WARNING] Invalid profiler info.')
             return
+        level = json_data.get('config', {}).get('experimental_config', {}).get('_profiler_level', '')
+        if self.LEVEL_0 != level:
+            return
+        self._result_data.overall_metrics.is_level0 = True
         if self.ACTIVE_CPU in json_data.get('config', {}).get('common_config', {}).get('activities', []):
             return
-        if self.LEVEL_0 != json_data.get('config', {}).get('experimental_config', {}).get('_profiler_level', ''):
-            return
         self._result_data.overall_metrics.minimal_profiling = True
+
+    def __add_lccl_time(self):
+        for event in self._all_kernels.values():
+            if event.is_lccl():
+                self._result_data.overall_metrics.update_lccl_info(event.dur)
 
     def __parse_kernel_csv(self):
         try:
@@ -185,10 +260,17 @@ class NPUProfilingParser(BaseProfilingParser):
                     self._result_data.overall_metrics.update_fa_bwd_info(kernel.duration)
                 else:
                     self._result_data.overall_metrics.update_fa_fwd_info(kernel.duration)
+            elif kernel.is_conv():
+                if kernel.is_conv_bwd():
+                    self._result_data.overall_metrics.update_conv_bwd_info(kernel.duration)
+                else:
+                    self._result_data.overall_metrics.update_conv_fwd_info(kernel.duration)
             elif kernel.is_cube():
                 self._result_data.overall_metrics.update_cube_info(kernel.duration)
             elif kernel.is_sdma():
                 self._result_data.overall_metrics.update_sdma_info(kernel.duration)
+            elif kernel.is_page_attention():
+                self._result_data.overall_metrics.update_pa_info(kernel.duration)
             elif kernel.is_vector():
                 self._result_data.overall_metrics.update_vec_info(kernel.duration)
             else:
@@ -235,7 +317,7 @@ class NPUProfilingParser(BaseProfilingParser):
                 sdma_dict.setdefault(stream_id, []).append(event.dur)
             elif event.is_compute_event():
                 ai_core_stream.add(stream_id)
-        compute_stream = event_wait_stream & ai_core_stream
+        compute_stream = event_wait_stream & ai_core_stream if event_wait_stream else ai_core_stream
         for stream in compute_stream:
             dur_list = sdma_dict.get(stream, [])
             self._result_data.overall_metrics.update_sdma_info(sum(dur_list), len(dur_list))
