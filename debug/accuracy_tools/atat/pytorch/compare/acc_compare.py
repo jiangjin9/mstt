@@ -861,8 +861,9 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
     if npu_ops_queue:
         for npu_data in npu_ops_queue:
             get_un_match_accuracy(result, npu_data, md5_compare, summary_compare)
+    result_to_csv(md5_compare, summary_compare, stack_mode, result, output_csv_handle)
 
-    header = []
+def result_to_csv(md5_compare, summary_compare, stack_mode, result, output_csv_handle):
     if md5_compare:
         header = CompareConst.MD5_COMPARE_RESULT_HEADER[:]
     elif summary_compare:
