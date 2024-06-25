@@ -1,8 +1,13 @@
+# 变更通知
+
+原Ascend Training Tools工具更名为MindStudio Training Tools，MindStudio训练工具链。变更计划如下：
+
+1. 2024.06.25本代码仓名称变更为mstt。
+2. 2024.07.25 URL变更为[https://gitee.com/ascend/mstt](https://gitee.com/ascend/mstt)，原始URL将不再维护。
+
 # MindStudio Training Tools
 
-MindStudio Training Tools，MindStudio训练工具链。（原Ascend Training Tools工具更名）
-
-针对训练&大模型场景，提供端到端命令行&可视化调试调优工具，帮助用户快速提高模型开发效率。
+MindStudio Training Tools，MindStudio训练工具链。针对训练&大模型场景，提供端到端命令行&可视化调试调优工具，帮助用户快速提高模型开发效率。
 
 ## 模型训练迁移全流程
 ![输入图片说明](debug/resources/model_training_migration_process.png)
