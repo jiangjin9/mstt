@@ -2,13 +2,13 @@
 ## 工具使用
 ### 1. 环境变量方式导入ptdbg_ascend
 
-当需要使用export mstt/debug/accuracy_tools/ptdbg_ascend/src/python/ptdbg_ascend/common的目录下，手动添加一个version.py，并加上以下版本号信息，其中‘3.4’为当前ptdbg_ascend的版本
+当需要使用export att/debug/accuracy_tools/ptdbg_ascend/src/python/ptdbg_ascend/common的目录下，手动添加一个version.py，并加上以下版本号信息，其中‘3.4’为当前ptdbg_ascend的版本
 
 ```
 __version__ = '3.4'
 ```
 ### 2. dump指定融合算子
-dump指定操作当前支持dump指定融合算子的输入输出，需要在mstt/debug/accuracy_tools/ptdbg_ascend/src/python/ptdbg_ascend/hook_module/support_wrap_ops.yaml中添加，比如以下代码段调用的softmax融合算子
+dump指定操作当前支持dump指定融合算子的输入输出，需要在att/debug/accuracy_tools/ptdbg_ascend/src/python/ptdbg_ascend/hook_module/support_wrap_ops.yaml中添加，比如以下代码段调用的softmax融合算子
 ```
 def npu_forward_fused_softmax(self, input_, mask):
     resl = torch_npu.npu_scaled_masked_softmax(input_, mask, self.scale, False)
@@ -43,7 +43,7 @@ torch版本和硬件差异属于正常情况
 
 **故障原因**
 
-执行ptdbg_ascend的dump操作之前，同一命令行视图下先安装了精度预检工具，并配置了精度预检工具的环境变量：export PYTHONPATH=$PYTHONPATH:$HOME/mstt/debug/accuracy_tools/，导致ptdbg_ascend的dump操作读取到错误的路径。
+执行ptdbg_ascend的dump操作之前，同一命令行视图下先安装了精度预检工具，并配置了精度预检工具的环境变量：export PYTHONPATH=$PYTHONPATH:$HOME/att/debug/accuracy_tools/，导致ptdbg_ascend的dump操作读取到错误的路径。
 
 **故障处理**
 

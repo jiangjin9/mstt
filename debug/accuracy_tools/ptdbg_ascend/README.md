@@ -184,13 +184,13 @@ ptdbg_ascend精度工具的安装方式包括：**下载whl包安装**和**源�
 2. 下载源码。
 
    ```bash
-   git clone https://gitee.com/ascend/mstt.git
+   git clone https://gitee.com/ascend/att.git
    ```
 
 3. 配置安装环境。
 
    ```bash
-   cd mstt/debug/accuracy_tools/ptdbg_ascend
+   cd att/debug/accuracy_tools/ptdbg_ascend
    bash ./configure
    ```
 

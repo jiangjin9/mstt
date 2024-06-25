@@ -34,16 +34,16 @@ cd ..
 ##### 代码获取
 
 ```shell
-git clone https://gitee.com/Ascend/mstt.git
-cd mstt
+git clone https://gitee.com/Ascend/att.git
+cd att
 git checkout develop
 
 cd ../ModelLink
 git reset --hard c566ce4fa99cf3ea179b163355fca2c2aedfc471
-cp ../mstt/debug/weight_convert/diff.patch .
+cp ../att/debug/weight_convert/diff.patch .
 git apply --check  diff.patch
 git apply diff.patch
-cd ../mstt/debug/weight_convert/
+cd ../att/debug/weight_convert/
 ```
 
 #### 启动工具
