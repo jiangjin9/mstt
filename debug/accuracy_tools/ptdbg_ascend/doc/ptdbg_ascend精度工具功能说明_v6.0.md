@@ -318,9 +318,9 @@ PyTorch训练场景的精度问题分析建议参考以下思路进行精度比�
    精度预检工具执行命令如下：
 
    ```bash
-   # 下载att代码仓后执行如下命令
-   export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   # 下载mstt代码仓后执行如下命令
+   export PYTHONPATH=$PYTHONPATH:$HOME/mstt/debug/accuracy_tools/
+   cd $HOME/mstt/debug/accuracy_tools/api_accuracy_checker/run_ut
    python run_overflow_check.py -forward ./forward_info_0.json
    ```
 
@@ -753,9 +753,9 @@ PyTorch训练场景的精度问题分析建议参考以下思路进行精度比�
    精度预检工具执行命令如下：
 
    ```bash
-   # 下载att代码仓后执行如下命令
-   export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   # 下载mstt代码仓后执行如下命令
+   export PYTHONPATH=$PYTHONPATH:$HOME/mstt/debug/accuracy_tools/
+   cd $HOME/mstt/debug/accuracy_tools/api_accuracy_checker/run_ut
    python run_overflow_check.py -forward ./forward_info_0.json
    ```
 

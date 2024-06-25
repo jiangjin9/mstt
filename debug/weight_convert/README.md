@@ -34,16 +34,16 @@ cd ..
 ##### 代码获取
 
 ```shell
-git clone https://gitee.com/Ascend/att.git
-cd att
+git clone https://gitee.com/Ascend/mstt.git
+cd mstt
 git checkout develop
 
 cd ../ModelLink
 git reset --hard c566ce4fa99cf3ea179b163355fca2c2aedfc471
-cp ../att/debug/weight_convert/diff.patch .
+cp ../mstt/debug/weight_convert/diff.patch .
 git apply --check  diff.patch
 git apply diff.patch
-cd ../att/debug/weight_convert/
+cd ../mstt/debug/weight_convert/
 ```
 
 #### 启动工具
@@ -69,7 +69,7 @@ python3 convert_ckpt.py -i 待转换权重路径 -o 原始huggingface权重存�
    | --embed-layernorm    | 模型中是否存在embedding layernorm结构 | False(默认)<br>True |
    | -h <br>--help       | 显示帮助信息。                        | -                 |
 
-   
+
 2. 模型转换命令参考
 
  **Llama 7/13/65B**、 **Llama2 7/13/70B**

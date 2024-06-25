@@ -27,10 +27,10 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
 
 ## 工具安装
 
-1. 将att仓代码下载到本地，并配置环境变量。假设下载后att仓路径为 $ATT_HOME，环境变量应配置为：
+1. 将mstt仓代码下载到本地，并配置环境变量。假设下载路径为$HOME，环境变量应配置为：
 
    ```bash
-   export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
+   export PYTHONPATH=$PYTHONPATH:$HOME/mstt/debug/accuracy_tools/
    ```
 
 2. 安装依赖。
@@ -71,7 +71,7 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
    首先，需要开启torch.utils.data.dataloader加载数据，操作如下：
 
    ```bash
-   cd att/debug/accuracy_tools/api_accuracy_checker
+   cd mstt/debug/accuracy_tools/api_accuracy_checker
    vi config.yaml
    # 修改enable_dataloader参数值为True
    ```
@@ -171,7 +171,7 @@ run_ut预检操作包括如下场景：
 1. 将API信息输入给run_ut模块运行精度检测并比对，运行如下命令： 
 
    ```bash
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   cd $HOME/mstt/debug/accuracy_tools/api_accuracy_checker/run_ut
    python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json
    ```
 
@@ -197,7 +197,7 @@ run_ut预检操作包括如下场景：
    python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json -save_error_data
    ```
 
-   数据默认会存盘到'./ut_error_data{timestamp}'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过修改att/debug/accuracy_tools/api_accuracy_checker目录下，config.yaml文件的error_data_path参数来配置保存路径，详见“**config.yaml文件说明**”。。
+   数据默认会存盘到'./ut_error_data{timestamp}'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过修改mstt/debug/accuracy_tools/api_accuracy_checker目录下，config.yaml文件的error_data_path参数来配置保存路径，详见“**config.yaml文件说明**”。。
 
 3. （可选）如果dump的数据为真实数据，那么需要指定真实数据路径，例如：
 
@@ -212,7 +212,7 @@ multi_run_ut.py脚本，可以并行执行多个run_ut操作，从而降低预�
 命令示例如下：
 
 ```bash
-cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+cd $HOME/mstt/debug/accuracy_tools/api_accuracy_checker/run_ut
 python multi_run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json -n 32 -d 0 1 2 3
 ```
 
@@ -247,13 +247,13 @@ python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json
 
 run_ut过程同样支持API预检白名单，操作方式如下：
 
-修改att/debug/accuracy_tools/api_accuracy_checker目录下config.yaml文件的white_list参数，配置需要预检的API名称，详见“config.yaml文件说明”。
+修改mstt/debug/accuracy_tools/api_accuracy_checker目录下config.yaml文件的white_list参数，配置需要预检的API名称，详见“config.yaml文件说明”。
 
 ### config.yaml文件说明
 
 config.yaml文件可以通过配置参数来控制dump和run_ut操作的真实数据模式以及白名单等功能。
 
-文件路径为：att/debug/accuracy_tools/api_accuracy_checker/config.yaml
+文件路径为：mstt/debug/accuracy_tools/api_accuracy_checker/config.yaml
 
 | 参数名称          | 说明                                                         | 是否必选 |
 | ----------------- | ------------------------------------------------------------ | -------- |
@@ -351,7 +351,7 @@ API预检通过测试，则在`accuracy_checking_details_{timestamp}.csv`文件�
 需要同时获取NPU和GPU环境下run_ut操作的预检结果`accuracy_checking_details_{timestamp}.csv`文件。执行如下命令进行NPU和GPU预检结果的比对：
 
 ```bash
-cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/compare
+cd $HOME/mstt/debug/accuracy_tools/api_accuracy_checker/compare
 python api_precision_compare.py -npu /home/xxx/npu/accuracy_checking_details_{timestamp}.csv -gpu /home/xxx/gpu/accuracy_checking_details_{timestamp}.csv -o /home/xxx/
 ```
 
@@ -423,10 +423,10 @@ Forward Test Success和Backward Test Success是否通过测试是由`api_precisi
 
 1. 安装预检工具
 
-   将att仓代码下载到本地，并配置环境变量。假设下载后att仓路径为 $ATT_HOME，环境变量应配置为：
+   将mstt仓代码下载到本地，并配置环境变量。假设下载路径为$HOME，环境变量应配置为：
 
    ```bash
-   export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
+   export PYTHONPATH=$PYTHONPATH:$HOME/mstt/debug/accuracy_tools/
    ```
 
    安装依赖：
@@ -440,7 +440,7 @@ Forward Test Success和Backward Test Success是否通过测试是由`api_precisi
    **forward_info_0.json为[ptdbg_ascend精度工具功能说明](https://gitee.com/ascend/att/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)中的"溢出检测场景"执行溢出检测dump时生成，而不是精度预检工具生成。**
 
    ```bash
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   cd ${install_path}/debug/accuracy_tools/api_accuracy_checker/run_ut
    python run_overflow_check.py -forward ./forward_info_0.json
    ```
 
