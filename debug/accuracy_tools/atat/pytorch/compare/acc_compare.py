@@ -844,7 +844,7 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
     read_err_bench = True
 
     while True:
-        if not read_err_npu or not read_err_bench:
+        if not read_err_npu and not read_err_bench:
             break
         try:
             op_name_npu = next(ops_npu_iter)
@@ -860,7 +860,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             npu_ops_queue.append(merge_tensor(npu_op_parsed_list, summary_compare, md5_compare))
         except StopIteration:
             read_err_npu = False
-            continue
         try:
             op_name_bench = next(ops_bench_iter)
             read_err_bench = True
@@ -876,10 +875,11 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             bench_ops_queue.append(merge_tensor(bench_op_parsed_list, summary_compare, md5_compare))
         except StopIteration:
             read_err_bench = False
-            continue
 
-        if len(npu_ops_queue) == 0 or len(bench_ops_queue) == 0:
+        if len(npu_ops_queue) == 0:
             break
+        if len(bench_ops_queue) == 0:
+            continue
 
         n_match_point, b_match_point = match_op(npu_ops_queue, bench_ops_queue, fuzzy_match)
         if n_match_point == -1 and b_match_point == -1:
