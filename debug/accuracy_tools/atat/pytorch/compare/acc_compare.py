@@ -876,9 +876,9 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
         except StopIteration:
             read_err_bench = False
 
-        if len(npu_ops_queue) == 0:
+        if not npu_ops_queue:
             break
-        if len(bench_ops_queue) == 0:
+        if not bench_ops_queue:
             continue
 
         n_match_point, b_match_point = match_op(npu_ops_queue, bench_ops_queue, fuzzy_match)
