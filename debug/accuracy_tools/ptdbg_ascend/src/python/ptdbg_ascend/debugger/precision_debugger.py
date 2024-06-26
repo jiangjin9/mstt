@@ -13,6 +13,7 @@ from ..hook_module.register_hook import register_hook_core, init_overflow_nums
 from ..hook_module.hook_module import HOOKModule
 from .debugger_config import DebuggerConfig
 
+
 class PrecisionDebugger:
     _instance = None
 
