@@ -44,8 +44,15 @@ class DetailPerformanceGenerator(BaseGenerator):
                 self._args.enable_communication_compare:
             print("[INFO] Start to compare performance detail data, please wait.")
             comparator_list = self._create_comparator()
-            for comparator in comparator_list:
-                self._result_data.update(comparator.generate_data())
+        else:
+            comparator_list = []
+        if self._args.enable_profiling_compare:
+            overall_data = {Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).overall_metrics,
+                            Constant.COMPARISON_DATA: self._profiling_data_dict.get(
+                                Constant.COMPARISON_DATA).overall_metrics}
+            comparator_list.append(OverallMetricsComparator(overall_data, OverallMetricsBean))
+        for comparator in comparator_list:
+            self._result_data.update(comparator.generate_data())
 
     def generate_view(self):
         if not self._result_data:
@@ -60,12 +67,6 @@ class DetailPerformanceGenerator(BaseGenerator):
         comparator_list = []
 
         op_compare_result = []
-
-        # FIXME: 加上条件
-        overall_data = {Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).overall_metrics,
-                        Constant.COMPARISON_DATA: self._profiling_data_dict.get(
-                            Constant.COMPARISON_DATA).overall_metrics}
-        comparator_list.append(OverallMetricsComparator(overall_data, OverallMetricsBean))
 
         if self._args.enable_operator_compare:
             module_compare_result = self.match_nn_module() if self._profiling_data_dict.get(

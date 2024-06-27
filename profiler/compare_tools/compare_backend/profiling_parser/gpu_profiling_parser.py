@@ -130,18 +130,6 @@ class GPUProfilingParser(BaseProfilingParser):
         else:
             self._result_data.overall_metrics.update_vec_info(event.dur)
 
-    def __dispatch_add_compute_time(self, event: TraceEventBean):
-        if any(fa_mask in event.lower_name for fa_mask in self.DISPATCH_FA_MASK):
-            pass
-        elif any(conv_mask in event.lower_name for conv_mask in self.DISPATCH_CONV_MASK):
-            pass
-        elif any(matmul_mask in event.lower_name for matmul_mask in self.DISPATCH_MATMUL_MASK):
-            pass
-        else:
-            from loguru import logger
-            logger.error(f"{event.lower_name} doesnt match any pattern!")
-
-
     def __check_is_conv(self, event: TraceEventBean, aten_events: list, flow_dict_new: dict) -> str:
         flow_start_time = flow_dict_new.get(event.start_time)
         if not flow_start_time:

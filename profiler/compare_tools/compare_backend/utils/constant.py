@@ -80,3 +80,4 @@ class Constant(object):
     OVERALL_COMPARE = "overall"
 
     BWD_LIST = ["bwd", "backward", "back"]
+    TRANS_MASK = ["cast", "transdata", "transpose"]

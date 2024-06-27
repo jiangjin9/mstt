@@ -166,6 +166,22 @@ class ProfilingInfo:
         self.conv_time_fwd_vector += time
         self.conv_num_fwd_vector += 1
 
+    def update_matmul_cube_info(self, time: float):
+        self.matmul_time_cube += time
+        self.matmul_num_cube += 1
+
+    def update_matmul_vector_info(self, time: float):
+        self.matmul_time_vector += time
+        self.matmul_num_vector += 1
+
+    def update_vector_trans_info(self, time: float):
+        self.vector_time_trans += time
+        self.vector_num_trans += 1
+
+    def update_vector_notrans_info(self, time: float):
+        self.vector_time_notrans += time
+        self.vector_num_notrans += 1
+
     def update_sdma_info(self, time: float, num: int = 1):
         self.sdma_time += time
         self.sdma_num += num
