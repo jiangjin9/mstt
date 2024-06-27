@@ -13,6 +13,12 @@ class GPUProfilingParser(BaseProfilingParser):
     FLOW_CAT = ("async_gpu", "async_cpu_to_gpu", "ac2g", "async")
     TORCH_OP_CAT = ("cpu_op", "user_annotation", "cuda_runtime", "operator", "runtime")
 
+    DISPATCH_FA_MASK = ["npu_flash_attention","npu_flash_attention_grad",
+                        "npu_fusion_attention","npu_fusion_attention_grad"] # 核对fusion拼写
+    DISPATCH_CONV_MASK = ["aten::conv"]
+    DISPATCH_MATMUL_MASK = ["aten::addmm","aten::mm","aten::bmm","aten::matmul"]
+
+
     def __init__(self, args: any, path_dict: dict):
         super().__init__(args, path_dict)
         self._trace_events = [TraceEventBean(event) for event in self._trace_events.get("traceEvents", [])]
@@ -88,6 +94,7 @@ class GPUProfilingParser(BaseProfilingParser):
             if event.is_nccl_name():
                 continue
             self.__add_compute_time(event, aten_events, flow_dict_new)
+            self.__dispatch_add_compute_time(event)
         self._aten_events = None
         self._result_data.overall_metrics.set_e2e_time(float(max_ts - min_ts))
         self.__add_compute_and_overlap_time()
@@ -122,6 +129,18 @@ class GPUProfilingParser(BaseProfilingParser):
                 self._result_data.overall_metrics.update_cube_info(event.dur)
         else:
             self._result_data.overall_metrics.update_vec_info(event.dur)
+
+    def __dispatch_add_compute_time(self, event: TraceEventBean):
+        if any(fa_mask in event.lower_name for fa_mask in self.DISPATCH_FA_MASK):
+            pass
+        elif any(conv_mask in event.lower_name for conv_mask in self.DISPATCH_CONV_MASK):
+            pass
+        elif any(matmul_mask in event.lower_name for matmul_mask in self.DISPATCH_MATMUL_MASK):
+            pass
+        else:
+            from loguru import logger
+            logger.error(f"{event.lower_name} doesnt match any pattern!")
+
 
     def __check_is_conv(self, event: TraceEventBean, aten_events: list, flow_dict_new: dict) -> str:
         flow_start_time = flow_dict_new.get(event.start_time)

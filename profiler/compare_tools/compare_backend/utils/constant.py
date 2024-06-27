@@ -11,6 +11,7 @@ class Constant(object):
     GREEN_COLOR = "00FF00"
     RED_COLOR = "FF0000"
     BLUE_COLOR = "00BFFF"
+    LIGHT_BLUE_COLOR = "87CEFA"
     US_TO_MS = 1000
     KB_TO_MB = 1024
     INVALID_VALUE = -1
@@ -55,6 +56,7 @@ class Constant(object):
     PERFORMANCE_TABLE = "Model Profiling Time Distribution"
     MODULE_TABLE = "ModuleCompare"
     MODULE_TOP_TABLE = "ModuleCompareStatistic"
+    OVERALL_METRICS_TABLE = "ModuleOverallMetrics"
 
     # memory
     SIZE = "Size(KB)"
