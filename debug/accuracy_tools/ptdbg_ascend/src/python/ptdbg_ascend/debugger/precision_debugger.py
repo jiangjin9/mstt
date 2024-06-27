@@ -1,6 +1,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 import torch
+from torch.autograd.function import Function
 from ..common.utils import Const, check_switch_valid, generate_compare_script, check_is_npu, print_error_log, \
     CompareException, print_warn_log, WarningManager
 from ..dump.dump import DumpUtil, acc_cmp_dump, write_to_disk, get_pkl_file_path, reset_module_count
@@ -121,6 +122,27 @@ class PrecisionDebugger:
                 cls.stop()
 
     @classmethod
+    def start_ex(cls, var):
+        class DumpBegin(Function):
+            @staticmethod
+            def forward(ctx, x):
+                cls.start()
+                return x
+            
+            @staticmethod
+            def backward(ctx, x):
+                cls.stop()
+                return x
+            
+        if var is None:
+            raise Exception('Please add tensor as argument or use PrecisionDebugger.start().')
+        if not isinstance(var, torch.Tensor):
+            raise Exception('Please pass tensor as parameter.')
+        if not var.requires_grad:
+            raise Exception('Please make sure the gradients need to be computed or the require_grad attribute is True.')
+        return DumpBegin.apply(var)
+
+    @classmethod
     def stop(cls):
         instance = cls._instance
         if not instance:
@@ -137,6 +159,27 @@ class PrecisionDebugger:
                 DumpUtil.dump_thread_pool.shutdown(wait=True)
             if check_is_npu() and DumpUtil.dump_switch_mode in [Const.ALL, Const.API_STACK, Const.LIST, Const.RANGE, Const.API_LIST]:
                 generate_compare_script(DumpUtil.dump_data_dir, get_pkl_file_path(), DumpUtil.dump_switch_mode)
+
+    @classmethod
+    def stop_ex(cls, var):
+        class DumpEnd(Function):
+            @staticmethod
+            def forward(ctx, x):
+                cls.stop()
+                return x
+
+            @staticmethod
+            def backward(ctx, x):
+                cls.start()
+                return x
+            
+        if var is None:
+            raise Exception('Please add tensor as argument or use PrecisionDebugger.stop().')
+        if not isinstance(var, torch.Tensor):
+            raise Exception('Please pass tensor as parameter.')
+        if not var.requires_grad:
+            raise Exception('Please make sure the gradients need to be computed or the require_grad attribute is True.')
+        return DumpEnd.apply(var)
 
     @classmethod
     def step(cls):
