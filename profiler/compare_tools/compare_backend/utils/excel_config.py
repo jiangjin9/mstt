@@ -18,6 +18,10 @@ class CellFormatType:
                   'valign': 'vcenter', 'bold': True, 'border': True}  # 绿色背景，加粗
     YELLOW_BOLD = {"font_name": "Arial", 'font_size': 11, 'fg_color': Constant.YELLOW_COLOR, 'align': 'left',
                    'valign': 'vcenter', 'bold': True, 'border': True}  # 黄色背景，加粗
+    BLUE_NORMAL= {"font_name": "Arial", 'font_size': 11, 'fg_color': Constant.BLUE_COLOR, 'align': 'left',
+                 'valign': 'vcenter', 'border': True}  # 蓝色背景
+    LIGHT_BLUE_NORMAL= {"font_name": "Arial", 'font_size': 11, 'fg_color': Constant.LIGHT_BLUE_COLOR, 'align': 'left',
+                  'valign': 'vcenter', 'border': True}  # 淡蓝色背景
 
 
 class ExcelConfig(object):
@@ -65,6 +69,12 @@ class ExcelConfig(object):
     MODULE_LEVEL = "Module Level"
     BASE_CALL_STACK = "Base Call Stack"
     COMPARISON_CALL_STACK = "Comparison Call Stack"
+    INDEX = "Index"
+    DURATION = "Duration(ms)"
+    DURATION_RATIO = "Duration Ratio"
+    DIFF_DUR_MS = "Diff Duration(ms)"
+
+
 
     HEADERS = {
         Constant.OPERATOR_TABLE: [
@@ -176,10 +186,34 @@ class ExcelConfig(object):
             {"name": DIFF_TOTAL_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 15},
             {"name": BASE_CALL_STACK, "type": CellFormatType.DEFAULT, "width": 30},
             {"name": COMPARISON_CALL_STACK, "type": CellFormatType.DEFAULT, "width": 30}
+        ],
+        Constant.OVERALL_METRICS_TABLE: [
+            {"name": INDEX, "type": CellFormatType.DEFAULT, "width": 30},
+            {"name": DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 30},
+            {"name": DURATION_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 30},
+            {"name": NUMBER, "type": CellFormatType.DEFAULT, "width": 30},
+            {"name": DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 30},
+            {"name": DURATION_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 30},
+            {"name": NUMBER, "type": CellFormatType.DEFAULT, "width": 30},
+            {"name": DIFF_DUR_MS, "type": CellFormatType.DEFAULT, "width": 30},
+            {"name": DIFF_RATIO, "type": CellFormatType.DEFAULT, "width": 30},
+
         ]
     }
 
     OVERHEAD = {Constant.OPERATOR_TABLE: ["B1:F1", "G1:K1"], Constant.MEMORY_TABLE: ["B1:F1", "G1:K1"],
                 Constant.COMMUNICATION_TABLE: ["B1:H1", "I1:O1"], Constant.OPERATOR_TOP_TABLE: ["C1:D1", "E1:F1"],
                 Constant.MEMORY_TOP_TABLE: ["C1:E1", "F1:H1"], Constant.MODULE_TOP_TABLE: ["F1:I1", "J1:M1"],
-                Constant.MODULE_TABLE: ["E1:H1", "I1:L1"]}
+                Constant.MODULE_TABLE: ["E1:H1", "I1:L1"],
+                Constant.OVERALL_METRICS_TABLE: ["B1:D1", "E1:G1"]}
+
+    ROW_STYLE = {
+        Constant.OVERALL_METRICS_TABLE: [
+            CellFormatType.BLUE_NORMAL, CellFormatType.LIGHT_BLUE_NORMAL, {}, {}, {}, {},
+            CellFormatType.LIGHT_BLUE_NORMAL, {}, {}, {}, {}, CellFormatType.LIGHT_BLUE_NORMAL, {}, {},
+            CellFormatType.LIGHT_BLUE_NORMAL, {}, {}, CellFormatType.LIGHT_BLUE_NORMAL,
+            CellFormatType.LIGHT_BLUE_NORMAL,
+            CellFormatType.BLUE_NORMAL, {}, {}, CellFormatType.BLUE_NORMAL, {}, {},
+            CellFormatType.BLUE_NORMAL
+        ]
+    }

@@ -20,7 +20,10 @@ class WorkSheetCreator:
             return
         self._work_sheet = self._work_book.add_worksheet(self._sheet_name)
         self._write_headers()
-        self._write_data()
+        if "row_style" in self._data:
+            self._write_data_with_row_style()
+        else:
+            self._write_data()
 
     def _write_headers(self):
         base_header_format = self._work_book.add_format(CellFormatType.GREEN_BOLD)
@@ -53,6 +56,29 @@ class WorkSheetCreator:
         for data in self._data.get("rows"):
             for index, cell_data in enumerate(data):
                 cell_format = self._field_format.get(index)
+                if index == self._diff_ratio_index and cell_data and cell_data > 1:
+                    cell_format = red_ratio_format
+                    cell_data = "INF" if cell_data == float('inf') else cell_data
+                self._work_sheet.write(f"{self._col_ids[index]}{self._row_id}", cell_data, cell_format)
+            self._row_id += 1
+
+    def _write_data_with_row_style(self):
+        """
+        带行样式及缩进的sheet
+        Returns:
+
+        """
+        red_ratio_format = self._work_book.add_format(CellFormatType.RED_RATIO)
+        rows = self._data.get("rows")
+        row_style = self._data.get("row_style")  # 行样式
+        col_style = [header["type"] for header in self._data.get("headers")]  # dict格式列样式
+
+        for data, row_style in zip(rows, row_style):
+            for index, cell_data in enumerate(data):
+                cell_format = {**col_style[index], **row_style}  # 兼容python3.5
+                if isinstance(cell_data, str):
+                    cell_format["indent"] = cell_data.count("\t")  # 缩进
+                cell_format = self._work_book.add_format(cell_format)
                 if index == self._diff_ratio_index and cell_data and cell_data > 1:
                     cell_format = red_ratio_format
                     cell_data = "INF" if cell_data == float('inf') else cell_data

@@ -2,12 +2,14 @@ import os
 from collections import deque
 from datetime import datetime
 from queue import Queue
+from typing import Dict
 
 from compare_backend.comparator.communication_comparator import CommunicationComparator
 from compare_backend.comparator.module_comparetor import ModuleComparator
 from compare_backend.comparator.module_statistic_comparator import ModuleStatisticComparator
 from compare_backend.comparator.operator_comparator import OperatorComparator
 from compare_backend.comparator.operator_statistic_comparator import OperatorStatisticComparator
+from compare_backend.comparator.overall_metrics_comparator import OverallMetricsComparator
 from compare_backend.compare_bean.communication_bean import CommunicationBean
 from compare_backend.compare_bean.memory_compare_bean import MemoryCompareBean
 from compare_backend.compare_bean.memory_statistic_bean import MemoryStatisticBean
@@ -15,6 +17,7 @@ from compare_backend.compare_bean.module_compare_bean import ModuleCompareBean
 from compare_backend.compare_bean.module_statistic_bean import ModuleStatisticBean
 from compare_backend.compare_bean.operator_compare_bean import OperatorCompareBean
 from compare_backend.compare_bean.operator_statistic_bean import OperatorStatisticBean
+from compare_backend.compare_bean.overall_metrics_bean import OverallMetricsBean
 from compare_backend.data_prepare.module_data_prepare import ModuleDataPrepare
 from compare_backend.data_prepare.operator_data_prepare import OperatorDataPrepare
 from compare_backend.generator.base_generator import BaseGenerator
@@ -41,8 +44,15 @@ class DetailPerformanceGenerator(BaseGenerator):
                 self._args.enable_communication_compare:
             print("[INFO] Start to compare performance detail data, please wait.")
             comparator_list = self._create_comparator()
-            for comparator in comparator_list:
-                self._result_data.update(comparator.generate_data())
+        else:
+            comparator_list = []
+        if self._args.enable_profiling_compare:
+            overall_data = {Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).overall_metrics,
+                            Constant.COMPARISON_DATA: self._profiling_data_dict.get(
+                                Constant.COMPARISON_DATA).overall_metrics}
+            comparator_list.append(OverallMetricsComparator(overall_data, OverallMetricsBean))
+        for comparator in comparator_list:
+            self._result_data.update(comparator.generate_data())
 
     def generate_view(self):
         if not self._result_data:
@@ -57,6 +67,7 @@ class DetailPerformanceGenerator(BaseGenerator):
         comparator_list = []
 
         op_compare_result = []
+
         if self._args.enable_operator_compare:
             module_compare_result = self.match_nn_module() if self._profiling_data_dict.get(
                 Constant.BASE_DATA).python_function_data and self._profiling_data_dict.get(
@@ -100,6 +111,9 @@ class DetailPerformanceGenerator(BaseGenerator):
         if self._args.max_kernel_num is not None:
             op_compare_result = self._drill_down(op_compare_result, name_func)
         return op_compare_result
+
+    def recv_overall_metrics(self, data: Dict):
+        self._result_data.update(data)
 
     def _drill_down(self, compare_result_data: list, name_func: any) -> list:
         drill_down_result = []

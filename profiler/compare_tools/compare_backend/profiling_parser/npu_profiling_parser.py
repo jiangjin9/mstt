@@ -257,6 +257,7 @@ class NPUProfilingParser(BaseProfilingParser):
                 continue
             if kernel.is_flash_attention():
                 if kernel.is_fa_bwd():
+                    # TODO:
                     self._result_data.overall_metrics.update_fa_bwd_info(kernel.duration)
                 else:
                     self._result_data.overall_metrics.update_fa_fwd_info(kernel.duration)
