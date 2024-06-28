@@ -59,7 +59,7 @@ class PtGradientMonitor(BaseMonitor):
                     bounds=self._bounds)
                 output_lines.append(grad_info)
                 self._level_adp.save_grad_direction(param_name, grad, f'{self._output_path}/rank_{self._rank}/step_{self._step}')
-            output_path = os.path.join(self._output_path, f"rank_{getattr(self, '_rank')}", f"grad_summary_{self._step}.csv")
+            output_path = os.path.join(self._output_path, f"rank{getattr(self, '_rank')}", f"grad_summary_{self._step}.csv")
             write_csv(output_path, output_lines, GradStatCsv.generate_csv_header(level=self._level_adp, bounds=self._bounds))
         register_optimizer_step_pre_hook(optimizer_pre_step_hook)
 
