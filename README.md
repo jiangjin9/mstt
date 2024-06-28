@@ -1,6 +1,8 @@
 # ATT
 
-Ascend Training Tools，昇腾训练工具链。针对训练&大模型场景，提供端到端命令行&可视化调试调优工具，帮助用户快速提高模型开发效率。
+Ascend Training Tools，昇腾训练工具链。【Powered by MindStudio】
+
+针对训练&大模型场景，提供端到端命令行&可视化调试调优工具，帮助用户快速提高模型开发效率。
 
 ## 模型训练迁移全流程
 ![输入图片说明](debug/resources/model_training_migration_process.png)
@@ -45,6 +47,10 @@ Ascend Training Tools，昇腾训练工具链。针对训练&大模型场景，�
 
    提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合Ascend Insight的集群分析功能使用。
 
+3. [affinity_cpu_bind (亲和性cpu绑核工具) ](https://gitee.com/ascend/att/tree/master/profiler/affinity_cpu_bind)
+
+   提供亲和性CPU绑核能力，改善host_bound调度问题。
+
 ### [Tensorboard](https://gitee.com/ascend/att/tree/master/plugins/tensorboard-plugins/tb_plugin)
 
 Tensorboard支持NPU性能数据可视化插件PyTorch Profiler TensorBoard NPU Plugin。
@@ -79,3 +85,7 @@ ATT分支名称格式为：版本号-ATT，而版本号命名规则如下：
 2. 新建 xxx 分支
 3. 提交代码
 4. 新建 Pull Request
+
+##  版本过渡提示
+
+当前版本预检和ptdbg维护到2024/09/30，准备于2024/09/30下线，相关目录att/debug/accuracy_tools/api_accuracy_checker和att/debug/accuracy_tools/ptdbg_ascend将于2024/09/30删除。新版本的预检和ptdbg已经合到att/debug/accuracy_tools/atat目录下。
