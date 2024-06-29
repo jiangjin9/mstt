@@ -33,7 +33,7 @@ from ..advisor.advisor import Advisor
 from ..common.utils import check_compare_param, add_time_with_xlsx, \
     print_info_log, print_warn_log, print_error_log, CompareException, Const, \
     CompareConst, format_value, check_file_not_exists, check_configuration_param, \
-    is_summary_compare, is_md5_compare
+    is_summary_compare, is_md5_compare, WarningManager 
 from ..common.file_check_util import FileChecker, FileCheckConst, change_mode, FileOpen
 
 
@@ -821,6 +821,8 @@ def handle_inf_nan(n_value, b_value):
 def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
             fuzzy_match=False):
     try:
+        wm = WarningManager()
+        wm.warn(message=Const.VERSION_MESSAGE, enable_warnings=True)  
         summary_compare = is_summary_compare(input_parma)
         md5_compare = is_md5_compare(input_parma)
         check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
