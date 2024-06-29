@@ -29,6 +29,13 @@ class SlowRankAnalyzer(BaseAnalyzer):
     BOTTLENECK_LIST = ['Computing', 'Communication', "Free"]
     dataset_cls_list = [ClusterStepTraceTimeDataSet]
 
+    @staticmethod
+    def compute_max_gap_ratio(data: list, mean: float):
+        if mean == 0:
+            return 0
+        else:
+            return (max(data) - min(data)) / mean
+
     def __init__(self, collection_path, n_processes: int = 1, **kwargs):
         super().__init__(collection_path, n_processes, **kwargs)
         key = ClusterStepTraceTimeDataSet.get_key()
@@ -103,10 +110,3 @@ class SlowRankAnalyzer(BaseAnalyzer):
                                          cann_version=self.cann_version,
                                          torch_version=self.torch_version,
                                          result=result_for_html)
-
-    @staticmethod
-    def compute_max_gap_ratio(data: list, mean: float):
-        if mean == 0:
-            return 0
-        else:
-            return (max(data) - min(data)) / mean
