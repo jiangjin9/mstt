@@ -69,6 +69,8 @@ class GradSaver:
                 f"[atat] Free benchmark: compare two vjp failed: api:{self.handler_params.api_name}."
                 f"{e}"
             )
+        self.data_params.perturbed_result = None
+        self.data_params.original_result = None
 
     def check_grad_input(self, origin_grad, new_grad_index):
         if self.perturbed_grad_input is None:
@@ -167,6 +169,7 @@ class GradSaver:
             self.handler_params.pert_mode,
         )
         layer.handle(self.data_params)
+        self.data_params.args = None
         self.perturbed_grad_input = tuple(
             [x.cpu() for x in self.data_params.perturbed_result]
         )
