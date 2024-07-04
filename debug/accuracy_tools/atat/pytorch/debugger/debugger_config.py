@@ -82,7 +82,7 @@ class DebuggerConfig:
                     raise ValueError(f"step element {s} must be an integer and greater than or equal to 0.")
     
     def check_model(self, model):
-        if self.level in ["L0", "mix"] and not model:
+        if self.level in ["L0", "L0+L1"] and not model:
             raise Exception(
                 f"For level {self.level}, PrecisionDebugger must receive a model argument.",
             )

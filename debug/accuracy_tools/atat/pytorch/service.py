@@ -150,7 +150,7 @@ class Service:
             pass
 
         print_info_log_rank_0("The {} hook function is successfully mounted to the model.".format(hook_name))
-        if self.config.level in ["L0", "mix"]:
+        if self.config.level in ["L0", "L0+L1"]:
             assert self.model is not None
             print_info_log_rank_0("The init dump mode is enabled, and the module dump function will not be available")
             for name, module in self.model.named_modules():
@@ -172,7 +172,7 @@ class Service:
                 module.register_full_backward_hook(
                     self.module_processor.node_hook(prefix + Const.BACKWARD, Const.STOP))
 
-        if self.config.level in ["mix", "L1", "L2"]:
+        if self.config.level in ["L0+L1", "L1", "L2"]:
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
             api_register.api_modularity()
 
