@@ -10,7 +10,6 @@ from atat.pytorch.free_benchmark.result_handlers.base_handler import FuzzHandler
 
 
 class CheckerHandler(FuzzHandler):
-    @staticmethod
     def other_compare(self, data_params: DataParams) -> bool:
         is_consistent = SingleCompare().compare_seq(
                     data_params.original_result, data_params.perturbed_result

@@ -1,4 +1,5 @@
 import math
+import numpy as np
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Tuple
 
@@ -32,9 +33,9 @@ class FuzzHandler(ABC):
             origin_ouput = origin_ouput.values
             perturbed_output = perturbed_output.values
         if hasattr(perturbed_output, "dtype"):
-            abs_tol = ThresholdConfig.ABS_TOL_VALUE_DICT.get(perturbed_output.dtype)
+            abs_tol = ThresholdConfig.ABS_TOL_VALUE_DICT.get(perturbed_output.dtype, FuzzThreshold.F32_THD)
         else:
-            abs_tol = FuzzThreshold.F32_THD.value
+            abs_tol = FuzzThreshold.F32_THD
         return (
             origin_ouput.to(perturbed_output.dtype).to(perturbed_output.device),
             perturbed_output,
@@ -54,48 +55,43 @@ class FuzzHandler(ABC):
             return ThresholdConfig.COMP_CONSISTENT
         return ratio
 
+    @staticmethod
+    def tensor_split_for_endless_norm(origin_output, perturbed_output):
+        """
+        对将投入误差值计算的扰动前后输出张量进行分块
+        :param origin_output: 原始输出
+        :param perturbed_output: 扰动后输出
+        :return origin_output_chunks: 切块后原始输出列表
+        :return perturbed_output_chunks: 切块后扰动后输出列表
+        """
+        single_output_mem = origin_output.element_size() * origin_output.nelement() / Const.ONE_MB
+        if single_output_mem == 0 or origin_output.ndim == 0:
+            return ([origin_output], [perturbed_output])
+        chunks_exp = int(math.log(single_output_mem, 2)) - 4
+        chunks = 2 ** chunks_exp
+        chunks = max(chunks, 1)
+        chunks = min(chunks, ThresholdConfig.TENSOR_SPLIT_MAX_CHUNK)
+        origin_output_chunks = TorchC.tensor_split(origin_output.view(-1), chunks)
+        perturbed_output_chunks = TorchC.tensor_split(perturbed_output.view(-1), chunks)
+        return origin_output_chunks, perturbed_output_chunks
+
     def get_endless_norm(self, origin_output, perturbed_output, abs_tol):
-        try:
-            ratio_tensor1 = TorchC.where(
-                TorchC.gt(TorchC.abs(perturbed_output), abs_tol),
-                TorchC.div(
-                    TorchC.abs(origin_output),
-                    TorchC.add(TorchC.abs(perturbed_output), abs_tol),
-                ),
-                1,
-            )
-            ratio_tensor2 = TorchC.where(
-                TorchC.gt(TorchC.abs(origin_output), abs_tol),
-                TorchC.div(
-                    TorchC.abs(perturbed_output),
-                    TorchC.add(TorchC.abs(origin_output), abs_tol),
-                ),
-                1,
-            )
-        except:
-            ratio_tensor1 = TorchC.where(
-                TorchC.gt(TorchC.abs(perturbed_output.to(torch.float32)), abs_tol),
-                TorchC.div(
-                    origin_output.to(torch.float32), perturbed_output.to(torch.float32)
-                ),
-                1,
-            )
-            ratio_tensor2 = TorchC.where(
-                TorchC.gt(TorchC.abs(origin_output.to(torch.float32)), abs_tol),
-                TorchC.div(
-                    perturbed_output.to(torch.float32), origin_output.to(torch.float32)
-                ),
-                1,
-            )
-        norm1 = self.convert_overflow_ratio_to_consistent(
-            TorchC.max(ratio_tensor1).item()
-        )
-        norm2 = self.convert_overflow_ratio_to_consistent(
-            TorchC.max(ratio_tensor2).item()
-        )
-        norm3 = self.convert_overflow_ratio_to_consistent(
-            TorchC.min(ratio_tensor1).item()
-        )
+        origin_output_chunks, perturbed_output_chunks = self.tensor_split_for_endless_norm(origin_output, perturbed_output)
+        norm1 = -np.inf
+        norm2 = -np.inf
+        norm3 = np.inf
+        for i, chunk_origin in enumerate(origin_output_chunks):
+            if chunk_origin.nelement() == 0:
+                break
+            chunk_perturbed = perturbed_output_chunks[i]
+            ratio_tensor1 = TorchC.where(TorchC.abs(chunk_perturbed) > abs_tol, 
+                                         TorchC.div(TorchC.clamp(chunk_origin, min=abs_tol), TorchC.clamp(chunk_perturbed, min=abs_tol)), 1)
+            ratio_tensor2 = TorchC.where(TorchC.abs(chunk_origin) > abs_tol, 
+                                         TorchC.div(TorchC.clamp(chunk_perturbed, min=abs_tol), TorchC.clamp(chunk_origin, min=abs_tol)), 1)
+            norm1 = max(norm1, self.convert_overflow_ratio_to_consistent(TorchC.max(ratio_tensor1).item()))
+            norm2 = max(norm2, self.convert_overflow_ratio_to_consistent(TorchC.max(ratio_tensor2).item()))
+            norm3 = min(norm3, self.convert_overflow_ratio_to_consistent(TorchC.max(ratio_tensor1).item()))
+
         if norm3 < 0:
             ratio = ThresholdConfig.SYMBOL_FLIPPING
         else:

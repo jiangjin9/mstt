@@ -169,6 +169,7 @@ class Const:
     NUMPY_SUFFIX = ".npy"
     ONE_GB = 1 * 1024 * 1024 * 1024
     TEN_GB = 10 * 1024 * 1024 * 1024
+    ONE_MB = 1 * 1024 * 1024
     FILE_PATTERN = r'^[a-zA-Z0-9_./-]+$'
     FILE_NAME_LENGTH = 255
     DIRECTORY_LENGTH = 4096
