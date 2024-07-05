@@ -491,7 +491,7 @@ def get_dump_data_path(dump_dir):
     file_is_exist = False
 
     check_file_or_directory_path(dump_dir, True)
-    for dir_path, sub_paths, files in os.walk(dump_dir):
+    for dir_path, _, files in os.walk(dump_dir):
         if len(files) != 0:
             dump_data_path = dir_path
             file_is_exist = True
