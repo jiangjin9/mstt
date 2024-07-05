@@ -124,11 +124,11 @@ MindSpore性能调试工具采集结果数据目录结构如下：
 
 #### 脚本方式
 
-将att代码仓下载到本地，执行如下命令：
+将mstt代码仓下载到本地，执行如下命令：
 
 ```bash
-# 进入att代码仓目录下的compare_tools目录
-cd att/profiler/compare_tools
+# 进入mstt代码仓目录下的compare_tools目录
+cd mstt/profiler/compare_tools
 # 执行最简比对命令
 python performance_compare.py [基准性能数据文件所在路径] [比对性能数据文件所在路径] --output_path=[比对结果文件存放路径]
 ```
@@ -139,14 +139,15 @@ python performance_compare.py [基准性能数据文件所在路径] [比对性�
 
 #### 通用参数说明
 
-| 参数名                         | 说明                                                | 是否必选 |
-| ------------------------------ |---------------------------------------------------| -------- |
-| --enable_profiling_compare     | 开启总体性能比对。                                         | 否       |
+| 参数名                         | 说明                                                         | 是否必选 |
+| ------------------------------ | ------------------------------------------------------------ | -------- |
+| --enable_profiling_compare     | 开启总体性能比对。                                           | 否       |
 | --enable_operator_compare      | 开启算子性能比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
-| --enable_communication_compare | 开启通信性能比对。                                         | 否       |
+| --enable_communication_compare | 开启通信性能比对。                                           | 否       |
 | --enable_memory_compare        | 开启算子内存比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
+| --disable_details              | 隐藏明细比对，只进行统计级比对。                             | 否       |
 
-说明：以上4个开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
+说明：以上开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
 
 ```bash
 msprof-analyze compare -d [比对性能数据文件所在路径] -bp [基准性能数据文件所在路径] --output_path=./result_dir --enable_profiling_compare

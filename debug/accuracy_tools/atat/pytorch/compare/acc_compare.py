@@ -20,120 +20,23 @@ import multiprocessing
 import os.path
 import stat
 import sys
+import math
 import torch
 
 import numpy as np
 import pandas as pd
+import openpyxl
+from openpyxl.styles import PatternFill
+from collections import namedtuple
 
 from .match import graph_mapping
+from .highlight import HighlightRules, get_header_index
+from .npy_compare import compare_ops_apply, get_error_type, reshape_value, get_relative_err, get_error_message
 from ..advisor.advisor import Advisor
-from ...core.utils import check_compare_param, add_time_as_suffix, CompareException, CompareConst, \
+from ...core.utils import check_compare_param, add_time_with_xlsx, CompareException, CompareConst, \
     format_value, check_file_not_exists, check_configuration_param, task_dumppath_get, print_info_log, \
     print_warn_log, print_error_log, Const
-from ...core.file_check_util import FileChecker, FileCheckConst, change_mode, FileOpen
-
-
-def correct_data(result):
-    if result == CompareConst.NAN:
-        return result
-    if float(result) > 0.99999:
-        return '1.0'
-    return result
-
-
-def cosine_similarity(n_value, b_value):
-    np.seterr(divide='ignore', invalid='ignore')
-    if len(n_value) == 1:
-        return "unsupported", "This tensor is scalar."
-    num = n_value.dot(b_value)
-    a_norm = np.linalg.norm(n_value)
-    b_norm = np.linalg.norm(b_value)
-    message = ''
-    if a_norm <= Const.FLOAT_EPSILON and b_norm <= Const.FLOAT_EPSILON:
-        result = '1.0'
-    elif a_norm <= Const.FLOAT_EPSILON:
-        message = 'Cannot compare by Cosine Similarity, All the data is Zero in npu dump data.'
-        result = CompareConst.NAN
-    elif b_norm <= Const.FLOAT_EPSILON:
-        message = 'Cannot compare by Cosine Similarity, All the data is Zero in Bench dump data.'
-        result = CompareConst.NAN
-    else:
-        cos = num / (a_norm * b_norm)
-        if np.isnan(cos):
-            message = 'Cannot compare by Cosine Similarity, the dump data has NaN.'
-            result = CompareConst.NAN
-        else:
-            result = format_value(cos)
-    result = correct_data(result)
-    return result, message
-
-
-def get_rmse(n_value, b_value):
-    if len(n_value) == 0 and len(b_value) == 0:
-        rmse = '0'
-    elif len(n_value) == 0:
-        rmse = CompareConst.NAN
-    elif len(b_value) == 0:
-        rmse = CompareConst.NAN
-    else:
-        rmse = np.linalg.norm(n_value - b_value) / np.sqrt(len(n_value))
-    if np.isnan(rmse):
-        rmse = CompareConst.NAN
-    return rmse, ""
-
-
-def get_mape(n_value, b_value):
-    if len(n_value) == 0 and len(b_value) == 0:
-        mape = '0'
-    elif len(n_value) == 0:
-        mape = CompareConst.NAN
-    elif len(b_value) == 0:
-        mape = CompareConst.NAN
-    elif not np.all(n_value) and not np.all(b_value):
-        mape = '0'
-    elif not np.all(b_value):
-        mape = CompareConst.NAN
-    else:
-        mape_val = np.sum(np.abs((n_value - b_value) / b_value)) / len(b_value) * 100
-        mape = CompareConst.NAN if np.isnan(mape_val) else str(round(mape_val, 4)) + '%'
-    return mape, ""
-
-
-def get_max_abs_err(n_value, b_value):
-    temp_res = n_value - b_value
-    max_value = np.max(np.abs(temp_res))
-    return format_value(max_value), ""
-
-
-def get_relative_err(n_value, b_value):
-    np.seterr(divide='ignore', invalid='ignore')
-    if b_value.dtype in CompareConst.FLOAT_TYPE:
-        zero_mask = (b_value == 0)
-        b_value[zero_mask] += np.finfo(b_value.dtype).eps
-        n_value[zero_mask] += np.finfo(b_value.dtype).eps
-    else:
-        n_value, b_value = n_value.astype(float), b_value.astype(float)
-        zero_mask = (b_value == 0)
-        b_value[zero_mask] += np.finfo(float).eps
-        n_value[zero_mask] += np.finfo(float).eps
-    relative_err = np.divide((n_value - b_value), b_value)
-    return np.abs(relative_err)
-
-
-def get_max_relative_err(n_value, b_value, input_relative_err=None):
-    if input_relative_err is None:
-        relative_err = get_relative_err(n_value, b_value)
-    else:
-        relative_err = input_relative_err
-    max_relative_err = np.max(np.abs(relative_err))
-    if np.isnan(max_relative_err):
-        message = 'Cannot compare by MaxRelativeError, the data contains nan in dump data.'
-        return CompareConst.NAN, message
-    return format_value(max_relative_err), ""
-
-
-def rel_err_ratio(relative_err, threshold):
-    return format_value(np.sum(relative_err < threshold) / np.size(relative_err))
+from ...core.file_check_util import FileChecker, FileCheckConst, change_mode, FileOpen, create_directory
 
 
 def check_graph_mode(a_op_name, b_op_name):
@@ -267,7 +170,7 @@ def merge_tensor(tensor_list, summary_compare, md5_compare):
 
     if not op_dict["kwargs_struct"]:
         del op_dict["kwargs_struct"]
-    return op_dict
+    return op_dict if op_dict["op_name"] else {}
 
 
 def match_op(npu_queue, bench_queue, fuzzy_match):
@@ -293,11 +196,8 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
         if all_mode_bool:
             npu_data_name = n_dict.get("data_name", None)
             bench_data_name = b_dict.get("data_name", None)
-        has_data_name = False
 
         for index in range(min_len):
-            if all_mode_bool:
-                has_data_name = npu_data_name[n_start + index] and bench_data_name[b_start + index]
 
             n_name = n_dict['op_name'][n_start + index]
             b_name = b_dict['op_name'][b_start + index]
@@ -311,8 +211,6 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                     result_item.extend(npu_stack_info)
                 else:
                     result_item.append(CompareConst.NONE)
-                if all_mode_bool and has_data_name:
-                    result_item.append(npu_data_name[n_start + index])
                 result.append(result_item)
                 continue
 
@@ -355,16 +253,13 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                 result_item.extend(npu_stack_info)
             else:
                 result_item.append(CompareConst.NONE)
-            if all_mode_bool and has_data_name:
+            if all_mode_bool:
                 result_item.append(npu_data_name[n_start + index])
 
             result.append(result_item)
 
         if n_len > b_len:
             for index in range(b_len, n_len):
-                if all_mode_bool:
-                    has_data_name = npu_data_name[n_start + index] and bench_data_name[b_start + index]
-
                 n_name = n_dict['op_name'][n_start + index]
                 n_struct = n_dict[key][index]
                 if md5_compare:
@@ -387,7 +282,7 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                     result_item.extend(npu_stack_info)
                 else:
                     result_item.append(CompareConst.NONE)
-                if all_mode_bool and has_data_name:
+                if all_mode_bool:
                     result_item.append(npu_data_name[n_start + index])
 
                 result.append(result_item)
@@ -405,22 +300,19 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
     get_accuracy_core(n_num_input + n_num_kwarg, n_num_output, b_num_input + b_num_kwarg, b_num_output, 'output_struct')
 
 
-def _do_multi_process(input_parma, result_path):
+def _do_multi_process(input_parma, result_df):
     try:
-        _handle_multi_process(compare_ops, input_parma, result_path, multiprocessing.Manager().RLock())
-    except FileNotFoundError as error:
-        print("File not Found. compare failed!")
-        return
-    except IOError as error:
-        print("IOEError. compare failed!")
-        return
+        result_df = _handle_multi_process(compare_ops, input_parma, result_df, multiprocessing.Manager().RLock())
+        return result_df
+    except ValueError as e:
+        print_error_log('result dataframe is not found.')
+        raise CompareException(CompareException.INVALID_DATA_ERROR) from e
 
 
-def read_dump_path(result_path):
+def read_dump_data(result_df):
     try:
-        csv_pd = pd.read_csv(result_path)
-        npu_dump_name_list = csv_pd.iloc[0:, 0].tolist()
-        npu_dump_tensor_list = csv_pd.iloc[0:, -1].tolist()
+        npu_dump_name_list = result_df.iloc[0:, 0].tolist()
+        npu_dump_tensor_list = result_df.iloc[0:, -1].tolist()
         # bench_dump_name_list = csv_pd.iloc[0:, 1].tolist()
         op_name_mapping_dict = {}
         for index, _ in enumerate(npu_dump_name_list):
@@ -429,46 +321,47 @@ def read_dump_path(result_path):
             # bench_dump_name = bench_dump_name_list[index]
             op_name_mapping_dict[npu_dump_name] = [npu_dump_tensor, npu_dump_tensor]
         return op_name_mapping_dict
-    except FileNotFoundError as e:
-        print_error_log('{} file is not found.'.format(result_path))
-        raise CompareException(CompareException.OPEN_FILE_ERROR) from e
-    except IOError as e:
-        print_error_log('{} read csv failed.'.format(result_path))
-        raise CompareException(CompareException.READ_FILE_ERROR) from e
+    except ValueError as e:
+        print_error_log('result dataframe is not found.')
+        raise CompareException(CompareException.INVALID_DATA_ERROR) from e
+    except IndexError as e:
+        print_error_log('result dataframe elements can not be access.')
+        raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from e
 
 
-def _handle_multi_process(func, input_parma, result_path, lock):
+def _handle_multi_process(func, input_parma, result_df, lock):
     process_num = int((multiprocessing.cpu_count() + 1) / 2)
-    op_name_mapping_dict = read_dump_path(result_path)
-    op_names = []
-    for _ in range(process_num):
-        op_names.append([])
-    all_op_names = list(op_name_mapping_dict.keys())
-    for i, op_name in enumerate(all_op_names):
-        op_names[i % process_num].append(op_name)
-    all_tasks = []
+    op_name_mapping_dict = read_dump_data(result_df)
+
+    df_chunk_size = len(result_df) // process_num
+    if df_chunk_size > 0:
+        df_chunks = [result_df.iloc[i:i + df_chunk_size] for i in range(0, len(result_df), df_chunk_size)]
+    else:
+        df_chunks = [result_df]
+
+    results = []
     pool = multiprocessing.Pool(process_num)
 
     def err_call(args):
         print_error_log('multiprocess compare failed! Reason: {}'.format(args))
         try:
             pool.terminate()
-            if os.path.exists(result_path):
-                os.remove(result_path)
         except OSError as e:
             print_error_log("pool terminate failed")
 
-    for process_idx, fusion_op_names in enumerate(op_names):
-        idx = [process_num, process_idx]
-        task = pool.apply_async(func,
-                                args=(idx, fusion_op_names, op_name_mapping_dict, result_path, lock, input_parma),
+    for process_idx, df_chunk in enumerate(df_chunks):
+        idx = df_chunk_size * process_idx
+        result = pool.apply_async(func,
+                                args=(idx, op_name_mapping_dict, df_chunk, lock, input_parma),
                                 error_callback=err_call)
-        all_tasks.append(task)
+        results.append(result)
+    final_results = [r.get() for r in results]
     pool.close()
     pool.join()
+    return pd.concat(final_results, ignore_index=True)
 
 
-def compare_ops(idx, fusion_op_names, dump_path_dict, result_path, lock, input_parma):
+def compare_ops(idx, dump_path_dict, result_df, lock, input_parma):
     cos_result = []
     max_err_result = []
     max_relative_err_result = []
@@ -476,15 +369,11 @@ def compare_ops(idx, fusion_op_names, dump_path_dict, result_path, lock, input_p
     one_thousand_err_ratio_result = []
     five_thousand_err_ratio_result = []
     is_print_compare_log = input_parma.get("is_print_compare_log")
-    for i, op_name in enumerate(fusion_op_names):
+    for i in range(len(result_df)):
+        op_name = result_df.iloc[i, 0]
         if is_print_compare_log:
             print("start compare: {}".format(op_name))
-
-        if op_name == '-1':
-            cos_sim = max_abs_err = max_relative_err = err_msg = one_thousand_err_ratio = five_thousand_err_ratio = CompareConst.NONE
-        else:
-            cos_sim, max_abs_err, max_relative_err, err_msg, one_thousand_err_ratio, five_thousand_err_ratio = compare_by_op(op_name, dump_path_dict, input_parma)
-
+        cos_sim, max_abs_err, max_relative_err, one_thousand_err_ratio, five_thousand_err_ratio, err_msg = compare_by_op(op_name, dump_path_dict, input_parma)
         if is_print_compare_log:
             print("[{}] Compare result: cosine {}, max_abs_err {}, max_relative_err {}, {}, one_thousand_err_ratio {}, five_thousand_err_ratio {}".format(op_name, cos_sim, max_abs_err, max_relative_err, err_msg, one_thousand_err_ratio, five_thousand_err_ratio))
         cos_result.append(cos_sim)
@@ -493,32 +382,30 @@ def compare_ops(idx, fusion_op_names, dump_path_dict, result_path, lock, input_p
         err_mess.append(err_msg)
         one_thousand_err_ratio_result.append(one_thousand_err_ratio)
         five_thousand_err_ratio_result.append(five_thousand_err_ratio)
-    _save_cmp_result(idx, cos_result, max_err_result, max_relative_err_result, err_mess, one_thousand_err_ratio_result,
-                     five_thousand_err_ratio_result, result_path, lock)
+    result_df = _save_cmp_result(idx, cos_result, max_err_result, max_relative_err_result, err_mess, one_thousand_err_ratio_result,
+                                 five_thousand_err_ratio_result, result_df, lock)
+    return result_df
 
 
-def _save_cmp_result(idx, cos_result, max_err_result, max_relative_err_result, err_msg, one_thousand_err_ratio_result, five_thousand_err_ratio_result, result_path, lock):
+def _save_cmp_result(idx, cos_result, max_err_result, max_relative_err_result, err_msg, one_thousand_err_ratio_result, five_thousand_err_ratio_result, result_df, lock):
     lock.acquire()
     try:
-        csv_pd = pd.read_csv(result_path, dtype=str)
-        process_num = idx[0]
-        process_idx = idx[1]
         for i, _ in enumerate(cos_result):
-            process_index = i * process_num + process_idx
-            csv_pd.loc[process_index, CompareConst.COSINE] = cos_result[i]
-            csv_pd.loc[process_index, CompareConst.MAX_ABS_ERR] = max_err_result[i]
-            csv_pd.loc[process_index, CompareConst.MAX_RELATIVE_ERR] = max_relative_err_result[i]
-            csv_pd.loc[process_index, CompareConst.ERROR_MESSAGE] = err_msg[i]
-            csv_pd.loc[process_index, CompareConst.ACCURACY] = check_accuracy(cos_result[i], max_err_result[i])
-            csv_pd.loc[process_index, CompareConst.ONE_THOUSANDTH_ERR_RATIO] = one_thousand_err_ratio_result[i]
-            csv_pd.loc[process_index, CompareConst.FIVE_THOUSANDTHS_ERR_RATIO] = five_thousand_err_ratio_result[i]
-        csv_pd.to_csv(result_path, index=False)
-    except FileNotFoundError as e:
-        print_error_log('{} file is not found.'.format(result_path))
-        raise CompareException(CompareException.OPEN_FILE_ERROR) from e
-    except IOError as e:
-        print_error_log('{} read csv failed.'.format(result_path))
-        raise CompareException(CompareException.READ_FILE_ERROR) from e
+            process_index = i + idx
+            result_df.loc[process_index, CompareConst.COSINE] = cos_result[i]
+            result_df.loc[process_index, CompareConst.MAX_ABS_ERR] = max_err_result[i]
+            result_df.loc[process_index, CompareConst.MAX_RELATIVE_ERR] = max_relative_err_result[i]
+            result_df.loc[process_index, CompareConst.ERROR_MESSAGE] = err_msg[i]
+            result_df.loc[process_index, CompareConst.ACCURACY] = check_accuracy(cos_result[i], max_err_result[i])
+            result_df.loc[process_index, CompareConst.ONE_THOUSANDTH_ERR_RATIO] = one_thousand_err_ratio_result[i]
+            result_df.loc[process_index, CompareConst.FIVE_THOUSANDTHS_ERR_RATIO] = five_thousand_err_ratio_result[i]
+        return result_df
+    except ValueError as e:
+        print_error_log('result dataframe is not found.')
+        raise CompareException(CompareException.INVALID_DATA_ERROR) from e
+    except IndexError as e:
+        print_error_log('result dataframe elements can not be access.')
+        raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from e
     finally:
         lock.release()
 
@@ -542,65 +429,43 @@ def check_accuracy(cos, max_abs_err):
     return CompareConst.ACCURACY_CHECK_YES
 
 
+def read_npy_data(dir_path, file_name):
+    data_path = os.path.join(dir_path, file_name)
+    path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
+                               FileCheckConst.PT_SUFFIX, False)
+    data_path = path_checker.common_check()
+    data_value = torch.load(data_path, map_location=torch.device('cpu')).detach().numpy()
+    return data_value
+
+
 def compare_by_op(op_name, op_name_mapping_dict, input_parma):
     npu_bench_name_list = op_name_mapping_dict[op_name]
     data_name = npu_bench_name_list[1]
-    if data_name == '-1' or data_name == -1:
-        return CompareConst.NONE, CompareConst.NONE, CompareConst.NONE, CompareConst.NO_BENCH, CompareConst.NONE, CompareConst.NONE
-    try:
-        n_path = os.path.join(input_parma.get("npu_dump_data_dir"), npu_bench_name_list[0])
-        b_path = os.path.join(input_parma.get("bench_dump_data_dir"), npu_bench_name_list[1])
-        n_path_checker = FileChecker(n_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                     FileCheckConst.PT_SUFFIX, False)
-        b_path_checker = FileChecker(b_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                     FileCheckConst.PT_SUFFIX, False)
-        n_path = n_path_checker.common_check()
-        b_path = b_path_checker.common_check()
-        n_value = torch.load(n_path, map_location=torch.device('cpu')).detach().numpy()
-        b_value = torch.load(b_path, map_location=torch.device('cpu')).detach().numpy()
-    except IOError as error:
-        return CompareConst.NAN, CompareConst.NAN, CompareConst.NAN, "Dump file: {} not found.".format(error.filename), CompareConst.NAN, CompareConst.NAN
-    relative_err = get_relative_err(n_value, b_value)
-    if len(n_value.shape) == 0:
-        if n_value.dtype == bool:
-            n_value = n_value.astype(float)
-            b_value = b_value.astype(float)
-        max_abs_err, _ = get_max_abs_err(n_value, b_value)
-        max_relative_err, _ = get_max_relative_err(n_value, b_value, input_relative_err=relative_err)
-        return "unsupported", max_abs_err, max_relative_err, "This is type of scalar data, can not compare.", CompareConst.NAN, CompareConst.NAN
-    if n_value.size == 0:
-        return "unsupported", 0, 0, "This is empty data, can not compare.", 0, 0
-    if n_value.shape != b_value.shape:
-        return CompareConst.SHAPE_UNMATCH, CompareConst.SHAPE_UNMATCH, CompareConst.SHAPE_UNMATCH, "Shape of NPU and bench Tensor do not match. Skipped.", CompareConst.SHAPE_UNMATCH, CompareConst.SHAPE_UNMATCH
-    if n_value.dtype != b_value.dtype:
-        print_warn_log("Dtype of NPU and bench Tensor do not match: {}".format(op_name))
-        err_msg = " Dtype of NPU and bench Tensor do not match."
+    error_file, relative_err, error_flag = None, None, False
+    if data_name == '-1' or data_name == -1:  # 没有真实数据路径
+        n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
+        error_flag = True
     else:
-        err_msg = ""
+        try:
+            n_value = read_npy_data(input_parma.get("npu_dump_data_dir"), npu_bench_name_list[0])
+            b_value = read_npy_data(input_parma.get("bench_dump_data_dir"), npu_bench_name_list[1])
+        except IOError as error:
+            error_file = error.filename
+            n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
+            error_flag = True
 
-    n_value, b_value = handle_inf_nan(n_value, b_value)
-    if n_value is CompareConst.NAN or b_value is CompareConst.NAN:
-        return "N/A", "N/A", "N/A", "The position of inf or nan in NPU and bench Tensor do not match.", "N/A", "N/A"
+    n_value, b_value, error_flag = get_error_type(n_value, b_value, error_flag)
+    if not error_flag:
+        relative_err = get_relative_err(n_value, b_value)
+        n_value, b_value = reshape_value(n_value, b_value)
 
-    n_value = n_value.reshape(-1).astype(float)
-    b_value = b_value.reshape(-1).astype(float)
-    err_msg = ""
-    cos_sim, message = cosine_similarity(n_value, b_value)
-
-    abs_err = np.abs(n_value - b_value)
-    max_abs_err = format_value(np.max(abs_err))
-    max_relative_err, message = get_max_relative_err(n_value, b_value, input_relative_err=relative_err)
-    one_thousand_err_ratio = rel_err_ratio(relative_err, 0.001)
-    five_thousand_err_ratio = rel_err_ratio(relative_err, 0.005)
-
-    if not err_msg:
-        err_msg += message
-    else:
-        err_msg = err_msg + ' ' + message
+    err_msg = get_error_message(n_value, b_value, op_name, error_flag, error_file=error_file)
+    result_list, err_msg = compare_ops_apply(n_value, b_value, error_flag, err_msg, relative_err=relative_err)
 
     if npu_bench_name_list[0] != npu_bench_name_list[1]:
         err_msg += " Fuzzy matching data, the comparison accuracy may be affected."
-    return cos_sim, max_abs_err, max_relative_err, err_msg, one_thousand_err_ratio, five_thousand_err_ratio
+    result_list.append(err_msg)
+    return result_list
 
 
 def handle_inf_nan(n_value, b_value):
@@ -619,11 +484,127 @@ def handle_inf_nan(n_value, b_value):
     return n_value, b_value
 
 
+def find_error_rows(result, last_len, n_num_input, highlight_dict, summary_compare=False):
+    """找到单个API中需要高亮的行"""
+    npu_max_index = get_header_index('NPU max', summary_compare)
+    bench_max_index = get_header_index('Bench max', summary_compare)
+    max_diff_index = get_header_index('Max diff' if summary_compare else 'MaxAbsErr', summary_compare)
+
+    red_lines, yellow_lines = [], []
+    LineInfo = namedtuple('LineInfo', ['line_data', 'num_pointer'])
+    ApiInfo = namedtuple('ApiInfo', ['api_input', 'api_output', 'num_pointer'])
+    ColorColumns = namedtuple('ColorColumns', ['red', 'yellow'])
+    color_columns = ColorColumns(red=red_lines, yellow=yellow_lines)
+
+    # 对单行API的输入或输出进行误差判断
+    for i, line in enumerate(result):
+        num = last_len + i
+        line_info = LineInfo(line_data=line, num_pointer=num)
+        for rule in HighlightRules.basic_rules.values():
+            rule.apply(line_info, color_columns, summary_compare)
+
+    # 对API的输出与输入比较，进行误差判断
+    for n, api_out in enumerate(result[n_num_input:len(result)]):
+        num = last_len + n_num_input + n
+        if num in red_lines:
+            continue
+        if not isinstance(api_out[npu_max_index], (float, int)) \
+                or not isinstance(api_out[bench_max_index], (float, int)) \
+                or not isinstance(api_out[max_diff_index],(float, int)):
+            continue
+        for m, api_in in enumerate(result[0:n_num_input]):
+            if not isinstance(api_in[npu_max_index], (float, int)) \
+                    or not isinstance(api_in[bench_max_index], (float, int)) \
+                    or not isinstance(api_in[max_diff_index], (float, int)):
+                continue
+
+            api_info = ApiInfo(api_input=api_in, api_output=api_out, num_pointer=num)
+            if summary_compare:
+                for rule in HighlightRules.summary_compare_rules.values():
+                    rule.apply(api_info, color_columns, summary_compare)
+            else:
+                for rule in HighlightRules.compare_rules.values():
+                    rule.apply(api_info, color_columns, summary_compare)
+
+    highlight_dict.get('red_rows', []).extend(list(set(red_lines)))
+    highlight_dict.get('yellow_rows', []).extend(list(set(yellow_lines) - set(red_lines)))
+
+
+def get_name_and_state(name):
+    """Get api/module name and state"""
+    if "input" in name:
+        api_name = name.split("input")[0]
+        state = "input"
+    else:
+        api_name = name.split("output")[0]
+        state = "output"
+    return api_name, state
+
+
+def find_compare_result_error_rows(result_df, highlight_dict, summary_compare):
+    """将dataframe根据API分组，并找到有误差的算子用于高亮"""
+    result = result_df.values
+    start, input_num, output_num, end = 0, 0, 0, len(result_df)
+    last_api_name, last_state = None, None
+    num, last_len = 0, 0
+    for res_i in result:
+        api_name, state = get_name_and_state(res_i[0])
+        if last_api_name:
+            if api_name == last_api_name:
+                if state == last_state:
+                    num += 1
+                else:
+                    input_num = num
+                    num, last_state = 1, state
+            else:
+                output_num = num
+                find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict, summary_compare)
+                num, last_api_name, last_state = 1, api_name, state
+                start += input_num + output_num
+                input_num, output_num = 1, 0
+        else:
+            num, last_api_name, last_state = 1, api_name, state
+    if state:
+        if state == "input":
+            input_num = num
+        else:
+            output_num = num
+        find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict, summary_compare)
+
+
+def highlight_rows_xlsx(result_df, highlight_dict, file_path):
+    """Write and highlight results in Excel"""
+    print_info_log('Compare result is %s' % file_path)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+
+    # write header
+    for j, col_name in enumerate(result_df.columns, start=1):
+        ws.cell(row=1, column=j, value=col_name)
+
+    for i, row in enumerate(result_df.iterrows(), start=2):
+        for j, value in enumerate(row[1], start=1):
+            if not isinstance(value, (float, int)):
+                value = f'{str(value)}\t' if str(value) in ('inf', '-inf', 'nan') else str(value)
+            ws.cell(row=i, column=j, value=f'{str(value)}\t' if str(value) in ('inf', '-inf', 'nan') else value)
+
+            if (i - 2) in highlight_dict['red_rows']:
+                ws.cell(row=i, column=j).fill = PatternFill(start_color=CompareConst.RED,
+                                                            end_color=CompareConst.RED, fill_type="solid")
+            elif (i - 2) in highlight_dict['yellow_rows']:
+                ws.cell(row=i, column=j).fill = PatternFill(start_color=CompareConst.YELLOW,
+                                                            end_color=CompareConst.YELLOW, fill_type="solid")
+    wb.save(file_path)
+    change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
+
+
 def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
             fuzzy_match=False):
     try:
         summary_compare, md5_compare = task_dumppath_get(input_parma)
         check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
+        create_directory(output_path)
         check_compare_param(input_parma, output_path, stack_mode, summary_compare, md5_compare)
     except CompareException as error:
         print_error_log('Compare failed. Please check the arguments and do it again!')
@@ -636,24 +617,23 @@ def compare(input_parma, output_path, stack_mode=False, auto_analyze=True,
 def compare_core(input_parma, output_path, stack_mode=False, auto_analyze=True,
                  suffix='', fuzzy_match=False, summary_compare=False, md5_compare=False):
     print_info_log("Please check whether the input data belongs to you. If not, there may be security risks.")
-    file_name = add_time_as_suffix("compare_result" + suffix)
+    file_name = add_time_with_xlsx("compare_result" + suffix)
     file_path = os.path.join(os.path.realpath(output_path), file_name)
     check_file_not_exists(file_path)
+    highlight_dict = {'red_rows': [], 'yellow_rows': []}
 
     with FileOpen(input_parma.get("npu_json_path"), "r") as npu_json, \
             FileOpen(input_parma.get("bench_json_path"), "r") as bench_json, \
-            FileOpen(input_parma.get("stack_json_path"), "r") as stack_json, \
-            os.fdopen(os.open(file_path, os.O_RDWR | os.O_CREAT, stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP), 'w+') \
-                    as fout:
-        compare_process([npu_json, bench_json, stack_json, fout], stack_mode, fuzzy_match, summary_compare, md5_compare)
-        if summary_compare:
-            print_info_log(f"Summary compare result is {file_path}")
+            FileOpen(input_parma.get("stack_json_path"), "r") as stack_json:
+        result_df = compare_process([npu_json, bench_json, stack_json], stack_mode, fuzzy_match,
+                                    summary_compare, md5_compare)
 
     if not md5_compare and not summary_compare:
-        _do_multi_process(input_parma, file_path)
-    change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
+        result_df = _do_multi_process(input_parma, result_df)
+    find_compare_result_error_rows(result_df, highlight_dict, summary_compare)
+    highlight_rows_xlsx(result_df, highlight_dict, file_path)
     if auto_analyze:
-        advisor = Advisor(file_path, output_path)
+        advisor = Advisor(result_df, output_path)
         advisor.analysis()
 
 
@@ -712,7 +692,7 @@ def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
             parsed_item = item
             parsed_item['full_op_name'] = full_op_name
             item_list.append(parsed_item)
-        else:
+        elif 'type' in item:
             parsed_item = {}
             if item['type'] == 'torch.Size':
                 parsed_item['full_op_name'] = full_op_name
@@ -747,10 +727,43 @@ def op_item_parse(item, op_name, index, item_list=[], top_bool=True):
                 parsed_item['Norm'] = item['value']
                 parsed_item['data_name'] = '-1'
                 item_list.append(parsed_item)
+        else:
+            resolve_api_special_parameters(item, full_op_name, item_list)
     else:
         for j in range(len(item)):
             op_item_parse(item[j], full_op_name, j, top_bool=False)
     return item_list
+
+
+def resolve_api_special_parameters(data_dict, full_op_name, item_list):
+    """
+    Function Description:
+        解析下面格式的数据, 是api参数的一种特殊格式
+        {
+         "last_hidden_state": {
+          "type": "torch.Tensor",
+          "dtype": "torch.bfloat16",
+          ...
+         },
+         "loss": {
+          "type": "torch.Tensor",
+          "dtype": "torch.float32",
+          ...
+         }
+        }
+    Parameter:
+        data_dict: 字典格式的数据
+        full_op_name: 参数的全名字符串
+        item_list: 参数信息集合        
+    """
+    for key, value in data_dict.items():
+        if isinstance(value, dict):
+            parsed_item = value
+            parts = full_op_name.split(".")
+            parts.insert(-1, key)
+            full_op_name_new = ".".join(parts)
+            parsed_item['full_op_name'] = full_op_name_new
+            item_list.append(parsed_item)
 
 
 def read_op(op_data, op_name):
@@ -792,7 +805,7 @@ def read_op(op_data, op_name):
 
 
 def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False, md5_compare=False):
-    npu_json_handle, bench_json_handle, stack_json_handle, output_csv_handle = file_handles
+    npu_json_handle, bench_json_handle, stack_json_handle = file_handles
     npu_json_data = json.load(npu_json_handle)
     bench_json_data = json.load(bench_json_handle)
     stack_json_data = json.load(stack_json_handle)
@@ -808,11 +821,14 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
     ops_bench_iter = iter(bench_json_data['data'])
     read_err_npu = True
     read_err_bench = True
+    last_npu_ops_len = 0
+    last_bench_ops_len = 0
 
     while True:
-        if not read_err_npu or not read_err_bench:
+        if not read_err_npu and not read_err_bench:
             break
         try:
+            last_npu_ops_len = len(npu_ops_queue)
             op_name_npu = next(ops_npu_iter)
             read_err_npu = True
 
@@ -823,13 +839,14 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             else:
                 npu_op_parsed_list.append({'full_op_name': op_name_npu, 'full_info': None})
 
-            npu_ops_queue.append(merge_tensor(npu_op_parsed_list, summary_compare, md5_compare))
+            npu_merge_list = merge_tensor(npu_op_parsed_list, summary_compare, md5_compare)
+            if npu_merge_list:
+                npu_ops_queue.append(npu_merge_list)
         except StopIteration:
             read_err_npu = False
-            continue
         try:
+            last_bench_ops_len = len(bench_ops_queue)
             op_name_bench = next(ops_bench_iter)
-            read_err_bench = True
 
             bench_op_data = bench_json_data['data'][op_name_bench]
             bench_op_parsed_list = read_op(bench_op_data, op_name_bench)
@@ -839,13 +856,15 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
             else:
                 bench_op_parsed_list.append({'full_op_name': op_name_bench, 'full_info': None})
 
-            bench_ops_queue.append(merge_tensor(bench_op_parsed_list, summary_compare, md5_compare))
+            bench_merge_list = merge_tensor(bench_op_parsed_list, summary_compare, md5_compare)
+            if bench_merge_list:
+                bench_ops_queue.append(bench_merge_list)
         except StopIteration:
             read_err_bench = False
-            continue
 
-        if len(npu_ops_queue) == 0 or len(bench_ops_queue) == 0:
-            break
+        if len(npu_ops_queue) == 0 or len(bench_ops_queue) == 0 or (
+                len(npu_ops_queue) == last_npu_ops_len and len(bench_ops_queue) == last_bench_ops_len):
+            continue
 
         n_match_point, b_match_point = match_op(npu_ops_queue, bench_ops_queue, fuzzy_match)
         if n_match_point == -1 and b_match_point == -1:
@@ -888,7 +907,7 @@ def result_to_csv(md5_compare, summary_compare, stack_mode, result, output_csv_h
                 del row[-1]
 
     result_df = pd.DataFrame(result, columns=header)
-    result_df.to_csv(output_csv_handle, index=False)
+    return result_df
 
 
 def get_un_match_accuracy(result, n_dict, md5_compare, summary_compare):
@@ -912,7 +931,7 @@ def get_un_match_accuracy(result, n_dict, md5_compare, summary_compare):
             result.append(result_item)
             continue
         if summary_compare:
-            result_item.extend([CompareConst.NAN] * 4)
+            result_item.extend([CompareConst.NAN] * 8)
         else:
             result_item.extend([CompareConst.NAN] * 5)
         summary_data = n_dict.get("summary")[index]
@@ -923,4 +942,9 @@ def get_un_match_accuracy(result, n_dict, md5_compare, summary_compare):
         result_item.append(err_msg)
         if npu_stack_info and index == 0:
             result_item.extend(npu_stack_info)
+        if not md5_compare and not summary_compare and result_item[1] == CompareConst.NAN:
+            if index == 0:
+                result_item.extend(["-1"])
+            else:
+                result_item.extend([CompareConst.NONE, "-1"])
         result.append(result_item)

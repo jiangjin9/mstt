@@ -1,5 +1,9 @@
 # Ascend模型精度预检工具
 
+## 版本过渡提示
+
+当前版本预检维护到2024/09/30，准备于2024/09/30下线，相关目录att/debug/accuracy_tools/api_accuracy_checker将于2024/09/30删除。新版本的预检已经合到att/debug/accuracy_tools/atat目录下。
+
 Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所有API，输出精度情况的诊断和分析。工具通过dump模型中所有的API前反向信息；构造相应的API单元测试，将NPU输出与标杆（CPU高精度）比对，从而计算对应的精度指标，该过程称为run_ut；将NPU环境下dump的预检数据拷贝至GPU环境，同样执行run_ut；最后通过新精度标准比对法将NPU和GPU的预检结果进行比对，从而找出NPU中存在精度问题的API。
 
 **新精度标准比对法**：依据新精度标准，对不同的API采取不同的比对算法进行比对（包括绝对阈值法，标杆比对法、二进制一致法、ULP误差比对法和双千指标法），最终给定预检判定结果。
@@ -27,10 +31,10 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
 
 ## 工具安装
 
-1. 将att仓代码下载到本地，并配置环境变量。假设下载后att仓路径为 $ATT_HOME，环境变量应配置为：
+1. 将mstt仓代码下载到本地，并配置环境变量。假设下载路径为$MSTT_HOME，环境变量应配置为：
 
    ```bash
-   export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
+   export PYTHONPATH=$PYTHONPATH:$MSTT_HOME/debug/accuracy_tools/
    ```
 
 2. 安装依赖。
@@ -171,7 +175,7 @@ run_ut预检操作包括如下场景：
 1. 将API信息输入给run_ut模块运行精度检测并比对，运行如下命令： 
 
    ```bash
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   cd $MSTT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
    python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json
    ```
 
@@ -212,7 +216,7 @@ multi_run_ut.py脚本，可以并行执行多个run_ut操作，从而降低预�
 命令示例如下：
 
 ```bash
-cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+cd $MSTT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
 python multi_run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json -n 32 -d 0 1 2 3
 ```
 
@@ -351,7 +355,7 @@ API预检通过测试，则在`accuracy_checking_details_{timestamp}.csv`文件�
 需要同时获取NPU和GPU环境下run_ut操作的预检结果`accuracy_checking_details_{timestamp}.csv`文件。执行如下命令进行NPU和GPU预检结果的比对：
 
 ```bash
-cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/compare
+cd $MSTT_HOME/debug/accuracy_tools/api_accuracy_checker/compare
 python api_precision_compare.py -npu /home/xxx/npu/accuracy_checking_details_{timestamp}.csv -gpu /home/xxx/gpu/accuracy_checking_details_{timestamp}.csv -o /home/xxx/
 ```
 
@@ -423,10 +427,10 @@ Forward Test Success和Backward Test Success是否通过测试是由`api_precisi
 
 1. 安装预检工具
 
-   将att仓代码下载到本地，并配置环境变量。假设下载后att仓路径为 $ATT_HOME，环境变量应配置为：
+   将mstt仓代码下载到本地，并配置环境变量。假设下载路径为$MSTT_HOME，环境变量应配置为：
 
    ```bash
-   export PYTHONPATH=$PYTHONPATH:$ATT_HOME/debug/accuracy_tools/
+   export PYTHONPATH=$PYTHONPATH:$MSTT_HOME/debug/accuracy_tools/
    ```
 
    安装依赖：
@@ -440,7 +444,7 @@ Forward Test Success和Backward Test Success是否通过测试是由`api_precisi
    **forward_info_0.json为[ptdbg_ascend精度工具功能说明](https://gitee.com/ascend/att/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)中的"溢出检测场景"执行溢出检测dump时生成，而不是精度预检工具生成。**
 
    ```bash
-   cd $ATT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
+   cd $MSTT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
    python run_overflow_check.py -forward ./forward_info_0.json
    ```
 

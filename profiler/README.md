@@ -1,10 +1,10 @@
 # 性能工具
 
-ATT工具针对训练&大模型场景，提供端到端性能调优工具：用户采集到性能数据后，由ATT性能工具提供统计、分析以及相关的调优建议。
+MindStudio Training Tools工具针对训练&大模型场景，提供端到端性能调优工具：用户采集到性能数据后，由MindStudio Training Tools的性能工具提供统计、分析以及相关的调优建议。
 
 ## NPU性能数据采集
 
-目前ATT工具主要支持Ascend PyTorch Profiler接口的性能数据采集，请参考官方文档：[Ascend PyTorch Profiler数据采集与分析](https://www.hiascend.com/document/detail/zh/canncommercial/80RC1/devaids/auxiliarydevtool/atlasprofiling_16_0006.html)。
+目前MindStudio Training Tools工具主要支持对Ascend PyTorch Profiler接口采集的性能数据进行分析，请参考官方文档：[Ascend PyTorch Profiler数据采集与分析](https://www.hiascend.com/document/detail/zh/canncommercial/80RC1/devaids/auxiliarydevtool/atlasprofiling_16_0006.html)。
 
 Ascend PyTorch Profiler接口支持AscendPyTorch 1.11.0或更高版本，支持的PyThon和CANN软件版本配套关系请参见“[安装PyTorch框架](https://www.hiascend.com/document/detail/zh/Pytorch/60RC1/configandinstg/instg/insg_0006.html)”。
 
@@ -89,8 +89,9 @@ ascend pytorch profiler数据目录结构如下：
 
    请通过下表链接下载profiler工具whl包。
 
-   | profiler版本 | 发布日期       | 下载链接                                                     | 校验码                                                       |
-   |------------| ---------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+   | profiler版本 | 发布日期   | 下载链接                                                     | 校验码                                                       |
+   | ------------ | ---------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+   | 1.1.1        | 2024-06-20 | [msprof_analyze-1.1.1-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/profiler/package/1.1.1/msprof_analyze-1.1.1-py3-none-any.whl) | 76aad967a3823151421153d368d4d2f8e5cfbcb356033575e0b8ec5acea8e5e4 |
    | 1.1.0        | 2024-05-28 | [msprof_analyze-1.1.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/profiler/package/1.1.0/msprof_analyze-1.1.0-py3-none-any.whl) | b339f70e7d1e45e81f289332ca64990a744d0e7ce6fdd84a8d82e814fa400698 |
    | 1.0          | 2024-05-10 | [msprof_analyze-1.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/profiler/package/1.0/msprof_analyze-1.0-py3-none-any.whl) | 95b2f41c8c8e8afe4887b738c8cababcb4f412e1874483b6adae4a025fcbb7d4 |
 
@@ -110,7 +111,7 @@ ascend pytorch profiler数据目录结构如下：
 
       若回显呈现对应版本whl包一致的**校验码**，则表示下载了正确的性能工具whl安装包。示例如下：
 
-      ```
+      ```bash
       sha256sum msprof_analyze-1.0-py3-none-any.whl
       xx *msprof_analyze-1.0-py3-none-any.whl
       ```
@@ -119,19 +120,19 @@ ascend pytorch profiler数据目录结构如下：
 
    执行如下命令进行安装。
 
-   ```
+   ```bash
    pip3 install ./msprof_analyze-{version}-py3-none-any.whl
    ```
 
    若为覆盖安装，请在命令行末尾增加“--force-reinstall”参数强制安装，例如：
 
-   ```
+   ```bash
    pip3 install ./msprof_analyze-{version}-py3-none-any.whl --force-reinstall
    ```
 
    提示如下信息则表示安装成功。
 
-   ```
+   ```bash
    Successfully installed msprof_analyze-{version}
    ```
 
@@ -171,7 +172,28 @@ ascend pytorch profiler数据目录结构如下：
 
 ## 工具使用
 
-| 工具名称                                                     | 说明                                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------ |
-| [compare_tools（性能比对工具）](https://gitee.com/ascend/att/tree/master/profiler/compare_tools) | 提供NPU与GPU性能拆解功能以及算子、通信、内存性能的比对功能。 |
-| [cluster_analyse（集群分析工具）](https://gitee.com/ascend/att/tree/master/profiler/cluster_analyse) | 提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合Ascend Insight的集群分析功能使用。 |
+```bash
+msprof-analyze advisor [-h] [-v]
+```
+
+```bash
+msprof-analyze compare [-h] [-v]
+```
+
+```bash
+msprof-analyze cluster [-h] [-v]
+```
+
+```bash
+msprof-analyze auto-completion [-h] [-v]
+```
+
+| 参数                 | 说明                                                         |
+| -------------------- | ------------------------------------------------------------ |
+| advisor              | [advisor](./advisor/README.md)。将Ascend PyTorch Profiler或者msprof采集的PyThon场景性能数据进行分析，并输出性能调优建议。 |
+| compare              | [compare_tools（性能比对工具）](./compare_tools/README.md)。提供NPU与GPU性能拆解功能以及算子、通信、内存性能的比对功能。 |
+| cluster              | [cluster_analyse（集群分析工具）](./cluster_analyse/README.md)。提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合Ascend Insight的集群分析功能使用。 |
+| auto-completion      | 自动补全。配置后在当前视图下配置msprof-analyze工具所有的子参数时，可以使用Tab将所有子参数自动补全。 |
+| -v，-V<br/>--version | 查看版本号。                                                 |
+| -h，-H<br>--help     | 命令行参数帮助信息。                                         |
+
