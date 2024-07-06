@@ -83,42 +83,6 @@ class BenchmarkStandard:
     def __str__(self):
         return "%s" % (self.api_name)
 
-    def get_result(self):
-        self._compare_ratio()
-        self.small_value_err_status = self._get_status(self.small_value_err_ratio, 'small_value')
-        self.check_result_list.append(self.small_value_err_status)
-        self.rmse_status = self._get_status(self.rmse_ratio, 'rmse')
-        self.check_result_list.append(self.rmse_status)
-        self.max_rel_err_status = self._get_status(self.max_rel_err_ratio, 'max_rel_err')
-        self.check_result_list.append(self.max_rel_err_status)
-        self.mean_rel_err_status = self._get_status(self.mean_rel_err_ratio, 'mean_rel_err')
-        self.check_result_list.append(self.mean_rel_err_status)
-        self.eb_status = self._get_status(self.eb_ratio, 'eb')
-        if CompareConst.ERROR in self.check_result_list:
-            self.final_result = CompareConst.ERROR
-        elif CompareConst.WARNING in self.check_result_list:
-            self.final_result = CompareConst.WARNING
-
-    def _compare_ratio(self):
-        self.small_value_err_ratio = self._calc_ratio(
-            self.npu_precision.get(ApiPrecisionCompareColumn.SMALL_VALUE_ERROR_RATE),
-            self.gpu_precision.get(ApiPrecisionCompareColumn.SMALL_VALUE_ERROR_RATE), 10000.0)
-        self.rmse_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.RMSE),
-                                           self.gpu_precision.get(ApiPrecisionCompareColumn.RMSE), 10000.0)
-        self.max_rel_err_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.MAX_REL_ERR),
-                                                  self.gpu_precision.get(ApiPrecisionCompareColumn.MAX_REL_ERR),
-                                                  10000.0)
-        self.mean_rel_err_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.MEAN_REL_ERR),
-                                                   self.gpu_precision.get(ApiPrecisionCompareColumn.MEAN_REL_ERR),
-                                                   10000.0)
-        self.eb_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.EB),
-                                         self.gpu_precision.get(ApiPrecisionCompareColumn.EB), 10000.0)
-
-    def to_column_value(self):
-        return [self.small_value_err_ratio, self.small_value_err_status, self.rmse_ratio,
-                self.rmse_status, self.max_rel_err_ratio, self.max_rel_err_status, self.mean_rel_err_ratio,
-                self.mean_rel_err_status, self.eb_ratio, self.eb_status]
-
     @staticmethod
     def _get_status(ratio, algorithm):
         error_threshold = benchmark_algorithms_thresholds.get(algorithm).get('error_threshold')
@@ -136,6 +100,42 @@ class BenchmarkStandard:
             return 1.0 if math.isclose(x, 0.0) else default_value
         else:
             return abs(x / y)
+
+    def get_result(self):
+        self._compare_ratio()
+        self.small_value_err_status = self._get_status(self.small_value_err_ratio, 'small_value')
+        self.check_result_list.append(self.small_value_err_status)
+        self.rmse_status = self._get_status(self.rmse_ratio, 'rmse')
+        self.check_result_list.append(self.rmse_status)
+        self.max_rel_err_status = self._get_status(self.max_rel_err_ratio, 'max_rel_err')
+        self.check_result_list.append(self.max_rel_err_status)
+        self.mean_rel_err_status = self._get_status(self.mean_rel_err_ratio, 'mean_rel_err')
+        self.check_result_list.append(self.mean_rel_err_status)
+        self.eb_status = self._get_status(self.eb_ratio, 'eb')
+        if CompareConst.ERROR in self.check_result_list:
+            self.final_result = CompareConst.ERROR
+        elif CompareConst.WARNING in self.check_result_list:
+            self.final_result = CompareConst.WARNING
+
+    def to_column_value(self):
+        return [self.small_value_err_ratio, self.small_value_err_status, self.rmse_ratio,
+                self.rmse_status, self.max_rel_err_ratio, self.max_rel_err_status, self.mean_rel_err_ratio,
+                self.mean_rel_err_status, self.eb_ratio, self.eb_status]
+
+    def _compare_ratio(self):
+        self.small_value_err_ratio = self._calc_ratio(
+            self.npu_precision.get(ApiPrecisionCompareColumn.SMALL_VALUE_ERROR_RATE),
+            self.gpu_precision.get(ApiPrecisionCompareColumn.SMALL_VALUE_ERROR_RATE), 10000.0)
+        self.rmse_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.RMSE),
+                                           self.gpu_precision.get(ApiPrecisionCompareColumn.RMSE), 10000.0)
+        self.max_rel_err_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.MAX_REL_ERR),
+                                                  self.gpu_precision.get(ApiPrecisionCompareColumn.MAX_REL_ERR),
+                                                  10000.0)
+        self.mean_rel_err_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.MEAN_REL_ERR),
+                                                   self.gpu_precision.get(ApiPrecisionCompareColumn.MEAN_REL_ERR),
+                                                   10000.0)
+        self.eb_ratio = self._calc_ratio(self.npu_precision.get(ApiPrecisionCompareColumn.EB),
+                                         self.gpu_precision.get(ApiPrecisionCompareColumn.EB), 10000.0)
 
 
 def write_detail_csv(content, save_path):
