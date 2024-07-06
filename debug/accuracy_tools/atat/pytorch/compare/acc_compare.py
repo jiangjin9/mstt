@@ -508,7 +508,11 @@ def handle_inf_nan(n_value, b_value):
     b_inf = np.isinf(b_value)
     n_nan = np.isnan(n_value)
     b_nan = np.isnan(b_value)
-    if np.any(n_inf) or np.any(b_inf) or np.any(n_nan) or np.any(b_nan):
+
+    # merge boolean expressions
+    any_inf = np.any(n_inf) or np.any(b_inf)
+    any_nan = np.any(n_nan) or np.any(b_nan)
+    if any_inf or any_nan:
         if np.array_equal(n_inf, b_inf) and np.array_equal(n_nan, b_nan):
             n_value[n_inf] = 0
             b_value[b_inf] = 0
@@ -926,8 +930,10 @@ def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False
         except StopIteration:
             read_err_bench = False
 
-        if len(npu_ops_queue) == 0 or len(bench_ops_queue) == 0 or (
-                len(npu_ops_queue) == last_npu_ops_len and len(bench_ops_queue) == last_bench_ops_len):
+        # merge all boolean expressions
+        both_empty = not npu_ops_queue and not bench_ops_queue
+        no_change = (len(npu_ops_queue) == last_npu_ops_len) and (len(bench_ops_queue) == last_bench_ops_len)
+        if both_empty or no_change:
             continue
 
         n_match_point, b_match_point = match_op(npu_ops_queue, bench_ops_queue, fuzzy_match)
