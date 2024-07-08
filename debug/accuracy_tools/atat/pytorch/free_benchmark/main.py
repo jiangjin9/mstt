@@ -1,16 +1,14 @@
-import importlib
 from abc import ABC
 
 import torch
 from atat.pytorch.free_benchmark import Const, print_warn_log_rank_0
-
-from atat.pytorch.free_benchmark.common.params import data_pre_deal, make_handler_params
 from atat.pytorch.free_benchmark.common.enums import (
     PerturbationMode,
     FuzzLevel,
     DeviceType,
     HandlerType
 )
+from atat.pytorch.free_benchmark.common.params import data_pre_deal, make_handler_params
 from atat.pytorch.free_benchmark.compare.grad_saver import GradSaver
 from atat.pytorch.free_benchmark.perturbed_layers.layer_factory import LayerFactory
 from atat.pytorch.free_benchmark.result_handlers.handler_factory import (
@@ -33,9 +31,9 @@ class FreeBenchmarkCheck(ABC):
 
     def update_iter(self, update_iter):
         self.current_iter = update_iter
-    
+
     def if_fix(self):
-        if self.config.handler_type==HandlerType.FIX:
+        if self.config.handler_type == HandlerType.FIX:
             return True
         return False
 

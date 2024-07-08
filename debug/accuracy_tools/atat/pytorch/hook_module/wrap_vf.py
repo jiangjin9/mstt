@@ -32,8 +32,6 @@ with FileOpen(yaml_path, 'r') as f:
 
 def get_vf_ops():
     global WrapVfOps
-    # _all_functional_ops = dir(torch.nn.functional)
-    # assert set(WrapFunctionalOps) <= set(_all_functional_ops)
     return WrapVfOps
 
 

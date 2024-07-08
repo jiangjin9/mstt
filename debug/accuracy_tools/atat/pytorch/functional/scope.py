@@ -3,7 +3,11 @@ from ..common.exceptions import ScopeException
 from ..common.utils import Const
 
 
-def build_scope(scope_class, scope=[], api_list=[]):
+def build_scope(scope_class, scope=None, api_list=None):
+    if api_list is None:
+        api_list = []
+    if scope is None:
+        scope = []
     if not scope and not api_list:
         return None
     if scope_class:
@@ -30,31 +34,35 @@ class BaseScope(ABC):
     Module_Type_Module = "Module"
     Module_Type_API = "api"
 
+    def __init__(self, scope, api_list):
+        scope, api_list = self.rectify_args(scope, api_list)
+        self.scope = scope
+        self.api_list = api_list
+
     @staticmethod
     def rectify_args(scope, api_list):
         if not isinstance(api_list, list):
             raise ScopeException(ScopeException.InvalidApiStr,
-                f"api_list参数须配置为列表，实际类型为{type(api_list)}.")
+                                 f"api_list参数须配置为列表，实际类型为{type(api_list)}.")
         for api in api_list:
             if not isinstance(api, str):
                 raise ScopeException(ScopeException.InvalidApiStr,
-                    f"api_list中的元素须配置为字符串，实际类型为{type(api)}.")
+                                     f"api_list中的元素须配置为字符串，实际类型为{type(api)}.")
         if isinstance(scope, str):
             scope = [scope]
             return scope, api_list
         if not isinstance(scope, list):
             raise ScopeException(ScopeException.InvalidScope,
-                f"scope参数须配置为字符串或列表，实际类型为{type(scope)}.")
+                                 f"scope参数须配置为字符串或列表，实际类型为{type(scope)}.")
         for s in scope:
             if not isinstance(s, str):
                 raise ScopeException(ScopeException.InvalidScope,
-                f"scope列表元素要求类型为字符串，实际类型为{type(s)}.")
+                                     f"scope列表元素要求类型为字符串，实际类型为{type(s)}.")
         return scope, api_list
 
-    def __init__(self, scope, api_list):
-        scope, api_list = self.rectify_args(scope, api_list)
-        self.scope = scope
-        self.api_list = api_list
+    @abstractmethod
+    def check(self, name):
+        pass
 
     def check_api_list(self, api_name):
         if not self.api_list:
@@ -62,18 +70,14 @@ class BaseScope(ABC):
         for api_str in self.api_list:
             if api_str in api_name:
                 return True
-
-    @abstractmethod
-    def check(self, name):
-        pass
-
+        return False
 
 class ListScope(BaseScope):
     @staticmethod
     def rectify_args(scope, api_list):
         if scope and api_list:
             raise ScopeException(ScopeException.ArgConflict,
-                f"scope和api_list不可以同时配置，实际配置为scope={scope}, api_list={api_list}.")
+                                 f"scope和api_list不可以同时配置，实际配置为scope={scope}, api_list={api_list}.")
         return super(ListScope, ListScope).rectify_args(scope, api_list)
 
     def check(self, module_name):
@@ -83,6 +87,12 @@ class ListScope(BaseScope):
 
 
 class RangeScope(BaseScope, ABC):
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.in_scope = False
+        self.is_valid = self.check_scope_is_valid()
+
     @staticmethod
     def rectify_args(scope, api_list):
         scope, api_list = super(RangeScope, RangeScope).rectify_args(scope, api_list)
@@ -91,18 +101,13 @@ class RangeScope(BaseScope, ABC):
                 scope.append(scope[0])
             elif len(scope) > 2:
                 raise ScopeException(ScopeException.InvalidScope,
-                    f"scope参数指定区间断点，须传入长度为1或2的列表，实际长度为{len(scope)}.")
+                                     f"scope参数指定区间断点，须传入长度为1或2的列表，实际长度为{len(scope)}.")
 
         return scope, api_list
 
     @abstractmethod
     def check_scope_is_valid(self):
         pass
-
-    def __init__(self, *args):
-        super().__init__(*args)
-        self.in_scope = False
-        self.is_valid = self.check_scope_is_valid()
 
     def begin_module(self, module_name):
         pass
@@ -143,6 +148,7 @@ class ModuleRangeScope(RangeScope):
         需要用pre_hook和full_backward_hook来精确控制module的开始和结束，
         在这些hook触发时调用begin_module和end_module做区间控制
     """
+
     def check_scope_is_valid(self):
         if not self.scope:
             return True
@@ -169,6 +175,3 @@ class ModuleRangeScope(RangeScope):
         if not self.scope or self.in_scope:
             return self.check_api_list(module_name)
         return False
-
-
-

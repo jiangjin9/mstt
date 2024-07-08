@@ -54,9 +54,12 @@ class Const:
     SUPPORT_DUMP_MODE = ['api', 'acl']
     ON = 'ON'
     OFF = 'OFF'
+    MAX = 'Max'
+    MIN = 'Min'
     BACKWARD = 'backward'
     FORWARD = 'forward'
     PRE_FORWARD = "pre_forward"
+    DATA = 'data'
 
     # dump mode
     ALL = "all"
@@ -104,6 +107,8 @@ class Const:
     TENSOR = "tensor"
     OVERFLOW_CHECK = "overflow_check"
     FREE_BENCHMARK = "free_benchmark"
+
+    ATTR_NAME_PREFIX = "wrap_"
 
 class CompareConst:
     """
