@@ -31,7 +31,7 @@ from functools import wraps
 from pathlib import Path
 import numpy as np
 import torch
-
+import warnings
 from .file_check_util import FileOpen, FileChecker, FileCheckConst
 
 try:
@@ -123,6 +123,10 @@ class Const:
         "_reduce_scatter_base", "_all_gather_base", "send", "recv", "irecv", "isend", "all_to_all_single"
     ]
 
+    # version message tips
+    VERSION_MESSAGE = """The current version of ptdbg will be deprecated on September 30, 2024.
+    The att/debug/accuracy_tools/ptdbg_ascend directory will be deleted on September 30, 2024.
+    Please use the ptdbg in the att/debug/accuracy_tools/atat directory."""
 
 class CompareConst:
     """
@@ -836,9 +840,13 @@ def get_md5_for_tensor(x):
 
 
 def check_path_before_create(path):
+    if os.path.islink(path):
+        print_error_log('The file path {} is a symbolic link, which is not allowed.'.format(path))
+        raise CompareException(CompareException.INVALID_PATH_ERROR)
+
     if len(os.path.realpath(path)) > Const.DIRECTORY_LENGTH or len(os.path.basename(path)) > \
             Const.FILE_NAME_LENGTH:
-        print_error_log('The file path length exceeds limit.')
+        print_error_log('The file path {} length exceeds limit.'.format(path))
         raise CompareException(CompareException.INVALID_PATH_ERROR)
 
     if not re.match(Const.FILE_PATTERN, os.path.realpath(path)):
@@ -852,3 +860,9 @@ def check_inplace_op(prefix):
     match_op = re.findall(r"Distributed\.(.+?)\.\d", prefix)
     op_name = match_op[0] if match_op else None
     return op_name in Const.INPLACE_LIST
+
+
+class WarningManager:
+    def warn(self, message=None, enable_warnings=True):
+        if enable_warnings:
+            warnings.warn(message)

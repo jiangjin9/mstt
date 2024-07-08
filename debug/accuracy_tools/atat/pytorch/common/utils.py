@@ -192,4 +192,8 @@ class Const:
     STATISTICS = "statistics"
     TENSOR = "tensor"
     OVERFLOW_CHECK = "overflow_check"
+<<<<<<< HEAD
     FREE_BENCHMARK = "free_benchmark"
+=======
+    FREE_BENCHMARK = "free_benchmark"
+>>>>>>> origin/master
