@@ -100,7 +100,7 @@ class Const:
                     "_reduce_scatter_base", "_all_gather_base"]
 
     TASK_LIST = ["tensor", "statistics", "overflow_check", "free_benchmark"]
-    LEVEL_LIST = ["L0", "L1", "L2", "mix"]
+    LEVEL_LIST = ["L0", "L1", "L2", "L0+L1"]
     STATISTICS = "statistics"
     TENSOR = "tensor"
     OVERFLOW_CHECK = "overflow_check"
