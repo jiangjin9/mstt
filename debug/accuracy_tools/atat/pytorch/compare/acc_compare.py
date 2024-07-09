@@ -233,14 +233,13 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
                     if isinstance(npu_val, (float, int)) and isinstance(bench_val, (float, int)):
                         diff = npu_val - bench_val
                         if bench_val != 0:
-                            relative = str(abs((diff/bench_val) * 100)) + '%'
+                            if abs(diff/bench_val) > 0.5:
+                                warning_flag = True
+                            relative = str(abs(diff/bench_val) * 100) + '%'
                         else:
                             relative = "N/A"
                         result_item[start_idx + i] = diff
                         result_item[start_idx + i + 4] = relative
-                        magnitude_diff = abs(diff) / (max(abs(npu_val), abs(bench_val)) + 1e-10)
-                        if magnitude_diff > 0.5:
-                            warning_flag = True
                     else:
                         result_item[start_idx + i] = CompareConst.NONE
                 accuracy_check = CompareConst.WARNING if warning_flag else ""
