@@ -6,7 +6,7 @@ import inspect
 from dataclasses import dataclass, asdict
 try:
     import torch_npu
-    is_gpu =False
+    is_gpu = False
 except ModuleNotFoundError:
     is_gpu = True
 from typing import Tuple, List, Dict, Optional, Union
@@ -256,7 +256,7 @@ class DataProcessor:
 
     def _analyze_maybe_overflow_tensor(self, tensor_json, tensor):
         data_clone = tensor.detach()
-        if hasattr(torch_npu._C, '_npu_is_support_inf_nan') and torch_npu._C._npu_is_support_inf_nan():
+        if is_gpu or (hasattr(torch_npu._C, '_npu_is_support_inf_nan') and torch_npu._C._npu_is_support_inf_nan()):
             if tensor_json['Max'] is None:
                 return
             if np.isinf(tensor_json['Max']) or np.isnan(tensor_json['Max']):
