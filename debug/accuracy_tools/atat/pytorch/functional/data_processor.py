@@ -6,9 +6,9 @@ import inspect
 from dataclasses import dataclass, asdict
 try:
     import torch_npu
-    is_gpu =True
+    is_gpu =False
 except ModuleNotFoundError:
-    is_gpu = False
+    is_gpu = True
 from typing import Tuple, List, Dict, Optional, Union
 from ..common.exceptions import MsaccException
 from ..common.file_check import path_len_exceeds_limit, change_mode, FileCheckConst
@@ -279,7 +279,7 @@ class DataProcessor:
         tensor_json.update({"shape": tensor.shape})
         tensor_json.update({"Max": tensor_max})
         tensor_json.update({"Min": tensor_min})
-        if is_gpu:
+        if not is_gpu:
             self._analyze_maybe_overflow_tensor(tensor_json, tensor)
         tensor_json.update({"Mean": tensor_mean})
         tensor_json.update({"Norm": tensor_norm})
