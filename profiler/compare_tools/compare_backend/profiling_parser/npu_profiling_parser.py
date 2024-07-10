@@ -244,17 +244,7 @@ class NPUProfilingParser(BaseProfilingParser):
                 self._result_data.overall_metrics.update_lccl_info(event.dur)
 
     def __parse_kernel_csv(self):
-        try:
-            kernel_details = FileReader.read_csv_file(self._kernel_detail_path, KernelDetailsBean)
-        except Exception:
-            print('[WARNING] Npu kernel details csv file is not available.')
-            return
-        if not kernel_details or kernel_details[0].is_hide_op_pmu():
-            self._result_data.overall_metrics.hide_op_details = True
-            return
-        for kernel in kernel_details:
-            if kernel.is_invalid():
-                continue
+        def __screen_data(kernel: KernelDetailsBean):
             if kernel.is_flash_attention():
                 if kernel.is_fa_bwd():
                     self._result_data.overall_metrics.update_fa_bwd_info(kernel.duration)
@@ -275,6 +265,21 @@ class NPUProfilingParser(BaseProfilingParser):
                 self._result_data.overall_metrics.update_vec_info(kernel.duration)
             else:
                 self._result_data.overall_metrics.update_cube_info(kernel.duration)
+
+        try:
+            kernel_details = FileReader.read_csv_file(self._kernel_detail_path, KernelDetailsBean)
+        except Exception:
+            print('[WARNING] Npu kernel details csv file is not available.')
+            return
+        if not kernel_details or kernel_details[0].is_hide_op_pmu():
+            self._result_data.overall_metrics.hide_op_details = True
+            return
+        flow_dict_new = self._get_flow_time_dict()
+        for kernel in kernel_details:
+            if kernel.is_invalid():
+                continue
+            __screen_data(kernel)
+            self.new_categorize_performance_data(kernel, flow_dict_new)
 
     def __parse_mem_csv(self):
         try:
@@ -321,3 +326,4 @@ class NPUProfilingParser(BaseProfilingParser):
         for stream in compute_stream:
             dur_list = sdma_dict.get(stream, [])
             self._result_data.overall_metrics.update_sdma_info(sum(dur_list), len(dur_list))
+            self._result_data.overall_metrics.update_sdma_stream_info(sum(dur_list), len(dur_list))
