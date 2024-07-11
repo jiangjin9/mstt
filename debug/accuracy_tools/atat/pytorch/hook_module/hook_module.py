@@ -22,6 +22,7 @@ import torch.nn as nn
 import torch.utils.hooks as full_hooks
 from ..common.utils import Const
 
+
 class HOOKModule(nn.Module):
     module_count = {}
     inner_stop_hook = {}

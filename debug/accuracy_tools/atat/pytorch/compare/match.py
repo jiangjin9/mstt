@@ -1,7 +1,7 @@
 import os
 import yaml
-from ...core.file_check_util import FileOpen
-from ...core.utils import CompareException
+from ...core.common.file_check import FileOpen
+from ...core.common.utils import CompareException
 
 
 class AtenIrMapping():

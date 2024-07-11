@@ -1,7 +1,7 @@
 import math
 import abc
 import numpy as np
-from ...core.utils import CompareConst, get_header_index
+from ...core.common.utils import CompareConst, get_header_index
 
 
 class HighlightCheck(abc.ABC):

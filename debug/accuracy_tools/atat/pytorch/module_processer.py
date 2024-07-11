@@ -1,8 +1,8 @@
 from functools import wraps
 import torch
 from torch.utils.hooks import BackwardHook
-from .functional.scope import ModuleRangeScope
 from .common.utils import Const
+from ..core.data_dump.scope import ModuleRangeScope
 
 
 class ModuleProcesser:

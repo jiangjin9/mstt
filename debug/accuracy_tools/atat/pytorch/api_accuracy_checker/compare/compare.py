@@ -5,7 +5,7 @@ import torch
 import numpy as np
 from rich.table import Table
 from rich.console import Console
-from ..common.utils import get_json_contents, write_csv, print_warn_log, Const
+from ..common.utils import get_json_contents, write_csv, Const
 from ..compare.compare_utils import CompareConst, check_dtype_comparable, DETAIL_TEST_ROWS, \
     precision_configs, BENCHMARK_COMPARE_SUPPORT_LIST, AbsoluteStandardApi, BinaryStandardApi, apis_threshold
 from ..compare.compare_column import CompareColumn
@@ -14,7 +14,8 @@ from ..compare.algorithm import get_rmse, get_error_balance, get_max_rel_err, ge
     get_small_value_err_ratio, get_finite_and_infinite_mask, get_small_value_mask, check_inf_nan_value, \
     check_small_value, check_norm_value, get_abs_bench_with_eps
 from ..common.config import msCheckerConfig
-from ...common.file_check import FileOpen
+from atat.pytorch.common.log import logger
+from atat.core.common.file_check import FileOpen
 
 
 class Comparator:
@@ -83,7 +84,7 @@ class Comparator:
         else:
             passing_rate = "0%"
 
-        print_warn_log("The follwing tables will be deprecated in the future."
+        logger.warning("The follwing tables will be deprecated in the future."
                        "The following results are for reference only.")
         console = Console()
         table_total = Table(
