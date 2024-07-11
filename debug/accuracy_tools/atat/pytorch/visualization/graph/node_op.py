@@ -14,11 +14,24 @@
 # limitations under the License.
 
 from enum import Enum
+import re
+from ..builder.msprobe_adapter import op_patterns
 
 
 class NodeOp(Enum):
     module = 1
     function_api = 2
-    module_api = 3
-    tensor = 4
-    output = 5
+
+    @staticmethod
+    def get_node_op(node_name: str):
+        """
+        基于代表节点的字符串，解析节点种类
+        """
+        for op in NodeOp:
+            index = op.value - 1
+            if index < 0 or index >= len(op_patterns):
+                raise Exception("NodeOp and op_patterns in MsprobeAdapter do not match")
+            pattern = op_patterns[index]
+            if re.match(pattern, node_name):
+                return op
+        raise Exception("Cannot parse node_name {node_name} into NodeOp")
