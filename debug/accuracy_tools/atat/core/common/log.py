@@ -46,9 +46,6 @@ class BaseLogger:
         return self.on_rank_0(self.warning)(msg)
     
     def _print_log(self, level, msg, end='\n'):
-        """
-        Print a log message with the given level and message.
-        """
         current_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         pid = os.getpid()
         full_msg = f"{current_time} ({pid}) [{level}] {msg}"
