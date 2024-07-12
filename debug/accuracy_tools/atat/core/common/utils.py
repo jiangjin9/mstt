@@ -490,14 +490,6 @@ def get_dump_data_path(dump_dir):
     return dump_data_path, file_is_exist
 
 
-def modify_dump_path(dump_path, mode):
-    if mode == Const.ALL:
-        return dump_path
-    file_name = os.path.split(dump_path)
-    mode_file_name = mode + "_" + file_name[-1]
-    return os.path.join(file_name[0], mode_file_name)
-
-
 def create_directory(dir_path):
     """
     Function Description:
@@ -729,3 +721,10 @@ def get_header_index(header_name, summary_compare=False):
         logger.error(f"{header_name} not in data name")
         raise CompareException(CompareException.INVALID_PARAM_ERROR)
     return header.index(header_name)
+
+
+def convert_tuple(data):
+    if not isinstance(data, tuple):
+        return (data, )
+    else:
+        return data

@@ -6,7 +6,7 @@ from typing import Tuple, Dict, Optional, Any
 import numpy as np
 
 from atat.core.common.log import logger
-from atat.core.common.utils import Const
+from atat.core.common.utils import Const, convert_tuple
 
 
 @dataclass
@@ -17,17 +17,11 @@ class ModuleForwardInputsOutputs:
 
     @property
     def args_tuple(self):
-        if not isinstance(self.args, tuple):
-            return (self.args, )
-        else:
-            return self.args
-        
+        return convert_tuple(self.args)
+
     @property
     def output_tuple(self):
-        if not isinstance(self.output, tuple):
-            return (self.output, )
-        else:
-            return self.output
+        return convert_tuple(self.output)
 
     def concat_args_and_kwargs(self):
         args = self.args + tuple(self.kwargs.values())
@@ -41,17 +35,11 @@ class ModuleBackwardInputsOutputs:
 
     @property
     def grad_input_tuple(self):
-        if not isinstance(self.grad_input, tuple):
-            return (self.grad_input, )
-        else:
-            return self.grad_input
+        return convert_tuple(self.grad_input)
         
     @property
     def grad_output_tuple(self):
-        if not isinstance(self.grad_output, tuple):
-            return (self.grad_output, )
-        else:
-            return self.grad_output
+        return convert_tuple(self.grad_output)    
         
 
 class TensorStatInfo:
@@ -121,10 +109,7 @@ class BaseDataProcessor:
     
     @staticmethod
     def _analyze_numpy(value, numpy_type):
-        single_arg = {}
-        single_arg.update({"type": numpy_type})
-        single_arg.update({"value": value})
-        return single_arg        
+        return {"type": numpy_type, "value": value}
     
     @staticmethod
     def _analyze_builtin(arg):

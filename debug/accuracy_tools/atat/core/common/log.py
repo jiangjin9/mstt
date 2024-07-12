@@ -31,7 +31,6 @@ class BaseLogger:
                 current_rank = self.get_rank()
             except DistributedNotInitializedError:
                 current_rank = None
-
             if current_rank is None or current_rank == 0:
                 return func(*args, **kwargs)
         return func_rank_0
@@ -45,15 +44,18 @@ class BaseLogger:
     def warning_on_rank_0(self, msg):
         return self.on_rank_0(self.warning)(msg)
     
+    def error_log_with_exp(self, exp, msg):
+        self.error(msg)
+        raise exp
+
     def _print_log(self, level, msg, end='\n'):
-        """
-        Print a log message with the given level and message.
-        """
         current_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         pid = os.getpid()
         full_msg = f"{current_time} ({pid}) [{level}] {msg}"
         print(full_msg, end=end)
         sys.stdout.flush()
+
+
 
 
 logger = BaseLogger()

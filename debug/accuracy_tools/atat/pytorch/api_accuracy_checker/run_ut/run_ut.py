@@ -185,7 +185,7 @@ def run_ut(config):
                 logger.warning(f"API {api_name} not support int32 tensor in CPU, please add {api_name} to CONVERT_API "
                                f"'int32_to_int64' list in accuracy_tools/api_accuracy_check/common/utils.py file.")
             else:
-                logger.error_level(f"Run {api_full_name} UT Error: %s" % str(err))
+                logger.error(f"Run {api_full_name} UT Error: %s" % str(err))
             compare.write_summary_csv((api_full_name, "SKIP", "SKIP", str(err)))
         finally:
             if is_gpu:

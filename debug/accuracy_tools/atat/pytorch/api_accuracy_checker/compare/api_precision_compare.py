@@ -16,7 +16,7 @@ from atat.pytorch.api_accuracy_checker.compare.compare_column import ApiPrecisio
 from atat.pytorch.api_accuracy_checker.run_ut.run_ut import get_validated_result_csv_path
 from atat.core.common.file_check import FileCheckConst, FileChecker, change_mode, check_path_before_create, create_directory
 from atat.pytorch.common.log import logger
-from debug.accuracy_tools.atat.core.common.utils import CompareException
+from atat.core.common.utils import CompareException
 
 CompareConfig = namedtuple('CompareConfig', ['npu_csv_path', 'gpu_csv_path', 'result_csv_path', 'details_csv_path'])
 unsupported_message = 'This data type does not support benchmark compare.'

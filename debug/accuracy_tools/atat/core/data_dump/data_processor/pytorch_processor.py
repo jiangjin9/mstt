@@ -53,10 +53,7 @@ class PytorchDataProcessor(BaseDataProcessor):
 
     @staticmethod
     def analyze_dtype_in_kwargs(element):
-        single_arg = {}
-        single_arg.update({"type": "torch.dtype"})
-        single_arg.update({"value": str(element)})
-        return single_arg
+        return {"type": "torch.dtype", "value": str(element)}
 
     @staticmethod
     def get_stat_info(data):
