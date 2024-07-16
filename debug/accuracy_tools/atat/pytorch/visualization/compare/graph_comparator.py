@@ -59,7 +59,7 @@ class GraphComparator:
         node.data.update(other_dict)
         if not precision_status:
             self.ma.add_error_key(node.output_data)
-            node.add_suggestions()
+            node.get_suggestions()
     
     def _parse_param(self, data_paths, stack_path, output_path):
         self.dump_path_param = {
@@ -87,7 +87,7 @@ class GraphComparator:
             node.data[GraphConst.JSON_INDEX_KEY] = precision_index
             if not precision_status:
                 self.ma.add_error_key(node.output_data)
-                node.add_suggestions()
+                node.get_suggestions()
     
     def _compare_nodes(self, node_n):
         #递归遍历NPU树中的节点，如果在Bench中找到具有相同名称的节点，检查他们的祖先和参数信息，检查一致则及逆行精度数据对比

@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from .node_op import NodeOp
 from ..utils import Suggestions, GraphConst
 from ..builder.msprobe_adapter import format_node_data, compare_data
 
@@ -34,7 +35,7 @@ class BaseNode:
         info = f'id:\t{self.id}'
         return info
     
-    def __eq__(self,other):
+    def __eq__(self, other):
         """
         用来判断两个节点是否可以被匹配上，认为结构上是否一致
         """

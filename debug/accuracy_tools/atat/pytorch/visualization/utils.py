@@ -115,3 +115,4 @@ class GraphConst:
     SUGGEST_KEY = 'text'
     TAG_NA = 'na'
     OUTPUT_INDEX = -2
+    STR_MAX_LEN = 50
