@@ -12,7 +12,8 @@ except ImportError:
 else:
     pta_cpu_device = torch.device("cpu")
 
-from ...core.utils import print_error_log, CompareConst
+from atat.core.common.utils import CompareConst
+from atat.core.common.file_check import change_mode, FileCheckConst
 
 cpu_device = torch._C.device("cpu")
 COLOR_RED = '\033[31m'
@@ -85,8 +86,9 @@ def np_save_data(data, file_name, data_path):
             data = data.numpy()
         dump_path = os.path.join(data_path, f'{file_name}.npy')
         np.save(dump_path, data)
+        change_mode(dump_path, FileCheckConst.DATA_FILE_AUTHORITY)
     except Exception as e:
-        print_error_log("save numpy failed, error: {}".format(e))
+        logger_error("save numpy failed, error: {}".format(e))
     finally:
         pass
 
@@ -194,20 +196,3 @@ class DispatchException(Exception):
 
     def __str__(self):
         return self.err_msg
-
-
-def check_dtype_comparable(x, y):
-    if x.dtype in FLOAT_TYPE:
-        if y.dtype in FLOAT_TYPE:
-            return True
-        return False
-    if x.dtype in BOOL_TYPE:
-        if y.dtype in BOOL_TYPE:
-            return True
-        return False
-    if x.dtype in INT_TYPE:
-        if y.dtype in INT_TYPE:
-            return True
-        return False
-    logger_warn(f"Compare: Unexpected dtype {x.dtype}, {y.dtype}")
-    return False

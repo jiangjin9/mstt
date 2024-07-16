@@ -2,15 +2,16 @@ import logging
 from functools import wraps
 import torch
 from prettytable import PrettyTable
-
+from collections import namedtuple
+from .utils import logger_user
 
 def func_log_wrapper():
     def _out_wrapper(func):
         @wraps(func)
         def _in_wrapper(*kargs, **kwargs):
-            logging.debug("start to run: %s" % func.__name__)
+            logging.debug(f"start to run: {func.__name__}")
             x = func(*kargs, **kwargs)
-            logging.debug("end to run: %s" % func.__name__)
+            logging.debug(f"end to run: {func.__name__}")
             return x
         
         return _in_wrapper
@@ -112,22 +113,27 @@ class SingleBenchmarkAccuracyCompare:
         error_thd = None
         eb_thd = None
         acc_result = cls.check_output_size(npu_out, bench_out)
+        CompareResultInfo = namedtuple("CompareResultInfo",
+                                       ['accuracy_result', 'error_threshold', 'eb_threshold', 'failed_information'])
 
         if acc_result:
             failed_info = "比对数据的shape不一致"
-            return acc_result, error_thd, eb_thd, failed_info
+            compare_result_info = CompareResultInfo(acc_result, error_thd, eb_thd, failed_info)
+            return compare_result_info
         
         if cls.check_output_invalid_value(bench_out):
             logging.info("The benchmark result contains nan/inf value. ")
             failed_info = "标杆结果存在nan值或inf值, 依照单标杆标准该用例通过"
             acc_result = SingleBenchmarkAccuracyResult(result=True)
-            return acc_result, error_thd, eb_thd, failed_info
+            compare_result_info = CompareResultInfo(acc_result, error_thd, eb_thd, failed_info)
+            return compare_result_info
         
         if cls.check_output_invalid_value(npu_out):
             logging.info("The NPU result contains nan/inf value. ")
             failed_info = "NPU结果存在nan值或inf值, 依照单标杆标准该用例不通过"
             acc_result = SingleBenchmarkAccuracyResult(result=False)
-            return acc_result, error_thd, eb_thd, failed_info
+            compare_result_info = CompareResultInfo(acc_result, error_thd, eb_thd, failed_info)
+            return compare_result_info
         
         data_type = npu_out.dtype
         if data_type not in [torch.float16, torch.float32, torch.float64, torch.bfloat16]:
@@ -154,14 +160,16 @@ class SingleBenchmarkAccuracyCompare:
                     max_rel_idx=max_rel_idx
                 )
                 acc_result.get_result(eb_thd, error_thd)
-            return acc_result, error_thd, eb_thd, None
+            compare_result_info = CompareResultInfo(acc_result, error_thd, eb_thd, None)
+            return compare_result_info
+        return None
 
     @classmethod
     @func_log_wrapper()
     def compute_binary_diff(cls, npu_out, bench_out):
         result = torch.equal(npu_out, bench_out)
         if result:
-            print("二进制精度比对通过, 无需单标杆比对法验证")
+            logger_user("二进制精度比对通过, 无需单标杆比对法验证")
         return SingleBenchmarkAccuracyResult(result=result, max_abs_diff=0, max_rel_diff=0, error_balance=0)
     
     @classmethod
@@ -172,7 +180,7 @@ class SingleBenchmarkAccuracyCompare:
         abs_mask_idx = torch.where(torch.abs(bench_out) < benchmark_standard.small_value, ones, zeros)
         abs_mask_idx = abs_mask_idx.type(torch.bool)
         diff_value = torch.subtract(npu_out, bench_out)
-        diff_value_rel = diff_value / torch.abs(bench_out)
+        diff_value_rel = diff_value / (torch.abs(bench_out) + torch.finfo(torch.float).eps )
         rel_and_abs = torch.where(abs_mask_idx, diff_value, diff_value_rel)
         eb_float = float(torch.mean(rel_and_abs))
         return eb_float
@@ -217,7 +225,7 @@ class SingleBenchmarkAccuracyCompare:
         diff_abs = torch.abs(diff_value)
 
         rel_mask_idx = torch.where(torch.abs(bench_out) >= benchmark_standard.small_value, ones, zeros)
-        rel_err = diff_abs / torch.abs(bench_out)
+        rel_err = diff_abs / (torch.abs(bench_out) + torch.finfo(torch.float).eps )
         diff_rel = rel_err
         rel_err_idx = torch.where(rel_err > error_thd, ones, zeros)
         rel_err_idx = rel_err_idx * rel_mask_idx
@@ -297,7 +305,7 @@ class SingleBenchSummary:
         table.add_row(["max_rel_diff", self.max_rel_diff, self.error_thd])
         table.add_row(["max_rel_idx", self.max_rel_idx, "-"])
 
-        print(table)
+        logger_user(table)
 
     def to_column_value(self):
         return [self.bench_dtype, self.npu_dtype, self.shape, self.error_balance,
@@ -310,19 +318,20 @@ def single_benchmark_compare(npu_out: torch.Tensor, bench_out: torch.Tensor, hig
     npu_out = npu_out.flatten()
     bench_out = bench_out.flatten()
 
+    compare_results = SingleBenchmarkAccuracyCompare.precision_compare_for_case(npu_out, bench_out, benchmark_standard)
     (
         precision_result,
         error_thd,
         eb_thd,
         failed_info
-    ) = SingleBenchmarkAccuracyCompare.precision_compare_for_case(
-        npu_out, bench_out, benchmark_standard
-    )
+    ) = (compare_results.accuracy_result, compare_results.error_threshold,
+         compare_results.eb_threshold, compare_results.failed_information)
     
     summary = SingleBenchSummary(precision_result, str(npu_out.dtype), str(bench_out.dtype), tuple(npu_out.shape), error_thd, eb_thd, failed_info)
     result = summary.result
     details = summary.to_column_value()
     return result, details
+
 
 def single_benchmark_compare_wrap(npu_out: torch.Tensor, bench_out: torch.Tensor, high_precision=True):
     result = SingleBenchmarkAccuracyResult(result=True)

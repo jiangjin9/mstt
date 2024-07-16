@@ -1,12 +1,18 @@
 # 进行比对及结果展示
 import os
+import sys
 import csv
 import json
 from rich.table import Table
 from rich.console import Console
 from .single_compare import single_benchmark_compare_wrap
-from .utils import logger_info, logger_error, DispatchException, CompareConst
-from ..common.file_check import FileOpen
+from .utils import DispatchException, CompareConst
+from atat.core.common.file_check import FileOpen
+from atat.pytorch.common.log import logger
+
+ELEMENT_NUM_THRESHOLD = 100
+ZERO_NUM_THRESHOLD = 0.1
+FLOAT_PRECISION = 14
 
 
 def get_file_content_bytes(file):
@@ -19,10 +25,10 @@ def get_json_contents(file_path):
     try:
         json_obj = json.loads(ops)
     except ValueError as error:
-        logger_error('Failed to load "%s". %s' % (file_path, str(error)))
+        logger.error('Failed to load "%s". %s' % (file_path, str(error)))
         raise DispatchException(1, "failed to load json.") from error
     if not isinstance(json_obj, dict):
-        logger_error('Json file %s, content is not a dictionary!' % file_path)
+        logger.error('Json file %s, content is not a dictionary!' % file_path)
         raise DispatchException(2, "json is empty.")
     return json_obj
 
@@ -33,32 +39,40 @@ def write_csv(data, filepath):
         writer.writerows(data)
 
 
-class Comparator:
+class Saver:
     # consts for result csv
     COLUMN_API_NAME = "API name"
     COLUMN_FORWARD_SUCCESS = "Forward Test Success"
     COLUMN_BACKWARD_SUCCESS = "Backward Test Success"
     COLUMN_STACK_INFO = "Traceback callstack info"
 
-    def __init__(self, result_csv_path, details_csv_path, is_continue_run_ut, stack_info_json_path=None):
-        self.save_path = result_csv_path
-        self.detail_save_path = details_csv_path
-        if not is_continue_run_ut and not os.path.exists(self.save_path) and not os.path.exists(self.detail_save_path):
-            self.write_csv_title()
-        if stack_info_json_path:
-            self.stack_info = get_json_contents(stack_info_json_path)
-        else:
-            self.stack_info = None
+    def __init__(self, save_path, detail_save_path, stack_info):
+        self.save_path = save_path
+        self.detail_save_path = detail_save_path
+        self.stack_info = stack_info
 
         self.test_result_cnt = {
             "forward_fail_num": 0, "backward_fail_num": 0, "forward_and_backward_fail_num": 0, "success_num": 0,
             "total_num": 0, "forward_or_backward_fail_num": 0
         }
 
+    def write_csv_title(self):
+        summary_test_rows = [[self.COLUMN_API_NAME, self.COLUMN_FORWARD_SUCCESS, self.COLUMN_BACKWARD_SUCCESS, "Message"]]
+        write_csv(summary_test_rows, self.save_path)
+
+        detail_test_rows = [[
+            "Npu Name", "Bench Dtype", "NPU Dtype", "Shape",
+            "error_balance", "max_abs_diff", "max_abs_idx",
+            "max_rel_diff", "max_rel_idx", "eb_thd",
+            "error_thd", "Status","Message"
+        ]]
+        write_csv(detail_test_rows, self.detail_save_path)
+
     def print_pretest_result(self):
         self.get_statistics_from_result_csv()
         if self.test_result_cnt.get("total_num") != 0:
-            passing_rate = str(self.test_result_cnt.get("success_num") / self.test_result_cnt.get("total_num"))
+            passing_rate = str(self.test_result_cnt.get("success_num") /
+                               (self.test_result_cnt.get("total_num") + sys.float_info.epsilon))
         else:
             passing_rate = "0"
 
@@ -115,18 +129,6 @@ class Comparator:
                 self.test_result_cnt['backward_fail_num'] += 1
                 self.test_result_cnt['forward_or_backward_fail_num'] += 1
 
-    def write_csv_title(self):
-        summary_test_rows = [[self.COLUMN_API_NAME, self.COLUMN_FORWARD_SUCCESS, self.COLUMN_BACKWARD_SUCCESS, "Message"]]
-        write_csv(summary_test_rows, self.save_path)
-
-        detail_test_rows = [[
-            "Npu Name", "Bench Dtype", "NPU Dtype", "Shape",
-            "error_balance", "max_abs_diff", "max_abs_idx",
-            "max_rel_diff", "max_rel_idx", "eb_thd",
-            "error_thd", "Status","Message"
-        ]]
-        write_csv(detail_test_rows, self.detail_save_path)
-
     def write_summary_csv(self, test_result):
         test_rows = []
         if self.stack_info:
@@ -151,12 +153,12 @@ class Comparator:
         if isinstance(fwd_result, list):
             for i, test_subject in enumerate(fwd_result):
                 subject = subject_prefix + ".forward.output." + str(i)
-                test_subject = ["{:.{}f}".format(item, 14) if isinstance(item, float) else item for item in test_subject]
+                test_subject = ["{:.{}f}".format(item, FLOAT_PRECISION) if isinstance(item, float) else item for item in test_subject]
                 test_rows.append([subject] + list(test_subject))
         if isinstance(bwd_result, list):
             for i, test_subject in enumerate(bwd_result):
                 subject = subject_prefix + ".backward.output." + str(i)
-                test_subject = ["{:.{}f}".format(item, 14) if isinstance(item, float) else item for item in test_subject]
+                test_subject = ["{:.{}f}".format(item, FLOAT_PRECISION) if isinstance(item, float) else item for item in test_subject]
                 test_rows.append([subject] + list(test_subject))
 
         write_csv(test_rows, self.detail_save_path)
@@ -164,6 +166,49 @@ class Comparator:
     def record_results(self, *args):
         self.write_summary_csv(args)
         self.write_detail_csv(args)
+
+
+class Comparator:
+
+    def __init__(self, result_csv_path, details_csv_path, is_continue_run_ut, stack_info_json_path=None):
+        self.save_path = result_csv_path
+        self.detail_save_path = details_csv_path
+        if stack_info_json_path:
+            self.stack_info = get_json_contents(stack_info_json_path)
+        else:
+            self.stack_info = None
+        self.saver = Saver(result_csv_path, details_csv_path, self.stack_info)
+
+        is_meet_some_condition = (is_continue_run_ut and not os.path.exists(self.save_path)
+                                  and not os.path.exists(self.detail_save_path))
+        if is_meet_some_condition:
+            self.saver.write_csv_title()
+
+    @staticmethod
+    def _compare_core_wrapper(bench_out, npu_out):
+        detailed_result_total = []
+        test_final_success = True
+        status, details = single_benchmark_compare_wrap(npu_out, bench_out)
+        if not isinstance(status, list):
+            detailed_result_total.append(details)
+            test_final_success = status
+        else:
+            for item, item_status in enumerate(status):
+                detailed_result_total.append(details.get(item, 'key does not exist'))
+                if not item_status:
+                    test_final_success = False
+        return test_final_success, detailed_result_total
+
+    @staticmethod
+    def _compare_dropout(bench_out, npu_out):
+        tensor_num = bench_out.numel()
+        if tensor_num >= ELEMENT_NUM_THRESHOLD:
+            if abs((bench_out == 0).sum() - (npu_out == 0).cpu().sum()) / tensor_num < ZERO_NUM_THRESHOLD:
+                return True, 1
+            else:
+                return False, 0
+        else:
+            return True, 1
 
     def compare_output(self, api_name, bench_out, npu_out, bench_grad=None, npu_grad=None):
         if "dropout" in api_name:
@@ -178,35 +223,9 @@ class Comparator:
         else:
             is_bwd_success, bwd_compare_alg_results = True, None
         if is_bwd_success and bwd_compare_alg_results is None:
-            self.record_results(api_name, is_fwd_success, CompareConst.NA, fwd_compare_alg_results,
-                                bwd_compare_alg_results)
+            self.saver.record_results(api_name, is_fwd_success, CompareConst.NA, fwd_compare_alg_results,
+                                      bwd_compare_alg_results)
         else:
-            self.record_results(api_name, is_fwd_success, is_bwd_success, fwd_compare_alg_results,
-                                bwd_compare_alg_results)
+            self.saver.record_results(api_name, is_fwd_success, is_bwd_success, fwd_compare_alg_results,
+                                      bwd_compare_alg_results)
         return is_fwd_success, is_bwd_success
-
-    @staticmethod
-    def _compare_core_wrapper(bench_out, npu_out):
-        detailed_result_total = []
-        test_final_success = True
-        status, details = single_benchmark_compare_wrap(npu_out, bench_out)
-        if not isinstance(status, list):
-            detailed_result_total.append(details)
-            test_final_success = status
-        else:
-            for item, item_status in enumerate(status):
-                detailed_result_total.append(details[item])
-                if item_status == False:
-                    test_final_success = False
-        return test_final_success, detailed_result_total
-
-    @staticmethod
-    def _compare_dropout(bench_out, npu_out):
-        tensor_num = bench_out.numel()
-        if tensor_num >= 100:
-            if abs((bench_out == 0).sum() - (npu_out == 0).cpu().sum()) / tensor_num < 0.1:
-                return True, 1
-            else:
-                return False, 0
-        else:
-            return True, 1

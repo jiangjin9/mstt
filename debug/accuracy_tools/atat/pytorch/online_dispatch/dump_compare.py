@@ -1,16 +1,16 @@
 import os
 import json
 import copy
-from datetime import datetime
-import numpy as np
+from datetime import datetime, timezone
+
 import pandas as pd
 import torch
-from ..common.utils import Const
+from atat.pytorch.common.utils import Const
 from .utils import np_save_data, logger_debug, logger_error, logger_warn, logger_user, COLOR_RED, COLOR_GREEN, \
     COLOR_RESET, CSV_COLUMN_NAME
-from ..common.file_check import FileOpen, change_mode, FileCheckConst
-from ...core.utils import CompareConst
-
+from atat.core.common.file_check import FileOpen, change_mode, FileCheckConst
+from atat.core.common.utils import CompareConst
+from atat.core.common.log import logger
 
 class DispatchRunParam:
     def __init__(self, debug_flag, device_id, root_npu_path, root_cpu_path, process_num, comparator):
@@ -32,6 +32,17 @@ class DispatchRunParam:
         self.comparator = comparator
 
 
+class DisPatchDataInfo:
+    def __init__(self, cpu_args, cpu_kwargs, all_summery, func, npu_out_cpu, cpu_out, lock):
+        self.cpu_args = cpu_args
+        self.cpu_kwargs = cpu_kwargs
+        self.all_summery = all_summery
+        self.func = func
+        self.npu_out_cpu = npu_out_cpu
+        self.cpu_out = cpu_out
+        self.lock = lock
+
+
 class TimeStatistics:
     def __init__(self, name_tag, run_param, timeout=5):
         self.debug = run_param.debug_flag
@@ -42,16 +53,17 @@ class TimeStatistics:
             self.index = run_param.single_api_index
             self.tag = name_tag
             self.timeout = timeout
+            self.time = None
 
     def __enter__(self):
         if self.debug:
-            self.time = datetime.now()
+            self.time = datetime.now(tz=timezone.utc)
             logger_debug(f'Time[{self.tag}]-ENTER: Dev[{self.device}], Pid[{os.getpid()}], Fun[{self.fun}], ' \
                          f'Id[{self.index}]')
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         if self.debug:
-            cost_time = datetime.now() - self.time
+            cost_time = datetime.now(tz=timezone.utc) - self.time
             time_cost = f'Time[{self.tag}]-EXIT: Dev[{self.device}], Pid[{os.getpid()}], Fun[{self.fun}], ' \
                         f'Id[{self.index}], time[{cost_time}]'
             hot_time_cost = "Hotspot " + time_cost
@@ -89,7 +101,10 @@ def save_temp_summery(api_index, single_api_summery, path, lock):
     lock.release()
 
 
-def dispatch_workflow(run_param: DispatchRunParam, cpu_args, cpu_kwargs, all_summery, func, npu_out_cpu, cpu_out, lock):
+def dispatch_workflow(run_param: DispatchRunParam, data_info: DisPatchDataInfo):
+    cpu_args, cpu_kwargs = data_info.cpu_args, data_info.cpu_kwargs
+    all_summery, func = data_info.all_summery, data_info.func
+    npu_out_cpu, cpu_out, lock = data_info.npu_out_cpu, data_info.cpu_out, data_info.lock
     single_api_summery = []
 
     prefix_input = f'{run_param.aten_api}_{run_param.single_api_index}_input'
@@ -129,16 +144,17 @@ def get_torch_func(run_param):
     return None
 
 
-def dispatch_multiprocess(run_param, cpu_args, cpu_kwargs, all_summery, npu_out_cpu, cpu_out, lock):
+def dispatch_multiprocess(run_param, dispatch_data_info):
     torch_func = get_torch_func(run_param)
     if torch_func is None:
-        logger_error(f'can not find suitable call api:{run_param.aten_api}')
+        logger.error(f'can not find suitable call api:{run_param.aten_api}')
     else:
-        dispatch_workflow(run_param, cpu_args, cpu_kwargs, all_summery, torch_func, npu_out_cpu, cpu_out, lock)
+        dispatch_data_info.func = torch_func
+        dispatch_workflow(run_param, dispatch_data_info)
 
 
 def error_call(err):
-    logger_error(f'multiprocess {err}')
+    logger.error(f'multiprocess {err}')
 
 
 def save_csv(all_summery, call_stack_list, csv_path):
