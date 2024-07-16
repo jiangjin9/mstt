@@ -1,7 +1,7 @@
 import math
 import abc
 import numpy as np
-from atat.core.common.utils import CompareConst, get_header_index
+from msprobe.core.common.utils import CompareConst, get_header_index
 
 
 class HighlightCheck(abc.ABC):

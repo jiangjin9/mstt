@@ -111,7 +111,7 @@ torch版本和硬件差异属于正常情况。
 
 **故障现象**
 
-使用atat工具时，报错： error code: EI0006。
+使用msprobe工具时，报错： error code: EI0006。
 
 **故障原因**
 
@@ -136,11 +136,11 @@ torch.npu.set_device('npu:0')
 torch.npu.set_device(f'npu:{rank}')
 ```
 
-如果运行精度比对功能遇到这个报错，尝试安装最新版本的atat。
+如果运行精度比对功能遇到这个报错，尝试安装最新版本的msprobe。
 
 ### 4. 运行compare.py时报错：json.decoder.JSONDecodeError: Extra data: line 1 column 37(char 36)
 
-遇到这种情况，先更新工具版本为最新版本，再重新运行训练代码dump数据，再用新的dump数据进行精度比对，如果最新版本未能解决问题，请联系atat工具开发人员。
+遇到这种情况，先更新工具版本为最新版本，再重新运行训练代码dump数据，再用新的dump数据进行精度比对，如果最新版本未能解决问题，请联系msprobe工具开发人员。
 
 ### 5. AssertionError: assert set(WrapTensorOps) <= set(_tensor_ops)
 
@@ -183,20 +183,20 @@ compare(dump_result_param, "./output", stack_mode=True)
 
 ### 12. dump.json文件中的某些api的dtype类型为float16，但是读取此api的npy文件显示的dtype类型为float32
 
-- atat工具在dump数据时需要将原始数据从npu to cpu上再转换为numpy类型，npu to cpu的逻辑和gpu to cpu是保持一致的，都存在dtype可能从float16变为float32类型的情况，如果出现dtype不一致的问题，最终dump数据的dtype以pkl文件为准。
+- msprobe工具在dump数据时需要将原始数据从npu to cpu上再转换为numpy类型，npu to cpu的逻辑和gpu to cpu是保持一致的，都存在dtype可能从float16变为float32类型的情况，如果出现dtype不一致的问题，最终dump数据的dtype以pkl文件为准。
 
 ### 13. 使用dataloader后raise异常Exception: ptdbg: exit after iteration [x, x, x]
 
 - 正常现象，dataloader通过raise结束程序，堆栈信息可忽略。
 
-### 14. 添加atat工具后截取操作报错：`IndexError: too many indices for tensor of dimension x` 或 `TypeError: len() of a 0-d tensor`。
+### 14. 添加msprobe工具后截取操作报错：`IndexError: too many indices for tensor of dimension x` 或 `TypeError: len() of a 0-d tensor`。
 
-- 注释工具目录atat/hook_module/support_wrap_ops.yaml文件中Tensor:下的`- __getitem__`，工具会跳过dump该API。如果是需要dump的关键位置api也可以考虑根据报错堆栈信息注释引发报错的类型检查。
+- 注释工具目录msprobe/hook_module/support_wrap_ops.yaml文件中Tensor:下的`- __getitem__`，工具会跳过dump该API。如果是需要dump的关键位置api也可以考虑根据报错堆栈信息注释引发报错的类型检查。
 
-### 15. 添加atat工具后F.gelu触发ValueError报错：`activation_func must be F.gelu`等。
+### 15. 添加msprobe工具后F.gelu触发ValueError报错：`activation_func must be F.gelu`等。
 
-- 注释工具目录atat/hook_module/support_wrap_ops.yaml文件中functional:下的的`- gelu`，工具会跳过dump该API。如果是需要dump的关键位置api也可以考虑根据报错堆栈信息注释引发报错的类型检查。
+- 注释工具目录msprobe/hook_module/support_wrap_ops.yaml文件中functional:下的的`- gelu`，工具会跳过dump该API。如果是需要dump的关键位置api也可以考虑根据报错堆栈信息注释引发报错的类型检查。
 
-### 16. 添加atat工具后触发AsStrided算子相关的报错，或者编译相关的报错，如：`Failed to compile Op [AsStrided]`。
+### 16. 添加msprobe工具后触发AsStrided算子相关的报错，或者编译相关的报错，如：`Failed to compile Op [AsStrided]`。
 
-- 注释工具目录atat/hook_module/support_wrap_ops.yaml文件中Tensor:下的`- t`和`- transpose`。
+- 注释工具目录msprobe/hook_module/support_wrap_ops.yaml文件中Tensor:下的`- t`和`- transpose`。

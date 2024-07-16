@@ -1,8 +1,8 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from atat.core.common.utils import check_seed_all, Const, CompareException, check_inplace_op
-from atat.core.common.log import logger
+from msprobe.core.common.utils import check_seed_all, Const, CompareException, check_inplace_op
+from msprobe.core.common.log import logger
 
 
 class TestUtils(TestCase):

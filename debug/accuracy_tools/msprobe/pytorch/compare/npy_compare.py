@@ -1,7 +1,7 @@
 import abc
 import numpy as np
-from atat.core.common.utils import CompareConst, Const, format_value
-from atat.pytorch.common.log import logger
+from msprobe.core.common.utils import CompareConst, Const, format_value
+from msprobe.pytorch.common.log import logger
 
 
 def  handle_inf_nan(n_value, b_value):

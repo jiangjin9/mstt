@@ -3,9 +3,9 @@ import os
 import numpy as np
 import torch
 import yaml
-from atat.core.common.utils import Const, CompareException
-from atat.pytorch.common.log import logger
-from atat.core.common.file_check import FileOpen
+from msprobe.core.common.utils import Const, CompareException
+from msprobe.pytorch.common.log import logger
+from msprobe.core.common.file_check import FileOpen
 
 
 current_time = time.strftime("%Y%m%d%H%M%S")

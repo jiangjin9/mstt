@@ -1,7 +1,7 @@
 import os
 import time
 import sys
-from atat.core.common.exceptions import DistributedNotInitializedError
+from msprobe.core.common.exceptions import DistributedNotInitializedError
 
 class BaseLogger:
     def __init__(self):

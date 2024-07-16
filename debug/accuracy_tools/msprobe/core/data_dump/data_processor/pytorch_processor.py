@@ -4,12 +4,13 @@ from typing import List
 from dataclasses import asdict
 import torch
 import numpy as np
-from atat.pytorch.free_benchmark import FreeBenchmarkCheck, UnequalRow
-from atat.core.common.utils import Const
-from atat.core.common.file_check import path_len_exceeds_limit, change_mode, FileCheckConst
-from atat.core.common.log import logger
-from atat.core.common.exceptions import MsaccException
-from atat.core.data_dump.data_processor.base import BaseDataProcessor, ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs, TensorStatInfo
+from msprobe.pytorch.free_benchmark import FreeBenchmarkCheck, UnequalRow
+from msprobe.core.common.utils import Const
+from msprobe.core.common.file_check import path_len_exceeds_limit, change_mode, FileCheckConst
+from msprobe.core.common.log import logger
+from msprobe.core.common.exceptions import MsaccException
+from msprobe.core.data_dump.data_processor.base import (BaseDataProcessor, ModuleBackwardInputsOutputs,
+                                                        ModuleForwardInputsOutputs, TensorStatInfo)
 
 try:
     import torch_npu

@@ -17,11 +17,11 @@
 
 import os
 
-from atat.pytorch.advisor.advisor_result import AdvisorResult
-from atat.pytorch.advisor.advisor_const import AdvisorConst
-from atat.pytorch.common.log import logger
-from atat.core.common.utils import CompareException, CompareConst, Const
-from atat.core.common.file_check import FileChecker, FileCheckConst
+from msprobe.pytorch.advisor.advisor_result import AdvisorResult
+from msprobe.pytorch.advisor.advisor_const import AdvisorConst
+from msprobe.pytorch.common.log import logger
+from msprobe.core.common.utils import CompareException, CompareConst, Const
+from msprobe.core.common.file_check import FileChecker, FileCheckConst
 
 
 class Advisor:

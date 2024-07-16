@@ -20,8 +20,8 @@
 
 精度预检操作流程如下：
 
-1. 在NPU和GPU环境下分别安装atat工具。详见《[MindStudio精度调试工具](../../README.md)》的“工具安装”章节。
-2. 在NPU训练脚本内添加atat工具dump接口PrecisionDebugger采集待预检数据。详见《[精度数据采集](./dump.md)》。
+1. 在NPU和GPU环境下分别安装msprobe工具。详见《[MindStudio精度调试工具](../../README.md)》的“工具安装”章节。
+2. 在NPU训练脚本内添加msprobe工具dump接口PrecisionDebugger采集待预检数据。详见《[精度数据采集](./dump.md)》。
 3. 将NPU环境下dump的预检数据拷贝至GPU环境。
 4. 在NPU和GPU环境下分别执行run_ut，生成结果用于最终api_precision_compare操作的输入。详见“**run_ut预检操作**”。
 5. 将NPU和GPU执行run_ut生成的`accuracy_checking_details_{timestamp}.csv`结果文件拷贝至同一环境下。
@@ -43,7 +43,7 @@ run_ut预检操作包括如下场景：
 1. 将API信息输入给run_ut模块运行精度检测并比对，运行如下命令： 
 
    ```bash
-   atat -f pytorch run_ut -api_info ./dump.json
+   msprobe -f pytorch run_ut -api_info ./dump.json
    ```
 
    某些场景下（如推理），可以不指定backward_info_0.json，不影响预检功能。
@@ -63,7 +63,7 @@ run_ut预检操作包括如下场景：
 2. （可选）如果需要保存比对不达标的输入和输出数据，可以在run_ut执行命令结尾添加-save_error_data，例如：
 
    ```bash
-   atat -f pytorch run_ut -api_info ./dump.json -save_error_data
+   msprobe -f pytorch run_ut -api_info ./dump.json -save_error_data
    ```
 
    数据默认会存盘到'./ut_error_data{timestamp}'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过修改mstt/debug/accuracy_tools/api_accuracy_checker目录下，config.yaml文件的error_data_path参数来配置保存路径，详见“config.yaml文件说明”。
@@ -75,7 +75,7 @@ multi_run_ut.py脚本，可以并行执行多个run_ut操作，从而降低预�
 命令示例如下：
 
 ```bash
-atat -f pytorch multi_run_ut -api_info ./dump.json -n 32 -d 0 1 2 3
+msprobe -f pytorch multi_run_ut -api_info ./dump.json -n 32 -d 0 1 2 3
 ```
 
 某些场景下（如推理），可以不指定backward_info_0.json，不影响预检功能。
@@ -100,7 +100,7 @@ atat -f pytorch multi_run_ut -api_info ./dump.json -n 32 -d 0 1 2 3
 断点续检操作通过如下命令执行：
 
 ```bash
-atat -f pytorch run_ut -api_info ./dump.json -csv_path /home/xxx/ut/accuracy_checking_result_{timestamp}.csv
+msprobe -f pytorch run_ut -api_info ./dump.json -csv_path /home/xxx/ut/accuracy_checking_result_{timestamp}.csv
 ```
 
 #### API预检白名单
@@ -113,7 +113,7 @@ run_ut过程支持API预检白名单，操作方式如下：
 
 config.yaml文件可以通过配置参数来控制dump和run_ut操作的真实数据模式以及白名单等功能。
 
-文件路径为：mstt/debug/accuracy_tools/atat/pytorch/api_accuracy_checker/config.yaml 
+文件路径为：mstt/debug/accuracy_tools/msprobe/pytorch/api_accuracy_checker/config.yaml 
 
 | 参数名称          | 说明                                                         | 是否必选 |
 | ----------------- | ------------------------------------------------------------ | -------- |
@@ -212,7 +212,7 @@ API预检通过测试，则在`accuracy_checking_details_{timestamp}.csv`文件�
 需要同时获取NPU和GPU环境下run_ut操作的预检结果`accuracy_checking_details_{timestamp}.csv`文件。执行如下命令进行NPU和GPU预检结果的比对：
 
 ```bash
-atat -f pytorch api_precision_compare -npu /home/xxx/npu/accuracy_checking_details_{timestamp}.csv -gpu /home/xxx/gpu/accuracy_checking_details_{timestamp}.csv -o /home/xxx/
+msprobe -f pytorch api_precision_compare -npu /home/xxx/npu/accuracy_checking_details_{timestamp}.csv -gpu /home/xxx/gpu/accuracy_checking_details_{timestamp}.csv -o /home/xxx/
 ```
 
 | 参数名称             | 说明                                                         | 是否必选 |

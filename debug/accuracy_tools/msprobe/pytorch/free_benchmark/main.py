@@ -1,17 +1,17 @@
 from abc import ABC
 
 import torch
-from atat.pytorch.free_benchmark import Const, logger
-from atat.pytorch.free_benchmark.common.params import data_pre_deal, make_handler_params
-from atat.pytorch.free_benchmark.common.enums import (
+from msprobe.pytorch.free_benchmark import Const, logger
+from msprobe.pytorch.free_benchmark.common.params import data_pre_deal, make_handler_params
+from msprobe.pytorch.free_benchmark.common.enums import (
     PerturbationMode,
     FuzzLevel,
     DeviceType,
     HandlerType
 )
-from atat.pytorch.free_benchmark.compare.grad_saver import GradSaver
-from atat.pytorch.free_benchmark.perturbed_layers.layer_factory import LayerFactory
-from atat.pytorch.free_benchmark.result_handlers.handler_factory import (
+from msprobe.pytorch.free_benchmark.compare.grad_saver import GradSaver
+from msprobe.pytorch.free_benchmark.perturbed_layers.layer_factory import LayerFactory
+from msprobe.pytorch.free_benchmark.result_handlers.handler_factory import (
     FuzzHandlerFactory,
 )
 
@@ -79,7 +79,7 @@ class FreeBenchmarkCheck(ABC):
             grad_saver = getattr(module, "grad_saver")
         except AttributeError:
             logger.warning_on_rank_0(
-                f"[atat] Free benchmark:  get grad saver failed. api_name:{name}"
+                f"[msprobe] Free benchmark:  get grad saver failed. api_name:{name}"
             )
             return
 
@@ -95,6 +95,6 @@ class FreeBenchmarkCheck(ABC):
             )
         except Exception as e:
             logger.warning_on_rank_0(
-                f"[atat] Free benchmark: grad vjp calculate failed. api_name:{name} error: {e}"
+                f"[msprobe] Free benchmark: grad vjp calculate failed. api_name:{name} error: {e}"
             )
             return

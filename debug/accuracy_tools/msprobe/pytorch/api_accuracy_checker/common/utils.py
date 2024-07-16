@@ -28,10 +28,10 @@ except ImportError:
 else:
     IS_GPU = False
 
-from atat.pytorch.common.log import logger
-from atat.core.common.file_check import FileCheckConst, FileChecker, FileOpen, change_mode, create_directory
-from atat.pytorch.common.utils import Const
-from atat.core.common.utils import CompareException
+from msprobe.pytorch.common.log import logger
+from msprobe.core.common.file_check import FileCheckConst, FileChecker, FileOpen, change_mode, create_directory
+from msprobe.pytorch.common.utils import Const
+from msprobe.core.common.utils import CompareException
 
 
 class DumpException(CompareException):
