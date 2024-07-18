@@ -20,9 +20,9 @@ from unittest import TestCase
 from unittest.mock import patch, MagicMock
 
 from atat.core.common.log import logger
+from atat.core.common.const import FileCheckConst
 from atat.core.common.exceptions import FileCheckException
-from atat.core.common.file_check import (FileCheckConst,
-                                         check_link,
+from atat.core.common.file_check import (check_link,
                                          check_path_length,
                                          check_path_exists,
                                          check_path_readability,

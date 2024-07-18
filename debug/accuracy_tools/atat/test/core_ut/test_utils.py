@@ -21,7 +21,8 @@ from unittest import TestCase
 from unittest.mock import patch, MagicMock, mock_open
 
 from atat.core.common.log import logger
-from atat.core.common.utils import (Const, CompareException,
+from atat.core.common.const import Const
+from atat.core.common.utils import (CompareException,
                                     check_seed_all,
                                     check_inplace_op,
                                     make_dump_path_if_not_exists,
