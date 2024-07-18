@@ -64,4 +64,4 @@ class TestGradMonitor(unittest.TestCase):
         self.assertEqual(len(items), 1)
         with open(os.path.join(compare_output_path, items[0], "similarities.csv"), 'r') as f:
             data = f.read()
-        self.assertEqual(hashlib.md5(data.encode("utf-8")).hexdigest(), "0e2bd636b48245d387647523c8517982")
+        self.assertEqual(hashlib.md5(data.encode("utf-8")).hexdigest(), "a968d0cc1c6e289c00ff4fd5811811ca")

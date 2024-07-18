@@ -2,6 +2,7 @@ import os
 import re
 import sys
 import time
+import shutil
 import yaml
 
 import pandas as pd
@@ -220,3 +221,15 @@ def change_mode(path, mode):
     except PermissionError as ex:
         print_error_log(f'Failed to change {path} authority. {str(ex)}')
         raise ex
+
+def remove_path(path):
+    if not os.path.exists(path):
+        return
+    try:
+        if os.path.islink(path) or os.path.isfile(path):
+            os.remove(path)
+        else:
+            shutil.rmtree(path)
+    except PermissionError as err:
+        print_error_log("Failed to delete {}. Please check the permission.".format(path))
+        raise err
