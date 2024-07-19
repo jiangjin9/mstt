@@ -189,6 +189,10 @@ def run_ut(config):
         if is_unsupported_api(api_full_name):  # TODO run_ut does not support to the npu fusion api and distributed api
             continue
         try:
+            if msCheckerConfig.black_list:
+                [_, api_name, _] = api_full_name.split(Const.SEP)
+                if api_name in set(msCheckerConfig.black_list):
+                    continue
             if msCheckerConfig.white_list:
                 [_, api_name, _] = api_full_name.split(Const.SEP)
                 if api_name not in set(msCheckerConfig.white_list):
