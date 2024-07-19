@@ -175,7 +175,7 @@ def _format_data(data_dict):
         elif value is None or value == ' ':
             value = 'null'
         # 科学计数法1.123123123123e-11，格式化为1.123123e-11
-        elif isinstance(value, float) and len(value) < GraphConst.STR_MAX_LEN and re.match(pattern, str(value)):
+        elif isinstance(value, float) and len(str(value)) < GraphConst.STR_MAX_LEN and re.match(pattern, str(value)):
             value = "{:.6e}".format(value)
         elif isinstance(value, float):
             value = round(value, GraphConst.ROUND_TH)
