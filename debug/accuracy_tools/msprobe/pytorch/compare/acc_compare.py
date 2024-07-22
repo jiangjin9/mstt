@@ -526,10 +526,27 @@ def handle_inf_nan(n_value, b_value):
     return n_value, b_value
 
 
-def find_error_rows(result, last_len, n_num_input, highlight_dict, summary_compare=False, md5_compare=False):
+def find_error_rows(result, last_len, n_num_input, highlight_dict, summary_md5_select):
     """找到单个API中需要高亮的行"""
+    red_lines, yellow_lines = [], []
+    LineInfo = namedtuple('LineInfo', ['line_data', 'num_pointer'])
+    ApiInfo = namedtuple('ApiInfo', ['api_input', 'api_output', 'num_pointer'])
+    ColorColumns = namedtuple('ColorColumns', ['red', 'yellow'])
+    color_columns = ColorColumns(red=red_lines, yellow=yellow_lines)
+
+    summary_compare = summary_md5_select[0]
+    md5_compare = summary_md5_select[1]
+
     if md5_compare:
+        for i, line in enumerate(result):
+            num = last_len + i
+            line_info = LineInfo(line_data=line, num_pointer=num)
+            for rule in HighlightRules.md5_compare_rules.values():
+                rule.apply(line_info, color_columns, summary_compare, md5_compare)
+        highlight_dict.get('red_rows', []).extend(list(set(red_lines)))
+        highlight_dict.get('yellow_rows', []).extend(list(set(yellow_lines) - set(red_lines)))
         return
+
     npu_max_index = get_header_index('NPU max', summary_compare)
     bench_max_index = get_header_index('Bench max', summary_compare)
     max_diff_index = get_header_index('Max diff' if summary_compare else 'MaxAbsErr', summary_compare)
@@ -587,6 +604,7 @@ def get_name_and_state(name):
 
 def find_compare_result_error_rows(result_df, highlight_dict, summary_compare, md5_compare):
     """将dataframe根据API分组，并找到有误差的算子用于高亮"""
+    summary_md5_select = [summary_compare, md5_compare]
     result = result_df.values
     start, input_num, output_num, end = 0, 0, 0, len(result_df)
     last_api_name, last_state = None, None
@@ -603,7 +621,7 @@ def find_compare_result_error_rows(result_df, highlight_dict, summary_compare, m
             else:
                 output_num = num
                 find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict,
-                                summary_compare, md5_compare)
+                                summary_md5_select)
                 num, last_api_name, last_state = 1, api_name, state
                 start += input_num + output_num
                 input_num, output_num = 1, 0
@@ -614,7 +632,8 @@ def find_compare_result_error_rows(result_df, highlight_dict, summary_compare, m
             input_num = num
         else:
             output_num = num
-        find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict, summary_compare, md5_compare)
+        find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict,
+                        summary_md5_select)
 
 
 def highlight_rows_xlsx(result_df, highlight_dict, file_path):

@@ -7,13 +7,13 @@ from msprobe.core.common.const import CompareConst
 
 class HighlightCheck(abc.ABC):
     @abc.abstractmethod
-    def apply(self, info, color_columns, summary_compare):
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
         raise NotImplementedError
 
 
 class CheckOrderMagnitude(HighlightCheck):
     """检查Max diff的数量级差异"""
-    def apply(self, info, color_columns, summary_compare=True):
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
         api_in, api_out, num = info
         max_diff_index = get_header_index('Max diff' if summary_compare else 'MaxAbsErr', summary_compare)
         if abs(api_in[max_diff_index]) > abs(api_out[max_diff_index]):
@@ -26,7 +26,7 @@ class CheckOrderMagnitude(HighlightCheck):
 
 class CheckOneThousandErrorRatio(HighlightCheck):
     """检查千分误差比率"""
-    def apply(self, info, color_columns, summary_compare=True):
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
         api_in, api_out, num = info
         one_thousand_index = get_header_index('One Thousandth Err Ratio', summary_compare)
         if not isinstance(api_in[one_thousand_index], (float, int)) or not isinstance(api_out[one_thousand_index], (float, int)):
@@ -39,7 +39,7 @@ class CheckOneThousandErrorRatio(HighlightCheck):
 
 class CheckCosineSimilarity(HighlightCheck):
     """检查余弦相似度"""
-    def apply(self, info, color_columns, summary_compare=True):
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
         api_in, api_out, num = info
         cosine_index = get_header_index('Cosine', summary_compare)
         if not isinstance(api_in[cosine_index], (float, int)) or not isinstance(api_out[cosine_index], (float, int)):
@@ -50,7 +50,7 @@ class CheckCosineSimilarity(HighlightCheck):
 
 class CheckMaxRelativeDiff(HighlightCheck):
     """检查最大相对差异"""
-    def apply(self, info, color_columns, summary_compare=True):
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
         api_in, api_out, num = info
         max_diff_index = get_header_index('Max diff', summary_compare)
         bench_max_index = get_header_index('Bench max', summary_compare)
@@ -65,9 +65,20 @@ class CheckMaxRelativeDiff(HighlightCheck):
             color_columns.yellow.append(num)
 
 
+class CheckMd5Diff(HighlightCheck):
+    """检查md5值差异"""
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
+        line, num = info
+        npu_md5_index = get_header_index('NPU MD5', summary_compare, md5_compare)
+        bench_md5_index = get_header_index('BENCH MD5', summary_compare, md5_compare)
+        if str(line[npu_md5_index]) != str(line[bench_md5_index]):
+            color_columns.red.append(num)
+            return
+
+
 class CheckOverflow(HighlightCheck):
     """检查是否存在溢出"""
-    def apply(self, info, color_columns, summary_compare=True):
+    def apply(self, info, color_columns, summary_compare, md5_compare=False):
         line, num = info
         npu_max_index = get_header_index('NPU max', summary_compare)
         npu_min_index = get_header_index('NPU min', summary_compare)
@@ -97,4 +108,8 @@ class HighlightRules:
     summary_compare_rules = {
         "check_order_magnitude": CheckOrderMagnitude(),
         "check_max_relative_diff": CheckMaxRelativeDiff(),
+    }
+
+    md5_compare_rules = {
+        "check_md5_diff": CheckMd5Diff()
     }
