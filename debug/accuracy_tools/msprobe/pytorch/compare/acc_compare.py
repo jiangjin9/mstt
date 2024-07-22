@@ -537,6 +537,7 @@ def find_error_rows(result, last_len, n_num_input, highlight_dict, summary_md5_s
     summary_compare = summary_md5_select[0]
     md5_compare = summary_md5_select[1]
 
+    # 对单行API的输入或输出进行md5值差异判断
     if md5_compare:
         for i, line in enumerate(result):
             num = last_len + i
@@ -550,12 +551,6 @@ def find_error_rows(result, last_len, n_num_input, highlight_dict, summary_md5_s
     npu_max_index = get_header_index('NPU max', summary_compare)
     bench_max_index = get_header_index('Bench max', summary_compare)
     max_diff_index = get_header_index('Max diff' if summary_compare else 'MaxAbsErr', summary_compare)
-
-    red_lines, yellow_lines = [], []
-    LineInfo = namedtuple('LineInfo', ['line_data', 'num_pointer'])
-    ApiInfo = namedtuple('ApiInfo', ['api_input', 'api_output', 'num_pointer'])
-    ColorColumns = namedtuple('ColorColumns', ['red', 'yellow'])
-    color_columns = ColorColumns(red=red_lines, yellow=yellow_lines)
 
     # 对单行API的输入或输出进行误差判断
     for i, line in enumerate(result):
