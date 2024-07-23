@@ -184,7 +184,6 @@ def match_op(npu_queue, bench_queue, fuzzy_match):
     return -1, -1
 
 
-# def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=False):
 def get_accuracy(result, n_dict, b_dict, compare_mode):
     def get_accuracy_core(n_start, n_len, b_start, b_len, key):
         min_len = min(n_len, b_len)
