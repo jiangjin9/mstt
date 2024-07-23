@@ -140,6 +140,12 @@ class CompareConst:
         NPU_NAME, BENCH_NAME, NPU_DTYPE, BENCH_DTYPE, NPU_SHAPE, BENCH_SHAPE, NPU_MD5, BENCH_MD5, RESULT
     ]
 
+    HEAD_OF_COMPARE_MODE = {
+        "summary": CompareConst.SUMMARY_COMPARE_RESULT_HEADER[:],
+        "md5": CompareConst.MD5_COMPARE_RESULT_HEADER[:],
+        "all": CompareConst.COMPARE_RESULT_HEADER[:]
+    }
+
     # compare standard
     HUNDRED_RATIO_THRESHOLD = 0.01
     THOUSAND_RATIO_THRESHOLD = 0.001
