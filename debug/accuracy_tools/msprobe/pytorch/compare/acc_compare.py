@@ -282,7 +282,7 @@ def get_accuracy(result, n_dict, b_dict, compare_mode):
                     result_item.extend(npu_stack_info)
                 else:
                     result_item.append(CompareConst.NONE)
-                if compare_mode == compare_mode.ALL:
+                if compare_mode == Const.ALL:
                     result_item.append(npu_data_name[n_start + index])
 
                 result.append(result_item)
