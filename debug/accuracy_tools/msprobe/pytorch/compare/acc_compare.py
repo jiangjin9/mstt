@@ -130,7 +130,6 @@ def rename_api(npu_name, process):
     return torch_func
 
 
-# def merge_tensor(tensor_list, summary_compare, md5_compare):
 def merge_tensor(tensor_list, compare_mode):
     op_dict = {}
     op_dict["op_name"] = []
@@ -140,8 +139,6 @@ def merge_tensor(tensor_list, compare_mode):
     op_dict["summary"] = []
     op_dict["stack_info"] = []
 
-    # all_mode_bool = not (summary_compare or md5_compare)
-    # if all_mode_bool:
     if compare_mode == Const.ALL:
         op_dict["data_name"] = []
 
@@ -150,7 +147,6 @@ def merge_tensor(tensor_list, compare_mode):
             op_dict['stack_info'].append(tensor['full_info'])
             break
         op_dict["op_name"].append(tensor['full_op_name'])
-        # if not md5_compare:
         if compare_mode != Const.MD5:
             if tensor['full_op_name'].find("input") != -1:
                 op_dict["input_struct"].append((tensor['dtype'], tensor['shape']))
@@ -168,7 +164,7 @@ def merge_tensor(tensor_list, compare_mode):
 
         op_dict["summary"].append([tensor['Max'], tensor['Min'], tensor['Mean'], tensor['Norm']])
 
-        if all_mode_bool:
+        if compare_mode == Const.ALL:
             op_dict["data_name"].append(tensor['data_name'])
 
     if not op_dict["kwargs_struct"]:
@@ -196,20 +192,16 @@ def get_accuracy(result, n_dict, b_dict, compare_mode):
         bench_stack_info = b_dict.get("stack_info", None)
         has_stack = npu_stack_info and bench_stack_info
 
-        # all_mode_bool = not (summary_compare or md5_compare)
-        # if all_mode_bool:
         if compare_mode == Const.ALL:
             npu_data_name = n_dict.get("data_name", None)
             bench_data_name = b_dict.get("data_name", None)
 
         for index in range(min_len):
-
             n_name = n_dict['op_name'][n_start + index]
             b_name = b_dict['op_name'][b_start + index]
             n_struct = n_dict[key][index]
             b_struct = b_dict[key][index]
             err_msg = ""
-            # if md5_compare:
             if compare_mode == Const.MD5:
                 result_item = [n_name, b_name, n_struct[0], b_struct[0], n_struct[1], b_struct[1],
                                n_struct[2], b_struct[2],
@@ -221,7 +213,6 @@ def get_accuracy(result, n_dict, b_dict, compare_mode):
                 result.append(result_item)
                 continue
 
-            # if summary_compare:
             if compare_mode == Const.SUMMARY:
                 result_item = [n_name, b_name, n_struct[0], b_struct[0], n_struct[1], b_struct[1],
                                " ", " ", " ", " ", " ", " ", " ", " "]
@@ -234,7 +225,6 @@ def get_accuracy(result, n_dict, b_dict, compare_mode):
             bench_summary_data = b_dict.get("summary")[b_start + index]
             result_item.extend(bench_summary_data)
 
-            # if summary_compare:
             if compare_mode == Const.SUMMARY:
                 start_idx = CompareConst.SUMMARY_COMPARE_RESULT_HEADER.index(CompareConst.MAX_DIFF)
                 warning_flag = False
@@ -258,14 +248,13 @@ def get_accuracy(result, n_dict, b_dict, compare_mode):
                     if str(result_item[i]) in ('inf', '-inf', 'nan'):
                         result_item[i] = f'{result_item[i]}\t'
 
-            # result_item.append(accuracy_check if summary_compare else CompareConst.ACCURACY_CHECK_YES)
             result_item.append(accuracy_check if compare_mode == Const.SUMMARY else CompareConst.ACCURACY_CHECK_YES)
             result_item.append(err_msg)
             if has_stack and index == 0 and key == "input_struct":
                 result_item.extend(npu_stack_info)
             else:
                 result_item.append(CompareConst.NONE)
-            if all_mode_bool:
+            if compare_mode == Const.ALL:
                 result_item.append(npu_data_name[n_start + index])
 
             result.append(result_item)
@@ -274,7 +263,6 @@ def get_accuracy(result, n_dict, b_dict, compare_mode):
             for index in range(b_len, n_len):
                 n_name = n_dict['op_name'][n_start + index]
                 n_struct = n_dict[key][index]
-                # if md5_compare:
                 if compare_mode == Const.MD5:
                     result_item = [n_name, CompareConst.NAN, n_struct[0], CompareConst.NAN,
                                    n_struct[1], CompareConst.NAN, n_struct[2], CompareConst.NAN, CompareConst.NAN]
@@ -536,7 +524,6 @@ def handle_inf_nan(n_value, b_value):
     return n_value, b_value
 
 
-# def find_error_rows(result, last_len, n_num_input, highlight_dict, summary_md5_select):
 def find_error_rows(result, last_len, n_num_input, highlight_dict, compare_mode):
     """找到单个API中需要高亮的行"""
     red_lines, yellow_lines = [], []
@@ -545,24 +532,17 @@ def find_error_rows(result, last_len, n_num_input, highlight_dict, compare_mode)
     ColorColumns = namedtuple('ColorColumns', ['red', 'yellow'])
     color_columns = ColorColumns(red=red_lines, yellow=yellow_lines)
 
-    # summary_compare = summary_md5_select[0]
-    # md5_compare = summary_md5_select[1]
-
     # 对单行API的输入或输出进行md5值差异判断
-    # if md5_compare:
     if compare_mode == Const.MD5:
         for i, line in enumerate(result):
             num = last_len + i
             line_info = LineInfo(line_data=line, num_pointer=num)
             for rule in HighlightRules.md5_compare_rules.values():
-                rule.apply(line_info, color_columns, summary_compare, md5_compare)
+                rule.apply(line_info, color_columns, compare_mode)
         highlight_dict.get('red_rows', []).extend(list(set(red_lines)))
         highlight_dict.get('yellow_rows', []).extend(list(set(yellow_lines) - set(red_lines)))
         return
 
-    # npu_max_index = get_header_index('NPU max', summary_compare)
-    # bench_max_index = get_header_index('Bench max', summary_compare)
-    # max_diff_index = get_header_index('Max diff' if summary_compare else 'MaxAbsErr', summary_compare)
     npu_max_index = get_header_index('NPU max', compare_mode)
     bench_max_index = get_header_index('Bench max', compare_mode)
     max_diff_index = get_header_index('Max diff' if compare_mode == Const.SUMMARY else 'MaxAbsErr', compare_mode)
@@ -572,7 +552,6 @@ def find_error_rows(result, last_len, n_num_input, highlight_dict, compare_mode)
         num = last_len + i
         line_info = LineInfo(line_data=line, num_pointer=num)
         for rule in HighlightRules.basic_rules.values():
-            # rule.apply(line_info, color_columns, summary_compare)
             rule.apply(line_info, color_columns, compare_mode)
 
     # 对API的输出与输入比较，进行误差判断
@@ -591,14 +570,11 @@ def find_error_rows(result, last_len, n_num_input, highlight_dict, compare_mode)
                 continue
 
             api_info = ApiInfo(api_input=api_in, api_output=api_out, num_pointer=num)
-            # if summary_compare:
             if compare_mode == Const.SUMMARY:
                 for rule in HighlightRules.summary_compare_rules.values():
-                    # rule.apply(api_info, color_columns, summary_compare)
                     rule.apply(api_info, color_columns, compare_mode)
             else:
                 for rule in HighlightRules.compare_rules.values():
-                    # rule.apply(api_info, color_columns, summary_compare)
                     rule.apply(api_info, color_columns, compare_mode)
 
     highlight_dict.get('red_rows', []).extend(list(set(red_lines)))
@@ -616,10 +592,8 @@ def get_name_and_state(name):
     return api_name, state
 
 
-# def find_compare_result_error_rows(result_df, highlight_dict, summary_compare, md5_compare):
 def find_compare_result_error_rows(result_df, highlight_dict, compare_mode):
     """将dataframe根据API分组，并找到有误差的算子用于高亮"""
-    # summary_md5_select = [summary_compare, md5_compare]
     result = result_df.values
     start, input_num, output_num, end = 0, 0, 0, len(result_df)
     last_api_name, last_state = None, None
@@ -635,8 +609,6 @@ def find_compare_result_error_rows(result_df, highlight_dict, compare_mode):
                     num, last_state = 1, state
             else:
                 output_num = num
-                # find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict,
-                #                 summary_md5_select)
                 find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict,
                                 compare_mode)
                 num, last_api_name, last_state = 1, api_name, state
@@ -649,8 +621,6 @@ def find_compare_result_error_rows(result_df, highlight_dict, compare_mode):
             input_num = num
         else:
             output_num = num
-        # find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict,
-        #                 summary_md5_select)
         find_error_rows(result[start:start + input_num + output_num], start, input_num, highlight_dict,
                         compare_mode)
 
@@ -738,15 +708,11 @@ def compare_core(input_parma, output_path, **kwargs):
     with FileOpen(input_parma.get("npu_json_path"), "r") as npu_json, \
             FileOpen(input_parma.get("bench_json_path"), "r") as bench_json, \
             FileOpen(input_parma.get("stack_json_path"), "r") as stack_json:
-        # result_df = compare_process([npu_json, bench_json, stack_json], stack_mode, fuzzy_match,
-        #                             summary_compare, md5_compare)
         result_df = compare_process([npu_json, bench_json, stack_json], stack_mode, fuzzy_match,
                                     compare_mode)
 
-    # if not md5_compare and not summary_compare:
     if compare_mode == Const.ALL:
         result_df = _do_multi_process(input_parma, result_df)
-    # find_compare_result_error_rows(result_df, highlight_dict, summary_compare, md5_compare)
     find_compare_result_error_rows(result_df, highlight_dict, compare_mode)
     highlight_rows_xlsx(result_df, highlight_dict, file_path)
     if auto_analyze:
@@ -925,7 +891,6 @@ def read_op(op_data, op_name):
     return op_parsed_list
 
 
-# def compare_process(file_handles, stack_mode, fuzzy_match, summary_compare=False, md5_compare=False):
 def compare_process(file_handles, stack_mode, fuzzy_match, compare_mode):
     npu_json_handle, bench_json_handle, stack_json_handle = file_handles
     npu_json_data = json.load(npu_json_handle)
@@ -961,7 +926,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, compare_mode):
             else:
                 npu_op_parsed_list.append({'full_op_name': op_name_npu, 'full_info': None})
 
-            # npu_merge_list = merge_tensor(npu_op_parsed_list, summary_compare, md5_compare)
             npu_merge_list = merge_tensor(npu_op_parsed_list, compare_mode)
             if npu_merge_list:
                 npu_ops_queue.append(npu_merge_list)
@@ -979,7 +943,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, compare_mode):
             else:
                 bench_op_parsed_list.append({'full_op_name': op_name_bench, 'full_info': None})
 
-            # bench_merge_list = merge_tensor(bench_op_parsed_list, summary_compare, md5_compare)
             bench_merge_list = merge_tensor(bench_op_parsed_list, compare_mode)
             if bench_merge_list:
                 bench_ops_queue.append(bench_merge_list)
@@ -999,36 +962,22 @@ def compare_process(file_handles, stack_mode, fuzzy_match, compare_mode):
         b_match_data = bench_ops_queue[b_match_point]
         un_match_data = npu_ops_queue[0: n_match_point]
         for npu_data in un_match_data:
-            # get_un_match_accuracy(result, npu_data, md5_compare, summary_compare)
             get_un_match_accuracy(result, npu_data, compare_mode)
-        # get_accuracy(result, n_match_data, b_match_data, summary_compare, md5_compare)
         get_accuracy(result, n_match_data, b_match_data, compare_mode)
         del npu_ops_queue[0: n_match_point + 1]
         del bench_ops_queue[0: b_match_point + 1]
     if npu_ops_queue:
         for npu_data in npu_ops_queue:
-            # get_un_match_accuracy(result, npu_data, md5_compare, summary_compare)
             get_un_match_accuracy(result, npu_data, compare_mode)
 
-    # header = []
-    # if md5_compare:
-    #     header = CompareConst.MD5_COMPARE_RESULT_HEADER[:]
-    # elif summary_compare:
-    #     header = CompareConst.SUMMARY_COMPARE_RESULT_HEADER[:]
-    # else:
-    #     header = CompareConst.COMPARE_RESULT_HEADER[:]
     header = CompareConst.HEAD_OF_COMPARE_MODE.get(compare_mode)
-
-    # all_mode_bool = not (summary_compare or md5_compare)
     if stack_mode:
-        # if all_mode_bool:
         if compare_mode == Const.ALL:
             header.append(CompareConst.STACK)
             header.append(CompareConst.DATA_NAME)
         else:
             header.append(CompareConst.STACK)
     else:
-        # if all_mode_bool:
         if compare_mode == Const.ALL:
             for row in result:
                 del row[-2]
@@ -1041,7 +990,6 @@ def compare_process(file_handles, stack_mode, fuzzy_match, compare_mode):
     return result_df
 
 
-# def get_un_match_accuracy(result, n_dict, md5_compare, summary_compare):
 def get_un_match_accuracy(result, n_dict, compare_mode):
     index_out = 0
     npu_stack_info = n_dict.get("stack_info", None)
@@ -1056,14 +1004,12 @@ def get_un_match_accuracy(result, n_dict, compare_mode):
             index_out += 1
 
         result_item = [n_name, bench_name, n_struct[0], bench_type, n_struct[1], bench_shape]
-        # if md5_compare:
         if compare_mode == Const.MD5:
             result_item.extend([CompareConst.NAN] * 3)
             if npu_stack_info and index == 0:
                 result_item.extend(npu_stack_info)
             result.append(result_item)
             continue
-        # if summary_compare:
         if compare_mode == Const.SUMMARY:
             result_item.extend([CompareConst.NAN] * 8)
         else:
@@ -1076,7 +1022,6 @@ def get_un_match_accuracy(result, n_dict, compare_mode):
         result_item.append(err_msg)
         if npu_stack_info and index == 0:
             result_item.extend(npu_stack_info)
-        # if not md5_compare and not summary_compare and result_item[1] == CompareConst.NAN:
         if compare_mode == Const.ALL and result_item[1] == CompareConst.NAN:
             if index == 0:
                 result_item.extend(["-1"])

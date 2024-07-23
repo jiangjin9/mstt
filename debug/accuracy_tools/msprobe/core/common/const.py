@@ -141,9 +141,9 @@ class CompareConst:
     ]
 
     HEAD_OF_COMPARE_MODE = {
-        "summary": CompareConst.SUMMARY_COMPARE_RESULT_HEADER[:],
-        "md5": CompareConst.MD5_COMPARE_RESULT_HEADER[:],
-        "all": CompareConst.COMPARE_RESULT_HEADER[:]
+        "summary": SUMMARY_COMPARE_RESULT_HEADER[:],
+        "md5": MD5_COMPARE_RESULT_HEADER[:],
+        "all": COMPARE_RESULT_HEADER[:]
     }
 
     # compare standard
