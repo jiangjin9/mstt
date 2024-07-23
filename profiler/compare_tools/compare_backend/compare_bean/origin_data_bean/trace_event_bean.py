@@ -199,10 +199,50 @@ class TraceEventBean:
         self._name = name
 
     def is_conv(self):
-        return self.name.lower().startswith("aten::conv")
+        return self.lower_name.startswith("aten::conv")
 
     def is_lccl(self):
         return self.lower_name == "kernel_aivec"
+
+    def is_fa_for_cpu_op(self) -> bool:
+        """
+        这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
+        """
+        return any(cube_mask in self.lower_name for cube_mask in Constant.CPU_OP_FA_MASK)
+
+    def is_conv_for_cpu_op(self) -> bool:
+        """
+        这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
+        """
+        return self.lower_name.startswith(Constant.CPU_OP_CONV_MASK)
+
+    def is_matmul_for_cpu_op(self) -> bool:
+        """
+        这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
+        """
+        return any(matmul_mask in self.lower_name for matmul_mask in Constant.CPU_OP_MATMUL_MASK)
+
+    def is_bwd_for_cpu_op(self) -> bool:
+        """
+        这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
+        """
+        return any(bwd_mask in self.lower_name for bwd_mask in Constant.BWD_LIST)
+
+    def is_cube_categorize_performance(self):
+        return any(cube_mask in self.lower_name for cube_mask in Constant.KERNEL_CUBE_MASK)
+
+    @staticmethod
+    def is_trans() -> bool:
+        """
+        暂时没找到GPU判断trans的方法，暂时都是notrans
+        """
+        return False
+
+    def is_cpu_op(self) -> bool:
+        return self.is_matmul_for_cpu_op() or self.is_fa_for_cpu_op() or self.is_conv_for_cpu_op()
+
+    def is_vector_for_categorize_performance(self):
+        return not self.is_sdma_event() and not self.is_nccl_name()
 
     def init(self):
         if isinstance(self._event, dict):

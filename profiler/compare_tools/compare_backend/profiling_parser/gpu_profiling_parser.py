@@ -30,10 +30,7 @@ class GPUProfilingParser(BaseProfilingParser):
 
     @classmethod
     def __is_sdma_time(cls, name: str):
-        for mark in cls.SDMA_MARK_LIST:
-            if mark in name.lower():
-                return True
-        return False
+        return any(mask in name.lower() for mask in cls.SDMA_MARK_LIST)
 
     def _update_memory_list(self):
         if not self._enable_memory_compare:
@@ -68,19 +65,15 @@ class GPUProfilingParser(BaseProfilingParser):
         min_ts = sys.float_info.max
         max_ts = sys.float_info.min
         self._trace_events.sort(key=lambda x: x.start_time)
-        aten_events = list(filter(lambda x: x.name.startswith("aten::"), self._trace_events))
-        flow_dict_new = {}
-        for flow_event in self._flow_dict.values():
-            start_event = flow_event.get("start")
-            end_event = flow_event.get("end")
-            if start_event and end_event:
-                flow_dict_new[end_event.start_time] = start_event.start_time
+        aten_events = [event for event in self._trace_events if event.name.startswith("aten::")]
+        flow_dict_new = self._get_flow_time_dict()
         for event in self._trace_events:
             if event.stream:
                 min_ts = min(event.start_time, min_ts)
                 max_ts = max(event.end_time, max_ts)
             if event.stream == self._compute_stream_id and self.__is_sdma_time(event.name):
                 self._result_data.overall_metrics.update_sdma_info(event.dur)
+                self._result_data.overall_metrics.update_sdma_stream_info(event.dur)
                 continue
             if not event.is_kernel_cat():
                 continue
@@ -88,6 +81,7 @@ class GPUProfilingParser(BaseProfilingParser):
             if event.is_nccl_name():
                 continue
             self.__add_compute_time(event, aten_events, flow_dict_new)
+            self.new_categorize_performance_data(event, flow_dict_new)
         self._aten_events = None
         self._result_data.overall_metrics.set_e2e_time(float(max_ts - min_ts))
         self.__add_compute_and_overlap_time()
