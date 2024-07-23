@@ -556,4 +556,4 @@ class TrainerMon:
                     self.param2name[param] = name
                     param.register_hook(
                         partial(param_hook, context=context))
-                    context.grad_acc = torch.empty_like(param)
+                    context.grad_acc = torch.empty_like(param).to(DEVICE)
