@@ -17,6 +17,11 @@ from kj600.module_metric import get_metrics, write_metrics_tensorboard, get_summ
 from kj600.distributed.wrap_distributed import api_register, create_hooks,  op_aggregate
 from kj600.utils import print_warn_log, print_info_log, get_param_struct
 
+if torch.cuda.is_available():
+    DEVICE = 'cuda'
+elif hasattr(torch, 'npu') and torch.npu.is_available():
+    DEVICE = 'npu'
+
 
 class ModuleHookContext:
     def __init__(self, module_name) -> None:
@@ -84,7 +89,7 @@ class GradContext:
         self.pre.clear()
         self.post.clear()
         if self.grad_acc is not None:
-            self.grad_acc = torch.empty_like(self.grad_acc)
+            self.grad_acc = torch.empty_like(self.grad_acc).to(DEVICE)
 
 
 class TrainerMon:
