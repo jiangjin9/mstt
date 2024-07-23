@@ -538,6 +538,11 @@ class TrainerMon:
             with torch.no_grad():
                 context.grad_acc += grad
 
+        if self.print_struct:
+            self.module_struct = {
+                module_name: 1. for module_name, module in model.named_modules()}
+            return
+
         for name, param in model.named_parameters():
             for target in self.config['targets'].keys():
                 context = self.grad_context[name]
