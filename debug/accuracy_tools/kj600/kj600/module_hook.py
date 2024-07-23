@@ -75,15 +75,16 @@ class CommunicationContext:
 
 
 class GradContext:
-    def __init__(self, name=None) -> None:
-        self.pre = {}
-        self.post = {}
+    def __init__(self) -> None:
+        self.pre = []
+        self.post = []
+        self.grad_acc = None
 
     def reset(self):
-        for v in self.pre.values():
-            v.clear()
-        for v in self.post.values():
-            v.clear()
+        self.pre.clear()
+        self.post.clear()
+        if self.grad_acc is not None:
+            self.grad_acc = torch.empty_like(self.grad_acc)
 
 
 class TrainerMon:
@@ -96,7 +97,7 @@ class TrainerMon:
         self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.optimizer_context = defaultdict(OptimizerContext)
         self.cc_context = defaultdict(CommunicationContext)
-        self.grad_context = GradContext()
+        self.grad_context = defaultdict(GradContext)
         self.params_have_main_grad = params_have_main_grad
         self.config = get_config(config_file_path)
         self.module_rank_list = self.config.get("module_ranks", [])
@@ -289,22 +290,14 @@ class TrainerMon:
             return
 
         for name in self.param2name.values():
-            pre_grad = self.grad_context.pre[name]
-            post_grad = self.grad_context.post[name]
+            context = self.grad_context[name]
 
-            if not len(pre_grad) == self.micro_batch_number:
-                print_warn_log(
-                    f"number of {name}'s pre_grad not equal to micro_batch_number: {len(pre_grad)}, {self.micro_batch_number}")
             write_metrics_tensorboard(
-                'norm', self.summary_writer, pre_grad, step)
-
-            if not len(post_grad) == 1:
-                print_warn_log(
-                    f"{name} has multiple post grad")
+                'norm', self.summary_writer, context.pre, step)
             write_metrics_tensorboard(
-                'norm', self.summary_writer, post_grad, step)
+                'norm', self.summary_writer, context.post, step)
 
-        self.grad_context.reset()
+            context.reset()
 
     def hook_optimizer(self):
         # in DDP by default use params_have_main_grad
@@ -343,7 +336,14 @@ class TrainerMon:
                     for metric_name in self.ops:
                         metric_dict[metric_name] = get_metrics(
                             metric_name, {key: grad}, self.eps)
-                    self.grad_context.post[name].append(metric_dict)
+                    self.grad_context[name].post.append(metric_dict)
+
+                    metric_dict = {}
+                    key = get_summary_writer_tag_name(name, 'pre_grad', rank)
+                    for metric_name in self.ops:
+                        metric_dict[metric_name] = get_metrics(
+                            metric_name, {key: self.grad_context[name].grad_acc}, self.eps)
+                    self.grad_context[name].pre.append(metric_dict)
 
                 if self.mg_direction:
                     if context.step == 0:
@@ -532,23 +532,18 @@ class TrainerMon:
 
     def _hook_weights(self, model):
         self.wg_distribution = True
-        context = self.grad_context
-
-        def param_hook(grad, key, name):
-            metric_dict = {}
-            for metric_name in self.ops:
-                metric_dict[metric_name] = get_metrics(
-                    metric_name, {key: grad}, self.eps)
-            context.pre[name].append(metric_dict)
-
         rank = dist.get_rank() if dist.is_initialized() else None
+
+        def param_hook(grad, context):
+            with torch.no_grad():
+                context.grad_acc += grad
+
         for name, param in model.named_parameters():
             for target in self.config['targets'].keys():
+                context = self.grad_context[name]
                 if name.startswith(target) and param.requires_grad:
-                    print_rank_0(f'>> monitoring: {name}')
+                    self._smallest_rank_print(f'>> monitoring: {name}')
                     self.param2name[param] = name
-                    key = get_summary_writer_tag_name(name, 'pre_grad', rank)
                     param.register_hook(
-                        partial(param_hook, key=key, name=name))
-                    context.pre[name] = []
-                    context.post[name] = []
+                        partial(param_hook, context=context))
+                    context.grad_acc = torch.empty_like(param)
