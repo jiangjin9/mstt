@@ -83,13 +83,13 @@ class GradContext:
     def __init__(self) -> None:
         self.pre = []
         self.post = []
-        self.grad_acc = None
+        self.zeros_like = None
 
     def reset(self):
         self.pre.clear()
         self.post.clear()
         if self.grad_acc is not None:
-            self.grad_acc = torch.empty_like(self.grad_acc).to(DEVICE)
+            self.grad_acc = torch.zeros_like(self.grad_acc).to(DEVICE)
 
 
 class TrainerMon:
@@ -556,4 +556,4 @@ class TrainerMon:
                     self.param2name[param] = name
                     param.register_hook(
                         partial(param_hook, context=context))
-                    context.grad_acc = torch.empty_like(param).to(DEVICE)
+                    context.grad_acc = torch.zeros_like(param).to(DEVICE)
