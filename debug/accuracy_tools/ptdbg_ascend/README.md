@@ -2,29 +2,30 @@
 
 ## 版本过渡提示
 
-当前版本ptdbg维护到2024/09/30，准备于2024/09/30下线，相关目录att/debug/accuracy_tools/ptdbg_ascend将于2024/09/30删除。新版本ptdbg已经合到att/debug/accuracy_tools/atat目录下。
+当前版本ptdbg维护到2024/09/30，准备于2024/09/30下线，相关目录mstt/debug/accuracy_tools/ptdbg_ascend将于2024/09/30删除。新版本ptdbg已经合到mstt/debug/accuracy_tools/msprobe目录下。
 
 ## 快速安装
 
 进行PyTorch精度比对需要将ptdbg_ascend精度工具分别安装在CPU或GPU环境以及NPU环境下。
 
-1. whl包获取。
+1. 使用pip命令安装wheel、numpy、openpyxl、pandas（1.3.5及以上版本）、psutil、pytest、PyYAML、rich、setuptools、torch依赖。
+
+   若环境中已安装部分依赖，不需要重复安装。
+
+2. whl包获取。
 
    请通过下表链接下载ptdbg_ascend精度工具whl包，推荐下载最新版本。
 
    | ptdbg_ascend版本 | 发布日期   | 支持PyTorch版本      | 下载链接                                                     | 参考指南                                                     | 校验码                                                       |
    | ---------------- | ---------- | -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-   | 6.0.T4           | 2024-06-11 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T4-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T4-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T4](doc/ptdbg_ascend精度工具功能说明_v6.0.T3.md) | 138d78497476c10b1b27239814bdfb5ce78ea8c01a8544a95fffbf10fb166221 |
-   | 6.0.T3           | 2024-05-25 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T3-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T3-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T3](doc/ptdbg_ascend精度工具功能说明_v6.0.T3.md) | f417f18e3ff52d2e15f9cadeea9931017bf9521b4f34fb657e013cead6c6bd31 |
-   | 6.0.T2           | 2024-05-09 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T2-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T2-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T2](doc/ptdbg_ascend精度工具功能说明_v6.0.T2.md) | ca173e73d3908aa69cb10c8a1bb4e2b38f6488d3ceb5cca2877cae1500c7729d |
-   | 6.0.T1           | 2024-04-25 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T1-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T1-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T1](doc/ptdbg_ascend精度工具功能说明_v6.0.T1.md) | 40aeaad94c8d446b5e3229989527fad0715ea9d103cf46305832ee21d362ae50 |
+   | 6.0              | 2024-07-09 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0](doc/ptdbg_ascend精度工具功能说明_v6.0.md) | 48a2862dc82d13c8a3fb176545f9f18c228d0438e968d2fd50d7cb9a371a272f |
    | 5.0              | 2024-04-11 | 1.11.0/2.0/2.1       | [ptdbg_ascend-v5.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/5.0/ptdbg_ascend-5.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v5.0](doc/ptdbg_ascend精度工具功能说明_v5.0.md) | 15ce1fb598781a9a03c7e8a28b1a9c400b52562c806c35649e929115cbe8b4f4 |
    | 4.0              | 2023-11-23 | 1.11.0/2.0/2.1       | [ptdbg_ascend-4.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/4.0/ptdbg_ascend-4.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v4.0](doc/ptdbg_ascend精度工具功能说明_v4.0.md) | ba7ff7a1acffb1a2fab02fea76b6f957b2868bc6b66d72365622f6a8950406c6 |
    | 3.0              | 2023-10-16 | 1.8.1/1.11.0/2.0/2.1 | [ptdbg_ascend-3.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/3.0/ptdbg_ascend-3.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v3.0](doc/ptdbg_ascend精度工具功能说明_v3.0.md) | eb177ec795f8ae8b0c937a3cf543914f535bb64c76ba2e520fc6f0456ff6740b |
    | 2.0              | 2023-7-07  | 1.8.1/1.11.0/2.0     | [ptdbg_ascend-2.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/2.0/ptdbg_ascend-2.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v2.0](doc/ptdbg_ascend精度工具功能说明_v2.0.md) | 85e046f133f0f40ed660337ce8207249b1dac47ac668910625bea49809f31d66 |
    | 1.0              | 2023-3-30  | 1.8.1/1.11.0         | [ptdbg_ascend-1.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/1.0/ptdbg_ascend-1.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v1.0](https://gitee.com/ascend/att/blob/master/debug/accuracy_tools/ptdbg_ascend/doc/ptdbg_ascend%E7%B2%BE%E5%BA%A6%E5%B7%A5%E5%85%B7%E5%8A%9F%E8%83%BD%E8%AF%B4%E6%98%8E_v1.0.md) | 0559e12ba7accf80d182f227698163ee0de88bf86b1e9cd9f33b16fdead14759 |
-   
-2. whl包校验。
+
+3. whl包校验。
 
    1. 根据以上下载链接下载whl包到Linux安装环境。
 
@@ -43,7 +44,7 @@
       ba7ff7a1acffb1a2fab02fea76b6f957b2868bc6b66d72365622f6a8950406c6 *ptdbg_ascend-4.0-py3-none-any.whl
       ```
 
-3. whl包安装。
+4. whl包安装。
 
    执行如下命令进行安装。
 
@@ -107,7 +108,7 @@ ptdbg_ascend为PyTorch精度工具，用来进行PyTorch整网API粒度的数据
 
 ### 环境准备
 
-- 通过pip安装环境依赖wheel、numpy、pandas（1.3.5及以上版本）和pyyaml。
+- 通过pip安装环境依赖wheel、numpy、openpyxl、pandas（1.3.5及以上版本）、psutil、pytest、PyYAML、rich、setuptools、torch、torch_npu。
 - ptdbg_ascend与PyTorch有严格的版本配套关系，使用工具前，您需要确保已经正确安装了PyTorch v1.11.0、PyTorch v2.0.0或PyTorch v2.1.0版本：
   - CPU或GPU环境：请至[PyTorch官网](https://www.pytorch.org)下载并安装。
   - NPU环境：请参见《[CANN软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/63RC1/envdeployment/instg/instg_000002.html)》“安装开发环境 > 在昇腾设备上安装 > 安装深度学习框架 > 安装PyTorch”章节进行安装。
@@ -120,23 +121,24 @@ ptdbg_ascend精度工具的安装方式包括：**下载whl包安装**和**源�
 
 #### 下载whl包安装
 
-1. whl包获取。
+1. 使用pip命令安装wheel、numpy、openpyxl、pandas（1.3.5及以上版本）、psutil、pytest、PyYAML、rich、setuptools、torch依赖。
+
+   若环境中已安装部分依赖，不需要重复安装。
+
+2. whl包获取。
 
    请通过下表链接下载ptdbg_ascend精度工具whl包，推荐下载最新版本。
 
    | ptdbg_ascend版本 | 发布日期   | 支持PyTorch版本      | 下载链接                                                     | 参考指南                                                     | 校验码                                                       |
    | ---------------- | ---------- | -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-   | 6.0.T4           | 2024-06-11 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T4-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T4-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T4](doc/ptdbg_ascend精度工具功能说明_v6.0.T3.md) | 138d78497476c10b1b27239814bdfb5ce78ea8c01a8544a95fffbf10fb166221 |
-   | 6.0.T3           | 2024-05-25 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T3-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T3-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T3](doc/ptdbg_ascend精度工具功能说明_v6.0.T3.md) | f417f18e3ff52d2e15f9cadeea9931017bf9521b4f34fb657e013cead6c6bd31 |
-   | 6.0.T2           | 2024-05-09 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T2-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T2-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T2](doc/ptdbg_ascend精度工具功能说明_v6.0.T2.md) | ca173e73d3908aa69cb10c8a1bb4e2b38f6488d3ceb5cca2877cae1500c7729d |
-   | 6.0.T1           | 2024-04-25 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0.T1-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0.T1-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0.T1](doc/ptdbg_ascend精度工具功能说明_v6.0.T1.md) | 40aeaad94c8d446b5e3229989527fad0715ea9d103cf46305832ee21d362ae50 |
+   | 6.0              | 2024-07-09 | 1.11.0/2.0/2.1/2.2   | [ptdbg_ascend-v6.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/6.0/ptdbg_ascend-6.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v6.0](doc/ptdbg_ascend精度工具功能说明_v6.0.md) | 48a2862dc82d13c8a3fb176545f9f18c228d0438e968d2fd50d7cb9a371a272f |
    | 5.0              | 2024-04-11 | 1.11.0/2.0/2.1       | [ptdbg_ascend-v5.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/5.0/ptdbg_ascend-5.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v5.0](doc/ptdbg_ascend精度工具功能说明_v5.0.md) | 15ce1fb598781a9a03c7e8a28b1a9c400b52562c806c35649e929115cbe8b4f4 |
    | 4.0              | 2023-11-23 | 1.11.0/2.0/2.1       | [ptdbg_ascend-4.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/4.0/ptdbg_ascend-4.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v4.0](doc/ptdbg_ascend精度工具功能说明_v4.0.md) | ba7ff7a1acffb1a2fab02fea76b6f957b2868bc6b66d72365622f6a8950406c6 |
    | 3.0              | 2023-10-16 | 1.8.1/1.11.0/2.0/2.1 | [ptdbg_ascend-3.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/3.0/ptdbg_ascend-3.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v3.0](doc/ptdbg_ascend精度工具功能说明_v3.0.md) | eb177ec795f8ae8b0c937a3cf543914f535bb64c76ba2e520fc6f0456ff6740b |
    | 2.0              | 2023-7-07  | 1.8.1/1.11.0/2.0     | [ptdbg_ascend-2.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/2.0/ptdbg_ascend-2.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v2.0](doc/ptdbg_ascend精度工具功能说明_v2.0.md) | 85e046f133f0f40ed660337ce8207249b1dac47ac668910625bea49809f31d66 |
    | 1.0              | 2023-3-30  | 1.8.1/1.11.0         | [ptdbg_ascend-1.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/package/ptdbg_ascend/1.0/ptdbg_ascend-1.0-py3-none-any.whl) | [ptdbg_ascend精度工具功能说明_v1.0](https://gitee.com/ascend/att/blob/master/debug/accuracy_tools/ptdbg_ascend/doc/ptdbg_ascend精度工具功能说明_v1.0.md) | 0559e12ba7accf80d182f227698163ee0de88bf86b1e9cd9f33b16fdead14759 |
-   
-2. whl包校验。
+
+3. whl包校验。
 
    1. 根据以上下载链接下载whl包到Linux安装环境。
 
@@ -155,7 +157,7 @@ ptdbg_ascend精度工具的安装方式包括：**下载whl包安装**和**源�
       ba7ff7a1acffb1a2fab02fea76b6f957b2868bc6b66d72365622f6a8950406c6 *ptdbg_ascend-4.0-py3-none-any.whl
       ```
 
-3. whl包安装。
+4. whl包安装。
 
    执行如下命令进行安装。
 
@@ -177,24 +179,20 @@ ptdbg_ascend精度工具的安装方式包括：**下载whl包安装**和**源�
 
 #### 源代码编译安装
 
-1. 安装依赖。
+1. 使用pip命令安装wheel、numpy、openpyxl、pandas（1.3.5及以上版本）、psutil、pytest、PyYAML、rich、setuptools、torch依赖。
 
-   编译前需要安装wheel。
-
-   ```bash
-   pip3 install wheel
-   ```
+   若环境中已安装部分依赖，不需要重复安装。
 
 2. 下载源码。
 
    ```bash
-   git clone https://gitee.com/ascend/att.git
+   git clone https://gitee.com/ascend/mstt.git
    ```
 
 3. 配置安装环境。
 
    ```bash
-   cd att/debug/accuracy_tools/ptdbg_ascend
+   cd mstt/debug/accuracy_tools/ptdbg_ascend
    bash ./configure
    ```
 
@@ -243,12 +241,12 @@ ptdbg_ascend精度工具的安装方式包括：**下载whl包安装**和**源�
 6. 安装。
 
    执行如下命令进行ptdbg_ascend安装。
-   
+
    ```bash
    pip3 install ./ptdbg_ascend/dist/ptdbg_ascend-{version}-py3-none-any.whl --upgrade --force-reinstall
    ```
 
-完成ptdbg_ascend安装后，可以进行PyTorch精度数据的dump和、比对和溢出检测等操作，详细介绍请参见《[PyTorch精度工具使用指南](https://gitee.com/ascend/att/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)》。
+完成ptdbg_ascend安装后，可以进行PyTorch精度数据的dump和、比对和溢出检测等操作，详细介绍请参见《[PyTorch精度工具使用指南](https://gitee.com/ascend/mstt/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)》。
 
 ## 贡献
 

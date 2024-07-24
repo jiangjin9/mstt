@@ -2,7 +2,7 @@
 
 ## 版本过渡提示
 
-当前版本预检维护到2024/09/30，准备于2024/09/30下线，相关目录att/debug/accuracy_tools/api_accuracy_checker将于2024/09/30删除。新版本的预检已经合到att/debug/accuracy_tools/atat目录下。
+当前版本预检维护到2024/09/30，准备于2024/09/30下线，相关目录mstt/debug/accuracy_tools/api_accuracy_checker将于2024/09/30删除。新版本的预检已经合到mstt/debug/accuracy_tools/msprobe目录下。
 
 Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所有API，输出精度情况的诊断和分析。工具通过dump模型中所有的API前反向信息；构造相应的API单元测试，将NPU输出与标杆（CPU高精度）比对，从而计算对应的精度指标，该过程称为run_ut；将NPU环境下dump的预检数据拷贝至GPU环境，同样执行run_ut；最后通过新精度标准比对法将NPU和GPU的预检结果进行比对，从而找出NPU中存在精度问题的API。
 
@@ -37,11 +37,9 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
    export PYTHONPATH=$PYTHONPATH:$MSTT_HOME/debug/accuracy_tools/
    ```
 
-2. 安装依赖。
+2. 使用pip命令安装einops、numpy、pandas、PyYAML、rich、torch、tqdm、Twisted、openpyxl依赖。
 
-   ```bash
-   pip3 install tqdm rich pyyaml pandas einops
-   ```
+   若环境中已安装部分依赖，不需要重复安装。
 
 ## 预检操作
 
@@ -75,7 +73,7 @@ Ascend模型精度预检工具能在昇腾NPU上扫描用户训练模型中所�
    首先，需要开启torch.utils.data.dataloader加载数据，操作如下：
 
    ```bash
-   cd att/debug/accuracy_tools/api_accuracy_checker
+   cd mstt/debug/accuracy_tools/api_accuracy_checker
    vi config.yaml
    # 修改enable_dataloader参数值为True
    ```
@@ -201,7 +199,7 @@ run_ut预检操作包括如下场景：
    python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json -save_error_data
    ```
 
-   数据默认会存盘到'./ut_error_data{timestamp}'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过修改att/debug/accuracy_tools/api_accuracy_checker目录下，config.yaml文件的error_data_path参数来配置保存路径，详见“**config.yaml文件说明**”。。
+   数据默认会存盘到'./ut_error_data{timestamp}'路径下（相对于启动run_ut的路径），有需要的话，用户可以通过修改mstt/debug/accuracy_tools/api_accuracy_checker目录下，config.yaml文件的error_data_path参数来配置保存路径，详见“**config.yaml文件说明**”。。
 
 3. （可选）如果dump的数据为真实数据，那么需要指定真实数据路径，例如：
 
@@ -251,13 +249,13 @@ python run_ut.py -forward ./forward_info_0.json -backward ./backward_info_0.json
 
 run_ut过程同样支持API预检白名单，操作方式如下：
 
-修改att/debug/accuracy_tools/api_accuracy_checker目录下config.yaml文件的white_list参数，配置需要预检的API名称，详见“config.yaml文件说明”。
+修改mstt/debug/accuracy_tools/api_accuracy_checker目录下config.yaml文件的white_list参数，配置需要预检的API名称，详见“config.yaml文件说明”。
 
 ### config.yaml文件说明
 
 config.yaml文件可以通过配置参数来控制dump和run_ut操作的真实数据模式以及白名单等功能。
 
-文件路径为：att/debug/accuracy_tools/api_accuracy_checker/config.yaml
+文件路径为：mstt/debug/accuracy_tools/api_accuracy_checker/config.yaml
 
 | 参数名称          | 说明                                                         | 是否必选 |
 | ----------------- | ------------------------------------------------------------ | -------- |
@@ -419,7 +417,7 @@ Forward Test Success和Backward Test Success是否通过测试是由`api_precisi
 
 # 溢出解析工具
 
-针对训练过程中的溢出检测场景（参见[ptdbg_ascend精度工具功能说明](https://gitee.com/ascend/att/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)中的"溢出检测场景"进行溢出检测dump），对于输入正常但输出存在溢出的API，会在训练执行目录下将溢出的API信息按照前向和反向分类，dump并保存为`forward_info_{pid}.json`，前向过程溢出的API可通过该工具对`forward_info_{pid}.json`进行解析，输出溢出API为正常溢出还是非正常溢出，从而帮助用户快速判断。
+针对训练过程中的溢出检测场景（参见[ptdbg_ascend精度工具功能说明](https://gitee.com/ascend/mstt/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)中的"溢出检测场景"进行溢出检测dump），对于输入正常但输出存在溢出的API，会在训练执行目录下将溢出的API信息按照前向和反向分类，dump并保存为`forward_info_{pid}.json`，前向过程溢出的API可通过该工具对`forward_info_{pid}.json`进行解析，输出溢出API为正常溢出还是非正常溢出，从而帮助用户快速判断。
 
 工具支持PyTorch版本：1.11.0/2.0/2.1/2.2。
 
@@ -433,15 +431,13 @@ Forward Test Success和Backward Test Success是否通过测试是由`api_precisi
    export PYTHONPATH=$PYTHONPATH:$MSTT_HOME/debug/accuracy_tools/
    ```
 
-   安装依赖：
+   使用pip命令安装einops、numpy、pandas、PyYAML、rich、torch、tqdm、Twisted依赖。
 
-   ```bash
-   pip3 install tqdm rich pyyaml pandas einops
-   ```
+   若环境中已安装部分依赖，不需要重复安装。
 
 2. 执行溢出API解析操作
 
-   **forward_info_0.json为[ptdbg_ascend精度工具功能说明](https://gitee.com/ascend/att/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)中的"溢出检测场景"执行溢出检测dump时生成，而不是精度预检工具生成。**
+   **forward_info_0.json为[ptdbg_ascend精度工具功能说明](https://gitee.com/ascend/mstt/tree/master/debug/accuracy_tools/ptdbg_ascend/doc)中的"溢出检测场景"执行溢出检测dump时生成，而不是精度预检工具生成。**
 
    ```bash
    cd $MSTT_HOME/debug/accuracy_tools/api_accuracy_checker/run_ut
