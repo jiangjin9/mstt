@@ -33,10 +33,13 @@ for f in dir(torch.nn.functional):
 def get_functional_ops():
     global WrapFunctionalOps
     _all_functional_ops = dir(torch.nn.functional)
+    available_ops = set(WrapFunctionalOps) & set(_all_functional_ops)
+    if msCheckerConfig.black_list:
+        available_ops = available_ops - set(msCheckerConfig.black_list)
     if msCheckerConfig.white_list:
-        return set(WrapFunctionalOps) & set(_all_functional_ops) & set(msCheckerConfig.white_list)
+        return available_ops & set(msCheckerConfig.white_list)
     else:
-        return set(WrapFunctionalOps) & set(_all_functional_ops) 
+        return available_ops
 
 
 class HOOKFunctionalOP(object):

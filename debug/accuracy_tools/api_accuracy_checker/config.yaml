@@ -3,6 +3,7 @@ real_data: False
 enable_dataloader: False
 target_iter: [1]
 white_list: []
+black_list: []
 error_data_path: './'
 precision: 14
 is_online: False

@@ -30,10 +30,13 @@ from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileOpen
 def get_torch_ops():
     global WrapTorchOps
     _torch_ops = dir(torch._C._VariableFunctionsClass)
+    available_ops = set(WrapTorchOps) & set(_torch_ops)
+    if msCheckerConfig.black_list:
+        available_ops = available_ops - set(msCheckerConfig.black_list)
     if msCheckerConfig.white_list:
-        return set(WrapTorchOps) & set(_torch_ops) & set(msCheckerConfig.white_list)
+        return available_ops & set(msCheckerConfig.white_list)
     else:
-        return set(WrapTorchOps) & set(_torch_ops)
+        return available_ops
 
 
 class HOOKTorchOP(object):
