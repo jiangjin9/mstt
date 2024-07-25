@@ -179,6 +179,7 @@ def _format_data(data_dict):
             value = "{:.6e}".format(value)
         elif isinstance(value, float):
             value = round(value, GraphConst.ROUND_TH)
-        elif not isinstance(value, (list, tuple, dict, str)):
+        # Inf会走入这里，确保转成Inf。另外给其他不符合预期的类型做兜底方案
+        if not isinstance(value, (list, tuple, dict, str)):
             value = str(value)
         data_dict[key] = value

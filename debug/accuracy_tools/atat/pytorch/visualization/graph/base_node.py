@@ -83,20 +83,14 @@ class BaseNode:
         """
         输出数据
         """
-        # 输出件优化
         result = {}
         result['id'] = self.id
         result['node_type'] = self.op.value
-        result['type'] = self.id
         result['data'] = self.data
         result['output_data'] = format_node_data(self.output_data)
         result['input_data'] = format_node_data(self.input_data)
-        result['outputs'] = []
-        result['inputs'] = []
         result['upnode'] = self.upnode.id if self.upnode else 'None'
         result['subnodes'] = [node.id for node in self.subnodes]
-        result['is_forward'] = True
-        result['pair'] = 'None'
         result['matched_node_link'] = self.matched_node_link
         result['suggestions'] = self.suggestions
         return result

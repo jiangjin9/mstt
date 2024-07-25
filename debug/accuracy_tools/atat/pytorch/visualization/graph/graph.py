@@ -84,13 +84,3 @@ class Graph:
             info = self.node_map.get(node_id).to_dict()
             result[GraphConst.JSON_NODE_KEY][node_id] = info
         return result
-    
-    def to_dict2(self):
-        # 输出件优化
-        # 为了防止输出件变动临时使用方法，会在后续重构中删除
-        # 递归遍历，在正式交付中尽量避免
-        result = {}
-        result[GraphConst.JSON_ROOT_KEY] = self.root.id if self.root else 'None'
-        result[GraphConst.JSON_NODE_KEY] = {}
-        Graph.dfs(self.root, result[GraphConst.JSON_NODE_KEY])
-        return result

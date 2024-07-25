@@ -208,5 +208,4 @@ class ModeAdapter:
                 CompareConst.COSINE: ToolTip.COSINE,
                 CompareConst.MAX_ABS_ERR: ToolTip.MAX_ABS_ERR,
                 CompareConst.MAX_RELATIVE_ERR: ToolTip.MAX_RELATIVE_ERR}
-        # 输出件优化
-        return json.dumps(tips)
+        return tips

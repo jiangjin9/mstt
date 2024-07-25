@@ -48,10 +48,10 @@ class GraphBuilder:
         """
         result = {}
         if graph_b:
-            result[GraphConst.JSON_NPU_KEY] = graph_n.to_dict2()
-            result[GraphConst.JSON_BENCH_KEY] = graph_b.to_dict2()
+            result[GraphConst.JSON_NPU_KEY] = graph_n.to_dict()
+            result[GraphConst.JSON_BENCH_KEY] = graph_b.to_dict()
         else:
-            result = graph_n.to_dict2()
+            result = graph_n.to_dict()
         if tool_tip:
             result[GraphConst.JSON_TIP_KEY] = tool_tip
         save_json_file(filename, result)

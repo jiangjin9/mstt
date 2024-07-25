@@ -19,8 +19,8 @@ from ..builder.msprobe_adapter import op_patterns
 
 
 class NodeOp(Enum):
-    module = 1
-    function_api = 2
+    module = 0
+    function_api = 1
 
     @staticmethod
     def get_node_op(node_name: str):
@@ -28,7 +28,7 @@ class NodeOp(Enum):
         基于代表节点的字符串，解析节点种类
         """
         for op in NodeOp:
-            index = op.value - 1
+            index = op.value
             if index < 0 or index >= len(op_patterns):
                 raise Exception("NodeOp and op_patterns in MsprobeAdapter do not match")
             pattern = op_patterns[index]
