@@ -16,6 +16,7 @@
 import os
 import functools
 import mindspore as ms
+from mindspore import ops
 from mindspore.common.tensor import Tensor
 from msprobe.core.common.utils import Const
 from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs
@@ -117,27 +118,11 @@ class ApiRegistry:
 
             current_count = primitive_instance.primitive_counters[primitive_name]
             updated_primitive_name = f"{PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
-            captured_grads_input = []
             captured_grads_output = []
 
-            def input_backward_hook(grad):
-                print(f"Grad input length: {len(grad)}")
-                print("Captured input grad:", grad)
-                captured_grads_input.append(grad)
-                backward_primitive_name = updated_primitive_name + Const.BACKWARD
-                new_module_input_output = ModuleBackwardInputsOutputs(
-                    grad_input=tuple(captured_grads_input),
-                    grad_output=tuple(captured_grads_output) if captured_grads_output else None
-                )
-                service_instance.data_collector.backward_data_collect(
-                    backward_primitive_name + Const.BACKWARD, self, os.getpid(), new_module_input_output
-                )
-#1未考虑多输出场景
-# 如果时多grad呢
-# 3 输出的序号问题
             def output_backward_hook(grad):
                 captured_grads_output.append(grad)
-                backward_primitive_name = primitive_name + Const.BACKWARD
+                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
                 new_module_input_output = ModuleBackwardInputsOutputs(
                     grad_input=None,
                     grad_output=tuple(captured_grads_output)
@@ -149,21 +134,13 @@ class ApiRegistry:
             if not service_instance.switch:
                 return origin_func(*args, **kwargs)
 
-            print(f"Entering {updated_primitive_name} hook, number of args: {len(args)}, name: {self.name}")
             hooked_inputs = []
 
-            # for idx, arg in enumerate(args):
-            #     if isinstance(arg, Tensor):
-            #         arg_hooked = ops.HookBackward(input_backward_hook)(arg)
-            #         hooked_inputs.append(arg_hooked)
-            #     else:
-            #         hooked_inputs.append(arg)
-
-            out = origin_func(*arg, **kwargs)
-            forward_primitive_name = updated_primitive_name + Const.FORWARD
+            out = origin_func(*args, **kwargs)
+            forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
 
             if service_instance.data_collector:
-                module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
+                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=out)
                 service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
                 if service_instance.data_collector.if_return_forward_new_output():
                     out = service_instance.data_collector.get_forward_new_output()
@@ -185,7 +162,7 @@ class ApiRegistry:
 
     def register_hooks(self, service_instance):
         primitive_set = set()
-        for name, cell in self.model.cells_and_names():
+        for name, cell in service_instance.model.cells_and_names():
             for pname, primitive in cell._primitives.items():
                 primitive_set.add((pname, primitive))
 

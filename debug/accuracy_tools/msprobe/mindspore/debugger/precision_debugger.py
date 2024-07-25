@@ -27,12 +27,12 @@ class PrecisionDebugger:
         self.service = Service(self.config)
 
     @classmethod
-    def start(cls):
+    def start(cls, target=None):
         instance = cls._instance
         if not instance:
             raise Exception("No instance of PrecisionDebugger found.")
         if ms.get_context("mode") == ms.PYNATIVE_MODE and instance.config.level_ori == "L1":
-            instance.service.start()
+            instance.service.start(target)
         else:
             handler = TaskHandlerFactory.create(instance.config)
             handler.handle()
