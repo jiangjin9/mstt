@@ -74,6 +74,81 @@ class Service:
             return backward_hook(*args, **kwargs)
         
         return wrap_forward_hook, wrap_backward_hook
+        
+    def wrap_primitive(self, origin_func, primitive_name):
+        def func(self, *args, **kwargs):
+            if primitive_name not in self.primitive_counters:
+                self.primitive_counters[primitive_name] = 0
+            else:
+                self.primitive_counters[primitive_name] += 1
+
+            current_count = self.primitive_counters[primitive_name]
+            updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
+            captured_grads_input = []
+            captured_grads_output = []
+
+            def input_backward_hook(grad):
+                captured_grads_input.append(grad)
+                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
+                self.data_collector.backward_input_data_collect(
+                    backward_primitive_name, self, os.getpid(), new_module_input_output
+                )
+
+            def output_backward_hook(grad):
+                captured_grads_output.append(grad)
+                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                new_module_input_output = ModuleBackwardOutputs(
+                    grad_output=tuple(captured_grads_output)
+                )
+                self.data_collector.backward_output_data_collect(
+                    backward_primitive_name, self, os.getpid(), new_module_input_output
+                )
+
+            if not self.switch:
+                return origin_func(*args, **kwargs)
+
+            hooked_inputs = []
+            for idx, arg in enumerate(args):
+                if isinstance(arg, Tensor):
+                    arg_hooked = ops.HookBackward(input_backward_hook)(arg)
+                    hooked_inputs.append(arg_hooked)
+                else:
+                    hooked_inputs.append(arg)
+
+            out = origin_func(*hooked_inputs, **kwargs)
+            forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
+
+            if self.data_collector:
+                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=out)
+                self.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
+                if self.data_collector.if_return_forward_new_output():
+                    out = self.data_collector.get_forward_new_output()
+
+            if isinstance(out, Tensor):
+                out = ops.HookBackward(output_backward_hook)(out)
+            elif isinstance(out, tuple):
+                hooked_outputs = []
+                for tensor in out:
+                    if isinstance(tensor, Tensor):
+                        hooked_outputs.append(ops.HookBackward(output_backward_hook)(tensor))
+                    else:
+                        hooked_outputs.append(tensor)
+                out = tuple(hooked_outputs)
+
+            return out
+
+        return func
+
+    def register_hooks(self):
+            primitive_set = set()
+            for name, cell in self.model.cells_and_names():
+                for pname, primitive in cell._primitives.items():
+                    primitive_set.add((pname, primitive))
+
+            for pname, primitive in primitive_set:
+                NewPrimitive = type('NewPrimitive', (primitive.__class__,), {'__call__': self.wrap_primitive(primitive.__call__, pname)})
+                primitive.__class__ = NewPrimitive
 
     def step(self):
         self.current_iter += 1
@@ -140,77 +215,5 @@ class Service:
             if self.model:
                 register_hooks(self)
     
-    def register_hooks(self):
-        primitive_set = set()
-        for name, cell in self.model.cells_and_names():
-            for pname, primitive in cell._primitives.items():
-                primitive_set.add((pname, primitive))
+    
 
-        for pname, primitive in primitive_set:
-            NewPrimitive = type('NewPrimitive', (primitive.__class__,), {'__call__': self.wrap_primitive(primitive.__call__, pname)})
-            primitive.__class__ = NewPrimitive
-
-    def wrap_primitive(self, origin_func, primitive_name):
-        def func(self, *args, **kwargs):
-            if primitive_name not in self.primitive_counters:
-                self.primitive_counters[primitive_name] = 0
-            else:
-                self.primitive_counters[primitive_name] += 1
-
-            current_count = self.primitive_counters[primitive_name]
-            updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
-            captured_grads_input = []
-            captured_grads_output = []
-
-            def input_backward_hook(grad):
-                captured_grads_input.append(grad)
-                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
-                self.data_collector.backward_input_data_collect(
-                    backward_primitive_name, self, os.getpid(), new_module_input_output
-                )
-
-            def output_backward_hook(grad):
-                captured_grads_output.append(grad)
-                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                new_module_input_output = ModuleBackwardOutputs(
-                    grad_output=tuple(captured_grads_output)
-                )
-                self.data_collector.backward_output_data_collect(
-                    backward_primitive_name, self, os.getpid(), new_module_input_output
-                )
-
-            if not self.switch:
-                return origin_func(*args, **kwargs)
-
-            hooked_inputs = []
-            for idx, arg in enumerate(args):
-                if isinstance(arg, Tensor):
-                    arg_hooked = ops.HookBackward(input_backward_hook)(arg)
-                    hooked_inputs.append(arg_hooked)
-                else:
-                    hooked_inputs.append(arg)
-
-            out = origin_func(*hooked_inputs, **kwargs)
-            forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
-
-            if self.data_collector:
-                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=out)
-                self.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
-                if self.data_collector.if_return_forward_new_output():
-                    out = self.data_collector.get_forward_new_output()
-
-            if isinstance(out, Tensor):
-                out = ops.HookBackward(output_backward_hook)(out)
-            elif isinstance(out, tuple):
-                hooked_outputs = []
-                for tensor in out:
-                    if isinstance(tensor, Tensor):
-                        hooked_outputs.append(ops.HookBackward(output_backward_hook)(tensor))
-                    else:
-                        hooked_outputs.append(tensor)
-                out = tuple(hooked_outputs)
-
-            return out
-
-        return func
