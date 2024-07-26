@@ -25,7 +25,6 @@ from msprobe.mindspore.dump.hook_cell.wrap_functional import get_functional_ops,
 from msprobe.mindspore.dump.hook_cell.wrap_tensor import get_tensor_ops, wrap_tensor_ops_and_bind, HOOKTensor
 from msprobe.core.common.utils import Const
 
-PRIMITIVE_PREFIX = "Primitive"
 
 class ApiRegistry:
     def __init__(self):
@@ -181,7 +180,6 @@ class ApiRegistry:
                 primitive_set.add((pname, primitive))
 
         for pname, primitive in primitive_set:
-            print("primitive name is", pname)
             NewPrimitive = type('NewPrimitive', (primitive.__class__,), {'__call__': self.wrap_primitive(primitive.__call__, pname, service_instance)})
             primitive.__class__ = NewPrimitive
 
