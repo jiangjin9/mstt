@@ -149,8 +149,14 @@ class ApiRegistry:
                 return origin_func(*args, **kwargs)
 
             hooked_inputs = []
+            for idx, arg in enumerate(args):
+                if isinstance(arg, Tensor):
+                    arg_hooked = ops.HookBackward(input_backward_hook)(arg)
+                    hooked_inputs.append(arg_hooked)
+                else:
+                    hooked_inputs.append(arg)
 
-            out = origin_func(*args, **kwargs)
+            out = origin_func(*hooked_inputs, **kwargs)
             forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
 
             if service_instance.data_collector:
