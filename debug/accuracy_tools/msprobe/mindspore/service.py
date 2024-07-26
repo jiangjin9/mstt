@@ -16,6 +16,7 @@
 import os
 from pathlib import Path
 import functools
+from mindspore.common.tensor import Tensor
 
 from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.scope import BaseScope
@@ -25,7 +26,7 @@ from msprobe.mindspore.common.log import logger
 from msprobe.core.common.utils import Const
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.mindspore.dump.hook_cell.api_registry import api_register
-from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
+from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs, ModuleBackwardInputs, ModuleBackwardOutputs
 
 
 class Service:
@@ -74,15 +75,16 @@ class Service:
             return backward_hook(*args, **kwargs)
         
         return wrap_forward_hook, wrap_backward_hook
-        
-    def wrap_primitive(self, origin_func, primitive_name):
-        def func(self, *args, **kwargs):
-            if primitive_name not in self.primitive_counters:
-                self.primitive_counters[primitive_name] = 0
-            else:
-                self.primitive_counters[primitive_name] += 1
 
-            current_count = self.primitive_counters[primitive_name]
+    def wrap_primitive(self, origin_func, primitive_name):
+        service_instance = self
+        def func(self, *args, **kwargs):
+            if primitive_name not in service_instance.primitive_counters:
+                service_instance.primitive_counters[primitive_name] = 0
+            else:
+                service_instance.primitive_counters[primitive_name] += 1
+
+            current_count = service_instance.primitive_counters[primitive_name]
             updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
             captured_grads_input = []
             captured_grads_output = []
@@ -119,11 +121,11 @@ class Service:
             out = origin_func(*hooked_inputs, **kwargs)
             forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
 
-            if self.data_collector:
+            if service_instance.data_collector:
                 module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=out)
-                self.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
-                if self.data_collector.if_return_forward_new_output():
-                    out = self.data_collector.get_forward_new_output()
+                service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
+                if service_instance.data_collector.if_return_forward_new_output():
+                    out = service_instance.data_collector.get_forward_new_output()
 
             if isinstance(out, Tensor):
                 out = ops.HookBackward(output_backward_hook)(out)
@@ -213,7 +215,7 @@ class Service:
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
             api_register.api_set_hook_func()
             if self.model:
-                register_hooks(self)
+                self.register_hooks()
     
     
 
