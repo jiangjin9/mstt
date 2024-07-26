@@ -130,7 +130,7 @@ class ApiRegistry:
                     grad_input=tuple(captured_grads_input),
                     grad_output=tuple(captured_grads_output) if captured_grads_output else None
                 )
-                service_instance.data_collector.backward_data_collect(
+                service_instance.data_collector.backward_input_data_collect(
                     backward_primitive_name + Const.BACKWARD, self, os.getpid(), new_module_input_output
                 )
 
@@ -141,7 +141,7 @@ class ApiRegistry:
                     grad_input=None,
                     grad_output=tuple(captured_grads_output)
                 )
-                service_instance.data_collector.backward_data_collect(
+                service_instance.data_collector.backward_output_data_collect(
                     backward_primitive_name + Const.BACKWARD, self, os.getpid(), new_module_input_output
                 )
 
