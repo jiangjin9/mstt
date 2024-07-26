@@ -109,14 +109,13 @@ class ApiRegistry:
                 self.mint_func_ops_hook_attr[attr_name[Const.ATTR_NAME_PREFIX_LEN:]] = getattr(HOOKMintNNFunctionalOP, attr_name)    
 
     def wrap_primitive(self, origin_func, primitive_name, service_instance):
-        primitive_instance = self
         def func(self, *args, **kwargs):
-            if primitive_name not in primitive_instance.primitive_counters:
-                primitive_instance.primitive_counters[primitive_name] = 0
+            if primitive_name not in self.primitive_counters:
+                self.primitive_counters[primitive_name] = 0
             else:
-                primitive_instance.primitive_counters[primitive_name] += 1
+                self.primitive_counters[primitive_name] += 1
 
-            current_count = primitive_instance.primitive_counters[primitive_name]
+            current_count = self.primitive_counters[primitive_name]
             updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
             captured_grads_input = []
             captured_grads_output = []
