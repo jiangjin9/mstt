@@ -118,7 +118,21 @@ class ApiRegistry:
 
             current_count = primitive_instance.primitive_counters[primitive_name]
             updated_primitive_name = f"{PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
+            captured_grads_input = []
             captured_grads_output = []
+
+            def input_backward_hook(grad):
+                print(f"Grad input length: {len(grad)}")
+                print("Captured input grad:", grad)
+                captured_grads_input.append(grad)
+                backward_primitive_name = updated_primitive_name + Const.BACKWARD
+                new_module_input_output = ModuleBackwardInputsOutputs(
+                    grad_input=tuple(captured_grads_input),
+                    grad_output=tuple(captured_grads_output) if captured_grads_output else None
+                )
+                service_instance.data_collector.backward_data_collect(
+                    backward_primitive_name + Const.BACKWARD, self, os.getpid(), new_module_input_output
+                )
 
             def output_backward_hook(grad):
                 captured_grads_output.append(grad)

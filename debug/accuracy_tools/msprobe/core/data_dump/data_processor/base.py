@@ -237,6 +237,30 @@ class BaseDataProcessor:
 
         return api_info_struct
 
+    def analyze_backward_input(self, name, module, module_input_output: ModuleBackwardInputsOutputs):
+        """
+        Analyze and save backward input gradients.
+        """
+        api_info_struct = {}
+        if self.is_dump_for_data_mode(Const.BACKWARD, Const.INPUT):
+            api_info_struct[name] = {}
+            self.api_data_category = Const.INPUT
+            output_info_list = self.analyze_element(module_input_output.grad_output_tuple)
+            api_info_struct[name][Const.GRAD_OUTPUT] = output_info_list
+        return api_info_struct
+
+    def analyze_backward_output(self, name, module, module_input_output: ModuleBackwardInputsOutputs):
+        """
+        Analyze and save backward output gradients.
+        """
+        api_info_struct = {}
+        if self.is_dump_for_data_mode(Const.BACKWARD, Const.OUTPUT):
+            api_info_struct[name] = {}
+            self.api_data_category = Const.OUTPUT
+            input_info_list = self.analyze_element(module_input_output.grad_input_tuple)
+            api_info_struct[name][Const.GRAD_INPUT] = input_info_list
+        return api_info_struct
+
     def get_save_file_path(self, suffix):
         file_format = Const.PT_SUFFIX if self.config.framework == Const.PT_FRAMEWORK else Const.NUMPY_SUFFIX      
         dump_data_name = (self.current_api_or_module_name + Const.SEP + self.api_data_category + Const.SEP +
