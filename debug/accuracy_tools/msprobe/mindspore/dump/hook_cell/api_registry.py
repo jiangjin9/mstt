@@ -122,27 +122,23 @@ class ApiRegistry:
             captured_grads_output = []
 
             def input_backward_hook(grad):
-                print(f"Grad input length: {len(grad)}")
-                print("Captured input grad:", grad)
+                # print(f"Grad input length: {len(grad)}")
+                # print("Captured input grad:", grad)
                 captured_grads_input.append(grad)
                 backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                new_module_input_output = ModuleBackwardInputsOutputs(
-                    grad_input=tuple(captured_grads_input),
-                    grad_output=tuple(captured_grads_output) if captured_grads_output else None
-                )
+                new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
                 service_instance.data_collector.backward_input_data_collect(
-                    backward_primitive_name + Const.BACKWARD, self, os.getpid(), new_module_input_output
+                    backward_primitive_name, self, os.getpid(), new_module_input_output
                 )
 
             def output_backward_hook(grad):
                 captured_grads_output.append(grad)
                 backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                new_module_input_output = ModuleBackwardInputsOutputs(
-                    grad_input=None,
+                new_module_input_output = ModuleBackwardOutputs(
                     grad_output=tuple(captured_grads_output)
                 )
                 service_instance.data_collector.backward_output_data_collect(
-                    backward_primitive_name + Const.BACKWARD, self, os.getpid(), new_module_input_output
+                    backward_primitive_name, self, os.getpid(), new_module_input_output
                 )
 
             if not service_instance.switch:

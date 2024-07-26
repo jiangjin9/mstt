@@ -39,7 +39,22 @@ class ModuleBackwardInputsOutputs:
     @property
     def grad_output_tuple(self):
         return convert_tuple(self.grad_output)    
+
+@dataclass
+class ModuleBackwardInputs:
+    grad_input: Optional[Tuple]
+
+    @property
+    def grad_input_tuple(self):
+        return convert_tuple(self.grad_input)
+ 
+@dataclass
+class ModuleBackwardOutputs:
+    grad_output: Optional[Tuple]
         
+    @property
+    def grad_output_tuple(self):
+        return convert_tuple(self.grad_output)    
 
 class TensorStatInfo:
     def __init__(self, max_val=None, min_val=None, mean_val=None, norm_val=None):
