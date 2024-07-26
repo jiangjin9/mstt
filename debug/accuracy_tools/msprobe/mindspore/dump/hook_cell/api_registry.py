@@ -117,13 +117,11 @@ class ApiRegistry:
                 primitive_instance.primitive_counters[primitive_name] += 1
 
             current_count = primitive_instance.primitive_counters[primitive_name]
-            updated_primitive_name = f"{PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
+            updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
             captured_grads_input = []
             captured_grads_output = []
 
             def input_backward_hook(grad):
-                # print(f"Grad input length: {len(grad)}")
-                # print("Captured input grad:", grad)
                 captured_grads_input.append(grad)
                 backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
                 new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
