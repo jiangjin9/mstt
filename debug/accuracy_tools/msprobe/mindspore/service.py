@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import functools
 from mindspore.common.tensor import Tensor
+from mindspore import ops
 
 from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.scope import BaseScope
@@ -107,7 +108,7 @@ class Service:
                     backward_primitive_name, self, os.getpid(), new_module_input_output
                 )
 
-            if not self.switch:
+            if not service_instance.switch:
                 return origin_func(*args, **kwargs)
 
             hooked_inputs = []
