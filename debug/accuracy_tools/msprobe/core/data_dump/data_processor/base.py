@@ -260,8 +260,8 @@ class BaseDataProcessor:
         if self.is_dump_for_data_mode(Const.BACKWARD, Const.INPUT):
             api_info_struct[name] = {}
             self.api_data_category = Const.INPUT
-            output_info_list = self.analyze_element(module_input_output.grad_output_tuple)
-            api_info_struct[name][Const.GRAD_OUTPUT] = output_info_list
+            output_info_list = self.analyze_element(module_input_output.grad_input_tuple)
+            api_info_struct[name][Const.GRAD_INPUT] = output_info_list
         return api_info_struct
 
     def analyze_backward_output(self, name, module, module_input_output: ModuleBackwardInputsOutputs):
@@ -272,8 +272,8 @@ class BaseDataProcessor:
         if self.is_dump_for_data_mode(Const.BACKWARD, Const.OUTPUT):
             api_info_struct[name] = {}
             self.api_data_category = Const.OUTPUT
-            input_info_list = self.analyze_element(module_input_output.grad_input_tuple)
-            api_info_struct[name][Const.GRAD_INPUT] = input_info_list
+            output_info_list = self.analyze_element(module_input_output.grad_output_tuple)
+            api_info_struct[name][Const.GRAD_OUTPUT] = output_info_list
         return api_info_struct
 
     def get_save_file_path(self, suffix):
