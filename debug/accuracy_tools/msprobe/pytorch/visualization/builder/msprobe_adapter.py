@@ -14,9 +14,9 @@
 # limitations under the License.
 
 import re
-from ...compare.acc_compare import read_op, merge_tensor, get_accuracy, task_dumppath_get, _do_multi_process
+from ...compare.acc_compare import read_op, merge_tensor, get_accuracy, _do_multi_process
+from ....core.common.utils import task_dumppath_get
 from ..utils import GraphConst
-from ....core.utils import print_info_log
 
 
 # 用于将节点名字解析成对应的NodeOp的规则

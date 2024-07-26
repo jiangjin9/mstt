@@ -14,15 +14,14 @@
 # limitations under the License.
 
 import os
-import re
 import time
 import shutil
 import filecmp
 from .compare.graph_comparator import GraphComparator
 from .utils import GraphConst
 from .builder.graph_builder import GraphBuilder
-from ...core.utils import print_info_log
-from ...core.file_check_util import FileOpen, create_directory
+from ...pytorch.common.log import logger
+from ...core.common.file_check import create_directory
 
 
 def compare_graph(dump_path_n, dump_path_b, out_path):
@@ -53,7 +52,7 @@ def run_st(data_path):
     start_time = time.time()
     run_bench(data_path, 'output2')
     end_time = time.time()
-    print_info_log(f'run_st time cost: {end_time - start_time}')
+    logger.info(f'run_st time cost: {end_time - start_time}')
     # 比较output2的结果和output1 的bench结果差距
     for data_dir in os.listdir(data_path):
         data_dir = os.path.join(data_path, data_dir)
@@ -67,9 +66,9 @@ def run_st(data_path):
             file2 = os.path.join(output2, vis_file)
             result = filecmp.cmp(file1, file2)
             if result:
-                print_info_log('pass ' + file1)
+                logger.info('pass ' + file1)
             else:
-                print_info_log('not pass ' + file1)
+                logger.info('not pass ' + file1)
 
 
 def run_bench(data_path, output_dir):

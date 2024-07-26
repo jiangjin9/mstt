@@ -14,7 +14,7 @@
 # limitations under the License.
 
 import json
-from ....core.utils import CompareConst, Const
+from ....core.common.const import CompareConst, Const
 from ..utils import ToolTip, GraphConst, str2float
 
 

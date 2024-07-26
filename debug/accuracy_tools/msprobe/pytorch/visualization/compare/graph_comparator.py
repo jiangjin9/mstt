@@ -13,9 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import pandas as pd
-from ....core.utils import Const, print_info_log
 from ..builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data
 from ..utils import GraphConst, load_json_file, load_data_json_file, get_csv_df
 from ..graph.graph import Graph

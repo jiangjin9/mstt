@@ -14,9 +14,7 @@
 # limitations under the License.
 
 import json
-import os
-import stat
-from ...core.file_check_util import FileOpen
+from ...core.common.file_check import FileOpen
 from ..compare.acc_compare import result_to_csv
 
 
