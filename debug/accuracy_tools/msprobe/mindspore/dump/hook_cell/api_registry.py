@@ -19,7 +19,7 @@ import mindspore as ms
 from mindspore import ops
 from mindspore.common.tensor import Tensor
 from msprobe.core.common.utils import Const
-from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs
+from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs, ModuleForwardInputs, ModuleForwardOutputs
 from msprobe.mindspore.dump.hook_cell.wrap_functional import get_functional_ops, setup_hooks, \
     HOOKFunctionalOP, HOOKMintOP, HOOKMintNNFunctionalOP
 from msprobe.mindspore.dump.hook_cell.wrap_tensor import get_tensor_ops, wrap_tensor_ops_and_bind, HOOKTensor
