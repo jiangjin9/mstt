@@ -127,7 +127,7 @@ class ApiRegistry:
                 captured_grads_input.append(grad)
                 backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
                 new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
-                service_instance.data_collector.backward_input_data_collect(
+                service_instance.data_collector.backward_output_data_collect(
                     backward_primitive_name, self, os.getpid(), new_module_input_output
                 )
 
@@ -137,7 +137,7 @@ class ApiRegistry:
                 new_module_input_output = ModuleBackwardOutputs(
                     grad_output=tuple(captured_grads_output)
                 )
-                service_instance.data_collector.backward_output_data_collect(
+                service_instance.data_collector.backward_input_data_collect(
                     backward_primitive_name, self, os.getpid(), new_module_input_output
                 )
 
