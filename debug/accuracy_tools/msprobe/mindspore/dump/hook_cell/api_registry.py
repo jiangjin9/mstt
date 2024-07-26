@@ -125,7 +125,7 @@ class ApiRegistry:
                 print(f"Grad input length: {len(grad)}")
                 print("Captured input grad:", grad)
                 captured_grads_input.append(grad)
-                backward_primitive_name = updated_primitive_name + Const.BACKWARD
+                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
                 new_module_input_output = ModuleBackwardInputsOutputs(
                     grad_input=tuple(captured_grads_input),
                     grad_output=tuple(captured_grads_output) if captured_grads_output else None
