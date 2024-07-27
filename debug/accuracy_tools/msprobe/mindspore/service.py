@@ -40,8 +40,8 @@ class Service:
         self.current_iter = 0
         self.first_start = True
         self.current_rank = None
-        self.dump_iter_dir = None
         self.primitive_counters = {}
+        self.dump_iter_dir = None
 
     def build_hook(self, module_type, name):
         def forward_hook(api_or_module_name, module, input, output):
