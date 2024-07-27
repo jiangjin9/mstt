@@ -14,7 +14,6 @@
 # ============================================================================
 
 import mindspore as ms
-from mindspore import ops
 from msprobe.mindspore.dump.hook_cell.wrap_functional import get_functional_ops, setup_hooks, \
     HOOKFunctionalOP, HOOKMintOP, HOOKMintNNFunctionalOP
 from msprobe.mindspore.dump.hook_cell.wrap_tensor import get_tensor_ops, wrap_tensor_ops_and_bind, HOOKTensor
@@ -100,5 +99,6 @@ class ApiRegistry:
         for attr_name in dir(HOOKMintNNFunctionalOP):
             if attr_name.startswith(Const.ATTR_NAME_PREFIX):
                 self.mint_func_ops_hook_attr[attr_name[Const.ATTR_NAME_PREFIX_LEN:]] = getattr(HOOKMintNNFunctionalOP, attr_name)    
+
 
 api_register = ApiRegistry()
