@@ -80,24 +80,15 @@ class Service:
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
         def func(self, *args, **kwargs):
-            service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
-            if primitive_name not in service_instance.primitive_counters:
-                service_instance.primitive_counters[primitive_name] = 0
-            else:
-                service_instance.primitive_counters[primitive_name] += 1
-
-            current_count = service_instance.primitive_counters[primitive_name]
-            updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
-            captured_grads_input = []
-            captured_grads_output = []
-
             def input_backward_hook(grad):
                 captured_grads_input.append(grad)
-                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
-                service_instance.data_collector.backward_input_data_collect(
-                    backward_primitive_name, self, os.getpid(), new_module_input_output
-                )
+                if len(captured_grads_input) == num_tensors:
+                    backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                    new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
+                    service_instance.data_collector.backward_input_data_collect(
+                        backward_primitive_name, self, os.getpid(), new_module_input_output
+                    )
+# 等所有加入后在收集
 
             def output_backward_hook(grad):
                 captured_grads_output.append(grad)
@@ -109,10 +100,22 @@ class Service:
                     backward_primitive_name, self, os.getpid(), new_module_input_output
                 )
 
+            service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
+            if primitive_name not in service_instance.primitive_counters:
+                service_instance.primitive_counters[primitive_name] = 0
+            else:
+                service_instance.primitive_counters[primitive_name] += 1
+
+            current_count = service_instance.primitive_counters[primitive_name]
+            updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
+            captured_grads_input = []
+            captured_grads_output = []
+
             if not service_instance.switch:
                 return origin_func(*args, **kwargs)
 
             hooked_inputs = []
+            num_tensors = sum(isinstance(arg, Tensor) for arg in args)
             for idx, arg in enumerate(args):
                 if isinstance(arg, Tensor):
                     arg_hooked = ops.HookBackward(input_backward_hook)(arg)
