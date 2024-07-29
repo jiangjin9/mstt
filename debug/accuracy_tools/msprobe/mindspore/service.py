@@ -92,13 +92,14 @@ class Service:
 
             def output_backward_hook(grad):
                 captured_grads_output.append(grad)
-                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                new_module_input_output = ModuleBackwardOutputs(
-                    grad_output=tuple(captured_grads_output)
-                )
-                service_instance.data_collector.backward_output_data_collect(
-                    backward_primitive_name, self, os.getpid(), new_module_input_output
-                )
+                if len(captured_grads_output) == num_output_tensors:
+                    backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                    new_module_input_output = ModuleBackwardOutputs(
+                        grad_output=tuple(captured_grads_output)
+                    )
+                    service_instance.data_collector.backward_output_data_collect(
+                        backward_primitive_name, self, os.getpid(), new_module_input_output
+                    )
 
             service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
             if primitive_name not in service_instance.primitive_counters:
@@ -134,8 +135,8 @@ class Service:
                 service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
                 if service_instance.data_collector.if_return_forward_new_output():
                     out = service_instance.data_collector.get_forward_new_output()
-
-            # num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
+            
+            num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
             print(f"Arguments(out): type={type(out)}")  # 打印每个 arg 的类型
             if isinstance(out, Tensor):
                 out = ops.HookBackward(output_backward_hook)(out)
