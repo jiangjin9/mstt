@@ -116,6 +116,7 @@ class Service:
 
             hooked_inputs = []
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
+            print(f"Number of tensor arguments: {num_tensors}")  # 打印 num_tensors 的值
             for idx, arg in enumerate(args):
                 if isinstance(arg, Tensor):
                     arg_hooked = ops.HookBackward(input_backward_hook)(arg)
