@@ -80,6 +80,7 @@ class Service:
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
         def func(self, *args, **kwargs):
+            service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
             if primitive_name not in service_instance.primitive_counters:
                 service_instance.primitive_counters[primitive_name] = 0
             else:
