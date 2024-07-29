@@ -117,7 +117,9 @@ class Service:
             hooked_inputs = []
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
             print(f"Number of tensor arguments: {num_tensors}")  # 打印 num_tensors 的值
+            print(f"Arguments(args): type={type(args)}")  # 打印每个 arg 的类型
             for idx, arg in enumerate(args):
+                print(f"Argument {idx}: type={type(arg)}")  # 打印每个 arg 的类型
                 if isinstance(arg, Tensor):
                     arg_hooked = ops.HookBackward(input_backward_hook)(arg)
                     hooked_inputs.append(arg_hooked)
@@ -133,6 +135,7 @@ class Service:
                 if service_instance.data_collector.if_return_forward_new_output():
                     out = service_instance.data_collector.get_forward_new_output()
 
+            # num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
             if isinstance(out, Tensor):
                 out = ops.HookBackward(output_backward_hook)(out)
             elif isinstance(out, tuple):
