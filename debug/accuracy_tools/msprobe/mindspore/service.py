@@ -136,6 +136,7 @@ class Service:
                     out = service_instance.data_collector.get_forward_new_output()
 
             # num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
+            print(f"Arguments(out): type={type(out)}")  # 打印每个 arg 的类型
             if isinstance(out, Tensor):
                 out = ops.HookBackward(output_backward_hook)(out)
             elif isinstance(out, tuple):
