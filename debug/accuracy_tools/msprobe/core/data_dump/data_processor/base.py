@@ -240,13 +240,16 @@ class BaseDataProcessor:
         api_info_struct = {}
         if self.is_dump_for_data_mode(Const.BACKWARD, Const.OUTPUT):
             api_info_struct[name] = {}
-            self.api_data_category = Const.OUTPUT
+            # self.api_data_category = Const.OUTPUT
+            self.api_data_category = Const.INPUT
+
             input_info_list = self.analyze_element(module_input_output.grad_input_tuple)
             api_info_struct[name][Const.GRAD_INPUT] = input_info_list
 
         if self.is_dump_for_data_mode(Const.BACKWARD, Const.INPUT):
             api_info_struct[name] = api_info_struct.get(name, {})
-            self.api_data_category = Const.INPUT
+            self.api_data_category = Const.OUTPUT
+            # self.api_data_category = Const.INPUT
             output_info_list = self.analyze_element(module_input_output.grad_output_tuple)
             api_info_struct[name][Const.GRAD_OUTPUT] = output_info_list
 
