@@ -45,11 +45,13 @@ class BlockDimChecker(OperatorChecker):
                              "task duration are as follows:\n"
         return True
 
-    def make_render(self, html_render, record):
-        html_render.render_template(key="computation",
-                                    template_dir="templates",
-                                    template_name="operator_block_dim.html",
-                                    format_result=self.format_operator_result(record, constant.OPERATOR_OUT_TOPK))
+    def make_render(self, html_render, record, add_render_list=True):
+        return html_render.render_template(key="computation",
+                                           template_dir="templates",
+                                           template_name="operator_block_dim.html",
+                                           format_result=self.format_operator_result(record,
+                                                                                     constant.OPERATOR_OUT_TOPK),
+                                           add_render_list=add_render_list)
 
     def _check_operator(self, op_info) -> bool:
         if op_info.task_type not in ["AI_CORE", "AI_VECTOR_CORE", "MIX_AIC"]:

@@ -26,11 +26,10 @@ class AICoreFreqAnalyzer(BaseAnalyzer):
         if not Config().get_config("aic_frequency"):
             logger.warning("Can not find ai core frequency in info.json*, please check data integrity.")
             return self.result
+
         add_render_list = kwargs.get("add_render_list", True)
         ai_core_freq_checker = AICoreFreqChecker()
-        ai_core_freq_checker.check_ai_core_freq(self.dataset)
-        if not ai_core_freq_checker.ai_core_freq_issues:
-            return self.result
+        ai_core_freq_checker.check_ai_core_freq(self.dataset, rank_id=kwargs.get("rank_id"), stage=kwargs.get("stage"))
         ai_core_freq_checker.make_record(self.result)
         self.html = ai_core_freq_checker.make_render(self.html_render, add_render_list)
         return self.result

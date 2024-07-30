@@ -23,7 +23,7 @@ from profiler.compare_tools.compare_interface.comparison_interface import Compar
 
 
 class OverallSummaryAnalyzer(BaseAnalyzer):
-    OVERALL_SUMMARY_ANALYZER = "overall_summary_analysis"
+    OVERALL_SUMMARY_ANALYZER = "overall summary"
     advice_map = {
         "Computing Time": "if you want more detailed advice please go to mstt_advisor_*.html",
         "Uncovered Communication Time": "if you want more detailed advice please go to mstt_advisor_*.html",
@@ -225,7 +225,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
             "suggestion": self.cur_advices,
             "details": [self.over_summary_analysis]
         }
-        self.html_render.render_template(key="overall",
+        self.html_render.render_template(key="Overall",
                                          title=OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
                                          template_dir="templates",
                                          template_name="cluster_analysis.html",

@@ -76,6 +76,31 @@ class SynchronizeStreamCollector:
         self._slow_synchronize_stream = []
 
 
+class MemCollector:
+    MEMORY_OP_NAME = ["AscendCL@aclMallocMemInner", "AscendCL@aclrtFreePhysical"]
+
+    def __init__(self):
+        self.mem_op_info = {}
+        self.rule = self._load_rule()
+
+    @staticmethod
+    def _load_rule():
+        memory_rule_path = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "rules",
+                                        "memory.yaml")
+
+        memory_rule = FileManager.read_yaml_file(memory_rule_path)
+        return memory_rule
+
+    def append_mem_op(self, event):
+        if event.name not in self.MEMORY_OP_NAME:
+            return
+
+        if event.name not in self.mem_op_info:
+            self.mem_op_info[event.name] = dict(count=0, total_dur=0)
+        self.mem_op_info[event.name]["count"] += 1
+        self.mem_op_info[event.name]["total_dur"] += float(event.dur)
+
+
 @singleton
 class TimelineEventDataset:
 
@@ -83,6 +108,7 @@ class TimelineEventDataset:
         self._ops_with_task_type = {}
         self._ops_with_stack = {}
         self._ops_compile = OpCompileCollector()
+        self._memory_ops = MemCollector()
         self._torch_to_npu = {}
         self._acl_to_npu = set()
         self._aten: List[Any] = []
@@ -118,6 +144,10 @@ class TimelineEventDataset:
     @property
     def ops_compile(self):
         return self._ops_compile
+
+    @property
+    def memory_ops(self):
+        return self._memory_ops
 
     @property
     def torch_to_npu(self):
@@ -253,6 +283,9 @@ class TimelineEventDataset:
                 "name": event.name, "ts": event.ts, "dur": event.dur
             }))
 
+    def _add_memory_ops(self, event: TimelineEvent):
+        self._memory_ops.append_mem_op(event)
+
     def _add_specific_operator(self, event):
         # for analysis of operator aclOpCompile, enable jit_compILE=False
         self._add_op_compile(event)
@@ -260,6 +293,8 @@ class TimelineEventDataset:
         self._add_dataloader(event)
         # for analysis of syncBatchNorm operator, prompt users to replace source code of torch_npu's syncbn
         self._add_sync_batchnorm(event)
+        # for analysis of memory
+        self._add_memory_ops(event)
 
     def _add_event(self, index, event):
         event["dataset_index"] = index
