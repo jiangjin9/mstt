@@ -41,21 +41,20 @@ class ProfilingAnalyzer(BaseAnalyzer, ABC):
             return self.result
         if checker.check(profiling_data):
             # add record
-            record = checker.make_record(profiling_data)
+            record = checker.make_record(profiling_data, rank_id)
             self.html = checker.make_render(self.html_render, record, add_render_list)
             self.result.add(record)
             # add details
             details = checker.get_details()
             if details:
                 for i, detail in enumerate(details):
-                    sub_table_name = checker.get_name() if rank_id is None else \
+                    sheet_name = checker.get_name() if rank_id is None else \
                         f"rank {rank_id} ".capitalize() + checker.get_name()
-
                     if i == 0:
                         # the first row is header
-                        self.result.add_detail(sub_table_name, headers=detail)
+                        self.result.add_detail(sheet_name, headers=detail)
                     else:
-                        self.result.add_detail(sub_table_name, detail=detail)
+                        self.result.add_detail(sheet_name, detail=detail)
             # add tune op list
             tune_op_list = checker.get_tune_op_list()
             if tune_op_list:

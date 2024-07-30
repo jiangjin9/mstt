@@ -77,12 +77,16 @@ class OperatorChecker(VersionControl):
             return True
         return False
 
-    def make_record(self, profiling_data: ProfilingDataset):
+    def make_record(self, profiling_data: ProfilingDataset, rank_id=None):
         """
         Make record for what and how to optimize
         :param profiling_data: profiling data
         :return: optimize record
         """
+
+        if rank_id is not None:
+            self._PROBLEM = f"rank {rank_id} ".capitalize() + self._PROBLEM.lower()
+
         task_duration_list = [float(op_info.get_attr("task_duration")) for op_info in self._op_list if
                               hasattr(op_info, "get_attr")]
         total_cost_time = sum(task_duration_list)

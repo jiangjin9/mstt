@@ -22,7 +22,7 @@ from profiler.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_an
 from profiler.advisor.analyzer.dataloader.dataloader_analyzer import DataloaderAnalyzer
 from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_analyzer import AICoreFreqAnalyzer
 from profiler.advisor.analyzer.memory.memory_analyzer import MemoryAnalyzer
-
+from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
 
 class Interface:
     SCHEDULE = "schedule"
@@ -46,7 +46,8 @@ class Interface:
             SupportedScopes.OPERATOR_NO_BOUND_ANALYSIS: OperatorBoundAnalyzer,
             SupportedScopes.BLOCK_DIM_ANALYSIS: BlockDimAnalyzer,
             SupportedScopes.GRAPH: FusionOPAnalyzer,
-            SupportedScopes.FREQ_ANALYSIS: AICoreFreqAnalyzer
+            SupportedScopes.FREQ_ANALYSIS: AICoreFreqAnalyzer,
+            SupportedScopes.STAGE_COMPUTE: PPStageComputationAnalyzer
         }),
         COMMUNICATION: OrderedDict(),
         OVERALL: OrderedDict({SupportedScopes.OVER_ALL: OverallSummaryAnalyzer}),

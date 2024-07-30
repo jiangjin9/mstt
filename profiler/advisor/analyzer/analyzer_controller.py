@@ -15,6 +15,7 @@ from profiler.advisor.common import constant as const
 from profiler.advisor.utils.obs_utils import ObsProfilingFileHandler, enable_mox, MoxUtils
 from profiler.advisor.interface.interface import Interface
 from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
+from profiler.advisor.common.analyzer_scopes import SupportedScopes
 
 logger = logging.getLogger()
 
@@ -69,9 +70,17 @@ class AnalyzerController:
         profiling_path = self._get_profiling_path_by_rank(profiling_path)
         benchmark_profiling_path = self._get_profiling_path_by_rank(benchmark_profiling_path)
 
-        job_list += self.schedule_analysis(profiling_path, benchmark_profiling_path)
-        job_list += self.computation_analysis(profiling_path, benchmark_profiling_path)
-        job_list += self.memory_analysis(profiling_path, benchmark_profiling_path)
+        # 单卡场景无通信和集群分析
+        for dim in [Interface.COMMUNICATION, Interface.CLUSTER]:
+            if dim in self.dimensions:
+                self.dimensions.remove(dim)
+
+        for dimension in self.dimensions:
+            dimension_analysis_func_name = f"{dimension}_analysis"
+            if not hasattr(self, dimension_analysis_func_name):
+                continue
+            logger.info("Start %s analysis", dimension)
+            job_list += getattr(self, dimension_analysis_func_name)(profiling_path)
 
         if benchmark_profiling_path:
             # kernel/api 比对
@@ -85,11 +94,12 @@ class AnalyzerController:
         job_list = []
 
         # 单集群profiling分析：下发、通信、计算、显存/内存
-        job_list += self.cluster_schedule_analysis(profiling_path)
-        # TODO 集群场景的通信分析, 仅针对profiling_path，是针对每张卡分析还是特定卡？
-        job_list += self.cluster_communication_analysis(profiling_path)
-        job_list += self.cluster_computation_analysis(profiling_path)
-        job_list += self.cluster_memory_analysis(profiling_path)
+        for dimension in self.dimensions:
+            dimension_analysis_func_name = f"cluster_{dimension}_analysis"
+            if not hasattr(self, dimension_analysis_func_name):
+                continue
+            logger.info("Start cluster %s analysis", dimension)
+            job_list += getattr(self, dimension_analysis_func_name)(profiling_path)
 
         if benchmark_profiling_path:
             # 两个集群profiling比对分析
@@ -139,6 +149,8 @@ class AnalyzerController:
 
         for dimension in [Interface.COMPUTATION]:
             for scope in Interface.get_scope(dimension):
+                if scope == SupportedScopes.STAGE_COMPUTE:
+                    continue
                 interface = Interface(**kwargs)
                 job_list.append((dimension, scope, interface, kwargs))
         return job_list
@@ -222,9 +234,10 @@ class AnalyzerController:
                         profiling_path=self._get_profiling_path_by_rank(profiling_path, rank_id)
                     )
                 )
-
-            pp_stage_computation_analyzer = PPStageComputationAnalyzer()
-            pp_stage_computation_analyzer.optimize(stages_profiling_path)
+            kwargs = {"stages_profiling_path": stages_profiling_path, "profiling_path": profiling_path}
+            job_list.append((Interface.COMPUTATION, SupportedScopes.STAGE_COMPUTE, Interface(**kwargs), kwargs))
+            # pp_stage_computation_analyzer = PPStageComputationAnalyzer()
+            # pp_stage_computation_analyzer.optimize(stages_profiling_path)
 
         else:
             # 不区分stage，对所有卡取Min max进行分析

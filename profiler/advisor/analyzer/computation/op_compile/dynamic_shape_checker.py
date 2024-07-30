@@ -27,11 +27,13 @@ class DynamicShapeChecker(OperatorChecker):
     def check(self, profiling_database) -> bool:
         return self.is_dynamic_shape(profiling_database)
 
-    def make_record(self, profiling_database) -> OptimizeRecord:
+    def make_record(self, profiling_database, rank_id=None) -> OptimizeRecord:
         """
         make record for what and how to optimize
         """
 
+        if rank_id is not None:
+            self._PROBLEM = f"rank {rank_id} ".capitalize() + self._PROBLEM.lower()
         optimization_item = OptimizeItem(
             self._PROBLEM,
             self._description,

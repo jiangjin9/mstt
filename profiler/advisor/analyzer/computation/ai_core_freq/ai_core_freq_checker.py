@@ -61,6 +61,8 @@ class AICoreFreqChecker:
             self.decrease_freq_ops.sort(key=
                                         lambda x: (x[self.TOTAL_DURATION_INDEX], x[self.DECREASE_FREQ_RATIO_INDEX]),
                                         reverse=True)
+        if not self.ai_core_freq_issues:
+            return
 
         self.desc = (f"{len(self.decrease_freq_ops)} operators are found during frequency reduction, and the reduction "
                      f"ratio is larger than {self.DECREASE_FREQ_RATIO}.")
@@ -72,6 +74,8 @@ class AICoreFreqChecker:
         """
         make record for what and how to optimize
         """
+        if not self.ai_core_freq_issues:
+            return
 
         sheet_name = "AI Core Frequency"
         if self.rank_id is not None:
@@ -88,6 +92,9 @@ class AICoreFreqChecker:
             result.add_detail(sheet_name, detail=row)
 
     def make_render(self, html_render, add_render_list=True):
+        if not self.ai_core_freq_issues:
+            return
+
         if self.SHOW_TOPK_OPS:
             self.desc += f" Only show {self.SHOW_TOPK_OPS} operators here, see latest mstt_advisor.xlsx for details."
         return html_render.render_template(key="computation",

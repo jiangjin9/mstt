@@ -65,6 +65,9 @@ class SlowRankAnalyzer(BaseAnalyzer):
             for i in range(len(self.BOTTLENECK_LIST)):
                 self.produce_bottleneck(self.step_trace_dict, i, mean_total_time)
 
+        if not self.bottelneck:
+            self.bottelneck = "There is no slow rank issues"
+
     def produce_bottleneck(self, step_dict: dict, produce_type: int, mean_total_time: float):
         data_list = [data_tuple[produce_type] for rank_id, data_tuple in step_dict.items()]
         max_ratio = self.compute_max_gap_ratio(data_list, mean_total_time)
@@ -74,10 +77,12 @@ class SlowRankAnalyzer(BaseAnalyzer):
                                f'    because the max difference of {self.BOTTLENECK_LIST[produce_type]} time \n' \
                                f'    has reached {round(max_ratio * mean_total_time / 1000, 3)}ms. \n'
 
+
     def make_record(self):
         """
         make record for what and how to optimize
         """
+
         optimization_item = OptimizeItem(
             SlowRankAnalyzer.SLOW_RANK_ANALYSIS,
             self.bottelneck,

@@ -225,7 +225,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
             "suggestion": self.cur_advices,
             "details": [self.over_summary_analysis]
         }
-        self.html_render.render_template(key="Overall",
+        self.html_render.render_template(key="overall",
                                          title=OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
                                          template_dir="templates",
                                          template_name="cluster_analysis.html",

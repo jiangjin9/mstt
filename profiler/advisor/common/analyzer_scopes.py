@@ -17,3 +17,4 @@ class SupportedScopes:
     SYNCHRONIZE_STREAM = "synchronize_stream"
     FREQ_ANALYSIS = "freq_analysis"
     MEMORY = "memory"
+    STAGE_COMPUTE = "stage_compute"
