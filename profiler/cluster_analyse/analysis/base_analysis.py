@@ -28,9 +28,10 @@ from cluster_utils.data_transfer_adapter import DataTransferAdapter
 
 
 class BaseAnalysis:
-    MAX_RANKS = 1000
+    MAX_RANKS = 1000000
     def __init__(self, param: dict):
         self.collection_path = param.get(Constant.COLLECTION_PATH)
+        self.cluster_analysis_output = param.get(Constant.CLUSTER_ANALYSIS_OUTPUT)
         self.data_map = param.get(Constant.DATA_MAP)
         self.data_type = param.get(Constant.DATA_TYPE)
         self.communication_ops = []
@@ -83,7 +84,7 @@ class BaseAnalysis:
         output_comm_data = {}
         for key in self.comm_ops_struct:
             output_comm_data[str(key)] = self.comm_ops_struct.get(key)
-        FileManager.create_json_file(self.collection_path, output_comm_data, self.SAVED_JSON)
+        FileManager.create_json_file(self.cluster_analysis_output, output_comm_data, self.SAVED_JSON)
 
     def split_op_by_group(self):
         for single_op in self.communication_ops:
@@ -114,6 +115,7 @@ class BaseRecipeAnalysis:
     def __init__(self, params):
         self._params = params
         self._collection_dir = params.get(Constant.COLLECTION_PATH, "")
+        self._cluster_analysis_output = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT, "")
         self._data_map = params.get(Constant.DATA_MAP, {})
         self._recipe_name = params.get(Constant.RECIPE_NAME, "")
         self._mode = params.get(Constant.PARALLEL_MODE, "")
@@ -166,7 +168,7 @@ class BaseRecipeAnalysis:
         return self._recipe_name
     
     def dump_data(self, data, file_name, table_name=None, index=True):
-        output_path = os.path.join(self._collection_dir, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        output_path = os.path.join(self._cluster_analysis_output, Constant.CLUSTER_ANALYSIS_OUTPUT)
         if table_name:
             result_db = os.path.join(output_path, file_name)
             conn, cursor = DBManager.create_connect_db(result_db)
@@ -190,7 +192,7 @@ class BaseRecipeAnalysis:
         return f"{name}-{i}"
     
     def _create_unique_output_dir(self):
-        output_dir = os.path.join(self._collection_dir, Constant.CLUSTER_ANALYSIS_OUTPUT, self._recipe_name)
+        output_dir = os.path.join(self._cluster_analysis_output, Constant.CLUSTER_ANALYSIS_OUTPUT, self._recipe_name)
         
         if os.path.exists(output_dir):
             return self._create_output_dir_name(output_dir)
