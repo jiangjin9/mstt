@@ -83,7 +83,7 @@ class GraphComparator:
             node.update_data({GraphConst.JSON_STATUS_KEY: precision_status})
             node.update_data({GraphConst.JSON_INDEX_KEY: precision_index})
             if not precision_status:
-                self.ma.add_error_key(node.get_output_data)
+                self.ma.add_error_key(node.get_output_data())
                 node.add_suggestions()
     
     def _compare_nodes(self, node_n):

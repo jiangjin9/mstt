@@ -18,21 +18,20 @@ from ..utils import GraphConst
 
 class MultiData:
     def __init__(self):
-        self._repeat_time = 1
-        self._index = 0
         self._data = []
         self.set_repeat_time(1)
 
     def set_repeat_time(self, repeat_time):
         if repeat_time <= 0:
             return
+        self._repeat_time = repeat_time
         self._data.clear()
         self._data = [{
             GraphConst.MULTI_DATA_KEY: {},
             GraphConst.MULTI_OUTPUT_KEY: {},
             GraphConst.MULTI_INPUT_KEY: {},
             GraphConst.MULTI_SUGGEST_KEY: {},
-        }] * repeat_time
+        } for _ in range(repeat_time)]
         self.set_index(0)
     
     def get_repeat_time(self):
