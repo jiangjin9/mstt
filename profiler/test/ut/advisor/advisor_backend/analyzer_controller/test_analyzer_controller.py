@@ -38,8 +38,6 @@ class TestAnalyzerController(unittest.TestCase):
                 lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.overall",
                 lambda *args: mock_analysis_job_list)
-    @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.memory_analysis",
-                lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.computation_analysis",
                 lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.schedule_analysis",
@@ -57,8 +55,6 @@ class TestAnalyzerController(unittest.TestCase):
                 lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.cluster_computation_analysis",
                 lambda *args: mock_analysis_job_list)
-    @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.cluster_memory_analysis",
-                lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController._cluster_profiling_comparison",
                 lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.overall",
@@ -73,8 +69,6 @@ class TestAnalyzerController(unittest.TestCase):
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.cluster_communication_analysis",
                 lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.cluster_computation_analysis",
-                lambda *args: mock_analysis_job_list)
-    @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController.cluster_memory_analysis",
                 lambda *args: mock_analysis_job_list)
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController._cluster_profiling_comparison",
                 lambda *args: mock_analysis_job_list)
@@ -101,15 +95,6 @@ class TestAnalyzerController(unittest.TestCase):
                                                             step,
                                                             benchmark_step)
         job_num = len(Interface.get_scope(Interface.COMPUTATION))
-        self.assertTrue(isinstance(job_list, list)) and self.assertEqual(len(job_list), job_num)
-
-    def test_memory_analysis(self):
-        analyzer_controller = AnalyzerController(Interface.all_dimension)
-        job_list = analyzer_controller.memory_analysis(mock_profiling_path,
-                                                       mock_benchmark_profiling_path,
-                                                       step,
-                                                       benchmark_step)
-        job_num = len(Interface.get_scope(Interface.MEMORY))
         self.assertTrue(isinstance(job_list, list)) and self.assertEqual(len(job_list), job_num)
 
     @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController._get_profiling_path_by_rank",
@@ -147,27 +132,6 @@ class TestAnalyzerController(unittest.TestCase):
         job_num = len(Interface.get_scope(Interface.COMPUTATION))
         self.assertTrue(isinstance(job_list, list)) and self.assertEqual(len(job_list), job_num)
 
-    @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController._get_profiling_path_by_rank",
-                lambda *args: mock_profiling_path)
-    def test_cluster_memory_analysis(self):
-        analyzer_controller = AnalyzerController(Interface.all_dimension)
-        analyzer_controller.slow_rank_analyzer = self.mock_slow_rank_analyzer
-        job_list = analyzer_controller.cluster_memory_analysis(mock_profiling_path)
-        job_num = len(Interface.get_scope(Interface.MEMORY))
-        self.assertTrue(isinstance(job_list, list)) and self.assertEqual(len(job_list), job_num)
-
-    @mock.patch(
-        "profiler.advisor.analyzer.analyzer_controller.AnalyzerController._get_step_rank_for_cluster_statistic_diff",
-        lambda *args: step, 0)
-    @mock.patch("profiler.advisor.analyzer.analyzer_controller.AnalyzerController._get_profiling_path_by_rank",
-                lambda *args: mock_profiling_path)
-    def test_cluster_data_comparison(self):
-        analyzer_controller = AnalyzerController(Interface.all_dimension)
-        job_list = analyzer_controller._cluster_data_comparison(mock_profiling_path, mock_benchmark_profiling_path, [],
-                                                                [], [], [])
-        self.assertTrue(isinstance(job_list, list)) and self.assertFalse(job_list)
-
-
     def test_get_target_profiling_path_for_local(self):
         analyzer_controller = AnalyzerController(Interface.all_dimension)
         result = analyzer_controller._get_target_profiling_path_for_local(mock_profiling_path, 0)
@@ -190,11 +154,8 @@ if __name__ == '__main__':
     tester.test_cluster_analysis()
     tester.test_schedule_analysis()
     tester.test_computation_analysis()
-    tester.test_memory_analysis()
     tester.test_cluster_schedule_analysis()
     tester.test_cluster_communication_analysis()
     tester.test_cluster_computation_analysis_for_stage()
     tester.test_cluster_computation_analysis_for_global()
-    tester.test_cluster_memory_analysis()
-    tester.test_cluster_data_comparison()
     tester.test_get_target_profiling_path_for_local()

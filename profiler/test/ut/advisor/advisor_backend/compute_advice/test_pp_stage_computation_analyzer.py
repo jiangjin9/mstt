@@ -1,9 +1,12 @@
 import unittest
 import copy
+import os
 
 from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
 from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
+
+mock_profiling_path = os.path.realpath(__file__)
 
 class TestPPStageComputationAnalyzer(unittest.TestCase):
     @classmethod
@@ -31,18 +34,20 @@ class TestPPStageComputationAnalyzer(unittest.TestCase):
             self.mocked_multiprocess_data[f"rank {i}"] = copy.deepcopy(rank_result_data)
 
     def test_merge_multiprocess_result(self):
-        pp_stage_computation_analyzer = PPStageComputationAnalyzer()
-        result = pp_stage_computation_analyzer._merge_multiprocess_result()
+        pp_stage_computation_analyzer = PPStageComputationAnalyzer(mock_profiling_path)
+        pp_stage_computation_analyzer._merge_multiprocess_result()
+        result = pp_stage_computation_analyzer.result
         self.assertFalse(result.data)
 
         pp_stage_computation_analyzer._multiprocess_result = copy.deepcopy(self.mocked_multiprocess_data)
-        result = dict(pp_stage_computation_analyzer._merge_multiprocess_result().data)
+        pp_stage_computation_analyzer._merge_multiprocess_result()
+        data = dict(pp_stage_computation_analyzer.result.data)
 
-        problems = result.get("problems", {}).get("data", [])
+        problems = data.get("problems", {}).get("data", [])
         self.assertEqual(len(problems), self.rank_num)
         for i in range(self.rank_num):
-            self.assertTrue(f"rank {i} ai cpu issues" in result)
-            self.assertTrue(f"rank {i} frequency issues" in result)
+            self.assertTrue(f"rank {i} ai cpu issues" in data)
+            self.assertTrue(f"rank {i} frequency issues" in data)
 
 
 if __name__ == '__main__':

@@ -15,11 +15,16 @@
 
 from collections import defaultdict
 from typing import Dict, List
+import logging
+
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
 from profiler.advisor.common import constant
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
+from profiler.advisor.utils.utils import safe_index
+
+logger = logging.getLogger()
 
 
 class SlowLinkAnalyzer(BaseAnalyzer):
@@ -57,7 +62,7 @@ class SlowLinkAnalyzer(BaseAnalyzer):
 
     def optimize(self, **kwargs):
         if self.rank_bw_dict is None:
-            print("Slow link analysis failed due to data loading failure. \
+            logger.error("Slow link analysis failed due to data loading failure. \
                         Please check your cluster_analysis_output folder. \
                         If you are not concerned about this type of data, please ignore this message.")
             return self.result
@@ -76,7 +81,7 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         if len(data_list) > 0:
             avg_bw = round(sum(data_list) / len(data_list), 3)
         else:
-            print("The slow link (identified bottleneck) cannot provide a bottleneck \
+            logger.info("The slow link (identified bottleneck) cannot provide a bottleneck \
                            because the analysis data is missing bandwidth information.")
             return
         self.bottelneck += f'{link_type}: \n' \
@@ -95,8 +100,12 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         details_dict = {}
         headers = list({k for rank_bw_value in self.rank_bw_dict.values() for k in rank_bw_value.keys()})
         headers.sort()
-        data_list = [list(map(int, step_rank.split("-"))) + [rank_bw.get(k, 0) for k in headers] for step_rank, rank_bw
-                     in self.rank_bw_dict.items()]
+
+        data_list = []
+        for step_rank, rank_bw in self.rank_bw_dict.items():
+            step_rank_list = list(map(int, step_rank.split(constant.STEP_RANK_SEP)))
+            value_list = [rank_bw.get(i, 0) for i in headers]
+            data_list.append(step_rank_list + value_list)
         data_list.sort(key=lambda x: (x[0], x[1]))  # 按rank_id排序
 
         details_dict["headers"] = ["step", "rank_id"] + headers
@@ -115,8 +124,8 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         )
         self.result.add(OptimizeRecord(optimization_item))
 
-        for i, data in enumerate(self.format_datas["data"]):
-            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, self.format_datas["headers"], data)
+        for i, data in enumerate(self.format_datas.get("data", [])):
+            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, self.format_datas.get("headers", []), data)
 
     def make_render(self, template_key="cluster"):
         result_for_html = {
@@ -141,22 +150,39 @@ class SlowLinkAnalyzer(BaseAnalyzer):
             raise RuntimeError(f"Error bindwidth type {bindwidth_type}, optionals are {bindwidth_key_map.keys()}")
 
         headers = self.format_datas.get("headers")
-        bindwidth_index = headers.index(bindwidth_key_map.get(bindwidth_type))
-        data_list = [tuple_list[bindwidth_index] for tuple_list in self.format_datas.get("data")]
-        max_bandwidth, min_bandwidth = max(data_list), min(data_list)
 
-        if self.compute_max_gap_ratio(data_list, sum(data_list) / len(
-                data_list)) < self.RATIO_THRESHOLD:
-            return global_step_rank
+        bindwidth_index = safe_index(headers, bindwidth_key_map.get(bindwidth_type))
 
-        max_bandwidth_index = data_list.index(max_bandwidth)
-        min_bandwidth_index = data_list.index(min_bandwidth)
-        max_bandwidth_rank_id = self.format_datas.get("data")[max_bandwidth_index][headers.index("rank_id")]
-        max_bandwidth_step = self.format_datas.get("data")[max_bandwidth_index][headers.index("step")]
-        min_bandwidth_rank_id = self.format_datas.get("data")[min_bandwidth_index][headers.index("rank_id")]
-        min_bandwidth_step = self.format_datas.get("data")[min_bandwidth_index][headers.index("step")]
+        if bindwidth_index is not None:
+            data_list = [tuple_list[bindwidth_index] for tuple_list in self.format_datas.get("data", [])]
+            max_bandwidth, min_bandwidth = max(data_list), min(data_list)
 
-        global_step_rank["maximum"] = {"rank_id": max_bandwidth_rank_id, "step": max_bandwidth_step}
-        global_step_rank["minimum"] = {"rank_id": min_bandwidth_rank_id, "step": min_bandwidth_step}
+            if self.compute_max_gap_ratio(data_list, sum(data_list) / len(
+                    data_list)) < self.RATIO_THRESHOLD:
+                return global_step_rank
+
+            max_bandwidth_index = data_list.index(max_bandwidth)
+            min_bandwidth_index = data_list.index(min_bandwidth)
+
+            rank_id_index = safe_index(headers, "rank_id")
+            step_index = safe_index(headers, "step")
+
+            if rank_id_index is None:
+                return global_step_rank
+
+            max_bandwidth_rank_id = self.format_datas.get("data")[max_bandwidth_index][rank_id_index]
+            min_bandwidth_rank_id = self.format_datas.get("data")[min_bandwidth_index][rank_id_index]
+
+            if step_index is None:
+                max_bandwidth_step, min_bandwidth_step = constant.DEFAULT_STEP, constant.DEFAULT_STEP
+            else:
+                max_bandwidth_step = self.format_datas.get("data")[max_bandwidth_index][step_index]
+                min_bandwidth_step = self.format_datas.get("data")[min_bandwidth_index][step_index]
+
+            global_step_rank["maximum"] = {"rank_id": max_bandwidth_rank_id, "step": max_bandwidth_step}
+            global_step_rank["minimum"] = {"rank_id": min_bandwidth_rank_id, "step": min_bandwidth_step}
 
         return global_step_rank
+
+    def get_priority(self):
+        pass

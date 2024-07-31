@@ -21,7 +21,6 @@ from profiler.advisor.analyzer.schedule.syncbn.syncbn_analyzer import SyncBNAnal
 from profiler.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_analyzer import SynchronizeStreamAnalyzer
 from profiler.advisor.analyzer.dataloader.dataloader_analyzer import DataloaderAnalyzer
 from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_analyzer import AICoreFreqAnalyzer
-from profiler.advisor.analyzer.memory.memory_analyzer import MemoryAnalyzer
 from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
 
 class Interface:
@@ -31,7 +30,6 @@ class Interface:
     OVERALL = "overall"
     DATALOADER = "dataloader"
     CLUSTER = "cluster"
-    MEMORY = "memory"
 
     supported_analyzer = {
         SCHEDULE: OrderedDict({
@@ -55,8 +53,7 @@ class Interface:
         CLUSTER: OrderedDict({
             SupportedScopes.SLOW_RANK: SlowRankAnalyzer,
             SupportedScopes.SLOW_LINK: SlowLinkAnalyzer
-        }),
-        MEMORY: OrderedDict({SupportedScopes.MEMORY: MemoryAnalyzer})
+        })
     }
 
     all_dimension = list(supported_analyzer.keys())

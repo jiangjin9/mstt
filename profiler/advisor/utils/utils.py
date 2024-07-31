@@ -613,3 +613,10 @@ def convert_to_float(num):
         logger.error(f"Can not convert %ss to float", num)
         pass
     return 0
+
+
+def safe_index(array, value, return_index_if_error=None):
+    if value in array:
+        return array.index(value)
+
+    return return_index_if_error

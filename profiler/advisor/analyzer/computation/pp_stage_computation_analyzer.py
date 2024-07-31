@@ -21,6 +21,7 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
                            AICoreFreqAnalyzer]
 
     def __init__(self, collection_path, **kwargs):
+        super().__init__(collection_path, **kwargs)
         self.collection_path = collection_path
         self._stages_rendered_html = Manager().list()
         self._multiprocess_result = Manager().dict()
@@ -28,6 +29,12 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
         self.html_render = None
         self.result = None
 
+    @staticmethod
+    def _get_valid_sheet_name(sheet_name, prefix):
+        if not sheet_name.lower().startswith(prefix.lower()):
+            sheet_name = f"{prefix} {sheet_name}"
+        return sheet_name
+        
     def optimize(self, stages_profiling_path, **kwargs):
 
         pp_stage_processes = min(int(os.getenv("PP_STAGE_ANALYSIS_PROCESSES", 0)), len(stages_profiling_path),
@@ -54,8 +61,8 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
                                      priority_background_color=PriorityBackgroundColor.high)
 
     def _optimize(self, profiling_path, **kwargs):
-        stage_html_record = dict(stage=kwargs.get("stage"), rank_id=kwargs.get("rank_id"), step=kwargs.get("step"),
-                                 html_list=[])
+        html_list = []
+        stage_html_record = dict(stage=kwargs.get("stage"), rank_id=kwargs.get("rank_id"), step=kwargs.get("step"))
         kwargs["add_render_list"] = False
 
         for analyzer_cls in self.STAGE_ANALYZER_LIST:
@@ -64,7 +71,9 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
             if hasattr(result, "data") and result.data:
                 self.result = result
             if hasattr(analyzer, "html") and analyzer.html:
-                stage_html_record["html_list"].append(analyzer.html)
+                html_list.append(analyzer.html)
+        stage_html_record["html_list"] = html_list
+        
         self._stages_rendered_html.append(stage_html_record)
         self._multiprocess_result[f"rank {kwargs.get('rank_id')}".capitalize()] = result.data
 
@@ -92,9 +101,3 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
 
                 for row in data:
                     self.result.add_detail(sheet_name, detail=row)
-
-    @staticmethod
-    def _get_valid_sheet_name(sheet_name, prefix):
-        if not sheet_name.lower().startswith(prefix.lower()):
-            sheet_name = f"{prefix} {sheet_name}"
-        return sheet_name

@@ -43,9 +43,3 @@ class FusionOPAnalyzer(BaseAnalyzer):
                 checker.find_fusion_matched_issues_with_times(graph_data, profiling_data)
             checker.make_record(self.result)
             self.html = checker.make_render(self.html_render, add_render_list)
-
-    def make_record(self):
-        pass
-
-    def make_render(self):
-        pass

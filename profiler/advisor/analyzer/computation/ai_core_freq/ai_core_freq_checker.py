@@ -93,7 +93,7 @@ class AICoreFreqChecker:
 
     def make_render(self, html_render, add_render_list=True):
         if not self.ai_core_freq_issues:
-            return
+            return None
 
         if self.SHOW_TOPK_OPS:
             self.desc += f" Only show {self.SHOW_TOPK_OPS} operators here, see latest mstt_advisor.xlsx for details."

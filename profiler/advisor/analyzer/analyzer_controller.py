@@ -11,11 +11,12 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__f
 from profiler.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
 from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
+from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
 from profiler.advisor.common import constant as const
-from profiler.advisor.utils.obs_utils import ObsProfilingFileHandler, enable_mox, MoxUtils
-from profiler.advisor.interface.interface import Interface
-from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
+from profiler.advisor.interface.interface import Interface
+from profiler.advisor.utils.obs_utils import ObsProfilingFileHandler, enable_mox, MoxUtils
+from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 
 logger = logging.getLogger()
 
@@ -34,6 +35,56 @@ class AnalyzerController:
         self.rank_id_map = {}
         self._is_cluster = False
 
+    @staticmethod
+    def _get_step_rank_for_cluster_statistic_diff(target_cluster_statistic_data, benchmark_cluster_statistic_data,
+                                                  headers, dimension, get_max=False):
+        if dimension not in headers:
+            logger.error("Error dimension %s for cluster statistics data, optionals are %s.", dimension, headers)
+            return None, None
+
+        dimension_index = headers.index(dimension)
+        diff_record = []
+        for target_row_data, benchmark_row_data in zip(target_cluster_statistic_data, benchmark_cluster_statistic_data):
+            target_data = target_row_data[dimension_index]
+            benchmark_data = benchmark_row_data[dimension_index]
+            if not isinstance(target_data, (int, float)) or not isinstance(benchmark_data, (int, float)):
+                continue
+            diff_record.append(target_data - benchmark_data)
+
+        if SlowRankAnalyzer.compute_max_gap_ratio(diff_record, sum(diff_record) / len(
+                diff_record)) < SlowRankAnalyzer.RATIO_THRESHOLD:
+            return None, None
+
+        value = max(diff_record) if get_max else min(diff_record)
+        value_index = diff_record.index(value)
+        step = target_cluster_statistic_data[value_index][headers.index("step")]
+        target_rank_id = target_cluster_statistic_data[value_index][headers.index("rank_id")]
+
+        return step, target_rank_id
+
+    @staticmethod
+    def _get_target_profiling_path_for_obs(profiling_path, rank_id):
+        # 自动下载obs上对应数据至本地，并返回本地路径
+
+        if not MoxUtils.check_dir_exist(profiling_path):
+            return None
+        obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
+
+        if not obs_profiling_handler.rank_ids:
+            logger.error("Can not find file like '%s' from profiling path %s", const.PROFILER_INFO_FILE_PATTERN,
+                         profiling_path)
+
+        if rank_id and rank_id not in obs_profiling_handler.rank_ids:
+            logger.warning("File 'profiler_info_%s.json' not exists in profiling path %s", rank_id, profiling_path)
+            return None
+
+        if not rank_id and obs_profiling_handler.rank_ids:
+            rank_id = obs_profiling_handler.rank_ids[0]
+
+        obs_profiling_handler.download_rank_profiling_files([rank_id])
+        target_profiling_path = obs_profiling_handler.get_rank_profiling_local_path(rank_id)
+        return target_profiling_path
+    
     def do_analysis(self):
         result_list = []
 
@@ -114,7 +165,6 @@ class AnalyzerController:
             self.slow_rank_analyzer.optimize(template_key=Interface.OVERALL)
             self.slow_link_analyzer.optimize(template_key=Interface.OVERALL)
         else:
-            from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
             overall_analyzer = OverallSummaryAnalyzer(profiling_path)
             overall_analyzer.optimize()
 
@@ -157,26 +207,9 @@ class AnalyzerController:
 
     def communication_analysis(self, profiling_path, benchmark_profiling_path=None, step=None, benchmark_step=None):
         # 任意单卡的通信分析
-
-        job_list = []
-        # TODO，根据当前的讨论，这块主要是基于带宽的分析，需要能闭环通信重传、算子带宽异常检测 等问题
-        return job_list
-
-    def memory_analysis(self, profiling_path, benchmark_profiling_path=None, step=None, benchmark_step=None):
-        # 任意单卡的内存分析
-
         kwargs = copy.deepcopy(self.kwargs)
         job_list = []
-
-        kwargs["profiling_path"] = profiling_path
-        kwargs["benchmark_profiling_path"] = benchmark_profiling_path
-        kwargs["step"] = step
-        kwargs["benchmark_step"] = benchmark_step
-
-        for dimension in [Interface.MEMORY]:
-            for scope in Interface.get_scope(dimension):
-                interface = Interface(**kwargs)
-                job_list.append((dimension, scope, interface, kwargs))
+        # TODO，根据当前的讨论，这块主要是基于带宽的分析，需要能闭环通信重传、算子带宽异常检测 等问题
         return job_list
 
     def cluster_schedule_analysis(self, profiling_path):
@@ -236,9 +269,6 @@ class AnalyzerController:
                 )
             kwargs = {"stages_profiling_path": stages_profiling_path, "profiling_path": profiling_path}
             job_list.append((Interface.COMPUTATION, SupportedScopes.STAGE_COMPUTE, Interface(**kwargs), kwargs))
-            # pp_stage_computation_analyzer = PPStageComputationAnalyzer()
-            # pp_stage_computation_analyzer.optimize(stages_profiling_path)
-
         else:
             # 不区分stage，对所有卡取Min max进行分析
             logger.info("Without pipeline parallel stage, Global analysis steps and ranks is %s",
@@ -261,23 +291,10 @@ class AnalyzerController:
 
         return job_list
 
-    def cluster_memory_analysis(self, profiling_path):
-        # 目标集群profiling数据内存分析，当前memory识别的两个算子，导致的问题都是大的free，因此选择FREE最慢的卡进行分析
-
-        job_list = []
-        global_step_rank = self.slow_rank_analyzer.get_global_step_rank(SlowRankAnalyzer.FREE)
-        slow_rank_id = global_step_rank.get("maximum", {}).get("rank_id") or self.default_rank_id
-        slow_step = global_step_rank.get("maximum", {}).get("step")
-        analysis_profiling_path = self._get_profiling_path_by_rank(profiling_path, slow_rank_id)
-
-        logger.info("Rank %s and step %s with max free", slow_rank_id, slow_step)
-
-        job_list += self.memory_analysis(analysis_profiling_path, step=slow_step)
-        return job_list
-
     def _single_profiling_comparison(self, profiling_path, benchmark_profiling_path, step=None,
                                      benchmark_step=None):
         # TODO 基于compare tools 对比计算下发
+        kwargs = copy.deepcopy(self.kwargs)
         return []
 
     def _cluster_profiling_comparison(self, profiling_path, benchmark_profiling_path):
@@ -289,34 +306,36 @@ class AnalyzerController:
         benchmark_slow_link_analyzer = SlowLinkAnalyzer(benchmark_profiling_path)
 
         # 计算和下发分析
-        headers = self.slow_rank_analyzer.format_datas.get("headers", [])
-        target_cluster_statistic_data = self.slow_rank_analyzer.format_datas.get("data", [])
-        benchmark_cluster_statistic_data = benchmark_slow_rank_analyzer.format_datas.get("data", [])
         job_list += self._cluster_data_comparison(profiling_path,
                                                   benchmark_profiling_path,
-                                                  target_cluster_statistic_data,
-                                                  benchmark_cluster_statistic_data,
-                                                  headers,
-                                                  [SlowRankAnalyzer.COMPUTE, SlowRankAnalyzer.FREE],
+                                                  self.slow_rank_analyzer,
+                                                  benchmark_slow_rank_analyzer,
                                                   get_max=True)
 
         # 通信分析
-        headers = self.slow_link_analyzer.format_datas.get("headers", [])
-        target_communication_data = self.slow_link_analyzer.format_datas.get("data", [])
-        benchmark_communication_data = benchmark_slow_link_analyzer.format_datas.get("data", [])
         job_list += self._cluster_data_comparison(profiling_path,
                                                   benchmark_profiling_path,
-                                                  target_communication_data,
-                                                  benchmark_communication_data,
-                                                  headers,
-                                                  [SlowLinkAnalyzer.SDMA, SlowLinkAnalyzer.RDMA],
+                                                  self.slow_link_analyzer,
+                                                  benchmark_slow_link_analyzer,
                                                   get_max=False)
         return job_list
 
-    def _cluster_data_comparison(self, profiling_path, benchmark_profiling_path, target_data, benchmark_data, headers,
-                                 comparison_dims, get_max=False):
+    def _cluster_data_comparison(self, profiling_path, benchmark_profiling_path, target_cluster_analyzer,
+                                 benchmark_cluster_analyzer, get_max=False):
         # #low rank/slow link结果逐行对比获取差值最大的rank和step进行单卡分析
         job_list = []
+
+        if isinstance(target_cluster_analyzer, SlowRankAnalyzer):
+            comparison_dims = [SlowRankAnalyzer.COMPUTE, SlowRankAnalyzer.FREE]
+        elif isinstance(target_cluster_analyzer, SlowLinkAnalyzer):
+            comparison_dims = [SlowLinkAnalyzer.SDMA, SlowLinkAnalyzer.RDMA]
+        else:
+            return job_list
+
+        target_data = target_cluster_analyzer.format_datas.get("data", [])
+        benchmark_data = benchmark_cluster_analyzer.format_datas.get("data", [])
+        headers = benchmark_cluster_analyzer.format_datas.get("headers", [])
+
         if len(target_data) != len(benchmark_data):
             logger.warning(
                 "Number of rank ids of Benchmark profiling not equals to target profiling, skip cluster comparison.")
@@ -367,8 +386,7 @@ class AnalyzerController:
 
         # 数据在obs上
         logger.info(f"Obs profiling path: %s", profiling_path)
-        path_list = [file_name.endswith("ascend_pt") for file_name in
-                     MoxUtils.list_directory(profiling_path)]
+        path_list = [file_name.endswith("ascend_pt") for file_name in MoxUtils.list_directory(profiling_path)]
         obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
         if sum(path_list) >= self.CLUSTER_RANK_THRESHOLD:
             obs_profiling_handler.download_files_by_pattern(const.CLUSTER_ANALYSIS_FILE_PATTERN)
@@ -382,12 +400,12 @@ class AnalyzerController:
     def _get_profiling_path_by_rank(self, profiling_path, rank_id=None):
         # 根据传入的集群/单卡 profiling数据路径，以及rank id，获取对应rank的profiling数据路径，如果数据在obs则会自动下载至本地。
 
-        if not profiling_path:
-            return None
+        if profiling_path is None:
+            return profiling_path
 
         if profiling_path.startswith(self.OBS_PREFIX):
             # profiling数据在obs上时，自动下载对应rank的数据至本地，并返回本地路径
-            return self._get_target_profiling_path_for_obs(profiling_path, rank_id)
+            return AnalyzerController._get_target_profiling_path_for_obs(profiling_path, rank_id)
 
         return self._get_target_profiling_path_for_local(profiling_path, rank_id)
 
@@ -397,28 +415,6 @@ class AnalyzerController:
             return profiling_path
 
         return rank_id_map.get(rank_id)
-
-    def _get_target_profiling_path_for_obs(self, profiling_path, rank_id):
-        # 自动下载obs上对应数据至本地，并返回本地路径
-
-        if not MoxUtils.check_dir_exist(profiling_path):
-            return None
-        obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
-
-        if not obs_profiling_handler.rank_ids:
-            logger.error("Can not find file like '%s' from profiling path %s", const.PROFILER_INFO_FILE_PATTERN,
-                         profiling_path)
-
-        if rank_id and rank_id not in obs_profiling_handler.rank_ids:
-            logger.warning("File 'profiler_info_%s.json' not exists in profiling path %s", rank_id, profiling_path)
-            return None
-
-        if not rank_id and obs_profiling_handler.rank_ids:
-            rank_id = obs_profiling_handler.rank_ids[0]
-
-        obs_profiling_handler.download_rank_profiling_files([rank_id])
-        target_profiling_path = obs_profiling_handler.get_rank_profiling_local_path(rank_id)
-        return target_profiling_path
 
     def _check_profiling_path_valid(self, profiling_path):
         # 检查profiling数据路径是否存在，支持obs路径和本地路径
@@ -438,29 +434,4 @@ class AnalyzerController:
         else:
             return True
 
-    @staticmethod
-    def _get_step_rank_for_cluster_statistic_diff(target_cluster_statistic_data, benchmark_cluster_statistic_data,
-                                                  headers, dimension, get_max=False):
-        if dimension not in headers:
-            logger.error("Error dimension %s for cluster statistics data, optionals are %s.", dimension, headers)
-            return None, None
 
-        dimension_index = headers.index(dimension)
-        diff_record = []
-        for target_row_data, benchmark_row_data in zip(target_cluster_statistic_data, benchmark_cluster_statistic_data):
-            target_data = target_row_data[dimension_index]
-            benchmark_data = benchmark_row_data[dimension_index]
-            if not isinstance(target_data, (int, float)) or not isinstance(benchmark_data, (int, float)):
-                continue
-            diff_record.append(target_data - benchmark_data)
-
-        if SlowRankAnalyzer.compute_max_gap_ratio(diff_record, sum(diff_record) / len(
-                diff_record)) < SlowRankAnalyzer.RATIO_THRESHOLD:
-            return None, None
-
-        value = max(diff_record) if get_max else min(diff_record)
-        value_index = diff_record.index(value)
-        step = target_cluster_statistic_data[value_index][headers.index("step")]
-        target_rank_id = target_cluster_statistic_data[value_index][headers.index("rank_id")]
-
-        return step, target_rank_id

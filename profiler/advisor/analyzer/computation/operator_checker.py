@@ -40,6 +40,23 @@ class OperatorChecker(VersionControl):
         self.cann_version = cann_version
         self._op_list: List[OpInfo] = []
 
+    @classmethod
+    def get_name(cls):
+        """
+        get name of checker
+        :return: checker name
+        """
+        return cls._PROBLEM
+    
+    @staticmethod
+    def get_ratio(op_info: OpInfo, attr: str) -> float:
+        if not op_info.has_attr(attr):
+            return 0
+        value = op_info.get_attr(attr)
+        if not value or value == "N/A":
+            return 0
+        return float(value)
+        
     def check(self, profiling_data: ProfilingDataset) -> bool:
         """
         check if any operator need optimize
@@ -243,14 +260,6 @@ class OperatorChecker(VersionControl):
         """Get node views."""
         return []
 
-    @classmethod
-    def get_name(cls):
-        """
-        get name of checker
-        :return: checker name
-        """
-        return cls._PROBLEM
-
     def get_incomes(self) -> float:
         """get incomes"""
         incomes = 0.0
@@ -273,15 +282,6 @@ class OperatorChecker(VersionControl):
             logger.warning(self.SKIP_CHECK_MSG, self._CHECKER, "op summary")
             return False
         return True
-
-    @staticmethod
-    def get_ratio(op_info: OpInfo, attr: str) -> float:
-        if not op_info.has_attr(attr):
-            return 0
-        value = op_info.get_attr(attr)
-        if not value or value == "N/A":
-            return 0
-        return float(value)
 
     def get_details(self) -> list:
         """
