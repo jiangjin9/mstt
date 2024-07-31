@@ -22,40 +22,6 @@
 [数据采集](https://gitee.com/ascend/mstt/blob/master/debug/accuracy_tools/msprobe/pytorch/doc/dump.md)
 
 **需要选择level为L0（module信息）或者mix（module信息+api信息），才能采集到模型结构数据**。
-dump之前需要准备一个json文件作为配置项输入，参考的json内容：
-
-```
-{
-    "task": "statistics",
-    "dump_path": "your path",
-    "rank": [],
-    "step": [0],
-    "level": "L0",
-    "seed": 1234,
-    "is_deterministic": false,
-    "tensor": {
-        "scope": [],
-        "list": [],
-        "data_mode": [
-            "all"
-        ],
-        "backward_input": "",
-        "file_format": "npy"
-    },
-    "statistics": {
-        "scope": [],
-        "list": [],
-        "data_mode": [
-            "all"
-        ],
-        "summary_mode": "statistics"
-    },
-    "overflow_check": {
-        "overflow_nums": 1,
-        "check_mode": "all"
-    }
-}
-```
 
 ## 3.生成图结构文件
 
