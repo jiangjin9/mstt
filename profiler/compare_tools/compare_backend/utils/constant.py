@@ -11,6 +11,7 @@ class Constant(object):
     GREEN_COLOR = "00FF00"
     RED_COLOR = "FF0000"
     BLUE_COLOR = "00BFFF"
+    LIGHT_BLUE_COLOR = "87CEFA"
     US_TO_MS = 1000
     KB_TO_MB = 1024
     INVALID_VALUE = -1
@@ -38,13 +39,16 @@ class Constant(object):
     # compare type
     OPERATOR_COMPARE = "OperatorCompare"
     MEMORY_COMPARE = "MemoryCompare"
-
+    API_COMPARE = "ApiCompare"
+    KERNEL_COMPARE = "KernelCompare"
     # sheet name
     OPERATOR_SHEET = "OperatorCompare"
     MEMORY_SHEET = "MemoryCompare"
     OPERATOR_TOP_SHEET = "OperatorCompareStatistic"
     MEMORY_TOP_SHEET = "MemoryCompareStatistic"
     COMMUNICATION_SHEET = "CommunicationCompare"
+    API_SHEET = "ApiCompare"
+    KERNEL_SHEET = "KernelCompare"
 
     # table name
     OPERATOR_TABLE = "OperatorCompare"
@@ -55,6 +59,9 @@ class Constant(object):
     PERFORMANCE_TABLE = "Model Profiling Time Distribution"
     MODULE_TABLE = "ModuleCompare"
     MODULE_TOP_TABLE = "ModuleCompareStatistic"
+    OVERALL_METRICS_TABLE = "OverallMetrics"
+    API_TABLE = "ApiCompare"
+    KERNEL_TABLE = "KernelCompare"    
 
     # memory
     SIZE = "Size(KB)"
@@ -78,3 +85,9 @@ class Constant(object):
     OVERALL_COMPARE = "overall"
 
     BWD_LIST = ["bwd", "backward", "back"]
+
+    CPU_OP_FA_MASK = ("flash_attention", "fusion_attention", "flashattn", "xformers_flash", "efficient_attention")
+    CPU_OP_CONV = "aten::conv"
+    CPU_OP_MATMUL_MASK = ("aten::addmm", "aten::bmm", "aten::mm", "aten::matmul")
+    KERNEL_CUBE_MASK = ("gemm", "conv", "cutlass", "wgrad")
+    KERNEL_TRANS_MASK = ("cast", "transdata", "transpose")

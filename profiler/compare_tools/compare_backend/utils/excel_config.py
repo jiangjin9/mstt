@@ -18,6 +18,8 @@ class CellFormatType:
                   'valign': 'vcenter', 'bold': True, 'border': True}  # 绿色背景，加粗
     YELLOW_BOLD = {"font_name": "Arial", 'font_size': 11, 'fg_color': Constant.YELLOW_COLOR, 'align': 'left',
                    'valign': 'vcenter', 'bold': True, 'border': True}  # 黄色背景，加粗
+    BLUE_NORMAL = {'fg_color': Constant.BLUE_COLOR}  # 蓝色背景，主要用于行样式
+    LIGHT_BLUE_NORMAL = {'fg_color': Constant.LIGHT_BLUE_COLOR}  # 淡蓝色背景，主要用于行样式
 
 
 class ExcelConfig(object):
@@ -55,7 +57,7 @@ class ExcelConfig(object):
     DEVICE_SELF_TIME = "Device Self Time(ms)"
     DEVICE_TOTAL_TIME = "Device Total Time(ms)"
     DIFF_SELF_TIME = "Device Self Time Diff(ms)"
-    DIFF_TOTAL_RATIO = "Total Diff Ratio"
+    DIFF_TOTAL_RATIO = "Diff Total Ratio"
     DIFF_TOTAL_TIME = "Device Total Time Diff(ms)"
     DEVICE_SELF_TIME_US = "Device Self Time(us)"
     DEVICE_TOTAL_TIME_US = "Device Total Time(us)"
@@ -65,6 +67,18 @@ class ExcelConfig(object):
     MODULE_LEVEL = "Module Level"
     BASE_CALL_STACK = "Base Call Stack"
     COMPARISON_CALL_STACK = "Comparison Call Stack"
+    INDEX = "Index"
+    DURATION = "Duration(ms)"
+    DURATION_RATIO = "Duration Ratio"
+    DIFF_DUR_MS = "Diff Duration(ms)"
+    API_NAME = "api name"
+    TOTAL_DURATION_MS = "Total Duration(ms)"
+    AVG_DURATION_MS = "Avg Duration(ms)"
+    SELF_TIME_MS = "Self Time(ms)"
+    DIFF_SELF_RATIO = "Diff Self Ratio"
+    DIFF_AVG_RATIO = "Diff Avg Ratio"
+    DIFF_CALLS_RATIO = "Diff Calls Ratio"
+    KERNEL = "Kernel"
 
     HEADERS = {
         Constant.OPERATOR_TABLE: [
@@ -176,10 +190,115 @@ class ExcelConfig(object):
             {"name": DIFF_TOTAL_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 15},
             {"name": BASE_CALL_STACK, "type": CellFormatType.DEFAULT, "width": 30},
             {"name": COMPARISON_CALL_STACK, "type": CellFormatType.DEFAULT, "width": 30}
+        ],
+        Constant.OVERALL_METRICS_TABLE: [
+            {"name": INDEX, "type": CellFormatType.DEFAULT, "width": 40},
+            {"name": DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": DURATION_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 20},
+            {"name": NUMBER, "type": CellFormatType.DEFAULT, "width": 10},
+            {"name": DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": DURATION_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 20},
+            {"name": NUMBER, "type": CellFormatType.DEFAULT, "width": 10},
+            {"name": DIFF_DUR_MS, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": DIFF_RATIO, "type": CellFormatType.DEFAULT_RATIO, "width": 10},
+        ],
+        Constant.API_TABLE: [
+            {"name": ORDER, "type": CellFormatType.DEFAULT, "width": 10},
+            {"name": API_NAME, "type": CellFormatType.BOLD_STR, "width": 30},
+            {"name": TOTAL_DURATION_MS, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": SELF_TIME_MS, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": AVG_DURATION_MS, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": CALLS, "type": CellFormatType.DEFAULT,"width": 20},
+            {"name": TOTAL_DURATION_MS, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": SELF_TIME_MS, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": AVG_DURATION_MS, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": CALLS, "type": CellFormatType.DEFAULT,"width": 20},
+            {"name": DIFF_TOTAL_RATIO, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": DIFF_SELF_RATIO, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": DIFF_AVG_RATIO, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": DIFF_CALLS_RATIO, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+        ],
+        Constant.KERNEL_COMPARE: [
+            {"name": ORDER, "type": CellFormatType.DEFAULT, "width": 10},
+            {"name": KERNEL, "type": CellFormatType.BOLD_STR, "width": 30},
+            {"name": INPUT_SHAPE, "type": CellFormatType.DEFAULT,"width": 20},
+            {"name": TOTAL_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": AVG_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": MAX_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": MIN_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": CALLS, "type": CellFormatType.DEFAULT,"width": 20},
+            {"name": TOTAL_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": AVG_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": MAX_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": MIN_DURATION, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": CALLS, "type": CellFormatType.DEFAULT,"width": 20},
+            {"name": DIFF_TOTAL_RATIO, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
+            {"name": DIFF_AVG_RATIO, "type": CellFormatType.DEFAULT_FLOAT,"width": 20},
         ]
     }
 
     OVERHEAD = {Constant.OPERATOR_TABLE: ["B1:F1", "G1:K1"], Constant.MEMORY_TABLE: ["B1:F1", "G1:K1"],
                 Constant.COMMUNICATION_TABLE: ["B1:H1", "I1:O1"], Constant.OPERATOR_TOP_TABLE: ["C1:D1", "E1:F1"],
                 Constant.MEMORY_TOP_TABLE: ["C1:E1", "F1:H1"], Constant.MODULE_TOP_TABLE: ["F1:I1", "J1:M1"],
-                Constant.MODULE_TABLE: ["E1:H1", "I1:L1"]}
+                Constant.MODULE_TABLE: ["E1:H1", "I1:L1"],
+                Constant.OVERALL_METRICS_TABLE: ["B1:D1", "E1:G1"],
+                Constant.API_TABLE: ["C1:F1", "G1:J1"],
+                Constant.KERNEL_TABLE: ["D1:H1", "I1:M1"]}
+
+    # overall metrics index
+    # computing time
+    COMPUTING = "Computing Time"
+
+    FA = "\tFlash Attention"
+    FA_FWD_CUBE = "\t\tFlash Attention (Forward) (Cube)"
+    FA_FWD_VECTOR = "\t\tFlash Attention (Forward) (Vector)"
+    FA_BWD_CUBE = "\t\tFlash Attention (Backward) (Cube)"
+    FA_BWD_VECTOR = "\t\tFlash Attention (Backward) (Vector)"
+
+    CONV = "\tConv"
+    CONV_FWD_CUBE = "\t\tConv (Forward) (Cube)"
+    CONV_FWD_VECTOR = "\t\tConv (Forward) (Vector)"
+    CONV_BWD_CUBE = "\t\tConv (Backward) (Cube)"
+    CONV_BWD_VECTOR = "\t\tConv (Backward) (Vector)"
+
+    MM = "\tMatmul"
+    MM_CUBE = "\t\tMatmul (Cube)"
+    MM_VECTOR = "\t\tMatmul (Vector)"
+
+    PA = "\tPage Attention"
+
+    VECTOR = "\tVector"
+    VECTOR_TRANS = "\t\tVector (Trans)"
+    VECTOR_NO_TRANS = "\t\tVector (No Trans)"
+
+    CUBE = "\tCube"
+    SDMA_TM = "\tSDMA (Tensor Move)"
+    OTHER = "\tOther"
+
+    # communication time
+    COMMUNICATION_TIME = "Uncovered Communication Time"
+    WAIT = "\tWait"
+    TRANSMIT = "\tTransmit"
+
+    # free time
+    FREE_TIME = "Free Time"
+    SDMA = "\tSDMA"
+    FREE = "\tFree"
+
+    # e2e time
+    E2E_TIME = "E2E Time"
+
+    ROW_STYLE_MAP = {
+        COMPUTING: CellFormatType.BLUE_NORMAL,
+        COMMUNICATION_TIME: CellFormatType.BLUE_NORMAL,
+        FREE_TIME: CellFormatType.BLUE_NORMAL,
+        E2E_TIME: CellFormatType.BLUE_NORMAL,
+        FA: CellFormatType.LIGHT_BLUE_NORMAL,
+        CONV: CellFormatType.LIGHT_BLUE_NORMAL,
+        MM: CellFormatType.LIGHT_BLUE_NORMAL,
+        PA: CellFormatType.LIGHT_BLUE_NORMAL,
+        VECTOR: CellFormatType.LIGHT_BLUE_NORMAL,
+        CUBE: CellFormatType.LIGHT_BLUE_NORMAL,
+        SDMA_TM: CellFormatType.LIGHT_BLUE_NORMAL,
+        OTHER: CellFormatType.LIGHT_BLUE_NORMAL
+    }
