@@ -77,7 +77,24 @@ class Service:
         
         return wrap_forward_hook, wrap_backward_hook
 
-
+    def create_backward_hook(captured_grads, num_grads, updated_primitive_name, is_input):
+        def backward_hook(grad):
+            captured_grads.append(grad)
+            if len(captured_grads) == num_grads:
+                backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                if is_input:
+                    new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads))
+                    service_instance.data_collector.backward_input_data_collect(
+                        backward_primitive_name, service_instance, os.getpid(), new_module_input_output
+                    )
+                else:
+                    new_module_input_output = ModuleBackwardOutputs(
+                        grad_output=tuple(captured_grads)
+                    )
+                    service_instance.data_collector.backward_output_data_collect(
+                        backward_primitive_name, service_instance, os.getpid(), new_module_input_output
+                    )
+        return backward_hook
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
         # def create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name):
@@ -103,24 +120,7 @@ class Service:
         #                 backward_primitive_name, service_instance, os.getpid(), new_module_input_output
         #             )
         #     return output_backward_hook
-        def create_backward_hook(captured_grads, num_grads, updated_primitive_name, is_input):
-            def backward_hook(grad):
-                captured_grads.append(grad)
-                if len(captured_grads) == num_grads:
-                    backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                    if is_input:
-                        new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads))
-                        service_instance.data_collector.backward_input_data_collect(
-                            backward_primitive_name, service_instance, os.getpid(), new_module_input_output
-                        )
-                    else:
-                        new_module_input_output = ModuleBackwardOutputs(
-                            grad_output=tuple(captured_grads)
-                        )
-                        service_instance.data_collector.backward_output_data_collect(
-                            backward_primitive_name, service_instance, os.getpid(), new_module_input_output
-                        )
-            return backward_hook
+
 
         def func(self, *args, **kwargs):
             service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
