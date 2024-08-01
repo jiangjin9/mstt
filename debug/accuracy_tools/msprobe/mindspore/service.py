@@ -141,7 +141,7 @@ class Service:
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
             print(f"Number of tensor arguments: {num_tensors}")  # 打印 num_tensors 的值
             print(f"Arguments(args): type={type(args)}")  # 打印每个 arg 的类型
-            input_backward_hook = create_backward_hook(captured_grads_input, num_tensors, updated_primitive_name, is_input=True)
+            input_backward_hook = self.create_backward_hook(captured_grads_input, num_tensors, updated_primitive_name, is_input=True)
             for idx, arg in enumerate(args):
                 print(f"Argument {idx}: type={type(arg)}")  # 打印每个 arg 的类型
                 if isinstance(arg, Tensor):
@@ -161,7 +161,7 @@ class Service:
             
             num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
             print(f"Arguments(out): type={type(out)}")  # 打印每个 arg 的类型
-            output_backward_hook = create_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name, is_input=False)
+            output_backward_hook = self.create_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name, is_input=False)
             
             if isinstance(out, Tensor):
                 out = ops.HookBackward(output_backward_hook)(out)
