@@ -131,7 +131,7 @@ class Service:
             forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
 
             if service_instance.data_collector:
-                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=out)
+                module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
                 service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
                 if service_instance.data_collector.if_return_forward_new_output():
                     out = service_instance.data_collector.get_forward_new_output()
