@@ -77,19 +77,21 @@ class Service:
         
         return wrap_forward_hook, wrap_backward_hook
 
+
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
-        def func(self, *args, **kwargs):
+        def create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name):
             def input_backward_hook(grad):
                 captured_grads_input.append(grad)
                 if len(captured_grads_input) == num_tensors:
                     backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
                     new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
                     service_instance.data_collector.backward_input_data_collect(
-                        backward_primitive_name, self, os.getpid(), new_module_input_output
+                        backward_primitive_name, service_instance, os.getpid(), new_module_input_output
                     )
-# 等所有加入后在收集
+            return input_backward_hook
 
+        def create_output_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name):
             def output_backward_hook(grad):
                 captured_grads_output.append(grad)
                 if len(captured_grads_output) == num_output_tensors:
@@ -98,9 +100,11 @@ class Service:
                         grad_output=tuple(captured_grads_output)
                     )
                     service_instance.data_collector.backward_output_data_collect(
-                        backward_primitive_name, self, os.getpid(), new_module_input_output
+                        backward_primitive_name, service_instance, os.getpid(), new_module_input_output
                     )
+            return output_backward_hook
 
+        def func(self, *args, **kwargs):
             service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
             if primitive_name not in service_instance.primitive_counters:
                 service_instance.primitive_counters[primitive_name] = 0
@@ -119,6 +123,7 @@ class Service:
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
             print(f"Number of tensor arguments: {num_tensors}")  # 打印 num_tensors 的值
             print(f"Arguments(args): type={type(args)}")  # 打印每个 arg 的类型
+            input_backward_hook = create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name)
             for idx, arg in enumerate(args):
                 print(f"Argument {idx}: type={type(arg)}")  # 打印每个 arg 的类型
                 if isinstance(arg, Tensor):
@@ -138,6 +143,8 @@ class Service:
             
             num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
             print(f"Arguments(out): type={type(out)}")  # 打印每个 arg 的类型
+            output_backward_hook = create_output_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name)
+            
             if isinstance(out, Tensor):
                 out = ops.HookBackward(output_backward_hook)(out)
             elif isinstance(out, tuple):
