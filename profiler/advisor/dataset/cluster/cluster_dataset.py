@@ -47,7 +47,7 @@ class ClusterDataset(Dataset):
             raise ValueError(f"Cluster analyze backend failed:{e}") from e
 
     def load_csv_data(self, file_name, dataBean):
-        csv_path = os.path.join(self.collection_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
+        csv_path = os.path.join(self.cluster_analysis_output_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
         if not os.path.exists(csv_path):
             msg = "[ERROR] cluster_step_trace_time.csv doesn't exist, terminate analysis."
             raise RuntimeError(msg)
@@ -55,7 +55,7 @@ class ClusterDataset(Dataset):
         return data
 
     def load_json_data(self, file_name):
-        json_path = os.path.join(self.collection_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
+        json_path = os.path.join(self.cluster_analysis_output_path, const.CLUSTER_ANALYSIS_OUTPUT, file_name)
         if not os.path.exists(json_path):
             msg = "[ERROR] cluster_communication.json doesn't exist, terminate analysis."
             raise RuntimeError(msg)
@@ -69,7 +69,7 @@ class ClusterStepTraceTimeDataset(ClusterDataset):
 
     def __init__(self, collection_path: str, data: dict, **kwargs):
         self._step_dict = defaultdict()
-        super().__init__(collection_path, data)
+        super().__init__(collection_path, data, **kwargs)
 
     def _parse(self):
         self.cluster_analyze()
@@ -116,7 +116,7 @@ class ClusterCommunicationDataset(ClusterDataset):
             self.SDMA_TIME_MS: 0,
             self.SDMA_SIZE_MB: 0,
         })
-        super().__init__(collection_path, data)
+        super().__init__(collection_path, data, **kwargs)
 
     @staticmethod
     def compute_ratio(dividend: float, divisor: float):
