@@ -103,6 +103,7 @@ class Service:
                     captured_grads_input.append(grad)
                     if len(captured_grads_input) == num_tensors:
                         backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                        service_instance.data_collector.visit_and_clear_overflow_status(backward_primitive_name)
                         new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
                         service_instance.data_collector.backward_input_data_collect(
                             backward_primitive_name, service_instance, os.getpid(), new_module_input_output
@@ -123,6 +124,7 @@ class Service:
                     captured_grads_output.append(grad)
                     if len(captured_grads_output) == num_output_tensors:
                         backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+                        service_instance.data_collector.visit_and_clear_overflow_status(updated_primitive_name)
                         new_module_input_output = ModuleBackwardOutputs(
                             grad_output=tuple(captured_grads_output)
                         )
@@ -171,7 +173,7 @@ class Service:
 
                 out = origin_func(*hooked_inputs, **kwargs)
                 forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
-                service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
+                service_instance.data_collector.visit_and_clear_overflow_status(forward_primitive_name)
                 if service_instance.data_collector:
                     module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
                     service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
