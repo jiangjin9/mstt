@@ -17,7 +17,9 @@ logger = logging.getLogger()
 class ClusterDataset(Dataset):
 
     def __init__(self, collection_path, data: dict, **kwargs) -> None:
-        self.cluster_analysis_output_path = kwargs.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH, collection_path)
+        self.cluster_analysis_output_path = kwargs.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
+        if not self.cluster_analysis_output_path:
+            self.cluster_analysis_output_path = collection_path
         super().__init__(collection_path, data)
 
     def is_cluster_analysis_output_exist(self):
