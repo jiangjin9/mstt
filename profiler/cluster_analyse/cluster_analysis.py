@@ -67,12 +67,12 @@ class Interface:
         self.communication_ops = []
         self.matrix_ops = []
         self.origin_params = params
-        self.cluster_analysis_output = self._get_cluster_analysis_output(params)
+        self.cluster_analysis_output_path = self._get_cluster_analysis_output_path(params)
 
-    def _get_cluster_analysis_output(self, params):
-        cluster_analysis_output = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT)
-        if cluster_analysis_output:
-            return PathManager.get_realpath(cluster_analysis_output)
+    def _get_cluster_analysis_output_path(self, params):
+        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
+        if cluster_analysis_output_path:
+            return PathManager.get_realpath(cluster_analysis_output_path)
         return self.collection_path
 
     def allocate_prof_data(self):
@@ -96,7 +96,7 @@ class Interface:
     def run(self):
         PathManager.check_input_directory_path(self.collection_path)
         PathManager.check_path_owner_consistent(self.collection_path)
-        PathManager.check_path_writeable(self.cluster_analysis_output)
+        PathManager.check_path_writeable(self.cluster_analysis_output_path)
         data_map, data_type = self.allocate_prof_data()
         if not data_map:
             print("[WARNING] Can not get rank info or profiling data.")
@@ -108,10 +108,10 @@ class Interface:
             if data_type != Constant.DB:
                 print("[ERROR] The current analysis node only supports DB as input data. Please check.")
                 return
-            FileManager.create_output_dir(self.cluster_analysis_output, is_overwrite=True)
+            FileManager.create_output_dir(self.cluster_analysis_output_path, is_overwrite=True)
             params = {
                 Constant.COLLECTION_PATH: self.collection_path,
-                Constant.CLUSTER_ANALYSIS_OUTPUT: self.cluster_analysis_output,
+                Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path,
                 Constant.DATA_MAP: data_map,
                 Constant.DATA_TYPE: data_type,
                 Constant.RECIPE_NAME: self.origin_params.get(Constant.RECIPE_NAME, ""),
@@ -122,10 +122,10 @@ class Interface:
             params.update(params[Constant.RECIPE_CLASS].get_extra_argument(self.origin_params))
             AnalysisFacade(params).recipe_analyze()
         else:
-            FileManager.create_output_dir(self.cluster_analysis_output)
+            FileManager.create_output_dir(self.cluster_analysis_output_path)
             params = {
                 Constant.COLLECTION_PATH: self.collection_path,
-                Constant.CLUSTER_ANALYSIS_OUTPUT: self.cluster_analysis_output,
+                Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path,
                 Constant.DATA_MAP: data_map,
                 Constant.ANALYSIS_MODE: self.analysis_mode,
                 Constant.DATA_TYPE: data_type
@@ -140,12 +140,12 @@ def cluster_analysis_main(args=None):
     parser.add_argument('-d', '--collection_path', type=str, required=True, help="profiling data path")
     parser.add_argument('-m', '--mode', choices=ALL_FEATURE_LIST,
                         default='all', help="different analysis mode")
-    parser.add_argument('-o', '--cluster_analysis_output', type=str, help='Directory of cluster analysis output')
+    parser.add_argument('-cp', '--cluster_analysis_output_path', type=str, help='Directory of cluster analysis output')
     args_parsed, args_remained = parser.parse_known_args(args=args)
     parameter = {
         Constant.COLLECTION_PATH: args_parsed.collection_path,
         Constant.ANALYSIS_MODE: args_parsed.mode,
-        Constant.CLUSTER_ANALYSIS_OUTPUT: args_parsed.cluster_analysis_output
+        Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: args_parsed.cluster_analysis_output_path
     }
     if args_parsed.mode in COMM_FEATURE_LIST:
         if args_remained:

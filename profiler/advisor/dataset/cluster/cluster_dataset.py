@@ -17,13 +17,14 @@ logger = logging.getLogger()
 class ClusterDataset(Dataset):
 
     def __init__(self, collection_path, data: dict, **kwargs) -> None:
+        self.cluster_analysis_output_path = kwargs.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH, collection_path)
         super().__init__(collection_path, data)
 
     def is_cluster_analysis_output_exist(self):
         """
         check whether input path is valid
         """
-        for file in os.listdir(self.collection_path):
+        for file in os.listdir(self.cluster_analysis_output_path):
             if file == 'cluster_analysis_output':
                 logger.info("[INFO]Cluster has been analyzed "
                             "because of the existence of cluster analysis output directory.")
@@ -36,7 +37,8 @@ class ClusterDataset(Dataset):
             return
         parameter = {
             Constant.COLLECTION_PATH: self.collection_path,
-            Constant.ANALYSIS_MODE: "all"
+            Constant.ANALYSIS_MODE: "all",
+            Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path
         }
         print("[INFO] cluster analysis is in the process, please wait...")
         try:
