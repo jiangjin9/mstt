@@ -142,7 +142,7 @@ class Service:
 
         def func(self, *args, **kwargs):
             try:
-                service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
+                # service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
                 if primitive_name not in service_instance.primitive_counters:
                     service_instance.primitive_counters[primitive_name] = 0
                 else:
@@ -171,7 +171,7 @@ class Service:
 
                 out = origin_func(*hooked_inputs, **kwargs)
                 forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
-
+                service_instance.data_collector.visit_and_clear_overflow_status(primitive_name)
                 if service_instance.data_collector:
                     module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
                     service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
