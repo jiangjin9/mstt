@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 from msprobe.core.common_config import CommonConfig, BaseConfig
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
-from msprobe.mindspore.dump.api_kbk_dump import ApiKbkDump
+from msprobe.mindspore.dump.kernel_kbyk_dump import KernelKbykDump
 
 
 class TestApiKbkDump(TestCase):
@@ -38,14 +38,13 @@ class TestApiKbkDump(TestCase):
         common_config = CommonConfig(json_config)
         task_config = BaseConfig(json_config)
         config = DebuggerConfig(common_config, task_config)
-        dumper = ApiKbkDump(config)
+        dumper = KernelKbykDump(config)
         self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
 
         os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.api_kbk_dump.make_dump_path_if_not_exists"), \
-             patch("msprobe.mindspore.dump.api_kbk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.api_kbk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.api_kbk_dump.logger.info"):
+        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.make_dump_path_if_not_exists"), \
+             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
+             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
+             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info"):
             dumper.handle()
-        self.assertEqual(os.environ.get("GRAPH_OP_RUN"), "1")
         self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)

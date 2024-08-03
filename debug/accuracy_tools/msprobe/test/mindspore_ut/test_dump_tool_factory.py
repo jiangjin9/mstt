@@ -39,12 +39,12 @@ class TestDumpToolFactory(TestCase):
         config.level = "module"
         with self.assertRaises(Exception) as context:
             DumpToolFactory.create(config)
-        self.assertEqual(str(context.exception), "valid level is needed.")
+        self.assertEqual(str(context.exception), "Valid level is needed.")
 
         config.level = "cell"
         with self.assertRaises(Exception) as context:
             DumpToolFactory.create(config)
-        self.assertEqual(str(context.exception), "Cell dump in not supported now.")
+        self.assertEqual(str(context.exception), "Cell dump is not supported now.")
 
         config.level = "kernel"
         dumper = DumpToolFactory.create(config)
