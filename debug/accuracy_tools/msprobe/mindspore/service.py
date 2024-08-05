@@ -266,8 +266,8 @@ class Service:
     def register_hook_new(self):
         logger.info("The {} hook function is successfully mounted to the model.".format(self.config.task))
         if self.config.level == "L1":
-            # api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
-            # api_register.api_set_hook_func()
+            api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
+            api_register.api_set_hook_func()
             if self.model:
                 self.register_hooks()
     
