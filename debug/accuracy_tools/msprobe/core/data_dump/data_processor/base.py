@@ -236,5 +236,5 @@ class BaseDataProcessor:
         return dump_data_name, file_path
 
     @property
-    def is_termination(self):
+    def is_terminated(self):
         return False

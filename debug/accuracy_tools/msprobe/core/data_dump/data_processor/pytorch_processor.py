@@ -213,7 +213,7 @@ class OverflowCheckDataProcessor(PytorchDataProcessor):
         self.cached_tensors_and_file_paths = {}
 
     @property
-    def is_termination(self):
+    def is_terminated(self):
         if self.overflow_nums == -1:
             return False
         if self.real_overflow_dump_times >= self.overflow_nums:
