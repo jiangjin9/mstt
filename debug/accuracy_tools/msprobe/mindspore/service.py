@@ -112,8 +112,8 @@ class Service:
                         " updated_primitive_name: {updated_primitive_name}".format(
                             hook_type=hook_type, exception=exception, updated_primitive_name=updated_primitive_name
                         )
-                    )
-#改为.format()
+                    ) from exception
+
 
             return backward_hook
 
@@ -174,7 +174,7 @@ class Service:
                 return out
             except Exception as exception:
                 raise Exception("This is a primitive op dump error: {},"
-                                " primitive_name: {}".format(exception, primitive_name))
+                                " primitive_name: {}".format(exception, primitive_name)) from exception
 
         return func
 
