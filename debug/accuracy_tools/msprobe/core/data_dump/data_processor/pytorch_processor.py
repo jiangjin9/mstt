@@ -209,16 +209,18 @@ class OverflowCheckDataProcessor(PytorchDataProcessor):
             for file_path, tensor in self.cached_tensors_and_file_paths.items():
                 torch.save(tensor, file_path)
                 change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
-            self.inc_and_check_overflow_times()
+            self.real_overflow_dump_times += 1
         self.cached_tensors_and_file_paths = {}
 
-    def inc_and_check_overflow_times(self):
-        self.real_overflow_dump_times += 1
+    @property
+    def is_terminated(self):
         if self.overflow_nums == -1:
-            return
+            return False
         if self.real_overflow_dump_times >= self.overflow_nums:
-            raise MsprobeException(MsprobeException.OVERFLOW_NUMS_ERROR, str(self.real_overflow_dump_times))
-
+            logger.info(f"[msprobe] 超过预设溢出次数 当前溢出次数：{self.real_overflow_dump_times}")
+            return True
+        return False
+    
     def check_overflow_npu(self):
         if self.overflow_debug_mode_enalbe():
             float_status = torch.zeros(self.bits_for_overflow).npu()

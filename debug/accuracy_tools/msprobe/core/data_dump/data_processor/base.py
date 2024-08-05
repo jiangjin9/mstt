@@ -235,5 +235,6 @@ class BaseDataProcessor:
         file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
         return dump_data_name, file_path
 
-    def stop_run(self):
+    @property
+    def is_terminated(self):
         return False
