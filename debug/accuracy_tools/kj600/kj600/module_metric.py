@@ -150,9 +150,24 @@ def get_metrics(metric_name, tag2tensor, eps):
         raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
 
 
-def write_metrics_tensorboard(metric_name, summary_writer, metric_value, step):
-    try:
-        fun_metric = config_metric_registry[metric_name]
-        return fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
-    except KeyError as e:
-        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+def write_metrics_tensorboard(ops, summary_writer, metric_value, step, prefix=''):
+    for metric_name in ops:
+        try:
+            fun_metric = config_metric_registry[metric_name]
+            fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
+        except KeyError as e:
+            raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+
+def write_metrics_csv(ops, summary_writer, metric_value, step, preifx=''):
+    for metric_name in ops:
+        try:
+            fun_metric = config_metric_registry[metric_name]
+            fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
+            
+        except KeyError as e:
+            print(e)
+            raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+    
+    if not summary_writer.header:
+        summary_writer.header = ['param_name'] + ops
+    summary_writer.write_csv(preifx, step)

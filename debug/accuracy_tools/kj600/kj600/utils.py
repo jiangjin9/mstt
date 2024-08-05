@@ -108,3 +108,28 @@ def check_file_valid_writable(path):
     check_file_valid(path)
     check_path_writability(path)
     
+
+def make_file_safety(file_path: str, permission=0o640):
+    if os.path.islink(file_path):
+        raise RuntimeError(f"Invalid soft link path: {file_path}")
+    file_real_path = os.path.realpath(file_path)
+    if os.path.exists(file_real_path):
+        return
+    parent_path = os.path.dirname(file_real_path)
+    if not os.path.exists(parent_path):
+        os.makedirs(parent_path, mode=0o750, exist_ok=True)
+    if not os.access(parent_path, os.W_OK):
+        raise PermissionError(f"The path {parent_path} is not writable!")
+    try:
+        os.close(os.open(file_real_path, os.O_WRONLY | os.O_CREAT, permission))
+    except OSError as e:
+        raise RuntimeError("Can't create file: " + file_real_path) from e
+    os.chmod(file_real_path, permission)
+
+
+def create_directory(dir_path):
+    dir_path = os.path.realpath(dir_path)
+    try:
+        os.makedirs(dir_path, mode=0o750, exist_ok=True)
+    except OSError as ex:
+        raise RuntimeError("Failed to create directory. Please check the path permission or disk space.") from ex
