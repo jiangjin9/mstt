@@ -17,10 +17,10 @@ import os
 import copy
 from pathlib import Path
 import functools
-from mindspore.common.tensor import Tensor
-from mindspore import ops
 from collections import defaultdict
 
+from mindspore.common.tensor import Tensor
+from mindspore import ops
 from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.mindspore.common.utils import get_rank_if_initialized
@@ -29,7 +29,8 @@ from msprobe.mindspore.common.log import logger
 from msprobe.core.common.utils import Const
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.mindspore.dump.hook_cell.api_registry import api_register
-from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs, ModuleBackwardInputs, ModuleBackwardOutputs
+from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs,\
+    ModuleBackwardInputs, ModuleBackwardOutputs
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 
 
@@ -106,8 +107,13 @@ class Service:
 
                         captured_grads.clear()
                 except Exception as exception:
-                    raise Exception(f"This is a primitive op {hook_type}_backward dump error: {exception}"
-                                    f", updated_primitive_name: {updated_primitive_name}")
+                    raise Exception(
+                        "This is a primitive op {hook_type}_backward dump error: {exception},"
+                        " updated_primitive_name: {updated_primitive_name}".format(
+                            hook_type=hook_type, exception=exception, updated_primitive_name=updated_primitive_name
+                        )
+                    )
+#改为.format()
 
             return backward_hook
 
@@ -116,7 +122,7 @@ class Service:
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
             input_backward_hook = create_backward_hook(captured_grads_input, num_tensors, updated_primitive_name,
                                                        'input')
-            for idx, arg in enumerate(args):
+            for _, arg in enumerate(args):
                 if isinstance(arg, Tensor):
                     arg_hooked = ops.HookBackward(input_backward_hook)(arg)
                     hooked_inputs.append(arg_hooked)
@@ -144,14 +150,14 @@ class Service:
 
         def func(instance_self, *args, **kwargs):
             try:
+                service_instance.update_primitive_counters(primitive_name)
+                current_count = service_instance.primitive_counters[primitive_name]
+                updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
+
                 if not service_instance.switch:
                     return origin_func(*args, **kwargs)
 
-                service_instance._update_primitive_counters(primitive_name)
-                current_count = service_instance.primitive_counters[primitive_name]
-                updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
                 captured_grads_input, captured_grads_output = [], []
-
                 hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
 
                 out = origin_func(*hooked_inputs, **kwargs)
@@ -167,25 +173,27 @@ class Service:
 
                 return out
             except Exception as exception:
-                raise Exception(f"This is a primitive op dump error: {exception}"
-                                f", primitive_name: {primitive_name}")
+                raise Exception("This is a primitive op dump error: {},"
+                                " primitive_name: {}".format(exception, primitive_name))
+
         return func
 
-    def _update_primitive_counters(self, primitive_name):
+    def update_primitive_counters(self, primitive_name):
         if primitive_name not in self.primitive_counters:
             self.primitive_counters[primitive_name] = 0
         else:
             self.primitive_counters[primitive_name] += 1
 
     def register_hooks(self):
-            primitive_set = set()
-            for name, cell in self.model.cells_and_names():
-                for pname, primitive in cell._primitives.items():
-                    primitive_set.add((pname, primitive))
+        primitive_set = set()
+        for _, cell in self.model.cells_and_names():
+            for pname, primitive in cell._primitives.items():
+                primitive_set.add((pname, primitive))
 
-            for pname, primitive in primitive_set:
-                NewPrimitive = type('NewPrimitive', (primitive.__class__,), {'__call__': self.wrap_primitive(primitive.__call__, pname)})
-                primitive.__class__ = NewPrimitive
+        for pname, primitive in primitive_set:
+            NewPrimitive = type('NewPrimitive', (primitive.__class__,),
+                                {'__call__': self.wrap_primitive(primitive.__call__, pname)})
+            primitive.__class__ = NewPrimitive
 
     def step(self):
         self.current_iter += 1
