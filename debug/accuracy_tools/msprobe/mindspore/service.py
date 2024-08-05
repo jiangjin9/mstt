@@ -142,15 +142,15 @@ class Service:
                 return tuple(hooked_outputs)
             return out
 
-        def func(self, *args, **kwargs):
+        def func(instance_self, *args, **kwargs):
             try:
+                if not service_instance.switch:
+                    return origin_func(*args, **kwargs)
+
                 service_instance._update_primitive_counters(primitive_name)
                 current_count = service_instance.primitive_counters[primitive_name]
                 updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
                 captured_grads_input, captured_grads_output = [], []
-
-                if not service_instance.switch:
-                    return origin_func(*args, **kwargs)
 
                 hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
 
@@ -159,7 +159,7 @@ class Service:
                 service_instance.data_collector.visit_and_clear_overflow_status(forward_primitive_name)
                 if service_instance.data_collector:
                     module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
-                    service_instance.data_collector.forward_data_collect(forward_primitive_name, self,
+                    service_instance.data_collector.forward_data_collect(forward_primitive_name, instance_self,
                                                                          os.getpid(), module_input_output)
                     if service_instance.data_collector.if_return_forward_new_output():
                         out = service_instance.data_collector.get_forward_new_output()
@@ -191,6 +191,8 @@ class Service:
         self.current_iter += 1
         self.data_collector.update_iter(self.current_iter)
         HOOKCell.cell_count = defaultdict(int)
+        self.primitive_counters.clear()
+
 
     def start(self, model=None):
         self.model = model
