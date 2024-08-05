@@ -90,7 +90,7 @@ class DataCollector:
         if self.config.level == "L2":
             return
         self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
-        if self.data_processor.is_terminated:
+        if self.data_processor.is_terminated():
             self.handle_data(name, data_info, use_buffer=False)
             raise Exception("[msprobe] exit")
         self.handle_data(name, data_info)
@@ -101,7 +101,7 @@ class DataCollector:
             return
 
         data_info = self.data_processor.analyze_backward(name, module, module_input_output)
-        if self.data_processor.is_terminated:
+        if self.data_processor.is_terminated():
             self.handle_data(name, data_info, use_buffer=False)
             raise Exception("[msprobe] exit")
         self.handle_data(name, data_info)
