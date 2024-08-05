@@ -212,7 +212,8 @@ class OverflowCheckDataProcessor(PytorchDataProcessor):
             self.real_overflow_dump_times += 1
         self.cached_tensors_and_file_paths = {}
 
-    def stop_run(self):
+    @property
+    def is_should_stop_run(self):
         if self.overflow_nums == -1:
             return False
         if self.real_overflow_dump_times >= self.overflow_nums:
