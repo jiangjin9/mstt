@@ -34,4 +34,4 @@ class NodeOp(Enum):
             pattern = op_patterns[index]
             if re.match(pattern, node_name):
                 return op
-        raise Exception("Cannot parse node_name {node_name} into NodeOp")
+        raise Exception(f"Cannot parse node_name {node_name} into NodeOp")
