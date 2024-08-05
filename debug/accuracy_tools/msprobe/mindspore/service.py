@@ -77,69 +77,78 @@ class Service:
         
         return wrap_forward_hook, wrap_backward_hook
 
-    # def create_backward_hook(captured_grads, num_grads, updated_primitive_name, is_input):
-    #     def backward_hook(grad):
-    #         captured_grads.append(grad)
-    #         if len(captured_grads) == num_grads:
-    #             backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-    #             if is_input:
-    #                 new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads))
-    #                 service_instance.data_collector.backward_input_data_collect(
-    #                     backward_primitive_name, service_instance, os.getpid(), new_module_input_output
-    #                 )
-    #             else:
-    #                 new_module_input_output = ModuleBackwardOutputs(
-    #                     grad_output=tuple(captured_grads)
-    #                 )
-    #                 service_instance.data_collector.backward_output_data_collect(
-    #                     backward_primitive_name, service_instance, os.getpid(), new_module_input_output
-    #                 )
-    #     return backward_hook
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
 
-        def create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name):
-            def input_backward_hook(grad):
+        # def create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name):
+        #     def input_backward_hook(grad):
+        #         try:
+        #             captured_grads_input.append(grad)
+        #             if len(captured_grads_input) == num_tensors:
+        #                 backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+        #                 service_instance.data_collector.visit_and_clear_overflow_status(backward_primitive_name)
+        #                 new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
+        #                 service_instance.data_collector.backward_input_data_collect(
+        #                     backward_primitive_name, service_instance, os.getpid(), new_module_input_output
+        #                 )
+        #                 captured_grads_input.clear()
+        #
+        #         except Exception as exception:
+        #             raise Exception(f"This is a primitive op input_backward dump error: {exception}"
+        #                             f", updated_primitive_name: {updated_primitive_name}")
+        #     return input_backward_hook
+        #
+        # def create_output_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name):
+        #     def output_backward_hook(grad):
+        #         try:
+        #             captured_grads_output.append(grad)
+        #             if len(captured_grads_output) == num_output_tensors:
+        #                 backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
+        #                 service_instance.data_collector.visit_and_clear_overflow_status(backward_primitive_name)
+        #                 new_module_input_output = ModuleBackwardOutputs(
+        #                     grad_output=tuple(captured_grads_output)
+        #                 )
+        #                 service_instance.data_collector.backward_output_data_collect(
+        #                     backward_primitive_name, service_instance, os.getpid(), new_module_input_output
+        #                 )
+        #                 # 释放 captured_grads_output 列表
+        #                 captured_grads_output.clear()
+        #         except Exception as exception:
+        #             raise Exception(f"This is a primitive op output_backward dump error: {exception}"
+        #                             f", updated_primitive_name: {updated_primitive_name}")
+        #     return output_backward_hook
+
+        def create_backward_hook(captured_grads, num_tensors, updated_primitive_name, hook_type):
+            def backward_hook(grad):
                 try:
-                    captured_grads_input.append(grad)
-                    if len(captured_grads_input) == num_tensors:
+                    captured_grads.append(grad)
+                    if len(captured_grads) == num_tensors:
                         backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
                         service_instance.data_collector.visit_and_clear_overflow_status(backward_primitive_name)
-                        new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads_input))
-                        service_instance.data_collector.backward_input_data_collect(
-                            backward_primitive_name, service_instance, os.getpid(), new_module_input_output
-                        )
-                        captured_grads_input.clear()
 
-                except Exception as exception:
-                    raise Exception(f"This is a primitive op input_backward dump error: {exception}"
-                                    f", updated_primitive_name: {updated_primitive_name}")
-            return input_backward_hook
+                        if hook_type == 'input':
+                            new_module_input_output = ModuleBackwardInputs(grad_input=tuple(captured_grads))
+                            service_instance.data_collector.backward_input_data_collect(
+                                backward_primitive_name, service_instance, os.getpid(), new_module_input_output
+                            )
+                        elif hook_type == 'output':
+                            new_module_input_output = ModuleBackwardOutputs(grad_output=tuple(captured_grads))
+                            service_instance.data_collector.backward_output_data_collect(
+                                backward_primitive_name, service_instance, os.getpid(), new_module_input_output
+                            )
 
-        def create_output_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name):
-            def output_backward_hook(grad):
-                try:
-                    captured_grads_output.append(grad)
-                    if len(captured_grads_output) == num_output_tensors:
-                        backward_primitive_name = f"{updated_primitive_name}.{Const.BACKWARD}"
-                        service_instance.data_collector.visit_and_clear_overflow_status(backward_primitive_name)
-                        new_module_input_output = ModuleBackwardOutputs(
-                            grad_output=tuple(captured_grads_output)
-                        )
-                        service_instance.data_collector.backward_output_data_collect(
-                            backward_primitive_name, service_instance, os.getpid(), new_module_input_output
-                        )
-                        # 释放 captured_grads_output 列表
-                        captured_grads_output.clear()
+                        captured_grads.clear()
                 except Exception as exception:
-                    raise Exception(f"This is a primitive op output_backward dump error: {exception}"
+                    raise Exception(f"This is a primitive op {hook_type}_backward dump error: {exception}"
                                     f", updated_primitive_name: {updated_primitive_name}")
-            return output_backward_hook
+
+            return backward_hook
 
         def hook_primitive_inputs(args, captured_grads_input, updated_primitive_name):
             hooked_inputs = []
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
-            input_backward_hook = create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name)
+            input_backward_hook = create_backward_hook(captured_grads_input, num_tensors, updated_primitive_name,
+                                                       'input')
             for idx, arg in enumerate(args):
                 if isinstance(arg, Tensor):
                     arg_hooked = ops.HookBackward(input_backward_hook)(arg)
@@ -148,15 +157,19 @@ class Service:
                     hooked_inputs.append(arg)
             return hooked_inputs
 
+        def hook_primitive_outputs(out, captured_grads_output, updated_primitive_name):
+            num_output_tensors = sum(
+                isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
+            output_backward_hook = create_backward_hook(captured_grads_output, num_output_tensors,
+                                                        updated_primitive_name, 'output')
 
-        def hook_primitive_outputs(out, create_output_backward_hook, output_backward_hook):
             if isinstance(out, Tensor):
-                return ops.HookBackward(create_output_backward_hook)(out)
+                return ops.HookBackward(output_backward_hook)(out)
             elif isinstance(out, tuple):
                 hooked_outputs = []
                 for tensor in out:
                     if isinstance(tensor, Tensor):
-                        hooked_outputs.append(ops.HookBackward(create_output_backward_hook)(tensor))
+                        hooked_outputs.append(ops.HookBackward(output_backward_hook)(tensor))
                     else:
                         hooked_outputs.append(tensor)
                 return tuple(hooked_outputs)
@@ -172,39 +185,41 @@ class Service:
                 if not service_instance.switch:
                     return origin_func(*args, **kwargs)
 
-                hooked_inputs = []
-                num_tensors = sum(isinstance(arg, Tensor) for arg in args)
-                input_backward_hook = create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name)
-                for idx, arg in enumerate(args):
-                    if isinstance(arg, Tensor):
-                        arg_hooked = ops.HookBackward(input_backward_hook)(arg)
-                        hooked_inputs.append(arg_hooked)
-                    else:
-                        hooked_inputs.append(arg)
+                # hooked_inputs = []
+                # num_tensors = sum(isinstance(arg, Tensor) for arg in args)
+                # input_backward_hook = create_input_backward_hook(captured_grads_input, num_tensors, updated_primitive_name)
+                # for idx, arg in enumerate(args):
+                #     if isinstance(arg, Tensor):
+                #         arg_hooked = ops.HookBackward(input_backward_hook)(arg)
+                #         hooked_inputs.append(arg_hooked)
+                #     else:
+                #         hooked_inputs.append(arg)
+                hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
 
                 out = origin_func(*hooked_inputs, **kwargs)
                 forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
                 service_instance.data_collector.visit_and_clear_overflow_status(forward_primitive_name)
                 if service_instance.data_collector:
                     module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
-                    service_instance.data_collector.forward_data_collect(forward_primitive_name, self, os.getpid(), module_input_output)
+                    service_instance.data_collector.forward_data_collect(forward_primitive_name, self,
+                                                                         os.getpid(), module_input_output)
                     if service_instance.data_collector.if_return_forward_new_output():
                         out = service_instance.data_collector.get_forward_new_output()
-
-                num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
-                print(f"Arguments(out): type={type(out)}")  # 打印每个 arg 的类型
-                output_backward_hook = create_output_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name)
-
-                if isinstance(out, Tensor):
-                    out = ops.HookBackward(output_backward_hook)(out)
-                elif isinstance(out, tuple):
-                    hooked_outputs = []
-                    for tensor in out:
-                        if isinstance(tensor, Tensor):
-                            hooked_outputs.append(ops.HookBackward(output_backward_hook)(tensor))
-                        else:
-                            hooked_outputs.append(tensor)
-                    out = tuple(hooked_outputs)
+                out = hook_primitive_outputs(out, captured_grads_output, updated_primitive_name)
+                # num_output_tensors = sum(isinstance(tensor, Tensor) for tensor in out if isinstance(out, tuple)) if isinstance(out, tuple) else 1
+                # print(f"Arguments(out): type={type(out)}")  # 打印每个 arg 的类型
+                # output_backward_hook = create_output_backward_hook(captured_grads_output, num_output_tensors, updated_primitive_name)
+                #
+                # if isinstance(out, Tensor):
+                #     out = ops.HookBackward(output_backward_hook)(out)
+                # elif isinstance(out, tuple):
+                #     hooked_outputs = []
+                #     for tensor in out:
+                #         if isinstance(tensor, Tensor):
+                #             hooked_outputs.append(ops.HookBackward(output_backward_hook)(tensor))
+                #         else:
+                #             hooked_outputs.append(tensor)
+                #     out = tuple(hooked_outputs)
 
                 return out
             except Exception as exception:
