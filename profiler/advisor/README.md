@@ -72,6 +72,7 @@ msprof-analyze的advisor功能是将Ascend PyTorch Profiler或者msprof采集的
 |            | block_dim_analysis         | block dim算子调优                        |
 |            | operator_no_bound_analysis | operator no bound                        |
 |            | graph                      | 融合算子图调优                           |
+|            | freq_analysis              | AI Core算子降频分析                      |
 | scheduling | timeline_fusion_ops        | 亲和API替换调优                          |
 |            | timeline_op_dispatch       | 识别算子下发问题(路径3/路径5)            |
 
@@ -132,6 +133,8 @@ cluster模块的分析包含快慢卡和快慢链路分析，仅识别问题，�
 
 overall模块的分析包含当前训练任务慢卡的性能拆解，按照计算、通信和下发三个维度进行耗时的统计，可以基于该分析识别到训练性能瓶颈是计算、通信还是下发问题，同样不提供调优建议。
 
+![输入图片说明](./img/overall_0.png)
+
 ![输入图片说明](./img/overall.png)
 
 schedule模块包含亲和API、aclOpCompile、syncBatchNorm、SynchronizeStream等多项检测。
@@ -152,7 +155,7 @@ torch_npu.npu.config.allow_internal_format = False
 
 ![schedule_3](./img/schedule_3.png)
 
-computation模块从device计算性能维度进行分析，能够识别AI CPU、计算bound、动态Shape等问题并给出相应建议。此处不再详细展开，按照报告进行调优即可。
+computation模块从device计算性能维度进行分析，能够识别AI CPU、计算bound、动态Shape、AI Core算子降频分析等问题并给出相应建议。此处不再详细展开，按照报告进行调优即可。
 
 ![computation_1](./img/computation_1.png)
 
