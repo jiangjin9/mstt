@@ -293,12 +293,9 @@ class Service:
             dump_file_path, stack_file_path, construct_file_path, dump_data_dir, None)
 
     def register_hook_new(self):
-        logger.info("The {} hook function1111 is successfully mounted to the model.".format(self.config.task))
+        logger.info("The {} hook function is successfully mounted to the model.".format(self.config.task))
         if self.config.level == "L1":
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
             api_register.api_set_hook_func()
             if self.model:
-                print(f"Type of self.model: {type(self.model)}")  # 使用 print
-                # 或者使用 logger
-                logger.info(f"Type of self.model: {type(self.model)}")
                 self.register_hooks()
