@@ -75,8 +75,8 @@ class MindsporeDataProcessor(BaseDataProcessor):
             return tensor_stat
         elif data.dtype == ms.bool_:
             data_np = data.asnumpy()
-            tensor_stat.max = bool(np.max(data_np))
-            tensor_stat.min = bool(np.min(data_np))
+            tensor_stat.max = np.max(data_np)
+            tensor_stat.min = np.min(data_np)
         elif not data.shape:
             tensor_stat.max = tensor_stat.min = tensor_stat.mean = tensor_stat.norm = data.item()
         elif data.dtype == ms.complex64 or data.dtype == ms.complex128:
