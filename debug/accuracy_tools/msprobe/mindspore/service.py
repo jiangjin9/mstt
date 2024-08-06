@@ -205,6 +205,7 @@ class Service:
         HOOKCell.cell_count = defaultdict(int)
         self.primitive_counters.clear()
 
+    @staticmethod
     def check_model_valid(model):
         if not model or isinstance(model, nn.Cell):
             return model
