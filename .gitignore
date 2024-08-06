@@ -143,3 +143,10 @@ att_advisor*.html
 *.xlsx
 operator_tuning_file*.cfg
 .ipynb_checkpoints/
+.idea/vcs.xml
+.idea/inspectionProfiles/profiles_settings.xml
+.idea/misc.xml
+.idea/modules.xml
+.idea/mstt_primitive.iml
+.idea/.gitignore
+.gitignore
