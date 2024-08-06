@@ -153,32 +153,50 @@ class Service:
             return out
 
         def wrapped_primitive_call(instance_self, *args, **kwargs):
+
+            service_instance.update_primitive_counters(primitive_name)
+            current_count = service_instance.primitive_counters[primitive_name]
+            updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
+
+            if not service_instance.switch:
+                return origin_func(*args, **kwargs)
+
+            captured_grads_input, captured_grads_output = [], []
+
             try:
-                service_instance.update_primitive_counters(primitive_name)
-                current_count = service_instance.primitive_counters[primitive_name]
-                updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}.{primitive_name}.{current_count}"
-
-                if not service_instance.switch:
-                    return origin_func(*args, **kwargs)
-
-                captured_grads_input, captured_grads_output = [], []
                 hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
+            except Exception as exception:
+                raise Exception("This is a primitive op dump error during input hooking: {},"
+                                " primitive_name: {}".format(exception, primitive_name)) from exception
 
+            try:
                 out = origin_func(*hooked_inputs, **kwargs)
-                forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
-                service_instance.data_collector.visit_and_clear_overflow_status(forward_primitive_name)
-                if service_instance.data_collector:
-                    module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
+            except Exception as exception:
+                raise Exception("This is a primitive op dump error during function call: {},"
+                                " primitive_name: {}".format(exception, primitive_name)) from exception
+
+            forward_primitive_name = f"{updated_primitive_name}.{Const.FORWARD}"
+            service_instance.data_collector.visit_and_clear_overflow_status(forward_primitive_name)
+            if service_instance.data_collector:
+                module_input_output = ModuleForwardInputsOutputs(args=hooked_inputs, kwargs=kwargs, output=out)
+                try:
                     service_instance.data_collector.forward_data_collect(forward_primitive_name, instance_self,
                                                                          os.getpid(), module_input_output)
-                    if service_instance.data_collector.if_return_forward_new_output():
-                        out = service_instance.data_collector.get_forward_new_output()
-                out = hook_primitive_outputs(out, captured_grads_output, updated_primitive_name)
+                except Exception as exception:
+                    raise Exception("This is a primitive op dump error during forward data collection: {},"
+                                    " primitive_name: {}".format(exception, primitive_name)) from exception
 
-                return out
+                if service_instance.data_collector.if_return_forward_new_output():
+                    out = service_instance.data_collector.get_forward_new_output()
+
+            try:
+                out = hook_primitive_outputs(out, captured_grads_output, updated_primitive_name)
             except Exception as exception:
-                raise Exception("This is a primitive op dump error: {},"
+                raise Exception("This is a primitive op dump error during output hooking: {},"
                                 " primitive_name: {}".format(exception, primitive_name)) from exception
+
+            return out
+
 
         return wrapped_primitive_call
 
@@ -205,7 +223,7 @@ class Service:
         HOOKCell.cell_count = defaultdict(int)
         self.primitive_counters.clear()
 
-#    @staticmethod
+    @staticmethod
     def check_model_valid(model):
         if not model or isinstance(model, nn.Cell):
             return model
