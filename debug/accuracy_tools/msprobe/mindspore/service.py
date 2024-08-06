@@ -87,7 +87,7 @@ class Service:
 
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
-
+        
         def create_backward_hook(captured_grads, num_tensors, updated_primitive_name, hook_type):
             def backward_hook(grad):
                 captured_grads.append(grad)
@@ -206,7 +206,7 @@ class Service:
         self.primitive_counters.clear()
 
     @staticmethod
-    def check_model_valid(model):
+    def check_model_valid(self, model):
         if not model or isinstance(model, nn.Cell):
             return model
         raise MsprobeException(
