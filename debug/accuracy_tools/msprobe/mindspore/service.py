@@ -205,14 +205,13 @@ class Service:
         HOOKCell.cell_count = defaultdict(int)
         self.primitive_counters.clear()
 
-    @staticmethod
+#    @staticmethod
     def check_model_valid(model):
         if not model or isinstance(model, nn.Cell):
             return model
         raise MsprobeException(
             MsprobeException.INVALID_PARAM_ERROR, "model 参数必须是 mindspore.nn.Cell 类型。"
         )
-
 
     def start(self, model=None):
         self.model = Service.check_model_valid(model)
