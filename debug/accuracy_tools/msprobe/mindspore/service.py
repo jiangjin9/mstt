@@ -87,7 +87,7 @@ class Service:
 
     def wrap_primitive(self, origin_func, primitive_name):
         service_instance = self
-        
+
         def create_backward_hook(captured_grads, num_tensors, updated_primitive_name, hook_type):
             def backward_hook(grad):
                 captured_grads.append(grad)
@@ -206,7 +206,7 @@ class Service:
         self.primitive_counters.clear()
 
     @staticmethod
-    def check_model_valid(self, model):
+    def check_model_valid(model):
         if not model or isinstance(model, nn.Cell):
             return model
         raise MsprobeException(
@@ -215,7 +215,7 @@ class Service:
 
 
     def start(self, model=None):
-        self.model = self.check_model_valid(model)
+        self.model = Service.check_model_valid(model)
         self.start_call = True
         logger.info("msprobe: debugger.start() is set successfully")
         if self.config.step and self.current_iter > max(self.config.step):
