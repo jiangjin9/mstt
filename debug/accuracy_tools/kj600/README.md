@@ -34,50 +34,7 @@ cd kj600
 pip install .
 ```
 
-## 快速上手
-### 梯度监控
-模型训练状态的异常通常会反映在loss和梯度上，通过对模型各个模块梯度的监控，可以帮助快速定位异常的第一现场。
-
-
-1. 配置tensorboard写入的目录
-监控结果写入tensorboard的event文件中，设置输出路径（默认为`kj600_output`）
-
-```bash
-export KJ600_OUTPUT_DIR=/xxx/output_dir
-tensorboard --logdir=$KJ600_OUTPUT_DIR
-```
-
-2. 在训练脚本中使能工具
-
-```
-from kj600.module_hook import TrainerMon
-
-model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
-        model_provider, model_type) 
-# 模型初始化后插入工具代码
-hooker = TrainerMon("./monitor_config.json", params_have_main_grad=True)
-hooker.monitor_gnorm_with_ad(model=model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size)
-```
-
-3. 在json文件中配置工具
-```
-{  
-    "targets": {  
-        "module.language_model.encoder.layers.0": {}  
-    },
-    "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
-    "module_ranks": [0,1,2,3], # 需要监控的rank
-    "wg_distribution": true,
-    "alert": {
-        "rules": [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}]
-    },
-    "ops": ["norm"],
-    "eps": 1e-8
-}  
-```
-
-
-##  详细配置
+#  快速上手
 
    下面以Ascend/ModelLink训练框架为例，给出kj600工具的使用方法。
 
