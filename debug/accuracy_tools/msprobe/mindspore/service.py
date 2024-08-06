@@ -21,6 +21,7 @@ from collections import defaultdict
 
 from mindspore.common.tensor import Tensor
 from mindspore import ops
+from mindspore import nn
 from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.mindspore.common.utils import get_rank_if_initialized
@@ -31,6 +32,7 @@ from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.mindspore.dump.hook_cell.api_registry import api_register
 from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs,\
     ModuleBackwardInputs, ModuleBackwardOutputs
+from msprobe.core.common.exceptions import MsprobeException
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 
 
@@ -203,8 +205,16 @@ class Service:
         HOOKCell.cell_count = defaultdict(int)
         self.primitive_counters.clear()
 
+    def check_model_valid(model):
+        if not model or isinstance(model, nn.Cell):
+            return model
+        raise MsprobeException(
+            MsprobeException.INVALID_PARAM_ERROR, "model 参数必须是 mindspore.nn.Cell 类型。"
+        )
+
+
     def start(self, model=None):
-        self.model = model
+        self.model = self.check_model_valid(model)
         self.start_call = True
         logger.info("msprobe: debugger.start() is set successfully")
         if self.config.step and self.current_iter > max(self.config.step):
