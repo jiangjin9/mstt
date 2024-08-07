@@ -11,10 +11,11 @@ from kj600.module_spec_verifier import get_config, validate_config_spec
 from kj600.optimizer_collect import MixPrecsionOptimizerMon, print_rank_0, OptimizerMonFactory, MegatronDistributedOptimizerMon
 from kj600.features import eff_rank, get_sign_matches
 from kj600.visualizer import HeatmapVisualizer
-from kj600.anomaly_detect import AnomalyScanner, SummaryWriterWithAD
+from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD
 from kj600.anomaly_inform import AnomalyInformFactory
+from kj600.anomaly_analyse import AnomalyDataWriter
 from kj600.module_metric import get_metrics, write_metrics_tensorboard, get_summary_writer_tag_name, TensorMetrics
-from kj600.distributed.wrap_distributed import api_register, create_hooks,  op_aggregate
+from kj600.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, get_process_group
 from kj600.utils import print_warn_log, print_info_log, get_param_struct
 
 
@@ -84,6 +85,8 @@ class GradContext:
         self.pre = []
         self.post = []
         self.grad_acc = None
+        self.vpp_stage = 0
+        self.call_id = 0
 
     def reset(self):
         self.pre.clear()
@@ -96,12 +99,13 @@ class TrainerMon:
     tensor_metrics = TensorMetrics()
 
     # opt_ty: "Megatron_Float16OptimizerWithFloat16Params" or "Megatron_DistributedOptimizer"
-    def __init__(self, config_file_path, params_have_main_grad=True, opt_ty=None) -> None:
+    def __init__(self, config_file_path, process_group=None, params_have_main_grad=True, opt_ty=None) -> None:
         self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.optimizer_context = defaultdict(OptimizerContext)
         self.cc_context = defaultdict(CommunicationContext)
         self.grad_context = defaultdict(GradContext)
+        self.process_group = get_process_group(process_group)
         self.params_have_main_grad = params_have_main_grad
         self.config = get_config(config_file_path)
         self.module_rank_list = self.config.get("module_ranks", [])
@@ -145,17 +149,37 @@ class TrainerMon:
         self.alert_rules = AnomalyScanner.load_rules(alert_setting["rules"])
         
         anomaly_inform = AnomalyInformFactory.create_informer(**alert_setting["inform"]) if "inform" in alert_setting else None
-        
         self.optimizer_hooked = False
+        self.vpp = False
         output_base_dir = os.getenv('KJ600_OUTPUT_DIR', './kj600_output')
         cur_time = datetime.now().strftime('%b%d_%H-%M-%S')
         unique_id = str(uuid.uuid4())[:8]
+        
         if dist.is_initialized():
-            if (dist.get_rank() in self.module_rank_list) or len(self.module_rank_list) == 0:
-                self.summary_writer = SummaryWriterWithAD(
-                    os.path.join(output_base_dir, f"{cur_time}-rank{dist.get_rank()}-{unique_id}"), self.alert_rules, unique_id, anomaly_inform)
+            rank = dist.get_rank()
+            tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
+            pp_stage = dist.get_group_rank(self.process_group, rank)
+            group_mates = dist.get_process_group_ranks(self.process_group)
         else:
-            self.summary_writer = SummaryWriterWithAD(os.path.join(output_base_dir, f"{cur_time}-{unique_id}"), self.alert_rules, unique_id, anomaly_inform)
+            rank = 0
+            tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-{unique_id}")
+            pp_stage = 0
+            group_mates = [0]
+
+        if (rank in self.module_rank_list) or len(self.module_rank_list) == 0:
+            # 初始化AnomalyData工厂
+            self.anomaly_data_factory = AnomalyDataFactory(rank, pp_stage, group_mates)
+            self.summary_writer = SummaryWriterWithAD(
+                tensorboard_dir, 
+                self.alert_rules, 
+                unique_id, 
+                anomaly_inform, 
+                self.anomaly_data_factory)
+            # 初始化anomaly deteted文件目录
+            self.anomaly_data_writer = AnomalyDataWriter(
+                os.path.join(output_base_dir, "anomaly_detected"), rank)
+            self.anomaly_data_writer.init_detected_json()
+
         # A HeatmapVisualizer instance is associated with an image
         self.update_heatmap_visualizer = defaultdict(HeatmapVisualizer)
         self.ratio_heatmap_visualizer = defaultdict(HeatmapVisualizer)
@@ -173,6 +197,7 @@ class TrainerMon:
         self.print_struct = self.config.get("print_struct", False)
         self.struct_printed = False
         self.module_struct = {}
+        self.call_id = 0 # 用以对hook调用顺序进行排序
         return
 
     def __del__(self):
@@ -219,10 +244,11 @@ class TrainerMon:
             self.hook_optimizer()
         return
 
-    def monitor_gnorm_with_ad(self, model, grad_acc_steps):
+    def monitor_gnorm_with_ad(self, model, grad_acc_steps, process_group=None):
+        self.micro_batch_number = grad_acc_steps
+        
         self._hook_weights(model)
         self.hook_optimizer()
-        self.micro_batch_number = grad_acc_steps
 
     def build_tbtag_tensor_map(self, module_name, tag, tensor):
         metrics = {}
@@ -278,10 +304,11 @@ class TrainerMon:
 
         for name in self.param2name.values():
             context = self.grad_context[name]
+            # 将当前parameter的call_id vpp_stage等信息告知异常生成类
+            self.anomaly_data_factory.set_context(context)
             for metric_name in self.ops:
                 write_metrics_tensorboard(metric_name, self.summary_writer, context.pre, step)
                 write_metrics_tensorboard(metric_name, self.summary_writer, context.post, step)
-
             context.reset()
 
     def hook_optimizer(self):
@@ -371,7 +398,9 @@ class TrainerMon:
                 write_metrics_tensorboard(metric_name, self.summary_writer, context.metric_list, context.step)
             context.metric_list.clear()
             context.step += 1
-
+            self.anomaly_data_writer.write_detected_json(self.summary_writer.get_anomalies())
+            self.summary_writer.clear_anomalies()
+            self.call_id = 0
             return
         if not self.module_rank_list or (dist.is_initialized() and dist.get_rank() in self.module_rank_list):
             register_optimizer_step_pre_hook(optimizer_pre_step_hook)
@@ -484,22 +513,39 @@ class TrainerMon:
 
     def _hook_weights(self, model):
         self.wg_distribution = True
-        rank = dist.get_rank() if dist.is_initialized() else None
 
         def param_hook(grad, context):
             with torch.no_grad():
                 context.grad_acc += grad
+            context.call_id = self.call_id
+            self.call_id += 1
+
+        def register_hooks(model_chunk, vpp_stage=None):
+            for param_name, param in model_chunk.named_parameters():
+                prefix = ""  if not self.vpp else f"vpp{vpp_stage}_"
+                name = prefix + param_name
+                for target in self.config['targets'].keys():
+                    context = self.grad_context[name]
+                    context.vpp_stage = 0 if vpp_stage is None else vpp_stage
+                    if param_name.startswith(target) and param.requires_grad:
+                        self._smallest_rank_print(f'>> monitoring: {name}')
+                        self.param2name[param] = name
+                        param.register_hook(partial(param_hook, context=context))
+                        context.grad_acc = torch.zeros_like(param).to(DEVICE)
+
+        model = [model] if not isinstance(model, list) else model
+        if len(model) > 1:
+            self.vpp = True
+            self._smallest_rank_print('vpp enabled')
 
         if self.print_struct:
-            self.module_struct = {
-                module_name: 1. for module_name, module in model.named_modules()}
+            for vpp_stage, model_chunk in enumerate(model):
+                prefix = "" if not self.vpp else f"vpp{vpp_stage}_"
+                self.module_struct = {
+                    prefix + f"{module_name}": {} for module_name, _ in model_chunk.named_modules()}
             return
-
-        for name, param in model.named_parameters():
-            for target in self.config['targets'].keys():
-                context = self.grad_context[name]
-                if name.startswith(target) and param.requires_grad:
-                    self._smallest_rank_print(f'>> monitoring: {name}')
-                    self.param2name[param] = name
-                    param.register_hook(partial(param_hook, context=context))
-                    context.grad_acc = torch.zeros_like(param).to(DEVICE)
+            
+        for index, model_chunk in enumerate(model):
+            vpp_stage = index if self.vpp else 0
+            register_hooks(model_chunk, vpp_stage=vpp_stage)
+        

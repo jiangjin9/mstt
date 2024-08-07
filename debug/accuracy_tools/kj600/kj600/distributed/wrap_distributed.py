@@ -106,6 +106,13 @@ class ApiRegistry:
 
         dist.Work.wait = wrapped_wait(dist.Work)
 
+def get_process_group(process_group):
+    return (
+        process_group 
+        if isinstance(process_group, dist.ProcessGroup) 
+        else dist.GroupMember.WORLD
+    )
+
 
 def stack_filter(stack):
     for pattern in StackBlackList:

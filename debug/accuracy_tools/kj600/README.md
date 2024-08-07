@@ -55,7 +55,7 @@ from kj600.module_hook import TrainerMon
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
 # 模型初始化后插入工具代码
-hooker = TrainerMon("./monitor_config.json", params_have_main_grad=True)
+hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True)
 hooker.monitor_gnorm_with_ad(model=model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size)
 ```
 
@@ -75,7 +75,19 @@ hooker.monitor_gnorm_with_ad(model=model, grad_acc_steps=args.global_batch_size/
     "eps": 1e-8
 }  
 ```
-
+### 梯度异常时序判断
+1. 进入工具路径启动脚本：
+```shell
+cd  kj600/
+python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
+```
+支持以下参数配置
+| 字段名字                                                       | 解释    | 是否必选释   | 
+| ------ | -------- | -------- | 
+|-d 或 --data_path| 指定梯度异常落盘文件夹，梯度监控功能输出，一般为$KJ600_OUTPUT_DIR/anomaly_detected。|是 |
+|-o 或 --out_path| 排序后的异常落盘文件地址，默认在--data_path路径下落盘一个anomaly_analyse.json文件| 否 |
+|-k 或 --topk| 指定保留前topk个异常，默认为8| 否 |
+|-s 或 --step_list| 指定分析的step范围，默认为[]| 否 |
 
 ##  详细配置
 
@@ -158,7 +170,7 @@ hooker.monitor_gnorm_with_ad(model=model, grad_acc_steps=args.global_batch_size/
 
    ```
        from kj600.module_hook import TrainerMon
-       hooker = TrainerMon("./llama2_config.json", params_have_main_grad=True, opt_ty="Megatron_DistributedOptimizer") # or opt_ty=Megatron_Float16OptimizerWithFloat16Params
+       hooker = TrainerMon("./llama2_config.json", process_group=None, params_have_main_grad=True, opt_ty="Megatron_DistributedOptimizer") # or opt_ty=Megatron_Float16OptimizerWithFloat16Params
        hooker.hook_modules(model=model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size) 
    ```
    params_have_main_grad: 若为True则参数权重梯度为main_grad，否则为grad，默认为True。
@@ -214,6 +226,7 @@ TrainerMon.__init__(config_file_path, params_have_main_grad=True, opt_ty=None) -
 | 参数  | 说明                  | 是否必选 |
 | ----- | -------------------- | -------- |
 | config_file_path |自己写的json配置文件路径。 | 是       |
+| process_group | 传入ProcessGroup对象，用以确定pipeline并行不同rank异常间时序，megatron下通过core.parallel_state.get_pipeline_model_parallel_group()获得 | 否       |
 | params_have_main_grad |权重是否使用main_grad，是就为True，否则为False。默认为True。 | 否       |
 | opt_ty |优化器类型，有两个选项，Megatron_DistributedOptimizer：使用bf16或者fp16混合精度时开启分布式优化器；Megatron_Float16OptimizerWithFloat16Params：使用bf16或者fp16混合精度选项并且不开启分布式优化器，也适用于常规的adam优化器。如果使用的不是adam优化器，使用None。默认为None。 | 否      |
 
