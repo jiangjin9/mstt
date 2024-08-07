@@ -1,3 +1,4 @@
+import json
 import os
 import zlib
 from dataclasses import asdict
@@ -5,10 +6,11 @@ from typing import List
 
 import numpy as np
 import torch
-from msprobe.core.common.exceptions import MsprobeException
-from msprobe.core.common.file_check import path_len_exceeds_limit, change_mode
-from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const, OverflowConst, FileCheckConst
+from msprobe.core.common.exceptions import MsprobeException, KernelDumpException
+from msprobe.core.common.file_check import path_len_exceeds_limit, change_mode, FileOpen
+from msprobe.core.common.log import logger
+from msprobe.core.common.utils import remove_path, check_file_or_directory_path
 from msprobe.core.data_dump.data_processor.base import BaseDataProcessor, ModuleBackwardInputsOutputs, \
     ModuleForwardInputsOutputs, TensorStatInfo
 from msprobe.pytorch.free_benchmark import FreeBenchmarkCheck, UnequalRow
@@ -77,7 +79,7 @@ class PytorchDataProcessor(BaseDataProcessor):
             tensor_stat.mean = torch._C._VariableFunctionsClass.mean(data_clone).item()
             tensor_stat.norm = torch._C._VariableFunctionsClass.norm(data_clone).item()
         return tensor_stat
-    
+
     @staticmethod
     def handle_tensor_extremum_nan_inf(tensor, operator):
         data_clone = tensor.detach()
@@ -93,7 +95,7 @@ class PytorchDataProcessor(BaseDataProcessor):
             data_no_nan = data_clone[~data_nan]
             return torch._C._VariableFunctionsClass.max(data_no_nan).item() if operator == 'max' else \
                 torch._C._VariableFunctionsClass.min(data_no_nan).item()
-    
+
     @staticmethod
     def _analyze_builtin(arg):
         single_arg = {}
@@ -109,7 +111,7 @@ class PytorchDataProcessor(BaseDataProcessor):
             single_arg.update({"type": type(arg).__name__})
             single_arg.update({"value": arg})
         return single_arg
-    
+
     @staticmethod
     def _analyze_torch_size(arg):
         return {"type": "torch.Size", "value": list(arg)}
@@ -308,35 +310,14 @@ class FreeBenchmarkDataProcessor(PytorchDataProcessor):
 
 class KernelDumpDataProcessor(PytorchDataProcessor):
     forward_init_status = False
+    tmp_kernel_dump_json = "tmp_kernel_dump.json"
     multi_output_apis = ["_sort_", "npu_flash_attention"]
 
     def __init__(self, config, data_writer):
         super().__init__(config, data_writer)
 
-    def analyze_forward(self, name, module, module_input_output):
-        if self.config.is_forward_acl_dump:
-            self.forward_acl_dump(name, module, module_input_output)
-        else:
-            self.dump_mode_backward_acl_dump(name, module, module_input_output)
-
-    def forward_acl_dump(self, name, module, module_input_output):
-        if not KernelDumpDataProcessor.forward_init_status:
-            KernelDumpDataProcessor.forward_init_status = True
-            torch_npu.npu.synchronize()
-            torch_npu.npu.init_dump()
-            torch_npu.npu.set_dump(self.config.acl_config)
-            torch_npu.npu.synchronize()
-            if self.op_need_trigger(name):
-                module.forward(*module_input_output.args, **module_input_output.kwargs).cpu()
-            else:
-                module.forward(*module_input_output.args, **module_input_output.kwargs)
-            torch_npu.npu.synchronize()
-            torch_npu.npu.finalize_dump()
-            torch_npu.npu.synchronize()
-        KernelDumpDataProcessor.forward_init_status = False
-        logger.info("Dump %s op file." % name)
-
-    def acl_backward_dump_status(self, output, grad, module_name):
+    @staticmethod
+    def get_backward_dump_status(output, grad, module_name):
         if isinstance(output, torch.Tensor):
             output.backward(grad, retain_graph=True)
             return True
@@ -347,23 +328,73 @@ class KernelDumpDataProcessor(PytorchDataProcessor):
                 return True
         return False
 
-    def dump_mode_backward_acl_dump(self, name, module, module_input_output):
-        grad_path = self.config.backward_input.get(name)
+    @staticmethod
+    def op_need_trigger(module_name):
+        return 'Tensor.__getitem__.' in module_name
+
+    def analyze_forward(self, name, module, module_input_output):
+        kernel_config_path = self.create_temp_kernel_config_json()
+        if self.config.is_forward_kernel_dump:
+            self.forward_kernel_dump(name, kernel_config_path, module, module_input_output)
+        else:
+            self.backward_kernel_dump(name, kernel_config_path, module, module_input_output)
+        remove_path(kernel_config_path)
+
+    def create_temp_kernel_config_json(self):
+        temp_config_path = os.path.join(self.config.cur_dump_rank_dir, KernelDumpDataProcessor.tmp_kernel_dump_json)
+        config_data = {
+            "dump": {
+                "dump_list": [],
+                "dump_path": os.path.realpath(self.config.cur_dump_rank_dir),
+                "dump_mode": self.config.data_mode[0],
+                "dump_op_switch": "on"
+            }
+        }
+        with FileOpen(temp_config_path, "w") as f:
+            json.dump(config_data, f, indent=1)
+        change_mode(temp_config_path, FileCheckConst.DATA_FILE_AUTHORITY)
+        return temp_config_path
+
+    def forward_kernel_dump(self, name, config_path, module, module_input_output):
         if not KernelDumpDataProcessor.forward_init_status:
             KernelDumpDataProcessor.forward_init_status = True
-            output = module.forward(*module_input_output.args, **module_input_output.kwargs)
-            grad = torch.load(grad_path).to("npu").requires_grad_()
-            torch_npu.npu.init_dump()
-            torch_npu.npu.set_dump(self.config.acl_config)
-            torch_npu.npu.synchronize()
-            if not self.acl_backward_dump_status(output, grad, name):
-                logger.warning("The output of {} is not of tensor type and cannot be automatically derived. "
-                               "you can manually construct a single API backward case for ACL dump.".format(
-                    name))
-            torch_npu.npu.synchronize()
-            torch_npu.npu.finalize_dump()
+            try:
+                torch_npu.npu.synchronize()
+                torch_npu.npu.init_dump()
+                torch_npu.npu.set_dump(config_path)
+                torch_npu.npu.synchronize()
+                if self.op_need_trigger(name):
+                    module.forward(*module_input_output.args, **module_input_output.kwargs).cpu()
+                else:
+                    module.forward(*module_input_output.args, **module_input_output.kwargs)
+                torch_npu.npu.synchronize()
+                torch_npu.npu.finalize_dump()
+                torch_npu.npu.synchronize()
+            except Exception as e:
+                raise KernelDumpException(KernelDumpException.RuntimeError,
+                                          f"forward dump failed, the error info: {e}") from e
         KernelDumpDataProcessor.forward_init_status = False
         logger.info("Dump %s op file." % name)
 
-    def op_need_trigger(self, module_name):
-        return 'Tensor.__getitem__.' in module_name
+    def backward_kernel_dump(self, name, config_path, module, module_input_output):
+        grad_path = self.config.backward_input[0]
+        if not KernelDumpDataProcessor.forward_init_status:
+            KernelDumpDataProcessor.forward_init_status = True
+            try:
+                grad_path = os.path.realpath(grad_path)
+                check_file_or_directory_path(grad_path)
+                output = module.forward(*module_input_output.args, **module_input_output.kwargs)
+                grad = torch.load(grad_path).to(Const.NPU_LOWER).requires_grad_()
+                torch_npu.npu.init_dump()
+                torch_npu.npu.set_dump(config_path)
+                torch_npu.npu.synchronize()
+                if not self.get_backward_dump_status(output, grad, name):
+                    logger.warning(f"The output of {name} is not of tensor type and cannot be automatically derived. "
+                                   "you can manually construct a single API backward case for kernel dump.")
+                torch_npu.npu.synchronize()
+                torch_npu.npu.finalize_dump()
+            except Exception as e:
+                raise KernelDumpException(KernelDumpException.RuntimeError,
+                                          f"backward dump failed, the error info: {e}") from e
+        KernelDumpDataProcessor.forward_init_status = False
+        logger.info("Dump %s op file." % name)

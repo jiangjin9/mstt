@@ -4,7 +4,7 @@ from pathlib import Path
 
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.exceptions import DistributedNotInitializedError, MsprobeException
-from msprobe.core.common.file_check import FileChecker, check_path_before_create
+from msprobe.core.common.file_check import FileChecker, check_path_before_create, create_directory
 from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
 from msprobe.core.data_dump.scope import BaseScope
@@ -108,9 +108,9 @@ class Service:
             api_register.api_modularity()
         self.switch = True
         logger.info_on_rank_0(f"Dump switch is turned on at step {self.current_iter}. ")
-        if self.config.level != "L2":
-            self.create_dirs()
-            logger.info_on_rank_0(f"Dump data will be saved in {self.dump_iter_dir}.")
+
+        self.create_dirs()
+        logger.info_on_rank_0(f"Dump data will be saved in {self.dump_iter_dir}.")
 
     def stop(self):
         if self.config.level == "L2":
@@ -133,12 +133,14 @@ class Service:
         dump_dir = os.path.join(self.dump_iter_dir, f"rank{cur_rank}")
         if not os.path.exists(dump_dir):
             Path(dump_dir).mkdir(mode=0o750, parents=True, exist_ok=True)
+        self.config.cur_dump_rank_dir = dump_dir
+        if self.config.level == "L2":
+            return
         if self.config.task in self.data_collector.tasks_need_tensor_data:
             dump_data_dir = os.path.join(dump_dir, "dump_tensor_data")
             Path(dump_data_dir).mkdir(mode=0o750, exist_ok=True)
         else:
             dump_data_dir = None
-
         dump_file_path = os.path.join(dump_dir, "dump.json")
         stack_file_path = os.path.join(dump_dir, "stack.json")
         construct_file_path = os.path.join(dump_dir, "construct.json")

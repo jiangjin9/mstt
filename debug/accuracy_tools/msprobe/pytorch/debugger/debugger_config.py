@@ -1,6 +1,7 @@
+from msprobe.core.common.const import Const
 from msprobe.pytorch.common import seed_all
 from msprobe.pytorch.common.log import logger
-from msprobe.core.common.const import Const
+from msprobe.core.common.exceptions import MsprobeException
 
 
 class DebuggerConfig:
@@ -16,12 +17,11 @@ class DebuggerConfig:
         self.scope = task_config.scope if task_config.scope else []
         self.list = task_config.list if task_config.list else []
         self.data_mode = task_config.data_mode if task_config.data_mode else ["all"]
-        self.backward_input_list = task_config.backward_input if task_config.backward_input else []
-        self.backward_input = {}
-        self.acl_config = common_config.acl_config if common_config.acl_config else ""
-        self.is_forward_acl_dump = True
+        self.backward_input = task_config.backward_input if task_config.backward_input else []
+        self.is_forward_kernel_dump = True
         self.summary_mode = task_config.summary_mode if task_config.summary_mode else Const.STATISTICS
         self.overflow_nums = task_config.overflow_nums if task_config.overflow_nums else 1
+        self.cur_dump_rank_dir = ""
         self.framework = Const.PT_FRAMEWORK
 
         if self.task == Const.FREE_BENCHMARK:
@@ -31,24 +31,15 @@ class DebuggerConfig:
             self.fuzz_level = task_config.fuzz_level if task_config.fuzz_level else 'L1'
             self.fuzz_stage = task_config.fuzz_stage if task_config.fuzz_stage else 'forward'
             self.preheat_config = {
-                "if_preheat": task_config.if_preheat if task_config.if_preheat is not None else True, 
-                "preheat_step": task_config.preheat_step if task_config.preheat_step else 15, 
-                "max_sample": task_config.max_sample if task_config.max_sample else 20, 
+                "if_preheat": task_config.if_preheat if task_config.if_preheat is not None else True,
+                "preheat_step": task_config.preheat_step if task_config.preheat_step else 15,
+                "max_sample": task_config.max_sample if task_config.max_sample else 20,
             }
-            
+
         self.check()
         if self.step:
             self.step.sort()
-        if self.level == "L2":
-            if not self.scope or not isinstance(self.scope, list) or len(self.scope) != 1:
-                raise ValueError("scope must be configured as a list with one api name")
-            if isinstance(self.scope[0], str) and Const.BACKWARD in self.scope[0] and not self.backward_input_list:
-                raise ValueError("backward_input must be configured when scope contains 'backward'")
-            if Const.BACKWARD in self.scope[0]:
-                self.is_forward_acl_dump = False
-                for index, scope_spec in enumerate(self.scope):
-                    self.scope[index] = scope_spec.replace(Const.BACKWARD, Const.FORWARD)
-                    self.backward_input[self.scope[index]] = self.backward_input_list[index]
+
         seed_all(self.seed, self.is_deterministic)
 
     def check_kwargs(self):
@@ -63,6 +54,8 @@ class DebuggerConfig:
         self.check_kwargs()
         self._check_rank()
         self._check_step()
+        if self.level == "L2":
+            self._check_kernel_dump()
         return True
 
     def check_model(self, model):
@@ -84,3 +77,30 @@ class DebuggerConfig:
             for s in self.step:
                 if not isinstance(s, int) or s < 0:
                     raise ValueError(f"step element {s} must be an integer and greater than or equal to 0.")
+
+    def _check_kernel_dump(self):
+        if self.task != Const.TENSOR:
+            error_info = "When the level is 'L2', the task must be 'tensor'."
+            logger.error_log_with_exp(error_info, MsprobeException(MsprobeException.INVALID_PARAM_ERROR, error_info))
+        if self.scope:
+            error_info = "When the level is 'L2', the scope must be an empty list."
+            logger.error_log_with_exp(error_info, MsprobeException(MsprobeException.INVALID_PARAM_ERROR, error_info))
+        if len(self.list) != 1 or not isinstance(self.list[0], str):
+            error_info = "When the level is 'L2', The list must be a str list with one api name."
+            logger.error_log_with_exp(error_info, MsprobeException(MsprobeException.INVALID_PARAM_ERROR, error_info))
+        if len(self.data_mode) != 1 or self.data_mode[0] not in [Const.ALL, Const.INPUT, Const.OUTPUT]:
+            error_info = "When the level is 'L2', the data_made list must be one of 'all', 'input' or 'output'."
+            logger.error_log_with_exp(error_info, MsprobeException(MsprobeException.INVALID_PARAM_ERROR, error_info))
+
+        # backward kernel dump
+        if self.list[0].endswith(Const.SEP + Const.BACKWARD):
+            if not self.backward_input or len(self.backward_input) != 1 \
+                    or not isinstance(self.backward_input[0], str):
+                error_info = ("When the level is 'L2' and the list has a backward api, "
+                              "the backward_input must be to configured a str filepath.")
+                logger.error_log_with_exp(error_info,
+                                          MsprobeException(MsprobeException.INVALID_PARAM_ERROR, error_info))
+            else:
+                self.is_forward_kernel_dump = False
+                # Do this replace operation to let the kernel backward dump can be done in forward hook.
+                self.list[0] = self.list[0].replace(Const.BACKWARD, Const.FORWARD)

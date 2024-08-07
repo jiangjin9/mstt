@@ -82,6 +82,7 @@ class Const:
     BOOL_TYPE = [bool, np.uint8]
     INT_TYPE = [np.int32, np.int64]
     NPU = 'NPU'
+    NPU_LOWER = 'npu'
     DISTRIBUTED = 'Distributed'
 
     INPLACE_LIST = [

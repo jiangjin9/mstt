@@ -79,6 +79,13 @@ class FreeBenchmarkException(CodedException):
     }
 
 
+class KernelDumpException(CodedException):
+    RuntimeError = 0
+    err_strs = {
+        RuntimeError: "[msprobe] Kernel dump running error: ",
+    }
+
+
 class DistributedNotInitializedError(Exception):
     def __init__(self, msg):
         super().__init__()
