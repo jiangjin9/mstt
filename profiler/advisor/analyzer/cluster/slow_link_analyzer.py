@@ -124,7 +124,7 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         )
         self.result.add(OptimizeRecord(optimization_item))
 
-        for i, data in enumerate(self.format_datas.get("data", [])):
+        for data in self.format_datas.get("data", []):
             self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, self.format_datas.get("headers", []), data)
 
     def make_render(self, template_key="cluster"):

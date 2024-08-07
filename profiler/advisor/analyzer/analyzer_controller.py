@@ -10,12 +10,10 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__f
 
 from profiler.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyzer
 from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
-from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
 from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
 from profiler.advisor.common import constant as const
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.interface.interface import Interface
-from profiler.advisor.utils.obs_utils import ObsProfilingFileHandler, enable_mox, MoxUtils
 from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 
 logger = logging.getLogger()
@@ -64,26 +62,8 @@ class AnalyzerController:
 
     @staticmethod
     def _get_target_profiling_path_for_obs(profiling_path, rank_id):
-        # 自动下载obs上对应数据至本地，并返回本地路径
-
-        if not MoxUtils.check_dir_exist(profiling_path):
-            return None
-        obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
-
-        if not obs_profiling_handler.rank_ids:
-            logger.error("Can not find file like '%s' from profiling path %s", const.PROFILER_INFO_FILE_PATTERN,
-                         profiling_path)
-
-        if rank_id and rank_id not in obs_profiling_handler.rank_ids:
-            logger.warning("File 'profiler_info_%s.json' not exists in profiling path %s", rank_id, profiling_path)
-            return None
-
-        if not rank_id and obs_profiling_handler.rank_ids:
-            rank_id = obs_profiling_handler.rank_ids[0]
-
-        obs_profiling_handler.download_rank_profiling_files([rank_id])
-        target_profiling_path = obs_profiling_handler.get_rank_profiling_local_path(rank_id)
-        return target_profiling_path
+        # TODO
+        return None
     
     def do_analysis(self):
         result_list = []
@@ -247,47 +227,28 @@ class AnalyzerController:
 
         job_list = []
         global_step_rank = self.slow_rank_analyzer.get_global_step_rank(SlowRankAnalyzer.COMPUTE)
-        stage_step_rank = self.slow_rank_analyzer.get_stage_step_rank(SlowRankAnalyzer.COMPUTE)
+        _ = self.slow_rank_analyzer.get_stage_step_rank(SlowRankAnalyzer.COMPUTE)
+        
+        # TODO, 对不同pp stage取min max进行分析
+        
+        # 不区分stage，对所有卡取Min max进行分析
+        logger.info("Without pipeline parallel stage, Global analysis steps and ranks is %s",
+                    json.dumps(global_step_rank))
+        slow_rank_id = global_step_rank.get("maximum", {}).get("rank_id") or self.default_rank_id
+        slow_step = global_step_rank.get("maximum", {}).get("step")
+        # 如果没有标杆profiling数据的rank id，说明没有快慢卡问题，直接对默认rank id进行分析，因此这里取值为None
+        fast_rank_id = global_step_rank.get("minimum", {}).get("rank_id")
+        fast_step = global_step_rank.get("minimum", {}).get("step")
 
-        if stage_step_rank:
-            # 对不同pp stage取min max进行分析
-            logger.info("Analysis steps and ranks of different pipeline parallel stages are %s",
-                        json.dumps(stage_step_rank))
+        logger.info("Max compute for rank %s with step %s, min compute for rank %s with step %s", slow_rank_id,
+                    slow_step, fast_rank_id, fast_step)
 
-            stages_profiling_path = []
-            for stage, step_rank_info in stage_step_rank.items():
-                rank_id = step_rank_info.get("maximum", {}).get("rank_id")
-                step = step_rank_info.get("maximum", {}).get("step")
-                logger.info("For %s, slow rank id is %s, step is %s", stage, rank_id, step)
-                stages_profiling_path.append(
-                    dict(
-                        stage=stage,
-                        rank_id=rank_id,
-                        step=step,
-                        profiling_path=self._get_profiling_path_by_rank(profiling_path, rank_id)
-                    )
-                )
-            kwargs = {"stages_profiling_path": stages_profiling_path, "profiling_path": profiling_path}
-            job_list.append((Interface.COMPUTATION, SupportedScopes.STAGE_COMPUTE, Interface(**kwargs), kwargs))
-        else:
-            # 不区分stage，对所有卡取Min max进行分析
-            logger.info("Without pipeline parallel stage, Global analysis steps and ranks is %s",
-                        json.dumps(global_step_rank))
-            slow_rank_id = global_step_rank.get("maximum", {}).get("rank_id") or self.default_rank_id
-            slow_step = global_step_rank.get("maximum", {}).get("step")
-            # 如果没有标杆profiling数据的rank id，说明没有快慢卡问题，直接对默认rank id进行分析，因此这里取值为None
-            fast_rank_id = global_step_rank.get("minimum", {}).get("rank_id")
-            fast_step = global_step_rank.get("minimum", {}).get("step")
-
-            logger.info("Max compute for rank %s with step %s, min compute for rank %s with step %s", slow_rank_id,
-                        slow_step, fast_rank_id, fast_step)
-
-            job_list += self.computation_analysis(
-                self._get_profiling_path_by_rank(profiling_path, slow_rank_id),
-                self._get_profiling_path_by_rank(profiling_path, fast_rank_id),
-                slow_step,
-                fast_step
-            )
+        job_list += self.computation_analysis(
+            self._get_profiling_path_by_rank(profiling_path, slow_rank_id),
+            self._get_profiling_path_by_rank(profiling_path, fast_rank_id),
+            slow_step,
+            fast_step
+        )
 
         return job_list
 
@@ -384,18 +345,8 @@ class AnalyzerController:
             # 仅八卡及以上认为是集群场景
             return len(self.cluster_local_data_map[profiling_path]) >= self.CLUSTER_RANK_THRESHOLD
 
-        # 数据在obs上
-        logger.info(f"Obs profiling path: %s", profiling_path)
-        path_list = [file_name.endswith("ascend_pt") for file_name in MoxUtils.list_directory(profiling_path)]
-        obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
-        if sum(path_list) >= self.CLUSTER_RANK_THRESHOLD:
-            obs_profiling_handler.download_files_by_pattern(const.CLUSTER_ANALYSIS_FILE_PATTERN)
-            local_profiling_path = obs_profiling_handler.get_cluster_analysis_local_path()
-            self.slow_rank_analyzer = SlowRankAnalyzer(local_profiling_path)
-            self.slow_link_analyzer = SlowLinkAnalyzer(local_profiling_path)
-            return True
-        else:
-            return False
+        # TODO, 数据在obs上
+        return False
 
     def _get_profiling_path_by_rank(self, profiling_path, rank_id=None):
         # 根据传入的集群/单卡 profiling数据路径，以及rank id，获取对应rank的profiling数据路径，如果数据在obs则会自动下载至本地。
@@ -420,14 +371,8 @@ class AnalyzerController:
         # 检查profiling数据路径是否存在，支持obs路径和本地路径
 
         if profiling_path.startswith(self.OBS_PREFIX):
-            if not enable_mox:
-                logger.error("Only support analyze obs profiling while in ModelArts")
-                return False
-
-            if not MoxUtils.check_dir_exist(profiling_path):
-                logger.error("Obs profiling path is not existed. Invalid profiling path: %s", profiling_path)
-                return False
-            return True
+            # TODO
+            return False
         elif not Path(profiling_path).exists():
             logger.error("Profiling path is not existed. Invalid profiling path: %s", profiling_path)
             return False

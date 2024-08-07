@@ -16,4 +16,3 @@ class SupportedScopes:
     SYNCBN = "syncbn"
     SYNCHRONIZE_STREAM = "synchronize_stream"
     FREQ_ANALYSIS = "freq_analysis"
-    STAGE_COMPUTE = "stage_compute"
