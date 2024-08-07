@@ -1,0 +1,43 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import os
+from msprobe.pytorch.visualization.compare.graph_comparator import GraphComparator
+from msprobe.pytorch.visualization.utils import GraphConst
+from msprobe.pytorch.visualization.builder.graph_builder import GraphBuilder
+
+
+def compare_graph(dump_path_n, dump_path_b, out_path, model_name='TestNet'):
+    # 对两个数据进行构图
+    construct_path_n = os.path.join(dump_path_n, GraphConst.CONSTRUCT_FILE)
+    construct_path_b = os.path.join(dump_path_b, GraphConst.CONSTRUCT_FILE)
+    data_path_n = os.path.join(dump_path_n, GraphConst.DUMP_FILE)
+    data_path_b = os.path.join(dump_path_b, GraphConst.DUMP_FILE)
+    graph_n = GraphBuilder.build(construct_path_n, data_path_n, model_name)
+    graph_b = GraphBuilder.build(construct_path_b, data_path_b, model_name)
+    # 基于graph、stack和data进行比较
+    stack_path = os.path.join(dump_path_n, GraphConst.STACK_FILE)
+    graph_comparator = GraphComparator([graph_n, graph_b], [data_path_n, data_path_b], stack_path, out_path)
+    graph_comparator.compare()
+    output_path = os.path.join(out_path, 'compare.vis')
+    GraphBuilder.to_json(output_path, graph_n, graph_b, graph_comparator.ma.get_tool_tip())
+
+
+def build_graph(dump_path, out_path, model_name='TestNet'):
+    construct_path = os.path.join(dump_path, GraphConst.CONSTRUCT_FILE)
+    data_path = os.path.join(dump_path, GraphConst.DUMP_FILE)
+    output_path = os.path.join(out_path, 'build.vis')
+    graph = GraphBuilder.build(construct_path, data_path, model_name)
+    GraphBuilder.to_json(output_path, graph)
