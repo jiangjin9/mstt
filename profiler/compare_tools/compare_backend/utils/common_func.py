@@ -51,12 +51,12 @@ def longest_common_subsequence_matching(base_ops: list, comparison_ops: list, na
     cur_list = [0] * (base_len + 1)
 
     comparison_index = 1
-    iter_comparison_data = iter(comparison_ops)
-    for comparison_data in iter_comparison_data:
+    base_ops_name = [name_func(i) for i in base_ops]
+    comp_ops_name = [name_func(i) for i in comparison_ops]
+    for comp_op in comp_ops_name:
         base_index = 1
-        iter_base_data = iter(base_ops)
-        for base_data in iter_base_data:
-            if name_func(comparison_data) == name_func(base_data):
+        for base_op in base_ops_name:
+            if comp_op == base_op:
                 cur_list[base_index] = pre_list[base_index - 1] + 1
             else:
                 only_base = cur_list[base_index - 1]
