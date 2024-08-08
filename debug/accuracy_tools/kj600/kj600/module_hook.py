@@ -586,7 +586,6 @@ class TrainerMon:
             
             
         for model_chunk in model:
-            assert not hasattr(model_chunk, "micro_step"), "model already has attribute micro_step. Check and remove the assert"
             setattr(model_chunk,'micro_step', 0)
             model_chunk.register_full_backward_hook(model_backward_hook)
 
