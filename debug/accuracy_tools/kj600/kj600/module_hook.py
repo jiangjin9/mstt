@@ -84,14 +84,12 @@ class GradContext:
     def __init__(self) -> None:
         self.pre = []
         self.post = []
-        self.acc = None
         self.vpp_stage = 0
         self.call_id = 0
 
     def reset(self):
         self.pre.clear()
         self.post.clear()
-        self.acc.fill_(0.)
 
 class TrainerMon:
 
@@ -575,7 +573,6 @@ class TrainerMon:
                         
         for param, name in self.param2name.items():
             context = self.grad_context[name]
-            context.acc = torch.zeros_like(param).to(DEVICE)
             self.call_id_handles.append(param.register_hook(partial(param_hook, context=context)))
 
         self.weight_hooked = True
