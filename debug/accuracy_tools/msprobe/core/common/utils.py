@@ -504,11 +504,8 @@ def task_dumppath_get(input_param):
     return summary_compare, md5_compare
 
 
-def get_header_index(header_name, summary_compare=False):
-    if summary_compare:
-        header = CompareConst.SUMMARY_COMPARE_RESULT_HEADER[:]
-    else:
-        header = CompareConst.COMPARE_RESULT_HEADER[:]
+def get_header_index(header_name, compare_mode):
+    header = CompareConst.HEAD_OF_COMPARE_MODE.get(compare_mode)
     if header_name not in header:
         logger.error(f"{header_name} not in data name")
         raise CompareException(CompareException.INVALID_PARAM_ERROR)
