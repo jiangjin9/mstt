@@ -10,7 +10,7 @@
 
 ### 安装MindStudio精度调试工具
 
-[MindStudio精度调工具安装](https://gitee.com/louyujing/att_graph/tree/master/debug/accuracy_tools/msprobe#%E5%B7%A5%E5%85%B7%E5%AE%89%E8%A3%85)
+[MindStudio精度调试工具安装](https://gitee.com/louyujing/att_graph/tree/master/debug/accuracy_tools/msprobe#%E5%B7%A5%E5%85%B7%E5%AE%89%E8%A3%85)
 
 ### 安装tensorboard
 
@@ -38,7 +38,7 @@ git checkout poc
 **如果只是想查看一个模型的结构，请选择单图构建**；
 **如果想比较两个模型的结构差异和精度数据差异，请选择双图比对**。
 
-将**dump_path/step{id}/rank{id}**传入构图接口，总之传入的路径下必须包含dump.json、construct.json和stack.json。
+将dump_path/step{id}/rank{id}传入构图接口，总之传入的路径下必须包含dump.json、construct.json和stack.json。
 
 #### 单图构建
 
@@ -77,7 +77,7 @@ compare_graph(npu_path, bench_path, out_path)
 ```
 
 
-比对完成后将在**out_path**下生成一个**.vis文件。**
+比对完成后将在**out_path**下生成一个**vis后缀文件**。
 
 ## 4.启动tensorboard
 
