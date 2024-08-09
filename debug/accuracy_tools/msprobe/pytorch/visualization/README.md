@@ -38,7 +38,7 @@ git checkout poc
 **如果只是想查看一个模型的结构，请选择单图构建**；
 **如果想比较两个模型的结构差异和精度数据差异，请选择双图比对**。
 
-将**dump_path/step?/rank?**传入构图接口，总之传入的路径下必须包含dump.json、construct.json和stack.json。
+将**dump_path/step{id}/rank{id}**传入构图接口，总之传入的路径下必须包含dump.json、construct.json和stack.json。
 
 #### 单图构建
 
