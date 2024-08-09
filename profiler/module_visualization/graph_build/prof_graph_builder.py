@@ -29,7 +29,7 @@ class ProfGraphBuilder:
     def _create_event_bean_from_ops(cls, op_list: list, name: str) -> TraceEventBean:
         min_start = min((op.start_time for op in iter(op_list)))
         max_end = max((op.end_time for op in iter(op_list)))
-        # 以反向算子的区间作为反向module的区间范围，为了module包含算子，做了+1 +2处理
+        # 以反向算子的区间作为反向module的区间范围，为了module包含算子，做了-1 +2处理
         return TraceEventBean({"ts": min_start - 1, "dur": float(max_end - min_start) + 2, "name": name})
 
     @classmethod
@@ -69,6 +69,8 @@ class ProfGraphBuilder:
                 matched_node = matched_node.binary_search(start_time)
         all_data = root_node.find_all_child_nodes()
         all_data.append(root_node)
+        for node in all_data:
+            node.update_child_precision_index()
         return all_data
 
     def find_bwd_module(self) -> list:

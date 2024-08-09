@@ -23,6 +23,7 @@ class ProfNode(BaseNode):
     def __init__(self, event: TraceEventBean, parent_node=None):
         super().__init__(event, parent_node)
         self._kernel_total_list = []
+        self._precision_index = 1
 
     @property
     def node_id(self):
@@ -66,6 +67,7 @@ class ProfNode(BaseNode):
     @property
     def data(self):
         return {"Input Data": self.input_data,
+                "precision_index": self.precision_index,
                 "Host Self Duration(us)": round(self.host_self_dur, 2),
                 "Host Total Duration(us)": round(self.host_total_dur, 2),
                 "Device Self Duration(us)": round(self.device_self_dur, 2),
@@ -83,8 +85,25 @@ class ProfNode(BaseNode):
     def is_root_node(self):
         return self.node_id == Constant.NPU_ROOT_ID
 
+    @property
+    def precision_index(self):
+        return self._precision_index
+
+    @precision_index.setter
+    def precision_index(self, precision_index):
+        self._precision_index = precision_index
+
     def update_child_nodes(self, node):
         self._child_nodes.append(node)
 
     def update_kernel_total_list(self, kernel_list: list):
         self._kernel_total_list.extend(kernel_list)
+
+    def update_child_precision_index(self):
+        if not self.child_nodes:
+            return
+        max_dur = max((node.device_total_dur for node in self.child_nodes))
+        min_dur = min((node.device_total_dur for node in self.child_nodes))
+        diff_dur = max_dur - min_dur
+        for node in self.child_nodes:
+            node.precision_index = 1- (node.device_total_dur - min_dur) / diff_dur if diff_dur else 1
