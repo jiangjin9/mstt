@@ -131,7 +131,6 @@ class MSComparator (Comparator):
         data_value = np.load(data_path)      # detach for less memory
         if data_value.dtype == np.float16:
             data_value=data_value.astype(np.float32)
-
         return data_value    
     
     def compare_core(self,input_parma, output_path, **kwargs):

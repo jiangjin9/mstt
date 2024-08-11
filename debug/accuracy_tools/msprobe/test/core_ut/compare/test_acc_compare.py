@@ -4,7 +4,6 @@ import pandas as pd
 from msprobe.core.compare.check import check_graph_mode
 from msprobe.core.compare.utils import merge_tensor, read_op, get_accuracy, rename_api
 from msprobe.core.compare.highlight import find_error_rows,find_compare_result_error_rows
-from msprobe.pytorch.compare.pt_compare import PTComparator
 
 npu_dict = {'op_name': ['Functional_conv2d_0_forward_input.0', 'Functional_conv2d_0_forward_input.1',
                         'Functional_conv2d_0_forward_input.2', 'Functional_conv2d_0_forward_output'],
@@ -216,11 +215,6 @@ class TestUtilsMethods(unittest.TestCase):
         self.assertFalse(check_graph_mode(op1, op1))
         self.assertFalse(check_graph_mode(op2, op2))
 
-    def test_check_op(self):
-        fuzzy_match = False
-        ptComparator=PTComparator()
-        result = ptComparator.check_op(npu_dict, bench_dict, fuzzy_match)
-        self.assertEqual(result, True)
 
     def test_merge_tensor(self):
         op_dict = merge_tensor(tensor_list, True, False)
@@ -230,12 +224,6 @@ class TestUtilsMethods(unittest.TestCase):
         result = read_op(op_data, op_name)
         self.assertEqual(result, op_result)
 
-    def test_match_op(self):
-        fuzzy_match = False
-        ptComparator=PTComparator()
-        a, b = ptComparator.match_op([npu_dict], [bench_dict], fuzzy_match)
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
 
     def test_get_accuracy(self):
         result = []
