@@ -24,7 +24,6 @@ bench_dict = {'op_name': ['ops_conv2d_0_forward_input.0', 'ops_conv2d_0_forward_
 
 class TestUtilsMethods(unittest.TestCase):
 
-
     def test_check_op_ms(self):
         fuzzy_match = False
         msComparator=MSComparator()
