@@ -98,8 +98,11 @@ class SlowRankAnalyzer(BaseAnalyzer):
             self.suggestion
         )
         self.result.add(OptimizeRecord(optimization_item))
-        for data in self.format_datas.get("data", []):
-            self.result.add_detail(SlowRankAnalyzer.SLOW_RANK_ANALYSIS, self.format_datas.get("headers", []), data)
+
+        data_list = self.format_datas.get("data", [])
+        headers = self.format_datas.get("headers", [])
+        for data in data_list:
+            self.result.add_detail(SlowRankAnalyzer.SLOW_RANK_ANALYSIS, headers, data)
 
     def format_details(self):
         details_dict = {}

@@ -342,7 +342,6 @@ class AnalyzerController:
 
             self.slow_rank_analyzer = SlowRankAnalyzer(profiling_path)
             self.slow_link_analyzer = SlowLinkAnalyzer(profiling_path)
-            # 仅八卡及以上认为是集群场景
             return len(self.cluster_local_data_map[profiling_path]) >= self.CLUSTER_RANK_THRESHOLD
 
         # TODO, 数据在obs上

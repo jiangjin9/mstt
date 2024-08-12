@@ -31,6 +31,7 @@ from profiler.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyze
 from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
 from profiler.advisor.analyzer.cluster.Communication_retransmission_analyzer import RDMARetransmissionAnalyzer
 from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
+from profiler.advisor.analyzer.overall.environment_variable_analyzer import EnvironmentVariabelAnalyzer
 from profiler.advisor.analyzer.schedule.dispatch.timeline_op_dispatch_analyzer import OpDispatchAnalyzer
 from profiler.advisor.analyzer.schedule.syncbn.syncbn_analyzer import SyncBNAnalyzer
 from profiler.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_analyzer import SynchronizeStreamAnalyzer
@@ -63,7 +64,7 @@ class Interface:
             SupportedScopes.FREQ_ANALYSIS: AICoreFreqAnalyzer
         }),
         COMMUNICATION: OrderedDict({SupportedScopes.PACKET: PacketAnalyzer}),
-        OVERALL: OrderedDict({SupportedScopes.OVER_ALL: OverallSummaryAnalyzer}),
+        OVERALL: OrderedDict({SupportedScopes.OVER_ALL: OverallSummaryAnalyzer, SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS: EnvironmentVariabelAnalyzer}),
         DATALOADER: OrderedDict({SupportedScopes.DATALOADER: DataloaderAnalyzer}),
         CLUSTER: OrderedDict({
             SupportedScopes.COMMUNICATION_RETRANSMISSION_DETECTION: RDMARetransmissionAnalyzer,
