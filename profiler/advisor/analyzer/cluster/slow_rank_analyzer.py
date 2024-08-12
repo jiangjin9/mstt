@@ -13,13 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections import defaultdict
-from typing import Dict, List
+import logging
+
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
 from profiler.advisor.common import constant
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterStepTraceTimeDataset
+from profiler.advisor.utils.utils import safe_index
+
+logger = logging.getLogger()
 
 
 class SlowRankAnalyzer(BaseAnalyzer):
@@ -35,7 +38,7 @@ class SlowRankAnalyzer(BaseAnalyzer):
     def __init__(self, collection_path, n_processes: int = 1, **kwargs):
         super().__init__(collection_path, n_processes, **kwargs)
         key = ClusterStepTraceTimeDataset.get_key()
-        self.step_trace_class =  self.get_first_data_by_key(self.dataset_list, key)
+        self.step_trace_class = self.get_first_data_by_key(self.dataset_list, key)
         self.step_trace_dict = self.step_trace_class.get_data()
         self.stages = self.step_trace_class.get_stages()
         self.result = OptimizeResult()
@@ -48,16 +51,23 @@ class SlowRankAnalyzer(BaseAnalyzer):
     def steps(self):
         return sorted(list(self._steps))
 
+    @staticmethod
+    def compute_max_gap_ratio(data: list, mean: float):
+        if mean == 0:
+            return 0
+        else:
+            return (max(data) - min(data)) / mean
+
     def optimize(self, **kwargs):
         if self.step_trace_dict is None:
-            print("slow_rank 分析失败，原因是数据加载失败，请检查你的cluster_analysis_outpu文件夹 \
+            logger.error("slow_rank 分析失败，原因是数据加载失败，请检查你的cluster_analysis_outpu文件夹 \
                   如不关心这类数据请忽略")
             return self.result
         self.process()
         self.make_record()
         self.make_render(kwargs.get("template_key"))
         return self.result
- 
+
     def process(self):
         total_time_list = [sum(data_tuple) for rank_id, data_tuple in self.step_trace_dict.items()]
         if total_time_list:
@@ -77,7 +87,6 @@ class SlowRankAnalyzer(BaseAnalyzer):
                                f'    because the max difference of {self.BOTTLENECK_LIST[produce_type]} time \n' \
                                f'    has reached {round(max_ratio * mean_total_time / 1000, 3)}ms. \n'
 
-
     def make_record(self):
         """
         make record for what and how to optimize
@@ -89,15 +98,18 @@ class SlowRankAnalyzer(BaseAnalyzer):
             self.suggestion
         )
         self.result.add(OptimizeRecord(optimization_item))
-        for i, data in enumerate(self.format_datas["data"]):
-            self.result.add_detail(SlowRankAnalyzer.SLOW_RANK_ANALYSIS, self.format_datas["headers"], data)
+
+        data_list = self.format_datas.get("data", [])
+        headers = self.format_datas.get("headers", [])
+        for data in data_list:
+            self.result.add_detail(SlowRankAnalyzer.SLOW_RANK_ANALYSIS, headers, data)
 
     def format_details(self):
         details_dict = {}
         headers = ["step", "rank_id", "compute(us)", "communication(us)", "free(us)"]
         data_list = []
         for key, value in self.step_trace_dict.items():
-            step, rank_id = key.split("-")
+            step, rank_id = key.split(constant.STEP_RANK_SEP)
             data_list.append([int(step), int(rank_id)] + value)
             if step and step not in self._steps:
                 self._steps.add(step)
@@ -108,9 +120,9 @@ class SlowRankAnalyzer(BaseAnalyzer):
 
     def make_render(self, template_key="cluster"):
         result_for_html = {
-            "Description" : self.bottelneck,
-            "suggestion" : self.suggestion,
-            "details" : [self.format_datas]
+            "Description": self.bottelneck,
+            "suggestion": self.suggestion,
+            "details": [self.format_datas]
         }
 
         self.html_render.render_template(key=template_key,
@@ -121,36 +133,17 @@ class SlowRankAnalyzer(BaseAnalyzer):
                                          torch_version=self.torch_version,
                                          result=result_for_html)
 
-    @staticmethod
-    def compute_max_gap_ratio(data: list, mean: float):
-        if mean == 0:
-            return 0
-        else:
-            return (max(data) - min(data)) / mean
-
-    @staticmethod
-    def get_min_max_rank_id(slow_rank_result, dimension):
-        slow_rank_data = slow_rank_result.get(SlowRankAnalyzer.SLOW_RANK_ANALYSIS)
-        headers = slow_rank_data.get("headers")
-        dimension_index = headers.index(dimension)
-        data_list = [tuple_list[dimension_index] for tuple_list in slow_rank_data.get("data")]
-        max_time, min_time = max(data_list), min(data_list)
-
-        if SlowRankAnalyzer.compute_max_gap_ratio(data_list, sum(data_list) / len(
-                data_list)) < SlowRankAnalyzer.RATIO_THRESHOLD:
-            return None, None
-        max_time_index = data_list.index(max_time)
-        min_time_index = data_list.index(min_time)
-        max_time_rank_id = slow_rank_data.get("data")[max_time_index][headers.index("rank_id")]
-        min_time_rank_id = slow_rank_data.get("data")[min_time_index][headers.index("rank_id")]
-
-        return max_time_rank_id, min_time_rank_id
-
     def get_global_step_rank(self, dimension):
         global_step_rank = {}
 
         headers = self.format_datas.get("headers")
-        dimension_index = headers.index(dimension)
+
+        dimension_index = safe_index(headers, dimension)
+        rank_id_index = safe_index(headers, "rank_id")
+        step_index = safe_index(headers, "step")
+        if dimension_index is None or rank_id_index is None:
+            return global_step_rank
+
         data_list = [tuple_list[dimension_index] for tuple_list in self.format_datas.get("data")]
         max_time, min_time = max(data_list), min(data_list)
 
@@ -159,10 +152,15 @@ class SlowRankAnalyzer(BaseAnalyzer):
             return global_step_rank
         max_time_index = data_list.index(max_time)
         min_time_index = data_list.index(min_time)
-        max_time_rank_id = self.format_datas.get("data")[max_time_index][headers.index("rank_id")]
-        max_time_step = self.format_datas.get("data")[max_time_index][headers.index("step")]
-        min_time_rank_id = self.format_datas.get("data")[min_time_index][headers.index("rank_id")]
-        min_time_step = self.format_datas.get("data")[min_time_index][headers.index("step")]
+
+        max_time_rank_id = self.format_datas.get("data")[max_time_index][rank_id_index]
+        min_time_rank_id = self.format_datas.get("data")[min_time_index][rank_id_index]
+
+        if step_index is not None:
+            max_time_step = self.format_datas.get("data")[max_time_index][step_index]
+            min_time_step = self.format_datas.get("data")[min_time_index][step_index]
+        else:
+            max_time_step, min_time_step = constant.DEFAULT_STEP, constant.DEFAULT_STEP
 
         global_step_rank["maximum"] = {"rank_id": max_time_rank_id, "step": max_time_step}
         global_step_rank["minimum"] = {"rank_id": min_time_rank_id, "step": min_time_step}
@@ -170,16 +168,22 @@ class SlowRankAnalyzer(BaseAnalyzer):
         return global_step_rank
 
     def get_stage_step_rank(self, dimension):
-        headers = self.format_datas.get("headers")
-        dimension_index = headers.index(dimension)
-        rank_index = headers.index("rank_id")
-        step_index = headers.index("step")
+        stage_step_rank = {}
 
-        step_list = [tuple_list[step_index] for tuple_list in self.format_datas.get("data")]
-        rank_list = [tuple_list[rank_index] for tuple_list in self.format_datas.get("data")]
+        headers = self.format_datas.get("headers")
+        dimension_index = safe_index(headers, dimension)
+        rank_id_index = safe_index(headers, "rank_id")
+        step_index = safe_index(headers, "step")
+        if dimension_index is None or rank_id_index is None:
+            return stage_step_rank
+
+        rank_list = [tuple_list[rank_id_index] for tuple_list in self.format_datas.get("data")]
         cost_time_list = [tuple_list[dimension_index] for tuple_list in self.format_datas.get("data")]
 
-        stage_step_rank = {}
+        if step_index is not None:
+            step_list = [tuple_list[step_index] for tuple_list in self.format_datas.get("data")]
+        else:
+            step_list = [constant.DEFAULT_STEP] * len(rank_list)
 
         for index, stage in enumerate(self.stages):
             tmp_step_list, tmp_rank_list, tmp_time_list = [], [], []
@@ -206,3 +210,6 @@ class SlowRankAnalyzer(BaseAnalyzer):
                                                      "step": tmp_step_list[min_time_index]}
 
         return stage_step_rank
+
+    def get_priority(self):
+        pass

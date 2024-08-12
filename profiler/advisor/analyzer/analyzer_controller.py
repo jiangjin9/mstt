@@ -12,7 +12,6 @@ from profiler.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyze
 from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
 from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
 from profiler.advisor.common import constant as const
-from profiler.advisor.utils.obs_utils import ObsProfilingFileHandler, enable_mox, MoxUtils
 from profiler.advisor.interface.interface import Interface
 from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
@@ -34,6 +33,33 @@ class AnalyzerController:
         self.rank_id_map = {}
         self._is_cluster = False
 
+    @staticmethod
+    def _get_step_rank_for_cluster_statistic_diff(target_cluster_statistic_data, benchmark_cluster_statistic_data,
+                                                  headers, dimension, get_max=False):
+        if dimension not in headers:
+            logger.error("Error dimension %s for cluster statistics data, optionals are %s.", dimension, headers)
+            return None, None
+
+        dimension_index = headers.index(dimension)
+        diff_record = []
+        for target_row_data, benchmark_row_data in zip(target_cluster_statistic_data, benchmark_cluster_statistic_data):
+            target_data = target_row_data[dimension_index]
+            benchmark_data = benchmark_row_data[dimension_index]
+            if not isinstance(target_data, (int, float)) or not isinstance(benchmark_data, (int, float)):
+                continue
+            diff_record.append(target_data - benchmark_data)
+
+        if SlowRankAnalyzer.compute_max_gap_ratio(diff_record, sum(diff_record) / len(
+                diff_record)) < SlowRankAnalyzer.RATIO_THRESHOLD:
+            return None, None
+
+        value = max(diff_record) if get_max else min(diff_record)
+        value_index = diff_record.index(value)
+        step = target_cluster_statistic_data[value_index][headers.index("step")]
+        target_rank_id = target_cluster_statistic_data[value_index][headers.index("rank_id")]
+
+        return step, target_rank_id
+        
     def do_analysis(self):
         result_list = []
 
@@ -236,9 +262,6 @@ class AnalyzerController:
                 )
             kwargs = {"stages_profiling_path": stages_profiling_path, "profiling_path": profiling_path}
             job_list.append((Interface.COMPUTATION, SupportedScopes.STAGE_COMPUTE, Interface(**kwargs), kwargs))
-            # pp_stage_computation_analyzer = PPStageComputationAnalyzer()
-            # pp_stage_computation_analyzer.optimize(stages_profiling_path)
-
         else:
             # 不区分stage，对所有卡取Min max进行分析
             logger.info("Without pipeline parallel stage, Global analysis steps and ranks is %s",
@@ -345,49 +368,26 @@ class AnalyzerController:
         return job_list
 
     def _is_cluster_profiling(self, profiling_path):
-        # 判断是否为集群场景，obs场景没办法调用PytorchDataPreprocessor判断是否是集群场景，只能根据ascend_pt后缀来判断
+        path_list = [os.path.join(profiling_path, dir_name) for dir_name in os.listdir(profiling_path)]
+        ascend_pt_dirs = [path for path in path_list if os.path.isdir(path) and path.endswith("ascend_pt")]
+        data_processor = PytorchDataPreprocessor(ascend_pt_dirs)
 
-        if not profiling_path.startswith(self.OBS_PREFIX):
-            # 数据在本地盘
-            path_list = [os.path.join(profiling_path, dir_name) for dir_name in os.listdir(profiling_path)]
-            ascend_pt_dirs = [path for path in path_list if os.path.isdir(path) and path.endswith("ascend_pt")]
-            data_processor = PytorchDataPreprocessor(ascend_pt_dirs)
+        self.cluster_local_data_map[profiling_path] = data_processor.get_data_map()
 
-            self.cluster_local_data_map[profiling_path] = data_processor.get_data_map()
-
-            if not self.cluster_local_data_map or not self.cluster_local_data_map.get(profiling_path):
-                return False
-
-            self.default_rank_id = list(self.cluster_local_data_map[profiling_path].keys())[0]
-
-            self.slow_rank_analyzer = SlowRankAnalyzer(profiling_path)
-            self.slow_link_analyzer = SlowLinkAnalyzer(profiling_path)
-            # 仅八卡及以上认为是集群场景
-            return len(self.cluster_local_data_map[profiling_path]) >= self.CLUSTER_RANK_THRESHOLD
-
-        # 数据在obs上
-        logger.info(f"Obs profiling path: %s", profiling_path)
-        path_list = [file_name.endswith("ascend_pt") for file_name in
-                     MoxUtils.list_directory(profiling_path)]
-        obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
-        if sum(path_list) >= self.CLUSTER_RANK_THRESHOLD:
-            obs_profiling_handler.download_files_by_pattern(const.CLUSTER_ANALYSIS_FILE_PATTERN)
-            local_profiling_path = obs_profiling_handler.get_cluster_analysis_local_path()
-            self.slow_rank_analyzer = SlowRankAnalyzer(local_profiling_path)
-            self.slow_link_analyzer = SlowLinkAnalyzer(local_profiling_path)
-            return True
-        else:
+        if not self.cluster_local_data_map or not self.cluster_local_data_map.get(profiling_path):
             return False
+
+        self.default_rank_id = list(self.cluster_local_data_map[profiling_path].keys())[0]
+
+        self.slow_rank_analyzer = SlowRankAnalyzer(profiling_path)
+        self.slow_link_analyzer = SlowLinkAnalyzer(profiling_path)
+        return len(self.cluster_local_data_map[profiling_path]) >= self.CLUSTER_RANK_THRESHOLD
 
     def _get_profiling_path_by_rank(self, profiling_path, rank_id=None):
         # 根据传入的集群/单卡 profiling数据路径，以及rank id，获取对应rank的profiling数据路径，如果数据在obs则会自动下载至本地。
 
         if not profiling_path:
             return None
-
-        if profiling_path.startswith(self.OBS_PREFIX):
-            # profiling数据在obs上时，自动下载对应rank的数据至本地，并返回本地路径
-            return self._get_target_profiling_path_for_obs(profiling_path, rank_id)
 
         return self._get_target_profiling_path_for_local(profiling_path, rank_id)
 
@@ -398,69 +398,8 @@ class AnalyzerController:
 
         return rank_id_map.get(rank_id)
 
-    def _get_target_profiling_path_for_obs(self, profiling_path, rank_id):
-        # 自动下载obs上对应数据至本地，并返回本地路径
-
-        if not MoxUtils.check_dir_exist(profiling_path):
-            return None
-        obs_profiling_handler = ObsProfilingFileHandler(collection_path=profiling_path)
-
-        if not obs_profiling_handler.rank_ids:
-            logger.error("Can not find file like '%s' from profiling path %s", const.PROFILER_INFO_FILE_PATTERN,
-                         profiling_path)
-
-        if rank_id and rank_id not in obs_profiling_handler.rank_ids:
-            logger.warning("File 'profiler_info_%s.json' not exists in profiling path %s", rank_id, profiling_path)
-            return None
-
-        if not rank_id and obs_profiling_handler.rank_ids:
-            rank_id = obs_profiling_handler.rank_ids[0]
-
-        obs_profiling_handler.download_rank_profiling_files([rank_id])
-        target_profiling_path = obs_profiling_handler.get_rank_profiling_local_path(rank_id)
-        return target_profiling_path
-
     def _check_profiling_path_valid(self, profiling_path):
-        # 检查profiling数据路径是否存在，支持obs路径和本地路径
-
-        if profiling_path.startswith(self.OBS_PREFIX):
-            if not enable_mox:
-                logger.error("Only support analyze obs profiling while in ModelArts")
-                return False
-
-            if not MoxUtils.check_dir_exist(profiling_path):
-                logger.error("Obs profiling path is not existed. Invalid profiling path: %s", profiling_path)
-                return False
-            return True
-        elif not Path(profiling_path).exists():
+        if not Path(profiling_path).exists():
             logger.error("Profiling path is not existed. Invalid profiling path: %s", profiling_path)
             return False
-        else:
-            return True
-
-    @staticmethod
-    def _get_step_rank_for_cluster_statistic_diff(target_cluster_statistic_data, benchmark_cluster_statistic_data,
-                                                  headers, dimension, get_max=False):
-        if dimension not in headers:
-            logger.error("Error dimension %s for cluster statistics data, optionals are %s.", dimension, headers)
-            return None, None
-
-        dimension_index = headers.index(dimension)
-        diff_record = []
-        for target_row_data, benchmark_row_data in zip(target_cluster_statistic_data, benchmark_cluster_statistic_data):
-            target_data = target_row_data[dimension_index]
-            benchmark_data = benchmark_row_data[dimension_index]
-            if not isinstance(target_data, (int, float)) or not isinstance(benchmark_data, (int, float)):
-                continue
-            diff_record.append(target_data - benchmark_data)
-
-        if SlowRankAnalyzer.compute_max_gap_ratio(diff_record, sum(diff_record) / len(
-                diff_record)) < SlowRankAnalyzer.RATIO_THRESHOLD:
-            return None, None
-
-        value = max(diff_record) if get_max else min(diff_record)
-        value_index = diff_record.index(value)
-        step = target_cluster_statistic_data[value_index][headers.index("step")]
-        target_rank_id = target_cluster_statistic_data[value_index][headers.index("rank_id")]
-
-        return step, target_rank_id
+        return True

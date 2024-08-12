@@ -1,3 +1,17 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import logging
 
 import os
@@ -11,6 +25,7 @@ from profiler.cluster_analyse.common_func.constant import Constant
 from collections import defaultdict
 from profiler.cluster_analyse.cluster_analysis import Interface
 from profiler.advisor.dataset.cluster.cluster_step_trace_time_bean import ClusterStepTraceTimeBean
+from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
 
 logger = logging.getLogger()
 
@@ -87,7 +102,15 @@ class ClusterStepTraceTimeDataset(ClusterDataset):
         step_dict = defaultdict(lambda: [0, 0, 0])
         for step_bean in step_data:
             if step_bean.type == self.RANK:
-                step_rank_index = f"{step_bean.step}-{step_bean.index}"
+                step_rank_record = []
+                step = str(step_bean.step).replace(" ", "") or str(const.DEFAULT_STEP)
+                rank = str(step_bean.index).replace(" ", "")
+                if step:
+                    step_rank_record.append(step)
+                if rank:
+                    step_rank_record.append(rank)
+
+                step_rank_index = const.STEP_RANK_SEP.join(step_rank_record)
                 step_dict[step_rank_index][0] += step_bean.compute
                 step_dict[step_rank_index][1] += step_bean.communication
                 step_dict[step_rank_index][2] += step_bean.free
@@ -103,6 +126,7 @@ class ClusterStepTraceTimeDataset(ClusterDataset):
 
     def get_stages(self):
         return sorted(self._stages)
+
 
 @singleton
 class ClusterCommunicationDataset(ClusterDataset):
@@ -125,6 +149,7 @@ class ClusterCommunicationDataset(ClusterDataset):
             self.SDMA_TIME_MS: 0,
             self.SDMA_SIZE_MB: 0,
         })
+        self.hccl_dict = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
         super().__init__(collection_path, data)
 
     @staticmethod
@@ -147,9 +172,26 @@ class ClusterCommunicationDataset(ClusterDataset):
 
     def process(self, communication_json: dict):
         for comm_group, group_dict in communication_json.items():
+            if self.hccl_dict.get(comm_group) is None:
+                self.hccl_dict.setdefault(comm_group, defaultdict(lambda: defaultdict(list)))
             for step, step_dict in group_dict.items():
                 for op, op_dict in step_dict.items():
-                    self.compute_bandwidth(step.lower().lstrip("step"), op_dict)
+                    self.compute_bandwidth(step.lower().lstrip("step") or str(const.DEFAULT_STEP), op_dict)
+                    self.process_hccl_info(comm_group, step, op, op_dict)
+
+    def process_hccl_info(self, group, step, op, op_dict):
+        op_name = op.split("@")[0]
+        for rank_id, rank_dict in op_dict.items():
+            try:
+                hccl_info = HcclInfo(group, step, rank_id, op, rank_dict)
+                if self.hccl_dict[group].get(op_name) is None:
+                    self.hccl_dict[group].setdefault(op_name, defaultdict(list))
+                if self.hccl_dict[group][op_name].get(step) is None:
+                    self.hccl_dict[group][op_name].setdefault(step, list())
+                self.hccl_dict[group][op_name][step].append(hccl_info)
+            except ValueError as e:
+                msg = "[ERROR] Cluster_communication.json has invalid structure."
+                raise ValueError(msg) from e
 
     def compute_bandwidth(self, step, op_dict: dict):
         for rank_id, rank_dict in op_dict.items():
@@ -160,13 +202,13 @@ class ClusterCommunicationDataset(ClusterDataset):
                 raise ValueError(msg) from e
             for comm_type, bw_dict in rank_dict.get(self.COMMUNICATION_BANDWIDTH_INFO, {}).items():
                 if comm_type == self.SDMA:
-                    self.rank_bw_dict[f"{step}-{rank}"][self.SDMA_SIZE_MB] += bw_dict.get(self.TRANSIT_SIZE)
-                    self.rank_bw_dict[f"{step}-{rank}"][self.SDMA_TIME_MS] += bw_dict.get(self.TRANSIT_TIME)
+                    self.rank_bw_dict[f"{step}{const.STEP_RANK_SEP}{rank}"][self.SDMA_SIZE_MB] += bw_dict.get(self.TRANSIT_SIZE)
+                    self.rank_bw_dict[f"{step}{const.STEP_RANK_SEP}{rank}"][self.SDMA_TIME_MS] += bw_dict.get(self.TRANSIT_TIME)
                 if comm_type == self.RDMA:
-                    self.rank_bw_dict[f"{step}-{rank}"][self.RDMA_SIZE_MB] += bw_dict.get(self.TRANSIT_SIZE)
-                    self.rank_bw_dict[f"{step}-{rank}"][self.RDMA_TIME_MS] += bw_dict.get(self.TRANSIT_TIME)
+                    self.rank_bw_dict[f"{step}{const.STEP_RANK_SEP}{rank}"][self.RDMA_SIZE_MB] += bw_dict.get(self.TRANSIT_SIZE)
+                    self.rank_bw_dict[f"{step}{const.STEP_RANK_SEP}{rank}"][self.RDMA_TIME_MS] += bw_dict.get(self.TRANSIT_TIME)
 
-        for step_rank, rank_dict in self.rank_bw_dict.items():
+        for step_rank in self.rank_bw_dict.keys():
             self.rank_bw_dict[step_rank][self.RDMA_BANDWIDTH] = self.compute_ratio(
                 self.rank_bw_dict[step_rank][self.RDMA_SIZE_MB], self.rank_bw_dict[step_rank][self.RDMA_TIME_MS])
             self.rank_bw_dict[step_rank][self.SDMA_BANDWIDTH] = self.compute_ratio(

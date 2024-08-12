@@ -102,7 +102,7 @@ def singleton(cls):
     for base_class in inspect.getmro(cls)[::-1]:
         # 获取类的所有成员
         members = inspect.getmembers(base_class)
-        
+
         # 过滤出函数对象
         function_objs = [member[1] for member in members if inspect.isfunction(member[1]) or inspect.ismethod(member[1])]
         for function_obj in function_objs:
@@ -610,6 +610,12 @@ def convert_to_float(num):
     try:
         return float(num)
     except (ValueError, FloatingPointError):
-        logger.error(f"Can not convert %ss to float", num)
-        pass
+        logger.error(f"Can not convert %s to float", num)
     return 0
+
+
+def safe_index(array, value, return_index_if_error=None):
+    if value in array:
+        return array.index(value)
+
+    return return_index_if_error

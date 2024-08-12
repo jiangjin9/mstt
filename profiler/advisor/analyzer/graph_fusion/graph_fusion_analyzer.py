@@ -44,8 +44,5 @@ class FusionOPAnalyzer(BaseAnalyzer):
             checker.make_record(self.result)
             self.html = checker.make_render(self.html_render, add_render_list)
 
-    def make_record(self):
-        pass
-
-    def make_render(self):
+    def get_priority(self):
         pass
