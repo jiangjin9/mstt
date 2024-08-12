@@ -233,6 +233,9 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
                                          torch_version=self.torch_version,
                                          result=result_for_html)
 
+    def get_priority(self):
+        pass
+
 
 def get_profile_path(collection_path):
     for root, dirs, files in os.walk(collection_path):

@@ -38,7 +38,6 @@ def analyze_cli(**kwargs):
               type=click.Choice(constant.SUPPORTED_TORCH_VERSION, case_sensitive=False),
               default=constant.DEFAULT_TORCH_VERSION,
               help='The runtime torch version, which can be detected by exec command "pip show torch"')
-# @click.option('--is_inference', is_flag=True, help="Enable performance analysis of inference task")
 @click.option("-pt",
               "--profiling_type",
               metavar="",
@@ -48,10 +47,7 @@ def analyze_cli(**kwargs):
               help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
 @debug_option
 def analyze_all(**kwargs) -> None:
-    try:
-        AnalyzerController(Interface.all_dimension, **kwargs).do_analysis()
-    except RuntimeError as e:
-        print(f"[ERROR] {e}")
+    AnalyzerController().do_analysis(Interface.all_dimension, **kwargs)
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,
@@ -70,10 +66,7 @@ def analyze_all(**kwargs) -> None:
               help='The runtime torch version, which can be detected by exec command "pip show torch"')
 @debug_option
 def analyze_schedule(**kwargs) -> None:
-    try:
-        AnalyzerController([Interface.SCHEDULE], **kwargs).do_analysis()
-    except RuntimeError as e:
-        print(f"[ERROR] {e}")
+    AnalyzerController().do_analysis([Interface.SCHEDULE], **kwargs)
 
 
 @analyze_cli.command(context_settings=CONTEXT_SETTINGS,
@@ -99,7 +92,4 @@ def analyze_schedule(**kwargs) -> None:
               help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
 @debug_option
 def analyze_computation(**kwargs) -> None:
-    try:
-        AnalyzerController([Interface.COMPUTATION], **kwargs).do_analysis()
-    except RuntimeError as e:
-        print(f"[ERROR] {e}")
+    AnalyzerController().do_analysis([Interface.COMPUTATION], **kwargs)

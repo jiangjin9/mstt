@@ -32,7 +32,7 @@ class DataloaderChecker:
             return
         for event in event_dataset.dataloader:
 
-            dataloader_duration = float(event.dur) / 1000
+            dataloader_duration = float(event.dur)
             if dataloader_duration < self.dataloader_duration_threshold:
                 continue
             self.desc = self.desc.format(dataloader_duration=dataloader_duration,

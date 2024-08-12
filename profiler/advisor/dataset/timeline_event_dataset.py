@@ -113,8 +113,12 @@ class BaseTimelineEventDataset:
 
     def _get_target_ops_by_step(self, op_list):
         target_ops = []
+        if not self.profiler_step:
+            return op_list
         if not self.step or f"ProfilerStep#{self.step}" not in [event.name for event in self.profiler_step]:
             target_ops = op_list
+            if self.profiler_step:
+                self.step_duration = convert_to_float(self.profiler_step[-1].dur)
         else:
             for step_event in self.profiler_step:
                 if step_event.name != f"ProfilerStep#{self.step}":
@@ -140,7 +144,6 @@ class BaseTimelineEventDataset:
             logger.debug("Source number of ops is %s, number of ops after filtered by rank is %s",
                          len(collector.op_list), len(target_op_list))
 
-            print(f"collector_name is {collector_name}")
             collector_kwargs = self.get_post_process_kwargs(collector_name)
             collector.post_process(target_op_list, **collector_kwargs)
             for property_name, property_value in collector.attribute_to_dataset.items():

@@ -31,6 +31,9 @@ class FusionOPAnalyzer(BaseAnalyzer):
                     kwargs.get("add_render_list"))
         return self.result
 
+    def get_priority(self):
+        pass
+
     def _check(self, graph_data: List[GraphDataset], profiling_data: List[ProfilingDataset] = None,
                add_render_list=True) -> None:
         if len(graph_data) == 0 or graph_data[0].is_empty():
@@ -43,6 +46,3 @@ class FusionOPAnalyzer(BaseAnalyzer):
                 checker.find_fusion_matched_issues_with_times(graph_data, profiling_data)
             checker.make_record(self.result)
             self.html = checker.make_render(self.html_render, add_render_list)
-
-    def get_priority(self):
-        pass

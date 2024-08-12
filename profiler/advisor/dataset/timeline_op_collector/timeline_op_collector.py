@@ -1,4 +1,5 @@
 import logging
+import math
 import os
 from abc import abstractmethod, ABCMeta
 
@@ -196,11 +197,6 @@ class AtenCollector(BaseOpCollector):
     def __init__(self):
         super().__init__()
 
-    def _add_aten(self, event: TimelineEvent):
-        self.op_list.append(TimelineEvent({
-            "name": event.name, "dataset_index": event.dataset_index, "ts": event.ts, "dur": event.dur
-        }))
-
     def add_op(self, event):
         if event.name.lower().startswith(f"{const.ATEN}{const.ATEN_SEP}") or event.name.lower().startswith(
                 f"{const.NPU}{const.ATEN_SEP}"):
@@ -213,6 +209,11 @@ class AtenCollector(BaseOpCollector):
 
     def post_process(self, target_op_list, **kwargs):
         self.attribute_to_dataset["aten"] = target_op_list
+
+    def _add_aten(self, event: TimelineEvent):
+        self.op_list.append(TimelineEvent({
+            "name": event.name, "dataset_index": event.dataset_index, "ts": event.ts, "dur": event.dur
+        }))
 
 
 class OptimizerCollector(BaseOpCollector):
@@ -244,9 +245,6 @@ class FrequencyCollector(BaseOpCollector):
         op_index, freq_index = 0, 0
         while op_index < len(ai_core_ops) and freq_index < len(ai_core_freq):
             op_event = ai_core_ops[op_index]
-            # if isinstance(op_event.ts, dict) or isinstance(op_event.ts, dur):
-            #     print(op_event)
-            #     raise
             op_end_time = convert_to_float(op_event.ts) + convert_to_float(op_event.dur)
             op_freq_list = []
             while freq_index < len(ai_core_freq):
@@ -270,7 +268,6 @@ class FrequencyCollector(BaseOpCollector):
         return op_freq_record
 
     def add_op(self, event):
-        import math
         if event.name == self.KEY_WORD:
             if self._previous_freq_index != -1:
                 self.op_list[self._previous_freq_index]["end"] = event.get("ts", float(math.inf))
@@ -279,7 +276,6 @@ class FrequencyCollector(BaseOpCollector):
             self.op_list.append(event)
 
     def post_process(self, target_op_list, **kwargs):
-
         ai_core_ops = kwargs.get("ai_core_ops", [])
         if not ai_core_ops:
             return
@@ -290,9 +286,9 @@ class FrequencyCollector(BaseOpCollector):
 
 class SpecificTaskTypeOpCollector(BaseOpCollector):
 
-    def __init__(self, op_type_list=[const.AI_CPU, const.AI_CORE, const.MIX_AIC]):
+    def __init__(self, op_type_list=None):
         super().__init__()
-        self.op_type_list = op_type_list
+        self.op_type_list = op_type_list if op_type_list else [const.AI_CPU, const.AI_CORE, const.MIX_AIC]
 
     def add_op(self, event):
         if event.args.get(const.TASK_TYPE) and event.args.get(const.TASK_TYPE) in self.op_type_list:

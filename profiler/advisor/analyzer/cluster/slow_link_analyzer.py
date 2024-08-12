@@ -51,7 +51,8 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         self.result = OptimizeResult()
         self.bottelneck = ''
         self.suggestion = ''
-        self.format_datas = self.format_details()
+        if self.rank_bw_dict is not None:
+            self.format_datas = self.format_details()
 
     @staticmethod
     def compute_max_gap_ratio(data: list, mean: float):
@@ -124,8 +125,10 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         )
         self.result.add(OptimizeRecord(optimization_item))
 
-        for data in self.format_datas.get("data", []):
-            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, self.format_datas.get("headers", []), data)
+        data_list = self.format_datas.get("data", [])
+        headers = self.format_datas.get("headers", [])
+        for data in data_list:
+            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, headers, data)
 
     def make_render(self, template_key="cluster"):
         result_for_html = {

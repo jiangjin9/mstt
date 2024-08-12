@@ -47,6 +47,18 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
         self.result = OptimizeResult()
         self.record_list: Dict[str, List] = {}
 
+    @staticmethod
+    def get_first_data_by_key(data, key) -> Union[Dataset, None]:
+        """
+        get the first member from data with key
+        :param data: input data
+        :param key: data key
+        :return: the first dataset in dataset list
+        """
+        if key in data and len(data[key]) > 0:
+            return data[key][0]
+        return None
+
     @classmethod
     def check_data(cls, data_list: tuple):
         """
@@ -81,17 +93,23 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
     def get_priority(self):
         pass
 
-    @staticmethod
-    def get_first_data_by_key(data, key) -> Union[Dataset, None]:
-        """
-        get the first member from data with key
-        :param data: input data
-        :param key: data key
-        :return: the first dataset in dataset list
-        """
-        if key in data and len(data[key]) > 0:
-            return data[key][0]
-        return None
+    def init_dataset_list(self)->None:
+        dataset_cls_list = self.dataset_cls_list
+        if len(dataset_cls_list) == 0:
+            logger.warning(f"Analyser: %s don't rely on any dataset!", self.__class__.__name__)
+            return
+
+        for dataset_cls in dataset_cls_list:
+            if dataset_cls and callable(dataset_cls):
+                try:
+                    dataset = dataset_cls(collection_path=self.collection_path, data=self.dataset_list, **self.kwargs)
+                except Exception as e:
+                    logger.error(e)
+                    continue
+                key = dataset_cls.get_key()
+                if key not in self.dataset_list:
+                    self.dataset_list[key] = []
+                    self.dataset_list[key].append(dataset)
 
     def init_dataset_list(self) -> None:
         dataset_cls_list = self.dataset_cls_list
@@ -109,7 +127,6 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
 
     def get_priority_by_time_ratio(self, dur, step_dur):
         time_ratio = safe_division(dur, step_dur)
-        print(f" ===================  time_ratio is {time_ratio}, dur is {dur}, step_dur is {step_dur} =================")
         if time_ratio >= self.ANALYZER_HIGH_PRIORITY_TIME_RATIO:
             return PriorityBackgroundColor.high
         elif time_ratio >= self.ANALYZER_MEDIUM_PRIORITY_TIME_RATIO:

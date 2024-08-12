@@ -45,7 +45,8 @@ class SlowRankAnalyzer(BaseAnalyzer):
         self.bottelneck = ''
         self.suggestion = ''
         self._steps = set()
-        self.format_datas = self.format_details()
+        if self.step_trace_dict is not None:
+            self.format_datas = self.format_details()
 
     @property
     def steps(self):

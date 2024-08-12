@@ -75,6 +75,7 @@ CANN_VERSION_C17 = '8.0.RC1'
 SUPPORTED_CANN_VERSION = [CANN_VERSION_C30, CANN_VERSION_C13, CANN_VERSION_C15, CANN_VERSION_C17]
 DEFAULT_CANN_VERSION = CANN_VERSION_C17
 ASCEND_PYTORCH_PROFILER = "ascend_pytorch_profiler"
+PROFILER_METADATA = "profiler_metadata.json"
 MSLITE = "mslite"
 MSPROF = "msprof"
 SUPPORTED_PROFILING_TYPE = [ASCEND_PYTORCH_PROFILER, MSLITE, MSPROF]
@@ -137,6 +138,7 @@ CLUSTER_ANALYSIS_OUTPUT = "cluster_analysis_output"
 KERNEL_DETAILS_CSV = "kernel_details.csv"
 CLUSTER_STEP_TIME_CSV = "cluster_step_trace_time.csv"
 CLUSTER_COMM_JSON = "cluster_communication.json"
+COMMUNICATION_JSON = "communication.json"
 
 BOTTLENECK = "bottleneck"
 DATA = "data"

@@ -36,8 +36,7 @@ class MemoryOpsChecker:
         raw_problem = rule.get("problem")
 
         for memory_op_name, memory_op_info in event_dataset.memory_ops.mem_op_info.items():
-            # convert to milli-sec
-            op_dur = memory_op_info.get("total_dur") / 1000
+            op_dur = memory_op_info.get("total_dur")
             op_count = memory_op_info.get("count")
             if op_dur < max_dur_thres:
                 continue

@@ -83,6 +83,12 @@ class OpStackFinder:
         for op_info in self._stack_record:
             result.add_detail('operator stacks', detail=op_info)
 
+    def query_stack(self, event_dataset: ComputationAnalysisDataset):
+
+        if not event_dataset.dataset_len:
+            return
+        _ = event_dataset.parse_data_with_generator(self._query_stack_by_matched_index)
+            
     def _get_api_stack_by_op(self, event_dataset: ComputationAnalysisDataset, op_name: str, task_type: str):
         for _, src_op_event in event_dataset.ops_with_task_type.items():
 
@@ -159,9 +165,3 @@ class OpStackFinder:
             self._stack_record.append([*matched_op_info,
                                        const.NO_STACK_REASON_MAP.get(const.TIMELINE_ACL_TO_NPU_NO_STACK_CODE)])
         return None
-
-    def query_stack(self, event_dataset: ComputationAnalysisDataset):
-
-        if not event_dataset.dataset_len:
-            return
-        _ = event_dataset.parse_data_with_generator(self._query_stack_by_matched_index)

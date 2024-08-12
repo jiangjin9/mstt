@@ -17,10 +17,13 @@
 
 import functools
 import threading
+
 import torch
 import torch.nn as nn
 import torch.utils.hooks as full_hooks
+
 from msprobe.core.common.const import Const
+torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 
 
 class HOOKModule(nn.Module):
@@ -46,9 +49,13 @@ class HOOKModule(nn.Module):
             else:
                 HOOKModule.module_count[self.prefix] += 1
                 self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + Const.SEP
-            forward_pre_hook, forward_hook, backward_hook = build_hook(self.prefix)
-            self.register_forward_pre_hook(forward_pre_hook, with_kwargs=True)
-            self.register_forward_hook(forward_hook, with_kwargs=True)
+            forward_pre_hook, forward_hook, backward_hook, _ = build_hook(self.prefix)
+            if torch_version_above_or_equal_2:
+                self.register_forward_pre_hook(forward_pre_hook, with_kwargs=True)
+                self.register_forward_hook(forward_hook, with_kwargs=True)
+            else:
+                self.register_forward_pre_hook(forward_pre_hook)
+                self.register_forward_hook(forward_hook)
             self.register_backward_hook(backward_hook)
 
     def __call__(self, *input, **kwargs):
@@ -60,6 +67,10 @@ class HOOKModule(nn.Module):
         if changed:
             HOOKModule.inner_stop_hook[self.current_thread] = False
         return result
+
+    @classmethod
+    def reset_module_stats(cls):
+        cls.module_count = {}
 
     def _call_func(self, *input, **kwargs):
         full_backward_hooks, non_full_backward_hooks = [], []

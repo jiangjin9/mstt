@@ -30,7 +30,9 @@ class MemoryAnalyzer(BaseAnalyzer):
 
     def get_priority(self, max_mem_op_dur):
         step_duration = getattr(self.dataset, "step_duration", None)
+        ratio = self.get_priority_by_time_ratio(max_mem_op_dur, step_duration)
+
         if step_duration is None:
             return PriorityBackgroundColor.low
 
-        return self.get_priority_by_time_ratio(max_mem_op_dur, step_duration)
+        return ratio

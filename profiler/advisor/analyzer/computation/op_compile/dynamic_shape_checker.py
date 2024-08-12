@@ -60,9 +60,11 @@ class DynamicShapeChecker(OperatorChecker):
         format_result = {"record": record.__dict__, "suggestion": '<br> '.join(release_suggestion_list)}
         return format_result
 
-    def make_render(self, html_render, record, add_render_list=True):
+    def make_render(self, html_render, record, add_render_list=True, **kwargs):
+        priority = kwargs.get("priority")
         return html_render.render_template(key="computation",
                                            template_dir="templates",
                                            template_name="operator_dynamic_shape.html",
                                            format_result=self.format_operator_result(record),
-                                           add_render_list=add_render_list)
+                                           add_render_list=add_render_list,
+                                           priority_background_color=priority)

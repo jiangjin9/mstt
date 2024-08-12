@@ -10,13 +10,20 @@ MindStudio精度调试工具（MindStudio Probe），简称msprobe，是MindStud
    ```shell
    pip install mindstudio-probe
    ```
-   说明
-   1. 使用`pip install mindstudio-probe==版本号`可安装指定版本的包
-   2. pip命令会自动安装包及其依赖
-   3. 安装成功后，日志会显示`Successfully installed mindstudio-probe-版本号`
+使用`pip install mindstudio-probe==版本号`可安装指定版本的包。
+
+pip命令会自动安装最新的包及其配套依赖。
+
+提示如下信息则表示安装成功。
+
+```bash
+Successfully installed mindstudio_probe-{version}
+```
 
 ### 下载whl包安装
-1. 使用pip命令安装numpy、openpyxl、pandas、PyYAML、rich、torch、tqdm依赖。
+1. 使用pip命令安装numpy、openpyxl、pandas、PyYAML、rich、tqdm、matplotlib依赖。
+   
+   根据自己的环境选择安装 torch、mindspore。
 
    若环境中已安装部分依赖，不需要重复安装。
 
@@ -93,6 +100,37 @@ MindStudio精度调试工具（MindStudio Probe），简称msprobe，是MindStud
    Finished processing dependencies for mindstudio-probe=={version}
    ```
 
+### 查看msprobe工具信息
+
+执行如下命令查看msprobe工具信息。
+
+```bash
+pip show mindstudio-probe
+```
+
+输出结果如下示例：
+
+```bash
+Name: mindstudio-probe
+Version: 1.0
+Summary: This is a pytorch precision comparison tools
+Home-page:
+Author:
+Author-email:
+License:
+Location: /home/xx/anaconda3/envs/pt21py38/lib/python3.8/site-packages
+Requires: numpy, openpyxl, pandas, pyyaml, rich, tqdm, wheel
+Required-by:
+```
+
+关键字段含义：
+
+- Name：工具名称。
+- Version：工具版本号。
+- Summary：工具概述。
+- Location：工具安装路径。
+- Requires：工具依赖。
+
 ## 工具使用
 
 安装msprobe工具后，可以按照如下思路选择合适的子工具进行精度调试：
@@ -140,6 +178,14 @@ MindStudio精度调试工具（MindStudio Probe），简称msprobe，是MindStud
    PyTorch场景：详见[PyTorch_数据解析工具](./pytorch/doc/parse_tool.md)。
 
    MindSpore场景：暂不支持。
+
+6. 执行梯度采集和比对。
+
+   用于采集梯度数据并进行梯度相似度比对。可以精准定位问题出现的step。
+
+   详见[梯度状态监测工具](./doc/grad_probe/grad_probe.md)。
+
+
 
 上述流程中的工具均为msprobe工具的子工具，使用相同的命令行，格式如下：
 

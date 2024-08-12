@@ -1,6 +1,6 @@
 import logging
 
-from profiler.advisor.dataset.ai_core_freq.ai_core_freq_dataset import AICoreFreqDataset
+from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.config.config import Config
@@ -27,7 +27,7 @@ class AICoreFreqChecker:
         self.rank_id = None
         self.stage = None
 
-    def check_ai_core_freq(self, event_dataset: AICoreFreqDataset, rank_id=None, stage=None):
+    def check_ai_core_freq(self, event_dataset: ComputationAnalysisDataset, rank_id=None, stage=None):
         """
         :Param event_dataset: dataset of timeline event
         """
@@ -49,7 +49,7 @@ class AICoreFreqChecker:
             max_freq = max(self.DEFAULT_FREQ, convert_to_float(Config().get_config("aic_frequency")))
 
             decrease_freq_ratio = sum(max_freq - freq for freq in freq_list) / (max_freq * len(freq_list))
-            if decrease_freq_ratio >= self.DECREASE_FREQ_RATIO:
+            if decrease_freq_ratio >= Config().get_config("frequency_threshold"):
                 self.ai_core_freq_issues = True
                 self.decrease_freq_ops.append([op_name, op_count, op_total_duration,
                                                f"{round(decrease_freq_ratio, 4):.2%}",
@@ -75,7 +75,7 @@ class AICoreFreqChecker:
         make record for what and how to optimize
         """
         if not self.ai_core_freq_issues:
-            return
+            return self.ai_core_freq_issues
 
         sheet_name = "AI Core Frequency"
         if self.rank_id is not None:
@@ -90,11 +90,13 @@ class AICoreFreqChecker:
 
         for row in self.decrease_freq_ops:
             result.add_detail(sheet_name, detail=row)
+        return True
 
-    def make_render(self, html_render, add_render_list=True):
+    def make_render(self, html_render, add_render_list=True, **kwargs):
         if not self.ai_core_freq_issues:
-            return
+            return self.ai_core_freq_issues
 
+        priority = kwargs.get("priority")
         if self.SHOW_TOPK_OPS:
             self.desc += f" Only show {self.SHOW_TOPK_OPS} operators here, see latest mstt_advisor.xlsx for details."
         return html_render.render_template(key="computation",
@@ -104,4 +106,6 @@ class AICoreFreqChecker:
                                            suggestion=self.suggestions,
                                            headers=self.headers,
                                            data=self.decrease_freq_ops[:self.SHOW_TOPK_OPS],
-                                           add_render_list=add_render_list)
+                                           add_render_list=add_render_list,
+                                           priority_background_color=priority)
+        return True

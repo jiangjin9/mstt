@@ -8,6 +8,7 @@ from profiler.advisor.analyzer.computation.bound.block_dim_checker import BlockD
 from profiler.advisor.analyzer.computation.bound.operator_bound_checker import OperatorBoundChecker
 from profiler.advisor.analyzer.computation.op_compile.dynamic_shape_checker import DynamicShapeChecker
 from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker
+from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
 from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 
@@ -42,7 +43,8 @@ class ProfilingAnalyzer(BaseAnalyzer, ABC):
         if checker.check(profiling_data):
             # add record
             record = checker.make_record(profiling_data, rank_id)
-            self.html = checker.make_render(self.html_render, record, add_render_list)
+            self.html = checker.make_render(self.html_render, record, add_render_list,
+                                            priority=self.get_priority(checker))
             self.result.add(record)
             # add details
             details = checker.get_details()
@@ -62,11 +64,13 @@ class ProfilingAnalyzer(BaseAnalyzer, ABC):
 
         return self.result
 
-    def make_record(self):
-        pass
+    def get_priority(self, checker):
+        if "aicpu" not in checker.__class__.__name__.lower():
+            return PriorityBackgroundColor.low
 
-    def make_render(self):
-        pass
+        aicpu_duration = getattr(checker, "aicpu_task_duration", 0.0)
+        total_duration = getattr(checker, "total_task_duration", 0.0)
+        return self.get_priority_by_time_ratio(aicpu_duration, total_duration)
 
 
 class DynamicShapeAnalyzer(ProfilingAnalyzer):

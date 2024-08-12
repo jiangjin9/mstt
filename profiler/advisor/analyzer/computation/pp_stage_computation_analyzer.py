@@ -3,24 +3,22 @@ import os
 from multiprocessing import Manager
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from profiler.advisor.interface.interface import Interface
 from profiler.advisor.utils.utils import ParallelJob
 from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord, StatisticsItem
-from profiler.advisor.analyzer.computation.profiling_analyzer import AicpuAnalyzer, BlockDimAnalyzer, \
-    DynamicShapeAnalyzer, OperatorBoundAnalyzer
-from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_analyzer import AICoreFreqAnalyzer
+from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.common import constant as const
 
 logger = logging.getLogger()
 
 
 class PPStageComputationAnalyzer(BaseAnalyzer):
-    STAGE_ANALYZER_LIST = [AicpuAnalyzer, BlockDimAnalyzer, DynamicShapeAnalyzer, OperatorBoundAnalyzer,
-                           AICoreFreqAnalyzer]
 
     def __init__(self, collection_path, **kwargs):
+        super().__init__(collection_path, **kwargs)
         self.collection_path = collection_path
         self._stages_rendered_html = Manager().list()
         self._multiprocess_result = Manager().dict()
@@ -28,8 +26,13 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
         self.html_render = None
         self.result = None
 
-    def optimize(self, stages_profiling_path, **kwargs):
+    @staticmethod
+    def _get_valid_sheet_name(sheet_name, prefix):
+        if not sheet_name.lower().startswith(prefix.lower()):
+            sheet_name = f"{prefix} {sheet_name}"
+        return sheet_name
 
+    def optimize(self, stages_profiling_path, **kwargs):
         pp_stage_processes = min(int(os.getenv("PP_STAGE_ANALYSIS_PROCESSES", 0)), len(stages_profiling_path),
                                  const.MAX_NUM_PROCESSES)
         if pp_stage_processes <= 1:
@@ -53,17 +56,26 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
                                      stages_rendered_html=list(self._stages_rendered_html),
                                      priority_background_color=PriorityBackgroundColor.high)
 
+    def get_priority(self):
+        pass
+
     def _optimize(self, profiling_path, **kwargs):
-        stage_html_record = dict(stage=kwargs.get("stage"), rank_id=kwargs.get("rank_id"), step=kwargs.get("step"),
-                                 html_list=[])
+        stage_html_record = dict(stage=kwargs.get("stage"), rank_id=kwargs.get("rank_id"), step=kwargs.get("step"))
         kwargs["add_render_list"] = False
 
-        for analyzer_cls in self.STAGE_ANALYZER_LIST:
+        # stage 并行分析时，避免调用本身，即SupportedScopes.STAGE_COMPUTE
+        scopes = Interface.get_scope(Interface.COMPUTATION)
+        stage_analyzer_list = [Interface.get_analyzer(Interface.COMPUTATION, scope) for scope in scopes if
+                               scope != SupportedScopes.STAGE_COMPUTE]
+
+        for analyzer_cls in stage_analyzer_list:
             analyzer = analyzer_cls(collection_path=profiling_path, **kwargs)
             result = analyzer.optimize(**kwargs)
             if hasattr(result, "data") and result.data:
                 self.result = result
             if hasattr(analyzer, "html") and analyzer.html:
+                if "html_list" not in stage_html_record:
+                    stage_html_record["html_list"] = []
                 stage_html_record["html_list"].append(analyzer.html)
         self._stages_rendered_html.append(stage_html_record)
         self._multiprocess_result[f"rank {kwargs.get('rank_id')}".capitalize()] = result.data
@@ -92,9 +104,3 @@ class PPStageComputationAnalyzer(BaseAnalyzer):
 
                 for row in data:
                     self.result.add_detail(sheet_name, detail=row)
-
-    @staticmethod
-    def _get_valid_sheet_name(sheet_name, prefix):
-        if not sheet_name.lower().startswith(prefix.lower()):
-            sheet_name = f"{prefix} {sheet_name}"
-        return sheet_name

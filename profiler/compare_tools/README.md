@@ -145,6 +145,8 @@ python performance_compare.py [基准性能数据文件所在路径] [比对性�
 | --enable_operator_compare      | 开启算子性能比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
 | --enable_communication_compare | 开启通信性能比对。                                           | 否       |
 | --enable_memory_compare        | 开启算子内存比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
+| --enable_kernel_compare        | 开启kernel性能比对。仅针对NPU与NPU比对的场景。需要使用性能数据中的kernel_details.csv文件。 | 否       |
+| --enable_api_compare           | 开启API性能比对。需要使用性能数据中的trace_view.csv文件。    | 否       |
 | --disable_details              | 隐藏明细比对，只进行统计级比对。                             | 否       |
 
 说明：以上开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
@@ -194,7 +196,9 @@ MindSpore场景仅支持**总体性能**和**通信性能**的对比。
 | Lccl Time(Num)                          | Lccl算子耗时，Num表示计算的次数。                            |
 | Computing Time                          | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。 |
 | Mem Usage                               | 内存使用。GPU上的内存使用可以使用nvidia-smi查看，NPU上的内存使用可以使用npu-smi查看，Profiling信息采集时打开profile_memory=True开关，mem usage显示的是memory_record里面的最大resevered值，一般来说是进程级内存。 |
-| Uncovered Communication Time(Wait Time) | 通信未掩盖耗时，包含Wait Time（只有采集性能数据的Level等级为L1以上并且采集NPU数据时才会存在）为同步时间。 |
+| Uncovered Communication Time(Wait Time) | 通信未掩盖耗时。Wait Time为卡间等待时间（Wait Time仅NPU场景才会存在）。 |
+| RDMA Bandwidth(GB/s)                    | RDMA带宽，单位GB/s。                                         |
+| SDMA Bandwidth(GB/s)                    | SDMA带宽，单位GB/s。                                         |
 | SDMA Time(Num)                          | 拷贝类任务耗时，Num表示计算的次数。                          |
 | Free Time                               | 调度耗时 = E2E耗时 - 算子耗时 - 通信不可掩盖耗时。Free的定义为Device侧既不在通信又不在计算的时间，因此包含拷贝时间（SDMA Time）。 |
 | E2E Time(Not minimal profiling)         | E2E总耗时，计算流端到端耗时。当存在Not minimal profiling时，表示该时间存在性能膨胀，会影响通信和调度耗时。 |
@@ -219,7 +223,7 @@ Index列字段说明：
 
 | 字段                         |                    |                                     | 说明                                                         |
 | ---------------------------- | ------------------ | ----------------------------------- | ------------------------------------------------------------ |
-| Computing Time               |                    |                                     | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。 |
+| Computing Time               |                    |                                     | 计算流耗时，计算流所有event耗时总和。如果有多条并发计算，计算流耗时对重叠部分只会计算一次。<br>NPU场景下，仅当采集性能数据的Level等级为L1及以上且aic_metrics取值为PipeUtilization时才可拆分出Computing Time的二级字段Flash Attention、Conv等。 |
 |                              | Flash Attention    |                                     | Flash Attention算子。                                        |
 |                              |                    | Flash Attention (Forward) (Cube)    | Flash Attention前向算子下发的所有Cube类Kernel的总耗时，一般为执行该算子核心计算的算子。 |
 |                              |                    | Flash Attention (Forward) (Vector)  | Flash Attention前向算子下发的所有Vector类Kernel的总耗时，一般为插入的转换类算子，如TransData。 |
@@ -352,3 +356,29 @@ MindSpore场景暂不支持。
 
 步骤1：查看MemoryCompareStatistic页，找出内存占用差距TOP的算子。
 步骤2：查看MemoryCompare页，搜索内存占用差距TOP的算子，查看具体占用的子算子。
+
+### kernel性能
+
+仅针对NPU与NPU比对的场景。
+
+kernel比对结果在performance_comparison_result_*.xlsx中KernelCompare页呈现。
+
+按照Kernel（Kernel类型）和Input Shapes（输入Shape）分组统计，统计信息包括：
+
+- Total Duration(us)：总耗时，单位us。
+- Avg Duration(us)：平均耗时，单位us。
+- Max Duration(us)：最大耗时，单位us。
+- Min Duration(us)：最小耗时，单位us。
+- Calls：调用次数。
+
+### API性能
+
+API比对结果在performance_comparison_result_*.xlsx中ApiCompare页呈现。
+
+按照api name（API名称）组统计，统计信息包括：
+
+- Total Duration(ms)：总耗时，单位ms。
+- Self Time(ms)：Self耗时（排除掉子event），单位ms。
+- Avg Duration(ms)：平均耗时，单位ms。
+- Calls：调用次数。
+
