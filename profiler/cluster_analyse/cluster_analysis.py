@@ -42,12 +42,6 @@ class Interface:
         self.origin_params = params
         self.cluster_analysis_output_path = self._get_cluster_analysis_output_path(params)
 
-    def _get_cluster_analysis_output_path(self, params):
-        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
-        if cluster_analysis_output_path:
-            return PathManager.get_realpath(cluster_analysis_output_path)
-        return self.collection_path
-
     def allocate_prof_data(self):
         ascend_pt_dirs = []
         ascend_ms_dirs = []
@@ -105,6 +99,10 @@ def cluster_analysis_main(args=None):
 
     Interface(parameter).run()
 
-
+def _get_cluster_analysis_output_path(self, params):
+    cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
+    if cluster_analysis_output_path:
+        return PathManager.get_realpath(cluster_analysis_output_path)
+    return self.collection_path
 if __name__ == "__main__":
     cluster_analysis_main()
