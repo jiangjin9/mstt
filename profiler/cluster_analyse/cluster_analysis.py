@@ -40,8 +40,12 @@ class Interface:
         self.communication_ops = []
         self.matrix_ops = []
         self.origin_params = params
-        self.cluster_analysis_output_path = self._get_cluster_analysis_output_path(params)
-
+        self.cluster_analysis_output_path = self.get_cluster_analysis_output_path(params)
+    def get_cluster_analysis_output_path(self, params):
+        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
+        if cluster_analysis_output_path:
+            return PathManager.get_realpath(cluster_analysis_output_path)
+        return self.collection_path
     def allocate_prof_data(self):
         ascend_pt_dirs = []
         ascend_ms_dirs = []
@@ -59,11 +63,6 @@ class Interface:
             print("[ERROR] Can not analyze pytorch and mindspore meantime.")
             return []
         return (pt_data_map, data_type) if pt_data_map else (ms_data_map, Constant.TEXT)
-    def _get_cluster_analysis_output_path(self, params):
-        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
-        if cluster_analysis_output_path:
-            return PathManager.get_realpath(cluster_analysis_output_path)
-        return self.collection_path
     def run(self):
         PathManager.check_input_directory_path(self.collection_path)
         PathManager.check_path_owner_consistent(self.collection_path)
