@@ -5,6 +5,7 @@ from typing import List
 
 import numpy as np
 import torch
+import torch.distributed as dist
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.file_check import path_len_exceeds_limit, change_mode
 from msprobe.core.common.log import logger
@@ -13,7 +14,6 @@ from msprobe.core.data_dump.data_processor.base import BaseDataProcessor, Module
     ModuleForwardInputsOutputs, TensorStatInfo
 from msprobe.pytorch.free_benchmark import FreeBenchmarkCheck, UnequalRow
 from msprobe.pytorch.common.utils import save_pt
-import torch.distributed
 
 
 try:
@@ -25,7 +25,7 @@ except ImportError:
 
 class PytorchDataProcessor(BaseDataProcessor):
     pytorch_special_type = (torch.device, torch.dtype, torch.Size, torch.Tensor, \
-        torch.distributed.ProcessGroup)
+        dist.ProcessGroup)
 
     def __init__(self, config, data_writer):
         super().__init__(config, data_writer)
@@ -140,8 +140,8 @@ class PytorchDataProcessor(BaseDataProcessor):
             return self._analyze_tensor(element, Const.SEP.join(suffix_stack))
         if isinstance(element, (bool, int, float, str, slice)):
             return self._analyze_builtin(element)
-        if isinstance(element, torch.distributed.ProcessGroup):
-            return torch.distributed.get_process_group_ranks(element)
+        if isinstance(element, dist.ProcessGroup):
+            return dist.get_process_group_ranks(element)
         return {}
 
     def analyze_element(self, element):
