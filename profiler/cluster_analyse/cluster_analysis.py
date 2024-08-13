@@ -59,7 +59,11 @@ class Interface:
             print("[ERROR] Can not analyze pytorch and mindspore meantime.")
             return []
         return (pt_data_map, data_type) if pt_data_map else (ms_data_map, Constant.TEXT)
-
+    def _get_cluster_analysis_output_path(self, params):
+        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
+        if cluster_analysis_output_path:
+            return PathManager.get_realpath(cluster_analysis_output_path)
+        return self.collection_path
     def run(self):
         PathManager.check_input_directory_path(self.collection_path)
         PathManager.check_path_owner_consistent(self.collection_path)
@@ -82,11 +86,6 @@ class Interface:
         comm_data_dict = CommunicationGroupGenerator(params).generate()
         params[Constant.COMM_DATA_DICT] = comm_data_dict
         AnalysisFacade(params).cluster_analyze()
-    def _get_cluster_analysis_output_path(self, params):
-        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
-        if cluster_analysis_output_path:
-            return PathManager.get_realpath(cluster_analysis_output_path)
-        return self.collection_path
 def cluster_analysis_main(args=None):
     parser = argparse.ArgumentParser(description="cluster analysis module")
     parser.add_argument('-d', '--collection_path', type=str, required=True, help="profiling data path")
