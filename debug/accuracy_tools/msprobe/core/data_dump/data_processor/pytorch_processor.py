@@ -123,6 +123,10 @@ class PytorchDataProcessor(BaseDataProcessor):
     @staticmethod
     def _analyze_torch_size(arg):
         return {"type": "torch.Size", "value": list(arg)}
+    
+    @staticmethod
+    def _analyze_process_group_ranks(arg):
+        return dist.get_process_group_ranks(arg)
 
     @classmethod
     def get_special_types(cls):
@@ -141,7 +145,7 @@ class PytorchDataProcessor(BaseDataProcessor):
         if isinstance(element, (bool, int, float, str, slice)):
             return self._analyze_builtin(element)
         if isinstance(element, dist.ProcessGroup):
-            return dist.get_process_group_ranks(element)
+            return self._analyze_process_group_ranks(element)
         return {}
 
     def analyze_element(self, element):
