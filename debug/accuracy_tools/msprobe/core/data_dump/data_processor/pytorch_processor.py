@@ -5,6 +5,7 @@ from typing import List
 
 import numpy as np
 import torch
+import torch.distributed as dist
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.file_check import path_len_exceeds_limit, change_mode
 from msprobe.core.common.log import logger
@@ -21,7 +22,8 @@ except ImportError:
 
 
 class PytorchDataProcessor(BaseDataProcessor):
-    pytorch_special_type = (torch.device, torch.dtype, torch.Size, torch.Tensor)
+    pytorch_special_type = (torch.device, torch.dtype, torch.Size, torch.Tensor, \
+        dist.ProcessGroup)
 
     def __init__(self, config, data_writer):
         super().__init__(config, data_writer)
@@ -113,6 +115,10 @@ class PytorchDataProcessor(BaseDataProcessor):
     @staticmethod
     def _analyze_torch_size(arg):
         return {"type": "torch.Size", "value": list(arg)}
+    
+    @staticmethod
+    def _analyze_process_group_ranks(arg):
+        return {"type": "torch.distributed.ProcessGroup", "value": dist.get_process_group_ranks(arg)}
 
     @classmethod
     def get_special_types(cls):
@@ -130,6 +136,8 @@ class PytorchDataProcessor(BaseDataProcessor):
             return self._analyze_tensor(element, Const.SEP.join(suffix_stack))
         if isinstance(element, (bool, int, float, str, slice)):
             return self._analyze_builtin(element)
+        if isinstance(element, dist.ProcessGroup):
+            return self._analyze_process_group_ranks(element)
         return {}
 
     def analyze_element(self, element):
