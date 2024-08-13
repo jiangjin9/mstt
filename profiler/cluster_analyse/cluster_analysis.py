@@ -82,8 +82,11 @@ class Interface:
         comm_data_dict = CommunicationGroupGenerator(params).generate()
         params[Constant.COMM_DATA_DICT] = comm_data_dict
         AnalysisFacade(params).cluster_analyze()
-
-
+    def _get_cluster_analysis_output_path(self, params):
+        cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
+        if cluster_analysis_output_path:
+            return PathManager.get_realpath(cluster_analysis_output_path)
+        return self.collection_path
 def cluster_analysis_main(args=None):
     parser = argparse.ArgumentParser(description="cluster analysis module")
     parser.add_argument('-d', '--collection_path', type=str, required=True, help="profiling data path")
@@ -99,10 +102,5 @@ def cluster_analysis_main(args=None):
 
     Interface(parameter).run()
 
-def _get_cluster_analysis_output_path(self, params):
-    cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
-    if cluster_analysis_output_path:
-        return PathManager.get_realpath(cluster_analysis_output_path)
-    return self.collection_path
 if __name__ == "__main__":
     cluster_analysis_main()
