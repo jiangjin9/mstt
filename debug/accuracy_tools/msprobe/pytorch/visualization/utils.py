@@ -116,3 +116,7 @@ class GraphConst:
     OUTPUT_INDEX = -2
     STR_MAX_LEN = 50
     SMALL_VALUE = 1e-3
+    MULTI_DATA_KEY = 'data'
+    MULTI_OUTPUT_KEY = 'output_data'
+    MULTI_INPUT_KEY = 'input_data'
+    MULTI_SUGGEST_KEY = 'suggestions'
