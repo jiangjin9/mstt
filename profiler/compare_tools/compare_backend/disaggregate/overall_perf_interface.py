@@ -31,7 +31,7 @@ class OverallPerfInterface:
 
     def _check_path(self):
         profiling_path = PathManager.get_realpath(self._profiling_path)
-        self._profiling_path_dict = ArgsManager().parse_profiling_path(profiling_path)
+        self._profiling_path_dict = ArgsManager(None).parse_profiling_path(profiling_path)
 
     def _load_data(self):
         args = Args(enable_profiling_compare=True)
