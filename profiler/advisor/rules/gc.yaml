@@ -1,0 +1,8 @@
+problem: "Abnormal garbage collection (GC) event is detected for {gc_count} times, and the total time is {gc_total_time} ms\n. 
+The GC operation is time-consuming and blocks the entire process.  As a result, some steps in the model training process take a longer time than other steps."
+gc_threshold: 1000 #us
+solutions:
+  - check circular references:
+      desc: "check whether circular references exist in the code. Eliminating circular references can prevent garbage collection."
+  - adjusting the GC threshold:
+      desc: "adjusting the garbage collection threshold can delay garbage collection, but this is a temporary solution."
