@@ -1,11 +1,16 @@
+import os
+import sys
 import statistics  as st
 from abc import ABC
 from typing import List
-import sys
-from dataclasses import dataclass, field
-from torch.utils.tensorboard import SummaryWriter
 from collections import defaultdict
-from kj600.utils import print_info_log
+from dataclasses import dataclass, field
+import pandas as pd
+from torch.utils.tensorboard import SummaryWriter
+from kj600.utils import print_info_log, check_file_valid_writable, make_file_safety, create_directory
+from kj600.const import Const
+from kj600.file_check import change_mode, FileCheckConst
+
 
 class ScanRule(ABC):
     def apply(self, history, cur):
@@ -66,28 +71,32 @@ class AnomalyDataFactory(ABC):
         self.rank = rank
         self.pp_stage = pp_stage
         self.group_mates = group_mates
-        self.call_id = 0
         self.micro_step = 0
         self.vpp_stage = 0
+        self.name2callid = {}
     
-    def set_context(self, context):
+    def set_call_id(self, name2callid):
         """根据当前GradContext信息更新call_id vpp_stage等信息
         """
-        if hasattr(context, "call_id"):
-            self.call_id = context.call_id
-        if hasattr(context, "vpp_stage"):
-            self.vpp_stage = context.vpp_stage    
-        
+        self.name2callid = name2callid
+
     def create(self, tag_name, message, step):
         """如果检查出异常, 调用当前接口生成GradAnomalyData实例
         """
+        param_name = tag_name.split('/')[0]
+        call_id = self.name2callid.get(param_name,-1)
+        if Const.vpp in param_name:
+            vpp_stage = int(param_name.lstrip(Const.vpp).split(Const.vpp_sep)[0])
+        else:
+            vpp_stage = 0
+
         return GradAnomalyData(
             self.rank,
             step,
             self.micro_step,
             self.pp_stage,
             self.vpp_stage,
-            self.call_id,
+            call_id,
             tag_name,
             message,
             self.group_mates
@@ -132,17 +141,25 @@ class GradAnomalyData:
         return ''.join(
             (str(self.tag_name), "_step_", str(self.step),  "_call_" , str(self.call_id)))
 
-class SummaryWriterWithAD(SummaryWriter):
-    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None):
-        super().__init__(path)
+class BaseWriterWithAD:
+    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6):
         self.tag2scalars = defaultdict(list)
         self.ad_rules = ad_rules
         self.job_id = job_id
         self.anomaly_inform = anomaly_inform
         self.anomaly_factory = anomaly_factory
         self.anomalies = []
-    
-    def add_scalar(self, tag, scalar_value, global_step=None, walltime=None, new_style=False, double_precision=False):
+        self.ndigits = ndigits
+
+    def get_anomalies(self):
+        """返回已检测到的异常列表
+        """
+        return self.anomalies
+
+    def clear_anomalies(self):
+        self.anomalies.clear()
+
+    def _add_scalar(self, tag, scalar_value, global_step=None):
         new_avg = avg = scalar_value
         if tag in self.tag2scalars:
             N = len(self.tag2scalars[tag])
@@ -155,18 +172,60 @@ class SummaryWriterWithAD(SummaryWriter):
             print_info_log(f"{bcolors.WARNING}> {exception_message}{bcolors.ENDC}")
             if self.anomaly_inform:
                 self.anomaly_inform.run(exception_message, self.job_id)
+
             if self.anomaly_factory:
                 self.anomalies.append(self.anomaly_factory.create(tag, exception_message, global_step))
-        return super().add_scalar(tag, scalar_value, global_step, walltime, new_style, double_precision)
 
-    def get_anomalies(self):
-        """返回已检测到的异常列表
-        """
-        return self.anomalies
-
-    def clear_anomalies(self):
-        self.anomalies.clear()
-    
     def _ad(self, scalar_value, history):
         return AnomalyScanner.scan(self.ad_rules, history, cur=scalar_value)
+
+
+class CSVWriterWithAD(BaseWriterWithAD):
+    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6):
+        super().__init__(path, ad_rules, job_id, anomaly_inform, anomaly_factory, ndigits)
+
+        self.log_dir = path
+        create_directory(path)
+        self.context_dict = defaultdict(list)
+        self.header = []
+        
+    def write_csv(self, prefix, step):
+        if len(self.context_dict) == 0:
+            return
+        filepath = os.path.join(self.log_dir, f'{prefix}_{step}.csv')
+        if not os.path.exists(filepath):
+            make_file_safety(filepath)
+            data_frame = pd.DataFrame(columns=self.header)
+            data_frame.to_csv(filepath, index=False)
+            change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
+
+        check_file_valid_writable(filepath)
+        new_data = []
+        for name, metric_value in self.context_dict.items():
+            if Const.vpp not in name:
+                new_data.append([name]+metric_value)
+            else:
+                new_data.append(name.lstrip(Const.vpp).split(Const.vpp_sep)+metric_value)
+        new_data = pd.DataFrame(new_data)
+        new_data.to_csv(filepath, mode='a+', header=False, index=False)
+        self.context_dict = defaultdict(list)
+    
+    def add_scalar(self, tag, scalar_value, global_step):
+        super()._add_scalar(tag, scalar_value, global_step)
+
+        name = tag.split('/')[0]
+        self.context_dict[name].append(round(scalar_value, self.ndigits))
+
+    def close(self):
+        pass
+    
+class SummaryWriterWithAD(SummaryWriter, BaseWriterWithAD):
+    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6): 
+        super(SummaryWriter, self).__init__(path, ad_rules, job_id, anomaly_inform, anomaly_factory, ndigits)
+        super().__init__(path)
+        change_mode(path, FileCheckConst.DATA_DIR_AUTHORITY)
+    
+    def add_scalar(self, tag, scalar_value, global_step):
+        super()._add_scalar(tag, scalar_value, global_step)
+        return super().add_scalar(tag, scalar_value, global_step)
     

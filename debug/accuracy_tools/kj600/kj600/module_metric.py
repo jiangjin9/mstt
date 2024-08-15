@@ -1,7 +1,8 @@
 import math
+import re
 import statistics
 
-from kj600.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm
+from kj600.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm, get_mean
 
 
 def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
@@ -10,6 +11,13 @@ def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
     else:
         return f"{module_or_param_name}/rank{rank}/{tag}"
 
+def squash_param_name(param_name):
+    name = ''
+    for pattern in ['(?<=layers.)[\d]*.*', '(?<=embedding.).*', 'final.*', 'output.*']:
+        match = re.findall(pattern, param_name)
+        if match:
+            name += match[0]
+    return name
 
 # 用于存储所有metric实现类的注册表
 config_metric_registry = {}
@@ -28,7 +36,7 @@ class TensorMetrics:
         self.metrics = {} #tensor_tag --> []
         self.cur_idx = {}
 
-    fun_map = {"norm": get_norm, "max": get_max, "min": get_min}
+    fun_map = {"norm": get_norm, "max": get_max, "min": get_min, "mean": get_mean}
     #get stats and insert into metrics dictionary
     def stat_insert(self, tensor, stat_ops, module_name, tensor_name, rank, eps=1e-8):
         prefix = get_summary_writer_tag_name(module_name, tensor_name, rank)
@@ -73,6 +81,19 @@ class MinMetric(Metric):
         for key in metric_value[0][metric_name].keys():
             min_value = min([item[metric_name][key].item() for item in metric_value])
             summary_writer.add_scalar(f'{key}_min', min_value, step)
+
+
+@register_config_metric("mean")
+class MeanMetric(Metric):
+    @staticmethod
+    def get_metric_value(tensor, eps):
+        return get_mean(tensor)
+
+    @staticmethod
+    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
+        for key in metric_value[0][metric_name].keys():
+            mean_value = sum([item[metric_name][key].item() for item in metric_value]) / len(metric_value)
+            summary_writer.add_scalar(f'{key}_mean', mean_value, step)
 
 
 @register_config_metric("max")
@@ -150,9 +171,32 @@ def get_metrics(metric_name, tag2tensor, eps):
         raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
 
 
-def write_metrics_tensorboard(metric_name, summary_writer, metric_value, context):
-    try:
-        fun_metric = config_metric_registry[metric_name]
-        return fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, context)
-    except KeyError as e:
-        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+def write_metrics_tensorboard(ops, summary_writer, metric_value, step, prefix=''):
+    for metric_name in ops:
+        try:
+            fun_metric = config_metric_registry[metric_name]
+            fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
+        except KeyError as e:
+            raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+
+def write_metrics_csv(ops, summary_writer, metric_value, step, prefix=''):
+    for metric_name in ops:
+        try:
+            fun_metric = config_metric_registry[metric_name]
+            fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
+            
+        except KeyError as e:
+            raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+    
+    if not summary_writer.header:
+        if prefix in ['actv', 'grad_actv']:
+            summary_writer.header = ['param_name'] + ['input_'+op for op in ops] + ['output_'+op for op in ops]
+        else:
+            summary_writer.header = ['param_name'] + ops
+
+        for key in metric_value[0][ops[0]].keys():
+            if 'vpp' in key:
+                summary_writer.header.insert(0, 'vpp_stage')
+            break
+    summary_writer.write_csv(prefix, step)
+    summary_writer.header = []

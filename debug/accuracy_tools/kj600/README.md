@@ -20,17 +20,11 @@
 
 ###  2. 安装 kj600
 
-方式一：从 git 直接安装
+方式一：下载源码安装
 
 ```
-pip install git+https://gitee.com/xiangsen2/kj600.git
-```
-
-方式二：下载源码安装
-
-```
-git clone https://gitee.com/xiangsen2/kj600.git
-cd kj600
+git clone -b poc https://gitee.com/ascend/mstt.git
+cd mstt/debug/accuracy_tools/kj600
 pip install .
 ```
 
@@ -39,43 +33,76 @@ pip install .
 模型训练状态的异常通常会反映在loss和梯度上，通过对模型各个模块梯度的监控，可以帮助快速定位异常的第一现场。
 
 
-1. 配置tensorboard写入的目录
-监控结果写入tensorboard的event文件中，设置输出路径（默认为`kj600_output`）
-
+1. 输出目录
+监控结果写入tensorboard的event文件/csv中，设置输出路径（默认为`kj600_output`，通过环境变量配置）
 ```bash
 export KJ600_OUTPUT_DIR=/xxx/output_dir
-tensorboard --logdir=$KJ600_OUTPUT_DIR
 ```
 
-2. 在训练脚本中使能工具
+2. 在训练脚本中使能工具（Megatron-LM）
 
 ```
 from kj600.module_hook import TrainerMon
 
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
-# 模型初始化后插入工具代码
-hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True)
-hooker.monitor_gnorm_with_ad(model=model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size)
+# 模型、优化器初始化后插入工具代码
+hooker = TrainerMon("./monitor_config.json", process_group=mpu.get_pipeline_model_parallel_group(), params_have_main_grad=True)
+hooker.monitor_gnorm_with_ad(
+        model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group())
 ```
+
+
+| 字段名字                                                       | 是否必选    | 解释   | 
+| ------------------------------------------------------------ | -------- | -------- | 
+|"grad_acc_steps"| 必选 |梯度累积的步数，当micro step=grad acc steps时，会触发反向hook获取模型梯度|
+|"optimizer"| 可选 |各种并行域reduce后的梯度在opt.step前获取，数据写入在step后进行。默认patch pytorch的优化器，传入其他优化器（如MegatronOptimizer）可以调整工具行为，如clip_grad发生在megatron的优化器中，pytorch的优化器之前。|
+|"dp_group"| 可选 |训练过程中的dp_group。dp域通信后，group内所有rank的梯度相同，落盘数据冗余。提供dp_group后，工具仅保留每个dp_group的第一个rank的梯度|
+|"tp_group"| 可选 |训练过程中的tp_group。tp域通信后，group内部分参数所有rank的梯度相同，落盘数据冗余。提供tp_group后，工具仅保留每个tp_group中冗余参数在第一个rank的梯度。当前适配Megatron core_v0.6.0, 通过权重属性`tensor_model_parallel`判断是否冗余|
 
 3. 在json文件中配置工具
 ```
 {  
-    "targets": {  
-        "module.language_model.encoder.layers.0": {}  
+    "targets": {
+        "module": {},
+        "module.module.language_model.encoder.layers.0": {"input_grad":"tuple[1]:0", "output_grad":"tuple[2]:0"}
     },
     "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
     "module_ranks": [0,1,2,3], # 需要监控的rank
     "wg_distribution": true,
-    "alert": {
-        "rules": [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}]
-    },
-    "ops": ["norm"],
-    "eps": 1e-8
+    "format": "csv",
+    "ops": ["norm", "min", "max", "mean"],
+    "eps": 1e-8,
+    "ndigits: 6
 }  
 ```
+
+4. 结果验证
+训练日志中通常会打屏一个训练步的grad norm。提供了脚本校验落盘数据和打屏信息的一致性。
+```bash
+python kj600/unittest/test_monitor.py -m kj600_output/Aug13_02-27-5 -l logs/train_gpt3_TP2_PP1_CP1_monitor.log -d 2 -t 2
+```
+`-m`指定落盘csv的路径前缀。`-l`指定训练日志。脚本通过关键词`grad norm: `匹配训练日志中的grad norm，根据实际情况修改。从落盘数据计算的grad norm和日志中的grad norm相对偏差超过1%，会有警告。`-d`、`--dp_size`声明data parallel size，`-t`、`--tp_size`声明tensor paralllel size。
+示例输出：
+```txt
+rank 2 is duplicated in dp group
+rank 3 is duplicated in dp group
+grad norm in consiste between training log and reduced gradients monitored
+grad mean is in consisten between unreduced grad and reduced grad monitord.
+```
+需要提供并行相关参数，具体参见:
+```bash
+python kj600/unittest/test_monitor.py -h
+```
 ### 梯度异常时序判断
+0. 训练前配置相关参数
+工具支持自动判断训练过程中的梯度异常，需要在配置文件中设置alert相关字段。`AnomalyTurbulence`会将当前数值与历史均值比较，如果相对偏差超过阈值，会在打屏信息中提示用户。如果打开`dump`选项，则会将异常梯度相关信息落盘，用于后续时序判断。
+```json
+    "alert": {
+        "rules": [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}],
+        "dump": true
+    },
+```
 1. 进入工具路径启动脚本：
 ```shell
 cd  kj600/
@@ -109,7 +136,8 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
     "cc_distribution": {"enable":true, "cc_codeline":[]},
     "alert": {
         "rules": [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}],
-        "inform": {"recipient": "database", "connection_str": "mysql+pymysql://username:password@host:port/database"}
+        "inform": {"recipient": "database", "connection_str": "mysql+pymysql://username:password@host:port/database"},
+        "dump": true
     },
     "ops": ["min", "max", "norm", "zeros", "id"],
     "eps": 1e-8
