@@ -28,6 +28,7 @@ class PrecisionDebugger:
         level=None,
         model=None,
         step=None,
+        enable_optimizer=None
     ):
         if not hasattr(self, "initialized"):
             self.api_origin = False
@@ -40,6 +41,8 @@ class PrecisionDebugger:
                 return
             if step:
                 common_config.step = step
+            if enable_optimizer is not None:
+                common_config.enable_optimizer = enable_optimizer
             self.config = DebuggerConfig(
                 common_config, task_config, task, dump_path, level
             )
@@ -49,6 +52,9 @@ class PrecisionDebugger:
             if self.enable_dataloader:
                 logger.warning_on_rank_0("The enable_dataloader feature will be deprecated in the future.")
                 dataloader._BaseDataLoaderIter.__next__ = iter_tracer(dataloader._BaseDataLoaderIter.__next__)
+            self.enable_optimizer = self.config.enable_optimizer
+            if self.enable_optimizer:
+                logger.info_on_rank_0("The enable_optimizer is on and start()/stop()/step() will be skipped.")
 
     @property
     def instance(self):
@@ -101,6 +107,14 @@ class PrecisionDebugger:
         if not cls._instance:
             raise Exception("PrecisionDebugger instance is not created.")
         cls._instance.service.step()
+
+    @classmethod
+    def hook_optimizer(cls):
+        instance = cls._instance
+        if not instance:
+            raise Exception("PrecisionDebugger instance is not created.")
+        else:
+            instance.service.hook_optimizer(instance.model)
 
     @classmethod
     def monitor(cls, model):

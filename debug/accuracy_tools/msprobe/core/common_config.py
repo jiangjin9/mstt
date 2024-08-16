@@ -14,6 +14,7 @@ class CommonConfig:
         self.acl_config = json_config.get('acl_config')
         self.is_deterministic = json_config.get('is_deterministic', False)
         self.enable_dataloader = json_config.get('enable_dataloader', False)
+        self.enable_optimizer = json_config.get('enable_optimizer', False)
         self._check_config()
 
     def _check_config(self):
