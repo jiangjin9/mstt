@@ -205,7 +205,10 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
    
    如果不是Megatron-LM的训练框架， 可以设置对应的梯度累积步数grad_acc_steps。 
 
-   如果要监控混合精度优化器的动量和方差， 需要在混合精度优化器构造后加入如下代码。 目前只支持Megatron_DistributedOptimizer， 使用bf16或者fp16混合精度时开启分布式优化器。 或者Megatron_Float16OptimizerWithFloat16Params， 使用bf16或者fp16混合精度选项并且不开启分布式优化器。 
+   如果要监控优化器的动量和方差，需要在优化器构造后加入如下代码。 目前支持Megatron实现的优化器：
+   - Megatron_FP32OptimizerMon，普通优化器。
+   - Megatron_Float16OptimizerWithFloat16Params， 使用bf16或者fp16混合精度选项并且不开启分布式优化器。
+   - Megatron_DistributedOptimizer， 使用bf16或者fp16混合精度时开启分布式优化器。 
 
    ```
    model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
