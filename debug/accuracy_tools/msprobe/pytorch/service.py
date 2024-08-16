@@ -5,6 +5,7 @@ from pathlib import Path
 
 from collections import namedtuple
 import torch
+from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.exceptions import DistributedNotInitializedError, MsprobeException
 from msprobe.core.common.file_check import FileChecker, check_path_before_create
@@ -109,6 +110,18 @@ class Service:
         backward_hook_fn = functools.partial(backward_hook, backward_name_template)
         forward_hook_torch_version_below_2_fn = functools.partial(forward_hook_torch_version_below_2, forward_name_template)
         return HookFn(pre_forward_hook_fn, forward_hook_fn, backward_hook_fn, forward_hook_torch_version_below_2_fn)
+
+    def hook_optimizer(self, model):
+        def optimizer_pre_step_hook(optimizer, args, kargs):
+            self.stop()
+            self.step()
+        
+        def optimizer_post_step_hook(optimizer, args, kargs):
+            self.start(model)
+
+        register_optimizer_step_pre_hook(optimizer_pre_step_hook)
+        register_optimizer_step_post_hook(optimizer_post_step_hook)
+        self.start(model)
 
     def step(self):
         self.current_iter += 1

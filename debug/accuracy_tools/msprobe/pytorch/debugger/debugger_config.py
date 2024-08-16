@@ -13,6 +13,7 @@ class DebuggerConfig:
         self.seed = common_config.seed if common_config.seed else 1234
         self.is_deterministic = common_config.is_deterministic
         self.enable_dataloader = common_config.enable_dataloader
+        self.enable_optimizer = common_config.enable_optimizer
         self.scope = task_config.scope if task_config.scope else []
         self.list = task_config.list if task_config.list else []
         self.data_mode = task_config.data_mode if task_config.data_mode else ["all"]
