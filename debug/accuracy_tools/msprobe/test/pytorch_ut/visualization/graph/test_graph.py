@@ -45,6 +45,6 @@ class TestGraph(unittest.TestCase):
         node_a = BaseNode(self.node_op, self.node_id)
         result = {}
         graph.dfs(node_a, result)
-        self.assertEqual(result, {'node_id': {'id': 'node_id', 'node_type': 0, 'data': {},
-                                              'output_data': {}, 'input_data': {}, 'upnode': 'None', 'subnodes': [],
-                                              'matched_node_link': [], 'suggestions': {}}})
+        self.assertEqual(result, {'node_id': {'id': 'node_id', 'node_type': 0, 'data': [{}],
+                                              'output_data': [{}], 'input_data': [{}], 'upnode': 'None', 'subnodes': [],
+                                              'matched_node_link': [], 'suggestions': [{}]}})

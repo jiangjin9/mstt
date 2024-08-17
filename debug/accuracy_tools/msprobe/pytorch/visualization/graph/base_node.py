@@ -48,10 +48,9 @@ class BaseNode:
         精度疑似有问题时，提供一些建议
         """
         suggestions = self.get_suggestions()
-        # 这里应该有写入测试
         if self.op == NodeOp.module:
             suggestions[GraphConst.SUGGEST_KEY] = Suggestions.Module
-            suggestions[Suggestions.PTDBG] = Suggestions.PTDBG_URL
+            suggestions[Suggestions.DUMP] = Suggestions.DUMP_URL
         elif self.op == NodeOp.function_api:
             suggestions[GraphConst.SUGGEST_KEY] = Suggestions.API
             suggestions[Suggestions.API_ACCURACY_CHECKER] = Suggestions.API_ACCURACY_CHECKER_URL
