@@ -79,8 +79,8 @@ class NPUProfilingParser(BaseProfilingParser):
                 [kernel.name, kernel.duration])
         if not kernels_dict:
             if self._step_id != Constant.VOID_STEP:
-                print(f"[ERROR] There is no kernel details infomation for step {self._step_id}," \
-                      " please check whether the data contains this step.")
+                print(f"[ERROR] There is no kernel details information for step {self._step_id}, "
+                      f"please check whether the data contains this step.")
             else:
                 print("[ERROR] Failed to enable enable_kernel_compare, type of kernel_details.csv is null.")
             return
