@@ -6,7 +6,7 @@ import torch.distributed as dist
 from kj600.utils import print_warn_log
 
 
-def print_rank_0(message, debug=False, force=False):
+def print_rank_0(message):
     if dist.is_initialized():
         if dist.get_rank() == 0:
             print(message)

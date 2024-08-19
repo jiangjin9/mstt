@@ -8,7 +8,7 @@ import torch
 import torch.distributed as dist
 from torch import Stream
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
-from kj600.module_spec_verifier import get_config, validate_config_spec
+from kj600.module_spec_verifier import validate_config_spec
 from kj600.optimizer_collect import OptimizerMon, print_rank_0, OptimizerMonFactory
 from kj600.features import eff_rank, get_sign_matches
 from kj600.visualizer import HeatmapVisualizer
@@ -19,6 +19,7 @@ from kj600.module_metric import get_metrics, write_metrics_tensorboard, write_me
 from kj600.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, get_process_group
 from kj600.utils import print_warn_log, print_info_log, get_param_struct
 from kj600.const import Const
+from kj600.file_check import FileOpen
 
 
 try:
@@ -114,7 +115,8 @@ class TrainerMon:
         self.grad_context = GradContext()
         self.process_group = get_process_group(process_group)
         self.params_have_main_grad = params_have_main_grad
-        self.config = get_config(config_file_path)
+        with FileOpen(config_file_path, 'r') as f:
+            self.config = json.load(f)
         self.module_rank_list = self.config.get("module_ranks", [])
         self.format = self.config.get('format', 'tensorboard')
         self.eps = self.config.get('eps', 1e-8)
