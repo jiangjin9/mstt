@@ -9,7 +9,7 @@ import torch.distributed as dist
 from torch import Stream
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 from kj600.module_spec_verifier import get_config, validate_config_spec
-from kj600.optimizer_collect import MixPrecsionOptimizerMon, print_rank_0, OptimizerMonFactory, MegatronDistributedOptimizerMon
+from kj600.optimizer_collect import OptimizerMon, print_rank_0, OptimizerMonFactory
 from kj600.features import eff_rank, get_sign_matches
 from kj600.visualizer import HeatmapVisualizer
 from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD
@@ -372,8 +372,8 @@ class TrainerMon:
             mv_result = self.mix_precision_optimizer_mon.fetch_mv(self, optimizer, self.param2name)
             context.param_exp_avg = mv_result.exp_avg
             context.param_exp_avg_sq = mv_result.exp_avg_sq
-            context.param_adam_update = mv_result.adam_update
-            context.param_adam_ratio = mv_result.adam_ratio
+            context.param_adam_update = mv_result.update
+            context.param_adam_ratio = mv_result.ratio
 
             if self.wg_distribution:
                 if self.weight_hooked:
