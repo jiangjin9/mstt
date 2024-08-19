@@ -16,6 +16,7 @@
 """
 
 import argparse
+import ast
 import fcntl
 import heapq
 import json
@@ -159,7 +160,7 @@ class AnomalyAnalyse:
             filtered_anomalies = anomalies
         else:
             filtered_anomalies = [
-                anomaly for anomaly in anomalies if str(anomaly.step) in step_list
+                anomaly for anomaly in anomalies if anomaly.step in step_list
             ]
         if topk >= len(filtered_anomalies):
             self.sorted_anomalies = sorted(filtered_anomalies)
@@ -205,26 +206,39 @@ def _get_parse_args():
         help="<optional> Top K number of earliest anomalies.",
         required=False,
     )
-    parser.add_argument("-s", "--step", dest="step_list", default=[], type=list,
+    parser.add_argument("-s", "--step", dest="step_list", default=[], type=str,
         help="<optional> Analyse which steps.",
         required=False,
     )
     return parser.parse_args(sys.argv[1:])
 
+def _get_step_and_stop(args):
+    try:
+        step_list = ast.literal_eval(args.step_list)
+        if not isinstance(step_list, list):
+            raise ValueError(f"{args.step_list} is not a list")
+    except (ValueError, SyntaxError, RecursionError) as e:
+        raise Exception(
+            f"The step list must be a resolvable list type"
+        ) from e
+    if args.top_k_number <= 0:
+        raise Exception("The top k number must be greater than 0.")
+    return step_list, args.top_k_number
 
 def _anomaly_analyse():
     args = _get_parse_args()
+    step_list, top_k_number = _get_step_and_stop(args)
     loader = AnomalyDataLoader(args.data_path_dir)
     anomalies = loader.get_anomalies_from_jsons()
     analyser = AnomalyAnalyse()
     top_anomalies = analyser.get_range_top_K(
-        args.top_k_number, args.step_list, anomalies
+        top_k_number, step_list, anomalies
     )
     analyser.rewrite_sorted_anomalies(
         args.out_path if args.out_path else args.data_path_dir
     )
 
-    print_info_log(f"Top {args.top_k_number} anomalies are listed as follows:")
+    print_info_log(f"Top {top_k_number} anomalies are listed as follows:")
     for index, anomaly in enumerate(top_anomalies):
         print_info_log(f"{index}: {anomaly.message}")
 
