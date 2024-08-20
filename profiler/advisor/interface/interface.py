@@ -15,16 +15,20 @@
 import os
 from collections import OrderedDict
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))), "cluster_analyse"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))), "compare_tools"))
+
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                                "cluster_analyse"))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                                "compare_tools"))
 
 from profiler.advisor.utils.utils import Timer
-from profiler.advisor.analyzer.computation.profiling_analyzer import AicpuAnalyzer, BlockDimAnalyzer, DynamicShapeAnalyzer, OperatorBoundAnalyzer
+from profiler.advisor.analyzer.computation.profiling_analyzer import AicpuAnalyzer, BlockDimAnalyzer, \
+    DynamicShapeAnalyzer, OperatorBoundAnalyzer
 from profiler.advisor.analyzer.schedule.fusion_ops.fusion_ops_analyzer import TimelineFusionOpsAnalyzer
 from profiler.advisor.analyzer.graph_fusion.graph_fusion_analyzer import FusionOPAnalyzer
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
-from profiler.advisor.analyzer.cluster.slow_rank_analyser import SlowRankAnalyzer
-from profiler.advisor.analyzer.cluster.slow_link_analyser import SlowLinkAnalyzer
+from profiler.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyzer
+from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
 from profiler.advisor.analyzer.cluster.Communication_retransmission_analyzer import RDMARetransmissionAnalyzer
 from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
 from profiler.advisor.analyzer.overall.environment_variable_analyzer import EnvironmentVariabelAnalyzer
@@ -37,14 +41,21 @@ from profiler.advisor.analyzer.communication.packet_analyzer import PacketAnalyz
 
 
 class Interface:
+    SCHEDULE = "schedule"
+    COMPUTATION = "computation"
+    COMMUNICATION = "communication"
+    OVERALL = "overall"
+    DATALOADER = "dataloader"
+    CLUSTER = "cluster"
+
     supported_analyzer = {
-        "schedule": OrderedDict({
+        SCHEDULE: OrderedDict({
             SupportedScopes.SYNCBN: SyncBNAnalyzer,
             SupportedScopes.TIMELINE_OP_DISPATCH: OpDispatchAnalyzer,
             SupportedScopes.SYNCHRONIZE_STREAM: SynchronizeStreamAnalyzer,
             SupportedScopes.TIMELINE_FUSION_OPS: TimelineFusionOpsAnalyzer
         }),
-        "computation": OrderedDict({
+        COMPUTATION: OrderedDict({
             SupportedScopes.DYNAMIC_SHAPE_ANALYSIS: DynamicShapeAnalyzer,
             SupportedScopes.AICPU_ANALYSIS: AicpuAnalyzer,
             SupportedScopes.OPERATOR_NO_BOUND_ANALYSIS: OperatorBoundAnalyzer,
@@ -52,15 +63,10 @@ class Interface:
             SupportedScopes.GRAPH: FusionOPAnalyzer,
             SupportedScopes.FREQ_ANALYSIS: AICoreFreqAnalyzer
         }),
-        "communication": OrderedDict({
-            SupportedScopes.PACKET: PacketAnalyzer
-        }),
-        "overall": OrderedDict({
-            SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS: EnvironmentVariabelAnalyzer,
-            SupportedScopes.OVER_ALL: OverallSummaryAnalyzer,
-        }),
-        "dataloader": OrderedDict({SupportedScopes.DATALOADER: DataloaderAnalyzer}),
-        "cluster": OrderedDict({
+        COMMUNICATION: OrderedDict({SupportedScopes.PACKET: PacketAnalyzer}),
+        OVERALL: OrderedDict({SupportedScopes.OVER_ALL: OverallSummaryAnalyzer, SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS: EnvironmentVariabelAnalyzer}),
+        DATALOADER: OrderedDict({SupportedScopes.DATALOADER: DataloaderAnalyzer}),
+        CLUSTER: OrderedDict({
             SupportedScopes.COMMUNICATION_RETRANSMISSION_DETECTION: RDMARetransmissionAnalyzer,
             SupportedScopes.SLOW_RANK: SlowRankAnalyzer,
             SupportedScopes.SLOW_LINK: SlowLinkAnalyzer

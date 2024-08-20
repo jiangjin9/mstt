@@ -145,11 +145,14 @@ class AicpuChecker(OperatorChecker):
                 ",".join(double_type_ai_cpu_operator)))
         return True
 
-    def make_render(self, html_render, record):
-        html_render.render_template(key="computation",
-                                    template_dir="templates",
-                                    template_name="operator_ai_cpu.html",
-                                    format_result=self.format_operator_result(record, constant.OPERATOR_LIST_UNLIMIT))
+    def make_render(self, html_render, record, add_render_list=True):
+
+        return html_render.render_template(key="computation",
+                                           template_dir="templates",
+                                           template_name="operator_ai_cpu.html",
+                                           format_result=self.format_operator_result(record,
+                                                                                     constant.OPERATOR_LIST_UNLIMIT),
+                                           add_render_list=add_render_list)
 
     def format_operator_result(self, record, limit):
         """

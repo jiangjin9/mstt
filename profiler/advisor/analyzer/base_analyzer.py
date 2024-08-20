@@ -63,7 +63,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
                         return None
 
                 logger.info("Enable analysis %s with %s", self.__class__.__name__, ",".join(data_list))
-                return func(self)
+                return func(self, **kwargs)
 
             return wrapper
 
@@ -76,7 +76,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
     def init_dataset_list(self)->None:
         dataset_cls_list = self.dataset_cls_list
         if len(dataset_cls_list) == 0:
-            logger.warning(f"Analyser: %s don't rely on any dataset!", self.__class__.__name__)
+            logger.warning(f"Analyzer: %s don't rely on any dataset!", self.__class__.__name__)
             return
 
         for dataset_cls in dataset_cls_list:

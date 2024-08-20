@@ -60,6 +60,8 @@ class AICoreFreqChecker:
             self.decrease_freq_ops.sort(key=
                                         lambda x: (x[self.TOTAL_DURATION_INDEX], x[self.DECREASE_FREQ_RATIO_INDEX]),
                                         reverse=True)
+        if not self.ai_core_freq_issues:
+            return
 
         self.desc = (f"{len(self.decrease_freq_ops)} operators are found during frequency reduction, and the reduction "
                      f"ratio is larger than {self.DECREASE_FREQ_RATIO}.")
@@ -71,22 +73,27 @@ class AICoreFreqChecker:
         """
         make record for what and how to optimize
         """
-        optimization_item = OptimizeItem("AI Core Frequency", self.desc, [self.suggestions])
+        if not self.ai_core_freq_issues:
+            return
+
+        sheet_name = "AI Core Frequency"
+        if self.rank_id is not None:
+            sheet_name = f"rank {self.rank_id} AI Core Frequency".capitalize()
+
+        optimization_item = OptimizeItem(sheet_name, self.desc, [self.suggestions])
         result.add(OptimizeRecord(optimization_item))
 
         self.headers = ["Operator name", "Count", "Total duration(us)", "AI CORE frequency decreased ratio",
                         "Average frequency", "Max frequency", "Min frequency"]
-        if self.rank_id:
-            self.headers = ["Rank id"] + self.headers
-        sub_table_name = "AI Core Frequency" if not self.stage else f"Stage-{self.stage}: AI Core Frequency"
-        result.add_detail(sub_table_name, headers=self.headers)
+        result.add_detail(sheet_name, headers=self.headers)
 
         for row in self.decrease_freq_ops:
-            if self.rank_id:
-                row = [self.rank_id] + row
-            result.add_detail(sub_table_name, detail=row)
+            result.add_detail(sheet_name, detail=row)
 
     def make_render(self, html_render, add_render_list=True):
+        if not self.ai_core_freq_issues:
+            return None
+
         if self.SHOW_TOPK_OPS:
             self.desc += f" Only show {self.SHOW_TOPK_OPS} operators here, see latest mstt_advisor.xlsx for details."
         return html_render.render_template(key="computation",
