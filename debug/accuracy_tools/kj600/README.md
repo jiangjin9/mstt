@@ -43,13 +43,18 @@ export KJ600_OUTPUT_DIR=/xxx/output_dir
 
 ```
 from kj600.module_hook import TrainerMon
+hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True)
 
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
-# 模型、优化器初始化后插入工具代码
-hooker = TrainerMon("./monitor_config.json", process_group=mpu.get_pipeline_model_parallel_group(), params_have_main_grad=True)
+# 模型、优化器初始化后使能工具
+
 hooker.monitor_gnorm_with_ad(
         model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group())
+
+
+# 可以在任意位置获取当前的梯度统计量, 不同调用位置不能保证reduce已完成
+reduced, unreduced = hooker.generate_wgrad_metrics()
 ```
 
 
@@ -70,7 +75,7 @@ hooker.monitor_gnorm_with_ad(
     "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
     "module_ranks": [0,1,2,3], # 需要监控的rank
     "wg_distribution": true,
-    "format": "csv",
+    "format": "csv", # 如果不需要落盘文件，设置为 "api"
     "ops": ["norm", "min", "max", "mean"],
     "eps": 1e-8,
     "ndigits: 6
@@ -103,7 +108,13 @@ python kj600/unittest/test_monitor.py -h
         "dump": true
     },
 ```
-1. 进入工具路径启动脚本：
+1. 实例化工具时传入流水线并行group
+```python
+hooker = TrainerMon("./monitor_config.json", process_group=mpu.get_pipeline_model_parallel_group(), params_have_main_grad=True)
+```
+照常开始训练
+
+2. 进入工具路径启动异常分析脚本：
 ```shell
 cd  kj600/
 python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
@@ -115,6 +126,14 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 |-o 或 --out_path| 排序后的异常落盘文件地址，默认在--data_path路径下落盘一个anomaly_analyse.json文件| 否 |
 |-k 或 --topk| 指定保留前topk个异常，默认为8| 否 |
 |-s 或 --step_list| 指定分析的step范围，默认为[]| 否 |
+
+## 已知问题
+- Megatron中使用流水线并行时，完成当前stage的计算并将output传递到下一个stage后，会调用`deallocate_output_tensor`释放output。当工具使能后，部分功能会给一些module注错反向hook，hook功能可能为output创建一个view副本，导致output内存无法释放。如果工具使能后出现如下报错，则需要跳过deallocate的步骤。在较新的megatron代码中，可以在`megatron/training/arguments.py`中将`kw_args['deallocate_pipeline_outputs']`设为False，或在`megatron/core/pipeline_parallel/schedules.py`中跳过`deallocate_output_tensor`的调用
+```bash
+File "~/Megatron-LM/megatron/core/pipeline_parallel/schedules.py", line 117, in deallocate_output_tensor
+    assert out._base is None, "counter-productive to free a view of another tensor."
+AssertionError: counter-productive to free a view of another tensor.
+```
 
 ##  详细配置
 
@@ -139,6 +158,7 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
         "inform": {"recipient": "database", "connection_str": "mysql+pymysql://username:password@host:port/database"},
         "dump": true
     },
+    "format": "tensorboard"
     "ops": ["min", "max", "norm", "zeros", "id"],
     "eps": 1e-8
 }  
@@ -163,6 +183,7 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 |"wg_distribution"|  可选 | 若为true则会监控指定模块的参数梯度， 默认为false。 |
 |"alert"|  必选 | · "rules": 指定自动报警的异常检测机制及其相应的阈值。目前实现的异常检测是AnomalyTurbulence。 如果统计标量超出历史均值的指定浮动范围(threshold指定， 0.5意味着上浮或者下浮50%）则在控制台打印报警信息。<br>· "inform": 自动报警需要的配置，若想关闭自动报警删掉inform的配置即可。其中"recipient"指定自动报警的通知方式，可选值为"database"或"email"，默认为"database"。<br>- 若"recipient"为"database"，则需要指定"connection_str"字段，即数据库的连接URL，默认为{"recipient":"database", "connection_str": "mysql+pymysql://username:password@host:port/database"}，若有特殊字符需要转义。<br>- 若"recipient"为"email"，则需要指定"send_email_address"-发送方邮箱地址，"receive_email_address"-接收方邮箱地址，"send_email_username"-发送方邮箱用户名，"send_email_password"-发送方邮箱密码，"smtp_server"-发送方邮箱对应的SMTP服务器，"smtp_port"-发送方邮箱对应的SMTP端口号。默认为:<br>{"recipient":"email", send_email_address": "sender@huawei.com", "receive_email_address": "receiver@huawei.com", "send_email_username": "username", "send_email_password": "******", "smtp_server": "smtpscn.huawei.com", "smtp_port": "587"}|
 |"cc_distribution"|  可选 | 其中"enable"字段控制通信监控模块的开关；需要监控通信算子时，务必尽量早地实例化`TrainerMon`, 因为监控通过劫持原始func后挂hook实现，部分加速库初始化时会保存原始function，避免监控失效。"cc_codeline"字段指定监控的代码行，如:`train.py\\[23\\]`，默认为空列表，不特别指定；"cc_pre_hook"字段控制是否监控通信前的数据； 模块会在第二个optimize.step之前打印通信日志，包括通信api的调用栈、输入dtype、通信group。 "cc_log_only"为true时，仅打印日志，不监控通信的输入输出，并在打印后中断训练。可以根据通信日志设置"cc_codeline"，规避与训练过程不相关的通信，比如一些时间、metrics的同步。|
+|"format"| 可选 | 数据落盘格式，默认为tensorboard，支持可选 "csv"。 |
 |"ops"|  可选 |与ur_distribution、xy_distribution、mv_distribution、wg_distribution、mg_direction、cc_distribution配合，监控所选张量的min、max、norm、zeros值。其中，zeros代表监控所选张量的元素小于eps的比例，id代表监控所选的非张量本身，默认为[]。|
 |"eps"|  可选 |若ops里包含"zeros"则需要配置，默认为1e-8。|
 

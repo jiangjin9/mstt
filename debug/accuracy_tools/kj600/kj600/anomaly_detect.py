@@ -159,7 +159,7 @@ class BaseWriterWithAD:
     def clear_anomalies(self):
         self.anomalies.clear()
 
-    def _add_scalar(self, tag, scalar_value, global_step=None):
+    def add_scalar(self, tag, scalar_value, global_step=None):
         new_avg = avg = scalar_value
         if tag in self.tag2scalars:
             N = len(self.tag2scalars[tag])
@@ -211,7 +211,7 @@ class CSVWriterWithAD(BaseWriterWithAD):
         self.context_dict = defaultdict(list)
     
     def add_scalar(self, tag, scalar_value, global_step):
-        super()._add_scalar(tag, scalar_value, global_step)
+        super().add_scalar(tag, scalar_value, global_step)
 
         name = tag.split('/')[0]
         self.context_dict[name].append(round(scalar_value, self.ndigits))
@@ -226,6 +226,6 @@ class SummaryWriterWithAD(SummaryWriter, BaseWriterWithAD):
         change_mode(path, FileCheckConst.DATA_DIR_AUTHORITY)
     
     def add_scalar(self, tag, scalar_value, global_step):
-        super()._add_scalar(tag, scalar_value, global_step)
+        super(SummaryWriter, self).add_scalar(tag, scalar_value, global_step)
         return super().add_scalar(tag, scalar_value, global_step)
     

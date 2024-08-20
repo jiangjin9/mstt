@@ -12,12 +12,12 @@ from kj600.module_spec_verifier import validate_config_spec
 from kj600.optimizer_collect import OptimizerMon, print_rank_0, OptimizerMonFactory
 from kj600.features import eff_rank, get_sign_matches
 from kj600.visualizer import HeatmapVisualizer
-from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD
+from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD, BaseWriterWithAD
 from kj600.anomaly_inform import AnomalyInformFactory
 from kj600.anomaly_analyse import AnomalyDataWriter
 from kj600.module_metric import get_metrics, write_metrics_tensorboard, write_metrics_csv, get_summary_writer_tag_name, TensorMetrics, squash_param_name
 from kj600.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, get_process_group
-from kj600.utils import print_warn_log, print_info_log, get_param_struct
+from kj600.utils import print_warn_log, print_info_log, print_error_log, get_param_struct
 from kj600.const import Const
 from kj600.file_check import FileOpen
 
@@ -185,6 +185,9 @@ class TrainerMon:
         elif self.format == 'csv':
             writer = CSVWriterWithAD
             self.write_metrics = write_metrics_csv
+        elif self.format == 'api':
+            writer = BaseWriterWithAD
+            self.write_metrics = write_metrics_tensorboard
 
         if (rank in self.module_rank_list) or len(self.module_rank_list) == 0:
             
@@ -270,25 +273,33 @@ class TrainerMon:
             self.hook_optimizer()
         return
 
-    def generate_wgrad_metrics(self, tag):
+    def generate_wgrad_metrics(self):
+        if not self.wg_distribution:
+            return {}, {}
+        
+        unreduced = {}
+        if self.weight_hooked:
+            for metric_name in self.ops:
+                unreduced[metric_name] = get_metrics(metric_name, self.grad_context.acc, self.eps)
+            self.grad_context.acc_metric = [unreduced]
+
         grad_dict = {}
         for param, name in self.param2name.items():
-            if tag == 'post_grad':
-                if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
-                    continue
-                if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
-                    continue    
+            if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
+                continue
+            if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
+                continue    
             grad = param.main_grad if self.params_have_main_grad else param.grad
             if grad is None:
                 print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
                 continue
-            key = get_summary_writer_tag_name(name, tag, self.rank)
+            key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
             grad_dict[key]  = grad
 
-        metric_dict = {}
-        for metric_name in self.ops:
-            metric_dict[metric_name] = get_metrics(metric_name, grad_dict, self.eps)
-        return metric_dict
+        reduced = {op:get_metrics(op, grad_dict, self.eps) for op in self.ops}
+        self.grad_context.post = [reduced]
+
+        return reduced, unreduced
 
 
     def monitor_gnorm_with_ad(self, model, grad_acc_steps=1, optimizer=None, tp_group=None, dp_group=None):
@@ -303,7 +314,6 @@ class TrainerMon:
         self._register_param_name(model)
         self._hook_weights()
         self.hook_modules(model, grad_acc_steps)
-
 
     def build_tbtag_tensor_map(self, module_name, tag, tensor):
         metrics = {}
@@ -371,21 +381,14 @@ class TrainerMon:
                 raise Exception("exit after first step when print cc stack")
             
             
+            self.generate_wgrad_metrics()
+
             mv_result = self.mix_precision_optimizer_mon.fetch_mv(self, optimizer, self.param2name)
             context.param_exp_avg = mv_result.exp_avg
             context.param_exp_avg_sq = mv_result.exp_avg_sq
             context.param_adam_update = mv_result.update
             context.param_adam_ratio = mv_result.ratio
 
-            if self.wg_distribution:
-                if self.weight_hooked:
-                    metric_dict = {}
-                    for metric_name in self.ops:
-                        metric_dict[metric_name] = get_metrics(metric_name, self.grad_context.acc, self.eps)
-                    self.grad_context.acc_metric = [metric_dict]
-  
-                wg_metric_dict = self.generate_wgrad_metrics(tag='post_grad')
-                self.grad_context.post.append(wg_metric_dict)
             for param, name in self.param2name.items():
                 if "params_effrank" in self.config and name in self.config["params_effrank"]:
                     context.param_effective_rank[name] = eff_rank(param.detach())
@@ -502,7 +505,12 @@ class TrainerMon:
                     if param_name.startswith(target) and param.requires_grad:
                         self._smallest_rank_print(f'>> monitoring: {name}')
                         setattr(param, "zero_out_wgrad", True)
+                        if name in self.param2name.values() or name == '':
+                            print_error_log(f'same name {name} for different param. Current param is {param_name}. \
+                                            May be error of squash_param_name')
+                            raise Exception("param with same name will be overwriten.")
                         self.param2name[param] = name
+                        break
 
         self.param_registered = True
 
@@ -517,8 +525,6 @@ class TrainerMon:
             if self.print_struct:
                 self.module_struct[context.module_name].update(
                     {"input": f"{get_param_struct(module_input)}", "output": f"{get_param_struct(module_output)}"})
-                return
-            if not self.xy_distribution:
                 return
             if not context.format_by_arg:
                 context.set_format_by_arg('input', self.config['targets'])
@@ -556,8 +562,6 @@ class TrainerMon:
                 self.module_struct[context.module_name].update(
                     {"input_grad": f"{get_param_struct(input_grad)}", "output_grad": f"{get_param_struct(output_grad)}"})
                 return
-            if not self.xy_distribution:
-                return
             if not context.format_by_arg:
                 context.set_format_by_arg('input_grad', self.config['targets'])
                 context.set_format_by_arg('output_grad', self.config['targets'])
@@ -593,18 +597,19 @@ class TrainerMon:
             print_warn_log('not enable backward_only and forward_only simultaneously')
 
         hooked_count = 0 
-        for module_name, submodule in module.named_modules():
-            name = vpp_stage + module_name
-            self.module_struct[name] = {}
-            if name in target_names or module_name in target_names:
-                if not self.backward_only:
-                    submodule.register_forward_hook(fwd_hook_fun)
-                    self.module_fwd_hook_context_by_module[submodule] = ModuleHookContext(name)
-                if not self.forward_only:
-                    submodule.register_full_backward_hook(bwd_hook_fun)
-                    self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
-                print_rank_0(f"> {name} is monitored successfully")
-                hooked_count += 1
+        if self.xy_distribution or self.print_struct:
+            for module_name, submodule in module.named_modules():
+                name = vpp_stage + module_name
+                self.module_struct[name] = {}
+                if name in target_names or module_name in target_names:
+                    if not self.backward_only:
+                        submodule.register_forward_hook(fwd_hook_fun)
+                        self.module_fwd_hook_context_by_module[submodule] = ModuleHookContext(name)
+                    if not self.forward_only:
+                        submodule.register_full_backward_hook(bwd_hook_fun)
+                        self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
+                    print_rank_0(f"> {name} is monitored successfully")
+                    hooked_count += 1
         return hooked_count
 
     def _hook_weights(self):

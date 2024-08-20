@@ -118,7 +118,7 @@ class MegatronFP32OptimizerMon(OptimizerMon):
 
 class DummyOptimizerMon(OptimizerMon):
     def fetch_mv(self, monitor, torch_opt, params2name):
-        return None, None, None, None
+        return MVResult(exp_avg=None, exp_avg_sq=None, update=None, ratio=None)
 
 
 class OptimizerMonFactory:
