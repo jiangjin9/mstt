@@ -52,7 +52,7 @@ MindStudio Training Tools，MindStudio训练工具链。针对训练&大模型�
 
    提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合Ascend Insight的集群分析功能使用。
 
-3. [affinity_cpu_bind (亲和性cpu绑核工具) ](https://gitee.com/ascend/mstt/tree/master/profiler/affinity_cpu_bind)
+3. [affinity_cpu_bind (亲和性cpu绑核工具) ](https://gitee.com/ascend/mstt/tree/poc/profiler/affinity_cpu_bind)
 
    提供亲和性CPU绑核能力，改善host_bound调度问题。
 

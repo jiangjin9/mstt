@@ -25,8 +25,10 @@
 
  - 直接执行绑核命令
 ```bash
-python3 bind_core.py -app/--application="inferenec/train cmd"
+python3 bind_core.py -app="inferenec/train cmd"
 ```
+-app或--application：配置训练或推理程序的执行命令，执行命令前后加引号。
+
 该方式会自动拉起训练或推理任务，检测任务进程，并实施绑核。
 
  - 手动拉起训练或推理任务后再执行绑核
