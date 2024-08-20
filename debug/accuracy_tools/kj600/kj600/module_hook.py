@@ -11,7 +11,6 @@ from torch.optim.optimizer import register_optimizer_step_pre_hook, register_opt
 from kj600.module_spec_verifier import validate_config_spec
 from kj600.optimizer_collect import OptimizerMon, print_rank_0, OptimizerMonFactory
 from kj600.features import eff_rank, get_sign_matches
-from kj600.visualizer import HeatmapVisualizer
 from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD, BaseWriterWithAD
 from kj600.anomaly_inform import AnomalyInformFactory
 from kj600.anomaly_analyse import AnomalyDataWriter
@@ -205,9 +204,6 @@ class TrainerMon:
                     os.path.join(output_base_dir, "anomaly_detected"), rank)
                 self.anomaly_data_writer.init_detected_json()
 
-        # A HeatmapVisualizer instance is associated with an image
-        self.update_heatmap_visualizer = defaultdict(HeatmapVisualizer)
-        self.ratio_heatmap_visualizer = defaultdict(HeatmapVisualizer)
         self.micro_batch_number = 1
 
         self.weight_hooked = False
@@ -435,10 +431,20 @@ class TrainerMon:
             self.write_adhoc_check(context.step)
 
             if self.ur_distribution:
-                for param_name, _ in context.param_adam_update.items():
-                    self.update_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_update', rank), context.step, self.summary_writer)
-                for param_name, _ in context.param_adam_ratio.items():
-                    self.ratio_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
+                for param_name, update_tensor in context.param_adam_update.items():
+                    self.summary_writer.add_histogram(
+                        get_summary_writer_tag_name(param_name, 'adam_update', rank),
+                        update_tensor,
+                        context.step,
+                        max_bins=30
+                    )
+                for param_name, ratio_tensor in context.param_adam_ratio.items():
+                    self.summary_writer.add_histogram(
+                        get_summary_writer_tag_name(param_name, 'adam_ratio', rank),
+                        ratio_tensor,
+                        context.step,
+                        max_bins=30
+                    )
 
             if context.metric_list:
                 self.write_metrics(self.ops, self.summary_writer, context.metric_list, context.step, 'other')
