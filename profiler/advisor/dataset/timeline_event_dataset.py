@@ -22,7 +22,8 @@ from profiler.advisor.dataset.timeline_op_collector.timeline_op_collector import
     TorchToNpuCollector,
     AclToNpuCollector,
     OpStackCollector,
-    StepCollector
+    StepCollector,
+    GcCollector
 )
 
 logger = logging.getLogger()
@@ -160,7 +161,8 @@ class ScheduleAnalysisDataset(BaseTimelineEventDataset):
         DataloaderCollector=DataloaderCollector(),
         SyncBNCollector=SyncBNCollector(),
         AtenCollector=AtenCollector(),
-        OptimizerCollector=OptimizerCollector()
+        OptimizerCollector=OptimizerCollector(),
+        GcCollector=GcCollector()
     )
 
     def __init__(self, collection_path, data: dict, build_dataset=True, **kwargs) -> None:

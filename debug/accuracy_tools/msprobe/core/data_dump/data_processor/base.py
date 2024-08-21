@@ -111,6 +111,16 @@ class BaseDataProcessor:
         return stack_info_struct
 
     @staticmethod
+    def transfer_type(data):
+        dtype = str(type(data))
+        if 'int' in dtype:
+            return int(data)
+        elif 'float' in dtype:
+            return float(data)
+        else:
+            return data
+
+    @staticmethod
     def _convert_numpy_to_builtin(arg):
         type_mapping = {
             np.integer: int,
@@ -191,6 +201,9 @@ class BaseDataProcessor:
 
     def analyze_pre_forward(self, name, module, module_input_output: ModuleForwardInputsOutputs):
         pass
+    
+    def analyze_element(self, element):
+        return self.recursive_apply_transform(element, self.analyze_single_element)
 
     def analyze_forward(self, name, module, module_input_output: ModuleForwardInputsOutputs):
         api_info_struct = {}

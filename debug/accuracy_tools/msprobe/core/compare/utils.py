@@ -65,38 +65,38 @@ def rename_api(npu_name, process):
 
 
 def read_op(op_data, op_name):
-    op_parsed_list = []
-    if 'forward' in op_name:
-        if 'input_args' in op_data:
-            input_item = op_data['input_args']
-            input_parsed_list = op_item_parse(input_item, op_name + '_input', None)
+    op_parsed_list = Const.DEFAULT_LIST
+    if Const.FORWARD in op_name:
+        if Const.INPUT_ARGS in op_data:
+            input_item = op_data[Const.INPUT_ARGS]
+            input_parsed_list = op_item_parse(input_item, op_name + '.input', None)
             op_parsed_list = input_parsed_list.copy()
             input_parsed_list.clear()
-        if 'input_kwargs' in op_data:
-            kwargs_item = op_data['input_kwargs']
+        if Const.INPUT_KWARGS in op_data:
+            kwargs_item = op_data[Const.INPUT_KWARGS]
             if isinstance(kwargs_item, dict) and "type" in kwargs_item or isinstance(kwargs_item, list):
-                kwarg_parsed_list = op_item_parse(kwargs_item, op_name + '_input', None)
+                kwarg_parsed_list = op_item_parse(kwargs_item, op_name + '.input', None)
                 op_parsed_list += kwarg_parsed_list
                 kwarg_parsed_list.clear()
             elif kwargs_item:
                 for kwarg in kwargs_item:
-                    kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], op_name + '_input.' + kwarg, None)
+                    kwarg_parsed_list = op_item_parse(kwargs_item[kwarg], op_name + '.input.' + kwarg, None)
                     op_parsed_list += kwarg_parsed_list
                     kwarg_parsed_list.clear()
-        if 'output' in op_data:
-            output_item = op_data['output']
-            output_parsed_list = op_item_parse(output_item, op_name + '_output', None)
+        if Const.OUTPUT in op_data:
+            output_item = op_data[Const.OUTPUT]
+            output_parsed_list = op_item_parse(output_item, op_name + '.output', None)
             op_parsed_list += output_parsed_list
             output_parsed_list.clear()
-    if 'backward' in op_name:
-        if 'input' in op_data:
-            input_item = op_data['input']
-            input_parsed_list = op_item_parse(input_item, op_name + '_input', None)
+    if Const.BACKWARD in op_name:
+        if Const.INPUT in op_data:
+            input_item = op_data[Const.INPUT]
+            input_parsed_list = op_item_parse(input_item, op_name + '.input', None)
             op_parsed_list = input_parsed_list.copy()
             input_parsed_list.clear()
-        if 'output' in op_data:
-            output_item = op_data['output']
-            output_parsed_list = op_item_parse(output_item, op_name + '_output', None)
+        if Const.OUTPUT in op_data:
+            output_item = op_data[Const.OUTPUT]
+            output_parsed_list = op_item_parse(output_item, op_name + '.output', None)
             op_parsed_list += output_parsed_list
             output_parsed_list.clear()
     return op_parsed_list
@@ -198,7 +198,7 @@ def resolve_api_special_parameters(data_dict, full_op_name, item_list):
     for key, value in data_dict.items():
         if isinstance(value, dict):
             parsed_item = value
-            parts = full_op_name.split(".")
+            parts = full_op_name.split(Const.SEP)
             parts.insert(-1, key)
             full_op_name_new = ".".join(parts)
             parsed_item['full_op_name'] = full_op_name_new
@@ -312,8 +312,8 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
 
     n_num = len(n_dict['op_name'])
     b_num = len(b_dict['op_name'])
-    n_num_input = len([name for name in n_dict['op_name'] if 'input' in name])
-    b_num_input = len([name for name in b_dict['op_name'] if 'input' in name])
+    n_num_input = len([name for name in n_dict['op_name'] if Const.INPUT in name])
+    b_num_input = len([name for name in b_dict['op_name'] if Const.INPUT in name])
     n_num_kwarg = len([name for name in n_dict['op_name'] if 'kwarg' in name])
     b_num_kwarg = len([name for name in b_dict['op_name'] if 'kwarg' in name])
     n_num_output = n_num - n_num_input - n_num_kwarg
@@ -326,9 +326,9 @@ def get_accuracy(result, n_dict, b_dict, summary_compare=False, md5_compare=Fals
 def get_un_match_accuracy(result, n_dict, md5_compare, summary_compare):
     index_out = 0
     npu_stack_info = n_dict.get("stack_info", None)
-    bench_name, bench_type, bench_shape = CompareConst.NAN, CompareConst.NAN, CompareConst.NAN
+    bench_name, bench_type, bench_shape = CompareConst.N_A, CompareConst.N_A, CompareConst.N_A
     err_msg = CompareConst.NO_BENCH
-    accuracy_check_res = CompareConst.NAN
+    accuracy_check_res = CompareConst.N_A
     for index, n_name in enumerate(n_dict["op_name"]):
         if n_name.find("input") != -1:
             n_struct = n_dict["input_struct"][index]
@@ -338,28 +338,29 @@ def get_un_match_accuracy(result, n_dict, md5_compare, summary_compare):
 
         result_item = [n_name, bench_name, n_struct[0], bench_type, n_struct[1], bench_shape]
         if md5_compare:
-            result_item.extend([CompareConst.NAN] * 3)
+            result_item.extend([CompareConst.N_A] * 3)
             if npu_stack_info and index == 0:
                 result_item.extend(npu_stack_info)
+            else:
+                result_item.append(CompareConst.NONE)
             result.append(result_item)
             continue
         if summary_compare:
-            result_item.extend([CompareConst.NAN] * 8)
+            result_item.extend([CompareConst.N_A] * 8)
         else:
-            result_item.extend([CompareConst.NAN] * 5)
-        summary_data = n_dict.get("summary")[index]
-        result_item.extend(summary_data)
-        summary_data = [CompareConst.NAN] * 4
-        result_item.extend(summary_data)
+            result_item.extend([CompareConst.N_A] * 5)
+        npu_summary_data = n_dict.get("summary")[index]
+        result_item.extend(npu_summary_data)
+        bench_summary_data = [CompareConst.N_A] * 4
+        result_item.extend(bench_summary_data)
         result_item.append(accuracy_check_res)
         result_item.append(err_msg)
         if npu_stack_info and index == 0:
             result_item.extend(npu_stack_info)
-        if not md5_compare and not summary_compare and result_item[1] == CompareConst.NAN:
-            if index == 0:
-                result_item.extend(["-1"])
-            else:
-                result_item.extend([CompareConst.NONE, "-1"])
+        else:
+            result_item.append(CompareConst.NONE)
+        if not md5_compare and not summary_compare and result_item[1] == CompareConst.N_A:
+            result_item.extend(["-1"])
         result.append(result_item)
 
 
@@ -413,7 +414,7 @@ def _compare_parser(parser):
                         help="<Required> The compare task result out path.", required=True)
     parser.add_argument("-s", "--stack_mode", dest="stack_mode", action="store_true",
                         help="<optional> Whether to save stack info.", required=False)
-    parser.add_argument("-a", "--auto_analyze", dest="auto_analyze", action="store_false",
+    parser.add_argument("-c", "--compare_only", dest="compare_only", action="store_true",
                         help="<optional> Whether to give advisor.", required=False)
     parser.add_argument("-f", "--fuzzy_match", dest="fuzzy_match", action="store_true",
                         help="<optional> Whether to perform a fuzzy match on the api name.", required=False)

@@ -40,6 +40,7 @@ from profiler.advisor.analyzer.dataloader.dataloader_analyzer import DataloaderA
 from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_analyzer import AICoreFreqAnalyzer
 from profiler.advisor.analyzer.memory.memory_analyzer import MemoryAnalyzer
 from profiler.advisor.analyzer.communication.packet.packet_analyzer import PacketAnalyzer
+from profiler.advisor.analyzer.schedule.gc.gc_analyzer import GcAnalyzer
 
 
 class Interface:
@@ -56,7 +57,8 @@ class Interface:
             SupportedScopes.TIMELINE_OP_DISPATCH: OpDispatchAnalyzer,
             SupportedScopes.SYNCHRONIZE_STREAM: SynchronizeStreamAnalyzer,
             SupportedScopes.TIMELINE_FUSION_OPS: TimelineFusionOpsAnalyzer,
-            SupportedScopes.DATALOADER: DataloaderAnalyzer
+            SupportedScopes.DATALOADER: DataloaderAnalyzer,
+            SupportedScopes.GC_ANALYSIS: GcAnalyzer
         }),
         COMPUTATION: OrderedDict({
             SupportedScopes.DYNAMIC_SHAPE_ANALYSIS: DynamicShapeAnalyzer,
