@@ -102,7 +102,7 @@ class CommunicationRetransmissionChecker:
             result.add_detail(sub_table_name, detail=row)
 
     def make_render(self, html_render, add_render_list=True):
-        return html_render.render_template(key="cluster",
+        return html_render.render_template(key="communication",
                                            template_dir="templates",
                                            template_name="communication_retransmission_analysis.html",
                                            desc=self.desc,

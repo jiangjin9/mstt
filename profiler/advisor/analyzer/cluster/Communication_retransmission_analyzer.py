@@ -17,6 +17,7 @@ import logging
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.analyzer.cluster.Communication_retransmission_checker import CommunicationRetransmissionChecker
+from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
 from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
 
@@ -44,3 +45,6 @@ class RDMARetransmissionAnalyzer(BaseAnalyzer):
         rdma_checker.make_record(self.result)
         self.html = rdma_checker.make_render(self.html_render, add_render_list)
         return self.result
+
+    def get_priority(self):
+        return PriorityBackgroundColor.medium

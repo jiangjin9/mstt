@@ -40,3 +40,6 @@ class GcAnalyzer(BaseAnalyzer):
         gc_checker.make_record(self.result)
         gc_checker.make_render(self.html_render)
         return self.result
+
+    def get_priority(self):
+        return PriorityBackgroundColor.medium
