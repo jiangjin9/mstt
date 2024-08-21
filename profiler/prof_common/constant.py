@@ -23,9 +23,15 @@ class Constant(object):
     CPU_OP_EVENT = "op_event"
     TORCH_TO_NPU_FLOW = "torch_to_device"
     KERNEL_EVENT = "kernel_event"
+    HCCL_EVENT = "hccl_event"
     FWD_BWD_FLOW = "fwd_to_bwd"
     NPU_ROOT_ID = "NPU"
 
     FWD_OR_OPT = 0
     BACKWARD = 1
     INVALID_RETURN = -1
+
+    # node type
+    MODULE_TYPE = 0
+    OPERATOR_TYPE = 1
+    VIRTUAL_TYPE = 9

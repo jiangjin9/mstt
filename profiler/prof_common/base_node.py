@@ -47,6 +47,10 @@ class BaseNode:
     def end_time(self) -> Decimal:
         return self._event.end_time
 
+    @parent_node.setter
+    def parent_node(self, parent_node):
+        self._parent_node = parent_node
+
     def update_child_nodes(self, node):
         self._child_nodes.append(node)
 

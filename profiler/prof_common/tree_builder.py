@@ -19,8 +19,10 @@ class TreeBuilder:
     @staticmethod
     def build_tree(event_list: list, node_class: any, root_bean: any):
         root_node = node_class(root_bean)
+        all_nodes = [root_node] + [None] * len(event_list)
         event_list.sort(key=lambda x: x.start_time)
         last_node = root_node
+        index = 1
         for event in event_list:
             while last_node:
                 if last_node != root_node and event.start_time > last_node.end_time:
@@ -28,6 +30,8 @@ class TreeBuilder:
                     continue
                 tree_node = node_class(event, last_node)
                 last_node.update_child_nodes(tree_node)
+                all_nodes[index] = tree_node
                 last_node = tree_node
+                index += 1
                 break
-        return root_node
+        return all_nodes

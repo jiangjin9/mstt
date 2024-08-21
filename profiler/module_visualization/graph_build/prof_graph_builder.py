@@ -30,7 +30,9 @@ class ProfGraphBuilder:
         min_start = min((op.start_time for op in iter(op_list)))
         max_end = max((op.end_time for op in iter(op_list)))
         # 以反向算子的区间作为反向module的区间范围，为了module包含算子，做了-1 +2处理
-        return TraceEventBean({"ts": min_start - 1, "dur": float(max_end - min_start) + 2, "name": name})
+        event = TraceEventBean({"ts": min_start - 1, "dur": float(max_end - min_start) + 2, "name": name})
+        event.event_type = Constant.MODULE_TYPE
+        return event
 
     @classmethod
     def _trans_flow_to_dict(cls, flow_events: dict, end_events: list) -> dict:
@@ -48,6 +50,31 @@ class ProfGraphBuilder:
                 result_data.setdefault(start_point.start_time, []).append(end_event)
         return result_data
 
+    @classmethod
+    def _create_virtual_node(cls, root_node: ProfNode):
+        virtual_nodes = []
+        first_level_nodes = root_node.child_nodes
+        root_node.reset_child_nodes([])
+        merged_nodes = []
+        order_id = 1
+        for node in first_level_nodes:
+            if node.node_type == Constant.OPERATOR_TYPE:
+                merged_nodes.append(node)
+                continue
+            if len(merged_nodes) >= 2:
+                virtual_node = ProfNode(TraceEventBean({}, f"Operators_Between_Modules_{order_id}"), root_node)
+                root_node.update_child_nodes(virtual_node)
+                order_id += 1
+                for op_node in merged_nodes:
+                    op_node.parent_node = virtual_node
+                    virtual_node.update_child_nodes(op_node)
+                virtual_nodes.append(virtual_node)
+            elif len(merged_nodes) == 1:
+                root_node.update_child_nodes(merged_nodes[0])
+            root_node.update_child_nodes(node)
+            merged_nodes = []
+        return virtual_nodes
+
     def build_graph(self):
         self._prof_data = ProfDataPreProcess(self._prof_data_path).run()
         all_data = [*self._prof_data.get(Constant.MODULE_EVENT, []),
@@ -59,19 +86,17 @@ class ProfGraphBuilder:
             order_id = name_dict.get(event.name, 0)
             event.set_id(f"{event.name}_{order_id}")
             name_dict[event.name] = order_id + 1
-        root_node = TreeBuilder.build_tree(all_data, ProfNode, TraceEventBean({}, Constant.NPU_ROOT_ID))
-        kernel_flow_dict = self._trans_flow_to_dict(self._prof_data.get(Constant.TORCH_TO_NPU_FLOW, {}),
-                                                    self._prof_data.get(Constant.KERNEL_EVENT, []))
-        for start_time, kernels in kernel_flow_dict.items():
-            matched_node = root_node.binary_search(start_time)
-            while matched_node != Constant.INVALID_RETURN:
-                matched_node.update_kernel_total_list(kernels)
-                matched_node = matched_node.binary_search(start_time)
-        all_data = root_node.find_all_child_nodes()
-        all_data.append(root_node)
-        for node in all_data:
+        all_nodes = TreeBuilder.build_tree(all_data, ProfNode, TraceEventBean({}, Constant.NPU_ROOT_ID))
+        if len(all_nodes) < 2:
+            msg = "Failed to build graph."
+            raise RuntimeError(msg)
+        self._update_kernel_details(all_nodes[0])
+        self._update_communication_details(all_nodes[0])
+        virtual_nodes = self._create_virtual_node(all_nodes[0])
+        all_nodes.extend(virtual_nodes)
+        for node in all_nodes:
             node.update_child_precision_index()
-        return all_data
+        return all_nodes
 
     def find_bwd_module(self) -> list:
         bwd_module_list = []
@@ -102,7 +127,7 @@ class ProfGraphBuilder:
                 pre_status = Constant.FWD_OR_OPT
 
         # 通过连线匹配正向module，构建出反向的整体module关系
-        root_node = TreeBuilder.build_tree(module_list, FwdModuleNode, TraceEventBean({}))
+        root_node = TreeBuilder.build_tree(module_list, FwdModuleNode, TraceEventBean({}))[0]
         fwdbwd_flow_dict = self._trans_flow_to_dict(fwdbwd_flow, cpu_op_list)
         for start_time, end_events in fwdbwd_flow_dict.items():
             matched_node = root_node.binary_search(start_time)
@@ -115,3 +140,21 @@ class ProfGraphBuilder:
                 bwd_module_list.append(
                     self._create_event_bean_from_ops(module_node.bwd_op_list, f"{module_node.name} [BACKWARD]"))
         return bwd_module_list
+
+    def _update_kernel_details(self, root_node):
+        kernel_flow_dict = self._trans_flow_to_dict(self._prof_data.get(Constant.TORCH_TO_NPU_FLOW, {}),
+                                                    self._prof_data.get(Constant.KERNEL_EVENT, []))
+        for start_time, kernels in kernel_flow_dict.items():
+            matched_node = root_node.binary_search(start_time)
+            while matched_node != Constant.INVALID_RETURN:
+                matched_node.update_kernel_total_list(kernels)
+                matched_node = matched_node.binary_search(start_time)
+
+    def _update_communication_details(self, root_node):
+        communication_flow_dict = self._trans_flow_to_dict(self._prof_data.get(Constant.TORCH_TO_NPU_FLOW, {}),
+                                                           self._prof_data.get(Constant.HCCL_EVENT, []))
+        for start_time, communications in communication_flow_dict.items():
+            matched_node = root_node.binary_search(start_time)
+            while matched_node != Constant.INVALID_RETURN:
+                matched_node.update_communication_total_list(communications)
+                matched_node = matched_node.binary_search(start_time)

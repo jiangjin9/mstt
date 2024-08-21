@@ -19,9 +19,10 @@ from profiler.prof_common.analyze_dict import AnalyzeDict
 
 
 class TraceEventBean(AnalyzeDict):
-    def __init__(self, data: dict, unique_id: int = None):
+    def __init__(self, data: dict, unique_id: str = None):
         super().__init__(data)
         self._id = unique_id
+        self._type = None
 
     @property
     def unique_id(self):
@@ -34,6 +35,18 @@ class TraceEventBean(AnalyzeDict):
     @property
     def end_time(self) -> Decimal:
         return self.start_time + convert_to_decimal(self.dur)
+
+    @property
+    def kernel_info(self):
+        return [self.name, self.args.get("Task Type", ""), self.dur]
+
+    @property
+    def event_type(self):
+        return self._type
+
+    @event_type.setter
+    def event_type(self, event_type):
+        self._type = event_type
 
     def set_id(self, name_id):
         self._id = name_id
@@ -62,8 +75,17 @@ class TraceEventBean(AnalyzeDict):
     def is_flow_end(self):
         return self.ph == "f"
 
+    def is_meta(self):
+        return self.ph == "M"
+
     def is_kernel_event(self, kernel_pid):
         return self.ph == "X" and self.pid == kernel_pid
 
+    def is_hccl_event(self, hccl_pid):
+        return self.ph == "X" and self.pid == hccl_pid and self.name.startswith("hcom_")
+
     def is_npu_process(self):
         return self.ph == "M" and self.name == "process_name" and self.args.get("name", "") == "Ascend Hardware"
+
+    def is_hccl_process(self):
+        return self.ph == "M" and self.name == "process_name" and self.args.get("name", "") == "HCCL"
