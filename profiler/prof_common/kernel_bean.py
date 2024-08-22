@@ -31,6 +31,10 @@ class KernelBean:
         return convert_to_decimal(self._ts)
 
     @property
+    def end_time(self):
+        return self.start_time + convert_to_decimal(self.dur)
+
+    @property
     def is_computing_op(self):
         return self._core_type != "HCCL"
 

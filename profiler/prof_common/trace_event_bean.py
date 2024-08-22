@@ -84,8 +84,14 @@ class TraceEventBean(AnalyzeDict):
     def is_hccl_event(self, hccl_pid):
         return self.ph == "X" and self.pid == hccl_pid and self.name.startswith("hcom_")
 
+    def is_overlap_analysis_event(self, overlap_analysis_pid):
+        return self.ph == "X" and self.pid == overlap_analysis_pid
+
     def is_npu_process(self):
         return self.ph == "M" and self.name == "process_name" and self.args.get("name", "") == "Ascend Hardware"
 
     def is_hccl_process(self):
         return self.ph == "M" and self.name == "process_name" and self.args.get("name", "") == "HCCL"
+
+    def is_overlap_analysis_process(self):
+        return self.ph == "M" and self.name == "process_name" and self.args.get("name", "") == "Overlap Analysis"
