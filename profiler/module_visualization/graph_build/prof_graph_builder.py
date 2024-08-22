@@ -96,6 +96,8 @@ class ProfGraphBuilder:
         all_nodes.extend(virtual_nodes)
         for node in all_nodes:
             node.update_child_precision_index()
+            if node.node_type != Constant.OPERATOR_TYPE:
+                node.update_overall_metrics(self._prof_data.get(Constant.OVERLAP_ANALYSIS_EVENT, []))
         return all_nodes
 
     def find_bwd_module(self) -> list:
