@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msprobe.pytorch.visualization.graph.graph import Graph
+from msprobe.pytorch.visualization.graph.graph import Graph, BaseNode
 from msprobe.pytorch.visualization.graph.node_op import NodeOp
 from msprobe.pytorch.visualization.utils import load_json_file, load_data_json_file, save_json_file, GraphConst
 from msprobe.pytorch.visualization.builder.msprobe_adapter import get_input_output
@@ -34,6 +34,7 @@ class GraphBuilder:
         data_dict = load_data_json_file(data_path)
         graph = Graph(model_name)
         GraphBuilder._init_nodes(graph, construct_dict, data_dict)
+        GraphBuilder._collect_apis_between_modules(graph)
         return graph
     
     @staticmethod
@@ -82,3 +83,44 @@ class GraphBuilder:
         # 添加节点
         node.add_upnode(upnode)
         return node
+
+    @staticmethod
+    def _collect_apis_between_modules(graph):
+        """
+        图首次展开，这些首层节点包含许多module和api，api数量很多导致图被拉得很长严重影响查阅，因此将module之间的apis收集起来成为节点
+        Args:
+            graph: 模型结构
+
+        Returns: None
+        """
+        i = 0
+        output = []
+        node_list = graph.root.subnodes
+        while i < len(node_list):
+            current_node = node_list[i]
+
+            # 当前节点为api，检查后续是否还有api
+            if current_node.op == NodeOp.function_api:
+                temp_nodes = [current_node]
+                i += 1
+                while i < len(node_list) and node_list[i].op == NodeOp.function_api:
+                    temp_nodes.append(node_list[i])
+                    i += 1
+
+                # 检查api节点是否大于等于2个
+                if len(temp_nodes) >= 2:
+                    # 创建新节点，将这些api节点放入新节点的subnodes属性
+                    node_id = graph.add_node(NodeOp.api_collection, GraphConst.APIS_BETWEEN_MODULES,
+                                                         id_accumulation=True)
+                    api_collection_node = graph.get_node(node_id)
+                    api_collection_node.subnodes = temp_nodes
+                    output.append(api_collection_node)
+                else:
+                    # 如果连续的api节点不足2个，将它们原样添加到输出列表
+                    output.extend(temp_nodes)
+            else:
+                # 如果当前节点为module，直接添加到输出列表
+                output.append(current_node)
+                i += 1
+
+        graph.root.subnodes = output

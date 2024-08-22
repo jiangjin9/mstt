@@ -21,6 +21,7 @@ from msprobe.pytorch.visualization.builder.msprobe_adapter import op_patterns
 class NodeOp(Enum):
     module = 0
     function_api = 1
+    api_collection = 9
 
     @staticmethod
     def get_node_op(node_name: str):

@@ -15,7 +15,7 @@
 
 from msprobe.pytorch.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data
 from msprobe.pytorch.visualization.utils import GraphConst, load_json_file, load_data_json_file, get_csv_df
-from msprobe.pytorch.visualization.graph.graph import Graph
+from msprobe.pytorch.visualization.graph.graph import Graph, NodeOp
 from msprobe.pytorch.visualization.compare.mode_adapter import ModeAdapter
 
 
@@ -74,6 +74,7 @@ class GraphComparator:
         self.stack_json_data = load_json_file(stack_path)
 
     def _postcompare(self):
+        self._handle_api_collection_index()
         if not self.ma.is_real_data_compare():
             return
         df = get_csv_df(self.ma.is_md5_compare(), self.ma.is_summary_compare(), True, self.ma.csv_data)
@@ -86,6 +87,21 @@ class GraphComparator:
             if not precision_status:
                 self.ma.add_error_key(node.output_data)
                 node.get_suggestions()
+
+    def _handle_api_collection_index(self):
+        """
+        api集合的指标使用集合中所有api最小的指标
+        """
+        for node in self.graph_n.root.subnodes:
+            if node.op == NodeOp.api_collection:
+                precision_index = 1
+                precision_status = True
+                for api in node.subnodes:
+                    precision_index = min(precision_index, api.data.get(GraphConst.JSON_INDEX_KEY, 1))
+                    if precision_status:
+                        precision_status = api.data.get(GraphConst.JSON_STATUS_KEY, True)
+                node.data[GraphConst.JSON_INDEX_KEY] = precision_index
+                node.data[GraphConst.JSON_STATUS_KEY] = precision_status
     
     def _compare_nodes(self, node_n):
         #递归遍历NPU树中的节点，如果在Bench中找到具有相同名称的节点，检查他们的祖先和参数信息，检查一致则及逆行精度数据对比

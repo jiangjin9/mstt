@@ -21,6 +21,7 @@ from msprobe.pytorch.visualization.utils import GraphConst
 class Graph:
     def __init__(self, model_name):
         self.node_map = {}
+        self.node_id_map = {}
         self.add_node(NodeOp.module, model_name)
         self.root = self.get_node(model_name)
     
@@ -54,18 +55,29 @@ class Graph:
         for subnode in node.subnodes:
             Graph.dfs(subnode, result)
     
-    def add_node(self, node_op, node_id, up_node=None):
+    def add_node(self, node_op, node_id, up_node=None, id_accumulation=False):
         """
         在graph中进行节点的添加
         Args:
             node_op: 需要添加的节点类型
             node_id: 需要添加的节点id
             up_node：对应节点的父节点
+            id_accumulation: 是否对传入的重复node_id进行累加
         """
         if node_id in self.node_map:
-            return
+            if id_accumulation:
+                self.node_id_map[node_id] = 0
+            else:
+                return node_id
+        if id_accumulation:
+            if node_id in self.node_id_map:
+                self.node_id_map[node_id] += 1
+            else:
+                self.node_id_map[node_id] = 0
+            node_id = f'{node_id}.{self.node_id_map[node_id]}'
         node = BaseNode(node_op, node_id, up_node)
         self.node_map[node_id] = node
+        return node_id
     
     def get_node(self, node_id):
         """

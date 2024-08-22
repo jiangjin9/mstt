@@ -14,12 +14,17 @@
 # limitations under the License.
 
 import os
+import time
 from msprobe.pytorch.visualization.compare.graph_comparator import GraphComparator
 from msprobe.pytorch.visualization.utils import GraphConst
 from msprobe.pytorch.visualization.builder.graph_builder import GraphBuilder
+from msprobe.core.common.log import logger
+
+current_time = time.strftime("%Y%m%d%H%M%S")
 
 
-def compare_graph(dump_path_n, dump_path_b, out_path, model_name='TestNet'):
+def compare_graph(dump_path_n, dump_path_b, out_path, model_name='Model'):
+    logger.info('Start building model graphs...')
     # 对两个数据进行构图
     construct_path_n = os.path.join(dump_path_n, GraphConst.CONSTRUCT_FILE)
     construct_path_b = os.path.join(dump_path_b, GraphConst.CONSTRUCT_FILE)
@@ -27,17 +32,21 @@ def compare_graph(dump_path_n, dump_path_b, out_path, model_name='TestNet'):
     data_path_b = os.path.join(dump_path_b, GraphConst.DUMP_FILE)
     graph_n = GraphBuilder.build(construct_path_n, data_path_n, model_name)
     graph_b = GraphBuilder.build(construct_path_b, data_path_b, model_name)
+    logger.info('Model graphs built successfully, start Comparing graphs...')
     # 基于graph、stack和data进行比较
     stack_path = os.path.join(dump_path_n, GraphConst.STACK_FILE)
     graph_comparator = GraphComparator([graph_n, graph_b], [data_path_n, data_path_b], stack_path, out_path)
     graph_comparator.compare()
-    output_path = os.path.join(out_path, 'compare.vis')
+    output_path = os.path.join(out_path, f'compare_{current_time}.vis')
     GraphBuilder.to_json(output_path, graph_n, graph_b, graph_comparator.ma.get_tool_tip())
+    logger.info(f'Model graphs compared successfully, the result file is saved in {output_path}')
 
 
-def build_graph(dump_path, out_path, model_name='TestNet'):
+def build_graph(dump_path, out_path, model_name='Model'):
+    logger.info('Start building model graph...')
     construct_path = os.path.join(dump_path, GraphConst.CONSTRUCT_FILE)
     data_path = os.path.join(dump_path, GraphConst.DUMP_FILE)
-    output_path = os.path.join(out_path, 'build.vis')
+    output_path = os.path.join(out_path, f'build_{current_time}.vis')
     graph = GraphBuilder.build(construct_path, data_path, model_name)
     GraphBuilder.to_json(output_path, graph)
+    logger.info(f'Model graph built successfully, the result file is saved in {output_path}')
