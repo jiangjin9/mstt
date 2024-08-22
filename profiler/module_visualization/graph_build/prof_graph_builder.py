@@ -12,6 +12,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+from decimal import Decimal
+
 from profiler.module_visualization.graph.prof_node import ProfNode
 from profiler.module_visualization.graph_build.fwd_module_node import FwdModuleNode
 from profiler.prof_common.tree_builder import TreeBuilder
@@ -29,8 +31,9 @@ class ProfGraphBuilder:
     def _create_event_bean_from_ops(cls, op_list: list, name: str) -> TraceEventBean:
         min_start = min((op.start_time for op in iter(op_list)))
         max_end = max((op.end_time for op in iter(op_list)))
-        # 以反向算子的区间作为反向module的区间范围，为了module包含算子，做了-1 +2处理
-        event = TraceEventBean({"ts": min_start - 1, "dur": float(max_end - min_start) + 2, "name": name})
+        # 以反向算子的区间作为反向module的区间范围，为了module包含算子，做了-0.0001 +0.0001处理
+        event = TraceEventBean(
+            {"ts": min_start - Decimal("0.0001"), "dur": float(max_end - min_start + Decimal("0.0001")), "name": name})
         event.event_type = Constant.MODULE_TYPE
         return event
 
@@ -73,6 +76,15 @@ class ProfGraphBuilder:
                 root_node.update_child_nodes(merged_nodes[0])
             root_node.update_child_nodes(node)
             merged_nodes = []
+        if len(merged_nodes) >= 2:
+            virtual_node = ProfNode(TraceEventBean({}, f"Operators_Between_Modules_{order_id}"), root_node)
+            root_node.update_child_nodes(virtual_node)
+            for op_node in merged_nodes:
+                op_node.parent_node = virtual_node
+                virtual_node.update_child_nodes(op_node)
+            virtual_nodes.append(virtual_node)
+        elif len(merged_nodes) == 1:
+            root_node.update_child_nodes(merged_nodes[0])
         return virtual_nodes
 
     def build_graph(self):
@@ -96,6 +108,8 @@ class ProfGraphBuilder:
         all_nodes.extend(virtual_nodes)
         for node in all_nodes:
             node.update_child_precision_index()
+            if node.node_type != Constant.OPERATOR_TYPE:
+                node.update_overall_metrics(self._prof_data.get(Constant.OVERLAP_ANALYSIS_EVENT, []))
         return all_nodes
 
     def find_bwd_module(self) -> list:
@@ -121,20 +135,29 @@ class ProfGraphBuilder:
             if op.tid == bwd_tid:
                 bwd_op_list.append(op)
                 pre_status = Constant.BACKWARD
+                continue
             elif pre_status == Constant.BACKWARD:
                 bwd_module_list.append(self._create_event_bean_from_ops(bwd_op_list, "nn.Module: BACKWARD"))
+                bwd_module_list.extend(self._match_fwd_module(module_list, fwdbwd_flow, bwd_op_list))
                 bwd_op_list.clear()
                 pre_status = Constant.FWD_OR_OPT
+        if bwd_op_list:
+            bwd_module_list.append(self._create_event_bean_from_ops(bwd_op_list, "nn.Module: BACKWARD"))
+            bwd_module_list.extend(self._match_fwd_module(module_list, fwdbwd_flow, bwd_op_list))
+            bwd_op_list.clear()
+        return bwd_module_list
 
+    def _match_fwd_module(self, module_list, fwdbwd_flow, bwd_op_list):
         # 通过连线匹配正向module，构建出反向的整体module关系
-        root_node = TreeBuilder.build_tree(module_list, FwdModuleNode, TraceEventBean({}))[0]
-        fwdbwd_flow_dict = self._trans_flow_to_dict(fwdbwd_flow, cpu_op_list)
+        bwd_module_list = []
+        all_nodes = TreeBuilder.build_tree(module_list, FwdModuleNode, TraceEventBean({}))
+        root_node = all_nodes[0]
+        fwdbwd_flow_dict = self._trans_flow_to_dict(fwdbwd_flow, bwd_op_list)
         for start_time, end_events in fwdbwd_flow_dict.items():
             matched_node = root_node.binary_search(start_time)
             while matched_node != Constant.INVALID_RETURN:
                 matched_node.update_bwd_op(end_events)
                 matched_node = matched_node.binary_search(start_time)
-        all_nodes = root_node.find_all_child_nodes()
         for module_node in all_nodes:
             if module_node.bwd_op_list:
                 bwd_module_list.append(

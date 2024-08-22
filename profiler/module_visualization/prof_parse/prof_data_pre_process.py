@@ -28,8 +28,10 @@ class ProfDataPreProcess:
         self._kernel_details_path = ""
         self._kernel_pid = None
         self._hccl_pid = None
+        self._overlap_analysis_pid = None
         self._result_data = {Constant.CPU_OP_EVENT: [], Constant.MODULE_EVENT: [], Constant.KERNEL_EVENT: [],
-                             Constant.TORCH_TO_NPU_FLOW: {}, Constant.FWD_BWD_FLOW: {}, Constant.HCCL_EVENT: []}
+                             Constant.TORCH_TO_NPU_FLOW: {}, Constant.FWD_BWD_FLOW: {}, Constant.HCCL_EVENT: [],
+                             Constant.OVERLAP_ANALYSIS_EVENT: []}
 
     @staticmethod
     def _check_trace_data(trace_data):
@@ -72,7 +74,7 @@ class ProfDataPreProcess:
         self._check_trace_data(trace_data)
         iter_trace_data = [TraceEventBean(data) for data in trace_data]
         for event in iter_trace_data:
-            if self._kernel_pid is not None and self._hccl_pid is not None:
+            if self._kernel_pid is not None and self._hccl_pid is not None and self._overlap_analysis_pid is not None:
                 break
             if not event.is_meta():
                 continue
@@ -80,6 +82,8 @@ class ProfDataPreProcess:
                 self._kernel_pid = event.pid
             elif event.is_hccl_process():
                 self._hccl_pid = event.pid
+            elif event.is_overlap_analysis_process():
+                self._overlap_analysis_pid = event.pid
         if self._kernel_pid is None:
             msg = "There is no operator on the NPU side for this data, please check whether the NPU switch is enabled."
             raise RuntimeError(msg)
@@ -108,6 +112,8 @@ class ProfDataPreProcess:
                 self._result_data[Constant.KERNEL_EVENT].append(event)
             elif event.is_hccl_event(self._hccl_pid):
                 self._result_data[Constant.HCCL_EVENT].append(event)
+            elif event.is_overlap_analysis_event(self._overlap_analysis_pid):
+                self._result_data[Constant.OVERLAP_ANALYSIS_EVENT].append(event)
 
     def _parse_kernel_details(self):
         if not self._kernel_details_path:
@@ -124,6 +130,6 @@ class ProfDataPreProcess:
         if not self._result_data.get(Constant.CPU_OP_EVENT):
             msg = "This data does not have any aten operator, please make sure to enable the CPU switch."
             raise RuntimeError(msg)
-        if not self._result_data.get(Constant.MODULE_EVENT):
+        if not [event for event in self._result_data.get(Constant.MODULE_EVENT) if event.is_nn_module()]:
             msg = "This data does not collect any modules, please make sure to enable the with_stack or with_modules."
             raise RuntimeError(msg)

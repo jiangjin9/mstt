@@ -24,6 +24,7 @@ class Constant(object):
     TORCH_TO_NPU_FLOW = "torch_to_device"
     KERNEL_EVENT = "kernel_event"
     HCCL_EVENT = "hccl_event"
+    OVERLAP_ANALYSIS_EVENT = "overlap_event"
     FWD_BWD_FLOW = "fwd_to_bwd"
     NPU_ROOT_ID = "NPU"
 
@@ -35,3 +36,13 @@ class Constant(object):
     MODULE_TYPE = 0
     OPERATOR_TYPE = 1
     VIRTUAL_TYPE = 9
+
+    # trace bar
+    NPU_BAR = "Ascend Hardware"
+    HCCL_BAR = "HCCL"
+    OVERLAP_BAR = "Overlap Analysis"
+
+    # overlap_analysis event
+    COMPUTING_EVENT = "Computing"
+    FREE_EVENT = "Free"
+    UNCOVERED_COMMUNICATION_EVENT = "Communication(Not Overlapped)"

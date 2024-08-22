@@ -24,6 +24,9 @@ class ProfNode(BaseNode):
         self._kernel_total_list = []
         self._communication_total_list = []
         self._precision_index = 1
+        self._computing_time = 0
+        self._uncovered_comm_time = 0
+        self._free_time = 0
 
     @property
     def node_id(self):
@@ -37,11 +40,19 @@ class ProfNode(BaseNode):
 
     @property
     def total_kernels(self):
+        if self.node_type == Constant.VIRTUAL_TYPE:
+            return [kernel for node in self.child_nodes for kernel in node.total_kernels]
         return self._kernel_total_list
 
     @property
+    def total_communications(self):
+        if self.node_type == Constant.VIRTUAL_TYPE:
+            return [comm for node in self.child_nodes for comm in node.total_communications]
+        return self._communication_total_list
+
+    @property
     def host_total_dur(self):
-        if self.is_root_node or self.node_type == Constant.VIRTUAL_TYPE:
+        if self.node_type == Constant.VIRTUAL_TYPE:
             return sum((node.host_total_dur for node in self.child_nodes))
         return self._event.dur
 
@@ -53,9 +64,7 @@ class ProfNode(BaseNode):
 
     @property
     def device_total_dur(self):
-        if self.is_root_node or self.node_type == Constant.VIRTUAL_TYPE:
-            return sum((node.device_total_dur for node in self.child_nodes))
-        return sum((kernel.dur for kernel in self._kernel_total_list))
+        return sum((kernel.dur for kernel in self.total_kernels))
 
     @property
     def device_self_dur(self):
@@ -82,24 +91,27 @@ class ProfNode(BaseNode):
 
     @property
     def communication_data(self) -> list:
-        if self.node_type == Constant.VIRTUAL_TYPE:
-            return [comm for node in self.child_nodes for comm in node.communication_data]
-        return [[comm.name, comm.dur] for comm in self._communication_total_list]
+        return [[comm.name, comm.dur] for comm in self.total_communications]
 
     @property
     def overall_data(self):
-        return {"Computing Time(ms)": 1, "Uncovered Communication Time(ms)": 1, "Free Time(ms)": 1}
+        return {"Computing Time(us)": round(self._computing_time, 3),
+                "Uncovered Communication Time(us)": round(self._uncovered_comm_time, 3),
+                "Free Time(us)": round(self._free_time, 3)}
 
     @property
     def data(self):
-        return {"Input Data": self.input_data,
-                "precision_index": self.precision_index,
-                "Host Self Duration(us)": round(self.host_self_dur, 2),
-                "Host Total Duration(us)": round(self.host_total_dur, 2),
-                "Device Self Duration(us)": round(self.device_self_dur, 2),
-                "Device Total Duration(us)": round(self.device_total_dur, 2),
-                "kernels": self.kernel_data,
-                "communications": self.communication_data}
+        data = {
+            "Overall Metrics": self.overall_data} if self.node_type != Constant.OPERATOR_TYPE else {}
+        data.update({"Input Data": self.input_data,
+                     "precision_index": self.precision_index,
+                     "Host Self Duration(us)": round(self.host_self_dur, 3),
+                     "Host Total Duration(us)": round(self.host_total_dur, 3),
+                     "Device Self Duration(us)": round(self.device_self_dur, 3),
+                     "Device Total Duration(us)": round(self.device_total_dur, 3),
+                     "kernels": self.kernel_data,
+                     "Communications": self.communication_data})
+        return data
 
     @property
     def info(self):
@@ -141,3 +153,28 @@ class ProfNode(BaseNode):
         diff_dur = max_dur - min_dur
         for node in self.child_nodes:
             node.precision_index = 1 - (node.device_total_dur - min_dur) / diff_dur if diff_dur else 1
+
+    def update_overall_metrics(self, overlap_analysis_event):
+        if not self.total_kernels and not self.total_communications:
+            return
+        kernel_start = min((kernel.start_time for kernel in self.total_kernels)) if self.total_kernels else float("inf")
+        kernel_end = max((kernel.end_time for kernel in self.total_kernels)) if self.total_kernels else float("-inf")
+        comm_start = min((comm.start_time for comm in self.total_communications)) \
+            if self.total_communications else float("inf")
+        comm_end = max((comm.end_time for comm in self.total_communications)) \
+            if self.total_communications else float("-inf")
+        device_start = min(kernel_start, comm_start)
+        device_end = max(kernel_end, comm_end)
+        for event in overlap_analysis_event:
+            if event.start_time >= device_end:
+                continue
+            if event.end_time <= device_start:
+                continue
+            duration_us = float(
+                min(device_end, event.end_time) - max(device_start, event.start_time))
+            if event.name == Constant.COMPUTING_EVENT:
+                self._computing_time += duration_us
+            elif event.name == Constant.FREE_EVENT:
+                self._free_time += duration_us
+            elif event.name == Constant.UNCOVERED_COMMUNICATION_EVENT:
+                self._uncovered_comm_time += duration_us
