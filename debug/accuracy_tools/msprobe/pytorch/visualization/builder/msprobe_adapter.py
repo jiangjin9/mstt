@@ -168,13 +168,14 @@ def _format_data(data_dict):
     格式化数据，小数保留6位，处理一些异常值
     """
     pattern = r'^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)$'
+    none_num = 0
     for key, value in data_dict.items():
         if isinstance(value, str):
             # 将单引号删掉，None换成null避免前端解析错误
-            value = value.replace("'", "").replace('None', 'null')
+            value = value.replace("'", "").replace(GraphConst.NONE, GraphConst.NULL)
             value = _format_decimal_string(value)
         elif value is None or value == ' ':
-            value = 'null'
+            value = GraphConst.NULL
         # 科学计数法1.123123123123e-11，格式化为1.123123e-11
         elif isinstance(value, float) and len(str(value)) < GraphConst.STR_MAX_LEN and re.match(pattern, str(value)):
             value = "{:.6e}".format(value)
@@ -183,4 +184,10 @@ def _format_data(data_dict):
         # Inf会走入这里，确保转成Inf。另外给其他不符合预期的类型做兜底方案
         if not isinstance(value, (list, tuple, dict, str)):
             value = str(value)
+        if value == GraphConst.NULL or key == GraphConst.ERROR_KEY:
+            none_num += 1
         data_dict[key] = value
+    # 字典里的value全null，只保留一个null
+    if none_num == len(data_dict):
+        data_dict.clear()
+        data_dict[GraphConst.VALUE] = GraphConst.NULL

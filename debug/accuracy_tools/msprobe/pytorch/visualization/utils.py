@@ -128,3 +128,6 @@ class GraphConst:
                           CompareConst.NORM_DIFF, CompareConst.MAX_RELATIVE_ERR, CompareConst.MIN_RELATIVE_ERR,
                           CompareConst.MEAN_RELATIVE_ERR, CompareConst.NORM_RELATIVE_ERR]
     APIS_BETWEEN_MODULES = 'Apis_Between_Modules'
+    NULL = 'null'
+    NONE = 'None'
+    VALUE = 'value'

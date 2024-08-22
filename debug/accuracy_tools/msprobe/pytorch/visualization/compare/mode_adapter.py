@@ -134,7 +134,7 @@ class ModeAdapter:
         else:
             min_thousandth_in = ModeAdapter._add_real_compare_data(node.input_data, compare_data_dict[0])
             min_thousandth_out = ModeAdapter._add_real_compare_data(node.output_data, compare_data_dict[0])
-            if min_thousandth_in and min_thousandth_out:
+            if min_thousandth_in is not None and min_thousandth_out is not None:
                 change_percentage = abs(min_thousandth_in - min_thousandth_out)
             else:
                 change_percentage = 0
