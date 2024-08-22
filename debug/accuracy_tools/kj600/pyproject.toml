@@ -7,7 +7,6 @@ name = "kj600"
 version = "0.0.1"
 dependencies = [
     "torch",
-    "torch_npu",
     "torchvision",
     "tensorboard",
     "matplotlib",
@@ -17,3 +16,6 @@ dependencies = [
 
 [tool.setuptools.packages]
 find = {}  # Scan the project directory with the default parameters
+
+[tool.setuptools.package-data]
+kj600 = ["distributed/*.yaml"]
