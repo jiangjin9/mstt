@@ -2,6 +2,8 @@ import unittest
 from unittest.mock import patch
 from msprobe.pytorch.visualization.compare.graph_comparator import GraphComparator
 from msprobe.pytorch.visualization.graph.graph import Graph
+from msprobe.pytorch.visualization.graph.base_node import BaseNode
+from msprobe.pytorch.visualization.graph.node_op import NodeOp
 from msprobe.pytorch.visualization.utils import GraphConst
 
 
@@ -30,3 +32,17 @@ class TestGraphComparator(unittest.TestCase):
             'is_print_compare_log': True
         })
         self.assertEqual(self.comparator.output_path, self.output_path)
+    
+    @patch('msprobe.pytorch.visualization.compare.graph_comparator.get_compare_mode')
+    @patch('msprobe.pytorch.visualization.compare.graph_comparator.load_json_file')
+    @patch('msprobe.pytorch.visualization.compare.graph_comparator.load_data_json_file')
+    def test_bad_precision_status(self, mock_load_data_json_file, mock_load_json_file, mock_get_compare_mode):
+        mock_load_data_json_file.return_value = "data_dict"
+        mock_load_json_file.return_value = "construct_dict"
+        mock_get_compare_mode.return_value = GraphConst.SUMMARY_COMPARE
+        node = BaseNode(NodeOp.function_api, 'test_api')
+        self.comparator = GraphComparator(self.graphs, self.data_paths, self.stack_path, self.output_path)
+        self.comparator.ma.add_error_key(node.get_output_data())
+        node.add_suggestions()
+        suggestions = node.get_suggestions()
+        self.assertEqual(suggestions['text'], '此api精度比对结果疑似异常，请使用msprobe工具的预检功能对api进行精度检测')

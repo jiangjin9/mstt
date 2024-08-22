@@ -119,21 +119,21 @@ class ModeAdapter:
         """
         other_dict = {}
         if self.is_md5_compare():
-            precision_status_in = ModeAdapter._add_md5_compare_data(node.input_data, compare_data_dict[0])
-            precision_status_out = ModeAdapter._add_md5_compare_data(node.output_data, compare_data_dict[1])
+            precision_status_in = ModeAdapter._add_md5_compare_data(node.get_input_data(), compare_data_dict[0])
+            precision_status_out = ModeAdapter._add_md5_compare_data(node.get_output_data(), compare_data_dict[1])
             # 所有输入输出md5对比通过，这个节点才算通过
             precision_status = precision_status_in and precision_status_out
             precision_index = 1 if precision_status else 0
             other_result = CompareConst.PASS if precision_status else CompareConst.DIFF
             other_dict[CompareConst.RESULT] = other_result
         elif self.is_summary_compare():
-            precision_status_in, precision_index_in = ModeAdapter._add_summary_compare_data(node.input_data, compare_data_dict[0])
-            precision_status_out, precision_index_out = ModeAdapter._add_summary_compare_data(node.output_data, compare_data_dict[1])
+            precision_status_in, precision_index_in = ModeAdapter._add_summary_compare_data(node.get_input_data(), compare_data_dict[0])
+            precision_status_out, precision_index_out = ModeAdapter._add_summary_compare_data(node.get_output_data(), compare_data_dict[1])
             precision_status = precision_status_in and precision_status_out
             precision_index = min(precision_index_in, precision_index_out)
         else:
-            min_thousandth_in = ModeAdapter._add_real_compare_data(node.input_data, compare_data_dict[0])
-            min_thousandth_out = ModeAdapter._add_real_compare_data(node.output_data, compare_data_dict[0])
+            min_thousandth_in = ModeAdapter._add_real_compare_data(node.get_input_data(), compare_data_dict[0])
+            min_thousandth_out = ModeAdapter._add_real_compare_data(node.get_output_data(), compare_data_dict[0])
             if min_thousandth_in and min_thousandth_out:
                 change_percentage = abs(min_thousandth_in - min_thousandth_out)
             else:

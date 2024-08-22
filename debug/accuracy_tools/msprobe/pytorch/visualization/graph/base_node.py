@@ -14,6 +14,7 @@
 # limitations under the License.
 
 from msprobe.pytorch.visualization.graph.node_op import NodeOp
+from msprobe.pytorch.visualization.graph.multi_data import MultiData
 from msprobe.pytorch.visualization.utils import Suggestions, GraphConst
 from msprobe.pytorch.visualization.builder.msprobe_adapter import format_node_data, compare_data
 
@@ -22,14 +23,11 @@ class BaseNode:
     def __init__(self, node_op, node_id, up_node=None):
         self.op = node_op
         self.id = node_id
-        self.data = {}
-        self.output_data = {}
-        self.input_data = {}
         self.upnode = None
         self.add_upnode(up_node)
         self.subnodes = []
         self.matched_node_link = []
-        self.suggestions = {}
+        self.multi_data = MultiData()
     
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -39,26 +37,27 @@ class BaseNode:
         """
         用来判断两个节点是否可以被匹配上，认为结构上是否一致
         """
-        if not compare_data(self.input_data, other.input_data):
+        if not compare_data(self.get_input_data(), other.get_input_data()):
             return False
-        if not compare_data(self.output_data, other.output_data):
+        if not compare_data(self.get_output_data(), other.get_output_data()):
             return False
         return True
 
-    def get_suggestions(self):
+    def add_suggestions(self):
         """
         精度疑似有问题时，提供一些建议
         """
+        suggestions = self.get_suggestions()
         if self.op == NodeOp.module:
-            self.suggestions[GraphConst.SUGGEST_KEY] = Suggestions.Module
-            self.suggestions[Suggestions.DUMP] = Suggestions.DUMP_URL
+            suggestions[GraphConst.SUGGEST_KEY] = Suggestions.Module
+            suggestions[Suggestions.DUMP] = Suggestions.DUMP_URL
         elif self.op == NodeOp.function_api:
-            self.suggestions[GraphConst.SUGGEST_KEY] = Suggestions.API
-            self.suggestions[Suggestions.API_ACCURACY_CHECKER] = Suggestions.API_ACCURACY_CHECKER_URL
+            suggestions[GraphConst.SUGGEST_KEY] = Suggestions.API
+            suggestions[Suggestions.API_ACCURACY_CHECKER] = Suggestions.API_ACCURACY_CHECKER_URL
     
     def set_input_output(self, input_data, output_data):
-        self.input_data = input_data
-        self.output_data = output_data
+        self.set_input_data(input_data)
+        self.set_output_data(output_data)
 
     def add_upnode(self, node):
         """
@@ -86,13 +85,15 @@ class BaseNode:
         result = {}
         result['id'] = self.id
         result['node_type'] = self.op.value
-        result['data'] = self.data
-        result['output_data'] = format_node_data(self.output_data)
-        result['input_data'] = format_node_data(self.input_data)
+        result['data'] = self.get_data_dict()
+        output_data = self.get_output_data_dict()
+        result['output_data'] = [format_node_data(data) for data in output_data]
+        input_data = self.get_input_data_dict()
+        result['input_data'] = [format_node_data(data) for data in input_data]
         result['upnode'] = self.upnode.id if self.upnode else 'None'
         result['subnodes'] = [node.id for node in self.subnodes]
         result['matched_node_link'] = self.matched_node_link
-        result['suggestions'] = self.suggestions
+        result['suggestions'] = self.get_suggestions_dict()
         return result
     
     def get_ancestors(self):
@@ -105,3 +106,38 @@ class BaseNode:
             ancestors.append(current_node.id)
             current_node = current_node.upnode
         return list(reversed(ancestors))
+    
+    # 提供封装好的四个数据获取，方便外部调用
+    def get_input_data(self):
+        return self.multi_data.get_data(GraphConst.MULTI_INPUT_KEY)
+    
+    def get_output_data(self):
+        return self.multi_data.get_data(GraphConst.MULTI_OUTPUT_KEY)
+    
+    def get_suggestions(self):
+        return self.multi_data.get_data(GraphConst.MULTI_SUGGEST_KEY)
+    
+    def get_data(self):
+        return self.multi_data.get_data(GraphConst.MULTI_DATA_KEY)
+
+    def set_input_data(self, value):
+        return self.multi_data.set_data(GraphConst.MULTI_INPUT_KEY, value)
+    
+    def set_output_data(self, value):
+        return self.multi_data.set_data(GraphConst.MULTI_OUTPUT_KEY, value)
+    
+    def update_data(self, new_dict):
+        data = self.get_data()
+        data.update(new_dict)
+    
+    def get_input_data_dict(self):
+        return self.multi_data.to_dict(GraphConst.MULTI_INPUT_KEY)
+    
+    def get_output_data_dict(self):
+        return self.multi_data.to_dict(GraphConst.MULTI_OUTPUT_KEY)
+    
+    def get_data_dict(self):
+        return self.multi_data.to_dict(GraphConst.MULTI_DATA_KEY)
+    
+    def get_suggestions_dict(self):
+        return self.multi_data.to_dict(GraphConst.MULTI_SUGGEST_KEY)

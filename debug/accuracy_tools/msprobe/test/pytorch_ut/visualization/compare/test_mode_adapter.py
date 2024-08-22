@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import patch, MagicMock
 from msprobe.pytorch.visualization.compare.mode_adapter import ModeAdapter
 from msprobe.pytorch.visualization.graph.base_node import BaseNode, NodeOp
@@ -58,4 +59,4 @@ class TestModeAdapter(unittest.TestCase):
     def test_get_tool_tip(self):
         self.adapter.compare_mode = GraphConst.MD5_COMPARE
         tips = self.adapter.get_tool_tip()
-        self.assertEqual(tips, {'md5': ToolTip.MD5})
+        self.assertEqual(tips, json.dumps({'md5': ToolTip.MD5}))

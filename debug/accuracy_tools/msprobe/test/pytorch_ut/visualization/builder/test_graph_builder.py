@@ -48,5 +48,5 @@ class TestGraphBuilder(unittest.TestCase):
         data_dict = {"node1": {}}
         node = GraphBuilder._create_or_get_node(self.graph, data_dict, node_op, "node1")
         self.assertIn("node1", self.graph.node_map)
-        self.assertEqual(node.input_data, {})
-        self.assertEqual(node.output_data, {})
+        self.assertEqual(node.get_input_data(), {})
+        self.assertEqual(node.get_output_data(), {})

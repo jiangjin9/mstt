@@ -21,15 +21,15 @@ class TestBaseNode(unittest.TestCase):
         self.assertEqual(self.node, other_node)
 
     def test_get_suggestions(self):
-        self.node.get_suggestions()
-        self.assertIn(GraphConst.SUGGEST_KEY, self.node.suggestions)
+        self.node.add_suggestions()
+        self.assertIn(GraphConst.SUGGEST_KEY, self.node.get_suggestions())
 
     def test_set_input_output(self):
         input_data = {'input1': 'value1'}
         output_data = {'output1': 'value2'}
         self.node.set_input_output(input_data, output_data)
-        self.assertEqual(self.node.input_data, input_data)
-        self.assertEqual(self.node.output_data, output_data)
+        self.assertEqual(self.node.get_input_data(), input_data)
+        self.assertEqual(self.node.get_output_data(), output_data)
 
     def test_add_upnode(self):
         self.node = BaseNode(self.node_op, self.node_id)
@@ -49,13 +49,13 @@ class TestBaseNode(unittest.TestCase):
         expected_result = {
             'id': self.node_id,
             'node_type': self.node_op.value,
-            'data': {},
-            'output_data': {},
-            'input_data': {},
+            'data': [{}],
+            'output_data': [{}],
+            'input_data': [{}],
             'upnode': self.up_node.id,
             'subnodes': [],
             'matched_node_link': [],
-            'suggestions': {}
+            'suggestions': [{}]
         }
         self.assertEqual(self.node.to_dict(), expected_result)
 
