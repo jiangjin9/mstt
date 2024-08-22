@@ -1,7 +1,7 @@
 import functools
 import os
 from pathlib import Path
-
+import torch
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.exceptions import DistributedNotInitializedError, MsprobeException
 from msprobe.core.common.file_check import FileChecker, check_path_before_create
@@ -14,6 +14,9 @@ from msprobe.pytorch.hook_module import remove_dropout
 from msprobe.pytorch.hook_module.api_registry import api_register
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
 from msprobe.pytorch.module_processer import ModuleProcesser
+
+with torch.__version__ >= '2.0.0':
+    from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 
 
 class Service:
@@ -79,6 +82,18 @@ class Service:
         forward_hook = functools.partial(forward_hook, forward_name_template)
         backward_hook = functools.partial(backward_hook, backward_name_template)
         return pre_forward_hook, forward_hook, backward_hook
+
+    def hook_optimizer(self, model):
+        def optimizer_pre_step_hook(optimizer, args, kwargs):
+            self.stop()
+            self.step()
+
+        def optimizer_post_step_hook(optimizer, args, kwargs):
+            self.start(model)
+
+        
+        register_optimizer_step_pre_hook(optimizer_pre_step_hook)
+        register_optimizer_step_post_hook(optimizer_post_step_hook)
 
     def step(self):
         self.current_iter += 1

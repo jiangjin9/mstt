@@ -14,6 +14,7 @@ class CommonConfig:
         self.acl_config = json_config.get('acl_config')
         self.is_deterministic = json_config.get('is_deterministic', False)
         self.enable_dataloader = json_config.get('enable_dataloader', False)
+        self.enable_step_auto_dump = json_config.get('enable_step_auto_dump', False)
         self._check_config()
 
     def _check_config(self):
@@ -37,6 +38,9 @@ class CommonConfig:
                                       MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
         if not isinstance(self.enable_dataloader, bool):
             logger.error_log_with_exp("enable_dataloader is invalid, it should be a boolean",
+                                      MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
+        if not isinstance(self.enable_step_auto_dump, bool):
+            logger.error_log_with_exp("enable_step_auto_dump is invalid, it should be a boolean",
                                       MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
 
 
