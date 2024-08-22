@@ -103,26 +103,51 @@ debugger.start()
 
 当使用模型使用for循环时，在每个迭代的开始插入debugger.start()，在每个迭代的结束插入debugger.stop()与debugger.step()：
 
-```Python
-import mindspore as ms
-from msprobe.mindspore import PrecisionDebugger
+- config.json文件配置level为L0时
 
-# 请勿将PrecisionDebugger的初始化插入到循环代码中
-debugger = PrecisionDebugger(config_path="./config.json")
+  ```Python
+  import mindspore as ms
+  from msprobe.mindspore import PrecisionDebugger
+  
+  # 请勿将PrecisionDebugger的初始化插入到循环代码中
+  debugger = PrecisionDebugger(config_path="./config.json")
+  
+  # 模型、损失函数的定义以及初始化等操作
+  # ...
+  
+  # 数据集迭代的地方往往是模型开始训练的地方
+  net = Model()
+  for data, label in data_loader:
+      debugger.start(net)    # 开启数据dump
+      # 如下是模型每个step执行的逻辑
+      grad_net = ms.grad(net)(data)
+      # ...
+      debugger.stop()     # 关闭数据dump
+      debugger.step()     # 结束一个step的dump
+  ```
 
-# 模型、损失函数的定义以及初始化等操作
-# ...
+- config.json文件配置level为L1时
 
-# 数据集迭代的地方往往是模型开始训练的地方
-for data, label in data_loader:
-    debugger.start()    # 开启数据dump
-    net = Model()
-    # 如下是模型每个step执行的逻辑
-    grad_net = ms.grad(net)(data)
-    # ...
-    debugger.stop()     # 关闭数据dump
-    debugger.step()     # 结束一个step的dump
-```
+  ```Python
+  import mindspore as ms
+  from msprobe.mindspore import PrecisionDebugger
+  
+  # 请勿将PrecisionDebugger的初始化插入到循环代码中
+  debugger = PrecisionDebugger(config_path="./config.json")
+  
+  # 模型、损失函数的定义以及初始化等操作
+  # ...
+  
+  # 数据集迭代的地方往往是模型开始训练的地方
+  net = Model()
+  for data, label in data_loader:
+      debugger.start()    # 开启数据dump，如果需要dump Primitive OP数据，则需要传入实例化模型
+      # 如下是模型每个step执行的逻辑
+      grad_net = ms.grad(net)(data)
+      # ...
+      debugger.stop()     # 关闭数据dump
+      debugger.step()     # 结束一个step的dump
+  ```
 
 当使用模型的train方法而非for循环时，可以通过在callbacks参数中传入MsprobeStep(debugger)：
 
@@ -171,8 +196,9 @@ dump结果目录结构示例如下：
 |   |   |   |    ├── Functional.split.0.forward.input.0.npy
 |   |   |   |    ├── Tensor.__add__.0.forward.output.0.npy
 |   |   |   |    ...
-|   |   |   |    └── Jit.AlexNet.0.forward.input.0.npy
-│   |   |   ├── dump.json        # 保存前反向算子、算子的统计量信息或溢出算子信息。包含dump数据的API名称（命名格式为：`{api_type}_{api_name}_{API调用次数}_{前向反向}_{input/output}.{参数序号}`）、dtype、 shape、各数据的max、min、mean、L2norm统计信息以及当配置summary_mode="md5"时的md5数据。其中，“参数序号”表示该API下的第n个参数，例如1，则为第一个参数，若该参数为list格式，则根据list继续排序，例如1.1，表示该API的第1个参数的第1个子参数；L2norm表示L2范数（平方根）
+|   |   |   |    ├── Jit.AlexNet.0.forward.input.0.npy
+|   |   |   |    └── Cell.relu.ReLU.forward.0.input.0.npy        # config.json文件配置level为L0时dump的cell模块级数据，命名格式为{Cell}_{cell_name}_{class_name}_{前向反向}.{index}.{input/output}.{参数序号}
+│   |   |   ├── dump.json        # 保存前反向算子、算子的统计量信息或溢出算子信息。包含dump数据的API名称（命名格式为：{api_type}_{api_name}_{API调用次数}_{前向反向}_{input/output}.{参数序号}）、dtype、 shape、各数据的max、min、mean、L2norm统计信息以及当配置summary_mode="md5"时的md5数据。其中，“参数序号”表示该API下的第n个参数，例如1，则为第一个参数，若该参数为list格式，则根据list继续排序，例如1.1，表示该API的第1个参数的第1个子参数；L2norm表示L2范数（平方根）
 │   |   |   ├── stack.json        # 算子调用栈信息
 │   |   |   └── construct.json        # 分层分级结构，level为L1时，construct.json内容为空
 │   |   ├── rank1
@@ -204,6 +230,7 @@ npy文件保存的前缀和MindSpore对应关系如下：
 | Mint           | mindspore.mint               |
 | MintFunctional | mindspore.mint.nn.functional |
 | Jit            | mindspore.jit                |
+| Cell           | mindspore.nn.cell            |
 
 ## 工具支持的API列表
 
