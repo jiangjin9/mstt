@@ -23,7 +23,7 @@ def main():
             logits = self.my_dense(x)
             return logits
     model = SimpleNet()
-    optimizer = SGD(model.trainable_parameter(), learning_rate=0.001)
+    optimizer = SGD(model.trainable_params(), learning_rate=0.001)
 
     gm.monitor(optimizer)
 

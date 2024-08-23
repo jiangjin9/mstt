@@ -10,20 +10,13 @@ file_path = os.path.abspath(__file__)
 directory = os.path.dirname(file_path)
 
 
-def update_yaml_key_value(yaml_file, key, new_value):
-    try:
-        with open(yaml_file, 'r') as file:
-            data = yaml.safe_load(file)
+def save_dict_as_yaml(data, yaml_file_path):
+    # 将字典保存为YAML文件
+    with open(yaml_file_path, 'w') as yaml_file:
+        yaml.dump(data, yaml_file, default_flow_style=False)
+    print(f"字典已保存为YAML文件: {yaml_file_path}")
 
-        if key in data:
-            data[key] = new_value
-            with open(yaml_file, 'w') as file:
-                yaml.safe_dump(data, file, indent=4)
-            print(f"键 '{key}' 的值已更新为 '{new_value}'。")
-        else:
-            print(f"键 '{key}' 在YAML文件中不存在。")
-    except yaml.YAMLError as e:
-        print(f"YAML解析错误: {e}")
+
 
 
 
@@ -31,6 +24,14 @@ class TestMsGradientMonitor(TestCase):
     def test_gradient_monitor(self):
         config_path = os.path.join(directory, "config.yaml")
         gradient_output_path = os.path.join(directory, "gradient_output")
-        update_yaml_key_value(config_path, "output_path", gradient_output_path)
+        config_dict = {
+            "level": "L2",
+            "param_list": None,
+            "rank": None,
+            "step": [1, 3],
+            "bounds": None,
+            "output_path": gradient_output_path,
+        }
+        save_dict_as_yaml(config_dict, config_path)
+
         main()
-        update_yaml_key_value(config_path, "output_path", "")
