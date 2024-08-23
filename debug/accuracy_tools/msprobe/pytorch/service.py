@@ -2,6 +2,7 @@ import functools
 import os
 from pathlib import Path
 import torch
+from packaging import version
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.exceptions import DistributedNotInitializedError, MsprobeException
 from msprobe.core.common.file_check import FileChecker, check_path_before_create
@@ -15,7 +16,7 @@ from msprobe.pytorch.hook_module.api_registry import api_register
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
 from msprobe.pytorch.module_processer import ModuleProcesser
 
-with torch.__version__ >= '2.0.0':
+if version.parse(torch.__version__) >= version.parse('2.0.0'):
     from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 
 
