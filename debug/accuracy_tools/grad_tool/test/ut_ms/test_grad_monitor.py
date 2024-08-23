@@ -27,14 +27,14 @@ def get_hash(file_path):
 
 
 def check_npy(gradient_output_path):
-    my_dense_bias_path = os.path.join(gradient_output_path, "rank0", "step_1", "my_dense,bias.npy")
+    my_dense_bias_path = os.path.join(gradient_output_path, "rank_0", "step_1", "my_dense.bias.npy")
     assert  os.path.isfile(my_dense_bias_path)
     my_dense_bias_real = np.load(my_dense_bias_path)
     my_dense_bias_target = np.arange(5).reshape(5) > 0
 
     assert (my_dense_bias_real == my_dense_bias_target).all()
 
-    my_dense_weight_path = os.path.join(gradient_output_path, "rank0", "step_1", "my_dense,weight.npy")
+    my_dense_weight_path = os.path.join(gradient_output_path, "rank_0", "step_1", "my_dense.weight.npy")
     assert  os.path.isfile(my_dense_weight_path)
     my_dense_weight_real = np.load(my_dense_weight_path)
     my_dense_weight_target = np.arange(5*16).reshape((5, 16)) > 0
