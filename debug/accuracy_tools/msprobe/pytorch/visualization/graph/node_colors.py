@@ -65,8 +65,7 @@ class NodeColors(Enum):
         Returns: 颜色说明
         """
         return {
-            color.hex_value: color.get_info_by_mode(mode) for color in NodeColors if
-            color.get_info_by_mode(mode) is not None
+            color.hex_value: color.get_info_by_mode(mode) for color in NodeColors if color.get_info_by_mode(mode)
         }
 
     @staticmethod
@@ -88,8 +87,8 @@ class NodeColors(Enum):
         if isinstance(self.mode_info, dict):
             # 检查是否是模式特定的信息
             if isinstance(next(iter(self.mode_info.values())), dict):
-                return self.mode_info.get(mode, None)
+                return self.mode_info.get(mode, {})
             else:
                 # 所有模式共享相同的信息
                 return self.mode_info
-        return None
+        return {}
