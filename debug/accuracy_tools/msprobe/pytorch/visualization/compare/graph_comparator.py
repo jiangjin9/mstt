@@ -50,13 +50,13 @@ class GraphComparator:
                 compare_out_dict[item[0]] = item
             else:
                 compare_in_dict[item[0]] = item
-        precision_status, precision_index, other_dict = (
+        precision_index, other_dict = (
             self.ma.parse_result(node, [compare_in_dict, compare_out_dict]))
         node.data[GraphConst.JSON_INDEX_KEY] = precision_index
         node.data.update(other_dict)
-        if not precision_status:
-            self.ma.add_error_key(node.output_data)
-            node.get_suggestions()
+        # if not precision_status:
+        #     self.ma.add_error_key(node.output_data)
+        #     node.get_suggestions()
     
     def _parse_param(self, data_paths, stack_path, output_path):
         self.dump_path_param = {
@@ -80,11 +80,11 @@ class GraphComparator:
         df = run_real_data(self.dump_path_param, df)
         compare_data_dict = {row[0]: row.tolist() for _, row in df.iterrows()}
         for node in self.ma.compare_nodes:
-            precision_status, precision_index, _ = self.ma.parse_result(node, [compare_data_dict])
+            precision_index, _ = self.ma.parse_result(node, [compare_data_dict])
             node.data[GraphConst.JSON_INDEX_KEY] = precision_index
-            if not precision_status:
-                self.ma.add_error_key(node.output_data)
-                node.get_suggestions()
+            # if not precision_status:
+            #     self.ma.add_error_key(node.output_data)
+            #     node.get_suggestions()
 
     def _handle_api_collection_index(self):
         """

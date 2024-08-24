@@ -110,7 +110,6 @@ class GraphConst:
     REAL_DATA_TH = 0.1
     MAX_RELATIVE_ERR_TH = 0.5
     ROUND_TH = 6
-    JSON_STATUS_KEY = 'precision_status'
     JSON_INDEX_KEY = 'precision_index'
     SUGGEST_KEY = 'text'
     TAG_NA = 'na'
