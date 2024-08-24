@@ -16,6 +16,7 @@
 from msprobe.pytorch.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data
 from msprobe.pytorch.visualization.utils import GraphConst, load_json_file, load_data_json_file, get_csv_df
 from msprobe.pytorch.visualization.graph.graph import Graph, NodeOp
+from msprobe.pytorch.visualization.graph.node_colors import NodeColors
 from msprobe.pytorch.visualization.compare.mode_adapter import ModeAdapter
 
 
@@ -54,9 +55,9 @@ class GraphComparator:
             self.ma.parse_result(node, [compare_in_dict, compare_out_dict]))
         node.data[GraphConst.JSON_INDEX_KEY] = precision_index
         node.data.update(other_dict)
-        # if not precision_status:
-        #     self.ma.add_error_key(node.output_data)
-        #     node.get_suggestions()
+        if NodeColors.get_node_error_status(self.ma.compare_mode, precision_index):
+            self.ma.add_error_key(node.output_data)
+            node.get_suggestions()
     
     def _parse_param(self, data_paths, stack_path, output_path):
         self.dump_path_param = {
@@ -82,9 +83,9 @@ class GraphComparator:
         for node in self.ma.compare_nodes:
             precision_index, _ = self.ma.parse_result(node, [compare_data_dict])
             node.data[GraphConst.JSON_INDEX_KEY] = precision_index
-            # if not precision_status:
-            #     self.ma.add_error_key(node.output_data)
-            #     node.get_suggestions()
+            if NodeColors.get_node_error_status(self.ma.compare_mode, precision_index):
+                self.ma.add_error_key(node.output_data)
+                node.get_suggestions()
 
     def _handle_api_collection_index(self):
         """

@@ -19,16 +19,14 @@ class TestModeAdapter(unittest.TestCase):
     def test_add_md5_compare_data(self):
         node_data = {'md5_key': 'some_md5_value'}
         compare_data_dict = {'md5_key': 'expected_md5_value'}
-        precision_status = ModeAdapter._add_md5_compare_data(node_data, compare_data_dict)
-        self.assertTrue(precision_status)
+        precision_index = ModeAdapter._add_md5_compare_data(node_data, compare_data_dict)
+        self.assertEqual(precision_index, 0)
 
     @patch('msprobe.pytorch.visualization.compare.mode_adapter.ModeAdapter')
     def test_parse_result(self, mock_mode_adapter):
-        mock_mode_adapter._add_summary_compare_data.return_value = (True, 0.5)
+        mock_mode_adapter._add_summary_compare_data.return_value = 0.5
         self.adapter.compare_mode = GraphConst.SUMMARY_COMPARE
-        precision_status, precision_index, other_dict = self.adapter.parse_result(
-            self.node, self.compare_data_dict)
-        self.assertEqual(precision_status, True)
+        precision_index, other_dict = self.adapter.parse_result(self.node, self.compare_data_dict)
         self.assertEqual(precision_index, 0.5)
         self.assertEqual(other_dict, {})
 
