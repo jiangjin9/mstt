@@ -17,9 +17,7 @@
 ![Commit Activity](https://img.shields.io/badge/commit%20activity-high-red)
 ![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)
 
-## 工具链使用说明
-
-### [分析迁移工具](https://gitee.com/ascend/mstt/wikis/工具介绍/分析迁移工具/分析迁移工具介绍)
+## [分析迁移工具](https://gitee.com/ascend/mstt/wikis/工具介绍/分析迁移工具/分析迁移工具介绍)
 
 1. [脚本分析工具](https://gitee.com/ascend/mstt/wikis/%E5%B7%A5%E5%85%B7%E4%BB%8B%E7%BB%8D/%E5%88%86%E6%9E%90%E8%BF%81%E7%A7%BB%E5%B7%A5%E5%85%B7/%E5%88%86%E6%9E%90%E5%B7%A5%E5%85%B7%E4%BD%BF%E7%94%A8%E6%8C%87%E5%AF%BC)
 
@@ -37,11 +35,11 @@
 
    训推一体权重转换工具，支持在 GPU 和 NPU 上训练好的模型转成加速推理支持的格式。
 
-### [精度工具](./debug/accuracy_tools/)
+## [精度工具](./debug/accuracy_tools/)
 
 [MindStudio Probe（msprobe，MindStudio 精度调试工具）](./debug/accuracy_tools/msprobe)。
 
-### [性能工具](./profiler)
+## [性能工具](./profiler)
 
 1. [compare_tools（性能比对工具）](./profiler/compare_tools)
 
@@ -55,7 +53,7 @@
 
    将 Ascend PyTorch Profiler 或者 msprof 采集的 PyThon 场景性能数据进行分析，并输出性能调优建议。
 
-### [Tensorboard](./plugins/tensorboard-plugins/tb_plugin)
+## [Tensorboard](./plugins/tensorboard-plugins/tb_plugin)
 
 Tensorboard 支持 NPU 性能数据可视化插件 PyTorch Profiler TensorBoard NPU Plugin。
 
@@ -63,22 +61,20 @@ Tensorboard 支持 NPU 性能数据可视化插件 PyTorch Profiler TensorBoard 
 
 ## 分支维护策略
 
-MindStudio Training Tools 工具版本分支的维护阶段如下：
+1. MindStudio Training Tools 工具版本分支的维护阶段如下：
 
-| **状态**            | **时间** | **说明**                                         |
-| ------------------- | -------- | ------------------------------------------------ |
-| 计划                | 1—3 个月 | 计划特性                                         |
-| 开发                | 3个月    | 开发特性                                         |
-| 维护                | 6—12个月 | 合入所有已解决的问题并发布版本                   |
-| 无维护              | 0—3 个月 | 合入所有已解决的问题，无专职维护人员，无版本发布 |
-| 生命周期终止（EOL） | N/A      | 分支不再接受任何修改                             |
+   | **状态**            | **时间** | **说明**                                         |
+   | ------------------- | -------- | ------------------------------------------------ |
+   | 计划                | 1—3 个月 | 计划特性                                         |
+   | 开发                | 3个月    | 开发特性                                         |
+   | 维护                | 6—12个月 | 合入所有已解决的问题并发布版本                   |
+   | 无维护              | 0—3 个月 | 合入所有已解决的问题，无专职维护人员，无版本发布 |
+   | 生命周期终止（EOL） | N/A      | 分支不再接受任何修改                             |
 
-## 现有分支的维护状态
+2. MindStudio Training Tools 分支版本号命名规则如下：
 
-MindStudio Training Tools 分支版本号命名规则如下：
+   mstt 仓每年发布 4 个版本，每个版本都将对应一个分支；以 v6.0 为例，其将对应 v6.0.RC1、v6.0.RC2、v6.0.RC3 以及 v6.0.0 四个版本，在仓库中将存在与之对应的分支。
 
-mstt 仓每年发布 4 个版本，每个版本都将对应一个分支；以 v6.0 为例，其将对应 v6.0.RC1、v6.0.RC2、v6.0.RC3 以及 v6.0.0 四个版本，在仓库中将存在与之对应的分支。
-
-| **分支**      | **状态** | **发布日期** | **后续状态**               | **EOL日期** |
-| ------------- | -------- | ------------ | ------------------------ | ----------- |
-| **v6.0.0** | 维护     | 2023.12.12   | 预计 2024.12.12 起无维护    |             |
+   | **分支**      | **状态** | **发布日期** | **后续状态**               | **EOL日期** |
+   | ------------- | -------- | ------------ | ------------------------ | ----------- |
+   | **v6.0.0** | 维护     | 2023.12.12   | 预计 2024.12.12 起无维护    |             |
