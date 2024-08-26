@@ -66,6 +66,10 @@ MindStudio Training Tools，MindStudio训练工具链。针对训练&大模型�
 
    将Ascend PyTorch Profiler或者msprof采集的PyThon场景性能数据进行分析，并输出性能调优建议。
 
+4. [bind_core](https://gitee.com/ascend/mstt/blob/master/profiler/affinity_cpu_bind)
+
+   绑核脚本，支持非侵入修改工程代码，实现一键式绑核功能
+
 
 ### [Tensorboard](https://gitee.com/ascend/mstt/tree/master/plugins/tensorboard-plugins/tb_plugin)
 
