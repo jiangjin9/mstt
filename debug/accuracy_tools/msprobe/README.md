@@ -38,7 +38,7 @@ msprobe 通过在训练脚本中添加 PrecisionDebugger 接口的方式对 API 
 
 ### 2 精度预检
 
-在昇腾 NPU 上扫描训练模型中的所有 API 进行 API 复现，给出精度情况的诊断和分析。对应 config.json 中的 task 为 run_ut。
+精度预检旨在昇腾 NPU 上扫描训练模型中的所有 API 进行 API 复现，给出精度情况的诊断和分析。对应 config.json 中的 task 为 run_ut。
 
 PyTorch 场景的[离线预检](./docs/07.accuracy_checker_PyTorch.md)和[在线预检](./docs/08.accuracy_checker_online_PyTorch.md)
 
@@ -46,30 +46,35 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 ### 3 精度比对
 
-进行 PyTorch 整网 API 粒度的数据 dump、精度比对，从而定位训练场景下的精度问题。
+该功能进行 PyTorch 整网 API 粒度的数据 dump、精度比对，进而定位训练场景下的精度问题。
 
 [PyTorch 场景的精度比对](./docs/11.accuracy_compare_PyTorch.md)
 
-### 4 溢出检测
+[MindSpore 场景的精度比对](./docs/12.accuracy_compare_MindSpore.md)
 
-```bash
-msprobe -f <framework> run_overflow_check [-h]
-```
+### 4 溢出检测与解析
 
-[PyTorch 场景的溢出检测](./docs/13.overflow_check_PyTorch.md)
+溢出检测与解析是在执行精度数据 dump 时，判断是否存在输入正常但输出存在溢出的 API，从而判断是否为正常溢出。对应 config.json 中的 overflow_check。
 
-[MindSpore 场景的溢出检测](./docs/14.overflow_check_MindSpore.md)
+[PyTorch 场景的溢出检测与解析](./docs/13.overflow_check_PyTorch.md)（更新中）
+
+[MindSpore 场景的溢出检测与解析](./docs/14.overflow_check_MindSpore.md)（更新中）
 
 ### 5 数据解析
 
-```bash
-msprobe -f <framework> parse [-h]
-```
+该功能用于比对前后两次 NPU ACL 层级 dump 数据的一致性。
+
+[PyTorch 场景的数据解析](./docs/15.data_parse_PyTorch.md)
 
 ### 6 无标杆比对
 
+（更新中）
 
-### 7 梯度工具
+### 7 梯度状态监测
+
+本功能用于采集梯度数据并进行梯度相似度比对，可以精准定位出现问题的 step。
+
+[兼容 PyTorch 和 MindSpore 框架的梯度监测](./docs/19.grad_probe.md)
 
 ## 🌟 新版本特性
 
@@ -78,113 +83,18 @@ msprobe -f <framework> parse [-h]
 - 支持随机生成模式和真实数据模式。
 - 单 API 测试，排除整网中的累计误差问题。
 
+【梯度检测】
+- 使用便捷，无需在训练流程里插入代码。
+- 可以精准定位问题出现的 step。
+
+## 📑 补充材料
+
+[msprobe 精度工具标准性能基线报告](./docs/S01.report_msprobe_dump_standard_performance_baseline.md)
+
+[无标杆工具场景验证和性能基线报告](./docs/S02.report_free_benchmarking_validation_performance_baseline.md)
 
 ## ❓ FAQ
 
 [FAQ for PyTorch](./docs/FAQ_PyTorch.md)
 
 FAQ for MindSpore
-
-----------
--------
----
-
-
-## 工具使用
-
-安装msprobe工具后，可以按照如下思路选择合适的子工具进行精度调试：
-
-1. 判断框架场景。
-
-   当前支持PyTorch和MindSpore场景。
-
-2. 执行数据采集。 
-
-   
-
-   PyTorch场景：详见[PyTorch_精度数据采集](./pytorch/doc/dump.md)。
-
-   MindSpore场景：详见[MindSpore_精度数据采集](./mindspore/doc/dump.md)。
-
-3. 执行精度预检。
-
-   
-
-   PyTorch场景：详见[PyTorch_精度预检工具](./pytorch/doc/api_accuracy_checker.md)。
-
-   MindSpore场景：暂不支持。
-
-4. 执行精度比对。
-
-   
-
-   PyTorch场景：详见[PyTorch_精度比对工具](./pytorch/doc/ptdbg_ascend_compare.md)。
-
-   MindSpore场景：详见[MindSpore_精度比对工具](./mindspore/doc/compare.md)。
-
-5. 执行溢出解析。
-
-   溢出解析是在执行精度数据dump时，配置了溢出检测dump，那么对于输入正常但输出存在溢出的API，可以判断是否为正常溢出。
-
-   PyTorch场景：详见[PyTorch_溢出解析工具](./pytorch/doc/run_overflow_check.md)。
-
-   MindSpore场景：暂不支持。
-
-6. 执行数据解析。
-
-   用于比对前后两次NPU ACL层级dump数据的一致性。
-
-   PyTorch场景：详见[PyTorch_数据解析工具](./pytorch/doc/parse_tool.md)。
-
-   MindSpore场景：暂不支持。
-
-6. 执行梯度采集和比对。
-
-   用于采集梯度数据并进行梯度相似度比对。可以精准定位问题出现的step。
-
-   详见[梯度状态监测工具](./doc/grad_probe/grad_probe.md)。
-
-
-
-上述流程中的工具均为msprobe工具的子工具，使用相同的命令行，格式如下：
-
-精度预检工具
-
-```bash
-msprobe -f <framework> run_ut [-h]
-```
-
-```bash
-msprobe -f <framework> multi_run_ut [-h]
-```
-
-```bash
-msprobe -f <framework> api_precision_compare [-h]
-```
-
-精度比对工具
-
-```bash
-msprobe -f <framework> compare [-h]
-```
-
-溢出解析工具
-
-```bash
-msprobe -f <framework> run_overflow_check [-h]
-```
-
-数据解析工具
-
-```bash
-msprobe -f <framework> parse [-h]
-```
-
-| 参数 | 说明                                                         |
-| ---- | ------------------------------------------------------------ |
-| -f   | 框架，请按所使用框架配置，当前支持配置为：pytorch、mindspore。 |
-| -h   | 帮助信息。                                                   |
-
-## 贡献
-
-push代码前，请务必保证已经完成了基础功能测试和网络测试。
