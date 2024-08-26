@@ -35,76 +35,11 @@ class BindCoreManager():
         self.log_file = ''
         self._init_log_file()
 
-
-    def _init_log_file(self):
-        now_time = datetime.now(tz=timezone.utc)
-        time_stamp = str(now_time.year) + '_' + \
-                     str(now_time.month) + '_' + \
-                     str(now_time.day) + '_' + \
-                     str(now_time.hour) + '_' + \
-                     str(now_time.minute) + '_' + \
-                     str(now_time.second)
-        log_file_name = 'bind_core_' + time_stamp + '.log'
-        msg = f"Failed to create file: {log_file_name}"
-        try:
-            PathManager.create_file_safety(os.path.join(os.getcwd(), log_file_name))
-        except RuntimeError as err:
-            raise RuntimeError(msg) from err
-        self.log_file = log_file_name
-        logging.basicConfig(filename=self.log_file,
-                            level=logging.INFO,
-                            filemode='w',
-                            format='%(asctime)s-%(name)s-%(levelname)s-%(message)s')
-
-    def _get_all_npu_id(self) -> None:
-        get_npu_info_cmd = 'npu-smi info -l'
-        get_npu_info_process = subprocess.run(get_npu_info_cmd.split(), shell=False, capture_output=True)
-        get_npu_id_cmd = 'grep ID'
-        get_npu_id_process = subprocess.run(get_npu_id_cmd.split(), shell=False, input=get_npu_info_process.stdout, capture_output=True)
-        res = get_npu_id_process.stdout.decode('utf-8').split()
-        for i in res:
-            if i.isdigit():
-                self.npu_id_list.append(int(i))
-        logging.info(f'NPU total id list: {self.npu_id_list}')
-
-    def _get_npu_affinity(self) -> bool:
-        cpu_num = os.cpu_count()
-        cpu_num_for_each_npu = cpu_num // len(self.npu_id_list)
-        get_npu_topo_cmd = 'npu-smi info -t topo'
-        p = subprocess.run(get_npu_topo_cmd.split(), shell=False, capture_output=True)
-        res = p.stdout.decode('utf-8').split()
-        if not res:
-            print('[ERROR] Failed to run get npu affinity info, please check if driver version support cmd npu-smi info -t topo')
-            return False
-
-        index = 0
-        for v in res:
-            if '-' in v:
-                affinity_cpus = []
-                cpu_lists = v.split(',')
-                for cpu_list in cpu_lists:
-                    cpus = cpu_list.split('-')
-                    if len(cpus) != 2:
-                        continue
-                    if int(cpus[1]) - int(cpus[0]) == cpu_num_for_each_npu - 1:
-                        cpus[1] = str(int(cpus[1]) + cpu_num_for_each_npu)
-                    affinity_cpus.append(cpus[0] + '-' + cpus[1])
-                if index < len(self.npu_id_list):
-                    self.npu_affinity_cpu_dict[self.npu_id_list[index]] = ','.join(affinity_cpu for affinity_cpu in affinity_cpus)
-                    index += 1
-                else:
-                    print('[ERROR] Get affinity_cpu_list for {} npus, more than real npu num: {}'.format(index + 1, len(self.npu_id_list)))
-                    return False
-
-        for k in self.npu_affinity_cpu_dict.keys():
-            logging.info(f'Affinity CPU list {self.npu_affinity_cpu_dict[k]} for NPU {k}')
-        return True
-
     def get_running_pid_on_npu(self) -> bool:
         no_running_pids_on_npu_msg = '[INFO] Now there is no running process on all NPUs, stop bind cores'
         logging.info('Begin to find running process on all NPUs')
         # get running process on NPUs
-        for times in range(self.find_running_pid_times):
+        for _ in range(self.find_running_pid_times):
             running_pid_on_npu = {}
             for npu_id in self.npu_id_list:
                 get_npu_pids_cmd = 'npu-smi info -t proc-mem -i {} -c 0'.format(npu_id)
@@ -139,9 +74,9 @@ class BindCoreManager():
         if_running_process = False
         for npu_id, pids in self.running_pid_on_npu.items():
             if not pids:
-                logging.info(f'There is no running process on NPU {npu_id}')
+                logging.info('There is no running process on NPU %d', npu_id)
             else:
-                logging.info(f'Succeed to find running process {pids} on NPU {npu_id}')
+                logging.info('Succeed to find running process %s on NPU %d', pids, npu_id)
                 if_running_process = True
         if not if_running_process:
             print(no_running_pids_on_npu_msg)
@@ -161,19 +96,19 @@ class BindCoreManager():
             return
         for npu, pid_list in self.running_pid_on_npu.items():
             if npu not in self.npu_affinity_cpu_dict.keys():
-                logging.warning(f'Cannot find affinity cpu for npu: {npu}')
+                logging.warning('Cannot find affinity cpu for npu: %d', npu)
                 continue
             affinity_cpu = self.npu_affinity_cpu_dict.get(npu)
             for pid in pid_list:
                 try:
-                    logging.info(f'Begin to bind cores for process {pid} on NPU {npu}')
+                    logging.info('Begin to bind cores for process %d on NPU %d', pid, npu)
                     set_affinity_cpu_cmd = 'taskset -pc {} {}'.format(affinity_cpu, pid)
                     p = subprocess.run(set_affinity_cpu_cmd.split(), shell=False, capture_output=True)
                     logging.info(p.stdout.decode('utf-8'))
                 except subprocess.CalledProcessError:
                     print('[ERROR] Failed to bind process {} on NPU {} with cpu cores list {}'.format(pid, npu, affinity_cpu))
-            
-                logging.info(f'Succeed to bind process {pid} on NPU {npu} with cpu cores list {affinity_cpu}')
+
+                logging.info('Succeed to bind process %d on NPU %d with cpu cores list %s', pid, npu, affinity_cpu)
 
     def args_parse(self):
         parser = argparse.ArgumentParser(description='This is a affinity cpu core bind script.')
@@ -182,14 +117,78 @@ class BindCoreManager():
         args = parser.parse_args()
         if args.application:
             application_cmd = ' '.join(args.application)
-            self.launch_process(application_cmd)
+            self._launch_process(application_cmd)
             time.sleep(2)
         # if time is set, wait for setting time before bind cores
         if args.time:
             time.sleep(args.time)
 
-    def launch_process(self, cmd: list):
-        logging.info(f'Start to execute cmd: {cmd}')
+    def _init_log_file(self):
+        now_time = datetime.now(tz=timezone.utc)
+        time_stamp = str(now_time.year) + '_' + \
+                     str(now_time.month) + '_' + \
+                     str(now_time.day) + '_' + \
+                     str(now_time.hour) + '_' + \
+                     str(now_time.minute) + '_' + \
+                     str(now_time.second)
+        log_file_name = 'bind_core_' + time_stamp + '.log'
+        msg = f"Failed to create file: {log_file_name}"
+        try:
+            PathManager.create_file_safety(os.path.join(os.getcwd(), log_file_name))
+        except RuntimeError as err:
+            raise RuntimeError(msg) from err
+        self.log_file = log_file_name
+        logging.basicConfig(filename=self.log_file,
+                            level=logging.INFO,
+                            filemode='w',
+                            format='%(asctime)s-%(name)s-%(levelname)s-%(message)s')
+
+    def _get_all_npu_id(self) -> None:
+        get_npu_info_cmd = 'npu-smi info -l'
+        get_npu_info_process = subprocess.run(get_npu_info_cmd.split(), shell=False, capture_output=True)
+        get_npu_id_cmd = 'grep ID'
+        get_npu_id_process = subprocess.run(get_npu_id_cmd.split(), shell=False, input=get_npu_info_process.stdout, capture_output=True)
+        res = get_npu_id_process.stdout.decode('utf-8').split()
+        for i in res:
+            if i.isdigit():
+                self.npu_id_list.append(int(i))
+        logging.info('NPU total id list: %s', self.npu_id_list)
+
+    def _get_npu_affinity(self) -> bool:
+        cpu_num = os.cpu_count()
+        cpu_num_for_each_npu = cpu_num // len(self.npu_id_list)
+        get_npu_topo_cmd = 'npu-smi info -t topo'
+        p = subprocess.run(get_npu_topo_cmd.split(), shell=False, capture_output=True)
+        res = p.stdout.decode('utf-8').split()
+        if not res:
+            print('[ERROR] Failed to run get npu affinity info, please check if driver version support cmd npu-smi info -t topo')
+            return False
+
+        index = 0
+        for v in res:
+            if '-' in v:
+                affinity_cpus = []
+                cpu_lists = v.split(',')
+                for cpu_list in cpu_lists:
+                    cpus = cpu_list.split('-')
+                    if len(cpus) != 2:
+                        continue
+                    if int(cpus[1]) - int(cpus[0]) == cpu_num_for_each_npu - 1:
+                        cpus[1] = str(int(cpus[1]) + cpu_num_for_each_npu)
+                    affinity_cpus.append(cpus[0] + '-' + cpus[1])
+                if index < len(self.npu_id_list):
+                    self.npu_affinity_cpu_dict[self.npu_id_list[index]] = ','.join(affinity_cpu for affinity_cpu in affinity_cpus)
+                    index += 1
+                else:
+                    print('[ERROR] Get affinity_cpu_list for {} npus, more than real npu num: {}'.format(index + 1, len(self.npu_id_list)))
+                    return False
+
+        for k in self.npu_affinity_cpu_dict.keys():
+            logging.info('Affinity CPU list [%s] for NPU %d', self.npu_affinity_cpu_dict[k], k)
+        return True
+
+    def _launch_process(self, cmd: list):
+        logging.info('Start to execute cmd: %s', cmd)
         try:
             subprocess.Popen(cmd.split(), shell=False)
         except subprocess.CalledProcessError as e:

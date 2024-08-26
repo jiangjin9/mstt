@@ -169,8 +169,9 @@ dump结果目录结构示例如下：
 |   |   |   |    ├── MintFunctional.relu.0.backward.input.0.npy
 |   |   |   |    ├── Mint.abs.0.forward.input.0.npy
 |   |   |   |    ├── Functional.split.0.forward.input.0.npy
+|   |   |   |    ├── Tensor.__add__.0.forward.output.0.npy
 |   |   |   |    ...
-|   |   |   |    └── Tensor.__add__.0.forward.output.0.npy
+|   |   |   |    └── Jit.AlexNet.0.forward.input.0.npy
 │   |   |   ├── dump.json        # 保存前反向算子、算子的统计量信息或溢出算子信息。包含dump数据的API名称（命名格式为：`{api_type}_{api_name}_{API调用次数}_{前向反向}_{input/output}.{参数序号}`）、dtype、 shape、各数据的max、min、mean、L2norm统计信息以及当配置summary_mode="md5"时的md5数据。其中，“参数序号”表示该API下的第n个参数，例如1，则为第一个参数，若该参数为list格式，则根据list继续排序，例如1.1，表示该API的第1个参数的第1个子参数；L2norm表示L2范数（平方根）
 │   |   |   ├── stack.json        # 算子调用栈信息
 │   |   |   └── construct.json        # 分层分级结构，level为L1时，construct.json内容为空
@@ -192,14 +193,18 @@ dump过程中，npy文件在对应算子或者模块被执行后就会落盘，�
 
 其中rank为设备上各卡的ID，每张卡上dump的数据会生成对应dump目录。非分布式场景下没有rank ID，目录名称为rank。
 
+动态图场景下使能PSJit或PIJit，装饰特定Cell或function，被装饰的部分会全部/部分使能静态图流程。PSJit场景下config.json文件配置level为L1时，被PSJit装饰的部分也作为API被dump到对应目录；若配置level为L2时，则只会dump用户网络中静态图流程下的相关kernel。PIJit场景开启dump工具后，会被还原为动态图，按API粒度进行dump。
+
 npy文件保存的前缀和MindSpore对应关系如下：
 
 | 前缀           | MindSpore模块                |
 | -------------- | ---------------------------- |
 | Tensor         | mindspore.Tensor             |
 | Functional     | mindspore.ops                |
+| Primitive      | mindspore.ops.Primitive      |
 | Mint           | mindspore.mint               |
 | MintFunctional | mindspore.mint.nn.functional |
+| Jit            | mindspore.jit                |
 
 ## 工具支持的API列表
 

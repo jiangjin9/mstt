@@ -62,9 +62,14 @@ MindStudio Training Tools，MindStudio训练工具链。针对训练&大模型�
 
    提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合MindStudio Insight的集群分析功能使用。
 
-3. [affinity_cpu_bind (亲和性cpu绑核工具) ](https://gitee.com/ascend/mstt/tree/master/profiler/affinity_cpu_bind)
+3. [advisor](https://gitee.com/ascend/mstt/blob/master/profiler/advisor)
 
-   提供亲和性CPU绑核能力，改善host_bound调度问题。
+   将Ascend PyTorch Profiler或者msprof采集的PyThon场景性能数据进行分析，并输出性能调优建议。
+
+4. [bind_core](https://gitee.com/ascend/mstt/blob/master/profiler/affinity_cpu_bind)
+
+   绑核脚本，支持非侵入修改工程代码，实现一键式绑核功能
+
 
 ### [Tensorboard](https://gitee.com/ascend/mstt/tree/master/plugins/tensorboard-plugins/tb_plugin)
 
@@ -78,10 +83,10 @@ MindStudio Training Tools工具版本分支的维护阶段如下：
 
 | **状态**            | **时间** | **说明**                                         |
 | ------------------- | -------- | ------------------------------------------------ |
-| 计划                | 1—3 个月 | 计划特性                                         |
+| 计划                | 1~3 个月 | 计划特性                                         |
 | 开发                | 3个月    | 开发特性                                         |
-| 维护                | 6—12个月 | 合入所有已解决的问题并发布版本                   |
-| 无维护              | 0—3 个月 | 合入所有已解决的问题，无专职维护人员，无版本发布 |
+| 维护                | 6~12个月 | 合入所有已解决的问题并发布版本                   |
+| 无维护              | 0~3 个月 | 合入所有已解决的问题，无专职维护人员，无版本发布 |
 | 生命周期终止（EOL） | N/A      | 分支不再接受任何修改                             |
 
 ## 现有分支的维护状态
