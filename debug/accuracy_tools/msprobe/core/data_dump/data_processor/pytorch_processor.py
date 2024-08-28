@@ -118,7 +118,7 @@ class PytorchDataProcessor(BaseDataProcessor):
     
     @staticmethod
     def _analyze_process_group_ranks(arg):
-        return {"type": "torch.distributed.ProcessGroup", "value": dist.get_process_group_ranks(arg)}
+        return {"type": "torch.distributed.ProcessGroup", "value": dist.get_process_group_ranks(arg), "group_id": id(arg)}
 
     @classmethod
     def get_special_types(cls):
