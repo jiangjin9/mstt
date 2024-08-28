@@ -24,6 +24,8 @@
 
 请先参见《[精度数据采集](./dump.md)》完成CPU或GPU与NPU的精度数据dump。
 
+**版本提示**：命令行方式从msprobe 1.0.2版本开始支持。
+
 ### 操作步骤
 
 1. 创建比对文件，文件内容及示例请参见“**比对文件**”。
@@ -233,6 +235,9 @@ PyTorch精度比对是以CPU或GPU的计算结果为标杆，通过计算精度�
   - 统计数据Max diff除以max(0.01, Bench max)的output > 0.1同时input < 0.01
   - 真实数据One Thousandth Err Ratio的input - output > 0.1
   - 真实数据Cosine的input - output > 0.1
+
+### **Shape为[]时，统计量列说明**
+当NPU Tensor Shape列为[]时，表示标量或0维张量，统计量列（NPU max、NPU min、NPU mean、NPU l2norm）展示相同的唯一元素。Bench同理。
 
 # FAQ
 
