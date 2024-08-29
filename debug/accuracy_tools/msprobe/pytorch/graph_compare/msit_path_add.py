@@ -12,3 +12,4 @@ def create_symlink():
 
     source_path = os.path.join(site_package_dir, "msprobe/msit/msit/components/llm/msit_llm")
     os.symlink(source_path, link_path)
+    print("msit path added successfully.")
