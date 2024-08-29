@@ -78,5 +78,5 @@ setuptools.setup(
     zip_safe=False,
     entry_points={
         'console_scripts': ['msprobe=msprobe.msprobe:main',
-                            'path_add=msprobe.graph_compare.msit_path_add:create_symlink'],
+                            'path_add=msprobe.msprobe.graph_compare.msit_path_add:create_symlink'],
     },)
