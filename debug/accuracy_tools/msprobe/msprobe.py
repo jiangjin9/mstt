@@ -46,7 +46,9 @@ def main():
     api_precision_compare_cmd_parser = subparsers.add_parser('api_precision_compare')
     run_overflow_check_cmd_parser = subparsers.add_parser('run_overflow_check')
     _compare_parser(compare_cmd_parser)
-    is_torch_available=is_module_available("torch")
+    graph_compare_cmd_parser = subparsers.add_parser("graph_compare")
+
+    is_torch_available = is_module_available("torch")
     is_mindspore_available = is_module_available("mindspore")
     if is_torch_available:
         from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import _run_ut_parser, run_ut_command
@@ -56,6 +58,7 @@ def main():
             _api_precision_compare_command
         from msprobe.pytorch.api_accuracy_checker.run_ut.run_overflow_check import _run_overflow_check_parser, \
             _run_overflow_check_command
+        from msprobe.pytorch.graph_compare.graph_compare_cli import graph_compare_parser, graph_compare_cli
 
         _run_ut_parser(run_ut_cmd_parser)
         _run_ut_parser(multi_run_ut_cmd_parser)
@@ -63,6 +66,7 @@ def main():
                                         help='Number of splits for parallel processing. Range: 1-64')
         _api_precision_compare_parser(api_precision_compare_cmd_parser)
         _run_overflow_check_parser(run_overflow_check_cmd_parser)
+        graph_compare_parser(graph_compare_cmd_parser)
     elif is_mindspore_available:
         from msprobe.mindspore.api_accuracy_checker.main import add_api_accuracy_checker_argument
         add_api_accuracy_checker_argument(run_ut_cmd_parser)
@@ -91,6 +95,8 @@ def main():
                 logger.error("Argument -cm or -am is not supported in PyTorch framework")
                 raise Exception("Argument -cm or -am is not supported in PyTorch framework")
             compare_cli(args)
+        elif sys.argv[3] == "graph_compare":
+            graph_compare_cli(args)
     else:
         if not is_module_available(Const.MS_FRAMEWORK):
             logger.error("MindSpore does not exist, please install MindSpore library")
