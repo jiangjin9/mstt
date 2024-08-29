@@ -4,12 +4,12 @@ from msprobe.msit.msit.components.llm.msit_llm.compare.torchair_acc_cmp import a
 
 
 def graph_compare_parser(parser):
-    parser.add_arguement("--my_path", dest="my_path", type=str,
-                         help="<Required> The graph compare input path.", required=True)
-    parser.add_arguement("--gold_path", dest="gold_path", type=str,
-                         help="<Required> The graph compare gold input path.", required=True)
-    parser.add_arguement("--output_path", dest="output_path", type=str, default=".",
-                         help="<Required> The graph compare input path.", required=False)
+    parser.add_argument("--my_path", dest="my_path", type=str,
+                        help="<Required> The graph compare input path.", required=True)
+    parser.add_argument("--gold_path", dest="gold_path", type=str,
+                        help="<Required> The graph compare gold input path.", required=True)
+    parser.add_argument("--output_path", dest="output_path", type=str, default=".",
+                        help="<Required> The graph compare input path.", required=False)
 
 
 def graph_compare_cli(args):
