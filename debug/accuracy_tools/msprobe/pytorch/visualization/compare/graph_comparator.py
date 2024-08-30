@@ -46,6 +46,8 @@ class GraphComparator:
         compare_out_dict = {}
         # input和output对比数据分开
         for item in compare_result_list:
+            if not node.stack_info and node.id in item[0]:
+                node.stack_info = item[-1]
             if 'output' in item[0]:
                 compare_out_dict[item[0]] = item
             else:

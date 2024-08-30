@@ -30,6 +30,7 @@ class BaseNode:
         self.subnodes = []
         self.matched_node_link = []
         self.suggestions = {}
+        self.stack_info = []
     
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -93,6 +94,7 @@ class BaseNode:
         result['subnodes'] = [node.id for node in self.subnodes]
         result['matched_node_link'] = self.matched_node_link
         result['suggestions'] = self.suggestions
+        result['stack_info'] = self.stack_info
         return result
     
     def get_ancestors(self):
