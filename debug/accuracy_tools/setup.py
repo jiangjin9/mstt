@@ -36,7 +36,8 @@ INSTALL_REQUIRED = [
     "pyOpenSSL",
     "twisted",
     "matplotlib",
-    "protobuf <= 3.20.1"
+    "protobuf <= 3.20.1",
+    "service_identity"
 ]
 
 EXCLUDE_PKGS = [
