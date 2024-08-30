@@ -12,7 +12,15 @@
 # limitations under the License.
 
 import setuptools
+import subprocess
 
+
+repository_url = "https://gitee.com/ascend/msit.git"
+target_dir = "./msprobe/msit"
+
+subprocess.check_call(["git", "submodule", "add", repository_url, target_dir])
+subprocess.check_call(["git", "submodule", "init"])
+subprocess.check_call(["git", "submodule", "update"])
 
 __version__ = '1.0.3'
 
@@ -27,7 +35,9 @@ INSTALL_REQUIRED = [
     "openpyxl",
     "pyOpenSSL",
     "twisted",
-    "matplotlib"
+    "matplotlib",
+    "protobuf <= 3.20.1",
+    "service_identity"
 ]
 
 EXCLUDE_PKGS = [
@@ -68,5 +78,6 @@ setuptools.setup(
     ext_modules=[],
     zip_safe=False,
     entry_points={
-        'console_scripts': ['msprobe=msprobe.msprobe:main'],
+        'console_scripts': ['msprobe=msprobe.msprobe:main',
+                            'path_add=msprobe.pytorch.graph_compare.msit_path_add:create_symlink'],
     },)
