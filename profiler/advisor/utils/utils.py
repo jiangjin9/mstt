@@ -14,12 +14,9 @@ from functools import wraps
 from typing import Any, Set
 import ijson
 import click
-import requests
-from requests.adapters import HTTPAdapter
 from tqdm import tqdm
 
 from profiler.advisor.common import constant as const
-from profiler.advisor.common.version_control import VersionControl
 from profiler.advisor.utils.log import init_logger, get_log_level
 
 logger = logging.getLogger()
@@ -29,18 +26,6 @@ permission_warned: Set = set()
 
 def ignore_warning(exception: Exception = None):
     return exception
-
-
-class ContextObject(object):
-    def __init__(self):
-        self._debug = False
-
-    def set_debug(self, debug=False):
-        self._debug = debug
-
-    @property
-    def debug_mode(self):
-        return self._debug
 
 
 def debug_option(f):
@@ -271,39 +256,11 @@ class ParallelJob:
             completed_queue.put(token)
 
 
-def mp_queue_to_list(job_queue):
-    queue_list = []
-    while True:
-        try:
-            if job_queue.empty():
-                break
-            token = job_queue.get(timeout=1)
-            queue_list.append(token)
-        except queue.Empty:
-            continue
-    return queue_list
-
-
 def load_parameter(parameter, default):
     if not os.environ.get(parameter, None):
         return default
     else:
         return os.environ.get(parameter)
-
-
-def get_supported_subclass(clazz: VersionControl.__class__, cann_version: str):
-    """
-        Returns a list of subclasses that support the specified version, because of the __subclasses__(), 
-        you need to import the all subclass first
-        :param clazz: Class name which is extends to VersionControl.__class__
-        :param cann_version: The CANN software version
-        :return: The list of subclasses that support the specified CANN version
-    """
-    # 获取所有支持这个cann版本的子类
-    dataset_classes = clazz.__subclasses__()
-    sub_class_list = [cls for cls in dataset_classes if cls.is_supported(cann_version)]
-    logger.debug("The support subclass list is %s, cann version is %s", str(sub_class_list), cann_version)
-    return sub_class_list
 
 
 def to_percent(num: float) -> str:
@@ -476,99 +433,6 @@ class SafeOpen:
         return True
 
 
-def save_downloaded_file(response, url_path, file_save_path):
-    """保存响应体中的文件
-
-    参数:
-        response: 请求后获取的响应体
-        url_path: url路径
-        file_save_path: 保存路径
-    返回:
-        final_file_path: 文件保存绝对路径
-    """
-    # 获取url路径中的文件名, 拼接在保存路径下
-    file_save_path = os.path.normpath(file_save_path)
-    file_name = os.path.basename(url_path)
-    final_file_path = os.path.join(file_save_path, file_name)
-    # 若目标保存路径不存在，则自动生成
-    if not os.path.exists(file_save_path):
-        os.makedirs(file_save_path)
-    if response.status_code <= 300:
-        logger.debug("Response status code is %s", response.status_code)
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        modes = stat.S_IWUSR | stat.S_IRUSR
-        # 若文件已存在，则移除已有的文件并保存最新的文件
-        if os.path.exists(final_file_path):
-            os.remove(final_file_path)
-        # 保存文件
-        with os.fdopen(os.open(final_file_path, flags, modes), mode="wb") as f:
-            f.write(response.content)
-            logger.info("Success to save content in: %s", os.path.abspath(final_file_path))
-    else:
-        # 若响应码不为预期的数值, 显示相应告警
-        logger.warning("Failed to save the response body. The response status code is %s. "
-                       "Please check the network or try another region", response.status_code)
-
-
-def request_with_retry(url_path, region_name=None):
-    """使用requests请求获取文件, 失败则进行重试, 最多请求 max_retries+1 次
-
-    参数:
-       url_path: URL路径
-       file_save_path: 云文件保存路径
-    """
-    logger.debug("Requesting or retrying to get file from region: %s", region_name)
-
-    # 若从环境变量指定了保存路径，优先从环境变量中获取，若为空则使用默认的云文件保存路径constant.CLOUD_RULE_PATH
-    file_save_path = os.path.join(os.path.expanduser("~"), const.CLOUD_RULE_PATH)
-    if os.getenv(const.ADVISOR_RULE_PATH):
-        file_save_path = os.getenv(const.ADVISOR_RULE_PATH)
-
-    session = requests.Session()
-    # 使用session发起的所有请求, 默认最多会重试 max_retries 次, 计入最初请求, 最差情况下请求 max_retries+1 次
-    adapter = HTTPAdapter(max_retries=const.MAX_RETRIES)
-    session.mount(const.HTTP_PREFIXES, adapter)
-    session.mount(const.HTTPS_PREFIXES, adapter)
-
-    logger.debug('Session try to get response')
-    response = None
-    try:
-        response = session.get(url_path, timeout=const.TIMEOUT)
-    except Exception as e:
-        logger.debug("Error: %s: %s", e, traceback.format_exc())
-
-    if response is None:
-        logger.warning("Fail to download file from region: %s, response is None, "
-                       "please use the environment variable %s for more detailed information",
-                       region_name, const.ADVISOR_LOG_LEVEL)
-    else:
-        try:
-            # 若响应码为400~600之间，response.raise_for_status抛出HTTPError错误, 跳过调用save_downloaded_file函数逻辑
-            response.raise_for_status()
-            save_downloaded_file(response, url_path=url_path, file_save_path=file_save_path)
-        except Exception as e:
-            logger.warning("Error: %s: %s", e, traceback.format_exc())
-    # 关闭 session, 清除所有装配器
-    session.close()
-
-
-def read_csv(file):
-    import csv
-
-    raw_data = []
-    logger.debug("Parse file %s", file)
-    with SafeOpen(file, encoding="utf-8") as csv_file:
-        try:
-            csv_content = csv.reader(csv_file)
-            for row in csv_content:
-                raw_data.append(row)
-        except OSError as error:
-            logger.error("Read csv file failed : %s", error)
-            return []
-
-    return raw_data
-
-
 def get_file_path_by_walk(root, filename):
     file_path = ""
     for root, _, files in os.walk(root, topdown=True):
@@ -579,16 +443,33 @@ def get_file_path_by_walk(root, filename):
     return file_path
 
 
-def check_path_valid(path):
-    if os.path.islink(os.path.abspath(path)):
-        logger.error("fThe path is detected as a soft connection. path:%ss", path)
-        return False
-    elif not os.access(path, os.R_OK):
-        logger.error(f"The file is not readable. path:%ss", path)
-        return False
-    elif os.path.getsize(path) > const.MAX_FILE_SIZE:
-        logger.error(f"The file size exceeds the limit. path:%ss, MAX_FILE_SIZE:%ss B", path, const.MAX_FILE_SIZE)
-        return False
+def check_path_valid(path: str, is_file: bool = True, max_size: int = const.MAX_READ_FILE_BYTES) -> bool:
+    """
+    check the path is valid or not
+    :param path: file path
+    :param is_file: file or not
+    :param max_size: file's max size
+    :return: bool
+    """
+    if path == "":
+        raise FileNotFoundError("The path is empty. Please enter a valid path.")
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"The path \"{path}\" does not exist. Please check that the path exists.")
+    if is_file:
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"The path \"{path}\" is not a file. Please check the path.")
+        if os.path.islink(path):
+            raise FileNotFoundError(f"The path \"{path}\" is link. Please check the path.")
+        if os.path.getsize(path) > max_size:
+            raise OSError(f"The path \"{path}\" is too large to read. Please check the path.")
+    else:
+        if not os.path.isdir(path):
+            raise FileNotFoundError(f"The path \"{path}\" is not a directory. Please check the path.")
+        if os.path.islink(path):
+            raise FileNotFoundError(f"The path \"{path}\" is link. Please check the path.")
+    if not os.access(path, os.R_OK):
+        raise PermissionError(f"The path \"{path}\" does not have permission to read. "
+                              f"Please check that the path is readable.")
     return True
 
 
