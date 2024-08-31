@@ -96,6 +96,6 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 ## ❓ FAQ
 
-[FAQ for PyTorch](./docs/FAQ_PyTorch.md)（更新中）
+[FAQ for PyTorch](./docs/FAQ_PyTorch.md)
 
 FAQ for MindSpore
