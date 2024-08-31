@@ -6,6 +6,7 @@ from typing import List, Dict
 
 from profiler.advisor.dataset.profiling.info_collection import logger
 from profiler.advisor.utils.utils import get_file_path_from_directory, SafeOpen, format_excel_title
+from profiler.advisor.utils.file import FileOpen
 
 
 class ProfilingParser:
@@ -101,8 +102,8 @@ class ProfilingParser:
         logger.debug("Parse file %s", file)
         self._filename = os.path.splitext(os.path.basename(file))[0]
         try:
-            with open(file, encoding="utf-8") as json_file:
-                self._raw_data = json.load(json_file)
+            with FileOpen(file) as json_file:
+                self._raw_data = json.load(json_file.file_reader)
         except (OSError, ValueError) as error:
             logger.error("Parse json file %s failed : %s", file, error)
             return False
