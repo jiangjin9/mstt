@@ -55,6 +55,8 @@ msprobe -f mindspore run_ut -api_info ./dump.json -o ./checker_result
 | Status              | API预检通过状态，pass表示通过测试，error表示未通过。 |
 | message             | 提示信息。                                                   |
 
+注意点：torch无法对dtype为整数类型的tensor进行反向求导，mindspore则支持。反向过程的预检仅比较dtype为浮点型的输出。
+
 `accuracy_checking_result_{timestamp}.csv`
 
 | 字段                  | 含义                                                         |
