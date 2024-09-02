@@ -17,10 +17,11 @@
 import argparse
 import json
 import os
+import re
 import math
 import numpy as np
 import torch
-import re
+
 try:
     import torch_npu
 except ImportError:
@@ -48,9 +49,6 @@ class APIResult:
         self.api_info_dict = api_info_dict
         self.backward_info = backward_info
 
-    def is_supported_type(self):
-        return self.api_type in ("Functional", "Tensor", "Torch")
-    
     @property
     def api_type(self):
         return self.api_full_name.split(".", -1)[0]
@@ -74,6 +72,9 @@ class APIResult:
             raise ValueError(f"type {forward_info.api_type} of API is not supported!")
 
         return forward_info
+
+    def is_supported_type(self):
+        return self.api_type in ("Functional", "Tensor", "Torch")
 
 def check_user_settings(cmd_args):
     iter_t = cmd_args.iter_times
@@ -312,9 +313,9 @@ def extract_op(args):
     create_directory(output_path)
     module_name = os.path.splitext(os.path.basename(args.output_file))[0]
     extract_key_pattern = re.compile(f"^{re.escape(module_name)}\..+")
-    try:
+    if 'dump_data_dir' in data:
         real_data_path = data['dump_data_dir']
-    except:
+    else:
         real_data_path = ''
     for key, value in data['data'].items():
         if extract_key_pattern.match(key):
