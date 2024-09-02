@@ -176,7 +176,10 @@ def compute_error_balance(out_device, out_bench):
     larger_count = torch.sum(torch.greater(out_device - out_bench.to(out_device.dtype), 0))
     smaller_count = torch.sum(torch.less(out_device - out_bench.to(out_device.dtype), 0))
     total_count = torch.numel(out_bench)
-    error_balance = abs(larger_count - smaller_count) / total_count
+    try:
+        error_balance = abs(larger_count - smaller_count) / total_count
+    except ZeroDivisionError:
+        print(f"ERROR: please check torch.numel out_bench", torch.numel(out_bench))
     return error_balance
 
 
@@ -201,7 +204,10 @@ def compare_tensor(out_device, out_bench, api_name):
         out_device = out_device.to(torch.device("cpu"))
         if str(dtype_device) in TORCH_BOOL_TYPE or str(dtype_device) in TORCH_INT_TYPE or compare_standard == CompareStandard.BINARY_EQUALITY_STANDARD:
             error_number = torch.sum(out_device != out_bench).item()
-            error_rate = error_number / torch.numel(out_bench)
+            try:
+                error_rate = error_number / torch.numel(out_bench)
+            except ZeroDivisionError:
+                print(f"ERROR: please check torch.numel out_bench", torch.numel(out_bench))
             table.append(["Compare Standard", "Binary Equality Standard"])
             table.append(["Error Rate", error_rate])
         else:
@@ -259,10 +265,13 @@ def compare_tensor(out_device, out_bench, api_name):
                 ulp_err = torch.abs(ulp_err)
                 max_ulp_err = torch.max(ulp_err)
                 mean_ulp_err = torch.mean(ulp_err)
-                if dtype_device == torch.float32:
-                    ulp_err_proportion = torch.sum(ulp_err > 32) / torch.numel(out_bench)
-                else:
-                    ulp_err_proportion = torch.sum(ulp_err > 1) / torch.numel(out_bench)
+                try:
+                    if dtype_device == torch.float32:
+                        ulp_err_proportion = torch.sum(ulp_err > 32) / torch.numel(out_bench)
+                    else:
+                        ulp_err_proportion = torch.sum(ulp_err > 1) / torch.numel(out_bench)
+                except ZeroDivisionError:
+                    print(f"ERROR: please check torch.numel out_bench", torch.numel(out_bench))
                 table.append(["Compare Standard", "ULP error Standard"])
                 table.append(["Maximum ULP Error", max_ulp_err])
                 table.append(["Mean ULP Error", mean_ulp_err])

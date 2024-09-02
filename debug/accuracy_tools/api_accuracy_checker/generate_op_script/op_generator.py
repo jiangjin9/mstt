@@ -296,11 +296,11 @@ def extract_op(args):
                 value = load_real_data_path(value, args.real_data_path)
             new_data[key] = value
     if not new_data:
-        print(f"Error: The module {args.module_name} does not exist in the file.")
+        print(f"Error: The module '{args.module_name}' does not exist in the file.")
     else:
         with FileOpen(args.output_file, 'w') as file:
             json.dump(new_data, file, indent=4)
-            print(f"The module {args.module_name} has been successfully extracted and saved in: {args.output_file}")
+            print(f"The module '{args.module_name}' has been successfully extracted and saved in: {args.output_file}")
 
 def op_generator_parser(parser):
     parser.add_argument("-dump", "--dump_json_path", dest="dump_json_path", default='', type=str,
