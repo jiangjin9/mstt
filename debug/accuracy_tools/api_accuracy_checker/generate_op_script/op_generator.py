@@ -48,12 +48,12 @@ class APIResult:
         self.api_info_dict = api_info_dict
         self.backward_info = backward_info
 
+    def is_supported_type(self):
+        return self.api_type in ("Functional", "Tensor", "Torch")
+    
     @property
     def api_type(self):
         return self.api_full_name.split(".", -1)[0]
-
-    def is_supported_type(self):
-        return self.api_type in ("Functional", "Tensor", "Torch")
 
     @classmethod
     def from_json(cls, json_content, propagation):
@@ -308,7 +308,6 @@ def extract_op(args):
     with FileOpen(args.dump_json_path, 'r') as file:
         data = json.load(file)
     new_data = {}
-    real_data_path = ''
     output_path = os.path.dirname(args.output_file)
     create_directory(output_path)
     module_name = os.path.splitext(os.path.basename(args.output_file))[0]
@@ -316,7 +315,7 @@ def extract_op(args):
     try:
         real_data_path = data['dump_data_dir']
     except:
-        pass
+        real_data_path = ''
     for key, value in data['data'].items():
         if extract_key_pattern.match(key):
             if real_data_path:
