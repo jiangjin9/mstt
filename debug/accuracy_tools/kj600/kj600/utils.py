@@ -45,11 +45,9 @@ def print_warn_log(warn_msg):
     _print_log("WARNING", warn_msg)
 
 def get_param_struct(param):
-    if isinstance(param, tuple):
-        return f"tuple[{len(param)}]"
-    if isinstance(param, list):
-        return f"list[{len(param)}]"
-    return "tensor"
+    if isinstance(param, (tuple, list)):
+        return f"tuple: {[(x.shape, x.dtype) for x in param]}"
+    return f"tensor: {param.shape, param.dtype}"
 
 def check_link(path):
     abs_path = os.path.abspath(path)
