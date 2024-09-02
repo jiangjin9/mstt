@@ -320,7 +320,7 @@ def extract_op(args):
     for key, value in data['data'].items():
         if extract_key_pattern.match(key):
             if real_data_path:
-                value = load_real_data_path(value, args.real_data_path)
+                value = load_real_data_path(value, real_data_path)
             new_data[key] = value
     if not new_data:
         print(f"Error: The module '{module_name}' does not exist in the file.")
