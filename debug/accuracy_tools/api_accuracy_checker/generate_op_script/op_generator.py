@@ -20,6 +20,7 @@ import os
 import math
 import numpy as np
 import torch
+import re
 try:
     import torch_npu
 except ImportError:
@@ -28,7 +29,8 @@ except ImportError:
 from api_accuracy_checker.compare.compare_utils import BinaryStandardApi, AbsoluteStandardApi, ULPStandardApi
 from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckConst, FileChecker, FileOpen
 from msprobe.core.common.utils import check_file_or_directory_path
-import re
+from msprobe.core.common.file_check import create_directory
+
 
 
 TENSOR_DATA_LIST = ["torch.Tensor"]
@@ -40,40 +42,53 @@ TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.floa
 TORCH_COMPLEX_TYPE = ["torch.complex32", "torch.chalf", "torch.complex64", "torch.cfloat", "torch.complex128", "torch.cdouble"]
 
 
-def check_json(json_path, propagation):
-    check_file_or_directory_path(json_path)
-    json_file = os.path.realpath(json_path)
-    with FileOpen(json_file, 'r') as f:
-        json_content = json.load(f)
-    if not isinstance(json_content, dict):
-        raise ValueError("content of json file is not a dictionary!")
-    if len(list(json_content.items())) > 2:
-        raise ValueError("json file has more than one API, only one API is allowed!")
-    (api_full_name_forward, api_info_dict_forward) = list(json_content.items())[0]
-    if propagation == 'backward':
-        (api_full_name_backward, api_info_dict_backward) = list(json_content.items())[1]
+class APIResult:
+    def __init__(self, api_full_name, api_info_dict, backward_info=None):
+        self.api_full_name = api_full_name
+        self.api_info_dict = api_info_dict
+        self.backward_info = backward_info
 
-    (api_type, api_name, ordinal_number, _) = api_full_name_forward.split(".", -1)
-    if api_type not in ("Functional", "Tensor", "Torch"):
-        raise ValueError("type {0} of API is not supported!".format(api_type))
-    if propagation == 'backward':
-        return (api_full_name_forward, api_info_dict_forward, api_full_name_backward, api_info_dict_backward)
-    else:
-        return (api_full_name_forward, api_info_dict_forward)
+    @property
+    def api_type(self):
+        return self.api_full_name.split(".", -1)[0]
 
+    def is_supported_type(self):
+        return self.api_type in ("Functional", "Tensor", "Torch")
+
+    @classmethod
+    def from_json(cls, json_content, propagation):
+        if not isinstance(json_content, dict):
+            raise ValueError("content of json file is not a dictionary!")
+        if len(list(json_content.items())) > 2:
+            raise ValueError("json file has more than one API, only one API is allowed!")
+
+        forward_name, forward_dict = list(json_content.items())[0]
+        forward_info = cls(api_full_name=forward_name, api_info_dict=forward_dict)
+
+        if propagation == 'backward':
+            backward_name, backward_dict = list(json_content.items())[1]
+            backward_info = cls(api_full_name=backward_name, api_info_dict=backward_dict)
+            forward_info.backward_info = backward_info
+
+        if not forward_info.is_supported_type():
+            raise ValueError(f"type {forward_info.api_type} of API is not supported!")
+
+        return forward_info
 
 def check_user_settings(cmd_args):
     iter_t = cmd_args.iter_times
     if iter_t <= 0:
         raise ValueError("iter_times should be an integer bigger than zero!")
-    # 通过 check_json 函数读取JSON文件并检查其内容是否合法。并根据传播方向返回相应的API信息
-    if cmd_args.propagation == "backward":
-        (api_full_name_forward, api_info_dict_forward, api_full_name_backward, api_info_dict_backward) = check_json(
-            cmd_args.output_file, cmd_args.propagation)
-        return api_full_name_forward, api_info_dict_forward, api_full_name_backward, api_info_dict_backward
-    else:
-        (api_full_name_forward, api_info_dict_forward) = check_json(cmd_args.output_file, cmd_args.propagation)
-        return api_full_name_forward, api_info_dict_forward
+
+    json_file = cmd_args.output_file
+    propagation = cmd_args.propagation
+
+    with FileOpen(json_file, 'r') as f:
+        json_content = json.load(f)
+
+    api_result = APIResult.from_json(json_content, propagation)
+
+    return api_result
 
 
 def get_compare_standard(api_name):
@@ -106,13 +121,17 @@ def get_settings(cmd_args):
     '''
     if cmd_args.propagation == "backward":
         # 读取和检查json文件
-        api_full_name_forward, api_info_dict_forward, api_full_name_backward, api_info_dict_backward = check_user_settings(cmd_args)
+        api_result = check_user_settings(cmd_args)
+        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
+        api_full_name_backward, api_info_dict_backward = (api_result.backward_info.api_full_name,
+                                                          api_result.backward_info.api_info_dict)
         args_info_forward = api_info_dict_forward.get("input_args")
         kwargs_info_forward = api_info_dict_forward.get("input_kwargs")
         args_info_backward = api_info_dict_backward.get("grad_input")
     else:
         # 读取和检查json文件
-        api_full_name_forward, api_info_dict_forward = check_user_settings(cmd_args)
+        api_result = check_user_settings(cmd_args)
+        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
         args_info_forward = api_info_dict_forward.get("input_args")
         kwargs_info_forward = api_info_dict_forward.get("input_kwargs")
 
@@ -270,7 +289,7 @@ def update_data_name(data, dump_data_dir):
         for item in data:
             update_data_name(item, dump_data_dir)
     elif 'data_name' in data:
-        data['data_name'] = dump_data_dir + data['data_name']
+        data['data_name'] = os.path.join(dump_data_dir, data['data_name'])
 
 def load_real_data_path(value, dump_data_dir):
     if 'input_args' in value:
@@ -288,39 +307,41 @@ def extract_op(args):
     check_file_or_directory_path(args.dump_json_path)
     with FileOpen(args.dump_json_path, 'r') as file:
         data = json.load(file)
-    extract_key_pattern = re.compile(f"^{re.escape(args.module_name)}\..+")
     new_data = {}
+    real_data_path = ''
+    output_path = os.path.dirname(args.output_file)
+    create_directory(output_path)
+    module_name = os.path.splitext(os.path.basename(args.output_file))[0]
+    extract_key_pattern = re.compile(f"^{re.escape(module_name)}\..+")
+    try:
+        real_data_path = data['dump_data_dir']
+    except:
+        pass
     for key, value in data['data'].items():
         if extract_key_pattern.match(key):
-            if len(args.real_data_path) != 0:
+            if real_data_path:
                 value = load_real_data_path(value, args.real_data_path)
             new_data[key] = value
     if not new_data:
-        print(f"Error: The module '{args.module_name}' does not exist in the file.")
+        print(f"Error: The module '{module_name}' does not exist in the file.")
     else:
         with FileOpen(args.output_file, 'w') as file:
             json.dump(new_data, file, indent=4)
-            print(f"The module '{args.module_name}' has been successfully extracted and saved in: {args.output_file}")
+            print(f"The module '{module_name}' has been successfully extracted and saved in: {args.output_file}")
 
 def op_generator_parser(parser):
     parser.add_argument("-dump", "--dump_json_path", dest="dump_json_path", default='', type=str,
                         help="<Required> Path of dump json file.",
                         required=False)
     parser.add_argument("-o", "--output_file", dest="output_file", type=str,
-                        help="<Required> Path of API json file.",
+                        help="<Required> Path of extract api_name.json.",
                         required=True)
-    parser.add_argument("-n", "--module_name", dest="module_name", type=str,
-                        help="<Required> extract module name.",
-                        required=True)
-    parser.add_argument("-r", "--real_data_path", dest="real_data_path", default='', type=str,
-                        help="<Required> Path of real data files.",
-                        required=False)
     parser.add_argument("-p", "--propagation", dest="propagation", default='forward', type=str,
                         help="<Required> forward or backward.",
-                        required=True)
-    parser.add_argument("-m", "--mode", dest="mode", type=str, choices=("random_data", "real_data"),
+                        required=False)
+    parser.add_argument("-m", "--mode", dest="mode", type=str, default="random_data",
                         help="<Required> Execute mode, should be random_data or real_data.",
-                        required=True)
+                        required=False)
     parser.add_argument("-rs", "--random_seed", dest = "random_seed", type=int, default=1234,
                         help="<Optional> If mode is random_data, it is random seed.",
                         required=False)
@@ -334,7 +355,7 @@ def main():
     op_generator_parser(parser)
     cmd_args = parser.parse_args()
 
-    if len(cmd_args.dump_json_path) != 0:
+    if cmd_args.dump_json_path:
         extract_op(cmd_args)
     internal_settings = get_settings(cmd_args)
 
