@@ -1,19 +1,17 @@
+import copy
 import csv
 import glob
 import os
-import sys
-import copy
 
 import numpy as np
 import pandas as pd
 from msprobe.core.common.const import CompareConst, GraphMode
-from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_check import create_directory
-from msprobe.mindspore.common.log import logger
+from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.log import logger
 from msprobe.core.common.utils import add_time_with_xlsx, CompareException
 from msprobe.core.compare.multiprocessing_compute import _ms_graph_handle_multi_process, check_accuracy
 from msprobe.core.compare.npy_compare import npy_data_check, statistics_data_check, reshape_value, compare_ops_apply
-from msprobe.core.common.file_check import FileOpen
+from msprobe.mindspore.common.utils import convert_to_int, list_lowest_level_directories
 
 class row_data:
     def __init__(self, mode):
@@ -147,8 +145,8 @@ class GraphMSComparator:
         self.output_path = output_path
         self.base_npu_path = input_param.get('npu_path', None)
         self.base_bench_path = input_param.get('bench_path', None)
-        self.rank_list = input_param.get('rank_id', [])
-        self.step_list = input_param.get('step_id', [])
+        self.rank_list = [convert_to_int(rank_id) for rank_id in input_param.get('rank_id', [])]
+        self.step_list = [convert_to_int(step_id) for step_id in input_param.get('step_id', [])]
 
     @staticmethod
     def compare_ops(compare_result_db, mode):
