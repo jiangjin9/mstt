@@ -131,3 +131,4 @@ class GraphConst:
     NULL = 'null'
     NONE = 'None'
     VALUE = 'value'
+    BRACE = '{}'

@@ -20,10 +20,11 @@ from msprobe.pytorch.visualization.compare.mode_adapter import ModeAdapter
 
 
 class GraphComparator:
-    def __init__(self, graphs, data_paths, stack_path, output_path):
+    def __init__(self, graphs, data_paths, stack_path, output_path, mapping_config=None):
         self.graph_n = graphs[0]
         self.graph_b = graphs[1]
         self._parse_param(data_paths, stack_path, output_path)
+        self.mapping_config = mapping_config
 
     def compare(self):
         """
@@ -100,12 +101,23 @@ class GraphComparator:
                 node.data[GraphConst.JSON_INDEX_KEY] = precision_index
 
     def _compare_nodes(self, node_n):
-        #递归遍历NPU树中的节点，如果在Bench中找到具有相同名称的节点，检查他们的祖先和参数信息，检查一致则及逆行精度数据对比
-        #这里采用先序遍历，好处在于当这个节点被比较时，他的先序已经被匹配，这可以为后续的模糊匹配提供重要信息
-        node_b, ancestors = Graph.match(self.graph_n, node_n, self.graph_b)
+        """
+        递归遍历NPU树中的节点，如果在Bench中找到具有相同名称的节点，检查他们的祖先和参数信息，检查一致则及逆行精度数据对比
+        这里采用先序遍历，好处在于当这个节点被比较时，他的先序已经被匹配，这可以为后续的模糊匹配提供重要信息
+        """
+        if self.mapping_config:
+            node_b, ancestors_n, ancestors_b = Graph.mapping_match(node_n, self.graph_b, self.mapping_config)
+            if node_b:
+                ancestors_n.append(node_n.id)
+                ancestors_b.append(node_b.id)
+                node_n.matched_node_link = ancestors_b
+                node_b.matched_node_link = ancestors_n
+        else:
+            node_b, ancestors = Graph.match(self.graph_n, node_n, self.graph_b)
+            if node_b:
+                ancestors.append(node_b.id)
+                node_n.add_link(node_b, ancestors)
         if node_b:
-            ancestors.append(node_b.id)
-            node_n.add_link(node_b, ancestors)
             # 真实数据比对只会得到基本信息，并没有精度指标，需要调用多进程对比接口
             compare_result_list = compare_node([node_n.id, node_b.id],
                                                [self.data_n_dict, self.data_b_dict],

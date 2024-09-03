@@ -19,11 +19,12 @@ from msprobe.pytorch.visualization.compare.graph_comparator import GraphComparat
 from msprobe.pytorch.visualization.utils import GraphConst
 from msprobe.pytorch.visualization.builder.graph_builder import GraphBuilder
 from msprobe.core.common.log import logger
+from msprobe.pytorch.visualization.mapping_config import MappingConfig
 
 current_time = time.strftime("%Y%m%d%H%M%S")
 
 
-def compare_graph(dump_path_n, dump_path_b, out_path, model_name='Model'):
+def compare_graph(dump_path_n, dump_path_b, out_path, model_name='Model', mapping_file=None):
     logger.info('Start building model graphs...')
     # 对两个数据进行构图
     construct_path_n = os.path.join(dump_path_n, GraphConst.CONSTRUCT_FILE)
@@ -35,7 +36,8 @@ def compare_graph(dump_path_n, dump_path_b, out_path, model_name='Model'):
     logger.info('Model graphs built successfully, start Comparing graphs...')
     # 基于graph、stack和data进行比较
     stack_path = os.path.join(dump_path_n, GraphConst.STACK_FILE)
-    graph_comparator = GraphComparator([graph_n, graph_b], [data_path_n, data_path_b], stack_path, out_path)
+    graph_comparator = GraphComparator([graph_n, graph_b], [data_path_n, data_path_b], stack_path, out_path,
+                                       mapping_config=MappingConfig(mapping_file) if mapping_file else None)
     graph_comparator.compare()
     output_path = os.path.join(out_path, f'compare_{current_time}.vis')
     GraphBuilder.to_json(output_path, graph_n, graph_b, graph_comparator.ma.get_tool_tip())

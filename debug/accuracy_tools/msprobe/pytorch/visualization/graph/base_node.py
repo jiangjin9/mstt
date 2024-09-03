@@ -15,7 +15,7 @@
 
 from msprobe.pytorch.visualization.graph.node_op import NodeOp
 from msprobe.pytorch.visualization.utils import Suggestions, GraphConst
-from msprobe.pytorch.visualization.builder.msprobe_adapter import format_node_data, compare_data
+from msprobe.pytorch.visualization.builder.msprobe_adapter import format_node_data, compare_data, compare_mapping_data
 
 
 class BaseNode:
@@ -43,6 +43,13 @@ class BaseNode:
         if not compare_data(self.input_data, other.input_data):
             return False
         if not compare_data(self.output_data, other.output_data):
+            return False
+        return True
+
+    def compare_mapping_node(self, other):
+        if not compare_mapping_data(self.input_data, other.input_data):
+            return False
+        if not compare_mapping_data(self.output_data, other.output_data):
             return False
         return True
 
