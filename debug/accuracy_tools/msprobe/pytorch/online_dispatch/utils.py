@@ -11,9 +11,9 @@ except ImportError:
 else:
     pta_cpu_device = torch.device("cpu")
 
-from msprobe.core.common.const import CompareConst, FileCheckConst
-from msprobe.core.common.file_check import change_mode
-from msprobe.pytorch.common.log import logger
+from msprobe.core.common.const import CompareConst
+from msprobe.core.common.utils import save_npy
+from msprobe.core.common.log import logger
 
 cpu_device = torch._C.device("cpu")
 COLOR_RED = '\033[31m'
@@ -74,8 +74,7 @@ def np_save_data(data, file_name, data_path):
         if hasattr(data, "numpy"):
             data = data.numpy()
         dump_path = os.path.join(data_path, f'{file_name}.npy')
-        np.save(dump_path, data)
-        change_mode(dump_path, FileCheckConst.DATA_FILE_AUTHORITY)
+        save_npy(data, dump_path)
     except Exception as e:
         logger.error("save numpy failed, error: {}".format(e))
     finally:

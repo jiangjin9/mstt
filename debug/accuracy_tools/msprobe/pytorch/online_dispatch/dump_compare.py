@@ -7,7 +7,7 @@ import pandas as pd
 import torch
 from msprobe.pytorch.common.log import logger
 from msprobe.core.common.file_check import FileOpen
-from .utils import np_save_data
+from msprobe.pytorch.online_dispatch.utils import np_save_data
 
 
 class DispatchRunParam:
