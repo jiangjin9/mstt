@@ -15,6 +15,7 @@
 # limitations under the License.
 """
 import collections
+import fcntl
 import os
 import re
 import shutil
@@ -23,7 +24,6 @@ import time
 import json
 import csv
 from datetime import datetime, timezone
-from pathlib import Path
 import yaml
 import numpy as np
 
@@ -61,6 +61,8 @@ class CompareException(Exception):
     OVER_SIZE_FILE_ERROR = 18
     INVALID_SUMMARY_MODE = 19
     INVALID_TASK_ERROR = 20
+    DETACH_ERROR = 21
+
 
     def __init__(self, code, error_info: str = ""):
         super(CompareException, self).__init__()
@@ -73,19 +75,6 @@ class CompareException(Exception):
 
 class DumpException(CompareException):
     pass
-
-
-def make_dump_path_if_not_exists(dump_path):
-    if not os.path.exists(dump_path):
-        try:
-            Path(dump_path).mkdir(mode=0o750, exist_ok=True, parents=True)
-        except OSError as ex:
-            logger.error(
-                'Failed to create {}.Please check the path permission or disk space .{}'.format(dump_path, str(ex)))
-            raise CompareException(CompareException.INVALID_PATH_ERROR) from ex
-    else:
-        if not os.path.isdir(dump_path):
-            logger.error('{} already exists and is not a directory.'.format(dump_path))
 
 
 def check_mode_valid(mode, scope=None, api_list=None):
@@ -292,24 +281,6 @@ def get_dump_data_path(dump_dir):
             break
         dump_data_path = dir_path
     return dump_data_path, file_is_exist
-
-
-def create_directory(dir_path):
-    """
-    Function Description:
-        creating a directory with specified permissions
-    Parameter:
-        dir_path: directory path
-    Exception Description:
-        when invalid data throw exception
-    """
-    if not os.path.exists(dir_path):
-        try:
-            os.makedirs(dir_path, mode=0o700)
-        except OSError as ex:
-            logger.error(
-                'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex)))
-            raise CompareException(CompareException.INVALID_PATH_ERROR) from ex
 
 
 def execute_command(cmd):
@@ -522,16 +493,19 @@ def convert_tuple(data):
     return data if isinstance(data, tuple) else (data, )
 
 
-def write_csv(data, filepath):
-    with FileOpen(filepath, 'a+', encoding='utf-8-sig') as f:
+def write_csv(data, filepath, mode="a+"):
+    exist = os.path.exists(filepath)
+    with FileOpen(filepath, mode, encoding='utf-8-sig') as f:
         writer = csv.writer(f)
         writer.writerows(data)
+    if not exist:
+        change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
 
 
-def load_npy(filepath):
+def load_npy(filepath, enable_pickle=False):
     check_file_or_directory_path(filepath)
     try:
-        npy = np.load(filepath)
+        npy = np.load(filepath, allow_pickle=enable_pickle)
     except Exception as e:
         logger.error(f"The numpy file failed to load. Please check the path: {filepath}.")
         raise RuntimeError(f"Load numpy file {filepath} failed.") from e
@@ -542,11 +516,46 @@ def save_npy(data, filepath):
     filepath = os.path.realpath(filepath)
     check_path_before_create(filepath)
     try:
-        npy = np.save(filepath, data)
+        np.save(filepath, data)
     except Exception as e:
         logger.error(f"The numpy file failed to save. Please check the path: {filepath}.")
         raise RuntimeError(f"Save numpy file {filepath} failed.") from e
     change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
+
+def save_npy_to_txt(self, data, dst_file='', align=0):
+    if os.path.exists(dst_file):
+        self.log.info("Dst file %s exists, will not save new one.", dst_file)
+        return
+    shape = data.shape
+    data = data.flatten()
+    if align == 0:
+        align = 1 if len(shape) == 0 else shape[-1]
+    elif data.size % align != 0:
+        pad_array = np.zeros((align - data.size % align,))
+        data = np.append(data, pad_array)
+    check_path_before_create(dst_file)
+    try:
+        np.savetxt(dst_file, data.reshape((-1, align)), delimiter=' ', fmt='%g')
+    except Exception as e:
+        self.log.error("An unexpected error occurred: %s when savetxt to %s" % (str(e)), dst_file)
+    change_mode(dst_file, FileCheckConst.DATA_FILE_AUTHORITY)
+
+def get_json_contents(file_path):
+    ops = get_file_content_bytes(file_path)
+    try:
+        json_obj = json.loads(ops)
+    except ValueError as error:
+        logger.error('Failed to load json.')
+        raise CompareException(CompareException.INVALID_FILE_ERROR) from error
+    if not isinstance(json_obj, dict):
+        logger.error('Json file content is not a dictionary!')
+        raise CompareException(CompareException.INVALID_FILE_ERROR)
+    return json_obj
+
+
+def get_file_content_bytes(file):
+    with FileOpen(file, 'rb') as file_handle:
+        return file_handle.read()
 
 
 def load_yaml(yaml_path):
@@ -559,3 +568,45 @@ def load_yaml(yaml_path):
         logger.error(f"The yaml file failed to load. Please check the path: {checked_path}.")
         raise RuntimeError(f"Load yaml file {checked_path} failed.") from e
     return yaml_data
+
+
+def save_workbook(workbook, file_path):
+    """
+    保存工作簿到指定的文件路径
+    workbook: 要保存的工作簿对象
+    file_path: 文件保存路径
+    """
+    file_path = os.path.realpath(file_path)
+    check_path_before_create(file_path)
+    try:
+        workbook.save(file_path)
+    except Exception as e:
+        logger.error(f'Save result file "{os.path.basename(file_path)}" failed')
+        raise CompareException(CompareException.WRITE_FILE_ERROR) from e
+    change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
+
+
+def load_json(json_path):
+    try:
+        with FileOpen(json_path, "r") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            data = json.load(f)
+            fcntl.flock(f, fcntl.LOCK_UN)
+    except Exception as e:
+        logger.error(f'load json file "{os.path.basename(json_path)}" failed.')
+        raise DumpException(DumpException.WRITE_FILE_ERROR) from e
+    return data
+
+
+def save_json(json_path, data, indent=None):
+    json_path = os.path.realpath(json_path)
+    check_path_before_create(json_path)
+    try:
+        with FileOpen(json_path, 'w') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            json.dump(data, f, indent=indent)
+            fcntl.flock(f, fcntl.LOCK_UN)
+    except Exception as e:
+        logger.error(f'Save json file "{os.path.basename(json_path)}" failed.')
+        raise DumpException(DumpException.WRITE_FILE_ERROR) from e
+    change_mode(json_path, FileCheckConst.DATA_FILE_AUTHORITY)

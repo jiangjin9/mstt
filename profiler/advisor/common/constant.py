@@ -13,6 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+import stat
+
 # timeline
 DEQUEUE = "Dequeue"
 DEQUEUE_SEP = "@"
@@ -33,6 +36,7 @@ TASK_TYPE = "Task Type"
 CPU_OP = "cpu_op"
 AI_CORE = "AI_CORE"
 AI_CPU = "AI_CPU"
+MIX_AIC = "MIX_AIC"
 CALL_STACKS = "Call stack"
 INPUT_DIMS = "Input Dims"
 OP_SEP = "-"
@@ -48,18 +52,7 @@ NO_STACK_REASON_MAP = {
     TIMELINE_BACKWARD_NO_STACK_CODE: "Backward broadcast, without call stacks in profiling.",
     TIMELINE_ACL_TO_NPU_NO_STACK_CODE: "Incoming flow is 'acl_to_npu', without call stacks in profiling."
 }
-TIMELINE_API_DOC_URL = "https://gitee.com/ascend/mstt/blob/master/profiler/advisor/doc/"\
-                       "Samples%20of%20Fused%20Operator%20API%20Replacement.md"
 AFFINITY_TRAINING_API = "Affinity training api"
-TIMELINE_WITH_STACK_DOC_URL = "https://www.hiascend.com/document/detail/zh/canncommercial/" \
-                              "70RC1/modeldevpt/ptmigr/AImpug_0067.html"
-PyTorch_AOE_OPERATOR_TUNE_URL = "https://www.hiascend.com/document/detail/zh/canncommercial/" \
-                                "70RC1/devtools/auxiliarydevtool/aoe_16_045.html"
-MSLite_Infer_AOE_OPEATOR_TUNE_URL = "https://www.mindspore.cn/lite/docs/en/master/use/cloud_infer/converter_tool_ascend.html#aoe-auto-tuning"
-ENABLE_COMPILED_TUNE_URL = "https://www.hiascend.com/document/detail/zh/canncommercial/" \
-                           "70RC1/modeldevpt/ptmigr/AImpug_0059.html"
-
-ASCEND_PROFILER_URL = "https://www.hiascend.com/document/detail/zh/canncommercial/70RC1/modeldevpt/ptmigr/AImpug_0067.html"
 TIMELINE_EMPTY_STACKS_PROMPT = "These APIs have no code stack. If parameter 'with_stack=False' while profiling, " \
                                "please refer to {timeline_profiling_doc_url} to set 'with_stack=True'. " \
                                "Otherwise, ignore following affinity APIs due to backward broadcast lack of stack."
@@ -124,20 +117,6 @@ MAX_RETRIES = 3
 TIMEOUT = 3
 
 ADVISOR_RULE_PATH = "ADVISOR_RULE_PATH"
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
-# All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0  (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 CLOUD_RULE_PATH = "rules/cloud/"
 DEFAULT_RULE_PATH = "./rules/"
 
@@ -156,7 +135,25 @@ COMMUNICATION_JSON = "communication.json"
 
 BOTTLENECK = "bottleneck"
 DATA = "data"
-
+ADVISOR_ANALYSIS_OUTPUT_DIR = "advisor_analysis_result"
+DEFAULT_PROCESSES = 8
+CLUSTER_ANALYSIS_FILE_PATTERN = [r'profiler_info_\d+\.json', "step_trace_time.csv", "communication.json",
+                                 "communication_matrix.json"]
+ANALYSIS_OUTPUT_PATH = "ANALYSIS_OUTPUT_PATH"
+DEFAULT_RANK_FOR_PROFILING_ANALYSIS = 0
+PROFILER_INFO_FILE_PATTERN = r"profiler_info_(\d+)\.json"
+DISABLE_STREAMINIG_READER = "DISABLE_STREAMINIG_READER"
 FRAMEWORK_STACK_BLACK_LIST = ["torch", "torch_npu", "megatron", "deepspeed"]
 DISABLE_STREAMING_READER = "DISABLE_STREAMING_READER"
-MAX_FILE_SIZE = 10**10
+MAX_FILE_SIZE = 10 ** 10
+MAX_NUM_PROCESSES = 4
+DEFAULT_STEP = "-1"
+STEP_RANK_SEP = "_"
+
+
+MAX_READ_LINE_BYTES = 8196 * 1024
+MAX_READ_FILE_BYTES = 64 * 1024 * 1024 * 1024
+MAX_READ_DB_FILE_BYTES = 8 * 1024 * 1024 * 1024
+
+WRITE_MODES = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP
+WRITE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_TRUNC

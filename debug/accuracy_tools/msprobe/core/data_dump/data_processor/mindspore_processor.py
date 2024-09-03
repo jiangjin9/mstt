@@ -14,6 +14,7 @@
 # ============================================================================
 
 import zlib
+
 import mindspore as ms
 from mindspore import ops
 import numpy as np
@@ -21,9 +22,9 @@ import numpy as np
 from msprobe.core.common.const import Const
 from msprobe.core.data_dump.data_processor.base import (BaseDataProcessor, TensorStatInfo,
                                                         ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs)
-from msprobe.core.common.file_check import path_len_exceeds_limit, change_mode, FileCheckConst
+from msprobe.core.common.file_check import path_len_exceeds_limit
 from msprobe.mindspore.dump.hook_cell.wrap_functional import load_ops_functions
-from msprobe.mindspore.common.utils import convert_bf16_to_fp32
+from msprobe.mindspore.common.utils import convert_bf16_to_fp32, save_tensor_as_npy
 from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.dump.hook_cell.api_registry import api_register
 
@@ -48,22 +49,6 @@ class MindsporeDataProcessor(BaseDataProcessor):
     @staticmethod
     def analyze_dtype_in_kwargs(element):
         return {"type": "mindspore.dtype", "value": str(element)}
-
-    @staticmethod
-    def _analyze_builtin(arg):
-        single_arg = {}
-        if isinstance(arg, slice):
-            single_arg.update({"type": "slice"})
-            # slice参数中可能存在tensor类型，json序列化，需要转换为python数值类型
-            values = [
-                value if not isinstance(value, ms.Tensor) else value.item()
-                for value in [arg.start, arg.stop, arg.step]
-            ]
-            single_arg.update({"value": values})
-        else:
-            single_arg.update({"type": type(arg).__name__})
-            single_arg.update({"value": arg})
-        return single_arg
 
     @classmethod
     def get_special_types(cls):
@@ -106,7 +91,7 @@ class MindsporeDataProcessor(BaseDataProcessor):
         if isinstance(element, ms.Tensor):
             return self._analyze_tensor(element, Const.SEP.join(suffix_stack))
 
-        if isinstance(element, (bool, int, float, str, slice)):
+        if isinstance(element, (bool, int, float, str, slice, type(Ellipsis))):
             return self._analyze_builtin(element)
         return {}
 
@@ -116,10 +101,10 @@ class MindsporeDataProcessor(BaseDataProcessor):
             'type': 'mindspore.Tensor',
             'dtype': str(tensor.dtype),
             'shape': tensor.shape,
-            'Max': tensor_stat.max,
-            'Min': tensor_stat.min,
-            'Mean': tensor_stat.mean,
-            'Norm': tensor_stat.norm
+            'Max': self.transfer_type(tensor_stat.max),
+            'Min': self.transfer_type(tensor_stat.min),
+            'Mean': self.transfer_type(tensor_stat.mean),
+            'Norm': self.transfer_type(tensor_stat.norm),
         }
         if self.config.summary_mode == Const.MD5:
             tensor_md5 = self.get_md5_for_tensor(tensor)
@@ -136,13 +121,7 @@ class TensorDataProcessor(MindsporeDataProcessor):
         dump_data_name, file_path = self.get_save_file_path(suffix)
         single_arg = super()._analyze_tensor(tensor, suffix)
         single_arg.update({"data_name": dump_data_name})
-        if not path_len_exceeds_limit(file_path):
-            tensor = convert_bf16_to_fp32(tensor)
-            saved_tensor = tensor.asnumpy()
-            np.save(file_path, saved_tensor)
-            change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
-        else:
-            logger.warning(f'The file path {file_path} length exceeds limit.')
+        save_tensor_as_npy(tensor, file_path)
         return single_arg
 
 
@@ -179,9 +158,7 @@ class OverflowCheckDataProcessor(MindsporeDataProcessor):
     def maybe_save_overflow_data(self):
         if self.has_overflow:
             for file_path, tensor in self.cached_tensors_and_file_paths.items():
-                tensor = convert_bf16_to_fp32(tensor)
-                np.save(file_path, tensor.asnumpy())
-                change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
+                save_tensor_as_npy(tensor, file_path)
             self.real_overflow_nums += 1
         self.cached_tensors_and_file_paths = {}
 

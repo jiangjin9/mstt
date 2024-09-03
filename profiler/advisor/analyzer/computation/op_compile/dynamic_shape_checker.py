@@ -4,6 +4,7 @@ from typing import List
 
 from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker
 from profiler.advisor.common import constant
+from profiler.advisor.config.config import Config
 from profiler.advisor.dataset.profiling.info_collection import OpInfo
 from profiler.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
 
@@ -27,11 +28,13 @@ class DynamicShapeChecker(OperatorChecker):
     def check(self, profiling_database) -> bool:
         return self.is_dynamic_shape(profiling_database)
 
-    def make_record(self, profiling_database) -> OptimizeRecord:
+    def make_record(self, profiling_database, rank_id=None) -> OptimizeRecord:
         """
         make record for what and how to optimize
         """
 
+        if rank_id is not None:
+            self._PROBLEM = f"rank {rank_id} ".capitalize() + self._PROBLEM.lower()
         optimization_item = OptimizeItem(
             self._PROBLEM,
             self._description,
@@ -53,13 +56,16 @@ class DynamicShapeChecker(OperatorChecker):
             release_suggestion = copy.deepcopy(suggestion)
             if release_suggestion == DynamicShapeChecker.ENABLE_COMPILED_SUGGESTION:
                 release_suggestion += \
-                    f"for details please refer to link : <a href={constant.ENABLE_COMPILED_TUNE_URL}>LINK</a>"
+                    f"for details please refer to link : <a href={Config().enable_compiled_tune_url}>LINK</a>"
             release_suggestion_list.append(release_suggestion.replace('\n', '<br>'))
         format_result = {"record": record.__dict__, "suggestion": '<br> '.join(release_suggestion_list)}
         return format_result
 
-    def make_render(self, html_render, record):
-        html_render.render_template(key="computation",
-                                    template_dir="templates",
-                                    template_name="operator_dynamic_shape.html",
-                                    format_result=self.format_operator_result(record))
+    def make_render(self, html_render, record, add_render_list=True, **kwargs):
+        priority = kwargs.get("priority")
+        return html_render.render_template(key="computation",
+                                           template_dir="templates",
+                                           template_name="operator_dynamic_shape.html",
+                                           format_result=self.format_operator_result(record),
+                                           add_render_list=add_render_list,
+                                           priority_background_color=priority)
