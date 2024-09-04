@@ -121,6 +121,8 @@ void OSRTFunc::loadFunc()
     real__exit = reinterpret_cast<decltype(real__exit)>(dlsym(RTLD_NEXT, "_exit"));
     real__Exit = reinterpret_cast<decltype(real__Exit)>(dlsym(RTLD_NEXT, "_Exit"));
 
+    file_func.loadFunc();
+
     loaded = true;
     RECURSIVE = false;
 }

@@ -13,6 +13,7 @@
 #include <limits.h>
 
 #include "utils.h"
+#include "file_func.h"
 
 #define TRACE_API __attribute__((visibility("default")))
 #define LOAD_FUNC(name, func_type)                                                \
@@ -48,6 +49,73 @@ TRACE_API int pthread_rwlock_timedwrlock(pthread_rwlock_t* rwlock, const struct 
 TRACE_API void exit(int status) __attribute__((noreturn));
 TRACE_API void _exit(int status) __attribute__((noreturn));
 TRACE_API void _Exit(int status) __attribute__((noreturn));
+// file func
+TRACE_API int dup(int oldfd);
+TRACE_API int dup2(int oldfd, int newfd);
+TRACE_API int dup3(int oldfd, int newfd, int flags);
+TRACE_API ssize_t tee(int fd_in, int fd_out, size_t len, unsigned int flags);
+TRACE_API ssize_t splice(int fd_in, off_t* off_in, int fd_out, off_t* off_out, size_t len, unsigned int flags);
+TRACE_API int fallocate(int fd, int mode, off_t offset, off_t len);
+TRACE_API int fdatasync(int fildes);
+TRACE_API int fsync(int fd);
+TRACE_API int fcntl(int fd, int op, ...);
+TRACE_API int flock(int fd, int op);
+TRACE_API int lockf(int fd, int op, off_t len);
+TRACE_API int truncate(const char* path, off_t length);
+TRACE_API int ftruncate(int fildes, off_t length);
+TRACE_API int ioctl(int fd, int op, ...);
+TRACE_API int open(const char* pathname, int flags, ... /* mode_t mode */ );
+TRACE_API int openat(int dirfd, const char* pathname, int flags, ... /* mode_t mode */ );
+TRACE_API int pipe(int pipefd[2]);
+TRACE_API int pipe2(int pipefd[2], int flags);
+TRACE_API int mkfifo(const char* pathname, mode_t mode);
+TRACE_API int mkfifoat(int dirfd, const char* pathname, mode_t mode);
+TRACE_API ssize_t read(int fd, void* buf, size_t count);
+TRACE_API ssize_t pread(int fd, void* buf, size_t count, off_t offset);
+TRACE_API ssize_t readv(int fd, const struct iovec* iov, int iovcnt);
+TRACE_API ssize_t preadv(int fd, const struct iovec* iov, int iovcnt, off_t offset);
+TRACE_API ssize_t preadv2(int fd, const struct iovec* iov, int iovcnt, off_t offset, int flags);
+TRACE_API ssize_t write(int fd, const void* buf, size_t count);
+TRACE_API ssize_t pwrite(int fd, const void* buf, size_t count, off_t offset);
+TRACE_API ssize_t writev(int fd, const struct iovec* iov, int iovcnt);
+TRACE_API ssize_t pwritev(int fd, const struct iovec* iov, int iovcnt, off_t offset);
+TRACE_API ssize_t pwritev2(int fd, const struct iovec* iov, int iovcnt, off_t offset, int flags);
+TRACE_API ssize_t copy_file_range(int fd_in, off_t* off_in, int fd_out, off_t* off_out, size_t len, unsigned int flags);
+TRACE_API void sync(void);
+TRACE_API int syncfs(int fd);
+TRACE_API int sync_file_range(int fd, off_t offset, off_t nbytes, unsigned int flags);
+TRACE_API ssize_t vmsplice(int fd, const struct iovec* iov, size_t nr_segs, unsigned int flags);
+TRACE_API ssize_t process_vm_readv(pid_t pid, const struct iovec* local_iov, unsigned long liovcnt,
+                                   const struct iovec* remote_iov, unsigned long riovcnt, unsigned long flags);
+TRACE_API ssize_t process_vm_writev(pid_t pid, const struct iovec* local_iov, unsigned long liovcnt,
+                                    const struct iovec* remote_iov, unsigned long riovcnt, unsigned long flags);
+TRACE_API int fclose(FILE* stream);
+TRACE_API int fcloseall(void);
+TRACE_API int fflush(FILE* stream);
+TRACE_API int fgetc(FILE* stream);
+TRACE_API char* fgets(char* s, int size, FILE* stream);
+TRACE_API int fputc(int c, FILE* stream);
+TRACE_API int fputs(const char* s, FILE* stream);
+TRACE_API void flockfile(FILE* filehandle);
+TRACE_API int ftrylockfile(FILE* filehandle);
+TRACE_API void funlockfile(FILE* filehandle);
+TRACE_API FILE* fopen(const char* pathname, const char* mode);
+TRACE_API FILE* freopen(const char* pathname, const char* mode, FILE* stream);
+TRACE_API size_t fread(void* ptr, size_t size, size_t nmemb, FILE* stream);
+TRACE_API size_t fwrite(const void* ptr, size_t size, size_t nitems, FILE* stream);
+TRACE_API ssize_t getdelim(char** lineptr, size_t* n, int delimiter, FILE* stream);
+TRACE_API ssize_t getline(char** lineptr, size_t* n, FILE* stream);
+TRACE_API int getc(FILE* stream);
+TRACE_API int putc(int c, FILE* stream);
+TRACE_API int getc_unlocked(FILE* stream);
+TRACE_API int putc_unlocked(int c, FILE* stream);
+TRACE_API int fflush_unlocked(FILE* stream);
+TRACE_API int fgetc_unlocked(FILE* stream);
+TRACE_API int fputc_unlocked(int c, FILE* stream);
+TRACE_API size_t fread_unlocked(void* ptr, size_t size, size_t n, FILE* stream);
+TRACE_API size_t fwrite_unlocked(const void* ptr, size_t size, size_t n, FILE* stream);
+TRACE_API char* fgets_unlocked(char* s, int n, FILE* stream);
+TRACE_API int fputs_unlocked(const char* s, FILE* stream);
 #ifdef __cplusplus
 }
 #endif
@@ -104,6 +172,8 @@ struct OSRTFunc {
     PthreadRwlockTimedrdlockFunc real_pthread_rwlock_timedrdlock = nullptr;
     PthreadRwlockWrlockFunc real_pthread_rwlock_wrlock = nullptr;
     PthreadRwlockTimedwrlockFunc real_pthread_rwlock_timedwrlock = nullptr;
+
+    FileFuncProxy file_func;
 
     void loadFunc();
     void recordFunc(uint64_t start_time, uint64_t duration, const char* name);
