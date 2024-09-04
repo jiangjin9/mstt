@@ -14,6 +14,7 @@
 
 #include "utils.h"
 #include "file_func.h"
+#include "socket_func.h"
 
 #define TRACE_API __attribute__((visibility("default")))
 #define LOAD_FUNC(name, func_type)                                                \
@@ -116,6 +117,28 @@ TRACE_API size_t fread_unlocked(void* ptr, size_t size, size_t n, FILE* stream);
 TRACE_API size_t fwrite_unlocked(const void* ptr, size_t size, size_t n, FILE* stream);
 TRACE_API char* fgets_unlocked(char* s, int n, FILE* stream);
 TRACE_API int fputs_unlocked(const char* s, FILE* stream);
+// socket func
+TRACE_API int socket(int domain, int type, int protocol);
+TRACE_API int socketpair(int domain, int type, int protocol, int sv[2]);
+TRACE_API int epoll_ctl(int epfd, int op, int fd, struct epoll_event* event);
+TRACE_API int epoll_wait(int epfd, struct epoll_event* events, int maxevents, int timeout);
+TRACE_API int epoll_pwait(int epfd, struct epoll_event* events, int maxevents, int timeout, const sigset_t* sigmask);
+TRACE_API int select(int nfds, fd_set* readfds, fd_set* writefds, fd_set* exceptfds, struct timeval* timeout);
+TRACE_API int listen(int sockfd, int backlog);
+TRACE_API int accept(int sockfd, struct sockaddr* addr, socklen_t* addrlen);
+TRACE_API int accept4(int sockfd, struct sockaddr* addr, socklen_t* addrlen, int flags);
+TRACE_API int bind(int sockfd, const struct sockaddr* addr, socklen_t addrlen);
+TRACE_API int poll(struct pollfd* fds, nfds_t nfds, int timeout);
+TRACE_API int ppoll(struct pollfd* fds, nfds_t nfds, const struct timespec* tmo_p, const sigset_t* sigmask);
+TRACE_API ssize_t send(int sockfd, const void* buf, size_t len, int flags);
+TRACE_API ssize_t sendto(int sockfd, const void* buf, size_t len, int flags, const struct sockaddr* dest_addr, socklen_t addrlen);
+TRACE_API ssize_t sendmsg(int sockfd, const struct msghdr* msg, int flags);
+TRACE_API int sendmmsg(int sockfd, struct mmsghdr* msgvec, unsigned int vlen, int flags);
+TRACE_API ssize_t sendfile(int out_fd, int in_fd, off_t* offset, size_t count);
+TRACE_API ssize_t recv(int sockfd, void* buf, size_t len, int flags);
+TRACE_API ssize_t recvfrom(int sockfd, void* buf, size_t len, int flags, struct sockaddr* src_addr, socklen_t* addrlen);
+TRACE_API ssize_t recvmsg(int sockfd, struct msghdr* msg, int flags);
+TRACE_API int recvmmsg(int sockfd, struct mmsghdr* msgvec, unsigned int vlen, int flags, struct timespec* timeout);
 #ifdef __cplusplus
 }
 #endif
@@ -174,6 +197,7 @@ struct OSRTFunc {
     PthreadRwlockTimedwrlockFunc real_pthread_rwlock_timedwrlock = nullptr;
 
     FileFuncProxy file_func;
+    SocketFuncProxy socket_func;
 
     void loadFunc();
     void recordFunc(uint64_t start_time, uint64_t duration, const char* name);

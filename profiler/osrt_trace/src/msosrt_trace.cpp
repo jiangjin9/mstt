@@ -122,6 +122,7 @@ void OSRTFunc::loadFunc()
     real__Exit = reinterpret_cast<decltype(real__Exit)>(dlsym(RTLD_NEXT, "_Exit"));
 
     file_func.loadFunc();
+    socket_func.loadFunc();
 
     loaded = true;
     RECURSIVE = false;
