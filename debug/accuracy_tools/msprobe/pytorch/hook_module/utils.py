@@ -16,14 +16,15 @@
 """
 
 import os
-import yaml
+from msprobe.core.common.utils import load_yaml
 
-from msprobe.core.common.file_check import FileOpen
 
-cur_path = os.path.dirname(os.path.realpath(__file__))
-yaml_path = os.path.join(cur_path, "support_wrap_ops.yaml")
-with FileOpen(yaml_path, 'r') as f:
-    Ops = yaml.safe_load(f)
-    WrapFunctionalOps = Ops.get('functional')
-    WrapTensorOps = Ops.get('tensor')
-    WrapTorchOps = Ops.get('torch')
+def get_ops():
+    cur_path = os.path.dirname(os.path.realpath(__file__))
+    yaml_path = os.path.join(cur_path, "support_wrap_ops.yaml")
+    ops = load_yaml(yaml_path)
+    wrap_functional = ops.get('functional')
+    wrap_tensor = ops.get('tensor')
+    wrap_torch = ops.get('torch')
+    wrap_npu_ops = ops.get('torch_npu')
+    return set(wrap_functional) | set(wrap_tensor) | set(wrap_torch) | set(wrap_npu_ops)

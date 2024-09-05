@@ -13,7 +13,6 @@ class DebuggerConfig:
         self.seed = common_config.seed if common_config.seed else 1234
         self.is_deterministic = common_config.is_deterministic
         self.enable_dataloader = common_config.enable_dataloader
-        self.enable_step_auto_dump = common_config.enable_step_auto_dump
         self.scope = task_config.scope if task_config.scope else []
         self.list = task_config.list if task_config.list else []
         self.data_mode = task_config.data_mode if task_config.data_mode else ["all"]
@@ -36,7 +35,16 @@ class DebuggerConfig:
                 "preheat_step": task_config.preheat_step if task_config.preheat_step else 15, 
                 "max_sample": task_config.max_sample if task_config.max_sample else 20, 
             }
-            
+
+        self.online_run_ut = False
+        if self.task == Const.TENSOR:
+            # dump api tensor and collaborate with online run_ut
+            self.online_run_ut = task_config.online_run_ut if task_config.online_run_ut else False
+            self.nfs_path = task_config.nfs_path if task_config.nfs_path else ""
+            self.tls_path = task_config.tls_path if task_config.tls_path else ""
+            self.host = task_config.host if task_config.host else ""
+            self.port = task_config.port if task_config.port else -1
+
         self.check()
         if self.step:
             self.step.sort()
