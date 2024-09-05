@@ -6,7 +6,6 @@ from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.pt_config import parse_json_config
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.const import Const
-from msprobe.pytorch.grad_probe.grad_monitor import GradientMonitor
 
 
 class PrecisionDebugger:
