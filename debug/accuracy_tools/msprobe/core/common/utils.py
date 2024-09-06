@@ -63,7 +63,6 @@ class CompareException(Exception):
     INVALID_TASK_ERROR = 20
     DETACH_ERROR = 21
 
-
     def __init__(self, code, error_info: str = ""):
         super(CompareException, self).__init__()
         self.code = code
@@ -522,6 +521,7 @@ def save_npy(data, filepath):
         raise RuntimeError(f"Save numpy file {filepath} failed.") from e
     change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
 
+
 def save_npy_to_txt(self, data, dst_file='', align=0):
     if os.path.exists(dst_file):
         self.log.info("Dst file %s exists, will not save new one.", dst_file)
@@ -539,6 +539,7 @@ def save_npy_to_txt(self, data, dst_file='', align=0):
     except Exception as e:
         self.log.error("An unexpected error occurred: %s when savetxt to %s" % (str(e)), dst_file)
     change_mode(dst_file, FileCheckConst.DATA_FILE_AUTHORITY)
+
 
 def get_json_contents(file_path):
     ops = get_file_content_bytes(file_path)
