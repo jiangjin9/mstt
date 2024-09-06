@@ -161,7 +161,7 @@ void OSRTFunc::dumpFunc()
                 dump_file = std::string(EXPORT_PATH) + "/" + DUMP_FILE + std::to_string(pid) + ".csv";
             }
             if (!PathUtils::IsFileExist(dump_file) && !PathUtils::CreateFile(dump_file)) {
-                fprintf(stderr, "Create msosrt trace file failed.\n");
+                fprintf(stderr, "[ERROR] Create msosrt trace file failed.\n");
                 RECURSIVE = false;
                 return;
             }
@@ -200,12 +200,12 @@ static void setup_trace()
     const char* threshold_env_val = getenv("MSOSRT_TRACE_THRESHOLD");
     int64_t threshold = 0;
     if (threshold_env_val == nullptr || str_to_i64(threshold_env_val, threshold) != 0) {
-        fprintf(stderr, "Parse MSOSRT_TRACE_THRESHOLD failed, use default value\n");
+        fprintf(stderr, "[WARNING] Parse MSOSRT_TRACE_THRESHOLD failed, use default value\n");
     } else {
         if (threshold > 0) {
             global_osrt_func.threshold_ = threshold;
         } else {
-            fprintf(stderr, "MSOSRT_TRACE_THRESHOLD must be a positive integer, use default value\n");
+            fprintf(stderr, "[WARNING] MSOSRT_TRACE_THRESHOLD must be a positive integer, use default value\n");
         }
     }
 
@@ -213,8 +213,9 @@ static void setup_trace()
     std::string dump_path;
     if (export_path_env_val != nullptr) {
         dump_path = export_path_env_val;
-    } else {
-        fprintf(stderr, "Parse MSOSRT_EXPORT_PATH failed, data will export to current working directory\n");
+    }
+    if (dump_path.empty()) {
+        fprintf(stderr, "[WARNING] MSOSRT_EXPORT_PATH is not set, data will export to current working directory\n");
         char cwd_path[PATH_MAX] = {0};
         if (getcwd(cwd_path, PATH_MAX) != nullptr) {
             dump_path = cwd_path;
@@ -224,8 +225,9 @@ static void setup_trace()
     if (PathUtils::DirPathCheck(abs_path)) {
         std::string real_path = PathUtils::RealPath(abs_path);
         strncpy(EXPORT_PATH, real_path.c_str(), real_path.size() < PATH_MAX ? real_path.size() : PATH_MAX);
+        fprintf(stderr, "[INFO] MSOSRT result export path is: %s\n", real_path.c_str());
     } else {
-        fprintf(stderr, "Invalid export path, data will not be exported.\n");
+        fprintf(stderr, "[ERROR] Invalid export path, data will not be exported.\n");
     }
     RECURSIVE = false;
 }

@@ -140,19 +140,19 @@ bool PathUtils::IsSoftLink(const std::string &path)
 bool PathUtils::DirPathCheck(const std::string& abs_path)
 {
     if (abs_path.empty() || abs_path.size() > PATH_MAX) {
-        fprintf(stderr, "The length of Path %s is invalid.\n", abs_path.c_str());
+        fprintf(stderr, "[ERROR] The length of Path %s is invalid.\n", abs_path.c_str());
         return false;
     }
     if (IsSoftLink(abs_path)) {
-        fprintf(stderr, "Path %s is soft link.\n", abs_path.c_str());
+        fprintf(stderr, "[ERROR] Path %s is soft link.\n", abs_path.c_str());
         return false;
     }
     if (!IsFileExist(abs_path) && !CreateDir(abs_path)) {
-        fprintf(stderr, "Path %s not exist and create failed.\n", abs_path.c_str());
+        fprintf(stderr, "[ERROR] Path %s not exist and create failed.\n", abs_path.c_str());
         return false;
     }
     if (!IsDir(abs_path) || !IsFileWritable(abs_path)) {
-        fprintf(stderr, "%s is not a directory or is not writable.\n", abs_path.c_str());
+        fprintf(stderr, "[ERROR] %s is not a directory or is not writable.\n", abs_path.c_str());
         return false;
     }
     return true;
