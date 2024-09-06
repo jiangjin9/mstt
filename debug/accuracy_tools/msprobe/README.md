@@ -57,7 +57,7 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 [PyTorch 场景的溢出检测与解析](./docs/12.overflow_check_PyTorch.md)（更新中）
 
-[MindSpore 场景的溢出检测与解析](./docs/13.overflow_check_MindSpore.md)（待补充）
+[MindSpore 场景的溢出检测与解析](./docs/13.overflow_check_MindSpore.md)
 
 ### 5 数据解析
 
