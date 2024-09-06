@@ -20,7 +20,7 @@ import time
 from msprobe.core.advisor.advisor_const import AdvisorConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const, FileCheckConst
-from msprobe.core.common.file_utils import change_mode, FileOpen
+from msprobe.core.common.file_check import change_mode, FileOpen
 
 
 class AdvisorResult:
@@ -34,8 +34,10 @@ class AdvisorResult:
         self.advisor_message = message
 
     @staticmethod
-    def gen_summary_file(out_path, message_list):
-        file_name = 'advisor_{}.txt'.format(time.strftime("%Y%m%d%H%M%S", time.localtime(time.time())))
+    def gen_summary_file(out_path, message_list, suffix):
+        file_name = 'advisor_{}_{}.txt'.format(suffix, time.strftime("%Y%m%d%H%M%S", time.localtime(time.time())))
+        if not suffix:
+            file_name = file_name.replace('__', '_')
         result_file = os.path.join(out_path, file_name)
         try:
             with FileOpen(result_file, 'w+') as output_file:
