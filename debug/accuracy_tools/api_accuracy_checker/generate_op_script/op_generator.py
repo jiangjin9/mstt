@@ -311,8 +311,7 @@ def extract_op(args):
     new_data = {}
     output_path = os.path.dirname(args.output_file)
     create_directory(output_path)
-    module_name = os.path.splitext(os.path.basename(args.output_file))[0]
-    extract_key_pattern = re.compile(f"^{re.escape(module_name)}\..+")
+    extract_key_pattern = re.compile(f"^{re.escape(args.api_name)}\..+")
     if 'dump_data_dir' in data:
         real_data_path = data['dump_data_dir']
     else:
@@ -323,11 +322,11 @@ def extract_op(args):
                 value = load_real_data_path(value, real_data_path)
             new_data[key] = value
     if not new_data:
-        print(f"Error: The module '{module_name}' does not exist in the file.")
+        print(f"Error: The api '{args.api_name}' does not exist in the file.")
     else:
         with FileOpen(args.output_file, 'w') as file:
             json.dump(new_data, file, indent=4)
-            print(f"The module '{module_name}' has been successfully extracted and saved in: {args.output_file}")
+            print(f"The api '{args.api_name}' has been successfully extracted and saved in: {args.output_file}")
 
 def op_generator_parser(parser):
     parser.add_argument("-dump", "--dump_json_path", dest="dump_json_path", default='', type=str,
@@ -335,6 +334,9 @@ def op_generator_parser(parser):
                         required=False)
     parser.add_argument("-o", "--output_file", dest="output_file", type=str,
                         help="<Required> Path of extract api_name.json.",
+                        required=True)
+    parser.add_argument("-n", "--api_name", dest="api_name", type=str,
+                        help="<Required> extract api_name.",
                         required=True)
     parser.add_argument("-p", "--propagation", dest="propagation", default='forward', type=str,
                         help="<Required> forward or backward.",
@@ -355,8 +357,8 @@ def main():
     op_generator_parser(parser)
     cmd_args = parser.parse_args()
 
-    if cmd_args.dump_json_path:
-        extract_op(cmd_args)
+    # if cmd_args.dump_json_path:
+    extract_op(cmd_args)
     internal_settings = get_settings(cmd_args)
 
     template_path = os.path.join(os.path.dirname(__file__), "operator_replication.template")
