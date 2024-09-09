@@ -183,7 +183,7 @@ def compute_rmse(abs_err, normal_value_mask):
 def compute_error_balance(out_device, out_bench):
     larger_count = torch.sum(torch.greater(out_device - out_bench.to(out_device.dtype), 0))
     smaller_count = torch.sum(torch.less(out_device - out_bench.to(out_device.dtype), 0))
-    if torch.numel(out_bench) == 0
+    if torch.numel(out_bench) == 0:
         raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
     error_balance = abs(larger_count - smaller_count) / torch.numel(out_bench)
     return error_balance
@@ -210,7 +210,7 @@ def compare_tensor(out_device, out_bench, api_name):
         out_device = out_device.to(torch.device("cpu"))
         if str(dtype_device) in TORCH_BOOL_TYPE or str(dtype_device) in TORCH_INT_TYPE or compare_standard == CompareStandard.BINARY_EQUALITY_STANDARD:
             error_number = torch.sum(out_device != out_bench).item()
-            if torch.numel(out_bench) == 0
+            if torch.numel(out_bench) == 0:
                 raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
             error_rate = error_number / torch.numel(out_bench)
             table.append(["Compare Standard", "Binary Equality Standard"])
@@ -270,7 +270,7 @@ def compare_tensor(out_device, out_bench, api_name):
                 ulp_err = torch.abs(ulp_err)
                 max_ulp_err = torch.max(ulp_err)
                 mean_ulp_err = torch.mean(ulp_err)
-                if torch.numel(out_bench) == 0
+                if torch.numel(out_bench) == 0:
                     raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
                 if dtype_device == torch.float32:
                     ulp_err_proportion = torch.sum(ulp_err > 32) / torch.numel(out_bench)

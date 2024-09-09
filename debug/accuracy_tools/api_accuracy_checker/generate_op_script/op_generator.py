@@ -101,7 +101,7 @@ def get_compare_standard(api_name):
         return "CompareStandard.ULP_ERROR_STANDARD"
     return "CompareStandard.BENCHMARK_STANDARD"
 
-def extract_detailed_api_segments(full_api_name_with_direction_status):
+def extract_detailed_api_segments(full_api_name):
     """
     Function Description:
         Extract the name of the API.
@@ -112,7 +112,7 @@ def extract_detailed_api_segments(full_api_name_with_direction_status):
         full_api_name: Full name of api. Example: torch.matmul.0
         direction_status: Direction status of api. Example: forward, backward, etc.
     """
-    api_parts = full_api_name_with_direction_status.split(Const.SEP)
+    api_parts = full_api_name.split(Const.SEP)
     api_parts_length = len(api_parts)
     if api_parts_length == 6:
         api_type, api_name, api_order, direction_status, _, _ = api_parts
@@ -322,6 +322,7 @@ def load_real_data_path(value, dump_data_dir):
         for v in value.get(parameter, []):
             if v is not None:
                 update_data_name(v, dump_data_dir)
+    return value
 
 def extract_op(args):
     check_file_or_directory_path(args.dump_json_path)
@@ -355,11 +356,11 @@ def op_generator_parser(parser):
                         help="<Required> extract api_name.",
                         required=False)
     parser.add_argument("-p", "--propagation", dest="propagation", default='forward', type=str,
-                        choices=['forward', 'backward'],
+                        choices=('forward', 'backward'),
                         help="<Required> forward or backward.",
                         required=False)
     parser.add_argument("-m", "--mode", dest="mode", type=str, default="random_data",
-                        choices=['random_data', 'real_data'],
+                        choices=('random_data', 'real_data'),
                         help="<Required> Execute mode, should be random_data or real_data.",
                         required=False)
     parser.add_argument("-rs", "--random_seed", dest = "random_seed", type=int, default=1234,
