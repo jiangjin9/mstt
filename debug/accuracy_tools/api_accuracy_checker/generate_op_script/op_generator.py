@@ -28,10 +28,10 @@ except ImportError:
     pass
 
 from api_accuracy_checker.compare.compare_utils import BinaryStandardApi, AbsoluteStandardApi, ULPStandardApi
-from ptdbg_ascend.src.python.ptdbg_ascend.common.file_check_util import FileCheckConst, FileChecker, FileOpen
+from msprobe.core.common.file_check import FileOpen
 from msprobe.core.common.utils import check_file_or_directory_path
 from msprobe.core.common.file_check import create_directory
-
+from msprobe.core.common.const import Const
 
 
 TENSOR_DATA_LIST = ["torch.Tensor"]
@@ -51,19 +51,19 @@ class APIResult:
 
     @property
     def api_type(self):
-        return self.api_full_name.split(".", -1)[0]
+        return self.api_full_name.split(Const.SEP, -1)[0]
 
     @classmethod
     def from_json(cls, json_content, propagation):
         if not isinstance(json_content, dict):
             raise ValueError("content of json file is not a dictionary!")
-        if len(list(json_content.items())) > 2:
+        if len(json_content) > 2:
             raise ValueError("json file has more than one API, only one API is allowed!")
 
         forward_name, forward_dict = list(json_content.items())[0]
         forward_info = cls(api_full_name=forward_name, api_info_dict=forward_dict)
 
-        if propagation == 'backward':
+        if propagation == Const.BACKWARD:
             backward_name, backward_dict = list(json_content.items())[1]
             backward_info = cls(api_full_name=backward_name, api_info_dict=backward_dict)
             forward_info.backward_info = backward_info
@@ -101,6 +101,27 @@ def get_compare_standard(api_name):
         return "CompareStandard.ULP_ERROR_STANDARD"
     return "CompareStandard.BENCHMARK_STANDARD"
 
+def extract_detailed_api_segments(full_api_name_with_direction_status):
+    """
+    Function Description:
+        Extract the name of the API.
+    Parameter:
+        full_api_name_with_direction_status: Full name of the API. Example: torch.matmul.0.forward.output.0
+    Return:
+        api_name: Name of api. Example: matmul, mul, etc.
+        full_api_name: Full name of api. Example: torch.matmul.0
+        direction_status: Direction status of api. Example: forward, backward, etc.
+    """
+    api_parts = full_api_name_with_direction_status.split(Const.SEP)
+    api_parts_length = len(api_parts)
+    if api_parts_length == 6:
+        api_type, api_name, api_order, direction_status, _, _ = api_parts
+    elif api_parts_length == 7:
+        api_type, prefix, api_name, api_order, direction_status, _, _ = api_parts
+        api_name = Const.SEP.join([prefix, api_name])
+    else:
+        api_type, api_name, api_order, _= api_parts
+    return api_type, api_name, api_order
 
 def get_settings(cmd_args):
     '''
@@ -120,31 +141,34 @@ def get_settings(cmd_args):
         kwargs_dict_generator_device: code for generate kwargs dict on device
         kwargs_dict_generator_bench: code for generate kwargs dict on bench
     '''
-    if cmd_args.propagation == "backward":
+    if cmd_args.propagation == Const.BACKWARD:
         # 读取和检查json文件
         api_result = check_user_settings(cmd_args)
         api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
         api_full_name_backward, api_info_dict_backward = (api_result.backward_info.api_full_name,
                                                           api_result.backward_info.api_info_dict)
-        args_info_forward = api_info_dict_forward.get("input_args")
-        kwargs_info_forward = api_info_dict_forward.get("input_kwargs")
-        args_info_backward = api_info_dict_backward.get("grad_input")
+        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
+        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
+        if Const.GRAD_INPUT in api_info_dict_backward:
+            args_info_backward = api_info_dict_backward.get(Const.GRAD_INPUT)
+        elif Const.INPUT in api_info_dict_backward:
+            args_info_backward = api_info_dict_backward.get(Const.INPUT)
     else:
         # 读取和检查json文件
         api_result = check_user_settings(cmd_args)
         api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
-        args_info_forward = api_info_dict_forward.get("input_args")
-        kwargs_info_forward = api_info_dict_forward.get("input_kwargs")
+        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
+        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
 
     # 根据用户设置生成内部设置字典，包含API名称、类型、比较标准、随机种子、迭代次数等信息
     internal_settings = {}
     internal_settings["propagation"] = cmd_args.propagation
-    if cmd_args.propagation == "backward":
-        internal_settings['api_full_name'] = api_full_name_backward
-        (api_type, api_name, ordinal_number, _) = api_full_name_backward.split(".", -1)
+    if cmd_args.propagation == Const.BACKWARD:
+        internal_settings["api_full_name"] = api_full_name_backward
+        (api_type, api_name, ordinal_number, _) = extract_detailed_api_segments(api_full_name_backward)
     else:
         internal_settings["api_full_name"] = api_full_name_forward
-        (api_type, api_name, ordinal_number, _) = api_full_name_forward.split(".", -1)
+        (api_type, api_name, ordinal_number, _) = extract_detailed_api_segments(api_full_name_forward)
     if api_type == "Functional":
         internal_settings["api_type"] = "torch.nn.functional"
     elif api_type == "Tensor":
@@ -166,7 +190,7 @@ def get_settings(cmd_args):
     internal_settings["kwargs_value_assignment"] = generate_kwargs_value_assignment_code(kwargs_info_forward)
     internal_settings["kwargs_dict_generator_device"] = generate_kwargs_dict_device(kwargs_info_forward)
     internal_settings["kwargs_dict_generator_bench"] = generate_kwargs_dict_bench(kwargs_info_forward)
-    if cmd_args.propagation == "backward":
+    if cmd_args.propagation == Const.BACKWARD:
         internal_settings["args_element_assignment_backward"] = generate_args_element_assignment_code(args_info_backward)
         internal_settings["args_list_generator_device_backward"] = generate_args_list_device(args_info_backward)
         internal_settings["args_list_generator_bench_backward"] = generate_args_list_bench(args_info_backward)
@@ -293,16 +317,11 @@ def update_data_name(data, dump_data_dir):
         data['data_name'] = os.path.join(dump_data_dir, data['data_name'])
 
 def load_real_data_path(value, dump_data_dir):
-    if 'input_args' in value:
-        for v in value['input_args']:
-            update_data_name(v, dump_data_dir)
-    if 'grad_input' in value:
-        for v in value['grad_input']:
+    parameters = [Const.INPUT_ARGS, Const.GRAD_INPUT, Const.INPUT, Const.OUTPUT, Const.GRAD_OUTPUT]
+    for parameter in parameters:
+        for v in value.get(parameter, []):
             if v is not None:
                 update_data_name(v, dump_data_dir)
-    for v in value['output']:
-        update_data_name(v, dump_data_dir)
-    return value
 
 def extract_op(args):
     check_file_or_directory_path(args.dump_json_path)
@@ -312,11 +331,8 @@ def extract_op(args):
     output_path = os.path.dirname(args.output_file)
     create_directory(output_path)
     extract_key_pattern = re.compile(f"^{re.escape(args.api_name)}\..+")
-    if 'dump_data_dir' in data:
-        real_data_path = data['dump_data_dir']
-    else:
-        real_data_path = ''
-    for key, value in data['data'].items():
+    real_data_path = data.get('dump_data_dir', '')
+    for key, value in data.get('data', {}).items():
         if extract_key_pattern.match(key):
             if real_data_path:
                 value = load_real_data_path(value, real_data_path)
@@ -335,13 +351,15 @@ def op_generator_parser(parser):
     parser.add_argument("-o", "--output_file", dest="output_file", type=str,
                         help="<Required> Path of extract api_name.json.",
                         required=True)
-    parser.add_argument("-n", "--api_name", dest="api_name", type=str,
+    parser.add_argument("-a", "--api_name", dest="api_name", type=str,
                         help="<Required> extract api_name.",
-                        required=True)
+                        required=False)
     parser.add_argument("-p", "--propagation", dest="propagation", default='forward', type=str,
+                        choices=['forward', 'backward'],
                         help="<Required> forward or backward.",
                         required=False)
     parser.add_argument("-m", "--mode", dest="mode", type=str, default="random_data",
+                        choices=['random_data', 'real_data'],
                         help="<Required> Execute mode, should be random_data or real_data.",
                         required=False)
     parser.add_argument("-rs", "--random_seed", dest = "random_seed", type=int, default=1234,
@@ -357,8 +375,8 @@ def main():
     op_generator_parser(parser)
     cmd_args = parser.parse_args()
 
-    # if cmd_args.dump_json_path:
-    extract_op(cmd_args)
+    if cmd_args.dump_json_path:
+        extract_op(cmd_args)
     internal_settings = get_settings(cmd_args)
 
     template_path = os.path.join(os.path.dirname(__file__), "operator_replication.template")
