@@ -165,10 +165,10 @@ def get_settings(cmd_args):
     internal_settings["propagation"] = cmd_args.propagation
     if cmd_args.propagation == Const.BACKWARD:
         internal_settings["api_full_name"] = api_full_name_backward
-        (api_type, api_name, ordinal_number, _) = extract_detailed_api_segments(api_full_name_backward)
+        api_type, api_name, ordinal_number = extract_detailed_api_segments(api_full_name_backward)
     else:
         internal_settings["api_full_name"] = api_full_name_forward
-        (api_type, api_name, ordinal_number, _) = extract_detailed_api_segments(api_full_name_forward)
+        api_type, api_name, ordinal_number = extract_detailed_api_segments(api_full_name_forward)
     if api_type == "Functional":
         internal_settings["api_type"] = "torch.nn.functional"
     elif api_type == "Tensor":
@@ -356,11 +356,11 @@ def op_generator_parser(parser):
                         help="<Required> extract api_name.",
                         required=False)
     parser.add_argument("-p", "--propagation", dest="propagation", default='forward', type=str,
-                        choices=('forward', 'backward'),
+                        choices=("forward", "backward"),
                         help="<Required> forward or backward.",
                         required=False)
     parser.add_argument("-m", "--mode", dest="mode", type=str, default="random_data",
-                        choices=('random_data', 'real_data'),
+                        choices=("random_data", "real_data"),
                         help="<Required> Execute mode, should be random_data or real_data.",
                         required=False)
     parser.add_argument("-rs", "--random_seed", dest = "random_seed", type=int, default=1234,
