@@ -131,6 +131,26 @@ class TestPytorchDataProcessor(unittest.TestCase):
         expected = {'type': 'torch.Size', 'value': [3, 4, 5]}
         self.assertEqual(result, expected)
 
+    @patch('msprobe.core.data_dump.data_processor.pytorch_processor.dist.get_process_group_ranks')
+    def test_analyze_process_group_success(self, mock_get_process_group_ranks):
+        mock_get_process_group_ranks.return_value = [0, 1, 2]
+        arg = MagicMock()
+        group_info = self.processor._analyze_process_group(arg)
+
+        self.assertEqual(group_info["type"], "torch.distributed.ProcessGroup")
+        self.assertEqual(group_info["group_id"], id(arg))
+        self.assertEqual(group_info["group_ranks"], [0, 1, 2])
+
+    @patch('msprobe.core.data_dump.data_processor.pytorch_processor.dist.get_process_group_ranks',
+            side_effect=Exception('Error message'))
+    def test_analyze_process_group_exception(self, _):
+        arg = MagicMock()
+        group_info = self.processor._analyze_process_group(arg)
+
+        self.assertEqual(group_info["type"], "torch.distributed.ProcessGroup")
+        self.assertEqual(group_info["group_id"], id(arg))
+        self.assertNotIn("group_ranks", group_info)
+
     def test_get_special_types(self):
         special_types = self.processor.get_special_types()
         self.assertIn(torch.Tensor, special_types)
