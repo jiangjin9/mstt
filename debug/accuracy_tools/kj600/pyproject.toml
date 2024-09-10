@@ -9,9 +9,7 @@ dependencies = [
     "torch",
     "torchvision",
     "tensorboard",
-    "matplotlib",
-    "sqlalchemy",
-    "pymysql"
+    "matplotlib"
 ]
 
 [tool.setuptools.packages]
