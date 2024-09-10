@@ -50,15 +50,15 @@ def print_warn_log(warn_msg):
 def get_param_struct(param):
     res = {}
     if isinstance(param, (tuple, list)):
-        if isinstance(param, tuple):
-            res['config'] = f'tuple[{len(param)}]'
-        else:
-            res['config'] = f'list[{len(param)}]'
+        res['config'] = f'{type(param).__name__}[{len(param)}]'
         for i, x in enumerate(param):
             res[i] = f'size={tuple(x.shape)}, dtype={x.dtype}' if torch.is_tensor(x) else x
-    else:
+    elif torch.is_tensor(param):
         res['config'] = 'tensor'
-        res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}' if torch.is_tensor(param) else param
+        res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}'
+    else:
+        res['config'] = 'other'
+        res['other'] = param
     return res
 
 
