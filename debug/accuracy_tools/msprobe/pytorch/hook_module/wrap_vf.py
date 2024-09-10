@@ -21,7 +21,7 @@ import torch
 import yaml
 
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.pytorch.common.utils import torch_device_guard
 from msprobe.core.common.const import Const
 

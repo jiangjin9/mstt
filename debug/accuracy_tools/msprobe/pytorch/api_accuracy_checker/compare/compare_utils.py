@@ -8,7 +8,7 @@ import yaml
 from msprobe.core.common.utils import CompareException
 from msprobe.core.common.const import Const
 from msprobe.pytorch.common.log import logger
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 
 
 current_time = time.strftime("%Y%m%d%H%M%S")

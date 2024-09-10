@@ -41,7 +41,7 @@ from msprobe.core.common.utils import (CompareException,
                                     check_regex_prefix_format_valid,
                                     get_dump_data_path,
                                     task_dumppath_get)
-from msprobe.core.common.file_check import FileCheckConst
+from msprobe.core.common.file_utils import FileCheckConst
 
 
 class TestUtils(TestCase):

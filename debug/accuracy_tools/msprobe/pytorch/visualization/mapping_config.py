@@ -1,6 +1,6 @@
 import re
 import yaml
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.const import Const
 from msprobe.pytorch.visualization.utils import GraphConst
 

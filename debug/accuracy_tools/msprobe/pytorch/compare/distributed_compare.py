@@ -20,7 +20,7 @@ import re
 from msprobe.core.common.utils import CompareException, check_compare_param, \
     check_configuration_param, task_dumppath_get, check_file_or_directory_path, check_regex_prefix_format_valid
 from msprobe.pytorch.compare.acc_compare import compare_core
-from msprobe.core.common.file_check import create_directory
+from msprobe.core.common.file_utils import create_directory
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.pytorch.common.log import logger
 
