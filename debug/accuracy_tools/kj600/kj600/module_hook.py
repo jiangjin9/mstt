@@ -522,7 +522,6 @@ class TrainerMon:
                 
         self.param_registered = True
 
-
     def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
         if '_modules' not in module.__dict__:
             # nothing to hook
@@ -532,7 +531,7 @@ class TrainerMon:
             context: ModuleHookContext = self.module_fwd_hook_context_by_module[module]
             if self.print_struct:
                 self.module_struct[context.module_name].update(
-                    {"input": f"{get_param_struct(module_input)}", "output": f"{get_param_struct(module_output)}"})
+                    {"input": get_param_struct(module_input), "output": get_param_struct(module_output)})
                 return
             if not context.format_by_arg:
                 context.set_format_by_arg('input', self.config['targets'])
@@ -568,7 +567,7 @@ class TrainerMon:
             context: ModuleHookContext = self.module_bwd_hook_context_by_module[module]
             if self.print_struct:
                 self.module_struct[context.module_name].update(
-                    {"input_grad": f"{get_param_struct(input_grad)}", "output_grad": f"{get_param_struct(output_grad)}"})
+                    {"input_grad": get_param_struct(input_grad), "output_grad": get_param_struct(output_grad)})
                 return
             if not context.format_by_arg:
                 context.set_format_by_arg('input_grad', self.config['targets'])

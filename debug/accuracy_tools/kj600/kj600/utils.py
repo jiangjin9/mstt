@@ -3,6 +3,8 @@ import time
 import sys
 import re
 
+import torch
+
 FILE_MAX_SIZE = 10 * 1024 * 1024 * 1024
 FILE_NAME_MAX_LENGTH = 255
 DIRECTORY_MAX_LENGTH = 4096
@@ -44,10 +46,21 @@ def print_warn_log(warn_msg):
     """
     _print_log("WARNING", warn_msg)
 
+
 def get_param_struct(param):
+    res = {}
     if isinstance(param, (tuple, list)):
-        return f"tuple: {[(x.shape, x.dtype) for x in param]}"
-    return f"tensor: {param.shape, param.dtype}"
+        if isinstance(param, tuple):
+            res['config'] = f'tuple[{len(param)}]'
+        else:
+            res['config'] = f'list[{len(param)}]'
+        for i, x in enumerate(param):
+            res[i] = f'size={tuple(x.shape)}, dtype={x.dtype}' if torch.is_tensor(x) else x
+    else:
+        res['config'] = 'tensor'
+        res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}' if torch.is_tensor(param) else param
+    return res
+
 
 def check_link(path):
     abs_path = os.path.abspath(path)
