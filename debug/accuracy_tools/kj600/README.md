@@ -15,35 +15,26 @@
 | torchvision |
 | tensorboard |
 | matplotlib  |
-| sqlalchemy  |
-| pymysql     |
 
 ###  2. 安装 kj600
 
 方式一：下载源码安装
 
-```
-git clone -b poc https://gitee.com/ascend/mstt.git
+```bash
+git clone -b pre-research https://gitee.com/ascend/mstt.git
 cd mstt/debug/accuracy_tools/kj600
 pip install .
 ```
 
 ## 快速上手
-### 梯度监控
-模型训练状态的异常通常会反映在loss和梯度上，通过对模型各个模块梯度的监控，可以帮助快速定位异常的第一现场。
+根据需求监控相应对象。比如在loss上扬，grad norm正常的异常训练过程中，优先考虑监控模型前向过程；在grad norm异常的训练过程中，监控权重和激活值的梯度。
+推荐使用方式：权重梯度的监控性能损耗小（20B模型全量权重梯度监控，时间增加<1%，内存增加<1%），可以长期开启。激活值监控性能损耗大(时间增加40%)，在必要时开启或者监控部分激活值。
 
-
-1. 输出目录
-监控结果写入tensorboard的event文件/csv中，设置输出路径（默认为`kj600_output`，通过环境变量配置）
-```bash
-export KJ600_OUTPUT_DIR=/xxx/output_dir
-```
-
-2. 在训练脚本中使能工具（Megatron-LM）
-
-```
+### 工具使能
+在训练脚本中使能工具（Megatron-LM），在配置文件（json）中控制工具行为。
+```python
 from kj600.module_hook import TrainerMon
-hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True)
+hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True) # 在配置文件控制工具行为
 
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
@@ -52,38 +43,35 @@ model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
 hooker.monitor_gnorm_with_ad(
         model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group())
 
-
 # 可以在任意位置获取当前的梯度统计量, 不同调用位置不能保证reduce已完成
 reduced, unreduced = hooker.generate_wgrad_metrics()
 ```
 
-
-| 字段名字                                                       | 是否必选    | 解释   | 
+| 字段名                                                       | 是否必选    | 解释   | 
 | ------------------------------------------------------------ | -------- | -------- | 
 |"grad_acc_steps"| 必选 |梯度累积的步数，当micro step=grad acc steps时，会触发反向hook获取模型梯度|
 |"optimizer"| 可选 |各种并行域reduce后的梯度在opt.step前获取，数据写入在step后进行。默认patch pytorch的优化器，传入其他优化器（如MegatronOptimizer）可以调整工具行为，如clip_grad发生在megatron的优化器中，pytorch的优化器之前。|
 |"dp_group"| 可选 |训练过程中的dp_group。dp域通信后，group内所有rank的梯度相同，落盘数据冗余。提供dp_group后，工具仅保留每个dp_group的第一个rank的梯度|
 |"tp_group"| 可选 |训练过程中的tp_group。tp域通信后，group内部分参数所有rank的梯度相同，落盘数据冗余。提供tp_group后，工具仅保留每个tp_group中冗余参数在第一个rank的梯度。当前适配Megatron core_v0.6.0, 通过权重属性`tensor_model_parallel`判断是否冗余|
 
-3. 在json文件中配置工具
-```
+### 权重梯度监控
+- 工具配置：
+```json
 {  
     "targets": {
         "module": {},
-        "module.module.language_model.encoder.layers.0": {"input_grad":"tuple[1]:0", "output_grad":"tuple[2]:0"}
+        "module.module.language_model.encoder.layers.0": {}
     },
     "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
-    "module_ranks": [0,1,2,3], # 需要监控的rank
     "wg_distribution": true,
     "format": "csv", # 如果不需要落盘文件，设置为 "api"
-    "ops": ["norm", "min", "max", "mean"],
-    "eps": 1e-8,
-    "ndigits: 6
+    "ops": ["norm", "min", "max", "mean", "nans"]
 }  
 ```
+`targets`中指定module包含的所有权重都会被监控。如`module`可以覆盖全量梯度。
 
-4. 结果验证
-训练日志中通常会打屏一个训练步的grad norm。提供了脚本校验落盘数据和打屏信息的一致性。
+- 结果验证
+训练日志中通常会打屏一个训练步的grad norm。提供了脚本校验落盘csv数据和打屏信息的一致性。
 ```bash
 python kj600/unittest/test_monitor.py -m kj600_output/Aug13_02-27-5 -l logs/train_gpt3_TP2_PP1_CP1_monitor.log -d 2 -t 2
 ```
@@ -99,6 +87,58 @@ grad mean is in consisten between unreduced grad and reduced grad monitord.
 ```bash
 python kj600/unittest/test_monitor.py -h
 ```
+
+### 激活值监控
+- 工具配置
+监控指定module的输入输出。主要需配置target字段，格式为`{<module_name>:{<field>:<format>}}`。`field`可以是["input","output"], format表示激活值的类型，常见且工具支持的有[`tensor`,`tuple`]。当module激活值为`tuple`时，需要指定tuple中的index进行监控。如`tuple[2]:0`表示该激活值是长度为2的tuple，需要监控第0个元素（缺省为0）。
+```json
+{  
+    "targets": {
+        "module.module.language_model.encoder.layers.0": {
+            "input": "tuple[2]", 
+            "output": "tensor"
+            }
+    },
+    "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
+    "xy_distribution": true,
+    "forward_only": true,
+    "all_xy": true, # 需要监控全量激活值时，一个个填写targets较为繁琐，可以设置该字段使能。
+    "format": "csv", # 如果不需要落盘文件，设置为 "api"
+    "ops": ["norm", "min", "max", "mean"]
+}  
+```
+
+```json
+
+```
+
+### 功能重载
+- 统计量
+可以在训练过程中修改`TrainerMon`实例的`ops`属性, 调整监控的统计量。
+```python
+if {some condition}:
+    hooker.ops = ["min", "max"]
+```
+
+- 训练过程中开关激活值监控
+激活值监控的性能损耗较大, 推荐在必要时开启, 比如发现loss出现尖刺, 根据loss的异常开启激活值监控.
+```python
+if {some condition}:
+    hooker.reload_xy(xy_distribution=True)
+```
+
+### 落盘路径
+通过json文件中的`format`字段控制格式，通过环境变量`KJ600_OUTPUT_DIR`指定路径。
+```bash
+export KJ600_OUTPUT_DIR=/xxx/output_dir
+```
+- format: tensorboard(default) / csv
+监控结果写入tensorboard的event文件/csv中，设置输出路径（默认为`kj600_output`，通过环境变量配置）
+
+- format: api
+监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`和`generate_xy_metrics`接口获取。
+
+
 ### 梯度异常时序判断
 0. 训练前配置相关参数
 工具支持自动判断训练过程中的梯度异常，需要在配置文件中设置alert相关字段。`AnomalyTurbulence`会将当前数值与历史均值比较，如果相对偏差超过阈值，会在打屏信息中提示用户。如果打开`dump`选项，则会将异常梯度相关信息落盘，用于后续时序判断。
@@ -120,7 +160,7 @@ cd  kj600/
 python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 ```
 支持以下参数配置
-| 字段名字                                                       | 解释    | 是否必选释   | 
+| 字段名                                                       | 解释    | 是否必选释   | 
 | ------ | -------- | -------- | 
 |-d 或 --data_path| 指定梯度异常落盘文件夹，梯度监控功能输出，一般为$KJ600_OUTPUT_DIR/anomaly_detected。|是 |
 |-o 或 --out_path| 排序后的异常落盘文件地址，默认在--data_path路径下落盘一个anomaly_analyse.json文件| 否 |
@@ -128,12 +168,7 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 |-s 或 --step_list| 指定分析的step范围，默认为[]| 否 |
 
 ## 已知问题
-- Megatron中使用流水线并行时，完成当前stage的计算并将output传递到下一个stage后，会调用`deallocate_output_tensor`释放output。当工具使能后，部分功能会给一些module注错反向hook，hook功能可能为output创建一个view副本，导致output内存无法释放。如果工具使能后出现如下报错，则需要跳过deallocate的步骤。在较新的megatron代码中，可以在`megatron/training/arguments.py`中将`kw_args['deallocate_pipeline_outputs']`设为False，或在`megatron/core/pipeline_parallel/schedules.py`中跳过`deallocate_output_tensor`的调用
-```bash
-File "~/Megatron-LM/megatron/core/pipeline_parallel/schedules.py", line 117, in deallocate_output_tensor
-    assert out._base is None, "counter-productive to free a view of another tensor."
-AssertionError: counter-productive to free a view of another tensor.
-```
+- backward hook与pp中的deallocate_output_tensor冲突. backward hook创建了output tensor的view copy, 无法再对output tensor做inplace修改. (已解决)
 
 ##  详细配置
 
@@ -141,7 +176,7 @@ AssertionError: counter-productive to free a view of another tensor.
 
 1. 在ModelLink的根目录，创建json配置文件，如llama2_config.json，内容如下：
 
-```
+```json
 {  
     "targets": {  
         "language_model.encoder.layers.0": {"input": "tuple[2]:0", "output": "tensor", "input_grad":"tuple[2]:0", "output_grad":"tuple[1]:0"}  
@@ -155,11 +190,10 @@ AssertionError: counter-productive to free a view of another tensor.
     "cc_distribution": {"enable":true, "cc_codeline":[]},
     "alert": {
         "rules": [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}],
-        "inform": {"recipient": "database", "connection_str": "mysql+pymysql://username:password@host:port/database"},
         "dump": true
     },
-    "format": "tensorboard"
-    "ops": ["min", "max", "norm", "zeros", "id"],
+    "format": "tensorboard",
+    "ops": ["min", "max", "norm", "zeros", "id", "nans"],
     "eps": 1e-8
 }  
 ```
@@ -181,10 +215,10 @@ AssertionError: counter-productive to free a view of another tensor.
 |"xy_distribution"|  可选 | 若为true则会监控指定module（targets中指定）的输入输出张量。 默认为false。|
 |"mv_distribution"|  可选 | 若为true则会监控指定模块中的参数的优化器状态， 默认为false。需要在TrainerMon构造函数正确指定opt_ty. 目前只支持megatron的混合精度优化器以及megatron的分布式优化器。 Deepspeed的分布式优化器实现暂不支持。 |
 |"wg_distribution"|  可选 | 若为true则会监控指定模块的参数梯度， 默认为false。 |
-|"alert"|  必选 | · "rules": 指定自动报警的异常检测机制及其相应的阈值。目前实现的异常检测是AnomalyTurbulence。 如果统计标量超出历史均值的指定浮动范围(threshold指定， 0.5意味着上浮或者下浮50%）则在控制台打印报警信息。<br>· "inform": 自动报警需要的配置，若想关闭自动报警删掉inform的配置即可。其中"recipient"指定自动报警的通知方式，可选值为"database"或"email"，默认为"database"。<br>- 若"recipient"为"database"，则需要指定"connection_str"字段，即数据库的连接URL，默认为{"recipient":"database", "connection_str": "mysql+pymysql://username:password@host:port/database"}，若有特殊字符需要转义。<br>- 若"recipient"为"email"，则需要指定"send_email_address"-发送方邮箱地址，"receive_email_address"-接收方邮箱地址，"send_email_username"-发送方邮箱用户名，"send_email_password"-发送方邮箱密码，"smtp_server"-发送方邮箱对应的SMTP服务器，"smtp_port"-发送方邮箱对应的SMTP端口号。默认为:<br>{"recipient":"email", send_email_address": "sender@huawei.com", "receive_email_address": "receiver@huawei.com", "send_email_username": "username", "send_email_password": "******", "smtp_server": "smtpscn.huawei.com", "smtp_port": "587"}|
+|"alert"|  必选 | "rules": 指定自动报警的异常检测机制及其相应的阈值。目前实现的异常检测是AnomalyTurbulence。 如果统计标量超出历史均值的指定浮动范围(threshold指定， 0.5意味着上浮或者下浮50%）则在控制台打印报警信息。<br>|
 |"cc_distribution"|  可选 | 其中"enable"字段控制通信监控模块的开关；需要监控通信算子时，务必尽量早地实例化`TrainerMon`, 因为监控通过劫持原始func后挂hook实现，部分加速库初始化时会保存原始function，避免监控失效。"cc_codeline"字段指定监控的代码行，如:`train.py\\[23\\]`，默认为空列表，不特别指定；"cc_pre_hook"字段控制是否监控通信前的数据； 模块会在第二个optimize.step之前打印通信日志，包括通信api的调用栈、输入dtype、通信group。 "cc_log_only"为true时，仅打印日志，不监控通信的输入输出，并在打印后中断训练。可以根据通信日志设置"cc_codeline"，规避与训练过程不相关的通信，比如一些时间、metrics的同步。|
 |"format"| 可选 | 数据落盘格式，默认为tensorboard，支持可选 "csv"。 |
-|"ops"|  可选 |与ur_distribution、xy_distribution、mv_distribution、wg_distribution、mg_direction、cc_distribution配合，监控所选张量的min、max、norm、zeros值。其中，zeros代表监控所选张量的元素小于eps的比例，id代表监控所选的非张量本身，默认为[]。|
+|"ops"|  可选 |与ur_distribution、xy_distribution、mv_distribution、wg_distribution、mg_direction、cc_distribution配合，监控所选张量的min、max、norm、zeros、nans值。其中，zeros代表监控所选张量的元素小于eps的比例，id代表监控所选的非张量本身，默认为[]。|
 |"eps"|  可选 |若ops里包含"zeros"则需要配置，默认为1e-8。|
 
 下面给出transformer架构模型中常见的module的前向计算的输入输出和反向计算输入张量的梯度和输出张量的梯度格式，以供参考：
@@ -205,7 +239,7 @@ AssertionError: counter-productive to free a view of another tensor.
 
 对于language_model.embedding.word_embeddings这类输入层，我们不关心输入的情况下，可以不填"input"和"input_grad"，监控的状态中不会包含输入的相关信息。config文件示例如下：
 
-```
+```json
 {  
     "targets": {  
         "language_model.embedding.word_embeddings": {"output": "tensor","output_grad":"tuple[1]:0"}  
@@ -217,7 +251,7 @@ AssertionError: counter-productive to free a view of another tensor.
 
    例如在ModelLink/pretrain_gpt.py的model_provider GPTModel构造后加入以下代码,  **注意优化器类型opt_ty** ：
 
-   ```
+   ```python
        from kj600.module_hook import TrainerMon
        hooker = TrainerMon("./llama2_config.json", process_group=None, params_have_main_grad=True, opt_ty="Megatron_DistributedOptimizer") # or opt_ty=Megatron_Float16OptimizerWithFloat16Params
        hooker.hook_modules(model=model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size) 
@@ -231,7 +265,7 @@ AssertionError: counter-productive to free a view of another tensor.
    - Megatron_Float16OptimizerWithFloat16Params， 使用bf16或者fp16混合精度选项并且不开启分布式优化器。
    - Megatron_DistributedOptimizer， 使用bf16或者fp16混合精度时开启分布式优化器。 
 
-   ```
+   ```python
    model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
            model_provider, model_type) 
    # 插入位置
@@ -241,31 +275,28 @@ AssertionError: counter-productive to free a view of another tensor.
 
 3. 配置tensorboard写入的目录
 
-   ```
+   ```shell
    export KJ600_OUTPUT_DIR=/xxx/output_dir
    ```
 
 4. 开始预训练，在日志中如果发现以下内容， 则说明指定的模块被成功监视。
 
-   ```
+   ```txt
    > language_model.encoder.layers.0 is monitored successfully
    > 1 out of 1 modules are monitored.
    ```
 
 5. 训练过程中，打开tensorboard，可以查看训练的中间状态：
 
-```
+```shell
 tensorboard --logdir=$KJ600_OUTPUT_DIR
 ```
 
 之后，运行以下SSH命令来建立端口转发，可以在本地通过http://localhost:6006访问tensorboard：
 
-```
+```shell
 ssh -N -L localhost:6006:localhost:6006 your_username@remote_server_address
 ```
-
-# 高级用法
-TBD
 
 # 公开接口
 

@@ -15,9 +15,9 @@ from kj600.features import eff_rank, get_sign_matches
 from kj600.visualizer import HeatmapVisualizer
 from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD, BaseWriterWithAD
 from kj600.anomaly_analyse import AnomalyDataWriter
-from kj600.module_metric import get_metrics, write_metrics_tensorboard, write_metrics_csv, get_summary_writer_tag_name, TensorMetrics, squash_param_name, sqrt_norm_metric
+from kj600.module_metric import get_metrics, write_metrics_tensorboard, write_metrics_csv, get_summary_writer_tag_name, TensorMetrics, squash_param_name, sqrt_norm_metric, reorder_metric
 from kj600.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, get_process_group
-from kj600.utils import print_warn_log, print_info_log, print_error_log, get_param_struct
+from kj600.utils import print_warn_log, print_info_log, print_error_log, get_param_struct, validate_config, validate_ops
 from kj600.const import Const
 from kj600.file_check import FileOpen
 
@@ -119,6 +119,7 @@ class TrainerMon:
         self.params_have_main_grad = params_have_main_grad
         with FileOpen(config_file_path, 'r') as f:
             self.config = json.load(f)
+        validate_config(self.config)
         self.module_rank_list = self.config.get("module_ranks", [])
         self.format = self.config.get('format', 'tensorboard')
         self.eps = self.config.get('eps', 1e-8)
@@ -245,6 +246,14 @@ class TrainerMon:
     def __del__(self):
         if hasattr(self, "summary_writer"):
             self.summary_writer.close()
+
+    @property
+    def ops(self):
+        return self._ops
+
+    @ops.setter
+    def ops(self, value):
+        self._ops = validate_ops(value)
     
     @staticmethod
     def set_wrapped_optimizer(_wrapped_optimizer):
@@ -308,6 +317,7 @@ class TrainerMon:
                 unreduced[metric_name] = get_metrics(metric_name, self.grad_context.acc, self.eps)
             self.grad_context.acc_metric = [unreduced.copy()]
         sqrt_norm_metric(unreduced)
+        unreduced = reorder_metric(unreduced)
 
         grad_dict = {}
         for param, name in self.param2name.items():
@@ -325,6 +335,7 @@ class TrainerMon:
         reduced = {op:get_metrics(op, grad_dict, self.eps) for op in self.ops}
         self.grad_context.post = [reduced.copy()]
         sqrt_norm_metric(reduced)
+        reduced = reorder_metric(reduced)
 
         return reduced, unreduced
 
@@ -376,9 +387,11 @@ class TrainerMon:
                     actv[op] = {}
                 actv[op].update(fwd_context.actv[op])
         sqrt_norm_metric(actv)
+        actv = reorder_metric(actv)
         
         actv_grad = deepcopy(self.grad_context.actv)
         sqrt_norm_metric(actv_grad)
+        actv_grad = reorder_metric(actv_grad)
 
         return actv, actv_grad
 
@@ -436,27 +449,24 @@ class TrainerMon:
             context.param_adam_update = mv_result.update
             context.param_adam_ratio = mv_result.ratio
 
-            for param, name in self.param2name.items():
-                if "params_effrank" in self.config and name in self.config["params_effrank"]:
-                    context.param_effective_rank[name] = eff_rank(param.detach())
-                grad = param.main_grad if self.params_have_main_grad else param.grad
-                if grad is None:
-                    print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
-                    continue
+            tbtag_tensor_map = {}
+            if self.mv_distribution:
+                tbtag_tensor_map.update(self.generate_param_metrics('exp_avg', context.param_exp_avg))
+                tbtag_tensor_map.update(self.generate_param_metrics('exp_avg_sq', context.param_exp_avg_sq))
 
-                if self.mg_direction:
+            if self.mg_direction:
+                for param, name in self.param2name.items():
+                    grad = param.main_grad if self.params_have_main_grad else param.grad
+                    if grad is None:
+                        print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
+                        continue
                     if context.step == 0:
                         same_direction_ratio = torch.tensor(1.)
                     else:
                         same_direction_ratio = get_sign_matches(grad, context.param_exp_avg[name])
                     context.param_mg_direction[name] = same_direction_ratio
-
-            tbtag_tensor_map = {}
-            if self.mv_distribution:
-                tbtag_tensor_map.update(self.generate_param_metrics('exp_avg', context.param_exp_avg))
-                tbtag_tensor_map.update(self.generate_param_metrics('exp_avg_sq', context.param_exp_avg_sq))
-            if self.mg_direction:
                 tbtag_tensor_map.update(self.generate_param_metrics('mg_direction', context.param_mg_direction))
+
             metric_dict = {}
             for metric_name in self.ops:
                 metric_dict[metric_name] = get_metrics(metric_name, tbtag_tensor_map, self.eps)
@@ -681,6 +691,8 @@ class TrainerMon:
                         break
                 if self.all_xy or self.print_struct or name:
                     name = vpp_stage + squash_param_name(module_name) if name is None else name
+                    if Const.VPP_SEP not in name:
+                        name = vpp_stage + name
                     if not self.backward_only:
                         handle = submodule.register_forward_hook(fwd_hook_fun)
                         self.handles['xy'].append(handle)

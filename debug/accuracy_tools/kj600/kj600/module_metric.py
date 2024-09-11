@@ -173,6 +173,15 @@ class IdentMetric(Metric):
                     continue
                 summary_writer.add_scalar(f'{key}_identical', value.item(), context)
 
+def reorder_metric(metrics):
+    new_metrics = {}
+    for op, tag2metric in metrics.items():
+        for tag, metric in tag2metric.items():
+            if tag not in new_metrics:
+                new_metrics[tag] = {}
+            new_metrics[tag][op] = metric
+    return new_metrics
+    
 def sqrt_norm_metric(metrics):
     if 'norm' in metrics:
         metrics["norm"] = {tag:metric**0.5 for tag, metric in metrics["norm"].items()}

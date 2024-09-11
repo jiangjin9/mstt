@@ -5,3 +5,6 @@ class Const:
     ACTV_OUT = "output"
     ACTVGRAD_IN = "input_grad"
     ACTVGRAD_OUT = "output_grad"
+
+    OP_LIST = ['min', 'max', 'norm', 'mean', 'id', 'zeros', 'nans']
+    

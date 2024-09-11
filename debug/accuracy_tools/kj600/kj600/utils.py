@@ -5,6 +5,8 @@ import re
 import warnings
 import torch
 
+from kj600.const import Const
+
 warnings.filterwarnings("ignore", category=UserWarning, message="torch.distributed")
 
 FILE_MAX_SIZE = 10 * 1024 * 1024 * 1024
@@ -139,4 +141,22 @@ def create_directory(dir_path):
         os.makedirs(dir_path, mode=0o750, exist_ok=True)
     except OSError as ex:
         raise RuntimeError("Failed to create directory. Please check the path permission or disk space.") from ex
+    
+def validate_ops(ops):
+    if not isinstance(ops, list):
+        raise Exception("ops should be a list")
+    if not ops:
+        raise Exception("ops is required to calculate metrics")
+    valid_ops = []
+    for op in ops:
+        if op not in Const.OP_LIST:
+            print_warn_log(f"given op {op} is not supported. Optional ops: {Const.OP_LIST}")
+        else:
+            valid_ops.append(op)
+    return valid_ops
+
+
+def validate_config(config):
+    ops = config.get("ops", [])
+    config["ops"] = validate_ops(ops)
     
