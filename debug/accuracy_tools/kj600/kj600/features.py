@@ -23,7 +23,6 @@ def get_norm(x: torch.tensor):
 def get_max(x: torch.tensor):
     return torch.max(x)
 
-
 @torch.no_grad()
 def get_zeros(x: torch.tensor, eps: float):
     return torch.sum(torch.abs(x) < eps) / x.numel()

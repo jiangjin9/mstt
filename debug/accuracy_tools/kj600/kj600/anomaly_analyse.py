@@ -206,7 +206,7 @@ def _get_parse_args():
         help="<optional> Top K number of earliest anomalies.",
         required=False,
     )
-    parser.add_argument("-s", "--step", dest="step_list", default=[], type=str,
+    parser.add_argument("-s", "--step", dest="step_list", default="[]", type=str,
         help="<optional> Analyse which steps.",
         required=False,
     )

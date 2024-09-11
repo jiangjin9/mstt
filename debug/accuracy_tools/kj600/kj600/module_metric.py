@@ -1,8 +1,12 @@
 import math
 import re
 import statistics
+import itertools
+import torch
 
+from kj600.const import Const
 from kj600.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm, get_mean
+from kj600.utils import print_warn_log
 
 
 def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
@@ -70,7 +74,12 @@ class Metric(object):
     def get_metrics(self, tag2tensor: dict, eps):
         metrics_dict = {}
         for tag, tensor in tag2tensor.items():
-            metrics_dict[tag] = self.get_metric_value(tensor, eps)
+            try:
+                metrics_dict[tag] = self.get_metric_value(tensor, eps)
+                if torch.isnan(metrics_dict[tag]):
+                    print_warn_log(f'nan when calculate metric for {tag}')
+            except RuntimeError as e:
+                metrics_dict[tag] = torch.tensor(torch.nan)
         return metrics_dict
 
 @register_config_metric("min")
@@ -124,7 +133,6 @@ class NormMetric(Metric):
             norm_value = math.sqrt(sum([item[metric_name][key].item() for item in metric_value]))
             summary_writer.add_scalar(f'{key}_norm', norm_value, step)
 
-
 @register_config_metric("zeros")
 class ZerosMetric(Metric):
     @staticmethod
@@ -165,6 +173,9 @@ class IdentMetric(Metric):
                     continue
                 summary_writer.add_scalar(f'{key}_identical', value.item(), context)
 
+def sqrt_norm_metric(metrics):
+    if 'norm' in metrics:
+        metrics["norm"] = {tag:metric**0.5 for tag, metric in metrics["norm"].items()}
 
 def get_metrics(metric_name, tag2tensor, eps):
     try:
@@ -172,8 +183,7 @@ def get_metrics(metric_name, tag2tensor, eps):
         return fun_metric().get_metrics(tag2tensor, eps)
     except KeyError as e:
         raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
-
-
+    
 def write_metrics_tensorboard(ops, summary_writer, metric_value, step, prefix=''):
     for metric_name in ops:
         try:
@@ -192,13 +202,18 @@ def write_metrics_csv(ops, summary_writer, metric_value, step, prefix=''):
             raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
     
     if not summary_writer.header:
-        if prefix in ['actv', 'grad_actv']:
-            summary_writer.header = ['param_name'] + ['input_'+op for op in ops] + ['output_'+op for op in ops]
+        if prefix == 'actv':
+            summary_writer.header = ['module_name']
         else:
-            summary_writer.header = ['param_name'] + ops
+            summary_writer.header = ['param_name']
+
+        if prefix in ['actv', 'actv_grad']:
+            summary_writer.header.extend([''.join(i) for i in itertools.product(ops, ['_input', '_output'])])
+        else:
+            summary_writer.header.extend(ops)
 
         for key in metric_value[0][ops[0]].keys():
-            if 'vpp' in key:
+            if Const.VPP_SEP in key:
                 summary_writer.header.insert(0, 'vpp_stage')
             break
     summary_writer.write_csv(prefix, step)

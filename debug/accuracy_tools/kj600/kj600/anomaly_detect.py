@@ -85,8 +85,8 @@ class AnomalyDataFactory(ABC):
         """
         param_name = tag_name.split('/')[0]
         call_id = self.name2callid.get(param_name,-1)
-        if Const.vpp in param_name:
-            vpp_stage = int(param_name.lstrip(Const.vpp).split(Const.vpp_sep)[0])
+        if Const.VPP_SEP in param_name:
+            vpp_stage = int(param_name.split(Const.VPP_SEP)[0])
         else:
             vpp_stage = 0
 
@@ -202,10 +202,10 @@ class CSVWriterWithAD(BaseWriterWithAD):
         check_file_valid_writable(filepath)
         new_data = []
         for name, metric_value in self.context_dict.items():
-            if Const.vpp not in name:
-                new_data.append([name]+metric_value)
+            if Const.VPP_SEP not in name:
+                new_data.append([name] + metric_value)
             else:
-                new_data.append(name.lstrip(Const.vpp).split(Const.vpp_sep)+metric_value)
+                new_data.append(name.split(Const.VPP_SEP) + metric_value)
         new_data = pd.DataFrame(new_data)
         new_data.to_csv(filepath, mode='a+', header=False, index=False)
         self.context_dict = defaultdict(list)

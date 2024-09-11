@@ -2,8 +2,10 @@ import os
 import time
 import sys
 import re
-
+import warnings
 import torch
+
+warnings.filterwarnings("ignore", category=UserWarning, message="torch.distributed")
 
 FILE_MAX_SIZE = 10 * 1024 * 1024 * 1024
 FILE_NAME_MAX_LENGTH = 255
@@ -144,3 +146,4 @@ def create_directory(dir_path):
         os.makedirs(dir_path, mode=0o750, exist_ok=True)
     except OSError as ex:
         raise RuntimeError("Failed to create directory. Please check the path permission or disk space.") from ex
+    
