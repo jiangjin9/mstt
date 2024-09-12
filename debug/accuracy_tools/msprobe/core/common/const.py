@@ -3,6 +3,8 @@ import stat
 
 import numpy as np
 
+from msprobe.core.common.file_utils import load_yaml
+
 
 class Const:
     """
@@ -103,6 +105,7 @@ class Const:
         "_reduce_scatter_base", "_all_gather_base", "send", "recv", "irecv", "isend", "all_to_all_single", "all_to_all",
         "all_gather_into_tensor", "reduce_scatter_tensor"
     ]
+    INPLACE_OPS_DICT = None
 
     CONVERT = {
         "int32_to_int64": ["torch.int32", "torch.int64"],
@@ -111,6 +114,18 @@ class Const:
     CONVERT_API = {
         "int32_to_int64": ["cross_entropy"]
     }
+
+    @classmethod
+    def init_consts(cls):
+        if cls.INPLACE_OPS_DICT is None:
+            cls.INPLACE_OPS_DICT = dict()
+        cur_path = os.path.dirname(os.path.realpath(__file__))
+        yaml_path = os.path.join(cur_path, "inplace_ops.yaml")
+        all_ops = load_yaml(yaml_path)
+        cls.INPLACE_OPS_DICT['functional'] = all_ops.get('inplace_functional_op')
+        cls.INPLACE_OPS_DICT['tensor'] = all_ops.get('inplace_tensor_op')
+        cls.INPLACE_OPS_DICT['torch'] = all_ops.get('inplace_torch_op')
+        cls.INPLACE_OPS_DICT['distributed'] = all_ops.get('inplace_distributed_op')
 
 
 class CompareConst:
@@ -157,7 +172,7 @@ class CompareConst:
     INPUT_STRUCT = "input_struct"
     OUTPUT_STRUCT = "output_struct"
     SUMMARY = "summary"
-    
+
     COMPARE_RESULT_HEADER = [
         NPU_NAME, BENCH_NAME, NPU_DTYPE, BENCH_DTYPE, NPU_SHAPE, BENCH_SHAPE, COSINE, MAX_ABS_ERR, MAX_RELATIVE_ERR,
         ONE_THOUSANDTH_ERR_RATIO, FIVE_THOUSANDTHS_ERR_RATIO,
@@ -219,7 +234,7 @@ class CompareConst:
     RED = "FFFF0000"
     YELLOW = "FFFF00"
     BLUE = "0000FF"
-    
+
     # run_ut const
     MAX_TOKENS = 65536
     SPECIAL_SPARSE_MOED = 4
@@ -250,43 +265,6 @@ class CompareConst:
     }
 
 
-class FileCheckConst:
-    """
-    Class for file check const
-    """
-    READ_ABLE = "read"
-    WRITE_ABLE = "write"
-    READ_WRITE_ABLE = "read and write"
-    DIRECTORY_LENGTH = 4096
-    FILE_NAME_LENGTH = 255
-    FILE_VALID_PATTERN = r"^[a-zA-Z0-9_.:/-]+$"
-    FILE_PATTERN = r'^[a-zA-Z0-9_./-]+$'
-    PKL_SUFFIX = ".pkl"
-    NUMPY_SUFFIX = ".npy"
-    JSON_SUFFIX = ".json"
-    PT_SUFFIX = ".pt"
-    CSV_SUFFIX = ".csv"
-    YAML_SUFFIX = ".yaml"
-    MAX_PKL_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
-    MAX_NUMPY_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
-    MAX_JSON_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
-    MAX_PT_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
-    MAX_CSV_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
-    MAX_YAML_SIZE = 1048576  # 10 * 1024 * 1024
-    DIR = "dir"
-    FILE = "file"
-    DATA_DIR_AUTHORITY = 0o750
-    DATA_FILE_AUTHORITY = 0o640
-    FILE_SIZE_DICT = {
-        PKL_SUFFIX: MAX_PKL_SIZE,
-        NUMPY_SUFFIX: MAX_NUMPY_SIZE,
-        JSON_SUFFIX: MAX_JSON_SIZE,
-        PT_SUFFIX: MAX_PT_SIZE,
-        CSV_SUFFIX: MAX_CSV_SIZE,
-        YAML_SUFFIX: MAX_YAML_SIZE
-    }
-
-
 class OverflowConst:
     """
     Class for Overflow
@@ -294,6 +272,7 @@ class OverflowConst:
     OVERFLOW_DEBUG_MODE_ENABLE = "OVERFLOW_DEBUG_MODE_ENABLE"
     OVERFLOW_ORIGINAL_MODE = 0
     OVERFLOW_DEBUG_MODE = 1
+
 
 class MsCompareConst:
     # api_info field
@@ -306,7 +285,7 @@ class MsCompareConst:
     DUMP_DATA_DIR_FIELD = "dump_data_dir"
     DATA_FIELD = "data"
 
-    #detail_csv
+    # detail_csv
     DETAIL_CSV_API_NAME = "API Name"
     DETAIL_CSV_BENCH_DTYPE = "Bench Dtype"
     DETAIL_CSV_TESTED_DTYPE = "Tested Dtype"
@@ -315,24 +294,18 @@ class MsCompareConst:
     DETAIL_CSV_MESSAGE = "Message"
     DETAIL_CSV_FILE_NAME = "accuracy_checking_details"
 
-    #result_csv
+    # result_csv
     RESULT_CSV_FORWARD_TEST_SUCCESS = "Forward Test Success"
     RESULT_CSV_BACKWARD_TEST_SUCCESS = "Backward Test Success"
     RESULT_CSV_FILE_NAME = "accuracy_checking_result"
 
     EPSILON = 1e-8
 
-class MsgConst:
-    """
-    Class for log messages const
-    """
-    CLEAR_SYMBOL = "\033[K"
-    MSPROBE_LOG_LEVEL = "MSPROBE_LOG_LEVEL"
-    LEVEL = ["INFO", "WARNING", "ERROR", "DEBUG"]
-    SPECIAL_CHAR = ["\n", "\r", "\u007F", "\b", "\f", "\t", "\u000B", "%08", "%0a", "%0b", "%0c", "%0d", "%7f"]
-
 
 class GraphMode:
     NPY_MODE = "NPY_MODE"
     STATISTIC_MODE = "STATISTIC_MODE"
     ERROR_MODE = "ERROR_MODE"
+
+
+Const.init_consts()

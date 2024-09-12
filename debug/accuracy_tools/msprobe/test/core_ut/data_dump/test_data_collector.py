@@ -25,7 +25,7 @@ from msprobe.pytorch.pt_config import parse_json_config
 from msprobe.core.data_dump.json_writer import DataWriter
 from msprobe.core.data_dump.data_processor.base import BaseDataProcessor
 from msprobe.core.data_dump.data_processor.pytorch_processor import StatisticsDataProcessor
-from msprobe.core.common.const import MsgConst
+from msprobe.core.common.log import MsgConst
 
 
 class TestDataCollector(unittest.TestCase):

@@ -7,7 +7,7 @@ from collections import namedtuple
 import torch
 import pandas as pd
 
-from msprobe.core.common.file_utils import write_csv
+from msprobe.core.common.file_utils import write_csv, FileCheckConst
 from msprobe.pytorch.api_accuracy_checker.common.config import msCheckerConfig
 from msprobe.pytorch.api_accuracy_checker.compare.compare_utils import API_PRECISION_COMPARE_RESULT_FILE_NAME, \
     API_PRECISION_COMPARE_DETAILS_FILE_NAME, BENCHMARK_COMPARE_SUPPORT_LIST, API_PRECISION_COMPARE_UNSUPPORT_LIST, \
@@ -20,7 +20,7 @@ from msprobe.pytorch.api_accuracy_checker.common.utils import extract_detailed_a
 from msprobe.core.common.file_utils import FileChecker, change_mode, check_path_before_create, create_directory
 from msprobe.pytorch.common.log import logger
 from msprobe.core.common.utils import CompareException
-from msprobe.core.common.const import Const, CompareConst, FileCheckConst
+from msprobe.core.common.const import Const, CompareConst
 
 CompareConfig = namedtuple('CompareConfig', ['npu_csv_path', 'gpu_csv_path', 'result_csv_path', 'details_csv_path'])
 BenchmarkInf_Nan_Consistency = namedtuple('BenchmarkInf_Nan_Consistency', ['small_value_inf_nan_consistency', 

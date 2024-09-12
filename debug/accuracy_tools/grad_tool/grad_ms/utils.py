@@ -5,7 +5,7 @@ import mindspore
 from grad_tool.common.constant import GradConst
 from grad_tool.common.utils import (create_directory, change_mode, check_file_or_directory_path,
                                     path_valid_check, check_param)
-from msprobe.core.common.const import FileCheckConst
+from msprobe.core.common.file_utils import FileCheckConst
 
 level_adp = {
         "L0": {

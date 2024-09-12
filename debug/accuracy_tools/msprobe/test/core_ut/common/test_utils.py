@@ -82,6 +82,13 @@ class TestUtils(TestCase):
         test_prefix_3 = "Torch.sum.0.backward.output.0"
         self.assertFalse(check_inplace_op(test_prefix_3))
 
+    def test_load_inplace_ops(self):
+        self.assertIsNotNone(Const.INPLACE_OPS_DICT)
+        self.assertIsNotNone(Const.INPLACE_OPS_DICT['functional'])
+        self.assertIsNotNone(Const.INPLACE_OPS_DICT['tensor'])
+        self.assertIsNotNone(Const.INPLACE_OPS_DICT['torch'])
+        self.assertIsNotNone(Const.INPLACE_OPS_DICT['distributed'])
+
     def test_check_mode_valid(self):
         with self.assertRaises(ValueError) as context:
             check_mode_valid("all", scope="scope")

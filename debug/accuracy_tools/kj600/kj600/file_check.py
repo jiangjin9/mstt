@@ -19,7 +19,7 @@ import re
 
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.const import FileCheckConst
+from msprobe.core.common.file_utils import FileCheckConst
 
 
 class FileChecker:
