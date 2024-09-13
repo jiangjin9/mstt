@@ -1,7 +1,7 @@
-# MsPreCheck
+# precheck
 
 #### 介绍
-MsPreCheck1.0是一个一键性能预检工具，能够快速分析集群计算与通信性能是否达到标杆值。运行完成后能够在命令行窗口与文件夹中生成对应的性能数据。
+precheck1.0是一个一键性能预检工具，能够快速分析集群计算与通信性能是否达到标杆值。运行完成后能够在命令行窗口与文件夹中生成对应的性能数据。
 
 #### 软件架构
 - analyse——analyse 主要分析模块，数据打屏模块，csv数据生成模块
@@ -17,7 +17,7 @@ MsPreCheck1.0是一个一键性能预检工具，能够快速分析集群计算�
 1. 确保本机已经安装了昇腾NPU卡驱动包与对应的CANN包。
 2. 克隆代码仓库（请替换`<repository-url>`为实际的仓库URL）:`git clone <repository-url>`
 3. 新建conda环境，选择python版本为python=3.8:`conda create -n ms_pre_check python=3.8 conda activate ms_pre_check`
-4. 进入ms-pre-check主文件夹中，运行:`pip install -r requirements.txt`
+4. 进入profiler/precheck主文件夹中，运行:`pip install -r requirements.txt`
 
 #### 使用说明
 
