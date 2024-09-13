@@ -278,11 +278,20 @@ class TrainerMon:
         self._register_param_name(model)
 
         self.micro_batch_number = grad_acc_steps
+
+        targets = self.config['targets']
+        module_in_all_stage = [key for key in targets.keys() if Const.VPP_SEP not in key]
+        for key in module_in_all_stage:
+            struct = targets.pop(key)
+            targets.update({f'{vpp_stage}{Const.VPP_SEP}{key}':struct for vpp_stage in range(len(model))})
+
+        hooked_count = 0
         for vpp_stage, model_chunk in enumerate(model):
             vpp_stage = f'{vpp_stage}{Const.VPP_SEP}'
             targets = [x for x, _ in model_chunk.named_modules()] if self.print_struct else self.config['targets'].keys()
-            hooked_count = self._hook_module(targets, model_chunk, vpp_stage)
-            print_rank_0(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.")
+            hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
+        
+        print_rank_0(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.")
 
         def clone_if_tensor(args):
                 if isinstance(args, tuple):
@@ -584,6 +593,17 @@ class TrainerMon:
                 
         self.param_registered = True
 
+    def _is_target_module(self, module_name, targets, vpp_stage):
+        if self.all_xy or self.print_struct:
+            return vpp_stage + squash_param_name(module_name)
+        for pattern in [
+            vpp_stage + squash_param_name(module_name),
+            vpp_stage + module_name,
+        ]:
+            if pattern in targets:
+                return pattern
+        return ""
+
 
     def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
         if '_modules' not in module.__dict__:
@@ -680,29 +700,19 @@ class TrainerMon:
         hooked_count = 0 
         if self.xy_distribution or self.print_struct:
             for module_name, submodule in module.named_modules():
-                name = None
-                for pattern in [
-                    vpp_stage + squash_param_name(module_name),
-                    module_name,
-                    vpp_stage + module_name,
-                ]:
-                    if pattern in target_names:
-                        name = pattern
-                        break
-                if self.all_xy or self.print_struct or name:
-                    name = vpp_stage + squash_param_name(module_name) if name is None else name
-                    if Const.VPP_SEP not in name:
-                        name = vpp_stage + name
-                    if not self.backward_only:
-                        handle = submodule.register_forward_hook(fwd_hook_fun)
-                        self.handles['xy'].append(handle)
-                        self.module_fwd_hook_context_by_module[submodule] = ModuleHookContext(name)
-                    if not self.forward_only:
-                        handle = submodule.register_full_backward_hook(bwd_hook_fun)
-                        self.handles['xy'].append(handle)
-                        self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
-                    print_rank_0(f"> {name} is monitored successfully")
-                    hooked_count += 1
+                name = self._is_target_module(module_name, target_names, vpp_stage)
+                if not name:
+                    continue
+                if not self.backward_only:
+                    handle = submodule.register_forward_hook(fwd_hook_fun)
+                    self.handles['xy'].append(handle)
+                    self.module_fwd_hook_context_by_module[submodule] = ModuleHookContext(name)
+                if not self.forward_only:
+                    handle = submodule.register_full_backward_hook(bwd_hook_fun)
+                    self.handles['xy'].append(handle)
+                    self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
+                print_rank_0(f"> {name} is monitored successfully")
+                hooked_count += 1
         return hooked_count
 
     def _hook_weights(self):
