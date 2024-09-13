@@ -1,9 +1,9 @@
 import os
 import csv
 
-from msprobe.core.common.file_utils import change_mode, FileOpen
+from msprobe.core.common.file_utils import change_mode, FileOpen, FileCheckConst
 from msprobe.core.common.log import logger
-from msprobe.core.common.const import Const, FileCheckConst
+from msprobe.core.common.const import Const
 from msprobe.core.common.file_utils import remove_path, load_json, save_json
 
 

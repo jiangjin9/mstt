@@ -6,8 +6,8 @@ import json
 from collections import namedtuple
 from rich.table import Table
 from rich.console import Console
-from msprobe.core.common.const import CompareConst, FileCheckConst
-from msprobe.core.common.file_utils import FileOpen, change_mode
+from msprobe.core.common.const import CompareConst
+from msprobe.core.common.file_utils import FileOpen, change_mode, FileCheckConst
 from msprobe.pytorch.online_dispatch.single_compare import single_benchmark_compare_wrap
 from msprobe.pytorch.common.log import logger
 from msprobe.core.common.utils import CompareException

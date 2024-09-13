@@ -20,7 +20,6 @@ from unittest import TestCase
 from unittest.mock import patch, MagicMock
 
 from msprobe.core.common.log import logger
-from msprobe.core.common.const import FileCheckConst
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.common.file_utils import (check_link,
                                             check_path_length,
@@ -34,7 +33,7 @@ from msprobe.core.common.file_utils import (check_link,
                                             check_file_size,
                                             check_common_file_size,
                                             check_file_suffix,
-                                            check_path_type)
+                                            check_path_type, FileCheckConst)
 
 
 class TestFileCheckUtil(TestCase):
