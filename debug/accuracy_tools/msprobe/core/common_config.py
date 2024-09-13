@@ -1,7 +1,7 @@
-from msprobe.core.common.const import Const, FileCheckConst
+from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import MsprobeException
-from msprobe.core.common.file_utils import FileChecker
+from msprobe.core.common.file_utils import FileChecker, FileCheckConst
 
 
 class CommonConfig:
