@@ -19,22 +19,9 @@ from common.utils import get_current_time_str,create_csv_writer
 from manager.group_manager import GroupManager
 from prettytable import PrettyTable
 class Analysis:
-    def analyze(self, rank: int, gather_list: list) -> bool:
-        '''
-        Analyze 主要对外入口
-        '''
-        if rank != 0:
-            return True
-        csv_path=os.path.abspath(f"./analyze_{get_current_time_str()}.csv")
-        for node,node_tensor in enumerate(gather_list):
-            node_tensor_list = node_tensor.tolist()
-            for rank_id,tensor_data in enumerate(node_tensor_list):
-                complete_data = self._add_data(tensor_data)
-                self._print_result(complete_data)
-                self._write_csv(csv_path,node * GroupManager().get_rank_size() + rank_id, complete_data)
-        print(f'For further evaluation, please open csv file on {csv_path}')
-        return True
-    def _add_data(self, tensor_data: list) -> list:
+    
+    @staticmethod
+    def _add_data(tensor_data: list) -> list:
         '''
         tensor input data to dict
         '''
@@ -56,6 +43,18 @@ class Analysis:
             result.append(converted_dict)
         return result
     
+    @staticmethod
+    def _write_csv(csv_path: str, rank: int, complete_data: list):
+        '''
+        创建csv文件
+        '''
+        if not complete_data:
+            return
+        headers = list(complete_data[0].keys()) if rank == 0 else []
+        list_data = [list(data.values()) for data in complete_data]
+        create_csv_writer(csv_path, headers, list_data)
+        
+    @staticmethod
     def _print_result(self, complete_data: list):
         table_data={}
         for card_data in complete_data:
@@ -74,18 +73,18 @@ class Analysis:
             table = PrettyTable(headers)
             table.add_rows(table_rows)
             table.border = False
-            print(table)
-        elif 1<= rank_id <= 9:
-            print('  ',table_rows[0][0],'  ',table_rows[0][1],' ',table_rows[0][2],'     ',table_rows[0][3],'        ',table_rows[0][4],'        ',table_rows[0][5],'      ',table_rows[0][6])
-        elif 10<= rank_id:
-            print(' ',table_rows[0][0],'  ',table_rows[0][1],' ',table_rows[0][2],'     ',table_rows[0][3],'        ',table_rows[0][4],'        ',table_rows[0][5],'      ',table_rows[0][6])
-    def _write_csv(self, csv_path: str, rank: int, complete_data: list):
+            
+    def analyze(self, rank: int, gather_list: list) -> bool:
         '''
-        创建csv文件
+        Analyze 主要对外入口
         '''
-        if not complete_data:
-            print("ERROR no data.")
-            return
-        headers = list(complete_data[0].keys()) if rank == 0 else []
-        list_data = [list(data.values()) for data in complete_data]
-        create_csv_writer(csv_path, headers, list_data)
+        if rank != 0:
+            return True
+        csv_path=os.path.abspath(f"./analyze_{get_current_time_str()}.csv")
+        for node,node_tensor in enumerate(gather_list):
+            node_tensor_list = node_tensor.tolist()
+            for rank_id,tensor_data in enumerate(node_tensor_list):
+                complete_data = self._add_data(tensor_data)
+                self._print_result(complete_data)
+                self._write_csv(csv_path,node * GroupManager().get_rank_size() + rank_id, complete_data)
+        return True

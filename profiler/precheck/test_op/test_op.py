@@ -19,13 +19,13 @@ from common.constant import Constant
 @dataclass
 class Statistics:
     rank_id: int = -1
-    e2e_time: float = 0 
-    total_time: float = 0
-    free_time: float = 0
-    max_time: float = 0
+    e2e_time: float = 0.0 
+    total_time: float = 0.0
+    free_time: float = 0.0
+    max_time: float = 0.0
     min_time: float = sys.float_info.max
-    size: float = 0
-    bandwidth: float = 0
+    size: float = 0.0
+    bandwidth: float = 0.0
     count: int = 0
 
 class TestOp:
@@ -33,7 +33,9 @@ class TestOp:
         self.pre_train = pre_train
         self.train = train
         self.rank = rank
-    def calculate_tensor_size_g(self: any, tensor: any) -> float:
+    @staticmethod
+    def calculate_tensor_size_g(tensor: any) -> float:
         return tensor.numel() * tensor.element_size() / Constant.BYTE_SIZE / Constant.BYTE_SIZE / Constant.BYTE_SIZE
+    
     def run(self):
         pass
