@@ -17,9 +17,11 @@ import os
 from datetime import datetime
 from datetime import timezone
 from common.constant import Constant
+from path_manager import PathManager
 
-def create_csv_writer(csv_file: str, headers: list,data: list):
-    with FdOpen(csv_file, newline='', operate = 'a') as _csv_file:
+def create_csv_writer(csv_file_path: str, headers: list,data: list):
+    PathManager.check_path_writeable(csv_file_path)
+    with FdOpen(csv_file_path, newline='', operate = 'a') as _csv_file:
         writer = csv.writer(_csv_file)
         if headers:
             writer.writerow(headers)
@@ -27,10 +29,12 @@ def create_csv_writer(csv_file: str, headers: list,data: list):
         for index in range(slice_count):
             writer.writerows(data[index * Constant.DATA_LEN:(index + 1) * Constant.DATA_LEN])
         writer.writerows(data[slice_count * Constant.DATA_LEN:])
+        
 def get_current_time_str() -> str:
     utc_time = datetime.now(tz=timezone.utc)
     current_time = utc_time.replace(tzinfo=timezone.utc).astimezone(tz=None)
     return current_time.strftime("%Y%m%d%H%M%S")
+
 class FdOpen:
     def __init__(self: any, file_path: str, flags: int = Constant.WRITE_FLAGS, mode: int = Constant.WRITE_MODES, operate: str = 'w', newline: str = None) -> None:
         self.file_path = file_path
@@ -48,6 +52,7 @@ class FdOpen:
         else:
             self.file_open = os.fdopen(self.fd, self.operate, newline=self.newline)
         return self.file_open
+    
     def __exit__(self, exc_type, exc_val, exc_tb):
         if self.file_open:
             self.file_open.close()

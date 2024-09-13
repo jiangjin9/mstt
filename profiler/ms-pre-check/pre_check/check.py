@@ -16,7 +16,7 @@ import importlib
 import os
 import sys
 if __name__ == '__main__':
-    sys.path.append(os.path.realpath(os.path.join(os.path.dirname(__file__),'..')))
+    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__),'..')))
     MODEL_PATH = "entrance.entrance"
     ENTRANCE_CLASS = "Entrance"
     os.umask(0o027)

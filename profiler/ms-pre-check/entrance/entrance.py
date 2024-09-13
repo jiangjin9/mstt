@@ -20,7 +20,7 @@ import torch
 import torch_npu
 import torch.distributed as dist
 
-from analyse.analyse import Analyse
+from analyze.analyze import Analysis
 from common.config import Config
 from manager.group_manager import GroupManager
 from test_op.test_op import Statistics
@@ -30,6 +30,7 @@ class Entrance:
     def generate_tensor(self, statistics_list: List[Statistics], local_rank) -> any:
         return torch.Tensor([[s.rank_id, s.e2e_time, s.total_time, s.free_time, s.max_time, s.min_time,
                               s.size, s.bandwidth,s.count ] for s in statistics_list]).npu(local_rank)
+        
     def gather_rank_data(self,tensor,local_rank) -> list:
         print(f"gather rank data, {local_rank}")
         dist.barrier()
@@ -57,15 +58,19 @@ class Entrance:
         index=1
         while True:
             statistics_list = ['']* len(Config.CHECK_LIST)
-            for key, value in Config.CHECK_LIST.items():
-                statistics_list[key.value] = value(rank=local_rank).run()
+            if Config.CHECK_LIST is None:
+                print("CHECK_LIST is None")
+                break
+            for op_name, op_func in Config.CHECK_LIST.items():
+                statistics_list[op_name.op_func] = op_func(rank=local_rank).run()
                 if local_rank == 0:
-                    print(str(key).split('.')[-1] + " end at group " + str(index-1))
+                    print(str(op_name).split('.')[-1] + " end at group " + str(index-1))
             tensor = self.generate_tensor(statistics_list, local_rank)
             gather_list = self.gather_rank_data(tensor, local_rank)
-            if Analyse().analyse(rank=rank, gather_list=gather_list):
+            if Analysis().analyze(rank=rank, gather_list=gather_list):
                 break
             index += 1
+            
     def main(self: any) -> None:
         torch.npu.set_device(int(os.environ['LOCAL_RANK']))
         dist.init_process_group(backend='hccl', rank=int(os.environ['RANK']), world_size=int(os.environ['WORLD_SIZE']), timeout=datetime.timedelta(seconds=1800))
