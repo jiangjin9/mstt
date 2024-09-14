@@ -68,7 +68,7 @@ class HOOKModule(nn.Module):
             else:
                 self.register_forward_pre_hook(forward_pre_hook)
                 self.register_forward_hook(forward_hook)
-            self.register_full_backward_hook(backward_hook)
+            self.register_backward_hook(backward_hook)
 
     def __call__(self, *input, **kwargs):
         changed = False
