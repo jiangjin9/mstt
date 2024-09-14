@@ -33,6 +33,7 @@ class TestOp:
         self.pre_train = pre_train
         self.train = train
         self.rank = rank
+    
     @staticmethod
     def calculate_tensor_size_g(tensor: any) -> float:
         return tensor.numel() * tensor.element_size() / Constant.BYTE_SIZE / Constant.BYTE_SIZE / Constant.BYTE_SIZE

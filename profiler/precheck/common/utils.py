@@ -17,18 +17,23 @@ import os
 from datetime import datetime
 from datetime import timezone
 from common.constant import Constant
-from ..prof_common.path_manager import PathManager
+current_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.append(os.path.join(current_path, '..' ))
+from prof_common.path_manager import PathManager
 
-def create_csv_writer(csv_file_path: str, headers: list,data: list):
+def setup_logging():
+    logging.basicConfig(level=logging.INFO,format='%(asctime)s-[%(levelname)s]-%(message)s')
+
+def create_csv_writer(csv_file_path: str, headers: list, data: list):
     PathManager.check_path_writeable(csv_file_path)
     with FdOpen(csv_file_path, newline='', operate = 'a') as _csv_file:
         writer = csv.writer(_csv_file)
         if headers:
             writer.writerow(headers)
-        slice_count = len(data) // Constant.DATA_LEN
+        slice_count = len(data) // Constant.CHUNK_SIZE
         for index in range(slice_count):
-            writer.writerows(data[index * Constant.DATA_LEN:(index + 1) * Constant.DATA_LEN])
-        writer.writerows(data[slice_count * Constant.DATA_LEN:])
+            writer.writerows(data[index * Constant.CHUNK_SIZE:(index + 1) * Constant.CHUNK_SIZE])
+        writer.writerows(data[slice_count * Constant.CHUNK_SIZE:])
         
 def get_current_time_str() -> str:
     utc_time = datetime.now(tz=timezone.utc)

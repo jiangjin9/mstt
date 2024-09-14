@@ -13,11 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
+import logging
+
+from prettytable import PrettyTable
+
 from common.constant import Constant
 from common.config import OpLevel,DataLevel,Config
-from common.utils import get_current_time_str,create_csv_writer
+from common.utils import get_current_time_str,create_csv_writer,setup_logging
 from manager.group_manager import GroupManager
-from prettytable import PrettyTable
+
+setup_logging()
 class Analysis:
     
     @staticmethod
@@ -27,7 +32,7 @@ class Analysis:
         '''
         keys=[
             Constant.RANK_ID, Constant.E2E_TIME, Constant.TOTAL_TIME, Constant.FREE_TIME,
-            Constant.MAX_TIME, Constant. MIN_TIME, Constant. SIZE, Constant. BANDWIDTH, Constant.COUNT
+            Constant.MAX_TIME, Constant.MIN_TIME, Constant.SIZE, Constant.BANDWIDTH, Constant.COUNT
             ]
         result=[]
         for op_index, tensor in enumerate(tensor_data):
@@ -49,6 +54,7 @@ class Analysis:
         创建csv文件
         '''
         if not complete_data:
+            logging.warning("No data to write")
             return
         headers = list(complete_data[0].keys()) if rank == 0 else []
         list_data = [list(data.values()) for data in complete_data]
@@ -80,11 +86,12 @@ class Analysis:
         '''
         if rank != 0:
             return True
-        csv_path=os.path.abspath(f"./analyze_{get_current_time_str()}.csv")
+        csv_path=os.path.abspath(f"./ouput/analyze_{get_current_time_str()}.csv")
         for node, node_tensor in enumerate(gather_list):
             node_tensor_list = node_tensor.tolist()
             for rank_id, tensor_data in enumerate(node_tensor_list):
                 complete_data = self._add_data(tensor_data)
                 self._print_result(complete_data)
                 self._write_csv(csv_path, node * GroupManager().get_rank_size() + rank_id, complete_data)
+            logging.info('For further evaluation, please open csv file on %s', csv_path)
         return True
