@@ -23,7 +23,19 @@ import torch.nn as nn
 import torch.utils.hooks as full_hooks
 
 from msprobe.core.common.const import Const
+from msprobe.core.common.log import logger
+from msprobe.core.common.exceptions import MsprobeException
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
+
+
+def check_register_full_backward_hook(module, backward_hook):
+    if not isinstance(module, nn.Module):
+        logger.error("Module is not a <nn.Module> subclass.")
+        raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR, f"Module is not a <nn.Module> subclass.")
+    if hasattr(module, '_backward_hooks') and len(module._backward_hooks) > 0:
+        logger.warning("Found regular backward hooks. Removing them and switching to full backward hooks.")
+        module._backward_hooks.clear()
+    module.register_full_backward_hook(backward_hook)
 
 
 class HOOKModule(nn.Module):
@@ -56,7 +68,7 @@ class HOOKModule(nn.Module):
             else:
                 self.register_forward_pre_hook(forward_pre_hook)
                 self.register_forward_hook(forward_hook)
-            self.register_backward_hook(backward_hook)
+            check_register_full_backward_hook(backward_hook)
 
     def __call__(self, *input, **kwargs):
         changed = False
