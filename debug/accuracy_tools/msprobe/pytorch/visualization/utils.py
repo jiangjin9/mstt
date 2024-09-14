@@ -14,7 +14,7 @@
 # limitations under the License.
 
 import json
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.const import CompareConst
 from msprobe.pytorch.compare.acc_compare import result_to_csv
 
@@ -131,3 +131,4 @@ class GraphConst:
     NULL = 'null'
     NONE = 'None'
     VALUE = 'value'
+    BRACE = '{}'

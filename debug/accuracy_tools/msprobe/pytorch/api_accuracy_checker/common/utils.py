@@ -29,7 +29,7 @@ else:
     IS_GPU = False
 
 from msprobe.pytorch.common.log import logger
-from msprobe.core.common.file_check import FileChecker, FileOpen, change_mode, create_directory
+from msprobe.core.common.file_utils import FileChecker, FileOpen, change_mode, create_directory
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.utils import CompareException
 

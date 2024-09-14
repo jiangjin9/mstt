@@ -1,7 +1,7 @@
 import os
 import yaml
 from msprobe.pytorch.api_accuracy_checker.common.utils import check_file_or_directory_path
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.pytorch.pt_config import RunUTConfig
 
 

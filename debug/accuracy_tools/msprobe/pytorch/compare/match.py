@@ -1,6 +1,6 @@
 import os
 import yaml
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.utils import CompareException
 
 

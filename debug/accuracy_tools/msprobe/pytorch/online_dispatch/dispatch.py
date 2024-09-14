@@ -16,12 +16,12 @@ except ImportError:
 else:
     is_npu = True
 
-from .dump_compare import dispatch_workflow, dispatch_multiprocess, error_call, TimeStatistics, \
+from msprobe.pytorch.online_dispatch.dump_compare import dispatch_workflow, dispatch_multiprocess, error_call, TimeStatistics, \
     DispatchRunParam, DisPatchDataInfo
-from .utils import get_callstack, data_to_cpu, logger_debug, logger_error, logger_warn, logger_logo, get_sys_info, \
+from msprobe.pytorch.online_dispatch.utils import get_callstack, data_to_cpu, logger_debug, logger_error, logger_warn, logger_logo, get_sys_info, \
     DispatchException
-from .compare import Comparator
-from msprobe.core.common.file_check import FileOpen
+from msprobe.pytorch.online_dispatch.compare import Comparator
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.utils import check_file_or_directory_path, check_path_before_create
 from msprobe.core.common.const import Const, CompareConst
 

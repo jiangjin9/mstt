@@ -35,7 +35,7 @@ from msprobe.pytorch.advisor.advisor import Advisor
 from msprobe.pytorch.common.log import logger
 from msprobe.core.common.utils import check_compare_param, add_time_with_xlsx, CompareException, \
     format_value, check_file_not_exists, check_configuration_param, task_dumppath_get
-from msprobe.core.common.file_check import FileChecker, change_mode, FileOpen, create_directory
+from msprobe.core.common.file_utils import FileChecker, change_mode, FileOpen, create_directory
 from msprobe.core.common.const import Const, CompareConst, FileCheckConst
 from msprobe.core.common.exceptions import FileCheckException
 

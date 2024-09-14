@@ -20,7 +20,7 @@ import time
 from msprobe.pytorch.advisor.advisor_const import AdvisorConst
 from msprobe.pytorch.common.log import logger
 from msprobe.core.common.const import Const, FileCheckConst
-from msprobe.core.common.file_check import change_mode
+from msprobe.core.common.file_utils import change_mode
 
 
 class AdvisorResult:

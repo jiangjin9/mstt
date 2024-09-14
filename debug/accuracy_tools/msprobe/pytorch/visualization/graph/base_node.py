@@ -15,7 +15,7 @@
 
 from msprobe.pytorch.visualization.graph.node_op import NodeOp
 from msprobe.pytorch.visualization.utils import Suggestions, GraphConst
-from msprobe.pytorch.visualization.builder.msprobe_adapter import format_node_data, compare_data
+from msprobe.pytorch.visualization.builder.msprobe_adapter import format_node_data, compare_data, compare_mapping_data
 
 
 class BaseNode:
@@ -30,6 +30,7 @@ class BaseNode:
         self.subnodes = []
         self.matched_node_link = []
         self.suggestions = {}
+        self.stack_info = []
     
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -42,6 +43,13 @@ class BaseNode:
         if not compare_data(self.input_data, other.input_data):
             return False
         if not compare_data(self.output_data, other.output_data):
+            return False
+        return True
+
+    def compare_mapping_node(self, other):
+        if not compare_mapping_data(self.input_data, other.input_data):
+            return False
+        if not compare_mapping_data(self.output_data, other.output_data):
             return False
         return True
 
@@ -93,6 +101,7 @@ class BaseNode:
         result['subnodes'] = [node.id for node in self.subnodes]
         result['matched_node_link'] = self.matched_node_link
         result['suggestions'] = self.suggestions
+        result['stack_info'] = self.stack_info
         return result
     
     def get_ancestors(self):

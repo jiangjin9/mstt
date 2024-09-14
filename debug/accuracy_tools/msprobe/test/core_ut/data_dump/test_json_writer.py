@@ -3,7 +3,7 @@ from msprobe.core.data_dump.json_writer import DataWriter
 
 import os
 import csv
-from msprobe.core.common.file_check import FileOpen
+from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common import utils
 from pathlib import Path
 import json

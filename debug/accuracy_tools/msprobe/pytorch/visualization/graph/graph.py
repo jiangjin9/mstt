@@ -24,12 +24,12 @@ class Graph:
         self.node_id_map = {}
         self.add_node(NodeOp.module, model_name)
         self.root = self.get_node(model_name)
-    
+
     def __str__(self):
         infos = [f'{str(self.node_map.get(node_id))}' for node_id in self.node_map]
         info = "\n".join(infos)
         return info
-        
+
     @staticmethod
     def match(graph_n, node_n, graph_b):
         """
@@ -47,14 +47,26 @@ class Graph:
         if ancestors_n != ancestors_b:
             return None, []
         return node_b, ancestors_n
-    
+
+    @staticmethod
+    def mapping_match(node_n, graph_b, mapping_config):
+        """
+        根据映射配置对节点进行匹配
+        """
+        node_b = graph_b.node_map.get(mapping_config.get_mapping_string(node_n.id))
+        if not node_b or not node_n.compare_mapping_node(node_b):
+            return None, [], []
+        ancestors_n = node_n.get_ancestors()
+        ancestors_b = node_b.get_ancestors()
+        return node_b, ancestors_n, ancestors_b
+
     @staticmethod
     def dfs(node, result):
         info = node.to_dict()
         result[node.id] = info
         for subnode in node.subnodes:
             Graph.dfs(subnode, result)
-    
+
     def add_node(self, node_op, node_id, up_node=None, id_accumulation=False):
         """
         在graph中进行节点的添加
@@ -78,13 +90,13 @@ class Graph:
         node = BaseNode(node_op, node_id, up_node)
         self.node_map[node_id] = node
         return node_id
-    
+
     def get_node(self, node_id):
         """
         返回节点，不存在返回None
         """
         return self.node_map.get(node_id, None)
-    
+
     def to_dict(self):
         """
         用于数据输出

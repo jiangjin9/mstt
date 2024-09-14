@@ -5,9 +5,9 @@ from datetime import datetime, timezone
 
 import pandas as pd
 import torch
-from .utils import np_save_data, logger_debug, logger_error, logger_warn, logger_user, COLOR_RED, COLOR_GREEN, \
+from msprobe.pytorch.online_dispatch.utils import np_save_data, logger_debug, logger_error, logger_warn, logger_user, COLOR_RED, COLOR_GREEN, \
     COLOR_RESET, CSV_COLUMN_NAME
-from msprobe.core.common.file_check import FileOpen, change_mode
+from msprobe.core.common.file_utils import FileOpen, change_mode
 from msprobe.core.common.const import CompareConst, FileCheckConst, Const
 from msprobe.pytorch.common.log import logger
 

@@ -31,7 +31,7 @@ from msprobe.pytorch.hook_module.wrap_npu_custom import NpuOPTemplate
 from msprobe.pytorch.hook_module.wrap_aten import AtenOPTemplate
 from msprobe.pytorch.api_accuracy_checker.common.config import msCheckerConfig
 from msprobe.pytorch.common.parse_json import parse_json_info_forward_backward
-from msprobe.core.common.file_check import FileOpen, FileChecker, \
+from msprobe.core.common.file_utils import FileOpen, FileChecker, \
     change_mode, check_file_suffix, check_link, check_path_before_create, create_directory
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.pt_config import parse_json_config
