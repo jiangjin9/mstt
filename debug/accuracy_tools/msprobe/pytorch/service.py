@@ -28,7 +28,6 @@ class Service:
         self.config = config
         self.data_collector = build_data_collector(config)
         self.module_processor = ModuleProcesser(self.data_collector.scope)
-        self.hook_module = 
         self.switch = False
         self.current_iter = 0
         self.first_start = True
