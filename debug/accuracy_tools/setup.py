@@ -21,8 +21,9 @@ from setuptools import setup
 
 repository_url = "https://gitee.com/ascend/msit.git"
 target_dir = "./msprobe/msit"
+branch_name = "master"
 
-subprocess.check_call(["git", "submodule", "add", repository_url, target_dir])
+subprocess.check_call(["git", "submodule", "add", "-b", branch_name, repository_url, target_dir])
 subprocess.check_call(["git", "submodule", "init"])
 subprocess.check_call(["git", "submodule", "update"])
 
