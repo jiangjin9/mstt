@@ -38,7 +38,7 @@ EXCLUDE_PKGS = [
 
 setup(
     name='mindstudio-probe',
-    version='1.0.3',
+    version='1.0.4',
     description='This is a pytorch precision comparison tools',
     long_description='This is a pytorch precision comparison tools, include ptdbg and api accuracy checker',
     packages=setuptools.find_namespace_packages(exclude=EXCLUDE_PKGS, include=["msprobe", "msprobe*"]),
