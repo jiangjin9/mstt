@@ -1,0 +1,14 @@
+options:
+  no_parent_owners: true
+approvers:
+- wangchao285
+- kun_8
+- binghamhuang
+- brightlyking
+- litian_drinksnow
+reviewers:
+- lv-kaimeng
+- binghamhuang
+- xiangsen2
+- TAJh
+- jiandaobao
