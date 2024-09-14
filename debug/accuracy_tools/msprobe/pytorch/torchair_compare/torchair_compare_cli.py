@@ -1,4 +1,4 @@
-from msprobe.pytorch.torchair_compare.torchair_acc_cmp_mstt import acc_compare
+from msit_llm.compare.torchair_acc_cmp import acc_compare
 
 
 def torchair_compare_parser(parser):
