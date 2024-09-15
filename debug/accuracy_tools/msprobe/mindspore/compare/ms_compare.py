@@ -8,6 +8,7 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.compare.acc_compare import Comparator
 from msprobe.core.compare.check import check_struct_match, fuzzy_check_op
+from msprobe.mindspore.compare.modify_mapping import modify_mapping_with_stack
 
 
 class MSComparator(Comparator):
