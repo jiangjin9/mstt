@@ -206,6 +206,8 @@ def ms_compare(input_param, output_path, **kwargs):
         fuzzy_match = kwargs.get('fuzzy_match', False)
         cell_mapping = kwargs.get('cell_mapping', None)
         api_mapping = kwargs.get('api_mapping', None)
+        stack_json_path = kwargs.get('stack.json', None)
+        construct_json_path = kwargs.get('construct_json', None)
         summary_compare, md5_compare = task_dumppath_get(input_param)
         check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
         create_directory(output_path)
@@ -213,6 +215,7 @@ def ms_compare(input_param, output_path, **kwargs):
     except (CompareException, FileCheckException) as error:
         logger.error('Compare failed. Please check the arguments and do it again!')
         raise CompareException(error.code) from error
+    mapping_result = modify_mapping_with_stack(stack_json_path, construct_json_path)
     ms_comparator = MSComparator(cell_mapping, api_mapping)
     ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
                  auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
