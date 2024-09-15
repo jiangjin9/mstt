@@ -1,7 +1,7 @@
 import os
 import copy
 from msprobe.core.common.utils import check_compare_param, CompareException, check_configuration_param, \
-    task_dumppath_get
+    task_dumppath_get, struct_json_get
 from msprobe.core.common.file_utils import create_directory, load_yaml, load_npy
 from msprobe.core.common.const import Const, CompareConst
 from msprobe.core.common.log import logger
@@ -12,16 +12,25 @@ from msprobe.mindspore.compare.modify_mapping import modify_mapping_with_stack
 
 
 class MSComparator(Comparator):
-    def __init__(self, cell_mapping=None, api_mapping=None):
+    def __init__(self, cell_mapping=None, api_mapping=None, data_mapping=None):
         self.frame_name = MSComparator.__name__
         self.cell_mapping = cell_mapping
         self.api_mapping = api_mapping
-        self.cross_frame = cell_mapping is not None or api_mapping is not None
+        self.data_mapping = data_mapping
+        self.cross_frame = cell_mapping is not None or api_mapping is not None or data_mapping is not None
         self.cell_mapping_dict = self.load_mapping_file(self.cell_mapping)
         self.api_mapping_dict = self.load_mapping_file(self.api_mapping)
         if api_mapping is not None:
             self.ms_to_pt_mapping = self.load_internal_api()
-            
+
+        if isinstance(self.data_mapping, str) or self.data_mapping is None:
+            self.data_mapping_dict = self.load_mapping_file(self.data_mapping)
+        elif isinstance(self.data_mapping, dict):
+            self.data_mapping_dict = self.data_mapping
+        else:
+            raise TypeError(f"The type of parameter `data_mapping` must be dict, str or None, but got "
+                            f"{type(self.data_mapping)}")
+
     def load_internal_api(self):
         cur_path = os.path.dirname(os.path.realpath(__file__))
         yaml_path = os.path.join(cur_path,"ms_to_pt_api.yaml")
@@ -207,8 +216,11 @@ def ms_compare(input_param, output_path, **kwargs):
         fuzzy_match = kwargs.get('fuzzy_match', False)
         cell_mapping = kwargs.get('cell_mapping', None)
         api_mapping = kwargs.get('api_mapping', None)
-        stack_json_path = kwargs.get('stack.json', None)
-        construct_json_path = kwargs.get('construct_json', None)
+        data_mapping = kwargs.get('data_mapping', None)
+        x_mapping = kwargs.get('x_mapping', None)
+
+        pt_stack, pt_construct = struct_json_get(input_param, Const.PT_FRAMEWORK)
+        ms_stack, ms_construct = struct_json_get(input_param, Const.MS_FRAMEWORK)
         summary_compare, md5_compare = task_dumppath_get(input_param)
         check_configuration_param(stack_mode, auto_analyze, fuzzy_match)
         create_directory(output_path)
@@ -216,8 +228,9 @@ def ms_compare(input_param, output_path, **kwargs):
     except (CompareException, FileCheckException) as error:
         logger.error('Compare failed. Please check the arguments and do it again!')
         raise CompareException(error.code) from error
-    mapping_result = modify_mapping_with_stack(stack_json_path, construct_json_path)
-    ms_comparator = MSComparator(cell_mapping, api_mapping)
+    pt_mapping_result = modify_mapping_with_stack(pt_stack, pt_construct)
+    ms_mapping_result = modify_mapping_with_stack(ms_stack, ms_construct)
+    ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping)
     ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
                  auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
                  md5_compare=md5_compare)

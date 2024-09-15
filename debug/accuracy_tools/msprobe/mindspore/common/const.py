@@ -47,9 +47,7 @@ class Const:
     SUPPORTED__MINT_NN_FUNC_LIST_KEY = "mint.nn.functional"
 
     DROPOUT_API_NAME_PREFIX = "dropout"
-    ORIGIN_DATA = "origin_data"
-    SCOPE = "scope"
-    STACK = "stack"
+
 
 class FreeBenchmarkConst:
     ADD_NOISE = "add_noise"
