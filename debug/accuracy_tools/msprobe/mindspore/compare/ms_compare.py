@@ -83,7 +83,7 @@ class MSComparator(Comparator):
         if load_pt_file:
             import torch
             from msprobe.pytorch.common.utils import load_pt
-            data_value = load_pt(data_path).detach()
+            data_value = load_pt(data_path, True).detach()
             if data_value.dtype == torch.bfloat16:
                 data_value = data_value.to(torch.float32)
             data_value = data_value.numpy()

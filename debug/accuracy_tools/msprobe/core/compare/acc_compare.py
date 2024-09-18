@@ -172,24 +172,26 @@ class Comparator:
             if merge_list:
                 input_index, kwarg_index, output_index = 0, 0, 0
                 for index, op_name in enumerate(merge_list['op_name']):
+                    data_name = merge_list.get('data_name')
+                    data_name = data_name[index] if data_name else None
                     if Const.INPUT in op_name:
                         ops_all[op_name] = {'struct': merge_list.get('input_struct')[input_index],
                                             'summary': merge_list.get('summary')[index],
-                                            'data_name': merge_list.get('data_name')[index],
+                                            'data_name': data_name,
                                             'stack_info': merge_list.get('stack_info')}
                         input_index += 1
 
                     elif 'kwarg' in op_name:
                         ops_all[op_name] = {'struct': merge_list.get('kwargs_struct')[kwarg_index],
                                             'summary': merge_list.get('summary')[index],
-                                            'data_name': merge_list.get('data_name')[index],
+                                            'data_name': data_name,
                                             'stack_info': merge_list.get('stack_info')}
                         kwarg_index += 1
 
                     elif Const.OUTPUT in op_name:
                         ops_all[op_name] = {'struct': merge_list.get('output_struct')[output_index],
                                             'summary': merge_list.get('summary')[index],
-                                            'data_name': merge_list.get('data_name')[index],
+                                            'data_name': data_name,
                                             'stack_info': merge_list.get('stack_info')}
                         output_index += 1
         return ops_all
@@ -273,9 +275,9 @@ class Comparator:
 
                 result.append(result_item)
             elif ms_op_name not in npu_ops_all:
-                logger.warning('Can`t find mindspore op name : %s in mindspore dump json file.', ms_op_name)
+                logger.warning(f'Can not find mindspore op name : `{ms_op_name}` in mindspore dump json file.')
             elif bench_op_name not in npu_ops_all:
-                logger.warning('Can`t find bench op name : %s in bench dump json file.', bench_op_name)
+                logger.warning(f'Can not find bench op name : `{bench_op_name}` in bench dump json file.')
 
         return result
 
