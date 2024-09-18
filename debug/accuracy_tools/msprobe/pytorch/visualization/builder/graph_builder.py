@@ -39,7 +39,7 @@ class GraphBuilder:
         return graph
     
     @staticmethod
-    def to_json(filename, graph_n, graph_b=None, tool_tip=None):
+    def to_json(filename, graph_n, graph_b=None, tool_tip=None, node_colors=None):
         """
         将graph导出成.vis文件的接口
         Args:
@@ -47,6 +47,7 @@ class GraphBuilder:
             graph_n: Graph
             graph_b: bench Graph，为空是只输出graph_b，不为空会同时输出两个graph，作为对比的结果
             tool_tip: 在对比模型下输出的意见
+            node_colors: 在对比模型下节点的颜色说明
         """
         result = {}
         if graph_b:
@@ -56,6 +57,8 @@ class GraphBuilder:
             result = graph_n.to_dict()
         if tool_tip:
             result[GraphConst.JSON_TIP_KEY] = tool_tip
+        if node_colors:
+            result[GraphConst.COLORS] = node_colors
         save_json_file(filename, result)
 
     @staticmethod

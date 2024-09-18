@@ -20,6 +20,7 @@ from msprobe.pytorch.visualization.utils import GraphConst
 from msprobe.pytorch.visualization.builder.graph_builder import GraphBuilder
 from msprobe.core.common.log import logger
 from msprobe.pytorch.visualization.mapping_config import MappingConfig
+from msprobe.pytorch.visualization.graph.node_colors import NodeColors
 
 current_time = time.strftime("%Y%m%d%H%M%S")
 
@@ -40,7 +41,8 @@ def compare_graph(dump_path_n, dump_path_b, out_path, model_name='Model', mappin
                                        mapping_config=MappingConfig(mapping_file) if mapping_file else None)
     graph_comparator.compare()
     output_path = os.path.join(out_path, f'compare_{current_time}.vis')
-    GraphBuilder.to_json(output_path, graph_n, graph_b, graph_comparator.ma.get_tool_tip())
+    GraphBuilder.to_json(output_path, graph_n, graph_b, graph_comparator.ma.get_tool_tip(),
+                         NodeColors.get_node_colors(graph_comparator.ma.compare_mode))
     logger.info(f'Model graphs compared successfully, the result file is saved in {output_path}')
 
 

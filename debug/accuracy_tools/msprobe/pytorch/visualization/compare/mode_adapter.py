@@ -26,7 +26,7 @@ class ModeAdapter:
     
     @staticmethod
     def _add_md5_compare_data(node_data, compare_data_dict):
-        precision_status = True
+        precision_index = GraphConst.MIN_INDEX_KEY
         for key, value in node_data.items():
             if not isinstance(value, dict):
                 continue
@@ -37,9 +37,9 @@ class ModeAdapter:
                 ModeAdapter._match_data(value, compare_data, GraphConst.MD5_INDEX_LIST, id_list)
                 # md5比对是否通过
                 if value.get(CompareConst.RESULT) != CompareConst.PASS:
-                    precision_status = False 
+                    precision_index = GraphConst.MAX_INDEX_KEY
                 node_data[key] = value
-        return precision_status
+        return precision_index
     
     @staticmethod
     def _add_real_compare_data(node_data, compare_data_dict):
@@ -72,7 +72,6 @@ class ModeAdapter:
     
     @staticmethod
     def _add_summary_compare_data( node_data, compare_data_dict):
-        precision_status = True
         max_relative_err = 0
         for key, value in node_data.items():
             if not isinstance(value, dict):
@@ -93,11 +92,8 @@ class ModeAdapter:
                     relative_err = str2float(value.get(item))
                     max_relative_err = max(max_relative_err, relative_err)
                 node_data[key] = value
-        if max_relative_err > GraphConst.MAX_RELATIVE_ERR_TH:
-            precision_status = False
         max_relative_err = 1 if max_relative_err > 1 else max_relative_err
-        precision_index = 1 - max_relative_err
-        return precision_status, precision_index
+        return max_relative_err
     
     @staticmethod
     def _match_data(data_dict, compare_data, key_list, id_list):
@@ -115,22 +111,20 @@ class ModeAdapter:
     
     def parse_result(self, node, compare_data_dict):
         """
-        根据结果返回数据，分别是precision_status，precision_index，和附加数据
+        根据结果返回数据，分别是precision_index，和附加数据
         """
         other_dict = {}
         if self.is_md5_compare():
-            precision_status_in = ModeAdapter._add_md5_compare_data(node.input_data, compare_data_dict[0])
-            precision_status_out = ModeAdapter._add_md5_compare_data(node.output_data, compare_data_dict[1])
+            precision_index_in = ModeAdapter._add_md5_compare_data(node.input_data, compare_data_dict[0])
+            precision_index_out = ModeAdapter._add_md5_compare_data(node.output_data, compare_data_dict[1])
             # 所有输入输出md5对比通过，这个节点才算通过
-            precision_status = precision_status_in and precision_status_out
-            precision_index = 1 if precision_status else 0
-            other_result = CompareConst.PASS if precision_status else CompareConst.DIFF
+            precision_index = max(precision_index_in, precision_index_out)
+            other_result = CompareConst.PASS if precision_index == 1 else CompareConst.DIFF
             other_dict[CompareConst.RESULT] = other_result
         elif self.is_summary_compare():
-            precision_status_in, precision_index_in = ModeAdapter._add_summary_compare_data(node.input_data, compare_data_dict[0])
-            precision_status_out, precision_index_out = ModeAdapter._add_summary_compare_data(node.output_data, compare_data_dict[1])
-            precision_status = precision_status_in and precision_status_out
-            precision_index = min(precision_index_in, precision_index_out)
+            precision_index_in = ModeAdapter._add_summary_compare_data(node.input_data, compare_data_dict[0])
+            precision_index_out = ModeAdapter._add_summary_compare_data(node.output_data, compare_data_dict[1])
+            precision_index = max(precision_index_in, precision_index_out)
         else:
             min_thousandth_in = ModeAdapter._add_real_compare_data(node.input_data, compare_data_dict[0])
             min_thousandth_out = ModeAdapter._add_real_compare_data(node.output_data, compare_data_dict[0])
@@ -138,11 +132,9 @@ class ModeAdapter:
                 change_percentage = abs(min_thousandth_in - min_thousandth_out)
             else:
                 change_percentage = 0
-            precision_status = True
-            if change_percentage > GraphConst.REAL_DATA_TH:
-                precision_status = False
-            precision_index = 0 if change_percentage > 1 else 1 - change_percentage
-        return precision_status, precision_index, other_dict
+            precision_index = GraphConst.MAX_INDEX_KEY \
+                if change_percentage > GraphConst.MAX_INDEX_KEY else change_percentage
+        return precision_index, other_dict
     
     def prepare_real_data(self, node):
         """
