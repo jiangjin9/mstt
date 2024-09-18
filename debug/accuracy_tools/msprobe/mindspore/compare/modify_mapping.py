@@ -20,7 +20,7 @@ def modify_mapping_with_stack(stack, construct):
         if key.startswith(("Functional", "Tensor", "Torch", "NPU", "Jit", "MintFunctional", "Mint", "Primitive")):
             code_list = stack.get(key, None)
             if not code_list:
-                logger.warning(f"{key} not found in code stack")
+                logger.info(f"{key} not found in code stack")
                 continue
 
             if not construct.get(key, None):

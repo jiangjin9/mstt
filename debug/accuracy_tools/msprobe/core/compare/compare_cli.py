@@ -32,7 +32,8 @@ def compare_cli(args):
                 "fuzzy_match": args.fuzzy_match,
                 "cell_mapping": args.cell_mapping,
                 "api_mapping": args.api_mapping,
-                "data_mapping": args.data_mapping
+                "data_mapping": args.data_mapping,
+                "x_mapping": args.x_mapping
             }
 
             ms_compare(input_param, args.output_path, **kwargs)
