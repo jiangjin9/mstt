@@ -354,7 +354,7 @@ def struct_json_get(input_param, framework):
     if not stack_json and not construct_json:
         logger.info("stack_json_path and constrcut_json_path not set.")
         return {}, {}
-    if not stack_json or construct_json:
+    if not stack_json or not construct_json:
         logger.error("stack or construct json path not set, please check")
         raise CompareException(CompareException.INVALID_PATH_ERROR)
     with FileOpen(stack_json, 'r') as stack_f:

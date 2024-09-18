@@ -37,12 +37,12 @@ def modify_mapping_with_stack(stack, construct):
                 else:
                     modified_key = key
                 modified_key = modified_key.replace(".forward", "").replace(".backward", "")
-                final_pres[modified_key] = {Const.ORGIN_DATA: key, Const.SCOPE: None, Const.STACK: None}
+                final_pres[modified_key] = {Const.ORIGIN_DATA: key, Const.SCOPE: None, Const.STACK: None}
                 continue
 
             parent = construct[key].split('.')
             if len(parent) < 4 or parent[-4].isdigit():
-                logger.warning(f"value in construct.json is not valid")
+                logger.warning(f"{construct[key]} in construct.json is not valid")
                 continue
             # {name}.Class.count_number.X ward Or {name}.Class.count_number.X ward.ele_number
             parent_idx = -4 if not parent[-4].isdigit() else -5
@@ -88,6 +88,6 @@ def modify_mapping_with_stack(stack, construct):
         else:
             final_res_key = '.'.join(key_components[:-2] + [key_components[-1]])
             reversed_list = []
-        final_pres[final_res_key] = {Const.ORGIN_DATA:key, Const.SCOPE: construct[key], Const.STACK: '.'.join(reversed_list) if reversed_list else None}
+        final_pres[final_res_key] = {Const.ORIGIN_DATA:key, Const.SCOPE: construct[key], Const.STACK: '.'.join(reversed_list) if reversed_list else None}
     return final_pres
         
