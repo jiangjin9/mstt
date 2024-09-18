@@ -41,7 +41,7 @@ def modify_mapping_with_stack(stack, construct):
                 continue
 
             parent = construct[key].split('.')
-            if len(parent) < 4 or parent[-4].isdigit():
+            if len(parent) < 4:
                 logger.warning(f"{construct[key]} in construct.json is not valid")
                 continue
             # {name}.Class.count_number.X ward Or {name}.Class.count_number.X ward.ele_number
