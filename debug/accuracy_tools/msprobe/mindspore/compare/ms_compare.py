@@ -9,6 +9,7 @@ from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.compare.acc_compare import Comparator
 from msprobe.core.compare.check import check_struct_match, fuzzy_check_op
 from msprobe.mindspore.compare.modify_mapping import modify_mapping_with_stack
+from msprobe.mindspore.compare.api_auto_mapping import get_api_mapping
 
 
 class MSComparator(Comparator):
@@ -230,7 +231,13 @@ def ms_compare(input_param, output_path, **kwargs):
         raise CompareException(error.code) from error
     pt_mapping_result = modify_mapping_with_stack(pt_stack, pt_construct)
     ms_mapping_result = modify_mapping_with_stack(ms_stack, ms_construct)
-    ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping)
-    ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
-                 auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
-                 md5_compare=md5_compare)
+    config_mapping = load_yaml(x_mapping)
+    if config_mapping:
+        api_mapping = get_api_mapping(ms_mapping_result, pt_mapping_result, config_mapping)
+        print(f"api_mapping is {api_mapping}")
+        # todo: generate file mapping
+    else:
+        ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping)
+        ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
+                    auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
+                    md5_compare=md5_compare)
