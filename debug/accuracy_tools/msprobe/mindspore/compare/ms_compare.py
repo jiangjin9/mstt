@@ -312,9 +312,9 @@ def ms_compare(input_param, output_path, **kwargs):
     if config_mapping:
         api_mapping = get_api_mapping(ms_mapping_result, pt_mapping_result, config_mapping)
         print(f"api_mapping is {api_mapping}")
-        file_mapping = generate_file_mapping(input_param['npu_json_path'], input_param['bench_json_path'], api_mapping)
-    else:
-        ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping)
-        ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
-                    auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
-                    md5_compare=md5_compare)
+        data_mapping = generate_file_mapping(input_param['npu_json_path'], input_param['bench_json_path'], api_mapping)
+
+    ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping)
+    ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
+                               auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
+                               md5_compare=md5_compare)
