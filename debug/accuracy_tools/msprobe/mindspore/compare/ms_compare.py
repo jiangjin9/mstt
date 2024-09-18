@@ -4,7 +4,7 @@ from itertools import zip_longest
 
 from msprobe.core.common.utils import check_compare_param, CompareException, check_configuration_param, \
     task_dumppath_get, struct_json_get
-from msprobe.core.common.file_utils import create_directory, load_yaml, load_npy
+from msprobe.core.common.file_utils import create_directory, load_yaml, load_npy, load_json
 from msprobe.core.common.const import Const, CompareConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import FileCheckException
@@ -258,8 +258,8 @@ def generate_kernel_data(map_value, data, flag):
 
 def generate_file_mapping(npu_json_path, bench_json_path, mapping_list):
 
-    npu_data = load_yaml(npu_json_path).get({"data"}, {})
-    bench_data = load_yaml(bench_json_path).get({"data"}, {})
+    npu_data = load_json(npu_json_path).get("data", {})
+    bench_data = load_json(bench_json_path).get("data", {})
 
     forward_data = []
     mapping_list = sort_by_execution_sequence(npu_data, bench_data, mapping_list, "forward")
