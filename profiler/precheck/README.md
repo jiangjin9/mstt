@@ -16,8 +16,9 @@ precheck1.0是一个一键性能预检工具，能够快速分析集群计算与
 #### 安装教程
 1. 确保本机已经安装了昇腾NPU卡驱动包与对应的CANN包。
 2. 克隆代码仓库（请替换`<repository-url>`为实际的仓库URL）:`git clone <repository-url>`
-3. 新建conda环境，选择python版本为python=3.8:`conda create -n ms_pre_check python=3.8 conda activate ms_pre_check`
+3. 新建conda环境，选择python版本为python=3.8:`conda create -n ms_pre_check python=3.8; conda activate ms_pre_check`
 4. 进入profiler/precheck主文件夹中，运行:`pip install -r requirements.txt`
+5. 确认本机已安装`torch-npu>=2.2.0`
 
 #### 使用说明
 

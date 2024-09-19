@@ -62,7 +62,7 @@ class GroupManager:
         if self._gather_group is None:
             if self._rank_size == 0:
                 logging.warning("rank size is 0")
-                return INVAILD_VALUE
+                return self.INVAILD_VALUE
             groups = [x for x in range(self._world_size) if x % self._rank_size == 0]
             if self._local_rank == 0:
                 logging.info("gather groups are : %s", groups)

@@ -21,6 +21,7 @@ from common.constant import Constant
 from common.config import OpLevel,DataLevel,Config
 from common.utils import get_current_time_str,create_csv_writer,setup_logging
 from manager.group_manager import GroupManager
+from prof_common.path_manager import PathManager
 
 setup_logging()
 class Analysis:
@@ -61,7 +62,7 @@ class Analysis:
         create_csv_writer(csv_path, headers, list_data)
         
     @staticmethod
-    def _print_result(self, complete_data: list):
+    def _print_result(complete_data: list):
         table_data={}
         for card_data in complete_data:
             rank_id = card_data['RANK_ID']
@@ -86,7 +87,17 @@ class Analysis:
         '''
         if rank != 0:
             return True
-        csv_path=os.path.abspath(f"./ouput/analyze_{get_current_time_str()}.csv")
+        
+        cur_dir = os.getcwd()
+        if not PathManager.check_path_writeable(cur_dir):
+            logging.error('The current path is not writable. Please ensure the write permission to write the result file.')
+            return False
+        output_dir = '%s/output' % cur_dir
+        if  not os.path.exists(output_dir):
+            os.mkdir(output_dir)
+
+        csv_path=os.path.abspath("%s/analyze_%s.csv" % (output_dir, get_current_time_str()))
+
         for node, node_tensor in enumerate(gather_list):
             node_tensor_list = node_tensor.tolist()
             for rank_id, tensor_data in enumerate(node_tensor_list):

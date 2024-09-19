@@ -67,9 +67,9 @@ class Entrance:
         logging.info("start run, rank is %s, local_rank is %s", rank, local_rank)
         if Config.CHECK_LIST is None:
             logging.warning("CHECK_LIST is None")
-            return INVAILD_VALUE
+            return self.INVAILD_VALUE
         for op_name, op_func in Config.CHECK_LIST.items():
-            statistics_list[op_name.op_func] = op_func(rank=local_rank).run()
+            statistics_list[op_name.value] = op_func(rank=local_rank).run()
             if local_rank == 0:
                 logging.info("%s is finished", str(op_name).split('.')[-1])
         tensor = self.generate_tensor(statistics_list, local_rank)

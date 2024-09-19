@@ -14,6 +14,8 @@
 # limitations under the License.
 import csv
 import os
+import sys
+import logging
 from datetime import datetime
 from datetime import timezone
 from common.constant import Constant
@@ -25,7 +27,7 @@ def setup_logging():
     logging.basicConfig(level=logging.INFO,format='%(asctime)s-[%(levelname)s]-%(message)s')
 
 def create_csv_writer(csv_file_path: str, headers: list, data: list):
-    PathManager.check_path_writeable(csv_file_path)
+    PathManager.check_path_writeable(os.path.dirname(csv_file_path))
     with FdOpen(csv_file_path, newline='', operate = 'a') as _csv_file:
         writer = csv.writer(_csv_file)
         if headers:
