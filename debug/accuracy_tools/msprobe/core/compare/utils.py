@@ -430,7 +430,7 @@ def _compare_parser(parser):
 
 
 
-def test_display():
+def test_():
     pass
 
     
