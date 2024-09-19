@@ -49,6 +49,10 @@ class UnequalRow:
     dtype: Optional[str] = None
     shape: Optional[str] = None
     output_index: Optional[int] = None
+    stack_info: Optional[List] = None
+
+    def update_stack_info(self, stack_info):
+        self.stack_info = stack_info
 
 
 @dataclass

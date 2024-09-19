@@ -25,6 +25,7 @@ class GradSaver:
 
     def register_compare_func_for_inputs(self, inputs, data_processor):
         _index = 0
+        stack_info = data_processor.pop_backward_stack_info(self.api_name)
         for j, obj in enumerate(inputs):
             if torch.is_tensor(obj) and obj.requires_grad:
 
@@ -37,7 +38,7 @@ class GradSaver:
                         self.compare_grad_results(
                             handler, grad, perturbed_grad, index=input_index
                         )
-                        data_processor.update_unequal_rows(handler.get_unequal_rows())
+                        data_processor.update_unequal_rows(handler.get_unequal_rows(), stack_info=stack_info)
                     except IndexError:
                         logger.warning_on_rank_0(
                             f"[msprobe] Free benchmark: grad index out of range. api:{self.handler_params.api_name}."

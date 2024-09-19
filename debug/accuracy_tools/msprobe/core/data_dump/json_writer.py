@@ -38,6 +38,9 @@ class DataWriter:
             change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
 
     def initialize_json_file(self, **kwargs):
+        if self.config.task == Const.FREE_BENCHMARK:
+            # 无标杆工具只创建dump_path文件夹
+            return
         kwargs.update({"dump_data_dir": self.dump_tensor_data_dir, Const.DATA: {}})
         save_json(self.dump_file_path, kwargs)
 
