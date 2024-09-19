@@ -33,6 +33,7 @@ def build_range_scope_according_to_scope_name(scope, api_list):
 class BaseScope(ABC):
     Module_Type_Module = "Module"
     Module_Type_API = "api"
+    module_type = ["Module", "Cell"]
 
     def __init__(self, scope, api_list):
         scope, api_list = self.rectify_args(scope, api_list)
@@ -45,9 +46,9 @@ class BaseScope(ABC):
             raise ScopeException(ScopeException.InvalidApiStr,
                 f"api_list参数须配置为列表，实际类型为{type(api_list)}.")
         for api in api_list:
-            if not isinstance(api, str):
+            if not isinstance(api, str) and not isinstance(api, dict):
                 raise ScopeException(ScopeException.InvalidApiStr,
-                    f"api_list中的元素须配置为字符串，实际类型为{type(api)}.")
+                    f"api_list中的元素须配置为字符串或字典，实际类型为{type(api)}.")
         if isinstance(scope, str):
             scope = [scope]
             return scope, api_list
@@ -123,10 +124,10 @@ class APIRangeScope(RangeScope):
         if not self.scope:
             return True
         scope_start_type = self.scope[0].split(Const.SEP)[0]
-        if scope_start_type == BaseScope.Module_Type_Module:
+        if scope_start_type in BaseScope.module_type:
             return False
         scope_stop_type = self.scope[1].split(Const.SEP)[0]
-        if scope_stop_type == BaseScope.Module_Type_Module:
+        if scope_stop_type in BaseScope.module_type:
             return False
         return True
 
@@ -143,6 +144,43 @@ class APIRangeScope(RangeScope):
             self.in_scope = False
         return result
 
+    def check_api_list(self, api_name):
+        if not self.api_list:
+            return True
+
+        def get_element_index(keyword_inner, api_name_list_inner):
+            try:
+                return api_name_list_inner.index(keyword_inner)
+            except ValueError:
+                return None
+
+        for api_str in self.api_list:
+            if isinstance(api_str, dict):
+                keyword = api_str.get('name', '')
+                recursive = api_str.get('recursive', False)
+            else:
+                keyword = api_str
+                recursive = False
+
+            if keyword not in api_name:
+                continue
+
+            # 通配
+            if not recursive or not api_name.startswith('Cell'):
+                return True
+
+            # 非递归
+            if not keyword:
+                continue
+            api_name_list = api_name.split(Const.SEP)
+            forward_index = get_element_index(Const.FORWARD, api_name_list)
+            backward_index = get_element_index(Const.BACKWARD, api_name_list)
+            right_index = backward_index if forward_index is None else forward_index
+            for left_index, name in enumerate(api_name_list[:right_index + 1]):
+                if name == keyword and right_index - left_index < 3:
+                    return True
+        return False
+
 
 class ModuleRangeScope(RangeScope):
     """
@@ -155,8 +193,8 @@ class ModuleRangeScope(RangeScope):
             return True
         scope_start_type = self.scope[0].split(Const.SEP)[0]
         scope_stop_type = self.scope[1].split(Const.SEP)[0]
-        if scope_start_type == BaseScope.Module_Type_Module and \
-                scope_stop_type == BaseScope.Module_Type_Module:
+        if scope_start_type in BaseScope.module_type and \
+                scope_stop_type in BaseScope.module_type:
             return True
         return False
 
