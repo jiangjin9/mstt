@@ -427,8 +427,11 @@ def _compare_parser(parser):
                         help="<optional> The cell mapping file path.", required=False)
     parser.add_argument("-am", "--api_mapping", dest="api_mapping", type=str, nargs='?', const=True,
                         help="<optional> The api mapping file path.", required=False)
-    
 
+
+
+def test(test3):
+    pass
 
     
     
