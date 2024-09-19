@@ -73,6 +73,23 @@ class CompareException(Exception):
         return self.error_info
 
 
+class PathAddException(Exception):
+    """
+    Class for Path Add Exception
+    """
+    INVALID_FILE_ERROR = 0
+    PERMISSION_DENIED_ERROR = 1
+    UNEXPECTED_ERROR = 2
+
+    def __init__(self, code, error_info: str = ""):
+        super(PathAddException, self).__init__()
+        self.code = code
+        self.error_info = error_info
+
+    def __str__(self):
+        return self.error_info
+
+
 class DumpException(CompareException):
     pass
 

@@ -22,6 +22,7 @@ from msprobe.pytorch.api_accuracy_checker.compare.api_precision_compare import _
     _api_precision_compare_command
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_overflow_check import _run_overflow_check_parser, \
     _run_overflow_check_command
+from msprobe.pytorch.torchair_compare.torchair_compare_cli import torchair_compare_parser, torchair_compare_cli
 
 
 def main():
@@ -46,6 +47,8 @@ def main():
                                          help='Number of splits for parallel processing. Range: 1-64')
     _api_precision_compare_parser(api_precision_compare_cmd_parser)
     _run_overflow_check_parser(run_overflow_check_cmd_parser)
+    torchair_compare_cmd_parser = subparsers.add_parser("torchair_compare")
+    torchair_compare_parser(torchair_compare_cmd_parser)
     if len(sys.argv) == 1:
         parser.print_help()
         sys.exit(0)
@@ -61,6 +64,8 @@ def main():
         _api_precision_compare_command(args)
     elif sys.argv[3] == "run_overflow_check":
         _run_overflow_check_command(args)
+    elif sys.argv[3] == "torchair_compare":
+        torchair_compare_cli(args)
 
 
 if __name__ == "__main__":

@@ -14,27 +14,54 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """
+import subprocess
+import setuptools
+from setuptools import setup
 
-from setuptools import setup, find_packages
+
+repository_url = "https://gitee.com/ascend/msit.git"
+target_dir = "./msprobe/msit"
+branch_name = "master"
+
+subprocess.check_call(["git", "submodule", "add", "-b", branch_name, repository_url, target_dir])
+subprocess.check_call(["git", "submodule", "init"])
+subprocess.check_call(["git", "submodule", "update"])
+
+
+EXCLUDE_PKGS = [
+    "api_accuracy_checker*",
+    "grad_tool*",
+    "kj600*",
+    "ptdbg_ascend*",
+    "msprobe.test*",
+]
 
 setup(
-    name='ascend_training_accuracy_tools',
-    version='1.0',
+    name='mindstudio-probe',
+    version='1.0.4',
     description='This is a pytorch precision comparison tools',
     long_description='This is a pytorch precision comparison tools, include ptdbg and api accuracy checker',
-    packages=find_packages(),
+    packages=setuptools.find_namespace_packages(exclude=EXCLUDE_PKGS, include=["msprobe", "msprobe*"]),
     install_requires=[
         "wheel",
-        "numpy",
-        "pandas >= 1.3.5",
+        "einops",
+        "numpy < 2.0",
+        "pandas >= 1.3.5, < 2.1",
         "pyyaml",
         "rich",
         "tqdm",
-        "openpyxl"
+        "openpyxl",
+        "pyOpenSSL",
+        "twisted",
+        "matplotlib",
+        "protobuf <= 3.20.1",
+        "service_identity",
+        "onnx"
     ],
     include_package_data=True,
     ext_modules=[],
     zip_safe=False,
     entry_points={
-        'console_scripts' : ['atat=atat.atat:main'],
+        'console_scripts': ['msprobe=msprobe.msprobe:main',
+                            'add_torchair_compare_path=msprobe.pytorch.torchair_compare.msit_path_add:create_symlink'],
     },)
