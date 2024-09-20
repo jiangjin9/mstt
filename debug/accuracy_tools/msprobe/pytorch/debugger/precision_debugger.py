@@ -53,7 +53,7 @@ class PrecisionDebugger:
                 self.gm = GradientMonitor(common_config, task_config)
                 return
             if step:
-                common_config.step = self.get_real_step(step)
+                common_config.step = CommonConfig.get_real_step(step)
             self.config = DebuggerConfig(
                 common_config, task_config, task, dump_path, level
             )
@@ -99,10 +99,6 @@ class PrecisionDebugger:
             raise MsprobeException(
                 MsprobeException.INVALID_PARAM_ERROR, f"model must be a torch.nn.Module"
             )
-
-    @staticmethod
-    def get_real_step(step):
-        CommonConfig.get_real_step(step)
 
     @classmethod
     def start(cls):
