@@ -117,6 +117,7 @@ class TrainerMon:
         self.grad_context = GradContext()
         self.process_group = get_process_group(process_group)
         self.params_have_main_grad = params_have_main_grad
+        self.opt_ty = opt_ty
         with FileOpen(config_file_path, 'r') as f:
             self.config = json.load(f)
         validate_config(self.config)
@@ -222,6 +223,8 @@ class TrainerMon:
         self.tp_group = None
 
         self.param2name = defaultdict(str)
+        self.name2index = defaultdict()
+        self.name2indices = defaultdict()
         self.name2param = {}
         self.param_name_call_id = {}
         self.call_id = 0
@@ -339,9 +342,9 @@ class TrainerMon:
                 print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
                 continue
             key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
-            grad_dict[key]  = grad
+            grad_dict[key] = grad
 
-        reduced = {op:get_metrics(op, grad_dict, self.eps) for op in self.ops}
+        reduced = {op: get_metrics(op, grad_dict, self.eps) for op in self.ops}
         self.grad_context.post = [reduced.copy()]
         sqrt_norm_metric(reduced)
         reduced = reorder_metric(reduced)
@@ -371,7 +374,7 @@ class TrainerMon:
     def generate_param_metrics(self, tag, param_tensor):
         metrics = {}
         rank = dist.get_rank() if dist.is_initialized() else None
-        for param, name in self.param2name.items():
+        for _, name in self.param2name.items():
             key = get_summary_writer_tag_name(name, tag, rank)
             if name not in param_tensor or param_tensor[name] is None:
                 continue
@@ -439,6 +442,20 @@ class TrainerMon:
         # in DDP by default use params_have_main_grad
         def optimizer_pre_step_hook(optimizer, args, kwargs):
             context = self.optimizer_context[optimizer]
+            if self.opt_ty in Const.DEEPSPEED_OPT_TY:
+                if context.step == 0:
+                    return
+                elif context.step == 1:
+                    self.name2indices = self.mix_precision_optimizer_mon.get_param_index(self.param2name, self.name2index)
+                mv_result = self.mix_precision_optimizer_mon.fetch_mv(self, optimizer, self.param2name, self.name2indices)
+                self.param2name = mv_result.grad
+            else:
+                mv_result = self.mix_precision_optimizer_mon.fetch_mv(self, optimizer, self.param2name)
+            context.param_exp_avg = mv_result.exp_avg
+            context.param_exp_avg_sq = mv_result.exp_avg_sq
+            context.param_adam_update = mv_result.update
+            context.param_adam_ratio = mv_result.ratio
+
             if self.print_struct and not all(value == {} for value in self.module_struct.values()) and not self.struct_printed:
                 self._smallest_rank_print("> module struct:")
                 self._smallest_rank_print(json.dumps(self.module_struct, indent=4))
@@ -448,15 +465,8 @@ class TrainerMon:
                 self._smallest_rank_print("> Used communication ops and corresponding stack")
                 self._smallest_rank_print(json.dumps({k:[i.split(';') for i in v] for k,v in self.cc_logged_stack.items()}, indent=4))
                 raise Exception("exit after first step when print cc stack")
-            
-            
-            self.generate_wgrad_metrics()
 
-            mv_result = self.mix_precision_optimizer_mon.fetch_mv(self, optimizer, self.param2name)
-            context.param_exp_avg = mv_result.exp_avg
-            context.param_exp_avg_sq = mv_result.exp_avg_sq
-            context.param_adam_update = mv_result.update
-            context.param_adam_ratio = mv_result.ratio
+            self.generate_wgrad_metrics()
 
             tbtag_tensor_map = {}
             if self.mv_distribution:
@@ -492,6 +502,9 @@ class TrainerMon:
 
         def optimizer_post_step_hook(optimizer, args, kwargs):
             context = self.optimizer_context[optimizer]
+            if (self.opt_ty in Const.DEEPSPEED_OPT_TY and context.step == 0):
+                context.step += 1
+                return
             rank = dist.get_rank() if dist.is_initialized() else None
 
             if self.anomaly_data_factory:
@@ -564,7 +577,7 @@ class TrainerMon:
         return False
 
     def _register_chunk(self, model_chunk, prefix):
-        for param_name, param in model_chunk.named_parameters():
+        for index, (param_name, param) in enumerate(model_chunk.named_parameters()):
             if not param.requires_grad:
                 continue
             if self._is_target_param(param_name, param, prefix):
@@ -575,6 +588,7 @@ class TrainerMon:
                     raise Exception("param with same name will be overwritten.")
                 self.param2name[param] = name
                 self.name2param[name] = param
+                self.name2index[name] = index
         
     def _register_param_name(self, model):
         if self.param_registered:
@@ -586,7 +600,7 @@ class TrainerMon:
         if len(model) > 1:
             self.vpp = True
             self._smallest_rank_print('vpp enabled')
-        
+
         for vpp_stage, model_chunk in enumerate(model):
             prefix = f'{vpp_stage}{Const.VPP_SEP}'
             self._register_chunk(model_chunk, prefix)

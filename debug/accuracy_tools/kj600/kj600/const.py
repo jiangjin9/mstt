@@ -7,4 +7,6 @@ class Const:
     ACTVGRAD_OUT = "output_grad"
 
     OP_LIST = ['min', 'max', 'norm', 'mean', 'id', 'zeros', 'nans']
+
+    DEEPSPEED_OPT_TY = ("DeepSpeedZeroOptimizer_Stage1_or_2", "DeepSpeedZeroOptimizer_Stage3")
     
