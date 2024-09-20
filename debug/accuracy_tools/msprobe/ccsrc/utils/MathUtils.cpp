@@ -1,0 +1,75 @@
+#include <cstdint>
+#include <random>
+#include "openssl/md5.h"
+
+namespace MindStudioDebugger {
+namespace  MathUtils {
+
+float Random()
+{
+    std::mt19937 generator(std::random_device{}());
+    std::uniform_real_distribution<float> distribution(0.0f, 1.0f);
+    return distribution(generator);
+}
+
+float Random(float floor, float ceil)
+{
+    std::mt19937 generator(std::random_device{}());
+    std::uniform_real_distribution<float> distribution(floor, ceil);
+    return distribution(generator);
+}
+
+int32_t RandomInt(int32_t floor, int32_t ceil)
+{
+    std::mt19937 generator(std::random_device{}());
+    std::uniform_int_distribution<int32_t> distribution(floor, ceil);
+
+    return distribution(generator);
+}
+
+std::string RandomString(uint32_t len, bool regular)
+{
+    constexpr const char visibleChBase = ' ';
+    constexpr const char visibleChTail = '~';
+    static const std::string regularCh = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+    std::mt19937 generator(std::random_device{}());
+    std::string output(len, '\0');
+
+    if (regular) {
+        std::uniform_int_distribution<int32_t> distribution(0, regularCh.length());
+        for (uint32_t i = 0; i < len; i++) {
+            output[i] = regularCh[distribution(generator)];
+        }
+    } else {
+        std::uniform_int_distribution<char> distribution(visibleChBase, visibleChTail + 1);
+        for (uint32_t i = 0; i < len; i++) {
+            output[i] = distribution(generator);
+        }
+    }
+    return output;
+}
+
+std::string CalculateMD5(const uint8_t* data, size_t length)
+{
+    MD5_CTX md5ctx;
+    MD5_Init(&md5ctx);
+    MD5_Update(&md5ctx, data, length);
+
+    unsigned char digest[MD5_DIGEST_LENGTH];
+    MD5_Final(digest, &md5ctx);
+
+    static const char hexchar[] = "0123456789abcdef";
+    constexpr const uint8_t hexbase = 16;
+    char md5string[MD5_DIGEST_LENGTH * 2 + 1];
+    for (int i = 0; i < MD5_DIGEST_LENGTH; i++) {
+        md5string[i * 2] = hexchar[digest[i] / hexbase];
+        md5string[i * 2 + 1] = hexchar[digest[i] % hexbase];
+    }
+    md5string[sizeof(md5string) - 1] = '\0';
+
+    return std::string(md5string);
+}
+
+}
+}
