@@ -4,6 +4,7 @@ import torch
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.file_utils import FileChecker
+from msprobe.core.common_config import CommonConfig
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.debugger.debugger_config import DebuggerConfig
 from msprobe.pytorch.grad_probe.grad_monitor import GradientMonitor
@@ -52,7 +53,7 @@ class PrecisionDebugger:
                 self.gm = GradientMonitor(common_config, task_config)
                 return
             if step:
-                common_config.step = step
+                common_config.step = CommonConfig.get_real_step(step)
             self.config = DebuggerConfig(
                 common_config, task_config, task, dump_path, level
             )
