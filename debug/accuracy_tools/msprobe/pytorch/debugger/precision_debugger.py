@@ -53,7 +53,7 @@ class PrecisionDebugger:
                 self.gm = GradientMonitor(common_config, task_config)
                 return
             if step:
-                common_config.step = step
+                common_config.step = self.get_real_step(step)
             self.config = DebuggerConfig(
                 common_config, task_config, task, dump_path, level
             )
