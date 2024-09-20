@@ -4,6 +4,7 @@ import torch
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.file_utils import FileChecker
+from msprobe.core.common_config import CommonConfig
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.debugger.debugger_config import DebuggerConfig
 from msprobe.pytorch.grad_probe.grad_monitor import GradientMonitor
@@ -98,6 +99,10 @@ class PrecisionDebugger:
             raise MsprobeException(
                 MsprobeException.INVALID_PARAM_ERROR, f"model must be a torch.nn.Module"
             )
+
+    @staticmethod
+    def get_real_step(step):
+        CommonConfig.get_real_step(step)
 
     @classmethod
     def start(cls):

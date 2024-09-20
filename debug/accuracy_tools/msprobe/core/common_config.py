@@ -36,7 +36,8 @@ class CommonConfig:
                                    f'For the hyphen(-) in step, the left boundary ({borderline[0]}) cannot be greater than the right boundary ({borderline[1]}).')
         return continual_step
 
-    def get_real_step(self, step_input):
+    @classmethod
+    def get_real_step(cls, step_input):
         if step_input is None:
             return []
         if not isinstance(step_input, list):
@@ -49,7 +50,7 @@ class CommonConfig:
             if isinstance(step, int) and step >= 0:
                 real_step.append(step)
             elif isinstance(step, str) and '-' in step:
-                continual_step = self.get_step_from_string(step)
+                continual_step = cls.get_step_from_string(step)
                 real_step.extend(continual_step)
         real_step = list(set(real_step))
         real_step.sort()
