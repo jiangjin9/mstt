@@ -80,6 +80,7 @@ class PathAddException(Exception):
     INVALID_FILE_ERROR = 0
     PERMISSION_DENIED_ERROR = 1
     UNEXPECTED_ERROR = 2
+    PACKAGE_VERSION_CHECK = 3
 
     def __init__(self, code, error_info: str = ""):
         super(PathAddException, self).__init__()
