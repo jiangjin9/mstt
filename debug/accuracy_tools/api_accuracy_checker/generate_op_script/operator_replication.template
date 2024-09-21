@@ -26,7 +26,7 @@ RAISE_PRECISION = {{
     "torch.float32": torch.float64,
     "torch.float": torch.float64
 }}
-
+THOUSANDTH_THRESHOLDING = 0.001
 
 class CompareStandard(Enum):
     BINARY_EQUALITY_STANDARD = auto()
@@ -282,12 +282,11 @@ def compare_tensor(out_device, out_bench, api_name):
                 table.append(["ULP Error Proportion", ulp_err_proportion])
             elif compare_standard == CompareStandard.THOUSANDTH_STANDARD:
                 rel_err_origin = np.abs(abs_err / abs_bench_with_eps)
-                thresholding = 0.001
                 if np.size(rel_err_origin) == 0:
                     thousand_res = 1
                 else:
-                    thousand_res = np.divide(np.sum(rel_err < thresholding), np.size(rel_err_origin))
-                thousand_status = thousand_res > (1 - thresholding)
+                    thousand_res = np.divide(np.sum(rel_err < THOUSANDTH_THRESHOLDING), np.size(rel_err_origin))
+                thousand_status = thousand_res > (1 - THOUSANDTH_THRESHOLDING)
                 table.append(["Compare Standard", "Thousandth Standard"])
                 table.append(["Thousandth ratio", thousand_res])
             else:

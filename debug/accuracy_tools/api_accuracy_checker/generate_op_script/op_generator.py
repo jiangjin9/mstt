@@ -32,7 +32,7 @@ from msprobe.core.common.file_check import FileOpen
 from msprobe.core.common.utils import check_file_or_directory_path
 from msprobe.core.common.file_check import create_directory
 from msprobe.core.common.const import Const
-
+from msprobe.core.common.log import logger
 
 TENSOR_DATA_LIST = ["torch.Tensor"]
 TORCH_BOOL_TYPE = ["torch.bool"]
@@ -41,8 +41,13 @@ TORCH_INT_TYPE = ["torch.uint8", "torch.int8", "torch.int16", "torch.short", "to
 TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.float32", "torch.float",
                     "torch.float64", "torch.double"]
 TORCH_COMPLEX_TYPE = ["torch.complex32", "torch.chalf", "torch.complex64", "torch.cfloat", "torch.complex128", "torch.cdouble"]
+OPERATOR_TYPE = ("Functional", "Tensor", "Torch")
 
-
+API_INFO = 2
+FOUR_SEGMENT = 4
+FIVE_SEGMENT = 5
+DATA_NAME = 'data_name'
+API_MAX_LENGTH = 30
 class APIResult:
     def __init__(self, api_full_name, api_info_dict, backward_info=None):
         self.api_full_name = api_full_name
@@ -55,11 +60,6 @@ class APIResult:
 
     @classmethod
     def from_json(cls, json_content, propagation):
-        if not isinstance(json_content, dict):
-            raise ValueError("content of json file is not a dictionary!")
-        if len(json_content) > 2:
-            raise ValueError("json file has more than one API, only one API is allowed!")
-
         forward_name, forward_dict = list(json_content.items())[0]
         forward_info = cls(api_full_name=forward_name, api_info_dict=forward_dict)
 
@@ -74,7 +74,40 @@ class APIResult:
         return forward_info
 
     def is_supported_type(self):
-        return self.api_type in ("Functional", "Tensor", "Torch")
+        return self.api_type in OPERATOR_TYPE
+
+def check_path_pattern_valid(path_pattern):
+    pattern = re.compile(r'(\.|/|:|_|-|\s|[~0-9a-zA-Z])+')
+    if not pattern.fullmatch(path_pattern):
+        raise ValueError('Only the following characters are allowed in the path: A-Z a-z 0-9 - _ . / :')
+    if len(path_pattern) > API_MAX_LENGTH:
+        raise ValueError(f'API name {path_pattern} is too long!')
+
+def check_json_content(json_content, propagation):
+    # ensure json_content is of type dict
+    if not isinstance(json_content, dict):
+        raise ValueError(f'content of json file is not a dict!')
+    # ensure the dict is not empty
+    if not json_content:
+        raise ValueError(f'json file is empty!')
+    # ensure the length of json_content is within allowed limits
+    if len(json_content) > API_INFO:
+        raise ValueError(f'json file has more than one API, the API only contains forward and backward info')
+    # Retrieve the first API name and dictionary
+    forward_item = next(iter(json_content.items()), None)
+    if not forward_item or not isinstance(forward_item[1], dict):
+        raise ValueError(f'Invalid forward API data in json_content!')
+
+    # if propagation is backward, ensure json file contains forward and backward info
+    if propagation == Const.BACKWARD and len(json_content) < API_INFO:
+        raise ValueError(f'Backward propagation requires contains forward and backward info!')
+
+    # if propagation is backward, ensure it has valid data
+    if propagation == Const.BACKWARD:
+        backward_item = list(json_content.items())[1]
+        if not isinstance(backward_item[1], dict):
+            raise ValueError(f'Invalid backward API data in json_content!')
+
 
 def check_user_settings(cmd_args):
     iter_t = cmd_args.iter_times
@@ -87,6 +120,7 @@ def check_user_settings(cmd_args):
     with FileOpen(json_file, 'r') as f:
         json_content = json.load(f)
 
+    check_json_content(json_content, propagation)
     api_result = APIResult.from_json(json_content, propagation)
 
     return api_result
@@ -114,16 +148,37 @@ def extract_detailed_api_segments(full_api_name):
     """
     api_parts = full_api_name.split(Const.SEP)
     api_parts_length = len(api_parts)
-    if api_parts_length == 6:
-        api_type, api_name, api_order, direction_status, _, _ = api_parts
-    elif api_parts_length == 7:
-        api_type, prefix, api_name, api_order, direction_status, _, _ = api_parts
+    api_type, api_name, api_order = None, None, None
+    if api_parts_length == FOUR_SEGMENT:
+        api_type, api_name, api_order, _ = api_parts
+    elif api_parts_length == FIVE_SEGMENT:
+        api_type, prefix, api_name, api_order, _ = api_parts
         api_name = Const.SEP.join([prefix, api_name])
-    else:
-        api_type, api_name, api_order, _= api_parts
     return api_type, api_name, api_order
 
-def get_settings(cmd_args):
+def check_json_legality(cmd_args):
+    if cmd_args.propagation == Const.BACKWARD:
+        # read and check json
+        api_result = check_user_settings(cmd_args)
+        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
+        api_full_name_backward, api_info_dict_backward = (api_result.backward_info.api_full_name,
+                                                          api_result.backward_info.api_info_dict)
+        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
+        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
+        if Const.GRAD_INPUT in api_info_dict_backward:
+            args_info_backward = api_info_dict_backward.get(Const.GRAD_INPUT)
+        elif Const.INPUT in api_info_dict_backward:
+            args_info_backward = api_info_dict_backward.get(Const.INPUT)
+        return api_full_name_backward, args_info_forward, kwargs_info_forward, args_info_backward
+    else:
+        # read and check json
+        api_result = check_user_settings(cmd_args)
+        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
+        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
+        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
+        return api_full_name_forward, args_info_forward, kwargs_info_forward
+
+def get_settings(cmd_args, api_full_name, args_info_forward, kwargs_info_forward, args_info_backward):
     '''
     internal_settings contain all information needed for the operator program.
     keys:
@@ -141,34 +196,12 @@ def get_settings(cmd_args):
         kwargs_dict_generator_device: code for generate kwargs dict on device
         kwargs_dict_generator_bench: code for generate kwargs dict on bench
     '''
-    if cmd_args.propagation == Const.BACKWARD:
-        # 读取和检查json文件
-        api_result = check_user_settings(cmd_args)
-        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
-        api_full_name_backward, api_info_dict_backward = (api_result.backward_info.api_full_name,
-                                                          api_result.backward_info.api_info_dict)
-        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
-        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
-        if Const.GRAD_INPUT in api_info_dict_backward:
-            args_info_backward = api_info_dict_backward.get(Const.GRAD_INPUT)
-        elif Const.INPUT in api_info_dict_backward:
-            args_info_backward = api_info_dict_backward.get(Const.INPUT)
-    else:
-        # 读取和检查json文件
-        api_result = check_user_settings(cmd_args)
-        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
-        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
-        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
-
-    # 根据用户设置生成内部设置字典，包含API名称、类型、比较标准、随机种子、迭代次数等信息
+    # Generate an internal setting dictionary based on user settings
+    # including API name, type, comparison standard, random seed, number of iterations and other information
     internal_settings = {}
     internal_settings["propagation"] = cmd_args.propagation
-    if cmd_args.propagation == Const.BACKWARD:
-        internal_settings["api_full_name"] = api_full_name_backward
-        api_type, api_name, ordinal_number = extract_detailed_api_segments(api_full_name_backward)
-    else:
-        internal_settings["api_full_name"] = api_full_name_forward
-        api_type, api_name, ordinal_number = extract_detailed_api_segments(api_full_name_forward)
+    internal_settings["api_full_name"] = api_full_name
+    api_type, api_name, ordinal_number = extract_detailed_api_segments(api_full_name)
     if api_type == "Functional":
         internal_settings["api_type"] = "torch.nn.functional"
     elif api_type == "Tensor":
@@ -313,8 +346,8 @@ def update_data_name(data, dump_data_dir):
     if isinstance(data, list):
         for item in data:
             update_data_name(item, dump_data_dir)
-    elif 'data_name' in data:
-        data['data_name'] = os.path.join(dump_data_dir, data['data_name'])
+    elif DATA_NAME in data:
+        data[DATA_NAME] = os.path.join(dump_data_dir, data[DATA_NAME])
 
 def load_real_data_path(value, dump_data_dir):
     parameters = [Const.INPUT_ARGS, Const.GRAD_INPUT, Const.INPUT, Const.OUTPUT, Const.GRAD_OUTPUT]
@@ -326,6 +359,7 @@ def load_real_data_path(value, dump_data_dir):
 
 def extract_op(args):
     check_file_or_directory_path(args.dump_json_path)
+    check_path_pattern_valid(args.api_name)
     with FileOpen(args.dump_json_path, 'r') as file:
         data = json.load(file)
     new_data = {}
@@ -339,35 +373,40 @@ def extract_op(args):
                 value = load_real_data_path(value, real_data_path)
             new_data[key] = value
     if not new_data:
-        print(f"Error: The api '{args.api_name}' does not exist in the file.")
+        logger.error(f"Error: The api '{args.api_name}' does not exist in the file.")
     else:
         with FileOpen(args.output_file, 'w') as file:
             json.dump(new_data, file, indent=4)
-            print(f"The api '{args.api_name}' has been successfully extracted and saved in: {args.output_file}")
+            logger.info(f"The api '{args.api_name}' has been successfully extracted and saved in: {args.output_file}")
 
 def op_generator_parser(parser):
     parser.add_argument("-dump", "--dump_json_path", dest="dump_json_path", default='', type=str,
-                        help="<Required> Path of dump json file.",
+                        help="<Optional> Path of dump json file, if the API has already been extracted,"
+                             "don't need to set it up.",
                         required=False)
     parser.add_argument("-o", "--output_file", dest="output_file", type=str,
                         help="<Required> Path of extract api_name.json.",
                         required=True)
     parser.add_argument("-a", "--api_name", dest="api_name", type=str,
-                        help="<Required> extract api_name.",
+                        help="<Optional> extract api_name, if the API has already been extracted,"
+                             "don't need to set it up.",
                         required=False)
     parser.add_argument("-p", "--propagation", dest="propagation", default='forward', type=str,
                         choices=("forward", "backward"),
-                        help="<Required> forward or backward.",
+                        help="<Optional> forward or backward, the default value is forward.",
                         required=False)
     parser.add_argument("-m", "--mode", dest="mode", type=str, default="random_data",
                         choices=("random_data", "real_data"),
-                        help="<Required> Execute mode, should be random_data or real_data.",
+                        help="<Optional> Execute mode, should be random_data or real_data,"
+                             "the default value is random_data.",
                         required=False)
     parser.add_argument("-rs", "--random_seed", dest = "random_seed", type=int, default=1234,
-                        help="<Optional> If mode is random_data, it is random seed.",
+                        help="<Optional> If mode is random_data, it is random seed, "
+                             "the default value is 1234.",
                         required=False)
     parser.add_argument("-it", "--iter_times", dest="iter_times", type=int, default=1,
-                        help="<Optional> If mode is random_data, generate iter_times group of data.",
+                        help="<Optional> If mode is random_data, generate iter_times group of data,"
+                             "the default value is 1.",
                         required=False)
 
 
@@ -376,9 +415,24 @@ def main():
     op_generator_parser(parser)
     cmd_args = parser.parse_args()
 
+    output_path = os.path.dirname(cmd_args.output_file)
+    if not os.path.exists(output_path):
+        create_directory(output_path)
+        logger.info(f"Directory '{output_path}' created.")
+    else:
+        logger.info(f"Directory '{output_path}' already exists.")
+    check_file_or_directory_path(output_path, isdir=True)
     if cmd_args.dump_json_path:
         extract_op(cmd_args)
-    internal_settings = get_settings(cmd_args)
+    check_file_or_directory_path(cmd_args.output_file)
+
+    if cmd_args.propagation == Const.BACKWARD:
+        api_full_name, args_info_forward, kwargs_info_forward, args_info_backward = check_json_legality(cmd_args)
+        internal_settings = get_settings(cmd_args, api_full_name, args_info_forward, kwargs_info_forward,
+                                         args_info_backward)
+    else:
+        api_full_name, args_info_forward, kwargs_info_forward = check_json_legality(cmd_args)
+        internal_settings = get_settings(cmd_args, api_full_name, args_info_forward, kwargs_info_forward,None)
 
     template_path = os.path.join(os.path.dirname(__file__), "operator_replication.template")
     operator_script_path = os.path.join(os.path.dirname(__file__), "{0}.py".format(internal_settings.get("api_full_name")))
@@ -388,9 +442,9 @@ def main():
             code_template = ftemp.read()
             fout.write(code_template.format(**internal_settings))
     except OSError:
-        print(f"Failed to open file. Please check file {template_path} or {operator_script_path}.")
+        logger.error(f"Failed to open file. Please check file {template_path} or {operator_script_path}.")
 
-    print(f"Generate operator script successfully and the name is {operator_script_path}.")
+    logger.info(f"Generate operator script successfully and the name is {operator_script_path}.")
 
 
 if __name__ == "__main__":
