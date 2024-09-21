@@ -363,8 +363,6 @@ def extract_op(args):
     with FileOpen(args.dump_json_path, 'r') as file:
         data = json.load(file)
     new_data = {}
-    output_path = os.path.dirname(args.output_file)
-    create_directory(output_path)
     extract_key_pattern = re.compile(f"^{re.escape(args.api_name)}\..+")
     real_data_path = data.get('dump_data_dir', '')
     for key, value in data.get('data', {}).items():
