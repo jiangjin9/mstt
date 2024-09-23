@@ -156,28 +156,6 @@ def extract_detailed_api_segments(full_api_name):
         api_name = Const.SEP.join([prefix, api_name])
     return api_type, api_name, api_order
 
-def check_json_legality(cmd_args):
-    if cmd_args.propagation == Const.BACKWARD:
-        # read and check json
-        api_result = check_user_settings(cmd_args)
-        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
-        api_full_name_backward, api_info_dict_backward = (api_result.backward_info.api_full_name,
-                                                          api_result.backward_info.api_info_dict)
-        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
-        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
-        if Const.GRAD_INPUT in api_info_dict_backward:
-            args_info_backward = api_info_dict_backward.get(Const.GRAD_INPUT)
-        elif Const.INPUT in api_info_dict_backward:
-            args_info_backward = api_info_dict_backward.get(Const.INPUT)
-        return api_full_name_backward, args_info_forward, kwargs_info_forward, args_info_backward
-    else:
-        # read and check json
-        api_result = check_user_settings(cmd_args)
-        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
-        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
-        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
-        return api_full_name_forward, args_info_forward, kwargs_info_forward
-
 def get_settings(cmd_args, api_full_name, args_info_forward, kwargs_info_forward, args_info_backward):
     '''
     internal_settings contain all information needed for the operator program.
@@ -425,12 +403,26 @@ def main():
     check_file_or_directory_path(cmd_args.output_file)
 
     if cmd_args.propagation == Const.BACKWARD:
-        api_full_name, args_info_forward, kwargs_info_forward, args_info_backward = check_json_legality(cmd_args)
-        internal_settings = get_settings(cmd_args, api_full_name, args_info_forward, kwargs_info_forward,
+        # read and check json
+        api_result = check_user_settings(cmd_args)
+        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
+        api_full_name_backward, api_info_dict_backward = (api_result.backward_info.api_full_name,
+                                                          api_result.backward_info.api_info_dict)
+        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
+        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
+        if Const.GRAD_INPUT in api_info_dict_backward:
+            args_info_backward = api_info_dict_backward.get(Const.GRAD_INPUT)
+        elif Const.INPUT in api_info_dict_backward:
+            args_info_backward = api_info_dict_backward.get(Const.INPUT)
+        internal_settings = get_settings(cmd_args, api_full_name_backward, args_info_forward, kwargs_info_forward,
                                          args_info_backward)
     else:
-        api_full_name, args_info_forward, kwargs_info_forward = check_json_legality(cmd_args)
-        internal_settings = get_settings(cmd_args, api_full_name, args_info_forward, kwargs_info_forward,None)
+        # read and check json
+        api_result = check_user_settings(cmd_args)
+        api_full_name_forward, api_info_dict_forward = api_result.api_full_name, api_result.api_info_dict
+        args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
+        kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
+        internal_settings = get_settings(cmd_args, api_full_name_forward, args_info_forward, kwargs_info_forward,None)
 
     template_path = os.path.join(os.path.dirname(__file__), "operator_replication.template")
     operator_script_path = os.path.join(os.path.dirname(__file__), "{0}.py".format(internal_settings.get("api_full_name")))
