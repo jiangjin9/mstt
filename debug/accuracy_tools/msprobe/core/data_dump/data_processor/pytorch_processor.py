@@ -281,6 +281,15 @@ class FreeBenchmarkDataProcessor(PytorchDataProcessor):
         return ret
 
     def update_unequal_rows(self, unequal_rows: List[UnequalRow], stack_info=None):
+        if isinstance(stack_info, list):
+            for item in stack_info:
+                check_op_str_pattern_valid(item, stack=True)
+        else:
+            logger.warning(
+                f"Expected stack_info to be a list, "
+                f"but got {type(stack_info).__name__}"
+            )
+            stack_info = None
         for row in unequal_rows:
             row.update_stack_info(stack_info)
             data_dict = asdict(row)
@@ -305,15 +314,6 @@ class FreeBenchmarkDataProcessor(PytorchDataProcessor):
         )
         if unequal_rows:
             stack_info = self.analyze_api_call_stack(name).get(name)
-            if isinstance(stack_info, list):
-                for item in stack_info:
-                    check_op_str_pattern_valid(item, name, stack=True)
-            else:
-                logger.warning(
-                    f"Expected stack_info to be a list, "
-                    f"but got {type(stack_info).__name__} for '{name}'"
-                )
-                stack_info = None
             self.update_unequal_rows(unequal_rows, stack_info=stack_info)
         if self.checker.if_fix():
             self._return_forward_new_output = True
