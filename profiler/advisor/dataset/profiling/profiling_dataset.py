@@ -42,7 +42,7 @@ class ProfilingDataset(Dataset):
         depth_limit = 20
         if depth < depth_limit:
             logger.error("Recursion depth exceeds limit!")
-            return 
+            return
         depth += 1
         if isinstance(dirs_pattern, dict):
             for key, value in dirs_pattern.items():
