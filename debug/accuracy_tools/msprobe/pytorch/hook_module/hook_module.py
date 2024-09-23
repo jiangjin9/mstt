@@ -56,7 +56,7 @@ class HOOKModule(nn.Module):
             else:
                 self.register_forward_pre_hook(forward_pre_hook)
                 self.register_forward_hook(forward_hook)
-            self.register_backward_hook(backward_hook)
+            self.register_full_backward_hook(backward_hook)
 
     def __call__(self, *input, **kwargs):
         changed = False
@@ -86,7 +86,7 @@ class HOOKModule(nn.Module):
                 kwargs = result_kwargs
         bw_hook = None
         if len(full_backward_hooks) > 0:
-            bw_hook = full_hooks.BackwardHook(self, full_backward_hooks)
+            bw_hook = full_hooks.BackwardHook(self, full_backward_hooks, user_pre_hooks=None)
             input = bw_hook.setup_input_hook(input)
         if torch._C._get_tracing_state():
             result = self._slow_forward(*input, **kwargs)
