@@ -7,6 +7,7 @@ import torch
 from msprobe.core.common.file_utils import path_len_exceeds_limit, change_mode
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const, OverflowConst, FileCheckConst
+from msprobe.core.common.utils import check_op_str_pattern_valid
 from msprobe.core.data_dump.data_processor.base import BaseDataProcessor, ModuleBackwardInputsOutputs, \
     ModuleForwardInputsOutputs, TensorStatInfo
 from msprobe.pytorch.free_benchmark import FreeBenchmarkCheck, UnequalRow
@@ -265,17 +266,32 @@ class FreeBenchmarkDataProcessor(PytorchDataProcessor):
     def __init__(self, config, data_writer):
         super().__init__(config, data_writer)
         self.checker = FreeBenchmarkCheck(config=config)
+        self._backward_stack_info_dict = {}
         self._return_forward_new_output = None
         self._forward_new_output = None
 
     def update_iter(self, current_iter):
         super().update_iter(current_iter)
         self.checker.update_iter(current_iter)
+    
+    def pop_backward_stack_info(self, backward_name):
+        ret = None
+        if backward_name in self._backward_stack_info_dict:
+            ret = self._backward_stack_info_dict.pop(backward_name)
+        return ret
 
-    def update_unequal_rows(self, unequal_rows: List[UnequalRow]):
-        if not unequal_rows:
-            return
+    def update_unequal_rows(self, unequal_rows: List[UnequalRow], stack_info=None):
+        if isinstance(stack_info, list):
+            for item in stack_info:
+                check_op_str_pattern_valid(item, stack=True)
+        else:
+            logger.warning(
+                f"Expected stack_info to be a list, "
+                f"but got {type(stack_info).__name__}"
+            )
+            stack_info = None
         for row in unequal_rows:
+            row.update_stack_info(stack_info)
             data_dict = asdict(row)
             self.data_writer.write_data_to_csv(
                 data_dict.values(),
@@ -284,8 +300,9 @@ class FreeBenchmarkDataProcessor(PytorchDataProcessor):
             )
         return
 
-    def analyze_pre_forward(self, name, module, module_input_output: ModuleForwardInputsOutputs):
-        self.checker.pre_forward(name, module, self, module_input_output.args, module_input_output.kwargs)
+    def free_benchmark_pre_forward(self, backward_name, module, module_input_output: ModuleForwardInputsOutputs):
+        self._backward_stack_info_dict.update(self.analyze_api_call_stack(backward_name))
+        self.checker.pre_forward(backward_name, module, self, module_input_output.args, module_input_output.kwargs)
 
     def analyze_forward(self, name, module, module_input_output: ModuleForwardInputsOutputs):
         new_output, unequal_rows = self.checker.forward(
@@ -295,7 +312,9 @@ class FreeBenchmarkDataProcessor(PytorchDataProcessor):
             module_input_output.kwargs,
             module_input_output.output,
         )
-        self.update_unequal_rows(unequal_rows)
+        if unequal_rows:
+            stack_info = self.analyze_api_call_stack(name).get(name)
+            self.update_unequal_rows(unequal_rows, stack_info=stack_info)
         if self.checker.if_fix():
             self._return_forward_new_output = True
             self._forward_new_output = new_output

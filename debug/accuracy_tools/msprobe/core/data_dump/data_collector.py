@@ -13,7 +13,8 @@ def build_data_collector(config):
 
 class DataCollector:
     multi_output_apis = ["_sort_", "npu_flash_attention"]
-    tasks_need_tensor_data = [Const.OVERFLOW_CHECK, Const.TENSOR, Const.FREE_BENCHMARK]
+    tasks_need_tensor_data = [Const.OVERFLOW_CHECK, Const.TENSOR]
+    tasks_no_need_jsons = [Const.FREE_BENCHMARK,]
     level_without_construct = [Const.LEVEL_L1, Const.LEVEL_L2]
 
     def __init__(self, config):
@@ -56,6 +57,9 @@ class DataCollector:
         self.data_processor.update_api_or_module_name(api_or_module_name)
 
     def write_json(self):
+        # 无标杆场景不处理json数据
+        if self.config.task in self.tasks_no_need_jsons:
+            return
         self.data_writer.write_json()
 
     def update_data(self, data_info, msg=''):
@@ -70,9 +74,13 @@ class DataCollector:
         return msg
 
     def pre_forward_data_collect(self, name, module, pid, module_input_output):
-        backward_name = name.replace(Const.FORWARD, Const.BACKWARD)
-        if self.check_scope_and_pid(self.scope, backward_name, pid):
-            self.data_processor.analyze_pre_forward(backward_name, module, module_input_output)
+        if self.config.task == Const.FREE_BENCHMARK:
+            # 无标杆场景在反向时需要在preforwardhook中进行特殊处理
+            backward_name = name.replace(Const.FORWARD, Const.BACKWARD)
+            if not self.check_scope_and_pid(self.scope, backward_name, pid):
+                return
+            self.data_processor.free_benchmark_pre_forward(backward_name, module, module_input_output)
+            return
         if not self.is_inplace(module) or not self.check_scope_and_pid(self.scope, name, pid):
             return
         logger.info(f"API {name} is inplace.")
@@ -90,7 +98,9 @@ class DataCollector:
             data_info = self.data_processor.analyze_forward_inplace(name, module_input_output)
         if self.config.level == "L2":
             return
-        self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
+        if self.config.level not in self.tasks_no_need_jsons:
+            # 避免在无标杆场景采集堆栈信息
+            self.data_writer.update_stack(self.data_processor.analyze_api_call_stack(name))
         self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
     def backward_data_collect(self, name, module, pid, module_input_output):
@@ -123,6 +133,9 @@ class DataCollector:
             self.data_writer.update_construct(self.module_processor.module_node)
 
     def handle_data(self, name, data_info, flush=False):
+        # 无标杆场景不处理json数据
+        if self.config.task in self.tasks_no_need_jsons:
+            return
         if data_info:
             msg = f"msprobe is collecting data on {name}. "
             msg = self.update_data(data_info, msg)
@@ -134,7 +147,8 @@ class DataCollector:
 
     def update_dump_paths(self, *args):
         self.data_writer.update_dump_paths(*args)
-        self.data_writer.initialize_json_file(task=self.config.task, level=self.config.level)
+        if self.config.task not in self.tasks_no_need_jsons:
+            self.data_writer.initialize_json_file(task=self.config.task, level=self.config.level)
 
     def update_iter(self, current_iter):
         self.data_processor.update_iter(current_iter)
