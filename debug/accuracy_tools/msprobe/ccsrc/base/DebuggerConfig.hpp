@@ -1,0 +1,274 @@
+#pragma once
+
+#include <string>
+#include <vector>
+#include <map>
+#include <utility>
+#include <memory>
+#include <set>
+#include <regex>
+#include <nlohmann/json.hpp>
+
+namespace MindStudioDebugger {
+
+constexpr int debuggerInvalidEnum = -1;
+
+enum class DebuggerFramework {
+    FRAMEWORK_PYTORCH,
+    FRAMEWORK_MINDSPORE,
+
+    FRAMEWORK_BUTT,
+};
+
+enum class DebuggerTaskType {
+    TASK_DUMP_TENSOR,
+    TASK_DUMP_STATISTICS,
+    TASK_OVERFLOW_CHECK,
+    TASK_FREE_BENCHMARK,
+
+    TASK_DUMP_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerDevType {
+    DEVICE_TYPE_NPU,
+    DEVICE_TYPE_GPU,
+    DEVICE_TYPE_CPU,
+
+    DEVICE_TYPE_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerLevel {
+    L0,
+    L1,
+    L2,
+    MIX,
+
+    LEVEL_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerDataDirection {
+    DIRECTION_FORWARD,
+    DIRECTION_BACKWARD,
+    DIRECTION_BOTH,
+
+    DIRECTION_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerDataInOut {
+    INOUT_INPUT,
+    INOUT_OUTPUT,
+    INOUT_BOTH,
+
+    INOUT_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerPertMode {
+    PERT_MODE_IMPROVE_PRECISION,
+    PERT_MODE_ADD_NOISE,
+    PERT_MODE_NO_CHANGE,
+    PERT_MODE_BIT_NOISE,
+    PERT_MODE_CHANGE_VALUE,
+    PERT_MODE_TO_CPU,
+
+    PERT_MODE_BUTT = debuggerInvalidEnum,
+};
+
+enum class FreeBenchmarkHandlerType {
+    HANDER_TYPE_CHECK,
+    HANDER_TYPE_FIX,
+
+    HANDER_TYPE_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerDumpFileFormat {
+    FILE_FORMAT_BIN,
+    FILE_FORMAT_NPY,
+
+    FILE_FORMAT_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerOpCheckLevel {
+    CHECK_LEVEL_AICORE,
+    CHECK_LEVEL_ATOMIC,
+    CHECK_LEVEL_ALL,
+
+    CHECK_LEVEL_BUTT = debuggerInvalidEnum,
+};
+
+enum class DebuggerSummaryOption {
+    MAX,
+    MIN,
+    L2NORM,
+    MD5,
+
+    SUMMARY_BUTT = debuggerInvalidEnum,
+};
+
+class KernelListMatcher {
+public:
+    KernelListMatcher() = default;
+    ~KernelListMatcher() = default;
+
+    void Parse(const std::vector<std::string>& expressions);
+    std::vector<std::string> GenRealKernelList(const std::vector<std::string>& fullKernelList) const;
+
+private:
+    bool matchAll{false};
+    std::vector<std::string> fullNameList;
+    std::vector<std::string> typeNameList;
+    std::vector<std::regex> regexList;
+};
+
+/* 说明：config类作为基础的配置解析查询类，对外应该是只读的，外部仅能通过Parse接口解析配置文件，而不应该直接修改配置字段，此处用以下方式防止外部误操作
+ * 1、外部统一调用单例类DebuggerConfig的Parse解析配置文件，无法创建子配置类并调用其Parse函数
+ * 2、子配置类通过添加DebuggerConfig为友元类允许其调用子配置类的Parse
+ * 3、DebuggerConfig对外提供获取子配置类的方法，返回的是const类型指针，实现外部只读（而非将成员变量都写为private并提供get函数）
+ */
+class DebuggerConfig;
+
+class CommonCfg {
+public:
+    friend class DebuggerConfig;
+    CommonCfg() = default;
+    ~CommonCfg() = default;
+
+    std::vector<DebuggerTaskType> tasks;
+    std::string outputPath{"./output"};
+    std::vector<uint32_t> rank;
+    std::vector<uint32_t> step;
+    DebuggerLevel level{DebuggerLevel::L1};
+    int32_t seed{1234};
+    bool isDeterministic{false};
+    bool enableDataloader{false};
+
+private:
+    void Parse(const nlohmann::json &content);
+};
+
+class FreeBenchmarkCfg {
+public:
+    friend class DebuggerConfig;
+    FreeBenchmarkCfg() = default;
+    ~FreeBenchmarkCfg() = default;
+
+    std::pair<std::string, std::string> scope{"", ""};
+    std::vector<std::string> list;
+    DebuggerDevType fuzzDevice{DebuggerDevType::DEVICE_TYPE_NPU};
+    DebuggerPertMode pertMode{DebuggerPertMode::PERT_MODE_TO_CPU};
+    FreeBenchmarkHandlerType handlerType{FreeBenchmarkHandlerType::HANDER_TYPE_CHECK};
+    DebuggerLevel fuzzLevel{DebuggerLevel::L1};
+    DebuggerDataDirection fuzzStage{DebuggerDataDirection::DIRECTION_FORWARD};
+    bool ifPreheat{false};
+    uint32_t preheatStep{15};
+    uint32_t maxSaple{20};
+
+private:
+    void Parse(const nlohmann::json &content);
+};
+
+class StatisticsCfg {
+public:
+    friend class DebuggerConfig;
+    StatisticsCfg() = default;
+    ~StatisticsCfg() = default;
+
+    std::pair<std::string, std::string> scope{"", ""};
+    std::vector<std::string> list;
+    KernelListMatcher matcher;
+    DebuggerDataDirection direction{DebuggerDataDirection::DIRECTION_BOTH};
+    DebuggerDataInOut inout{DebuggerDataInOut::INOUT_BOTH};
+    std::vector<DebuggerSummaryOption> summaryOption;
+
+private:
+    void Parse(const nlohmann::json &content);
+    bool isKernelDump{false};
+};
+
+class DumpTensorCfg {
+public:
+    friend class DebuggerConfig;
+    DumpTensorCfg() = default;
+    ~DumpTensorCfg() = default;
+
+    std::pair<std::string, std::string> scope{"", ""};
+    std::vector<std::string> list;
+    KernelListMatcher matcher;
+    DebuggerDataDirection direction{DebuggerDataDirection::DIRECTION_BOTH};
+    DebuggerDataInOut inout{DebuggerDataInOut::INOUT_BOTH};
+    DebuggerDumpFileFormat fileFormat{DebuggerDumpFileFormat::FILE_FORMAT_NPY};
+    std::vector<std::string> backwardInput;
+private:
+    void Parse(const nlohmann::json &content);
+    bool isKernelDump{false};
+};
+
+class OverflowCheckCfg {
+public:
+    friend class DebuggerConfig;
+    OverflowCheckCfg() = default;
+    ~OverflowCheckCfg() = default;
+
+    uint32_t overflowNums{1};
+    DebuggerOpCheckLevel checkMode{DebuggerOpCheckLevel::CHECK_LEVEL_ALL};
+
+private:
+    void Parse(const nlohmann::json &content);
+};
+
+class DebuggerConfig {
+public:
+    static DebuggerConfig& GetInstance() {
+        static DebuggerConfig instance_;
+        return instance_;
+    }
+    ~DebuggerConfig() = default;
+
+    int32_t LoadConfig(const std::string& framework, const std::string& cfgFilePath);
+    void Reset();
+
+    bool IsCfgLoaded() const {return loaded;}
+    DebuggerFramework GetFramework() const {return framework_;}
+    const std::vector<DebuggerTaskType>& GetTaskList() const {return commonCfg.tasks;}
+    const std::string& GetOutputPath() const {return commonCfg.outputPath;}
+    const std::vector<uint32_t>& GetRankRange() const {return commonCfg.rank;};
+    const std::vector<uint32_t>& GetStepRange() const {return commonCfg.step;};
+    DebuggerLevel GetDebugLevel() const {return commonCfg.level;}
+    int32_t GetRandSeed() const {return commonCfg.seed;}
+    bool IsDeterministic() const {return commonCfg.isDeterministic;}
+    bool IsDataloaderEnable() const {return commonCfg.enableDataloader;}
+
+    std::shared_ptr<const FreeBenchmarkCfg> GetFreeBenchmarkCfg() const
+        {return std::const_pointer_cast<const FreeBenchmarkCfg>(freeBenchmarkCfg);}
+    std::shared_ptr<const StatisticsCfg> GetStatisticsCfg() const
+        {return std::const_pointer_cast<const StatisticsCfg>(statisticCfg);}
+    std::shared_ptr<const DumpTensorCfg> GetDumpTensorCfg() const
+        {return std::const_pointer_cast<const DumpTensorCfg>(dumpTensorCfg);}
+    std::shared_ptr<const OverflowCheckCfg> GetOverflowCheckCfg() const
+        {return std::const_pointer_cast<const OverflowCheckCfg>(overflowCheckCfg);}
+
+    bool IsRankHits(uint32_t rankId) const
+        {return std::find(commonCfg.rank.begin(), commonCfg.rank.end(), rankId) != commonCfg.rank.end();}
+    bool IsStepHits(uint32_t stepId) const
+        {return std::find(commonCfg.step.begin(), commonCfg.step.end(), stepId) != commonCfg.step.end();}
+
+private:
+    DebuggerConfig() = default;
+    explicit DebuggerConfig(const DebuggerConfig &obj) = delete;
+    DebuggerConfig& operator=(const DebuggerConfig &obj) = delete;
+    explicit DebuggerConfig(DebuggerConfig &&obj) = delete;
+    DebuggerConfig& operator=(DebuggerConfig &&obj) = delete;
+
+    void Parse();
+    bool CheckConfigValidity();
+
+    DebuggerFramework framework_;
+    std::string cfgFilePath_;
+    bool loaded{false};
+    CommonCfg commonCfg;
+    std::shared_ptr<FreeBenchmarkCfg> freeBenchmarkCfg{nullptr};
+    std::shared_ptr<StatisticsCfg> statisticCfg{nullptr};
+    std::shared_ptr<DumpTensorCfg> dumpTensorCfg{nullptr};
+    std::shared_ptr<OverflowCheckCfg> overflowCheckCfg{nullptr};
+};
+
+}
