@@ -1,5 +1,6 @@
 import os
 import uuid
+import re
 import json
 from collections import defaultdict
 from functools import partial
@@ -394,7 +395,16 @@ class TrainerMon:
             for op in self.ops:
                 if op not in actv:
                     actv[op] = {}
+                modulo = len(fwd_context.actv[op]) % self.micro_batch_number
+                quotient = len(fwd_context.actv[op]) // self.micro_batch_number
+                if quotient > 2 or modulo != 0:
+                    print_warn_log(f"length of actv context of {fwd_context.module_name} is {len(fwd_context.actv[op])}")
+                if quotient == 2 : # recomputed
+                    tag = list(fwd_context.actv[op].keys())[0]
+                    target_keys = [re.sub('(?<=_)[\d]+', str(micro_step), tag) for micro_step in range(0,self.micro_batch_number, 2)]
+                    fwd_context.actv[op] = {k:fwd_context.actv[op][k] for k in target_keys}
                 actv[op].update(fwd_context.actv[op])
+
         sqrt_norm_metric(actv)
         actv = reorder_metric(actv)
         
@@ -411,7 +421,7 @@ class TrainerMon:
             handle.remove()
         self.handles['xy'].clear()
         self.hook_modules(self.model, self.micro_batch_number)
-        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+        for fwd_context in self.module_fwd_hook_context_by_module.values():
             fwd_context.actv.clear()
 
     def write_adhoc_check(self, step):
@@ -420,11 +430,19 @@ class TrainerMon:
     def write_xy_tb(self, step):
         if not self.xy_distribution:
             return
-        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+        for fwd_context in self.module_fwd_hook_context_by_module.values():
             if len(fwd_context.actv) == 0:
                 continue
+            for op in self.ops:
+                modulo = len(fwd_context.actv[op]) % self.micro_batch_number
+                quotient = len(fwd_context.actv[op]) // self.micro_batch_number
+                if quotient > 2 or modulo != 0:
+                    print_warn_log(f"length of actv context of {fwd_context.module_name} is {len(fwd_context.actv[op])}")
+                if quotient == 2 : # recomputed
+                    tag = list(fwd_context.actv[op].keys())[0]
+                    target_keys = [re.sub('(?<=_)[\d]+', str(micro_step), tag) for micro_step in range(0,self.micro_batch_number, 2)]
+                    fwd_context.actv[op] = {k:fwd_context.actv[op][k] for k in target_keys}
             self.write_metrics(self.ops, self.summary_writer, [fwd_context.actv], step, 'actv')
-            fwd_context.actv.clear()
         if self.grad_context.actv:
             self.write_metrics(self.ops, self.summary_writer, [self.grad_context.actv], step, 'actv_grad')
 
@@ -492,7 +510,6 @@ class TrainerMon:
 
         def optimizer_post_step_hook(optimizer, args, kwargs):
             context = self.optimizer_context[optimizer]
-            rank = dist.get_rank() if dist.is_initialized() else None
 
             if self.anomaly_data_factory:
                 self.anomaly_data_factory.set_call_id(self.param_name_call_id)
@@ -502,20 +519,18 @@ class TrainerMon:
 
             if self.ur_distribution:
                 for param_name, _ in context.param_adam_update.items():
-                    self.update_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_update', rank), context.step, self.summary_writer)
+                    self.update_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_update', self.rank), context.step, self.summary_writer)
                 for param_name, _ in context.param_adam_ratio.items():
-                    self.ratio_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
+                    self.ratio_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_ratio', self.rank), context.step, self.summary_writer)
 
             if context.metric_list:
                 self.write_metrics(self.ops, self.summary_writer, context.metric_list, context.step, 'other')
             context.metric_list.clear()
             context.step += 1
-            self.grad_context.reset()
             if self.anomaly_data_factory:
                 self.anomaly_data_writer.write_detected_json(self.summary_writer.get_anomalies())
-            self.summary_writer.clear_anomalies()
-            self.call_id = 0
-            self.param_name_call_id.clear()
+            
+            self._step() # multiple optimizer
             return
         
         def patch_step(func, optimizer):
@@ -539,6 +554,21 @@ class TrainerMon:
                 register_optimizer_step_post_hook(optimizer_post_step_hook)
         self.optimizer_hooked = True
         return
+
+    def _step(self):
+        for context in self.module_fwd_hook_context_by_module.values():
+            context.micro_step = 0
+            context.step += 1
+            context.actv.clear()
+        for context in self.module_bwd_hook_context_by_module.values():
+            context.micro_step = 0
+            context.step += 1
+            context.actvgrad.clear()
+        self.call_id = 0
+        self.param_name_call_id.clear()
+        self.grad_context.reset()
+        self.summary_writer.clear_anomalies()
+        
 
     def _smallest_rank_print(self, msg):
         if not self.verbose:
@@ -642,14 +672,11 @@ class TrainerMon:
             for metric_name in self.ops:
                 if context.micro_step == 0 and context.actv.get(metric_name, []):
                     print_warn_log(
-                        f"actv context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
+                        f"actv context of {context.module_name} is not empty: {len(context.actv[metric_name])} when first micro_step, maybe something wrong happened. Now clear it.")
                     context.actv.clear()
                 context.actv[metric_name].update(get_metrics(metric_name, tbtag_tensor_map, self.eps))
-                
+            
             context.micro_step += 1
-            if context.micro_step == self.micro_batch_number:
-                context.micro_step = 0
-                context.step += 1
             return
 
         def bwd_hook_fun(module, input_grad, output_grad):
