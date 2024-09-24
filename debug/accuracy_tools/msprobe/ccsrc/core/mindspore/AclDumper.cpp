@@ -1,0 +1,411 @@
+#include <map>
+#include <climits>
+
+#include "include/Macro.hpp"
+#include "utils/FileUtils.hpp"
+#include "utils/FileOperation.hpp"
+#include "third_party/ACL/AclApi.hpp"
+#include "base/ErrorInfos.hpp"
+#include "AclDumper.hpp"
+
+namespace MindStudioDebugger {
+
+constexpr const char* kAclDumpScene = "dump_scene";
+constexpr const char* kSceneNormal = "normal";
+constexpr const char* kSceneException ="lite_exception";
+
+constexpr const char* kAclDumpPath = "dump_path";
+constexpr const char* kAclDumpStep = "dump_step";
+
+constexpr const char* kAclDumpList = "dump_list";
+constexpr const char* kAclDumpLayer = "layer";
+constexpr const char* kAclDumpModel = "model_name";
+
+constexpr const char* kAclDumpMode = "dump_mode";
+constexpr const char* kAclModeInput = "input";
+constexpr const char* kAclModeOutput = "output";
+constexpr const char* kAclModeAll = "all";
+
+constexpr const char* kAclDumpOpSwitch = "dump_op_switch";
+constexpr const char* kAclDumpDebug = "dump_debug";
+constexpr const char* kAclSwitchOn = "on";
+constexpr const char* kAclSwitchOff = "off";
+
+constexpr const char* kAclDumpData = "dump_data";
+constexpr const char* kAclDumpTensor = "tensor";
+constexpr const char* kAclDumpStats = "stats";
+
+constexpr const char* kAclDumpStatsOpt = "dump_stats";
+constexpr const char* kAclDumpStatsMax = "max";
+constexpr const char* kAclDumpStatsMin = "min";
+constexpr const char* kAclDumpStatsL2Norm = "l2norm";
+
+constexpr const size_t kProcessorNumMax = 100; 
+
+inline std::string GenAclJsonPath(const std::string& dumpPath, uint32_t device)
+{
+    return std::move(dumpPath + "/acl_dump_" + std::to_string(device) + JSON_SUFFIX);
+}
+
+/* 这里几个转换函数，映射和DebuggerConfigFieldMap类似，但是此处是对接ACL规则的，本质上不是一回事，因此单写一套 */
+static std::string GenDumpInoutString(DebuggerDataInOut mode)
+{
+    static std::map<DebuggerDataInOut, std::string> dumpModeMap = {
+        {DebuggerDataInOut::INOUT_INPUT, kAclModeInput},
+        {DebuggerDataInOut::INOUT_OUTPUT, kAclModeOutput},
+        {DebuggerDataInOut::INOUT_BOTH, kAclModeAll},
+    };
+
+    auto it = dumpModeMap.find(mode);
+    if (it == dumpModeMap.end()) {
+        return kAclModeAll;
+    } else {
+        return it->second;
+    }
+}
+
+static std::vector<std::string> GenStatsOptions(const std::vector<DebuggerSummaryOption>& options)
+{
+    static std::map<DebuggerSummaryOption, std::string> summaryOptMap = {
+        {DebuggerSummaryOption::MAX, kAclDumpStatsMax},
+        {DebuggerSummaryOption::MIN, kAclDumpStatsMin},
+        {DebuggerSummaryOption::L2NORM, kAclDumpStatsL2Norm},
+    };
+
+    std::vector<std::string> output;
+    for (auto& ele : options) {
+        auto it = summaryOptMap.find(ele);
+        if (it != summaryOptMap.end()) {
+            output.emplace_back(it->second);
+        }
+    }
+    return output;
+}
+
+bool AclDumper::IsIterNeedDump(uint32_t iterId)
+{
+    const DebuggerConfig& cfg = DebuggerConfig::GetInstance();
+    if (!cfg.IsCfgLoaded()) {
+        return false;
+    }
+
+    const std::vector<uint32_t>& steps = cfg.GetStepRange();
+
+    return steps.empty() || ELE_IN_VECTOR(steps, iterId);
+}
+
+DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCfg> dumpTensorCfg, uint32_t device,
+                                              uint32_t curStep, const std::vector<std::string>& kernels)
+{
+    DEBUG_FUNC_TRACE();
+    nlohmann::json aclDumpJson;
+    bool needDump = AclDumper::IsIterNeedDump(curStep);
+    const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
+    std::string fullDumpPath;
+    if (needDump) {
+        fullDumpPath = dumpPath + "/" + std::to_string(curStep);
+        FileUtils::CreateDir(fullDumpPath, true);
+    } else {
+        fullDumpPath = dumpPath;
+    }
+
+    aclDumpJson[kAclDumpPath] = fullDumpPath;
+    aclDumpJson[kAclDumpMode] = GenDumpInoutString(dumpTensorCfg->inout);
+    aclDumpJson[kAclDumpData] = kAclDumpTensor;
+    aclDumpJson[kAclDumpList] = nlohmann::json::array();
+    aclDumpJson[kAclDumpOpSwitch] = kAclSwitchOn;
+
+    if (!needDump) {
+        /* 这里沿用mindspore框架的方案，用一个大数0x7FFFFFFF表示不需要dump；这个方案非常奇怪，后续可以看下能否优化 */
+        aclDumpJson[kAclDumpStep] = std::to_string(INT_MAX);
+    } else {
+        std::vector<std::string> kernelsList = dumpTensorCfg->matcher.GenRealKernelList(kernels);
+        if (!kernelsList.empty()) {
+            aclDumpJson[kAclDumpList].push_back({{kAclDumpLayer, kernelsList}});
+        }
+    }
+
+    nlohmann::json content = {{"dump", aclDumpJson}};
+    LOG_DEBUG("AclDumpGenTensorJson dump json to " + GenAclJsonPath(dumpPath, device));
+    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, device), content);
+}
+
+DebuggerErrno AclDumper::AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg> statisticsCfg, uint32_t device,
+                                            uint32_t curStep, const std::vector<std::string>& kernels)
+{
+    DEBUG_FUNC_TRACE();
+    nlohmann::json aclDumpJson;
+    bool needDump = AclDumper::IsIterNeedDump(curStep);
+    const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
+    std::string fullDumpPath;
+    if (needDump) {
+        fullDumpPath = dumpPath + "/" + std::to_string(curStep);
+        FileUtils::CreateDir(fullDumpPath, true);
+    } else {
+        fullDumpPath = dumpPath;
+    }
+
+    aclDumpJson[kAclDumpPath] = fullDumpPath;
+    aclDumpJson[kAclDumpMode] = GenDumpInoutString(statisticsCfg->inout);
+    aclDumpJson[kAclDumpList] = nlohmann::json::array();
+    aclDumpJson[kAclDumpOpSwitch] = kAclSwitchOn;
+
+    /* 如果需要host侧分析，下给acl的任务还是dump tensor，然后在host侧转成统计量 */
+    if (!hostAnalysisOpt.empty()) {
+        aclDumpJson[kAclDumpData] = kAclDumpTensor;
+    } else {
+        aclDumpJson[kAclDumpData] = kAclDumpStats;
+        aclDumpJson[kAclDumpStatsOpt] = GenStatsOptions(statisticsCfg->summaryOption);
+    }
+
+    if (!needDump) {
+        aclDumpJson[kAclDumpStep] = std::to_string(INT_MAX);
+    } else {
+        std::vector<std::string> kernelsList = statisticsCfg->matcher.GenRealKernelList(kernels);
+        if (!kernelsList.empty()){
+            aclDumpJson[kAclDumpList].push_back({{kAclDumpLayer, kernelsList}});
+        }
+    }
+
+    nlohmann::json content = {{"dump", aclDumpJson}};
+    LOG_DEBUG("AclDumpGenStatJson dump json to " + GenAclJsonPath(dumpPath, device));
+    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, device), content);
+}
+
+DebuggerErrno AclDumper::AclDumpGenOverflowJson(std::shared_ptr<const OverflowCheckCfg> overflowCfg, uint32_t device,
+                                                uint32_t curStep)
+{
+    DEBUG_FUNC_TRACE();
+    nlohmann::json aclDumpJson;
+    const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
+    std::string fullDumpPath;
+    bool needDump = AclDumper::IsIterNeedDump(curStep);
+    if (needDump) {
+        fullDumpPath = dumpPath + "/" + std::to_string(curStep);
+        FileUtils::CreateDir(fullDumpPath, true);
+    } else {
+        fullDumpPath = dumpPath;
+    }
+
+    DebuggerErrno ret = FileUtils::CreateDir(fullDumpPath, true);
+    if (ret != DebuggerErrno::OK) {
+        return ret;
+    }
+
+    aclDumpJson[kAclDumpPath] =  fullDumpPath;
+    aclDumpJson[kAclDumpDebug] = kAclSwitchOn;
+    if (!needDump) {
+        aclDumpJson[kAclDumpStep] = std::to_string(INT_MAX);
+    }
+    nlohmann::json content = {{"dump", aclDumpJson}};
+    LOG_DEBUG("AclDumpGenOverflowJson dump json to " + GenAclJsonPath(dumpPath, device));
+    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, device), content);
+}
+
+static DebuggerErrno InitAcl()
+{
+    DEBUG_FUNC_TRACE();
+    nlohmann::json aclInitJson;
+    std::string aclInitJsonPath = FileUtils::GetAbsPath("./aclinit.json");
+    if (aclInitJsonPath.empty()) {
+        LOG_ERROR(DebuggerErrno::ERROR_CANNOT_PARSE_PATH, "Failed to get full path of aclinit.json.");
+        return DebuggerErrno::ERROR_CANNOT_PARSE_PATH;
+    }
+
+    aclInitJson["err_msg_mode"] = "1";
+    LOG_DEBUG("InitAcl dump json to " + aclInitJsonPath);
+    FileOperation::DumpJson(aclInitJsonPath, aclInitJson);
+    aclError ret;
+    try {
+        ret = CALL_ACL_API(aclInit, aclInitJsonPath.c_str());
+    } catch (const std::runtime_error& e) {
+        LOG_ERROR(DebuggerErrno::ERROR_DEPENDENCY_NOT_FIND, "Cannot find function aclInit.");
+        return DebuggerErrno::ERROR_DEPENDENCY_NOT_FIND;
+    }
+
+    /* 此处框架可能会初始化，如果报重复初始化错误，忽略即可 */
+    if (ret != ACL_SUCCESS && ret != ACL_ERROR_REPEAT_INITIALIZE) {
+        LOG_ERROR(DebuggerErrno::ERROR_EXTERNAL_API_ERROR, "Failed to init acl(" + std::to_string(ret) + ").");
+        return DebuggerErrno::ERROR_EXTERNAL_API_ERROR;
+    }
+
+    LOG_DEBUG("InitAcl succeed");
+    return DebuggerErrno::OK;
+}
+
+int32_t AclDumpCallBack(const acldumpChunk* chunk, int32_t len)
+{
+    AclDumper& dumper = AclDumper::GetInstance();
+    dumper.OnAclDumpCallBack(chunk, len);
+    return 0;
+}
+
+DebuggerErrno AclDumper::Initialize()
+{
+    DEBUG_FUNC_TRACE();
+    DebuggerErrno ret;
+    aclError aclRet;
+    const DebuggerConfig& cfg = DebuggerConfig::GetInstance();
+    std::shared_ptr<const StatisticsCfg> statsCfg = cfg.GetStatisticsCfg();
+    std::shared_ptr<const DumpTensorCfg> tensorCfg = cfg.GetDumpTensorCfg();
+    std::shared_ptr<const OverflowCheckCfg> overflowCheckCfg = cfg.GetOverflowCheckCfg();
+
+    ret = InitAcl();
+    if (ret != DebuggerErrno::OK) {
+        LOG_ERROR(ret, "Failed to call InitAcl.");
+        return ret;
+    }
+
+    bool needCallback = false;
+    if (statsCfg != nullptr) {
+        if (ELE_IN_VECTOR(statsCfg->summaryOption, DebuggerSummaryOption::MD5)) {
+            hostAnalysisOpt = {DebuggerSummaryOption::MD5};
+        }
+        needCallback = true;
+    }
+
+    if (tensorCfg != nullptr && tensorCfg->fileFormat == DebuggerDumpFileFormat::FILE_FORMAT_NPY) {
+        needCallback = true;
+    }
+
+    if (overflowCheckCfg != nullptr) {
+        needCallback = true;
+    }
+
+    if (needCallback) {
+        LOG_DEBUG("Register acl dump callback.");
+        /* 上面aclInit成功，此处认为acldumpRegCallback符号也存在，不会抛出异常 */
+        aclRet = CALL_ACL_API(acldumpRegCallback, AclDumpCallBack, 0);
+        if (aclRet != ACL_SUCCESS) {
+            LOG_ERROR(DebuggerErrno::ERROR_EXTERNAL_API_ERROR,
+                      "Failed to register acldump callback(" + std::to_string(aclRet) + ").");
+            return DebuggerErrno::ERROR_EXTERNAL_API_ERROR;
+        }
+    }
+    LOG_DEBUG("AclDumper::Initialize succeed");
+    return DebuggerErrno::OK;
+}
+
+void AclDumper::OnAclDumpCallBack(const acldumpChunk* chunk, int32_t len)
+{
+    DEBUG_FUNC_TRACE();
+    std::string dumpPath = FileUtils::GetAbsPath(chunk->fileName);
+    auto it = dataProcessors.find(dumpPath);
+    if (it == dataProcessors.end()) {
+        if (dataProcessors.size() > kProcessorNumMax) {
+            LOG_ERROR(DebuggerErrno::ERROR_BUFFER_OVERFLOW, "The number of processors has reached the upper limit.");
+            return;
+        }
+        dataProcessors[dumpPath] = std::make_shared<AclDumpDataProcessor>(dumpPath, hostAnalysisOpt);
+    }
+
+    std::shared_ptr<AclDumpDataProcessor> processor = dataProcessors[dumpPath];
+    DebuggerErrno ret = processor->PushData(chunk);
+    if (ret != DebuggerErrno::OK) {
+        LOG_ERROR(ret, "Failed to push data " + dumpPath + ".");
+    }
+
+    LOG_DEBUG("Acl dump data processor " + dumpPath + " receive data, len=" +
+              std::to_string(chunk->bufLen));
+
+    if (!processor->IsCompleted()) {
+        return;
+    }
+
+    if (!processor->ErrorOccurred()) {
+        ret = processor->DumpToDisk();
+    } else {
+        ret = DebuggerErrno::ERROR;
+    }
+
+    dataProcessors.erase(dumpPath);
+    if (ret != DebuggerErrno::OK) {
+        LOG_ERROR(ret, "Failed to write data " + dumpPath + " to disk.");
+    }
+    return;
+}
+
+void AclDumper::DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::MindSporeExtensionArgs, void*>& args)
+{
+    DEBUG_FUNC_TRACE();
+    DebuggerErrno ret;
+    DebuggerConfig& cfg = DebuggerConfig::GetInstance();
+    bool& isKbk = ParseMindSporeHookArgsWithDef<bool>(args, MindSporeExtensionArgs::IS_KBK);
+    if (!cfg.IsCfgLoaded() || isKbk || cfg.GetDebugLevel() != DebuggerLevel::L2) {
+        /* acldump只用于L2+非kbk场景 */
+        return;
+    }
+
+    if (!initialized) {
+        ret = Initialize();
+        if(ret != DebuggerErrno::OK) {
+            LOG_ERROR(ret, "AclDumper initialization failed.");
+            return;
+        }
+        initialized = true;
+    }
+
+    /* 和acl dump相关的三个任务 */
+    std::shared_ptr<const DumpTensorCfg> dumpTensorCfg = cfg.GetDumpTensorCfg();
+    std::shared_ptr<const StatisticsCfg> statisticsCfg = cfg.GetStatisticsCfg();
+    std::shared_ptr<const OverflowCheckCfg> overflowCheckCfg = cfg.GetOverflowCheckCfg();
+
+    /* 当前只能三选一 */
+    const std::vector<std::string>& kernels =
+        ParseMindSporeHookArgsWithDef<const std::vector<std::string>>(args, MindSporeExtensionArgs::ALL_KERNEL_NAMES);
+    if (dumpTensorCfg != nullptr) {
+        ret = AclDumpGenTensorJson(dumpTensorCfg, device, curStep, kernels);
+    } else if (statisticsCfg != nullptr) {
+        ret = AclDumpGenStatJson(statisticsCfg, device, curStep, kernels);
+    } else if (overflowCheckCfg != nullptr) {
+        ret = AclDumpGenOverflowJson(overflowCheckCfg, device, curStep);
+    }
+
+    if (ret != DebuggerErrno::OK) {
+        LOG_ERROR(ret, "AclDumper failed to generate cfg file.");
+        return;
+    }
+
+    aclError aclRet;
+    aclRet = CALL_ACL_API(aclmdlInitDump);
+    if (aclRet != ACL_SUCCESS) {
+        LOG_ERROR(DebuggerErrno::ERROR_EXTERNAL_API_ERROR,
+                  "Failed to enable acldump(" + std::to_string(aclRet) + ").");
+        return;
+    }
+
+    const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
+    CALL_ACL_API(aclmdlSetDump, GenAclJsonPath(dumpPath, device).c_str());
+    if (aclRet != ACL_SUCCESS) {
+        LOG_ERROR(DebuggerErrno::ERROR_EXTERNAL_API_ERROR,
+                  "Failed to enable acldump(" + std::to_string(aclRet) + ").");
+        return;
+    }
+
+    aclDumpHasSet = true;
+    return;
+}
+
+void AclDumper::DbgOnStepEnd(std::map<::MindSporeExtensionArgs, void*>& args)
+{
+    DEBUG_FUNC_TRACE();
+    if (!aclDumpHasSet) {
+        return;
+    }
+
+    aclError aclRet = CALL_ACL_API(aclmdlFinalizeDump);
+    if (aclRet != ACL_SUCCESS) {
+        LOG_ERROR(DebuggerErrno::ERROR_EXTERNAL_API_ERROR,
+                  "Failed to finalize acldump(" + std::to_string(aclRet) + ").");
+
+    }
+
+    aclDumpHasSet = false;
+}
+
+__attribute__((constructor)) void RegisterAclDumper()
+{
+    AclDumper::GetInstance().Register();
+}
+
+}
