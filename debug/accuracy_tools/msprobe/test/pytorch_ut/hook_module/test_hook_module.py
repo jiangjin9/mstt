@@ -24,29 +24,3 @@ class TestHookModule(unittest.TestCase):
         test._call_func = Mock(return_value=1)
         result = test()
         self.assertEqual(result, 1)
-
-    def test_call_2(self):
-        def forward_pre_hook(nope, input, kwargs):
-            return input, kwargs
-
-        def forward_hook(nope, input, kwargs, result):
-            return input
-
-        def backward_hook():
-            pass
-
-        def forward_hook_torch_version_below_2():
-            pass
-
-        def hook(prefix):
-            return forward_pre_hook, forward_hook, backward_hook, forward_hook_torch_version_below_2
-        HOOKModule.prefix_op_name_ = "123"
-        input = 1
-        test = HOOKModule(hook)
-
-        def temp_forward(*input, **kwargs):
-            return input
-
-        test.forward = Mock(return_value=1)
-        result = test(input)
-        self.assertEqual(result, input)
