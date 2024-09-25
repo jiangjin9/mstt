@@ -18,6 +18,7 @@ from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyze
 from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
 from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
 from profiler.advisor.config.config import Config
+from profiler.advisor.common import constant as const
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.common.async_analysis_status import AsyncAnalysisStatus
 from profiler.advisor.utils.utils import Timer, safe_index_value, safe_division, safe_index
@@ -470,6 +471,9 @@ class AnalyzerController:
 
     def _profiling_comparison(self, compare_profiling_list):
         job_list = []
+        if not os.getenv(const.ENABLE_PROFILING_COMPARISON, False):
+            logger.info("Skip profiling comparison due to longer processing time, manually set env 'ENABLE_PROFILING_COMPARISON=True' to enable profiling comparison.")
+            return job_list
 
         for index, _kwargs in enumerate(compare_profiling_list):
             kwargs = copy.deepcopy(self.kwargs)
