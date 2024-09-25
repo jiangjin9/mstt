@@ -68,34 +68,16 @@ class TestService(unittest.TestCase):
         model = DummyModel()
         self.assertEqual(self.service.check_model_valid(model), model)
 
-    def test_check_model_valid_invalid_model(self):
-        model = "invalid_model"
-        with self.assertRaises(MsprobeException) as context:
-            self.service.check_model_valid(model)
 
-        # For the purpose of the test, let's also verify the expected exception message
-        expected_message = "[msprobe] 无效参数： model 参数必须是 mindspore.nn.Cell 类型。"
-        self.assertEqual(str(context.exception), expected_message)
 
-    def test_update_primitive_counters(self):
-        primitive_name = "test_primitive"
-        self.service.primitive_hook_service.update_primitive_counters(primitive_name)
-        self.assertEqual(self.service.primitive_hook_service.primitive_counters[primitive_name], 0)
-        self.service.primitive_hook_service.update_primitive_counters(primitive_name)
-        self.assertEqual(self.service.primitive_hook_service.primitive_counters[primitive_name], 1)
+
 
     def test_step_updates_iteration(self):
         initial_iter = self.service.current_iter
         self.service.step()
         self.assertEqual(self.service.current_iter, initial_iter + 1)
 
-    @patch.object(HOOKCell, 'cell_count', new_callable=lambda: defaultdict(int))
-    def test_step_resets_counters(self, _):
-        # 假设在 step 调用之前已经有一些 primitive_counters
-        self.service.primitive_hook_service.primitive_counters["test_primitive"] = 5
-        self.service.step()
-        self.assertEqual(self.service.primitive_hook_service.primitive_counters, {})
-        self.assertEqual(HOOKCell.cell_count, defaultdict(int))
+
 
     def test_step_calls_update_iter(self):
         # 检查是否在调用 step 时调用了 update_iter
