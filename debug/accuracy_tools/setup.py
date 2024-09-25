@@ -11,8 +11,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import subprocess
+import platform
+import sys
 import setuptools
-
 
 __version__ = '1.0.4'
 
@@ -35,13 +37,33 @@ EXCLUDE_PKGS = [
     "grad_tool*",
     "kj600*",
     "ptdbg_ascend*",
+    "msprobe.ccsrc*",
     "msprobe.test*",
+    "build.sh",
+    "build_dependency*",
+    "cmake*",
+    "output*",
+    "third_party*",
 ]
+
+if "--plat-name" in sys.argv:
+    raise SystemError("Specified platforms are not supported.")
+
+if (platform.system() != "Linux"):
+    raise SystemError("MsProbe are only supported on Linux platforms.")
+
+arch = platform.machine()
+sys.argv.append("--plat-name")
+sys.argv.append(f"linux_{arch}")
+build_cmd = f"bash ./build.sh -j16 -a {arch}"
+p = subprocess.run(build_cmd.split(), shell=False)
+if p.returncode != 0:
+    raise RuntimeError(f"Failed to build source({p.returncode})")
 
 setuptools.setup(
     name="mindstudio-probe",
     version=__version__,
-    description="Pytorch Ascend Probe Utils",
+    description="Ascend Probe Utils",
     long_description="MindStudio-Probe is a set of tools for diagnosing and improving model accuracy on Ascend NPU, "
                      "including API acc checker, ptdbg, grad tool etc.",
     url="https://gitee.com/ascend/mstt/tree/master/debug/accuracy_tools/msprobe",
@@ -51,11 +73,13 @@ setuptools.setup(
     include_package_data=True,
     python_requires=">=3.6.2",
     install_requires=INSTALL_REQUIRED,
+    platforms=[f'manylinux_{arch}'],
     classifiers=[
         'Intended Audience :: Developers',
         'Intended Audience :: Education',
         'Intended Audience :: Science/Research',
         'Programming Language :: Python :: 3',
+        'Programming Language :: C++',
         'Topic :: Scientific/Engineering',
         'Topic :: Scientific/Engineering :: Mathematics',
         'Topic :: Scientific/Engineering :: Artificial Intelligence',
