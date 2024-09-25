@@ -22,6 +22,7 @@ import mindspore as ms
 from mindspore.common.tensor import Tensor
 from mindspore import ops
 from mindspore import nn
+
 try:
     from mindspore.common._pijit_context import PIJitCaptureContext
     pijit_label = True
