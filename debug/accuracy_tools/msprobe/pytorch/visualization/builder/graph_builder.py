@@ -37,28 +37,24 @@ class GraphBuilder:
         GraphBuilder._init_nodes(graph, construct_dict, data_dict)
         GraphBuilder._collect_apis_between_modules(graph)
         return graph
-    
+
     @staticmethod
-    def to_json(filename, graph_n, graph_b=None, tool_tip=None, node_colors=None):
+    def to_json(filename, config):
         """
         将graph导出成.vis文件的接口
-        Args:
-            filename: 输出文件路径
-            graph_n: Graph
-            graph_b: bench Graph，为空是只输出graph_b，不为空会同时输出两个graph，作为对比的结果
-            tool_tip: 在对比模型下输出的意见
-            node_colors: 在对比模型下节点的颜色说明
         """
         result = {}
-        if graph_b:
-            result[GraphConst.JSON_NPU_KEY] = graph_n.to_dict()
-            result[GraphConst.JSON_BENCH_KEY] = graph_b.to_dict()
+        if config.graph_b:
+            result[GraphConst.JSON_NPU_KEY] = config.graph_n.to_dict()
+            result[GraphConst.JSON_BENCH_KEY] = config.graph_b.to_dict()
         else:
-            result = graph_n.to_dict()
-        if tool_tip:
-            result[GraphConst.JSON_TIP_KEY] = tool_tip
-        if node_colors:
-            result[GraphConst.COLORS] = node_colors
+            result = config.graph_n.to_dict()
+        if config.tool_tip:
+            result[GraphConst.JSON_TIP_KEY] = config.tool_tip
+        if config.node_colors:
+            result[GraphConst.COLORS] = config.node_colors
+        if config.micro_steps:
+            result[GraphConst.MICRO_STEPS] = config.micro_steps
         save_json_file(filename, result)
 
     @staticmethod
@@ -132,7 +128,7 @@ class GraphBuilder:
                 if len(temp_nodes) >= 2:
                     # 创建新节点，将这些api节点放入新节点的subnodes属性
                     node_id = graph.add_node(NodeOp.api_collection, GraphConst.APIS_BETWEEN_MODULES,
-                                                         id_accumulation=True)
+                                             id_accumulation=True)
                     api_collection_node = graph.get_node(node_id)
                     api_collection_node.subnodes = temp_nodes
                     output.append(api_collection_node)
@@ -145,3 +141,12 @@ class GraphBuilder:
                 i += 1
 
         graph.root.subnodes = output
+
+
+class GraphExportConfig:
+    def __init__(self, graph_n, graph_b=None, tool_tip=None, node_colors=None, micro_steps=None):
+        self.graph_n = graph_n
+        self.graph_b = graph_b
+        self.tool_tip = tool_tip
+        self.node_colors = node_colors
+        self.micro_steps = micro_steps
