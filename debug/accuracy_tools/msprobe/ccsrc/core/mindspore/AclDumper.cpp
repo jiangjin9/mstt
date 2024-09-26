@@ -1,5 +1,7 @@
 #include <map>
 #include <climits>
+#include <time.h>
+#include <stdlib.h>
 
 #include "include/Macro.hpp"
 #include "utils/FileUtils.hpp"
@@ -39,6 +41,8 @@ constexpr const char* kAclDumpStatsOpt = "dump_stats";
 constexpr const char* kAclDumpStatsMax = "max";
 constexpr const char* kAclDumpStatsMin = "min";
 constexpr const char* kAclDumpStatsL2Norm = "l2norm";
+
+constexpr const char* kRankId = "RANK_ID";
 
 constexpr const size_t kProcessorNumMax = 100; 
 
@@ -82,6 +86,30 @@ static std::vector<std::string> GenStatsOptions(const std::vector<DebuggerSummar
     return output;
 }
 
+static std::string GenDumpPath(const std::string& path)
+{
+    std::string timestamp;
+    std::string rankId = "0";
+    std::string dumpPath;
+
+    time_t pTime;
+    time (&pTime);
+    char cTime[15];
+    strftime(cTime, sizeof(cTime), "%Y%m%d%H%M%S", localtime(&pTime));
+    timestamp = cTime;
+
+    if (getenv(kRankId) != nullptr) {
+        const char* kDigitalNumbers = "0123456789";
+        rankId = getenv(kRankId);
+        if (rankId.find_first_not_of(kDigitalNumbers) != std::string::npos) {
+            rankId = "0";
+        }
+    }
+
+    dumpPath = path + "/rank_" + rankId + "/" + timestamp;
+    return dumpPath;
+}
+
 bool AclDumper::IsIterNeedDump(uint32_t iterId)
 {
     const DebuggerConfig& cfg = DebuggerConfig::GetInstance();
@@ -103,7 +131,7 @@ DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCf
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
     std::string fullDumpPath;
     if (needDump) {
-        fullDumpPath = dumpPath + "/" + std::to_string(curStep);
+        fullDumpPath = foreDumpPath + "/step_" + std::to_string(curStep);
         FileUtils::CreateDir(fullDumpPath, true);
     } else {
         fullDumpPath = dumpPath;
@@ -139,7 +167,7 @@ DebuggerErrno AclDumper::AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg>
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
     std::string fullDumpPath;
     if (needDump) {
-        fullDumpPath = dumpPath + "/" + std::to_string(curStep);
+        fullDumpPath = foreDumpPath + "/step_" + std::to_string(curStep);
         FileUtils::CreateDir(fullDumpPath, true);
     } else {
         fullDumpPath = dumpPath;
@@ -177,11 +205,11 @@ DebuggerErrno AclDumper::AclDumpGenOverflowJson(std::shared_ptr<const OverflowCh
 {
     DEBUG_FUNC_TRACE();
     nlohmann::json aclDumpJson;
+    bool needDump = AclDumper::IsIterNeedDump(curStep);
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
     std::string fullDumpPath;
-    bool needDump = AclDumper::IsIterNeedDump(curStep);
     if (needDump) {
-        fullDumpPath = dumpPath + "/" + std::to_string(curStep);
+        fullDumpPath = foreDumpPath + "/step_" + std::to_string(curStep);
         FileUtils::CreateDir(fullDumpPath, true);
     } else {
         fullDumpPath = dumpPath;
@@ -255,6 +283,8 @@ DebuggerErrno AclDumper::Initialize()
         LOG_ERROR(ret, "Failed to call InitAcl.");
         return ret;
     }
+
+    foreDumpPath = GenDumpPath(cfg.GetOutputPath());
 
     bool needCallback = false;
     if (statsCfg != nullptr) {

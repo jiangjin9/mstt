@@ -51,7 +51,7 @@ static std::string GetFullPath(const std::string &originPath)
     return fullPath;
 }
 
-static std::vector<std::string> SplitPath(const std::string &path)
+std::vector<std::string> SplitPath(const std::string &path)
 {
     std::vector<std::string> tokens;
     size_t len = path.length();

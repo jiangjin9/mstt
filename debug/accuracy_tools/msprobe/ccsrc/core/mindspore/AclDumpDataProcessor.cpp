@@ -367,6 +367,38 @@ static std::string MappingFilePath(const std::string& originPath)
     return dir + "/" + mappingName;
 }
 
+static std::string GenDataPath(const std::string& path) {
+    LOG_DEBUG("Original acl data path is " + path);
+    std::string outputPath = DebuggerConfig::GetInstance().GetOutputPath();
+    outputPath = FileUtils::GetAbsPath(outputPath);
+    std::string dataPath;
+    if (path.rfind(outputPath) == std::string::npos) {
+        return path;
+    }
+    dataPath = path.substr(path.rfind(outputPath) + outputPath.length());
+    const std::vector<std::string> items = FileUtils::SplitPath(dataPath);
+    if (items.size() > 8) {
+        dataPath = path.substr(0, path.rfind(outputPath) + outputPath.length());
+        if (dataPath.at(dataPath.length() - 1) != '/') {
+            dataPath.append("/");
+        }
+        /*
+        * ACL 接口返回数据的路径格式如下
+        * {dump_path}/rank_{rank_id}/{time stamp}/step_{step_id}/{time}/{device_id}/{model_name}/{model_id}/{iteration_id}/{data name}
+        * items[0] 表示 rank_{rank_id}
+        * items[1] 表示 {time stamp}
+        * items[2] 表示 step_{step_id}
+        * items[8] 表示 {data name}
+        */
+        dataPath.append(items[0] + "/");
+        dataPath.append(items[1] + "/");
+        dataPath.append(items[2] + "/");
+        dataPath.append(items[8]);
+        return dataPath;
+    }
+    return path;
+}
+
 static DebuggerErrno DumpOneAclTensorFmtBin(AclTensorInfo& tensor)
 {
     DebuggerErrno ret;
@@ -826,15 +858,16 @@ DebuggerErrno AclDumpDataProcessor::DumpToDisk()
         }
     }
 
+    const std::string dataPath = GenDataPath(dumpPath);
     DebuggerErrno ret;
     if (FileUtils::GetFileName(dumpPath).find(debugFileSign) == 0 &&
         DebuggerConfig::GetInstance().GetOverflowCheckCfg() != nullptr) {
-        ret = DumpOpDebugDataToDisk(dumpPath, dumpData, msg + dataSegOffset, dataSegLen);
+        ret = DumpOpDebugDataToDisk(dataPath, dumpData, msg + dataSegOffset, dataSegLen);
     } else if (DebuggerConfig::GetInstance().GetStatisticsCfg() != nullptr &&
                hostAnalysisOpts.empty()) {
-        ret = DumpStatsDataToDisk(dumpPath, msg + dataSegOffset, dataSegLen);
+        ret = DumpStatsDataToDisk(dataPath, msg + dataSegOffset, dataSegLen);
     } else {
-        ret = DumpTensorDataToDisk(dumpPath, dumpData, msg + dataSegOffset, dataSegLen, hostAnalysisOpts);
+        ret = DumpTensorDataToDisk(dataPath, dumpData, msg + dataSegOffset, dataSegLen, hostAnalysisOpts);
     }
 
     if (ret != DebuggerErrno::OK) {

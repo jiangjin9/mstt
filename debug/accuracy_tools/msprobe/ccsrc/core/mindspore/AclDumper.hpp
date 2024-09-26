@@ -43,6 +43,7 @@ private:
                                          uint32_t curStep);
     bool initialized{false};
     bool aclDumpHasSet{false};
+    std::string foreDumpPath;
     std::vector<DebuggerSummaryOption> hostAnalysisOpt;
     std::map<std::string, std::shared_ptr<AclDumpDataProcessor>> dataProcessors;
 };
