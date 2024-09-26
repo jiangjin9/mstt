@@ -98,7 +98,8 @@ param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。
 ```json
 {
     "format": "csv",
-    "ops": ["norm", "min", "max", "mean", "nans"]
+    "ops": ["norm", "min", "max", "mean", "nans"],
+    "ndigits": 12
 }
 ```
 
@@ -110,8 +111,11 @@ export KJ600_OUTPUT_DIR=/xxx/output_dir
 
 - 输出格式
 通过可选配置项`format`指定。可以是["tensorboard"（缺省值）, "csv", "api"]。
-    - format: tensorboard / csv
-    监控结果写入tensorboard的event文件/csv中.
+    - format: tensorboard 
+    监控结果写入tensorboard的event文件中.
+
+    - format: csv
+    监控结果写入csv文件中，可以通过`ndigits`字段设置小数位数.
 
     - format: api
     监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`、`generate_xy_metrics`等接口获取。
