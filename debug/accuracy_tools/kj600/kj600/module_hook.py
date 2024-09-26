@@ -51,7 +51,7 @@ class ModuleHookContext:
         self.ignore_in = False  # no need to care when no key 'input' or 'input_grad' found
 
     def set_format_by_arg(self, key_name:str, target_config:dict):
-        cared = target_config.get(self.module_name, self.struct)
+        cared = target_config.get(self.module_name, self.struct.get('config', {}))
         if key_name in cared:
             self.format_by_arg[key_name] = cared[key_name]
         elif key_name in ['input', 'input_grad']:
@@ -644,7 +644,7 @@ class TrainerMon:
         def fwd_hook_fun(module, module_input, module_output):
             context: ModuleHookContext = self.module_fwd_hook_context_by_module[module]
             if not context.struct:
-                context.struct = {Const.ACTV_IN: f"{get_param_struct(module_input)}", Const.ACTV_OUT: f"{get_param_struct(module_output)}"}
+                context.struct = {Const.ACTV_IN: get_param_struct(module_input), Const.ACTV_OUT: get_param_struct(module_output)}
             if self.print_struct:
                 if context.module_name not in self.module_struct:
                     self.module_struct[context.module_name] = {}
@@ -686,7 +686,7 @@ class TrainerMon:
         def bwd_hook_fun(module, input_grad, output_grad):
             context: ModuleHookContext = self.module_bwd_hook_context_by_module[module]
             if not context.struct:
-                context.struct = {Const.ACTVGRAD_IN: f"{get_param_struct(input_grad)}", Const.ACTVGRAD_OUT: f"{get_param_struct(output_grad)}"}
+                context.struct = {Const.ACTVGRAD_IN: get_param_struct(input_grad), Const.ACTVGRAD_OUT: get_param_struct(output_grad)}
             if self.print_struct:
                 if context.module_name not in self.module_struct:
                     self.module_struct[context.module_name] = {}
