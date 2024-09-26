@@ -43,9 +43,10 @@ model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
 hooker.monitor_gnorm_with_ad(
         model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group()) 
 
+
+# 非必要
 # 可以在任意位置获取当前的梯度统计量, 不同调用位置不能保证reduce已完成
 reduced, unreduced = hooker.generate_wgrad_metrics()
-
 # 可以在任意位置获取当前的激活值、激活值统计量
 actv, actv_grad = hooker.generate_xy_metrics()
 ```
@@ -212,7 +213,7 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
     "ops": ["norm", "min", "max", "nans"]
 }  
 ```
-`targets`中指定module包含的所有权重都会被监控。通常`module`可以覆盖全量梯度。
+`targets`中指定module包含的所有权重都会被监控。通常"module"可以覆盖全量梯度。
 设置`mv_distribution`开启优化监控功能。[什么是mv](https://arxiv.org/pdf/1412.6980)
 一些大模型训练框架中，在pytorch优化器的基础上实现了特殊的分布式策略，工具的基础功能可能失效。本工具针对megatron和deepspeed框架做了优化。使能方式：
 ```python
