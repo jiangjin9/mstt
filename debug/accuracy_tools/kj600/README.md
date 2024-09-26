@@ -59,7 +59,7 @@ actv, actv_grad = hooker.generate_xy_metrics()
 
 ### 指定监控对象
 工具支持对`nn.Module`和`nn.Parameter`对象实现相应的监控行为。在配置文件的"targets"（dict）字段指定。targets的值为{`module_name/param_name`:{`filed`:`format`}}.
-- Module
+- Module  
 对于module，通常关心其前向的输入（"input"）输出("output")和反向的输入--前向输出的梯度("output_grad")和输出--前向输入的梯度（"input_grad"）。同时需要声明这些对象的类型，通常为`tonsor`或`tuple[length]`. `tensor`可以直接用来计算统计量，`tuple`需要进一步指定监控的index，如"tuple[2]:0",表示该对象为长度2的tuple，对第0元素进行监控，不指定index时，默认对第0元素进行监控。  
 module_name可以通过`nn.Module`的接口`model.named_modules()`获取。  
 示例， 对一个名为"module.encoder.layers.0.mlp"的module，监控其前向输入第0元素和输出。
@@ -73,7 +73,7 @@ module_name可以通过`nn.Module`的接口`model.named_modules()`获取。
     }
 }
 ```
-- Parameter
+- Parameter  
 对于`parameter`，通常会关注其在一个训练迭代中的梯度（`weight grad`， noted as wg）、adam类优化器中的动量（`1st moment` noted as m, `2nd moment` noted as v）。
 在`targets`字段中列出的参数都可以被监控。`parameter`归属某一`module`，也可以通过指定`module_name`来监控所有包含在这一module中的`parameter`。
 param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。  
@@ -103,24 +103,24 @@ param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。
 }
 ```
 
-- 输出路径
+- 输出路径  
 通过环境变量`KJ600_OUTPUT_DIR`设置，默认为"kj600_output"。
 ```shell
 export KJ600_OUTPUT_DIR=/xxx/output_dir
 ```
 
-- 输出格式
+- 输出格式  
 通过可选配置项`format`指定。可以是["tensorboard"（缺省值）, "csv", "api"]。
-    - format: tensorboard 
+    - format: tensorboard  
     监控结果写入tensorboard的event文件中.
 
-    - format: csv
+    - format: csv  
     监控结果写入csv文件中，可以通过`ndigits`字段设置小数位数.
 
-    - format: api
+    - format: api  
     监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`、`generate_xy_metrics`等接口获取。
 
-- 统计量
+- 统计量  
 通过必选配置项`ops`指定。可以是["norm", "min", "max", "mean", "nans"，"id"]
 
 
@@ -151,7 +151,7 @@ hooker.monitor_gnorm_with_ad(
 ```
 
 
-- 结果验证
+- 结果验证  
 训练日志中通常会打屏一个训练步的grad norm。提供了脚本校验落盘csv数据和打屏信息的一致性。
 ```bash
 python kj600/unittest/test_monitor.py -m kj600_output/Aug13_02-27-5 -l logs/train_gpt3_TP2_PP1_CP1_monitor.log -d 2 -t 2
