@@ -10,8 +10,8 @@ from msprobe.mindspore.task_handler_factory import TaskHandlerFactory
 from msprobe.core.common.const import Const
 from msprobe.mindspore.common.const import Const as MsConst
 from msprobe.mindspore.runtime import Runtime
-
 from msprobe.mindspore.grad_probe.grad_monitor import GradientMonitor
+from msprobe.mindspore.common.utils import save_graphs
 
 
 class PrecisionDebugger:
@@ -70,6 +70,8 @@ class PrecisionDebugger:
             return
 
         instance.config.execution_mode = instance._get_execution_mode()
+        if instance.config.execution_mode == MsConst.GRAPH_GE_MODE and instance.config.level == MsConst.KERNEL:
+            save_graphs(instance.config.dump_path, dump_ge_graph=True)
         if cls._need_service():
             if not instance.service:
                 instance.service = Service(instance.config)

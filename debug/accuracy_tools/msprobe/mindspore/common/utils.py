@@ -12,12 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
 import os
+
 import mindspore as ms
 
 from msprobe.core.common.exceptions import DistributedNotInitializedError
-from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy
+from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy, create_directory
 from msprobe.core.common.log import logger
+from msprobe.mindspore.common.const import Const
 
 
 def get_rank_if_initialized():
@@ -65,6 +68,17 @@ def list_lowest_level_directories(root_dir):
     recurse_dirs(root_dir)
     return lowest_level_dirs
 
+
+def save_graphs(graphs_path, dump_ge_graph=False):
+    ms_ir_path = os.path.join(graphs_path, Const.MS_IR_DIR)
+    create_directory(ms_ir_path)
+    ms.set_context(save_graphs=True, save_graphs_path=ms_ir_path)
+    if dump_ge_graph:
+        ge_graph_path = os.path.join(graphs_path, Const.GE_GRAPH_DIR)
+        create_directory(ge_graph_path)
+        os.environ[Const.DUMP_GE_GRAPH] = Const.DUMP_GRAPH_CONTENT_LEVEL_3
+        os.environ[Const.DUMP_GRAPH_LEVEL] = Const.DUMP_GRAPH_NUMBER_LEVEL_2
+        os.environ[Const.DUMP_GRAPH_PATH] = ge_graph_path
 
 
 class MsprobeStep(ms.train.Callback):
