@@ -281,11 +281,11 @@ def compare_tensor(out_device, out_bench, api_name):
                 table.append(["Mean ULP Error", mean_ulp_err])
                 table.append(["ULP Error Proportion", ulp_err_proportion])
             elif compare_standard == CompareStandard.THOUSANDTH_STANDARD:
-                rel_err_origin = np.abs(abs_err / abs_bench_with_eps)
-                if np.size(rel_err_origin) == 0:
+                rel_err_origin = torch.abs(abs_err / abs_bench_with_eps)
+                if torch.numel(rel_err_origin) == 0:
                     thousand_res = 1
                 else:
-                    thousand_res = np.divide(np.sum(rel_err < THOUSANDTH_THRESHOLDING), np.size(rel_err_origin))
+                    thousand_res = torch.divide(torch.sum(rel_err < THOUSANDTH_THRESHOLDING), torch.numel(rel_err_origin))
                 thousand_status = thousand_res > (1 - THOUSANDTH_THRESHOLDING)
                 table.append(["Compare Standard", "Thousandth Standard"])
                 table.append(["Thousandth ratio", thousand_res])
