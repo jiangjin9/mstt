@@ -209,7 +209,7 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 }  
 ```
 `targets`中指定module包含的所有权重都会被监控。通常`module`可以覆盖全量梯度。
-设置`mv_distribution`开启优化监控功能。[什么是mv]（https://arxiv.org/pdf/1412.6980）
+设置`mv_distribution`开启优化监控功能。[什么是mv](https://arxiv.org/pdf/1412.6980)
 一些大模型训练框架中，在pytorch优化器的基础上实现了特殊的分布式策略，工具的基础功能可能失效。本工具针对megatron和deepspeed框架做了优化。使能方式：
 ```python
 from kj600.module_hook import TrainerMon
