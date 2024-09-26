@@ -31,20 +31,23 @@ pip install .
 推荐使用方式：权重梯度的监控性能损耗小（20B模型全量权重梯度监控，时间增加<1%，内存增加<1%），可以长期开启。激活值监控性能损耗大(时间增加40%)，在必要时开启或者监控部分激活值。
 
 ### 工具使能
-在训练脚本中使能工具（Megatron-LM），在配置文件（json）中控制工具行为。
+在训练脚本中使能工具，在配置文件（json）中控制工具行为。
 ```python
 from kj600.module_hook import TrainerMon
+# 在分布式初始化之后
 hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True) # 在配置文件控制工具行为
 
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
 # 模型、优化器初始化后使能工具
-
 hooker.monitor_gnorm_with_ad(
-        model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group())
+        model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group()) 
 
 # 可以在任意位置获取当前的梯度统计量, 不同调用位置不能保证reduce已完成
 reduced, unreduced = hooker.generate_wgrad_metrics()
+
+# 可以在任意位置获取当前的激活值、激活值统计量
+actv, actv_grad = hooker.generate_xy_metrics()
 ```
 
 | 字段名                                                       | 是否必选    | 解释   | 
@@ -54,21 +57,95 @@ reduced, unreduced = hooker.generate_wgrad_metrics()
 |"dp_group"| 可选 |训练过程中的dp_group。dp域通信后，group内所有rank的梯度相同，落盘数据冗余。提供dp_group后，工具仅保留每个dp_group的第一个rank的梯度|
 |"tp_group"| 可选 |训练过程中的tp_group。tp域通信后，group内部分参数所有rank的梯度相同，落盘数据冗余。提供tp_group后，工具仅保留每个tp_group中冗余参数在第一个rank的梯度。当前适配Megatron core_v0.6.0, 通过权重属性`tensor_model_parallel`判断是否冗余|
 
+### 指定监控对象
+工具支持对`nn.Module`和`nn.Parameter`对象实现相应的监控行为。在配置文件的"targets"（dict）字段指定。targets的值为{`module_name/param_name`:{`filed`:`format`}}.
+- Module
+对于module，通常关心其前向的输入（"input"）输出("output")和反向的输入--前向输出的梯度("output_grad")和输出--前向输入的梯度（"input_grad"）。同时需要声明这些对象的类型，通常为`tonsor`或`tuple[length]`. `tensor`可以直接用来计算统计量，`tuple`需要进一步指定监控的index，如"tuple[2]:0",表示该对象为长度2的tuple，对第0元素进行监控，不指定index时，默认对第0元素进行监控。  
+module_name可以通过`nn.Module`的接口`model.named_modules()`获取。  
+示例， 对一个名为"module.encoder.layers.0.mlp"的module，监控其前向输入第0元素和输出。
+```json
+{
+    "targets": {
+        "module.encoder.layers.0.mlp": {
+            "input": "tuple[2]:0", 
+            "output": "tensor"
+            }
+    }
+}
+```
+- Parameter
+对于`parameter`，通常会关注其在一个训练迭代中的梯度（`weight grad`， noted as wg）、adam类优化器中的动量（`1st moment` noted as m, `2nd moment` noted as v）。
+在`targets`字段中列出的参数都可以被监控。`parameter`归属某一`module`，也可以通过指定`module_name`来监控所有包含在这一module中的`parameter`。
+param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。  
+示例， 监控"module.encoder.layers.0.mlp"的所有参数和"module.embedding.word_embedding.weight"这一参数。
+```json
+{
+    "targets": {
+        "module.encoder.layers.0.mlp": {},
+        "module.embedding.word_embedding.weight": {}
+    }
+}
+
+工具提供可选项`print_struct`帮助打印模型结构。工具会在在第一个step后打印结构并停止进程。
+```json
+{
+    "print_struct": true
+}
+```
+
+### 输出格式和统计量
+工具配置示例：
+```json
+{
+    "format": "csv",
+    "ops": ["norm", "min", "max", "mean", "nans"]
+}
+```
+
+- 输出路径
+通过环境变量`KJ600_OUTPUT_DIR`设置，默认为"kj600_output"。
+```shell
+export KJ600_OUTPUT_DIR=/xxx/output_dir
+```
+
+- 输出格式
+通过可选配置项`format`指定。可以是["tensorboard"（缺省值）, "csv", "api"]。
+    - format: tensorboard / csv
+    监控结果写入tensorboard的event文件/csv中.
+
+    - format: api
+    监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`、`generate_xy_metrics`等接口获取。
+
+- 统计量
+通过必选配置项`ops`指定。可以是["norm", "min", "max", "mean", "nans"，"id"]
+
+
 ### 权重梯度监控
-- 工具配置：
+- 工具配置示例：
 ```json
 {  
     "targets": {
         "module": {},
-        "module.module.language_model.encoder.layers.0": {}
+        "module.embedding.word_embedding.weight": {}
     },
-    "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
     "wg_distribution": true,
-    "format": "csv", # 如果不需要落盘文件，设置为 "api"
-    "ops": ["norm", "min", "max", "mean", "nans"]
+    "format": "csv",
+    "ops": ["norm", "min", "max", "nans"]
 }  
 ```
-`targets`中指定module包含的所有权重都会被监控。如`module`可以覆盖全量梯度。
+`targets`中指定module包含的所有权重都会被监控。通常`module`可以覆盖全量梯度。
+设置`wg_distribution`开启梯度监控功能。
+
+使用deepspeed的zero优化器时，需要在工具中传入优化器。
+```python
+hooker = TrainerMon("./monitor_config.json", params_have_main_grad=True, opt_ty="DeepSpeedZeroOptimizer_Stage1_or_2") # opt_ty should in ["DeepSpeedZeroOptimizer_Stage1_or_2", "DeepSpeedZeroOptimizer_Stage3", "Megatron_DistributedOptimizer", "Megatron_Float16OptimizerWithFloat16Params"], 根据实际情况指定。
+
+# 模型、优化器初始化后使能工具
+hooker.set_wrapped_optimizer(optimizer) # optimzier为训练框架自定义的优化器
+hooker.monitor_gnorm_with_ad(
+        model, grad_acc_steps=model.grad_acc_steps)
+```
+
 
 - 结果验证
 训练日志中通常会打屏一个训练步的grad norm。提供了脚本校验落盘csv数据和打屏信息的一致性。
@@ -87,56 +164,6 @@ grad mean is in consisten between unreduced grad and reduced grad monitord.
 ```bash
 python kj600/unittest/test_monitor.py -h
 ```
-
-### 激活值监控
-- 工具配置
-监控指定module的输入输出。主要需配置target字段，格式为`{<module_name>:{<field>:<format>}}`。`field`可以是["input","output"], format表示激活值的类型，常见且工具支持的有[`tensor`,`tuple`]。当module激活值为`tuple`时，需要指定tuple中的index进行监控。如`tuple[2]:0`表示该激活值是长度为2的tuple，需要监控第0个元素（缺省为0）。
-```json
-{  
-    "targets": {
-        "module.module.language_model.encoder.layers.0": {
-            "input": "tuple[2]", 
-            "output": "tensor"
-            }
-    },
-    "print_struct": false, # 若不了解模型结构，可以打开print_struct打印模型结构
-    "xy_distribution": true,
-    "forward_only": true,
-    "all_xy": true, # 需要监控全量激活值时，一个个填写targets较为繁琐，可以设置该字段使能。
-    "format": "csv", # 如果不需要落盘文件，设置为 "api"
-    "ops": ["norm", "min", "max", "mean"]
-}  
-```
-
-```json
-
-```
-
-### 功能重载
-- 统计量
-可以在训练过程中修改`TrainerMon`实例的`ops`属性, 调整监控的统计量。
-```python
-if {some condition}:
-    hooker.ops = ["min", "max"]
-```
-
-- 训练过程中开关激活值监控
-激活值监控的性能损耗较大, 推荐在必要时开启, 比如发现loss出现尖刺, 根据loss的异常开启激活值监控.
-```python
-if {some condition}:
-    hooker.reload_xy(xy_distribution=True)
-```
-
-### 落盘路径
-通过json文件中的`format`字段控制格式，通过环境变量`KJ600_OUTPUT_DIR`指定路径。
-```bash
-export KJ600_OUTPUT_DIR=/xxx/output_dir
-```
-- format: tensorboard(default) / csv
-监控结果写入tensorboard的event文件/csv中，设置输出路径（默认为`kj600_output`，通过环境变量配置）
-
-- format: api
-监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`和`generate_xy_metrics`接口获取。
 
 
 ### 梯度异常时序判断
@@ -167,8 +194,62 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 |-k 或 --topk| 指定保留前topk个异常，默认为8| 否 |
 |-s 或 --step_list| 指定分析的step范围，默认为[]| 否 |
 
-## 已知问题
-- backward hook与pp中的deallocate_output_tensor冲突. backward hook创建了output tensor的view copy, 无法再对output tensor做inplace修改. (已解决)
+
+### 优化器状态监控
+- 工具配置示例：
+```json
+{  
+    "targets": {
+        "module.encoder.layers.0": {},
+        "module.embedding.word_embedding.weight": {}
+    },
+    "mv_distribution": true,
+    "format": "csv",
+    "ops": ["norm", "min", "max", "nans"]
+}  
+```
+`targets`中指定module包含的所有权重都会被监控。通常`module`可以覆盖全量梯度。
+设置`mv_distribution`开启优化监控功能。[什么是mv]（https://arxiv.org/pdf/1412.6980）
+一些大模型训练框架中，在pytorch优化器的基础上实现了特殊的分布式策略，工具的基础功能可能失效。本工具针对megatron和deepspeed框架做了优化。使能方式：
+```python
+from kj600.module_hook import TrainerMon
+hooker = TrainerMon("./monitor_config.json", params_have_main_grad=True, opt_ty=opt_ty) # opt_ty should in ["DeepSpeedZeroOptimizer_Stage1_or_2", "DeepSpeedZeroOptimizer_Stage3", "Megatron_DistributedOptimizer", "Megatron_Float16OptimizerWithFloat16Params"], 根据实际情况指定。
+hooker.set_wrapped_optimizer(optimizer) # optimzier为训练框架自定义的优化器
+```
+
+### 激活值监控
+- 工具配置
+```json
+{  
+    "targets": {
+        "module.module.language_model.encoder.layers.0": {
+            "input": "tuple[2]", 
+            "output": "tensor"
+            }
+    },
+    "xy_distribution": true,
+    "forward_only": true, # 不监控"input_grad"和"output_grad"
+    "all_xy": true, # 需要监控全量激活值时，一个个填写targets较为繁琐，可以设置该字段使能。
+    "format": "csv",
+    "ops": ["norm", "min", "max", "mean"]
+}  
+```
+
+### 功能重载
+- 统计量
+可以在训练过程中修改`TrainerMon`实例的`ops`属性, 调整监控的统计量。
+```python
+if {some condition}:
+    hooker.ops = ["min", "max"]
+```
+
+- 训练过程中开关激活值监控
+激活值监控的性能损耗较大, 推荐在必要时开启, 比如发现loss出现尖刺, 根据loss的异常开启激活值监控.
+```python
+if {some condition}:
+    hooker.reload_xy(xy_distribution=True)
+```
+
 
 ##  详细配置
 
@@ -213,7 +294,7 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 |"module_ranks"| 可选 |用于在分布式训练场景中希望控制在哪些rank开启module监控。如果不填，则默认在所有rank开启。|
 |"ur_distribution"|  可选 |若为true则会统计adam优化器指定模块（targets中指定）参数的update和ratio向量的数值分布，并展示在heatmap里，默认为false。依赖histc算子， 需要CANN8.0.rc2以上版本， 否则会有严重的性能问题。 |
 |"xy_distribution"|  可选 | 若为true则会监控指定module（targets中指定）的输入输出张量。 默认为false。|
-|"mv_distribution"|  可选 | 若为true则会监控指定模块中的参数的优化器状态， 默认为false。需要在TrainerMon构造函数正确指定opt_ty. 目前只支持megatron的混合精度优化器以及megatron的分布式优化器。 Deepspeed的分布式优化器实现暂不支持。 |
+|"mv_distribution"|  可选 | 若为true则会监控指定模块中的参数的优化器状态， 默认为false。需要在TrainerMon构造函数正确指定opt_ty. 目前支持megatron和Deepspeed的分布式优化器。 |
 |"wg_distribution"|  可选 | 若为true则会监控指定模块的参数梯度， 默认为false。 |
 |"alert"|  必选 | "rules": 指定自动报警的异常检测机制及其相应的阈值。目前实现的异常检测是AnomalyTurbulence。 如果统计标量超出历史均值的指定浮动范围(threshold指定， 0.5意味着上浮或者下浮50%）则在控制台打印报警信息。<br>|
 |"cc_distribution"|  可选 | 其中"enable"字段控制通信监控模块的开关；需要监控通信算子时，务必尽量早地实例化`TrainerMon`, 因为监控通过劫持原始func后挂hook实现，部分加速库初始化时会保存原始function，避免监控失效。"cc_codeline"字段指定监控的代码行，如:`train.py\\[23\\]`，默认为空列表，不特别指定；"cc_pre_hook"字段控制是否监控通信前的数据； 模块会在第二个optimize.step之前打印通信日志，包括通信api的调用栈、输入dtype、通信group。 "cc_log_only"为true时，仅打印日志，不监控通信的输入输出，并在打印后中断训练。可以根据通信日志设置"cc_codeline"，规避与训练过程不相关的通信，比如一些时间、metrics的同步。|
