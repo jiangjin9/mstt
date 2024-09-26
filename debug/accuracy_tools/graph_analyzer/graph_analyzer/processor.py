@@ -32,7 +32,8 @@ def process(args):
     if args.data:
         bind_result = bind_code_info_for_data(args.data, nodes)
         if bind_result:
-            write_to_csv(bind_result, args.output)
+            # 将 append 参数传递给 write_to_csv
+            write_to_csv(bind_result, args.output, args.append)
 
     domain_structure = find_boundary_nodes(nodes.values(), 1)
     output_structure = serialize_domain_structure(domain_structure)

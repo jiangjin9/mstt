@@ -1,6 +1,8 @@
 import os
 import logging
+import glob
 from typing import Dict, List
+from pathlib import Path
 import pandas as pd
 from graph_analyzer.graph import GraphNode
 
@@ -66,25 +68,40 @@ def complex_map(df, match_dict):
     return df
 
 
-def find_npy_files(directory):
-    pattern = os.path.join(directory, "*.npy")
-    npy_files = list(glob.glob(pattern))
+def find_npy_files(npy_path):
+    npy_files = []
+    # 检查当前路径是否是一个以 .npy 结尾的文件
+    if npy_path.endswith('npy') and os.path.isfile(npy_path):
+        npy_files.append(Path(npy_path).resolve())
+        return npy_files
+
+    npy_files = list(Path(npy_path).rglob('*.npy'))
     return npy_files
 
 
-def write_to_csv(param: Dict, output_dir: str):
+def write_to_csv(param: Dict, output_dir: str, append: bool):
     # 打开CSV文件以写入模式
     os.makedirs(output_dir, exist_ok=True)
-    file_name = os.path.join(output_dir, "mapping.csv")
+    file_name = os.path.join(output_dir, "code.csv")
     data = [(name, res1, res2) for name, (res1, res2) in param.items()]
     df = pd.DataFrame(data, columns=['File Path', 'Code Stacks', 'Scope Name'])
-    df.to_csv(file_name, index=False)
+    # 如果 append 为 True 并且文件已经存在，追加写入
+    if append and os.path.exists(file_name):
+        # 清洗数据，筛选掉空字符串
+        df = df[(df['Code Stacks'] != '') | (df['Scope Name'] != '')]
+        df.to_csv(file_name, mode='a', header=False, index=False)
+    # 否则，覆盖写入或者文件不存在时正常写入
+    else:
+        df.to_csv(file_name, mode='w', header=True, index=False)
 
 
 def find_statistic_files(directory):
+    if not os.path.isdir(directory):
+        return []
     pattern = os.path.join(directory, '**', "statistic.csv")
     statistic_files = list(glob.glob(pattern))
     return statistic_files
+
 
 
 def bind_for_statistic(statistic_files: List[str], match_dict: Dict):
@@ -110,13 +127,14 @@ def bind_code_info_for_data(input_dir: str, nodes: Dict[str, GraphNode]) -> Dict
     bind_result = {}
     if not npy_files:
         statistic_files = find_statistic_files(input_dir)
-        bind_for_statistic(statistic_files, match_dict)
+        if statistic_files:
+            bind_for_statistic(statistic_files, match_dict)
         return bind_result
 
     for npy_file in npy_files:
         directory, file_name = os.path.split(npy_file)  # 拆分路径
         name_without_ext = os.path.splitext(file_name)[0]  # 提取文件名（去掉扩展名）
-        if name_without_ext.isdigit():
+        if '.' not in name_without_ext:
             # 3. 读取find.csv文件
             csv_file_path = os.path.join(directory, 'mapping.csv')
             df = pd.read_csv(csv_file_path, header=None)
