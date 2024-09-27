@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from msprobe.pytorch.visualization.graph.base_node import BaseNode, NodeOp
 from msprobe.pytorch.visualization.utils import GraphConst
 
@@ -23,6 +24,10 @@ class TestBaseNode(unittest.TestCase):
     def test_get_suggestions(self):
         self.node.get_suggestions()
         self.assertIn(GraphConst.SUGGEST_KEY, self.node.suggestions)
+
+        node = BaseNode(NodeOp.function_api, "up_node_1")
+        node.get_suggestions()
+        self.assertIn(GraphConst.SUGGEST_KEY, node.suggestions)
 
     def test_set_input_output(self):
         input_data = {'input1': 'value1'}
@@ -55,10 +60,17 @@ class TestBaseNode(unittest.TestCase):
             'upnode': self.up_node.id,
             'subnodes': [],
             'matched_node_link': [],
-            'suggestions': {}
+            'suggestions': {},
+            'stack_info': []
         }
         self.assertEqual(self.node.to_dict(), expected_result)
 
     def test_get_ancestors(self):
         expected_ancestors = ['up_node_1']
         self.assertEqual(self.node.get_ancestors(), expected_ancestors)
+
+    @patch('msprobe.pytorch.visualization.builder.msprobe_adapter.compare_mapping_data')
+    def test_compare_mapping_node(self, mock_compare_mapping_data):
+        mock_compare_mapping_data.return_value = True
+        result = self.node.compare_mapping_node(BaseNode(NodeOp.function_api, "up_node_1"))
+        self.assertTrue(result)

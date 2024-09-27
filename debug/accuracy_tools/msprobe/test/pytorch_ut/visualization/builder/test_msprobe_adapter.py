@@ -8,7 +8,8 @@ from msprobe.pytorch.visualization.builder.msprobe_adapter import (
     format_node_data,
     compare_node,
     _format_decimal_string,
-    _format_data
+    _format_data,
+    compare_mapping_data
 )
 from msprobe.pytorch.visualization.utils import GraphConst
 
@@ -44,7 +45,11 @@ class TestMsprobeAdapter(unittest.TestCase):
     def test_compare_data(self):
         data_dict_list1 = {'key1': {'type': 'Type1', 'dtype': 'DType1', 'shape': 'Shape1'}}
         data_dict_list2 = {'key1': {'type': 'Type1', 'dtype': 'DType1', 'shape': 'Shape1'}}
+        data_dict_list3 = {'key1': {'type': 'Type2', 'dtype': 'DType1', 'shape': 'Shape1'}}
+        data_dict_list4 = {}
         self.assertTrue(compare_data(data_dict_list1, data_dict_list2))
+        self.assertFalse(compare_data(data_dict_list1, data_dict_list3))
+        self.assertFalse(compare_data(data_dict_list1, data_dict_list4))
 
     def test_format_node_data(self):
         data_dict = {'node1': {'data_name': 'data1', 'full_op_name': 'op1'}}
@@ -66,8 +71,34 @@ class TestMsprobeAdapter(unittest.TestCase):
         s = "0.123456789%"
         formatted_s = _format_decimal_string(s)
         self.assertIn("0.123457%", formatted_s)
+        self.assertEqual('0.123457', _format_decimal_string('0.12345678'))
+        self.assertEqual('-1', _format_decimal_string('-1'))
+        self.assertEqual('0.0.25698548%', _format_decimal_string('0.0.25698548%'))
 
     def test__format_data(self):
-        data_dict = {'value': 0.123456789}
+        data_dict = {'value': 0.123456789, 'value1': None, 'value2': "<class 'str'>", 'value3': 1.123123123123e-11,
+                     'value4': torch.inf, 'value5': -1}
         _format_data(data_dict)
         self.assertEqual(data_dict['value'], '0.123457')
+        self.assertEqual(data_dict['value1'], 'null')
+        self.assertEqual(data_dict['value2'], '<class str>')
+        self.assertEqual(data_dict['value3'], '1.123123e-11')
+        self.assertEqual(data_dict['value4'], 'inf')
+        self.assertEqual(data_dict['value5'], '-1')
+
+        all_none_dict = {'a': None, 'b': None, 'c': None, 'd': None, 'e': None}
+        _format_data(all_none_dict)
+        self.assertEqual({'value': 'null'}, all_none_dict)
+
+    def test_compare_mapping_data(self):
+        dict1 = {'a': {'shape': [1, 2, 3]}, 'b': {'shape': [1, 2, 3]}, 'c': {'shape': [1, 2, 3]}}
+        dict2 = {'a': {'shape': [1, 2, 3]}, 'b': {'shape': [1, 2, 3]}, 'c': {'shape': [1, 2, 3]}}
+        dict3 = {'a': {'shape': [1, 2, 3]}, 'b': {'shape': [1, 2, 3]}}
+        dict4 = {'a': {'shape': [2, 1, 3]}, 'b': {'shape': [1, 2, 3]}}
+        dict5 = {'a': {'shape': [2, 2, 3]}, 'b': {'shape': [1, 2, 3]}}
+        dict6 = {'a': {'type': 'str'}}
+        self.assertTrue(compare_mapping_data(dict1, dict2))
+        self.assertTrue(compare_mapping_data(dict1, dict3))
+        self.assertTrue(compare_mapping_data(dict1, dict4))
+        self.assertFalse(compare_mapping_data(dict1, dict5))
+        self.assertTrue(compare_mapping_data(dict1, dict6))
