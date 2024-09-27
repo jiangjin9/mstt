@@ -135,3 +135,4 @@ class GraphConst:
     BRACE = '{}'
     DESCRIPTION = 'description'
     COLORS = 'Colors'
+    MICRO_STEPS = 'MicroSteps'

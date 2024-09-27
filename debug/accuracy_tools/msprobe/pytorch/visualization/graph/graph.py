@@ -16,6 +16,8 @@
 from msprobe.pytorch.visualization.graph.base_node import BaseNode
 from msprobe.pytorch.visualization.graph.node_op import NodeOp
 from msprobe.pytorch.visualization.utils import GraphConst
+from msprobe.core.common.log import logger
+from msprobe.core.common.const import Const
 
 
 class Graph:
@@ -67,6 +69,32 @@ class Graph:
         for subnode in node.subnodes:
             Graph.dfs(subnode, result)
 
+    @staticmethod
+    def split_nodes_by_micro_step(nodes):
+        """
+        根据Module名称后缀数字, 区分一个step中的多个micro steps, 后缀数字相同代表节点属于同一个micro step.
+        如果是非Module节点，分类到前一个Module节点所在的micro step.
+        """
+        result = {}
+        default_id = 0
+        result[default_id] = []
+
+        for node in nodes:
+            if node.op == NodeOp.module:
+                micro_step_id = node.id.split(Const.SEP)[-1]
+                try:
+                    micro_step_id = int(micro_step_id)
+                except ValueError:
+                    logger.warning(f'The node id suffix {micro_step_id} is not a number, micro steps cannot be split.')
+                    micro_step_id = 0
+                if micro_step_id not in result:
+                    default_id = micro_step_id
+                    result[micro_step_id] = []
+                result[micro_step_id].append(node)
+            else:
+                result[default_id].append(node)
+        return result
+
     def add_node(self, node_op, node_id, up_node=None, id_accumulation=False):
         """
         在graph中进行节点的添加
@@ -108,3 +136,32 @@ class Graph:
             info = self.node_map.get(node_id).to_dict()
             result[GraphConst.JSON_NODE_KEY][node_id] = info
         return result
+
+    def paging_by_micro_step(self, graph_other=None):
+        """
+        给graph首层节点增加micro step标记，供前端分页展示，有助于在处理大规模图数据时进行优化和管理
+        比对场景中，同步更新另一个图graph_other中相应节点的micro step信息
+        Args:
+            self: 当前graph
+            graph_other: 可选参数，另一个graph
+        Returns: 分批的数量
+        """
+        batches_n = Graph.split_nodes_by_micro_step(self.root.subnodes)
+        for batch_number, nodes in batches_n.items():
+            for node in nodes:
+                node.micro_step_id = batch_number
+                # 在graph_other中更新已匹配节点的micro_step_id
+                if graph_other and node.matched_node_link:
+                    node_other = graph_other.get_node(node.matched_node_link[-1])
+                    if node_other:
+                        node_other.micro_step_id = batch_number
+        # 遍历graph_other根节点下的所有子节点，确保未匹配节点也有micro_step_id
+        if graph_other:
+            for node in graph_other.root.subnodes:
+                if node.micro_step_id is None:
+                    try:
+                        micro_step_id = int(node.id.split(Const.SEP)[-1])
+                    except ValueError:
+                        micro_step_id = 0
+                    node.micro_step_id = micro_step_id
+        return len(batches_n)

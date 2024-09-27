@@ -177,6 +177,10 @@ Required-by:
 
    MindSpore场景：暂不支持。
 
+7. TorchAir场景的数据采集和精度比对。
+
+   仅支持PyTorch场景，详见[TorchAir训练场景-整网算子精度比对](./pytorch/doc/torchair_compare.md)和[TorchAir训练场景Dump案例](./pytorch/doc/torchair_dump_sample.md)。
+
 上述流程中的工具均为msprobe工具的子工具，使用相同的命令行，格式如下：
 
 精度预检工具

@@ -77,3 +77,26 @@ class TestGraph(unittest.TestCase):
         self.assertIsNotNone(node_b)
         self.assertEqual(ancestors_n, ["root"])
         self.assertEqual(ancestors_b, ["root"])
+        
+    def test_split_nodes_by_micro_step(self):
+        nodes = [BaseNode(NodeOp.module, 'a.0'), BaseNode(NodeOp.module, 'b.0'),
+                 BaseNode(NodeOp.api_collection, 'apis.0'), BaseNode(NodeOp.module, 'a.1'),
+                 BaseNode(NodeOp.module, 'b.1'), BaseNode(NodeOp.api_collection, 'apis.1')]
+        result = Graph.split_nodes_by_micro_step(nodes)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(len(result[0]), 3)
+
+    def test_paging_by_micro_step(self):
+        nodes = [BaseNode(NodeOp.module, 'a.0'), BaseNode(NodeOp.module, 'b.0'),
+                 BaseNode(NodeOp.api_collection, 'apis.0'), BaseNode(NodeOp.module, 'a.1'),
+                 BaseNode(NodeOp.module, 'b.1'), BaseNode(NodeOp.api_collection, 'apis.1')]
+
+        graph = Graph('Model1')
+        graph.root.subnodes = nodes
+        graph_other = Graph('Model2')
+        graph_other.root.subnodes = nodes
+
+        result = graph.paging_by_micro_step(graph_other)
+        self.assertEqual(result, 2)
+        self.assertEqual(graph.root.subnodes[0].micro_step_id, 0)
+        self.assertEqual(graph_other.root.subnodes[0].micro_step_id, 0)

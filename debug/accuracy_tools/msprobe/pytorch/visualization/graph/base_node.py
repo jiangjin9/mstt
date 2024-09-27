@@ -31,6 +31,7 @@ class BaseNode:
         self.matched_node_link = []
         self.suggestions = {}
         self.stack_info = []
+        self.micro_step_id = None
     
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -102,6 +103,8 @@ class BaseNode:
         result['matched_node_link'] = self.matched_node_link
         result['suggestions'] = self.suggestions
         result['stack_info'] = self.stack_info
+        if self.micro_step_id is not None:
+            result['micro_step_id'] = self.micro_step_id
         return result
     
     def get_ancestors(self):

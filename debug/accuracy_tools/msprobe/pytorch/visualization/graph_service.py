@@ -17,7 +17,7 @@ import os
 import time
 from msprobe.pytorch.visualization.compare.graph_comparator import GraphComparator
 from msprobe.pytorch.visualization.utils import GraphConst
-from msprobe.pytorch.visualization.builder.graph_builder import GraphBuilder
+from msprobe.pytorch.visualization.builder.graph_builder import GraphBuilder, GraphExportConfig
 from msprobe.core.common.log import logger
 from msprobe.pytorch.visualization.mapping_config import MappingConfig
 from msprobe.pytorch.visualization.graph.node_colors import NodeColors
@@ -40,9 +40,11 @@ def compare_graph(dump_path_n, dump_path_b, out_path, model_name='Model', mappin
     graph_comparator = GraphComparator([graph_n, graph_b], [data_path_n, data_path_b], stack_path, out_path,
                                        mapping_config=MappingConfig(mapping_file) if mapping_file else None)
     graph_comparator.compare()
+    micro_steps = graph_n.paging_by_micro_step(graph_b)
     output_path = os.path.join(out_path, f'compare_{current_time}.vis')
-    GraphBuilder.to_json(output_path, graph_n, graph_b, graph_comparator.ma.get_tool_tip(),
-                         NodeColors.get_node_colors(graph_comparator.ma.compare_mode))
+    export_config = GraphExportConfig(graph_n, graph_b, graph_comparator.ma.get_tool_tip(),
+                                      NodeColors.get_node_colors(graph_comparator.ma.compare_mode), micro_steps)
+    GraphBuilder.to_json(output_path, export_config)
     logger.info(f'Model graphs compared successfully, the result file is saved in {output_path}')
 
 
@@ -52,5 +54,6 @@ def build_graph(dump_path, out_path, model_name='Model'):
     data_path = os.path.join(dump_path, GraphConst.DUMP_FILE)
     output_path = os.path.join(out_path, f'build_{current_time}.vis')
     graph = GraphBuilder.build(construct_path, data_path, model_name)
-    GraphBuilder.to_json(output_path, graph)
+    micro_steps = graph.paging_by_micro_step()
+    GraphBuilder.to_json(output_path, GraphExportConfig(graph, micro_steps=micro_steps))
     logger.info(f'Model graph built successfully, the result file is saved in {output_path}')

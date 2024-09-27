@@ -106,7 +106,7 @@ class Parser:
 
             constants = self.__class__.extract_constants(args_str)
 
-            scope_pattern = re.compile(r'# [^:]scope[^:]:\s*\((.*?)\)', re.IGNORECASE | re.MULTILINE)
+            scope_pattern = re.compile(r'# .*scope.*:\s*\((.*?)\)', re.IGNORECASE | re.MULTILINE)
             # [^:]scope[^:]:\s*\((.*?)\)
             scope_match = scope_pattern.search(text, end_pos)
             scope = scope_match.group(1) if scope_match else ""
@@ -172,7 +172,7 @@ class Parser:
 
     # check ok
     def parse_subgraphs(self, text: str) -> None:
-        subgraph_pattern = re.compile(r'subgraph\s+@(\S+)(\([^\)]*\))?\s+[^\{]*\{')
+        subgraph_pattern = re.compile(r'subgraph\s+@(\S+)(\([^\)]*\))?\s+.*\{')
         matches = list(subgraph_pattern.finditer(text))
         end_pos = 0
         for match in matches:

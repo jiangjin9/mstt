@@ -13,9 +13,11 @@ def main():
     parser.add_argument('--data', type=str, required=False, default=None, help="Path to data dir")
     parser.add_argument('--node-list', type=List, required=False, default=None, help="Error node list")
     parser.add_argument('--output', type=str, required=False, default="./", help="Path to output dir")
+    parser.add_argument('--append', action='store_true', help="Whether to append to the CSV file if it exists")
     args = parser.parse_args()
     
     process(args)
+
 
 if __name__ == "__main__":
     main()
