@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import MagicMock
 from msprobe.pytorch.visualization.graph.graph import Graph, NodeOp
 from msprobe.pytorch.visualization.graph.base_node import BaseNode
 from msprobe.pytorch.visualization.utils import GraphConst
@@ -16,6 +17,15 @@ class TestGraph(unittest.TestCase):
         node = self.graph.get_node(self.node_id)
         self.assertIsNotNone(node)
         self.assertIn(self.node_id, self.graph.node_map)
+
+        node_id = "api"
+        graph = Graph("model_name")
+        for i in range(0, 9):
+            graph.add_node(NodeOp.function_api, node_id, id_accumulation=True)
+        self.assertEqual(len(graph.node_map), 10)
+        self.assertIn("api.0", graph.node_map)
+        self.assertIn("api.8", graph.node_map)
+        self.assertNotIn("api", graph.node_map)
 
     def test_to_dict(self):
         self.graph.add_node(self.node_op, self.node_id)
@@ -38,6 +48,13 @@ class TestGraph(unittest.TestCase):
         self.assertIsNone(matched_node)
         self.assertEqual(ancestors, [])
 
+        graph_b.add_node(NodeOp.module, "node_id_a")
+        graph_a.add_node(NodeOp.module, "node_id_a_1", graph_a.get_node("node_id_a"))
+        graph_b.add_node(NodeOp.module, "node_id_a_1", graph_a.get_node("node_id_a"))
+        matched_node, ancestors = Graph.match(graph_a, graph_a.get_node("node_id_a_1"), graph_b)
+        self.assertIsNotNone(matched_node)
+        self.assertEqual(ancestors, ['node_id_a'])
+
     def test_dfs(self):
         graph = Graph("model_name")
         graph.add_node(NodeOp.module, "node_a")
@@ -48,7 +65,7 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(result, {'node_id': {'id': 'node_id', 'node_type': 0, 'data': {},
                                               'output_data': {}, 'input_data': {}, 'upnode': 'None', 'subnodes': [],
                                               'matched_node_link': [], 'suggestions': {}}})
-
+        
     def test_split_nodes_by_micro_step(self):
         nodes = [BaseNode(NodeOp.module, 'a.0'), BaseNode(NodeOp.module, 'b.0'),
                  BaseNode(NodeOp.api_collection, 'apis.0'), BaseNode(NodeOp.module, 'a.1'),
@@ -71,3 +88,15 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(result, 2)
         self.assertEqual(graph.root.subnodes[0].micro_step_id, 0)
         self.assertEqual(graph_other.root.subnodes[0].micro_step_id, 0)
+
+    def test_mapping_match(self):
+        mapping_config = MagicMock()
+        graph_a = Graph("model_name_a")
+        graph_b = Graph("model_name_b")
+        graph_a.add_node(NodeOp.module, "a1", BaseNode(NodeOp.module, "root"))
+        graph_b.add_node(NodeOp.module, "b1", BaseNode(NodeOp.module, "root"))
+        mapping_config.get_mapping_string.return_value = "b1"
+        node_b, ancestors_n, ancestors_b = Graph.mapping_match(graph_a.get_node("a1"), graph_b, mapping_config)
+        self.assertIsNotNone(node_b)
+        self.assertEqual(ancestors_n, ["root"])
+        self.assertEqual(ancestors_b, ["root"])
