@@ -15,12 +15,12 @@ from msprobe.mindspore.compare.modify_mapping import modify_mapping_with_stack
 from msprobe.mindspore.compare.layer_mapping import get_layer_mapping
 
 class MSComparator(Comparator):
-    def __init__(self, cell_mapping=None, api_mapping=None, data_mapping=None):
+    def __init__(self, cell_mapping=None, api_mapping=None, data_mapping=None, framework2=Const.PT_FRAMEWORK):
         self.frame_name = MSComparator.__name__
         self.cell_mapping = cell_mapping
         self.api_mapping = api_mapping
         self.data_mapping = data_mapping
-        self.cross_frame = cell_mapping is not None or api_mapping is not None or data_mapping is not None
+        self.cross_frame = framework2 == Const.PT_FRAMEWORK
         self.cell_mapping_dict = self.load_mapping_file(self.cell_mapping)
         self.api_mapping_dict = self.load_mapping_file(self.api_mapping)
         if api_mapping is not None:
@@ -301,6 +301,7 @@ def ms_compare(input_param, output_path, **kwargs):
         api_mapping = kwargs.get('api_mapping', None)
         data_mapping = kwargs.get('data_mapping', None)
         layer_mapping = kwargs.get('layer_mapping', None)
+        framework2 = kwargs.get('framework2', Const.PT_FRAMEWORK)
 
         summary_compare, md5_compare = task_dumppath_get(input_param)
         check_configuration_param(stack_mode, auto_analyze, fuzzy_match, input_param.get('is_print_compare_log', True))
@@ -322,7 +323,7 @@ def ms_compare(input_param, output_path, **kwargs):
         data_mapping_path = os.path.join(os.path.realpath(output_path), f"{data_mapping_name}")
         save_yaml(data_mapping_path, data_mapping)
 
-    ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping)
+    ms_comparator = MSComparator(cell_mapping, api_mapping, data_mapping, framework2)
     ms_comparator.compare_core(input_param, output_path, stack_mode=stack_mode,
                  auto_analyze=auto_analyze, fuzzy_match=fuzzy_match, summary_compare=summary_compare,
                  md5_compare=md5_compare)

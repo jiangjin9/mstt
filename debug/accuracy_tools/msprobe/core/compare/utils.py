@@ -431,3 +431,6 @@ def _compare_parser(parser):
                         help="<optional> The data mapping file path.", required=False)
     parser.add_argument("-lm", "--layer_mapping", dest="layer_mapping", type=str,
                         help="<optional> The layer mapping file path.", required=False)
+    parser.add_argument('-f2', '--framework2', required=False, choices=[Const.PT_FRAMEWORK, Const.MS_FRAMEWORK],
+                        default=Const.PT_FRAMEWORK, help='The compared deep learning framework. '
+                                                         'This is only valid when framework is mindspore')
