@@ -287,10 +287,10 @@ def print_tools_ends_info():
 
 
 def get_step_or_rank_from_string(step_or_rank, obj):
-    splited = step_or_rank.split(Const.HYPHEN)
-    if len(splited) == 2:
+    split = step_or_rank.split(Const.HYPHEN)
+    if len(split) == 2:
         try:
-            borderlines = int(splited[0]), int(splited[1])
+            borderlines = int(split[0]), int(split[1])
         except (ValueError, IndexError) as e:
             raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR, 
                                    "The hyphen(-) must start and end with decimal numbers.") from e

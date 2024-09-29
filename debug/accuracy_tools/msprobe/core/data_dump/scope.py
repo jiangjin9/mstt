@@ -120,15 +120,30 @@ class RangeScope(BaseScope, ABC):
 
 
 class APIRangeScope(RangeScope):
+
+    @staticmethod
+    def is_length_greater_than_or_equal_one(split_scope):
+        if len(split_scope) >= Const.MIN_SPLIT_SCOPE_LENGTH:
+            return True
+        return False
+
     def check_scope_is_valid(self):
         if not self.scope:
             return True
-        scope_start_type = self.scope[0].split(Const.SEP)[0]
-        if scope_start_type in BaseScope.module_type:
-            return False
-        scope_stop_type = self.scope[1].split(Const.SEP)[0]
-        if scope_stop_type in BaseScope.module_type:
-            return False
+        if self.is_length_greater_than_or_equal_one(self.scope[0].split(Const.SEP)):
+            scope_start_type = self.scope[0].split(Const.SEP)[0]
+            if scope_start_type in BaseScope.module_type:
+                return False
+        else:
+            raise ScopeException(ScopeException.InvalidScope, 
+                                 f"The split scope list must have a length greater than or equal to 1.")
+        if self.is_length_greater_than_or_equal_one(self.scope[1].split(Const.SEP)):
+            scope_stop_type = self.scope[1].split(Const.SEP)[0]
+            if scope_stop_type in BaseScope.module_type:
+                return False
+        else:
+            raise ScopeException(ScopeException.InvalidScope, 
+                                 f"The split scope list must have a length greater than or equal to 1.")
         return True
 
     def check(self, api_name):

@@ -125,6 +125,8 @@ class Const:
     NAME_FIRST_POSSIBLE_INDEX = -4
 
     NAME_SECOND_POSSIBLE_INDEX = -5
+    
+    MIN_SPLIT_SCOPE_LENGTH = 1
 
     INPLACE_LIST = [
         "broadcast", "all_reduce", "reduce", "all_gather", "gather", "scatter", "reduce_scatter",
