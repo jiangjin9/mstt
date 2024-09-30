@@ -179,7 +179,6 @@ def check_other_user_writable(path):
 
 
 def check_path_owner_consistent(path):
-    return
     file_owner = os.stat(path).st_uid
     if file_owner != os.getuid():
         logger.error('The file path %s may be insecure because is does not belong to you.' % path)
