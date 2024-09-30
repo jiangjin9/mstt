@@ -7,7 +7,7 @@ try:
     import torch_npu
     device = torch.device('npu:0')
 except ModuleNotFoundError:
-    device = torch.device('cuda:0')
+    device = torch.device('cpu')
 from msmonitor.module_hook import TrainerMon
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator

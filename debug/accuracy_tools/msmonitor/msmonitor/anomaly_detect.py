@@ -89,7 +89,7 @@ class SummaryWriterWithAD(SummaryWriter):
         if tag in self.tag2scalars:
             steps = len(self.tag2scalars[tag])
             _, avg = self.tag2scalars[tag][-1]
-            new_avg = (avg*steps + scalar_value)/(steps + 1)
+            new_avg = (avg*steps + scalar_value) / (steps + 1)
         self.tag2scalars[tag].append((scalar_value, new_avg))    
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:

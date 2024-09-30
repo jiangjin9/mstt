@@ -24,7 +24,7 @@
 
 ```shell
 git clone https://gitee.com/ascend/mstt.git
-cd mstt/att/debug/accuracy_tools/msmonitor
+cd mstt/debug/accuracy_tools/msmonitor
 pip install .
 ```
 
