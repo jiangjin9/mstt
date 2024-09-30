@@ -5,7 +5,7 @@ import re
 from functools import wraps
 from torch import distributed as dist
 
-from kj600.const import Const
+from msmonitor.const import Const
 
 FILE_MAX_SIZE = 10 * 1024 * 1024 * 1024
 FILE_NAME_MAX_LENGTH = 255
@@ -64,6 +64,7 @@ class FileCheckConst:
         CSV_SUFFIX: MAX_CSV_SIZE,
         YAML_SUFFIX: MAX_YAML_SIZE
     }
+
 
 class FileCheckException(Exception):
     """
@@ -131,12 +132,14 @@ def print_warn_log(warn_msg):
     """
     _print_log("WARNING", warn_msg)
 
+
 def get_param_struct(param):
     if isinstance(param, tuple):
         return f"tuple[{len(param)}]"
     if isinstance(param, list):
         return f"list[{len(param)}]"
     return "tensor"
+
 
 def check_link(path):
     abs_path = os.path.abspath(path)

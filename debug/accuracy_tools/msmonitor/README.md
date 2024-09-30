@@ -1,4 +1,4 @@
-# TensorProbe (codename:kj600) 模型训练状态监控工具
+# MsMonitor模型训练状态监控工具
 
 ## 简介
 
@@ -18,25 +18,19 @@
 | sqlalchemy  |
 | pymysql     |
 
-###  2. 安装 kj600
+###  2. 安装 MsMonitor
 
-方式一：从 git 直接安装
-
-```
-pip install git+https://gitee.com/xiangsen2/kj600.git
-```
-
-方式二：下载源码安装
+下载源码安装
 
 ```
-git clone https://gitee.com/xiangsen2/kj600.git
-cd kj600
+git clone https://gitee.com/ascend/mstt.git
+cd mstt/att/debug/accuracy_tools/msmonitor
 pip install .
 ```
 
 #  快速上手
 
-   下面以Ascend/ModelLink训练框架为例，给出kj600工具的使用方法。
+   下面以Ascend/ModelLink训练框架为例，给出MsMonitor工具的使用方法。
 
 1. 在ModelLink的根目录，创建json配置文件，如llama2_config.json，内容如下：
 
@@ -111,12 +105,12 @@ pip install .
 }  
 ```
 
-2. 在训练器中加入代码，开启kj600训练监控。
+2. 在训练器中加入代码，开启MsMonitor训练监控。
 
    例如在ModelLink/pretrain_gpt.py的model_provider GPTModel构造后加入以下代码,  **注意优化器类型opt_ty** ：
 
    ```
-       from kj600.module_hook import TrainerMon
+       from msmonitor.module_hook import TrainerMon
        hooker = TrainerMon("./llama2_config.json", params_have_main_grad=True, opt_ty="Megatron_DistributedOptimizer") # or opt_ty=Megatron_Float16OptimizerWithFloat16Params
        hooker.hook_modules(model=model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size) 
    ```
@@ -130,14 +124,14 @@ pip install .
    model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
            model_provider, model_type) 
    # 插入位置
-   from kj600.module_hook import TrainerMon
+   from msmonitor.module_hook import TrainerMon
    TrainerMon.set_wrapped_optimizer(optimizer)
    ```
 
 3. 配置tensorboard写入的目录
 
    ```
-   export KJ600_OUTPUT_DIR=/xxx/output_dir
+   export MONITOR_OUTPUT_DIR=/xxx/output_dir
    ```
 
 4. 开始预训练，在日志中如果发现以下内容， 则说明指定的模块被成功监视。
@@ -150,7 +144,7 @@ pip install .
 5. 训练过程中，打开tensorboard，可以查看训练的中间状态：
 
 ```
-tensorboard --logdir=$KJ600_OUTPUT_DIR
+tensorboard --logdir=$MONITOR_OUTPUT_DIR
 ```
 
 之后，运行以下SSH命令来建立端口转发，可以在本地通过http://localhost:6006访问tensorboard：

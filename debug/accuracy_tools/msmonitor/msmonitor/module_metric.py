@@ -1,7 +1,7 @@
 import math
 import statistics
 
-from kj600.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm
+from msmonitor.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm
 
 
 def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
@@ -11,30 +11,28 @@ def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
         return f"{module_or_param_name}/{rank}/{tag}"
 
 
-# 用于存储所有metric实现类的注册表
 config_metric_registry = {}
 
 
 def register_config_metric(key, cls=None):
     """装饰器 用于注册Metric的实现类"""
     if cls is None:
-        # 无参数时，返回装饰器函数
         return lambda cls: register_config_metric(key, cls)
     config_metric_registry[key] = cls
     return cls
 
+
 class TensorMetrics:
     def __init__(self) -> None:
-        self.metrics = {} #tensor_tag --> []
+        self.metrics = {}
         self.cur_idx = {}
 
     fun_map = {"norm": get_norm, "max": get_max, "min": get_min}
-    #get stats and insert into metrics dictionary
-    def stat_insert(self, tensor, stat_ops, module_name, tensor_name, rank, eps=1e-8):
-        prefix = get_summary_writer_tag_name(module_name, tensor_name, rank)
+
+    def stat_insert(self, tensor, stat_ops, tag, eps=1e-8):
         for stat_op in stat_ops:
             y = TensorMetrics.fun_map[stat_op](tensor)
-            key = f"{prefix}_{stat_op}"
+            key = f"{tag}_{stat_op}"
             if key not in self.metrics:
                 self.metrics[key] = []
                 self.cur_idx[key] = 0
@@ -46,6 +44,7 @@ class TensorMetrics:
             for v in metric_list[start:]:
                 tb_writer.add_scalar(key, v.item(), global_step=self.cur_idx[key])
                 self.cur_idx[key] += 1
+
 
 class Metric(object):
     @staticmethod
@@ -61,6 +60,7 @@ class Metric(object):
         for tag, tensor in tag2tensor.items():
             metrics_dict[tag] = self.get_metric_value(tensor, eps)
         return metrics_dict
+
 
 @register_config_metric("min")
 class MinMetric(Metric):
@@ -113,17 +113,19 @@ class ZerosMetric(Metric):
             zeros_value = statistics.mean([item[metric_name][key].item() for item in metric_value])
             summary_writer.add_scalar(f'{key}_zeros', zeros_value, step)
 
+
 @register_config_metric("nans")
 class NaNsMetric(Metric):
     @staticmethod
-    def get_metric_value(t, eps):
-        return get_nans(t)
+    def get_metric_value(tensor, eps):
+        return get_nans(tensor)
     
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
         for key in metric_value[0][metric_name].keys():
             nans_value = sum([v[metric_name][key].item() for v in metric_value])
             summary_writer.add_scalar(f'{key}_nans', nans_value, step)
+
 
 @register_config_metric("id")
 class IdentMetric(Metric):
@@ -134,7 +136,7 @@ class IdentMetric(Metric):
         return tensor
 
     @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step): #metric_value is a dict, key is parameter name and value is a list of scalar tensor
+    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
         if len(metric_value) == 1:
             for key, value in metric_value[0][metric_name].items():
                 if not value:
@@ -147,7 +149,8 @@ def get_metrics(metric_name, tag2tensor, eps):
         fun_metric = config_metric_registry[metric_name]
         return fun_metric().get_metrics(tag2tensor, eps)
     except KeyError as e:
-        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, \
+                         actual metric: {metric_name}") from e
 
 
 def write_metrics_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -155,4 +158,5 @@ def write_metrics_tensorboard(metric_name, summary_writer, metric_value, step):
         fun_metric = config_metric_registry[metric_name]
         return fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
     except KeyError as e:
-        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, \
+                         actual metric: {metric_name}") from e

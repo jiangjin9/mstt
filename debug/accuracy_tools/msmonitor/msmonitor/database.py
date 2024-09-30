@@ -26,8 +26,8 @@ class Database:
         self.engine = create_engine(connection_str, pool_recycle=25200)
 
     def get_session(self):
-        Session = sessionmaker(bind=self.engine)
-        return Session()
+        session = sessionmaker(bind=self.engine)
+        return session()
 
     def create_table(self):
         Base.metadata.create_all(self.engine, checkfirst=True)

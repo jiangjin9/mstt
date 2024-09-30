@@ -1,21 +1,25 @@
 import os
-import statistics  as st
+import statistics as st
 from abc import ABC
 from typing import List
 import sys
-from torch.utils.tensorboard import SummaryWriter
 from collections import defaultdict
-from kj600.utils import print_info_log, print_error_log
-from kj600.file_check import check_path_before_create, change_mode, FileCheckConst, create_directory
+from torch.utils.tensorboard import SummaryWriter
+from msmonitor.utils import print_info_log, print_warn_log, print_error_log
+from msmonitor.file_check import check_path_before_create, change_mode, FileCheckConst, create_directory
+
 
 class ScanRule(ABC):
     def apply(self, history, cur):
         raise NotImplementedError("abstract method apply is not implemented")
 
+
 class AnomalyTurbulence(ScanRule):
     name = "AnomalyTurbulence"
+
     def __init__(self, threshold) -> None:
         self.threshold = threshold
+
     def apply(self, history, cur):
         baseline = st.mean(history) if isinstance(history, list) else history
         
@@ -25,6 +29,7 @@ class AnomalyTurbulence(ScanRule):
         else:
             return cur < up_bound
 
+
 class AnomalyScanner:
 
     @staticmethod
@@ -33,8 +38,8 @@ class AnomalyScanner:
             return []
         alert_rules = []
         for spec in specs:
-            rule_cls_name = spec["rule_name"]
-            rule_args = spec["args"]
+            rule_cls_name = spec.get("rule_name")
+            rule_args = spec.get("args")
             cur_module = sys.modules[__name__]
             rule_cls = getattr(cur_module, rule_cls_name)
             rule_instance = rule_cls(**rule_args)
@@ -50,7 +55,8 @@ class AnomalyScanner:
                 return anomaly, rule.name
         return anomaly, None
 
-class bcolors:
+
+class BColor:
     HEADER = '\033[95m'
     OKBLUE = '\033[94m'
     OKCYAN = '\033[96m'
@@ -60,6 +66,7 @@ class bcolors:
     ENDC = '\033[0m'
     BOLD = '\033[1m'
     UNDERLINE = '\033[4m'
+
 
 class SummaryWriterWithAD(SummaryWriter):
     def __init__(self, path, ad_rules, job_id, anomaly_inform=False):
@@ -77,20 +84,22 @@ class SummaryWriterWithAD(SummaryWriter):
         self.job_id = job_id
         self.anomaly_inform = anomaly_inform
     
-    def add_scalar(self, tag, scalar_value, global_step=None, walltime=None, new_style=False, double_precision=False):
+    def add_scalar(self, tag, scalar_value, global_step=None):
         new_avg = avg = scalar_value
         if tag in self.tag2scalars:
-            N = len(self.tag2scalars[tag])
+            steps = len(self.tag2scalars[tag])
             _, avg = self.tag2scalars[tag][-1]
-            new_avg = (avg*N + scalar_value)/(N + 1)
+            new_avg = (avg*steps + scalar_value)/(steps + 1)
         self.tag2scalars[tag].append((scalar_value, new_avg))    
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
-            print_info_log(f"{bcolors.WARNING}> Rule {rule_name} reports anomaly signal in {tag} at step {global_step}.{bcolors.ENDC}")
-            exception_message = f"{bcolors.WARNING}> Rule {rule_name} reports anomaly signal in {tag} at step {global_step}.{bcolors.ENDC}"
+            print_info_log(f"{bcolors.WARNING}> Rule {rule_name} reports anomaly signal in {tag} \
+                at step {global_step}.{bcolors.ENDC}")
+            exception_message = f"{bcolors.WARNING}> Rule {rule_name} reports anomaly signal in {tag} \
+                at step {global_step}.{bcolors.ENDC}"
             if self.anomaly_inform:
                 self.anomaly_inform.run(exception_message, self.job_id)
-        return super().add_scalar(tag, scalar_value, global_step, walltime, new_style, double_precision)
+        return super().add_scalar(tag, scalar_value, global_step)
     
     def _ad(self, scalar_value, history):
         return AnomalyScanner.scan(self.ad_rules, history, cur=scalar_value)

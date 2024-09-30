@@ -2,21 +2,21 @@ import smtplib
 from email.mime.text import MIMEText
 from datetime import datetime, timedelta
 
-from kj600.database import Database, ExceptionMessage
+from msmonitor.database import Database, ExceptionMessage
 
 
 # define class InformRegistry to get inform_sub_class
 class AnomalyInformFactory:
     @staticmethod
     def create_informer(**kwargs):
-        if kwargs['recipient'] == "database":
+        if kwargs.get('recipient') == "database":
             return DatabaseInform(**kwargs)
-        elif kwargs['recipient'] == "email":
+        elif kwargs.get('recipient') == "email":
             return EmailInform(**kwargs)
         else:
             raise ValueError("Invaild recipient specified")
 
-# define class AnomalyInform to inform with database or email
+
 class AnomalyInform:
     def __init__(self, **kwargs):
         self.inform_args = kwargs
@@ -39,6 +39,7 @@ class AnomalyInform:
             self.exception_message_list.append(exception_message)
             self.current_time = datetime.now()
         
+
 class DatabaseInform(AnomalyInform):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -52,6 +53,7 @@ class DatabaseInform(AnomalyInform):
             item = {'job_id': job_id, 'message': exception_message, 'create_time': datetime.now()}
             save_list.append(ExceptionMessage(**item))
         self.database.insert_batch(save_list)
+
 
 class EmailInform(AnomalyInform):
     def __init__(self, **kwargs):
@@ -68,7 +70,8 @@ class EmailInform(AnomalyInform):
         message["From"] = self.inform_args.get('send_email_address', None)
         message["To"] = self.inform_args.get('receive_email_address', None)
 
-        with smtplib.SMTP(self.inform_args.get('smtp_server', None), self.inform_args.get('smtp_port', 587)) as server:
+        with smtplib.SMTP(self.inform_args.get('smtp_server', None),
+                          self.inform_args.get('smtp_port', 587)) as server:
             server.starttls()
             server.login(self.inform_args.get('send_email_username', None), self.inform_args.get('send_email_password', None))
             server.sendmail(self.inform_args.get('send_email_address', None), 

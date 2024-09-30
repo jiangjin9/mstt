@@ -1,13 +1,12 @@
 import os
-import yaml
 import re
 import inspect
+import yaml
 import torch
 import torch.nn as nn
 import torch.distributed as dist
-from kj600.utils import print_error_log
-
-from ..module_metric import get_metrics
+from msmonitor.utils import print_error_log
+from msmonitor.module_metric import get_metrics
 
 try:
     import torch_npu
@@ -101,7 +100,8 @@ class ApiRegistry:
         for op_name in get_distributed_ops():
             self.distributed_attr_hooked[op_name] = DistributedOPTemplate(op_name, pre_hooks, post_hooks)
 
-    def redirect_wait(self):
+    @staticmethod
+    def redirect_wait():
         global ORIGIN_WAIT
         global PENDING_ASYNC_CC_BY_HANDLE
 
@@ -122,13 +122,15 @@ def stack_filter(stack):
             return False
     return True
 
+
 def get_callstack():
     callstack = []
-    for (_, path, line, func, code, _) in inspect.stack():
+    for (_, path, line, func, _, _) in inspect.stack():
         stack_line = f'{path}[{line}]'
         if stack_filter(stack_line):
             callstack.append(stack_line+'   '+func)
     return callstack
+
 
 @torch.no_grad()
 def op_aggregate(op, tensorlist):
@@ -145,6 +147,7 @@ def op_aggregate(op, tensorlist):
     if op == 'zeros':
         return sum(tensorlist) / len(tensorlist) if len(tensorlist) != 0 else 0
     return torch.nan
+
 
 def update_data(old, new):
     for op, tag2tensorlist in new.items():
@@ -168,6 +171,7 @@ def is_target_line(codeline):
             return True
     return False
 
+
 @torch.no_grad()
 def catch_data(cc_context, ops, args, prefix):
     tensor_args = {}
@@ -182,12 +186,14 @@ def catch_data(cc_context, ops, args, prefix):
             tensor_args[f'{prefix}_{len(tensor_args)}'] = stacked_arg
             
     new_data = {op: get_metrics(op, tensor_args, 1e-8) for op in ops}
-    cc_context.data=update_data(cc_context.data, new_data)
+    cc_context.data = update_data(cc_context.data, new_data)
+
 
 def create_async_callback_func(context, ops, args, prefix):
     def store_data():
         catch_data(context, ops, args, prefix)
     return store_data
+
 
 def get_tensor_dtype(args):
     dtypes = []
@@ -231,10 +237,12 @@ def create_hooks(context, monitor):
         args = args + tuple(kwargs.values())
         if out: # async
             if isinstance(out, dist.Work):
-                PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(context[module.op_name_], monitor.ops, args, PREFIX_POST)
+                PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(context[module.op_name_], 
+                                                                             monitor.ops, args, PREFIX_POST)
             elif isinstance(out, list): # batch_isend_irecv
-                for o in out:
-                    PENDING_ASYNC_CC_BY_HANDLE[o] = create_async_callback_func(context[module.op_name_], monitor.ops, args, PREFIX_POST)
+                for iout in out:
+                    PENDING_ASYNC_CC_BY_HANDLE[iout] = create_async_callback_func(context[module.op_name_], 
+                                                                               monitor.ops, args, PREFIX_POST)
             return out
         catch_data(context[module.op_name_], monitor.ops, args, PREFIX_POST)
         return out
