@@ -36,7 +36,8 @@ def compare_cli(args):
                 "cell_mapping": args.cell_mapping,
                 "api_mapping": args.api_mapping,
                 "data_mapping": args.data_mapping,
-                "layer_mapping": args.layer_mapping
+                "layer_mapping": args.layer_mapping,
+                "framework2": args.framework2
             }
 
             ms_compare(input_param, args.output_path, **kwargs)
