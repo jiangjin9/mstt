@@ -335,7 +335,10 @@ static std::string MappingFilePath(const std::string& originPath)
 
     uint32_t retry = 10;
     do {
-        mappingName = MathUtils::RandomString(32, true) + suffix;
+        mappingName = MathUtils::RandomString(32, true);
+        if (!suffix.empty()) {
+            mappingName.append(".").append(suffix);
+        }
         if (!FileUtils::IsPathExist(dir + "/" + mappingName)) {
             break;
         }

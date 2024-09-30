@@ -1,5 +1,6 @@
 #include <dlfcn.h>
 #include <map>
+#include <stdexcept>
 
 #include "base/ErrorInfos.hpp"
 #include "AclApi.hpp"

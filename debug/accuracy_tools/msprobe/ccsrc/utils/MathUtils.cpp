@@ -22,7 +22,7 @@ float Random(float floor, float ceil)
 int32_t RandomInt(int32_t floor, int32_t ceil)
 {
     std::mt19937 generator(std::random_device{}());
-    std::uniform_int_distribution<int32_t> distribution(floor, ceil);
+    std::uniform_int_distribution<int32_t> distribution(floor, ceil - 1);
 
     return distribution(generator);
 }
@@ -37,12 +37,12 @@ std::string RandomString(uint32_t len, bool regular)
     std::string output(len, '\0');
 
     if (regular) {
-        std::uniform_int_distribution<int32_t> distribution(0, regularCh.length());
+        std::uniform_int_distribution<int32_t> distribution(0, regularCh.length() - 1);
         for (uint32_t i = 0; i < len; i++) {
             output[i] = regularCh[distribution(generator)];
         }
     } else {
-        std::uniform_int_distribution<char> distribution(visibleChBase, visibleChTail + 1);
+        std::uniform_int_distribution<char> distribution(visibleChBase, visibleChTail);
         for (uint32_t i = 0; i < len; i++) {
             output[i] = distribution(generator);
         }

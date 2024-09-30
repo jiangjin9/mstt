@@ -274,8 +274,7 @@ static inline void AssertDim(const AclShape& shape, size_t dim)
 
 static inline void AssertConsis(const AclTensorInfo& tensor)
 {
-    size_t ds = EleNumOfTensor(tensor, false);
-    if (ds != EleNumOfTensor(tensor, true) || ds * SizeOfAclDType(tensor) != tensor.dataSize) {
+    if (EleNumOfTensor(tensor, false) * SizeOfAclDType(tensor) != tensor.dataSize) {
         throw std::runtime_error(tensor + ": The internal data of Tensor is inconsistent.");
     }
 }

@@ -6,6 +6,7 @@
 #include <map>
 #include <cstddef>
 #include <utility>
+#include <stdexcept>
 
 namespace MindStudioDebugger {
 namespace  CPythonUtils {
