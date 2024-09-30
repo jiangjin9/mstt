@@ -6,7 +6,7 @@ import torch
 from torch import distributed as dist
 import torch.multiprocessing as mp
 from msmonitor.module_hook import TrainerMon
-from msmonitor.unittest.cc_utils import *
+from msmonitor.unittest.cc_utils import DEVICE, assert_context, assert_equal, wrap_reset, ddp_setup, Model
 
 
 with open(os.path.join(os.path.dirname(__file__), 'expected_cc_log.json')) as f:

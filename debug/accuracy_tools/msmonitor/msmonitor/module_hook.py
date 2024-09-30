@@ -2,7 +2,7 @@ import os
 import uuid
 import json
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 import torch
 import torch.distributed as dist
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
@@ -135,7 +135,7 @@ class TrainerMon:
         
         self.optimizer_hooked = False
         output_base_dir = os.getenv('MONITOR_OUTPUT_DIR', './msmonitor_output')
-        cur_time = datetime.now().strftime('%b%d_%H-%M-%S')
+        cur_time = datetime.now(tz = timezone.utc).strftime('%b%d_%H-%M-%S')
         unique_id = str(uuid.uuid4())[:8]
         if dist.is_initialized():
             cur_path = os.path.join(output_base_dir, f"{cur_time}-rank{dist.get_rank()}-{unique_id}")
@@ -190,6 +190,36 @@ class TrainerMon:
         tag = get_summary_writer_tag_name(module_name, tensor_name, rank)
         TrainerMon.tensor_metrics.stat_insert(target_tensor, ops_list, tag)
 
+    @staticmethod
+    def build_tbtag_tensor_map(module_name, tag, tensor):
+        metrics = {}
+        rank = dist.get_rank() if dist.is_initialized() else None
+        key = get_summary_writer_tag_name(module_name, tag, rank)
+        if tensor is not None:
+            metrics[key] = tensor
+        return metrics
+    
+    @staticmethod
+    def generate_cc_metrics(cc_name, cc_tensor):
+        metrics = defaultdict(dict)
+        rank = dist.get_rank() if dist.is_initialized() else None
+        for op, tag2tensor in cc_tensor.data.items():
+            for tag, tensor in tag2tensor.items():
+                key = get_summary_writer_tag_name(cc_name, tag, rank)
+                metrics[op].update({key: tensor})
+        cc_tensor.reset()
+        return metrics
+    
+    def generate_param_metrics(self, tag, param_tensor):
+        metrics = {}
+        rank = dist.get_rank() if dist.is_initialized() else None
+        for _, name in self.param2name.items():
+            key = get_summary_writer_tag_name(name, tag, rank)
+            if name not in param_tensor or param_tensor[name] is None:
+                continue
+            metrics[key] = param_tensor[name]
+        return metrics
+
     def hook_modules(self, model:torch.nn.Module, grad_acc_steps):
         if not isinstance(model, torch.nn.Module):
             raise TypeError("model should be a nn.Module")
@@ -219,36 +249,6 @@ class TrainerMon:
                         self.param2name[param] = name
             self.hook_optimizer()
         return
-
-    @staticmethod
-    def build_tbtag_tensor_map(module_name, tag, tensor):
-        metrics = {}
-        rank = dist.get_rank() if dist.is_initialized() else None
-        key = get_summary_writer_tag_name(module_name, tag, rank)
-        if tensor is not None:
-            metrics[key] = tensor
-        return metrics
-
-    def generate_param_metrics(self, tag, param_tensor):
-        metrics = {}
-        rank = dist.get_rank() if dist.is_initialized() else None
-        for _, name in self.param2name.items():
-            key = get_summary_writer_tag_name(name, tag, rank)
-            if name not in param_tensor or param_tensor[name] is None:
-                continue
-            metrics[key] = param_tensor[name]
-        return metrics
-    
-    @staticmethod
-    def generate_cc_metrics(cc_name, cc_tensor):
-        metrics = defaultdict(dict)
-        rank = dist.get_rank() if dist.is_initialized() else None
-        for op, tag2tensor in cc_tensor.data.items():
-            for tag, tensor in tag2tensor.items():
-                key = get_summary_writer_tag_name(cc_name, tag, rank)
-                metrics[op].update({key: tensor})
-        cc_tensor.reset()
-        return metrics
 
     def write_adhoc_check(self, step):
         TrainerMon.tensor_metrics.flush(self.summary_writer)
@@ -288,10 +288,10 @@ class TrainerMon:
                 raise Exception("exit after first step when print cc stack")
             
             opt_status = self.mix_precision_optimizer_mon.fetch_mv(self, optimizer, self.param2name)
-            context.param_exp_avg = opt_status[0]
-            context.param_exp_avg_sq = opt_status[1]
-            context.param_adam_update = opt_status[2]
-            context.param_adam_ratio = opt_status[3]
+            context.param_exp_avg = opt_status.exp_avg
+            context.param_exp_avg_sq = opt_status.exp_avg_sq
+            context.param_adam_update = opt_status.update
+            context.param_adam_ratio = opt_status.ratio
             
             for param, name in self.param2name.items():
                 if "params_effrank" in self.config and name in self.config["params_effrank"]:
@@ -324,7 +324,7 @@ class TrainerMon:
                 c.aggregate()
                 cc_metrics = self.generate_cc_metrics(k, c)
                 for op, m in cc_metrics.items():
-                    metric_dic.get(op).update(m)
+                    metric_dict.get(op).update(m)
             if not metric_dict:
                 return
             context.metric_list.append(metric_dict)

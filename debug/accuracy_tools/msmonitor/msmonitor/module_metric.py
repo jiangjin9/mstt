@@ -131,8 +131,9 @@ class NaNsMetric(Metric):
 class IdentMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps):
+        multi_dim = None
         if tensor.dim() != 0:
-            return None
+            return multi_dim
         return tensor
 
     @staticmethod

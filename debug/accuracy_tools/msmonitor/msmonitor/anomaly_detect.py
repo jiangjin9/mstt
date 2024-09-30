@@ -40,7 +40,7 @@ class AnomalyScanner:
         for spec in specs:
             rule_cls_name = spec.get("rule_name")
             rule_args = spec.get("args")
-            cur_module = sys.modules[__name__]
+            cur_module = sys.modules.get(__name__)
             rule_cls = getattr(cur_module, rule_cls_name)
             rule_instance = rule_cls(**rule_args)
             alert_rules.append(rule_instance)
@@ -52,8 +52,8 @@ class AnomalyScanner:
         for rule in scan_rules:
             anomaly = rule.apply(history, cur)
             if anomaly:
-                return anomaly, rule.name
-        return anomaly, None
+                break
+        return anomaly, rule.name
 
 
 class BColor:
@@ -93,10 +93,10 @@ class SummaryWriterWithAD(SummaryWriter):
         self.tag2scalars[tag].append((scalar_value, new_avg))    
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
-            print_info_log(f"{bcolors.WARNING}> Rule {rule_name} reports anomaly signal in {tag} \
-                at step {global_step}.{bcolors.ENDC}")
-            exception_message = f"{bcolors.WARNING}> Rule {rule_name} reports anomaly signal in {tag} \
-                at step {global_step}.{bcolors.ENDC}"
+            print_info_log(f"{BColor.WARNING}> Rule {rule_name} reports anomaly signal in {tag} \
+                at step {global_step}.{BColor.ENDC}")
+            exception_message = f"{BColor.WARNING}> Rule {rule_name} reports anomaly signal in {tag} \
+                at step {global_step}.{BColor.ENDC}"
             if self.anomaly_inform:
                 self.anomaly_inform.run(exception_message, self.job_id)
         return super().add_scalar(tag, scalar_value, global_step)

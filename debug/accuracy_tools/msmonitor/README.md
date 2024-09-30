@@ -125,7 +125,7 @@ pip install .
            model_provider, model_type) 
    # 插入位置
    from msmonitor.module_hook import TrainerMon
-   TrainerMon.set_wrapped_optimizer(optimizer)git 
+   TrainerMon.set_wrapped_optimizer(optimizer)
    ```
 
 3. 配置tensorboard写入的目录

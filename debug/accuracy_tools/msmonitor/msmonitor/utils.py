@@ -223,7 +223,7 @@ def validate_ops(ops):
     return valid_ops
 
 def validate_ranks(ranks):
-    world_size = dist.get_world_size()
+    world_size = dist.get_world_size() if dist.is_initialized() else 1
     if not isinstance(ranks, list):
         raise TypeError("module_ranks should be a list")
     for rank in ranks:

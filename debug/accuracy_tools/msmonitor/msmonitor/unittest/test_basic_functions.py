@@ -1,13 +1,13 @@
 import unittest
 import shutil
-import torch
 import json
 import os
+import torch
 try:
     import torch_npu
     device = torch.device('npu:0')
 except ModuleNotFoundError:
-    device = torch.device('cpu')
+    device = torch.device('cuda:0')
 from msmonitor.module_hook import TrainerMon
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
@@ -73,9 +73,9 @@ def train():
     for (inputs, targets) in train_loader:
         optimizer.zero_grad()
         # inputs and param torch.float32 -> torch.float16
-        inputs = inputs.half()
+        inputs = inputs
         for param in model.parameters():
-            param.data = param.data.half()
+            param.data = param.data
         # outputs torch.float32
         outputs = model(inputs)
         output = outputs[0]

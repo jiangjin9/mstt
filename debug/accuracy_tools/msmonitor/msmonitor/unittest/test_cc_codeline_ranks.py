@@ -4,7 +4,7 @@ import torch
 from torch import distributed as dist
 import torch.multiprocessing as mp
 from msmonitor.module_hook import TrainerMon
-from msmonitor.unittest.cc_utils import *
+from msmonitor.unittest.cc_utils import DEVICE, assert_context, assert_equal, wrap_reset, ddp_setup, Model
 
 @wrap_reset
 def test_all_gather(context, rank, target_rank, world_size, async_op):

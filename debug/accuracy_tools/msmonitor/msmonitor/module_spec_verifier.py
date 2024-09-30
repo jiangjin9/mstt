@@ -31,10 +31,11 @@ class TensorValidator(ConfigValidator):
         return pattern.match(config_spec)    
 
     def validate(self, actual_data, module_name:str, data_type:str, pattern_match):
+        index = None
         if not torch.is_tensor(actual_data):
             raise ValueError(f"Format of {module_name} {data_type} does not match \
                              the required format 'tensor' in config.")
-        return None
+        return index
 
 
 @register_config_validator    

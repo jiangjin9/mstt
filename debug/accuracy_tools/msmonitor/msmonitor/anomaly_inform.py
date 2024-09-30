@@ -1,6 +1,6 @@
 import smtplib
 from email.mime.text import MIMEText
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from msmonitor.database import Database, ExceptionMessage
 
@@ -29,15 +29,15 @@ class AnomalyInform:
 
     def run(self, exception_message, job_id):
         if self.time != 0 and self.current_time == 0:
-            self.current_time = datetime.now()
+            self.current_time = datetime.now(tz = timezone.utc)
         if self.time == 0 or ((self.current_time - self.time) > timedelta(minutes=self.interval_time)):
             self.exception_message_list.append(exception_message)
             self.inform_fun(self.exception_message_list, job_id)
             self.exception_message_list = []
-            self.time = datetime.now()
+            self.time = datetime.now(tz = timezone.utc)
         elif (self.current_time - self.time) <= timedelta(minutes=self.interval_time):
             self.exception_message_list.append(exception_message)
-            self.current_time = datetime.now()
+            self.current_time = datetime.now(tz = timezone.utc)
         
 
 class DatabaseInform(AnomalyInform):
@@ -50,7 +50,7 @@ class DatabaseInform(AnomalyInform):
     def inform_fun(self, exception_message_list, job_id):
         save_list = []
         for exception_message in exception_message_list:
-            item = {'job_id': job_id, 'message': exception_message, 'create_time': datetime.now()}
+            item = {'job_id': job_id, 'message': exception_message, 'create_time': datetime.now(tz = timezone.utc)}
             save_list.append(ExceptionMessage(**item))
         self.database.insert_batch(save_list)
 

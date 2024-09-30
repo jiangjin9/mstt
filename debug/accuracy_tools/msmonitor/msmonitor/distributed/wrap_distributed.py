@@ -85,21 +85,6 @@ class ApiRegistry:
             else:
                 setattr(api_group, cc_api_name, cc_api_entry_func)
 
-    def redirect_api(self):
-        self.set_api_attr(dist, self.distributed_attr_hooked)
-        self.set_api_attr(dist.distributed_c10d, self.distributed_attr_hooked)
-        self.redirect_wait()
-
-    def restore_api(self):
-        self.set_api_attr(dist, self.distributed_attr_origin)
-        self.set_api_attr(dist.distributed_c10d, self.distributed_attr_origin)
-        setattr(dist.Work, 'wait', ORIGIN_WAIT)
-   
-    def initialize_hook(self, pre_hooks, post_hooks):
-        self.store_ori_attr(dist, get_distributed_ops(), self.distributed_attr_origin)
-        for op_name in get_distributed_ops():
-            self.distributed_attr_hooked[op_name] = DistributedOPTemplate(op_name, pre_hooks, post_hooks)
-
     @staticmethod
     def redirect_wait():
         global ORIGIN_WAIT
@@ -114,6 +99,21 @@ class ApiRegistry:
             return wrapped_wait
 
         dist.Work.wait = wrapped_wait(dist.Work)
+
+    def redirect_api(self):
+        self.set_api_attr(dist, self.distributed_attr_hooked)
+        self.set_api_attr(dist.distributed_c10d, self.distributed_attr_hooked)
+        self.redirect_wait()
+
+    def restore_api(self):
+        self.set_api_attr(dist, self.distributed_attr_origin)
+        self.set_api_attr(dist.distributed_c10d, self.distributed_attr_origin)
+        setattr(dist.Work, 'wait', ORIGIN_WAIT)
+   
+    def initialize_hook(self, pre_hooks, post_hooks):
+        self.store_ori_attr(dist, get_distributed_ops(), self.distributed_attr_origin)
+        for op_name in get_distributed_ops():
+            self.distributed_attr_hooked[op_name] = DistributedOPTemplate(op_name, pre_hooks, post_hooks)
 
 
 def stack_filter(stack):
