@@ -102,7 +102,10 @@ class PtdbgDispatch(TorchDispatchMode):
                 if len(json_line_data) == 0:
                     break
                 msg = json.loads(json_line_data)
-                self.all_summary[msg[0]] = msg[1]
+                try:
+                    self.all_summary[msg[0]] = msg[1]
+                except IndexError as e:
+                    logger.error(f"Please check summary json, An exception may have occurred! {e}")
             fp_handle.close()
 
         if self.debug_flag:
