@@ -201,6 +201,8 @@ void CommonCfg::Parse(const nlohmann::json& content)
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kSeed, int32_t, seed);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kIsDeterministic, bool, isDeterministic);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kEnableDataloader, bool, enableDataloader);
+
+    outputPath = FileUtils::GetAbsPath(outputPath);
 }
 
 void FreeBenchmarkCfg::Parse(const nlohmann::json& content)

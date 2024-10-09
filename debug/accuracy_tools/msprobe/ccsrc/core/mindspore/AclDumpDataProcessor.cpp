@@ -373,15 +373,14 @@ static std::string MappingFilePath(const std::string& originPath)
 static std::string GenDataPath(const std::string& path) {
     LOG_DEBUG("Original acl data path is " + path);
     std::string outputPath = DebuggerConfig::GetInstance().GetOutputPath();
-    outputPath = FileUtils::GetAbsPath(outputPath);
     std::string dataPath;
-    if (path.rfind(outputPath) == std::string::npos) {
+    if (path.compare(0, outputPath.length(), outputPath) != 0) {
         return path;
     }
-    dataPath = path.substr(path.rfind(outputPath) + outputPath.length());
+    dataPath = path.substr(outputPath.length());
     const std::vector<std::string> items = FileUtils::SplitPath(dataPath);
     if (items.size() > 8) {
-        dataPath = path.substr(0, path.rfind(outputPath) + outputPath.length());
+        dataPath = outputPath;
         if (dataPath.at(dataPath.length() - 1) != '/') {
             dataPath.append("/");
         }
