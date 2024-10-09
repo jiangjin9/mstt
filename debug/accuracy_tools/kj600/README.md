@@ -8,13 +8,18 @@
 
 ###  1. 安装依赖
 
-| 依赖软件        |
-|-------------|
-| torch       |
-| torch_npu   |
-| torchvision |
-| tensorboard |
-| matplotlib  |
+| 依赖软件       | 版本        |
+|------------|-----------|
+| torch      | 1.8.0+    |
+| torch_npu  | 适配torch版本 |
+| pandas     | 1.3.5     |
+| pymysql    | 1.1.1     |
+| matplotlib | 3.5.2     |
+
+| 适配框架      | 版本      |
+|-----------|---------|
+| megatron  | 0.6.0   |
+| deepspeed | 0.12.6  |
 
 ###  2. 安装 kj600
 
