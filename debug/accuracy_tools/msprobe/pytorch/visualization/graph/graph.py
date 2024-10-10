@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import re
 from msprobe.pytorch.visualization.graph.base_node import BaseNode
 from msprobe.pytorch.visualization.graph.node_op import NodeOp
 from msprobe.pytorch.visualization.utils import GraphConst
@@ -21,6 +22,8 @@ from msprobe.core.common.const import Const
 
 
 class Graph:
+    fuzzy_mapping = {}
+
     def __init__(self, model_name):
         self.node_map = {}
         self.node_id_map = {}
@@ -58,9 +61,35 @@ class Graph:
         node_b = graph_b.node_map.get(mapping_config.get_mapping_string(node_n.id))
         if not node_b or not node_n.compare_mapping_node(node_b):
             return None, [], []
+        if node_n.op == NodeOp.function_api and node_b.upnode and node_n.upnode \
+                and node_b.upnode.id != mapping_config.get_mapping_string(node_n.upnode.id):
+            return None, [], []
         ancestors_n = node_n.get_ancestors()
         ancestors_b = node_b.get_ancestors()
         return node_b, ancestors_n, ancestors_b
+
+    @staticmethod
+    def fuzzy_match_api(node_n, graph_b):
+        """
+        对api节点进行模糊匹配，具体方式为同一module里的api，忽略工具采集赋予的序号，按照位置先后顺序进行匹配
+        """
+        up_node_n = node_n.upnode
+        if not up_node_n.matched_node_link:
+            return None, [], []
+        up_node_b = graph_b.node_map.get(up_node_n.matched_node_link[-1])
+        if not up_node_b:
+            return None, [], []
+
+        api_fuzzy_mapping = Graph.fuzzy_mapping.get(up_node_n.id)
+        if api_fuzzy_mapping is None:
+            api_fuzzy_mapping = Graph._make_api_fuzzy_mapping(up_node_n, up_node_b)
+            Graph.fuzzy_mapping[up_node_n.id] = api_fuzzy_mapping
+
+        if node_n.id in api_fuzzy_mapping:
+            node_b = graph_b.node_map.get(api_fuzzy_mapping[node_n.id])
+            return node_b, node_n.get_ancestors(), node_b.get_ancestors()
+        else:
+            return None, [], []
 
     @staticmethod
     def dfs(node, result):
@@ -94,6 +123,29 @@ class Graph:
             else:
                 result[default_id].append(node)
         return result
+
+    @staticmethod
+    def _make_api_fuzzy_mapping(up_node_n, up_node_b):
+        api_fuzzy_mapping = {}
+        count_n = {}
+        origin_names_n = [item.id for item in up_node_n.subnodes]
+        origin_names_b = [item.id for item in up_node_b.subnodes]
+        names_n = [re.sub(r'\.\d+', '', item.id) for item in up_node_n.subnodes]
+        names_b = [re.sub(r'\.\d+', '', item.id) for item in up_node_b.subnodes]
+
+        # 记录module_n中每个api名称出现的次数和位置
+        for index, name in enumerate(names_n):
+            if name in count_n:
+                count_n[name].append(index)
+            else:
+                count_n[name] = [index]
+
+        # 遍历module_b，为每个名称找到对应的module_n中的字符串
+        for index, name in enumerate(names_b):
+            if name in count_n and count_n[name]:
+                n_index = count_n[name].pop(0)
+                api_fuzzy_mapping[origin_names_n[n_index]] = origin_names_b[index]
+        return api_fuzzy_mapping
 
     def add_node(self, node_op, node_id, up_node=None, id_accumulation=False):
         """

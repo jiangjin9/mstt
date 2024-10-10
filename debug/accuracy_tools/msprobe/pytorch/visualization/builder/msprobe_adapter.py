@@ -21,8 +21,8 @@ from msprobe.pytorch.visualization.utils import GraphConst
 
 # 用于将节点名字解析成对应的NodeOp的规则
 op_patterns = [
-    r'^(Module)', #NodeOp.module
-    r'^(Tensor|Torch|Functional|NPU|VF|Distributed|Aten)' #NodeOp.function_api
+    r'^(Module.|Cell.)', #NodeOp.module
+    r'^(Tensor.|Torch.|Functional.|NPU.|VF.|Distributed.|Aten.|Mint.|Primitive.|Jit.|MintFunctional.)' #NodeOp.function_api
 ]
 
 
