@@ -65,7 +65,7 @@ def str2float(percentage_str):
     try:
         percentage_str = percentage_str.strip('%')
         return float(percentage_str) / 100
-    except ValueError:
+    except (ValueError, AttributeError):
         return 0
 
 

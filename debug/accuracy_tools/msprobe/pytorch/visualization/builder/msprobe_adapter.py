@@ -85,7 +85,7 @@ def compare_data(data_dict_list1, data_dict_list2):
     if len(data_dict_list1) != len(data_dict_list2):
         return False
     # 用于比较两个节点是否相等的关键字段
-    tag_keys = ['type', 'dtype', 'shape']
+    tag_keys = ['type', 'shape']
     for key1, key2 in zip(data_dict_list1, data_dict_list2):
         dict1 = data_dict_list1[key1]
         dict2 = data_dict_list2[key2]
