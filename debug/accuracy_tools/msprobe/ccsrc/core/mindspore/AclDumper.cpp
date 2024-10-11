@@ -38,17 +38,17 @@ constexpr const char* kAclDumpTensor = "tensor";
 constexpr const char* kAclDumpStats = "stats";
 
 constexpr const char* kAclDumpStatsOpt = "dump_stats";
-constexpr const char* kAclDumpStatsMax = "max";
-constexpr const char* kAclDumpStatsMin = "min";
-constexpr const char* kAclDumpStatsL2Norm = "l2norm";
+constexpr const char* kAclDumpStatsMax = "Max";
+constexpr const char* kAclDumpStatsMin = "Min";
+constexpr const char* kAclDumpStatsAvg = "Avg";
 
 constexpr const char* kRankId = "RANK_ID";
 
-constexpr const size_t kProcessorNumMax = 100; 
+constexpr const size_t kProcessorNumMax = 100;
 
 inline std::string GenAclJsonPath(const std::string& dumpPath, uint32_t device)
 {
-    return std::move(dumpPath + "/acl_dump_" + std::to_string(device) + JSON_SUFFIX);
+    return std::move(dumpPath + "/acl_dump_" + std::to_string(device) + "." + JSON_SUFFIX);
 }
 
 /* 这里几个转换函数，映射和DebuggerConfigFieldMap类似，但是此处是对接ACL规则的，本质上不是一回事，因此单写一套 */
@@ -73,7 +73,7 @@ static std::vector<std::string> GenStatsOptions(const std::vector<DebuggerSummar
     static std::map<DebuggerSummaryOption, std::string> summaryOptMap = {
         {DebuggerSummaryOption::MAX, kAclDumpStatsMax},
         {DebuggerSummaryOption::MIN, kAclDumpStatsMin},
-        {DebuggerSummaryOption::L2NORM, kAclDumpStatsL2Norm},
+        {DebuggerSummaryOption::MEAN, kAclDumpStatsAvg},
     };
 
     std::vector<std::string> output;
@@ -117,9 +117,7 @@ bool AclDumper::IsIterNeedDump(uint32_t iterId)
         return false;
     }
 
-    const std::vector<uint32_t>& steps = cfg.GetStepRange();
-
-    return steps.empty() || ELE_IN_VECTOR(steps, iterId);
+    return cfg.IsStepHits(iterId);
 }
 
 DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCfg> dumpTensorCfg, uint32_t device,
@@ -361,7 +359,7 @@ void AclDumper::DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::Min
     DebuggerErrno ret;
     DebuggerConfig& cfg = DebuggerConfig::GetInstance();
     bool& isKbk = ParseMindSporeHookArgsWithDef<bool>(args, MindSporeExtensionArgs::IS_KBK);
-    if (!cfg.IsCfgLoaded() || isKbk || cfg.GetDebugLevel() != DebuggerLevel::L2) {
+    if (!cfg.IsCfgLoaded() || isKbk || cfg.GetDebugLevel() != DebuggerLevel::L2 || !cfg.IsRankHits(device)) {
         /* acldump只用于L2+非kbk场景 */
         return;
     }

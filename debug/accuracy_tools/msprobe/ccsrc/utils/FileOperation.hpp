@@ -5,9 +5,9 @@
 
 namespace MindStudioDebugger {
 
-constexpr const char* JSON_SUFFIX = ".json";
-constexpr const char* NPY_SUFFIX = ".npy";
-constexpr const char* CSV_SUFFIX = ".csv";
+constexpr const char* JSON_SUFFIX = "json";
+constexpr const char* NPY_SUFFIX = "npy";
+constexpr const char* CSV_SUFFIX = "csv";
 
 namespace FileOperation {
 

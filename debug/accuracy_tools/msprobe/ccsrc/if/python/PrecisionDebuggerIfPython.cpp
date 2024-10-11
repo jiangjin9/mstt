@@ -121,7 +121,7 @@ static PyObject* PrecisionDebuggerStep(PyObject *self, PyObject *args)
         PrecisionDebugger::GetInstance().Step();
         Py_RETURN_NONE;
     }
-    
+
     PyObject* increment = PyTuple_GetItem(args, 0);
     if (!PyLong_Check(increment)) {
         PyErr_SetString(PyExc_TypeError, "\'step\' should be a int.");

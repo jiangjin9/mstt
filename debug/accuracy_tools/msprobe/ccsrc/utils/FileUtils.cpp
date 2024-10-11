@@ -90,7 +90,6 @@ std::string GetAbsPath(const std::string &originPath) {
         } else {
             tokensRefined.emplace_back(token);
         }
-            
     }
 
     if (tokensRefined.empty()) {

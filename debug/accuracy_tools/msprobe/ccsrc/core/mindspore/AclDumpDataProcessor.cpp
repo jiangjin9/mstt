@@ -45,6 +45,7 @@ constexpr const char* kDigitalNumbers = "0123456789";
 static const std::map<DebuggerSummaryOption, std::string> summaryOptionHeaderStrMap = {
     {DebuggerSummaryOption::MAX, kStatsHeaderMax},
     {DebuggerSummaryOption::MIN, kStatsHeaderMin},
+    {DebuggerSummaryOption::MEAN, kStatsHeaderAvg},
     {DebuggerSummaryOption::L2NORM, kStatsHeaderL2Norm},
     {DebuggerSummaryOption::MD5, kStatsHeaderMD5},
 };
@@ -216,7 +217,7 @@ DebuggerErrno AclDumpDataProcessor::ConcatenateData()
     headerSegLen = *(reinterpret_cast<const uint64_t *>(buffer.front()->data()));
     if (totalLen < headerSegOffset + headerSegLen) {
         LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "Acl dump data processor(" +  dumpPath +
-                  "): Invalid eader len " + std::to_string(headerSegLen) + "/" + std::to_string(totalLen) + ".");
+                  "): Invalid header len " + std::to_string(headerSegLen) + "/" + std::to_string(totalLen) + ".");
         return DebuggerErrno::ERROR_INVALID_FORMAT;
     }
 
@@ -290,7 +291,7 @@ static DebuggerErrno DumpOpDebugDataToDisk(const std::string& dumpPath, AclDumpM
         opdebugData["AI Core"] = aiCoreInfo;
 
         // save json to file
-        std::string filePath = outPath + std::to_string(slot) + JSON_SUFFIX;
+        std::string filePath = outPath + std::to_string(slot) + "." + JSON_SUFFIX;
         DebuggerErrno ret = FileOperation::DumpJson(filePath, opdebugData);
         if (ret != DebuggerErrno::OK) {
             LOG_ERROR(ret, "Failed to dump data to " + filePath + ".");
@@ -610,7 +611,7 @@ static DebuggerErrno DumpOneAclTensorFmtNpy(AclTensorInfo& tensor)
     // dump_path: dump_dir/op_type.op_name.task_id.stream_id.timestamp
     std::string dumpPathSlot = tensor.dumpPath + "." + tensor.inout + "." + std::to_string(tensor.slot) +
                                "." + DataUtils::GetFormatString(tensor.hostFmt) +
-                               "." + DataUtils::GetDTypeString(tensor.dtype) + NPY_SUFFIX;
+                               "." + DataUtils::GetDTypeString(tensor.dtype) +  "." + NPY_SUFFIX;
 
     std::string filename = FileUtils::GetFileName(dumpPathSlot);
     if (filename.length() > FileUtils::FILE_NAME_MAX) {
@@ -661,7 +662,7 @@ static DebuggerErrno WriteOneTensorStatToDisk(const AclTensorInfo& tensor, const
     DebuggerErrno ret;
 
     if (FileUtils::GetFileSuffix(dumpPath) != CSV_SUFFIX) {
-        dumpPath.append(CSV_SUFFIX);
+        dumpPath.append(".").append(CSV_SUFFIX);
     }
     if (FileUtils::IsPathExist(dumpPath)) {
         if (!FileUtils::IsRegularFile(dumpPath)) {

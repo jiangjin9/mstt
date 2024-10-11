@@ -9,6 +9,8 @@
 #include <regex>
 #include <nlohmann/json.hpp>
 
+#include "include/Macro.hpp"
+
 namespace MindStudioDebugger {
 
 constexpr int debuggerInvalidEnum = -1;
@@ -25,6 +27,8 @@ enum class DebuggerTaskType {
     TASK_DUMP_STATISTICS,
     TASK_OVERFLOW_CHECK,
     TASK_FREE_BENCHMARK,
+    TASK_RUN_UT,
+    TASK_GRAD_PROBE,
 
     TASK_DUMP_BUTT = debuggerInvalidEnum,
 };
@@ -98,6 +102,7 @@ enum class DebuggerOpCheckLevel {
 enum class DebuggerSummaryOption {
     MAX,
     MIN,
+    MEAN,
     L2NORM,
     MD5,
 
@@ -140,6 +145,7 @@ public:
     int32_t seed{1234};
     bool isDeterministic{false};
     bool enableDataloader{false};
+    std::string aclConfig;
 
 private:
     void Parse(const nlohmann::json &content);
@@ -181,7 +187,6 @@ public:
 
 private:
     void Parse(const nlohmann::json &content);
-    bool isKernelDump{false};
 };
 
 class DumpTensorCfg {
@@ -197,9 +202,13 @@ public:
     DebuggerDataInOut inout{DebuggerDataInOut::INOUT_BOTH};
     DebuggerDumpFileFormat fileFormat{DebuggerDumpFileFormat::FILE_FORMAT_NPY};
     std::vector<std::string> backwardInput;
+    bool onlineRunUt{false};
+    std::string nfsPath;
+    std::string tlsPath;
+    std::string host;
+    int32_t port{-1};
 private:
     void Parse(const nlohmann::json &content);
-    bool isKernelDump{false};
 };
 
 class OverflowCheckCfg {
@@ -210,6 +219,40 @@ public:
 
     uint32_t overflowNums{1};
     DebuggerOpCheckLevel checkMode{DebuggerOpCheckLevel::CHECK_LEVEL_ALL};
+
+private:
+    void Parse(const nlohmann::json &content);
+};
+
+class RunUtCfg {
+public:
+    friend class DebuggerConfig;
+    RunUtCfg() = default;
+    ~RunUtCfg() = default;
+
+    std::vector<std::string> whiteList;
+    std::vector<std::string> blackList;
+    std::string errorDataPath{"./"};
+    bool isOnline{false};
+    std::string nfsPath;
+    std::string tlsPath;
+    std::string host;
+    int32_t port{-1};
+    std::vector<uint32_t> rankList{std::vector<uint32_t>({0})};
+
+private:
+    void Parse(const nlohmann::json &content);
+};
+
+class GradProbeCfg {
+public:
+    friend class DebuggerConfig;
+    GradProbeCfg() = default;
+    ~GradProbeCfg() = default;
+
+    DebuggerLevel gradLevel;
+    std::vector<std::string> paramList;
+    std::vector<double> bounds{{-1.0, 0.0, 1.0}};
 
 private:
     void Parse(const nlohmann::json &content);
@@ -236,6 +279,7 @@ public:
     int32_t GetRandSeed() const {return commonCfg.seed;}
     bool IsDeterministic() const {return commonCfg.isDeterministic;}
     bool IsDataloaderEnable() const {return commonCfg.enableDataloader;}
+    std::string GetAclConfigPath() const {return commonCfg.aclConfig;}
 
     std::shared_ptr<const FreeBenchmarkCfg> GetFreeBenchmarkCfg() const
         {return std::const_pointer_cast<const FreeBenchmarkCfg>(freeBenchmarkCfg);}
@@ -245,11 +289,15 @@ public:
         {return std::const_pointer_cast<const DumpTensorCfg>(dumpTensorCfg);}
     std::shared_ptr<const OverflowCheckCfg> GetOverflowCheckCfg() const
         {return std::const_pointer_cast<const OverflowCheckCfg>(overflowCheckCfg);}
+    std::shared_ptr<const RunUtCfg> GetRunUtCfg() const
+        {return std::const_pointer_cast<const RunUtCfg>(runUtCfg);}
+    std::shared_ptr<const GradProbeCfg> GetGradProbeCfg() const
+        {return std::const_pointer_cast<const GradProbeCfg>(gradProbeCfg);}
 
     bool IsRankHits(uint32_t rankId) const
-        {return std::find(commonCfg.rank.begin(), commonCfg.rank.end(), rankId) != commonCfg.rank.end();}
+        {return commonCfg.rank.empty() || ELE_IN_VECTOR(commonCfg.rank, rankId);}
     bool IsStepHits(uint32_t stepId) const
-        {return std::find(commonCfg.step.begin(), commonCfg.step.end(), stepId) != commonCfg.step.end();}
+        {return commonCfg.step.empty() || ELE_IN_VECTOR(commonCfg.step, stepId);}
 
 private:
     DebuggerConfig() = default;
@@ -269,6 +317,8 @@ private:
     std::shared_ptr<StatisticsCfg> statisticCfg{nullptr};
     std::shared_ptr<DumpTensorCfg> dumpTensorCfg{nullptr};
     std::shared_ptr<OverflowCheckCfg> overflowCheckCfg{nullptr};
+    std::shared_ptr<RunUtCfg> runUtCfg{nullptr};
+    std::shared_ptr<GradProbeCfg> gradProbeCfg{nullptr};
 };
 
 }

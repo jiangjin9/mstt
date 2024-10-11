@@ -10,6 +10,7 @@ PyDoc_STRVAR(MsProbeCModuleDoc,
 "The part of the module msprobe that is implemented in CXX.\n\
 class _PrecisionDebugger: PrecisionDebugger in CXX \n\
 class _DebuggerConfig: Configuration data of PrecisionDebugger \n\
+class CPythonAgent: Used for front-end and back-end code interactions \n\
  \n\
 ...");
 

@@ -7,6 +7,7 @@
 
 namespace MindStudioDebugger {
 
+constexpr const char* kFramework = "framework";
 constexpr const char* kFrameworkPyTorch = "PyTorch";
 constexpr const char* kFrameworkMindSpore = "MindSpore";
 
@@ -14,6 +15,8 @@ constexpr const char* kTaskFreeBenchmark = "free_benchmark";
 constexpr const char* kTaskStatistics = "statistics";
 constexpr const char* kTaskDumpTensor = "tensor";
 constexpr const char* kTaskOverflowCheck = "overflow_check";
+constexpr const char* kRunUt = "run_ut";
+constexpr const char* kGradProbe = "grad_probe";
 
 constexpr const char* kDeviceNPU = "npu";
 constexpr const char* kDeviceGPU = "gpu";
@@ -58,11 +61,12 @@ constexpr const char* kLevel = "level";
 constexpr const char* kSeed = "seed";
 constexpr const char* kIsDeterministic = "is_deterministic";
 constexpr const char* kEnableDataloader = "enable_dataloader";
+constexpr const char* kAclConfig = "acl_config";
 
 constexpr const char* kScope = "scope";
 constexpr const char* kList = "list";
 constexpr const char* kFuzzDevice = "fuzz_device";
-constexpr const char* kPretMode = "pret_mode";
+constexpr const char* kPertMode = "pert_mode";
 constexpr const char* kHandlerType = "handler_type";
 constexpr const char* kFuzzLevel = "fuzz_level";
 constexpr const char* kFuzzStage = "fuzz_stage";
@@ -77,10 +81,26 @@ constexpr const char* kOverflowNums = "overflow_nums";
 constexpr const char* kCheckMode = "check_mode";
 constexpr const char* kBackwardInput = "backward_input";
 
+constexpr const char* kWhiteList = "white_list";
+constexpr const char* kBlackList = "black_list";
+constexpr const char* kErrorDataPath = "error_data_path";
+constexpr const char* kIsOnline = "is_online";
+constexpr const char* kOnlineRunUt = "online_run_ut";
+constexpr const char* kNfsPath = "nfs_path";
+constexpr const char* kTlsPath = "tls_path";
+constexpr const char* kHost = "host";
+constexpr const char* kPort = "port";
+constexpr const char* kRankList = "rank_list";
+
+constexpr const char* kGradLevel = "grad_level";
+constexpr const char* kParamList = "param_list";
+constexpr const char* kBounds = "bounds";
+
 constexpr const char* kStatistics = "statistics";
 constexpr const char* kMd5 = "md5";
 constexpr const char* kMax = "max";
 constexpr const char* kMin = "min";
+constexpr const char* kMean = "mean";
 constexpr const char* kL2Norm = "l2norm";
 
 static const std::map<int32_t, std::string> FrameworkEnum2Name = {
@@ -93,6 +113,8 @@ static const std::map<int32_t, std::string> TaskTypeEnum2Name = {
     {static_cast<int32_t>(DebuggerTaskType::TASK_DUMP_STATISTICS), kTaskStatistics},
     {static_cast<int32_t>(DebuggerTaskType::TASK_OVERFLOW_CHECK), kTaskOverflowCheck},
     {static_cast<int32_t>(DebuggerTaskType::TASK_FREE_BENCHMARK), kTaskFreeBenchmark},
+    {static_cast<int32_t>(DebuggerTaskType::TASK_RUN_UT), kRunUt},
+    {static_cast<int32_t>(DebuggerTaskType::TASK_GRAD_PROBE), kGradProbe},
 };
 
 static const std::map<int32_t, std::string> DeviceTypeEnum2Name = {
@@ -148,6 +170,7 @@ static const std::map<int32_t, std::string> OpCheckLevelEnum2Name = {
 static const std::map<int32_t, std::string> SummaryOptionEnum2Name = {
     {static_cast<int32_t>(DebuggerSummaryOption::MAX), kMax},
     {static_cast<int32_t>(DebuggerSummaryOption::MIN), kMin},
+    {static_cast<int32_t>(DebuggerSummaryOption::MEAN), kMean},
     {static_cast<int32_t>(DebuggerSummaryOption::L2NORM), kL2Norm},
     {static_cast<int32_t>(DebuggerSummaryOption::MD5), kMd5},
 };

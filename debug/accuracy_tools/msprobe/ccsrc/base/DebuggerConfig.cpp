@@ -1,6 +1,7 @@
 #include <map>
 #include <fstream>
 #include <cstring>
+#include <numeric>
 
 #include "include/ErrorCode.hpp"
 #include "include/Macro.hpp"
@@ -57,17 +58,17 @@ DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content, const std::
     return DebuggerErrno::OK;
 }
 
-#define PARSE_OPTIONAL_FILED_CHECK_RET(content, field, type, output)                                                  \
+#define PARSE_OPTIONAL_FILED_CHECK_RET(content, field, output)                                                        \
     {                                                                                                                 \
-        if (ParseJsonBaseObj2Var<type>(content, field, output) != DebuggerErrno::OK) {                                \
+        if (ParseJsonBaseObj2Var<decltype(output)>(content, field, output) != DebuggerErrno::OK) {                    \
             LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE,                                                             \
-                      "Field " + std::string(field) + " cannot be converted to "#type".");                            \
+                      "Field " + std::string(field) + " cannot be parsed.");                                          \
         }                                                                                                             \
     }
 
-#define PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, field, type, transMap, output)                                  \
+#define PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, field, transMap, output)                                        \
     {                                                                                                                 \
-        if (ParseJsonStringAndTrans<type>(content, field, transMap, output) != DebuggerErrno::OK) {                   \
+        if (ParseJsonStringAndTrans<decltype(output)>(content, field, transMap, output) != DebuggerErrno::OK) {       \
             LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE,                                                             \
                       "Value of field " + std::string(field) + " is unknown.");                                       \
         }                                                                                                             \
@@ -93,6 +94,78 @@ void DebuggerCfgParseScope(const nlohmann::json& content, std::pair<std::string,
 
     scope.first = buf.at(0);
     scope.second = buf.at(1);
+    return;
+}
+
+static bool DebuggerCfgParseUIntRangeGetBorder(const std::string& exp, uint32_t& left, uint32_t& right)
+{
+    if (std::count(exp.begin(), exp.end(), '-') != 1) {
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "When using a range expression, it should be formatted as \"a-b\".");
+        return false;
+    }
+    std::istringstream iss(exp);
+    char dash;
+    iss >> left >> dash >> right;
+    if (iss.fail() || dash != '-') {
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "When using a range expression, it should be formatted as \"a-b\".");
+        return false;
+    }
+    if (left > right) {
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
+                    "When using a range expression, the left border should be smaller than the right.");
+        return false;
+    }
+    return true;
+}
+
+void DebuggerCfgParseUIntRange(const nlohmann::json& content, const std::string& name, std::vector<uint32_t>& range)
+{
+    if (!content.contains(name)) {
+        return;
+    }
+
+    const nlohmann::json& array = content[name];
+    if (!array.is_array()) {
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, name + " should be empty or an array.");
+        return;
+    }
+
+    range.clear();
+    range.reserve(array.size());
+    std::vector<std::pair<uint32_t, uint32_t>> buf;
+    buf.reserve(array.size());
+    uint32_t realLen = 0;
+    /* a-b表示的范围可能很大，此处为了减少反复申请内存，对于a-b形式先预留空间再解析 */
+    for (const auto& element : array) {
+        if (element.is_number()) {
+            range.emplace_back(element.get<uint32_t>());
+            realLen++;
+        } else if (element.is_string()) {
+            std::string exp = element.get<std::string>();
+            uint32_t begin, end;
+            if (!DebuggerCfgParseUIntRangeGetBorder(exp, begin, end)) {
+                LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "Failed to parse " + name + ".");
+                return;
+            }
+            realLen += (end - begin + 1);
+            buf.emplace_back(std::make_pair(begin, end));
+        }
+    }
+
+    if (realLen > 65536) {
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
+                    "When using a range expression, maximum of 65536 elements can be expressed.");
+        return;
+    }
+
+    if (!buf.empty()) {
+        range.reserve(realLen);
+        for (const auto& border : buf) {
+            for (uint32_t i = border.first; i <= border.second; ++i) {
+                range.emplace_back(i);
+            }
+        }
+    }
     return;
 }
 
@@ -194,31 +267,29 @@ void CommonCfg::Parse(const nlohmann::json& content)
         return;
     }
 
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kOutputPath, std::string, outputPath);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kRank, std::vector<std::uint32_t>, rank);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kStep, std::vector<std::uint32_t>, step);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kLevel, DebuggerLevel, DebuggerLevelEnum2Name, level);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kSeed, int32_t, seed);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kIsDeterministic, bool, isDeterministic);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kEnableDataloader, bool, enableDataloader);
-
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kOutputPath, outputPath);
     outputPath = FileUtils::GetAbsPath(outputPath);
+    DebuggerCfgParseUIntRange(content, kRank, rank);
+    DebuggerCfgParseUIntRange(content, kStep, step);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kLevel, DebuggerLevelEnum2Name, level);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kSeed, seed);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kIsDeterministic, isDeterministic);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kEnableDataloader, enableDataloader);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kAclConfig, aclConfig);
 }
 
 void FreeBenchmarkCfg::Parse(const nlohmann::json& content)
 {
     DebuggerCfgParseScope(content, scope);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, std::vector<std::string>, list);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzDevice, DebuggerDevType, DeviceTypeEnum2Name, fuzzDevice);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kPretMode, DebuggerPertMode, PertModeEnum2Name, pertMode);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kHandlerType, FreeBenchmarkHandlerType,
-                                         FreeBenchmarkHandlerTypeEnum2Name, handlerType);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzLevel, DebuggerLevel, DebuggerLevelEnum2Name, fuzzLevel);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzStage, DebuggerDataDirection, DataDirectionEnum2Name,
-                                         fuzzStage);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kIfPreheat, bool, ifPreheat);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kPreheatStep, uint32_t, preheatStep);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kMaxSample, uint32_t, maxSaple);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, list);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzDevice, DeviceTypeEnum2Name, fuzzDevice);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kPertMode, PertModeEnum2Name, pertMode);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kHandlerType, FreeBenchmarkHandlerTypeEnum2Name, handlerType);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzLevel, DebuggerLevelEnum2Name, fuzzLevel);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzStage, DataDirectionEnum2Name, fuzzStage);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kIfPreheat, ifPreheat);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kPreheatStep, preheatStep);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kMaxSample, maxSaple);
 }
 
 void DebuggerCfgParseDataMode(const nlohmann::json& content, DebuggerDataDirection& direction, DebuggerDataInOut& inout)
@@ -228,7 +299,7 @@ void DebuggerCfgParseDataMode(const nlohmann::json& content, DebuggerDataDirecti
 
     direction = DebuggerDataDirection::DIRECTION_BOTH;
     inout = DebuggerDataInOut::INOUT_BOTH;
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kDataMode, std::vector<std::string>, buf);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kDataMode, buf);
     all = static_cast<bool>(std::find(buf.begin(), buf.end(), kDataModeAll) != buf.end());
     if (buf.empty() || all) {
         return;
@@ -270,6 +341,7 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
         if (mode == kStatistics) {
             summaryOption.push_back(DebuggerSummaryOption::MAX);
             summaryOption.push_back(DebuggerSummaryOption::MIN);
+            summaryOption.push_back(DebuggerSummaryOption::MEAN);
             summaryOption.push_back(DebuggerSummaryOption::L2NORM);
         } else if (mode == kMd5) {
             summaryOption.push_back(DebuggerSummaryOption::MD5);
@@ -289,6 +361,7 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
     if (modeListName.empty()) {
         summaryOption.push_back(DebuggerSummaryOption::MAX);
         summaryOption.push_back(DebuggerSummaryOption::MIN);
+        summaryOption.push_back(DebuggerSummaryOption::MEAN);
         summaryOption.push_back(DebuggerSummaryOption::L2NORM);
         return;
     }
@@ -309,12 +382,12 @@ void StatisticsCfg::Parse(const nlohmann::json& content)
 {
     std::vector<std::string> filter;
     DebuggerCfgParseScope(content, scope);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, std::vector<std::string>, filter);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, filter);
     filter.erase(std::remove_if(filter.begin(), filter.end(),
                                 [](const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }),
                                 filter.end());
     list = std::move(filter);
-    if (isKernelDump) {
+    if (DebuggerConfig::GetInstance().GetDebugLevel() == DebuggerLevel::L2) {
         matcher.Parse(list);
     }
     DebuggerCfgParseDataMode(content, direction, inout);
@@ -325,24 +398,53 @@ void DumpTensorCfg::Parse(const nlohmann::json& content)
 {
     std::vector<std::string> filter;
     DebuggerCfgParseScope(content, scope);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, std::vector<std::string>, filter);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, filter);
     filter.erase(std::remove_if(filter.begin(), filter.end(),
                                 [](const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }),
                                 filter.end());
     list = std::move(filter);
-    if (isKernelDump) {
+    if (DebuggerConfig::GetInstance().GetDebugLevel() == DebuggerLevel::L2) {
         matcher.Parse(list);
     }
     DebuggerCfgParseDataMode(content, direction, inout);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFileFormat, DebuggerDumpFileFormat, DumpFileFormatEnum2Name,
-                                         fileFormat);
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kBackwardInput, std::vector<std::string>, backwardInput);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFileFormat, DumpFileFormatEnum2Name, fileFormat);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kBackwardInput, backwardInput);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kOnlineRunUt, onlineRunUt);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kNfsPath, nfsPath);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kTlsPath, tlsPath);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kHost, host);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kPort, port);
 }
 
 void OverflowCheckCfg::Parse(const nlohmann::json& content)
 {
-    PARSE_OPTIONAL_FILED_CHECK_RET(content, kOverflowNums, uint32_t, overflowNums);
-    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kCheckMode, DebuggerOpCheckLevel, OpCheckLevelEnum2Name, checkMode);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kOverflowNums, overflowNums);
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kCheckMode, OpCheckLevelEnum2Name, checkMode);
+}
+
+void RunUtCfg::Parse(const nlohmann::json& content)
+{
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kWhiteList, whiteList);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kBlackList, blackList);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kErrorDataPath, errorDataPath);
+    errorDataPath = FileUtils::GetAbsPath(errorDataPath);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kIsOnline, isOnline);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kNfsPath, nfsPath);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kTlsPath, tlsPath);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kHost, host);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kPort, port);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kRankList, rankList);
+}
+
+void GradProbeCfg::Parse(const nlohmann::json& content)
+{
+    PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kGradLevel, DebuggerLevelEnum2Name, gradLevel);
+    if (gradLevel == DebuggerLevel::MIX) {
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "grad_level can be L0 or L1 or L2.");
+        return;
+    }
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kParamList, paramList);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kBounds, bounds);
 }
 
 void DebuggerConfig::Reset()
@@ -375,41 +477,26 @@ void DebuggerConfig::Parse()
     }
 
     commonCfg.Parse(content);
-    if (ELE_IN_VECTOR(commonCfg.tasks, DebuggerTaskType::TASK_FREE_BENCHMARK)) {
-        iter = content.find(kTaskFreeBenchmark);
-        if (iter != content.end()) {
-            freeBenchmarkCfg = std::make_shared<FreeBenchmarkCfg>();
-            freeBenchmarkCfg->Parse(*iter);
-        }
-    }
 
-    bool isKernelDump = commonCfg.level == DebuggerLevel::L2;
-    if (ELE_IN_VECTOR(commonCfg.tasks, DebuggerTaskType::TASK_DUMP_STATISTICS)) {
-        iter = content.find(kTaskStatistics);
-        if (iter != content.end()) {
-            statisticCfg = std::make_shared<StatisticsCfg>();
-            statisticCfg->isKernelDump = isKernelDump;
-            statisticCfg->Parse(*iter);
-        }
-    }
+#define PARSE_SUBTASK_CONFIG(enumeration, name, member, basetype) \
+    do {                                                          \
+        if (ELE_IN_VECTOR(commonCfg.tasks, enumeration)) {        \
+            iter = content.find(name);                            \
+            if (iter != content.end()) {                          \
+                member = std::make_shared<basetype>();            \
+                member->Parse(*iter);                             \
+            }                                                     \
+        }                                                         \
+    } while (0)
 
-    if (ELE_IN_VECTOR(commonCfg.tasks, DebuggerTaskType::TASK_DUMP_TENSOR)) {
-        iter = content.find(kTaskDumpTensor);
-        if (iter != content.end()) {
-            dumpTensorCfg = std::make_shared<DumpTensorCfg>();
-            dumpTensorCfg->isKernelDump = isKernelDump;
-            dumpTensorCfg->Parse(*iter);
-        }
-    }
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_FREE_BENCHMARK, kTaskFreeBenchmark, freeBenchmarkCfg, FreeBenchmarkCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_STATISTICS, kTaskStatistics, statisticCfg, StatisticsCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_TENSOR, kTaskDumpTensor, dumpTensorCfg, DumpTensorCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_OVERFLOW_CHECK, kTaskOverflowCheck, overflowCheckCfg, OverflowCheckCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_RUN_UT, kRunUt, runUtCfg, RunUtCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_GRAD_PROBE, kGradProbe, gradProbeCfg, GradProbeCfg);
 
-    if (ELE_IN_VECTOR(commonCfg.tasks, DebuggerTaskType::TASK_OVERFLOW_CHECK)) {
-        iter = content.find(kTaskOverflowCheck);
-        if (iter != content.end()) {
-            overflowCheckCfg = std::make_shared<OverflowCheckCfg>();
-            overflowCheckCfg->Parse(*iter);
-        }
-    }
-
+#undef PARSE_SUBTASK_CONFIG
     return;
 }
 
@@ -454,8 +541,6 @@ int32_t DebuggerConfig::LoadConfig(const std::string& framework, const std::stri
     loaded = true;
     return 0;
 }
-
-
 
 bool DebuggerConfig::CheckConfigValidity()
 {
