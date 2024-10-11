@@ -6,6 +6,10 @@ from functools import partial
 from copy import deepcopy
 from datetime import datetime
 import torch
+torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
+if not torch_version_above_or_equal_2:
+    raise ValueError("msmonitor require torch>=2.0")
+
 import torch.distributed as dist
 from torch.utils.hooks import BackwardHook
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
