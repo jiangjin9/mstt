@@ -8,32 +8,21 @@ from msprobe.core.common.utils import CompareException
 class Trie:
     def __init__(self, type_name=None, has_data=False):
         self.type_name = type_name
-        self.call_count_list = []
+        self.data_list = []
         self.children = {}
         self.has_data = has_data
         self.node_type = None
 
     def __repr__(self):
-        return (f"Node(type_name={self.type_name}, "
-                f"has_data={self.has_data}, call number={len(self.call_count_list)})")
+        return (f"Node(type_name={self.type_name}, data number={len(self.data_list)})")
 
-    def insert(self, word, word_type="func"):
-        parts = word.split(Const.SEP)
-        if len(parts) < 2:
-            logger.error('result dataframe elements can not be access.')
-            raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
-        """
-        xxx, node_name, type_name, execute_num
-        etc: Cell.network_with_loss.language_model.encoder.layers.1.attention.out_proj.RowParallelLinear.1
-        prefix_name_list: Cell.network_with_loss.language_model.encoder.layers.1.attention
-        node_name: out_proj
-        type_name: RowParallelLinear
-        call_count: 1
-        """
-        type_name = parts[-2]
-        call_count = parts[-1]
+    def get(self, name):
+        return self.children.get(name)
+
+    def insert(self, data):
+        parts = data.full_scope.split(Const.SEP)
         node = self
-        prefix_name_list = parts[:-2]
+        prefix_name_list = parts[1:]
 
         for name in prefix_name_list:
             if name not in node.children:
@@ -41,11 +30,43 @@ class Trie:
             node = node.children[name]
             if node.type_name is None:
                 node.type_name = name
-
-        node.type_name = type_name
         node.has_data = True
-        node.call_count_list.append(call_count)
-        node.node_type = word_type
+        node.data_list.append(data)
+        node.type_name = data.type_name
+
+    def query(self, data_node, mapping=None):
+        if not mapping:
+            mapping = {}
+        new_scope = "Cell"
+        scope_list = data_node.full_scope.split(Const.SEP)
+        node = self
+
+        for idx in range(len(scope_list) - 1):
+            type_name = node.type_name
+            name_mapping = mapping.get(type_name, {})
+            child_node_name = scope_list[idx + 1]
+            child_node = node.get(child_node_name)
+            convered_name = name_mapping.get(child_node_name, child_node_name)
+            new_scope = new_scope + "." + convered_name
+            node = child_node
+        index = -1
+        for idx, child in enumerate(node.data_list):
+            if data_node.data_name == child.data_name:
+                index = idx
+        return new_scope, index
+
+    def query_data(self, scope, index):
+        parts = scope.split(Const.SEP)
+        node = self
+        prefix_name_list = parts[1:]
+
+        for name in prefix_name_list:
+            if name not in node.children:
+                return None
+            node = node.children[name]
+        if len(node.data_list) < index:
+            return None
+        return node.data_list[index]
 
 
 class DFSConverter:
@@ -56,7 +77,8 @@ class DFSConverter:
 
     def traverse_and_collect(self, node, path="", mapping_path="", depth=0):
         if depth > self.max_depth:
-            logger.error("The converted data depth is too large, please check the data")
+            logger.error(
+                "The converted data depth is too large, please check the data")
             raise CompareException(CompareException.RECURSION_LIMIT_ERROR)
 
         if node is None:
@@ -75,7 +97,8 @@ class DFSConverter:
             new_path = f"{path}.{child_name}" if path else child_name
             converted_name = name_mapping.get(child_name, child_name)
             new_mapping_path = f"{mapping_path}.{converted_name}" if mapping_path else converted_name
-            self.traverse_and_collect(child_node, new_path, new_mapping_path, depth+1)
+            self.traverse_and_collect(
+                child_node, new_path, new_mapping_path, depth+1)
 
         return self.result
 
@@ -138,7 +161,8 @@ def get_layer_mapping(ms_scope_list, pt_scope_list, mapping):
             final_pt_name = pt_scope_list.get(pt_name, None)
             if final_pt_name:
                 final_pt_name = final_pt_name['origin_data']
-                final_pt_name = Const.SEP.join(final_pt_name.split(Const.SEP)[:-1])
+                final_pt_name = Const.SEP.join(
+                    final_pt_name.split(Const.SEP)[:-1])
         else:
             continue
         final_mapping.append((final_ms_name, final_pt_name))
