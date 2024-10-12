@@ -253,7 +253,7 @@ class GraphMSComparator:
         pool.close()
         pool.join()
     
-    def to_excel(self, compare_result_df: pd.DataFrame, compare_result_path: str, pool, slice_num=0, need_slice=False):
+    def to_excel(self, compare_result_df: pd.DataFrame, compare_result_path: str, pool, slice_num=0, need_slice=False) -> int:
         def err_call(args):
             logger.error('multiprocess save excel failed! Reason: {}'.format(args))
             try:
