@@ -3,9 +3,9 @@ import csv
 import glob
 import os
 
+import multiprocessing as mp
 import numpy as np
 import pandas as pd
-import multiprocessing as mp
 from msprobe.core.common.const import CompareConst, GraphMode, Const, FileCheckConst
 from msprobe.core.common.file_utils import FileOpen, check_path_before_create, change_mode, load_npy
 from msprobe.core.common.log import logger
