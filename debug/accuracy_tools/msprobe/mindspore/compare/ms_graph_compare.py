@@ -119,6 +119,7 @@ def generate_data_name(data_path):
 
 
 def _save(df: pd.DataFrame, path: str):
+    check_path_before_create(path)
     df.to_excel(path, index=False)
     change_mode(path, FileCheckConst.DATA_FILE_AUTHORITY)
 
@@ -247,7 +248,6 @@ class GraphMSComparator:
             compare_result_df = self._do_multi_process(compare_result_df, mode, pool)
             compare_result_name = add_time_with_xlsx(f"compare_result_{str(rank_id)}_{str(step_id)}")
             compare_result_path = os.path.join(os.path.realpath(self.output_path), f"{compare_result_name}")
-            check_path_before_create(compare_result_path)
             self.to_excel(compare_result_df, compare_result_path, pool)
             logger.info(f"Compare rank: {rank_id} step: {step_id} finish. Compare result: {compare_result_path}.")
         pool.close()
