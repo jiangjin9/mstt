@@ -61,6 +61,7 @@ def get_param_struct(param):
         res['config'] = 'tensor'
         res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}'
     else:
+        res['config'] = f'{type(param)}'
         print_warn_log(f'Not support type({type(param)}) now, please check the type of param {param}')
     return res
 
