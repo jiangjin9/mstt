@@ -143,7 +143,7 @@ class GradAnomalyData:
 
 class BaseWriterWithAD:
     def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6):
-        self.tag2scalars = defaultdict(list)
+        self.tag2scalars = {}
         self.ad_rules = ad_rules
         self.job_id = job_id
         self.anomaly_inform = anomaly_inform
@@ -160,12 +160,7 @@ class BaseWriterWithAD:
         self.anomalies.clear()
 
     def add_scalar(self, tag, scalar_value, global_step=None):
-        new_avg = avg = scalar_value
-        if tag in self.tag2scalars:
-            N = len(self.tag2scalars[tag])
-            _, avg = self.tag2scalars[tag][-1]
-            new_avg = (avg*N + scalar_value)/(N + 1)
-        self.tag2scalars[tag].append((scalar_value, new_avg))    
+        avg = self._update_tag2scalars(tag, scalar_value)
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
             exception_message = f"Rule {rule_name} reports anomaly signal in {tag} at step {global_step}."
@@ -178,6 +173,27 @@ class BaseWriterWithAD:
 
     def _ad(self, scalar_value, history):
         return AnomalyScanner.scan(self.ad_rules, history, cur=scalar_value)
+
+    def _update_tag2scalars(self, tag, scalar_value):
+        """Update the average and count of a scalar value associated with a tag.
+
+        This method is used to maintain a running average of scalar values for each tag.
+
+
+        Args:
+            tag (str): The tag identifier.
+            scalar_value (float): The scalar value to be added.
+
+        Returns:
+            float: The average value before update.
+        """
+        if tag not in self.tag2scalars:
+            self.tag2scalars[tag] = {'avg': scalar_value, 'count': 0}
+        avg = self.tag2scalars[tag]['avg']
+        new_avg = (avg * self.tag2scalars[tag]['count'] + scalar_value) / (self.tag2scalars[tag]['count'] + 1)
+        self.tag2scalars[tag]['avg'] = new_avg
+        self.tag2scalars[tag]['count'] += 1
+        return avg
 
 
 class CSVWriterWithAD(BaseWriterWithAD):
