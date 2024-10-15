@@ -39,8 +39,27 @@ class TensorConfig(BaseConfig):
         self.port = json_config.get("port", -1)
         self.tls_path = json_config.get("tls_path", "./")
         self.check_config()
+
+    def check_config(self):
+        super().check_config()
+        self._check_data_mode()
         self._check_file_format()
         self._check_tls_path_config()
+
+    def _check_data_mode(self):
+        if self.data_mode is not None:
+            if len(self.data_mode) > len(Const.DUMP_DATA_MODE_LIST):
+                logger.error_log_with_exp(
+                    f"The number of elements in the data_made cannot exceed {len(Const.DUMP_DATA_MODE_LIST)}.",
+                    MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+                )
+
+            for mode in self.data_mode:
+                if mode not in Const.DUMP_DATA_MODE_LIST:
+                    logger.error_log_with_exp(
+                        f"The element '{mode}' of data_mode {self.data_mode} is not in {Const.DUMP_DATA_MODE_LIST}.",
+                        MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+                    )
 
     def _check_file_format(self):
         if self.file_format is not None and self.file_format not in ["npy", "bin"]:

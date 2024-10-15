@@ -1,9 +1,8 @@
-import os
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from msprobe.core.common.const import Const
-from msprobe.core.common.exceptions import MsprobeException
+from msprobe.core.common.log import logger
 from msprobe.pytorch.pt_config import parse_json_config, parse_task_config, TensorConfig, \
     StatisticsConfig, OverflowCheckConfig, FreeBenchmarkCheckConfig, RunUTConfig, GradToolConfig
 
@@ -91,6 +90,31 @@ class TestTensorConfig(unittest.TestCase):
             "port": 8080
         }
         self.config = TensorConfig(self.json_config)
+
+    @patch.object(logger, "error_log_with_exp")
+    def test_check_data_mode(self, mock_error_log_with_exp):
+        self.config.data_mode = None
+        self.config._check_data_mode()
+        mock_error_log_with_exp.assert_not_called()
+
+        self.config.data_mode = ["all"]
+        self.config._check_data_mode()
+        mock_error_log_with_exp.assert_not_called()
+
+        self.config.data_mode = ["test", "all", "input", "output", "forward", "backward"]
+        self.config._check_data_mode()
+        self.assertEqual(
+            mock_error_log_with_exp.call_args_list[0][0][0],
+            f"The number of elements in the data_made cannot exceed {len(Const.DUMP_DATA_MODE_LIST)}.",
+        )
+
+        mock_error_log_with_exp.reset_mock()
+        self.config.data_mode = ['all', 'test_case_1']
+        self.config._check_data_mode()
+        self.assertEqual(
+            mock_error_log_with_exp.call_args_list[0][0][0],
+            f"The element 'test_case_1' of data_mode {self.config.data_mode} is not in {Const.DUMP_DATA_MODE_LIST}."
+        )
 
     def test_check_file_format_valid(self):
         self.config.file_format = "npy"
@@ -220,7 +244,7 @@ class TestFreeBenchmarkCheckConfig(unittest.TestCase):
         config = FreeBenchmarkCheckConfig(invalid_config)
         mock_error.assert_called_once()
         self.assertIn("fuzz_device is invalid", str(mock_error.call_args))
-        
+
     @patch('msprobe.core.common.log.logger.error_log_with_exp')
     def test_check_fuzz_device_cpu_mode_invalid(self, mock_error):
         invalid_config = self.valid_config.copy()
@@ -236,7 +260,7 @@ class TestFreeBenchmarkCheckConfig(unittest.TestCase):
         config = FreeBenchmarkCheckConfig(invalid_config)
         mock_error.assert_called_once()
         self.assertIn("handler_type is invalid", str(mock_error.call_args))
-        
+
     @patch('msprobe.core.common.log.logger.error_log_with_exp')
     def test_check_fuzz_stage_invalid(self, mock_error):
         invalid_config = self.valid_config.copy()
@@ -278,7 +302,7 @@ class TestFreeBenchmarkCheckConfig(unittest.TestCase):
         config = FreeBenchmarkCheckConfig(invalid_config)
         mock_error.assert_called_once()
         self.assertIn("preheat_step must be greater than 0", str(mock_error.call_args))
-        
+
     @patch('msprobe.core.common.log.logger.error_log_with_exp')
     def test_check_preheat_max_sample_not_int(self, mock_error):
         invalid_config = self.valid_config.copy()
@@ -287,7 +311,7 @@ class TestFreeBenchmarkCheckConfig(unittest.TestCase):
         config = FreeBenchmarkCheckConfig(invalid_config)
         mock_error.assert_called_once()
         self.assertIn("max_sample is invalid, it should be an integer", str(mock_error.call_args))
-        
+
     @patch('msprobe.core.common.log.logger.error_log_with_exp')
     def test_check_max_sample_invalid_not_great_than_zero(self, mock_error):
         invalid_config = self.valid_config.copy()
@@ -366,9 +390,9 @@ class TestRunUTConfig(unittest.TestCase):
 
     def test_check_run_ut_config(self):
         with patch.object(RunUTConfig, 'check_filter_list_config') as mock_filter, \
-             patch.object(RunUTConfig, 'check_error_data_path_config') as mock_error, \
-             patch.object(RunUTConfig, 'check_nfs_path_config') as mock_nfs, \
-             patch.object(RunUTConfig, 'check_tls_path_config') as mock_tls:
+                patch.object(RunUTConfig, 'check_error_data_path_config') as mock_error, \
+                patch.object(RunUTConfig, 'check_nfs_path_config') as mock_nfs, \
+                patch.object(RunUTConfig, 'check_tls_path_config') as mock_tls:
             self.config.check_run_ut_config()
             mock_filter.assert_called()
             mock_error.assert_called()
