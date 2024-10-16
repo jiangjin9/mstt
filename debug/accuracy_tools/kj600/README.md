@@ -40,7 +40,7 @@ model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
 # 模型、优化器初始化后使能工具
 
-hooker.monitor_gnorm_with_ad(
+hooker.hook_modules(
         model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group())
 
 # 可以在任意位置获取当前的梯度统计量, 不同调用位置不能保证reduce已完成
@@ -106,10 +106,6 @@ python kj600/unittest/test_monitor.py -h
     "format": "csv", # 如果不需要落盘文件，设置为 "api"
     "ops": ["norm", "min", "max", "mean"]
 }  
-```
-
-```json
-
 ```
 
 ### 功能重载
