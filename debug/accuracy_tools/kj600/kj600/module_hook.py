@@ -5,6 +5,8 @@ from collections import defaultdict
 from functools import partial
 from copy import deepcopy
 from datetime import datetime
+from typing import List
+
 import torch
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if not torch_version_above_or_equal_2:
@@ -278,12 +280,12 @@ class TrainerMon:
                 return
         TrainerMon.tensor_metrics.stat_insert(target_tensor, ops_list, module_name, tensor_name, rank)
 
-    def hook_modules(self, model: torch.nn.Module, grad_acc_steps, optimizer=None, tp_group=None, dp_group=None):
+    def hook_modules(self, model: torch.nn.Module, micro_batch_number, optimizer=None, tp_group=None, dp_group=None):
         if self.module_rank_list and (self.rank not in self.module_rank_list):
             return
 
-        print_info_log(f'grad acc steps {grad_acc_steps}')
-        self.micro_batch_number = grad_acc_steps
+        print_info_log(f'Number of micro batches: {micro_batch_number}')
+        self.micro_batch_number = micro_batch_number
 
         self.dp_group = dp_group
         self.tp_group = tp_group
@@ -605,7 +607,7 @@ class TrainerMon:
                 self.name2param[name] = param
                 self.name2index[name] = index
         
-    def _register_param_name(self, model: list[torch.nn.Module]):
+    def _register_param_name(self, model: List[torch.nn.Module]):
         if self.param_registered:
             return
 
