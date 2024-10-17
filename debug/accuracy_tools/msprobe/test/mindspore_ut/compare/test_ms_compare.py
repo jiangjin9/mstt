@@ -1,9 +1,15 @@
 # coding=utf-8
 import unittest
-import tempfile
 import json
+import os
+import re
+import copy
+import sys
+import tempfile
+from unittest.mock import patch, MagicMock
 
-from msprobe.mindspore.compare.ms_compare import MSComparator
+from msprobe.mindspore.compare.ms_compare import MSComparator, ms_compare
+from msprobe.mindspore.compare.ms_compare import CompareException, FileCheckException, ms_compare
 from msprobe.mindspore.compare.ms_compare import check_cross_framework
 
 npu_dict = {'op_name': ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
@@ -245,3 +251,99 @@ class TestUtilsMethods(unittest.TestCase):
                 return check_cross_framework(temp_file.name)
         self.assertFalse(check_data(ms_data))
         self.assertTrue(check_data(pt_data))
+
+# Sample data to be used in JSON files
+Sample_npu_dict = {
+    'task': 'statistics',  # 添加必要的 'task' 键
+    'data': {},  # 添加必要的 'data' 键
+    'op_name': ['Functional.conv2d.0.forward.input.0',
+                'Functional.conv2d.0.forward.input.1',
+                'Functional.conv2d.0.forward.input.2',
+                'Functional.conv2d.0.forward.output'],
+    'input_struct': [('Float32', [1, 1, 28, 28]), ('Float32', [16, 1, 5, 5]),
+                     ('Float32', [16])],
+    'output_struct': [('Float32', [1, 16, 28, 28])],
+    'summary': [[3.029174327850342, -2.926689624786377, -0.06619918346405029],
+                [0.19919930398464203, -0.19974489510059357, 0.006269412115216255],
+                [0.19734230637550354, -0.18177609145641327, 0.007903944700956345],
+                [2.1166646480560303, -2.190781354904175, -0.003579073818400502]], 'stack_info': [],
+    'stack_info': []
+}
+
+bench_dict = {
+    'task': 'statistics',  # 添加必要的 'task' 键
+    'data': {},  # 添加必要的 'data' 键
+    'op_name': ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
+                'Functional.conv2d.0.forward.input.2', 'Functional.conv2d.0.forward.output'],
+    'input_struct': [('Float32', [1, 1, 28, 28]), ('Float32', [16, 1, 5, 5]),
+                     ('Float32', [16])],
+    'output_struct': [('Float32', [1, 16, 28, 28])],
+    'summary': [[3.029174327850342, -2.926689624786377, -0.06619918346405029],
+                [0.19919930398464203, -0.19974489510059357, 0.006269412115216255],
+                [0.19734230637550354, -0.18177609145641327, 0.007903944700956345],
+                [2.1166646480560303, -2.190781354904175, -0.003579073818400502]], 'stack_info': [],
+    'stack_info': []
+}
+
+class TestMSCompare(unittest.TestCase):
+    def setUp(self):
+        self.input_param = {
+            'npu_json_path': 'npu_json_path.json',
+            'bench_json_path': 'bench_json_path.json',
+            'is_print_compare_log': True
+        }
+        self.output_path = 'test_output'
+        self.kwargs = {
+            'stack_mode': False,
+            'auto_analyze': True,
+            'fuzzy_match': False,
+            'cell_mapping': None,
+            'api_mapping': None,
+            'data_mapping': None,
+            'layer_mapping': None
+        }
+        if not os.path.exists(self.output_path):
+            os.makedirs(self.output_path)
+
+        # Create the temporary JSON files with some data
+        with open(self.input_param['npu_json_path'], 'w') as f:
+            json.dump(Sample_npu_dict, f)
+        with open(self.input_param['bench_json_path'], 'w') as f:
+            json.dump(bench_dict, f)
+
+
+    def tearDown(self):
+        if os.path.exists(self.output_path):
+            for root, dirs, files in os.walk(self.output_path, topdown=False):
+                for file in files:
+                    os.remove(os.path.join(root, file))
+                for dir in dirs:
+                    os.rmdir(os.path.join(root, dir))
+            os.rmdir(self.output_path)
+
+        # Remove temporary JSON files
+        if os.path.exists(self.input_param['npu_json_path']):
+            os.remove(self.input_param['npu_json_path'])
+        if os.path.exists(self.input_param['bench_json_path']):
+            os.remove(self.input_param['bench_json_path'])
+
+    def test_compare_process_custom(self):
+        summary_compare = True
+        md5_compare = False
+        data_path = tempfile.mkdtemp(prefix='dump_data', dir='/tmp')
+        npu_dump_path = os.path.join(data_path, 'npu_dump.json')
+        bench_dump_path = os.path.join(data_path, 'bench_dump.json')
+        npu_stack_path = os.path.join(data_path, 'npu_stack.json')
+
+        with open(npu_dump_path, 'w') as n_d_f, open(bench_dump_path, 'w') as b_d_f, open(npu_stack_path, 'w') as n_s_f:
+            json.dump(Sample_npu_dict, n_d_f)
+            json.dump(bench_dict, b_d_f)
+            json.dump({}, n_s_f)
+
+        ms_comparator = MSComparator()
+        result_df = ms_comparator.compare_process_custom((npu_dump_path, bench_dump_path, npu_stack_path),
+                                                         False, summary_compare, md5_compare)
+        self.assertListEqual(result_df.values.tolist(), [])
+
+if __name__ == '__main__':
+    unittest.main()
