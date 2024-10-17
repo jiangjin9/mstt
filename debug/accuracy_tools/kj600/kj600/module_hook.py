@@ -1,3 +1,4 @@
+import inspect
 import os
 import uuid
 import json
@@ -646,7 +647,34 @@ class TrainerMon:
             # nothing to hook
             return 0
 
+        def _is_recomputation():
+            """Check if the current operation is in the recomputation phase.
+
+            This function inspects the current call stack to determine if the 'backward' function is being
+            executed and if the execution is taking place within the 'torch/autograd/function.py' file.
+            If both conditions are met, it indicates that the current operation is in the recomputation phase.
+
+            Returns:
+                bool: True if in the recomputation phase, False otherwise.
+            """
+            backward_function_indices = []
+            call_stack = inspect.stack()
+
+            # Identify indices in the call stack where the 'backward' function is being executed
+            for idx, frame_info in enumerate(call_stack):
+                if frame_info.function == 'backward':
+                    backward_function_indices.append(idx)
+
+            # Check if the execution is within 'torch/autograd/function.py' file
+            for idx in backward_function_indices:
+                if idx + 1 < len(call_stack) and call_stack[idx + 1].filename.endswith('torch/autograd/function.py'):
+                    return True
+
+            return False
+
         def fwd_hook_fun(module, module_input, module_output):
+            if _is_recomputation():
+                return
             context: ModuleHookContext = self.module_fwd_hook_context_by_module[module]
             if not context.struct:
                 context.struct = {Const.ACTV_IN: get_param_struct(module_input), Const.ACTV_OUT: get_param_struct(module_output)}
