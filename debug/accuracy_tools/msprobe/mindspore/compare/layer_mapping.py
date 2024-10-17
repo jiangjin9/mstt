@@ -1,20 +1,22 @@
-import re
+import os
 
 from msprobe.core.common.const import Const
-from msprobe.core.common.log import logger
-from msprobe.core.common.utils import CompareException
+from msprobe.core.common.utils import detect_framework_by_dump_json, get_stack_construct_by_dump_json_path, add_time_with_yaml
+from msprobe.mindspore.compare.data_scope_parser import get_dump_data_nodes
+from msprobe.core.common.file_utils import load_yaml, save_yaml, load_json
 
 
 class Trie:
-    def __init__(self, type_name=None, has_data=False):
+    def __init__(self, type_name=None, has_data=False, framework=None):
         self.type_name = type_name
         self.data_list = []
         self.children = {}
         self.has_data = has_data
         self.node_type = None
+        self.framework = framework
 
     def __repr__(self):
-        return (f"Node(type_name={self.type_name}, data number={len(self.data_list)})")
+        return f"Layer(type_name={self.type_name}, data_number={len(self.data_list)})"
 
     def get(self, name):
         return self.children.get(name)
@@ -22,9 +24,9 @@ class Trie:
     def insert(self, data):
         parts = data.full_scope.split(Const.SEP)
         node = self
-        prefix_name_list = parts[1:]
+        scope_name_list = parts[1:]
 
-        for name in prefix_name_list:
+        for name in scope_name_list:
             if name not in node.children:
                 node.children[name] = Trie()
             node = node.children[name]
@@ -34,10 +36,10 @@ class Trie:
         node.data_list.append(data)
         node.type_name = data.type_name
 
-    def query(self, data_node, mapping=None):
+    def query_scope(self, data_node, mapping=None):
         if not mapping:
             mapping = {}
-        new_scope = "Cell"
+        new_scope = Const.TOP_LAYER
         scope_list = data_node.full_scope.split(Const.SEP)
         node = self
 
@@ -45,9 +47,9 @@ class Trie:
             type_name = node.type_name
             name_mapping = mapping.get(type_name, {})
             child_node_name = scope_list[idx + 1]
-            child_node = node.get(child_node_name)
             convered_name = name_mapping.get(child_node_name, child_node_name)
-            new_scope = new_scope + "." + convered_name
+            new_scope = new_scope + Const.SEP + convered_name
+            child_node = node.get(child_node_name)
             node = child_node
         index = -1
         for idx, child in enumerate(node.data_list):
@@ -58,9 +60,9 @@ class Trie:
     def query_data(self, scope, index):
         parts = scope.split(Const.SEP)
         node = self
-        prefix_name_list = parts[1:]
+        scope_name_list = parts[1:]
 
-        for name in prefix_name_list:
+        for name in scope_name_list:
             if name not in node.children:
                 return None
             node = node.children[name]
@@ -68,103 +70,110 @@ class Trie:
             return None
         return node.data_list[index]
 
+    def save_to_yaml(self, output_path):
+        result = {
+            f"{self.type_name} @ {self}": self.convert_to_dict(self)}
+        file_name = add_time_with_yaml(f"{self.framework}_tree.yaml")
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        save_yaml(file_path, result)
 
-class DFSConverter:
-    def __init__(self, mapping, max_depth=100):
-        self.mapping = mapping
-        self.max_depth = max_depth
-        self.result = {}
-
-    def traverse_and_collect(self, node, path="", mapping_path="", depth=0):
-        if depth > self.max_depth:
-            logger.error(
-                "The converted data depth is too large, please check the data")
-            raise CompareException(CompareException.RECURSION_LIMIT_ERROR)
-
-        if node is None:
-            return self.result
-
-        type_name = node.type_name
-        if node.has_data:
-            for count in node.call_count_list:
-                origin_name = f"{path}.{count}" if node.node_type == "Cell" else f"{path}.{type_name}.{count}"
-                mapping_name = f"{mapping_path}.{count}" if node.node_type == "Cell" else f"{mapping_path}.{type_name}.{count}"
-                self.result[origin_name] = mapping_name
-
-        name_mapping = self.mapping.get(type_name, {})
-
-        for child_name, child_node in node.children.items():
-            new_path = f"{path}.{child_name}" if path else child_name
-            converted_name = name_mapping.get(child_name, child_name)
-            new_mapping_path = f"{mapping_path}.{converted_name}" if mapping_path else converted_name
-            self.traverse_and_collect(
-                child_node, new_path, new_mapping_path, depth+1)
-
-        return self.result
+    def convert_to_dict(self, node):
+        result = {}
+        result["data_node"] = [node.data_name for node in node.data_list]
+        for child_key, child_node in node.children.items():
+            key = f"{child_key} @ {child_node}"
+            result[key] = self.convert_to_dict(child_node)
+        return result
 
 
-def get_mapping_list(ms_tree, mapping):
-    dfs_converter = DFSConverter(mapping)
-    ms_pt_mapping = dfs_converter.traverse_and_collect(ms_tree)
-    mapping_list = []
-    for ms_name, pt_name in ms_pt_mapping.items():
-        pt_name = re.sub(r"^Cell", "Module", pt_name)
-        mapping_list.append((ms_name, pt_name))
-    return mapping_list
+def get_data_nodes_and_tree(dump_json_path, output_path):
+    framework = detect_framework_by_dump_json(dump_json_path)
+    stack, construct = get_stack_construct_by_dump_json_path(dump_json_path)
+    dump_data_nodes = get_dump_data_nodes(stack, construct, framework, output_path)
+    root = Trie(type_name=Const.TOP_LAYER, framework=framework)
+    for node in dump_data_nodes:
+        root.insert(node)
+    if output_path:
+        root.save_to_yaml(output_path)
+    return dump_data_nodes, root
 
 
-def get_prefix_mapping(scope_list):
-    """layer name to layer name.class_name"""
-    layer_mapping = {}
-    for name, v in scope_list.items():
-        origin_data = v.get("origin_data")
-        if not origin_data.startswith(("Cell", "Module")):
+def convert_data_node(npu_tree, bench_tree, npu_node, mapping):
+    new_scope, index = npu_tree.query_scope(npu_node, mapping)
+    second_node = bench_tree.query_data(new_scope, index)
+    return second_node
+
+
+def convert_data_nodes(npu_tree, bench_tree, npu_nodes, mapping):
+    api_mapping = {}
+    for npu_node in npu_nodes:
+        bench_node = convert_data_node(npu_tree, bench_tree, npu_node, mapping)
+        bench_name = bench_node.data_name if bench_node else ""
+        npu_name = npu_node.data_name
+        api_mapping[npu_name] = bench_name
+    return api_mapping
+
+
+def generate_api_mapping_by_layer_mapping(npu_json_path, bench_json_path, layer_mapping_path, output_path=None):
+    npu_data_nodes, npu_root = get_data_nodes_and_tree(
+        npu_json_path, output_path)
+    _, bench_root = get_data_nodes_and_tree(bench_json_path, output_path)
+    mapping = load_yaml(layer_mapping_path)
+    api_mapping = convert_data_nodes(
+        npu_root, bench_root, npu_data_nodes, mapping)
+    if output_path:
+        file_name = add_time_with_yaml("api_mapping.yaml")
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        save_yaml(file_path, api_mapping)
+    return api_mapping
+
+
+def generate_file_mapping(npu_json_path, bench_json_path, api_list, output_path=None):
+    npu_data = load_json(npu_json_path).get("data", {})
+    bench_data = load_json(bench_json_path).get("data", {})
+
+    def get_input(data):
+        input_list = data.get('input_args')
+        if not input_list:
+            input_list = data.get('input')
+        return input_list
+
+    def generate_index(name, suffix, length):
+        return [f"{name}.{suffix}.{idx}" for idx in range(length)]
+
+    def get_names(data, name):
+        data_item = data.get(name)
+        inputs = get_input(data_item)
+        outputs = data_item.get('output')
+        inputs_length = len(inputs) if inputs else 0
+        outputs_length = len(outputs) if outputs else 0
+        input_names = generate_index(name, "input", inputs_length)
+        output_names = generate_index(name, "output", outputs_length)
+        return input_names, output_names
+
+    data_mapping = {}
+    for npu_name, bench_name in api_list.items():
+        if not bench_name or not npu_name:
             continue
-        name_list = name.split(Const.SEP)
-        if len(name_list) < 2:
-            logger.error('result dataframe elements can not be access.')
-            raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
-        prefix_name_list = name_list[:-2] + [name_list[-1]]
-        prefix_name = Const.SEP.join(prefix_name_list)
-        layer_mapping[prefix_name] = name
-    return layer_mapping
+        npu_input_names, npu_output_names = get_names(npu_data, npu_name)
+        bench_input_names, bench_output_names = get_names(
+            bench_data, bench_name)
+        for k, v in zip(npu_input_names, bench_input_names):
+            data_mapping[k] = v
+        for k, v in zip(npu_output_names, bench_output_names):
+            data_mapping[k] = v
+    if output_path:
+        file_name = add_time_with_yaml("data_mapping")
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        save_yaml(file_path, data_mapping)
+    return data_mapping
 
 
-def get_layer_mapping(ms_scope_list, pt_scope_list, mapping):
-    # 1. get layer prefix to full name mapping
-    # ect: Cell.network_with_loss.language_model.embedding.3 : Cell.network_with_loss.language_model.embedding.Embedding.3
-    ms_prefix2fullname = get_prefix_mapping(ms_scope_list)
-    # 2. build trie tree
-    ms_tree = Trie(type_name="Cell")
-    for k, r in ms_scope_list.items():
-        origin_data_name = r.get('origin_data')
-        data_type = origin_data_name.split(Const.SEP)[0]
-        ms_tree.insert(k, data_type)
-    msname2ptname = get_mapping_list(ms_tree, mapping)
-    # 3. get pt layer prefix to full name mapping
-    # ect: Module.network_with_loss.language_model.embedding.3 : Module.network_with_loss.language_model.embedding.Embedding.3
-    pt_prefix2fullname = get_prefix_mapping(pt_scope_list)
-
-    final_mapping = []
-    for ms_name, pt_name in msname2ptname:
-        final_ms_name = ms_name
-        final_pt_name = pt_name
-        # cell
-        if ms_name in ms_prefix2fullname:
-            final_ms_name = ms_prefix2fullname.get(ms_name)
-            final_pt_name = pt_prefix2fullname.get(pt_name, None)
-        # func
-        elif final_ms_name in ms_scope_list:
-            final_ms_name = ms_scope_list.get(ms_name)['origin_data']
-            # remove forward/backward
-            final_ms_name = Const.SEP.join(final_ms_name.split(Const.SEP)[:-1])
-            final_pt_name = pt_scope_list.get(pt_name, None)
-            if final_pt_name:
-                final_pt_name = final_pt_name['origin_data']
-                final_pt_name = Const.SEP.join(
-                    final_pt_name.split(Const.SEP)[:-1])
-        else:
-            continue
-        final_mapping.append((final_ms_name, final_pt_name))
-
-    return final_mapping
+def generate_data_mapping_by_layer_mapping(input_param, layer_mapping_path, output_path=None):
+    npu_json_path = input_param.get("npu_json_path")
+    bench_json_path = input_param.get("bench_json_path")
+    api_mapping = generate_api_mapping_by_layer_mapping(
+        npu_json_path, bench_json_path, layer_mapping_path, output_path)
+    data_mapping = generate_file_mapping(
+        npu_json_path, bench_json_path, api_mapping, output_path)
+    return data_mapping

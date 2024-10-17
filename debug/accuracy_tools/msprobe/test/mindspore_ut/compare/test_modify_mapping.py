@@ -1,5 +1,5 @@
 import unittest
-from msprobe.mindspore.compare.modify_mapping import *
+from debug.accuracy_tools.msprobe.mindspore.compare.data_scope_parser import *
 from unittest.mock import patch, MagicMock
 
 class TestModifyMapping(unittest.TestCase):
