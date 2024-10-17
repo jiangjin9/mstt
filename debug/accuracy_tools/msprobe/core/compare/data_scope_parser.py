@@ -42,53 +42,48 @@ class DumpData:
         elif self.norm_scope:
             self.full_scope = self.norm_scope
         else:
-            self.full_scope = self.stack_scope
-
-        top_layer = self.framework2layername.get(self.framework, "")
-        if not self.full_scope.startswith(top_layer):
-            self.full_scope = f"{top_layer}.{self.full_scope}"
+            top_layer = self.framework2layername.get(self.framework, "")
+            self.full_scope = f"{top_layer}.{self.stack_scope}"
 
     def set_name(self, data_name: str) -> None:
         data_name_list = data_name.split(Const.SEP)
-        data_type = data_name_list[0]
+        data_type = data_name_list[Const.DATA_TYPE_INDEX]
         self.data_name = data_name
         self.data_type = data_type
-        # Cell/Module type name is class name, function name is func name
-        layer_name = self.framework2layername.get(self.framework)
-        if data_type == layer_name:
-            self.type_name = data_name_list[-3]
-        else:
-            self.type_name = data_name_list[1]
+        self.type_name = data_name_list[Const.DATA_TYPE_NAME_INDEX]
+
+    def set_scope_info(self, scope):
+        if not scope:
+            return
+        data_list = scope.split(Const.SEP)
+        self.norm_scope = Const.SEP.join(data_list[:Const.DATA_TYPE_NAME_INDEX])
+        self.scope_id = data_list[Const.SCOPE_ID_INDEX]
+        self.scope_direction = data_list[Const.SCOPE_DIRECTION_INDEX]
 
     def set_construct_scope(self, construct_scope: str) -> None:
         self.construct_scope = construct_scope
+        # For Cell or Module, get norm scope from origin data.
         if self.data_type == self.framework2layername.get(self.framework):
-            data_list = self.data_name.split(Const.SEP)
-            self.norm_scope = ".".join(data_list[:-3])
+            self.set_scope_info(self.data_name)
             return
-        if not construct_scope:
-            return
-        construct_scope_list = construct_scope.split(Const.SEP)
-        if len(construct_scope_list) < 4:
-            return
-        self.norm_scope = ".".join(construct_scope_list[:-3])
-        self.scope_id = int(construct_scope_list[-1])
-        self.scope_direction = construct_scope_list[-2]
+        self.set_scope_info(construct_scope)
 
     def set_stack_scope(self, stack: str) -> None:
+        # Cell/Module has no stack info
         ignore = self.framework2layername.get(self.framework)
         if self.data_type == ignore:
             return
 
-        if self.data_type == "Primitive" or self.data_type == "Jit" or not stack:
+        if self.data_type in Const.DATA_TYPE_SKIP_LIST or not stack:
             self.stack_scope = self.type_name
             return
+
         start_sign, end_sign = self.framework2stack_sign.get(self.framework)
         start_pos, end_pos = find_regard_scope(stack, start_sign, end_sign)
         # 获取指定范围的代码
         regard_scope = stack[start_pos + 1:end_pos]
         func_stack_list = find_stack_func_list(regard_scope)
-        self.stack_scope = ".".join([*func_stack_list, self.type_name])
+        self.stack_scope = Const.SEP.join([*func_stack_list, self.type_name])
 
 
 def find_regard_scope(lines, start_sign, end_sign):
