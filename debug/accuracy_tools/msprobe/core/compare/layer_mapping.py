@@ -1,9 +1,10 @@
 import os
 
 from msprobe.core.common.const import Const
-from msprobe.core.common.utils import detect_framework_by_dump_json, get_stack_construct_by_dump_json_path, add_time_with_yaml
-from msprobe.mindspore.compare.data_scope_parser import get_dump_data_nodes
-from msprobe.core.common.file_utils import load_yaml, save_yaml, load_json
+from msprobe.core.common.file_utils import load_json, load_yaml, save_yaml
+from msprobe.core.common.utils import (add_time_with_yaml, detect_framework_by_dump_json,
+                                       get_stack_construct_by_dump_json_path)
+from msprobe.core.compare.data_scope_parser import get_dump_data_nodes
 
 
 class Trie:

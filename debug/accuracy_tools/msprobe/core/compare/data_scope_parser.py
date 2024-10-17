@@ -1,12 +1,10 @@
 import os
-import yaml
 import re
-
 from dataclasses import dataclass
-from typing import ClassVar, Dict, Tuple, Optional
+from typing import ClassVar, Dict, Optional, Tuple
 
+import yaml
 from msprobe.core.common.const import Const
-from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import save_yaml
 from msprobe.core.common.utils import add_time_with_yaml
 
