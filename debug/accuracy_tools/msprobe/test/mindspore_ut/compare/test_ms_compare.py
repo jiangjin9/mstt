@@ -52,6 +52,9 @@ npu_op_name = ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forwa
 npu_op_name_Mint = ['Mint.conv2d.0.forward.input.0', 'Mint.conv2d.0.forward.input.1',
                           'Mint.conv2d.0.forward.input.2', 'Mint.conv2d.0.forward.output']
 
+npu_op_name_MintFunctional = ['MintFunctional.conv2d.0.forward.input.0', 'MintFunctional.conv2d.0.forward.input.1',
+                    'MintFunctional.conv2d.0.forward.input.2', 'MintFunctional.conv2d.0.forward.output']
+
 bench_op_name = ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
                           'Functional.conv2d.0.forward.input.2', 'Functional.conv2d.0.forward.output']
 
@@ -245,3 +248,42 @@ class TestUtilsMethods(unittest.TestCase):
                 return check_cross_framework(temp_file.name)
         self.assertFalse(check_data(ms_data))
         self.assertTrue(check_data(pt_data))
+        
+    def test_get_api_name(self):
+        ms_comparator = MSComparator(api_mapping=True)
+        api_list = ["Functional", "conv2d", "0", "forward", "input", "0"]
+        ms_api_name = ms_comparator.get_api_name(api_list)
+        self.assertEqual(ms_api_name, "Functional.conv2d")
+        
+    def test_process_internal_api_mapping(self):
+        ms_comparator = MSComparator(api_mapping=True)
+        npu_op_name_trans = ms_comparator.process_internal_api_mapping(npu_op_name, bench_op_name)
+        self.assertEqual(npu_op_name_trans, bench_op_name)
+        npu_op_name_trans = ms_comparator.process_internal_api_mapping(npu_op_name_MintFunctional, bench_op_name)
+        self.assertEqual(npu_op_name_trans, bench_op_name)
+        bench_op_name_torch = ['Torch.conv2d.0.forward.input.0', 'Torch.conv2d.0.forward.input.1',
+                              'Torch.conv2d.0.forward.input.2', 'Torch.conv2d.0.forward.output']
+        npu_op_name_trans_Mint = ms_comparator.process_internal_api_mapping(npu_op_name_Mint.copy(), bench_op_name_torch)
+        print("npu_op_name_trans_Mint:",npu_op_name_trans_Mint)
+        self.assertEqual(npu_op_name_trans_Mint, bench_op_name_torch)
+        
+    def test_api_replace(self):
+        ms_comparator = MSComparator(api_mapping=True)
+        target = "Mint"
+        para = "Functional"
+        result = ms_comparator.api_replace(npu_op_name_Mint.copy(), target, para)
+        self.assertEqual(result, bench_dict['op_name'])
+        
+    def test_remove_element(self):
+        ms_comparator = MSComparator(api_mapping=True)
+        op_name = npu_dict['op_name']
+        input_struct = npu_dict['input_struct']
+        summary = npu_dict['summary']
+        ms_comparator.remove_element(op_name, input_struct, summary, 0)
+        self.assertEqual(['Functional.conv2d.0.forward.input.1',
+                          'Functional.conv2d.0.forward.input.2', 'Functional.conv2d.0.forward.output'], op_name)
+        self.assertEqual([('Float32', [16, 1, 5, 5]),('Float32', [16])], input_struct)
+        self.assertEqual([[0.19919930398464203, -0.19974489510059357, 0.006269412115216255],
+                        [0.19734230637550354, -0.18177609145641327, 0.007903944700956345],
+                        [2.1166646480560303, -2.190781354904175, -0.003579073818400502]], summary)
+        
