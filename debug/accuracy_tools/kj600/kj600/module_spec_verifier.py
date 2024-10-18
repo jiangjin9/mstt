@@ -1,9 +1,8 @@
-import json
 import re
 import abc
 import torch
 
-from kj600.utils import print_warn_log
+from kj600.utils import print_log_with_rank
 
 # 用于存储所有validator实现类的注册表
 config_validator_registry = {}
@@ -67,7 +66,8 @@ def validate_config_spec(config_spec:str, actual_data, module_name:str, data_typ
             try:
                 focused_col = config_validator.validate(actual_data, module_name, data_type, pattern_match)
             except ValueError as e:
-                print_warn_log(str(e))
+                print_log_with_rank(str(e), -1, 'WARNING')
             return focused_col
-    print_warn_log(f"config spec in {module_name} {data_type} not supported, expected spec:'tuple\[(\d+)\]:(\d+)' or 'tensor', actual spec: {config_spec}.")
+    print_log_with_rank(f"config spec in {module_name} {data_type} not supported, expected spec:'tuple\[(\d+)\]:(\d+)' "
+                        f"or 'tensor', actual spec: {config_spec}.", -1, 'WARNING')
     return focused_col
