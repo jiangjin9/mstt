@@ -6,7 +6,7 @@ import torch
 
 from kj600.const import Const
 from kj600.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm, get_mean
-from kj600.utils import print_warn_log
+from kj600.utils import print_log_with_rank
 
 
 def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
@@ -77,7 +77,7 @@ class Metric(object):
             try:
                 metrics_dict[tag] = self.get_metric_value(tensor, eps)
                 if torch.isnan(metrics_dict[tag]):
-                    print_warn_log(f'nan when calculate metric for {tag}')
+                    print_log_with_rank(f'nan when calculate metric for {tag}', -1, 'WARNING')
             except RuntimeError as e:
                 metrics_dict[tag] = torch.tensor(torch.nan)
         return metrics_dict
