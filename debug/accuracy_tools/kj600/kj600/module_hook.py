@@ -485,6 +485,7 @@ class TrainerMon:
                 self._smallest_rank_print(json.dumps(self.module_struct, indent=4))
                 if not self.cc_log_only:
                     raise Exception("exit after first step when print model struct")
+                self.struct_printed = True
             if self.cc_log_only and context.step > 0:
                 self._smallest_rank_print("> Used communication ops and corresponding stack")
                 self._smallest_rank_print(json.dumps({k:[i.split(';') for i in v] for k,v in self.cc_logged_stack.items()}, indent=4))
