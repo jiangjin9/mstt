@@ -7,7 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 import pandas as pd
 from torch.utils.tensorboard import SummaryWriter
-from kj600.utils import print_info_log, check_file_valid_writable, make_file_safety, create_directory
+from kj600.utils import print_log_with_rank, check_file_valid_writable, make_file_safety, create_directory
 from kj600.const import Const
 from kj600.file_check import change_mode, FileCheckConst
 
@@ -164,7 +164,7 @@ class BaseWriterWithAD:
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
             exception_message = f"Rule {rule_name} reports anomaly signal in {tag} at step {global_step}."
-            print_info_log(f"{bcolors.WARNING}> {exception_message}{bcolors.ENDC}")
+            print_log_with_rank(f"{bcolors.WARNING}> {exception_message}{bcolors.ENDC}", -1, 'INFO')
             if self.anomaly_inform:
                 self.anomaly_inform.run(exception_message, self.job_id)
 
