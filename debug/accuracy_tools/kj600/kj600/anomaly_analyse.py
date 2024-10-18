@@ -24,7 +24,7 @@ import os
 from pathlib import Path
 import sys
 
-from kj600.utils import print_info_log, print_warn_log
+from kj600.utils import print_log_with_rank
 from kj600.anomaly_detect import GradAnomalyData
 from kj600.file_check import (
     change_mode,
@@ -84,7 +84,7 @@ class AnomalyDataWriter:
                 self.json_path, FileCheckConst.FILE, FileCheckConst.WRITE_ABLE
             )
             file_check.common_check()
-            print_warn_log(f"The existing file will be deleted: {self.json_path}.")
+            print_log_with_rank(f"The existing file will be deleted: {self.json_path}.", -1, 'WARNING')
             os.remove(self.json_path)
         Path(self.json_path).touch()
         change_mode(self.json_path, FileCheckConst.DATA_FILE_AUTHORITY)
@@ -96,7 +96,7 @@ class AnomalyDataWriter:
         anomalies: GradAnomalyData对象列表
         """
         anomalies_json = self.get_anomaly_dict(anomalies)
-        print_info_log(f"{ANOMALY_JSON} is at {self.dump_rank_dir}.")
+        print_log_with_rank(f"{ANOMALY_JSON} is at {self.dump_rank_dir}.", -1, 'INFO')
         if Path(self.json_path).exists() and os.path.getsize(self.json_path) > 0:
             with FileOpen(self.json_path, "r+") as f:
                 fcntl.flock(f, fcntl.LOCK_EX)
@@ -119,10 +119,10 @@ class AnomalyDataLoader:
             try:
                 instances.append(GradAnomalyData(**values))
             except KeyError as e:
-                print_warn_log(f"Missing key in anomaly data: {e}")
+                print_log_with_rank(f"Missing key in anomaly data: {e}", -1, 'WARNING')
             except ValueError as e:
-                print_warn_log(
-                    f"Value error when creating a GradAnomalyData instance: {e}"
+                print_log_with_rank(
+                    f"Value error when creating a GradAnomalyData instance: {e}", -1, 'WARNING'
                 )
         return instances
 
@@ -178,14 +178,14 @@ class AnomalyAnalyse:
         file_check.common_check()
 
         sorted_data = AnomalyDataWriter.get_anomaly_dict(self.sorted_anomalies)
-        print_info_log(f"{ANALYSE_JSON} is at {output_path}.")
+        print_log_with_rank(f"{ANALYSE_JSON} is at {output_path}.", -1, 'INFO')
         json_path = os.path.join(output_path, ANALYSE_JSON)
         if os.path.exists(json_path):
             file_check = FileChecker(
                 json_path, FileCheckConst.FILE, FileCheckConst.WRITE_ABLE
             )
             file_check.common_check()
-            print_warn_log(f"The existing file will be deleted: {json_path}.")
+            print_log_with_rank(f"The existing file will be deleted: {json_path}.", -1, 'WARNING')
             os.remove(json_path)
         Path(json_path).touch()
         change_mode(json_path, FileCheckConst.DATA_FILE_AUTHORITY)
@@ -238,11 +238,11 @@ def _anomaly_analyse():
         args.out_path if args.out_path else args.data_path_dir
     )
 
-    print_info_log(f"Top {top_k_number} anomalies are listed as follows:")
+    print_log_with_rank(f"Top {top_k_number} anomalies are listed as follows:", -1, 'INFO')
     for index, anomaly in enumerate(top_anomalies):
-        print_info_log(f"{index}: {anomaly.message}")
+        print_log_with_rank(f"{index}: {anomaly.message}", -1, 'INFO')
 
 
 if __name__ == "__main__":
     _anomaly_analyse()
-    print_info_log("Analyse task completed.")
+    print_log_with_rank("Analyse task completed.", -1, 'INFO')
