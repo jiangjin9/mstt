@@ -63,8 +63,8 @@ print_method_map = {
 def print_log_with_rank(msg: str, rank: int, level: str):
     print_method = print_method_map.get(level, print_info_log)
     if dist.is_initialized():
-        if dist.get_rank() == rank:
-            print_method(f'[RANK{rank}]{msg}')
+        if dist.get_rank() == rank or rank == -1:
+            print_method(f'[RANK{dist.get_rank()}]{msg}')
     else:
         print_method(msg)
 
