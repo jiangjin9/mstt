@@ -4,6 +4,7 @@ import sys
 import re
 import warnings
 import torch
+import torch.distributed as dist
 
 from kj600.const import Const
 
@@ -13,6 +14,7 @@ FILE_MAX_SIZE = 10 * 1024 * 1024 * 1024
 FILE_NAME_MAX_LENGTH = 255
 DIRECTORY_MAX_LENGTH = 4096
 FILE_NAME_VALID_PATTERN = r"^[a-zA-Z0-9_.:/-]+$"
+
 
 def _print_log(level, msg, end='\n'):
     current_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(int(time.time())))
@@ -49,6 +51,22 @@ def print_warn_log(warn_msg):
         warn_msg: the warning message.
     """
     _print_log("WARNING", warn_msg)
+
+
+print_method_map = {
+    "INFO": print_info_log,
+    "ERROR": print_error_log,
+    "WARNING": print_warn_log
+}
+
+
+def print_log_with_rank(msg: str, rank: int, level: str):
+    print_method = print_method_map.get(level, print_info_log)
+    if dist.is_initialized():
+        if dist.get_rank() == rank:
+            print_method(f'[RANK{rank}]{msg}')
+    else:
+        print_method(msg)
 
 
 def get_param_struct(param):

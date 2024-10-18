@@ -14,14 +14,14 @@ import torch.distributed as dist
 from torch.utils.hooks import BackwardHook
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 from kj600.module_spec_verifier import validate_config_spec
-from kj600.optimizer_collect import OptimizerMon, print_rank_0, OptimizerMonFactory
+from kj600.optimizer_collect import OptimizerMon, OptimizerMonFactory
 from kj600.features import eff_rank, get_sign_matches
 from kj600.visualizer import HeatmapVisualizer
 from kj600.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD, BaseWriterWithAD
 from kj600.anomaly_analyse import AnomalyDataWriter
 from kj600.module_metric import get_metrics, write_metrics_tensorboard, write_metrics_csv, get_summary_writer_tag_name, TensorMetrics, squash_param_name, sqrt_norm_metric, reorder_metric
 from kj600.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, get_process_group
-from kj600.utils import print_warn_log, print_info_log, print_error_log, get_param_struct, validate_config, validate_ops
+from kj600.utils import print_log_with_rank, get_param_struct, validate_config, validate_ops
 from kj600.const import Const
 from kj600.file_check import FileOpen
 
@@ -136,29 +136,29 @@ class TrainerMon:
         self.all_xy = self.config.get('all_xy', False)
         self.xy_distribution = self.config.get('xy_distribution', False)
         if not self.xy_distribution:
-            print_rank_0("> module input/output input_grad/output_grad is not monitored. ")
+            print_log_with_rank("> module input/output input_grad/output_grad is not monitored. ", 0, 'INFO')
         # backward hook cause megatron-lm pipeline parallel schedule assert exception. 
         # TBD: backward hook cause output tensor is view of some base tensor. root cause invesigation pending.
         self.forward_only = self.config.get('forward_only', False) 
         if self.forward_only: 
-            print_rank_0("> only module forward is monitored. ")
+            print_log_with_rank("> only module forward is monitored. ", 0, 'INFO')
         self.backward_only = self.config.get('backward_only', False) 
 
         self.ur_distribution = self.config.get('ur_distribution', False)
         if not self.ur_distribution:
-            print_rank_0("> update vector and ratio vector of adam is not monitored. ")
+            print_log_with_rank("> update vector and ratio vector of adam is not monitored. ", 0, 'INFO')
         self.mv_distribution = self.config.get("mv_distribution", False)
         if not self.mv_distribution:
-            print_rank_0("> momentum and variance of adam is not monitored. ")
+            print_log_with_rank("> momentum and variance of adam is not monitored. ", 0, 'INFO')
         self.wg_distribution = self.config.get("wg_distribution", False)
         if not self.wg_distribution:
-            print_rank_0("> weight grad of specified module is not monitored. ")
+            print_log_with_rank("> weight grad of specified module is not monitored. ", 0, 'INFO')
         self.mg_direction = self.config.get('mg_direction', False)
         if not self.mg_direction:
-            print_rank_0('> grad and momentum direction will not be compared.')
+            print_log_with_rank('> grad and momentum direction will not be compared.', 0, 'INFO')
         self.cc_distribution = self.config.get("cc_distribution", {})
         if not self.cc_distribution.get('enable', False):
-            print_rank_0("> cc operator is not monitored.")
+            print_log_with_rank("> cc operator is not monitored.", 0, 'INFO')
             self.cc_log_only = False
         else:
             self.cc_codeline = self.cc_distribution.get('cc_codeline', [])
@@ -300,8 +300,8 @@ class TrainerMon:
             vpp_stage = f'{vpp_stage}{Const.VPP_SEP}'
             targets = [x for x, _ in model_chunk.named_modules()] if self.print_struct else self.config['targets'].keys()
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
-        
-        print_rank_0(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.")
+
+        print_log_with_rank(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.", 0, 'INFO')
 
         def clone_if_tensor(args):
                 if isinstance(args, tuple):
@@ -357,7 +357,7 @@ class TrainerMon:
                 continue    
             grad = param.main_grad if self.params_have_main_grad else param.grad
             if grad is None:
-                print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
+                print_log_with_rank(f"grad is None: {name}, maybe something wrong happened.", self.rank, 'WARNING')
                 continue
             key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
             grad_dict[key] = grad
@@ -370,7 +370,7 @@ class TrainerMon:
         return reduced, unreduced
 
     def monitor_gnorm_with_ad(self, model, grad_acc_steps=1, optimizer=None, tp_group=None, dp_group=None):
-        print_info_log(f'grad acc steps {grad_acc_steps}')
+        print_log_with_rank(f'grad acc steps {grad_acc_steps}', self.rank, 'INFO')
         self.hook_optimizer(optimizer)
         self.micro_batch_number = grad_acc_steps
 
@@ -480,14 +480,15 @@ class TrainerMon:
             context.param_adam_update = mv_result.update
             context.param_adam_ratio = mv_result.ratio
 
+            smallest_rank = min(self.module_rank_list) if self.module_rank_list else 0
             if self.print_struct and not all(value == {} for value in self.module_struct.values()) and not self.struct_printed:
-                self._smallest_rank_print("> module struct:")
-                self._smallest_rank_print(json.dumps(self.module_struct, indent=4))
+                print_log_with_rank("> module struct:", smallest_rank, 'INFO')
+                print_log_with_rank(json.dumps(self.module_struct, indent=4), smallest_rank, 'INFO')
                 if not self.cc_log_only:
                     raise Exception("exit after first step when print model struct")
             if self.cc_log_only and context.step > 0:
-                self._smallest_rank_print("> Used communication ops and corresponding stack")
-                self._smallest_rank_print(json.dumps({k:[i.split(';') for i in v] for k,v in self.cc_logged_stack.items()}, indent=4))
+                print_log_with_rank("> Used communication ops and corresponding stack", smallest_rank, 'INFO')
+                print_log_with_rank(json.dumps({k:[i.split(';') for i in v] for k,v in self.cc_logged_stack.items()}, indent=4), smallest_rank, 'INFO')
                 raise Exception("exit after first step when print cc stack")
 
             self.generate_wgrad_metrics()
@@ -498,7 +499,7 @@ class TrainerMon:
                 for param, name in self.param2name.items():
                     grad = param.main_grad if self.params_have_main_grad else param.grad
                     if grad is None:
-                        print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
+                        print_log_with_rank(f"grad is None: {name}, maybe something wrong happened.", self.rank, 'WARNING')
                         continue
                     if context.step == 0:
                         same_direction_ratio = torch.tensor(1.)
@@ -575,19 +576,6 @@ class TrainerMon:
         self.optimizer_hooked = True
         return
 
-    def _smallest_rank_print(self, msg):
-        if not self.verbose:
-            return
-        if dist.is_initialized():
-            if self.module_rank_list:
-                if dist.get_rank() == min(self.module_rank_list):
-                    print_info_log(msg)
-            else:
-                if dist.get_rank() == 0:
-                    print_info_log(msg)
-        else:
-            print_info_log(msg)
-    
     def _is_target_param(self, param_name, param, prefix):
         squash_name = prefix + squash_param_name(param_name)
         name = prefix + param_name
@@ -605,8 +593,8 @@ class TrainerMon:
             if self._is_target_param(param_name, param, prefix):
                 name = prefix + squash_param_name(param_name)
                 if name in self.param2name.values():
-                    print_error_log(f'same name {name} for different param. Current param is {param_name}. \
-                                    May be error of squash_param_name')
+                    print_log_with_rank(f'same name {name} for different param. Current param is {param_name}. \
+                                    May be error of squash_param_name', self.rank, 'ERROR')
                     raise Exception("param with same name will be overwritten.")
                 self.param2name[param] = name
                 self.name2param[name] = param
@@ -621,7 +609,8 @@ class TrainerMon:
 
         if len(model) > 1:
             self.vpp = True
-            self._smallest_rank_print('vpp enabled')
+            smallest_rank = min(self.module_rank_list) if self.module_rank_list else 0
+            print_log_with_rank('vpp enabled', smallest_rank, 'INFO')
 
         for vpp_stage, model_chunk in enumerate(model):
             prefix = f'{vpp_stage}{Const.VPP_SEP}'
@@ -677,8 +666,9 @@ class TrainerMon:
 
             for metric_name in self.ops:
                 if context.micro_step == 0 and context.actv.get(metric_name, []):
-                    print_warn_log(
-                        f"actv context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
+                    print_log_with_rank(
+                        f"actv context of {context.module_name} is not empty when first micro_step, maybe "
+                        f"something wrong happened. Now clear it.", self.rank, 'WARNING')
                     context.actv.clear()
                 context.actv[metric_name].update(get_metrics(metric_name, tbtag_tensor_map, self.eps))
                 
@@ -716,7 +706,8 @@ class TrainerMon:
             tbtag_tensor_map.update(self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', Const.ACTVGRAD_OUT, cared_output_grad))
 
             if context.micro_step == 0 and context.actvgrad:
-                print_warn_log(f"actvgrad context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
+                print_log_with_rank(f"actvgrad context of {context.module_name} is not empty when first micro_step, "
+                                    f"maybe something wrong happened. Now clear it.", self.rank, 'WARNING')
                 context.actvgrad.clear()
 
             for metric_name in self.ops:
@@ -731,7 +722,7 @@ class TrainerMon:
             return
 
         if self.backward_only and self.forward_only:
-            print_warn_log('not enable backward_only and forward_only simultaneously')
+            print_log_with_rank('not enable backward_only and forward_only simultaneously', self.rank, 'ERROR')
 
         hooked_count = 0 
         if self.xy_distribution or self.print_struct:
@@ -747,7 +738,7 @@ class TrainerMon:
                     handle = submodule.register_full_backward_hook(bwd_hook_fun)
                     self.handles['xy'].append(handle)
                     self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
-                print_rank_0(f"> {name} is monitored successfully")
+                print_log_with_rank(f"> {name} is monitored successfully", 0, 'INFO')
                 hooked_count += 1
         return hooked_count
 
