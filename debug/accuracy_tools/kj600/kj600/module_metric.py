@@ -77,7 +77,7 @@ class Metric(object):
             try:
                 metrics_dict[tag] = self.get_metric_value(tensor, eps)
                 if torch.isnan(metrics_dict[tag]):
-                    print_log_with_rank(f'nan when calculate metric for {tag}', -1, 'WARNING')
+                    print_log_with_rank(f'nan when calculate metric for {tag}', Const.CURRENT_RANK, Const.WARNING)
             except RuntimeError as e:
                 metrics_dict[tag] = torch.tensor(torch.nan)
         return metrics_dict

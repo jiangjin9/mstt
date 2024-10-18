@@ -164,7 +164,8 @@ class BaseWriterWithAD:
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
             exception_message = f"Rule {rule_name} reports anomaly signal in {tag} at step {global_step}."
-            print_log_with_rank(f"{bcolors.WARNING}> {exception_message}{bcolors.ENDC}", -1, 'INFO')
+            print_log_with_rank(f"{bcolors.WARNING}> {exception_message}{bcolors.ENDC}", 
+                                Const.CURRENT_RANK, Const.INFO)
             if self.anomaly_inform:
                 self.anomaly_inform.run(exception_message, self.job_id)
 

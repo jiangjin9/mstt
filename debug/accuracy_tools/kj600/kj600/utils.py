@@ -54,9 +54,9 @@ def _print_warn_log(warn_msg):
 
 
 print_method_map = {
-    "INFO": _print_info_log,
-    "ERROR": _print_error_log,
-    "WARNING": _print_warn_log
+    Const.INFO: _print_info_log,
+    Const.WARNING: _print_warn_log,
+    Const.ERROR: _print_error_log
 }
 
 
@@ -70,7 +70,7 @@ def print_log_with_rank(msg: str, rank: int, level: str):
     """
     print_method = print_method_map.get(level, _print_info_log)
     if dist.is_initialized():
-        if dist.get_rank() == rank or rank == -1:
+        if rank == dist.get_rank() or rank == Const.CURRENT_RANK:
             print_method(f'[RANK{dist.get_rank()}]{msg}')
     else:
         print_method(msg)
@@ -87,7 +87,8 @@ def get_param_struct(param):
         res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}'
     else:
         res['config'] = f'{type(param)}'
-        print_log_with_rank(f'Not support type({type(param)}) now, please check the type of param {param}', -1, 'WARNING')
+        print_log_with_rank(f'Not support type({type(param)}) now, please check the type of param {param}', 
+                            Const.CURRENT_RANK, Const.WARNING)
     return res
 
 
@@ -182,7 +183,8 @@ def validate_ops(ops):
     valid_ops = []
     for op in ops:
         if op not in Const.OP_LIST:
-            print_log_with_rank(f"given op {op} is not supported. Optional ops: {Const.OP_LIST}", -1, 'WARNING')
+            print_log_with_rank(f"given op {op} is not supported. Optional ops: {Const.OP_LIST}", 
+                                Const.CURRENT_RANK, Const.WARNING)
         else:
             valid_ops.append(op)
     return valid_ops

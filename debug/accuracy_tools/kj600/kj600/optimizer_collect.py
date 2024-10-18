@@ -3,6 +3,7 @@ from collections import defaultdict, namedtuple
 import torch
 import torch.distributed as dist
 
+from kj600.const import Const
 from kj600.utils import print_log_with_rank
 
 
@@ -41,7 +42,7 @@ class OptimizerMon(ABC):
                 exp_avg_sq = state_param.get("exp_avg_sq", None)
                 if exp_avg is None or exp_avg_sq is None:
                     print_log_with_rank(f"exp_avg or exp_avg_sq of {name} is None, "
-                                        f"maybe something wrong happened.", -1, "WARNING")
+                                        f"maybe something wrong happened.", Const.CURRENT_RANK, Const.WARNING)
                     continue
                 if monitor.mv_distribution:
                     exp_avg_dict[name] = exp_avg
@@ -54,8 +55,8 @@ class OptimizerMon(ABC):
                     elif 'step' in torch_opt.param_groups[0]:
                         step = torch_opt.param_groups[0]['step']  # AdamW from mindspeed
                     else:
-                        print_log_with_rank(f"step of {name} is None, maybe something wrong happened.", 
-                                            -1, "WARNING")
+                        print_log_with_rank(f"step of {name} is None, maybe something wrong happened.",
+                                            Const.CURRENT_RANK, Const.WARNING)
                         continue
                     exp_avg_hat = exp_avg / (1 - torch_opt.defaults['betas'][0] ** step)
                     exp_avg_sq_hat = exp_avg_sq / (1 - torch_opt.defaults['betas'][1] ** step)
@@ -85,7 +86,7 @@ class OptimizerMon(ABC):
             exp_avg_sq = state_param.get("exp_avg_sq", None)
             if exp_avg is None or exp_avg_sq is None:
                 print_log_with_rank(f"exp_avg or exp_avg_sq of {name} is None, maybe something wrong happened.", 
-                                    -1, "WARNING")
+                                    Const.CURRENT_RANK, Const.WARNING)
                 continue
             exp_avg = exp_avg[start_idx: end_idx]
             exp_avg_sq = exp_avg_sq[start_idx: end_idx]
@@ -100,7 +101,8 @@ class OptimizerMon(ABC):
                 elif 'step' in torch_opt.param_groups[0]:
                     step = torch_opt.param_groups[0]['step']  # AdamW from mindspeed
                 else:
-                    print_log_with_rank(f"step of {name} is None, maybe something wrong happened.", -1, "WARNING")
+                    print_log_with_rank(f"step of {name} is None, maybe something wrong happened.", 
+                                        Const.CURRENT_RANK, Const.WARNING)
                     continue
                 exp_avg_hat = exp_avg / (1 - torch_opt.defaults['betas'][0] ** step)
                 exp_avg_sq_hat = exp_avg_sq / (1 - torch_opt.defaults['betas'][1] ** step)

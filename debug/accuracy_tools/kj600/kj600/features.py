@@ -1,5 +1,7 @@
 import torch
 from torch.autograd.functional import jacobian
+
+from kj600.const import Const
 from kj600.utils import print_log_with_rank
 
 
@@ -34,7 +36,7 @@ def get_sign_matches(x: torch.tensor, y:torch.tensor):
     try:
         same_direction_ratio = ((xs * ys).sum()/ys.numel() + 1)/2
     except RuntimeError as e:
-        print_log_with_rank(f"RuntimeError: {e}", -1, 'INFO')
+        print_log_with_rank(f"RuntimeError: {e}", Const.CURRENT_RANK, Const.INFO)
         same_direction_ratio = torch.tensor(0.)
     return same_direction_ratio
 
