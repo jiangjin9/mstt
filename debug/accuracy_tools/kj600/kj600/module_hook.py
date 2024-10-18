@@ -293,12 +293,14 @@ class TrainerMon:
             targets.update({f'{vpp_stage}{Const.VPP_SEP}{key}':struct for vpp_stage in range(len(model))})
 
         hooked_count = 0
+        total_count = 0
         for vpp_stage, model_chunk in enumerate(model):
             vpp_stage = f'{vpp_stage}{Const.VPP_SEP}'
             targets = [x for x, _ in model_chunk.named_modules()] if self.print_struct else self.config['targets'].keys()
+            total_count += len(targets)
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
-        
-        print_rank_0(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.")
+
+        print_rank_0(f"> {hooked_count} out of {total_count} are monitored.")
 
         def clone_if_tensor(args):
                 if isinstance(args, tuple):
