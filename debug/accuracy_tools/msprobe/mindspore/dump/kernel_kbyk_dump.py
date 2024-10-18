@@ -1,252 +1,64 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-# Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-"""
 import os
+import json
 
-from unittest import TestCase
-from unittest.mock import patch
-
-from msprobe.core.common_config import CommonConfig, BaseConfig
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
-from msprobe.mindspore.dump.kernel_kbyk_dump import KernelKbykDump
+from msprobe.mindspore.common.log import logger
+from msprobe.core.common.file_utils import FileOpen, create_directory
+from msprobe.core.common.const import Const
 
 
-class TestKernelKbykDump(TestCase):
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle(self, _):
-        json_config = {
-            "task": "statistics",
-            "dump_path": "/absolute_path",
-            "rank": [],
-            "step": [0, 2],
-            "level": "L2"
-        }
+class KernelKbykDump:
+    COMMON_SETTINGS = "common_dump_settings"
+    E2E_SETTINGS = "e2e_dump_settings"
 
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
+    def __init__(self, config: DebuggerConfig):
+        self.dump_json = dict()
+        common_set = dict()
+        e2e_set = dict()
 
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
+        common_set = dict()
+        common_set["dump_mode"] = 0
+        common_set["path"] = ""
+        common_set["net_name"] = "Net"
+        common_set["iteration"] = "all"
+        common_set["saved_data"] = "statistic"
+        common_set["input_output"] = 0
+        common_set["kernels"] = []
+        common_set["support_device"] = [0, 1, 2, 3, 4, 5, 6, 7]
+        e2e_set = dict()
+        e2e_set["enable"] = True
+        e2e_set["trans_flag"] = True
 
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "rank": [],
-            "step": [0, 2],
-            "level": "L2"
-        }
+        if config.list:
+            common_set["dump_mode"] = 1
+            common_set["kernels"] = config.list
+        common_set["path"] = config.dump_path
+        if config.step:
+            step_str = ""
+            for s in config.step:
+                step_str += (str(s) + '|')
+            common_set["iteration"] = step_str[:-1]
+        if config.rank:
+            common_set["support_device"] = config.rank
+        if config.task == Const.TENSOR:
+            common_set["saved_data"] = Const.TENSOR
+        if len(config.data_mode) == 1:
+            if config.data_mode[0] == Const.INPUT:
+                common_set["input_output"] = 1
+            if config.data_mode[0] == Const.OUTPUT:
+                common_set["input_output"] = 2
 
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
+        self.dump_json[KernelKbykDump.COMMON_SETTINGS] = common_set
+        self.dump_json[KernelKbykDump.E2E_SETTINGS] = e2e_set
 
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
+    def handle(self):
+        json_path = self.dump_json[KernelKbykDump.COMMON_SETTINGS]["path"]
+        create_directory(json_path)
+        json_path = os.path.join(json_path, "kernel_kbyk_dump.json")
+        with FileOpen(json_path, 'w') as f:
+            json.dump(self.dump_json, f)
+        logger.info(json_path + " has been created.")
 
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor_input(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "rank": [],
-            "step": [0, 2],
-            "data_mode": [
-            "input"
-            ],
-            "level": "L2"
-
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
-
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
-
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor_output(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "rank": [],
-            "step": [0, 2],
-            "data_mode": [
-            "output"
-            ],
-            "level": "L2"
-
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
-
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
-
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor_output_rank_0(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "rank": [0],
-            "step": [0, 2],
-            "data_mode": [
-            "output"
-            ],
-            "level": "L2"
-
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
-
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
-
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor_output_rank_0(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "rank": [0],
-            "step": [0, 2],
-            "data_mode": [
-            "output"
-            ],
-            "level": "L2"
-
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
-
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
-
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor_list_output(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "list": ['add'],
-            "rank": [0],
-            "step": [0, 2],
-            "data_mode": [
-            "output"
-            ],
-            "level": "L2"
-
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
-
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
-
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def test_handle_tensor_list_input(self, _):
-        json_config = {
-            "task": "tensor",
-            "dump_path": "/absolute_path",
-            "list": ['add'],
-            "rank": [0],
-            "step": [0, 2],
-            "data_mode": [
-            "input"
-            ],
-            "level": "L2"
-
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        dumper = KernelKbykDump(config)
-        self.assertEqual(dumper.dump_json["common_dump_settings"]["iteration"], "0|2")
-
-        os.environ["MS_ACL_DUMP_CFG_PATH"] = "path"
-        with patch("msprobe.mindspore.dump.kernel_kbyk_dump.create_directory"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.FileOpen"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.json.dump"), \
-             patch("msprobe.mindspore.dump.kernel_kbyk_dump.logger.info") as mock_info:
-            dumper.handle()
-        mock_info.assert_called_with("/absolute_path/kernel_kbyk_dump.json has been created.")
-        self.assertEqual(os.environ.get("MS_ACL_DUMP_CFG_PATH"), None)
+        os.environ["MINDSPORE_DUMP_CONFIG"] = json_path
+        if "MS_ACL_DUMP_CFG_PATH" in os.environ:
+            del os.environ["MS_ACL_DUMP_CFG_PATH"]
