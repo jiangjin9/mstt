@@ -67,7 +67,7 @@ class Trie:
             if name not in node.children:
                 return None
             node = node.children[name]
-        if len(node.data_list) < index:
+        if len(node.data_list) <= index:
             return None
         return node.data_list[index]
 
