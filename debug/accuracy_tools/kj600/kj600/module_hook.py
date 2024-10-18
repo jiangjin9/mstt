@@ -244,10 +244,7 @@ class TrainerMon:
                 raise Exception("ur_distribution cannot be enabled with unknown optimizer.")
             if self.mv_distribution:
                 raise Exception("mv_distribution cannot be enabled with unknown optimizer.")
-        self.verbose = False
         self.print_struct = self.config.get("print_struct", False)
-        if self.print_struct:
-            self.verbose = True
         self.struct_printed = False
         self.module_struct = {}
         
@@ -577,8 +574,6 @@ class TrainerMon:
         return
 
     def _smallest_rank_print(self, msg):
-        if not self.verbose:
-            return
         if dist.is_initialized():
             if self.module_rank_list:
                 if dist.get_rank() == min(self.module_rank_list):
