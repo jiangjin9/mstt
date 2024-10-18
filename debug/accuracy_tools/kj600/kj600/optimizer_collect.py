@@ -3,15 +3,7 @@ from collections import defaultdict, namedtuple
 import torch
 import torch.distributed as dist
 
-from kj600.utils import print_warn_log, print_error_log
-
-
-def print_rank_0(message):
-    if dist.is_initialized():
-        if dist.get_rank() == 0:
-            print(message)
-    else:
-        print(message)
+from kj600.utils import print_warn_log
 
 
 MVResult = namedtuple('MVResult', ("exp_avg", "exp_avg_sq", "update", "ratio"))
