@@ -23,7 +23,7 @@ def _print_log(level, msg, end='\n'):
     sys.stdout.flush()
 
 
-def print_info_log(info_msg, end='\n'):
+def _print_info_log(info_msg, end='\n'):
     """
     Function Description:
         print info log.
@@ -33,7 +33,7 @@ def print_info_log(info_msg, end='\n'):
     _print_log("INFO", info_msg, end=end)
 
 
-def print_error_log(error_msg):
+def _print_error_log(error_msg):
     """
     Function Description:
         print error log.
@@ -43,7 +43,7 @@ def print_error_log(error_msg):
     _print_log("ERROR", error_msg)
 
 
-def print_warn_log(warn_msg):
+def _print_warn_log(warn_msg):
     """
     Function Description:
         print warn log.
@@ -54,14 +54,21 @@ def print_warn_log(warn_msg):
 
 
 print_method_map = {
-    "INFO": print_info_log,
-    "ERROR": print_error_log,
-    "WARNING": print_warn_log
+    "INFO": _print_info_log,
+    "ERROR": _print_error_log,
+    "WARNING": _print_warn_log
 }
 
 
 def print_log_with_rank(msg: str, rank: int, level: str):
-    print_method = print_method_map.get(level, print_info_log)
+    """Logs a message with a specified rank and log level.
+
+    Args:
+        msg (str): The message to log.
+        rank (int): The rank to check against. If -1, logs from current rank.
+        level (str): The log level ('INFO', 'ERROR', 'WARNING').
+    """
+    print_method = print_method_map.get(level, _print_info_log)
     if dist.is_initialized():
         if dist.get_rank() == rank or rank == -1:
             print_method(f'[RANK{dist.get_rank()}]{msg}')
@@ -80,7 +87,7 @@ def get_param_struct(param):
         res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}'
     else:
         res['config'] = f'{type(param)}'
-        print_warn_log(f'Not support type({type(param)}) now, please check the type of param {param}')
+        print_log_with_rank(f'Not support type({type(param)}) now, please check the type of param {param}', -1, 'WARNING')
     return res
 
 
@@ -175,7 +182,7 @@ def validate_ops(ops):
     valid_ops = []
     for op in ops:
         if op not in Const.OP_LIST:
-            print_warn_log(f"given op {op} is not supported. Optional ops: {Const.OP_LIST}")
+            print_log_with_rank(f"given op {op} is not supported. Optional ops: {Const.OP_LIST}", -1, 'WARNING')
         else:
             valid_ops.append(op)
     return valid_ops
