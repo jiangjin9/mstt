@@ -107,7 +107,7 @@ def dump_data(data, prefix, dump_path):
 def save_temp_summary(api_index, single_api_summary, path, lock):
     summary_path = os.path.join(path, f'summary.json')
     data = [api_index, single_api_summary]
-    save_json(data, summary_path, mode='a')
+    save_json(summary_path, data, mode='a')
 
 
 def dispatch_workflow(run_param: DispatchRunParam, data_info: DisPatchDataInfo):
