@@ -2,7 +2,6 @@ import torch
 from msprobe.pytorch.free_benchmark import logger
 from msprobe.pytorch.free_benchmark.common.enums import PerturbationMode
 from msprobe.pytorch.free_benchmark.common.params import DataParams
-from msprobe.pytorch.free_benchmark.common.utils import TorchC
 from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import (
     NpuBaseLayer,
 )
@@ -19,15 +18,15 @@ class ChangeValueLayer(NpuBaseLayer):
         交换张量首尾
         """
         if isinstance(tensor_obj, torch.Tensor) and self.pre_check(tensor_obj):
-            new_tensor = TorchC.clone(tensor_obj)
+            new_tensor = torch.clone(tensor_obj)
             if new_tensor.ndim == 1:
-                temp_first = TorchC.clone(new_tensor[self.head])
-                temp_last = TorchC.clone(new_tensor[self.tail])
+                temp_first = torch.clone(new_tensor[self.head])
+                temp_last = torch.clone(new_tensor[self.tail])
                 new_tensor[self.head] = temp_last
                 new_tensor[self.tail] = temp_first
             else:
-                temp_first = TorchC.clone(new_tensor[self.head][self.head])
-                temp_last = TorchC.clone(new_tensor[self.tail][self.tail])
+                temp_first = torch.clone(new_tensor[self.head][self.head])
+                temp_last = torch.clone(new_tensor[self.tail][self.tail])
                 new_tensor[self.head][self.head] = temp_last
                 new_tensor[self.tail][self.tail] = temp_first
 

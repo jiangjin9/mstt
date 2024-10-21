@@ -3,7 +3,6 @@ import math
 import torch
 from msprobe.pytorch.free_benchmark import logger
 from msprobe.pytorch.free_benchmark.common.constant import ThresholdConfig
-from msprobe.pytorch.free_benchmark.common.utils import TorchC
 
 
 class SingleCompare:
@@ -15,15 +14,15 @@ class SingleCompare:
 
     @staticmethod
     def filter_overflow(tensor) -> int:
-        inf_num = TorchC.sum(TorchC.isinf(tensor))
-        nan_num = TorchC.sum(TorchC.isnan(tensor))
+        inf_num = torch.sum(torch.isinf(tensor))
+        nan_num = torch.sum(torch.isnan(tensor))
         return inf_num + nan_num
 
     @staticmethod
     def replace_inf_or_nan(tensor):
-        finite_mask = TorchC.isfinite(tensor)
-        inf_or_nan_mask = TorchC.logical_not(finite_mask)
-        inf_or_nan_num = TorchC.sum(inf_or_nan_mask).item()
+        finite_mask = torch.isfinite(tensor)
+        inf_or_nan_mask = torch.logical_not(finite_mask)
+        inf_or_nan_num = torch.sum(inf_or_nan_mask).item()
         if inf_or_nan_num > 0:
             tensor[inf_or_nan_mask] = 1
         return tensor
@@ -85,20 +84,20 @@ class SingleCompare:
         return True
 
     def _cal_compare_metrics(self, actual, golden):
-        diff_value = TorchC.subtract(actual, golden)
-        diff_abs = TorchC.abs(diff_value)
-        golden_abs = TorchC.abs(golden)
+        diff_value = torch.subtract(actual, golden)
+        diff_abs = torch.abs(diff_value)
+        golden_abs = torch.abs(golden)
         # 使用绝对误差的元素
-        self.absolute_err = TorchC.max(TorchC.where(
-            TorchC.lt(TorchC.abs(actual), self.threshold.small_value), diff_abs, 0
+        self.absolute_err = torch.max(torch.where(
+            torch.abs(actual) < self.threshold.small_value, diff_abs, 0
         ))
-        diff_rel = TorchC.div(diff_abs, golden_abs)
+        diff_rel = torch.div(diff_abs, golden_abs)
         # 使用相对误差的元素
-        self.relative_err = TorchC.max(TorchC.where(
-            TorchC.ge(TorchC.abs(actual), self.threshold.small_value), diff_rel, 0
+        self.relative_err = torch.max(torch.where(
+            torch.abs(actual) >= self.threshold.small_value, diff_rel, 0
         ))
         # 获取误差均衡性
-        divided = TorchC.where(
-            TorchC.ge(TorchC.abs(golden), self.threshold.small_value), golden_abs, 1
+        divided = torch.where(
+            torch.abs(golden) >= self.threshold.small_value, golden_abs, 1
         )
-        self.eb = TorchC.mean(TorchC.div(diff_value, divided))
+        self.eb = torch.mean(torch.div(diff_value, divided))

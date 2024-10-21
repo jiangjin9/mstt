@@ -3,7 +3,6 @@ from msprobe.pytorch.free_benchmark import logger
 from msprobe.pytorch.free_benchmark.common.constant import ThresholdConfig
 from msprobe.pytorch.free_benchmark.common.enums import PerturbationMode
 from msprobe.pytorch.free_benchmark.common.params import DataParams
-from msprobe.pytorch.free_benchmark.common.utils import TorchC
 from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import (
     NpuBaseLayer,
 )
@@ -12,7 +11,7 @@ from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import 
 class BitNoiseLayer(NpuBaseLayer):
     def __init__(self, api_name):
         super().__init__(api_name)
-        self.bit_mode = TorchC.bitwise_xor
+        self.bit_mode = torch.bitwise_xor
         self.bit_tail: int = 1
         self.bit_type = None
 
@@ -27,15 +26,15 @@ class BitNoiseLayer(NpuBaseLayer):
             if not self.pre_check(tensor_obj):
                 return tensor_obj
             sub_normal = torch.finfo(tensor_obj.dtype).smallest_normal
-            noise = TorchC.full(
+            noise = torch.full(
                 tensor_obj.shape,
                 self.bit_tail,
                 device=tensor_obj.device,
                 dtype=self.bit_type,
             )
             result = tensor_obj.view(self.bit_type)
-            result = TorchC.where(
-                TorchC.gt(TorchC.abs(tensor_obj), sub_normal),
+            result = torch.where(
+                torch.abs(tensor_obj) > sub_normal,
                 self.bit_mode(result, noise),
                 result,
             ).view(tensor_obj.dtype)
@@ -79,13 +78,13 @@ class BitNoiseLayer(NpuBaseLayer):
             tensor_obj.dtype, ThresholdConfig.NOISE_INPUT_LOWER_BOUND
         )
         try:
-            max_val = TorchC.max(TorchC.abs(tensor_obj)).item()
+            max_val = torch.max(torch.abs(tensor_obj)).item()
         except Exception:
             logger.warning_on_rank_0(
                 f"[msprobe] Free Benchmark: For {self.api_name}, "
                 f"when calculate maximun value, tensor is changed to float32."
             )
-            max_val = TorchC.max(TorchC.abs(tensor_obj.to(torch.float32))).item()
+            max_val = torch.max(torch.abs(tensor_obj.to(torch.float32))).item()
         if max_val < abs_tol:
             logger.info_on_rank_0(
                 f"[msprobe] Free Benchmark: For {self.api_name}, "

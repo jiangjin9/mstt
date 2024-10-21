@@ -17,7 +17,7 @@ from msprobe.pytorch.free_benchmark.common.params import (
     HandlerParams,
     make_unequal_row,
 )
-from msprobe.pytorch.free_benchmark.common.utils import Tools, TorchC
+from msprobe.pytorch.free_benchmark.common.utils import Tools
 
 
 class FuzzHandler(ABC):
@@ -61,8 +61,8 @@ class FuzzHandler(ABC):
         chunks = 2 ** chunks_exp
         chunks = max(chunks, 1)
         chunks = min(chunks, ThresholdConfig.TENSOR_SPLIT_MAX_CHUNK)
-        origin_output_chunks = TorchC.tensor_split(TorchC.reshape(origin_output, (-1,)), chunks)
-        perturbed_output_chunks = TorchC.tensor_split(TorchC.reshape(perturbed_output, (-1,)), chunks)
+        origin_output_chunks = torch.tensor_split(torch.reshape(origin_output, (-1,)), chunks)
+        perturbed_output_chunks = torch.tensor_split(torch.reshape(perturbed_output, (-1,)), chunks)
         return origin_output_chunks, perturbed_output_chunks
 
     @staticmethod
@@ -95,11 +95,11 @@ class FuzzHandler(ABC):
             if chunk_origin.nelement() == 0:
                 break
             chunk_perturbed = perturbed_output_chunks[i]
-            ratio_tensor1 = TorchC.where(TorchC.abs(chunk_perturbed) > abs_tol,
-                                         TorchC.div(TorchC.clamp(chunk_origin, min=abs_tol), TorchC.clamp(chunk_perturbed, min=abs_tol)), 1)
-            ratio_tensor2 = TorchC.where(TorchC.abs(chunk_origin) > abs_tol,
-                                         TorchC.div(TorchC.clamp(chunk_perturbed, min=abs_tol), TorchC.clamp(chunk_origin, min=abs_tol)), 1)
-            norm_values = TorchC.stack([TorchC.max(ratio_tensor1), TorchC.max(ratio_tensor2)])
+            ratio_tensor1 = torch.where(torch.abs(chunk_perturbed) > abs_tol,
+                                         torch.div(torch.clamp(chunk_origin, min=abs_tol), torch.clamp(chunk_perturbed, min=abs_tol)), 1)
+            ratio_tensor2 = torch.where(torch.abs(chunk_origin) > abs_tol,
+                                         torch.div(torch.clamp(chunk_perturbed, min=abs_tol), torch.clamp(chunk_origin, min=abs_tol)), 1)
+            norm_values = torch.stack([torch.max(ratio_tensor1), torch.max(ratio_tensor2)])
             max_ratio1, max_ratio2 = norm_values.tolist()
             norm1 = max(norm1, self.convert_overflow_ratio_to_consistent(max_ratio1))
             norm2 = max(norm2, self.convert_overflow_ratio_to_consistent(max_ratio2))

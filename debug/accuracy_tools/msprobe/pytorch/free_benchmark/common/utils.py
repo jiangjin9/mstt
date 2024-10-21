@@ -75,28 +75,3 @@ class Tools:
                 )
             return type(origin)(result)
         return origin
-    
-class TorchC:
-    sum = torch._C._VariableFunctionsClass.sum
-    isinf = torch._C._VariableFunctionsClass.isinf
-    isfinite = torch._C._VariableFunctionsClass.isfinite
-    isnan = torch._C._VariableFunctionsClass.isnan
-    logical_not = torch._C._VariableFunctionsClass.logical_not
-    subtract = torch._C._VariableFunctionsClass.subtract
-    abs = torch._C._VariableFunctionsClass.abs
-    where = torch._C._VariableFunctionsClass.where
-    div = torch._C._VariableFunctionsClass.div
-    max = torch._C._VariableFunctionsClass.max
-    min = torch._C._VariableFunctionsClass.min
-    gt = torch._C._VariableFunctionsClass.gt
-    ge = torch._C._VariableFunctionsClass.ge
-    lt = torch._C._VariableFunctionsClass.lt
-    mean = torch._C._VariableFunctionsClass.mean
-    full = torch._C._VariableFunctionsClass.full
-    add = torch._C._VariableFunctionsClass.add
-    bitwise_xor = torch._C._VariableFunctionsClass.bitwise_xor
-    clone = torch._C._VariableFunctionsClass.clone
-    clamp = torch._C._VariableFunctionsClass.clamp
-    tensor_split = torch._C._VariableFunctionsClass.tensor_split
-    stack = torch._C._VariableFunctionsClass.stack
-    reshape = torch._C._VariableFunctionsClass.reshape
