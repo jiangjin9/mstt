@@ -1,15 +1,29 @@
+# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import os
 import threading
 from typing import Dict, Union, Tuple
 
-from msprobe.core.grad_probe.utils import check_str, check_bounds_element
-from msprobe.core.grad_probe.constant import GradConst
-from msprobe.mindspore.common.log import logger
 from msprobe.core.common.file_utils import create_directory, check_path_before_create
+from msprobe.core.grad_probe.constant import GradConst
+from msprobe.core.grad_probe.utils import check_str, check_bounds_element
+from msprobe.mindspore.common.log import logger
 
 
 class GlobalContext:
-
     _instance = None
     _instance_lock = threading.Lock()
     _setting = {
@@ -31,7 +45,7 @@ class GlobalContext:
 
     def init_context(self, config_dict: Dict):
         level = config_dict.get(GradConst.LEVEL)
-        check_str(level, variable_name = "level in yaml")
+        check_str(level, variable_name="level in yaml")
         if level in GradConst.SUPPORTED_LEVEL:
             self._setting[GradConst.LEVEL] = config_dict.get(GradConst.LEVEL)
         else:
@@ -43,7 +57,7 @@ class GlobalContext:
         self._set_input_list(config_dict, GradConst.RANK, int)
 
         output_path = config_dict.get(GradConst.OUTPUT_PATH)
-        check_str(output_path, variable_name = "output_path in yaml")
+        check_str(output_path, variable_name="output_path in yaml")
         try:
             check_path_before_create(output_path)
         except RuntimeError as err:
@@ -96,5 +110,6 @@ class GlobalContext:
             self._setting[name] = value
         else:
             logger.warning(f"{name} is None or not a list with valid items, use default value.")
+
 
 grad_context = GlobalContext()

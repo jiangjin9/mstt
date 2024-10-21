@@ -12,9 +12,7 @@ class CommonConfig:
         self.rank = get_real_step_or_rank(json_config.get('rank'), Const.RANK)
         self.step = get_real_step_or_rank(json_config.get('step'), Const.STEP)
         self.level = json_config.get('level')
-        self.seed = json_config.get('seed')
         self.acl_config = json_config.get('acl_config')
-        self.is_deterministic = json_config.get('is_deterministic', False)
         self.enable_dataloader = json_config.get('enable_dataloader', False)
         self._check_config()
 
@@ -27,12 +25,6 @@ class CommonConfig:
                                       MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
         if self.level and self.level not in Const.LEVEL_LIST:
             logger.error_log_with_exp("level is invalid, it should be one of {}".format(Const.LEVEL_LIST),
-                                      MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
-        if self.seed is not None and not isinstance(self.seed, int):
-            logger.error_log_with_exp("seed is invalid, it should be an integer",
-                                      MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
-        if not isinstance(self.is_deterministic, bool):
-            logger.error_log_with_exp("is_deterministic is invalid, it should be a boolean",
                                       MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
         if not isinstance(self.enable_dataloader, bool):
             logger.error_log_with_exp("enable_dataloader is invalid, it should be a boolean",
@@ -82,5 +74,27 @@ class BaseConfig:
     def check_config(self):
         self._check_str_list_config(self.scope, "scope")
         self._check_str_list_config(self.list, "list")
-        self._check_str_list_config(self.data_mode, "data_mode")
         self._check_str_list_config(self.backward_input, "backward_input")
+        self._check_data_mode()
+
+    def _check_data_mode(self):
+        if self.data_mode is not None:
+            if not isinstance(self.data_mode, list):
+                logger.error_log_with_exp(f"data_mode is invalid, it should be a list[str]",
+                                          MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
+
+            if len(self.data_mode) > len(Const.DUMP_DATA_MODE_LIST):
+                logger.error_log_with_exp(
+                    f"The number of elements in the data_made cannot exceed {len(Const.DUMP_DATA_MODE_LIST)}.",
+                    MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+                )
+
+            for mode in self.data_mode:
+                if not isinstance(mode, str):
+                    logger.error_log_with_exp(f"data_mode is invalid, it should be a list[str]",
+                                              MsprobeException(MsprobeException.INVALID_PARAM_ERROR))
+                if mode not in Const.DUMP_DATA_MODE_LIST:
+                    logger.error_log_with_exp(
+                        f"The element '{mode}' of data_mode {self.data_mode} is not in {Const.DUMP_DATA_MODE_LIST}.",
+                        MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+                    )
