@@ -1,0 +1,193 @@
+import os
+
+from msprobe.core.common.const import Const
+from msprobe.core.common.file_utils import load_json, load_yaml, save_yaml
+from msprobe.core.common.utils import (add_time_with_yaml, detect_framework_by_dump_json,
+                                       get_stack_construct_by_dump_json_path)
+from msprobe.core.compare.data_scope_parser import get_dump_data_nodes
+
+
+class Trie:
+    def __init__(self, type_name=None, has_data=False, framework=None):
+        self.type_name = type_name
+        self.data_list = []
+        self.children = {}
+        self.has_data = has_data
+        self.node_type = None
+        self.framework = framework
+
+    def __repr__(self):
+        return f"Layer(type_name={self.type_name}, data_number={len(self.data_list)})"
+
+    def get(self, name):
+        return self.children.get(name)
+
+    def insert(self, data):
+        parts = data.full_scope.split(Const.SEP)
+        node = self
+        scope_name_list = parts[1:]
+
+        for name in scope_name_list:
+            if name not in node.children:
+                node.children[name] = Trie()
+            node = node.children[name]
+            if node.type_name is None:
+                node.type_name = name
+        node.has_data = True
+        node.data_list.append(data)
+        node.type_name = data.type_name
+
+    def query_scope(self, data_node, mapping=None):
+        if not mapping:
+            mapping = {}
+        new_scope = Const.TOP_LAYER
+        scope_list = data_node.full_scope.split(Const.SEP)
+        node = self
+
+        for idx in range(len(scope_list) - 1):
+            type_name = node.type_name
+            name_mapping = mapping.get(type_name, {})
+            child_node_name = scope_list[idx + 1]
+            convered_name = name_mapping.get(child_node_name, child_node_name)
+            new_scope = new_scope + Const.SEP + convered_name
+            child_node = node.get(child_node_name)
+            node = child_node
+        index = -1
+        for idx, child in enumerate(node.data_list):
+            if data_node.data_name == child.data_name:
+                index = idx
+        return new_scope, index
+
+    def query_data(self, scope, index, default_value=None):
+        parts = scope.split(Const.SEP)
+        node = self
+        scope_name_list = parts[1:]
+
+        for name in scope_name_list:
+            if name not in node.children:
+                return default_value
+            node = node.children[name]
+        if index >= len(node.data_list):
+            return default_value
+        return node.data_list[index]
+
+    def save_to_yaml(self, output_path):
+        result = {
+            f"{self.type_name} @ {self}": self.convert_to_dict(self)}
+        file_name = add_time_with_yaml(f"{self.framework}_tree.yaml")
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        save_yaml(file_path, result)
+
+    def convert_to_dict(self, node):
+        result = {}
+        result["data_node"] = [node.data_name for node in node.data_list]
+        for child_key, child_node in node.children.items():
+            key = f"{child_key} @ {child_node}"
+            result[key] = self.convert_to_dict(child_node)
+        return result
+
+
+def get_data_nodes_and_tree(dump_json_path, output_path):
+    framework = detect_framework_by_dump_json(dump_json_path)
+    stack, construct = get_stack_construct_by_dump_json_path(dump_json_path)
+    dump = load_json(dump_json_path)
+    dump_data_nodes = get_dump_data_nodes(dump, stack, construct, framework, output_path)
+    root = Trie(type_name=Const.TOP_LAYER, framework=framework)
+    for node in dump_data_nodes:
+        root.insert(node)
+    if output_path:
+        root.save_to_yaml(output_path)
+    return dump_data_nodes, root
+
+
+def convert_data_node(npu_tree, bench_tree, npu_node, mapping):
+    new_scope, index = npu_tree.query_scope(npu_node, mapping)
+    second_node = bench_tree.query_data(new_scope, index)
+    return second_node
+
+
+def update_keys_in_place(d):
+    """
+    This function is used to compare and maintain compatibility between the old and new versions.
+    In the old version, 'Cell' was used as the top layer name, while the new version uses 'TopLayer'.
+    """
+    cell_value = d.pop('Cell', None)
+
+    if cell_value is not None:
+        d[Const.TOP_LAYER] = cell_value
+
+
+def convert_data_nodes(npu_tree, bench_tree, npu_nodes, mapping):
+    update_keys_in_place(mapping)
+    api_mapping = {}
+    for npu_node in npu_nodes:
+        bench_node = convert_data_node(npu_tree, bench_tree, npu_node, mapping)
+        bench_name = bench_node.data_name if bench_node else ""
+        npu_name = npu_node.data_name
+        api_mapping[npu_name] = bench_name
+    return api_mapping
+
+
+def generate_api_mapping_by_layer_mapping(npu_json_path, bench_json_path, layer_mapping_path, output_path=None):
+    npu_data_nodes, npu_root = get_data_nodes_and_tree(
+        npu_json_path, output_path)
+    _, bench_root = get_data_nodes_and_tree(bench_json_path, output_path)
+    mapping = load_yaml(layer_mapping_path)
+    api_mapping = convert_data_nodes(
+        npu_root, bench_root, npu_data_nodes, mapping)
+    if output_path:
+        file_name = add_time_with_yaml("api_mapping.yaml")
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        save_yaml(file_path, api_mapping)
+    return api_mapping
+
+
+def generate_file_mapping(npu_json_path, bench_json_path, api_list, output_path=None):
+    npu_data = load_json(npu_json_path).get("data", {})
+    bench_data = load_json(bench_json_path).get("data", {})
+
+    def get_input(data):
+        input_list = data.get('input_args')
+        if not input_list:
+            input_list = data.get('input')
+        return input_list
+
+    def generate_index(name, suffix, length):
+        return [f"{name}.{suffix}.{idx}" for idx in range(length)]
+
+    def get_names(data, name):
+        data_item = data.get(name)
+        inputs = get_input(data_item)
+        outputs = data_item.get('output')
+        inputs_length = len(inputs) if inputs else 0
+        outputs_length = len(outputs) if outputs else 0
+        input_names = generate_index(name, "input", inputs_length)
+        output_names = generate_index(name, "output", outputs_length)
+        return input_names, output_names
+
+    data_mapping = {}
+    for npu_name, bench_name in api_list.items():
+        if not bench_name or not npu_name:
+            continue
+        npu_input_names, npu_output_names = get_names(npu_data, npu_name)
+        bench_input_names, bench_output_names = get_names(
+            bench_data, bench_name)
+        for k, v in zip(npu_input_names, bench_input_names):
+            data_mapping[k] = v
+        for k, v in zip(npu_output_names, bench_output_names):
+            data_mapping[k] = v
+    if output_path:
+        file_name = add_time_with_yaml("data_mapping")
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        save_yaml(file_path, data_mapping)
+    return data_mapping
+
+
+def generate_data_mapping_by_layer_mapping(input_param, layer_mapping_path, output_path=None):
+    npu_json_path = input_param.get("npu_json_path")
+    bench_json_path = input_param.get("bench_json_path")
+    api_mapping = generate_api_mapping_by_layer_mapping(
+        npu_json_path, bench_json_path, layer_mapping_path, output_path)
+    data_mapping = generate_file_mapping(
+        npu_json_path, bench_json_path, api_mapping, output_path)
+    return data_mapping
