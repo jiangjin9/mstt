@@ -126,13 +126,14 @@ def dumpdata_representer(dumper, data):
     return dumper.represent_dict(d)
 
 
-def get_dump_data_nodes(stack, construct, framework, output_path=None):
+def get_dump_data_nodes(dump, stack, construct, framework, output_path=None):
     if not stack or not construct:
         return []
     name2node = {}
     data_nodes = []
 
-    for key in construct:
+    dump_data = dump.get("data", {})
+    for key in dump_data:
         code_list = stack.get(key, None)
         parent_node = construct.get(key, None)
         data_node = DumpData(framework)

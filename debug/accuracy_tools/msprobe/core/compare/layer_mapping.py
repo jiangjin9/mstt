@@ -90,7 +90,8 @@ class Trie:
 def get_data_nodes_and_tree(dump_json_path, output_path):
     framework = detect_framework_by_dump_json(dump_json_path)
     stack, construct = get_stack_construct_by_dump_json_path(dump_json_path)
-    dump_data_nodes = get_dump_data_nodes(stack, construct, framework, output_path)
+    dump = load_json(dump_json_path)
+    dump_data_nodes = get_dump_data_nodes(dump, stack, construct, framework, output_path)
     root = Trie(type_name=Const.TOP_LAYER, framework=framework)
     for node in dump_data_nodes:
         root.insert(node)
