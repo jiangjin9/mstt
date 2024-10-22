@@ -57,8 +57,11 @@ class ModuleHookContext:
     def set_format_by_arg(self, key_name:str, target_config:dict):
         cared = target_config.get(self.module_name, self.struct)
         if key_name in cared:
-            config = cared[key_name].get('config')
-            self.format_by_arg[key_name] = config if config else cared[key_name]
+            if isinstance(cared[key_name], dict):  # cared = self.struct
+                config = cared[key_name].get('config')
+                self.format_by_arg[key_name] = config
+            else:  # cared = target_config[self.module_name]
+                self.format_by_arg[key_name] = cared[key_name]
         elif key_name in ['input', 'input_grad']:
             self.ignore_in = True
 
