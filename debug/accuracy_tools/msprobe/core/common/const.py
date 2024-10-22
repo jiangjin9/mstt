@@ -152,6 +152,13 @@ class Const:
     HYPHEN = "-"
     STEP_RANK_MAXIMUM_RANGE = [int(0), int(1e6)]
 
+    DTYPE = 'dtype'
+    SHAPE = 'shape'
+    MAX = 'Max'
+    MIN = 'Min'
+    MEAN = 'Mean'
+    NORM = 'Norm'
+
 
 class CompareConst:
     """
@@ -195,6 +202,7 @@ class CompareConst:
     MAGNITUDE = 0.5
     OP_NAME = "op_name"
     INPUT_STRUCT = "input_struct"
+    KWARGS_STRUCT = "kwargs_struct"
     OUTPUT_STRUCT = "output_struct"
     SUMMARY = "summary"
 
