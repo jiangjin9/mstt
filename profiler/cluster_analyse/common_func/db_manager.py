@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 import os
 import sqlite3
 
@@ -20,6 +21,7 @@ from common_func.constant import Constant
 from common_func.empty_class import EmptyClass
 from common_func.file_manager import check_db_path_valid
 from common_func.tables_config import TablesConfig
+
 
 class DBManager:
     """
@@ -38,7 +40,7 @@ class DBManager:
             try:
                 conn = sqlite3.connect(db_path)
             except sqlite3.Error as err:
-                print(f"[ERROR] {err}")
+                logging.error(err)
                 return EmptyClass("empty conn"), EmptyClass("empty curs")
             try:
                 if isinstance(conn, sqlite3.Connection):
@@ -46,7 +48,7 @@ class DBManager:
                     os.chmod(db_path, Constant.FILE_AUTHORITY)
                     return conn, curs
             except sqlite3.Error as err:
-                print(f"[ERROR] {err}")
+                logging.error(err)
                 return EmptyClass("empty conn"), EmptyClass("empty curs")
         return EmptyClass("empty conn"), EmptyClass("empty curs")
 
@@ -59,12 +61,12 @@ class DBManager:
             if isinstance(curs, sqlite3.Cursor):
                 curs.close()
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            logging.error(err)
         try:
             if isinstance(conn, sqlite3.Connection):
                 conn.close()
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            logging.error(err)
 
     @staticmethod
     def judge_table_exists(curs: any, table_name: str) -> any:
@@ -77,7 +79,7 @@ class DBManager:
             curs.execute("select count(*) from sqlite_master where type='table' and name=?", (table_name,))
             return curs.fetchone()[0]
         except sqlite3.Error as err:
-            print("[ERROR] {}".format(err))
+            logging.error(err)
             return False
 
     @staticmethod
@@ -96,6 +98,41 @@ class DBManager:
             header_with_type_begin += header_with_type_end
             return header_with_type_begin
         return ""
+
+    @staticmethod
+    def execute_sql(conn: any, sql: str, params: any = None) -> bool:
+        """
+        execute sql
+        """
+        try:
+            if isinstance(conn, sqlite3.Connection):
+                if params:
+                    conn.cursor().execute(sql, params)
+                else:
+                    conn.cursor().execute(sql)
+                conn.commit()
+                return True
+        except sqlite3.Error as err:
+            logging.error(err)
+            return False
+        logging.error("conn is invalid param")
+        return False
+
+    @staticmethod
+    def executemany_sql(conn: any, sql: str, params: any) -> bool:
+        """
+        execute many sql once
+        """
+        try:
+            if isinstance(conn, sqlite3.Connection):
+                conn.cursor().executemany(sql, params)
+                conn.commit()
+                return True
+        except sqlite3.Error as err:
+            logging.error(err)
+            return False
+        logging.error("conn is invalid param")
+        return False
 
     @classmethod
     def check_tables_in_db(cls, db_path: any, *tables: any) -> bool:
@@ -138,45 +175,10 @@ class DBManager:
             curs.execute(sql)
             res = curs.fetchone()[0]
         except sqlite3.Error as err:
-            print("[ERROR] {}".format(err))
+            logging.error(err)
         finally:
             cls.destroy_db_connect(conn, curs)
         return res
-
-    @staticmethod
-    def execute_sql(conn: any, sql: str, params: any = None) -> bool:
-        """
-        execute sql
-        """
-        try:
-            if isinstance(conn, sqlite3.Connection):
-                if params:
-                    conn.cursor().execute(sql, params)
-                else:
-                    conn.cursor().execute(sql)
-                conn.commit()
-                return True
-        except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
-            return False
-        print("[ERROR] conn is invalid param")
-        return False
-
-    @staticmethod
-    def executemany_sql(conn: any, sql: str, params: any) -> bool:
-        """
-        execute many sql once
-        """
-        try:
-            if isinstance(conn, sqlite3.Connection):
-                conn.cursor().executemany(sql, params)
-                conn.commit()
-                return True
-        except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
-            return False
-        print("[ERROR] conn is invalid param")
-        return False
 
     @classmethod
     def fetch_all_data(cls: any, curs: any, sql: str, param: tuple = None, is_dict: bool = True) -> list:
@@ -192,7 +194,7 @@ class DBManager:
             else:
                 res = curs.execute(sql)
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            logging.error(err)
             curs.row_factory = None
             return []
         try:
@@ -204,12 +206,12 @@ class DBManager:
                 else:
                     data += res
                 if len(data) > cls.MAX_ROW_COUNT:
-                    print("[WARRING] The records count in the table exceeds the limit!")
+                    logging.warning("The records count in the table exceeds the limit!")
                 if len(res) < cls.FETCH_SIZE:
                     break
             return data
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            logging.error(err)
             return []
         finally:
             curs.row_factory = None
@@ -224,3 +226,4 @@ class CustomizedDictFactory:
             data_dict = dict(zip(description_set, data))
             res.append(data_dict)
         return res
+ 
