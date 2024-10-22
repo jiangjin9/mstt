@@ -65,10 +65,10 @@ class Trie:
 
         for name in scope_name_list:
             if name not in node.children:
-                return None
+                return
             node = node.children[name]
         if len(node.data_list) <= index:
-            return None
+            return
         return node.data_list[index]
 
     def save_to_yaml(self, output_path):
