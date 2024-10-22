@@ -106,7 +106,19 @@ def convert_data_node(npu_tree, bench_tree, npu_node, mapping):
     return second_node
 
 
+def update_keys_in_place(d):
+    """
+    This function is used to compare and maintain compatibility between the old and new versions.
+    In the old version, 'Cell' was used as the top layer name, while the new version uses 'TopLayer'.
+    """
+    cell_value = d.pop('Cell', None)
+
+    if cell_value is not None:
+        d[Const.TOP_LAYER] = cell_value
+
+
 def convert_data_nodes(npu_tree, bench_tree, npu_nodes, mapping):
+    update_keys_in_place(mapping)
     api_mapping = {}
     for npu_node in npu_nodes:
         bench_node = convert_data_node(npu_tree, bench_tree, npu_node, mapping)
