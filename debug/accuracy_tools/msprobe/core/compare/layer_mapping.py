@@ -58,17 +58,17 @@ class Trie:
                 index = idx
         return new_scope, index
 
-    def query_data(self, scope, index):
+    def query_data(self, scope, index, default_value=None):
         parts = scope.split(Const.SEP)
         node = self
         scope_name_list = parts[1:]
 
         for name in scope_name_list:
             if name not in node.children:
-                return
+                return default_value
             node = node.children[name]
-        if len(node.data_list) <= index:
-            return
+        if index >= len(node.data_list):
+            return default_value
         return node.data_list[index]
 
     def save_to_yaml(self, output_path):
