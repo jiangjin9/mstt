@@ -128,6 +128,8 @@ class Const:
     DATA_TYPE_INDEX = 0
 
     TOP_LAYER = "TopLayer"
+    CELL = "Cell"
+    MODULE = "Module"
 
     INPLACE_LIST = [
         "broadcast", "all_reduce", "reduce", "all_gather", "gather", "scatter", "reduce_scatter",

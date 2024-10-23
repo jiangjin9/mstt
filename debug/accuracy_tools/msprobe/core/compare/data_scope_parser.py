@@ -24,7 +24,7 @@ class DumpData:
 
     # 类变量使用 ClassVar
     framework2layername: ClassVar[Dict[str, str]] = {
-        Const.MS_FRAMEWORK: "Cell", Const.PT_FRAMEWORK: "Module"}
+        Const.MS_FRAMEWORK: Const.CELL, Const.PT_FRAMEWORK: Const.MODULE}
     framework2stack_sign: ClassVar[Dict[str, Tuple[str, str]]] = {
         Const.MS_FRAMEWORK: ("Template", "construct"),
         Const.PT_FRAMEWORK: ("Template", r"in (for|back)ward,")
@@ -84,6 +84,7 @@ class DumpData:
         regard_scope = stack[start_pos + 1:end_pos]
         func_stack_list = find_stack_func_list(regard_scope)
         self.stack_scope = Const.SEP.join([*func_stack_list, self.type_name])
+        self.stack_scope = self.type_name
 
 
 def find_regard_scope(lines, start_sign, end_sign):
@@ -144,8 +145,8 @@ def get_dump_data_nodes(dump, stack, construct, framework, output_path=None):
     # 处理反向数据，反向无栈信息，沿用正向数据栈信息
     for node in data_nodes:
         data_name = node.data_name
-        if "backward" in data_name:
-            forward_name = data_name.replace("backward", "forward")
+        if Const.BACKWARD in data_name:
+            forward_name = data_name.replace(Const.BACKWARD, Const.FORWARD)
             forward_node = name2node.get(forward_name, None)
             if not forward_node:
                 continue

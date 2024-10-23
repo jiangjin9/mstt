@@ -1,11 +1,11 @@
 import os
 
 from msprobe.core.common.const import Const
+from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import load_json, load_yaml, save_yaml
 from msprobe.core.common.utils import (add_time_with_yaml, detect_framework_by_dump_json,
-                                       get_stack_construct_by_dump_json_path)
+                                       get_stack_construct_by_dump_json_path, CompareException)
 from msprobe.core.compare.data_scope_parser import get_dump_data_nodes
-
 
 class Trie:
     def __init__(self, type_name=None, has_data=False, framework=None):
@@ -111,7 +111,7 @@ def update_keys_in_place(d):
     This function is used to compare and maintain compatibility between the old and new versions.
     In the old version, 'Cell' was used as the top layer name, while the new version uses 'TopLayer'.
     """
-    cell_value = d.pop('Cell', None)
+    cell_value = d.pop(Const.CELL, None)
 
     if cell_value is not None:
         d[Const.TOP_LAYER] = cell_value
@@ -142,40 +142,61 @@ def generate_api_mapping_by_layer_mapping(npu_json_path, bench_json_path, layer_
     return api_mapping
 
 
-def generate_file_mapping(npu_json_path, bench_json_path, api_list, output_path=None):
-    npu_data = load_json(npu_json_path).get("data", {})
-    bench_data = load_json(bench_json_path).get("data", {})
+def generate_index_set(item, prefix="", depth=0, max_depth=10):
+    if depth > max_depth:
+        logger.error(f"parse index exceeds the recursion limit.")
+        raise CompareException(CompareException.RECURSION_LIMIT_ERROR)
+    result = set()
+    if isinstance(item, list):
+        for idx, value in enumerate(item):
+            pre =  f"{prefix}.{idx}" if prefix else str(idx)
+            result.update(generate_index_set(value, pre, depth+1, max_depth))
+    else:
+        result.add(prefix)
+    return result
 
+
+def generate_file_mapping(npu_json_path, bench_json_path, api_list, output_path=None):
     def get_input(data):
-        input_list = data.get('input_args')
+        input_list = data.get(Const.INPUT_ARGS)
         if not input_list:
-            input_list = data.get('input')
+            input_list = data.get(Const.INPUT)
         return input_list
 
-    def generate_index(name, suffix, length):
-        return [f"{name}.{suffix}.{idx}" for idx in range(length)]
-
-    def get_names(data, name):
+    def generate_input_output_index_set(data, name):
         data_item = data.get(name)
         inputs = get_input(data_item)
-        outputs = data_item.get('output')
-        inputs_length = len(inputs) if inputs else 0
-        outputs_length = len(outputs) if outputs else 0
-        input_names = generate_index(name, "input", inputs_length)
-        output_names = generate_index(name, "output", outputs_length)
-        return input_names, output_names
+        outputs = data_item.get(Const.OUTPUT)
+        input_index_set = generate_index_set(inputs)
+        output_index_set = generate_index_set(outputs)
+        return input_index_set, output_index_set
 
+    def get_common_index_list(npu_index_set, bench_index_set):
+        common_index = npu_index_set & bench_index_set
+        res = sorted(common_index, key=lambda x: [int(i) for i in x.split(Const.SEP)])
+        return res
+
+    def combine_data_name_and_index(npu_name, bench_name, index_list, input_output):
+        res = {}
+        for index in index_list:
+            k = Const.SEP.join([npu_name, input_output, index])
+            v = Const.SEP.join([bench_name, input_output, index])
+            res[k] = v
+        return res
+
+    npu_data = load_json(npu_json_path).get("data", {})
+    bench_data = load_json(bench_json_path).get("data", {})
     data_mapping = {}
     for npu_name, bench_name in api_list.items():
         if not bench_name or not npu_name:
             continue
-        npu_input_names, npu_output_names = get_names(npu_data, npu_name)
-        bench_input_names, bench_output_names = get_names(
-            bench_data, bench_name)
-        for k, v in zip(npu_input_names, bench_input_names):
-            data_mapping[k] = v
-        for k, v in zip(npu_output_names, bench_output_names):
-            data_mapping[k] = v
+        npu_input_index_set, npu_output_index_set = generate_input_output_index_set(npu_data, npu_name)
+        bench_input_index_set, bench_output_index_set = generate_input_output_index_set(bench_data, bench_name)
+        common_input_index_list = get_common_index_list(npu_input_index_set, bench_input_index_set)
+        common_output_index_list = get_common_index_list(npu_output_index_set, bench_output_index_set)
+
+        data_mapping.update(combine_data_name_and_index(npu_name, bench_name, common_input_index_list, Const.INPUT))
+        data_mapping.update(combine_data_name_and_index(npu_name, bench_name, common_output_index_list, Const.OUTPUT))
     if output_path:
         file_name = add_time_with_yaml("data_mapping")
         file_path = os.path.join(os.path.realpath(output_path), file_name)
