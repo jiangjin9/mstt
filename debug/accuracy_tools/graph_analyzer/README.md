@@ -11,7 +11,7 @@
 
 1. 下载源码 
 ```
-git clone https://gitee.com/ascend/mstt.git -b poc
+git clone https://gitee.com/ascend/mstt.git 
 ```
 2.  pip安装
 ```
