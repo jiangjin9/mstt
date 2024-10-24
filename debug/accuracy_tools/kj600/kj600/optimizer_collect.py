@@ -86,7 +86,7 @@ class OptimizerMon(ABC):
         for name in params2name.values():
             start_idx, end_idx, group_idx, group_with_rank = name2indices[name]
             partition_id = dist.get_rank()
-            if group_with_rank != partition_id and group_with_rank:
+            if group_with_rank != partition_id and isinstance(group_with_rank, int):
                 continue
             fp32_param = fp32_partitioned_groups_flat[start_idx: end_idx]
 
