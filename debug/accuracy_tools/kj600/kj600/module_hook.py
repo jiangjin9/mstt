@@ -58,8 +58,11 @@ class ModuleHookContext:
     def set_format_by_arg(self, key_name:str, target_config:dict):
         cared = target_config.get(self.module_name, self.struct)
         if key_name in cared:
-            config = cared[key_name].get('config')
-            self.format_by_arg[key_name] = config if config else cared[key_name]
+            if isinstance(cared[key_name], dict):  # cared = self.struct
+                config = cared[key_name].get('config')
+                self.format_by_arg[key_name] = config
+            else:  # cared = target_config[self.module_name]
+                self.format_by_arg[key_name] = cared[key_name]
         elif key_name in ['input', 'input_grad']:
             self.ignore_in = True
 
@@ -650,9 +653,12 @@ class TrainerMon:
         def _is_recomputation():
             """Check if the current operation is in the recomputation phase.
 
-            This function inspects the current call stack to determine if the 'backward' function is being
-            executed and if the execution is taking place within the 'torch/autograd/function.py' file.
-            If both conditions are met, it indicates that the current operation is in the recomputation phase.
+            This function inspects the current call stack to indicate whether the current operation is in the
+            recomputation phase. We use a blacklist mechanism, now supported megatron and mindspeed framework.
+            megatron: The 'backward' function is called by the 'torch/autograd/function.py' file.
+            mindspeed: The 'checkpoint_function_backward' function is called by the 'torch/autograd/function.py'
+            file or the custom module(use CheckpointWithoutOutput) with the 'backward' function is executed within the
+            'torch/_tensor.py' file.
 
             Returns:
                 bool: True if in the recomputation phase, False otherwise.
@@ -660,9 +666,14 @@ class TrainerMon:
             backward_function_indices = []
             call_stack = inspect.stack()
 
-            # Identify indices in the call stack where the 'backward' function is being executed
+            # Identify the function 'backward' is being executed within the 'torch/_tensor.py' file.
+            for frame_info in call_stack:
+                if frame_info.function == 'backward' and frame_info.filename.endswith('torch/_tensor.py'):
+                    return True
+
+            # Identify indices in the call stack where the specific function is being executed
             for idx, frame_info in enumerate(call_stack):
-                if frame_info.function == 'backward':
+                if frame_info.function == 'backward' or frame_info.function == 'checkpoint_function_backward':
                     backward_function_indices.append(idx)
 
             # Check if the execution is within 'torch/autograd/function.py' file
