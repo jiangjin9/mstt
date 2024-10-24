@@ -12,7 +12,7 @@ setup(
             'graph_analyzer=graph_analyzer.main:main',  # Allows running `graph_analyzer`
         ],
     },
-    author='TAJh',
+    author='Ascend Team',
     description='Graph Analyzer used for graph analysis and dump data analysis',
     long_description=open('README.md', encoding='utf-8').read() if os.path.exists('README.md') else '',
     long_description_content_type='text/markdown',
