@@ -37,14 +37,17 @@ from kj600.module_hook import TrainerMon
 # 在分布式初始化之后
 hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True) # 在配置文件控制工具行为
 
+# megatorn中构建初始化模型和优化器。在实际训练代码中找到模型、优化器（optional）定义的位置
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
-# 模型、优化器初始化后使能工具
+
+# 使能工具
 hooker.monitor_gnorm_with_ad(
-        model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size, optimizer=optimizer, dp_group=mpu.get_data_parallel_group(), tp_group=mpu.get_tensor_model_parallel_group()) 
+        model, grad_acc_steps=args.global_batch_size//args.data_parallel_size//args.micro_batch_size,
+        optimizer=None, dp_group=None, tp_group=None) 
 
 
-# 非必要
+# optional
 # 可以在任意位置获取当前的梯度统计量, 不同调用位置不能保证reduce已完成
 reduced, unreduced = hooker.generate_wgrad_metrics()
 # 可以在任意位置获取当前的激活值、激活值统计量
@@ -54,8 +57,8 @@ actv, actv_grad = hooker.generate_xy_metrics()
 | 字段名                                                       | 是否必选    | 解释   | 
 | ------------------------------------------------------------ | -------- | -------- | 
 |"grad_acc_steps"| 必选 |梯度累积的步数，当micro step=grad acc steps时，会触发反向hook获取模型梯度|
-|"optimizer"| 可选 |各种并行域reduce后的梯度在opt.step前获取，数据写入在step后进行。默认patch pytorch的优化器，传入其他优化器（如MegatronOptimizer）可以调整工具行为，如clip_grad发生在megatron的优化器中，pytorch的优化器之前。|
-|"dp_group"| 可选 |训练过程中的dp_group。dp域通信后，group内所有rank的梯度相同，落盘数据冗余。提供dp_group后，工具仅保留每个dp_group的第一个rank的梯度|
+|"optimizer"| 可选 |各种并行域reduce后的梯度在opt.step前获取，数据写入在step后进行。默认patch pytorch的优化器，传入其他优化器（如MegatronOptimizer）可以调整工具行为，如clip_grad发生在megatron的优化器中，pytorch的优化器之前。deepspeed|
+|"dp_group"| 可选 |训练过程中的dp_group。dp域通信后，且没有使用分布式优化器时，group内所有rank的梯度相同，落盘数据冗余。提供dp_group后，工具仅保留每个dp_group的第一个rank的梯度|
 |"tp_group"| 可选 |训练过程中的tp_group。tp域通信后，group内部分参数所有rank的梯度相同，落盘数据冗余。提供tp_group后，工具仅保留每个tp_group中冗余参数在第一个rank的梯度。当前适配Megatron core_v0.6.0, 通过权重属性`tensor_model_parallel`判断是否冗余|
 
 ### 指定监控对象
@@ -76,7 +79,7 @@ module_name可以通过`nn.Module`的接口`model.named_modules()`获取。
 ```
 - Parameter  
 对于`parameter`，通常会关注其在一个训练迭代中的梯度（`weight grad`， noted as wg）、adam类优化器中的动量（`1st moment` noted as m, `2nd moment` noted as v）。
-在`targets`字段中列出的参数都可以被监控。`parameter`归属某一`module`，也可以通过指定`module_name`来监控所有包含在这一module中的`parameter`。
+在`targets`字段中列出的参数都可以被监控。`parameter`归属某一`module`，也可以通过指定`module_name`来监控所有包含在这一module中的所有`parameter`。
 param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。  
 示例， 监控"module.encoder.layers.0.mlp"的所有参数和"module.embedding.word_embedding.weight"这一参数。
 ```json
@@ -99,7 +102,7 @@ param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。
 ```json
 {
     "format": "csv",
-    "ops": ["norm", "min", "max", "mean", "nans"],
+    "ops": ["norm", "min", "max", "mean", "nans", "zeros"],
     "ndigits": 12
 }
 ```
@@ -122,7 +125,7 @@ export KJ600_OUTPUT_DIR=/xxx/output_dir
     监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`、`generate_xy_metrics`等接口获取。
 
 - 统计量  
-通过必选配置项`ops`指定。可以是["norm", "min", "max", "mean", "nans"，"id"]
+通过必选配置项`ops`指定。可以是["norm", "min", "max", "mean", "nans"，"zeros"]
 
 
 ### 权重梯度监控
@@ -130,7 +133,7 @@ export KJ600_OUTPUT_DIR=/xxx/output_dir
 ```json
 {  
     "targets": {
-        "module": {},
+        "": {},
         "module.embedding.word_embedding.weight": {}
     },
     "wg_distribution": true,
@@ -138,10 +141,10 @@ export KJ600_OUTPUT_DIR=/xxx/output_dir
     "ops": ["norm", "min", "max", "nans"]
 }  
 ```
-`targets`中指定module包含的所有权重都会被监控。通常`module`可以覆盖全量梯度。
+`targets`中指定module包含的所有权重都会被监控。整个model的name为空字符串，`""`可以覆盖全量梯度。
 设置`wg_distribution`开启梯度监控功能。
 
-使用deepspeed的zero优化器时，需要在工具中传入优化器。
+使用deepspeed的zero优化器时，需要在工具中指定优化器类型并传入优化器。
 ```python
 hooker = TrainerMon("./monitor_config.json", params_have_main_grad=True, opt_ty="DeepSpeedZeroOptimizer_Stage1_or_2") # opt_ty should in ["DeepSpeedZeroOptimizer_Stage1_or_2", "DeepSpeedZeroOptimizer_Stage3", "Megatron_DistributedOptimizer", "Megatron_Float16OptimizerWithFloat16Params"], 根据实际情况指定。
 
