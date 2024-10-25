@@ -7,6 +7,7 @@
 #include "utils/FileUtils.hpp"
 #include "utils/FileOperation.hpp"
 #include "third_party/ACL/AclApi.hpp"
+#include "base/Environment.hpp"
 #include "base/ErrorInfos.hpp"
 #include "AclDumper.hpp"
 
@@ -101,7 +102,7 @@ static std::string GenDumpPath(const std::string& path)
     strftime(cTime, sizeof(cTime), "%Y%m%d%H%M%S", localtime(&pTime));
     timestamp = cTime;
 
-    int32_t rankId = DebuggerConfig::GetInstance().GetRankId();
+    int32_t rankId = Environment::GetRankID();
     if (rankId < 0) {
         rankId = 0;
     }

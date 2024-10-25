@@ -418,29 +418,6 @@ void GradProbeCfg::Parse(const nlohmann::json& content)
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kBounds, bounds);
 }
 
-int32_t DebuggerConfig::GetRankId() const
-{
-    constexpr const char* kRankId = "RANK_ID";
-    static int32_t id = -1;
-
-    if (id >= 0) {
-        return id;
-    }
-
-    char* rankIdEnv =  getenv(kRankId);
-    if (rankIdEnv == nullptr) {
-        return -1;
-    }
-
-    std::string rankId(rankIdEnv);
-    std::istringstream iss(rankId);
-    if (!(iss >> id) || id < 0) {
-        return -1;
-    }
-
-    return id;
-}
-
 void DebuggerConfig::Reset()
 {
     LOG_INFO("Reset configuration.");

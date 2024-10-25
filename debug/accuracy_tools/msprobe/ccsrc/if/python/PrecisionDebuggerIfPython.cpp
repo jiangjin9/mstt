@@ -2,8 +2,6 @@
 #include <exception>
 #include <cstring>
 
-#include <Python.h>
-
 #include "utils/CPythonUtils.hpp"
 #include "core/PrecisionDebugger.hpp"
 
@@ -35,37 +33,11 @@ static int InitPrecisionDebugger(PyObject *self, PyObject *args, PyObject *kws)
         return -1;
     }
 
-    PyObject* pyStrFwk = CPythonUtils::TransCppObj2Py("framework");
-    PyObject* pyStrPath = CPythonUtils::TransCppObj2Py("config_path");
-    if (pyStrFwk == nullptr || pyStrPath == nullptr) {
-        PyErr_SetString(PyExc_TypeError, "PrecisionDebugger: Failed to make object.");
-        return -1;
-    }
+    CPythonUtils::PythonDictObject kwArgs(kws);
+    std::string framework = kwArgs.GetItem("framework");
+    std::string cfgFile = kwArgs.GetItem("config_path");
 
-    PyObject* framework = PyDict_GetItemWithError(kws, pyStrFwk);
-    PyObject* cfgFile = PyDict_GetItemWithError(kws, pyStrPath);
-    Py_XDECREF(pyStrFwk);
-    Py_XDECREF(pyStrPath);
-
-    if (framework == nullptr) {
-        PyErr_SetString(PyExc_TypeError, "PrecisionDebugger: missing argument \'framework\'.");
-        return -1;
-    }
-    if (cfgFile == nullptr) {
-        PyErr_SetString(PyExc_TypeError, "PrecisionDebugger: missing argument \'config_path\'.");
-        return -1;
-    }
-
-    if (!PyUnicode_Check(framework)) {
-        PyErr_SetString(PyExc_TypeError, "\'framework\' should be a string.");
-        return -1;
-    }
-    if (!PyUnicode_Check(cfgFile)) {
-        PyErr_SetString(PyExc_TypeError, "\'config_path\' should be a string.");
-        return -1;
-    }
-
-    if (PrecisionDebugger::GetInstance().Initialize(PyUnicode_AsUTF8(framework), PyUnicode_AsUTF8(cfgFile)) != 0) {
+    if (PrecisionDebugger::GetInstance().Initialize(framework, cfgFile) != 0) {
         PyErr_SetString(PyExc_RuntimeError, "Failed to load config, read log for more details.");
         return -1;
     }
@@ -75,26 +47,21 @@ static int InitPrecisionDebugger(PyObject *self, PyObject *args, PyObject *kws)
 
 static PyObject* PrecisionDebuggerGetAttr(PyObject *self, PyObject *name)
 {
-    PyObject* ret = nullptr;
-    if (!PyUnicode_Check(name)) {
+    CPythonUtils::PythonStringObject attr(name);
+    
+    if (attr.IsNone()) {
         PyErr_SetString(PyExc_TypeError, "Attribution should be a string.");
         Py_RETURN_NONE;
     }
 
-    const char* attr = PyUnicode_AsUTF8(name);
-    if (attr == nullptr) {
-        PyErr_SetString(PyExc_RuntimeError, "Failed to parse input.");
-        return Py_None;
+    const char* s = attr.ToString().c_str();
+    if (strcmp(s, "enable") == 0) {
+        return CPythonUtils::PythonObject::From(PrecisionDebugger::GetInstance().IsEnable()).NewRef();
+    } else if (strcmp(s, "current_step") == 0) {
+        return CPythonUtils::PythonObject::From(PrecisionDebugger::GetInstance().GetCurStep()).NewRef();
     }
-
-    if (strcmp(attr, "enable") == 0) {
-        ret = CPythonUtils::TransCppObj2Py(PrecisionDebugger::GetInstance().IsEnable());
-    } else if (strcmp(attr, "current_step") == 0) {
-        ret = CPythonUtils::TransCppObj2Py(PrecisionDebugger::GetInstance().GetCurStep());
-    } else {
-        ret =  PyObject_GenericGetAttr(self, name);
-    }
-
+    
+    PyObject* ret =  PyObject_GenericGetAttr(self, name);
     if (ret == nullptr) {
         PyErr_Format(PyExc_AttributeError, "\'PrecisionDebugger\' object has no attribute \'%s\'", attr);
         Py_RETURN_NONE;

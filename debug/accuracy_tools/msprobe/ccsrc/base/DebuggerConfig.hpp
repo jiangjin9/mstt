@@ -285,7 +285,6 @@ public:
     bool IsDeterministic() const {return commonCfg.isDeterministic;}
     bool IsDataloaderEnable() const {return commonCfg.enableDataloader;}
     std::string GetAclConfigPath() const {return commonCfg.aclConfig;}
-    int32_t GetRankId() const;
 
     std::shared_ptr<const FreeBenchmarkCfg> GetFreeBenchmarkCfg() const
         {return std::const_pointer_cast<const FreeBenchmarkCfg>(freeBenchmarkCfg);}

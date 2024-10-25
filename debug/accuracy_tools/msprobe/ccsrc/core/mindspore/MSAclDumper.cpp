@@ -3,6 +3,7 @@
 
 #include "base/ErrorInfos.hpp"
 #include "base/DebuggerConfig.hpp"
+#include "base/Environment.hpp"
 #include "core/AclDumper.hpp"
 #include "MSAclDumper.hpp"
 
@@ -20,7 +21,7 @@ void MSAclDumper::OnStepBegin(uint32_t device, uint32_t curStep, ExtArgs& args)
         return;
     }
 
-    int32_t rank = DebuggerConfig::GetInstance().GetRankId();
+    int32_t rank = Environment::GetRankID();
     if (rank < 0) {
         rank = static_cast<int32_t>(device);
     }
