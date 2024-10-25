@@ -88,12 +88,12 @@ class OptimizerMon(ABC):
             partition_id = dist.get_rank()
             if group_with_rank != partition_id and isinstance(group_with_rank, int):
                 continue
-            fp32_param = fp32_partitioned_groups_flat[start_idx: end_idx]
+            fp32_param = fp32_partitioned_groups_flat[group_idx][start_idx: end_idx]
 
             def get_flatten_grad(optimizer, group_idx):
                 if isinstance(optimizer, DeepSpeedZeroOptimizer_Stage3) or optimizer.cpu_offload:
                     return fp32_partitioned_groups_flat[group_idx].grad
-                elif fp32_partitioned_groups_flat is None:
+                elif fp32_partitioned_groups_flat[group_idx].grad is None:
                     if partition_id == dist.get_world_size() - 1:
                         fp32_partitioned_groups_flat_grad = optimizer.flatten_dense_tensors_aligned(
                             optimizer.averaged_gradients[group_idx],
@@ -230,7 +230,7 @@ class DeepSpeedZeroOptimizerStage1or2Mon(OptimizerMon):
         index = 0
         idx = 0
         for group_idx, bf16_group in enumerate(mix_prec_opt.bit16_groups):
-            bf16_groups.append(bf16_group)
+            bf16_groups.extend(bf16_group)
             for param in bf16_group:
                 param_length = len(param.flatten())
                 group_index, group_with_rank = get_group_index(fp32_length, world_size, index)
