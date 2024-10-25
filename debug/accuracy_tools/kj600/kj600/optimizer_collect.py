@@ -2,10 +2,6 @@ from abc import ABC, abstractmethod
 from collections import defaultdict, namedtuple
 import torch
 import torch.distributed as dist
-try:
-    from deepspeed.runtime.zero.stage3 import DeepSpeedZeroOptimizer_Stage3
-except ModuleNotFoundError:
-    print("DeepSpeed is not installed, please check if running under the DeepSpeed architecture")
 
 from kj600.utils import print_warn_log, print_error_log
 
@@ -28,6 +24,7 @@ class OptimizerMon(ABC):
 
     def __init__(self) -> None:
         self.fp16_to_fp32_param = {}
+        self.is_stage3 = False
 
     @classmethod
     def set_wrapped_optimizer(cls, wrapped_optimizer):
@@ -90,8 +87,8 @@ class OptimizerMon(ABC):
                 continue
             fp32_param = fp32_partitioned_groups_flat[group_idx][start_idx: end_idx]
 
-            def get_flatten_grad(optimizer, group_idx):
-                if isinstance(optimizer, DeepSpeedZeroOptimizer_Stage3) or optimizer.cpu_offload:
+            def get_flatten_grad(self, optimizer, group_idx):
+                if self.is_stage3 or optimizer.cpu_offload:
                     return fp32_partitioned_groups_flat[group_idx].grad
                 elif fp32_partitioned_groups_flat[group_idx].grad is None:
                     if partition_id == dist.get_world_size() - 1:
@@ -199,6 +196,7 @@ class DeepSpeedZeroOptimizerStage3Mon(OptimizerMon):
         return name2indices
 
     def fetch_mv(self, monitor, torch_opt, params2name, name2indices):
+        self.is_stage3 = True
         mix_prec_opt = OptimizerMon.wrapped_optimizer
         fp32_partitioned_groups_flat = mix_prec_opt.fp32_partitioned_groups_flat
         return self._fetch_mv_grad_in_adam(monitor, torch_opt, params2name, name2indices, fp32_partitioned_groups_flat)
