@@ -47,6 +47,8 @@ def correct_data(result):
 
 def cosine_similarity(n_value, b_value):
     np.seterr(divide='ignore', invalid='ignore')
+    if not np.issubdtype(n_value.dtype, np.floating) or not np.issubdtype(b_value.dtype, np.floating):
+        return "unsupported", "Cosine similarity comparison is not supported for non-float tensors."
     if len(n_value) == 1:
         return "unsupported", "This tensor is scalar."
     num = n_value.dot(b_value)
