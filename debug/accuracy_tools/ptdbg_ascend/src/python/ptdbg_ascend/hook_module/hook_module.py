@@ -47,6 +47,7 @@ class HOOKModule(nn.Module):
             else:
                 HOOKModule.module_count[self.prefix] += 1
                 self.prefix = self.prefix + str(HOOKModule.module_count[self.prefix] - 1) + Const.DELIMITER
+            self.register_forward_pre_hook(hook(self.prefix + Const.FORWARD, pre_forward_hook=1))
             self.register_forward_hook(hook(self.prefix + Const.FORWARD))
             self.register_backward_hook(hook(self.prefix + Const.BACKWARD))
 
