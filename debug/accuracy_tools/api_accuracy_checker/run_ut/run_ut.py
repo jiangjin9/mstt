@@ -514,6 +514,7 @@ def _run_ut(parser=None):
 def run_ut_command(args):
     if not is_gpu:
         torch.npu.set_compile_mode(jit_compile=args.jit_compile)
+        torch.npu.conv.allow_hf32 = False
     used_device = current_device + ":" + str(args.device_id[0])
     try:
         if is_gpu:
