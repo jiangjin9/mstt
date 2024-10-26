@@ -719,7 +719,7 @@ def seed_all(seed=1234, mode=False):
         torch.cuda.manual_seed_all(seed)
         torch.cuda.manual_seed(seed)
         torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.enable = False
+        torch.backends.cudnn.enabled = False
         torch.backends.cudnn.benchmark = False
     else:
         torch_npu.npu.manual_seed_all(seed)
