@@ -46,6 +46,7 @@ target_link_libraries(msprobe_c PUBLIC ${protobuf_LIBRARIES})
 
 if(DEFINED BUILD_TYPE AND "${BUILD_TYPE}" STREQUAL "debug")
     target_compile_options(msprobe_c PRIVATE "-O0")
+    target_compile_options(msprobe_c PRIVATE "-g")
     add_definitions(-D__DEBUG__)
 else()
     target_compile_options(msprobe_c PRIVATE "-O2")

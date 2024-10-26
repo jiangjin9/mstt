@@ -1,8 +1,29 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
+
+#include "base/DebuggerConfig.hpp"
 
 namespace MindStudioDebugger {
+
+class PrecisionDbgTaskBase {
+public:
+    virtual bool Condition(const DebuggerConfig& cfg) const = 0;
+    virtual std::string Name() const = 0;
+    virtual uint32_t Priority() const {return 100;}
+
+    virtual void Initialize(const DebuggerConfig& cfg) {};
+    virtual void OnStart() {};
+    virtual void OnStop() {};
+    virtual void OnStep(uint32_t curStep) {};
+
+    void Register();
+
+protected:
+    PrecisionDbgTaskBase() = default;
+    ~PrecisionDbgTaskBase() = default;
+};
 
 class PrecisionDebugger {
 public:
@@ -22,12 +43,21 @@ public:
     bool IsEnable() const {return enable;}
     uint32_t GetCurStep() const {return curStep;}
 
+    void RegisterDebuggerTask(PrecisionDbgTaskBase* task);
+    void UnRegisterDebuggerTask(PrecisionDbgTaskBase* task);
+
 private:
     PrecisionDebugger() = default;
     ~PrecisionDebugger() = default;
+    explicit PrecisionDebugger(const PrecisionDebugger &obj) = delete;
+    PrecisionDebugger& operator=(const PrecisionDebugger &obj) = delete;
+    explicit PrecisionDebugger(PrecisionDebugger &&obj) = delete;
+    PrecisionDebugger& operator=(PrecisionDebugger &&obj) = delete;
+
     bool initialized{false};
     bool enable{false};
     uint32_t curStep{0};
+    std::vector<PrecisionDbgTaskBase*> subDebuggers;
 };
 
 }

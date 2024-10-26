@@ -18,12 +18,14 @@ using aclmdlInitDumpFuncType = aclError (*)();
 using aclmdlSetDumpFuncType = aclError (*)(const char *);
 using aclmdlFinalizeDumpFuncType = aclError (*)();
 using acldumpRegCallbackFuncType = aclError (*)(AclDumpCallbackFuncType, int32_t);
+using aclrtSynchronizeDeviceFuncType = aclError (*)();
 
 static aclInitFuncType aclInitFunc = nullptr;
 static aclmdlInitDumpFuncType aclmdlInitDumpFunc = nullptr;
 static aclmdlSetDumpFuncType aclmdlSetDumpFunc = nullptr;
 static aclmdlFinalizeDumpFuncType aclmdlFinalizeDumpFunc = nullptr;
 static acldumpRegCallbackFuncType acldumpRegCallbackFunc = nullptr;
+static aclrtSynchronizeDeviceFuncType aclrtSynchronizeDeviceFunc = nullptr;
 
 DebuggerErrno LoadAclApi()
 {
@@ -46,6 +48,7 @@ DebuggerErrno LoadAclApi()
         {"aclmdlInitDump", reinterpret_cast<void**>(&aclmdlInitDumpFunc)},
         {"aclmdlSetDump", reinterpret_cast<void**>(&aclmdlSetDumpFunc)},
         {"aclmdlFinalizeDump", reinterpret_cast<void**>(&aclmdlFinalizeDumpFunc)},
+        {"aclrtSynchronizeDevice", reinterpret_cast<void**>(&aclrtSynchronizeDeviceFunc)},
     };
 
     for (auto& iter : functionMap) {
@@ -125,5 +128,13 @@ aclError ACLAPI_acldumpRegCallback(AclDumpCallbackFuncType messageCallback, int3
     return acldumpRegCallbackFunc(messageCallback, flag);
 }
 
+aclError ACLAPI_aclrtSynchronizeDevice()
+{
+    if (aclrtSynchronizeDeviceFunc == nullptr) {
+        throw std::runtime_error("API aclrtSynchronizeDevice does not have a definition.");
+    }
+    return aclrtSynchronizeDeviceFunc();
 }
+
+} 
 }
