@@ -669,6 +669,7 @@ class TrainerMon:
             # Identify the function 'backward' is being executed within the 'torch/_tensor.py' file.
             for frame_info in call_stack:
                 if frame_info.function == 'backward' and frame_info.filename.endswith('torch/_tensor.py'):
+                    del call_stack
                     return True
 
             # Identify indices in the call stack where the specific function is being executed
@@ -679,8 +680,10 @@ class TrainerMon:
             # Check if the execution is within 'torch/autograd/function.py' file
             for idx in backward_function_indices:
                 if idx + 1 < len(call_stack) and call_stack[idx + 1].filename.endswith('torch/autograd/function.py'):
+                    del call_stack
                     return True
 
+            del call_stack
             return False
 
         def fwd_hook_fun(module, module_input, module_output):
