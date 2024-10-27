@@ -6,6 +6,8 @@ from collections import defaultdict
 from functools import partial
 from copy import deepcopy
 from datetime import datetime
+from typing import List
+
 import torch
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if not torch_version_above_or_equal_2:
@@ -282,16 +284,22 @@ class TrainerMon:
                 return
         TrainerMon.tensor_metrics.stat_insert(target_tensor, ops_list, module_name, tensor_name, rank)
 
-    def hook_modules(self, model:torch.nn.Module, grad_acc_steps):
+    def hook_modules(self, model: torch.nn.Module, micro_batch_number, optimizer=None, tp_group=None, dp_group=None):
         if self.module_rank_list and (self.rank not in self.module_rank_list):
             return
-        
+
+        print_info_log(f'Number of micro batches: {micro_batch_number}')
+        self.micro_batch_number = micro_batch_number
+
+        self.dp_group = dp_group
+        self.tp_group = tp_group
+
         if not isinstance(model, list):
             model = [model]
         self.model = model
         self._register_param_name(model)
 
-        self.micro_batch_number = grad_acc_steps
+        self._hook_weights()
 
         targets = self.config['targets']
         module_in_all_stage = [key for key in targets.keys() if Const.VPP_SEP not in key]
@@ -326,8 +334,7 @@ class TrainerMon:
 
         BackwardHook.setup_output_hook = wrap_hook_setup(BackwardHook.setup_output_hook)
 
-        if not self.optimizer_hooked:
-            self.hook_optimizer()
+        self.hook_optimizer(optimizer)
         return
 
     def generate_mv_metrics(self, opt_context):
@@ -372,18 +379,6 @@ class TrainerMon:
         reduced = reorder_metric(reduced)
 
         return reduced, unreduced
-
-    def monitor_gnorm_with_ad(self, model, grad_acc_steps=1, optimizer=None, tp_group=None, dp_group=None):
-        print_info_log(f'grad acc steps {grad_acc_steps}')
-        self.hook_optimizer(optimizer)
-        self.micro_batch_number = grad_acc_steps
-
-        self.dp_group = dp_group
-        self.tp_group = tp_group
-
-        self._register_param_name(model)
-        self._hook_weights()
-        self.hook_modules(model, grad_acc_steps)
 
     def build_tbtag_tensor_map(self, module_name, tag, tensor):
         metrics = {}
@@ -616,12 +611,9 @@ class TrainerMon:
                 self.name2param[name] = param
                 self.name2index[name] = index
         
-    def _register_param_name(self, model):
+    def _register_param_name(self, model: List[torch.nn.Module]):
         if self.param_registered:
             return
-    
-        if not isinstance(model, list):
-            model = [model]
 
         if len(model) > 1:
             self.vpp = True
@@ -630,7 +622,7 @@ class TrainerMon:
         for vpp_stage, model_chunk in enumerate(model):
             prefix = f'{vpp_stage}{Const.VPP_SEP}'
             self._register_chunk(model_chunk, prefix)
-                
+
         self.param_registered = True
 
     def _is_target_module(self, module_name, targets, vpp_stage):
@@ -794,6 +786,8 @@ class TrainerMon:
         return hooked_count
 
     def _hook_weights(self):
+        if not self.wg_distribution:
+            return
         context = self.grad_context
 
         @torch.no_grad
