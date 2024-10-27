@@ -118,6 +118,13 @@ class GraphComparator:
             if node_b:
                 ancestors.append(node_b.id)
                 node_n.add_link(node_b, ancestors)
+        if not node_b and node_n.op == NodeOp.function_api:
+            node_b, ancestors_n, ancestors_b = Graph.fuzzy_match_api(node_n, self.graph_b)
+            if node_b:
+                ancestors_n.append(node_n.id)
+                ancestors_b.append(node_b.id)
+                node_n.matched_node_link = ancestors_b
+                node_b.matched_node_link = ancestors_n
         if node_b:
             # 真实数据比对只会得到基本信息，并没有精度指标，需要调用多进程对比接口
             compare_result_list = compare_node([node_n.id, node_b.id],

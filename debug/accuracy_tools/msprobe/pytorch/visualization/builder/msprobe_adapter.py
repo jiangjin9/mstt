@@ -21,8 +21,8 @@ from msprobe.pytorch.visualization.utils import GraphConst
 
 # 用于将节点名字解析成对应的NodeOp的规则
 op_patterns = [
-    r'^(Module)', #NodeOp.module
-    r'^(Tensor|Torch|Functional|NPU|VF|Distributed|Aten)' #NodeOp.function_api
+    r'^(Module.|Cell.)', #NodeOp.module
+    r'^(Tensor.|Torch.|Functional.|NPU.|VF.|Distributed.|Aten.|Mint.|Primitive.|Jit.|MintFunctional.)' #NodeOp.function_api
 ]
 
 
@@ -85,7 +85,7 @@ def compare_data(data_dict_list1, data_dict_list2):
     if len(data_dict_list1) != len(data_dict_list2):
         return False
     # 用于比较两个节点是否相等的关键字段
-    tag_keys = ['type', 'dtype', 'shape']
+    tag_keys = ['type', 'shape']
     for key1, key2 in zip(data_dict_list1, data_dict_list2):
         dict1 = data_dict_list1[key1]
         dict2 = data_dict_list2[key2]
