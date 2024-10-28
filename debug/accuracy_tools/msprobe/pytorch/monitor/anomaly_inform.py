@@ -1,39 +1,20 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
-# All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0  (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 import smtplib
 from email.mime.text import MIMEText
 from datetime import datetime, timedelta
 
-from msprobe.core.common.const import MonitorConst
-from msprobe.pytorch.monitor.database import Database, ExceptionMessage
-from msprobe.pytorch.monitor.utils import beijing_tz
+from kj600.database import Database, ExceptionMessage
 
 
 # define class InformRegistry to get inform_sub_class
 class AnomalyInformFactory:
     @staticmethod
     def create_informer(**kwargs):
-        recipient = kwargs.get("recipient")
-        if recipient == MonitorConst.DATABASE:
+        if kwargs['recipient'] == "database":
             return DatabaseInform(**kwargs)
-        elif recipient == MonitorConst.EMAIL:
+        elif kwargs['recipient'] == "email":
             return EmailInform(**kwargs)
-        raise ValueError("Invalid recipient specified")
+        else:
+            raise ValueError("Invaild recipient specified")
 
 
 # define class AnomalyInform to inform with database or email
@@ -49,15 +30,15 @@ class AnomalyInform:
 
     def run(self, exception_message, job_id):
         if self.time != 0 and self.current_time == 0:
-            self.current_time = datetime.now(tz=beijing_tz)
+            self.current_time = datetime.now()
         if self.time == 0 or ((self.current_time - self.time) > timedelta(minutes=self.interval_time)):
             self.exception_message_list.append(exception_message)
             self.inform_fun(self.exception_message_list, job_id)
             self.exception_message_list = []
-            self.time = datetime.now(tz=beijing_tz)
+            self.time = datetime.now()
         elif (self.current_time - self.time) <= timedelta(minutes=self.interval_time):
             self.exception_message_list.append(exception_message)
-            self.current_time = datetime.now(tz=beijing_tz)
+            self.current_time = datetime.now()
 
 
 class DatabaseInform(AnomalyInform):
@@ -70,11 +51,7 @@ class DatabaseInform(AnomalyInform):
     def inform_fun(self, exception_message_list, job_id):
         save_list = []
         for exception_message in exception_message_list:
-            item = {
-                'job_id': job_id,
-                'message': exception_message,
-                'create_time': datetime.now(tz=beijing_tz)
-            }
+            item = {'job_id': job_id, 'message': exception_message, 'create_time': datetime.now()}
             save_list.append(ExceptionMessage(**item))
         self.database.insert_batch(save_list)
 
