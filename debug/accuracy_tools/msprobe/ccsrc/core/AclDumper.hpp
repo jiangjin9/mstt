@@ -5,13 +5,13 @@
 #include <map>
 #include <memory>
 
+#include "include/ExtArgs.hpp"
 #include "base/DebuggerConfig.hpp"
-#include "MSDebugger.hpp"
 #include "AclDumpDataProcessor.hpp"
 
 namespace MindStudioDebugger {
 
-class AclDumper : public MSDbgTaskBase {
+class AclDumper {
 public:
     static AclDumper& GetInstance() {
         static AclDumper instance_;
@@ -19,12 +19,13 @@ public:
     }
 
     static bool IsIterNeedDump(uint32_t iterId);
+    static bool IsCfgEnableAclDumper();
 
-    std::string Name() override {return "MindSpore-AclDumper";}
-
-    void DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::MindSporeExtensionArgs, void*>& args) override;
-    void DbgOnStepEnd(std::map<::MindSporeExtensionArgs, void*>& args) override;
+    void SetDump(uint32_t rank, uint32_t curStep, ExtArgs& args);
+    void FinalizeDump(ExtArgs& args);
     void OnAclDumpCallBack(const acldumpChunk* chunk, int32_t len);
+
+    std::string GetDumpPath(uint32_t curStep) const;
 
 private:
     AclDumper() = default;
@@ -35,11 +36,11 @@ private:
     AclDumper& operator=(AclDumper &&obj) = delete;
 
     DebuggerErrno Initialize();
-    DebuggerErrno AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCfg> dumpTensorCfg, uint32_t device,
+    DebuggerErrno AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCfg> dumpTensorCfg, uint32_t rank,
                                        uint32_t curStep, const std::vector<std::string>& kernels);
-    DebuggerErrno AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg> statisticsCfg, uint32_t device,
+    DebuggerErrno AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg> statisticsCfg, uint32_t rank,
                                      uint32_t curStep, const std::vector<std::string>& kernels);
-    DebuggerErrno AclDumpGenOverflowJson(std::shared_ptr<const OverflowCheckCfg> overflowCfg, uint32_t device,
+    DebuggerErrno AclDumpGenOverflowJson(std::shared_ptr<const OverflowCheckCfg> overflowCfg, uint32_t rank,
                                          uint32_t curStep);
     bool initialized{false};
     bool aclDumpHasSet{false};

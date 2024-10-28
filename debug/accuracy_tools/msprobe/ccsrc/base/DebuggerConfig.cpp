@@ -74,29 +74,6 @@ DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content, const std::
         }                                                                                                             \
     }
 
-void DebuggerCfgParseScope(const nlohmann::json& content, std::pair<std::string, std::string>& scope)
-{
-    std::vector<std::string> buf;
-    DebuggerErrno ret = ParseJsonBaseObj2Var<std::vector<std::string>>(content, kScope, buf);
-    if (ret != DebuggerErrno::OK) {
-        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "Scope should be empty or consist of two strings.");
-        return;
-    }
-
-    if (buf.size() == 0) {
-        return;
-    }
-
-    if (buf.size() != 2) {
-        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "Scope should be empty or consist of two strings.");
-        return;
-    }
-
-    scope.first = buf.at(0);
-    scope.second = buf.at(1);
-    return;
-}
-
 static bool DebuggerCfgParseUIntRangeGetBorder(const std::string& exp, uint32_t& left, uint32_t& right)
 {
     if (std::count(exp.begin(), exp.end(), '-') != 1) {
@@ -208,10 +185,6 @@ constexpr size_t kRegexSuffixLen = sizeof(kRegexSuffix) - 1;
 
 void KernelListMatcher::Parse(const std::vector<std::string>& expressions)
 {
-    if (expressions.size() == 0) {
-        matchAll = true;
-        return;
-    }
     for (auto& expression : expressions) {
         size_t len = expression.size();
         if (strncmp(expression.c_str(), kRegexPrefix, kRegexPrefixLen) == 0 &&
@@ -232,13 +205,11 @@ std::vector<std::string> KernelListMatcher::GenRealKernelList(const std::vector<
 {
     std::vector<std::string> output;
     /* 返回空列表表示全部dump，返回一个空字符串表示没有匹配上的，都不dump */
-    if (matchAll) {
+    if (empty()) {
         return output;
     }
 
-    output.reserve(fullNameList.size());
-    std::copy(fullNameList.begin(), fullNameList.end(), output.begin());
-
+    output = fullNameList;
     for (auto& kernel : fullKernelList) {
         for (auto& typeName : typeNameList) {
             if (kernel.find(typeName) != std::string::npos) {
@@ -280,7 +251,7 @@ void CommonCfg::Parse(const nlohmann::json& content)
 
 void FreeBenchmarkCfg::Parse(const nlohmann::json& content)
 {
-    DebuggerCfgParseScope(content, scope);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kScope, scope);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, list);
     PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kFuzzDevice, DeviceTypeEnum2Name, fuzzDevice);
     PARSE_OPTIONAL_FILED_TRANS_CHECK_RET(content, kPertMode, PertModeEnum2Name, pertMode);
@@ -381,7 +352,7 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
 void StatisticsCfg::Parse(const nlohmann::json& content)
 {
     std::vector<std::string> filter;
-    DebuggerCfgParseScope(content, scope);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kScope, scope);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, filter);
     filter.erase(std::remove_if(filter.begin(), filter.end(),
                                 [](const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }),
@@ -397,7 +368,7 @@ void StatisticsCfg::Parse(const nlohmann::json& content)
 void DumpTensorCfg::Parse(const nlohmann::json& content)
 {
     std::vector<std::string> filter;
-    DebuggerCfgParseScope(content, scope);
+    PARSE_OPTIONAL_FILED_CHECK_RET(content, kScope, scope);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kList, filter);
     filter.erase(std::remove_if(filter.begin(), filter.end(),
                                 [](const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }),
@@ -445,6 +416,29 @@ void GradProbeCfg::Parse(const nlohmann::json& content)
     }
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kParamList, paramList);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kBounds, bounds);
+}
+
+int32_t DebuggerConfig::GetRankId() const
+{
+    constexpr const char* kRankId = "RANK_ID";
+    static int32_t id = -1;
+
+    if (id >= 0) {
+        return id;
+    }
+
+    char* rankIdEnv =  getenv(kRankId);
+    if (rankIdEnv == nullptr) {
+        return -1;
+    }
+
+    std::string rankId(rankIdEnv);
+    std::istringstream iss(rankId);
+    if (!(iss >> id) || id < 0) {
+        return -1;
+    }
+
+    return id;
 }
 
 void DebuggerConfig::Reset()

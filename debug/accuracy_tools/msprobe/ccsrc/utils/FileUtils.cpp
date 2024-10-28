@@ -8,6 +8,7 @@
 #include <sys/types.h>
 #include <cstdlib>
 #include <dirent.h>
+#include <fcntl.h>
 
 #include "include/ErrorCode.hpp"
 #include "FileUtils.hpp"
@@ -212,15 +213,14 @@ bool IsPathLengthLegal(const std::string& path)
     if (path.length() > FULL_PATH_LENGTH_MAX || path.length() == 0) {
         return false;
     }
-    size_t pos = path.find_last_of(pathSeparator);
-    if (pos == std::string::npos) {
-        pos = 0;
-    } else {
-        pos = pos + 1;
+
+    std::vector<std::string> tokens = SplitPath(path);
+    for (auto token : tokens) {
+        if (token.length() > FILE_NAME_LENGTH_MAX) {
+            return false;
+        }
     }
-    if (path.length() - pos > FILE_NAME_LENGTH_MAX) {
-        return false;
-    }
+
     return true;
 }
 
@@ -417,7 +417,7 @@ DebuggerErrno OpenFile(const std::string& path, std::ifstream& ifs, std::ios::op
     return DebuggerErrno::OK;
 }
 
-DebuggerErrno OpenFile(const std::string& path, std::ofstream& ofs, std::ios::openmode mode)
+DebuggerErrno OpenFile(const std::string& path, std::ofstream& ofs, std::ios::openmode mode, mode_t permission)
 {
     DebuggerErrno ret;
     std::string realPath = GetAbsPath(path);
@@ -436,6 +436,14 @@ DebuggerErrno OpenFile(const std::string& path, std::ofstream& ofs, std::ios::op
         if (ret != DebuggerErrno::OK) {
             return ret;
         }
+    }
+
+    if (!IsPathExist(path)) {
+        int fd = open(path.c_str(), O_CREAT | O_WRONLY, permission);
+        if (fd < 0) {
+            return DebuggerErrno::ERROR_FAILED_TO_OPEN_FILE;
+        }
+        close(fd);
     }
 
     std::ofstream tmpofs(realPath, mode);

@@ -38,7 +38,7 @@ constexpr const char* kStatsHeaderL2Norm = "L2 Norm Value";
 constexpr const char* kStatsHeaderMD5 = "MD5 Value";
 constexpr const char* kStatsHeaderNan = "Nan Count";
 constexpr const char* kStatsHeaderNegInf = "Negative Inf Count";
-constexpr const char* kStatsHeaderPosInf = "Postive Inf Count";
+constexpr const char* kStatsHeaderPosInf = "Positive Inf Count";
 constexpr const char* kRankId = "RANK_ID";
 constexpr const char* kDigitalNumbers = "0123456789";
 
@@ -47,6 +47,9 @@ static const std::map<DebuggerSummaryOption, std::string> summaryOptionHeaderStr
     {DebuggerSummaryOption::MIN, kStatsHeaderMin},
     {DebuggerSummaryOption::MEAN, kStatsHeaderAvg},
     {DebuggerSummaryOption::L2NORM, kStatsHeaderL2Norm},
+    {DebuggerSummaryOption::NAN_CNT, kStatsHeaderNan},
+    {DebuggerSummaryOption::NEG_INF_CNT, kStatsHeaderNegInf},
+    {DebuggerSummaryOption::POS_INF_CNT, kStatsHeaderPosInf},
     {DebuggerSummaryOption::MD5, kStatsHeaderMD5},
 };
 
@@ -328,8 +331,6 @@ static DebuggerErrno ConvertFormatDeviceToHost(AclTensorInfo& tensor)
 
 static std::string MappingFilePath(const std::string& originPath)
 {
-    static std::mutex lock_;
-    std::lock_guard<std::mutex> guard(lock_);
     std::string dir = FileUtils::GetParentDir(originPath);
     std::string mappingName;
     std::string suffix = FileUtils::GetFileSuffix(originPath);
@@ -371,6 +372,23 @@ static std::string MappingFilePath(const std::string& originPath)
     return dir + "/" + mappingName;
 }
 
+static DebuggerErrno StandardizedDumpPath(std::string& originPath)
+{
+    std::string filename = FileUtils::GetFileName(originPath);
+    if (filename.length() <= FileUtils::FILE_NAME_MAX) {
+        return DebuggerErrno::OK;
+    }
+
+    std::string mappingPath = MappingFilePath(originPath);
+    if (mappingPath.empty()) {
+        LOG_ERROR(DebuggerErrno::ERROR, "Failed to open mapping file " + originPath + ".");
+        return DebuggerErrno::ERROR;
+    }
+
+    originPath = std::move(mappingPath);
+    return DebuggerErrno::OK;
+}
+
 static std::string GenDataPath(const std::string& path) {
     LOG_DEBUG("Original acl data path is " + path);
     std::string outputPath = DebuggerConfig::GetInstance().GetOutputPath();
@@ -406,14 +424,9 @@ static DebuggerErrno DumpOneAclTensorFmtBin(AclTensorInfo& tensor)
 {
     DebuggerErrno ret;
     std::string dumpPathSlot = tensor.dumpPath;
-    std::string filename = FileUtils::GetFileName(dumpPathSlot);
-    if (filename.length() > FileUtils::FILE_NAME_MAX) {
-        std::string mappingPath = MappingFilePath(dumpPathSlot);
-        if (mappingPath.empty()) {
-            LOG_ERROR(DebuggerErrno::ERROR, "Failed to open mapping file " + dumpPathSlot + ".");
-            return DebuggerErrno::ERROR;
-        }
-        dumpPathSlot = std::move(mappingPath);
+    if (StandardizedDumpPath(dumpPathSlot) != DebuggerErrno::OK) {
+        LOG_ERROR(DebuggerErrno::ERROR, "Failed to standardize path " + dumpPathSlot + ".");
+        return DebuggerErrno::ERROR;
     }
 
     std::ofstream ofs;
@@ -613,14 +626,9 @@ static DebuggerErrno DumpOneAclTensorFmtNpy(AclTensorInfo& tensor)
                                "." + DataUtils::GetFormatString(tensor.hostFmt) +
                                "." + DataUtils::GetDTypeString(tensor.dtype) +  "." + NPY_SUFFIX;
 
-    std::string filename = FileUtils::GetFileName(dumpPathSlot);
-    if (filename.length() > FileUtils::FILE_NAME_MAX) {
-        std::string mappingPath = MappingFilePath(dumpPathSlot);
-        if (mappingPath.empty()) {
-            LOG_ERROR(DebuggerErrno::ERROR, "Failed to open mapping file " + dumpPathSlot + ".");
-            return DebuggerErrno::ERROR;
-        }
-        dumpPathSlot = std::move(mappingPath);
+    if (StandardizedDumpPath(dumpPathSlot) != DebuggerErrno::OK) {
+        LOG_ERROR(DebuggerErrno::ERROR, "Failed to standardize path " + dumpPathSlot + ".");
+        return DebuggerErrno::ERROR;
     }
 
     if (tensor.transBuf.empty()) {
@@ -632,6 +640,7 @@ static DebuggerErrno DumpOneAclTensorFmtNpy(AclTensorInfo& tensor)
 
     if (ret != DebuggerErrno::OK) {
         LOG_ERROR(ret, tensor + ": Failed to dump as npy.");
+        return ret;
     }
 
     LOG_DEBUG(tensor + ": dump successfully.");
@@ -664,6 +673,12 @@ static DebuggerErrno WriteOneTensorStatToDisk(const AclTensorInfo& tensor, const
     if (FileUtils::GetFileSuffix(dumpPath) != CSV_SUFFIX) {
         dumpPath.append(".").append(CSV_SUFFIX);
     }
+
+    if (StandardizedDumpPath(dumpPath) != DebuggerErrno::OK) {
+        LOG_ERROR(DebuggerErrno::ERROR, "Failed to standardize path " + dumpPath + ".");
+        return DebuggerErrno::ERROR;
+    }
+
     if (FileUtils::IsPathExist(dumpPath)) {
         if (!FileUtils::IsRegularFile(dumpPath)) {
             LOG_ERROR(DebuggerErrno::ERROR_ILLEGAL_FILE_TYPE, dumpPath + " exists and is not a regular file.");
@@ -820,24 +835,30 @@ static DebuggerErrno DumpStatsDataToDisk(const std::string& dumpPath, const uint
     std::ofstream ofs;
     DebuggerErrno ret;
 
-    if (FileUtils::IsPathExist(dumpPath)) {
-        if (!FileUtils::IsRegularFile(dumpPath)) {
-            LOG_ERROR(DebuggerErrno::ERROR_ILLEGAL_FILE_TYPE, dumpPath + " exists and is not a regular file.");
+    std::string path = dumpPath;
+    if (StandardizedDumpPath(path) != DebuggerErrno::OK) {
+        LOG_ERROR(DebuggerErrno::ERROR, "Failed to standardize path " + path + ".");
+        return DebuggerErrno::ERROR;
+    }
+
+    if (FileUtils::IsPathExist(path)) {
+        if (!FileUtils::IsRegularFile(path)) {
+            LOG_ERROR(DebuggerErrno::ERROR_ILLEGAL_FILE_TYPE, path + " exists and is not a regular file.");
             return DebuggerErrno::ERROR_ILLEGAL_FILE_TYPE;
         }
-        ret = FileUtils::OpenFile(dumpPath, ofs, std::ofstream::app);
+        ret = FileUtils::OpenFile(path, ofs, std::ofstream::app);
     } else {
-        ret = FileUtils::OpenFile(dumpPath, ofs);
+        ret = FileUtils::OpenFile(path, ofs);
     }
     if (ret != DebuggerErrno::OK) {
-        LOG_ERROR(ret, "Failed to open file " + dumpPath + ".");
+        LOG_ERROR(ret, "Failed to open file " + path + ".");
         return ret;
     }
 
     /* 统计量模式adump返回的数据就是csv格式的字符流，直接落盘即可 */
     ofs.write(reinterpret_cast<const char*>(data), dataLen);
     if (ofs.fail()) {
-        LOG_ERROR(DebuggerErrno::ERROR_FAILED_TO_WRITE_FILE, "Failed to write file " + dumpPath + ".");
+        LOG_ERROR(DebuggerErrno::ERROR_FAILED_TO_WRITE_FILE, "Failed to write file " + path + ".");
         ret = DebuggerErrno::ERROR_FAILED_TO_WRITE_FILE;
     }
     ofs.close();

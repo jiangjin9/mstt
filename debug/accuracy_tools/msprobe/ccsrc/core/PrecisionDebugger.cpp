@@ -2,15 +2,65 @@
 
 #include "base/ErrorInfos.hpp"
 #include "base/DebuggerConfig.hpp"
-#include "mindspore/MSDebugger.hpp"
 #include "third_party/ACL/AclApi.hpp"
 #include "PrecisionDebugger.hpp"
 
 namespace MindStudioDebugger {
 
+void PrecisionDbgTaskBase::Register()
+{
+    PrecisionDebugger::GetInstance().RegisterDebuggerTask(this);
+}
+
+void PrecisionDebugger::RegisterDebuggerTask(PrecisionDbgTaskBase* task)
+{
+    DEBUG_FUNC_TRACE();
+    std::vector<PrecisionDbgTaskBase *>::iterator iter;
+    const DebuggerConfig& cfg = DebuggerConfig::GetInstance();
+
+    if (cfg.IsCfgLoaded() && !task->Condition(cfg)) {
+        return;
+    }
+
+    for (iter = subDebuggers.begin(); iter != subDebuggers.end(); ++iter) {
+        if (*iter == task) {
+            return;
+        }
+    }
+
+    for (iter = subDebuggers.begin(); iter != subDebuggers.end(); ++iter) {
+        if ((*iter)->Priority() > task->Priority()) {
+            break;
+        }
+    }
+
+    subDebuggers.insert(iter, task);
+
+    if (cfg.IsCfgLoaded()) {
+        /* 如果配置还没加载，先加入到缓存中，等加载时再根据条件过滤一遍 */
+        LOG_DEBUG("PrecisionDebugger: " + task->Name() + " registered.");
+    }
+    return;
+}
+
+void PrecisionDebugger::UnRegisterDebuggerTask(PrecisionDbgTaskBase* task)
+{
+    DEBUG_FUNC_TRACE();
+    for (auto iter = subDebuggers.begin(); iter != subDebuggers.end(); iter++) {
+        if (*iter == task) {
+            LOG_DEBUG("PrecisionDebugger: " + task->Name() + " unregistered.");
+            subDebuggers.erase(iter);
+            return;
+        }
+    }
+
+    return;
+}
+
 int32_t PrecisionDebugger::Initialize(const std::string& framework, const std::string& cfgFile)
 {
     DEBUG_FUNC_TRACE();
+
     int32_t ret = DebuggerConfig::GetInstance().LoadConfig(framework, cfgFile);
     if (ret != 0) {
         return ret;
@@ -18,6 +68,17 @@ int32_t PrecisionDebugger::Initialize(const std::string& framework, const std::s
 
     if(AscendApi::LoadAclApi() != DebuggerErrno::OK) {
         return -1;
+    }
+
+    const DebuggerConfig& cfg = DebuggerConfig::GetInstance();
+    for (auto iter = subDebuggers.begin(); iter != subDebuggers.end(); ) {
+        if (!(*iter)->Condition(cfg)) {
+            iter = subDebuggers.erase(iter);
+        } else {
+            (*iter)->Initialize(cfg);
+            LOG_DEBUG("PrecisionDebugger: " + (*iter)->Name() + " registered.");
+            iter++;
+        }
     }
 
     initialized = true;
@@ -32,8 +93,9 @@ void PrecisionDebugger::Start()
     }
 
     enable = true;
-    if (DebuggerConfig::GetInstance().GetFramework() == DebuggerFramework::FRAMEWORK_MINDSPORE) {
-        MSDebugger::GetInstance().SetEnable(true);
+
+    for (auto task : subDebuggers) {
+        task->OnStart();
     }
 }
 
@@ -45,22 +107,16 @@ void PrecisionDebugger::Stop()
     }
 
     enable = false;
-    if (DebuggerConfig::GetInstance().GetFramework() == DebuggerFramework::FRAMEWORK_MINDSPORE) {
-        MSDebugger::GetInstance().SetEnable(false);
+    CALL_ACL_API(aclrtSynchronizeDevice);
+
+    for (auto task : subDebuggers) {
+        task->OnStop();
     }
 }
 
 void PrecisionDebugger::Step()
 {
-    DEBUG_FUNC_TRACE();
-    if (!initialized) {
-        return;
-    }
-
-    if (curStep == UINT32_MAX) {
-        throw std::runtime_error("Step over upper limit(4294967295).");
-    }
-    curStep++;
+    return Step(1);
 }
 
 void PrecisionDebugger::Step(uint32_t step)
@@ -74,6 +130,11 @@ void PrecisionDebugger::Step(uint32_t step)
         throw std::runtime_error("Step over upper limit(4294967295).");
     }
     curStep += step;
+    CALL_ACL_API(aclrtSynchronizeDevice);
+
+    for (auto task : subDebuggers) {
+        task->OnStep(curStep);
+    }
 }
 
 }

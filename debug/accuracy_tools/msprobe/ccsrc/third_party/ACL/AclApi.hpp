@@ -35,6 +35,8 @@ aclError ACLAPI_aclmdlSetDump(const char* cfg);
 aclError ACLAPI_aclmdlFinalizeDump();
 aclError ACLAPI_acldumpRegCallback(AclDumpCallbackFuncType messageCallback, int32_t flag);
 
+aclError ACLAPI_aclrtSynchronizeDevice();
+
 #define CALL_ACL_API(func, ...) MindStudioDebugger::AscendApi::ACLAPI_##func(__VA_ARGS__)
 
 }

@@ -74,7 +74,8 @@ DebuggerErrno CreateDir(const std::string &path, bool recursion=false, mode_t mo
 DebuggerErrno Chmod(const std::string& path, const mode_t& mode);
 DebuggerErrno GetFileSize(const std::string &path, size_t& size);
 DebuggerErrno OpenFile(const std::string& path, std::ifstream& ifs, std::ios::openmode mode=std::ios::in);
-DebuggerErrno OpenFile(const std::string& path, std::ofstream& ofs, std::ios::openmode mode=std::ios::out);
+DebuggerErrno OpenFile(const std::string& path, std::ofstream& ofs, std::ios::openmode mode=std::ios::out,
+                       mode_t permission=NORMAL_FILE_MODE_DEFAULT);
 
 /* 通用检查函数 */
 DebuggerErrno CheckFileSuffixAndSize(const std::string &path, FileType type);

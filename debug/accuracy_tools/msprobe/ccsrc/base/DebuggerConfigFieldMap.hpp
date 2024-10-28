@@ -102,6 +102,9 @@ constexpr const char* kMax = "max";
 constexpr const char* kMin = "min";
 constexpr const char* kMean = "mean";
 constexpr const char* kL2Norm = "l2norm";
+constexpr const char* kNanCount = "nan count";
+constexpr const char* kNegativeInfCount = "negative inf count";
+constexpr const char* kPositiveInfCount = "positive inf count";
 
 static const std::map<int32_t, std::string> FrameworkEnum2Name = {
     {static_cast<int32_t>(DebuggerFramework::FRAMEWORK_PYTORCH), kFrameworkPyTorch},
@@ -171,7 +174,11 @@ static const std::map<int32_t, std::string> SummaryOptionEnum2Name = {
     {static_cast<int32_t>(DebuggerSummaryOption::MAX), kMax},
     {static_cast<int32_t>(DebuggerSummaryOption::MIN), kMin},
     {static_cast<int32_t>(DebuggerSummaryOption::MEAN), kMean},
+    {static_cast<int32_t>(DebuggerSummaryOption::NAN_CNT), kNanCount},
+    {static_cast<int32_t>(DebuggerSummaryOption::NEG_INF_CNT), kNegativeInfCount},
+    {static_cast<int32_t>(DebuggerSummaryOption::POS_INF_CNT), kPositiveInfCount},
     {static_cast<int32_t>(DebuggerSummaryOption::L2NORM), kL2Norm},
+
     {static_cast<int32_t>(DebuggerSummaryOption::MD5), kMd5},
 };
 

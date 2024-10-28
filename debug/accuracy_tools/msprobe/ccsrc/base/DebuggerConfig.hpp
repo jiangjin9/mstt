@@ -30,7 +30,7 @@ enum class DebuggerTaskType {
     TASK_RUN_UT,
     TASK_GRAD_PROBE,
 
-    TASK_DUMP_BUTT = debuggerInvalidEnum,
+    TASK_BUTT = debuggerInvalidEnum,
 };
 
 enum class DebuggerDevType {
@@ -104,6 +104,9 @@ enum class DebuggerSummaryOption {
     MIN,
     MEAN,
     L2NORM,
+    NAN_CNT,
+    NEG_INF_CNT,
+    POS_INF_CNT,
     MD5,
 
     SUMMARY_BUTT = debuggerInvalidEnum,
@@ -117,8 +120,10 @@ public:
     void Parse(const std::vector<std::string>& expressions);
     std::vector<std::string> GenRealKernelList(const std::vector<std::string>& fullKernelList) const;
 
+    inline bool empty() const {return fullNameList.empty() && typeNameList.empty() && regexList.empty();}
+    inline bool needAllKernels() const {return !typeNameList.empty() || !regexList.empty();}
+
 private:
-    bool matchAll{false};
     std::vector<std::string> fullNameList;
     std::vector<std::string> typeNameList;
     std::vector<std::regex> regexList;
@@ -157,7 +162,7 @@ public:
     FreeBenchmarkCfg() = default;
     ~FreeBenchmarkCfg() = default;
 
-    std::pair<std::string, std::string> scope{"", ""};
+    std::vector<std::string> scope;
     std::vector<std::string> list;
     DebuggerDevType fuzzDevice{DebuggerDevType::DEVICE_TYPE_NPU};
     DebuggerPertMode pertMode{DebuggerPertMode::PERT_MODE_TO_CPU};
@@ -178,7 +183,7 @@ public:
     StatisticsCfg() = default;
     ~StatisticsCfg() = default;
 
-    std::pair<std::string, std::string> scope{"", ""};
+    std::vector<std::string> scope;
     std::vector<std::string> list;
     KernelListMatcher matcher;
     DebuggerDataDirection direction{DebuggerDataDirection::DIRECTION_BOTH};
@@ -195,7 +200,7 @@ public:
     DumpTensorCfg() = default;
     ~DumpTensorCfg() = default;
 
-    std::pair<std::string, std::string> scope{"", ""};
+    std::vector<std::string> scope;
     std::vector<std::string> list;
     KernelListMatcher matcher;
     DebuggerDataDirection direction{DebuggerDataDirection::DIRECTION_BOTH};
@@ -280,6 +285,7 @@ public:
     bool IsDeterministic() const {return commonCfg.isDeterministic;}
     bool IsDataloaderEnable() const {return commonCfg.enableDataloader;}
     std::string GetAclConfigPath() const {return commonCfg.aclConfig;}
+    int32_t GetRankId() const;
 
     std::shared_ptr<const FreeBenchmarkCfg> GetFreeBenchmarkCfg() const
         {return std::const_pointer_cast<const FreeBenchmarkCfg>(freeBenchmarkCfg);}

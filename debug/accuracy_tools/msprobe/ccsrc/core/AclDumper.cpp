@@ -41,14 +41,15 @@ constexpr const char* kAclDumpStatsOpt = "dump_stats";
 constexpr const char* kAclDumpStatsMax = "Max";
 constexpr const char* kAclDumpStatsMin = "Min";
 constexpr const char* kAclDumpStatsAvg = "Avg";
-
-constexpr const char* kRankId = "RANK_ID";
+constexpr const char* kAclDumpStatsNan = "Nan";
+constexpr const char* kAclDumpStatsNegInf = "Negative Inf";
+constexpr const char* kAclDumpStatsPosInf = "Positive Inf";
 
 constexpr const size_t kProcessorNumMax = 100;
 
-inline std::string GenAclJsonPath(const std::string& dumpPath, uint32_t device)
+inline std::string GenAclJsonPath(const std::string& dumpPath, uint32_t rank)
 {
-    return std::move(dumpPath + "/acl_dump_" + std::to_string(device) + "." + JSON_SUFFIX);
+    return std::move(dumpPath + "/acl_dump_" + std::to_string(rank) + "." + JSON_SUFFIX);
 }
 
 /* 这里几个转换函数，映射和DebuggerConfigFieldMap类似，但是此处是对接ACL规则的，本质上不是一回事，因此单写一套 */
@@ -74,6 +75,9 @@ static std::vector<std::string> GenStatsOptions(const std::vector<DebuggerSummar
         {DebuggerSummaryOption::MAX, kAclDumpStatsMax},
         {DebuggerSummaryOption::MIN, kAclDumpStatsMin},
         {DebuggerSummaryOption::MEAN, kAclDumpStatsAvg},
+        {DebuggerSummaryOption::NAN_CNT, kAclDumpStatsNan},
+        {DebuggerSummaryOption::NEG_INF_CNT, kAclDumpStatsNegInf},
+        {DebuggerSummaryOption::POS_INF_CNT, kAclDumpStatsPosInf},
     };
 
     std::vector<std::string> output;
@@ -89,7 +93,6 @@ static std::vector<std::string> GenStatsOptions(const std::vector<DebuggerSummar
 static std::string GenDumpPath(const std::string& path)
 {
     std::string timestamp;
-    std::string rankId = "0";
     std::string dumpPath;
 
     time_t pTime;
@@ -98,15 +101,12 @@ static std::string GenDumpPath(const std::string& path)
     strftime(cTime, sizeof(cTime), "%Y%m%d%H%M%S", localtime(&pTime));
     timestamp = cTime;
 
-    if (getenv(kRankId) != nullptr) {
-        const char* kDigitalNumbers = "0123456789";
-        rankId = getenv(kRankId);
-        if (rankId.find_first_not_of(kDigitalNumbers) != std::string::npos) {
-            rankId = "0";
-        }
+    int32_t rankId = DebuggerConfig::GetInstance().GetRankId();
+    if (rankId < 0) {
+        rankId = 0;
     }
 
-    dumpPath = path + "/rank_" + rankId + "/" + timestamp;
+    dumpPath = path + "/rank_" + std::to_string(rankId) + "/" + timestamp;
     return dumpPath;
 }
 
@@ -120,7 +120,27 @@ bool AclDumper::IsIterNeedDump(uint32_t iterId)
     return cfg.IsStepHits(iterId);
 }
 
-DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCfg> dumpTensorCfg, uint32_t device,
+bool AclDumper::IsCfgEnableAclDumper()
+{
+    DebuggerConfig& cfg = DebuggerConfig::GetInstance();
+    if (!cfg.IsCfgLoaded() || cfg.GetDebugLevel() != DebuggerLevel::L2) {
+        return false;
+    }
+    const std::vector<DebuggerTaskType>& tasks = cfg.GetTaskList();
+    return (ELE_IN_VECTOR(tasks, DebuggerTaskType::TASK_DUMP_TENSOR) ||
+            ELE_IN_VECTOR(tasks, DebuggerTaskType::TASK_DUMP_STATISTICS) ||
+            ELE_IN_VECTOR(tasks, DebuggerTaskType::TASK_OVERFLOW_CHECK));
+}
+
+std::string AclDumper::GetDumpPath(uint32_t curStep) const
+{
+    if (!initialized || foreDumpPath.empty()) {
+        return "";
+    }
+    return foreDumpPath + "/step_" + std::to_string(curStep);
+}
+
+DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCfg> dumpTensorCfg, uint32_t rank,
                                               uint32_t curStep, const std::vector<std::string>& kernels)
 {
     DEBUG_FUNC_TRACE();
@@ -129,7 +149,7 @@ DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCf
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
     std::string fullDumpPath;
     if (needDump) {
-        fullDumpPath = foreDumpPath + "/step_" + std::to_string(curStep);
+        fullDumpPath = GetDumpPath(curStep);
         FileUtils::CreateDir(fullDumpPath, true);
     } else {
         fullDumpPath = dumpPath;
@@ -152,11 +172,11 @@ DebuggerErrno AclDumper::AclDumpGenTensorJson(std::shared_ptr<const DumpTensorCf
     }
 
     nlohmann::json content = {{"dump", aclDumpJson}};
-    LOG_DEBUG("AclDumpGenTensorJson dump json to " + GenAclJsonPath(dumpPath, device));
-    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, device), content);
+    LOG_DEBUG("AclDumpGenTensorJson dump json to " + GenAclJsonPath(dumpPath, rank));
+    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, rank), content);
 }
 
-DebuggerErrno AclDumper::AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg> statisticsCfg, uint32_t device,
+DebuggerErrno AclDumper::AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg> statisticsCfg, uint32_t rank,
                                             uint32_t curStep, const std::vector<std::string>& kernels)
 {
     DEBUG_FUNC_TRACE();
@@ -165,7 +185,7 @@ DebuggerErrno AclDumper::AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg>
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
     std::string fullDumpPath;
     if (needDump) {
-        fullDumpPath = foreDumpPath + "/step_" + std::to_string(curStep);
+        fullDumpPath = GetDumpPath(curStep);
         FileUtils::CreateDir(fullDumpPath, true);
     } else {
         fullDumpPath = dumpPath;
@@ -194,11 +214,11 @@ DebuggerErrno AclDumper::AclDumpGenStatJson(std::shared_ptr<const StatisticsCfg>
     }
 
     nlohmann::json content = {{"dump", aclDumpJson}};
-    LOG_DEBUG("AclDumpGenStatJson dump json to " + GenAclJsonPath(dumpPath, device));
-    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, device), content);
+    LOG_DEBUG("AclDumpGenStatJson dump json to " + GenAclJsonPath(dumpPath, rank));
+    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, rank), content);
 }
 
-DebuggerErrno AclDumper::AclDumpGenOverflowJson(std::shared_ptr<const OverflowCheckCfg> overflowCfg, uint32_t device,
+DebuggerErrno AclDumper::AclDumpGenOverflowJson(std::shared_ptr<const OverflowCheckCfg> overflowCfg, uint32_t rank,
                                                 uint32_t curStep)
 {
     DEBUG_FUNC_TRACE();
@@ -207,7 +227,7 @@ DebuggerErrno AclDumper::AclDumpGenOverflowJson(std::shared_ptr<const OverflowCh
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
     std::string fullDumpPath;
     if (needDump) {
-        fullDumpPath = foreDumpPath + "/step_" + std::to_string(curStep);
+        fullDumpPath = GetDumpPath(curStep);
         FileUtils::CreateDir(fullDumpPath, true);
     } else {
         fullDumpPath = dumpPath;
@@ -224,8 +244,8 @@ DebuggerErrno AclDumper::AclDumpGenOverflowJson(std::shared_ptr<const OverflowCh
         aclDumpJson[kAclDumpStep] = std::to_string(INT_MAX);
     }
     nlohmann::json content = {{"dump", aclDumpJson}};
-    LOG_DEBUG("AclDumpGenOverflowJson dump json to " + GenAclJsonPath(dumpPath, device));
-    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, device), content);
+    LOG_DEBUG("AclDumpGenOverflowJson dump json to " + GenAclJsonPath(dumpPath, rank));
+    return FileOperation::DumpJson(GenAclJsonPath(dumpPath, rank), content);
 }
 
 static DebuggerErrno InitAcl()
@@ -353,14 +373,12 @@ void AclDumper::OnAclDumpCallBack(const acldumpChunk* chunk, int32_t len)
     return;
 }
 
-void AclDumper::DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::MindSporeExtensionArgs, void*>& args)
+void AclDumper::SetDump(uint32_t rank, uint32_t curStep, ExtArgs& args)
 {
     DEBUG_FUNC_TRACE();
     DebuggerErrno ret;
     DebuggerConfig& cfg = DebuggerConfig::GetInstance();
-    bool& isKbk = ParseMindSporeHookArgsWithDef<bool>(args, MindSporeExtensionArgs::IS_KBK);
-    if (!cfg.IsCfgLoaded() || isKbk || cfg.GetDebugLevel() != DebuggerLevel::L2 || !cfg.IsRankHits(device)) {
-        /* acldump只用于L2+非kbk场景 */
+    if (aclDumpHasSet || !cfg.IsRankHits(rank) || !IsCfgEnableAclDumper()) {
         return;
     }
 
@@ -380,13 +398,13 @@ void AclDumper::DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::Min
 
     /* 当前只能三选一 */
     const std::vector<std::string>& kernels =
-        ParseMindSporeHookArgsWithDef<const std::vector<std::string>>(args, MindSporeExtensionArgs::ALL_KERNEL_NAMES);
+        ParseMindSporeHookArgsWithDef<std::vector<std::string>>(args, MindStudioExtensionArgs::ALL_KERNEL_NAMES);
     if (dumpTensorCfg != nullptr) {
-        ret = AclDumpGenTensorJson(dumpTensorCfg, device, curStep, kernels);
+        ret = AclDumpGenTensorJson(dumpTensorCfg, rank, curStep, kernels);
     } else if (statisticsCfg != nullptr) {
-        ret = AclDumpGenStatJson(statisticsCfg, device, curStep, kernels);
+        ret = AclDumpGenStatJson(statisticsCfg, rank, curStep, kernels);
     } else if (overflowCheckCfg != nullptr) {
-        ret = AclDumpGenOverflowJson(overflowCheckCfg, device, curStep);
+        ret = AclDumpGenOverflowJson(overflowCheckCfg, rank, curStep);
     }
 
     if (ret != DebuggerErrno::OK) {
@@ -403,7 +421,7 @@ void AclDumper::DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::Min
     }
 
     const std::string& dumpPath = DebuggerConfig::GetInstance().GetOutputPath();
-    CALL_ACL_API(aclmdlSetDump, GenAclJsonPath(dumpPath, device).c_str());
+    CALL_ACL_API(aclmdlSetDump, GenAclJsonPath(dumpPath, rank).c_str());
     if (aclRet != ACL_SUCCESS) {
         LOG_ERROR(DebuggerErrno::ERROR_EXTERNAL_API_ERROR,
                   "Failed to enable acldump(" + std::to_string(aclRet) + ").");
@@ -414,7 +432,7 @@ void AclDumper::DbgOnStepBegin(uint32_t device, uint32_t curStep, std::map<::Min
     return;
 }
 
-void AclDumper::DbgOnStepEnd(std::map<::MindSporeExtensionArgs, void*>& args)
+void AclDumper::FinalizeDump(ExtArgs& args)
 {
     DEBUG_FUNC_TRACE();
     if (!aclDumpHasSet) {
@@ -431,9 +449,5 @@ void AclDumper::DbgOnStepEnd(std::map<::MindSporeExtensionArgs, void*>& args)
     aclDumpHasSet = false;
 }
 
-__attribute__((constructor)) void RegisterAclDumper()
-{
-    AclDumper::GetInstance().Register();
-}
 
 }
