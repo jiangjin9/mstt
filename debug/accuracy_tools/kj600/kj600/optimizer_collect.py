@@ -217,7 +217,7 @@ class DeepSpeedZeroOptimizerStage1or2Mon(OptimizerMon):
                     interval_start = fp32_length[i]
                     interval_length = fp32_length[i + 1] - fp32_length[i]
                     sub_interval_length = interval_length // world_size
-                    sub_index = (index - interval_start)
+                    sub_index = (index - interval_start) // sub_interval_length
                     sub_interval_start = interval_start + sub_index * sub_interval_length
                     return sub_interval_start, min(sub_index, world_size - 1)
             return fp32_length[-1], 0
