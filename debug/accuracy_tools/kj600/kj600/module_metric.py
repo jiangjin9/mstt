@@ -98,7 +98,7 @@ class Metric(object):
 class MinMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps, dim):
-        return get_min(tensor)
+        return get_min(tensor, dim)
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -111,7 +111,7 @@ class MinMetric(Metric):
 class MeanMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps, dim):
-        return get_mean(tensor)
+        return get_mean(tensor, dim)
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -124,7 +124,7 @@ class MeanMetric(Metric):
 class MaxMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps, dim):
-        return get_max(tensor)
+        return get_max(tensor, dim)
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -137,7 +137,7 @@ class MaxMetric(Metric):
 class NormMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps, dim):
-        return square_sum(tensor)
+        return square_sum(tensor, dim)
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -149,7 +149,7 @@ class NormMetric(Metric):
 class ZerosMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps, dim):
-        return get_zeros(tensor, eps)
+        return get_zeros(tensor, eps, dim)
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -161,7 +161,7 @@ class ZerosMetric(Metric):
 class NaNsMetric(Metric):
     @staticmethod
     def get_metric_value(t, eps, dim):
-        return get_nans(t)
+        return get_nans(t, dim)
     
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
