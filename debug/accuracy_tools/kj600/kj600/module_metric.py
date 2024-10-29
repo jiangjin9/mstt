@@ -2,6 +2,8 @@ import math
 import re
 import statistics
 import itertools
+from collections import defaultdict
+
 import torch
 
 from kj600.const import Const
@@ -65,7 +67,7 @@ class TensorMetrics:
 class Metric(object):
     @staticmethod
     def get_metric_value(tensor, eps):
-        pass
+        raise NotImplemented
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
@@ -73,13 +75,23 @@ class Metric(object):
 
     def get_metrics(self, tag2tensor: dict, eps):
         metrics_dict = {}
-        for tag, tensor in tag2tensor.items():
-            try:
-                metrics_dict[tag] = self.get_metric_value(tensor, eps)
-                if torch.isnan(metrics_dict[tag]):
+        indices2tag = {}
+        number2tensorlist = defaultdict(list)
+        # stack the tensor which has the same number elements
+        for index, (tag, tensor) in enumerate(tag2tensor.items()):
+            elements_number = tensor.numel()
+            indices2tag[(elements_number, len(number2tensorlist[elements_number]))] = tag
+            number2tensorlist[elements_number].append(tensor.view(-1))
+        for number, tensor_list in number2tensorlist.items():
+            stacked_tensor = torch.stack(tensor_list, dim=0)
+            metric_values = self.get_metric_value(stacked_tensor, eps)
+            for index, metric_value in enumerate(metric_values):
+                tag = indices2tag[(number, index)]
+                metrics_dict[tag] = metric_value
+                if torch.isnan(metric_value):
                     print_warn_log(f'nan when calculate metric for {tag}')
-            except RuntimeError as e:
-                metrics_dict[tag] = torch.tensor(torch.nan)
+        del indices2tag
+        del number2tensorlist
         return metrics_dict
 
 @register_config_metric("min")
