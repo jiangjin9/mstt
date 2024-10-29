@@ -37,7 +37,7 @@ class HostInfoAnalysis(BaseAnalysis):
         self.dump_db()
 
     def dump_db(self):
-        output_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        output_path = os.path.join(self.cluster_analysis_output_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         result_db = os.path.join(output_path, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER)
         conn, curs = DBManager.create_connect_db(result_db)
         if not (conn and curs):
@@ -87,7 +87,7 @@ class HostInfoAnalysis(BaseAnalysis):
                 sql = "select * from {0}".format(self.TABLE_RANK_DEVICE_MAP)
                 rank_device_info = DBManager.fetch_all_data(curs, sql, is_dict=False)
                 DBManager.destroy_db_connect(conn, curs)
-            host_uid, host_name = host_info[0][0], host_info[0][1]
+            host_uid, host_name = str(host_info[0][0]), str(host_info[0][1])
             for idx, data in enumerate(rank_device_info):
                 rank_device_info[idx] = list(data) + [host_uid, ]
             self.all_rank_host_info[host_uid] = host_name

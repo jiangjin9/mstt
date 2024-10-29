@@ -13,7 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 
 class Constant(object):
     # dir name
@@ -68,6 +67,7 @@ class Constant(object):
     COMMUNICATION_OPS = "communication_ops"
     MATRIX_OPS = "matrix_ops"
     COLLECTION_PATH = "collection_path"
+    CLUSTER_ANALYSIS_OUTPUT_PATH = "output_path"
     COMMUNICATION_GROUP = "communication_group"
     TRANSPORT_TYPE = "Transport Type"
     COMM_DATA_DICT = "comm_data_dict"
@@ -107,12 +107,14 @@ class Constant(object):
     EXPER_CONFIG = "experimental_config"
     EXPORT_TYPE = "_export_type"
 
-    # recipe config
-    ANALYSIS = "analysis"
-    RECIPE_NAME = "recipe_name"
-    RECIPE_CLASS = "recipe_class"
-    PARALLEL_MODE = "parallel_mode"
-    CLUSTER_CUSTOM_ANALYSE_PATH = os.path.abspath(os.path.dirname(__file__))
-    ANALYSIS_PATH = os.path.join(CLUSTER_CUSTOM_ANALYSE_PATH, 'analysis')
+    # metadata key
+    DISTRIBUTED_ARGS = "distributed_args"
+
+    # mode
+    ALL = "all"
+    COMMUNICATION_TIME = "communication_time"
+    COMMUNICATION_MATRIX = "communication_matrix"
     
-    CONCURRENT_MODE = "concurrent"
+    STEP = "step"
+
+    DATA_SIMPLIFICATION = "data_simplification"

@@ -8,31 +8,15 @@ class ProfilingInfo:
 
     def __init__(self, profiling_type: str):
         self.profiling_type = profiling_type
-        self.cube_time = 0.0
         self.other_time = 0.0
-        self.vec_time = 0.0
-        self.cube_num = 0
-        self.vec_num = 0
-        self.sdma_num = 0
-        self.fa_num_fwd = 0
-        self.fa_num_bwd = 0
-        self.pa_num = 0
         self.lccl_num = 0
-        self.conv_time_fwd = 0.0
-        self.conv_time_bwd = 0.0
-        self.conv_num_fwd = 0
-        self.conv_num_bwd = 0
         self.compute_time = 0.0
         self.communication_not_overlapped = 0.0
         self.wait_time = 0.0
         self.memory_used = 0.0
         self.e2e_time = 0.0
-        self.sdma_time = 0.0
         self.scheduling_time = 0.0
-        self.fa_time_bwd = 0.0
-        self.pa_time = 0.0
         self.lccl_time = 0.0
-        self.fa_time_fwd = 0.0
         self.minimal_profiling = False
         self.hide_op_details = False
         self.is_level0 = False
@@ -76,6 +60,11 @@ class ProfilingInfo:
 
         self.other_cube_time = 0.0
         self.other_cube_num = 0
+        self.RDMA_bandwidth = 0.0
+        self.SDMA_bandwidth = 0.0
+
+        # 按group展示通信的卡间等待和传输耗时
+        self.communication_group_time = {}
 
     @property
     def e2e_time_ms(self):
@@ -102,23 +91,36 @@ class ProfilingInfo:
         return (self.communication_not_overlapped - self.wait_time) * 10 ** 3
 
     @property
-    def fa_total_time(self):
-        return sum((self.fa_time_fwd_cube, self.fa_time_fwd_vector, self.fa_time_bwd_cube, self.fa_time_bwd_vector))
+    def fa_fwd_time(self):
+        return self.fa_time_fwd_cube + self.fa_time_fwd_vector
 
     @property
-    def fa_total_num(self):
-        return sum((self.fa_num_fwd_cube, self.fa_num_fwd_vector, self.fa_num_bwd_cube, self.fa_num_bwd_vector))
+    def fa_bwd_time(self):
+        return self.fa_time_bwd_cube + self.fa_time_bwd_vector
 
     @property
-    def conv_total_time(self):
-        return sum(
-            (self.conv_time_fwd_cube, self.conv_time_fwd_vector, self.conv_time_bwd_cube,
-             self.conv_time_bwd_vector))
+    def fa_fwd_num(self):
+        return self.fa_num_fwd_cube + self.fa_num_fwd_vector
 
     @property
-    def conv_total_num(self):
-        return sum((self.conv_num_fwd_cube, self.conv_num_fwd_vector, self.conv_num_bwd_cube,
-                    self.conv_num_bwd_vector))
+    def fa_bwd_num(self):
+        return self.fa_num_bwd_cube + self.fa_num_bwd_vector
+
+    @property
+    def conv_fwd_time(self):
+        return self.conv_time_fwd_cube + self.conv_time_fwd_vector
+
+    @property
+    def conv_bwd_time(self):
+        return self.conv_time_bwd_cube + self.conv_time_bwd_vector
+
+    @property
+    def conv_fwd_num(self):
+        return self.conv_num_fwd_cube + self.conv_num_fwd_vector
+
+    @property
+    def conv_bwd_num(self):
+        return self.conv_num_bwd_cube + self.conv_num_bwd_vector
 
     @property
     def mm_total_time(self):
@@ -136,60 +138,81 @@ class ProfilingInfo:
     def vector_total_num(self):
         return sum((self.vector_num_trans, self.vector_num_notrans))
 
-    def trans_time_to_s(self):
-        self.cube_time = self.cube_time / 10 ** 6
-        self.other_time = self.other_time / 10 ** 6
-        self.vec_time = self.vec_time / 10 ** 6
-        self.compute_time = self.compute_time / 10 ** 6
-        self.communication_not_overlapped = self.communication_not_overlapped / 10 ** 6
-        self.wait_time = self.wait_time / 10 ** 6
-        self.e2e_time = self.e2e_time / 10 ** 6
-        self.sdma_time = self.sdma_time / 10 ** 6
-        self.scheduling_time = self.scheduling_time / 10 ** 6
-        self.fa_time_bwd = self.fa_time_bwd / 10 ** 6
-        self.fa_time_fwd = self.fa_time_fwd / 10 ** 6
-        self.pa_time = self.pa_time / 10 ** 6
-        self.lccl_time = self.lccl_time / 10 ** 6
-        self.conv_time_fwd = self.conv_time_fwd / 10 ** 6
-        self.conv_time_bwd = self.conv_time_bwd / 10 ** 6
+    @property
+    def cube_time(self):
+        return (
+                self.matmul_time_cube + self.matmul_time_vector + self.other_cube_time) / Constant.MILLISECONDS_TO_SECONDS
 
-        # 新指标单位为ms
-        self.fa_time_fwd_cube /= 10 ** 3
-        self.fa_time_bwd_cube /= 10 ** 3
-        self.fa_time_fwd_vector /= 10 ** 3
-        self.fa_time_bwd_vector /= 10 ** 3
-        self.conv_time_fwd_cube /= 10 ** 3
-        self.conv_time_bwd_cube /= 10 ** 3
-        self.conv_time_fwd_vector /= 10 ** 3
-        self.conv_time_bwd_vector /= 10 ** 3
-        self.matmul_time_cube /= 10 ** 3
-        self.matmul_time_vector /= 10 ** 3
-        self.vector_time_trans /= 10 ** 3
-        self.vector_time_notrans /= 10 ** 3
-        self.sdma_time_tensor_move /= 10 ** 3
-        self.sdma_time_stream /= 10 ** 3
-        self.page_attention_time /= 10 ** 3
-        self.other_cube_time /= 10 ** 3
+    @property
+    def vec_time(self):
+        return (self.vector_time_trans + self.vector_time_notrans) / Constant.MILLISECONDS_TO_SECONDS
+
+    @property
+    def cube_num(self):
+        return self.matmul_num_cube + self.matmul_num_vector + self.other_cube_num
+
+    @property
+    def vec_num(self):
+        return self.vector_num_trans + self.vector_num_notrans
+
+    @property
+    def sdma_num(self):
+        return self.sdma_num_tensor_move + self.sdma_num_stream
+
+    @property
+    def fa_num_fwd(self):
+        return self.fa_num_fwd_cube + self.fa_num_fwd_vector
+
+    @property
+    def fa_num_bwd(self):
+        return self.fa_num_bwd_cube + self.fa_num_bwd_vector
+
+    @property
+    def pa_num(self):
+        return self.page_attention_num
+
+    @property
+    def pa_time(self):
+        return self.page_attention_time / Constant.MILLISECONDS_TO_SECONDS
+
+    @property
+    def conv_time_fwd(self):
+        return (self.conv_time_fwd_cube + self.conv_time_fwd_vector) / Constant.MILLISECONDS_TO_SECONDS
+
+    @property
+    def conv_time_bwd(self):
+        return (self.conv_time_bwd_cube + self.conv_time_bwd_vector) / Constant.MILLISECONDS_TO_SECONDS
+
+    @property
+    def conv_num_fwd(self):
+        return self.conv_num_fwd_cube + self.conv_num_fwd_vector
+
+    @property
+    def conv_num_bwd(self):
+        return self.conv_num_bwd_cube + self.conv_num_bwd_vector
+
+    @property
+    def sdma_time(self):
+        return (self.sdma_time_tensor_move + self.sdma_time_stream) / Constant.MILLISECONDS_TO_SECONDS
+
+    @property
+    def fa_time_fwd(self):
+        return (self.fa_time_fwd_cube + self.fa_time_fwd_vector) / Constant.MILLISECONDS_TO_SECONDS
+
+    @property
+    def fa_time_bwd(self):
+        return (self.fa_time_bwd_cube + self.fa_time_bwd_vector) / Constant.MILLISECONDS_TO_SECONDS
 
     def calculate_other_time(self):
-        self.other_time = max(
-            [0, self.compute_time - self.cube_time - self.fa_time_fwd - self.fa_time_bwd -
-             self.pa_time - self.vec_time - self.conv_time_fwd - self.conv_time_bwd])
-
-    def calculate_vec_time(self):
-        self.vec_time = self.compute_time - self.cube_time - self.fa_time_fwd - self.fa_time_bwd \
-                        - self.conv_time_fwd - self.conv_time_bwd
+        self.other_time = max(0,
+                              (self.compute_time_ms - self.fa_fwd_time -
+                               self.fa_bwd_time - self.conv_fwd_time -
+                               self.conv_bwd_time - self.mm_total_time -
+                               self.vector_total_time - self.sdma_time_tensor_move -
+                               self.other_cube_time - self.page_attention_time) / Constant.MILLISECONDS_TO_SECONDS)
 
     def calculate_schedule_time(self):
         self.scheduling_time = (self.e2e_time - self.compute_time - self.lccl_time - self.communication_not_overlapped)
-
-    def update_fa_fwd_info(self, time: float):
-        self.fa_time_fwd += time
-        self.fa_num_fwd += 1
-
-    def update_fa_bwd_info(self, time: float):
-        self.fa_time_bwd += time
-        self.fa_num_bwd += 1
 
     def update_fa_fwd_cube_info(self, time: float):
         self.fa_time_fwd_cube += time
@@ -215,21 +238,9 @@ class ProfilingInfo:
         self.sdma_time_stream += time
         self.sdma_num_stream += num
 
-    def update_pa_info(self, time: float):
-        self.pa_time += time
-        self.pa_num += 1
-
     def update_lccl_info(self, time: float):
         self.lccl_time += time
         self.lccl_num += 1
-
-    def update_conv_fwd_info(self, time: float):
-        self.conv_time_fwd += time
-        self.conv_num_fwd += 1
-
-    def update_conv_bwd_info(self, time: float):
-        self.conv_time_bwd += time
-        self.conv_num_bwd += 1
 
     def update_conv_bwd_cube_info(self, time: float):
         self.conv_time_bwd_cube += time
@@ -267,18 +278,6 @@ class ProfilingInfo:
         self.vector_time_notrans += time
         self.vector_num_notrans += 1
 
-    def update_sdma_info(self, time: float, num: int = 1):
-        self.sdma_time += time
-        self.sdma_num += num
-
-    def update_cube_info(self, time: float):
-        self.cube_time += time
-        self.cube_num += 1
-
-    def update_vec_info(self, time: float):
-        self.vec_time += time
-        self.vec_num += 1
-
     def update_other_cube_info(self, time: float):
         self.other_cube_time += time
         self.other_cube_num += 1
@@ -298,11 +297,55 @@ class ProfilingInfo:
     def update_comm_not_overlap(self, time: float):
         self.communication_not_overlapped += time
 
-    def update_comm_not_overlap_wait_time(self, time: float):
-        self.wait_time = time
+    def update_communication_group_time(self, time_dict: dict):
+        self.communication_group_time = time_dict
+        for time in time_dict.values():
+            self.wait_time += time.get(Constant.WAIT_TIME, 0)
 
     def set_memory_used(self, memory: float):
         self.memory_used = memory
 
     def is_not_minimal_profiling(self) -> bool:
         return self.profiling_type == Constant.NPU and not self.minimal_profiling
+
+    def set_RDMA_bandwidth(self, bandwidth: float):
+        self.RDMA_bandwidth = bandwidth
+
+    def set_SDMA_bandwidth(self, bandwidth: float):
+        self.SDMA_bandwidth = bandwidth
+
+    def trans_time_to_s(self):
+        # 新指标单位为ms
+        self.fa_time_fwd_cube /= Constant.MILLISECONDS_TO_SECONDS
+        self.fa_time_bwd_cube /= Constant.MILLISECONDS_TO_SECONDS
+        self.fa_time_fwd_vector /= Constant.MILLISECONDS_TO_SECONDS
+        self.fa_time_bwd_vector /= Constant.MILLISECONDS_TO_SECONDS
+        self.conv_time_fwd_cube /= Constant.MILLISECONDS_TO_SECONDS
+        self.conv_time_bwd_cube /= Constant.MILLISECONDS_TO_SECONDS
+        self.conv_time_fwd_vector /= Constant.MILLISECONDS_TO_SECONDS
+        self.conv_time_bwd_vector /= Constant.MILLISECONDS_TO_SECONDS
+        self.matmul_time_cube /= Constant.MILLISECONDS_TO_SECONDS
+        self.matmul_time_vector /= Constant.MILLISECONDS_TO_SECONDS
+        self.vector_time_trans /= Constant.MILLISECONDS_TO_SECONDS
+        self.vector_time_notrans /= Constant.MILLISECONDS_TO_SECONDS
+        self.sdma_time_tensor_move /= Constant.MILLISECONDS_TO_SECONDS
+        self.sdma_time_stream /= Constant.MILLISECONDS_TO_SECONDS
+        self.page_attention_time /= Constant.MILLISECONDS_TO_SECONDS
+        self.other_cube_time /= Constant.MILLISECONDS_TO_SECONDS
+        self.other_time /= Constant.MICROSECONDS_TO_SECONDS
+        self.compute_time /= Constant.MICROSECONDS_TO_SECONDS
+        self.communication_not_overlapped /= Constant.MICROSECONDS_TO_SECONDS
+        self.wait_time /= Constant.MICROSECONDS_TO_SECONDS
+        self.e2e_time /= Constant.MICROSECONDS_TO_SECONDS
+        self.scheduling_time /= Constant.MICROSECONDS_TO_SECONDS
+        self.lccl_time /= Constant.MICROSECONDS_TO_SECONDS
+
+    def get_wait_time_by_group(self, group_name: str):
+        return self.communication_group_time.get(group_name, {}).get(Constant.WAIT_TIME, 0) / 10 ** 3
+
+    def get_transmit_time_by_group(self, group_name: str):
+        return self.communication_group_time.get(group_name, {}).get(Constant.TRANSMIT_TIME, 0) / 10 ** 3
+
+    def get_communication_time_by_group(self, group_name: str):
+        return (self.communication_group_time.get(group_name, {}).get(Constant.WAIT_TIME, 0)
+                + self.communication_group_time.get(group_name, {}).get(Constant.TRANSMIT_TIME, 0)) / 10 ** 3

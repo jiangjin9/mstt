@@ -1,5 +1,6 @@
 import os
 import sys
+import logging
 from math import ceil
 
 from compare_backend.compare_bean.origin_data_bean.kernel_details_bean import KernelDetailsBean
@@ -11,17 +12,21 @@ from compare_backend.utils.constant import Constant
 from compare_backend.utils.file_reader import FileReader
 
 
+logger = logging.getLogger()
+
+
 class NPUProfilingParser(BaseProfilingParser):
     FLOW_CAT = "async_npu"
     TORCH_OP_CAT = "cpu_op"
     ACTIVE_CPU = "ProfilerActivity.CPU"
     LEVEL_0 = "Level0"
 
-    def __init__(self, args: any, path_dict: dict):
-        super().__init__(args, path_dict)
+    def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
+        super().__init__(args, path_dict, step_id)
         self._operator_memory_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "operator_memory.csv")
         self._memory_record_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "memory_record.csv")
         self._kernel_detail_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "kernel_details.csv")
+        self._communication_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "communication.json")
         self._info_json_path = path_dict.get(Constant.INFO_JSON_PATH, "")
         self._trace_events = [TraceEventBean(event) for event in self._trace_events]
         self._hccl_pid = None
@@ -31,8 +36,31 @@ class NPUProfilingParser(BaseProfilingParser):
         self._enqueue_dict = {}
         self._dequeue_data = []
         self._overlap_analysis = []
+        self._group_comm_tid_dict = {}
+        self._hccl_tid_name_dict = {}
         self._dispatch_func = self._get_dispatch_func()
         self._filter_meta_id()
+
+    @staticmethod
+    def __calculate_overlap_time_with_uncovered_communication(uncovered_communication_events: list, events: list):
+        overlap_time = 0
+        events.sort(key=lambda x: x.start_time)
+        index = 0
+        for comm_event in uncovered_communication_events:
+            pre_overlap_ts = comm_event.start_time
+            while index < len(events):
+                event = events[index]
+                if event.end_time <= comm_event.start_time:
+                    index += 1
+                    continue
+                if event.start_time >= comm_event.end_time:
+                    break
+                if event.end_time >= comm_event.end_time:
+                    overlap_time += comm_event.end_time - max(event.start_time, pre_overlap_ts)
+                    break
+                overlap_time += event.end_time - max(event.start_time, pre_overlap_ts)
+                index += 1
+        return float(overlap_time)
 
     def _get_dispatch_func(self):
         func_list = set()
@@ -61,9 +89,9 @@ class NPUProfilingParser(BaseProfilingParser):
         try:
             kernel_details = FileReader.read_csv_file(self._kernel_detail_path, KernelDetailsBean)
         except FileNotFoundError:
-            print("[WARNING] The file kernel_details.csv does not exist.")
+            logger.warning("The file kernel_details.csv does not exist.")
         except Exception:
-            print("[ERROR] Failed to read kernel_details.csv.")
+            logger.warning("Failed to read kernel_details.csv.")
             return
         if not kernel_details:
             return
@@ -71,11 +99,18 @@ class NPUProfilingParser(BaseProfilingParser):
         for kernel in kernel_details:
             if kernel.is_invalid():
                 continue
+            if self._step_id != Constant.VOID_STEP and kernel.step_id != self._step_id:
+                continue
             input_shapes = kernel.input_shapes if kernel.input_shapes else 'N/A'
             kernels_dict.setdefault(kernel.op_type, {}).setdefault(input_shapes, []).append(
                 [kernel.name, kernel.duration])
-        if len(kernels_dict) == 1:
-            print("[ERROR] Failed to enable enable_kernel_compare, type of kernel_details.csv is null.")
+        if not kernels_dict:
+            if self._step_id != Constant.VOID_STEP:
+                msg = f"There is no kernel details information for step {self._step_id}," \
+                      " please check whether the data contains this step."
+                raise RuntimeError(msg)
+            else:
+                logger.warning("Failed to enable enable_kernel_compare, type of kernel_details.csv is null.")
             return
         self._result_data.update_kernel_details(kernels_dict)
 
@@ -83,10 +118,10 @@ class NPUProfilingParser(BaseProfilingParser):
         try:
             memory_data = FileReader.read_csv_file(self._operator_memory_path, OperatorMemoryBean)
         except FileNotFoundError:
-            print("[WARNING] The file operator_memory.csv does not exist.")
+            logger.warning("The file operator_memory.csv does not exist.")
             return
         except Exception:
-            print("[ERROR] Failed to read operator_memory.csv.")
+            logger.error("Failed to read operator_memory.csv.")
             return
         if memory_data:
             self._dequeue_data.sort(key=lambda x: x.start_time)
@@ -121,6 +156,36 @@ class NPUProfilingParser(BaseProfilingParser):
         return self._dequeue_data[left].corr_id if self._dequeue_data[left].start_time <= ts_time <= \
                                                    self._dequeue_data[left].end_time else Constant.INVALID_VALUE
 
+    def _update_bandwidth(self):
+        try:
+            communication_json = FileReader.read_trace_file(self._communication_path)
+        except FileNotFoundError:
+            logger.warning("The file communication.json does not exist.")
+        except Exception:
+            logger.error("Failed to read communication.json.")
+            return
+        if not communication_json:
+            logger.warning("The communication.json file is empty.")
+            return
+        for _, group_dict in communication_json.items():
+            step_dict = group_dict.get("collective", {})
+            total_op_info = step_dict.get("Total Op Info", {})
+            rdma_size_mb = rdma_time_ms = sdma_size_mb = sdma_time_ms = 0
+            if "Communication Bandwidth Info" in total_op_info:
+                bandwidth_info = total_op_info["Communication Bandwidth Info"]
+                if "RDMA" in bandwidth_info:
+                    rdma_info = bandwidth_info["RDMA"]
+                    rdma_size_mb += rdma_info.get("Transit Size(MB)", 0)  # 单位为 MB
+                    rdma_time_ms += rdma_info.get("Transit Time(ms)", 0)  # 单位为 MS
+                if "SDMA" in bandwidth_info:
+                    sdma_info = bandwidth_info["SDMA"]
+                    sdma_size_mb += sdma_info.get("Transit Size(MB)", 0)  # 单位为 MB
+                    sdma_time_ms += sdma_info.get("Transit Time(ms)", 0)  # 单位为 MS
+                rdma_bandwidth = rdma_size_mb / rdma_time_ms if rdma_time_ms > 0 else 0
+                sdma_bandwidth = sdma_size_mb / sdma_time_ms if sdma_time_ms > 0 else 0
+        self._result_data.overall_metrics.set_RDMA_bandwidth(rdma_bandwidth)
+        self._result_data.overall_metrics.set_SDMA_bandwidth(sdma_bandwidth)
+
     def _update_overall_metrics(self):
         self.__parse_info_json()
         self.__parse_mem_csv()
@@ -128,72 +193,55 @@ class NPUProfilingParser(BaseProfilingParser):
         self.__add_lccl_time()
         self.__add_sdma_time()
         self.__add_overlap_analysis_time()
-        self._picking_notify_wait_event_and_not_overlap_event()
-        self.__add_overlap_wait_time()
-        self._result_data.overall_metrics.calculate_other_time()
+        self.__add_communication_wait_time()
         self._result_data.overall_metrics.calculate_schedule_time()
         self._result_data.overall_metrics.trans_time_to_s()
+        self._result_data.overall_metrics.calculate_other_time()
+        self._update_bandwidth()
 
-    def _picking_notify_wait_event_and_not_overlap_event(self):
-        self.notify_event_cache = []
-        self._not_overlaped_commu_event = []
-        for event in self._comm_task_list:
-            if event.name == 'Notify_Wait' and event.args.get('rdma_type', 0) != 'RDMA_PAYLOAD_CHECK' \
-                    and event.args.get('rdma_type', 0) != 'RDMA_PAYLOAD_ACK':
-                self.notify_event_cache.append(event)
-        for event in self._overlap_analysis:
-            if event.is_comm_not_overlap():
-                self._not_overlaped_commu_event.append(event)
-        self._not_overlaped_commu_event.sort(key=lambda x: x.start_time)
-
-    def __add_overlap_wait_time(self):
-        notify_wait_event_dict = dict()
-        for notify_event in self.notify_event_cache:
-            if notify_event.tid in notify_wait_event_dict:
-                notify_wait_event_dict[notify_event.tid].append(notify_event)
+    def __add_communication_wait_time(self):
+        """
+        按group统计uncovered communication time的卡间等待时间、传输时间。选择传输时间最长的plane作为该group的卡间等待时间、传输时间。
+        卡间等待时间用Notify_Wait任务（部分做rdma传输的Notify_Wait任务除外）计算，传输时间=通信时间-卡间等待时间。
+        rdma传输有两种范式，一种是RDMASend、RDMASend、Notify_Wait、RDMASend、Notify_Wait，里面的notify wait都是传输时间；
+        还有一种是RDMASend、RDMASend、Notify_Wait, 这个notify wait也是传输时间。
+        因此，满足前2个task为RDMASend、RDMASend的Notify_Wait不计入卡间等待时间，
+        满足前4个task为RDMASend、RDMASend、Notify_Wait、RDMASend的Notify_Wait不计入卡间等待时间。
+        """
+        notify_wait_task_group_by_tid = {}
+        self._comm_task_list.sort(key=lambda x: x.start_time)
+        last_4_task_mode_dict = {}  # 前4个task的类型，R代表RDMASend/N代表Notify_Wait/O代表Other
+        for task_event in self._comm_task_list:
+            last_4_task_mode = last_4_task_mode_dict.get(task_event.tid)
+            if task_event.name == 'RDMASend':
+                last_4_task_mode_dict[task_event.tid] = f"{last_4_task_mode[1:]}R" if last_4_task_mode else "OOOR"
+            elif task_event.name == 'Notify_Wait':
+                if not last_4_task_mode or last_4_task_mode != "RRNR" and last_4_task_mode[2:] != "RR":
+                    notify_wait_task_group_by_tid.setdefault(task_event.tid, []).append(task_event)
+                last_4_task_mode_dict[task_event.tid] = f"{last_4_task_mode[1:]}N" if last_4_task_mode else "OOON"
             else:
-                notify_wait_event_dict[notify_event.tid] = [notify_event]
-
-        if self._result_data.overall_metrics.is_level0:
-            return
-
-        total_time = 0
-        for commu_event in self._not_overlaped_commu_event:
-            wait_time_list = [0]
-            commu_event_start_time = float(commu_event.start_time)
-            commu_event_end_time = float(commu_event.start_time) + commu_event.dur
-
-            for plane_id, events in notify_wait_event_dict.items():
-                wait_time = 0
-                idx = 0
-                for notify_event in events:
-                    notify_event_start_time = float(notify_event.start_time)
-                    notify_event_end_time = float(notify_event.start_time) + notify_event.dur
-                    if notify_event_start_time < commu_event_start_time and notify_event_end_time > \
-                            commu_event_end_time:
-                        wait_time = commu_event_end_time - commu_event_start_time
-                        break
-                    elif notify_event_start_time < commu_event_start_time <= notify_event_end_time <= \
-                            commu_event_end_time:
-                        wait_time += notify_event_end_time - commu_event_start_time
-                        idx += 1
-                    elif commu_event_start_time <= notify_event_start_time <= commu_event_end_time < \
-                            notify_event_end_time:
-                        wait_time += commu_event_end_time - notify_event_start_time
-                        break
-                    elif notify_event_start_time >= commu_event_start_time and notify_event_end_time <= \
-                            commu_event_end_time:
-                        wait_time += notify_event_end_time - notify_event_start_time
-                        idx += 1
-                    elif notify_event_end_time < commu_event_start_time:
-                        idx += 1
-                    else:
-                        break
-
-                wait_time_list.append(wait_time)
-                notify_wait_event_dict[plane_id] = notify_wait_event_dict[plane_id][idx:]
-            total_time += max(wait_time_list)
-        self._result_data.overall_metrics.update_comm_not_overlap_wait_time(total_time)
+                last_4_task_mode_dict[task_event.tid] = f"{last_4_task_mode[1:]}O" if last_4_task_mode else "OOOO"
+        uncovered_communication_events = list(filter(lambda x: x.is_comm_not_overlap(), self._overlap_analysis))
+        uncovered_communication_events.sort(key=lambda x: x.start_time)
+        group_comm_time_dict = {}
+        for comm_tid, tid_list in self._group_comm_tid_dict.items():
+            min_wait_time = float("inf")
+            min_wait_tid = None
+            for tid in tid_list:
+                notify_wait_time = sum((event.dur for event in notify_wait_task_group_by_tid.get(tid, [])))
+                if notify_wait_time < min_wait_time:
+                    min_wait_time = notify_wait_time
+                    min_wait_tid = tid
+            notify_wait_events = notify_wait_task_group_by_tid.get(min_wait_tid, [])
+            communication_op_events = list(filter(lambda x: x.tid == comm_tid, self._comm_list))
+            wait_time = self.__calculate_overlap_time_with_uncovered_communication(uncovered_communication_events,
+                                                                                   notify_wait_events)
+            uncovered_communication_time = self.__calculate_overlap_time_with_uncovered_communication(
+                uncovered_communication_events, communication_op_events)
+            group_comm_time_dict[self._hccl_tid_name_dict.get(comm_tid)] = {
+                Constant.WAIT_TIME: wait_time,
+                Constant.TRANSMIT_TIME: uncovered_communication_time - wait_time}
+        self._result_data.overall_metrics.update_communication_group_time(group_comm_time_dict)
 
     def _picking_hccl_event(self, event: TraceEventBean):
         if event.pid != self._hccl_pid or not event.is_x_mode():
@@ -229,33 +277,55 @@ class NPUProfilingParser(BaseProfilingParser):
         return event.lower_cat == self.TORCH_OP_CAT
 
     def _filter_meta_id(self):
+        thread_events, thread_sort_events = [], []
         for event in self._trace_events:
             if event.is_fwdbwd() and event.is_flow_end():
                 self._bwd_tid = event.tid
-            if not event.is_process_meta():
+            if not event.is_m_mode():
                 continue
-            if event.is_hccl_process_name():
-                self._hccl_pid = event.pid
-            elif event.is_npu_process_name():
-                self._kernel_pid = event.pid
-            elif event.is_overlap_process_name():
-                self._overlap_pid = event.pid
-        if not self._enable_communication_compare:
+            if event.is_process_meta():
+                if event.is_hccl_process_name():
+                    self._hccl_pid = event.pid
+                elif event.is_npu_process_name():
+                    self._kernel_pid = event.pid
+                elif event.is_overlap_process_name():
+                    self._overlap_pid = event.pid
+            if event.is_thread_meta():
+                thread_events.append(event)
+            if event.is_thread_sort_meta():
+                thread_sort_events.append(event)
+
+        if not self._enable_communication_compare and not self._enable_profiling_compare:
             return
-        for event in self._trace_events:
-            if not event.is_thread_meta():
+        # 获取hccl bar的所有thread信息
+        tid_index_dict = {}
+        for event in thread_events:
+            if event.pid == self._hccl_pid:
+                self._hccl_tid_name_dict[event.tid] = event.args.get("name", "")
+        for event in thread_sort_events:
+            if event.pid == self._hccl_pid:
+                tid_index_dict[event.args.get("sort_index", 0)] = event.tid
+        ordered_index = sorted(tid_index_dict.keys())
+        cur_tid = None
+        for index in ordered_index:
+            tid = tid_index_dict.get(index)
+            tid_name = self._hccl_tid_name_dict.get(tid, "")
+            if "Communication" in tid_name:
+                self._hccl_op_tid_list.append(tid)
+                self._group_comm_tid_dict.setdefault(tid, [])
+                cur_tid = tid
                 continue
-            if event.pid == self._hccl_pid and event.is_communication_op_thread():
-                self._hccl_op_tid_list.append(event.tid)
+            if tid_name:
+                self._group_comm_tid_dict.setdefault(cur_tid, []).append(tid)
 
     def __parse_info_json(self):
         try:
             json_data = FileReader.read_trace_file(self._info_json_path)
         except Exception:
-            print('[WARNING] Failed to read profiler_info.json.')
+            logger.error('Failed to read profiler_info.json.')
             return
         if not isinstance(json_data, dict) or not json_data:
-            print('[WARNING] Invalid profiler info.')
+            logger.warning('Invalid profiler info.')
             return
         level = json_data.get('config', {}).get('experimental_config', {}).get('_profiler_level', '')
         if self.LEVEL_0 != level:
@@ -271,58 +341,35 @@ class NPUProfilingParser(BaseProfilingParser):
                 self._result_data.overall_metrics.update_lccl_info(event.dur)
 
     def __parse_kernel_csv(self):
-        def __screen_data(kernel: KernelDetailsBean):
-            if kernel.is_flash_attention():
-                if kernel.is_fa_bwd():
-                    self._result_data.overall_metrics.update_fa_bwd_info(kernel.duration)
-                else:
-                    self._result_data.overall_metrics.update_fa_fwd_info(kernel.duration)
-            elif kernel.is_conv():
-                if kernel.is_conv_bwd():
-                    self._result_data.overall_metrics.update_conv_bwd_info(kernel.duration)
-                else:
-                    self._result_data.overall_metrics.update_conv_fwd_info(kernel.duration)
-            elif kernel.is_matmul():
-                self._result_data.overall_metrics.update_cube_info(kernel.duration)
-            elif kernel.is_sdma():
-                self._result_data.overall_metrics.update_sdma_info(kernel.duration)
-            elif kernel.is_page_attention():
-                self._result_data.overall_metrics.update_pa_info(kernel.duration)
-            elif kernel.is_vector():
-                self._result_data.overall_metrics.update_vec_info(kernel.duration)
-            else:
-                self._result_data.overall_metrics.update_cube_info(kernel.duration)
-
         try:
             kernel_details = FileReader.read_csv_file(self._kernel_detail_path, KernelDetailsBean)
         except Exception:
-            print('[WARNING] Npu kernel details csv file is not available.')
+            logger.error('Npu kernel details csv file is not available.')
             return
         if not kernel_details or kernel_details[0].is_hide_op_pmu():
             self._result_data.overall_metrics.hide_op_details = True
             return
         flow_dict_new = self._get_flow_time_dict()
-        kernel_details.sort(key=lambda x: x.start_time)
-        for kernel in kernel_details:
-            if kernel.is_invalid():
-                continue
-            __screen_data(kernel)
-            self.categorize_computing_performance_data(kernel, flow_dict_new)
+        ordered_computing_events = sorted(
+            ((flow_dict_new.get(kernel.start_time, 0), kernel) for kernel in kernel_details if not kernel.is_invalid()),
+            key=lambda x: x[0])
+        for flow_start_time, event in ordered_computing_events:
+            self.categorize_computing_performance_data(event, flow_start_time)
 
     def __parse_mem_csv(self):
         try:
             memory_record = FileReader.read_csv_file(self._memory_record_path, MemoryRecordBean)
         except FileNotFoundError:
-            print('[INFO] Npu memory record csv file is not available.')
+            logger.warning('Npu memory record csv file is not available.')
         except Exception:
-            print('[WARNING] Load memory info failed.')
+            logger.error('Load memory info failed.')
         else:
             memory_used = max([memory.total_reserved_mb for memory in memory_record]) / 1024
             self._result_data.overall_metrics.set_memory_used(memory_used)
 
     def __add_overlap_analysis_time(self):
         if not self._overlap_analysis:
-            print('[ERROR] Failed to get overlap analysis data.')
+            logger.warning('Failed to get overlap analysis data.')
             return
         min_ts = sys.float_info.max
         max_ts = sys.float_info.min
@@ -353,5 +400,4 @@ class NPUProfilingParser(BaseProfilingParser):
         compute_stream = event_wait_stream & ai_core_stream if event_wait_stream else ai_core_stream
         for stream in compute_stream:
             dur_list = sdma_dict.get(stream, [])
-            self._result_data.overall_metrics.update_sdma_info(sum(dur_list), len(dur_list))
             self._result_data.overall_metrics.update_sdma_stream_info(sum(dur_list), len(dur_list))

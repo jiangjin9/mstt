@@ -12,6 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import logging
 import os
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
@@ -23,7 +24,7 @@ from profiler.compare_tools.compare_interface.comparison_interface import Compar
 
 
 class OverallSummaryAnalyzer(BaseAnalyzer):
-    OVERALL_SUMMARY_ANALYZER = "overall_summary_analysis"
+    OVERALL_SUMMARY_ANALYZER = "overall summary"
     advice_map = {
         "Computing Time": "if you want more detailed advice please go to mstt_advisor_*.html",
         "Uncovered Communication Time": "if you want more detailed advice please go to mstt_advisor_*.html",
@@ -93,7 +94,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
             if os.path.exists(self.benchmark_profiling_path):
                 self._has_benchmark_profiling = True
             else:
-                print(f"[WARNING] Invalid path which not exists: {self.benchmark_profiling_path}.")
+                logging.warning("Invalid path which not exists: %s.", self.benchmark_profiling_path)
         return os.path.exists(self.collection_path)
 
     def process(self):
@@ -233,9 +234,12 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
                                          torch_version=self.torch_version,
                                          result=result_for_html)
 
+    def get_priority(self):
+        pass
+
 
 def get_profile_path(collection_path):
-    for root, dirs, files in os.walk(collection_path):
+    for root, _, files in os.walk(collection_path):
         for file in files:
             if file.startswith("profiler_info"):
                 return root

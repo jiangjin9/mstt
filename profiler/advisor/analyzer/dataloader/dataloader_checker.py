@@ -1,9 +1,23 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import os
 import re
 import logging
 import yaml
 
-from profiler.advisor.dataset.timeline_event_dataset import TimelineEventDataset
+from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.cluster_analyse.common_func.file_manager import FileManager
@@ -22,7 +36,7 @@ class DataloaderChecker:
         self.dataloader_duration_threshold = None
         self._init_rule()
 
-    def check_slow_dataloader(self, event_dataset: TimelineEventDataset):
+    def check_slow_dataloader(self, event_dataset: ScheduleAnalysisDataset):
         """
         :Param event_dataset: dataset of timeline event
         """
@@ -32,7 +46,7 @@ class DataloaderChecker:
             return
         for event in event_dataset.dataloader:
 
-            dataloader_duration = float(event.dur) / 1000
+            dataloader_duration = float(event.dur)
             if dataloader_duration < self.dataloader_duration_threshold:
                 continue
             self.desc = self.desc.format(dataloader_duration=dataloader_duration,
@@ -53,14 +67,17 @@ class DataloaderChecker:
         for optimization in self.optimization_item:
             result.add(OptimizeRecord(optimization))
 
-    def make_render(self, html_render):
+    def make_render(self, html_render, **kwargs):
         if not self.dataloader_issues:
             return
+        priority = kwargs.get("priority")
         html_render.render_template(key="dataloader",
                                     template_dir="templates",
                                     template_name="slow_dataloader.html",
                                     desc=self.desc,
-                                    suggestions=self.suggestions)
+                                    suggestions=self.suggestions,
+                                    priority_background_color=priority,
+                                    rank=kwargs.get("rank"))
 
     def _init_rule(self):
         dataloader_rule_path = os.path.join(

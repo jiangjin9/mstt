@@ -1,5 +1,6 @@
 from abc import abstractmethod, ABC
 from decimal import Decimal
+import logging
 
 from compare_backend.compare_bean.origin_data_bean.compare_event import KernelEvent, MemoryEvent
 from compare_backend.compare_bean.origin_data_bean.kernel_details_bean import KernelDetailsBean
@@ -7,6 +8,8 @@ from compare_backend.compare_bean.origin_data_bean.trace_event_bean import Trace
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
 from compare_backend.utils.constant import Constant
 from compare_backend.utils.file_reader import FileReader
+
+logger = logging.getLogger()
 
 
 class ProfilingResult:
@@ -21,6 +24,7 @@ class ProfilingResult:
         self.python_function_data = []
         self.fwdbwd_dict = {}
         self.kernel_details = {}
+        self.bwd_tid = None
 
     def update_torch_op_data(self, event: TraceEventBean):
         event.is_torch_op = True
@@ -44,14 +48,17 @@ class ProfilingResult:
     def update_comm_task_data(self, comm_name: str, task_event: TraceEventBean):
         self.communication_dict.setdefault(comm_name, {}).setdefault("comm_task", {}).setdefault(
             task_event.name, []).append(task_event.dur)
-    
+
     def update_kernel_details(self, kernels: dict):
         self.kernel_details = kernels
+
+    def update_bwd_tid(self, bwd_tid):
+        self.bwd_tid = bwd_tid
 
 
 class BaseProfilingParser(ABC):
 
-    def __init__(self, args: any, path_dict: dict):
+    def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
         self._args = args
         self._profiling_type = path_dict.get(Constant.PROFILING_TYPE)
         self._profiling_path = path_dict.get(Constant.PROFILING_PATH)
@@ -76,6 +83,7 @@ class BaseProfilingParser(ABC):
         self._categorize_performance_index = 0
         self._cpu_cube_op = None
         self._bwd_tid = None
+        self._step_id = step_id
 
     @property
     def cpu_cube_op(self):
@@ -115,6 +123,10 @@ class BaseProfilingParser(ABC):
         raise NotImplementedError("Function _get_dispatch_func need to be implemented.")
 
     def load_data(self) -> ProfilingResult:
+        self._result_data.update_bwd_tid(self._bwd_tid)
+        if self._step_id != Constant.VOID_STEP and self._profiling_type == Constant.GPU:
+            msg = "[WARNING] step id is invalid in GPU data, please use this when comparing between NPU datas."
+            raise RuntimeError(msg)
         self._dispatch_events()
         self._update_kernel_dict()
         self._update_communication_dict()
@@ -127,14 +139,13 @@ class BaseProfilingParser(ABC):
         self._check_result_data()
         return self._result_data
 
-    def categorize_computing_performance_data(self, tk: (TraceEventBean, KernelDetailsBean), flow_dict_new: dict):
+    def categorize_computing_performance_data(self, tk: (TraceEventBean, KernelDetailsBean), flow_start_time):
         if tk.is_page_attention():
             self._result_data.overall_metrics.update_page_attention_info(tk.dur)
             return
         if tk.is_sdma():
             self._result_data.overall_metrics.update_sdma_tensor_move_info(tk.dur)
             return
-        flow_start_time = flow_dict_new.get(tk.start_time)
         if flow_start_time:
             while self._categorize_performance_index < len(self.cpu_cube_op):
                 cur_op = self.cpu_cube_op[self._categorize_performance_index]
@@ -174,7 +185,7 @@ class BaseProfilingParser(ABC):
         判断fa/conv/matmul/vector使用cpu_op
         """
         if cpu_op.is_fa_for_cpu_op():
-            if self._is_backward(cpu_op):
+            if cpu_op.is_bwd_for_cpu_op():
                 if tk.is_cube_kernel_cat():
                     self._result_data.overall_metrics.update_fa_bwd_cube_info(tk.dur)
                 else:
@@ -305,18 +316,20 @@ class BaseProfilingParser(ABC):
     def _check_result_data(self):
         if self._enable_operator_compare or self._enable_memory_compare or self._enable_api_compare:
             if not self._result_data.torch_op_data:
-                print(f"[WARNING] Can't find any torch op in the file: {self._profiling_path}")
+                logger.warning("Can't find any torch op in the file: %s", self._profiling_path)
         if self._enable_operator_compare and not self._result_data.kernel_dict:
-            print(f"[WARNING] Can't find any flow event in the file: {self._profiling_path}")
+            logger.warning("Can't find any flow event in the file: %s", self._profiling_path)
         if self._enable_memory_compare and not self._result_data.memory_list:
-            print(f"[WARNING] Can't find any memory event in the file: {self._profiling_path}")
+            logger.warning("Can't find any memory event in the file: %s", self._profiling_path)
         if self._enable_communication_compare and not self._result_data.communication_dict:
-            print(f"[WARNING] Can't find any communication op in the file: {self._profiling_path}")
+            logger.warning("Can't find any communication op in the file: %s", self._profiling_path)
         if self._enable_kernel_compare and not self._result_data.kernel_details:
             if self._profiling_type == Constant.GPU:
-                print(f"[WARNING] kernel compare between GPU data and NPU data is not supported.")
+                logger.warning(f"kernel compare only support between NPU data and NPU data.")
             else:
-                print(f"[WARNING] Can't find any kernel details in the file: {self._profiling_path}")
+                logger.warning("Can't find any valid kernels in the file: %s. Please "
+                               "make sure that the profiling data is greater than level0 and "
+                               "aic_metrics=PipeUtilization.", self._profiling_path)
 
     def _read_trace_event(self):
         try:

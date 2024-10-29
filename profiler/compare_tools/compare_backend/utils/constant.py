@@ -1,3 +1,21 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+# Copyright (C) 2023-2024. Huawei Technologies Co., Ltd. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""
+
+
 class Constant(object):
     GPU = "GPU"
     NPU = "NPU"
@@ -5,7 +23,9 @@ class Constant(object):
     LIMIT_KERNEL = 3
     MAX_PATH_LENGTH = 4096
     MAX_FLOW_CAT_LEN = 20
+    MAX_OP_NAME_LEN = 200
     MAX_FILE_SIZE = 1024 * 1024 * 1024 * 5
+    MAX_JSON_SIZE = 1024 * 1024 * 1024 * 10
     BYTE_TO_KB = 1024
     YELLOW_COLOR = "FFFF00"
     GREEN_COLOR = "00FF00"
@@ -15,6 +35,8 @@ class Constant(object):
     US_TO_MS = 1000
     KB_TO_MB = 1024
     INVALID_VALUE = -1
+    MILLISECONDS_TO_SECONDS = 10 ** 3
+    MICROSECONDS_TO_SECONDS = 10 ** 6
 
     # epsilon
     EPS = 1e-15
@@ -35,12 +57,15 @@ class Constant(object):
     # excel headers
     BASE_PROFILING = 'Base Profiling: '
     COMPARISON_PROFILING = 'Comparison Profiling: '
+    WAIT_TIME = "wait"
+    TRANSMIT_TIME = "transmit"
 
     # compare type
     OPERATOR_COMPARE = "OperatorCompare"
     MEMORY_COMPARE = "MemoryCompare"
     API_COMPARE = "ApiCompare"
     KERNEL_COMPARE = "KernelCompare"
+
     # sheet name
     OPERATOR_SHEET = "OperatorCompare"
     MEMORY_SHEET = "MemoryCompare"
@@ -61,7 +86,7 @@ class Constant(object):
     MODULE_TOP_TABLE = "ModuleCompareStatistic"
     OVERALL_METRICS_TABLE = "OverallMetrics"
     API_TABLE = "ApiCompare"
-    KERNEL_TABLE = "KernelCompare"    
+    KERNEL_TABLE = "KernelCompare"
 
     # memory
     SIZE = "Size(KB)"
@@ -84,10 +109,17 @@ class Constant(object):
     # compare type
     OVERALL_COMPARE = "overall"
 
-    BWD_LIST = ["bwd", "backward", "back"]
+    BWD_LIST = ["bwd", "backward", "back", "grad"]
 
-    CPU_OP_FA_MASK = ("flash_attention", "fusion_attention", "flashattn", "xformers_flash", "efficient_attention")
+    CPU_OP_FA_MASK = (
+        "flash_attention", "fusion_attention", "flashattn", "xformers_flash", "efficient_attention", "flash2attn"
+    )
     CPU_OP_CONV = "aten::conv"
     CPU_OP_MATMUL_MASK = ("aten::addmm", "aten::bmm", "aten::mm", "aten::matmul")
-    KERNEL_CUBE_MASK = ("gemm", "conv", "cutlass", "wgrad")
+    KERNEL_CUBE_MASK = ("gemm", "conv", "cutlass", "wgrad", "gemvx")
     KERNEL_TRANS_MASK = ("cast", "transdata", "transpose")
+
+    IS_BWD = "is_bwd"
+    OPS = "ops"
+
+    VOID_STEP = -1
