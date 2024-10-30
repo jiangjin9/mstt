@@ -19,7 +19,7 @@ import os
 from datetime import datetime, timezone
 
 import torch
-from msprobe.core.common.file_utils import FileOpen, save_npy
+from msprobe.core.common.file_utils import FileOpen, save_npy, save_json
 from msprobe.pytorch.common.log import logger
 
 
