@@ -5,6 +5,7 @@
 #include "utils/FileUtils.hpp"
 #include "base/ErrorInfos.hpp"
 #include "base/DebuggerConfig.hpp"
+#include "base/Environment.hpp"
 #include "core/PrecisionDebugger.hpp"
 #include "core/AclDumper.hpp"
 #include "core/GeGraphParser.hpp"
@@ -32,7 +33,7 @@ void PTAclDumper::OnStart()
         return;
     }
 
-    int32_t rank = DebuggerConfig::GetInstance().GetRankId();
+    int32_t rank = Environment::GetRankID();
     if (rank < 0) {
         rank = 0;
     }
@@ -76,7 +77,7 @@ void PTAclDumper::OnStep(uint32_t curStep)
 
     ExtArgs args;
     AclDumper::GetInstance().FinalizeDump(args);
-    int32_t rank = DebuggerConfig::GetInstance().GetRankId();
+    int32_t rank = Environment::GetRankID();
     if (rank < 0) {
         rank = 0;
     }

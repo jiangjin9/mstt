@@ -120,12 +120,11 @@ public:
     void Parse(const std::vector<std::string>& expressions);
     std::vector<std::string> GenRealKernelList(const std::vector<std::string>& fullKernelList) const;
 
-    inline bool empty() const {return fullNameList.empty() && typeNameList.empty() && regexList.empty();}
-    inline bool needAllKernels() const {return !typeNameList.empty() || !regexList.empty();}
+    inline bool empty() const {return fullNameList.empty() && regexList.empty();}
+    inline bool needAllKernels() const {return !regexList.empty();}
 
 private:
     std::vector<std::string> fullNameList;
-    std::vector<std::string> typeNameList;
     std::vector<std::regex> regexList;
 };
 
@@ -285,7 +284,6 @@ public:
     bool IsDeterministic() const {return commonCfg.isDeterministic;}
     bool IsDataloaderEnable() const {return commonCfg.enableDataloader;}
     std::string GetAclConfigPath() const {return commonCfg.aclConfig;}
-    int32_t GetRankId() const;
 
     std::shared_ptr<const FreeBenchmarkCfg> GetFreeBenchmarkCfg() const
         {return std::const_pointer_cast<const FreeBenchmarkCfg>(freeBenchmarkCfg);}

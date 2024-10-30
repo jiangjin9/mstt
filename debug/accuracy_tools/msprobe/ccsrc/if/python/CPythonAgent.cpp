@@ -2,8 +2,6 @@
 #include <exception>
 #include <cstring>
 
-#include <Python.h>
-
 #include "utils/CPythonUtils.hpp"
 
 namespace MindStudioDebugger {
@@ -40,28 +38,25 @@ static PyObject* CPythonAgentRegister(PyObject *module, PyObject *args)
 
 static PyObject* CPythonAgentUnRegister(PyObject *module, PyObject *obj)
 {
-    if(obj == nullptr || !PyUnicode_Check(obj)) {
+    CPythonUtils::PythonStringObject name(obj);
+    if(name.IsNone()) {
         PyErr_SetString(PyExc_TypeError, "\"name\" should be a string.");
         Py_RETURN_NONE;
     }
 
-    CPythonUtils::UnRegisterPythonObject(CPythonUtils::TransPyObj2Cpp<std::string>(obj));
+    CPythonUtils::UnRegisterPythonObject(name);
     Py_RETURN_NONE;
 }
 
 static PyObject* CPythonAgentGetContext(PyObject *module, PyObject *obj)
 {
-    if(obj == nullptr || !PyUnicode_Check(obj)) {
+    CPythonUtils::PythonStringObject name(obj);
+    if(name.IsNone()) {
         PyErr_SetString(PyExc_TypeError, "\"name\" should be a string.");
         Py_RETURN_NONE;
     }
 
-    std::string name = CPythonUtils::TransPyObj2Cpp<std::string>(obj);
-    if (!CPythonUtils::IsPyObjRegistered(name)) {
-        Py_RETURN_NONE;
-    }
-
-    return CPythonUtils::GetRegisteredPyItem<PyObject*>(name);
+    return CPythonUtils::GetRegisteredPyObj(name).NewRef();
 }
 
 PyDoc_STRVAR(RegisterDoc,

@@ -1,6 +1,5 @@
 #include <string>
 #include <map>
-#include <Python.h>
 
 #include "utils/CPythonUtils.hpp"
 #include "base/DebuggerConfigFieldMap.hpp"
@@ -95,13 +94,13 @@ static std::vector<std::string> TransDataMode2Str(const DebuggerDataDirection di
 static PyObject* FreeBenchmarkConfigGetScope(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->scope);
+    return CPythonUtils::PythonObject::From(cfg->scope).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->list);
+    return CPythonUtils::PythonObject::From(cfg->list).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetFuzzDevice(PyObject* self)
@@ -109,7 +108,7 @@ static PyObject* FreeBenchmarkConfigGetFuzzDevice(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
     DebuggerDevType dev = cfg->fuzzDevice;
     std::string devStr = GetNameFromEnumId(DeviceTypeEnum2Name, static_cast<int32_t>(dev));
-    return CPythonUtils::TransCppObj2Py(devStr);
+    return CPythonUtils::PythonObject::From(devStr).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetPertMode(PyObject* self)
@@ -117,7 +116,7 @@ static PyObject* FreeBenchmarkConfigGetPertMode(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
     DebuggerPertMode pertMode = cfg->pertMode;
     std::string pertModeStr = GetNameFromEnumId(PertModeEnum2Name, static_cast<int32_t>(pertMode));
-    return CPythonUtils::TransCppObj2Py(pertModeStr);
+    return CPythonUtils::PythonObject::From(pertModeStr).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetHandlerType(PyObject* self)
@@ -125,7 +124,7 @@ static PyObject* FreeBenchmarkConfigGetHandlerType(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
     FreeBenchmarkHandlerType handlerType = cfg->handlerType;
     std::string typeStr = GetNameFromEnumId(FreeBenchmarkHandlerTypeEnum2Name, static_cast<int32_t>(handlerType));
-    return CPythonUtils::TransCppObj2Py(typeStr);
+    return CPythonUtils::PythonObject::From(typeStr).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetFuzzLevel(PyObject* self)
@@ -133,7 +132,7 @@ static PyObject* FreeBenchmarkConfigGetFuzzLevel(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
     DebuggerLevel fuzzLevel = cfg->fuzzLevel;
     std::string typeStr = GetNameFromEnumId(DebuggerLevelEnum2Name, static_cast<int32_t>(fuzzLevel));
-    return CPythonUtils::TransCppObj2Py(typeStr);
+    return CPythonUtils::PythonObject::From(typeStr).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetFuzzStage(PyObject* self)
@@ -141,25 +140,25 @@ static PyObject* FreeBenchmarkConfigGetFuzzStage(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
     DebuggerDataDirection fuzzStage = cfg->fuzzStage;
     std::string fuzzStageStr = GetNameFromEnumId(DataDirectionEnum2Name, static_cast<int32_t>(fuzzStage));
-    return CPythonUtils::TransCppObj2Py(fuzzStageStr);
+    return CPythonUtils::PythonObject::From(fuzzStageStr).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetIfPreheat(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->ifPreheat);
+    return CPythonUtils::PythonObject::From(cfg->ifPreheat).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetPreheatStep(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->preheatStep);
+    return CPythonUtils::PythonObject::From(cfg->preheatStep).NewRef();
 }
 
 static PyObject* FreeBenchmarkConfigGetMaxSaple(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(FreeBenchmark, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->maxSaple);
+    return CPythonUtils::PythonObject::From(cfg->maxSaple).NewRef();
 }
 
 static const std::map<const char*, CPythonUtils::CustomGetAttrFuncType> freeBenchmarkConfigAttrfuncMap = {
@@ -188,20 +187,20 @@ DEFINE_TASK_PY_TYPE(FreeBenchmark);
 static PyObject* StatisticsConfigGetScope(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(Statistics, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->scope);
+    return CPythonUtils::PythonObject::From(cfg->scope).NewRef();
 }
 
 static PyObject* StatisticsConfigGetList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(Statistics, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->list);
+    return CPythonUtils::PythonObject::From(cfg->list).NewRef();
 }
 
 static PyObject* StatisticsConfigGetDataMode(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(Statistics, cfg);
     std::vector<std::string> output = TransDataMode2Str(cfg->direction, cfg->inout);
-    return CPythonUtils::TransCppObj2Py(output);
+    return CPythonUtils::PythonObject::From(output).NewRef();
 }
 
 static PyObject* StatisticsConfigGetSummaryMode(PyObject* self)
@@ -215,7 +214,7 @@ static PyObject* StatisticsConfigGetSummaryMode(PyObject* self)
         break;
     }
 
-    return CPythonUtils::TransCppObj2Py(modeNames);
+    return CPythonUtils::PythonObject::From(modeNames).NewRef();
 }
 
 static const std::map<const char*, CPythonUtils::CustomGetAttrFuncType> statisticsConfigAttrfuncMap = {
@@ -238,20 +237,20 @@ DEFINE_TASK_PY_TYPE(Statistics);
 static PyObject* DumpTensorConfigGetScope(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->scope);
+    return CPythonUtils::PythonObject::From(cfg->scope).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->list);
+    return CPythonUtils::PythonObject::From(cfg->list).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetDataMode(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
     std::vector<std::string> output = TransDataMode2Str(cfg->direction, cfg->inout);
-    return CPythonUtils::TransCppObj2Py(output);
+    return CPythonUtils::PythonObject::From(output).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetFileFormat(PyObject* self)
@@ -259,44 +258,44 @@ static PyObject* DumpTensorConfigGetFileFormat(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
     DebuggerDumpFileFormat format = cfg->fileFormat;
     std::string formatStr = GetNameFromEnumId(DumpFileFormatEnum2Name, static_cast<int32_t>(format));
-    return CPythonUtils::TransCppObj2Py(formatStr);
+    return CPythonUtils::PythonObject::From(formatStr).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetBackwardInput(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
     const std::vector<std::string>& output = cfg->backwardInput;
-    return CPythonUtils::TransCppObj2Py(output);
+    return CPythonUtils::PythonObject::From(output).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetOnlineRunUt(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->onlineRunUt);
+    return CPythonUtils::PythonObject::From(cfg->onlineRunUt).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetNfsPath(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->nfsPath);
+    return CPythonUtils::PythonObject::From(cfg->nfsPath).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetTlsPath(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->tlsPath);
+    return CPythonUtils::PythonObject::From(cfg->tlsPath).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetHostAddr(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->host);
+    return CPythonUtils::PythonObject::From(cfg->host).NewRef();
 }
 
 static PyObject* DumpTensorConfigGetPort(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(DumpTensor, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->port);
+    return CPythonUtils::PythonObject::From(cfg->port).NewRef();
 }
 
 static const std::map<const char*, CPythonUtils::CustomGetAttrFuncType> dumpTensorConfigAttrfuncMap = {
@@ -325,7 +324,7 @@ DEFINE_TASK_PY_TYPE(DumpTensor);
 static PyObject* OverflowCheckConfigGetOverflowNums(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(OverflowCheck, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->overflowNums);
+    return CPythonUtils::PythonObject::From(cfg->overflowNums).NewRef();
 }
 
 static PyObject* OverflowCheckConfigGetCheckMode(PyObject* self)
@@ -333,7 +332,7 @@ static PyObject* OverflowCheckConfigGetCheckMode(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(OverflowCheck, cfg);
     DebuggerOpCheckLevel mode = cfg->checkMode;
     std::string modeStr = GetNameFromEnumId(OpCheckLevelEnum2Name, static_cast<int32_t>(mode));
-    return CPythonUtils::TransCppObj2Py(modeStr);
+    return CPythonUtils::PythonObject::From(modeStr).NewRef();
 }
 
 static const std::map<const char*, CPythonUtils::CustomGetAttrFuncType> overflowCheckConfigAttrfuncMap = {
@@ -354,55 +353,55 @@ DEFINE_TASK_PY_TYPE(OverflowCheck);
 static PyObject* RunUtConfigGetWhiteList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->whiteList);
+    return CPythonUtils::PythonObject::From(cfg->whiteList).NewRef();
 }
 
 static PyObject* RunUtConfigGetBlackList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->blackList);
+    return CPythonUtils::PythonObject::From(cfg->blackList).NewRef();
 }
 
 static PyObject* RunUtConfigGetErrorDataPath(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->errorDataPath);
+    return CPythonUtils::PythonObject::From(cfg->errorDataPath).NewRef();
 }
 
 static PyObject* RunUtConfigIsOnline(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->isOnline);
+    return CPythonUtils::PythonObject::From(cfg->isOnline).NewRef();
 }
 
 static PyObject* RunUtConfigGetNfsPath(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->nfsPath);
+    return CPythonUtils::PythonObject::From(cfg->nfsPath).NewRef();
 }
 
 static PyObject* RunUtConfigGetTlsPath(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->tlsPath);
+    return CPythonUtils::PythonObject::From(cfg->tlsPath).NewRef();
 }
 
 static PyObject* RunUtConfigGetHost(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->host);
+    return CPythonUtils::PythonObject::From(cfg->host).NewRef();
 }
 
 static PyObject* RunUtConfigGetPort(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->port);
+    return CPythonUtils::PythonObject::From(cfg->port).NewRef();
 }
 
 static PyObject* RunUtConfigGetRankList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(RunUt, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->rankList);
+    return CPythonUtils::PythonObject::From(cfg->rankList).NewRef();
 }
 
 static const std::map<const char*, CPythonUtils::CustomGetAttrFuncType> runUtConfigAttrfuncMap = {
@@ -432,19 +431,19 @@ static PyObject* GradProbeConfigGetGradLevel(PyObject* self)
     GET_TASK_CONFIG_AND_CHECK(GradProbe, cfg);
     DebuggerLevel level = cfg->gradLevel;
     std::string modeStr = GetNameFromEnumId(DebuggerLevelEnum2Name, static_cast<int32_t>(level));
-    return CPythonUtils::TransCppObj2Py(modeStr);
+    return CPythonUtils::PythonObject::From(modeStr).NewRef();
 }
 
 static PyObject* GradProbeConfigGetParamList(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(GradProbe, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->paramList);
+    return CPythonUtils::PythonObject::From(cfg->paramList).NewRef();
 }
 
 static PyObject* GradProbeConfigGetBounds(PyObject* self)
 {
     GET_TASK_CONFIG_AND_CHECK(GradProbe, cfg);
-    return CPythonUtils::TransCppObj2Py(cfg->bounds);
+    return CPythonUtils::PythonObject::From(cfg->bounds).NewRef();
 }
 
 static const std::map<const char*, CPythonUtils::CustomGetAttrFuncType> gradProbeConfigAttrfuncMap = {
@@ -539,7 +538,7 @@ static PyObject* DebuggerConfigGetFramework(PyObject* self)
 {
     DebuggerFramework fwk = DebuggerConfig::GetInstance().GetFramework();
     std::string fwkStr = GetNameFromEnumId(FrameworkEnum2Name, static_cast<int32_t>(fwk));
-    return CPythonUtils::TransCppObj2Py(fwkStr);
+    return CPythonUtils::PythonObject::From(fwkStr).NewRef();
 }
 
 /* 兼容老版本只支持一个task的用户习惯 */
@@ -552,7 +551,7 @@ static PyObject* DebuggerConfigGetTask(PyObject* self)
     }
 
     std::string taskName = GetNameFromEnumId(TaskTypeEnum2Name, static_cast<int32_t>(tasks.front()));
-    return CPythonUtils::TransCppObj2Py(taskName);
+    return CPythonUtils::PythonObject::From(taskName).NewRef();
 }
 
 static PyObject* DebuggerConfigGetTasks(PyObject* self)
@@ -566,51 +565,51 @@ static PyObject* DebuggerConfigGetTasks(PyObject* self)
         break;
     }
 
-    return CPythonUtils::TransCppObj2Py(taskNames);
+    return CPythonUtils::PythonObject::From(taskNames).NewRef();
 }
 
 static PyObject* DebuggerConfigGetOutputPath(PyObject* self)
 {
-    return CPythonUtils::TransCppObj2Py(DebuggerConfig::GetInstance().GetOutputPath());
+    return CPythonUtils::PythonObject::From(DebuggerConfig::GetInstance().GetOutputPath()).NewRef();
 }
 
 static PyObject* DebuggerConfigGetRank(PyObject* self)
 {
     const std::vector<uint32_t>& rank = DebuggerConfig::GetInstance().GetRankRange();
-    return CPythonUtils::TransCppObj2Py(rank);
+    return CPythonUtils::PythonObject::From(rank).NewRef();
 }
 
 static PyObject* DebuggerConfigGetStep(PyObject* self)
 {
     const std::vector<uint32_t>& steps = DebuggerConfig::GetInstance().GetStepRange();
-    return CPythonUtils::TransCppObj2Py(steps);
+    return CPythonUtils::PythonObject::From(steps).NewRef();
 }
 
 static PyObject* DebuggerConfigGetDebugLevel(PyObject* self)
 {
     DebuggerLevel level = DebuggerConfig::GetInstance().GetDebugLevel();
     std::string levelStr = GetNameFromEnumId(DebuggerLevelEnum2Name, static_cast<int32_t>(level));
-    return CPythonUtils::TransCppObj2Py(levelStr);
+    return CPythonUtils::PythonObject::From(levelStr).NewRef();
 }
 
 static PyObject* DebuggerConfigGetSeed(PyObject* self)
 {
-    return CPythonUtils::TransCppObj2Py(DebuggerConfig::GetInstance().GetRandSeed());
+    return CPythonUtils::PythonObject::From(DebuggerConfig::GetInstance().GetRandSeed()).NewRef();
 }
 
 static PyObject* DebuggerConfigIsDeterministic(PyObject* self)
 {
-    return CPythonUtils::TransCppObj2Py(DebuggerConfig::GetInstance().IsDeterministic());
+    return CPythonUtils::PythonObject::From(DebuggerConfig::GetInstance().IsDeterministic()).NewRef();
 }
 
 static PyObject* DebuggerConfigIsDataLoadEnable(PyObject* self)
 {
-    return CPythonUtils::TransCppObj2Py(DebuggerConfig::GetInstance().IsDataloaderEnable());
+    return CPythonUtils::PythonObject::From(DebuggerConfig::GetInstance().IsDataloaderEnable()).NewRef();
 }
 
 static PyObject* DebuggerConfigGetAclConfig(PyObject* self)
 {
-    return CPythonUtils::TransCppObj2Py(DebuggerConfig::GetInstance().GetAclConfigPath());
+    return CPythonUtils::PythonObject::From(DebuggerConfig::GetInstance().GetAclConfigPath()).NewRef();
 }
 
 static PyObject* DebuggerConfigGetFreeBenchmarkCfg(PyObject* self)

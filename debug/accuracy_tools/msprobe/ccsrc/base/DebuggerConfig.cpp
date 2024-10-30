@@ -191,9 +191,6 @@ void KernelListMatcher::Parse(const std::vector<std::string>& expressions)
             strncmp(expression.c_str() + (len - kRegexSuffixLen), kRegexSuffix, kRegexSuffixLen) == 0) {
             /* name-regex(xxx)表示正则表达式*/
             regexList.emplace_back(expression.substr(kRegexPrefixLen, len - kRegexPrefixLen - kRegexSuffixLen));
-        } else if (expression.find('/') == std::string::npos && expression.find("-op") == std::string::npos) {
-            /* 表达式中不存在/也不存在-op则认为是算子类型 */
-            typeNameList.emplace_back(expression);
         } else {
             /* 否则认为是full scope name */
             fullNameList.emplace_back(expression);
@@ -211,11 +208,6 @@ std::vector<std::string> KernelListMatcher::GenRealKernelList(const std::vector<
 
     output = fullNameList;
     for (auto& kernel : fullKernelList) {
-        for (auto& typeName : typeNameList) {
-            if (kernel.find(typeName) != std::string::npos) {
-                output.emplace_back(kernel);
-            }
-        }
         for (auto& reg : regexList) {
             if (std::regex_search(kernel, reg)) {
                 output.emplace_back(kernel);
@@ -416,29 +408,6 @@ void GradProbeCfg::Parse(const nlohmann::json& content)
     }
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kParamList, paramList);
     PARSE_OPTIONAL_FILED_CHECK_RET(content, kBounds, bounds);
-}
-
-int32_t DebuggerConfig::GetRankId() const
-{
-    constexpr const char* kRankId = "RANK_ID";
-    static int32_t id = -1;
-
-    if (id >= 0) {
-        return id;
-    }
-
-    char* rankIdEnv =  getenv(kRankId);
-    if (rankIdEnv == nullptr) {
-        return -1;
-    }
-
-    std::string rankId(rankIdEnv);
-    std::istringstream iss(rankId);
-    if (!(iss >> id) || id < 0) {
-        return -1;
-    }
-
-    return id;
 }
 
 void DebuggerConfig::Reset()
