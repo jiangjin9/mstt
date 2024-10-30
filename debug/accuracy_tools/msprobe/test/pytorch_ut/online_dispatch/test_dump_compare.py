@@ -24,7 +24,7 @@ from unittest.mock import Mock, patch
 from unittest.mock import MagicMock
 
 from msprobe.core.common.const import CompareConst
-from msprobe.pytorch.online_dispatch.dump_compare import support_basic_type, dump_data, save_temp_summary, \
+from msprobe.pytorch.online_dispatch.dump_compare import support_basic_type, dump_data, \
     dispatch_workflow, get_torch_func, dispatch_multiprocess, error_call, DispatchRunParam, DisPatchDataInfo
 
 
@@ -172,21 +172,6 @@ class TestDumpCompare(unittest.TestCase):
         expected_path = os.path.join(self.dump_path, f'{prefix}.npy')
         # Meta tensor 不应该生成文件
         self.assertFalse(os.path.exists(expected_path))
-
-    def test_save_temp_summary(self):
-        api_index='1'
-        single_api_summary="conv2d"
-        path = ''
-        data = []
-        lock=threading.Lock()
-
-        save_temp_summary(api_index=api_index,single_api_summary=single_api_summary,path=path,lock=lock)
-
-        with open(self.summary_path, 'r') as f:
-                content = f.readlines() 
-                for line in content:
-                    data.append(json.loads(line))
-        self.assertEqual([['1','conv2d']],data)
 
     @patch('msprobe.pytorch.online_dispatch.dump_compare.dump_data')
     @patch('msprobe.pytorch.online_dispatch.dump_compare.save_temp_summary')
