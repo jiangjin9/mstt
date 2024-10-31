@@ -82,18 +82,15 @@ class TestDumpCompare(unittest.TestCase):
         device_id = 0
         root_npu_path = '/path/to/npu'
         root_cpu_path = '/path/to/cpu'
-        process_num = 4
         comparator = 'comparator_function'
 
-        dispatch_run_param = DispatchRunParam(debug_flag, device_id, root_npu_path, root_cpu_path, process_num,
-                                              comparator)
+        dispatch_run_param = DispatchRunParam(debug_flag, device_id, root_npu_path, root_cpu_path, comparator)
 
         # 验证静态参数是否正确初始化
         self.assertEqual(dispatch_run_param.debug_flag, debug_flag)
         self.assertEqual(dispatch_run_param.device_id, device_id)
         self.assertEqual(dispatch_run_param.root_npu_path, root_npu_path)
         self.assertEqual(dispatch_run_param.root_cpu_path, root_cpu_path)
-        self.assertEqual(dispatch_run_param.process_num, process_num)
         self.assertEqual(dispatch_run_param.comparator, comparator)
 
         # 验证动态参数是否有默认值
@@ -109,14 +106,13 @@ class TestDumpCompare(unittest.TestCase):
 
     def test_DisPatchDataInfo(self):
         mock_func = MagicMock()
-        mock_lock = MagicMock()
         cpu_args = (1, 2, 3)
         cpu_kwargs = {'arg1': 1, 'arg2': 2}
         all_summary = ['summary1', 'summary2']
         npu_out_cpu = [10, 20]
         cpu_out = [30, 40]
 
-        dispatch_data = DisPatchDataInfo(cpu_args, cpu_kwargs, all_summary, mock_func, npu_out_cpu, cpu_out, mock_lock)
+        dispatch_data = DisPatchDataInfo(cpu_args, cpu_kwargs, all_summary, mock_func, npu_out_cpu, cpu_out)
 
         self.assertEqual(dispatch_data.cpu_args, cpu_args)
         self.assertEqual(dispatch_data.cpu_kwargs, cpu_kwargs)
@@ -124,7 +120,6 @@ class TestDumpCompare(unittest.TestCase):
         self.assertEqual(dispatch_data.func, mock_func)
         self.assertEqual(dispatch_data.npu_out_cpu, npu_out_cpu)
         self.assertEqual(dispatch_data.cpu_out, cpu_out)
-        self.assertEqual(dispatch_data.lock, mock_lock)
 
     def test_support_basic_type_should_return_true_when_is_instance(self):
         self.assertTrue(support_basic_type(2.3))
@@ -184,7 +179,6 @@ class TestDumpCompare(unittest.TestCase):
         mock_data_info.cpu_kwargs=[]
 
         mock_run_param.dump_flag=True
-        mock_run_param.process_num = 0  
         mock_run_param.api_index = 1
         mock_data_info.all_summary=[1]
 
@@ -203,7 +197,6 @@ class TestDumpCompare(unittest.TestCase):
 
         mock_run_param.dump_flag=False
         mock_run_param.auto_dump_flag=False
-        mock_run_param.process_num = 1
         mock_run_param.api_index = 1
         mock_data_info.all_summary=[1]
 
@@ -216,8 +209,3 @@ class TestDumpCompare(unittest.TestCase):
         mock_run_param.aten_api="new_attr2"
         mock_run_param.aten_api_overload_name="new_attr3"
         self.assertIsNone(get_torch_func(mock_run_param))
-
-    @patch('msprobe.core.common.log.BaseLogger.error')
-    def test_error_call(self,mock_error):
-        error_call("messages")
-        mock_error.assert_called_once_with("multiprocess messages")

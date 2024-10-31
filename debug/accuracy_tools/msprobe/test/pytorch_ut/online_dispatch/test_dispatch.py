@@ -42,26 +42,6 @@ class TestPtdbgDispatch(unittest.TestCase):
         args = mock_info.call_args[0]
         self.assertTrue(args[0].startswith('Dispatch exit'))
 
-    @patch('torch.ops.aten')
-    def test_check_fun_success(self, mock_aten):
-        run_param = RunParam('my_api', 'my_overload')
-        mock_func = Mock()
-        mock_aten.my_api = Mock()
-        mock_aten.my_api.my_overload = mock_func
-        res = self.PtdbgDispatch.check_fun(mock_func, run_param)
-
-        self.assertTrue(res)
-        self.assertEqual(run_param.func_namespace, 'aten')
-
-    @patch('torch.ops.aten')
-    def test_check_fun_failure(self, mock_aten):
-        run_param = RunParam('invalid_api', 'invalid_overload')
-
-        res = self.PtdbgDispatch.check_fun(None, run_param)
-
-        self.assertFalse(res)
-        self.assertIsNone(run_param.func_namespace)
-
     def test_get_dir_name(self):
         res = self.PtdbgDispatch.get_dir_name('my_tag')
 
@@ -97,11 +77,6 @@ class TestPtdbgDispatch(unittest.TestCase):
     def test_check_param_debug_flag(self):
         with self.assertRaises(DispatchException):
             self.PtdbgDispatch.debug_flag = 'awfef'
-            self.PtdbgDispatch.check_param()
-
-    def test_check_param_process_num(self):
-        with self.assertRaises(DispatchException):
-            self.PtdbgDispatch.process_num = 'awfef'
             self.PtdbgDispatch.check_param()
 
     @patch('torch._C._dispatch_tls_set_dispatch_key_excluded')
