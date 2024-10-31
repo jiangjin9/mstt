@@ -73,26 +73,6 @@ class Metric(object):
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
         pass
 
-    def get_metrics(self, tag2tensor: dict, eps):
-        metrics_dict = {}
-        indices2tag = {}
-        number2tensorlist = defaultdict(list)
-        # stack the tensor which has the same number elements
-        for index, (tag, tensor) in enumerate(tag2tensor.items()):
-            elements_number = tensor.numel()
-            indices2tag[(elements_number, len(number2tensorlist[elements_number]))] = tag
-            number2tensorlist[elements_number].append(tensor.view(-1))
-        for number, tensor_list in number2tensorlist.items():
-            stacked_tensor = torch.stack(tensor_list, dim=0)
-            metric_values = self.get_metric_value(stacked_tensor, eps, dim=-1)
-            for index, metric_value in enumerate(metric_values):
-                tag = indices2tag[(number, index)]
-                metrics_dict[tag] = metric_value
-                if torch.isnan(metric_value):
-                    print_warn_log(f'nan when calculate metric for {tag}')
-        del indices2tag
-        del number2tensorlist
-        return metrics_dict
 
 @register_config_metric("min")
 class MinMetric(Metric):
@@ -198,12 +178,26 @@ def sqrt_norm_metric(metrics):
     if 'norm' in metrics:
         metrics["norm"] = {tag:metric**0.5 for tag, metric in metrics["norm"].items()}
 
-def get_metrics(metric_name, tag2tensor, eps):
+def get_metrics(ops, tag2tensor, eps):
     try:
-        fun_metric = config_metric_registry[metric_name]
-        return fun_metric().get_metrics(tag2tensor, eps)
+        metrics_dict = defaultdict(dict)
+        indices2tag = {}
+        number2tensorlist = defaultdict(list)
+        for index, (tag, tensor) in enumerate(tag2tensor.items()):
+            elements_number = tensor.numel()
+            indices2tag[(elements_number, len(number2tensorlist[elements_number]))] = tag
+            number2tensorlist[elements_number].append(tensor.view(-1))
+        for number, tensor_list in number2tensorlist.items():
+            stacked_tensor = torch.stack(tensor_list, dim=0)
+            for op in ops:
+                fun_metric = config_metric_registry[op]
+                metric_values = fun_metric().get_metric_value(stacked_tensor, eps, -1)
+                for index, metric_value in enumerate(metric_values):
+                    tag = indices2tag[(number, index)]
+                    metrics_dict[op][tag] = metric_value
+        return metrics_dict
     except KeyError as e:
-        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {op}") from e
     
 def write_metrics_tensorboard(ops, summary_writer, metric_value, step, prefix=''):
     for metric_name in ops:

@@ -337,9 +337,9 @@ class TrainerMon:
         opt_context.exp_avg_sq_metric = {}
         m_tag_tensor_map = self.generate_param_metrics('exp_avg', opt_context.param_exp_avg)
         v_tag_tensor_map = self.generate_param_metrics('exp_avg_sq', opt_context.param_exp_avg_sq)
-        for metric_name in self.ops:
-            opt_context.exp_avg_metric[metric_name] = get_metrics(metric_name, m_tag_tensor_map, self.eps)
-            opt_context.exp_avg_sq_metric[metric_name] = get_metrics(metric_name, v_tag_tensor_map, self.eps)
+        opt_context.exp_avg_metric = get_metrics(self.ops, m_tag_tensor_map, self.eps)
+        opt_context.exp_avg_sq_metric = get_metrics(self.ops, v_tag_tensor_map, self.eps)
+
 
     def generate_wgrad_metrics(self):
         if not self.wg_distribution:
@@ -347,8 +347,7 @@ class TrainerMon:
         
         unreduced = {}
         if self.weight_hooked:
-            for metric_name in self.ops:
-                unreduced[metric_name] = get_metrics(metric_name, self.grad_context.acc, self.eps)
+            unreduced = get_metrics(self.ops, self.grad_context.acc, self.eps)
             self.grad_context.acc_metric = [unreduced.copy()]
         sqrt_norm_metric(unreduced)
         unreduced = reorder_metric(unreduced)
@@ -365,8 +364,8 @@ class TrainerMon:
                 continue
             key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
             grad_dict[key] = grad
-
-        reduced = {op: get_metrics(op, grad_dict, self.eps) for op in self.ops}
+        
+        reduced = get_metrics(self.ops, grad_dict, self.eps)
         self.grad_context.post = [reduced.copy()]
         sqrt_norm_metric(reduced)
         reduced = reorder_metric(reduced)
@@ -511,9 +510,7 @@ class TrainerMon:
                     context.param_mg_direction[name] = same_direction_ratio
                 tbtag_tensor_map.update(self.generate_param_metrics('mg_direction', context.param_mg_direction))
 
-            metric_dict = {}
-            for metric_name in self.ops:
-                metric_dict[metric_name] = get_metrics(metric_name, tbtag_tensor_map, self.eps)
+            metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
             for k, c in self.cc_context.items():
                 c.aggregate()
                 cc_metrics = self.generate_cc_metrics(k, c)
@@ -717,12 +714,13 @@ class TrainerMon:
             cared_output = module_output if context.focused_out_col is None else module_output[context.focused_out_col]
             tbtag_tensor_map.update(self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', Const.ACTV_OUT, cared_output))
 
+            metrics_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
             for metric_name in self.ops:
                 if context.micro_step == 0 and context.actv.get(metric_name, []):
                     print_warn_log(
                         f"actv context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
                     context.actv.clear()
-                context.actv[metric_name].update(get_metrics(metric_name, tbtag_tensor_map, self.eps))
+                context.actv[metric_name].update(metric_dict[metric_name])
                 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
@@ -761,10 +759,11 @@ class TrainerMon:
                 print_warn_log(f"actvgrad context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
                 context.actvgrad.clear()
 
+            metrics_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
             for metric_name in self.ops:
                 if metric_name not in self.grad_context.actv:
                     self.grad_context.actv[metric_name] = {}
-                self.grad_context.actv[metric_name].update(get_metrics(metric_name, tbtag_tensor_map, self.eps))
+                self.grad_context.actv[metric_name].update(metrics_dict[metric_name])
 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
