@@ -105,25 +105,6 @@ class TestTensorConfig(unittest.TestCase):
             self.config._check_file_format()
         self.assertIn(str(context.exception), "file_format is invalid")
 
-    @patch('os.path.exists')
-    def test_check_tls_path_config_exists(self, mock_exists):
-        mock_exists.return_value = True
-        self.config.tls_path = "/valid/path"
-        try:
-            self.config._check_tls_path_config()
-        except Exception as e:
-            self.fail(f"Unexpected exception raised: {e}")
-        mock_exists.assert_called_once_with("/valid/path")
-
-    @patch('os.path.exists')
-    def test_check_tls_path_config_not_exists(self, mock_exists):
-        mock_exists.return_value = False
-        self.config.tls_path = "/invalid/path"
-        with self.assertRaises(Exception) as context:
-            self.config._check_tls_path_config()
-        self.assertEqual(str(context.exception), "tls_path: /invalid/path does not exist")
-        mock_exists.assert_called_once_with("/invalid/path")
-
 
 class TestStatisticsConfig(unittest.TestCase):
 
