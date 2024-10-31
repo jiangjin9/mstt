@@ -6,8 +6,8 @@ from kj600.utils import print_info_log
 
 
 @torch.no_grad()
-def square_sum(x: torch.tensor):
-    return (x * x).sum()
+def square_sum(x: torch.tensor, dim: int = None):
+    return (x * x).sum(dim=dim)
 
 
 @torch.no_grad()
