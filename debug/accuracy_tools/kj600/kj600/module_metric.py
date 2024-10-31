@@ -178,6 +178,7 @@ def sqrt_norm_metric(metrics):
     if 'norm' in metrics:
         metrics["norm"] = {tag:metric**0.5 for tag, metric in metrics["norm"].items()}
 
+@torch.no_grad
 def get_metrics(ops, tag2tensor, eps):
     try:
         metrics_dict = defaultdict(dict)
