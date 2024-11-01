@@ -17,7 +17,7 @@
 import os
 import re
 
-from kj600.utils import print_info_log
+from monitor.utils import print_info_log
 
 
 class CodedException(Exception):
@@ -39,12 +39,12 @@ class FileCheckException(CodedException):
     FILE_TOO_LARGE_ERROR = 5
 
     err_strs = {
-        SOFT_LINK_ERROR: "[kj600] 检测到软链接： ",
-        FILE_PERMISSION_ERROR: "[kj600] 文件权限错误： ",
-        INVALID_FILE_ERROR: "[kj600] 无效文件： ",
-        ILLEGAL_PATH_ERROR: "[kj600] 非法文件路径： ",
-        ILLEGAL_PARAM_ERROR: "[kj600] 非法打开方式： ",
-        FILE_TOO_LARGE_ERROR: "[kj600] 文件过大： ",
+        SOFT_LINK_ERROR: "[monitor] 检测到软链接： ",
+        FILE_PERMISSION_ERROR: "[monitor] 文件权限错误： ",
+        INVALID_FILE_ERROR: "[monitor] 无效文件： ",
+        ILLEGAL_PATH_ERROR: "[monitor] 非法文件路径： ",
+        ILLEGAL_PARAM_ERROR: "[monitor] 非法打开方式： ",
+        FILE_TOO_LARGE_ERROR: "[monitor] 文件过大： ",
     }
 
 

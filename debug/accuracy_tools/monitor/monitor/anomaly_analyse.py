@@ -24,9 +24,9 @@ import os
 from pathlib import Path
 import sys
 
-from kj600.utils import print_info_log, print_warn_log
-from kj600.anomaly_detect import GradAnomalyData
-from kj600.file_check import (
+from monitor.utils import print_info_log, print_warn_log
+from monitor.anomaly_detect import GradAnomalyData
+from monitor.file_check import (
     change_mode,
     check_link,
     FileCheckConst,
@@ -195,7 +195,7 @@ class AnomalyAnalyse:
 def _get_parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("-d", "--data_path", dest="data_path_dir", default="./", type=str,
-        help="<Required> The anomaly detect result dictionary: generate from kj600 tool.",
+        help="<Required> The anomaly detect result dictionary: generate from monitor tool.",
         required=True,
     )
     parser.add_argument("-o", "--out_path", dest="out_path", default="", type=str,

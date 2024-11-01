@@ -1,7 +1,8 @@
 import os
-import yaml
 import re
 import inspect
+
+import yaml
 import torch
 import torch.nn as nn
 import torch.distributed as dist
@@ -77,6 +78,21 @@ class ApiRegistry:
             else:
                 setattr(api_group, cc_api_name, cc_api_entry_func)
 
+    @staticmethod
+    def redirect_wait():
+        global ORIGIN_WAIT
+        global PENDING_ASYNC_CC_BY_HANDLE
+
+        def wrapped_wait(work):
+            def wrapped_wait(*args, **kwargs):
+                ORIGIN_WAIT(*args, **kwargs)
+                if args[0] in PENDING_ASYNC_CC_BY_HANDLE:
+                    store_func = PENDING_ASYNC_CC_BY_HANDLE.pop(args[0])
+                    store_func()
+            return wrapped_wait
+
+        dist.Work.wait = wrapped_wait(dist.Work)
+
     def redirect_api(self):
         self.set_api_attr(dist, self.distributed_attr_hooked)
         self.set_api_attr(dist.distributed_c10d, self.distributed_attr_hooked)
@@ -92,19 +108,6 @@ class ApiRegistry:
         for op_name in get_distributed_ops():
             self.distributed_attr_hooked[op_name] = DistributedOPTemplate(op_name, pre_hooks, post_hooks)
 
-    def redirect_wait(self):
-        global ORIGIN_WAIT
-        global PENDING_ASYNC_CC_BY_HANDLE
-
-        def wrapped_wait(work):
-            def wrapped_wait(*args, **kwargs):
-                ORIGIN_WAIT(*args, **kwargs)
-                if args[0] in PENDING_ASYNC_CC_BY_HANDLE:
-                    store_func = PENDING_ASYNC_CC_BY_HANDLE.pop(args[0])
-                    store_func()
-            return wrapped_wait
-
-        dist.Work.wait = wrapped_wait(dist.Work)
 
 def get_process_group(process_group):
     return (
@@ -122,7 +125,7 @@ def stack_filter(stack):
 
 def get_callstack():
     callstack = []
-    for (_, path, line, func, code, _) in inspect.stack():
+    for (_, path, line, func, _, _) in inspect.stack():
         stack_line = f'{path}[{line}]'
         if stack_filter(stack_line):
             callstack.append(stack_line+'   '+func)

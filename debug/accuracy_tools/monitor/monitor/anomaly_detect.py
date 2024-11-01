@@ -7,9 +7,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 import pandas as pd
 from torch.utils.tensorboard import SummaryWriter
-from kj600.utils import print_info_log, check_file_valid_writable, make_file_safety, create_directory
-from kj600.const import Const
-from kj600.file_check import change_mode, FileCheckConst
+from monitor.utils import print_info_log, check_file_valid_writable, make_file_safety, create_directory
+from monitor.const import Const
+from monitor.file_check import change_mode, FileCheckConst
 
 
 class ScanRule(ABC):

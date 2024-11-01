@@ -2,7 +2,7 @@ import math
 import re
 import statistics
 
-from kj600.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm, get_mean
+from monitor.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm, get_mean
 
 
 def get_summary_writer_tag_name(module_or_param_name:str, tag:str, rank):
@@ -41,7 +41,7 @@ class TensorMetrics:
 
     fun_map = {"norm": get_norm, "max": get_max, "min": get_min, "mean": get_mean}
     #get stats and insert into metrics dictionary
-    def stat_insert(self, tensor, stat_ops, module_name, tensor_name, rank, eps=1e-8):
+    def stat_insert(self, tensor, stat_ops, module_name, tensor_name, rank):
         prefix = get_summary_writer_tag_name(module_name, tensor_name, rank)
         for stat_op in stat_ops:
             y = TensorMetrics.fun_map[stat_op](tensor)
@@ -153,9 +153,8 @@ class NaNsMetric(Metric):
 class IdentMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps):
-        if tensor.dim() != 0:
-            return None
-        return tensor
+        if tensor.dim() == 0:
+            return tensor
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, context): #metric_value is a dict, key is parameter name and value is a list of scalar tensor

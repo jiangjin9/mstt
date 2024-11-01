@@ -122,7 +122,7 @@ def valid_total_norm(total_norm, reduced, duplicate_embedding):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--monitor_output', '-m', type=str, required=True, help='path prefix to the output of monitor e.g. kj600_output/Aug12_07-16')
+    parser.add_argument('--monitor_output', '-m', type=str, required=True, help='path prefix to the output of monitor e.g. monitor_output/Aug12_07-16')
     parser.add_argument('--logfile', '-l', type=str, required=True, help='path to the training log file')
     parser.add_argument('--tp_size', '-t', type=int, required=True, help='tp parallel size')
     parser.add_argument('--dp_size', '-d', type=int, required=True, help='dp parallel size')
