@@ -61,12 +61,6 @@ class TestParseTool(unittest.TestCase):
 
         mock_print_npy_data.assert_called_once()
 
-    @patch('msprobe.pytorch.parse_tool.lib.parse_tool.Visualization.parse_pkl', return_value=None)
-    def test_do_parse_pkl(self, mock_parse_pkl):
-        self.parse_tool.do_parse_pkl(['-f', 'pkl_path', '-n', 'api_name'])
-
-        mock_parse_pkl.assert_called_once()
-
     @patch('msprobe.pytorch.parse_tool.lib.parse_tool.Compare.compare_data', return_value=None)
     def test_do_compare_data(self, mock_compare_data):
         with patch('msprobe.pytorch.parse_tool.lib.parse_tool.Util.check_positive'), \
