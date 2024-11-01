@@ -7,8 +7,9 @@ from collections import defaultdict
 
 from torch.utils.tensorboard import SummaryWriter
 
-from msprobe.pytorch.monitor.utils import print_info_log, print_error_log
-from msprobe.pytorch.monitor.file_check import check_path_before_create, change_mode, FileCheckConst, create_directory
+from msprobe.core.common.log import logger
+from msprobe.core.common.file_utils import check_path_before_create, change_mode, create_directory
+from msprobe.core.common.const import FileCheckConst
 
 class ScanRule(ABC):
     def apply(self, history, cur):
@@ -71,7 +72,7 @@ class SummaryWriterWithAD(SummaryWriter):
         try:
             super().__init__(path)
         except Exception as e:
-            print_error_log(f'error when init summary writer at {path}: {e}')
+            logger.error(f'error when init summary writer at {path}: {e}')
             raise ValueError("Init summary writer error.") from e
         for event in os.listdir(path):
             change_mode(os.path.join(path, event), FileCheckConst.DATA_FILE_AUTHORITY)
@@ -89,7 +90,7 @@ class SummaryWriterWithAD(SummaryWriter):
         self.tag2scalars[tag].append((scalar_value, new_avg))
         detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
-            print_info_log(
+            logger.info(
                 f"{BCOLORS.WARNING}> Rule {rule_name} reports anomaly signal in {tag} at step {global_step}.{BCOLORS.ENDC}")
             exception_message = f"{BCOLORS.WARNING}> Rule {rule_name} reports anomaly signal in {tag} at step {global_step}.{BCOLORS.ENDC}"
             if self.anomaly_inform:
