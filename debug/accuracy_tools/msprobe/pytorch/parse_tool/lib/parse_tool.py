@@ -82,16 +82,6 @@ class ParseTool:
         self.visual.print_npy_data(args.path)
 
     @catch_exception
-    def do_parse_pkl(self, argv=None):
-        parser = argparse.ArgumentParser()
-        parser.add_argument(
-            '-f', '--file', dest='file_name', default=None, required=True, help='PKL file path')
-        parser.add_argument(
-            '-n', '--name', dest='api_name', default=None, required=True, help='API name')
-        args = parser.parse_args(argv)
-        self.visual.parse_pkl(args.file_name, args.api_name)
-
-    @catch_exception
     def do_compare_data(self, argv):
         """compare two tensor"""
         parser = argparse.ArgumentParser()
