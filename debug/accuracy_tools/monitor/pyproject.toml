@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "monitor"
+version = "0.0.1"
+dependencies = [
+    "torchvision",
+    "tensorboard",
+    "matplotlib"
+]
+
+[tool.setuptools.packages]
+find = {}  # Scan the project directory with the default parameters
+
+[tool.setuptools.package-data]
+monitor = ["distributed/*.yaml"]
