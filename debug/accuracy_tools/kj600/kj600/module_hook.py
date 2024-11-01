@@ -348,9 +348,11 @@ class TrainerMon:
         unreduced = {}
         if self.weight_hooked:
             unreduced = get_metrics(self.ops, self.grad_context.acc, self.eps)
-            self.grad_context.acc_metric = [unreduced.copy()]
-        sqrt_norm_metric(unreduced)
-        unreduced = reorder_metric(unreduced)
+            self.grad_context.acc_metric = [unreduced]
+        if self.format == 'api':
+            unreduced = unreduced.copy()
+            sqrt_norm_metric(unreduced)
+            unreduced = reorder_metric(unreduced)
 
         grad_dict = {}
         for param, name in self.param2name.items():
@@ -366,9 +368,11 @@ class TrainerMon:
             grad_dict[key] = grad
         
         reduced = get_metrics(self.ops, grad_dict, self.eps)
-        self.grad_context.post = [reduced.copy()]
-        sqrt_norm_metric(reduced)
-        reduced = reorder_metric(reduced)
+        self.grad_context.post = [reduced]
+        sif self.format == 'api':
+            reduced = reduced.copy()
+            sqrt_norm_metric(reduced)
+            reduced = reorder_metric(reduced)
 
         return reduced, unreduced
 
