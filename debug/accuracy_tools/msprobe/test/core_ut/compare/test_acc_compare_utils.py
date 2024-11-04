@@ -385,7 +385,7 @@ class TestUtilsMethods(unittest.TestCase):
         key = CompareConst.INPUT_STRUCT
         npu_stack_info = ['abc']
         result_item = stack_column_process(result_item, has_stack, index, key, npu_stack_info)
-        self.assertEqual(result_item, [None])
+        self.assertEqual(result_item, ['None'])
 
     def test_result_item_init_all_and_summary(self):
         n_name = 'Tensor.add.0.forward.input.0'
@@ -399,11 +399,13 @@ class TestUtilsMethods(unittest.TestCase):
 
         dump_mode = Const.ALL
         result_item = result_item_init(n_info, b_info, dump_mode)
-        self.assertEqual(result_item, [])
+        self.assertEqual(result_item, ['Tensor.add.0.forward.input.0', 'Tensor.add.0.forward.input.0',
+                                       'torch.float32', 'torch.float32', [96], [96], '', '', '', '', ''])
 
         dump_mode = Const.SUMMARY
         result_item = result_item_init(n_info, b_info, dump_mode)
-        self.assertEqual(result_item, [])
+        self.assertEqual(result_item, ['Tensor.add.0.forward.input.0', 'Tensor.add.0.forward.input.0',
+                                       'torch.float32', 'torch.float32', [96], [96], '', '', '', '', '', '', '', ''])
 
     def test_result_item_init_md5(self):
         n_name = 'Tensor.add.0.forward.input.0'
@@ -417,7 +419,8 @@ class TestUtilsMethods(unittest.TestCase):
 
         dump_mode = Const.MD5
         result_item = result_item_init(n_info, b_info, dump_mode)
-        self.assertEqual(result_item, [])
+        self.assertEqual(result_item, ['Tensor.add.0.forward.input.0', 'Tensor.add.0.forward.input.0',
+                                       'torch.float32', 'torch.float32', [96], [96], 'e87000dc', 'e87000dc', 'pass'])
 
     def test_result_item_init_md5_index_error(self):
         n_name = 'Tensor.add.0.forward.input.0'
@@ -430,8 +433,6 @@ class TestUtilsMethods(unittest.TestCase):
         b_info = ApiItemInfo(b_name, b_struct, bench_stack_info)
 
         dump_mode = Const.MD5
-        result_item_init(n_info, b_info, dump_mode)
-
         with self.assertRaises(CompareException) as context:
             result_item = result_item_init(n_info, b_info, dump_mode)
         self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
