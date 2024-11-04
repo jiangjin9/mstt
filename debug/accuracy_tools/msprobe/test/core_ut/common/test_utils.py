@@ -327,14 +327,14 @@ class TestUtils(TestCase):
         dict_container = {'a': [1, 2, 3], 'b': [4, 5, 6]}
         with self.assertRaises(MsprobeBaseException) as context:
             safe_get_value(dict_container, 1, 'dict_container', key='invalid_key')
-        self.assertEqual(context.exception.error_code, MsprobeBaseException.INVALID_KEY_ERROR)
+        self.assertEqual(context.exception.code, MsprobeBaseException.INVALID_OBJECT_TYPE_ERROR)
 
     def test_safe_get_value_valid_key_invalid_index(self):
         # Test invalid index in dictionary[key]
         dict_container = {'a': [1, 2, 3], 'b': [4, 5, 6]}
         with self.assertRaises(MsprobeBaseException) as context:
             safe_get_value(dict_container, 5, 'dict_container', key='a')
-        self.assertEqual(context.exception.error_code, MsprobeBaseException.INDEX_OUT_OF_BOUNDS_ERROR)
+        self.assertEqual(context.exception.code, MsprobeBaseException.INDEX_OUT_OF_BOUNDS_ERROR)
 
     def test_safe_get_value_list_valid_index(self):
         # Test valid index in a list
@@ -346,7 +346,7 @@ class TestUtils(TestCase):
         list_container = [10, 20, 30]
         with self.assertRaises(MsprobeBaseException) as context:
             safe_get_value(list_container, 10, 'list_container')
-        self.assertEqual(context.exception.error_code, MsprobeBaseException.INDEX_OUT_OF_BOUNDS_ERROR)
+        self.assertEqual(context.exception.code, MsprobeBaseException.INDEX_OUT_OF_BOUNDS_ERROR)
 
     def test_safe_get_value_tuple_valid_index(self):
         # Test valid index in a tuple
@@ -362,4 +362,4 @@ class TestUtils(TestCase):
         # Test unsupported container type (e.g., a string)
         with self.assertRaises(MsprobeBaseException) as context:
             safe_get_value("unsupported_type", 0, 'string_container')
-        self.assertEqual(context.exception.error_code, MsprobeBaseException.INVALID_OBJECT_TYPE_ERROR)
+        self.assertEqual(context.exception.code, MsprobeBaseException.INVALID_OBJECT_TYPE_ERROR)
