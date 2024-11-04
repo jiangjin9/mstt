@@ -11,8 +11,6 @@
 | 依赖软件        |
 |-------------|
 | torch       |
-| torch_npu   |
-| torchvision |
 | tensorboard |
 | matplotlib  |
 
@@ -38,6 +36,7 @@ from kj600.module_hook import TrainerMon
 hooker = TrainerMon("./monitor_config.json", process_group=None, params_have_main_grad=True) # 在配置文件控制工具行为
 
 # megatorn中构建初始化模型和优化器。在实际训练代码中找到模型、优化器（optional）定义的位置
+# Megatron-LM(core_r0.6.0)  megatron/training.py, def pretrain:
 model, optimizer, opt_param_scheduler = setup_model_and_optimizer(
         model_provider, model_type) 
 
@@ -90,6 +89,7 @@ param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。
     }
 }
 
+- 打印结构
 工具提供可选项`print_struct`帮助打印模型结构。工具会在在第一个step后打印结构并停止进程。
 ```json
 {
