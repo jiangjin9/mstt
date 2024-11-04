@@ -82,4 +82,4 @@ def cal_histc(tensor_cal, bins_total, min_val, max_val):
 
 @torch.no_grad()
 def get_nans(t):
-    return torch.isnan(t).sum()
+    return torch.isnan(t).float().norm(p=1)
