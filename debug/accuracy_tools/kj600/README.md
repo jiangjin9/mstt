@@ -97,6 +97,31 @@ param_name可以通过`nn.Module`的接口`model.named_parameters()`获取。
 }
 ```
 
+sample output:
+config字段用于配置文件
+```json
+"0:63.mlp.linear_fc2": {
+    "input": {
+        "config": "tuple[1]",
+        "0": "size=(4096, 4, 1024), dtype=torch.bfloat16"
+    },
+    "output": {
+        "config": "tuple[2]",
+        "0": "size=(2048, 4, 512), dtype=torch.bfloat16",
+        "1": "size=(512,), dtype=torch.bfloat16"
+    },
+    "input_grad": {
+        "config": "tuple[1]",
+        "0": "size=(4096, 4, 1024), dtype=torch.bfloat16"
+    },
+    "output_grad": {
+        "config": "tuple[2]",
+        "0": "size=(2048, 4, 512), dtype=torch.bfloat16",
+        "1": "size=(512,), dtype=torch.bfloat16"
+    }
+},
+```
+
 ### 输出格式和统计量
 工具配置示例：
 ```json
@@ -223,6 +248,8 @@ python3 anomaly_analyse.py -d $KJ600_OUTPUT_DIR/anomaly_detected
 from kj600.module_hook import TrainerMon
 hooker = TrainerMon("./monitor_config.json", params_have_main_grad=True, opt_ty=opt_ty) # opt_ty should in ["DeepSpeedZeroOptimizer_Stage1_or_2", "DeepSpeedZeroOptimizer_Stage3", "Megatron_DistributedOptimizer", "Megatron_Float16OptimizerWithFloat16Params"], 根据实际情况指定。
 hooker.set_wrapped_optimizer(optimizer) # optimzier为训练框架自定义的优化器
+hooker.monitor_gnorm_with_ad(
+        model, grad_acc_steps=model.grad_acc_steps)
 ```
 
 ### 激活值监控
@@ -236,8 +263,9 @@ hooker.set_wrapped_optimizer(optimizer) # optimzier为训练框架自定义的�
             }
     },
     "xy_distribution": true,
-    "forward_only": true, # 不监控"input_grad"和"output_grad"
-    "all_xy": true, # 需要监控全量激活值时，一个个填写targets较为繁琐，可以设置该字段使能。
+    "forward_only": true, # true则不监控"input_grad"和"output_grad"
+    "backward_only": false, # true则不监控"input"和"output"
+    "all_xy": true, # 需要监控全量激活值时，一个个填写targets较为繁琐，可以设置该字段使能。但性能劣化严重
     "format": "csv",
     "ops": ["norm", "min", "max", "mean"]
 }  
@@ -271,7 +299,7 @@ if {some condition}:
         "language_model.encoder.layers.0": {"input": "tuple[2]:0", "output": "tensor", "input_grad":"tuple[2]:0", "output_grad":"tuple[1]:0"}  
     },
     "print_struct": false,
-    "module_ranks": [1,2,3,4],
+    "module_ranks": [0,1,2,3],
     "ur_distribution": true,
     "xy_distribution": true,
     "mv_distribution": true,
@@ -279,10 +307,10 @@ if {some condition}:
     "cc_distribution": {"enable":true, "cc_codeline":[]},
     "alert": {
         "rules": [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}],
-        "dump": true
+        "dump": false
     },
     "format": "tensorboard",
-    "ops": ["min", "max", "norm", "zeros", "id", "nans"],
+    "ops": ["min", "max", "norm", "zeros", "nans", "mean"],
     "eps": 1e-8
 }  
 ```
