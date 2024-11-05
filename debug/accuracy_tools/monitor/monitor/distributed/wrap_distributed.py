@@ -135,7 +135,7 @@ def op_aggregate(op, tensorlist):
     if isinstance(tensorlist, torch.Tensor):
         return tensorlist
     if not tensorlist:
-        return torch.nan
+        return torch.tensor(torch.nan)
     if op == 'min':
         return min(tensorlist)
     if op == 'max':
@@ -144,17 +144,20 @@ def op_aggregate(op, tensorlist):
         return sum(tensorlist)
     if op == 'zeros': # TODO wrong
         return sum(tensorlist) / len(tensorlist) if len(tensorlist) != 0 else 0
-    return torch.nan
+    if op == 'mean':
+        return sum(tensorlist) / len(tensorlist)
+    return torch.tensor(torch.nan)
 
 def update_data(old, new):
-    for op, tag2tensorlist in new.items():
-        if op not in old:
-            old[op] = {}
-        for tag, tensor in tag2tensorlist.items():
-            if tag not in old[op]:
-                old[op][tag] = [tensor]
+    for tag, op2tensor in new.items():
+        if tag not in old:
+            old[tag] = {}
+        for op, tensor in op2tensor.items():
+            if op not in old[tag]:
+                old[tag][op] = [tensor]
             else:
-                old[op][tag].append(tensor)
+                old[tag][op].append(tensor) 
+
     return old
     
 
@@ -181,7 +184,7 @@ def catch_data(cc_context, ops, args, prefix):
                 stacked_arg = torch.stack([op.tensor for op in arg])
             tensor_args[f'{prefix}_{len(tensor_args)}'] = stacked_arg
             
-    new_data = {op: get_metrics(op, tensor_args, 1e-8) for op in ops}
+    new_data = get_metrics(ops, tensor_args, 1e-8)
     cc_context.data=update_data(cc_context.data, new_data)
 
 def create_async_callback_func(context, ops, args, prefix):

@@ -78,7 +78,7 @@ class OptimizerContext:
         self.exp_avg_metric = []
         self.param_exp_avg_sq = defaultdict()
         self.exp_avg_sq_metric = []
-        self.metric_list = []
+        self.metric_dict = {}
 
 
 class CommunicationContext:
@@ -88,10 +88,10 @@ class CommunicationContext:
     @staticmethod
     def _agg(data):
         aggregated_data = {}
-        for op, tag2tensorlist in data.items():
-            aggregated_data[op] = {}
-            for tag, tensorlist in tag2tensorlist.items():
-                aggregated_data[op][tag] = op_aggregate(op, tensorlist)
+        for tag, op2tensorlist in data.items():
+            aggregated_data[tag] = {}
+            for op, tensorlist in op2tensorlist.items():
+                aggregated_data[tag][op] = op_aggregate(op, tensorlist)
         return aggregated_data
 
     def reset(self):
@@ -297,10 +297,9 @@ class TrainerMon:
     def generate_cc_metrics(cc_name, cc_tensor):
         metrics = defaultdict(dict)
         rank = dist.get_rank() if dist.is_initialized() else None
-        for op, tag2tensor in cc_tensor.data.items():
-            for tag, tensor in tag2tensor.items():
-                key = get_summary_writer_tag_name(cc_name, tag, rank)
-                metrics[op].update({key: tensor})
+        for tag, op2tensor in cc_tensor.data.items():
+            key = get_summary_writer_tag_name(cc_name, tag, rank)
+            metrics[key].update(op2tensor)
         cc_tensor.reset()
         return metrics
 
@@ -359,9 +358,8 @@ class TrainerMon:
         opt_context.exp_avg_sq_metric = {}
         m_tag_tensor_map = self.generate_param_metrics('exp_avg', opt_context.param_exp_avg)
         v_tag_tensor_map = self.generate_param_metrics('exp_avg_sq', opt_context.param_exp_avg_sq)
-        for metric_name in self.ops:
-            opt_context.exp_avg_metric[metric_name] = get_metrics(metric_name, m_tag_tensor_map, self.eps)
-            opt_context.exp_avg_sq_metric[metric_name] = get_metrics(metric_name, v_tag_tensor_map, self.eps)
+        opt_context.exp_avg_metric = get_metrics(self.ops, m_tag_tensor_map, self.eps)
+        opt_context.exp_avg_sq_metric = get_metrics(self.ops, v_tag_tensor_map, self.eps)
 
     def generate_wgrad_metrics(self):
         if not self.wg_distribution:
@@ -369,11 +367,8 @@ class TrainerMon:
         
         unreduced = {}
         if self.weight_hooked:
-            for metric_name in self.ops:
-                unreduced[metric_name] = get_metrics(metric_name, self.grad_context.acc, self.eps)
-            self.grad_context.acc_metric = [unreduced]
-        sqrt_norm_metric(unreduced)
-        unreduced = reorder_metric(unreduced)
+            unreduced = get_metrics(self.ops, self.grad_context.acc, self.eps)
+            self.grad_context.acc_metric = unreduced
 
         grad_dict = {}
         for param, name in self.param2name.items():
@@ -388,17 +383,15 @@ class TrainerMon:
             key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
             grad_dict[key] = grad
 
-        reduced = {op: get_metrics(op, grad_dict, self.eps) for op in self.ops}
-        self.grad_context.post = [reduced]
+        reduced = get_metrics(self.ops, grad_dict, self.eps)
+        self.grad_context.post = reduced
 
         if self.format == 'api':
             unreduced = unreduced.copy()
-            sqrt_norm_metric(unreduced)
-            unreduced = reorder_metric(unreduced)
+            # unreduced = reorder_metric(unreduced)
 
             reduced = reduced.copy()
-            sqrt_norm_metric(reduced)
-            reduced = reorder_metric(reduced)
+            # reduced = reorder_metric(reduced)
 
         return reduced, unreduced
 
@@ -459,16 +452,16 @@ class TrainerMon:
         for _, fwd_context in self.module_fwd_hook_context_by_module.items():
             if len(fwd_context.actv) == 0:
                 continue
-            self.write_metrics(self.ops, self.summary_writer, [fwd_context.actv], step, 'actv')
+            self.write_metrics(self.ops, self.summary_writer, fwd_context.actv, step, 'actv')
             fwd_context.actv.clear()
         if self.grad_context.actv:
-            self.write_metrics(self.ops, self.summary_writer, [self.grad_context.actv], step, 'actv_grad')
+            self.write_metrics(self.ops, self.summary_writer, self.grad_context.actv, step, 'actv_grad')
 
     def write_mv_tb(self, opt_context):
         if not self.mv_distribution:
             return
-        self.write_metrics(self.ops, self.summary_writer, [opt_context.exp_avg_metric], opt_context.step, 'exp_avg')
-        self.write_metrics(self.ops, self.summary_writer, [opt_context.exp_avg_sq_metric], opt_context.step, 'exp_avg_sq')
+        self.write_metrics(self.ops, self.summary_writer, opt_context.exp_avg_metric, opt_context.step, 'exp_avg')
+        self.write_metrics(self.ops, self.summary_writer, opt_context.exp_avg_sq_metric, opt_context.step, 'exp_avg_sq')
 
     def write_grad_tb(self, step):
         if not self.wg_distribution:
@@ -522,18 +515,14 @@ class TrainerMon:
                     context.param_mg_direction[name] = same_direction_ratio
                 tbtag_tensor_map.update(self.generate_param_metrics('mg_direction', context.param_mg_direction))
 
-            metric_dict = {}
-            for metric_name in self.ops:
-                metric_dict[metric_name] = get_metrics(metric_name, tbtag_tensor_map, self.eps)
-            for k, c in self.cc_context.items():
+            metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
+            for cc_name, c in self.cc_context.items():
                 c.aggregate()
-                cc_metrics = self.generate_cc_metrics(k, c)
-                for op, m in cc_metrics.items():
-                    metric_dict[op].update(m)
+                metric_dict.update(self.generate_cc_metrics(cc_name, c))
             
             if not metric_dict:
                 return
-            context.metric_list.append(metric_dict)
+            context.metric_dict = metric_dict
             return
 
         def optimizer_post_step_hook(optimizer, args, kwargs):
@@ -556,9 +545,9 @@ class TrainerMon:
                 for param_name, _ in context.param_adam_ratio.items():
                     self.ratio_heatmap_visualizer[param_name].visualize(get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
 
-            if context.metric_list:
-                self.write_metrics(self.ops, self.summary_writer, context.metric_list, context.step, 'other')
-            context.metric_list.clear()
+            if context.metric_dict:
+                self.write_metrics(self.ops, self.summary_writer, context.metric_dict, context.step, 'other')
+            context.metric_dict.clear()
             context.step += 1
             self.grad_context.reset()
             if self.anomaly_data_factory:
@@ -728,12 +717,8 @@ class TrainerMon:
             cared_output = module_output if context.focused_out_col is None else module_output[context.focused_out_col]
             tbtag_tensor_map.update(self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', Const.ACTV_OUT, cared_output))
 
-            for metric_name in self.ops:
-                if context.micro_step == 0 and context.actv.get(metric_name, []):
-                    print_warn_log(
-                        f"actv context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
-                    context.actv.clear()
-                context.actv[metric_name].update(get_metrics(metric_name, tbtag_tensor_map, self.eps))
+            metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
+            context.actv.update(metric_dict)
                 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
@@ -772,10 +757,8 @@ class TrainerMon:
                 print_warn_log(f"actvgrad context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
                 context.actvgrad.clear()
 
-            for metric_name in self.ops:
-                if metric_name not in self.grad_context.actv:
-                    self.grad_context.actv[metric_name] = {}
-                self.grad_context.actv[metric_name].update(get_metrics(metric_name, tbtag_tensor_map, self.eps))
+            metrics = get_metrics(self.ops, tbtag_tensor_map, self.eps)
+            self.grad_context.actv.update(metrics)
 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:

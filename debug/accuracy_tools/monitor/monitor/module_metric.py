@@ -35,7 +35,7 @@ def register_config_metric(key, cls=None):
     if cls is None:
         # 无参数时，返回装饰器函数
         return lambda cls: register_config_metric(key, cls)
-    config_metric_registry[key] = cls
+    config_metric_registry[key] = cls()
     return cls
 
 class TensorMetrics:
@@ -71,16 +71,11 @@ class Metric(object):
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
         pass
 
-    def get_metrics(self, tag2tensor: dict, eps):
-        metrics_dict = {}
-        for tag, tensor in tag2tensor.items():
-            try:
-                metrics_dict[tag] = self.get_metric_value(tensor, eps)
-                if torch.isnan(metrics_dict[tag]):
-                    print_warn_log(f'nan when calculate metric for {tag}')
-            except RuntimeError as e:
-                metrics_dict[tag] = torch.tensor(torch.nan)
-        return metrics_dict
+    def get_metric(self, tensor, eps):
+        try:
+            return self.get_metric_value(tensor, eps)
+        except RuntimeError as e:
+            return torch.tensor(torch.nan)
 
 @register_config_metric("min")
 class MinMetric(Metric):
@@ -90,9 +85,8 @@ class MinMetric(Metric):
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key in metric_value[0][metric_name].keys():
-            min_value = min([item[metric_name][key].item() for item in metric_value])
-            summary_writer.add_scalar(f'{key}_min', min_value, step)
+        for key, value in metric_value.items():
+            summary_writer.add_scalar(f'{key}_min', value[metric_name].item(), step)
 
 
 @register_config_metric("mean")
@@ -103,9 +97,8 @@ class MeanMetric(Metric):
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key in metric_value[0][metric_name].keys():
-            mean_value = sum([item[metric_name][key].item() for item in metric_value]) / len(metric_value)
-            summary_writer.add_scalar(f'{key}_mean', mean_value, step)
+        for key, value in metric_value.items():
+            summary_writer.add_scalar(f'{key}_mean', value[metric_name].item(), step)
 
 
 @register_config_metric("max")
@@ -116,22 +109,20 @@ class MaxMetric(Metric):
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key in metric_value[0][metric_name].keys():
-            max_value = max([item[metric_name][key].item() for item in metric_value])
-            summary_writer.add_scalar(f'{key}_max', max_value, step)
+        for key, value in metric_value.items():
+            summary_writer.add_scalar(f'{key}_max', value[metric_name].item(), step)
 
 
 @register_config_metric("norm")
 class NormMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps):
-        return square_sum(tensor)
+        return get_norm(tensor)
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key in metric_value[0][metric_name].keys():
-            norm_value = math.sqrt(sum([item[metric_name][key].item() for item in metric_value]))
-            summary_writer.add_scalar(f'{key}_norm', norm_value, step)
+        for key, value in metric_value.items():
+            summary_writer.add_scalar(f'{key}_norm', value[metric_name].item(), step)
 
 @register_config_metric("zeros")
 class ZerosMetric(Metric):
@@ -141,9 +132,8 @@ class ZerosMetric(Metric):
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key in metric_value[0][metric_name].keys():
-            zeros_value = statistics.mean([item[metric_name][key].item() for item in metric_value])
-            summary_writer.add_scalar(f'{key}_zeros', zeros_value, step)
+        for key, value in metric_value.items():
+            summary_writer.add_scalar(f'{key}_zeros', value[metric_name].item(), step)
 
 @register_config_metric("nans")
 class NaNsMetric(Metric):
@@ -153,9 +143,8 @@ class NaNsMetric(Metric):
     
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key in metric_value[0][metric_name].keys():
-            nans_value = sum([v[metric_name][key].item() for v in metric_value])
-            summary_writer.add_scalar(f'{key}_nans', nans_value, step)
+        for key, value in metric_value.items():
+            summary_writer.add_scalar(f'{key}_nans', value[metric_name].item(), step)
 
 @register_config_metric("id")
 class IdentMetric(Metric):
@@ -167,11 +156,11 @@ class IdentMetric(Metric):
 
     @staticmethod
     def metric_tensorboard(metric_name, summary_writer, metric_value, context): #metric_value is a dict, key is parameter name and value is a list of scalar tensor
-        if len(metric_value) == 1:
-            for key, value in metric_value[0][metric_name].items():
-                if not value:
-                    continue
-                summary_writer.add_scalar(f'{key}_identical', value.item(), context)
+        for key, value in metric_value.items():
+            if not value:
+                continue
+            summary_writer.add_scalar(f'{key}_identical', value[metric_name].item(), context)
+            
 
 def reorder_metric(metrics):
     new_metrics = {}
@@ -186,10 +175,15 @@ def sqrt_norm_metric(metrics):
     if 'norm' in metrics:
         metrics["norm"] = {tag:metric**0.5 for tag, metric in metrics["norm"].items()}
 
-def get_metrics(metric_name, tag2tensor, eps):
+def get_metrics(ops, tag2tensor, eps):
     try:
-        fun_metric = config_metric_registry[metric_name]
-        return fun_metric().get_metrics(tag2tensor, eps)
+        metrics_dict = {}
+        for tag, tensor in tag2tensor.items():
+            metrics_dict[tag] = {}
+            for metric_name in ops:    
+                fun_metric = config_metric_registry[metric_name]
+                metrics_dict[tag][metric_name]= fun_metric.get_metric(tensor, eps)
+        return metrics_dict
     except KeyError as e:
         raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
     
@@ -221,7 +215,7 @@ def write_metrics_csv(ops, summary_writer, metric_value, step, prefix=''):
         else:
             summary_writer.header.extend(ops)
 
-        for key in metric_value[0][ops[0]].keys():
+        for key in metric_value.keys():
             if Const.VPP_SEP in key:
                 summary_writer.header.insert(0, 'vpp_stage')
             break
