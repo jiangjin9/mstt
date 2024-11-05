@@ -160,8 +160,10 @@ class BaseWriterWithAD:
         self.anomalies.clear()
 
     def add_scalar(self, tag, scalar_value, global_step=None):
-        avg = self._update_tag2scalars(tag, scalar_value)
-        detected, rule_name = self._ad(scalar_value, history=avg)
+        detected = False
+        if self.ad_rules:
+            avg = self._update_tag2scalars(tag, scalar_value)
+            detected, rule_name = self._ad(scalar_value, history=avg)
         if detected:
             exception_message = f"Rule {rule_name} reports anomaly signal in {tag} at step {global_step}."
             print_info_log(f"{bcolors.WARNING}> {exception_message}{bcolors.ENDC}")
