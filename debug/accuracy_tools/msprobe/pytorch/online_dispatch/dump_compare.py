@@ -9,13 +9,12 @@ from msprobe.core.common.file_utils import FileOpen, save_npy, save_json
 
 
 class DispatchRunParam:
-    def __init__(self, debug_flag, device_id, root_npu_path, root_cpu_path, process_num, comparator):
+    def __init__(self, debug_flag, device_id, root_npu_path, root_cpu_path, comparator):
         # static parameters are initialized by constructors, and dynamic parameters are constructed at run time
         self.debug_flag = debug_flag
         self.device_id = device_id
         self.root_npu_path = root_npu_path
         self.root_cpu_path = root_cpu_path
-        self.process_num = process_num
         self.process_flag = False
         self.func_name = None
         self.func_namespace = None
@@ -29,14 +28,13 @@ class DispatchRunParam:
 
 
 class DisPatchDataInfo:
-    def __init__(self, cpu_args, cpu_kwargs, all_summary, func, npu_out_cpu, cpu_out, lock):
+    def __init__(self, cpu_args, cpu_kwargs, all_summary, func, npu_out_cpu, cpu_out):
         self.cpu_args = cpu_args
         self.cpu_kwargs = cpu_kwargs
         self.all_summary = all_summary
         self.func = func
         self.npu_out_cpu = npu_out_cpu
         self.cpu_out = cpu_out
-        self.lock = lock
 
 
 class TimeStatistics:
@@ -45,7 +43,6 @@ class TimeStatistics:
         if self.debug:
             self.fun = run_param.func_name
             self.device = run_param.device_id
-            self.process = run_param.process_num
             self.index = run_param.single_api_index
             self.tag = name_tag
             self.timeout = timeout
@@ -89,17 +86,10 @@ def dump_data(data, prefix, dump_path):
         save_npy(data, path)
 
 
-def save_temp_summary(api_index, single_api_summary, path, lock):
-    summary_path = os.path.join(path, f'summary.json')
-    lock.acquire()
-    data = [api_index, single_api_summary]
-    save_json(summary_path, data, mode='a')
-
-
 def dispatch_workflow(run_param: DispatchRunParam, data_info: DisPatchDataInfo):
     cpu_args, cpu_kwargs = data_info.cpu_args, data_info.cpu_kwargs
     all_summary, func = data_info.all_summary, data_info.func
-    npu_out_cpu, cpu_out, lock = data_info.npu_out_cpu, data_info.cpu_out, data_info.lock
+    npu_out_cpu, cpu_out = data_info.npu_out_cpu, data_info.cpu_out
     single_api_summary = []
 
     prefix_input = f'{run_param.aten_api}_{run_param.single_api_index}_input'
@@ -122,10 +112,7 @@ def dispatch_workflow(run_param: DispatchRunParam, data_info: DisPatchDataInfo):
             dump_data(cpu_out, prefix_output, run_param.root_cpu_path)
             dump_data(npu_out_cpu, prefix_output, run_param.root_npu_path)
 
-    if run_param.process_num == 0:
-        all_summary[run_param.api_index - 1] = copy.deepcopy(single_api_summary)
-    else:
-        save_temp_summary(run_param.api_index - 1, single_api_summary, run_param.root_cpu_path, lock)
+    all_summary[run_param.api_index - 1] = copy.deepcopy(single_api_summary)
 
 
 def get_torch_func(run_param):
@@ -137,17 +124,3 @@ def get_torch_func(run_param):
                 ops_aten_overlaod_func = getattr(ops_aten_func, run_param.aten_api_overload_name)
                 return ops_aten_overlaod_func
     return None
-
-
-def dispatch_multiprocess(run_param, dispatch_data_info):
-    torch_func = get_torch_func(run_param)
-    if torch_func is None:
-        logger.error(f'can not find suitable call api:{run_param.aten_api}')
-    else:
-        dispatch_data_info.func = torch_func
-        dispatch_workflow(run_param, dispatch_data_info)
-
-
-def error_call(err):
-    logger.error(f'multiprocess {err}')
-

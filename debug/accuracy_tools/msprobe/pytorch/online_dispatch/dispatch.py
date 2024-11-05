@@ -17,8 +17,8 @@ else:
 from msprobe.core.common.file_utils import check_file_or_directory_path, load_yaml
 from msprobe.core.common.const import Const, CompareConst
 from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.online_dispatch.dump_compare import dispatch_workflow, dispatch_multiprocess, error_call, TimeStatistics, \
-    DispatchRunParam, DisPatchDataInfo
+from msprobe.pytorch.online_dispatch.dump_compare import dispatch_workflow, TimeStatistics, DispatchRunParam,\
+     DisPatchDataInfo
 from msprobe.pytorch.online_dispatch.utils import get_callstack, data_to_cpu,  get_sys_info, DispatchException, COMPARE_LOGO
 from msprobe.pytorch.online_dispatch.compare import Comparator
 from msprobe.core.common.file_utils import FileOpen, create_directory
@@ -30,7 +30,7 @@ DETAILS_FILE_NAME = "accuracy_checking_details_" + current_time + ".csv"
 
 
 class PtdbgDispatch(TorchDispatchMode):
-    def __init__(self, dump_mode=Const.OFF, api_list=None, debug=False, dump_path=None, tag=None, process_num=0):
+    def __init__(self, dump_mode=Const.OFF, api_list=None, debug=False, dump_path=None, tag=None):
         super(PtdbgDispatch, self).__init__()
         logger.info(COMPARE_LOGO)
         if not is_npu:
@@ -50,7 +50,6 @@ class PtdbgDispatch(TorchDispatchMode):
         self.device_dump_path_npu = None
         self.all_summary = []
         self.call_stack_list = []
-        self.process_num = process_num
         self.filter_dump_api()
         self.check_param()
         dir_name = self.get_dir_name(tag)
@@ -69,13 +68,9 @@ class PtdbgDispatch(TorchDispatchMode):
         yaml_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "torch_ops_config.yaml")
         self.get_ops(yaml_path)
 
-        self.lock = None
-        if process_num > 0:
-            self.pool = Pool(process_num)
         if debug:
             logger.info(f'Main pid:{os.getpid()} device:{self.device_id} dump_list:{self.dump_api_list} '
-                         f'dump_mode:{self.dump_mode} cpu_path[{self.root_cpu_path}], npu_path[{self.root_npu_path}], '
-                         f'process[{process_num}]')
+                         f'dump_mode:{self.dump_mode} cpu_path[{self.root_cpu_path}], npu_path[{self.root_npu_path}].')
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         super().__exit__(exc_type, exc_val, exc_tb)
@@ -83,25 +78,6 @@ class PtdbgDispatch(TorchDispatchMode):
         if not is_npu:
             return
         logger.info(f'start write compare csv: Rank[{self.device_id}], Pid[{os.getpid()}')
-
-        if self.process_num > 0:
-            self.pool.close()
-            self.pool.join()
-            summary_path = os.path.join(self.root_cpu_path, f'summary.json')
-            if not os.path.exists(summary_path):
-                logger.error("Please check train log, An exception may have occurred!")
-                return
-            check_file_or_directory_path(summary_path, False)
-            fp_handle = FileOpen(summary_path, "r")
-            while True:
-                json_line_data = fp_handle.readline()
-                if json_line_data == '\n':
-                    continue
-                if len(json_line_data) == 0:
-                    break
-                msg = json.loads(json_line_data)
-                self.all_summary[msg[0]] = msg[1]
-            fp_handle.close()
 
         if self.debug_flag:
             input_num = 0
@@ -171,34 +147,10 @@ class PtdbgDispatch(TorchDispatchMode):
         if isinstance(cpu_out, torch.Tensor) and cpu_out.dtype in [torch.bfloat16, torch.float16, torch.half]:
             cpu_out = cpu_out.float()
 
-        if self.process_num == 0:
-            self.all_summary.append([])
-            data_info = DisPatchDataInfo(cpu_args, cpu_kwargs, self.all_summary, func, npu_out_cpu, cpu_out, self.lock)
-            dispatch_workflow(run_param, data_info)
-        else:
-            self.lock.acquire()
-            self.all_summary.append([])
-            self.lock.release()
-            run_param.process_flag = True
-            if self.check_fun(func, run_param):
-                data_info = DisPatchDataInfo(cpu_args, cpu_kwargs, self.all_summary, None, npu_out_cpu, cpu_out,
-                                             self.lock)
-                self.pool.apply_async(func=dispatch_multiprocess, args=(run_param, data_info),
-                                      error_callback=error_call)
-            else:
-                logger.error("can not get correct function please set process_num=0")
+        self.all_summary.append([])
+        data_info = DisPatchDataInfo(cpu_args, cpu_kwargs, self.all_summary, func, npu_out_cpu, cpu_out)
+        dispatch_workflow(run_param, data_info)
         return npu_out
-
-    @staticmethod
-    def check_fun(func, run_param):
-        if hasattr(torch.ops.aten, run_param.aten_api):
-            aten_func = getattr(torch.ops.aten, run_param.aten_api)
-            if hasattr(aten_func, run_param.aten_api_overload_name):
-                aten_overload_func = getattr(aten_func, run_param.aten_api_overload_name)
-                if id(aten_overload_func) == id(func):
-                    run_param.func_namespace = "aten"
-                    return True
-        return False
 
     def get_dir_name(self, tag):
         # guarantee file uniqueness
@@ -231,7 +183,7 @@ class PtdbgDispatch(TorchDispatchMode):
 
     def get_run_param(self, aten_api, func_name, aten_api_overload_name):
         run_param = DispatchRunParam(self.debug_flag, self.device_id, self.root_npu_path, self.root_cpu_path,
-                                     self.process_num, self.comparator)
+                                     self.comparator)
         run_param.dump_flag, run_param.auto_dump_flag = self.get_dump_flag(aten_api)
         run_param.func_name = func_name
         run_param.aten_api = aten_api
@@ -260,9 +212,6 @@ class PtdbgDispatch(TorchDispatchMode):
             raise DispatchException(DispatchException.INVALID_PARAMETER)
         if not isinstance(self.debug_flag, bool):
             logger.error('The type of parameter "debug" can only be bool.')
-            raise DispatchException(DispatchException.INVALID_PARAMETER)
-        if not isinstance(self.process_num, int) or self.process_num < 0:
-            logger.error('The type of parameter "process_num" can only be int and it should not be less than 0.')
             raise DispatchException(DispatchException.INVALID_PARAMETER)
 
     def enable_autogard(self, aten_api):

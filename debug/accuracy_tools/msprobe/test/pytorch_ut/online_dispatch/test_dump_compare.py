@@ -22,7 +22,7 @@ from unittest.mock import Mock, patch
 import pandas as pd
 
 from msprobe.core.common.const import CompareConst
-from msprobe.pytorch.online_dispatch.dump_compare import support_basic_type, dump_data, save_temp_summary, dispatch_workflow, get_torch_func, dispatch_multiprocess, error_call
+from msprobe.pytorch.online_dispatch.dump_compare import support_basic_type, dump_data, dispatch_workflow, get_torch_func
 
 
 
@@ -76,24 +76,8 @@ class TestDumpCompare(unittest.TestCase):
     def test_support_basic_type_should_return_false_when_isnot_instance(self):
         self.assertFalse(support_basic_type("abcde"))
 
-    def test_save_temp_summary(self):
-        api_index='1'
-        single_api_summary="conv2d"
-        path = ''
-        data = []
-        lock=threading.Lock()
-
-        save_temp_summary(api_index=api_index,single_api_summary=single_api_summary,path=path,lock=lock)
-
-        with open(self.summary_path, 'r') as f:
-                content = f.readlines() 
-                for line in content:
-                    data.append(json.loads(line))
-        self.assertEqual([['1','conv2d']],data)
-
     @patch('msprobe.pytorch.online_dispatch.dump_compare.dump_data')
-    @patch('msprobe.pytorch.online_dispatch.dump_compare.save_temp_summary')
-    def test_dispatch_workflow_should_dump_when_flag_is_True(self,mock_save_temp_summary,mock_dump_data):
+    def test_dispatch_workflow_should_dump_when_flag_is_True(self,mock_dump_data):
         mock_run_param = Mock()
         mock_run_param.aten_api="aten_api"
         mock_run_param.single_api_index="single_api_index"
@@ -103,17 +87,14 @@ class TestDumpCompare(unittest.TestCase):
         mock_data_info.cpu_kwargs=[]
 
         mock_run_param.dump_flag=True
-        mock_run_param.process_num = 0  
         mock_run_param.api_index = 1
         mock_data_info.all_summary=[1]
 
         dispatch_workflow(mock_run_param, mock_data_info)
         mock_dump_data.assert_called()
-        mock_save_temp_summary.assert_not_called()
 
     @patch('msprobe.pytorch.online_dispatch.dump_compare.dump_data')
-    @patch('msprobe.pytorch.online_dispatch.dump_compare.save_temp_summary')
-    def test_dispatch_workflow_should_not_dump_when_flag_is_false(self,mock_save_temp_summary,mock_dump_data):
+    def test_dispatch_workflow_should_not_dump_when_flag_is_false(self,mock_dump_data):
         mock_run_param = Mock()
         mock_run_param.aten_api="aten_api"
         mock_run_param.single_api_index="single_api_index"
@@ -124,13 +105,11 @@ class TestDumpCompare(unittest.TestCase):
 
         mock_run_param.dump_flag=False
         mock_run_param.auto_dump_flag=False
-        mock_run_param.process_num = 1
         mock_run_param.api_index = 1
         mock_data_info.all_summary=[1]
 
         dispatch_workflow(mock_run_param, mock_data_info)
         mock_dump_data.assert_not_called()
-        mock_save_temp_summary.assert_called()   
 
     def test_get_torch_func_should_return_None_when_outside_input(self):
         mock_run_param = Mock()
@@ -138,29 +117,3 @@ class TestDumpCompare(unittest.TestCase):
         mock_run_param.aten_api="new_attr2"
         mock_run_param.aten_api_overload_name="new_attr3"
         self.assertIsNone(get_torch_func(mock_run_param))
-
-    @patch('msprobe.core.common.log.BaseLogger.error')
-    def test_dispatch_multiprocess_should_logger_error_when_wrong_api_input(self,mock_error):
-        mock_run_param = Mock()
-        mock_run_param.func_namespace="new_attr1"
-        mock_run_param.aten_api="new_attr2"
-        mock_run_param.aten_api_overload_name="new_attr3"
-        mock_dispatch_data_info=Mock()
-        dispatch_multiprocess(mock_run_param,mock_dispatch_data_info)
-        mock_error.assert_called_once_with(f'can not find suitable call api:{mock_run_param.aten_api}')
-        
-    @patch('msprobe.pytorch.online_dispatch.dump_compare.dispatch_workflow')
-    def test_dispatch_multiprocess_should_workflow_when_right_api_input(self,mock_workflow):
-        mock_run_param = Mock()
-        mock_run_param.func_namespace="aten"
-        mock_run_param.aten_api="add"
-        mock_run_param.aten_api_overload_name="Scalar"
-        mock_dispatch_data_info=Mock()
-        mock_workflow.return_value=1
-        dispatch_multiprocess(mock_run_param,mock_dispatch_data_info)
-        mock_workflow.assert_called_once_with(mock_run_param,mock_dispatch_data_info)
-
-    @patch('msprobe.core.common.log.BaseLogger.error')
-    def test_error_call(self,mock_error):
-        error_call("messages")
-        mock_error.assert_called_once_with("multiprocess messages")
