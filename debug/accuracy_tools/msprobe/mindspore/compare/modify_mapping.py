@@ -1,5 +1,6 @@
 from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
+from msprobe.core.common.utils import CompareException
 
 def find_regard_scope(lines, start_sign, end_sign):
     # 找出 start_pos 和 end_pos
@@ -76,7 +77,11 @@ def modify_mapping_with_stack(stack, construct):
                 continue
             parent_idx = Const.NAME_FIRST_POSSIBLE_INDEX if not \
             parent[Const.NAME_FIRST_POSSIBLE_INDEX].isdigit() else Const.NAME_SECOND_POSSIBLE_INDEX
-            parent_name = parent[parent_idx]
+            try:
+                parent_name = parent[parent_idx]
+            except IndexError as error:
+                logger.info(f"Faild to get parent name, parent_idx is {parent_idx} out of bounds")
+                raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from error
 
             if code_list:
                 # {name}.Class.count_number.X ward Or {name}.Class.count_number.X ward.ele_number
