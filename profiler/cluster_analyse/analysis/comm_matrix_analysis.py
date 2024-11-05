@@ -77,29 +77,31 @@ class CommMatrixAnalysis(BaseAnalysis):
             return tmp_link
 
         project_local_global_rank_map = dict()
+        default_value = {
+            Constant.TRANSPORT_TYPE: '',
+            Constant.TRANSIT_TIME_MS: 0,
+            Constant.TRANSIT_SIZE_MB: 0,
+            Constant.OP_NAME: ''
+        }
         for op_name, op_dict in step_dict.items():
-            link_info = defaultdict(lambda: {
-                Constant.TRANSPORT_TYPE: '',
-                Constant.TRANSIT_TIME_MS: 0,
-                Constant.TRANSIT_SIZE_MB: 0,
-                Constant.OP_NAME: ''
-            })
+            link_info = defaultdict(lambda:default_value.copy())
             for rank_id, rank_dict in op_dict.items():
                 process_link_key()
             step_dict[op_name] = convert_local_to_global_rank()
 
     def combine_link_info(self, step_dict: dict):
-        total_op_info = defaultdict(lambda: {
+        default_value = {
             Constant.TRANSPORT_TYPE: '',
             Constant.TRANSIT_TIME_MS: 0,
             Constant.TRANSIT_SIZE_MB: 0,
             Constant.OP_NAME: ''
-        })
+        }
+        total_op_info = defaultdict(lambda: default_value.copy())
         for op_name, op_dict in step_dict.items():
             if self.check_add_op(op_name):
                 for link_key, link_dict in op_dict.items():
                     self.combine_link(total_op_info[link_key], link_dict)
-        for link_key, link_dict in total_op_info.items():
+        for _, link_dict in total_op_info.items():
             link_dict[Constant.BANDWIDTH_GB_S] = \
                 self.compute_ratio(link_dict.get(Constant.TRANSIT_SIZE_MB, 0),
                                    link_dict.get(Constant.TRANSIT_TIME_MS, 0))

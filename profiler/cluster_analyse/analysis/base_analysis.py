@@ -95,6 +95,6 @@ class BaseAnalysis:
                 setdefault(op_name, {}).setdefault(rank_id, op_info)
 
     def combine_ops_total_info(self):
-        for rank_tup, group_dict in self.comm_ops_struct.items():
-            for step_id, communication_ops in group_dict.items():
+        for _, group_dict in self.comm_ops_struct.items():
+            for _, communication_ops in group_dict.items():
                 self.compute_total_info(communication_ops)

@@ -43,11 +43,8 @@ class StepTraceTimeAnalysis:
         if not data_group_list:
             return []
         ret = []
-        for idx in range(len(data_group_list[0])):
-            max_val = 0
-            for idy in range(len(data_group_list)):
-                max_val = max(max_val, data_group_list[idy][idx])
-            ret.append(max_val)
+        for item in zip(*data_group_list):
+            ret.append(max(item))
         return ret
 
     def run(self):
