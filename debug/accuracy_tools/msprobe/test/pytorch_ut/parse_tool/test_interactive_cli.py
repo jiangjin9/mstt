@@ -69,12 +69,6 @@ class TestInteractiveCli(unittest.TestCase):
 
         mock_do_print_data.assert_called_once()
 
-    @patch('msprobe.pytorch.parse_tool.lib.interactive_cli.ParseTool.do_parse_pkl', return_value=None)
-    def test_do_pk(self, mock_do_parse_pkl):
-        self.interactive_cli.do_pk('-f pkl_path -n api_name')
-
-        mock_do_parse_pkl.assert_called_once()
-
     @patch('msprobe.pytorch.parse_tool.lib.interactive_cli.ParseTool.do_compare_data', return_value=None)
     def test_do_cn(self, mock_do_comapre_data):
         self.interactive_cli.do_cn('-m my_data*.npy -g golden*.npu -p num -al atol -rl rtol')
