@@ -20,7 +20,7 @@ from monitor.features import eff_rank, get_sign_matches
 from monitor.visualizer import HeatmapVisualizer
 from monitor.anomaly_detect import AnomalyScanner, AnomalyDataFactory, SummaryWriterWithAD, CSVWriterWithAD, BaseWriterWithAD
 from monitor.anomaly_analyse import AnomalyDataWriter
-from monitor.module_metric import get_metrics, write_metrics_tensorboard, write_metrics_csv, get_summary_writer_tag_name, TensorMetrics, squash_param_name, sqrt_norm_metric, reorder_metric
+from monitor.module_metric import get_metrics, write_metrics_base, write_metrics_csv, get_summary_writer_tag_name, TensorMetrics, squash_param_name
 from monitor.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, get_process_group
 from monitor.utils import print_warn_log, print_info_log, print_error_log, get_param_struct, validate_config, validate_ops
 from monitor.const import Const
@@ -198,13 +198,13 @@ class TrainerMon:
 
         if self.format == 'tensorboard':
             writer = SummaryWriterWithAD
-            self.write_metrics = write_metrics_tensorboard
+            self.write_metrics = write_metrics_base
         elif self.format == 'csv':
             writer = CSVWriterWithAD
             self.write_metrics = write_metrics_csv
         elif self.format == 'api':
             writer = BaseWriterWithAD
-            self.write_metrics = write_metrics_tensorboard
+            self.write_metrics = write_metrics_base
 
         if (rank in self.module_rank_list) or len(self.module_rank_list) == 0:
             
@@ -366,32 +366,27 @@ class TrainerMon:
             return {}, {}
         
         unreduced = {}
-        if self.weight_hooked:
+        if self.weight_hooked and not self.grad_context.acc_metric:
             unreduced = get_metrics(self.ops, self.grad_context.acc, self.eps)
             self.grad_context.acc_metric = unreduced
 
-        grad_dict = {}
-        for param, name in self.param2name.items():
-            if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
-                continue
-            if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
-                continue    
-            grad = param.main_grad if self.params_have_main_grad else param.grad
-            if grad is None:
-                print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
-                continue
-            key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
-            grad_dict[key] = grad
+        reduced = {}
+        if not self.grad_context.post:
+            grad_dict = {}
+            for param, name in self.param2name.items():
+                if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
+                    continue
+                if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
+                    continue    
+                grad = param.main_grad if self.params_have_main_grad else param.grad
+                if grad is None:
+                    print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
+                    continue
+                key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
+                grad_dict[key] = grad
 
-        reduced = get_metrics(self.ops, grad_dict, self.eps)
-        self.grad_context.post = reduced
-
-        if self.format == 'api':
-            unreduced = unreduced.copy()
-            # unreduced = reorder_metric(unreduced)
-
-            reduced = reduced.copy()
-            # reduced = reorder_metric(reduced)
+            reduced = get_metrics(self.ops, grad_dict, self.eps)
+            self.grad_context.post = reduced
 
         return reduced, unreduced
 
@@ -420,16 +415,9 @@ class TrainerMon:
     def generate_xy_metrics(self):
         actv = {}
         for fwd_context in self.module_fwd_hook_context_by_module.values():
-            for op in self.ops:
-                if op not in actv:
-                    actv[op] = {}
-                actv[op].update(fwd_context.actv[op])
-        sqrt_norm_metric(actv)
-        actv = reorder_metric(actv)
-        
-        actv_grad = deepcopy(self.grad_context.actv)
-        sqrt_norm_metric(actv_grad)
-        actv_grad = reorder_metric(actv_grad)
+            actv.update(fwd_context.actv)
+
+        actv_grad = self.grad_context.actv
 
         return actv, actv_grad
 
@@ -449,11 +437,14 @@ class TrainerMon:
     def write_xy_tb(self, step):
         if not self.xy_distribution:
             return
+        actv = {}
         for _, fwd_context in self.module_fwd_hook_context_by_module.items():
             if len(fwd_context.actv) == 0:
                 continue
-            self.write_metrics(self.ops, self.summary_writer, fwd_context.actv, step, 'actv')
+            actv.update(fwd_context.actv)
             fwd_context.actv.clear()
+
+        self.write_metrics(self.ops, self.summary_writer, actv, step, 'actv')
         if self.grad_context.actv:
             self.write_metrics(self.ops, self.summary_writer, self.grad_context.actv, step, 'actv_grad')
 

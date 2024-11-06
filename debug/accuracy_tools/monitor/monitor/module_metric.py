@@ -65,28 +65,19 @@ class TensorMetrics:
 class Metric(object):
     @staticmethod
     def get_metric_value(tensor, eps):
-        pass
-
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        pass
+        raise NotImplementedError
 
     def get_metric(self, tensor, eps):
         try:
             return self.get_metric_value(tensor, eps)
         except RuntimeError as e:
-            return torch.tensor(torch.nan)
+            return torch.tensor(torch.nan).to(tensor.device)
 
 @register_config_metric("min")
 class MinMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps):
         return get_min(tensor)
-
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key, value in metric_value.items():
-            summary_writer.add_scalar(f'{key}_min', value[metric_name].item(), step)
 
 
 @register_config_metric("mean")
@@ -95,22 +86,12 @@ class MeanMetric(Metric):
     def get_metric_value(tensor, eps):
         return get_mean(tensor)
 
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key, value in metric_value.items():
-            summary_writer.add_scalar(f'{key}_mean', value[metric_name].item(), step)
-
 
 @register_config_metric("max")
 class MaxMetric(Metric):
     @staticmethod
     def get_metric_value(tensor, eps):
         return get_max(tensor)
-
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key, value in metric_value.items():
-            summary_writer.add_scalar(f'{key}_max', value[metric_name].item(), step)
 
 
 @register_config_metric("norm")
@@ -119,10 +100,6 @@ class NormMetric(Metric):
     def get_metric_value(tensor, eps):
         return get_norm(tensor)
 
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key, value in metric_value.items():
-            summary_writer.add_scalar(f'{key}_norm', value[metric_name].item(), step)
 
 @register_config_metric("zeros")
 class ZerosMetric(Metric):
@@ -130,10 +107,6 @@ class ZerosMetric(Metric):
     def get_metric_value(tensor, eps):
         return get_zeros(tensor, eps)
 
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key, value in metric_value.items():
-            summary_writer.add_scalar(f'{key}_zeros', value[metric_name].item(), step)
 
 @register_config_metric("nans")
 class NaNsMetric(Metric):
@@ -141,10 +114,6 @@ class NaNsMetric(Metric):
     def get_metric_value(t, eps):
         return get_nans(t)
     
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, step):
-        for key, value in metric_value.items():
-            summary_writer.add_scalar(f'{key}_nans', value[metric_name].item(), step)
 
 @register_config_metric("id")
 class IdentMetric(Metric):
@@ -154,56 +123,34 @@ class IdentMetric(Metric):
             return None
         return tensor
 
-    @staticmethod
-    def metric_tensorboard(metric_name, summary_writer, metric_value, context): #metric_value is a dict, key is parameter name and value is a list of scalar tensor
-        for key, value in metric_value.items():
-            if not value:
-                continue
-            summary_writer.add_scalar(f'{key}_identical', value[metric_name].item(), context)
-            
-
-def reorder_metric(metrics):
-    new_metrics = {}
-    for op, tag2metric in metrics.items():
-        for tag, metric in tag2metric.items():
-            if tag not in new_metrics:
-                new_metrics[tag] = {}
-            new_metrics[tag][op] = metric
-    return new_metrics
-    
-def sqrt_norm_metric(metrics):
-    if 'norm' in metrics:
-        metrics["norm"] = {tag:metric**0.5 for tag, metric in metrics["norm"].items()}
 
 def get_metrics(ops, tag2tensor, eps):
-    try:
-        metrics_dict = {}
-        for tag, tensor in tag2tensor.items():
-            metrics_dict[tag] = {}
-            for metric_name in ops:    
-                fun_metric = config_metric_registry[metric_name]
-                metrics_dict[tag][metric_name]= fun_metric.get_metric(tensor, eps)
-        return metrics_dict
-    except KeyError as e:
-        raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
-    
-def write_metrics_tensorboard(ops, summary_writer, metric_value, step, prefix=''):
-    for metric_name in ops:
-        try:
+    metrics_dict = {}
+    for tag, tensor in tag2tensor.items():
+        metrics_dict[tag] = {}
+        for metric_name in ops:    
             fun_metric = config_metric_registry[metric_name]
-            fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
-        except KeyError as e:
-            raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
+            metrics_dict[tag][metric_name]= fun_metric.get_metric(tensor, eps)
+    return metrics_dict
+    
+def write_metrics_base(ops, summary_writer, metric_value, step, prefix=''):
+    if not metric_value:
+        return
+    tensors = []
+    tags = []
+    for name, op2tensor in metric_value.items():
+        for op, tensor in op2tensor.items():
+            tags.append(f"{name}_{op}")
+            tensors.append(tensor)
+    with torch.no_grad():
+        stacked_host = torch.stack(tensors).cpu()
+    metric_list = stacked_host.tolist()
+    for tag, metric in zip(tags, metric_list):
+        summary_writer.add_scalar(tag, metric, step)
 
 def write_metrics_csv(ops, summary_writer, metric_value, step, prefix=''):
-    for metric_name in ops:
-        try:
-            fun_metric = config_metric_registry[metric_name]
-            fun_metric.metric_tensorboard(metric_name, summary_writer, metric_value, step)
-            
-        except KeyError as e:
-            raise ValueError(f"Not supported this metric, expected metric: {config_metric_registry.keys()}, actual metric: {metric_name}") from e
-    
+    write_metrics_base(ops, summary_writer, metric_value, step, prefix)
+
     if not summary_writer.header:
         if prefix == 'actv':
             summary_writer.header = ['module_name']
