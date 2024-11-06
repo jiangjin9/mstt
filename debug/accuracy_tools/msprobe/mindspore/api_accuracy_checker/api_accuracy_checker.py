@@ -1,7 +1,6 @@
-import json
 import os
 
-from msprobe.core.common.file_utils import FileOpen, create_directory, write_csv
+from msprobe.core.common.file_utils import FileOpen, create_directory, write_csv, load_json
 from msprobe.core.common.utils import add_time_as_suffix
 from msprobe.core.common.const import Const, CompareConst, MsCompareConst
 from msprobe.mindspore.common.log import logger
@@ -110,8 +109,7 @@ class ApiAccuracyChecker:
         return ApiInputAggregation(forward_inputs, kwargs, gradient_inputs)
 
     def parse(self, api_info_path):
-        with FileOpen(api_info_path, "r") as f:
-            api_info_dict = json.load(f)
+        api_info_dict = load_json(api_info_path)
 
         # init global context
         task = check_and_get_from_json_dict(api_info_dict, MsCompareConst.TASK_FIELD,
