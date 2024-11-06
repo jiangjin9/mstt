@@ -293,15 +293,6 @@ class TrainerMon:
             metrics[key] = tensor
         return metrics
 
-    @staticmethod
-    def generate_cc_metrics(cc_name, cc_tensor):
-        metrics = defaultdict(dict)
-        rank = dist.get_rank() if dist.is_initialized() else None
-        for tag, op2tensor in cc_tensor.data.items():
-            key = get_summary_writer_tag_name(cc_name, tag, rank)
-            metrics[key].update(op2tensor)
-        cc_tensor.reset()
-        return metrics
 
     def hook_modules(self, model:torch.nn.Module, grad_acc_steps):
         if self.module_rank_list and (self.rank not in self.module_rank_list):
@@ -509,7 +500,8 @@ class TrainerMon:
             metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
             for cc_name, c in self.cc_context.items():
                 c.aggregate()
-                metric_dict.update(self.generate_cc_metrics(cc_name, c))
+                metric_dict.update(c.data)
+                c.reset()
             
             if not metric_dict:
                 return
