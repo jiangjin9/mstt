@@ -129,7 +129,7 @@ def get_metrics(ops, tag2tensor, eps):
     for tag, tensor in tag2tensor.items():
         metrics_dict[tag] = {}
         for metric_name in ops:    
-            fun_metric = config_metric_registry[metric_name]
+            fun_metric = config_metric_registry.get(metric_name)
             metrics_dict[tag][metric_name]= fun_metric.get_metric(tensor, eps)
     return metrics_dict
     

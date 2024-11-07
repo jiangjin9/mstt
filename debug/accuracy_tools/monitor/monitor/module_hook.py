@@ -498,10 +498,10 @@ class TrainerMon:
                 tbtag_tensor_map.update(self.generate_param_metrics('mg_direction', context.param_mg_direction))
 
             metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
-            for cc_name, c in self.cc_context.items():
-                c.aggregate()
-                metric_dict.update(c.data)
-                c.reset()
+            for cc in self.cc_context.values():
+                cc.aggregate()
+                metric_dict.update(cc.data)
+                cc.reset()
             
             if not metric_dict:
                 return
