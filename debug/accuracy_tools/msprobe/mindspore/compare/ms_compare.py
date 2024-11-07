@@ -16,6 +16,7 @@
 import copy
 import os
 import re
+import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.exceptions import FileCheckException
@@ -24,10 +25,11 @@ from msprobe.core.common.file_utils import (FileOpen, create_directory,
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import (CompareException, check_compare_param,
                                        check_configuration_param,
-                                       get_dump_mode, set_dump_path)
+                                       get_dump_mode, set_dump_path, check_op_str_pattern_valid)
 from msprobe.core.compare.acc_compare import Comparator
 from msprobe.core.compare.check import check_struct_match, fuzzy_check_op
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
+from msprobe.core.common.file_utils import load_json
 
 
 class MSComparator(Comparator):
@@ -66,14 +68,13 @@ class MSComparator(Comparator):
         return mapping_dict
 
     def process_cell_mapping(self, npu_op_name):
-        npu_op_name = [op_name.replace("Cell", "Module", 1) for op_name in npu_op_name]
+        npu_op_name = npu_op_name.replace("Cell", "Module", 1)
         if self.cell_mapping_dict:
-            for index, op_name in enumerate(npu_op_name):
-                # get cell name & class name from op_name
-                # Cell.fc1.Dense.forward.0.input.0
-                cell_name = op_name.split(Const.SEP, 1)[-1].rsplit(Const.SEP, 4)[0]
-                if cell_name in self.cell_mapping_dict:
-                    npu_op_name[index] = op_name.replace(cell_name, self.cell_mapping_dict[cell_name], 1)
+            # get cell name & class name from op_name
+            # Cell.fc1.Dense.forward.0.input.0
+            cell_name = npu_op_name.split(Const.SEP, 1)[-1].rsplit(Const.SEP, 4)[0]
+            if cell_name in self.cell_mapping_dict:
+                npu_op_name = npu_op_name.replace(cell_name, self.cell_mapping_dict[cell_name], 1)
         return npu_op_name
 
     def check_op(self, npu_dict, bench_dict, fuzzy_match):
@@ -82,7 +83,7 @@ class MSComparator(Comparator):
         if self.cell_mapping is not None:
             npu_op_name = self.process_cell_mapping(npu_op_name)
         if self.api_mapping is not None:
-            npu_op_name = self.process_internal_api_mapping(npu_op_name, bench_op_name)
+            npu_op_name = self.process_internal_api_mapping(npu_op_name)
             if isinstance(self.api_mapping, str):
                 npu_dict_new, bench_dict_new, target_dict = self.transform_user_mapping_api(npu_dict_new, 
                                                                                             bench_dict_new)
@@ -119,19 +120,17 @@ class MSComparator(Comparator):
             npu_op_name[idx] = npu_op_name[idx].replace(target, para)
         return npu_op_name
     
-    def process_internal_api_mapping(self, npu_op_name, bench_op_name):
+    def process_internal_api_mapping(self, npu_op_name):
         # get api name & class name from op_name
         # Functional.addcmul.0.forward.input.0
-        npu_op_name, bench_op_name = npu_op_name.copy(), bench_op_name.copy()
-        ms_api_name = self.get_api_name(npu_op_name[0].split(Const.SEP))
-        pt_api_name = self.get_api_name(bench_op_name[0].split(Const.SEP))
+        ms_api_name = self.get_api_name(npu_op_name.split(Const.SEP))
         class_name = ms_api_name.split(Const.SEP)[0]
         if class_name == "Mint":
-            return self.api_replace(npu_op_name, "Mint", "Torch")
+            return npu_op_name.replace("Mint", "Torch")
         elif class_name == "MintFunctional":
-            return self.api_replace(npu_op_name, "MintFunctional", "Functional")
-        elif self.ms_to_pt_mapping.get(ms_api_name) == pt_api_name:
-            return self.api_replace(npu_op_name, ms_api_name, pt_api_name)
+            return npu_op_name.replace("MintFunctional", "Functional")
+        elif self.ms_to_pt_mapping.get(ms_api_name):
+            return npu_op_name.replace(ms_api_name, self.ms_to_pt_mapping.get(ms_api_name))
         else:
             return npu_op_name
     
@@ -245,6 +244,74 @@ class MSComparator(Comparator):
         del_bench_dict.update({CompareConst.OP_NAME: bench_op_name, CompareConst.INPUT_STRUCT: bench_struct_in, 
                                CompareConst.OUTPUT_STRUCT: bench_struct_out, CompareConst.SUMMARY: bench_summary})
         return del_bench_dict
+    
+    def compare_process(self, file_lists, stack_mode, fuzzy_match, dump_mode):
+        npu_json_path, bench_json_path, stack_json_path = file_lists
+        npu_json_data = load_json(npu_json_path)
+        bench_json_data = load_json(bench_json_path)
+        stack_json_data = load_json(stack_json_path)
+
+        if fuzzy_match:
+            logger.warning("This task uses fuzzy matching, which may affect the accuracy of the comparison.")
+        npu_df = self.gen_data_df(npu_json_data, stack_json_data, dump_mode)
+        bench_df = self.gen_data_df(bench_json_data, stack_json_data, dump_mode)
+        if self.cell_mapping:
+            npu_df['compare_key'] = npu_df.apply(lambda row: self.process_cell_mapping(row['op_name']), axis=1)
+        elif self.api_mapping:
+            npu_df['compare_key'] = npu_df.apply(lambda row: self.process_internal_api_mapping(row['op_name']), axis=1)
+        else:
+            npu_df['compare_key'] = npu_df['op_name']
+        match_result = pd.merge(npu_df, bench_df, on=['compare_key', Const.SHAPE], how='outer')
+        condition = (match_result['dtype_x'] == match_result['dtype_y']) | \
+                    ((match_result['dtype_x'] == Const.FLOAT16) & (match_result['dtype_y'].isin([Const.FLOAT32, Const.BFLOAT16]))) | \
+                    ((match_result['dtype_y'] == Const.FLOAT16) & (match_result['dtype_x'].isin([Const.FLOAT32, Const.BFLOAT16]))) | \
+                    ((match_result['dtype_x'] == Const.TORCH_FLOAT16) & (match_result['dtype_y'].isin([Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16]))) | \
+                    ((match_result['dtype_y'] == Const.TORCH_FLOAT16) & (match_result['dtype_x'].isin([Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16]))) | \
+                    (match_result['op_name_x'].notna() & match_result['op_name_y'].isna())
+        match_result = match_result[((condition))].fillna(CompareConst.N_A)
+        return MSComparator.make_result_table(match_result, stack_mode, dump_mode)
+
+
+    def gen_data_df(self, data_json, stack_json, dump_mode):
+        result = {
+            'op_name': [],
+            Const.DTYPE: [],
+            Const.SHAPE: [],
+            Const.SUMMARY: [],
+            'stack_info': []
+        }
+        if dump_mode == Const.ALL:
+            result['data_name'] = []
+        for data in data_json['data']:
+            check_op_str_pattern_valid(data)
+            merge_list = self.gen_merge_list(data_json, data, stack_json, dump_mode)
+            for op_name in merge_list['op_name']:
+                result['op_name'].append(op_name)
+                if Const.SEP + Const.INPUT + Const.SEP in op_name:
+                    struct = merge_list[CompareConst.INPUT_STRUCT].pop(0)
+                else:
+                    struct = merge_list[CompareConst.OUTPUT_STRUCT].pop(0)
+                result[Const.DTYPE].append(struct[0])
+                result[Const.SHAPE].append(struct[1])
+                result[Const.SUMMARY].append(merge_list[Const.SUMMARY].pop(0))
+                result['stack_info'].append(merge_list['stack_info'][0])
+                if dump_mode == Const.ALL:
+                    result['data_name'].append(merge_list['data_name'].pop(0))
+        return pd.DataFrame(result)
+
+    @classmethod
+    def make_result_table(cls, result, stack_mode, dump_mode):
+        header = CompareConst.HEAD_OF_COMPARE_MODE[dump_mode]
+
+        if dump_mode == Const.ALL:
+            header.append(CompareConst.DATA_NAME)
+        if stack_mode:
+            header.append(CompareConst.STACK)
+        result.rename(columns={'op_name_x': CompareConst.NPU_NAME,
+                               'op_name_y': CompareConst.BENCH_NAME,
+                               'dtype_x': CompareConst.NPU_DTYPE,
+                               'dtype_y': CompareConst.BENCH_DTYPE,
+                               Const.SHAPE: CompareConst.NPU_SHAPE,}) 
 
 
 def check_cross_framework(bench_json_path):

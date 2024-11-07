@@ -151,7 +151,7 @@ def op_item_parse(item, op_name, index, item_list=None, top_bool=True, depth=0):
     if isinstance(item, dict):
         if 'type' not in item:
             for kwarg in item:
-                kwarg_parsed_list = op_item_parse(item[kwarg], op_name + Const.SEP + kwarg, None, depth=depth + 1)
+                kwarg_parsed_list = op_item_parse(item[kwarg], full_op_name + Const.SEP + kwarg, None, depth=depth + 1)
                 item_list += kwarg_parsed_list
                 kwarg_parsed_list.clear()
         elif 'dtype' in item:
@@ -459,6 +459,7 @@ def merge_tensor(tensor_list, dump_mode):
 
 
 def _compare_parser(parser):
+
     parser.add_argument("-i", "--input_path", dest="input_path", type=str,
                         help="<Required> The compare input path, a dict json.", required=True)
     parser.add_argument("-o", "--output_path", dest="output_path", type=str,
