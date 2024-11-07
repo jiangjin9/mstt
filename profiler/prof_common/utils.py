@@ -4,6 +4,8 @@ from email.utils import parseaddr
 from typing import Dict, List
 from urllib.parse import urlparse
 
+from decimal import Decimal
+
 from .path_manager import PathManager
 
 logger = logging.getLogger()
@@ -64,3 +66,12 @@ def convert_to_float(num):
     except (ValueError, FloatingPointError):
         logger.error(f"Can not convert %s to float", num)
     return 0
+
+
+def convert_to_decimal(data: any) -> Decimal:
+    try:
+        decimal_value = Decimal(data)
+    except Exception:
+        logging.error('Invalid profiling data which failed to convert data to decimal.')
+        return 0.0
+    return decimal_value

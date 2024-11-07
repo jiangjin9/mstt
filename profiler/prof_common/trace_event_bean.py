@@ -24,6 +24,8 @@ class TraceEventBean(AnalyzeDict):
         super().__init__(data)
         self._id = unique_id
         self._type = None
+        self._start_time = convert_to_decimal(self.ts) if self.ts else 0
+        self._end_time = self._start_time + convert_to_decimal(self.dur) if self.dur else 0
 
     @property
     def unique_id(self):
@@ -31,11 +33,15 @@ class TraceEventBean(AnalyzeDict):
 
     @property
     def start_time(self) -> Decimal:
-        return convert_to_decimal(self.ts)
+        return self._start_time
+
+    @property
+    def step_id(self) -> int:
+        return self.name.split("#")[-1]
 
     @property
     def end_time(self) -> Decimal:
-        return self.start_time + convert_to_decimal(self.dur)
+        return self._end_time
 
     @property
     def kernel_info(self):

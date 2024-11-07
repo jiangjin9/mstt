@@ -27,6 +27,8 @@ class ProfNode(BaseNode):
         self._computing_time = 0
         self._uncovered_comm_time = 0
         self._free_time = 0
+        self._step_id = None
+        self._micro_step_id = None
 
     @property
     def node_id(self):
@@ -37,6 +39,18 @@ class ProfNode(BaseNode):
         if self._event.event_type is None:
             return Constant.VIRTUAL_TYPE
         return self._event.event_type
+
+    @property
+    def step_id(self):
+        return self._step_id
+
+    @property
+    def micro_step_id(self):
+        return self._micro_step_id
+
+    @property
+    def is_backward(self):
+        return self.node_id.startswith(Constant.BACKWARD_MODULE)
 
     @property
     def total_kernels(self):
@@ -115,11 +129,16 @@ class ProfNode(BaseNode):
 
     @property
     def info(self):
-        return {"id": self.node_id,
+        info = {"id": self.node_id,
                 "node_type": self.node_type,
                 "data": self.data,
                 "upnode": self.parent_node.node_id if self.parent_node else "None",
                 "subnodes": [node.node_id for node in iter(self.child_nodes)]}
+        if self.step_id is not None:
+            info.update({"step_id": self.step_id})
+        if self.micro_step_id is not None:
+            info.update({"micro_step_id": self.micro_step_id})
+        return info
 
     @property
     def is_root_node(self):
@@ -132,6 +151,14 @@ class ProfNode(BaseNode):
     @precision_index.setter
     def precision_index(self, precision_index):
         self._precision_index = precision_index
+
+    @step_id.setter
+    def step_id(self, step_id):
+        self._step_id = step_id
+
+    @micro_step_id.setter
+    def micro_step_id(self, micro_step_id):
+        self._micro_step_id = micro_step_id
 
     def update_child_nodes(self, node):
         self._child_nodes.append(node)
@@ -157,17 +184,15 @@ class ProfNode(BaseNode):
     def update_overall_metrics(self, overlap_analysis_event):
         if not self.total_kernels and not self.total_communications:
             return
-        kernel_start = min((kernel.start_time for kernel in self.total_kernels)) if self.total_kernels else float("inf")
-        kernel_end = max((kernel.end_time for kernel in self.total_kernels)) if self.total_kernels else float("-inf")
-        comm_start = min((comm.start_time for comm in self.total_communications)) \
-            if self.total_communications else float("inf")
-        comm_end = max((comm.end_time for comm in self.total_communications)) \
-            if self.total_communications else float("-inf")
-        device_start = min(kernel_start, comm_start)
-        device_end = max(kernel_end, comm_end)
+        device_events = []
+        device_events.extend(self.total_kernels)
+        device_events.extend(self.total_communications)
+        device_events.sort(key=lambda x: x.start_time)
+        device_start = device_events[0].start_time
+        device_end = device_events[-1].end_time
         for event in overlap_analysis_event:
             if event.start_time >= device_end:
-                continue
+                break
             if event.end_time <= device_start:
                 continue
             duration_us = float(

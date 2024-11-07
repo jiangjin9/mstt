@@ -21,12 +21,14 @@ class Constant(object):
 
     MODULE_EVENT = "module_event"
     CPU_OP_EVENT = "op_event"
+    STEP_EVENT = "step_event"
     TORCH_TO_NPU_FLOW = "torch_to_device"
     KERNEL_EVENT = "kernel_event"
     HCCL_EVENT = "hccl_event"
     OVERLAP_ANALYSIS_EVENT = "overlap_event"
     FWD_BWD_FLOW = "fwd_to_bwd"
     NPU_ROOT_ID = "NPU"
+    BACKWARD_MODULE = "nn.Module: BACKWARD"
 
     FWD_OR_OPT = 0
     BACKWARD = 1
