@@ -144,8 +144,10 @@ def op_aggregate(op, tensorlist):
         return max(tensorlist)
     if op == 'norm':
         return sum(tensorlist)
-    if op == 'zeros': # TODO wrong
-        return sum(tensorlist) / len(tensorlist) if len(tensorlist) != 0 else 0
+    if op == 'zeros':
+        return sum(tensorlist) / len(tensorlist)
+    if op == 'nans':
+        return sum(tensorlist)
     if op == 'mean':
         return sum(tensorlist) / len(tensorlist)
     return torch.tensor(torch.nan)
