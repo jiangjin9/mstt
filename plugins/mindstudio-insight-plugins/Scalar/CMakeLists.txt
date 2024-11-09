@@ -1,0 +1,2 @@
+add_subdirectory(server)
+set(SCALAR_PROJECT_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
