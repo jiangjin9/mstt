@@ -325,7 +325,17 @@ class MSComparator(Comparator):
                                'op_name_y': CompareConst.BENCH_NAME,
                                'dtype_x': CompareConst.NPU_DTYPE,
                                'dtype_y': CompareConst.BENCH_DTYPE,
-                               Const.SHAPE: CompareConst.NPU_SHAPE,}) 
+                               'shape_x': CompareConst.NPU_SHAPE,
+                               'shape_y': CompareConst.BENCH_DTYPE,
+                               'Max_x': CompareConst.NPU_MAX,
+                               'Min_x': CompareConst.NPU_MIN,
+                               'Mean_x': CompareConst.NPU_MEAN,
+                               'Norm_x': CompareConst.NPU_NORM,
+                               'Max_y': CompareConst.BENCH_MAX,
+                               'Min_y': CompareConst.BENCH_MIN,
+                               'Mean_y': CompareConst.BENCH_MEAN,
+                               'Norm_y': CompareConst.BENCH_NORM}, inplace=True)
+
 
 
 def check_cross_framework(bench_json_path):
