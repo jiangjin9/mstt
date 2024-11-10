@@ -27,7 +27,7 @@ from msprobe.core.common.utils import (CompareException, check_compare_param,
                                        check_configuration_param,
                                        get_dump_mode, set_dump_path, check_op_str_pattern_valid)
 from msprobe.core.compare.acc_compare import Comparator
-from msprobe.core.compare.check import check_struct_match, fuzzy_check_op
+from msprobe.core.compare.check import check_struct_match, fuzzy_check_op, dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
 from msprobe.core.common.file_utils import load_json
 
@@ -266,15 +266,24 @@ class MSComparator(Comparator):
             npu_df['compare_key'] = npu_df.apply(lambda row: self.process_internal_api_mapping(row['op_name']), axis=1)
         else:
             npu_df['compare_key'] = npu_df['op_name']
-        match_result = pd.merge(npu_df, bench_df, on=['compare_key', Const.SHAPE], how='outer')
-        condition = (match_result['dtype_x'] == match_result['dtype_y']) | \
-                    ((match_result['dtype_x'] == Const.FLOAT16) & (match_result['dtype_y'].isin([Const.FLOAT32, Const.BFLOAT16]))) | \
-                    ((match_result['dtype_y'] == Const.FLOAT16) & (match_result['dtype_x'].isin([Const.FLOAT32, Const.BFLOAT16]))) | \
-                    ((match_result['dtype_x'] == Const.TORCH_FLOAT16) & (match_result['dtype_y'].isin([Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16]))) | \
-                    ((match_result['dtype_y'] == Const.TORCH_FLOAT16) & (match_result['dtype_x'].isin([Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16]))) | \
-                    (match_result['op_name_x'].notna() & match_result['op_name_y'].isna())
-        match_result = match_result[((condition))].fillna(CompareConst.N_A)
+        npu_df['compare_shape'] = npu_df[Const.SHAPE].apply(str)
+        bench_df['compare_shape'] = bench_df[Const.SHAPE].apply(str)
+        bench_df['compare_key'] = bench_df['op_name']
+        match_result = pd.merge(npu_df, bench_df, on=['compare_key', 'compare_shape'], how='outer')
+        match_result = match_result[self.gen_compare_condition(match_result)].fillna(CompareConst.N_A)
         return MSComparator.make_result_table(match_result, stack_mode, dump_mode)
+
+    def gen_compare_condition(self, match_result):
+        if self.cross_frame:
+            match_result['compare_dtype'] = match_result['dtype_x'].apply(lambda row: dtype_mapping.get(row, row))
+        else:
+            match_result['compare_dtype'] = match_result['dtype_x']
+        return (match_result['compare_dtype'] == match_result['dtype_y']) | \
+               ((match_result['compare_dtype'] == Const.FLOAT16) & (match_result['dtype_y'].isin([Const.FLOAT32, Const.BFLOAT16]))) | \
+               ((match_result['dtype_y'] == Const.FLOAT16) & (match_result['compare_dtype'].isin([Const.FLOAT32, Const.BFLOAT16]))) | \
+               ((match_result['compare_dtype'] == Const.TORCH_FLOAT16) & (match_result['dtype_y'].isin([Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16]))) | \
+               ((match_result['dtype_y'] == Const.TORCH_FLOAT16) & (match_result['compare_dtype'].isin([Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16]))) | \
+               (match_result['op_name_x'].notna() & match_result['op_name_y'].isna())
 
 
     def gen_data_df(self, data_json, stack_json, dump_mode):
