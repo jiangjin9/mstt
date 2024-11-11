@@ -53,6 +53,74 @@ class MSComparator(Comparator):
         else:
             raise TypeError(f"The type of parameter `data_mapping` must be dict, str or None, but got "
                             f"{type(self.data_mapping)}")
+    
+    @classmethod
+    def calc_accuracy(cls, row, dump_mode, header):
+        def calc_summary_diff(data_type: str):
+            need_warning = False
+            ms_val, pt_val = row['NPU ' + data_type], row['Bench ' + data_type]
+            if all(isinstance(val, (float, int)) and not isinstance(val, bool) for val in [ms_val, pt_val]):
+                diff = ms_val - pt_val
+                if math.isnan(diff):
+                    row[data_type.capitalize() + ' diff'] = CompareConst.NAN
+                    row[data_type.capitalize() + 'RelativeErr'] = CompareConst.NAN
+                else:
+                    if pt_val != 0:
+                        row[data_type.capitalize() + 'RelativeErr'] = str(abs((diff / pt_val) * 100)) + '%'
+                    else:
+                        row[data_type.capitalize() + 'RelativeErr'] = CompareConst.N_A
+                    magnitude_diff = abs(diff) / (max(abs(ms_val), abs(pt_val)) + CompareConst.EPSILON)
+                    need_warning = magnitude_diff > CompareConst.MAGNITUDE
+            return need_warning
+
+        if dump_mode == Const.MD5:
+            row[CompareConst.RESULT] = CompareConst.PASS if row[CompareConst.NPU_MD5] == row[CompareConst.BENCH_MD5] else CompareConst.DIFF
+        elif dump_mode == Const.SUMMARY:
+            warning_flag = any([calc_summary_diff(data_type) for data_type in ['max', 'min', 'mean', 'l2norm']])
+            row[CompareConst.RESULT] = CompareConst.WARNING if warning_flag else ""
+            row[CompareConst.ERROR_MESSAGE] = "Need double check api accuracy." if warning_flag else ""
+        else:
+            row[CompareConst.COSINE] = ''
+            row[CompareConst.MAX_ABS_ERR] = ''
+            row[CompareConst.MAX_RELATIVE_ERR] = ''
+            row[CompareConst.ONE_THOUSANDTH_ERR_RATIO] = ''
+            row[CompareConst.FIVE_THOUSANDTHS_ERR_RATIO] = ''
+            row[CompareConst.ACCURACY] = CompareConst.ACCURACY_CHECK_YES
+            row[CompareConst.ERROR_MESSAGE] = ''
+        return row[header]
+
+    @classmethod
+    def make_result_table(cls, result, stack_mode, dump_mode):
+        header = CompareConst.HEAD_OF_COMPARE_MODE[dump_mode]
+
+        if dump_mode == Const.ALL:
+            header.append(CompareConst.DATA_NAME)
+        if stack_mode:
+            header.append(CompareConst.STACK)
+        result.rename(columns={'op_name_x': CompareConst.NPU_NAME,
+                               'op_name_y': CompareConst.BENCH_NAME,
+                               'dtype_x': CompareConst.NPU_DTYPE,
+                               'dtype_y': CompareConst.BENCH_DTYPE,
+                               'shape_x': CompareConst.NPU_SHAPE,
+                               'shape_y': CompareConst.BENCH_SHAPE,
+                               'md5_x': CompareConst.NPU_MD5,
+                               'md5_y': CompareConst.BENCH_MD5,
+                               'data_name_x': CompareConst.DATA_NAME,
+                               'stack_info_x': CompareConst.STACK}, inplace=True)
+        result[CompareConst.NPU_MAX] = result['summary_x'].apply(lambda row: row[0])
+        result[CompareConst.NPU_MIN] = result['summary_x'].apply(lambda row: row[1])
+        result[CompareConst.NPU_MEAN] = result['summary_x'].apply(lambda row: row[2])
+        result[CompareConst.NPU_NORM] = result['summary_x'].apply(lambda row: row[3])
+        result[CompareConst.BENCH_MAX] = result['summary_y'].apply(lambda row: row[0] if row != CompareConst.N_A else row)
+        result[CompareConst.BENCH_MIN] = result['summary_y'].apply(lambda row: row[1] if row != CompareConst.N_A else row)
+        result[CompareConst.BENCH_MEAN] = result['summary_y'].apply(lambda row: row[2] if row != CompareConst.N_A else row)
+        result[CompareConst.BENCH_NORM] = result['summary_y'].apply(lambda row: row[3] if row != CompareConst.N_A else row)
+        result_df = pd.DataFrame(columns=header)
+        for h in header:
+            if h in result.columns:
+                result_df[h] = result[h]
+        result_df = result_df.apply(lambda row: cls.calc_accuracy(row, dump_mode, header), axis=1)
+        return result_df
 
     def load_internal_api(self):
         cur_path = os.path.dirname(os.path.realpath(__file__))
@@ -120,41 +188,6 @@ class MSComparator(Comparator):
             logger.error(f'Failed to retrieve API name, please check if the dump data is reasonable')
             raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from error
         return api_name
-    
-    @staticmethod
-    def calc_accuracy(row, dump_mode, header):
-        def calc_summary_diff(data_type: str):
-            need_warning = False
-            ms_val, pt_val = row['NPU ' + data_type], row['Bench ' + data_type]
-            if all(isinstance(val, (float, int)) and not isinstance(val, bool) for val in [ms_val, pt_val]):
-                diff = ms_val - pt_val
-                if math.isnan(diff):
-                    row[data_type.capitalize() + ' diff'] = CompareConst.NAN
-                    row[data_type.capitalize() + 'RelativeErr'] = CompareConst.NAN
-                else:
-                    if pt_val != 0:
-                        row[data_type.capitalize() + 'RelativeErr'] = str(abs((diff / pt_val) * 100)) + '%'
-                    else:
-                        row[data_type.capitalize() + 'RelativeErr'] = CompareConst.N_A
-                    magnitude_diff = abs(diff) / (max(abs(ms_val), abs(pt_val)) + CompareConst.EPSILON)
-                    need_warning = magnitude_diff > CompareConst.MAGNITUDE
-            return need_warning
-
-        if dump_mode == Const.MD5:
-            row[CompareConst.RESULT] = CompareConst.PASS if row[CompareConst.NPU_MD5] == row[CompareConst.BENCH_MD5] else CompareConst.DIFF
-        elif dump_mode == Const.SUMMARY:
-            warning_flag = any([calc_summary_diff(data_type) for data_type in ['max', 'min', 'mean', 'l2norm']])
-            row[CompareConst.RESULT] = CompareConst.WARNING if warning_flag else ""
-            row[CompareConst.ERROR_MESSAGE] = "Need double check api accuracy." if warning_flag else ""
-        else:
-            row[CompareConst.COSINE] = ''
-            row[CompareConst.MAX_ABS_ERR] = ''
-            row[CompareConst.MAX_RELATIVE_ERR] = ''
-            row[CompareConst.ONE_THOUSANDTH_ERR_RATIO] = ''
-            row[CompareConst.FIVE_THOUSANDTHS_ERR_RATIO] = ''
-            row[CompareConst.ACCURACY] = CompareConst.ACCURACY_CHECK_YES
-            row[CompareConst.ERROR_MESSAGE] = ''
-        return row[header]
     
     def compare_process(self, file_lists, stack_mode, fuzzy_match, dump_mode):
         npu_json_path, bench_json_path, stack_json_path = file_lists
@@ -267,39 +300,6 @@ class MSComparator(Comparator):
                 if dump_mode == Const.ALL:
                     result['data_name'].append(merge_list['data_name'].pop(0))
         return pd.DataFrame(result)
-
-    @classmethod
-    def make_result_table(cls, result, stack_mode, dump_mode):
-        header = CompareConst.HEAD_OF_COMPARE_MODE[dump_mode]
-
-        if dump_mode == Const.ALL:
-            header.append(CompareConst.DATA_NAME)
-        if stack_mode:
-            header.append(CompareConst.STACK)
-        result.rename(columns={'op_name_x': CompareConst.NPU_NAME,
-                               'op_name_y': CompareConst.BENCH_NAME,
-                               'dtype_x': CompareConst.NPU_DTYPE,
-                               'dtype_y': CompareConst.BENCH_DTYPE,
-                               'shape_x': CompareConst.NPU_SHAPE,
-                               'shape_y': CompareConst.BENCH_SHAPE,
-                               'md5_x': CompareConst.NPU_MD5,
-                               'md5_y': CompareConst.BENCH_MD5,
-                               'data_name_x': CompareConst.DATA_NAME,
-                               'stack_info_x': CompareConst.STACK}, inplace=True)
-        result[CompareConst.NPU_MAX] = result['summary_x'].apply(lambda row: row[0])
-        result[CompareConst.NPU_MIN] = result['summary_x'].apply(lambda row: row[1])
-        result[CompareConst.NPU_MEAN] = result['summary_x'].apply(lambda row: row[2])
-        result[CompareConst.NPU_NORM] = result['summary_x'].apply(lambda row: row[3])
-        result[CompareConst.BENCH_MAX] = result['summary_y'].apply(lambda row: row[0] if row != CompareConst.N_A else row)
-        result[CompareConst.BENCH_MIN] = result['summary_y'].apply(lambda row: row[1] if row != CompareConst.N_A else row)
-        result[CompareConst.BENCH_MEAN] = result['summary_y'].apply(lambda row: row[2] if row != CompareConst.N_A else row)
-        result[CompareConst.BENCH_NORM] = result['summary_y'].apply(lambda row: row[3] if row != CompareConst.N_A else row)
-        result_df = pd.DataFrame(columns=header)
-        for h in header:
-            if h in result.columns:
-                result_df[h] = result[h]
-        result_df = result_df.apply(lambda row: cls.calc_accuracy(row, dump_mode, header), axis=1)
-        return result_df
 
 
 def check_cross_framework(bench_json_path):
