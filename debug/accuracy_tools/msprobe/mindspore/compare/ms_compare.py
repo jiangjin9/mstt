@@ -93,10 +93,10 @@ class MSComparator(Comparator):
     def make_result_table(cls, result, stack_mode, dump_mode):
         header = CompareConst.HEAD_OF_COMPARE_MODE[dump_mode]
 
-        if dump_mode == Const.ALL:
-            header.append(CompareConst.DATA_NAME)
         if stack_mode:
             header.append(CompareConst.STACK)
+        if dump_mode == Const.ALL:
+            header.append(CompareConst.DATA_NAME)
         result.rename(columns={'op_name_x': CompareConst.NPU_NAME,
                                'op_name_y': CompareConst.BENCH_NAME,
                                'dtype_x': CompareConst.NPU_DTYPE,
@@ -285,6 +285,8 @@ class MSComparator(Comparator):
         for data in data_json['data']:
             check_op_str_pattern_valid(data)
             merge_list = self.gen_merge_list(data_json, data, stack_json, dump_mode)
+            if not merge_list:
+                continue
             for op_name in merge_list['op_name']:
                 result['op_name'].append(op_name)
                 if Const.SEP + Const.INPUT + Const.SEP in op_name:
