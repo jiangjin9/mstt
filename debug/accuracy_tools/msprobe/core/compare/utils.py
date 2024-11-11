@@ -137,7 +137,6 @@ def op_item_parse(op_data, op_name: str, depth: int = 0) -> list:
             return [gen_op_item(op_data, op_name)]
         for sub_name, sub_data in op_data.items():
             item_list.extend(op_item_parse(sub_data, op_name + Const.SEP + str(sub_name), depth + 1))
-
     return item_list
 
 
@@ -465,7 +464,6 @@ def merge_tensor(tensor_list, dump_mode):
 
 
 def _compare_parser(parser):
-
     parser.add_argument("-i", "--input_path", dest="input_path", type=str,
                         help="<Required> The compare input path, a dict json.", required=True)
     parser.add_argument("-o", "--output_path", dest="output_path", type=str,
