@@ -369,7 +369,10 @@ class TrainerMon:
             if grad is None:
                 print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
                 continue
-            grad_dict[self.name2tag[name]] = grad   
+            tag = self.name2tag.get(name)
+            if tag is None:
+                continue
+            grad_dict[tag] = grad   
 
         get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
 
