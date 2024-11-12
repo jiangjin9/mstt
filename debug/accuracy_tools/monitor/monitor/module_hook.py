@@ -102,9 +102,9 @@ class CommunicationContext:
 
 class GradContext:
     def __init__(self) -> None:
-        self.pre = []
-        self.post = []
-        self.acc_metric = []
+        self.pre = {}
+        self.post = {}
+        self.acc_metric = {}
         self.acc = {}
         self.actv = {}
 
@@ -239,6 +239,8 @@ class TrainerMon:
         self.name2index = defaultdict()
         self.name2indices = defaultdict()
         self.name2param = {}
+        self.duplicate_param = {}
+        self.name2tag = {}
         self.param_name_call_id = {}
         self.call_id = 0
         self.grad_accs = []
@@ -348,38 +350,30 @@ class TrainerMon:
         opt_context.exp_avg_metric = {}
         opt_context.exp_avg_sq_metric = {}
         m_tag_tensor_map = self.generate_param_metrics('exp_avg', opt_context.param_exp_avg)
-        v_tag_tensor_map = self.generate_param_metrics('exp_avg_sq', opt_context.param_exp_avg_sq)
-        opt_context.exp_avg_metric = get_metrics(self.ops, m_tag_tensor_map, self.eps)
-        opt_context.exp_avg_sq_metric = get_metrics(self.ops, v_tag_tensor_map, self.eps)
+        v_tag_tensor_map = self.generate_param_metrics('efxp_avg_sq', opt_context.param_exp_avg_sq)
+        get_metrics(self.ops, m_tag_tensor_map, self.eps, opt_context.exp_avg_metric)
+        get_metrics(self.ops, v_tag_tensor_map, self.eps, opt_context.exp_avg_sq_metric)
 
     def generate_wgrad_metrics(self):
         if not self.wg_distribution:
             return {}, {}
         
-        unreduced = {}
-        if self.weight_hooked and not self.grad_context.acc_metric:
-            unreduced = get_metrics(self.ops, self.grad_context.acc, self.eps)
-            self.grad_context.acc_metric = unreduced
+        if self.weight_hooked:
+            get_metrics(self.ops, self.grad_context.acc, self.eps, self.grad_context.acc_metric)
 
-        reduced = {}
-        if not self.grad_context.post:
-            grad_dict = {}
-            for param, name in self.param2name.items():
-                if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
-                    continue
-                if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
-                    continue    
-                grad = param.main_grad if self.params_have_main_grad else param.grad
-                if grad is None:
-                    print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
-                    continue
-                key = get_summary_writer_tag_name(name, 'post_grad', self.rank)
-                grad_dict[key] = grad
+        grad_dict = {}
+        for param, name in self.param2name.items():
+            if self.duplicate_param.get(name, False):
+                continue
+            grad = param.main_grad if self.params_have_main_grad else param.grad
+            if grad is None:
+                print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
+                continue
+            grad_dict[self.name2tag[name]] = grad   
 
-            reduced = get_metrics(self.ops, grad_dict, self.eps)
-            self.grad_context.post = reduced
+        get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
 
-        return reduced, unreduced
+        return self.grad_context.post, self.grad_context.acc_metric
 
     def monitor_gnorm_with_ad(self, model, grad_acc_steps=1, optimizer=None, tp_group=None, dp_group=None):
         print_info_log(f'grad acc steps {grad_acc_steps}')
@@ -497,7 +491,8 @@ class TrainerMon:
                     context.param_mg_direction[name] = same_direction_ratio
                 tbtag_tensor_map.update(self.generate_param_metrics('mg_direction', context.param_mg_direction))
 
-            metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
+            metric_dict = {}
+            get_metrics(self.ops, tbtag_tensor_map, self.eps, metric_dict)
             for cc in self.cc_context.values():
                 cc.aggregate()
                 metric_dict.update(cc.data)
@@ -532,12 +527,10 @@ class TrainerMon:
                 self.write_metrics(self.ops, self.summary_writer, context.metric_dict, context.step, 'other')
             context.metric_dict.clear()
             context.step += 1
-            self.grad_context.reset()
             if self.anomaly_data_factory:
                 self.anomaly_data_writer.write_detected_json(self.summary_writer.get_anomalies())
             self.summary_writer.clear_anomalies()
             self.call_id = 0
-            self.param_name_call_id.clear()
             return
         
         def patch_step(func, optimizer):
@@ -598,6 +591,12 @@ class TrainerMon:
                 self.param2name[param] = name
                 self.name2param[name] = param
                 self.name2index[name] = index
+
+                if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
+                    self.duplicate_param[name] = True
+                if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
+                    self.duplicate_param[name] = True  
+                self.name2tag[name] = get_summary_writer_tag_name(name, 'post_grad', self.rank)
         
     def _register_param_name(self, model):
         if self.param_registered:
@@ -700,9 +699,8 @@ class TrainerMon:
             cared_output = module_output if context.focused_out_col is None else module_output[context.focused_out_col]
             tbtag_tensor_map.update(self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', Const.ACTV_OUT, cared_output))
 
-            metric_dict = get_metrics(self.ops, tbtag_tensor_map, self.eps)
-            context.actv.update(metric_dict)
-                
+            get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
+
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
                 context.micro_step = 0
@@ -740,8 +738,7 @@ class TrainerMon:
                 print_warn_log(f"actvgrad context of {context.module_name} is not empty when first micro_step, maybe something wrong happened. Now clear it.")
                 context.actvgrad.clear()
 
-            metrics = get_metrics(self.ops, tbtag_tensor_map, self.eps)
-            self.grad_context.actv.update(metrics)
+            get_metrics(self.ops, tbtag_tensor_map, self.eps, self.grad_context.actv)
 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
@@ -776,8 +773,9 @@ class TrainerMon:
         @torch.no_grad
         def param_hook(*args, context_dict, param, key, name):
             param.micro_step += 1
-            self.param_name_call_id[name] = self.call_id
-            self.call_id += 1
+            if self.anomaly_data_factory:
+                self.param_name_call_id[name] = self.call_id
+                self.call_id += 1
             if param.micro_step == self.micro_batch_number:
                 param.micro_step = 0
                 if self.params_have_main_grad:

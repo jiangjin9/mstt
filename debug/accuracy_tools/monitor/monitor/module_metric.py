@@ -124,27 +124,27 @@ class IdentMetric(Metric):
         return tensor
 
 
-def get_metrics(ops, tag2tensor, eps):
-    metrics_dict = {}
+def get_metrics(ops, tag2tensor, eps, out_dict=None):
+    if out_dict is None:
+        out_dict = {}
     for tag, tensor in tag2tensor.items():
-        metrics_dict[tag] = {}
+        if tag not in out_dict:
+            out_dict[tag] = {}
         for metric_name in ops:    
             fun_metric = config_metric_registry.get(metric_name)
-            metrics_dict[tag][metric_name]= fun_metric.get_metric(tensor, eps)
-    return metrics_dict
+            out_dict[tag][metric_name] = fun_metric.get_metric(tensor, eps)
+    return out_dict
+
     
 def write_metrics_base(ops, summary_writer, metric_value, step, prefix=''):
     if not metric_value:
         return
     tensors = []
-    tags = []
-    for name, op2tensor in metric_value.items():
-        for op, tensor in op2tensor.items():
-            tags.append(f"{name}_{op}")
-            tensors.append(tensor)
+    tags = list(itertools.product(metric_value.keys(), ops))
+    for op2tensor in metric_value.values():
+        tensors.extend(op2tensor.values())
     with torch.no_grad():
-        stacked_host = torch.stack(tensors).cpu()
-    metric_list = stacked_host.tolist()
+        metric_list = torch.stack(tensors).squeeze().cpu()
     for tag, metric in zip(tags, metric_list):
         summary_writer.add_scalar(tag, metric, step)
 
