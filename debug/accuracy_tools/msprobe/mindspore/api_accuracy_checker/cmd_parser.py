@@ -13,11 +13,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
 import os
 
 
 from msprobe.core.common.file_utils import check_file_or_directory_path
 from msprobe.core.common.utils import Const, MsprobeBaseException
+
+class UniqueDeviceAction(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        unique_values = set(values)
+        if len(values) != len(unique_values):
+            parser.error("device id must be unique")
+        for device_id in values:
+            if not 0 <= device_id <= 4095:
+                parser.error(f"the argument 'device_id' must be in range [0, 4095], but got {device_id}")
+        setattr(namespace, self.dest, values)
 
 
 def add_api_accuracy_checker_argument(parser):
@@ -28,6 +39,11 @@ def add_api_accuracy_checker_argument(parser):
                         help="<optional> The ut task result out path.")
     parser.add_argument("-csv_path", "--result_csv_path", dest="result_csv_path", default="", type=str, required=False,
                         help="<optional> the exit csv for continue")
+
+    #以下属于多线程
+    parser.add_argument("-d", "--device", dest="device_id", nargs='+', type=int,
+                        help="<optional> set device id to run ut, must be unique and in range 0-7",
+                        default=[0], required=False, action=UniqueDeviceAction)
 
 
 def check_args(args):
@@ -42,3 +58,13 @@ def check_args(args):
     if args.result_csv_path:
         args.result_csv_path = os.path.abspath(args.result_csv_path)
         check_file_or_directory_path(args.result_csv_path)
+
+#补充安全性
+
+    # 获取 device_id 参数
+    print("Device IDs:", args.device_id)  # 输出设备 ID 列表
+    # 获取 device_id 参数并逐个打印
+
+    print("Device IDs:")
+    for device_id in args.device_id:
+        print(device_id)
