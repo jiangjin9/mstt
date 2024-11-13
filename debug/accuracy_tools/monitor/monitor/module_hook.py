@@ -448,7 +448,8 @@ class TrainerMon:
             return
 
         self.write_metrics(self.ops, self.summary_writer, self.grad_context.post, step, 'grad_reduced')
-        self.write_metrics(self.ops, self.summary_writer, self.grad_context.pre, step, 'grad_unreduced')
+        self.write_metrics(self.ops, self.summary_writer, self.grad_context.acc_metric, step, 'grad_unreduced')
+        self.write_metrics(self.ops, self.summary_writer, self.grad_context.pre, step, 'grad_pre')
         
     def hook_optimizer(self, optimizer=None):
         # in DDP by default use params_have_main_grad
@@ -774,9 +775,11 @@ class TrainerMon:
 
     def _patch_grad_sync(self):
         def patch_sync(sync_grad_func):
-            def wrapper(*args, **kwargs):
+            def wrapper(bucket):
                 grad_dict = {}
                 for param, name in self.param2name.items():
+                    if param not in bucket.params_list:
+                        continue
                     grad = param.main_grad if self.params_have_main_grad else param.grad
                     if grad is None:
                         print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
@@ -786,7 +789,7 @@ class TrainerMon:
                         continue
                     grad_dict[tag.replace('post_grad','pre_grad')] = grad
                 get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
-                out = sync_grad_func(*args, **kwargs)
+                out = sync_grad_func(bucket)
                 return out
             return wrapper
         try:
@@ -796,7 +799,7 @@ class TrainerMon:
             self.enable_megatron = False
 
         if self.enable_megatron:
-            Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)
+            Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)  # differ in different megatron version
 
     def _hook_weights(self):
         context = self.grad_context
