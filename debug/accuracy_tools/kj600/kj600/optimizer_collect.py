@@ -78,34 +78,35 @@ class OptimizerMon(ABC):
         update_dict = defaultdict()
         ratio_dict = defaultdict()
         param2name = defaultdict()
+        fp32_partitioned_groups_flat_grad = defaultdict()
         mix_prec_opt = OptimizerMon.wrapped_optimizer
         partition_id = dist.get_rank()
+
+        def get_flatten_grad(self, optimizer, group_idx):
+            if self.is_stage3 or optimizer.cpu_offload:
+                return fp32_partitioned_groups_flat[group_idx].grad
+            elif fp32_partitioned_groups_flat[group_idx].grad is None:
+                if partition_id == dist.get_world_size() - 1:
+                    fp32_partitioned_groups_flat_grad = optimizer.flatten_dense_tensors_aligned(
+                        optimizer.averaged_gradients[group_idx],
+                        int(optimizer.partition_size[group_idx])
+                    ).to(fp32_partitioned_groups_flat[group_idx].dtype)
+                else:
+                    fp32_partitioned_groups_flat_grad = optimizer.flatten(
+                        optimizer.averaged_gradients[group_idx]
+                    ).to(fp32_partitioned_groups_flat[group_idx].dtype)
+                return fp32_partitioned_groups_flat_grad
+            else:
+                return fp32_partitioned_groups_flat[group_idx].grad
+        for group_idx in range(len(fp32_partitioned_groups_flat)):
+            fp32_partitioned_groups_flat_grad[group_idx] = get_flatten_grad(mix_prec_opt, group_idx)
 
         for name in params2name.values():
             start_idx, end_idx, group_idx, group_with_rank = name2indices[name]
             if group_with_rank != partition_id and isinstance(group_with_rank, int):
                 continue
             fp32_param = fp32_partitioned_groups_flat[group_idx][start_idx: end_idx]
-
-            def get_flatten_grad(self, optimizer, group_idx):
-                if self.is_stage3 or optimizer.cpu_offload:
-                    return fp32_partitioned_groups_flat[group_idx].grad
-                elif fp32_partitioned_groups_flat[group_idx].grad is None:
-                    if partition_id == dist.get_world_size() - 1:
-                        fp32_partitioned_groups_flat_grad = optimizer.flatten_dense_tensors_aligned(
-                            optimizer.averaged_gradients[group_idx],
-                            int(optimizer.partition_size[group_idx])
-                        ).to(fp32_partitioned_groups_flat[group_idx].dtype)
-                    else:
-                        fp32_partitioned_groups_flat_grad = optimizer.flatten(
-                            optimizer.averaged_gradients[group_idx]
-                        ).to(fp32_partitioned_groups_flat[group_idx].dtype)
-                    return fp32_partitioned_groups_flat_grad
-                else:
-                    return fp32_partitioned_groups_flat[group_idx].grad
-
-            fp32_partitioned_groups_flat_grad = get_flatten_grad(mix_prec_opt, group_idx)
-            fp32_param.grad = fp32_partitioned_groups_flat_grad[start_idx: end_idx]
+            fp32_param.grad = fp32_partitioned_groups_flat_grad[group_idx][start_idx: end_idx]
             param2name[fp32_param] = name
             state_param = list(mix_prec_opt.state.values())[0]
             exp_avg = state_param.get("exp_avg", None)
@@ -134,6 +135,7 @@ class OptimizerMon(ABC):
                 ratio_dict[name] = exp_avg_hat / torch.sqrt(exp_avg_sq_hat)
                 monitor.update_heatmap_visualizer[name].pre_cal(update_dict[name])
                 monitor.ratio_heatmap_visualizer[name].pre_cal(ratio_dict[name])
+        del fp32_partitioned_groups_flat_grad
         return MV_Grad_Result(exp_avg=exp_avg_dict, exp_avg_sq=exp_avg_sq_dict, update=update_dict, ratio=ratio_dict, grad=param2name)
 
 
