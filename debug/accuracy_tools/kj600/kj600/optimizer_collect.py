@@ -99,7 +99,7 @@ class OptimizerMon(ABC):
             else:
                 return fp32_partitioned_groups_flat[group_idx].grad
         for group_idx in range(len(fp32_partitioned_groups_flat)):
-            fp32_partitioned_groups_flat_grad[group_idx] = get_flatten_grad(mix_prec_opt, group_idx)
+            fp32_partitioned_groups_flat_grad[group_idx] = get_flatten_grad(self, mix_prec_opt, group_idx)
 
         for name in params2name.values():
             start_idx, end_idx, group_idx, group_with_rank = name2indices[name]
