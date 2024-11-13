@@ -388,6 +388,7 @@ class TrainerMon:
 
         self._register_param_name(model)
         self._hook_weights()
+        self._patch_grad_sync()
         self.hook_modules(model, grad_acc_steps)
 
     def generate_param_metrics(self, tag, param_tensor):
@@ -447,7 +448,7 @@ class TrainerMon:
             return
 
         self.write_metrics(self.ops, self.summary_writer, self.grad_context.post, step, 'grad_reduced')
-        self.write_metrics(self.ops, self.summary_writer, self.grad_context.acc_metric, step, 'grad_unreduced')
+        self.write_metrics(self.ops, self.summary_writer, self.grad_context.pre, step, 'grad_unreduced')
         
     def hook_optimizer(self, optimizer=None):
         # in DDP by default use params_have_main_grad
@@ -574,6 +575,7 @@ class TrainerMon:
     def _is_target_param(self, param_name, param, prefix):
         squash_name = prefix + squash_param_name(param_name)
         name = prefix + param_name
+        print(param_name, squash_name, name)
         for target in self.config['targets'].keys():
             if param_name.startswith(target) or squash_name.startswith(target) or name.startswith(target):
                 setattr(param, "zero_out_wgrad", True)
@@ -769,6 +771,32 @@ class TrainerMon:
                 print_rank_0(f"> {name} is monitored successfully")
                 hooked_count += 1
         return hooked_count
+
+    def _patch_grad_sync(self):
+        def patch_sync(sync_grad_func):
+            def wrapper(*args, **kwargs):
+                grad_dict = {}
+                for param, name in self.param2name.items():
+                    grad = param.main_grad if self.params_have_main_grad else param.grad
+                    if grad is None:
+                        print_warn_log(f"grad is None: {name}, maybe something wrong happened.")
+                        continue
+                    tag = self.name2tag.get(name)
+                    if tag is None:
+                        continue
+                    grad_dict[tag.replace('post_grad','pre_grad')] = grad
+                get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
+                out = sync_grad_func(*args, **kwargs)
+                return out
+            return wrapper
+        try:
+            from megatron.core.distributed.param_and_grad_buffer import Bucket
+            self.enable_megatron = True
+        except:
+            self.enable_megatron = False
+
+        if self.enable_megatron:
+            Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)
 
     def _hook_weights(self):
         context = self.grad_context
