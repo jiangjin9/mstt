@@ -1,3 +1,18 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License. 
+
 from xlsxwriter import Workbook
 
 from compare_backend.utils.excel_config import ExcelConfig, CellFormatType
@@ -33,8 +48,10 @@ class WorkSheetCreator:
         if overhead:
             base_path = f"Base Profiling: {self._args.base_profiling_path}"
             self._work_sheet.merge_range(overhead[0], base_path, base_header_format)
-            com_index_range = [self._col_ids.index(overhead[1].split(":")[0][0]),
-                               self._col_ids.index(overhead[1].split(":")[1][0])]
+            com_index_range = [
+                self._col_ids.index(overhead[1].split(":")[0][0]),
+                self._col_ids.index(overhead[1].split(":")[1][0]),
+            ]
             comparison_path = f"Comparison Profiling: {self._args.comparison_profiling_path}"
             self._work_sheet.merge_range(overhead[1], comparison_path, com_header_format)
             self._row_id += 2
@@ -47,8 +64,10 @@ class WorkSheetCreator:
             self._work_sheet.set_column(f"{col_id}:{col_id}", header.get("width"))
             self._work_sheet.write(f"{col_id}{self._row_id}", header.get("name"), header_format)
             self._field_format[index] = header.get("type")
-            ratio_white_list = [ExcelConfig.DIFF_RATIO, ExcelConfig.DIFF_TOTAL_RATIO,
-                                ExcelConfig.DIFF_AVG_RATIO, ExcelConfig.DIFF_CALLS_RATIO, ExcelConfig.DIFF_SELF_RATIO]
+            ratio_white_list = [
+                ExcelConfig.DIFF_RATIO, ExcelConfig.DIFF_TOTAL_RATIO,
+                ExcelConfig.DIFF_AVG_RATIO, ExcelConfig.DIFF_CALLS_RATIO, ExcelConfig.DIFF_SELF_RATIO,
+            ]
             if header.get("name") in ratio_white_list:
                 self._diff_ratio_index.append(index)
         self._row_id += 1

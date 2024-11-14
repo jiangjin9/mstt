@@ -1,3 +1,18 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import os
 import sys
 import logging
@@ -247,7 +262,8 @@ class NPUProfilingParser(BaseProfilingParser):
                 uncovered_communication_events, communication_op_events)
             group_comm_time_dict[self._hccl_tid_name_dict.get(comm_tid)] = {
                 Constant.WAIT_TIME: wait_time,
-                Constant.TRANSMIT_TIME: uncovered_communication_time - wait_time}
+                Constant.TRANSMIT_TIME: uncovered_communication_time - wait_time,
+            }
         self._result_data.overall_metrics.update_communication_group_time(group_comm_time_dict)
 
     def _picking_hccl_event(self, event: TraceEventBean):

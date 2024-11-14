@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 import os
 import csv
 import json
@@ -21,6 +22,8 @@ import yaml
 
 from common_func.constant import Constant
 from common_func.path_manager import PathManager
+
+logger = logging.getLogger()
 
 
 class FileManager:
@@ -142,9 +145,9 @@ class FileManager:
 
 def check_db_path_valid(path: str, is_create: bool = False, max_size: int = Constant.MAX_READ_DB_FILE_BYTES) -> bool:
     if os.path.islink(path):
-        print(f'[ERROR] The db file path: {path} is link. Please check the path')
+        logger.error('The db file path: %s is a link. Please check the path', path)
         return False
     if not is_create and os.path.exists(path) and os.path.getsize(path) > max_size:
-        print(f'[ERROR] The db file: {path} is too large to read. Please check the file')
+        logger.error('The db file: %s is too large to read. Please check the file', path)
         return False
     return True
