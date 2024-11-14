@@ -3,7 +3,7 @@ from collections import defaultdict, namedtuple
 import torch
 import torch.distributed as dist
 
-from kj600.utils import print_warn_log, print_error_log
+from monitor.utils import print_warn_log, print_error_log
 
 
 def print_rank_0(message):
