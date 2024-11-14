@@ -14,4 +14,3 @@
 # limitations under the License.
 
 import torch
-from ptdbg_ascend.src.python.ptdbg_ascend import *
