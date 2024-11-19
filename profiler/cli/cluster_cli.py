@@ -33,10 +33,7 @@ context_settings['ignore_unknown_options'] = True
 @click.option('--mode', '-m', type=click.Choice(COMM_FEATURE_LIST), default='all')
 @click.option('--output_path', '-o', 'cluster_analysis_output_path', type=click.Path(), default='',
               help='Path of cluster analysis output')
-@click.option('--force', is_flag=True, help="Indicates whether to skip file size verification and owner verification")
 @click.argument('args', nargs=-1)
-def cluster_cli(profiling_path, mode, cluster_analysis_output_path, force, args) -> None:
-    if force:
-        args = args + ('--force',)
+def cluster_cli(profiling_path, mode, cluster_analysis_output_path, args) -> None:
     required_args = ('-d', profiling_path, '-m', mode, '-o', cluster_analysis_output_path)
     cluster_analysis_main(required_args + args)

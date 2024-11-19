@@ -48,9 +48,6 @@ def analyze_cli(**kwargs):
               required=False,
               type=click.Choice(EnumParamsParser().get_options(constant.PROFILING_TYPE)),
               help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
-@click.option("--force",
-              is_flag=True,
-              help="Indicates whether to skip file size verification and owner verification")
 @debug_option
 def analyze_all(**kwargs) -> None:
     try:
@@ -82,9 +79,6 @@ def analyze_all(**kwargs) -> None:
               required=False,
               type=click.Choice(EnumParamsParser().get_options(constant.PROFILING_TYPE)),
               help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
-@click.option("--force",
-              is_flag=True,
-              help="Indicates whether to skip file size verification and owner verification")
 @debug_option
 def analyze_schedule(**kwargs) -> None:
     try:
@@ -116,9 +110,6 @@ def analyze_schedule(**kwargs) -> None:
               required=False,
               type=click.Choice(EnumParamsParser().get_options(constant.PROFILING_TYPE)),
               help="enter the profiling type, selectable range ascend_pytorch_profiler, mslite ,msprof")
-@click.option("--force",
-              is_flag=True,
-              help="Indicates whether to skip file size verification and owner verification")
 @debug_option
 def analyze_computation(**kwargs) -> None:
     try:

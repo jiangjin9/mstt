@@ -151,7 +151,6 @@ python performance_compare.py [基准性能数据文件所在路径] [比对性�
 | --disable_details              | 隐藏明细比对，只进行统计级比对。                                                                                                         | 否       |
 | --base_step                    | 基准性能数据step ID，配置后使用基准性能数据对应step的数据进行比对。为整数，需配置实际数据存在的step ID，默认未配置，比对所有性能数据，需要与--comparison_step同时配置。配置示例：--base_step=1。 | 否       |
 | --comparison_step              | 比对性能数据step ID，配置后使用比对性能数据对应step的数据进行比对。为整数，需配置实际数据存在的step ID，默认未配置，比对所有性能数据，需要与--base_step同时配置。配置示例：--comparison_step=1。 | 否       |
-| --force                        | 强制跳过用户属主（文件是否属于当前用户）及文件大小（csv文件小于5G，json文件小于10G,db文件小于8G）校验开关。配置示例：--force                                               | 否       |
 
 说明：以上开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
 

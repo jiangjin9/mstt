@@ -86,7 +86,7 @@ class TestTensorConfig(unittest.TestCase):
 
     def setUp(self):
         self.json_config = {
-            "online_run_ut": True,
+            "online_run_ut": False,
             "host": "localhost",
             "port": 8080
         }

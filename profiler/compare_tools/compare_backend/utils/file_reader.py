@@ -22,7 +22,6 @@ import logging
 
 from common_func.path_manager import PathManager
 from compare_backend.utils.constant import Constant
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 logger = logging.getLogger()
@@ -37,7 +36,7 @@ class FileReader:
         file_size = os.path.getsize(file_path)
         if file_size <= 0:
             return []
-        if not AdditionalArgsManager().force and file_size > Constant.MAX_FILE_SIZE:
+        if file_size > Constant.MAX_FILE_SIZE:
             check_msg = input(
                 f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
@@ -59,7 +58,7 @@ class FileReader:
         file_size = os.path.getsize(file_path)
         if file_size <= 0:
             return []
-        if not AdditionalArgsManager().force and file_size > Constant.MAX_FILE_SIZE:
+        if file_size > Constant.MAX_FILE_SIZE:
             check_msg = input(
                 f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
