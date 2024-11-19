@@ -250,10 +250,7 @@ class TrainerMon:
                 raise Exception("ur_distribution cannot be enabled with unknown optimizer.")
             if self.mv_distribution:
                 raise Exception("mv_distribution cannot be enabled with unknown optimizer.")
-        self.verbose = False
         self.print_struct = self.config.get("print_struct", False)
-        if self.print_struct:
-            self.verbose = True
         self.struct_printed = False
         self.module_struct = {}
         
@@ -322,12 +319,14 @@ class TrainerMon:
             targets.update({f'{vpp_stage}{Const.VPP_SEP}{key}':struct for vpp_stage in range(len(model))})
 
         hooked_count = 0
+        total_count = 0
         for vpp_stage, model_chunk in enumerate(model):
             vpp_stage = f'{vpp_stage}{Const.VPP_SEP}'
             targets = [x for x, _ in model_chunk.named_modules()] if self.print_struct else self.config['targets'].keys()
+            total_count += len(targets)
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
-        
-        print_rank_0(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.")
+
+        print_rank_0(f"> {hooked_count} out of {total_count} are monitored.")
 
         def clone_if_tensor(args):
                 if isinstance(args, tuple):
@@ -493,6 +492,7 @@ class TrainerMon:
                 self._smallest_rank_print(json.dumps(self.module_struct, indent=4))
                 if not self.cc_log_only:
                     raise Exception("exit after first step when print model struct")
+                self.struct_printed = True
             if self.cc_log_only and context.step > 0:
                 self._smallest_rank_print("> Used communication ops and corresponding stack")
                 self._smallest_rank_print(json.dumps({k:[i.split(';') for i in v] for k,v in self.cc_logged_stack.items()}, indent=4))
@@ -584,8 +584,6 @@ class TrainerMon:
         return
 
     def _smallest_rank_print(self, msg):
-        if not self.verbose:
-            return
         if dist.is_initialized():
             if self.module_rank_list:
                 if dist.get_rank() == min(self.module_rank_list):
