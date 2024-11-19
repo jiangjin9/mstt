@@ -19,8 +19,8 @@ import os.path
 import re
 
 from common_func.path_manager import PathManager
-from compare_backend.utils.constant import Constant
-from compare_backend.utils.file_reader import FileReader
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.file_manager import FileManager
 
 
 class Singleton(object):
@@ -135,7 +135,7 @@ class ArgsManager:
             if extension != ".json":
                 msg = f"Invalid profiling path suffix: {file_path}"
                 raise RuntimeError(msg)
-            json_type = FileReader.check_json_type(file_path)
+            json_type = FileManager.check_json_type(file_path)
             return {
                 Constant.PROFILING_TYPE: json_type, Constant.PROFILING_PATH: file_path, Constant.TRACE_PATH: file_path
             }
