@@ -2,7 +2,6 @@ import os
 import shutil
 import subprocess
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 def set_python_path():
     cluster_analyse_root = os.path.join(

@@ -171,7 +171,7 @@ class AtenCollector(BaseOpCollector):
 
     def add_op(self, event):
         if event.name.lower().startswith(f"{Constant.ATEN}{Constant.ATEN_SEP}") or event.name.lower().startswith(
-                f"{Constant.NPU}{Constant.ATEN_SEP}"):
+                f"{Constant.NPU_LOWER}{Constant.ATEN_SEP}"):
             self._add_aten(event)
             return
 

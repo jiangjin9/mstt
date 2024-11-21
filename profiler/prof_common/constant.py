@@ -247,7 +247,7 @@ class Constant(object):
     DEQUEUE = "Dequeue"
     DEQUEUE_SEP = "@"
     ATEN = "aten"
-    NPU = "npu"
+    NPU_LOWER = "npu"
     ATEN_SEP = "::"
     OPTIMIZER = "Optimizer"
     OPTIMIZER_SEP = "#"

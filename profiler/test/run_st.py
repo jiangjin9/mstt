@@ -7,7 +7,6 @@ import threading
 
 stop_print_thread = False
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 def print_stout(output):
     while True:
         line = output.readline().strip()
