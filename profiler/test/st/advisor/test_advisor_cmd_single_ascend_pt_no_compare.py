@@ -50,6 +50,7 @@ class TestAdvisorCmdSingleAscendPtNoCompare(TestCase):
     def test_all_problems(self):
         category = [
             "overall summary",
+            "byte alignment analysis",
             "bandwidth contention analysis",
             "AICPU operator",
             "Dynamic shape operator",
