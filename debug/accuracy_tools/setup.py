@@ -13,8 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import setuptools
-
 
 __version__ = '1.1.0'
 
@@ -31,13 +29,16 @@ INSTALL_REQUIRED = [
     "openpyxl",
     "pyopenssl",
     "twisted",
-    "matplotlib"
+    "matplotlib",
+    "tensorboard",
+    "sqlalchemy",
+    "pymysql",
+    "tabulate"
 ]
 
 EXCLUDE_PKGS = [
     "api_accuracy_checker*",
     "grad_tool*",
-    "kj600*",
     "ptdbg_ascend*",
     "msprobe.test*",
 ]

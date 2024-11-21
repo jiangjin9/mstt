@@ -14,17 +14,22 @@
 # limitations under the License.
 
 import json
-from msprobe.core.common.file_utils import FileOpen, check_file_type
+from msprobe.core.common.file_utils import check_file_type, load_json
 from msprobe.core.common.const import FileCheckConst, Const
 from msprobe.core.common.utils import CompareException
 from msprobe.core.common.log import logger
 
 
 def compare_cli(args):
-    with FileOpen(args.input_path, "r") as file:
-        input_param = json.load(file)
+    input_param = load_json(args.input_path)
     npu_path = input_param.get("npu_path", None)
     bench_path = input_param.get("bench_path", None)
+    if not npu_path:
+        logger.error(f"Missing npu_path in configuration file {args.input_path}, please check!")
+        raise CompareException(CompareException.INVALID_PATH_ERROR)
+    if not bench_path:
+        logger.error(f"Missing bench_path in configuration file {args.input_path}, please check!")
+        raise CompareException(CompareException.INVALID_PATH_ERROR)
     frame_name = args.framework
     auto_analyze = not args.compare_only
     if frame_name == Const.PT_FRAMEWORK:
@@ -34,6 +39,9 @@ def compare_cli(args):
         from msprobe.mindspore.compare.ms_compare import ms_compare
         from msprobe.mindspore.compare.distributed_compare import ms_compare_distributed, ms_graph_compare
     if check_file_type(npu_path) == FileCheckConst.FILE and check_file_type(bench_path) == FileCheckConst.FILE:
+        if "stack_path" not in input_param:
+            logger.error(f"Missing stack_path in configuration file {args.input_path}, please check!")
+            raise CompareException(CompareException.INVALID_PATH_ERROR)
         input_param["npu_json_path"] = input_param.pop("npu_path")
         input_param["bench_json_path"] = input_param.pop("bench_path")
         input_param["stack_json_path"] = input_param.pop("stack_path")
@@ -56,7 +64,8 @@ def compare_cli(args):
 
             ms_compare(input_param, args.output_path, **kwargs)
     elif check_file_type(npu_path) == FileCheckConst.DIR and check_file_type(bench_path) == FileCheckConst.DIR:
-        kwargs = {"stack_mode": args.stack_mode, "auto_analyze": auto_analyze, "fuzzy_match": args.fuzzy_match}
+        kwargs = {"stack_mode": args.stack_mode, "auto_analyze": auto_analyze, "fuzzy_match": args.fuzzy_match,
+                  "is_print_compare_log": input_param.get("is_print_compare_log", True)}
         if input_param.get("rank_id") is not None:
             ms_graph_compare(input_param, args.output_path)
             return

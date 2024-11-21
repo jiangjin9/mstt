@@ -9,7 +9,7 @@ import threading
 from msprobe.core.compare.utils import get_accuracy
 from msprobe.core.compare.highlight import find_error_rows, find_compare_result_error_rows
 from msprobe.core.compare.acc_compare import Comparator
-from msprobe.core.common.const import CompareConst
+from msprobe.core.common.const import CompareConst, Const
 from msprobe.pytorch.compare.pt_compare import PTComparator
 
 
@@ -290,21 +290,33 @@ class TestUtilsMethods(unittest.TestCase):
 
     def test_get_accuracy_graph_mode(self):
         result = []
-        get_accuracy(result, npu_dict_aten, bench_dict_functional, highlight_dict)
+        get_accuracy(result, npu_dict_aten, bench_dict_functional, dump_mode=Const.SUMMARY)
         self.assertEqual(result, aten_result)
 
     def test_find_error_rows(self):
         summary_result = [summary_line_input, summary_line_1, summary_line_2, summary_line_3]
-        highlight_dict = {'red_rows': [], 'yellow_rows': []}
-        find_error_rows(summary_result, 0, 1, highlight_dict, summary_compare=True)
-        self.assertEqual(highlight_dict, {'red_rows': [], 'yellow_rows': []})
+        highlight_dict_test = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
+        find_error_rows(summary_result, 0, 1, highlight_dict_test, dump_mode=Const.SUMMARY)
+        self.assertEqual(highlight_dict_test, {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []})
 
     def test_find_compare_result_error_rows(self):
         result = [line_input, line_1, line_2, line_3]
         result_df = pd.DataFrame(result)
-        highlight_dict = {'red_rows': [], 'yellow_rows': []}
-        find_compare_result_error_rows(result_df, highlight_dict, False, False)
-        self.assertEqual(highlight_dict, {'red_rows': [num_1, num_3], 'yellow_rows': [num_2]})
+        highlight_dict_test = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
+        find_compare_result_error_rows(result_df, highlight_dict_test, dump_mode=Const.ALL)
+        self.assertEqual(highlight_dict_test, {
+            "red_rows": {1, 3},
+            "yellow_rows": {2},
+            "red_lines": [
+                (1, ["maximum or minimum is nan, -inf, or inf"]),
+                (3, ["maximum absolute error exceeds 1e+10"])
+            ],
+            "yellow_lines": [
+                (2, ["The output's one thousandth err ratio decreases by more than 0.1 compared to the input's"]),
+                (3, ["maximum absolute error of both input and output exceed 1, with the output larger by an order of magnitude",
+                     "The output's cosine decreases by more than 0.1 compared to the input's"])
+            ]
+        })
 
     def test_calculate_summary_data(self):
         npu_summary_data = [1, 1, 1, 1]
@@ -336,19 +348,13 @@ class TestUtilsMethods(unittest.TestCase):
 
         stack_mode = True
 
-        md5_compare = True
-        summary_mode = False
-        result_df = Comparator().make_result_table(result_md5, md5_compare, summary_mode, stack_mode)
+        result_df = Comparator().make_result_table(result_md5, stack_mode, dump_mode=Const.MD5)
         self.assertTrue(result_df.equals(result_table_md5_true))
 
-        md5_compare = False
-        summary_mode = True
-        result_df = Comparator().make_result_table(result_summary, md5_compare, summary_mode, stack_mode)
+        result_df = Comparator().make_result_table(result_summary, stack_mode, dump_mode=Const.SUMMARY)
         self.assertTrue(result_df.equals(result_table_summary_true))
 
-        md5_compare = False
-        summary_mode = False
-        result_df = Comparator().make_result_table(result_all, md5_compare, summary_mode, stack_mode)
+        result_df = Comparator().make_result_table(result_all, stack_mode, dump_mode=Const.ALL)
         self.assertTrue(result_df.equals(result_table_all_true))
 
     def test_make_result_table_stack_mode_False(self):
@@ -378,24 +384,17 @@ class TestUtilsMethods(unittest.TestCase):
 
         stack_mode = False
 
-        md5_compare = True
-        summary_mode = False
-        result_df = Comparator().make_result_table(result_md5_test, md5_compare, summary_mode, stack_mode)
+        result_df = Comparator().make_result_table(result_md5_test, stack_mode, dump_mode=Const.MD5)
         self.assertTrue(result_df.equals(result_table_md5_true))
 
-        md5_compare = False
-        summary_mode = True
-        result_df = Comparator().make_result_table(result_summary_test, md5_compare, summary_mode, stack_mode)
+        result_df = Comparator().make_result_table(result_summary_test, stack_mode, dump_mode=Const.SUMMARY)
         self.assertTrue(result_df.equals(result_table_summary_true))
 
-        md5_compare = False
-        summary_mode = False
-        result_df = Comparator().make_result_table(result_all_test, md5_compare, summary_mode, stack_mode)
+        result_df = Comparator().make_result_table(result_all_test, stack_mode, dump_mode=Const.ALL)
         self.assertTrue(result_df.equals(result_table_all_true))
 
     def test_gen_merge_list(self):
-        md5_compare = False
-        summary_compare = True
+        dump_mode = Const.SUMMARY
         op_data = {
             'input_args': [
                 {
@@ -416,7 +415,7 @@ class TestUtilsMethods(unittest.TestCase):
             'stack_info': [['File']],
             'summary': [[1, 1, 1, 1]]
         }
-        result = Comparator().gen_merge_list(json_data, op_name, stack_json_data, summary_compare, md5_compare)
+        result = Comparator().gen_merge_list(json_data, op_name, stack_json_data, dump_mode)
         self.assertEqual(result, merge_list)
 
     def test_check_op_fuzzy_false(self):
@@ -458,9 +457,8 @@ class TestUtilsMethods(unittest.TestCase):
         file_lists = [os.path.join(base_dir, 'dump.json'), os.path.join(base_dir, 'dump.json'), os.path.join(base_dir, 'stack.json')]
         stack_mode = True
         fuzzy_match = False
-        summary_compare = True
-        md5_compare = False
-        result = PTComparator().compare_process(file_lists, stack_mode, fuzzy_match, summary_compare, md5_compare)
+        dump_mode = Const.SUMMARY
+        result = PTComparator().compare_process(file_lists, stack_mode, fuzzy_match, dump_mode)
         o_data = [
             ['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
              'torch.float32', 'torch.float32', [2, 2], [2, 2], 0, 0, 0, 0, '0.0%', 'N/A', '0.0%', '0.0%',
@@ -472,8 +470,7 @@ class TestUtilsMethods(unittest.TestCase):
         self.assertTrue(result.equals(o_result))
 
     def test_merge_data(self):
-        summary_compare = True
-        md5_compare = False
+        dump_mode = Const.SUMMARY
         op_data = {
             'input_args': [
                 {
@@ -486,7 +483,7 @@ class TestUtilsMethods(unittest.TestCase):
         }
         json_data = {'data': {'Functional.linear.0.forward': op_data}}
         stack_json_data = {'Functional.linear.0.forward': ['File']}
-        result = Comparator().merge_data(json_data, stack_json_data, summary_compare, md5_compare)
+        result = Comparator().merge_data(json_data, stack_json_data, dump_mode)
         ops_all = {
             'Functional.linear.0.forward.input.0': {
                 'data_name': None, 'stack_info': [['File']],
@@ -505,7 +502,7 @@ class TestUtilsMethods(unittest.TestCase):
         }
         output_path = base_dir2
 
-        PTComparator().compare_core(input_params, output_path, summary_compare=True)
+        PTComparator().compare_core(input_params, output_path, dump_mode=Const.SUMMARY)
 
         output_files = os.listdir(output_path)
         self.assertTrue(any(f.endswith(".xlsx") for f in output_files))
@@ -535,7 +532,7 @@ class TestUtilsMethods(unittest.TestCase):
                  'torch.float32', 'torch.float32', [2, 2], [2, 2],
                  '', '', '', '', '', 1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '', '-1']]
         o_data = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                   'torch.float32', 'torch.float32', [2, 2], [2, 2], 'None', 'None', 'None', 'None', 'None',
+                   'torch.float32', 'torch.float32', [2, 2], [2, 2], 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported',
                    1, 1, 1, 1, 1, 1, 1, 1, 'None', 'No bench data matched.', '-1']]
         columns = CompareConst.COMPARE_RESULT_HEADER + ['Data_name']
         result_df = pd.DataFrame(data, columns=columns)
@@ -550,7 +547,7 @@ class TestUtilsMethods(unittest.TestCase):
         op_name_mapping_dict = {'Functional.linear.0.forward.input.0': [-1, -1]}
         input_param = {}
         result = PTComparator().compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
-        self.assertEqual(result, ['None', 'None', 'None', 'None', 'None', 'No bench data matched.'])
+        self.assertEqual(result, ['unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'No bench data matched.'])
 
     def test_compare_by_op_2(self):
         npu_op_name = 'Functional.linear.0.forward.input.0'
@@ -560,7 +557,7 @@ class TestUtilsMethods(unittest.TestCase):
         op_name_mapping_dict = {'Functional.linear.0.forward.input.0': [pt_path, pt_path]}
         input_param = {'npu_dump_data_dir': base_dir, 'bench_dump_data_dir': base_dir}
         result = PTComparator().compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
-        self.assertEqual(result, ['None', 'None', 'None', 'None', 'None', f'Dump file: {pt_path} not found.'])
+        self.assertEqual(result, ['unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported', f'Dump file: {pt_path} not found.'])
 
         generate_pt(base_dir)
         result = PTComparator().compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)

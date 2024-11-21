@@ -19,7 +19,7 @@ from typing import List
 from tqdm import tqdm
 import matplotlib.pyplot as plt
 
-from msprobe.core.common.file_utils import create_directory, check_path_before_create, check_file_or_directory_path
+from msprobe.core.common.file_utils import create_directory, check_file_or_directory_path
 from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import remove_path, load_npy, write_csv, read_csv
 from msprobe.core.grad_probe.constant import GradConst
@@ -48,6 +48,8 @@ class GradComparator:
 
     @classmethod
     def compare_distributed(cls, path1: str, path2: str, output_dir: str):
+        check_file_or_directory_path(path1, isdir=True)
+        check_file_or_directory_path(path2, isdir=True)
         ranks = cls._get_matched_dirs(path1, path2, "rank")
         logger.info(f"the following ranks will be compared: {ranks}")
         if not ranks:

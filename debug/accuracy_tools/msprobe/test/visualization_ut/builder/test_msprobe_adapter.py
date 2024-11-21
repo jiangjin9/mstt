@@ -13,11 +13,13 @@ from msprobe.visualization.builder.msprobe_adapter import (
 )
 from msprobe.visualization.utils import GraphConst
 import torch
+from msprobe.core.common.const import Const
 
 
 class TestMsprobeAdapter(unittest.TestCase):
-    @patch('msprobe.visualization.builder.msprobe_adapter.task_dumppath_get', return_value=(True, False))
-    def test_get_compare_mode_summary(self, mock_task_dumppath_get):
+    @patch('msprobe.visualization.builder.msprobe_adapter.set_dump_path')
+    @patch('msprobe.visualization.builder.msprobe_adapter.get_dump_mode', return_value=Const.SUMMARY)
+    def test_get_compare_mode_summary(self, mock_get_dump_mode, mock_set_dump_path):
         mode = get_compare_mode("dummy_param")
         self.assertEqual(mode, GraphConst.SUMMARY_COMPARE)
 
@@ -50,7 +52,6 @@ class TestMsprobeAdapter(unittest.TestCase):
     def test_format_node_data(self):
         data_dict = {'node1': {'data_name': 'data1', 'full_op_name': 'op1'}}
         result = format_node_data(data_dict)
-        self.assertNotIn('data_name', result['node1'])
         self.assertNotIn('requires_grad', result['node1'])
 
     @patch('msprobe.visualization.builder.msprobe_adapter.get_accuracy')
@@ -59,7 +60,7 @@ class TestMsprobeAdapter(unittest.TestCase):
         data_dicts = [{'node1': {"input_args": [], "input_kwargs": {}, "output": {}}},
                       {'node2': {"input_args": [], "input_kwargs": {}, "output": {}}}]
         stack_json_data = {}
-        result = compare_node(node_ids, data_dicts, stack_json_data, False, False)
+        result = compare_node(node_ids, data_dicts, stack_json_data, GraphConst.REAL_DATA_COMPARE)
         mock_get_accuracy.assert_called_once()
         self.assertIsInstance(result, list)
 
@@ -82,7 +83,7 @@ class TestMsprobeAdapter(unittest.TestCase):
         self.assertEqual(data_dict['value4'], 'inf')
         self.assertEqual(data_dict['value5'], '-1')
 
-        all_none_dict = {'a': None, 'b': None, 'c': None, 'd': None, 'e': None}
+        all_none_dict = {'Max': None, 'Min': None, 'Mean': None, 'Norm': None, 'type': None}
         _format_data(all_none_dict)
         self.assertEqual({'value': 'null'}, all_none_dict)
 

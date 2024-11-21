@@ -14,19 +14,20 @@
 # limitations under the License.
 
 from msprobe.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data
-from msprobe.visualization.utils import (GraphConst, load_json_file, load_data_json_file, get_csv_df,
-                                         process_kwargs_parameter)
+from msprobe.visualization.utils import GraphConst, load_json_file, load_data_json_file, get_csv_df
 from msprobe.visualization.graph.graph import Graph, NodeOp
 from msprobe.visualization.graph.node_colors import NodeColors
 from msprobe.visualization.compare.mode_adapter import ModeAdapter
+from msprobe.core.common.const import Const
 
 
 class GraphComparator:
-    def __init__(self, graphs, data_paths, stack_path, output_path, mapping_config=None):
+    def __init__(self, graphs, dump_path_param, output_path, framework=Const.PT_FRAMEWORK, mapping_dict=None):
         self.graph_n = graphs[0]
         self.graph_b = graphs[1]
-        self._parse_param(data_paths, stack_path, output_path)
-        self.mapping_config = mapping_config
+        self._parse_param(dump_path_param, output_path)
+        self.framework = framework
+        self.mapping_dict = mapping_dict
 
     def compare(self):
         """
@@ -49,12 +50,15 @@ class GraphComparator:
         compare_out_dict = {}
         # input和output对比数据分开
         for item in compare_result_list:
+            if not isinstance(item, (list, tuple)) or not item:
+                continue
             if not node.stack_info and node.id in item[0]:
-                node.stack_info = item[-1]
+                if isinstance(item[-1], list):
+                    node.stack_info = item[-1]
             if '.output.' in item[0]:
                 compare_out_dict[item[0]] = item
             else:
-                compare_in_dict[process_kwargs_parameter(item[0])] = item
+                compare_in_dict[item[0]] = item
         precision_index, other_dict = (
             self.ma.parse_result(node, [compare_in_dict, compare_out_dict]))
         node.data[GraphConst.JSON_INDEX_KEY] = precision_index
@@ -63,26 +67,21 @@ class GraphComparator:
             self.ma.add_error_key(node.output_data)
             node.get_suggestions()
     
-    def _parse_param(self, data_paths, stack_path, output_path):
-        self.dump_path_param = {
-            'npu_json_path': data_paths[0],
-            'bench_json_path': data_paths[1],
-            'stack_json_path': stack_path,
-            'is_print_compare_log': True
-        }
+    def _parse_param(self, dump_path_param, output_path):
+        self.dump_path_param = dump_path_param
         self.output_path = output_path
         compare_mode = get_compare_mode(self.dump_path_param)
         self.ma = ModeAdapter(compare_mode)
-        self.data_n_dict = load_data_json_file(data_paths[0])
-        self.data_b_dict = load_data_json_file(data_paths[1])
-        self.stack_json_data = load_json_file(stack_path)
+        self.data_n_dict = load_data_json_file(dump_path_param.get('npu_json_path'))
+        self.data_b_dict = load_data_json_file(dump_path_param.get('bench_json_path'))
+        self.stack_json_data = load_json_file(dump_path_param.get('stack_json_path'))
 
     def _postcompare(self):
         self._handle_api_collection_index()
-        if not self.ma.is_real_data_compare():
+        if not self.ma.compare_mode == GraphConst.REAL_DATA_COMPARE:
             return
-        df = get_csv_df(self.ma.is_md5_compare(), self.ma.is_summary_compare(), True, self.ma.csv_data)
-        df = run_real_data(self.dump_path_param, df)
+        df = get_csv_df(True, self.ma.csv_data, self.ma.compare_mode)
+        df = run_real_data(self.dump_path_param, df, self.framework, True if self.mapping_dict else False)
         compare_data_dict = {row[0]: row.tolist() for _, row in df.iterrows()}
         for node in self.ma.compare_nodes:
             precision_index, _ = self.ma.parse_result(node, [compare_data_dict])
@@ -93,13 +92,18 @@ class GraphComparator:
 
     def _handle_api_collection_index(self):
         """
-        api集合的指标使用集合中所有api最小的指标
+        api集合的指标, md5模式使用集合中所有api最小的指标，statistics和tensor模式使用集合中所有api最大的指标
+        md5模式下指标为0代表最差，statistics和tensor模式下指标为1代表最差
         """
         for node in self.graph_n.root.subnodes:
             if node.op == NodeOp.api_collection:
-                precision_index = 1
+                precision_index = GraphConst.MAX_INDEX_KEY if self.ma.compare_mode == GraphConst.MD5_COMPARE \
+                    else GraphConst.MIN_INDEX_KEY
                 for api in node.subnodes:
-                    precision_index = min(precision_index, api.data.get(GraphConst.JSON_INDEX_KEY, 1))
+                    precision_index = min(precision_index,
+                                          api.data.get(GraphConst.JSON_INDEX_KEY, GraphConst.MAX_INDEX_KEY)) \
+                        if self.ma.compare_mode == GraphConst.MD5_COMPARE \
+                        else max(precision_index, api.data.get(GraphConst.JSON_INDEX_KEY, GraphConst.MIN_INDEX_KEY))
                 node.data[GraphConst.JSON_INDEX_KEY] = precision_index
 
     def _compare_nodes(self, node_n):
@@ -107,8 +111,8 @@ class GraphComparator:
         递归遍历NPU树中的节点，如果在Bench中找到具有相同名称的节点，检查他们的祖先和参数信息，检查一致则及逆行精度数据对比
         这里采用先序遍历，好处在于当这个节点被比较时，他的先序已经被匹配，这可以为后续的模糊匹配提供重要信息
         """
-        if self.mapping_config:
-            node_b, ancestors_n, ancestors_b = Graph.mapping_match(node_n, self.graph_b, self.mapping_config)
+        if self.mapping_dict:
+            node_b, ancestors_n, ancestors_b = Graph.mapping_match(node_n, self.graph_b, self.mapping_dict)
             if node_b:
                 ancestors_n.append(node_n.id)
                 ancestors_b.append(node_b.id)
@@ -123,8 +127,7 @@ class GraphComparator:
             # 真实数据比对只会得到基本信息，并没有精度指标，需要调用多进程对比接口
             compare_result_list = compare_node([node_n.id, node_b.id],
                                                [self.data_n_dict, self.data_b_dict],
-                                               self.stack_json_data, self.ma.is_summary_compare(),
-                                               self.ma.is_md5_compare())
+                                               self.stack_json_data, self.ma.compare_mode)
             if compare_result_list:
                 self.ma.add_csv_data(compare_result_list)
                 self.add_compare_result_to_node(node_n, compare_result_list)
