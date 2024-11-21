@@ -23,9 +23,11 @@ from profiler.module_visualization.prof_parse.prof_data_pre_process import ProfD
 
 
 class ProfGraphBuilder:
+
     def __init__(self, prof_data_path: str):
         self._prof_data_path = prof_data_path
         self._prof_data = {}
+        self._fwd_bwd_id = 1
 
     @classmethod
     def _create_event_bean_from_ops(cls, op_list: list, name: str) -> TraceEventBean:
@@ -119,6 +121,8 @@ class ProfGraphBuilder:
     def find_bwd_module(self) -> list:
         bwd_module_list = []
         fwdbwd_flow = self._prof_data.get(Constant.FWD_BWD_FLOW, {})
+        fwdbwd_flow = {key: value for key, value in fwdbwd_flow.items() if
+                       value.get("start") and value.get("end") and value.get("start").tid != value.get("end").tid}
         module_list = self._prof_data.get(Constant.MODULE_EVENT, [])
         cpu_op_list = self._prof_data.get(Constant.CPU_OP_EVENT, [])
         if not fwdbwd_flow or not module_list or not cpu_op_list:
@@ -164,8 +168,11 @@ class ProfGraphBuilder:
                 matched_node = matched_node.binary_search(start_time)
         for module_node in all_nodes:
             if module_node.bwd_op_list:
+                module_node.event.fwd_bwd_id = self._fwd_bwd_id
                 bwd_module_list.append(
                     self._create_event_bean_from_ops(module_node.bwd_op_list, f"{module_node.name} [BACKWARD]"))
+                bwd_module_list[-1].fwd_bwd_id = self._fwd_bwd_id
+                self._fwd_bwd_id += 1
         return bwd_module_list
 
     def _update_kernel_details(self, root_node):
@@ -218,7 +225,13 @@ class ProfGraphBuilder:
     def _update_precision_index_and_overall_metrics(self, all_nodes: list):
         overlap_analysis_event = self._prof_data.get(Constant.OVERLAP_ANALYSIS_EVENT, [])
         overlap_analysis_event.sort(key=lambda x: x.start_time)
+        bwd_infos = {}
         for node in all_nodes:
             node.update_child_precision_index()
             if node.node_type != Constant.OPERATOR_TYPE:
                 node.update_overall_metrics(overlap_analysis_event)
+                if node.is_bwd and node.fwd_bwd_id:
+                    bwd_infos[node.fwd_bwd_id] = node.overall_data
+        for node in all_nodes:
+            if node.node_type != Constant.OPERATOR_TYPE and not node.is_bwd:
+                node.update_bwd_overall_metrics(bwd_infos.get(node.fwd_bwd_id, {}))

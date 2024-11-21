@@ -25,5 +25,9 @@ class FwdModuleNode(BaseNode):
     def bwd_op_list(self):
         return self._bwd_op_list
 
+    @property
+    def event(self):
+        return self._event
+
     def update_bwd_op(self, bwd_op_list: list):
         self._bwd_op_list.extend(bwd_op_list)

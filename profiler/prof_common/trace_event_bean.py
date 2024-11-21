@@ -26,6 +26,7 @@ class TraceEventBean(AnalyzeDict):
         self._type = None
         self._start_time = convert_to_decimal(self.ts) if self.ts else 0
         self._end_time = self._start_time + convert_to_decimal(self.dur) if self.dur else 0
+        self._fwd_bwd_id = None
 
     @property
     def unique_id(self):
@@ -51,9 +52,17 @@ class TraceEventBean(AnalyzeDict):
     def event_type(self):
         return self._type
 
+    @property
+    def fwd_bwd_id(self):
+        return self._fwd_bwd_id
+
     @event_type.setter
     def event_type(self, event_type):
         self._type = event_type
+
+    @fwd_bwd_id.setter
+    def fwd_bwd_id(self, fwd_bwd_id):
+        self._fwd_bwd_id = fwd_bwd_id
 
     def set_id(self, name_id):
         self._id = name_id

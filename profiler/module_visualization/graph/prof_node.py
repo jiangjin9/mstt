@@ -29,6 +29,7 @@ class ProfNode(BaseNode):
         self._free_time = 0
         self._step_id = None
         self._micro_step_id = None
+        self._bwd_overall_data = {}
 
     @property
     def node_id(self):
@@ -51,6 +52,14 @@ class ProfNode(BaseNode):
     @property
     def is_backward(self):
         return self.node_id.startswith(Constant.BACKWARD_MODULE)
+
+    @property
+    def fwd_bwd_id(self):
+        return self._event.fwd_bwd_id
+
+    @property
+    def is_bwd(self):
+        return "BACKWARD" in self.node_id
 
     @property
     def total_kernels(self):
@@ -99,8 +108,6 @@ class ProfNode(BaseNode):
 
     @property
     def kernel_data(self) -> list:
-        if self.node_type == Constant.VIRTUAL_TYPE:
-            return [kernel for node in self.child_nodes for kernel in node.kernel_data]
         return [kernel.kernel_info for kernel in self.total_kernels]
 
     @property
@@ -117,6 +124,8 @@ class ProfNode(BaseNode):
     def data(self):
         data = {
             "Overall Metrics": self.overall_data} if self.node_type != Constant.OPERATOR_TYPE else {}
+        if self._bwd_overall_data:
+            data.update({"Backward Overall Metrics": self._bwd_overall_data})
         data.update({"Input Data": self.input_data,
                      "precision_index": self.precision_index,
                      "Host Self Duration(us)": round(self.host_self_dur, 3),
@@ -203,3 +212,6 @@ class ProfNode(BaseNode):
                 self._free_time += duration_us
             elif event.name == Constant.UNCOVERED_COMMUNICATION_EVENT:
                 self._uncovered_comm_time += duration_us
+
+    def update_bwd_overall_metrics(self, overall_metrics):
+        self._bwd_overall_data = overall_metrics
