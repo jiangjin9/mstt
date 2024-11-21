@@ -19,7 +19,7 @@ from decimal import Decimal
 import pandas as pd
 
 from compare_backend.utils.common_func import convert_to_float, convert_to_decimal
-from compare_backend.utils.constant import Constant
+from profiler.prof_common.constant import Constant
 
 
 class KernelDetailsBean:
