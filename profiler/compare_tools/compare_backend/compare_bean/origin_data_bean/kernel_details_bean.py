@@ -84,7 +84,7 @@ class KernelDetailsBean:
     
     @property
     def step_id(self) -> int:
-        return int(self._step_id) if self._step_id else Constant.VOID_STEP
+        return int(self._step_id) if self._step_id.isnumeric() else Constant.VOID_STEP
 
     def is_hide_op_pmu(self):
         if "mac_time(us)" in self._data.keys() or "aiv_vec_time(us)" in self._data.keys():
