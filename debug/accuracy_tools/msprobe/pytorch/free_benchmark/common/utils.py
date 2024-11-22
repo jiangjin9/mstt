@@ -78,7 +78,7 @@ class Tools:
         if isinstance(origin, torch.Tensor) and isinstance(perturbed, torch.Tensor):
             if pert_mode == PerturbationMode.AUTO:
                 origin.data = perturbed.to(origin.device)
-                return origin #!guo
+                return origin 
             origin.data = perturbed.to(origin.dtype).to(origin.device)
             return origin
         if isinstance(origin, dict) and isinstance(perturbed, dict):
