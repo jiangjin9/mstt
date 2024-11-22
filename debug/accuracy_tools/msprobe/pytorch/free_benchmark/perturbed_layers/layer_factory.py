@@ -26,7 +26,6 @@ from msprobe.pytorch.free_benchmark.perturbed_layers.npu.improve_precision impor
 from msprobe.pytorch.free_benchmark.perturbed_layers.npu.no_change import NoChangeLayer
 from msprobe.pytorch.free_benchmark.perturbed_layers.run_cpu import CpuLayer
 from msprobe.pytorch.free_benchmark.perturbed_layers.npu.auto_fix import AutoLayer
-from msprobe.pytorch.free_benchmark.perturbed_layers.npu.scale import ScaleLayer
 
 class LayerFactory:
     layers = {
@@ -37,7 +36,6 @@ class LayerFactory:
             PerturbationMode.BIT_NOISE: BitNoiseLayer,
             PerturbationMode.IMPROVE_PRECISION: ImprovePrecisionLayer,
             PerturbationMode.AUTO: AutoLayer,
-            PerturbationMode.SCALE: ScaleLayer,
         },
         DeviceType.CPU: {PerturbationMode.TO_CPU: CpuLayer},
     }
