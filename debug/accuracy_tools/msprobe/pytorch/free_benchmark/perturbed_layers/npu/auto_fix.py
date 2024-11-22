@@ -113,11 +113,16 @@ class AutoLayer(NpuBaseLayer):
         return tensor_obj
     
     def handle(self, params: DataParams):
-        # Try Scale
+        if not self.check_catastrophe(params.original_result):
+            params.perturbed_result = params.original_result
+            return params.perturbed_result
+        
+        #! Try Scale
         logger.info_on_rank_0(
+            f"[msprobe] Free benchmark: An Problem shows here.\n"
             f"[msprobe] Free benchmark: Perturbation is "
             f"{PerturbationMode.AUTO} of {self.api_name}."
-            f"Trying Scale for this"
+            f"Trying Scale for this."
         )
         for x in ScaleConst.COMMUNICATION_NAMES:
             if x in self.api_name:
@@ -145,12 +150,19 @@ class AutoLayer(NpuBaseLayer):
             except KeyError as e:
                 logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: Something was wrong during softmax recalc!!!")
+                
+        if not self.check_catastrophe(params.perturbed_result):
+            logger.info_on_rank_0(
+                f"[msprobe] Free benchmark: Autofix-'Scaler' is Useful, "
+                f"Problem solved."
+            )
+            return params.perturbed_result
         
-        # Try Improve Precision
+        #! Try improve precision
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: Auto Scaler is Useless "
-                f"Trying to improve precision for"
+                f"[msprobe] Free benchmark: 'Scaler' is Useless. "
+                f"Trying to improve precision for "
                 f"{PerturbationMode.AUTO} of {self.api_name}."
             )
             new_args = self.improve_tensor_precision(params.args)
@@ -158,41 +170,57 @@ class AutoLayer(NpuBaseLayer):
                 new_kwargs = {}
             else:
                 new_kwargs = self.improve_tensor_precision(params.kwargs)
-            # 如果输入中全为高精度、应跳过二次执行、减少多余显存引用
-            if not self.is_added:
-                return params.perturbed_result
             if "inplace" in new_kwargs:
                 new_kwargs["inplace"] = False
             params.perturbed_result = params.origin_func(*new_args, **new_kwargs)
         
-        # Try Synchronize
+        if not self.check_catastrophe(params.perturbed_result):
+            logger.info_on_rank_0(
+                f"[msprobe] Free benchmark: Autofix-'Improve Precision' is Useful, "
+                f"Problem solved."
+            )
+            return params.perturbed_result
+        
+        #! Try Synchronize
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: Auto Scaler is Useless "
-                f"Trying Synchronize for"
+                f"[msprobe] Free benchmark: 'Improve Precision' is Useless "
+                f"Trying Synchronize for "
                 f"{PerturbationMode.AUTO} of {self.api_name}."
             )
             torch_npu.npu.synchronize()
             params.perturbed_result = params.origin_func(*params.args, **params.kwargs)
             torch_npu.npu.synchronize()
+            
+        if not self.check_catastrophe(params.perturbed_result):
+            logger.info_on_rank_0(
+                f"[msprobe] Free benchmark: Autofix-'Synchronize' is Useful, "
+                f"Problem solved."
+            )
+            return params.perturbed_result
         
-        # Try Contiguous
+        #! Try Contiguous
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: Synchronize is Useless, too "
+                f"[msprobe] Free benchmark: 'Synchronize' is Useless, too. "
                 f"Trying 'Contiguous' for"
                 f"{PerturbationMode.AUTO} of {self.api_name}."
             )
             new_args = self.tensor_contiguous(params.args)
             new_kwargs = self.tensor_contiguous(params.kwargs)
-            if not self.is_added:
-                return params.perturbed_result
             params.perturbed_result = params.origin_func(*new_args, **new_kwargs)
         
-        # Hint to 'tocpu'
+        if not self.check_catastrophe(params.perturbed_result):
+            logger.info_on_rank_0(
+                f"[msprobe] Free benchmark: Autofix-'Contiguous' is Useful, "
+                f"Problem solved."
+            )
+            return params.perturbed_result
+        
+        #! Hint to 'tocpu'
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: Contiguous is Useless, too "
+                f"[msprobe] Free benchmark: 'Contiguous' is Useless, too. "
                 f"Please set pert_mode to 'tocpu' for further check."
             )
         return params.original_result
