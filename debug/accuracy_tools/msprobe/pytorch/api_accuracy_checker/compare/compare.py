@@ -24,6 +24,7 @@ from msprobe.core.common.utils import CompareException
 from msprobe.core.common.file_utils import get_json_contents, write_csv
 import torch
 from msprobe.core.common.const import CompareConst
+from msprobe.pytorch.api_accuracy_checker.standard.absolute_thd import AbsolutethdCompare
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_rmse, get_error_balance, get_max_rel_err, \
     get_mean_rel_err, get_rel_err, get_abs_err, get_max_abs_err, get_rel_err_ratio, cosine_sim, get_rel_err_origin, \
     get_small_value_err_ratio, get_finite_and_infinite_mask, get_small_value_mask, check_inf_nan_value, \
@@ -59,19 +60,19 @@ class Comparator:
         self.save_path_list = [result_csv_path]
         self.detail_save_path_list = [details_csv_path]
 
-        if config and config.online_config.is_online:
-            self.save_path_str = result_csv_path.replace(".csv", "_rank{}.csv")
-            self.detail_save_path_str = details_csv_path.replace(".csv", "_rank{}.csv")
-            self.save_path_list = [self.save_path_str.format(rank) for rank in config.online_config.rank_list]
-            self.detail_save_path_list = \
-                [self.detail_save_path_str.format(rank) for rank in config.online_config.rank_list]
+        # if config and config.online_config.is_online:
+        #     self.save_path_str = result_csv_path.replace(".csv", "_rank{}.csv")
+        #     self.detail_save_path_str = details_csv_path.replace(".csv", "_rank{}.csv")
+        #     self.save_path_list = [self.save_path_str.format(rank) for rank in config.online_config.rank_list]
+        #     self.detail_save_path_list = \
+        #         [self.detail_save_path_str.format(rank) for rank in config.online_config.rank_list]
 
-        if not is_continue_run_ut:
-            self.write_csv_title()
-        if stack_info_json_path:
-            self.stack_info = get_json_contents(stack_info_json_path)
-        else:
-            self.stack_info = None
+        # if not is_continue_run_ut:
+        #     self.write_csv_title()
+        # if stack_info_json_path:
+        #     self.stack_info = get_json_contents(stack_info_json_path)
+        # else:
+        #     self.stack_info = None
 
     @staticmethod
     def get_path_from_rank(rank, path_list, path_pattern):
@@ -335,15 +336,23 @@ class Comparator:
                 err_rate, _, _ = self._compare_bool_tensor(bench_output, device_output)
                 compare_column.error_rate = err_rate
             elif api_name in absolute_standard_api:
-                small_value_threshold, small_value_atol, rtol = self._get_absolute_threshold_attribute(
-                    api_name, str(dtype))
-                rel_err = abs_err / abs_bench_with_eps
-                small_value_mask = get_small_value_mask(abs_bench, both_finite_mask, small_value_threshold)
-                normal_value_mask = np.logical_and(both_finite_mask, np.logical_not(small_value_mask))
-                compare_column.inf_nan_error_ratio = check_inf_nan_value(inf_nan_mask, bench_output, device_output,
-                                                                         dtype, rtol)
-                compare_column.rel_err_ratio = check_norm_value(normal_value_mask, rel_err, rtol)
-                compare_column.abs_err_ratio = check_small_value(abs_err, small_value_mask, small_value_atol)
+                # small_value_threshold, small_value_atol, rtol = self._get_absolute_threshold_attribute(
+                #     api_name, str(dtype))
+                # rel_err = abs_err / abs_bench_with_eps
+                # small_value_mask = get_small_value_mask(abs_bench, both_finite_mask, small_value_threshold)
+                # normal_value_mask = np.logical_and(both_finite_mask, np.logical_not(small_value_mask))
+                # compare_column.inf_nan_error_ratio = check_inf_nan_value(inf_nan_mask, bench_output, device_output,
+                #                                                          dtype, rtol)
+                # compare_column.rel_err_ratio = check_norm_value(normal_value_mask, rel_err, rtol)
+                # compare_column.abs_err_ratio = check_small_value(abs_err, small_value_mask, small_value_atol)
+                absolute_compare = AbsolutethdCompare(bench_output, device_output, dtype)
+                acc_result = absolute_compare.compute_with_golden()
+                compare_column.inf_nan_error_ratio = acc_result.inf_nan_error_ratio
+                compare_column.rel_err_ratio = acc_result.rel_err_ratio
+                compare_column.abs_err_ratio = acc_result.abs_err_ratio
+                print(compare_column.inf_nan_error_ratio)
+                print(compare_column.rel_err_ratio)
+                print(compare_column.abs_err_ratio)
             elif api_name in ulp_standard_api:
                 if bench_output.size == 0:
                     compare_column.max_ulp_error = 0
@@ -414,3 +423,14 @@ class Comparator:
                 return CompareConst.WARNING, compare_column, message
             message += "Relative error is less than 0.0001, consider as pass.\n"
         return CompareConst.PASS, compare_column, message
+
+
+compare = Comparator(result_csv_path="./result.csv", details_csv_path="./details.csv", is_continue_run_ut=False)
+api_name = "mul"
+bench_output = torch.rand(1,2)
+device_output = torch.rand(1,2)
+bench_output = bench_output.cpu().numpy()
+device_output = device_output.cpu().numpy()
+dtype = torch.float16
+compare_column = CompareColumn()
+compare._compare_float_tensor(api_name, bench_output, device_output, compare_column, dtype)
