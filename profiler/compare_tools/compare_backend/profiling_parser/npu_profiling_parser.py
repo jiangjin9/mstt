@@ -102,10 +102,6 @@ class NPUProfilingParser(BaseProfilingParser):
             return
         kernels_dict = {}
         for kernel in kernel_details:
-            if kernel.is_invalid():
-                continue
-            if self._step_id != Constant.VOID_STEP and kernel.step_id != self._step_id:
-                continue
             input_shapes = kernel.input_shapes if kernel.input_shapes else 'N/A'
             kernels_dict.setdefault(kernel.op_type, {}).setdefault(input_shapes, []).append(
                 [kernel.name, kernel.duration])

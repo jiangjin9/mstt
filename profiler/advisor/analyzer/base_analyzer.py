@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import logging
+import os
 from functools import wraps
 from typing import Dict, List, Union
 from abc import abstractmethod, ABCMeta
@@ -25,8 +26,16 @@ from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
 from profiler.advisor.utils.utils import safe_division
+from profiler.cluster_analyse.common_func.file_manager import FileManager
 
 logger = logging.getLogger()
+
+
+ASCEND_PT = "ascend_pt"
+ASCEND_MS = "ascend_ms"
+PROFILER_INFO_HEAD = "profiler_info_"
+PROFILER_INFO_EXTENSION = ".json"
+MS_VERSION = "ms_version"
 
 
 class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
@@ -38,11 +47,12 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
 
     def __init__(self, collection_path, n_processes: int = 1, **kwargs):
         self.n_processes = n_processes
-        self.cann_version = kwargs.get(constant.CANN_VERSION, EnumParamsParser().get_default(constant.CANN_VERSION))
-        self.torch_version = kwargs.get(constant.TORCH_VERSION, EnumParamsParser().get_default(constant.TORCH_VERSION))
-        self.html_render = HTMLRender()
-        self.collection_path = collection_path
         self.kwargs = kwargs
+        self.collection_path = collection_path
+        self.cann_version = kwargs.get(constant.CANN_VERSION, EnumParamsParser().get_default(constant.CANN_VERSION))
+        self.profiling_type = self.identify_profiling_type(EnumParamsParser().get_options(constant.PROFILING_TYPE))
+        self.profiling_version = self.identify_profiling_version()
+        self.html_render = HTMLRender()
         self.dataset_list: Dict[str, List[Dataset]] = {}
         self.init_dataset_list()
         self.result = OptimizeResult()
@@ -93,6 +103,63 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
     @abstractmethod
     def get_priority(self, max_mem_op_dur):
         pass
+
+    def identify_profiling_type(self, profiling_type_list):
+        profiling_type = None
+        if self.collection_path.endswith(ASCEND_MS):
+            profiling_type = [elem for elem in profiling_type_list if constant.MINDSPORE in elem][0]
+        elif self.collection_path.endswith(ASCEND_PT):
+            profiling_type = [elem for elem in profiling_type_list if constant.PYTORCH in elem][0]
+        else:
+            for _, dirs, __ in os.walk(self.collection_path):
+                is_found_type = False
+                for dir in dirs:
+                    if dir.endswith(ASCEND_MS):
+                        profiling_type = [elem for elem in profiling_type_list if constant.MINDSPORE in elem][0]
+                        is_found_type = True
+                        break
+                    elif dir.endswith(ASCEND_PT):
+                        profiling_type = [elem for elem in profiling_type_list if constant.PYTORCH in elem][0]
+                        is_found_type = True
+                        break
+                if is_found_type:
+                    break
+        if self.kwargs.get(constant.PROFILING_TYPE) and self.kwargs.get(constant.PROFILING_TYPE) != profiling_type:
+            logger.warning("%s The input profiling type %s is inconsistent with the actual profiling type %s.",
+                           self.__class__.__name__, self.kwargs.get(constant.PROFILING_TYPE), profiling_type)
+        if not profiling_type:
+            logger.warning("Unknown profiling type, the default value is set pytorch.")
+            profiling_type = profiling_type_list[0]
+        return profiling_type
+    def identify_profiling_version(self):
+        profiling_version = ""
+        if constant.MINDSPORE in self.profiling_type:
+            ascend_dirs = []
+            if self.collection_path.endswith(ASCEND_MS):
+                ascend_dirs.append(self.collection_path)
+            else:
+                for root, dirs, _ in os.walk(self.collection_path):
+                    for dir in dirs:
+                        if dir.endswith(ASCEND_MS):
+                            ascend_dirs.append(os.path.join(root, dir))
+            if ascend_dirs:
+                ascend_dir = ascend_dirs[0]
+                for file_name in os.listdir(ascend_dir):
+                    if file_name.startswith(PROFILER_INFO_HEAD) and file_name.endswith(PROFILER_INFO_EXTENSION):
+                        file_path = os.path.join(ascend_dir, file_name)
+                        config = FileManager.read_json_file(file_path)
+                        profiling_version = config.get(MS_VERSION, "")
+                        break
+            if profiling_version and self.kwargs.get(constant.MINDSPORE_VERSION):
+                if profiling_version != self.kwargs.get(constant.MINDSPORE_VERSION):
+                    logger.warning("%s The input version %s is inconsistent with the actual version %s.",
+                                   self.__class__.__name__, self.kwargs.get(constant.MINDSPORE_VERSION), profiling_version)
+        elif constant.PYTORCH in self.profiling_type:
+            profiling_version = self.kwargs.get(constant.TORCH_VERSION, EnumParamsParser().get_default(constant.TORCH_VERSION))
+            if self.kwargs.get(constant.TORCH_VERSION) and profiling_version != self.kwargs.get(constant.TORCH_VERSION):
+                logger.warning("%s The input version %s is inconsistent with the actual version %s.",
+                                self.__class__.__name__, self.kwargs.get(constant.TORCH_VERSION), profiling_version)            
+        return profiling_version
 
     def init_dataset_list(self) -> None:
         dataset_cls_list = self.dataset_cls_list

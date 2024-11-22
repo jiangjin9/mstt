@@ -64,6 +64,9 @@ SLOW_RANK_TIME_RATIO_THRESHOLD = 0.05
 
 CANN_VERSION = "cann_version"
 TORCH_VERSION = "torch_version"
+MINDSPORE_VERSION = "mindspore_version"
+PYTORCH = "pytorch"
+MINDSPORE = "mindspore"
 PROFILING_TYPE = "profiling_type"
 ANALYSIS_DIMENSIONS = "analysis_dimensions"
 
