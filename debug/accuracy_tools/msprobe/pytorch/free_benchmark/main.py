@@ -88,6 +88,9 @@ class FreeBenchmarkCheck(ABC):
         layer.handle(data_params)
         handler_params = make_handler_params(name, self.config, self.current_iter)
         handler = FuzzHandlerFactory.create(handler_params)
+        if handler_params.pert_mode == PerturbationMode.AUTO:
+            perturbed_output = handler.handle(data_params, handler_params.pert_mode)
+            return perturbed_output, handler.get_unequal_rows()
         perturbed_output = handler.handle(data_params)
         return perturbed_output, handler.get_unequal_rows()
 
