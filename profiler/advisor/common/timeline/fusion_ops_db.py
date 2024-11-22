@@ -29,10 +29,12 @@ logger = logging.getLogger()
 logger.setLevel(get_log_level())
 
 
-def init_timeline_ops_db(cann_version=None, torch_version=None):
+def init_timeline_ops_db(cann_version=None, profiling_type=None, profiling_version=None):
     logger.debug("init operators database")
 
-    return FusionOperatorDB(cann_version=cann_version, torch_version=torch_version)
+    return FusionOperatorDB(cann_version=cann_version,
+                            profiling_type=profiling_type,
+                            profiling_version=profiling_version)
 
 
 def get_timeline_fusion_ops_yaml_path():
@@ -65,11 +67,12 @@ def get_timeline_fusion_ops_yaml_path():
 
 class FusionOperatorDB:
 
-    def __init__(self, file_path=None, cann_version=None, torch_version=None):
+    def __init__(self, file_path=None, cann_version=None, profiling_type=None, profiling_version=None):
         self.timeline_fusion_ops_yaml_path = os.path.normpath(get_timeline_fusion_ops_yaml_path())
 
         self.cann_version = cann_version or EnumParamsParser().get_default(constant.CANN_VERSION)
-        self.torch_version = torch_version or EnumParamsParser().get_default(constant.TORCH_VERSION)
+        self.profiling_type = profiling_type or EnumParamsParser().get_default(constant.PROFILING_TYPE)
+        self.profiling_version = profiling_version or EnumParamsParser().get_default(constant.PROFILING_VERSION)
 
         self._supported_version_dict = {}
 
@@ -124,11 +127,13 @@ class FusionOperatorDB:
         self.fusion_operator = self.get_fusion_operator_with_unique_id(unique_id)
         self.regenerate_op_api_map_and_op_names()
 
-    def regenerate_timeline_op_rule_with_version(self, cann_version=None, torch_version=None):
+    def regenerate_timeline_op_rule_with_version(self, cann_version=None, profiling_type=None, profiling_version=None):
         cann_version = cann_version or self.cann_version
-        torch_version = torch_version or self.torch_version
+        profiling_type = profiling_type or self.profiling_type
+        profiling_version = profiling_version or self.profiling_version
         unique_id = self._get_unique_id_in_supported_version_dict(cann_version=cann_version,
-                                                                  torch_version=torch_version)
+                                                                  profiling_type=profiling_type,
+                                                                  profiling_version=profiling_version)
         self.regenerate_timeline_op_rule_with_unique_id(unique_id)
 
     def regenerate_op_api_map_and_op_names(self):
@@ -152,10 +157,12 @@ class FusionOperatorDB:
             if not isinstance(rule_dic, dict) or rule_dic.get("unique_id") is None:
                 continue
             cann_version_list = rule_dic.get("cann_version")
+            profiling_type_list = rule_dic.get("profiling_type")
+            mindspore_version_list = rule_dic.get("mindspore_version")
             torch_version_list = rule_dic.get("torch_version")
-            if not cann_version_list or not torch_version_list:
+            if not cann_version_list or not torch_version_list or not mindspore_version_list:
                 continue
-            supported_version = [cann_version_list, torch_version_list]
+            supported_version = [cann_version_list, profiling_type_list, torch_version_list, mindspore_version_list]
 
             unique_id = rule_dic.get("unique_id")
             if unique_id < 0:
@@ -179,39 +186,53 @@ class FusionOperatorDB:
         is_version_supported = self._is_version_supported_in_supported_version_dict()
         if not is_version_supported:
             # 若规则库不支持当前版本, 则log警告信息
-            logger.warning("Unsupported versions: cann-%s and torch-%s, supported version list of ['cann', 'torch'] "
-                           "is %s", self.cann_version, self.torch_version, self._supported_version_dict.values())
+            logger.warning("Unsupported versions: cann-%s and profiling_type-%s,"
+                           "profiling_version-%s, supported version list of ['cann', 'torch', 'mindspore'] "
+                           "is %s", self.cann_version, self.profiling_type,
+                           self.profiling_version, self._supported_version_dict.values())
         return is_version_supported
 
-    def _is_version_supported_in_supported_version_dict(self, cann_version=None, torch_version=None):
+    def _is_version_supported_in_supported_version_dict(self, cann_version=None, profiling_type=None, profiling_version=None):
         """校验当前版本是否存在在规则库中的版本支持字典中"""
         for _, supported_version in self._supported_version_dict.items():
-            if self._is_version_supported_in_versions(supported_version, cann_version, torch_version):
+            if self._is_version_supported_in_versions(supported_version, cann_version, profiling_type, profiling_version):
                 return True
         return False
 
-    def _get_unique_id_in_supported_version_dict(self, cann_version=None, torch_version=None) -> int:
+    def _get_unique_id_in_supported_version_dict(self, cann_version=None, profiling_type=None, profiling_version=None) -> int:
         """校验当前版本是否存在在规则库中的版本支持字典中, 在使用前请检查是否支持该版本"""
         for key_unique_id, supported_version in self._supported_version_dict.items():
-            if self._is_version_supported_in_versions(supported_version, cann_version, torch_version):
+            if self._is_version_supported_in_versions(supported_version, cann_version, profiling_type, profiling_version):
                 return key_unique_id
         return constant.TIMELINE_FUSION_OPS_INVALID_UNIQUE_ID
 
-    def _is_version_supported_in_versions(self, supported_version, cann_version=None, torch_version=None):
+    def _is_version_supported_in_versions(self, supported_version, cann_version=None, profiling_type=None, profiling_version=None):
         """校验当前cann版本和torch版本是否存在在规则库中的版本支持数组的元素中"""
         cann_version_list = supported_version[0]
         if not isinstance(cann_version_list, list):
             cann_version_list = [cann_version_list]
 
-        torch_version_list = supported_version[1]
+        profiling_type_list = supported_version[1]
+        if not isinstance(profiling_type_list, list):
+            profiling_type_list = [profiling_type_list]
+
+        torch_version_list = supported_version[2]
         if not isinstance(torch_version_list, list):
             torch_version_list = [torch_version_list]
 
-        cann_version = cann_version or self.cann_version
-        torch_version = torch_version or self.torch_version
+        mindspore_version_list = supported_version[3]
+        if not isinstance(mindspore_version_list, list):
+            mindspore_version_list = [mindspore_version_list]
 
-        if (cann_version in cann_version_list) and (torch_version in torch_version_list):
-            return True
+        cann_version = cann_version or self.cann_version
+        profiling_type = profiling_type or self.profiling_type
+        profiling_version = profiling_version or self.profiling_version
+
+        if (cann_version in cann_version_list) and (profiling_type in profiling_type_list):
+            if ("pytorch" in profiling_type) and (profiling_version in torch_version_list):
+                return True
+            if ("mindspore" in profiling_type) and (profiling_version in mindspore_version_list):
+                return True
         return False
 
     def _parse_db(self):
