@@ -29,14 +29,7 @@ class AbsolutethdCompare(BaseCompare):
 
         return small_value, small_value_atol, rtol
     
-    def stat_inf_nan_value(self, inf_nan_mask, rtol):
-        return check_inf_nan_value(inf_nan_mask, self.bench_output, self.device_output, self.dtype, rtol)
-    
-    def stat_norm_value(self, normal_value_mask, rel_err, rtol):
-        return check_norm_value(normal_value_mask, rel_err, rtol)
-    
-    def stat_small_value(self, abs_bench, both_finite_mask, small_value):
-        return check_small_value(abs_bench, both_finite_mask, small_value)
+
     
     def compute_with_golden(self):
         acc_result = AccResult()
@@ -49,9 +42,9 @@ class AbsolutethdCompare(BaseCompare):
         # print(small_value, small_value_atol, rotl)
         small_value_mask = self.stat_small_value_mask(abs_bench, both_finite_mask, small_value)
         normal_value_mask = np.logical_and(both_finite_mask, np.logical_not(small_value_mask))
-        inf_nan_error_ratio = self.stat_inf_nan_value(inf_nan_mask, rtol)
-        rel_err_ratio = self.stat_norm_value(normal_value_mask, rel_err, rtol)
-        abs_err_ratio = self.stat_small_value(abs_err, small_value_mask, small_value_atol)
+        inf_nan_error_ratio = check_inf_nan_value(inf_nan_mask, self.bench_output, self.device_output, self.dtype, rtol)
+        rel_err_ratio = check_norm_value(normal_value_mask, rel_err, rtol)
+        abs_err_ratio = check_small_value(abs_bench, both_finite_mask, small_value_atol)
         acc_result.update(
             inf_nan_error_ratio=inf_nan_error_ratio,
             rel_err_ratio=rel_err_ratio,

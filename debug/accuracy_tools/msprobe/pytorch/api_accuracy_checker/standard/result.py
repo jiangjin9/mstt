@@ -11,6 +11,9 @@ class AccResult:
     rel_err_ratio = None
     abs_err_ratio = None
     rel_err_size = None
+    max_ulp_error = None
+    mean_ulp_error = None
+    ulp_error_proportion = None
 
 
     def update(self, **kwargs):
