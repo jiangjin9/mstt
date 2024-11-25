@@ -140,18 +140,18 @@ python performance_compare.py [基准性能数据文件所在路径] [比对性�
 
 #### 通用参数说明
 
-| 参数名                         | 说明                                                                                                                       | 是否必选 |
-| ------------------------------ |--------------------------------------------------------------------------------------------------------------------------| -------- |
-| --enable_profiling_compare     | 开启总体性能比对。                                                                                                                | 否       |
-| --enable_operator_compare      | 开启算子性能比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。                                                                        | 否       |
-| --enable_communication_compare | 开启通信性能比对。                                                                                                                | 否       |
-| --enable_memory_compare        | 开启算子内存比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。                                                                        | 否       |
-| --enable_kernel_compare        | 开启kernel性能比对。仅针对NPU与NPU比对的场景。需要使用性能数据中的kernel_details.csv文件。                                                             | 否       |
-| --enable_api_compare           | 开启API性能比对。需要使用性能数据中的trace_view.csv文件。                                                                                    | 否       |
-| --disable_details              | 隐藏明细比对，只进行统计级比对。                                                                                                         | 否       |
+| 参数名                         | 说明                                                         | 是否必选 |
+| ------------------------------ | ------------------------------------------------------------ | -------- |
+| --enable_profiling_compare     | 开启总体性能比对。                                           | 否       |
+| --enable_operator_compare      | 开启算子性能比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
+| --enable_communication_compare | 开启通信性能比对。                                           | 否       |
+| --enable_memory_compare        | 开启算子内存比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
+| --enable_kernel_compare        | 开启kernel性能比对。仅针对NPU与NPU比对的场景。需要使用性能数据中的kernel_details.csv文件。 | 否       |
+| --enable_api_compare           | 开启API性能比对。需要使用性能数据中的trace_view.csv文件。    | 否       |
+| --disable_details              | 隐藏明细比对，只进行统计级比对。                             | 否       |
 | --base_step                    | 基准性能数据step ID，配置后使用基准性能数据对应step的数据进行比对。为整数，需配置实际数据存在的step ID，默认未配置，比对所有性能数据，需要与--comparison_step同时配置。配置示例：--base_step=1。 | 否       |
 | --comparison_step              | 比对性能数据step ID，配置后使用比对性能数据对应step的数据进行比对。为整数，需配置实际数据存在的step ID，默认未配置，比对所有性能数据，需要与--base_step同时配置。配置示例：--comparison_step=1。 | 否       |
-| --force                        | 强制跳过用户属主（文件是否属于当前用户）及文件大小（csv文件小于5G，json文件小于10G,db文件小于8G）校验开关。配置示例：--force                                               | 否       |
+| --force                        | 强制执行compare。配置后可强制跳过如下情况：<br/>        指定的目录、文件的用户属主不属于当前用户，忽略属主判断直接执行。<br/>        csv文件大于5G、json文件大于10G、db文件大于8G，忽略文件过大判断直接执行。<br/>配置该参数表示开启强制执行，默认未配置表示关闭。 | 否       |
 
 说明：以上开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
 
