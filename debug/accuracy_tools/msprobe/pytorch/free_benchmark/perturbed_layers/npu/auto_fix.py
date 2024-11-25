@@ -25,6 +25,7 @@ from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import 
 )
 from msprobe.pytorch.free_benchmark.common.utils import Tools
 from msprobe.pytorch.free_benchmark.common.enums import DeviceType
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 class ScaleConst:
     """
@@ -43,8 +44,6 @@ class ScaleConst:
     COMMUNICATION_NAMES = ["all_reduce","all_gather","reduce_scatter"]
     
 class AutoLayer(NpuBaseLayer):
-    scale_var = 1.0
-    
     def check_catastrophe(self, tensor_obj):
         if isinstance(tensor_obj, torch.Tensor):
             if torch.all(tensor_obj.eq(0)):
@@ -115,56 +114,50 @@ class AutoLayer(NpuBaseLayer):
         return tensor_obj
     
     def handle(self, params: DataParams):
-        if not self.check_catastrophe(params.original_result):
-            params.perturbed_result = params.original_result
-            return params.perturbed_result
-        
-        #! Try Scale
-        logger.info_on_rank_0(
-            f"[msprobe] Free benchmark: An Problem shows here.\n"
-            f"[msprobe] Free benchmark: Perturbation is "
-            f"{PerturbationMode.AUTO} of {self.api_name}."
-            f"Trying Scale for this."
-        )
-        for x in ScaleConst.COMMUNICATION_NAMES:
-            if x in self.api_name:
-                params.perturbed_result=(params.original_result)/AutoLayer.scale_var
-                AutoLayer.scale_var = 1.0
-
-        if(self.check_catastrophe(params.args)):
-            logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: INPUT is not valid - Scaling is useless!")
-            params.perturbed_result = params.original_result
-            
-        if(ScaleConst.SOFTMAX_NAME in self.api_name):
-            new_args = params.args
-        else:
-            new_args = self.tensor_scale(params.args)
-
-        params.perturbed_result = params.origin_func(*new_args, **params.kwargs)
-
-        if(ScaleConst.SOFTMAX_NAME in self.api_name):
-            params.perturbed_result = self.tensor_scale(params.perturbed_result,unscale=True)  
-            try:
-                new_args1 = params.perturbed_result,*new_args[1:]
-                params.perturbed_result = params.origin_func(*new_args1,
-                                                            **params.kwargs)
-            except KeyError as e:
-                logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: Something was wrong during softmax recalc!!!")
-                
+        self.scale_factor = 1.0
+        params.perturbed_result = params.original_result
         if not self.check_catastrophe(params.perturbed_result):
-            logger.info_on_rank_0(
-                f"[msprobe] Free benchmark: Autofix-'Scaler' is Useful, "
-                f"Problem solved."
-            )
             return params.perturbed_result
+        logger.info_on_rank_0(
+                f"[msprobe] Free benchmark: An Problem shows here. "
+            )
+        #! Try Scale
+        if ScaleConst.SOFTMAX_NAME in self.api_name or ScaleConst.LINEAR_NAME in self.api_name or ScaleConst.MATMUL_NAME in self.api_name:
+            logger.info_on_rank_0(
+                f"[msprobe] Free benchmark: Perturbation is "
+                f"{PerturbationMode.AUTO} of {self.api_name}. "
+                f"Trying Scale for this."
+            )
+            new_args = self.tensor_scale(params.args)
+            params.perturbed_result = params.origin_func(
+                *new_args, **params.kwargs)
+    
+            if (ScaleConst.SOFTMAX_NAME in self.api_name):
+                params.perturbed_result = self.tensor_scale(
+                    params.perturbed_result, unscale=True)
+                try:
+                    new_args1 = params.perturbed_result, *new_args[1:]
+                    params.perturbed_result = params.origin_func(*new_args1,
+                                                                **params.kwargs)
+                except KeyError as e:
+                    logger.info_on_rank_0(
+                        f"[msprobe] Free benchmark: Something was wrong during softmax recalc!!!")
+            else:
+                params.perturbed_result = self.tensor_scale(
+                    params.perturbed_result, unscale=True)
+        
+            if not self.check_catastrophe(params.perturbed_result):
+                logger.info_on_rank_0(
+                    f"[msprobe] Free benchmark: Autofix-'Scaler' is Useful, "
+                    f"Problem solved."
+                )
+                return params.perturbed_result
         
         #! Try improve precision
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: 'Scaler' is Useless. "
-                f"Trying to improve precision for "
+                f"Trying 'improve precision' for "
                 f"{PerturbationMode.AUTO} of {self.api_name}."
             )
             new_args = self.improve_tensor_precision(params.args)
@@ -187,7 +180,7 @@ class AutoLayer(NpuBaseLayer):
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: 'Improve Precision' is Useless "
-                f"Trying Synchronize for "
+                f"Trying 'Synchronize' for "
                 f"{PerturbationMode.AUTO} of {self.api_name}."
             )
             torch_npu.npu.synchronize()
@@ -223,31 +216,33 @@ class AutoLayer(NpuBaseLayer):
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: 'Contiguous' is Useless, too. "
-                f"Trying 'To_cpu' for"
-                f"{PerturbationMode.AUTO} of {self.api_name}."
+                f"Please set pert_mode to 'To_cpu' for further check."
             )
-            new_args = Tools.convert_device_and_dtype(params.args, DeviceType.CPU, change_dtype=True)
-            new_kwargs = Tools.convert_device_and_dtype(params.kwargs, DeviceType.CPU, change_dtype=True)
-            params.perturbed_result = params.origin_func(*new_args, **new_kwargs)
-            return params.perturbed_result
-
         return params.original_result
 
+    def _get_scale_factor(self, inputs):
+        upper = ScaleConst.SQRT_UB / 2
+        lower = torch.maximum(ScaleConst.SQRT_UB,
+                              torch.norm(inputs, p=1, dim=-1).max())
+        return upper / lower
+    
     def _scale(self, inputs):
-        self.scale_factor = (ScaleConst.SQRT_UB 
-                             / torch.maximum(ScaleConst.SQRT_UB,
-                                             torch.norm(inputs,p=1,dim=-1).max()))
-        scaled_inputs = inputs * self.scale_factor
-        AutoLayer.scale_var *= self.scale_factor
-        if AutoLayer.scale_var < ScaleConst.FP16_EPS:
-            AutoLayer.scale_var = ScaleConst.FP16_EPS
+        cur_scale = self._get_scale_factor(inputs)
+        self.scale_factor = max(ScaleConst.FP16_EPS,
+                                cur_scale * self.scale_factor)
+        scaled_inputs = inputs * cur_scale
         return scaled_inputs
     
     def _unscale(self, output):
-        if(ScaleConst.SOFTMAX_NAME in self.api_name):
-            unscaled_outputs = (torch.log(output + ScaleConst.FP16_EPS) / AutoLayer.scale_var).detach()
-            AutoLayer.scale_var = 1.0
-            return unscaled_outputs
+        if (ScaleConst.SOFTMAX_NAME in self.api_name):
+            unscaled_outputs = (
+                torch.log(output + ScaleConst.FP16_EPS) / self.scale_factor).detach()
+        else:
+            rescale_coeff = 0.5 * ScaleConst.FP16_UB / min(0.5*ScaleConst.FP16_UB,
+                                                           torch.norm(output, p=1, dim=-1).max())
+            unscaled_outputs = rescale_coeff * output
+        return unscaled_outputs
+    
     def _set_improve_values(self, inputs):
         if inputs.dtype in [torch.float16, torch.bfloat16]:
             self.perturbed_value = torch.float32
