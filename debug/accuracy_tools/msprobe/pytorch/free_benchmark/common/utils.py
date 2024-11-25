@@ -77,7 +77,7 @@ class Tools:
     def convert_fuzz_output_to_origin(origin, perturbed, pert_mode):
         if isinstance(origin, torch.Tensor) and isinstance(perturbed, torch.Tensor):
             if pert_mode == PerturbationMode.AUTO:
-                origin.data = perturbed.to(origin.device)
+                origin.data = perturbed
                 return origin 
             origin.data = perturbed.to(origin.dtype).to(origin.device)
             return origin

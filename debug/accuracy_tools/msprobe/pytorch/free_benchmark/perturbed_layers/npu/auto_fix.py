@@ -23,6 +23,8 @@ from msprobe.pytorch.free_benchmark.common.params import DataParams
 from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import (
     NpuBaseLayer,
 )
+from msprobe.pytorch.free_benchmark.common.utils import Tools
+from msprobe.pytorch.free_benchmark.common.enums import DeviceType
 
 class ScaleConst:
     """
@@ -221,8 +223,14 @@ class AutoLayer(NpuBaseLayer):
         if self.check_catastrophe(params.perturbed_result):
             logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: 'Contiguous' is Useless, too. "
-                f"Please set pert_mode to 'tocpu' for further check."
+                f"Trying 'To_cpu' for"
+                f"{PerturbationMode.AUTO} of {self.api_name}."
             )
+            new_args = Tools.convert_device_and_dtype(params.args, DeviceType.CPU, change_dtype=True)
+            new_kwargs = Tools.convert_device_and_dtype(params.kwargs, DeviceType.CPU, change_dtype=True)
+            params.perturbed_result = params.origin_func(*new_args, **new_kwargs)
+            return params.perturbed_result
+
         return params.original_result
 
     def _scale(self, inputs):
