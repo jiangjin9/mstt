@@ -803,7 +803,8 @@ class TrainerMon:
                                f"maybe something wrong happened. Now clear it.")
                 context.actvgrad.clear()
 
-            get_metrics(self.ops, tbtag_tensor_map, self.eps, self.grad_context.actv)
+            # get_metrics(self.ops, tbtag_tensor_map, self.eps, self.grad_context.actv)
+            self.grad_context.actv.update(get_metrics(self.ops, tbtag_tensor_map, self.eps))
 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
