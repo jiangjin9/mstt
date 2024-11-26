@@ -30,7 +30,6 @@ class ModuleNode:
         self._event = event
         self._parent_node = parent_node
         self._child_nodes = []
-        self._module_name = f"{parent_node.module_name}/{event.name}" if parent_node else event.name
         self._module_level = parent_node.module_level + 1 if parent_node else 1
         self._kernel_self_list = []
         self._kernel_total_list = []
@@ -41,7 +40,7 @@ class ModuleNode:
 
     @property
     def module_name(self):
-        return self._module_name
+        return f"{self._parent_node.module_name}/{self._event.name}" if self._parent_node else self._event.name
 
     @property
     def module_class(self):

@@ -1,9 +1,12 @@
 import sys
 from collections import defaultdict, Counter
 
+import ijson
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from compare_backend.profiling_parser.base_profiling_parser import BaseProfilingParser
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.file_manager import FileManager
+from profiler.prof_common.path_manager import PathManager
 
 
 class GPUProfilingParser(BaseProfilingParser):
@@ -13,7 +16,6 @@ class GPUProfilingParser(BaseProfilingParser):
 
     def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
         super().__init__(args, path_dict, step_id)
-        self._trace_events = [TraceEventBean(event) for event in self._trace_events.get("traceEvents", [])]
         self._flow_cat = (args.gpu_flow_cat,) if args.gpu_flow_cat else self.FLOW_CAT
         self._compute_stream_id = self._infer_compute_stream_id()
         self._marks = defaultdict(int)
@@ -169,3 +171,11 @@ class GPUProfilingParser(BaseProfilingParser):
             if event.is_fwdbwd() and event.is_flow_end():
                 self._bwd_tid = event.tid
                 break
+
+    def _read_trace_event(self):
+        PathManager.check_path_readable(self._json_path)
+        FileManager.check_file_size(self._json_path)
+        with open(self._json_path, 'r') as file:
+            data = ijson.items(file, 'traceEvents.item')
+            for event in data:
+                self._trace_events.append(TraceEventBean(event))
