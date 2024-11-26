@@ -1,30 +1,40 @@
 import torch
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_abs_bench_with_eps, get_abs_err, \
     get_finite_and_infinite_mask, get_small_value_mask
-
+from msprobe.pytorch.api_accuracy_checker.standard.result import AccResult
 
 class BaseConfig:
-    small_value = {
+    _small_value = {
         torch.float16: 1e-3,
         torch.bfloat16: 1e-3,
         torch.float32: 1e-6,
+        "default": 1e-6
         }
-    small_value_atol = {
+    _small_value_atol = {
         torch.float16: 1e-5,
         torch.bfloat16: 1e-5,
-        torch.float32: 1e-9
+        torch.float32: 1e-9,
+        "default": 1e-9
         }
+    
+    @classmethod
+    def get_small_valuel(cls, dtype):
+        return cls._small_value.get(dtype, cls._small_value["default"])
+    
+    @classmethod
+    def get_small_value_atol(cls, dtype):
+        return cls._small_value_atol.get(dtype, cls._small_value_atol["default"])
 
 class BaseCompare:
     def __init__(self, bench_output, device_output, dtype=None):
         self.bench_output = bench_output
         self.device_output = device_output
         self.dtype = dtype
-        self.standard = BaseConfig()
+
     
-    def get_threshold(self):
-        small_value = self.standard.small_value.get(self.dtype, 1e-6)
-        small_value_atol = self.standard.small_value_atol.get(self.dtype, 1e-9)
+    def get_small_value_threshold(self):
+        small_value = BaseConfig.get_small_valuel(self.dtype)
+        small_value_atol = BaseConfig.get_small_value_atol(self.dtype)
         return small_value, small_value_atol
     
     def stat_abs_bench_with_eps(self):
@@ -43,4 +53,6 @@ class BaseCompare:
         small_value_mask = get_small_value_mask(abs_bench, both_finite_mask, small_value)
         return small_value_mask
     
-    
+    def update_acc_result(self, compare_column, **kwargs):
+        compare_column.update(**kwargs)
+        # return acc_result

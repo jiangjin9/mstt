@@ -40,6 +40,12 @@ class CompareColumn:
         self.max_ulp_error = CompareConst.SPACE
         self.mean_ulp_error = CompareConst.SPACE
         self.ulp_error_proportion = CompareConst.SPACE
+    
+    def update(self, **kwargs):
+        for key, value in kwargs.items():
+            if value is None:
+                continue
+            setattr(self, key, value)
 
     def to_column_value(self, is_pass, message):
         return [self.bench_type, self.npu_type, self.shape, self.cosine_sim, self.max_abs_err, self.rel_err_hundredth,
