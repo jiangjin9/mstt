@@ -26,7 +26,7 @@ from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import 
 from msprobe.pytorch.free_benchmark.common.utils import Tools
 from msprobe.pytorch.free_benchmark.common.enums import DeviceType
 from typing import Any, Callable, Dict, List, Optional, Tuple
-
+import numpy as np
 class ScaleConst:
     """
     Class for ScaleLayer's const
@@ -39,8 +39,8 @@ class ScaleConst:
     FP16_EPS = torch.finfo(torch.float16).tiny # TODO dtype fix
     FP16_UB = torch.finfo(torch.float16).max
     
-    import numpy as np
-    SQRT_UB = torch.tensor([np.sqrt(FP16_UB)],dtype=torch.float16).npu()
+
+    SQRT_UB = np.sqrt(FP16_UB)
     
     COMMUNICATION_NAMES = ["all_reduce","all_gather","reduce_scatter"]
     
@@ -222,10 +222,12 @@ class AutoLayer(NpuBaseLayer):
         return params.original_result
 
     def _get_scale_factor(self, inputs):
-        upper = ScaleConst.SQRT_UB / 2
-        lower = torch.maximum(ScaleConst.SQRT_UB,
-                              torch.norm(inputs, p=1, dim=-1).max())
-        return upper / lower
+        nominator = torch.tensor([ScaleConst.SQRT_UB], dtype=torch.float16).npu()
+        max_denominator = torch.tensor([ScaleConst.SQRT_UB], dtype=torch.float16).npu()
+        denominator = torch.maximum(max_denominator, torch.norm(inputs, p=1, dim=-1).max())
+        # if L1 norm of inputs is inf scale to 1 / sqrt(FP16_UB)
+        min_scale_factor = torch.tensor([1 / ScaleConst.SQRT_UB], dtype=torch.float16).npu()
+        return torch.maximum(nominator / denominator, min_scale_factor)
     
     def _scale(self, inputs):
         cur_scale = self._get_scale_factor(inputs)
@@ -236,13 +238,12 @@ class AutoLayer(NpuBaseLayer):
     
     def _unscale(self, output):
         if (ScaleConst.SOFTMAX_NAME in self.api_name):
-            unscaled_outputs = (
-                torch.log(output + ScaleConst.FP16_EPS) / self.scale_factor).detach()
+            unscaled_outputs = (torch.log(output + ScaleConst.FP16_EPS) / self.scale_factor)
+ 
         else:
-            rescale_coeff = 0.5 * ScaleConst.FP16_UB / min(0.5*ScaleConst.FP16_UB,
-                                                           torch.norm(output, p=1, dim=-1).max())
-            unscaled_outputs = rescale_coeff * output
-        return unscaled_outputs
+            rescale_factor = max(self.scale_factor, (torch.max(output)) / ScaleConst.SQRT_UB)
+            unscaled_outputs = output / rescale_factor
+            unscaled_outputs = torch.nan_to_num(unscaled_outputs, posinf=np.sqrt(ScaleConst.FP16_UB))
     
     def _set_improve_values(self, inputs):
         if inputs.dtype in [torch.float16, torch.bfloat16]:
