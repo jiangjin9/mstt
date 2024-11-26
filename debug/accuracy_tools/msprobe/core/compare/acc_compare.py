@@ -15,18 +15,21 @@
 
 import multiprocessing
 import os
+from copy import deepcopy
+
 import pandas as pd
 from tqdm import tqdm
 from msprobe.core.common.file_utils import load_json
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.common.log import logger
-from msprobe.core.common.utils import add_time_with_xlsx, CompareException, check_op_str_pattern_valid
+from msprobe.core.common.utils import add_time_with_xlsx, CompareException, check_op_str_pattern_valid, safe_get_value
 from msprobe.core.common.file_utils import remove_path
 from msprobe.core.compare.check import check_graph_mode, check_struct_match, fuzzy_check_op, check_dump_json_str, \
                                         check_stack_json_str
 from msprobe.core.compare.highlight import find_compare_result_error_rows, highlight_rows_xlsx
-from msprobe.core.compare.utils import read_op, merge_tensor, get_un_match_accuracy, get_accuracy
+from msprobe.core.compare.utils import read_op, merge_tensor, get_un_match_accuracy, get_accuracy, \
+    get_rela_diff_summary_mode, print_compare_ends_info
 from msprobe.core.compare.multiprocessing_compute import _handle_multi_process, ComparisonResult, _save_cmp_result
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_type, reshape_value, get_relative_err, \
     get_error_message
@@ -40,16 +43,19 @@ class Comparator:
 
     @staticmethod
     def get_result_md5_compare(ms_op_name, bench_op_name, npu_ops_all, bench_ops_all, *args):
-        result_item = [ms_op_name, bench_op_name, npu_ops_all.get(ms_op_name).get('struct')[0],
-                       bench_ops_all.get(bench_op_name).get('struct')[0],
-                       npu_ops_all.get(ms_op_name).get('struct')[1],
-                       bench_ops_all.get(bench_op_name).get('struct')[1],
-                       npu_ops_all.get(ms_op_name).get('struct')[2],
-                       bench_ops_all.get(bench_op_name).get('struct')[2],
-                       CompareConst.PASS if npu_ops_all.get(ms_op_name).get('struct')[2]
-                                            == bench_ops_all.get(bench_op_name).get('struct')[2]
-                       else CompareConst.DIFF]
-        if args[0]:
+        npu_struct = npu_ops_all.get(ms_op_name).get('struct', [])
+        bench_struct = bench_ops_all.get(bench_op_name).get('struct', [])
+
+        if len(npu_struct) < 3 or len(bench_struct) < 3:
+            logger.error(f"The length of npu_struct and bench_struct must be >= 3, "
+                         f"but got npu_struct={len(npu_struct)} and bench_struct={len(bench_struct)}. Please check!")
+            raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
+ 
+        result_item = [ms_op_name, bench_op_name, npu_struct[0], bench_struct[0],
+                        npu_struct[1], bench_struct[1], npu_struct[2], bench_struct[2],
+                        CompareConst.PASS if npu_struct[2] == bench_struct[2] else CompareConst.DIFF]
+
+        if len(args) >= 2 and args[0]:
             result_item.extend(args[1])
         else:
             result_item.append(CompareConst.NONE)
@@ -58,30 +64,26 @@ class Comparator:
     @staticmethod
     def calculate_summary_data(npu_summary_data, bench_summary_data, result_item):
         err_msg = ""
-        start_idx = CompareConst.SUMMARY_COMPARE_RESULT_HEADER.index(CompareConst.MAX_DIFF)
-        warning_flag = False
-        for i, (npu_val, bench_val) in enumerate(zip(npu_summary_data, bench_summary_data)):
-            if isinstance(npu_val, (float, int)) and isinstance(bench_val, (float, int)):
-                diff = npu_val - bench_val
-                if bench_val != 0:
-                    relative = str(abs((diff / bench_val) * 100)) + '%'
-                else:
-                    relative = "N/A"
-                result_item[start_idx + i] = diff
-                result_item[start_idx + i + 4] = relative
-                magnitude_diff = abs(diff) / (max(abs(npu_val), abs(bench_val)) + 1e-10)
-                if magnitude_diff > 0.5:
-                    warning_flag = True
-            else:
-                result_item[start_idx + i] = CompareConst.NONE
-        accuracy_check = CompareConst.WARNING if warning_flag else ""
-        err_msg += "Need double check api accuracy." if warning_flag else ""
-        for i in range(start_idx, len(result_item)):
-            if str(result_item[i]) in ('inf', '-inf', 'nan'):
-                result_item[i] = f'{result_item[i]}\t'
+        result_item, accuracy_check, err_msg = get_rela_diff_summary_mode(result_item, npu_summary_data,
+                                                                          bench_summary_data, err_msg)
         result_item.append(accuracy_check)
         result_item.append(err_msg)
-    
+
+    @staticmethod
+    def _generate_na_data(ops_all):
+        if not ops_all:
+            return {}
+        key = next(iter(ops_all))
+        value = deepcopy(ops_all[key])
+        for k, v in value.items():
+            if isinstance(v, tuple):
+                value[k] = tuple(CompareConst.N_A for _ in range(len(v)))
+            elif isinstance(v, list):
+                value[k] = [CompareConst.N_A] * len(v)
+            else:
+                value[k] = CompareConst.N_A
+        return value
+
     @classmethod
     def make_result_table(cls, result, stack_mode, dump_mode):
         header = CompareConst.HEAD_OF_COMPARE_MODE[dump_mode][:]
@@ -119,23 +121,24 @@ class Comparator:
         return merge_list
     
     def check_op(self, npu_dict, bench_dict, fuzzy_match):
-        a_op_name = npu_dict["op_name"]
-        b_op_name = bench_dict["op_name"]
-        graph_mode = check_graph_mode(a_op_name[0], b_op_name[0])
+        npu_op_name = npu_dict[CompareConst.OP_NAME]
+        bench_op_name = bench_dict[CompareConst.OP_NAME]
+        graph_mode = check_graph_mode(safe_get_value(npu_op_name, 0, "npu_op_name"),
+                                      safe_get_value(bench_op_name, 0, "bench_op_name"))
         
         frame_name = getattr(self, "frame_name")
         if frame_name == "PTComparator":
             from msprobe.pytorch.compare.match import graph_mapping
             if graph_mode:
-                return graph_mapping.match(a_op_name[0], b_op_name[0])
+                return graph_mapping.match(npu_op_name[0], bench_op_name[0])
         struct_match = check_struct_match(npu_dict, bench_dict)
         if not fuzzy_match:
-            return a_op_name == b_op_name and struct_match
+            return npu_op_name == bench_op_name and struct_match
         is_match = True
         try:
-            is_match = fuzzy_check_op(a_op_name, b_op_name)
+            is_match = fuzzy_check_op(npu_op_name, bench_op_name)
         except Exception as err:
-            logger.warning("%s and %s can not fuzzy match." % (a_op_name, b_op_name))
+            logger.warning("%s and %s can not fuzzy match." % (npu_op_name, bench_op_name))
             is_match = False
         return is_match and struct_match
     
@@ -220,6 +223,7 @@ class Comparator:
             get_accuracy(result, n_match_data, b_match_data, dump_mode)
             del npu_ops_queue[0: n_match_point + 1]
             del bench_ops_queue[0: b_match_point + 1]
+        progress_bar.close()
         if npu_ops_queue:
             for npu_data in npu_ops_queue:
                 get_un_match_accuracy(result, npu_data, dump_mode)
@@ -233,27 +237,36 @@ class Comparator:
             merge_list = self.gen_merge_list(json_data, op_name, stack_json_data, dump_mode)
             if merge_list:
                 input_index, output_index = 0, 0
-                for index, input_or_output in enumerate(merge_list['op_name']):
+                for index, input_or_output in enumerate(merge_list[CompareConst.OP_NAME]):
                     input_or_output_list = input_or_output.split(Const.SEP)
                     data_name = merge_list.get('data_name')
                     data_name = data_name[index] if data_name else None
                     if Const.INPUT in input_or_output_list or Const.KWARGS in input_or_output_list:
-                        ops_all[input_or_output] = {'struct': merge_list.get('input_struct')[input_index],
-                                                    'summary': merge_list.get('summary')[index],
-                                                    'data_name': data_name,
-                                                    'stack_info': merge_list.get('stack_info')}
+                        ops_all[input_or_output] = {
+                            CompareConst.STRUCT: safe_get_value(merge_list, input_index, "merge_list",
+                                                                key=CompareConst.INPUT_STRUCT),
+                            CompareConst.SUMMARY: safe_get_value(merge_list, index, "merge_list",
+                                                                 key=CompareConst.SUMMARY),
+                            'data_name': data_name,
+                            'stack_info': merge_list.get('stack_info')
+                        }
                         input_index += 1
 
                     elif Const.OUTPUT in input_or_output_list:
-                        ops_all[input_or_output] = {'struct': merge_list.get('output_struct')[output_index],
-                                                    'summary': merge_list.get('summary')[index],
-                                                    'data_name': data_name,
-                                                    'stack_info': merge_list.get('stack_info')}
+                        ops_all[input_or_output] = {
+                            CompareConst.STRUCT: safe_get_value(merge_list, output_index, "merge_list",
+                                                                key=CompareConst.OUTPUT_STRUCT),
+                            CompareConst.SUMMARY: safe_get_value(merge_list, index, "merge_list",
+                                                                 key=CompareConst.SUMMARY),
+                            'data_name': data_name,
+                            'stack_info': merge_list.get('stack_info')
+                        }
                         output_index += 1
         return ops_all
 
     def get_accuracy(self, npu_ops_all, bench_ops_all, dump_mode):
         result = []
+        bench_ops_all[CompareConst.N_A] = self._generate_na_data(bench_ops_all)
         for ms_op_name, bench_op_name in self.data_mapping_dict.items():
             if ms_op_name in npu_ops_all and bench_op_name in bench_ops_all:
                 npu_stack_info = npu_ops_all.get(ms_op_name).get("stack_info", None)
@@ -263,18 +276,28 @@ class Comparator:
                     result.append(self.get_result_md5_compare(ms_op_name, bench_op_name, npu_ops_all,
                                                               bench_ops_all, has_stack, npu_stack_info))
                     continue
+
+                npu_struct = npu_ops_all.get(ms_op_name).get('struct', [])
+                bench_struct = bench_ops_all.get(bench_op_name).get('struct', [])
+
+                if len(npu_struct) < 2 or len(bench_struct) < 2:
+                    logger.error(f"The length of npu_struct and bench_struct must be >= 2, "
+                                 f"but got npu_struct={len(npu_struct)} and bench_struct={len(bench_struct)}. Please check!")
+                    raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
+
+                base_result_item = [
+                    ms_op_name, bench_op_name,
+                    npu_struct[0],  
+                    bench_struct[0],
+                    npu_struct[1],
+                    bench_struct[1]
+                ]
+                
                 if dump_mode == Const.SUMMARY:
-                    result_item = [ms_op_name, bench_op_name, npu_ops_all.get(ms_op_name).get('struct')[0],
-                                   bench_ops_all.get(bench_op_name).get('struct')[0],
-                                   npu_ops_all.get(ms_op_name).get('struct')[1],
-                                   bench_ops_all.get(bench_op_name).get('struct')[1],
-                                   " ", " ", " ", " ", " ", " ", " ", " "]
+                    result_item = base_result_item + [" "] * 8
                 else:
-                    result_item = [ms_op_name, bench_op_name, npu_ops_all.get(ms_op_name).get('struct')[0],
-                                   bench_ops_all.get(bench_op_name).get('struct')[0],
-                                   npu_ops_all.get(ms_op_name).get('struct')[1],
-                                   bench_ops_all.get(bench_op_name).get('struct')[1],
-                                   " ", " ", " ", " ", " "]
+                    result_item = base_result_item + [" "] * 5
+
                 npu_summary_data = npu_ops_all.get(ms_op_name).get("summary")
                 result_item.extend(npu_summary_data)
                 bench_summary_data = bench_ops_all.get(bench_op_name).get("summary")
@@ -312,7 +335,7 @@ class Comparator:
 
     def compare_by_op(self, npu_op_name, bench_op_name, op_name_mapping_dict, input_param):
         npu_bench_name_list = op_name_mapping_dict[npu_op_name]
-        data_name = npu_bench_name_list[1]
+        data_name = safe_get_value(npu_bench_name_list, 1, "npu_bench_name_list")
         error_file, relative_err, error_flag = None, None, False
         if data_name == '-1' or data_name == -1:  # 没有真实数据路径
             n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
@@ -382,7 +405,7 @@ class Comparator:
         file_name = add_time_with_xlsx("compare_result" + suffix)
         file_path = os.path.join(os.path.realpath(output_path), file_name)
         remove_path(file_path)
-        highlight_dict = {'red_rows': [], 'yellow_rows': []}
+        highlight_dict = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
 
         npu_json = input_parma.get("npu_json_path")
         bench_json = input_parma.get("bench_json_path")
@@ -399,14 +422,14 @@ class Comparator:
         if dump_mode == Const.ALL:
             result_df = self._do_multi_process(input_parma, result_df)
 
-        logger.info("Highlight suspicious API/Module start.")
         find_compare_result_error_rows(result_df, highlight_dict, dump_mode)
         highlight_rows_xlsx(result_df, highlight_dict, file_path)
-        logger.info("Highlight suspicious API/Module finish.")
 
         if auto_analyze:
             advisor = Advisor(result_df, output_path, suffix)
             advisor.analysis()
+
+        print_compare_ends_info()
     
     def compare_ops(self, idx, dump_path_dict, result_df, lock, input_param):
         cos_result = []
@@ -421,8 +444,10 @@ class Comparator:
             bench_op_name = result_df.iloc[i, 1]
             if is_print_compare_log:
                 logger.info("start compare: {}".format(npu_op_name))
+
             cos_sim, max_abs_err, max_relative_err, one_thousand_err_ratio, five_thousand_err_ratio, err_msg = \
                 self.compare_by_op(npu_op_name, bench_op_name, dump_path_dict, input_param)
+
             if is_print_compare_log:
                 logger.info(
                     "[{}] Compare result: cosine {}, max_abs_err {}, max_relative_err {}, {}, \
