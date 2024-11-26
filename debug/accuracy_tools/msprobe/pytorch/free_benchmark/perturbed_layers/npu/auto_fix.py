@@ -34,6 +34,7 @@ class ScaleConst:
     SOFTMAX_NAME = "softmax"
     LINEAR_NAME = "linear"
     MATMUL_NAME = "matmul"
+    BMM_NAME = "bmm"
 
     FP16_EPS = torch.finfo(torch.float16).tiny # TODO dtype fix
     FP16_UB = torch.finfo(torch.float16).max
@@ -122,7 +123,7 @@ class AutoLayer(NpuBaseLayer):
                 f"[msprobe] Free benchmark: An Problem shows here. "
             )
         #! Try Scale
-        if ScaleConst.SOFTMAX_NAME in self.api_name or ScaleConst.LINEAR_NAME in self.api_name or ScaleConst.MATMUL_NAME in self.api_name:
+        if ScaleConst.SOFTMAX_NAME in self.api_name or ScaleConst.LINEAR_NAME in self.api_name or ScaleConst.MATMUL_NAME or ScaleConst.BMM_NAME in self.api_name:
             logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: Perturbation is "
                 f"{PerturbationMode.AUTO} of {self.api_name}. "
