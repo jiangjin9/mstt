@@ -3,4 +3,4 @@ import os
 if __name__ == '__main__':
 	print("This is a branch for test.")
 	print("Simulate PR update")
-	
+	print("Simulate PR update2")
