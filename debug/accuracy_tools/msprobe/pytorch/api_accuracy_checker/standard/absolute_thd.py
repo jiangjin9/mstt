@@ -33,7 +33,7 @@ class AbsolutethdCompare(BaseCompare):
     def get_normal_value_mask(self, small_value_mask):
         return np.logical_and(self.both_finite_mask, np.logical_not(small_value_mask))
 
-    def compute_with_golden(self):
+    def compute_metrics(self):
 
         rel_err = self.get_rel_err(self.abs_bench_with_eps)
         
@@ -47,7 +47,7 @@ class AbsolutethdCompare(BaseCompare):
         abs_err_ratio = check_small_value(self.abs_bench, self.both_finite_mask, small_value_atol)
         print(abs_err_ratio, rel_err_ratio, inf_nan_error_ratio)
 
-        self.update_acc_result(
+        self.record_compare_result(
             self.compare_column,
             inf_nan_error_ratio=inf_nan_error_ratio,
             rel_err_ratio=rel_err_ratio,
@@ -62,5 +62,5 @@ class AbsolutethdCompare(BaseCompare):
 # device_output = device_output.cpu().numpy()
 # dtype = torch.float16
 # bench = AbsolutethdCompare(bench_output, device_output,compare_column, dtype)
-# bench.compute_with_golden()
+# bench.compute_metrics()
 # print(result.rel_err_ratio)

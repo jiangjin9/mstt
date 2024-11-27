@@ -41,8 +41,8 @@ class CompareColumn:
         self.mean_ulp_error = CompareConst.SPACE
         self.ulp_error_proportion = CompareConst.SPACE
     
-    def update(self, **kwargs):
-        for key, value in kwargs.items():
+    def update(self, metrics):
+        for key, value in metrics.items():
             if value is None:
                 continue
             setattr(self, key, value)

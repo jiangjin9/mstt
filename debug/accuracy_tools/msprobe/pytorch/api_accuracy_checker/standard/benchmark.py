@@ -23,23 +23,18 @@ class BenchmarkStandard(BaseConfig):
 class BenchmarkCompare(BaseCompare):
 
     def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        self.bench_output = bench_output
-        self.device_output = device_output
-        if not isinstance(bench_output, np.ndarray) or not isinstance(device_output, np.ndarray):
-            raise TypeError("The input should be numpy array")
-        self.compare_column = compare_column
-        self.dtype = dtype
+        super(BenchmarkCompare, self).__init__(bench_output, device_output, compare_column, dtype)
+        
+
+    def pre_compare(self):
         self.abs_bench, self.abs_bench_with_eps = self.stat_abs_bench_with_eps()
         self.both_finite_mask, self.inf_nan_mask = self.stat_finite_and_infinite_mask()
         self.abs_err = self.stat_abs_error()
         self.small_value, self.small_value_atol = self.get_small_value_threshold()
         self.small_value_mask = self.stat_small_value_mask(self.abs_bench, self.both_finite_mask, self.small_value)
-        
-        # self.standard = BenchmarkStandard()
-
-    # def update(self, **kwargs):
-        
-    #     self.standard.update_threshold(**kwargs)
+        self.rel_err, _ = self.compute_rel_err()
+        self.abs_err_greater_mask = self.get_abs_err_greater_mask(self.small_value_atol)
+    
     def get_abs_err_greater_mask(self, small_value_atol):
         abs_err_greater_mask = np.greater(self.abs_err, small_value_atol)
         return abs_err_greater_mask
@@ -48,25 +43,22 @@ class BenchmarkCompare(BaseCompare):
         rel_err = get_rel_err(self.abs_err, self.abs_bench_with_eps, self.small_value_mask, self.inf_nan_mask)
         return rel_err, rel_err.size
 
-    def compute_with_golden(self):
-        rel_err, _ = self.compute_rel_err()
+    def compute_metrics(self):
 
-        abs_err_greater_mask = self.get_abs_err_greater_mask(self.small_value_atol)
-        small_value_err_ratio = get_small_value_err_ratio(self.small_value_mask, abs_err_greater_mask)
+        small_value_err_ratio = get_small_value_err_ratio(self.small_value_mask, self.abs_err_greater_mask)
         rmse = get_rmse(self.abs_err, np.logical_or(self.inf_nan_mask, self.small_value_mask))
         eb = get_error_balance(self.bench_output, self.device_output)
-        max_rel_error = get_max_rel_err(rel_err)
-        mean_rel_error = get_mean_rel_err(rel_err)
-        
-        self.update_acc_result(
-            self.compare_column,
-            small_value_err_ratio=small_value_err_ratio,
-            max_rel_error=max_rel_error,
-            mean_rel_error=mean_rel_error,
-            rmse=rmse,
-            eb=eb
-        )
+        max_rel_error = get_max_rel_err(self.rel_err)
+        mean_rel_error = get_mean_rel_err(self.rel_err)
+        metrics = {
+            "small_value_err_ratio": small_value_err_ratio,
+            "max_rel_error": max_rel_error,
+            "mean_rel_error": mean_rel_error,
+            "rmse": rmse,
+            "eb": eb
+        }
 
+        return metrics
 
 
 # bench_output = torch.rand(1,2)
@@ -75,5 +67,5 @@ class BenchmarkCompare(BaseCompare):
 # device_output = device_output.cpu().numpy()
 # dtype = torch.float32
 # bench = BenchmarkCompare(bench_output, device_output, dtype)
-# acc_result = bench.compute_with_golden()
+# acc_result = bench.compute_metrics()
 # print(acc_result.max_rel_error)

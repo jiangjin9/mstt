@@ -1,4 +1,5 @@
 import torch
+import numpy as np
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_abs_bench_with_eps, get_abs_err, \
     get_finite_and_infinite_mask, get_small_value_mask
 from msprobe.pytorch.api_accuracy_checker.standard.result import AccResult
@@ -36,12 +37,29 @@ class BaseConfig:
         return cls._rtol.get(dtype, cls._rtol["default"])
 
 class BaseCompare:
-    def __init__(self, bench_output, device_output, dtype=None):
+    def __init__(self, bench_output, device_output, compare_column, dtype=None):
         self.bench_output = bench_output
         self.device_output = device_output
+        if not isinstance(bench_output, np.ndarray) or not isinstance(device_output, np.ndarray):
+            raise TypeError("The input should be numpy array")
+        self.compare_column = compare_column
         self.dtype = dtype
 
+    def pre_compare(self):
+        pass
     
+    def compare(self):
+        self.pre_compare()
+        metrics = self.compute_metrics()
+        self.post_compare(metrics)
+    
+    def compute_metrics(self):
+        metrics = {}
+        return metrics
+    
+    def post_compare(self, metrics):
+        self.compare_column.update(metrics)
+
     def get_small_value_threshold(self):
         small_value = BaseConfig.get_small_valuel(self.dtype)
         small_value_atol = BaseConfig.get_small_value_atol(self.dtype)
@@ -63,5 +81,4 @@ class BaseCompare:
         small_value_mask = get_small_value_mask(abs_bench, both_finite_mask, small_value)
         return small_value_mask
     
-    def update_acc_result(self, compare_column, **kwargs):
-        compare_column.update(**kwargs)
+    

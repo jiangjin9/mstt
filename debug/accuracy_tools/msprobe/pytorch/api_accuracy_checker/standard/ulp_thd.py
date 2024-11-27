@@ -27,7 +27,7 @@ class UlpCompare(BaseCompare):
         else:
             return np.sum(ulp_err > CompareConst.ULP_FLOAT16_THRESHOLD) / self.bench_output.size
     
-    def compute_with_golden(self):
+    def compute_metrics(self):
         
         ulp_err = get_ulp_err(self.bench_output, self.device_output, self.dtype)
         
@@ -37,7 +37,7 @@ class UlpCompare(BaseCompare):
         ulp_error_proportion = self.stat_ulp_error_proportion(ulp_err)
         
         
-        self.update_acc_result(
+        self.record_compare_result(
             self.compare_column,
             max_ulp_error=max_ulp_error,
             mean_ulp_error=mean_ulp_error,

@@ -304,14 +304,13 @@ class Comparator:
             return CompareConst.ERROR, compare_column, f"Bench out dtype is {bench_output.dtype} but " \
                                                        f"npu output dtype is {device_output.dtype}, cannot compare."
         message = ""
+        if bench_output.size == 0:
+            return CompareConst.ERROR, compare_column, "There is not bench calculation result."
         if bench_output.dtype in [bool, np.uint8, np.int8, np.int16, np.uint16, np.uint32, np.int32,
                                   np.int64, np.uint64]:
             message += f"Compare algorithm is not supported for {bench_output.dtype} data. " \
                        f"Only judged by Error Rate."
-            if bench_output.size == 0:
-                err_rate, status, msg =  CompareConst.NAN, CompareConst.ERROR, "There is not bench calculation result."
-            else:
-                err_rate, status, msg = compare_bool_tensor(bench_output, device_output)
+            err_rate, status, msg = compare_bool_tensor(bench_output, device_output)
             message += msg + "\n"
             compare_column.error_rate = err_rate
             return status, compare_column, message
@@ -324,7 +323,7 @@ class Comparator:
         bench_output, device_output = data[0], data[1]
         if api_name in thousandth_standard_api:
             thousand_compare = ThousandthStdCompare(rel_err_orign)
-            thousand_compare.compute_with_golden()
+            thousand_compare.compare()
         if str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
             if api_name in binary_standard_api:
                 if bench_output.size == 0:
@@ -332,10 +331,10 @@ class Comparator:
                     return CompareConst.ERROR, compare_column, "There is not bench calculation result."
 
                 binary_compare = BinaryCompare(bench_output, device_output, compare_column)
-                binary_compare.compute_with_golden()
+                binary_compare.compare()
             elif api_name in absolute_standard_api:
                 absolute_compare = AbsolutethdCompare(bench_output, device_output, compare_column, dtype)
-                absolute_compare.compute_with_golden()
+                absolute_compare.compare()
             elif api_name in ulp_standard_api:
                 if bench_output.size == 0:
                     compare_column.max_ulp_error = 0
@@ -343,14 +342,17 @@ class Comparator:
                     compare_column.ulp_error_proportion = 0
                 else:
                     ulp_compare = UlpCompare(bench_output, device_output, compare_column, dtype)
-                    ulp_compare.compute_with_golden()
+                    ulp_compare.compare()
             else:
                 bench_compare = BenchmarkCompare(bench_output, device_output, compare_column, dtype)
-                _, rel_err_size = bench_compare.compute_rel_err()
+
+                bench_compare.compare()
                 
-                if rel_err_size == 0:
-                    return CompareConst.ERROR, compare_column, "Relative error result list is empty."
-                bench_compare.compute_with_golden()
+                print(compare_column.small_value_err_ratio)
+                print(compare_column.max_rel_error)
+                print(compare_column.mean_rel_error)
+                print(compare_column.rmse)
+                print(compare_column.eb)
 
 
     def _compare_float_tensor(self, api_name, bench_output, device_output, compare_column, dtype):

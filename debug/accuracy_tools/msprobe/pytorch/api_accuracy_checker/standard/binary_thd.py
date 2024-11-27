@@ -12,9 +12,9 @@ class BinaryCompare(BaseCompare):
         self.compare_column = compare_column
 
 
-    def compute_with_golden(self):
+    def compute_metrics(self):
         error_rate, _, _ = compare_bool_tensor(self.bench_output, self.device_output)
-        self.update_acc_result(
+        self.record_compare_result(
             self.compare_column,
             error_rate=error_rate
         )
