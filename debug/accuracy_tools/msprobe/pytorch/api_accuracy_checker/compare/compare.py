@@ -322,9 +322,10 @@ class Comparator:
     def _perform_comparison(self, api_name, data, compare_column, dtype, rel_err_orign):
         bench_output, device_output = data[0], data[1]
         if api_name in thousandth_standard_api:
-            thousand_compare = ThousandthStdCompare(rel_err_orign)
+            thousand_compare = ThousandthStdCompare(rel_err_orign, compare_column)
             thousand_compare.compare()
-        if str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
+            print(compare_column.rel_err_thousandth)
+        elif str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
             if api_name in binary_standard_api:
                 if bench_output.size == 0:
                     compare_column.error_rate = CompareConst.NAN
@@ -332,9 +333,13 @@ class Comparator:
 
                 binary_compare = BinaryCompare(bench_output, device_output, compare_column)
                 binary_compare.compare()
+                print(compare_column.error_rate)
             elif api_name in absolute_standard_api:
                 absolute_compare = AbsolutethdCompare(bench_output, device_output, compare_column, dtype)
                 absolute_compare.compare()
+                print(compare_column.inf_nan_error_ratio)
+                print(compare_column.rel_err_ratio)
+                print(compare_column.abs_err_ratio)
             elif api_name in ulp_standard_api:
                 if bench_output.size == 0:
                     compare_column.max_ulp_error = 0
@@ -343,6 +348,9 @@ class Comparator:
                 else:
                     ulp_compare = UlpCompare(bench_output, device_output, compare_column, dtype)
                     ulp_compare.compare()
+                    print(compare_column.max_ulp_error)
+                    print(compare_column.mean_ulp_error)
+                    print(compare_column.ulp_error_proportion)
             else:
                 bench_compare = BenchmarkCompare(bench_output, device_output, compare_column, dtype)
 
@@ -408,7 +416,7 @@ class Comparator:
 
 
 compare = Comparator(result_csv_path="./result.csv", details_csv_path="./details.csv", is_continue_run_ut=False)
-api_name = "woe"
+api_name = "matmul"
 bench_output = torch.rand(1,2)
 device_output = torch.rand(1,2)
 bench_output = bench_output.cpu().numpy()

@@ -10,18 +10,17 @@ from msprobe.pytorch.api_accuracy_checker.compare.compare_column import CompareC
 
 class AbsolutethdCompare(BaseCompare):
     def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        self.bench_output = bench_output
-        self.device_output = device_output
-        if not isinstance(bench_output, np.ndarray) or not isinstance(device_output, np.ndarray):
-            raise TypeError("The input should be numpy array")
+        super(AbsolutethdCompare, self).__init__(bench_output, device_output, compare_column, dtype)
 
-        self.compare_column = compare_column
-        self.dtype = dtype
-        self.rtol = self.get_rtol()
-        print("rtol:", self.rtol)
+
+    def pre_compare(self):
         self.abs_bench, self.abs_bench_with_eps = self.stat_abs_bench_with_eps()
         self.both_finite_mask, self.inf_nan_mask = self.stat_finite_and_infinite_mask()
-
+        self.rtol = self.get_rtol()
+        self.rel_err = self.get_rel_err(self.abs_bench_with_eps)
+        self.small_value, self.small_value_atol = self.get_small_value_threshold()
+        self.small_value_mask = self.stat_small_value_mask(self.abs_bench, self.both_finite_mask, self.small_value)
+        self.normal_value_mask = self.get_normal_value_mask(self.small_value_mask)
     def get_rtol(self):
         return BaseConfig.get_rtol(self.dtype)
 
@@ -35,24 +34,17 @@ class AbsolutethdCompare(BaseCompare):
 
     def compute_metrics(self):
 
-        rel_err = self.get_rel_err(self.abs_bench_with_eps)
-        
-        small_value, small_value_atol = self.get_small_value_threshold()
-
-        small_value_mask = self.stat_small_value_mask(self.abs_bench, self.both_finite_mask, small_value)
-        normal_value_mask = self.get_normal_value_mask(small_value_mask)
         inf_nan_error_ratio = check_inf_nan_value(self.inf_nan_mask, self.bench_output, self.device_output, self.dtype,
                                                   self.rtol)
-        rel_err_ratio = check_norm_value(normal_value_mask, rel_err, self.rtol)
-        abs_err_ratio = check_small_value(self.abs_bench, self.both_finite_mask, small_value_atol)
+        rel_err_ratio = check_norm_value(self.normal_value_mask, self.rel_err, self.rtol)
+        abs_err_ratio = check_small_value(self.abs_bench, self.both_finite_mask, self.small_value_atol)
         print(abs_err_ratio, rel_err_ratio, inf_nan_error_ratio)
-
-        self.record_compare_result(
-            self.compare_column,
-            inf_nan_error_ratio=inf_nan_error_ratio,
-            rel_err_ratio=rel_err_ratio,
-            abs_err_ratio=abs_err_ratio
-        )
+        metrics = {
+            "inf_nan_error_ratio": inf_nan_error_ratio,
+            "rel_err_ratio": rel_err_ratio,
+            "abs_err_ratio": abs_err_ratio
+        }
+        return metrics
 
 
 # compare_column = CompareColumn()

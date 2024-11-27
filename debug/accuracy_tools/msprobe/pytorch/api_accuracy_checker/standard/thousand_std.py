@@ -11,7 +11,7 @@ class ThousandthStdCompare(BaseCompare):
 
     def compute_metrics(self):
         rel_err_thousandth, _ = get_rel_err_ratio(self.rel_err_orign, CompareConst.THOUSAND_RATIO_THRESHOLD)
-        self.record_compare_result(
-            self.compare_column,
-            rel_err_thousandth=rel_err_thousandth,
-        )
+        metrics = {
+            'rel_err_thousandth': rel_err_thousandth,
+        }
+        return metrics

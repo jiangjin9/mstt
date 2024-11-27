@@ -8,12 +8,7 @@ from msprobe.core.common.const import CompareConst
 
 class UlpCompare(BaseCompare):
     def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        self.bench_output = bench_output
-        self.device_output = device_output
-        if not isinstance(bench_output, np.ndarray) or not isinstance(device_output, np.ndarray):
-            raise TypeError("The input should be numpy array")
-        self.compare_column = compare_column
-        self.dtype = dtype
+        super(UlpCompare, self).__init__(bench_output, device_output, compare_column, dtype)
     
     def stat_max_ulp_err(self, ulp_err):
         return np.max(ulp_err)
@@ -27,19 +22,20 @@ class UlpCompare(BaseCompare):
         else:
             return np.sum(ulp_err > CompareConst.ULP_FLOAT16_THRESHOLD) / self.bench_output.size
     
+    def pre_compare(self):
+        self.ulp_err = get_ulp_err(self.bench_output, self.device_output, self.dtype)
+    
     def compute_metrics(self):
+
+        max_ulp_error = self.stat_max_ulp_err(self.ulp_err)
+        mean_ulp_error = self.stat_mean_ulp_err(self.ulp_err)
         
-        ulp_err = get_ulp_err(self.bench_output, self.device_output, self.dtype)
+        ulp_error_proportion = self.stat_ulp_error_proportion(self.ulp_err)
         
-        max_ulp_error = self.stat_max_ulp_err(ulp_err)
-        mean_ulp_error = self.stat_mean_ulp_err(ulp_err)
+        metrics = {
+            "max_ulp_error": max_ulp_error,
+            "mean_ulp_error": mean_ulp_error,
+            "ulp_error_proportion": ulp_error_proportion
+        }
         
-        ulp_error_proportion = self.stat_ulp_error_proportion(ulp_err)
-        
-        
-        self.record_compare_result(
-            self.compare_column,
-            max_ulp_error=max_ulp_error,
-            mean_ulp_error=mean_ulp_error,
-            ulp_error_proportion=ulp_error_proportion
-        )
+        return metrics
