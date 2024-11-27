@@ -1,3 +1,4 @@
+import copy
 from unittest import TestCase
 
 from profiler.module_visualization.graph.prof_node import ProfNode
@@ -25,6 +26,7 @@ class Kernel:
 class TestProfNode(TestCase):
     trace_event = TraceEventBean(
         {"ts": 1, "dur": 5, "name": "nn.Module: BACKWARD_1", "args": {"Input Dims": 1, "Input type": 2}})
+    event = {"ts": 1, "dur": 5, "name": "nn.Module: BACKWARD_1", "args": {"Input Dims": 1, "Input type": 2}}
 
     def test_node_id_should_return_one_when_set_id_as_one(self):
         self.trace_event.set_id(1)
@@ -74,7 +76,8 @@ class TestProfNode(TestCase):
     def test_total_kernels_should_return_all_sub_nodes_kernels_when_virtual_node_type(self):
         prof_node = ProfNode(self.trace_event)
         prof_node._event.event_type = Constant.VIRTUAL_TYPE
-        sub_node = ProfNode(self.trace_event)
+        sub_node = ProfNode(TraceEventBean(self.event))
+        sub_node._event.event_type = Constant.MODULE_TYPE
         sub_node.update_kernel_total_list([1, 2])
         prof_node.update_child_nodes(sub_node)
         prof_node.update_child_nodes(sub_node)
@@ -89,7 +92,8 @@ class TestProfNode(TestCase):
     def test_total_communications_should_return_all_sub_nodes_communications_when_virtual_node_type(self):
         prof_node = ProfNode(self.trace_event)
         prof_node._event.event_type = Constant.VIRTUAL_TYPE
-        sub_node = ProfNode(self.trace_event)
+        sub_node = ProfNode(TraceEventBean(self.event))
+        sub_node._event.event_type = Constant.MODULE_TYPE
         sub_node.update_communication_total_list([1, 2])
         prof_node.update_child_nodes(sub_node)
         prof_node.update_child_nodes(sub_node)
@@ -104,15 +108,16 @@ class TestProfNode(TestCase):
     def test_host_total_dur_should_return_all_sub_nodes_dur_when_virtual_node_type(self):
         prof_node = ProfNode(self.trace_event)
         prof_node._event.event_type = Constant.VIRTUAL_TYPE
-        sub_node = ProfNode(self.trace_event)
+        sub_node = ProfNode(TraceEventBean(self.event))
+        sub_node._event.event_type = Constant.MODULE_TYPE
         prof_node.update_child_nodes(sub_node)
         prof_node.update_child_nodes(sub_node)
-        self.assertEqual(10, len(prof_node.host_total_dur))
+        self.assertEqual(10, prof_node.host_total_dur)
 
     def test_host_total_dur_should_return_total_dur_when_module_node_type(self):
         prof_node = ProfNode(self.trace_event)
         prof_node._event.event_type = Constant.MODULE_TYPE
-        self.assertEqual(5, len(prof_node.host_total_dur))
+        self.assertEqual(5, prof_node.host_total_dur)
 
     def test_host_self_dur_should_return_zero_when_virtual_node_type(self):
         prof_node = ProfNode(self.trace_event)
@@ -129,8 +134,11 @@ class TestProfNode(TestCase):
         kernel_2 = Kernel(7)
         prof_node = ProfNode(self.trace_event)
         prof_node._event.event_type = Constant.VIRTUAL_TYPE
-        sub_node = ProfNode(self.trace_event)
+
+        sub_node = ProfNode(TraceEventBean(self.event))
+        sub_node._event.event_type = Constant.OPERATOR_TYPE
         sub_node.update_kernel_total_list([kernel_1, kernel_2])
+
         prof_node.update_child_nodes(sub_node)
         prof_node.update_child_nodes(sub_node)
         self.assertEqual(24, prof_node.device_total_dur)
@@ -176,6 +184,7 @@ class TestProfNode(TestCase):
     def test_communication_data_should_return_list_when_given_communication_list(self) -> list:
         comm = Kernel(6)
         prof_node = ProfNode(self.trace_event)
+        prof_node._event.event_type = Constant.MODULE_TYPE
         prof_node.update_communication_total_list([comm, comm])
         self.assertEqual([["comm_1", 6], ["comm_1", 6]], prof_node.communication_data)
 
@@ -196,5 +205,5 @@ class TestProfNode(TestCase):
     def test_update_bwd_overall_metrics_should_return_data_when_given_data(self):
         overall_metrics = {"computing": 5, "communication": 6}
         prof_node = ProfNode(self.trace_event)
-        prof_node.update_overall_metrics(overall_metrics)
+        prof_node.update_bwd_overall_metrics(overall_metrics)
         self.assertEqual(prof_node._bwd_overall_data, overall_metrics)
