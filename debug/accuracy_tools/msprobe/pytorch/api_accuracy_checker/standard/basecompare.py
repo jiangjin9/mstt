@@ -16,6 +16,12 @@ class BaseConfig:
         torch.float32: 1e-9,
         "default": 1e-9
         }
+    _rtol = {
+        torch.float16: 1e-3,
+        torch.bfloat16: 4e-3,
+        torch.float32: 1e-6,
+        "default": 1e-6  # 默认值也放在配置类中
+    }
     
     @classmethod
     def get_small_valuel(cls, dtype):
@@ -24,6 +30,10 @@ class BaseConfig:
     @classmethod
     def get_small_value_atol(cls, dtype):
         return cls._small_value_atol.get(dtype, cls._small_value_atol["default"])
+    
+    @classmethod
+    def get_rtol(cls, dtype):
+        return cls._rtol.get(dtype, cls._rtol["default"])
 
 class BaseCompare:
     def __init__(self, bench_output, device_output, dtype=None):
@@ -55,4 +65,3 @@ class BaseCompare:
     
     def update_acc_result(self, compare_column, **kwargs):
         compare_column.update(**kwargs)
-        # return acc_result

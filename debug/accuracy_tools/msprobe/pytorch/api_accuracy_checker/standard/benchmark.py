@@ -49,8 +49,6 @@ class BenchmarkCompare(BaseCompare):
         return rel_err, rel_err.size
 
     def compute_with_golden(self):
-
-
         rel_err, _ = self.compute_rel_err()
 
         abs_err_greater_mask = self.get_abs_err_greater_mask(self.small_value_atol)

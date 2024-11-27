@@ -320,99 +320,46 @@ class Comparator:
                                                                          compare_column, npu_dtype)
             return status, compare_column, message
 
-
-    def _compare_float_tensor(self, api_name, bench_output, device_output, compare_column, dtype):
-        message = ""
-        abs_bench, abs_bench_with_eps = get_abs_bench_with_eps(bench_output, dtype)
-        abs_err = get_abs_err(bench_output, device_output)
-        rel_err_orign = get_rel_err_origin(abs_err, abs_bench_with_eps)
-        
+    def _perform_comparison(self, api_name, data, compare_column, dtype, rel_err_orign):
+        bench_output, device_output = data[0], data[1]
         if api_name in thousandth_standard_api:
-            # thousand_res, thousand_status = get_rel_err_ratio(rel_err_orign, CompareConst.THOUSAND_RATIO_THRESHOLD)
-            # compare_column.rel_err_thousandth = thousand_res
             thousand_compare = ThousandthStdCompare(rel_err_orign)
             thousand_compare.compute_with_golden()
         if str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
-            # both_finite_mask, inf_nan_mask = get_finite_and_infinite_mask(bench_output, device_output)
             if api_name in binary_standard_api:
                 if bench_output.size == 0:
                     compare_column.error_rate = CompareConst.NAN
                     return CompareConst.ERROR, compare_column, "There is not bench calculation result."
 
                 binary_compare = BinaryCompare(bench_output, device_output, compare_column)
-                binary_compare.comptute_with_golden()
+                binary_compare.compute_with_golden()
             elif api_name in absolute_standard_api:
-                # small_value_threshold, small_value_atol, rtol = self._get_absolute_threshold_attribute(
-                #     api_name, str(dtype))
-                # rel_err = abs_err / abs_bench_with_eps
-                # small_value_mask = get_small_value_mask(abs_bench, both_finite_mask, small_value_threshold)
-                # normal_value_mask = np.logical_and(both_finite_mask, np.logical_not(small_value_mask))
-                # compare_column.inf_nan_error_ratio = check_inf_nan_value(inf_nan_mask, bench_output, device_output,
-                #                                                          dtype, rtol)
-                # compare_column.rel_err_ratio = check_norm_value(normal_value_mask, rel_err, rtol)
-                # compare_column.abs_err_ratio = check_small_value(abs_err, small_value_mask, small_value_atol)
-
                 absolute_compare = AbsolutethdCompare(bench_output, device_output, compare_column, dtype)
                 absolute_compare.compute_with_golden()
-                # acc_result = absolute_compare.compute_with_golden()
-                # compare_column.inf_nan_error_ratio = acc_result.inf_nan_error_ratio
-                # compare_column.rel_err_ratio = acc_result.rel_err_ratio
-                # compare_column.abs_err_ratio = acc_result.abs_err_ratio
-                print(compare_column.inf_nan_error_ratio)
-                print(compare_column.rel_err_ratio)
-                print(compare_column.abs_err_ratio)
             elif api_name in ulp_standard_api:
                 if bench_output.size == 0:
                     compare_column.max_ulp_error = 0
                     compare_column.mean_ulp_error = 0
                     compare_column.ulp_error_proportion = 0
                 else:
-                    # ulp_err = get_ulp_err(bench_output, device_output, dtype)
-                    # compare_column.max_ulp_error = np.max(ulp_err)
-                    # compare_column.mean_ulp_error = np.mean(ulp_err)
-                    # if dtype == torch.float32:
-                    #     compare_column.ulp_error_proportion = \
-                    #     np.sum(ulp_err > CompareConst.ULP_FLOAT32_THRESHOLD) / bench_output.size
-                    # else:
-                    #     compare_column.ulp_error_proportion = \
-                    #         np.sum(ulp_err > CompareConst.ULP_FLOAT16_THRESHOLD) / bench_output.size
                     ulp_compare = UlpCompare(bench_output, device_output, compare_column, dtype)
                     ulp_compare.compute_with_golden()
-                    # compare_column.max_ulp_error = acc_result.max_ulp_error
-                    # compare_column.mean_ulp_error = acc_result.mean_ulp_error
-                    # compare_column.ulp_error_proportion = acc_result.ulp_error_proportion
-                    print("ulp")
-                    print(compare_column.max_ulp_error)
-                    print(compare_column.mean_ulp_error)
-                    print(compare_column.ulp_error_proportion)
             else:
-                # dtype_config = precision_configs.get(dtype)
-                # small_value_mask = get_small_value_mask(abs_bench, both_finite_mask, dtype_config['small_value'][0])
-                # abs_err_greater_mask = np.greater(abs_err, dtype_config['small_value_atol'][0])
-                # compare_column.small_value_err_ratio = get_small_value_err_ratio(small_value_mask, abs_err_greater_mask)
-                # rel_err = get_rel_err(abs_err, abs_bench_with_eps, small_value_mask, inf_nan_mask)
-                # compare_column.rmse = get_rmse(abs_err, np.logical_or(inf_nan_mask, small_value_mask))
-                # compare_column.eb = get_error_balance(bench_output, device_output)
-                # if rel_err.size == 0:
-                #     return CompareConst.ERROR, compare_column, "Relative error result list is empty."
-                # compare_column.max_rel_error = get_max_rel_err(rel_err)
-                # compare_column.mean_rel_error = get_mean_rel_err(rel_err)
                 bench_compare = BenchmarkCompare(bench_output, device_output, compare_column, dtype)
                 _, rel_err_size = bench_compare.compute_rel_err()
                 
                 if rel_err_size == 0:
                     return CompareConst.ERROR, compare_column, "Relative error result list is empty."
                 bench_compare.compute_with_golden()
-                # compare_column.small_value_err_ratio = acc_result.small_value_err_ratio
-                # compare_column.rmse = acc_result.rmse
-                # compare_column.eb = acc_result.eb
-                # compare_column.max_rel_error = acc_result.max_rel_error
-                # compare_column.mean_rel_error = acc_result.mean_rel_error
-                print(compare_column.small_value_err_ratio)
-                print(compare_column.rmse)
-                print(compare_column.eb)
-                print(compare_column.max_rel_error)
-                print(compare_column.mean_rel_error)
+
+
+    def _compare_float_tensor(self, api_name, bench_output, device_output, compare_column, dtype):
+        message = ""
+        _, abs_bench_with_eps = get_abs_bench_with_eps(bench_output, dtype)
+        abs_err = get_abs_err(bench_output, device_output)
+        rel_err_orign = get_rel_err_origin(abs_err, abs_bench_with_eps)
+        
+        self._perform_comparison(api_name, [bench_output, device_output], compare_column, dtype, rel_err_orign)
 
         cos_res, cos_status, msg = cosine_sim(bench_output, device_output)
         compare_column.cosine_sim = cos_res
