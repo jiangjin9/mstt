@@ -30,11 +30,15 @@ class StatsExport:
         return self._query
 
     def read_export_db(self):
-        query = self.get_query()
-        if query is None:
-            print(f"[ERROR] query is None.")
-            return
-        conn, cursor = DBManager.create_connect_db(self._db_path, Constant.ANALYSIS)
-        data = pd.read_sql(query, conn)
-        DBManager.destroy_db_connect(conn, cursor)
-        return data
+        try:
+            query = self.get_query()
+            if query is None:
+                print(f"[ERROR] query is None.")
+                return
+            conn, cursor = DBManager.create_connect_db(self._db_path, Constant.ANALYSIS)
+            data = pd.read_sql(query, conn)
+            DBManager.destroy_db_connect(conn, cursor)
+            return data
+        except Exception as e:
+            print("[ERROR] File {} read failed error: {}".format(self._db_path, e))
+            return None

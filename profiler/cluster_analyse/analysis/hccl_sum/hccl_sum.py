@@ -20,12 +20,24 @@ from common_func.constant import Constant
 from common_func.utils import describe_duration
 from cluster_statistics_export.hccl_sum_export import HcclSumExport
 
+def DoubleHash(data):
+    UINT32_BITS = 32
+    UINT32_MASK = 0xffffffff
+    prime = [29, 131]
+    hash_num = [0, 0]
+
+    for d in data:
+        hash_num[0] = (((hash_num[0] * prime[0]) & UINT32_MASK) + ord(d)) & UINT32_MASK
+        hash_num[1] = (((hash_num[1] * prime[1]) & UINT32_MASK) + ord(d)) & UINT32_MASK
+
+    return str((hash_num[0] << UINT32_BITS) | hash_num[1])
 
 class HcclSum(BaseRecipeAnalysis):
 
     TABLE_ALL_RANK_STATS = "HcclAllRankStats"
     TABLE_PER_RANK_STATS = "HcclPerRankStats"
     TABLE_TOP_OP_STATS = "HcclTopOpStats"
+    TABLE_GROUP_NAME_MAP = "HcclGroupNameMap"
 
     TOP_NUM = "top_num"
     DEFAULT_TOP_NUM = 15
@@ -35,6 +47,7 @@ class HcclSum(BaseRecipeAnalysis):
         print("[INFO] HcclSum init.")
         self.per_rank_stats = None
         self.all_rank_stats = None
+        self.group_name_map = None
         self.top_op_stats = None
         self.top_num = params.get(self.TOP_NUM, self.DEFAULT_TOP_NUM)
 
@@ -83,6 +96,19 @@ class HcclSum(BaseRecipeAnalysis):
         self.top_op_stats["MinRank"] = min_rank
         self.top_op_stats["MaxRank"] = max_rank
 
+        grouped_group_name_stats = all_op_data.groupby("GroupName")
+        group_name_rank_map = grouped_group_name_stats.apply(
+            lambda x: ';'.join(map(str, x['Rank'].drop_duplicates().sort_index()))).sort_index()
+        self.group_name_map = pd.DataFrame(
+            data={
+                "GroupId": [key[-3:] for key in map(DoubleHash, group_name_rank_map.keys())],
+                "Ranks": group_name_rank_map.values
+            },
+            index=sorted(grouped_group_name_stats.groups.keys())
+        )
+        self.group_name_map.index.name = "GroupName"
+        self.group_name_map.sort_values("GroupId", inplace=True)
+
     def run(self, context):
         super().run(context)
         if self.top_num <= 0:
@@ -103,6 +129,7 @@ class HcclSum(BaseRecipeAnalysis):
         self.dump_data(self.all_rank_stats, os.path.join(self._get_output_dir(), "all_stats.csv"))
         self.dump_data(self.per_rank_stats, os.path.join(self._get_output_dir(), "rank_stats.csv"))
         self.dump_data(self.top_op_stats, os.path.join(self._get_output_dir(), "top_op_stats.csv"))
+        self.dump_data(self.group_name_map, os.path.join(self._get_output_dir(), "group_name_map.csv"))
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 
@@ -110,6 +137,7 @@ class HcclSum(BaseRecipeAnalysis):
         self.dump_data(self.all_rank_stats, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_ALL_RANK_STATS)
         self.dump_data(self.per_rank_stats, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_PER_RANK_STATS)
         self.dump_data(self.top_op_stats, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_TOP_OP_STATS)
+        self.dump_data(self.group_name_map, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_GROUP_NAME_MAP)
 
     @classmethod
     def add_parser_argument(cls, parser):

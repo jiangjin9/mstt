@@ -20,7 +20,8 @@ QUERY = """
 SELECT
     NAME_IDS.value AS "OpName",
     TYPE_IDS.value AS "OpType",
-    round(endNs - startNs) AS "Duration"
+    round(endNs - startNs) AS "Duration",
+    GROUP_NAME_IDS.value AS "GroupName"
 FROM
     COMMUNICATION_OP
 LEFT JOIN
@@ -29,6 +30,9 @@ LEFT JOIN
 LEFT JOIN
     STRING_IDS AS NAME_IDS
     ON NAME_IDS.id == COMMUNICATION_OP.opName
+LEFT JOIN
+    STRING_IDS AS GROUP_NAME_IDS
+    ON GROUP_NAME_IDS.id == COMMUNICATION_OP.groupName
     """
 
 
