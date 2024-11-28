@@ -65,6 +65,9 @@ class AnomalyDataWriter:
         Args:
         anomalies: GradAnomalyData对象列表
         """
+        if not isinstance(anomalies, list) or anomalies == []:
+            logger.warning("The anomalies should be a list of GradAnomalyData and not empty.")
+            return
         anomalies_json = self.get_anomaly_dict(anomalies)
         logger.info(f"{MonitorConst.ANOMALY_JSON} is at {self.dump_rank_dir}.")
 
