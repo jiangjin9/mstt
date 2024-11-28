@@ -166,6 +166,8 @@ def op_aggregate(op, tensorlist):
         return sum(tensorlist)
     if op == 'mean':
         return sum(tensorlist) / len(tensorlist)
+    if 'top' in op:
+        return sum(tensorlist) / len(tensorlist)
     return torch.tensor(torch.nan)
 
 

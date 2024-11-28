@@ -259,9 +259,16 @@ class CSVWriterWithAD(BaseWriterWithAD):
             return
         
         new_data = pd.DataFrame(self.context_dict).round(self.ndigits).reset_index()
-        new_data[['vpp_stage', self.type]] = new_data['index'].str.split(MonitorConst.VPP_SEP, expand=True)
-        new_data = new_data.drop('index', axis=1)
-        new_data = new_data[['vpp_stage', self.type]+list(new_data.columns)[:-2]]
+        split_name = new_data['index'].str.split(MonitorConst.VPP_SEP, expand=True)
+        if split_name.shape[1] == 1:  # communication
+            pass
+        elif split_name.shape[1] ==2:  # module or param
+            new_data[['vpp_stage', self.type]] = split_name
+            new_data = new_data.drop('index', axis=1)
+            new_data = new_data[['vpp_stage', self.type]+list(new_data.columns)[:-2]]
+        else:
+            logger.warning(f'Unexpected number of columns. {split_name.head()}')
+
 
         filepath = os.path.join(self.log_dir, f'{prefix}_{step}.csv')
         if not os.path.exists(filepath):

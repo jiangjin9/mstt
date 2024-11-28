@@ -24,7 +24,7 @@ def get_minmax(x: torch.tensor):
 
 @torch.no_grad()
 def get_quantiles(x: torch.tensor):
-    return torch.quantile(x.float(), torch.tensor([0.1,0.5,0.9,0.99], device=x.device))
+    return torch.quantile(x.float(), torch.tensor([0.99,0.9,0.5,0.1], device=x.device))
 
 @torch.no_grad()
 def get_std(x: torch.tensor):
