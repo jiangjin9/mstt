@@ -88,7 +88,7 @@ class TensorMetrics:
 
 class Metric(object):
     def __init__(self, op):
-        self.name = MULTI_METRIC_MAP.get(op, op)
+        self.name = MULTI_METRIC_MAP.get(op, [op])
 
     @staticmethod
     def get_metric_value(tensor, eps):
@@ -97,17 +97,13 @@ class Metric(object):
     def get_metric(self, tensor, eps):
         try:
             values = self.get_metric_value(tensor, eps)
-            if isinstance(self.name, list):
-                return {name:value for name, value in zip(self.name, values)}
+            if len(self.name) > 1:
+                return dict(zip(self.name, values))
             else:
-                return {self.name: values}
+                return {self.name[0]: values}
         except RuntimeError as e:
-            if isinstance(self.name, list):
-                return {name:torch.tensor(torch.nan).to(tensor.device) for name in self.name}
-            else:
-                return {self.name: torch.tensor(torch.nan).to(tensor.device)}
+            return {name: torch.tensor(torch.nan).to(tensor.device) for name in self.name}
 
-            
 
 @register_config_metric("std")
 class MinMetric(Metric):
