@@ -561,6 +561,7 @@ class TrainerMon:
                         get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
 
             if context.metric_dict:
+                print(context.metric_dict)
                 self.write_metrics(self.ops, self.summary_writer, context.metric_dict, context.step, 'other')
             context.metric_dict.clear()
             context.step += 1

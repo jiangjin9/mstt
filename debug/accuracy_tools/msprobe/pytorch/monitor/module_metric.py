@@ -20,9 +20,13 @@ import statistics
 import torch
 
 from msprobe.core.common.const import MonitorConst
-from msprobe.pytorch.monitor.features import square_sum, get_max, get_min, get_zeros, get_nans, get_norm, get_mean
+from msprobe.pytorch.monitor.features import get_zeros, get_nans, get_norm, get_mean, get_quantiles,  get_std, get_minmax, get_min, get_max
 from msprobe.core.common.log import logger
 
+OP2NAMES = {
+    "minmax":["min", "max"],
+    "quantiles": ["top1", "top10", "top50", "top90"]
+    }
 
 def get_summary_writer_tag_name(module_or_param_name: str, tag: str, rank):
     if rank is None:
@@ -52,7 +56,7 @@ def register_config_metric(key, cls=None):
     if cls is None:
         # 无参数时，返回装饰器函数
         return lambda cls_: register_config_metric(key, cls_)
-    config_metric_registry[key] = cls()
+    config_metric_registry[key] = cls(key)
     return cls
 
 
@@ -83,15 +87,47 @@ class TensorMetrics:
 
 
 class Metric(object):
+    def __init__(self, op):
+        self.name = OP2NAMES.get(op, op)
+
     @staticmethod
     def get_metric_value(tensor, eps):
         NotImplementedError
 
     def get_metric(self, tensor, eps):
         try:
-            return self.get_metric_value(tensor, eps)
+            values = self.get_metric_value(tensor, eps)
+            if isinstance(self.name, list):
+                return {name:value for name, value in zip(self.name, values)}
+            else:
+                return {self.name: values}
         except RuntimeError as e:
-            return torch.tensor(torch.nan).to(tensor.device)
+            if isinstance(self.name, list):
+                return {name:torch.tensor(torch.nan).to(tensor.device) for name in self.name}
+            else:
+                return {self.name: torch.tensor(torch.nan).to(tensor.device)}
+
+            
+
+@register_config_metric("std")
+class MinMetric(Metric):
+    @staticmethod
+    def get_metric_value(tensor, eps):
+        return get_std(tensor)
+    
+
+@register_config_metric("quantiles")
+class MinMetric(Metric):
+    @staticmethod
+    def get_metric_value(tensor, eps):
+        return get_quantiles(tensor)
+    
+
+@register_config_metric("minmax")
+class MinMetric(Metric):
+    @staticmethod
+    def get_metric_value(tensor, eps):
+        return get_minmax(tensor)
 
 
 @register_config_metric("min")
@@ -153,7 +189,7 @@ def get_metrics(ops, tag2tensor, eps, out_dict=None):
             out_dict[tag] = {}
         for metric_name in ops:    
             fun_metric = config_metric_registry.get(metric_name)
-            out_dict[tag][metric_name] = fun_metric.get_metric(tensor, eps)
+            out_dict[tag].update(fun_metric.get_metric(tensor, eps))
     return out_dict
 
 
@@ -161,7 +197,10 @@ def write_metrics_base(ops, summary_writer, metric_value, step, prefix=''):
     if not metric_value:
         return
     tensors = []
-    tags = list(itertools.product(metric_value.keys(), ops))
+    metrics_names = []
+    for op in ops:
+        metrics_names.extend(OP2NAMES.get(op, [op]))
+    tags = list(itertools.product(metric_value.keys(), metrics_names))
     for op2tensor in metric_value.values():
         tensors.extend(op2tensor.values())
     with torch.no_grad():
@@ -174,20 +213,10 @@ def write_metrics_csv(ops, summary_writer, metric_value, step, prefix=''):
     write_metrics_base(ops, summary_writer, metric_value, step, prefix='')
 
     if not summary_writer.header:
-        # 前向的norm用input.ops_和output.ops_，反向的用input_grad.ops_和output_grad.ops_
         if prefix in {"actv", "actv_grad"}:
-            if prefix == "actv":
-                input_and_output = [MonitorConst.ACTV_IN, MonitorConst.ACTV_OUT]
-            else:
-                input_and_output = [MonitorConst.ACTVGRAD_IN, MonitorConst.ACTVGRAD_OUT]
-            ops_ = [MonitorConst.DOT.join(i[::-1]) for i in itertools.product(ops, input_and_output)]
-            summary_writer.header = ["module_name", *ops_]
+            summary_writer.type = 'module_name'
         else:
-            summary_writer.header = ["param_name", *ops]
+            summary_writer.type = 'param_name'
 
-        for key in metric_value.keys():
-            if MonitorConst.VPP_SEP in key:
-                summary_writer.header.insert(0, 'vpp_stage')
-            break
     summary_writer.write_csv(prefix, step)
     summary_writer.header = []
