@@ -5,7 +5,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" AND ${CMAKE_VERSION} VERSION_GREATER_EQUA
     set(CMAKE_FIND_LIBRARY_SUFFIXES .dll ${CMAKE_FIND_LIBRARY_SUFFIXES})
 endif()
 
-function(mindspore_add_submodule_obj des_submodule_objs sub_dir submodule_name_obj)
+function(insight_add_submodule_obj des_submodule_objs sub_dir submodule_name_obj)
 
     add_subdirectory(${sub_dir})
 
@@ -220,7 +220,7 @@ endfunction()
 set(MS_FIND_NO_DEFAULT_PATH NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_SYSTEM_ENVIRONMENT_PATH
         NO_CMAKE_BUILDS_PATH NO_CMAKE_PACKAGE_REGISTRY NO_CMAKE_SYSTEM_PATH
         NO_CMAKE_SYSTEM_PACKAGE_REGISTRY)
-function(mindboard_add_pkg pkg_name)
+function(insight_add_pkg pkg_name)
 
     set(options)
     set(oneValueArgs URL SHA256 GIT_REPOSITORY GIT_TAG VER EXE DIR DOWNLOAD_ONLY HEAD_ONLY CMAKE_PATH RELEASE

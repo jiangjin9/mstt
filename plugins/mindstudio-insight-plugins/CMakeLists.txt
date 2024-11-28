@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(MindStudio_Board)
 set(PROJECT_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/mind_expression.cmake)
 add_subdirectory(Scalar)
 add_subdirectory(plugin_core)

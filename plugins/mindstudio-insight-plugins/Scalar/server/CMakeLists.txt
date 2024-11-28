@@ -40,6 +40,5 @@ elseif()
     endif()
 endif()
 
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/mind_expression.cmake)
 
 add_subdirectory(src)
