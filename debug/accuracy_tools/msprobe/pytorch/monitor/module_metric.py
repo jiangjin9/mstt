@@ -23,10 +23,10 @@ from msprobe.core.common.const import MonitorConst
 from msprobe.pytorch.monitor.features import get_zeros, get_nans, get_norm, get_mean, get_quantiles,  get_std, get_minmax, get_min, get_max
 from msprobe.core.common.log import logger
 
-OP2NAMES = {
+MULTI_METRIC_MAP = {
     "minmax":["min", "max"],
     "quantiles": ["top1", "top10", "top50", "top90"]
-    }
+    } # map fused metric to single metrics
 
 def get_summary_writer_tag_name(module_or_param_name: str, tag: str, rank):
     if rank is None:
@@ -88,7 +88,7 @@ class TensorMetrics:
 
 class Metric(object):
     def __init__(self, op):
-        self.name = OP2NAMES.get(op, op)
+        self.name = MULTI_METRIC_MAP.get(op, op)
 
     @staticmethod
     def get_metric_value(tensor, eps):
@@ -199,7 +199,7 @@ def write_metrics_base(ops, summary_writer, metric_value, step, prefix=''):
     tensors = []
     metrics_names = []
     for op in ops:
-        metrics_names.extend(OP2NAMES.get(op, [op]))
+        metrics_names.extend(MULTI_METRIC_MAP.get(op, [op]))
     tags = list(itertools.product(metric_value.keys(), metrics_names))
     for op2tensor in metric_value.values():
         tensors.extend(op2tensor.values())

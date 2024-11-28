@@ -254,14 +254,19 @@ class CSVWriterWithAD(BaseWriterWithAD):
         self.context_dict = defaultdict(dict)
         self.header = []
 
-    def write_csv(self, prefix, step):
+    def write_csv(self, prefix: str, step: int):
+        """
+        Args:
+            prefix[str]: prefix of output csv file e.g. grad_unreduced
+            step[int]
+        """
         if len(self.context_dict) == 0:
             return
         
         new_data = pd.DataFrame(self.context_dict).round(self.ndigits).reset_index()
         split_name = new_data['index'].str.split(MonitorConst.VPP_SEP, expand=True)
         if split_name.shape[1] == 1:  # communication
-            pass
+            new_data.columns = ['cc_name'] + list(new_data.columns)[1:]
         elif split_name.shape[1] ==2:  # module or param
             new_data[['vpp_stage', self.type]] = split_name
             new_data = new_data.drop('index', axis=1)
