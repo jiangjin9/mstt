@@ -41,6 +41,7 @@ class ScaleConst:
     
 
     SQRT_UB = torch.tensor([np.sqrt(FP16_UB)], dtype=torch.float16).npu()
+    SQRT_UB_INV = torch.tensor([1 / np.sqrt(FP16_UB)], dtype=torch.float16).npu()
     
     COMMUNICATION_NAMES = ["all_reduce","all_gather","reduce_scatter"]
     
@@ -221,12 +222,17 @@ class AutoLayer(NpuBaseLayer):
                 f"Please set pert_mode to 'To_cpu' for further check."
             )
         return params.original_result
-
+   
     def _get_scale_factor(self, inputs):
-        upper = ScaleConst.SQRT_UB / 2
-        lower = torch.maximum(ScaleConst.SQRT_UB,
-                              torch.norm(inputs, p=1, dim=-1).max())
-        return upper / lower
+        nominator = ScaleConst.SQRT_UB
+        x_norm = torch.norm(inputs, p=1, dim=-1).max()
+        if(torch.isfinite(x_norm).all()):
+            denominator = torch.maximum(ScaleConst.SQRT_UB, x_norm)
+        else:
+            # if L1 norm of inputs is inf scale to 1 / sqrt(FP16_UB)
+            return ScaleConst.SQRT_UB_INV.to(torch.get_device(inputs))
+        computed_scale = (nominator / denominator).to(torch.get_device(inputs))
+        return computed_scale
     
     def _scale(self, inputs):
         cur_scale = self._get_scale_factor(inputs)
@@ -237,12 +243,11 @@ class AutoLayer(NpuBaseLayer):
  
     def _unscale(self, output):
         if (ScaleConst.SOFTMAX_NAME in self.api_name):
-            unscaled_outputs = (
-                torch.log(output + ScaleConst.FP16_EPS) / self.scale_factor).detach()
+            unscaled_outputs = (torch.log(output + ScaleConst.FP16_EPS) / self.scale_factor)
         else:
-            rescale_coeff = 0.5 * ScaleConst.FP16_UB / min(0.5*ScaleConst.FP16_UB,
-                                                           torch.norm(output, p=1, dim=-1).max())
-            unscaled_outputs = rescale_coeff * output
+            rescale_factor = max(self.scale_factor, (torch.max(output)) / ScaleConst.SQRT_UB)
+            unscaled_outputs = output / rescale_factor
+ 
         return unscaled_outputs
     
     def _set_improve_values(self, inputs):
