@@ -4,13 +4,12 @@ import numpy as np
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import check_inf_nan_value, check_norm_value, \
     check_small_value
 from msprobe.pytorch.api_accuracy_checker.standard.basecompare import BaseConfig, BaseCompare
-from msprobe.pytorch.api_accuracy_checker.standard.result import AccResult
-from msprobe.pytorch.api_accuracy_checker.compare.compare_column import CompareColumn
+
 
 
 class AbsolutethdCompare(BaseCompare):
-    def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        super(AbsolutethdCompare, self).__init__(bench_output, device_output, compare_column, dtype)
+    def __init__(self, input_data):
+        super(AbsolutethdCompare, self).__init__(input_data)
 
 
     def pre_compare(self):

@@ -2,7 +2,8 @@ import torch
 import numpy as np
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_abs_bench_with_eps, get_abs_err, \
     get_finite_and_infinite_mask, get_small_value_mask
-from msprobe.pytorch.api_accuracy_checker.standard.result import AccResult
+
+
 
 class BaseConfig:
     _small_value = {
@@ -37,13 +38,12 @@ class BaseConfig:
         return cls._rtol.get(dtype, cls._rtol["default"])
 
 class BaseCompare:
-    def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        self.bench_output = bench_output
-        self.device_output = device_output
-        if not isinstance(bench_output, np.ndarray) or not isinstance(device_output, np.ndarray):
-            raise TypeError("The input should be numpy array")
-        self.compare_column = compare_column
-        self.dtype = dtype
+    def __init__(self, input_data):
+        self.bench_output = input_data.bench_output
+        self.device_output = input_data.device_output
+
+        self.compare_column = input_data.compare_column
+        self.dtype = input_data.dtype
 
     def pre_compare(self):
         pass

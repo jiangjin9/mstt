@@ -2,7 +2,6 @@ import torch
 import numpy as np
 
 from msprobe.pytorch.api_accuracy_checker.standard.basecompare import BaseCompare, BaseConfig
-from msprobe.pytorch.api_accuracy_checker.standard.result import AccResult
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_small_value_err_ratio, get_rel_err, get_rmse, \
     get_error_balance, get_max_rel_err, get_mean_rel_err
 
@@ -22,8 +21,8 @@ class BenchmarkStandard(BaseConfig):
 
 class BenchmarkCompare(BaseCompare):
 
-    def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        super(BenchmarkCompare, self).__init__(bench_output, device_output, compare_column, dtype)
+    def __init__(self, input_data):
+        super(BenchmarkCompare, self).__init__(input_data)
         
 
     def pre_compare(self):

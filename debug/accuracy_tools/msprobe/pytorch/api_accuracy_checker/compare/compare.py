@@ -29,6 +29,7 @@ from msprobe.pytorch.api_accuracy_checker.standard.benchmark import BenchmarkCom
 from msprobe.pytorch.api_accuracy_checker.standard.ulp_thd import UlpCompare
 from msprobe.pytorch.api_accuracy_checker.standard.binary_thd import BinaryCompare
 from msprobe.pytorch.api_accuracy_checker.standard.thousand_std import ThousandthStdCompare
+from msprobe.pytorch.api_accuracy_checker.standard.compare_input import CompareInput
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_rmse, get_error_balance, get_max_rel_err, \
     get_mean_rel_err, get_rel_err, get_abs_err, get_max_abs_err, get_rel_err_ratio, cosine_sim, get_rel_err_origin, \
     get_small_value_err_ratio, get_finite_and_infinite_mask, get_small_value_mask, check_inf_nan_value, \
@@ -304,6 +305,7 @@ class Comparator:
             return CompareConst.ERROR, compare_column, f"Bench out dtype is {bench_output.dtype} but " \
                                                        f"npu output dtype is {device_output.dtype}, cannot compare."
         message = ""
+        #todo:判断bench和npu的size是否一致
         if bench_output.size == 0:
             return CompareConst.ERROR, compare_column, "There is not bench calculation result."
         if bench_output.dtype in [bool, np.uint8, np.int8, np.int16, np.uint16, np.uint32, np.int32,
@@ -319,23 +321,22 @@ class Comparator:
                                                                          compare_column, npu_dtype)
             return status, compare_column, message
 
-    def _perform_comparison(self, api_name, data, compare_column, dtype, rel_err_orign):
-        bench_output, device_output = data[0], data[1]
+    def _perform_comparison(self, api_name, input_data):
         if api_name in thousandth_standard_api:
-            thousand_compare = ThousandthStdCompare(rel_err_orign, compare_column)
+            thousand_compare = ThousandthStdCompare(input_data)
             thousand_compare.compare()
             print(compare_column.rel_err_thousandth)
         elif str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
             if api_name in binary_standard_api:
-                if bench_output.size == 0:
+                if input_data.bench_output.size == 0:
                     compare_column.error_rate = CompareConst.NAN
                     return CompareConst.ERROR, compare_column, "There is not bench calculation result."
 
-                binary_compare = BinaryCompare(bench_output, device_output, compare_column)
+                binary_compare = BinaryCompare(input_data)
                 binary_compare.compare()
                 print(compare_column.error_rate)
             elif api_name in absolute_standard_api:
-                absolute_compare = AbsolutethdCompare(bench_output, device_output, compare_column, dtype)
+                absolute_compare = AbsolutethdCompare(input_data)
                 absolute_compare.compare()
                 print(compare_column.inf_nan_error_ratio)
                 print(compare_column.rel_err_ratio)
@@ -346,13 +347,13 @@ class Comparator:
                     compare_column.mean_ulp_error = 0
                     compare_column.ulp_error_proportion = 0
                 else:
-                    ulp_compare = UlpCompare(bench_output, device_output, compare_column, dtype)
+                    ulp_compare = UlpCompare(input_data)
                     ulp_compare.compare()
                     print(compare_column.max_ulp_error)
                     print(compare_column.mean_ulp_error)
                     print(compare_column.ulp_error_proportion)
             else:
-                bench_compare = BenchmarkCompare(bench_output, device_output, compare_column, dtype)
+                bench_compare = BenchmarkCompare(input_data)
 
                 bench_compare.compare()
                 
@@ -368,8 +369,8 @@ class Comparator:
         _, abs_bench_with_eps = get_abs_bench_with_eps(bench_output, dtype)
         abs_err = get_abs_err(bench_output, device_output)
         rel_err_orign = get_rel_err_origin(abs_err, abs_bench_with_eps)
-        
-        self._perform_comparison(api_name, [bench_output, device_output], compare_column, dtype, rel_err_orign)
+        input_data = CompareInput(bench_output, device_output, compare_column, dtype, rel_err_orign)
+        self._perform_comparison(api_name, input_data)
 
         cos_res, cos_status, msg = cosine_sim(bench_output, device_output)
         compare_column.cosine_sim = cos_res
@@ -423,4 +424,16 @@ bench_output = bench_output.cpu().numpy()
 device_output = device_output.cpu().numpy()
 dtype = torch.float16
 compare_column = CompareColumn()
+compare._compare_float_tensor(api_name, bench_output, device_output, compare_column, dtype)
+
+api_name = "abs"
+compare._compare_float_tensor(api_name, bench_output, device_output, compare_column, dtype)
+
+api_name = "mul"
+compare._compare_float_tensor(api_name, bench_output, device_output, compare_column, dtype)
+
+api_name = "conv2d"
+compare._compare_float_tensor(api_name, bench_output, device_output, compare_column, dtype)
+
+api_name = "mean"
 compare._compare_float_tensor(api_name, bench_output, device_output, compare_column, dtype)

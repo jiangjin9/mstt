@@ -1,14 +1,13 @@
 import numpy as np
 import torch
 
-from msprobe.pytorch.api_accuracy_checker.standard.result import AccResult
 from msprobe.pytorch.api_accuracy_checker.standard.basecompare import BaseCompare
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_ulp_err
 from msprobe.core.common.const import CompareConst
 
 class UlpCompare(BaseCompare):
-    def __init__(self, bench_output, device_output, compare_column, dtype=None):
-        super(UlpCompare, self).__init__(bench_output, device_output, compare_column, dtype)
+    def __init__(self, input_data):
+        super(UlpCompare, self).__init__(input_data)
     
     def stat_max_ulp_err(self, ulp_err):
         return np.max(ulp_err)
