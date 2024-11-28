@@ -75,9 +75,9 @@ def longest_common_subsequence_matching(base_ops: list, comparison_ops: list, na
     cur_list = [0] * (base_len + 1)
 
     comparison_index = 1
-    all_base_data = [hash(name_func(op)) for op in base_ops]
-    all_comparison_data = [hash(name_func(op)) for op in comparison_ops]
-    for comparison_data in iter(all_comparison_data):
+    all_base_data = (hash(name_func(op)) for op in base_ops)
+    all_comparison_data = (hash(name_func(op)) for op in comparison_ops)
+    for comparison_data in all_comparison_data:
         base_index = 1
         for base_data in all_base_data:
             if comparison_data == base_data:
@@ -99,7 +99,7 @@ def longest_common_subsequence_matching(base_ops: list, comparison_ops: list, na
     while comparison_index > 0 and base_index > 0:
         base_data = base_ops[base_index - 1]
         comparison_data = comparison_ops[comparison_index - 1]
-        if all_base_data[base_index - 1] == all_comparison_data[comparison_index - 1]:
+        if name_func(base_ops[base_index - 1]) == name_func(comparison_ops[comparison_index - 1]):
             matched_op.append([base_data, comparison_data])
             comparison_index -= 1
             base_index -= 1
