@@ -30,6 +30,7 @@ from msprobe.pytorch.api_accuracy_checker.standard.ulp_thd import UlpCompare
 from msprobe.pytorch.api_accuracy_checker.standard.binary_thd import BinaryCompare
 from msprobe.pytorch.api_accuracy_checker.standard.thousand_std import ThousandthStdCompare
 from msprobe.pytorch.api_accuracy_checker.standard.compare_input import CompareInput
+from msprobe.pytorch.api_accuracy_checker.standard.register import ComparisonRegistry
 from msprobe.pytorch.api_accuracy_checker.compare.algorithm import get_rmse, get_error_balance, get_max_rel_err, \
     get_mean_rel_err, get_rel_err, get_abs_err, get_max_abs_err, get_rel_err_ratio, cosine_sim, get_rel_err_origin, \
     get_small_value_err_ratio, get_finite_and_infinite_mask, get_small_value_mask, check_inf_nan_value, \
@@ -64,6 +65,14 @@ class Comparator:
         self.detail_save_path_str = details_csv_path
         self.save_path_list = [result_csv_path]
         self.detail_save_path_list = [details_csv_path]
+        
+        self.registry = ComparisonRegistry()
+        self.registry.register("absolute_threshold", self._absolute_standard_compare)
+        self.registry.register("binary_consistency", self._binary_standard_compare)
+        self.registry.register("ulp_compare", self._ulp_compare)
+        self.registry.register("thousandth_threshold", self._thousandth_standard_compare)
+        self.registry.register("benchmark", self._benchmark_compare)
+
 
         # if config and config.online_config.is_online:
         #     self.save_path_str = result_csv_path.replace(".csv", "_rank{}.csv")
@@ -321,47 +330,83 @@ class Comparator:
                                                                          compare_column, npu_dtype)
             return status, compare_column, message
 
+    def _binary_standard_compare(self, input_data):
+        binary_compare = BinaryCompare(input_data)
+        binary_compare.compare()
+        print(compare_column.error_rate)
+    
+    def _thousandth_standard_compare(self, input_data):
+        thousandth_compare = ThousandthStdCompare(input_data)
+        thousandth_compare.compare()
+        print(compare_column.rel_err_thousandth)
+    
+    def _absolute_standard_compare(self, input_data):
+        absolute_compare = AbsolutethdCompare(input_data)
+        absolute_compare.compare()
+        print(compare_column.inf_nan_error_ratio)
+        print(compare_column.rel_err_ratio)
+        print(compare_column.abs_err_ratio)
+
+    def _ulp_compare(self, input_data):
+        ulp_compare = UlpCompare(input_data)
+        ulp_compare.compare()
+        print(compare_column.max_ulp_error)
+        print(compare_column.mean_ulp_error)
+        print(compare_column.ulp_error_proportion)
+    
+    def _benchmark_compare(self, input_data):
+        benchmark_compare = BenchmarkCompare(input_data)
+        benchmark_compare.compare()
+        print(compare_column.small_value_err_ratio)
+        print(compare_column.max_rel_error)
+        print(compare_column.mean_rel_error)
+        print(compare_column.rmse)
+        print(compare_column.eb)
+
     def _perform_comparison(self, api_name, input_data):
-        if api_name in thousandth_standard_api:
-            thousand_compare = ThousandthStdCompare(input_data)
-            thousand_compare.compare()
-            print(compare_column.rel_err_thousandth)
-        elif str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
-            if api_name in binary_standard_api:
-                if input_data.bench_output.size == 0:
-                    compare_column.error_rate = CompareConst.NAN
-                    return CompareConst.ERROR, compare_column, "There is not bench calculation result."
+        comparison_func = self.registry.get_comparison_function(api_name)
+        if comparison_func:
+            comparison_func(input_data)
+        # if api_name in thousandth_standard_api:
+        #     thousand_compare = ThousandthStdCompare(input_data)
+        #     thousand_compare.compare()
+        #     print(compare_column.rel_err_thousandth)
+        # elif str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
+        #     if api_name in binary_standard_api:
+        #         if input_data.bench_output.size == 0:
+        #             compare_column.error_rate = CompareConst.NAN
+        #             return CompareConst.ERROR, compare_column, "There is not bench calculation result."
 
-                binary_compare = BinaryCompare(input_data)
-                binary_compare.compare()
-                print(compare_column.error_rate)
-            elif api_name in absolute_standard_api:
-                absolute_compare = AbsolutethdCompare(input_data)
-                absolute_compare.compare()
-                print(compare_column.inf_nan_error_ratio)
-                print(compare_column.rel_err_ratio)
-                print(compare_column.abs_err_ratio)
-            elif api_name in ulp_standard_api:
-                if bench_output.size == 0:
-                    compare_column.max_ulp_error = 0
-                    compare_column.mean_ulp_error = 0
-                    compare_column.ulp_error_proportion = 0
-                else:
-                    ulp_compare = UlpCompare(input_data)
-                    ulp_compare.compare()
-                    print(compare_column.max_ulp_error)
-                    print(compare_column.mean_ulp_error)
-                    print(compare_column.ulp_error_proportion)
-            else:
-                bench_compare = BenchmarkCompare(input_data)
+        #         binary_compare = BinaryCompare(input_data)
+        #         binary_compare.compare()
+        #         print(compare_column.error_rate)
+        #     elif api_name in absolute_standard_api:
+        #         absolute_compare = AbsolutethdCompare(input_data)
+        #         absolute_compare.compare()
+        #         print(compare_column.inf_nan_error_ratio)
+        #         print(compare_column.rel_err_ratio)
+        #         print(compare_column.abs_err_ratio)
+        #     elif api_name in ulp_standard_api:
+        #         if bench_output.size == 0:
+        #             compare_column.max_ulp_error = 0
+        #             compare_column.mean_ulp_error = 0
+        #             compare_column.ulp_error_proportion = 0
+        #         else:
+        #             ulp_compare = UlpCompare(input_data)
+        #             ulp_compare.compare()
+        #             print(compare_column.max_ulp_error)
+        #             print(compare_column.mean_ulp_error)
+        #             print(compare_column.ulp_error_proportion)
+        #     else:
+        #         bench_compare = BenchmarkCompare(input_data)
 
-                bench_compare.compare()
+        #         bench_compare.compare()
                 
-                print(compare_column.small_value_err_ratio)
-                print(compare_column.max_rel_error)
-                print(compare_column.mean_rel_error)
-                print(compare_column.rmse)
-                print(compare_column.eb)
+        #         print(compare_column.small_value_err_ratio)
+        #         print(compare_column.max_rel_error)
+        #         print(compare_column.mean_rel_error)
+        #         print(compare_column.rmse)
+        #         print(compare_column.eb)
 
 
     def _compare_float_tensor(self, api_name, bench_output, device_output, compare_column, dtype):
