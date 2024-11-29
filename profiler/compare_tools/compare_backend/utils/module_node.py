@@ -23,6 +23,8 @@ from compare_backend.utils.torch_op_node import TorchOpNode
 
 
 class ModuleNode:
+    __slots__ = ['_event', '_parent_node', '_child_nodes', '_module_level', '_kernel_self_list', '_kernel_total_list',
+                 '_call_stack', '_root_torch_op_node', '_cur_torch_op_node']
     ts = "ts"
     kernels = "kernels"
 
