@@ -1,28 +1,20 @@
 {
   "compilerOptions": {
-    "target": "ES2020",
+    "downlevelIteration": true,
+    "emitDecoratorMetadata": true,
+    "exactOptionalPropertyTypes": true,
     "experimentalDecorators": true,
-    "useDefineForClassFields": false,
-    "module": "ESNext",
-    "lib": [
-      "ES2020",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "skipLibCheck": true,
-    "moduleResolution": "Node",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    /* Linting */
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
+    "importHelpers": true,
+    "inlineSourceMap": true,
+    "lib": ["dom", "ES2022", "dom.iterable"],
     "noImplicitAny": false,
-  },
-  "include": [
-    "src"
-  ]
+    "moduleResolution": "node",
+    "module": "ES2022",
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES6"
+  }
 }

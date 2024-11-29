@@ -13,37 +13,18 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-#--------------------------------------------------------------------------------------------#
-
-import os
+# --------------------------------------------------------------------------------------------#
 import setuptools
 
-
-def read(rel_path):
-    here = os.path.abspath(os.path.dirname(__file__))
-    with open(os.path.join(here, rel_path)) as fp:
-        return fp.read()
-
-
-def get_version(rel_path):
-    for line in read(rel_path).splitlines():
-        if line.startswith("__version__"):
-            delim = '"' if '"' in line else "'"
-            version = line.split(delim)[1]
-
-    if os.getenv('TB_GRAPH_ASCEND_BUILD_VERSION'):
-        version = os.getenv('TB_GRAPH_ASCEND_BUILD_VERSION')
-    return version
-
-
+VERSION = '0.1.0'
 INSTALL_REQUIRED = [
-    "tensorboard >= 2.15.1"
+    "tensorboard >= 2.11.2"
 ]
 
 
 setuptools.setup(
     name="tb-graph-ascend",
-    version=get_version(os.path.join('tb_graph_ascend', '__init__.py')),
+    version=VERSION,
     description="Model Hierarchical Visualization TensorBoard Plugin",
     long_description="Model Hierarchical Visualization TensorBoard Plugin : \
         https://gitee.com/ascend/att/tree/master/plugins/tensorboard-plugins/tb_graph_ascend",
@@ -75,5 +56,5 @@ setuptools.setup(
         'Topic :: Software Development :: Libraries :: Python Modules',
     ],
     license='BSD-3',
-    keywords='pytorch tensorboard graph plugin',
+    keywords='tensorboard graph ascend plugin',
 )
