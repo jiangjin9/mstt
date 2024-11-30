@@ -32,6 +32,7 @@ from msprobe.pytorch.dump.kernel_dump.kernel_config import create_kernel_config_
 from msprobe.pytorch.hook_module.api_registry import api_register
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
 from msprobe.pytorch.module_processer import ModuleProcesser
+from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if torch_version_above_or_equal_2:
@@ -323,6 +324,29 @@ class Service:
                                          self.config.online_run_ut)
             api_register.api_modularity()
 
+        if self.config.level == "mix":
+            def optimizer_pre_step_hook(optimizer, args, kwargs):
+                self.data_collector.optimizer_status = "optimizer"
+
+            def optimizer_post_step_hook(optimizer, args, kwargs):
+                self.data_collector.optimizer_status = "end_optimizer"
+
+            def patch_clip_grad(func):
+                def wrapper(*args, **kwargs):
+                    self.data_collector.optimizer_status = "clip_grad"
+                    func(*args, **kwargs)
+                    self.data_collector.optimizer_status = "end_clip_grad"
+                return wrapper
+
+            register_optimizer_step_pre_hook(optimizer_pre_step_hook)
+            register_optimizer_step_post_hook(optimizer_post_step_hook)
+            try:
+                from megatron.core.optimizer import MegatronOptimizer
+                MegatronOptimizer.clip_grad_norm = patch_clip_grad(MegatronOptimizer.clip_grad_norm)
+            except ImportError:
+                logger.warning_on_rank_0("Fail to patch megatron clip grad function.")
+
+
     def attl_init(self):
         if self.config.online_run_ut:
             from msprobe.pytorch.api_accuracy_checker.tensor_transport_layer.attl import ATTLConfig, ATTL
@@ -353,7 +377,7 @@ class Service:
         elif self.attl.socket_manager is not None:
             logger.info(f"pid: {os.getpid()} finished, start send STOP signal.")
             self.attl.socket_manager.send_stop_signal()
- 
+
     def reset_status(self):
         ModuleProcesser.reset_module_stats()
         HOOKModule.reset_module_stats()
@@ -361,7 +385,7 @@ class Service:
 
         if self.config.level == Const.LEVEL_L2:
             self.data_collector.data_processor.reset_status()
-            return 
+            return
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.config.rank and self.current_rank not in self.config.rank:
