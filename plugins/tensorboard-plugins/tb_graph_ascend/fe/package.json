@@ -4,7 +4,7 @@
   "description": "#### Description {**When you're done, you can delete the content in this README and update the file with details for others getting started with your repository**}",
   "main": "index.js",
   "scripts": {
-    "build": "cross-env NODE_ENV=production webpack && cp dist/index.html ../tb_graph_ascend/static/",
+    "build": "cross-env NODE_ENV=production webpack && cp dist/index.html ../server/static/",
     "dev": "webpack server"
   },
   "devDependencies": {
