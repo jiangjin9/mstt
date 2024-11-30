@@ -89,3 +89,8 @@ class ApiPrecisionOutputColumn:
                 self.ulp_err_proportion, self.ulp_err_proportion_ratio, self.ulp_err_status, self.rel_err_thousandth, 
                 self.rel_err_thousandth_status, self.compare_result, self.compare_algorithm, self.compare_message]
         
+    def update(self, metrics):
+        for key, value in metrics.items():
+            if value is None:
+                continue
+            setattr(self, key, value)
