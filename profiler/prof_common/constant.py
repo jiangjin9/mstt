@@ -14,9 +14,9 @@
 # limitations under the License.
 
 
-    
 import os
 import stat
+
 
 class Constant(object):
     COLLECTION_PATH = "collection_path"
@@ -27,6 +27,10 @@ class Constant(object):
 
     MODULE_EVENT = "module_event"
     CPU_OP_EVENT = "op_event"
+    PYTHON_FUNCTION = "python_function"
+    HCCL_EVENT = "hccl"
+    HCCL_TASK_EVENT = "hccl_task"
+    OVERLAP_ANALYSIS = "overlap"
     TORCH_TO_NPU_FLOW = "torch_to_device"
     KERNEL_EVENT = "kernel_event"
     FWD_BWD_FLOW = "fwd_to_bwd"
@@ -134,14 +138,14 @@ class Constant(object):
     ALL = "all"
     COMMUNICATION_TIME = "communication_time"
     COMMUNICATION_MATRIX = "communication_matrix"
-    
+
     STEP = "step"
 
     DATA_SIMPLIFICATION = "data_simplification"
     FORCE = "force"
-    
+
     # compare tools
-    
+
     GPU = "GPU"
     NPU = "NPU"
     NA = 'N/A'
@@ -283,8 +287,8 @@ class Constant(object):
     }
     AFFINITY_TRAINING_API = "Affinity training api"
     TIMELINE_EMPTY_STACKS_PROMPT = "These APIs have no code stack. If parameter 'with_stack=False' while profiling, " \
-                                "please refer to {timeline_profiling_doc_url} to set 'with_stack=True'. " \
-                                "Otherwise, ignore following affinity APIs due to backward broadcast lack of stack."
+                                   "please refer to {timeline_profiling_doc_url} to set 'with_stack=True'. " \
+                                   "Otherwise, ignore following affinity APIs due to backward broadcast lack of stack."
 
     CLUSTER_ANALYSIS = "Cluster analysis"
     SLOW_RANK_TIME_RATIO_THRESHOLD = 0.05
@@ -315,7 +319,8 @@ class Constant(object):
     CLOUD_RULE_REGION_CN_NORTH_9 = "cn-north-9"
     CLOUD_RULE_REGION_CN_NORTH_7 = "cn-north-7"
     CLOUD_RULE_REGION_CN_SOUTHWEST_2 = "cn-southwest-2"
-    CLOUD_RULE_REGION_LIST = [CLOUD_RULE_REGION_CN_NORTH_7, CLOUD_RULE_REGION_CN_NORTH_9, CLOUD_RULE_REGION_CN_SOUTHWEST_2]
+    CLOUD_RULE_REGION_LIST = [CLOUD_RULE_REGION_CN_NORTH_7, CLOUD_RULE_REGION_CN_NORTH_9,
+                              CLOUD_RULE_REGION_CN_SOUTHWEST_2]
     INNER_REGION_LIST = [CLOUD_RULE_REGION_CN_NORTH_7]
     DEFAULT_CLOUD_RULE_REGION = CLOUD_RULE_REGION_CN_SOUTHWEST_2
 
