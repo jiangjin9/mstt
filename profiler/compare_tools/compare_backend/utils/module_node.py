@@ -108,7 +108,7 @@ class ModuleNode:
 
     @property
     def toy_layer_api_list(self):
-        return self._root_torch_op_node.child_nodes
+        return [node for node in self._root_torch_op_node.child_nodes if node.kernel_list]
 
     @property
     def call_stack(self):
