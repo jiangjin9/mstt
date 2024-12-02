@@ -17,6 +17,8 @@ import inspect
 import os
 from dataclasses import dataclass, is_dataclass
 from typing import Tuple, Dict, Optional, Any
+from functools import partial
+import copy
 
 import numpy as np
 
@@ -77,11 +79,12 @@ class ModuleBackwardOutputs:
 
 
 class TensorStatInfo:
-    def __init__(self, max_val=None, min_val=None, mean_val=None, norm_val=None):
+    def __init__(self, max_val=None, min_val=None, mean_val=None, norm_val=None, name=None):
         self.max = max_val
         self.min = min_val
         self.mean = mean_val
         self.norm = norm_val
+        self.name = name
 
 
 class BaseDataProcessor:
@@ -102,6 +105,7 @@ class BaseDataProcessor:
         self.current_iter = 0
         self._return_forward_new_output = False
         self._forward_new_output = None
+        self.custom_dump_data_name = None
         if hasattr(config, "data_mode"):
             self.allowed_data_mode = self._get_allowed_data_mode(config.data_mode)
 
@@ -219,7 +223,7 @@ class BaseDataProcessor:
             return cls.apply_transform_dict(args_dict, transform, depth)
         elif isinstance(args, (list, tuple)):
             result_list = cls.apply_transform_list(args, transform, depth)
-            return type(args)(result_list)
+            return (result_list)
         elif isinstance(args, dict):
             return cls.apply_transform_dict(args, transform, depth)
         elif args is not None:
@@ -227,7 +231,7 @@ class BaseDataProcessor:
             return None
         else:
             return None
-    
+
     @classmethod
     def apply_transform_dict(cls, args, transform, depth):
         result_dict = {}
@@ -278,6 +282,65 @@ class BaseDataProcessor:
 
     def analyze_element(self, element):
         return self.recursive_apply_transform(element, self.analyze_single_element)
+
+    def analyze_element_to_all_none(self, element):
+        return self.recursive_apply_transform(element, self.analyze_element_to_none)
+
+    def analyze_element_to_none(self, element, suffix_stack):
+        return None
+
+    def analyze_hook_single_element(self, element, suffix_stack, hook_fn):
+        if hasattr(element, "register_hook"):
+            indexes = copy.deepcopy(suffix_stack)
+            wrap_hook_fn = partial(hook_fn, index=indexes)
+            def real_hook_fn(grad):
+                return wrap_hook_fn(grad)
+            element.register_hook(real_hook_fn)
+
+    @staticmethod
+    def get_and_set_nested_value(data_structure, index, value):
+        '''
+        Args:
+            data_structure: nested data structure
+            index: List[str]
+            value: value to be set
+        '''
+        if not index:
+            raise ValueError(f"index need to be non empty when set value to nested data structure")
+        current_level = data_structure
+        for i in index[:-1]:
+            if isinstance(current_level, list):
+                current_level = current_level[int(i)]
+            elif isinstance(current_level, dict):
+                current_level = current_level[i]
+            else:
+                raise ValueError(f"Unsupported type in nested structure: {type(current_level)}")
+
+        if isinstance(current_level, list):
+            current_level[int(index[-1])] = value
+        elif isinstance(current_level, dict):
+            current_level[index[-1]] = value
+        else:
+            raise ValueError(f"Unsupported type for final assignment: {type(current_level)}")
+
+    def analyze_debug_forward(self, variable):
+        self.api_data_category = Const.OUTPUT
+        data_info = self.analyze_element(variable)
+        return data_info
+
+    def analyze_debug_backward(self, variable, grad_name_with_count, nested_data_structure):
+        def hook_fn(grad, index):
+            self.api_data_category = Const.OUTPUT
+            file_format = Const.PT_SUFFIX if self.config.framework == Const.PT_FRAMEWORK else Const.NUMPY_SUFFIX
+            suffix = Const.SEP.join(index)
+            self.custom_dump_data_name = (grad_name_with_count + Const.SEP + Const.OUTPUT + Const.SEP + suffix + file_format)
+            grad_data_info = self.analyze_element(grad)
+            self.custom_dump_data_name = None
+            full_index = [grad_name_with_count] + index
+            self.get_and_set_nested_value(nested_data_structure, full_index, grad_data_info)
+            return grad
+        wrap_analyze_hook_single_element = partial(self.analyze_hook_single_element, hook_fn=hook_fn)
+        self.recursive_apply_transform(variable, wrap_analyze_hook_single_element)
 
     def analyze_forward(self, name, module, module_input_output: ModuleForwardInputsOutputs):
         api_info_struct = {}
@@ -360,6 +423,10 @@ class BaseDataProcessor:
         return api_info_struct
 
     def get_save_file_path(self, suffix):
+        if self.custom_dump_data_name:
+            dump_data_name = self.custom_dump_data_name
+            file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
+            return dump_data_name, file_path
         file_format = Const.PT_SUFFIX if self.config.framework == Const.PT_FRAMEWORK else Const.NUMPY_SUFFIX
         dump_data_name = (self.current_api_or_module_name + Const.SEP + self.api_data_category + Const.SEP +
                           suffix + file_format)
