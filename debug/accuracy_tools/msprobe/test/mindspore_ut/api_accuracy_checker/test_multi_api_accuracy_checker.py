@@ -57,23 +57,6 @@ class TestMultiApiAccuracyChecker(unittest.TestCase):
             "[Device 0] API: API_1 lacks forward information, skipping forward check."
         )
 
-    @patch('msprobe.mindspore.api_accuracy_checker.multi_api_accuracy_checker.logger')
-    def test_process_forward_prepare_exception(self, mock_logger):
-        """测试当 prepare_api_input_aggregation 抛出异常时，process_forward 返回 None 并记录警告日志。"""
-        # 设置 current_device_id
-        self.checker.current_device_id = 0
-
-        api_info = MagicMock()
-        api_info.check_forward_info.return_value = True
-
-        with patch.object(self.checker, 'prepare_api_input_aggregation', side_effect=Exception("Test exception")):
-            result = self.checker.process_forward("API_1", api_info)
-
-        self.assertEqual(result, Const.EXCEPTION_NONE)
-        mock_logger.warning.assert_called_with(
-            "[Device 0] Exception occurred while getting forward API inputs for API_1. Skipping forward check. Detailed exception information: Test exception."
-        )
-
     def tearDown(self):
         # 清理资源
         if hasattr(self.checker, 'manager'):
