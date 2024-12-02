@@ -63,7 +63,6 @@ class BaseProfilingParser(ABC):
         self._profiling_type = path_dict.get(Constant.PROFILING_TYPE)
         self._profiling_path = path_dict.get(Constant.PROFILING_PATH)
         self._json_path = path_dict.get(Constant.TRACE_PATH)
-        self._trace_events = [] if self._profiling_path == Constant.NPU else {}
         self._enable_profiling_compare = args.enable_profiling_compare
         self._enable_operator_compare = args.enable_operator_compare
         self._enable_memory_compare = args.enable_memory_compare
@@ -78,12 +77,13 @@ class BaseProfilingParser(ABC):
         self._all_kernels = {}
         self._comm_task_list = []
         self._comm_list = []
-        self._read_trace_event()
+        self._trace_events = []
         self._cur_func_index = 0
         self._categorize_performance_index = 0
         self._cpu_cube_op = None
         self._bwd_tid = None
         self._step_id = step_id
+        self._read_trace_event()
 
     @property
     def cpu_cube_op(self):
@@ -93,6 +93,10 @@ class BaseProfilingParser(ABC):
         cpu_cube_op.sort(key=lambda x: x.start_time)
         self._cpu_cube_op = cpu_cube_op
         return self._cpu_cube_op
+
+    @abstractmethod
+    def _read_trace_event(self):
+        raise NotImplementedError("Function _read_trace_event need to be implemented.")
 
     @abstractmethod
     def _update_kernel_details(self):
@@ -330,9 +334,3 @@ class BaseProfilingParser(ABC):
                 logger.warning("Can't find any valid kernels in the file: %s. Please "
                                "make sure that the profiling data is greater than level0 and "
                                "aic_metrics=PipeUtilization.", self._profiling_path)
-
-    def _read_trace_event(self):
-        try:
-            self._trace_events = FileManager.read_json_file(self._json_path)
-        except Exception:
-            print(f"[ERROR] Failed to read the file: {self._json_path}")

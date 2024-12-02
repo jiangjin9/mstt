@@ -23,8 +23,10 @@ from compare_backend.utils.singleton import Singleton
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
 
+
 @Singleton
 class ArgsManager:
+    __slots__ = ['_args', '_base_path_dict', '_comparison_path_dict', '_base_step', '_comparison_step']
 
     def __init__(self, args: any):
         self._args = args
