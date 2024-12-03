@@ -1,15 +1,14 @@
 # advisor
 
-msprof-analyze的advisor功能是将Ascend PyTorch Profiler或者msprof采集的性能数据进行分析，并输出性能调优建议。
+msprof-analyze的advisor功能是将Ascend PyTorch Profiler、msprof或者MindSpore Profiler采集的性能数据进行分析，并输出性能调优建议。
 
-性能数据采集方法请参见《[性能分析工具](https://www.hiascend.com/document/detail/zh/mindstudio/70RC1/mscommandtoolug/mscommandug/atlasprofiling_16_0001.html)》。
+Ascend PyTorch Profiler、msprof采集方法请参见《[性能调优工具](https://www.hiascend.com/document/detail/zh/mindstudio/70RC3/T&ITools/Profiling/atlasprofiling_16_0001.html)》，MindSpore Profiler采集方法请参见《[性能调试](https://www.mindspore.cn/mindinsight/docs/zh-CN/r2.3/performance_profiling_ascend.html)》。
 
 ## 工具使用（命令行方式方式）
 
 ### 约束
 
-- 不支持对db格式文件分析。
-- 不支持分析MindSpore场景采集的性能数据。
+不支持对db格式文件分析。
 
 ### 操作步骤
 
@@ -37,7 +36,7 @@ msprof-analyze的advisor功能是将Ascend PyTorch Profiler或者msprof采集的
 
    以上命令更多参数介绍请参见“**命令详解**”。
 
-   单卡场景需要指定到性能数据文件`*_ascend_pt`目录；多卡或集群场景需要指定到`*_ascend_pt`目录的父目录层级。
+   单卡场景需要指定到性能数据文件`*_ascend_pt`或`*_ascend_ms`目录；多卡或集群场景需要指定到`*_ascend_pt`或`*_ascend_ms`目录的父目录层级。
 
 3. 查看结果。
 
@@ -86,27 +85,27 @@ msprof-analyze advisor命令行包含如下三个参数：
 | dimension  | mode                                  | 参数释义                             |
 | ---------- |---------------------------------------| ------------------------------------ |
 | overall    | overall summary                       | 计算、通信、空闲等维度对性能数据进行拆解 |
-|            | environment_variable_analysis | 环境变量设置推荐             |
+|            | environment_variable_analysis | 环境变量设置推荐<br/>MindSpore场景不适配该功能 |
 | cluster    | slow rank                             | 慢卡识别                             |
 |            | slow link                             | 慢链路识别                           |
 | computing  | AICPU operator                    | AI CPU调优                           |
-|            | Dynamic shape operator        | 识别动态Shape算子                    |
+|            | Dynamic shape operator        | 识别动态Shape算子<br/>MindSpore场景不适配该功能 |
 |            | block dim                    | block dim算子调优                    |
-|            | operator no bound            | 算子瓶颈分析                |
+|            | operator no bound            | 算子瓶颈分析<br/>MindSpore场景不适配该功能 |
 |            | fusion issue                      | 融合算子图调优                        |
 |            | AI Core Frequency | AI Core算子降频分析                  |
 |communication| Packet analysis                       |通信小包检测                          |
 || bandwidth contention analysis |通信计算带宽抢占检测 |
 || Communication retransmission analysis |通信重传检测 |
 | scheduling | Affinity apis              | 亲和API替换调优                      |
-|            | Operator dispatch          | 识别算子下发问题(路径3/路径5)            |
+|            | Operator dispatch          | 识别算子下发问题(路径3/路径5)<br/>MindSpore场景不适配该功能 |
 | | SyncBatchNorm | BatchNorm同步检测 |
 | | SynchronizeStream | 流同步检测 |
 | | Slow dataloader | 异常dataloader检测 |
-| | gc | 识别异常垃圾回收事件。需要Ascend PyTorch Profiler采集时开启experimental_config下的gc_delect_threshold功能 |
+| | gc | 识别异常垃圾回收事件。需要Ascend PyTorch Profiler采集时开启experimental_config下的gc_delect_threshold功能<br>MindSpore场景不适配该功能 |
 | memory | Memory | 识别异常的内存申请释放操作 |
 | comparison | Kernel compare of Rank\* Step\* and Rank\* Step\* | 识别标杆和待比对性能数据的Kernel数据（无标杆场景是集群内部快慢卡的性能数据对比，有标杆场景是两个集群之间存在明显耗时差异的相同卡之间的性能数据对比） |
-|  | API compare of Rank\* Step\* and Rank\* Step\* | 识别标杆和待比对性能数据的API数据（无标杆场景是集群内部快慢卡的性能数据对比，有标杆场景是两个集群之间存在明显耗时差异的相同卡之间的性能数据对比） |
+|  | API compare of Rank\* Step\* and Rank\* Step\* | 识别标杆和待比对性能数据的API数据（无标杆场景是集群内部快慢卡的性能数据对比，有标杆场景是两个集群之间存在明显耗时差异的相同卡之间的性能数据对比）<br/>MindSpore场景不适配该功能 |
 
 集群场景时自动进行cluster和overall的environment_variable_analysis解析，单卡时自动进行overall解析。
 
@@ -313,6 +312,8 @@ comparison模块内容如下图示例，识别标杆和待比对性能数据的K
 `mstt_advisor_{timestamp}.html`文件的comparison模块内容仅展示Kernel和API的Top 10条数据，详细数据需要查看`mstt_advisor_{timestamp}.xlsx`文件。
 
 ## 工具使用（Jupyter Notebook方式）
+
+MindSpore场景不支持该方式。
 
 Jupyter Notebook使用方式如下：
 
