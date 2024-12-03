@@ -20,7 +20,7 @@ from msprobe.core.common.log import logger
 try:
     import torch_npu
     DEVICE='npu'
-except:
+except ImportError:
     DEVICE='cuda'
 
 QUANTILES = torch.tensor([0.99,0.9,0.5,0.1], device=DEVICE)
