@@ -17,8 +17,13 @@ import torch
 from torch.autograd.functional import jacobian
 from msprobe.core.common.log import logger
 
+try:
+    import torch_npu
+    DEVICE='npu'
+except:
+    DEVICE='cuda'
 
-QUANTILES = torch.tensor([0.99,0.9,0.5,0.1], device='npu')
+QUANTILES = torch.tensor([0.99,0.9,0.5,0.1], device=DEVICE)
 
 @torch.no_grad()
 def get_minmax(x: torch.tensor):
