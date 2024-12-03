@@ -18,13 +18,15 @@ from torch.autograd.functional import jacobian
 from msprobe.core.common.log import logger
 
 
+QUANTILES = torch.tensor([0.99,0.9,0.5,0.1], device='npu')
+
 @torch.no_grad()
 def get_minmax(x: torch.tensor):
     return torch.aminmax(x)
 
 @torch.no_grad()
 def get_quantiles(x: torch.tensor):
-    return torch.quantile(x.float(), torch.tensor([0.99,0.9,0.5,0.1], device=x.device))
+    return torch.quantile(x.float(), QUANTILES)
 
 @torch.no_grad()
 def get_std(x: torch.tensor):

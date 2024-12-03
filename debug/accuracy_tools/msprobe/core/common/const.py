@@ -498,6 +498,7 @@ class MonitorConst:
     PRE_GRAD = "pre_grad"
     PREFIX_POST = "post"
     PREFIX_PRE = "pre"
+    PARAM = "param"
 
 
     ANOMALY_JSON = "anomaly.json"
