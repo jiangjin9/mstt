@@ -41,26 +41,26 @@ Ascend PyTorch Profiler、msprof采集方法请参见《[性能调优工具](htt
 3. 查看结果。
 
    分析结果输出相关简略建议到执行终端中，并生成`mstt_advisor_{timestamp}.html`和`mstt_advisor_{timestamp}.xlsx`文件供用户预览。
-   
+
    `mstt_advisor_{timestamp}.xlsx`文件内容与执行终端输出一致。
-   
+
    `mstt_advisor_{timestamp}.html`文件分析详见“**报告解析**”。
-   
+
    执行终端输出示例如下：
-   
+
    总体性能瓶颈
-   
+
    ![all](./img/all.png)
-   
+
    计算瓶颈
-   
+
    ![computation](./img/computation.png)
-   
+
    调度瓶颈
-   
+
    ![schedule](./img/schedule.png)
-   
-   
+
+
 
 ### 命令详解
 
@@ -194,7 +194,7 @@ comparison模块内容如下图示例，识别标杆和待比对性能数据的K
   Diff Total Ratio、Diff Self Ratio、Diff Avg Ratio和Diff Calls Ratio大于1则表示当前环境性能更优，小于1则表示当前环境有待优化，等于1则表示当前环境与标杆环境性能接近。
 
   ![comparison3](./img/comparison3.png)
-  
+
   其中inf表示分母为0（未获取到待对比数据或待对比数据为0），None表示未获取到数据。
 
 `mstt_advisor_{timestamp}.html`文件的comparison模块内容仅展示Kernel和API的Top 10条数据，详细数据需要查看`mstt_advisor_{timestamp}.xlsx`文件。
@@ -306,7 +306,7 @@ comparison模块内容如下图示例，识别标杆和待比对性能数据的K
   Diff Total Ratio、Diff Self Ratio、Diff Avg Ratio和Diff Calls Ratio大于1则表示当前环境性能更优，小于1则表示当前环境有待优化，等于1则表示当前环境与标杆环境性能接近。
 
   ![comparison1](./img/comparison1.png)
-  
+
   其中inf表示分母为0（未获取到待对比数据或待对比数据为0），None表示未获取到数据。
 
 `mstt_advisor_{timestamp}.html`文件的comparison模块内容仅展示Kernel和API的Top 10条数据，详细数据需要查看`mstt_advisor_{timestamp}.xlsx`文件。

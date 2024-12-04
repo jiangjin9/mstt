@@ -52,6 +52,9 @@ class ProfilingResult:
     def update_kernel_details(self, kernels: dict):
         self.kernel_details = kernels
 
+    def update_kernel_details(self, kernels: dict):
+        self.kernel_details = kernels
+
     def update_bwd_tid(self, bwd_tid):
         self.bwd_tid = bwd_tid
 

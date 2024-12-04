@@ -21,7 +21,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 - ./profiler_info_x.json,
 - ./ASCEND_PROFILER_OUTPUT/step_trace_time.csv,
 - ./ASCEND_PROFILER_OUTPUT/trace_view.json,
-- ./ASCEND_PROFILER_OUTPUT/kernel_details.csv, 
+- ./ASCEND_PROFILER_OUTPUT/kernel_details.csv,
 - ./ASCEND_PROFILER_OUTPUT/communication.json,
 - ./ASCEND_PROFILER_OUTPUT/communication_matrix.json
 
@@ -47,13 +47,13 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
    ```
 
    或
-   
+
    ```bash
    python3 cluster_analysis.py -d {cluster profiling data path} -m {mode}
    ```
 
    参数说明：
-   
+
    | 参数名                | 说明                                                         | 是否必选 |
    | --------------------- | ------------------------------------------------------------ | -------- |
    | --profiling_path或-d  | 性能数据汇集目录。未配置-o参数时，运行分析脚本之后会在该目录下自动创建cluster_analysis_output文件夹，保存分析数据。 | 是       |
@@ -61,16 +61,16 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
    | --mode或-m            | 数据解析模式，取值详见“**--mode参数说明**”表。               | 否       |
    | --data_simplification | 数据精简模式。对于数据量过大的性能数据db文件，可以通过配置该参数将数据精简，并提高工具分析效率。 | 否       |
    | --force               | 强制跳过用户属主（文件是否属于当前用户）及文件大小（csv文件小于5G，json文件小于10G,db文件小于8G）校验。  | 否       |
-   
+
    --mode参数说明：
-   
+
    | 参数名               | 说明                                                         | 是否必选 |
    | -------------------- | ------------------------------------------------------------ | -------- |
    | communication_matrix | 解析通信矩阵数据。                                           | 否       |
    | communication_time   | 解析通信耗时数据。                                           | 否       |
    | all                  | 同时解析通信矩阵communication_matrix和通信耗时数据communication_time，--mode参数默认值为all。 | 否       |
-   
-   
+
+
 
 ### 交付件
 

@@ -74,9 +74,9 @@ def singleton(cls):
     :param cls: any class
     :return: singleton handle
 
-    When using the singleton function, you need to manually specify collection_path='dataSet_path'. Otherwise, the 
+    When using the singleton function, you need to manually specify collection_path='dataSet_path'. Otherwise, the
     singleton function is initialized by class name.
-    if cls has 'collection_path' property, _instance map will build by class_name and 'collection_path', the 
+    if cls has 'collection_path' property, _instance map will build by class_name and 'collection_path', the
     default value of collection path is class absolute path.
 
     _instance = {cls.name: {collection_path: instance}}
@@ -120,7 +120,7 @@ def singleton(cls):
 
         # 过滤出函数对象
         function_objs = [
-            member[1] for member in members 
+            member[1] for member in members
             if inspect.isfunction(member[1]) or inspect.ismethod(member[1])
         ]
         for function_obj in function_objs:

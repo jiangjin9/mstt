@@ -199,6 +199,8 @@ MindSpore场景仅支持**总体性能**、**通信性能**和**kernel性能**�
 
 比对结果分为打屏和performance_comparison_result_{timestamp}.csv两种形式输出，其中打屏输出为概要信息，csv文件保存详细结果。
 
+比对结果分为打屏和performance_comparison_result_{timestamp}.csv两种形式输出，其中打屏输出为概要信息，csv文件保存详细结果。
+
 ### 总体性能
 
 #### 打屏结果

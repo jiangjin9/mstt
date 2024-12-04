@@ -20,6 +20,7 @@ from collections import OrderedDict
 
 import ijson
 from tqdm import tqdm
+import yaml
 
 from profiler.prof_common.constant import Constant
 from profiler.advisor.common.timeline.event import TimelineEvent

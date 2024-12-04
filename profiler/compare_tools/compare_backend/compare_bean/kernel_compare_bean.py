@@ -42,23 +42,23 @@ class KernelCompareInfo:
     @property
     def input_shapes(self):
         return self._input_shapes
-    
+
     @property
     def total_dur(self):
         return self._total_dur if self._total_dur else 0.0
-    
+
     @property
     def number(self):
         return self._number
-    
+
     @property
     def max_dur(self):
         return self._max_dur
-    
+
     @property
     def min_dur(self):
         return self._min_dur
-    
+
     @property
     def avg_dur(self):
         return round(self._total_dur / self._number, 2) if self._total_dur and self._number else 0.0

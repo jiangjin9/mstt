@@ -15,7 +15,11 @@
 
 import torch
 from torch.autograd.functional import jacobian
+<<<<<<<< HEAD:debug/accuracy_tools/monitor/monitor/features.py
+from monitor.utils import print_info_log
+========
 from msprobe.core.common.log import logger
+>>>>>>>> master:debug/accuracy_tools/msprobe/pytorch/monitor/features.py
 
 
 @torch.no_grad()
@@ -34,6 +38,10 @@ def get_mean(x: torch.tensor):
 
 
 @torch.no_grad()
+def get_mean(x: torch.tensor):
+    return torch.mean(x)
+
+@torch.no_grad()
 def get_norm(x: torch.tensor):
     return torch.norm(x, p=2)
 
@@ -41,7 +49,6 @@ def get_norm(x: torch.tensor):
 @torch.no_grad()
 def get_max(x: torch.tensor):
     return torch.max(x)
-
 
 @torch.no_grad()
 def get_zeros(x: torch.tensor, eps: float):

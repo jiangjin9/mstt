@@ -14,7 +14,7 @@
 # limitations under the License.
 
 
-    
+
 import os
 import stat
 
@@ -29,6 +29,8 @@ class Constant(object):
     CPU_OP_EVENT = "op_event"
     TORCH_TO_NPU_FLOW = "torch_to_device"
     KERNEL_EVENT = "kernel_event"
+    HCCL_EVENT = "hccl_event"
+    OVERLAP_ANALYSIS_EVENT = "overlap_event"
     FWD_BWD_FLOW = "fwd_to_bwd"
     NPU_ROOT_ID = "NPU"
 
@@ -134,14 +136,14 @@ class Constant(object):
     ALL = "all"
     COMMUNICATION_TIME = "communication_time"
     COMMUNICATION_MATRIX = "communication_matrix"
-    
+
     STEP = "step"
 
     DATA_SIMPLIFICATION = "data_simplification"
     FORCE = "force"
-    
+
     # compare tools
-    
+
     GPU = "GPU"
     NPU = "NPU"
     NA = 'N/A'

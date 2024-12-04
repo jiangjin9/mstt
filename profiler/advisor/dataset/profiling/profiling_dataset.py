@@ -5,7 +5,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0 
+# http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -66,7 +66,7 @@ class ProfilingDataset(Dataset):
                 if is_success:
                     setattr(self, item, data_object)
                 else:
-                    logger.info("Skip parse %s with file pattern %s from local path %s", 
+                    logger.info("Skip parse %s with file pattern %s from local path %s",
                                 self.current_version_pattern.get('class_attr').get(item),
                                 file_pattern_list, current_path
                     )
@@ -96,7 +96,7 @@ class ProfilingDataset(Dataset):
     def collection_path(self):
         """collection_path"""
         return self.collection_path
-    
+
     def _parse(self):
         info = DeviceInfoParser(self.collection_path)
         if info.parse_data():

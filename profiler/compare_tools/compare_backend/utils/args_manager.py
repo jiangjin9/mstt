@@ -88,7 +88,6 @@ class ArgsManager:
     @property
     def enable_api_compare(self):
         return self._args.enable_api_compare
-
     @property
     def enable_kernel_compare(self):
         return self._args.enable_kernel_compare
