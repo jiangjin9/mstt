@@ -252,7 +252,7 @@ class TrainerMon:
         self.param2name = defaultdict(str)
         self.name2index = defaultdict()
         self.name2indices = defaultdict()
-        self.name2param = {}
+        self.tag2param = {}
         self.param_name_call_id = {}
         self.duplicate_param = {}
         self.name2tag = {}
@@ -381,7 +381,7 @@ class TrainerMon:
         return
     
     def generate_param_metrics(self, opt_context):
-        get_metrics(self.ops, self.name2param, self.eps, opt_context.param_metric)
+        get_metrics(self.ops, self.tag2param, self.eps, opt_context.param_metric)
 
     def generate_mv_metrics(self, opt_context):
         if not self.mv_distribution:
@@ -389,7 +389,7 @@ class TrainerMon:
         opt_context.exp_avg_metric = {}
         opt_context.exp_avg_sq_metric = {}
         m_tag_tensor_map = self.generate_param_map('exp_avg', opt_context.param_exp_avg)
-        v_tag_tensor_map = self.generate_param_map('efxp_avg_sq', opt_context.param_exp_avg_sq)
+        v_tag_tensor_map = self.generate_param_map('exp_avg_sq', opt_context.param_exp_avg_sq)
         get_metrics(self.ops, m_tag_tensor_map, self.eps, opt_context.exp_avg_metric)
         get_metrics(self.ops, v_tag_tensor_map, self.eps, opt_context.exp_avg_sq_metric)
 
@@ -638,7 +638,7 @@ class TrainerMon:
                                     May be error of squash_param_name')
                     raise Exception("param with same name will be overwritten.")
                 self.param2name[param] = name
-                self.name2param[name] = param
+                self.tag2param[get_summary_writer_tag_name(name, MonitorConst.PARAM, self.rank)] = param
                 self.name2index[name] = index
 
                 if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):

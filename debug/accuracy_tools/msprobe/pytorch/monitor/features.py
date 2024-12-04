@@ -17,6 +17,27 @@ import torch
 from torch.autograd.functional import jacobian
 from msprobe.core.common.log import logger
 
+try:
+    import torch_npu
+    DEVICE='npu'
+except ImportError:
+    DEVICE='cuda'
+
+QUANTILES = torch.tensor([0.99,0.9,0.5,0.1])
+
+@torch.no_grad()
+def get_minmax(x: torch.tensor):
+    return torch.aminmax(x)
+
+@torch.no_grad()
+def get_quantiles(x: torch.tensor):
+    global QUANTILES
+    QUANTILES = QUANTILES.to(x.device)
+    return torch.quantile(x.float(), QUANTILES)
+
+@torch.no_grad()
+def get_std(x: torch.tensor):
+    return x.std()
 
 @torch.no_grad()
 def square_sum(x: torch.tensor):

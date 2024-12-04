@@ -251,32 +251,44 @@ class CSVWriterWithAD(BaseWriterWithAD):
         self.log_dir = path
         create_directory(path)
         change_mode(path, FileCheckConst.DATA_DIR_AUTHORITY)
-        self.context_dict = defaultdict(list)
+        self.context_dict = defaultdict(dict)
         self.header = []
 
-    def write_csv(self, prefix, step):
+    def write_csv(self, prefix: str, step: int):
+        """
+        Args:
+            prefix[str]: prefix of output csv file e.g. grad_unreduced
+            step[int]
+        """
         if len(self.context_dict) == 0:
             return
+        
+        new_data = pd.DataFrame(self.context_dict).round(self.ndigits).reset_index()
+        split_name = new_data['index'].str.split(MonitorConst.VPP_SEP, expand=True)
+        if split_name.shape[1] == 1:  # communication
+            new_data.columns = ['cc_name'] + list(new_data.columns)[1:]
+        elif split_name.shape[1] ==2:  # module or param
+            new_data[['vpp_stage', self.type]] = split_name
+            new_data = new_data.drop('index', axis=1)
+            new_data = new_data[['vpp_stage', self.type]+list(new_data.columns)[:-2]]
+        else:
+            logger.warning(f'Unexpected number of columns. {split_name.head()}')
+
+
         filepath = os.path.join(self.log_dir, f'{prefix}_{step}.csv')
         if not os.path.exists(filepath):
-            data_frame = pd.DataFrame(columns=self.header)
+            data_frame = pd.DataFrame(columns=new_data.columns)
             write_df_to_csv(data_frame, filepath)
 
-        new_data = []
-        for name, metric_value in self.context_dict.items():
-            if MonitorConst.VPP_SEP not in name:
-                new_data.append([name] + metric_value)
-            else:
-                new_data.append(name.split(MonitorConst.VPP_SEP) + metric_value)
-        new_data = pd.DataFrame(new_data).round(self.ndigits)
         write_df_to_csv(new_data, filepath, mode='a+', header=False)
-        self.context_dict = defaultdict(list)
+        self.context_dict = defaultdict(dict)
 
     def add_scalar(self, tag, scalar_value, global_step):
         super().add_scalar(tag, scalar_value, global_step)
 
-        name = tag[0].split('/')[0]
-        self.context_dict[name].append(scalar_value.item())
+        name, _, field_name = tag[0].split('/')
+        metric_name = tag[1]
+        self.context_dict[MonitorConst.DOT.join([field_name, metric_name])][name] = scalar_value.item()
 
     def close(self):
         pass
