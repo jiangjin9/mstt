@@ -21,11 +21,12 @@ from msprobe.core.common_config import CommonConfig, BaseConfig
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
 from msprobe.mindspore.dump.kernel_graph_dump import KernelGraphDump
 from msprobe.mindspore.task_handler_factory import TaskHandlerFactory
+from msprobe.mindspore.common.const import Const
 
 
 class TestTaskHandlerFactory(TestCase):
-
-    def test_create(self):
+    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
+    def test_create(self, _):
         class HandlerFactory:
             def create(self):
                 return None
@@ -43,6 +44,7 @@ class TestTaskHandlerFactory(TestCase):
         common_config = CommonConfig(json_config)
         task_config = BaseConfig(json_config)
         config = DebuggerConfig(common_config, task_config)
+        config.execution_mode = Const.GRAPH_GE_MODE
 
         handler = TaskHandlerFactory.create(config)
         self.assertTrue(isinstance(handler, KernelGraphDump))
@@ -52,7 +54,7 @@ class TestTaskHandlerFactory(TestCase):
                 TaskHandlerFactory.create(config)
             self.assertEqual(str(context.exception), "Can not find task handler")
 
-        config.task = "free_benchmark"
+        config.task = "Free_benchmark"
         with self.assertRaises(Exception) as context:
             TaskHandlerFactory.create(config)
-        self.assertEqual(str(context.exception), "valid task is needed.")
+        self.assertEqual(str(context.exception), "Valid task is needed.")
