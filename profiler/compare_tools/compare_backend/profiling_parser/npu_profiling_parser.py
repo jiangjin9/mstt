@@ -3,6 +3,7 @@ import sys
 import logging
 from math import ceil
 
+import ijson
 from compare_backend.compare_bean.origin_data_bean.kernel_details_bean import KernelDetailsBean
 from compare_backend.compare_bean.origin_data_bean.memory_record_bean import MemoryRecordBean
 from compare_backend.compare_bean.origin_data_bean.operator_memory_bean import OperatorMemoryBean
@@ -10,6 +11,7 @@ from compare_backend.compare_bean.origin_data_bean.trace_event_bean import Trace
 from compare_backend.profiling_parser.base_profiling_parser import BaseProfilingParser
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
+from profiler.prof_common.path_manager import PathManager
 
 logger = logging.getLogger()
 
@@ -27,7 +29,6 @@ class NPUProfilingParser(BaseProfilingParser):
         self._kernel_detail_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "kernel_details.csv")
         self._communication_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "communication.json")
         self._info_json_path = path_dict.get(Constant.INFO_JSON_PATH, "")
-        self._trace_events = [TraceEventBean(event) for event in self._trace_events]
         self._hccl_pid = None
         self._hccl_op_tid_list = []
         self._kernel_pid = None
@@ -408,3 +409,11 @@ class NPUProfilingParser(BaseProfilingParser):
         for stream in compute_stream:
             dur_list = sdma_dict.get(stream, [])
             self._result_data.overall_metrics.update_sdma_stream_info(sum(dur_list), len(dur_list))
+
+    def _read_trace_event(self):
+        PathManager.check_path_readable(self._json_path)
+        FileManager.check_file_size(self._json_path)
+        with open(self._json_path, 'r') as file:
+            data = ijson.items(file, 'item')
+            for event in data:
+                self._trace_events.append(TraceEventBean(event))
