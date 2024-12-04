@@ -1,182 +1,153 @@
-# MindStudio精度调试工具
+# 📖 msprobe 使用手册
 
-MindStudio精度调试工具（MindStudio Probe），简称msprobe，是MindStudio Training Tools工具链下精度调试部分的工具包。主要包括精度预检和精度比对等子工具，当前适配场景包括PyTorch和MindSpore。
+![version](https://img.shields.io/badge/version-1.0.4-blueviolet)
+![python](https://img.shields.io/badge/python-3.8|3.9|3.10-blue)
+![platform](https://img.shields.io/badge/platform-Linux-yellow)
 
-## 工具安装
+**msprobe** 是 MindStudio Training Tools 工具链下精度调试部分的工具包。主要包括精度预检、溢出检测和精度比对等功能，目前适配 [PyTorch](https://pytorch.org/) 和 [MindSpore](https://www.mindspore.cn/) 框架。这些子工具侧重不同的训练场景，可以定位模型训练中的精度问题。
 
-精度工具合一软件包名称：`mindstudio_probe-{version}-py3-none-any.whl`
+为方便使用，本工具提供了统一、简易的程序接口：**PrecisionDebugger**。以 PyTorch 框架为例，通过以下示例模板和 **config.json** 可以轻松使用各种功能。
 
-### pip安装
-   ```shell
-   pip install mindstudio-probe
-   ```
-   说明
-   1. 使用`pip install mindstudio-probe==版本号`可安装指定版本的包
-   2. pip命令会自动安装包及其依赖
-   3. 安装成功后，日志会显示`Successfully installed mindstudio-probe-版本号`
+```python
+from msprobe.pytorch import PrecisionDebugger
 
-### 下载whl包安装
-1. 使用pip命令安装numpy、openpyxl、pandas、PyYAML、rich、torch、tqdm依赖。
-
-   若环境中已安装部分依赖，不需要重复安装。
-
-2. whl包获取。
-
-   请通过下表链接下载工具whl包。
-
-   | 版本  | 发布日期   | 支持PyTorch版本 | 下载链接                                                     | 校验码                                                       |
-   | ----- | ---------- | --------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-   | 1.0   | 2024-07-09 | 2.0/2.1/2.2     | [ascend_training_accuracy_tools-1.0-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/att/1.0/ascend_training_accuracy_tools-1.0-py3-none-any.whl) | 5016dfe886c5d340ec6f60a959673355855f313c91f100680da814efb49f8e81 |
-   | 0.0.3 | 2024-06-11 | 2.0/2.1/2.2     | [ascend_training_accuracy_tools-0.0.3-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/att/0.0/ascend_training_accuracy_tools-0.0.3-py3-none-any.whl) | f46d9714704859e2d67861a65bbb3c76b0a250cf6e238b978b5b959ab1fe125a |
-   | 0.0.2 | 2024-05-23 | 2.0/2.1/2.2     | [ascend_training_accuracy_tools-0.0.2-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/att/0.0/ascend_training_accuracy_tools-0.0.2-py3-none-any.whl) | 2e35809bde559e9c4d2f16a02ccde779ed9e436bb65fded0b7ebaf6ac2c88d93 |
-   | 0.0.1 | 2024-03-15 | 2.0/2.1         | [ascend_training_accuracy_tools-0.0.1-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/att/0.0/ascend_training_accuracy_tools-0.0.1-py3-none-any.whl) | 5801510d4e827e4859bc9a5aca021e4d30c2ea42d60a4c8ad0c2baab1b7782c9 |
-
-3. whl包校验。
-
-   1. 根据以上下载链接下载whl包到Linux安装环境。
-
-   2. 进入whl包所在目录，执行如下命令。
-
-      ```bash
-      sha256sum {name}.whl
-      ```
-
-      {name}为whl包名称。
-
-      若回显呈现对应版本whl包一致的**校验码**，则表示下载了正确的ptdbg_ascend精度工具whl安装包。示例如下：
-
-      ```bash
-      sha256sum ascend_training_accuracy_tools-0.0.1-py3-none-any.whl
-      5801510d4e827e4859bc9a5aca021e4d30c2ea42d60a4c8ad0c2baab1b7782c9 *ascend_training_accuracy_tools-0.0.1-py3-none-any.whl
-      ```
-
-4. 执行如下命令进行安装。
-
-   ```bash
-   pip3 install ./mindstudio_probe-{version}-py3-none-any.whl
-   ```
-
-   若为覆盖安装，请在命令行末尾增加“--force-reinstall”参数强制安装，例如：
-
-   ```bash
-   pip3 install ./mindstudio_probe-{version}-py3-none-any.whl --force-reinstall
-   ```
-
-   提示如下信息则表示安装成功。
-
-   ```bash
-   Successfully installed mindstudio_probe-{version}
-   ```
-
-### 从源码安装
-1. 克隆或者下载项目源代码
-   
-   ```shell
-   git clone https://gitee.com/ascend/mstt.git
-   cd debug/accuracy_tools
-   ```
-   
-2. 安装setuptools和wheel
-   
-   ```shell
-   pip install setuptools wheel
-   ```
-   
-3. 安装msprobe
-   
-   ```shell
-   python setup.py install
-   ```
-   提示出现如下信息则表示源码安装成功。
-   ```shell
-   Finished processing dependencies for mindstudio-probe=={version}
-   ```
-
-## 工具使用
-
-安装msprobe工具后，可以按照如下思路选择合适的子工具进行精度调试：
-
-1. 判断框架场景。
-
-   当前支持PyTorch和MindSpore场景。
-
-2. 执行数据采集。 
-
-   工具通过在训练脚本中添加PrecisionDebugger接口的方式对API执行精度数据dump操作。
-
-   PyTorch场景：详见[PyTorch_精度数据采集](./pytorch/doc/dump.md)。
-
-   MindSpore场景：详见[MindSpore_精度数据采集](./mindspore/doc/dump.md)。
-
-3. 执行精度预检。
-
-   在昇腾NPU上扫描用户训练模型中所有API，进行API复现，给出精度情况的诊断和分析。
-
-   PyTorch场景：详见[PyTorch_精度预检工具](./pytorch/doc/api_accuracy_checker.md)。
-
-   MindSpore场景：暂不支持。
-
-4. 执行精度比对。
-
-   进行PyTorch整网API粒度的数据dump、精度比对和溢出检测，从而定位训练场景下的精度问题。
-
-   PyTorch场景：详见[PyTorch_精度比对工具](./pytorch/doc/ptdbg_ascend_overview.md)。
-
-   MindSpore场景：暂不支持。
-
-5. 执行溢出解析。
-
-   溢出解析是在执行精度数据dump时，配置了溢出检测dump，那么对于输入正常但输出存在溢出的API，可以判断是否为正常溢出。
-
-   PyTorch场景：详见[PyTorch_溢出解析工具](./pytorch/doc/run_overflow_check.md)。
-
-   MindSpore场景：暂不支持。
-
-6. 执行数据解析。
-
-   用于比对前后两次NPU ACL层级dump数据的一致性。
-
-   PyTorch场景：详见[PyTorch_数据解析工具](./pytorch/doc/parse_tool.md)。
-
-   MindSpore场景：暂不支持。
-
-上述流程中的工具均为msprobe工具的子工具，使用相同的命令行，格式如下：
-
-精度预检工具
-
-```bash
-msprobe -f <framework> run_ut [-h]
+debugger = PrecisionDebugger(config_path='./config.json')
+...
+debugger.start() # 一般在训练循环开头启动工具
+... # 循环体
+debugger.stop() # 一般在训练循环末尾结束工具
+debugger.step() # 在训练循环的最后需要重置工具，非循环场景不需要
 ```
 
-```bash
-msprobe -f <framework> multi_run_ut [-h]
+此外，根据以下规则，可以通过环境变量设置日志级别。
+- MSPROBE_LOG_LEVEL=4，不打印任何日志；
+- MSPROBE_LOG_LEVEL=3，仅打印 ERROR；
+- MSPROBE_LOG_LEVEL=2，仅打印 WARNING、ERROR；
+- MSPROBE_LOG_LEVEL=1，仅打印 INFO、WARNING、ERROR（默认配置）；
+- MSPROBE_LOG_LEVEL=0，打印 DEBUG、INFO、WARNING、ERROR。
+
+例如在 shell 脚本：
+
+```shell
+export MSPROBE_LOG_LEVEL={x}
 ```
+**config.json** 的配置要求和各功能具体的使用指导详见后续章节。
 
-```bash
-msprobe -f <framework> api_precision_compare [-h]
-```
+## 🚨 工具限制与注意事项
 
-溢出解析工具
+**1. Pytorch 框架下，工具暂不支持 Fully Sharded Data Parallel(FSDP)。**
 
-```bash
-msprobe -f <framework> run_overflow_check [-h]
-```
+## ⚙️ [安装](./docs/01.installation.md)
 
-数据解析工具
+## 🛠️ config.json [介绍](./docs/02.config_introduction.md) 和 [示例](./docs/03.config_examples.md)
 
-```bash
-msprobe -f <framework> parse [-h]
-```
+## 🧰 主要功能
 
-| 参数 | 说明                                                   |
-| ---- | ------------------------------------------------------ |
-| -f   | 框架，请按所使用框架配置，当前支持pytorch或mindspore。 |
-| -h   | 帮助信息。                                             |
+### 0 用前必看
 
-## 贡献
+使用工具前，建议先浏览[**工具功能模块简介、适用场景和当前版本局限性**](./docs/23.tool_function_introduction.md)，了解功能特性。
 
-push代码前，请务必保证已经完成了基础功能测试和网络测试。
+### 1 数据采集
 
-## Release Notes
+msprobe 通过在训练脚本中添加 PrecisionDebugger 接口的方式对 API 执行精度数据 dump 操作，对应 config.json 中的 task 为 statistics 或 tensor。
 
-Release Notes请参见[RELEASE](RELEASE.md)。
+[PyTorch 场景的数据采集](./docs/05.data_dump_PyTorch.md)
+
+[MindSpore 场景的数据采集](./docs/06.data_dump_MindSpore.md)
+
+### 2 精度预检
+
+精度预检旨在昇腾 NPU 上扫描训练模型中的所有 API 进行 API 复现，给出精度情况的诊断和分析。对应 config.json 中的 task 为 run_ut。
+
+PyTorch 场景的[离线预检](./docs/07.accuracy_checker_PyTorch.md)和[在线预检](./docs/08.accuracy_checker_online_PyTorch.md)
+
+MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.md)
+
+### 3 精度比对
+
+该功能进行 PyTorch 整网 API 粒度的数据 dump、精度比对，进而定位训练场景下的精度问题。
+
+[PyTorch 场景的精度比对](./docs/10.accuracy_compare_PyTorch.md)
+
+[MindSpore 场景的精度比对](./docs/11.accuracy_compare_MindSpore.md)
+
+### 4 溢出检测与解析
+
+溢出检测与解析是在执行精度数据 dump 时，判断是否存在输入正常但输出存在溢出的 API，从而判断是否为正常溢出。对应 config.json 中的 overflow_check。
+
+[PyTorch 场景的溢出检测与解析](./docs/12.overflow_check_PyTorch.md)
+
+[MindSpore 场景的溢出检测与解析](./docs/13.overflow_check_MindSpore.md)
+
+### 5 数据解析
+
+该功能用于比对前后两次 NPU ACL 层级 dump 数据的一致性。
+
+[PyTorch 场景的数据解析](./docs/14.data_parse_PyTorch.md)
+
+### 6 无标杆比对
+
+[PyTorch 场景的无标杆比对](./docs/15.free_benchmarking_PyTorch.md)
+
+[MindSpore 场景的无标杆比对](./docs/16.free_benchmarking_MindSpore.md)
+
+### 7 梯度状态监测
+
+本功能用于采集梯度数据并进行梯度相似度比对，可以精准定位出现问题的 step。
+
+[兼容 PyTorch 和 MindSpore 框架的梯度监测](./docs/17.grad_probe.md)
+
+### 8 在线精度比对
+
+在线精度比对是实现在PyTorch训练过程中直接完成精度比对并输出比对结果的功能，是NPU与CPU之间的精度比对。
+
+[PyTorch 场景的在线精度比对](./docs/18.online_dispatch.md)
+
+### 9 训练状态监控
+
+该功能收集和聚合模型训练过程中的网络层，优化器， 通信算子的中间值，帮助诊断模型训练过程中计算， 通信，优化器各部分出现的异常情况。
+
+[PyTorch 场景的训练状态监控](./docs/19.monitor.md)
+
+### 10 分级可视化构图比对
+
+该功能将msprobe工具dump的精度数据进行解析，还原模型图结构，实现模型各个层级的精度数据比对，方便用户理解模型结构、分析精度问题。
+
+[PyTorch 场景的分级可视化构图比对](./docs/21.visualization_PyTorch.md)
+
+[MindSpore 场景的分级可视化构图比对](./docs/22.visualization_MindSpore.md)
+
+## 🌟 新版本特性
+
+若查看历史版本特性，请参见[安装](./docs/01.installation.md)。
+
+【数据采集】
+- 支持 config.json 中的 step 传入范围；
+- 优化了指定 step 的机制，指定 step 结束后工具不再采集数据，但训练会继续运行。工具结束运行后，日志提示信息如下：
+    ```bash
+    ****************************************
+    *      msprobe ends successfully.      *
+    ****************************************
+    ```
+    注：在多卡场景，每张卡进程训练到指定 step 之后都会打印一次上述信息。
+
+【精度预检】
+- 在 PyTorch 场景，支持部分 NPU 融合算子预检。
+
+【精度比对】
+- 解决了使用 MindSpore 需要安装 PyTorch 的问题。
+
+【无标杆比对】
+- 补充在 PyTorch 场景的性能基线报告；
+- 支持 MindSpore 场景的 change_value 扰动模式。
+
+## 📑 补充材料
+
+[无标杆比对功能在 PyTorch 场景的性能基线报告](./docs/S02.report_free_benchmarking_validation_performance_baseline.md)
+
+## ❗ 免责声明
+本工具建议执行用户与安装用户保持一致，如果您要使用 root 执行，请自行关注 root 高权限触及的安全风险。
+
+## ❓ FAQ
+
+[FAQ for PyTorch](./docs/FAQ.md)

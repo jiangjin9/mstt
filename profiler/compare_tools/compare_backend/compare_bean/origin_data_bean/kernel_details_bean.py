@@ -1,10 +1,26 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import math
 from decimal import Decimal
 
 import pandas as pd
 
 from compare_backend.utils.common_func import convert_to_float, convert_to_decimal
-from compare_backend.utils.constant import Constant
+from compare_backend.compare_config.compare_config import CompareConfig
+from profiler.prof_common.constant import Constant
 
 
 class KernelDetailsBean:
@@ -18,6 +34,7 @@ class KernelDetailsBean:
         self._mac_time = 0.0
         self._duration = 0.0
         self._start_time = Decimal("0")
+        self._step_id = ""
         self.init()
 
     @property
@@ -66,6 +83,10 @@ class KernelDetailsBean:
     def end_time(self) -> Decimal:
         return self.start_time + convert_to_decimal(self._duration)
 
+    @property
+    def step_id(self) -> int:
+        return int(self._step_id) if self._step_id else Constant.VOID_STEP
+
     def is_hide_op_pmu(self):
         if "mac_time(us)" in self._data.keys() or "aiv_vec_time(us)" in self._data.keys():
             return False
@@ -106,7 +127,7 @@ class KernelDetailsBean:
         return "pagedattention" in self.op_type.lower()
 
     def is_trans(self):
-        return any(trans_mask in self.name.lower() for trans_mask in Constant.KERNEL_TRANS_MASK)
+        return any(trans_mask in self.name.lower() for trans_mask in CompareConfig().trans_mask)
 
     def is_cube_kernel_cat(self):
         return self.mac_time > 0 or self.aicore_time > 0
@@ -119,4 +140,5 @@ class KernelDetailsBean:
         self._aicore_time = self._data.get("aicore_time(us)", "")
         self._mac_time = self._data.get('mac_time(us)', "")
         self._duration = self._data.get('Duration(us)', 0)
+        self._step_id = self._data.get('Step Id', "")
         self._start_time = Decimal(self._data.get("Start Time(us)", "0"))
