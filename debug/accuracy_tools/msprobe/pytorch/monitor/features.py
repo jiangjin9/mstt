@@ -23,7 +23,7 @@ try:
 except ImportError:
     DEVICE='cuda'
 
-QUANTILES = torch.tensor([0.99,0.9,0.5,0.1], device=DEVICE)
+QUANTILES = torch.tensor([0.99,0.9,0.5,0.1])
 
 @torch.no_grad()
 def get_minmax(x: torch.tensor):
@@ -31,6 +31,8 @@ def get_minmax(x: torch.tensor):
 
 @torch.no_grad()
 def get_quantiles(x: torch.tensor):
+    global QUANTILES
+    QUANTILES = QUANTILES.to(x.device)
     return torch.quantile(x.float(), QUANTILES)
 
 @torch.no_grad()
