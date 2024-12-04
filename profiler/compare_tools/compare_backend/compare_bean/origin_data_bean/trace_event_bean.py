@@ -22,6 +22,8 @@ from profiler.prof_common.constant import Constant
 
 
 class TraceEventBean:
+    __slots__ = ['_event', '_pid', '_tid', '_ts', '_dur', '_ph', '_cat', '_name', '_args', '_is_torch_op',
+                 '_input_shape']
 
     def __init__(self, event: dict):
         self._event = event

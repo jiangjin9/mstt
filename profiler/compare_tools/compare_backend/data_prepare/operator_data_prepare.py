@@ -44,7 +44,7 @@ class OperatorDataPrepare:
                 node_queue.extend(node.child_nodes)
         if not result_data:
             msg = f"There is no operator event data for step {self._specified_step_id}, " \
-                     "please check whether the data contains this step."
+                  "please check whether the data contains this step."
             raise RuntimeError(msg)
         return result_data
 
@@ -55,13 +55,15 @@ class OperatorDataPrepare:
     def _get_top_layers_ops_from_root_node(self, top_layers_nodes: list) -> list:
         result_data = []
         for level1_node in top_layers_nodes:
+            if not level1_node.kernel_list:
+                continue
             if self._specified_step_id == Constant.VOID_STEP:
                 if level1_node.is_step_profiler():
-                    result_data.extend(level1_node.child_nodes)
+                    result_data.extend([node for node in level1_node.child_nodes if node.kernel_list])
                 else:
                     result_data.append(level1_node)
             elif level1_node.is_step_profiler() and level1_node.get_step_id() == self._specified_step_id:
-                result_data.extend(level1_node.child_nodes)
+                result_data.extend([node for node in level1_node.child_nodes if node.kernel_list])
         if not result_data and self._specified_step_id != Constant.VOID_STEP:
             logging.warning("[WARNING] There is no operator infomation for step %s, "
                             "please check whether the data contains this step.", self._specified_step_id)

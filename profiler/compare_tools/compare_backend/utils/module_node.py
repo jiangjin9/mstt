@@ -23,6 +23,8 @@ from compare_backend.utils.torch_op_node import TorchOpNode
 
 
 class ModuleNode:
+    __slots__ = ['_event', '_parent_node', '_child_nodes', '_module_level', '_kernel_self_list', '_kernel_total_list',
+                 '_call_stack', '_root_torch_op_node', '_cur_torch_op_node']
     ts = "ts"
     kernels = "kernels"
 
@@ -30,7 +32,6 @@ class ModuleNode:
         self._event = event
         self._parent_node = parent_node
         self._child_nodes = []
-        self._module_name = f"{parent_node.module_name}/{event.name}" if parent_node else event.name
         self._module_level = parent_node.module_level + 1 if parent_node else 1
         self._kernel_self_list = []
         self._kernel_total_list = []
@@ -41,7 +42,7 @@ class ModuleNode:
 
     @property
     def module_name(self):
-        return self._module_name
+        return f"{self._parent_node.module_name}/{self._event.name}" if self._parent_node else self._event.name
 
     @property
     def module_class(self):
@@ -107,7 +108,7 @@ class ModuleNode:
 
     @property
     def toy_layer_api_list(self):
-        return self._root_torch_op_node.child_nodes
+        return [node for node in self._root_torch_op_node.child_nodes if node.kernel_list]
 
     @property
     def call_stack(self):
