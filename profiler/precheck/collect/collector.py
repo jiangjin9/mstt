@@ -1,5 +1,5 @@
 import sys
-sys.path.append("../../..")
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import os
 import logging
@@ -17,9 +17,11 @@ import torch.multiprocessing as mp
 
 from profiler.prof_common.path_manager import PathManager
 from profiler.precheck.manager.group_manager import GroupManager
-from profiler.precheck.common.utils import *
-from profiler.precheck.common.time_stat import *
-from profiler.precheck.common.constant import *
+from profiler.precheck.common.constant import Constant
+from profiler.precheck.common.time_stat import TimeStat
+from profiler.precheck.common.utils import create_npu_event, event_elaspe_second, parition_sub_group_ranks, \
+    get_master_rank_collect_dir, get_slave_rank_collect_dir, cat_files, is_equal_file_hash, get_quick_hash, \
+    compress_directory
 from profiler.precheck.common.diskmanager import DiskManager
 
 
