@@ -1,12 +1,8 @@
-file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
 set(SRC_HOME_DIR ${HOME_DIR}/src)
-message(.)
-ms_protobuf_generate(${HOME_DIR}/src/proto PROTO_SRC PROTO_H ${PROTO_FILE})
-
 aux_source_directory(plugin SCALAR_SRC_LIST)
 aux_source_directory(plugin/Handler SCALAR_SRC_LIST)
 aux_source_directory(parser SCALAR_SRC_LIST)
-aux_source_directory(proto SCALAR_SRC_LIST)
+aux_source_directory(${PROJECT_ROOT_DIR}/proto SCALAR_SRC_LIST)
 aux_source_directory(defs SCALAR_SRC_LIST)
 aux_source_directory(FileManager SCALAR_SRC_LIST)
 aux_source_directory(GraphManager SCALAR_SRC_LIST)
@@ -19,10 +15,10 @@ list(APPEND ${PROJECT_NAME}_SRC
 include_directories(${SRC_HOME_DIR}
                     ${SRC_HOME_DIR}/plugin
                     ${SRC_HOME_DIR}/parser
-                    ${SRC_HOME_DIR}/proto
+                    ${PROJECT_ROOT_DIR}/proto
 )
 set(LIBRARY_OUTPUT_PATH ${LIBRARY_OUTPUT_PATH}/${PROJECT_NAME})
-add_library(${PROJECT_NAME} SHARED ${${PROJECT_NAME}_SRC})
+add_library(${PROJECT_NAME} PUBLIC ${${PROJECT_NAME}_SRC})
 target_include_directories(${PROJECT_NAME} PRIVATE ${${PROJECT_NAME}_H})
 target_include_directories(${PROJECT_NAME} PRIVATE ${rapidjson_INC})
 if (${CMAKE_BUILD_TYPE} MATCHES "Debug")
