@@ -291,6 +291,8 @@ class BaseDataProcessor:
 
     def analyze_hook_single_element(self, element, suffix_stack, hook_fn):
         if hasattr(element, "register_hook"):
+            if hasattr(element, "requires_grad") and not element.requires_grad:
+                return
             indexes = copy.deepcopy(suffix_stack)
             wrap_hook_fn = partial(hook_fn, index=indexes)
             def real_hook_fn(grad):
