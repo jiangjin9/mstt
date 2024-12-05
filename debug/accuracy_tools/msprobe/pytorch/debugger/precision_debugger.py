@@ -123,6 +123,15 @@ class PrecisionDebugger:
             instance.service.start(instance.model, instance.api_origin)
             instance.api_origin = False
 
+    @classmethod
+    def save(cls, variable, name, save_backward=True):
+        instance = cls._instance
+        if not instance:
+            raise Exception(MsgConst.NOT_CREATED_INSTANCE)
+        if instance.task not in [Const.TENSOR, Const.STATISTICS]:
+            return
+        instance.service.save(variable, name, save_backward)
+
     # 指定代码段dump前反向结束符，之后的计算过程数据将被忽略，无法被dump
     @classmethod
     def forward_backward_dump_end(cls):

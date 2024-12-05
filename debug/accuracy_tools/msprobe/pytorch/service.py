@@ -15,6 +15,7 @@
 
 import functools
 import os
+from collections import defaultdict
 
 from collections import namedtuple
 import torch
@@ -53,6 +54,8 @@ class Service:
         self.dump_iter_dir = None
         self.should_stop_service = False
         self.attl = None
+        if self.config.level == Const.LEVEL_DEBUG:
+            self.init_for_debug_level()
 
     @staticmethod
     def forward_backward_dump_end():
@@ -141,6 +144,8 @@ class Service:
         return HookFn(pre_forward_hook_fn, forward_hook_fn, backward_hook_fn, forward_hook_torch_version_below_2_fn)
 
     def start(self, model, api_origin=False):
+        if self.config.level == Const.LEVEL_DEBUG:
+            return
         if self.need_stop_service():
             return
 
@@ -169,7 +174,7 @@ class Service:
     def stop(self):
         if self.should_stop_service:
             return
-        if self.config.level == "L2":
+        if self.config.level in [Const.LEVEL_DEBUG, Const.LEVEL_L2]:
             return
         if self.config.step and self.current_iter not in self.config.step:
             return
@@ -182,6 +187,8 @@ class Service:
         self.data_collector.write_json()
 
     def step(self):
+        if self.config.level == Const.LEVEL_DEBUG:
+            return
         if self.should_stop_service:
             return
         self.current_iter += 1
@@ -235,6 +242,52 @@ class Service:
         free_benchmark_file_path = os.path.join(self.config.dump_path, "free_benchmark.csv")
         self.data_collector.update_dump_paths(
             dump_file_path, stack_file_path, construct_file_path, dump_data_dir, free_benchmark_file_path)
+
+    def save(self, variable, name, save_backward):
+        if self.config.level != Const.LEVEL_DEBUG:
+            return
+        count = self.debug_variable_counter[name]
+        self.debug_variable_counter[name] += 1
+
+        name_with_count = f"{name}.{count}"
+        grad_name_with_count = f"{name}_grad.{count}"
+
+        # forward save
+        self.data_collector.debug_data_collect_forward(variable, name_with_count)
+
+        # backward save
+        if save_backward:
+            self.data_collector.debug_data_collect_backward(variable, grad_name_with_count)
+
+
+    def init_for_debug_level(self):
+        try:
+            self.current_rank = get_rank_if_initialized()
+        except DistributedNotInitializedError:
+            self.current_rank = None
+
+        # dir: dump_path -- rank{} -- debug.json
+        create_directory(self.config.dump_path)
+        self.dump_iter_dir = self.config.dump_path
+        cur_rank = self.current_rank if self.current_rank is not None else ''
+        dump_dir = os.path.join(self.dump_iter_dir, f"rank{cur_rank}")
+        create_directory(dump_dir)
+        if self.config.task in self.data_collector.tasks_need_tensor_data:
+            dump_data_dir = os.path.join(dump_dir, "dump_tensor_data")
+            create_directory(dump_data_dir)
+        else:
+            dump_data_dir = None
+
+        dump_file_path = os.path.join(dump_dir, "dump.json")
+        stack_file_path = os.path.join(dump_dir, "stack.json")
+        construct_file_path = os.path.join(dump_dir, "construct.json")
+        free_benchmark_file_path = os.path.join(self.config.dump_path, "free_benchmark.csv")
+        debug_file_path = os.path.join(dump_dir, "debug.json")
+        self.data_collector.update_dump_paths(
+            dump_file_path, stack_file_path, construct_file_path, dump_data_dir,
+            free_benchmark_file_path, debug_file_path)
+
+        self.debug_variable_counter = defaultdict(int)
 
     def register_hook_new(self):
         logger.info_on_rank_0("The {} hook function is successfully mounted to the model.".format(self.config.task))
