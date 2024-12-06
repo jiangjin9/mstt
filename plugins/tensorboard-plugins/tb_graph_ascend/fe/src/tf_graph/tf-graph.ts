@@ -25,8 +25,12 @@ import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
 import * as tf_graph_scene from '../tf_graph_common/scene';
 import * as tf_graph_util from '../tf_graph_common/util';
-import { ColorBy } from '../tf_graph_common/view_types';
 import './tf-graph-scene';
+import { Selection } from '../tf_graph_controls/tf-graph-controls';
+import { getRouter } from '../tf_backend/router';
+import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
+import * as tf_hierarchy from '../tf_graph_common/hierarchy';
+import * as tf_graph_parser from '../tf_graph_common/parser';
 
 @customElement('tf-graph')
 class TfGraph extends LegacyElementMixin(PolymerElement) {
@@ -70,11 +74,8 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
           highlighted-node="[[_getVisible(highlightedNode)]]"
           selected-node="{{selectedNode}}"
           selected-edge="{{selectedEdge}}"
-          color-by="[[colorBy]]"
           progress="[[progress]]"
           node-context-menu-items="[[nodeContextMenuItems]]"
-          node-names-to-health-pills="[[nodeNamesToHealthPills]]"
-          health-pill-step-index="{{healthPillStepIndex}}"
           handle-edge-selected="[[handleEdgeSelected]]"
           trace-inputs="[[traceInputs]]"
         ></tf-graph-scene>
@@ -114,19 +115,18 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   selectedEdge: object;
   @property({ type: Object })
   _lastSelectedEdgeGroup: any;
+  @property({ type: Object })
+  _lastHighlightedEdgeGroup: any;
   @property({
     type: String,
     notify: true,
   })
   highlightedNode: string;
-  @property({ type: String })
-  colorBy: ColorBy;
   @property({
     type: Object,
     notify: true,
-    readOnly: true,
   })
-  colorByParams: object;
+  highlightedEdge: tf_graph_render.EdgeData;
   @property({
     type: Object,
     readOnly: true,
@@ -135,8 +135,6 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   renderHierarchy: tf_graph_render.RenderGraphInfo;
   @property({ type: Boolean })
   traceInputs: boolean;
-  @property({ type: Boolean })
-  autoExtractNodes: boolean;
   @property({ type: Array })
   nodeContextMenuItems: unknown[];
   @property({
@@ -147,10 +145,6 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     type: Boolean,
   })
   _allowGraphSelect: boolean = true;
-  @property({ type: Object })
-  nodeNamesToHealthPills: object;
-  @property({ type: Number })
-  healthPillStepIndex: number;
   @property({
     type: Object,
   })
@@ -167,21 +161,16 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     type: Object,
   })
   handleEdgeSelected: any = '';
+  @property({
+    type: Object,
+  })
+  selection: Selection;
   /**
    * Pans to a node. Assumes that the node exists.
    * @param nodeName {string} The name of the node to pan to.
    */
   panToNode(nodeName) {
     (this.$$('tf-graph-scene') as any).panToNode(nodeName);
-  }
-  @observe('autoExtractNodes')
-  _autoExtractNodesChanged() {
-    var graphHierarchy = this.graphHierarchy;
-    if (!graphHierarchy) return;
-    for (const node of Object.values(graphHierarchy.getNodeMap())) {
-      node.include = tf_graph.InclusionType.UNSPECIFIED;
-    }
-    this._buildRenderHierarchy(graphHierarchy);
   }
   @observe('graphHierarchy', 'edgeWidthFunction', 'handleNodeSelected', 'edgeLabelFunction', 'handleEdgeSelected')
   _buildNewRenderHierarchy() {
@@ -210,6 +199,8 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     this.addEventListener('enable-click', this._enableClick.bind(this));
     // Nodes
     this.addEventListener('node-toggle-expand', this._nodeToggleExpand.bind(this));
+    document.addEventListener('menu-expand-node-changed', this._handleMenuExpandNodeChanged.bind(this));
+    document.addEventListener('parent-node-toggle-expand', this._parentNodeToggleExpand.bind(this));
     this.addEventListener('node-select', this._nodeSelected.bind(this));
     this.addEventListener('node-highlight', this._nodeHighlighted.bind(this));
     this.addEventListener('node-unhighlight', this._nodeUnhighlighted.bind(this));
@@ -217,6 +208,8 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     this.addEventListener('node-toggle-seriesgroup', this._nodeToggleSeriesGroup.bind(this));
     // Edges
     this.addEventListener('edge-select', this._edgeSelected.bind(this));
+    this.addEventListener('edge-highlight', this._edgeHighlighted.bind(this));
+    this.addEventListener('edge-unhighlight', this._edgeUnhighlighted.bind(this));
 
     // Annotations
 
@@ -244,11 +237,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     const renderGraph = tf_graph_util.time(
       'new tf_graph_render.Hierarchy',
       () => {
-        const renderGraph = new tf_graph_render.RenderGraphInfo(
-          graphHierarchy,
-          !!this.stats /** displayingStats */,
-          this.autoExtractNodes,
-        );
+        const renderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy, !!this.stats /** displayingStats */);
         renderGraph.edgeLabelFunction = this.edgeLabelFunction;
         renderGraph.edgeWidthFunction = this.edgeWidthFunction;
         // Producing the 'color by' parameters to be consumed
@@ -263,22 +252,6 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
             endColor: scale.range()[1],
           };
         }
-        anyThis._setColorByParams({
-          compute_time: getColorParamsFromScale(renderGraph.computeTimeScale),
-          memory: getColorParamsFromScale(renderGraph.memoryUsageScale),
-          device: _.map(renderGraph.deviceColorMap.domain(), function (deviceName) {
-            return {
-              device: deviceName,
-              color: renderGraph.deviceColorMap(deviceName),
-            };
-          }),
-          xla_cluster: _.map(renderGraph.xlaClusterColorMap.domain(), function (xlaClusterName) {
-            return {
-              xla_cluster: xlaClusterName,
-              color: renderGraph.xlaClusterColorMap(xlaClusterName),
-            };
-          }),
-        });
 
         return renderGraph;
       },
@@ -317,7 +290,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     // click seen during a zoom/pan is part of the zooming and does not
     // indicate a user desire to click on a specific section of the graph.
     if (this._allowGraphSelect) {
-      this.set('selectedNode', null);
+      // this.set('selectedNode', null);
       this.set('selectedEdge', null);
     }
     // Reset this variable as a bug in d3 zoom behavior can cause zoomend
@@ -340,6 +313,57 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       this.handleNodeSelected(selectedNode);
     }
   }
+  @observe('selectedNode')
+  async _menuSelectedNodeExpand() {
+    if (this.renderHierarchy.renderedOpNames.includes(this.selectedNode) || this.selectedNode == '') {
+      return;
+    } else {
+      const current = this.selectedNode;
+      const params = new URLSearchParams();
+      if (this.selection.tag) {
+        params.set('tag', this.selection.tag);
+      }
+      const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+      if (hasBNode) {
+        params.set('node', this.selectedNode);
+      } else {
+        params.set('node', `N___${this.selectedNode}`);
+      }
+      const nodeMap = this.renderHierarchy.hierarchy.getNodeMap();
+      const expandnodesPath = getRouter().pluginRouteForSrc('graph_ascend', '/expandnodes', params);
+      let nodeName = '';
+      try {
+        const compomentsStr = await tf_graph_parser.fetchPbTxt(expandnodesPath);
+        let compoments;
+        try {
+          compoments = JSON.parse(new TextDecoder().decode(compomentsStr).replace(/'/g, '"')) as object;
+        } catch (e) {
+          console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+        }
+        if (compoments[1].length === 0 && compoments[2].length === 0) {
+          return;
+        }
+        for (const i of compoments[1]) {
+          nodeName = compoments[0] + i;
+          const renderNode = this.renderHierarchy.getRenderNodeByName(nodeName);
+          if (nodeName in nodeMap && !renderNode.expanded) {
+            await this._nodeToggleExpand({ detail: { name: nodeName } });
+          }
+        }
+        this.async(() => {
+          try {
+            this.set('selectedNode', ''); // 临时清空
+            this.set('selectedNode', current); // 恢复原值
+          } catch (e) {
+            console.error('Error during async set operation:', e);
+          }
+        }, 175); //代码会在延迟 175 毫秒后执行, 给浏览器足够的时间来处理多层展开带来的渲染和状态变化
+      } catch (error) {
+        console.error('Error fetching expandnodesPath:', error);
+      }
+    }
+  }
+
   @observe('selectedEdge')
   // Called when the selected edge changes, ie there is a new selected edge or
   // the current one is unselected.
@@ -350,17 +374,47 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     if (selectedEdge) {
       this._lastSelectedEdgeGroup.classed(tf_graph_scene.Class.Edge.SELECTED, true);
       // Update the color of the marker too if the edge has one.
-      this._updateMarkerOfSelectedEdge(selectedEdge);
+      this._updateMarkerOfSelectedEdge(selectedEdge, true);
     }
     if (this.handleEdgeSelected) {
       // A higher-level component provided a callback. Run it.
       this.handleEdgeSelected(selectedEdge);
     }
   }
+  @observe('highlightedEdge')
+  // Called when the highlighted edge changes.
+  _highlightedEdgeChange() {
+    let highlightedEdge = this.highlightedEdge;
+    this._lastHighlightedEdgeGroup.classed(tf_graph_scene.Class.Edge.HIGHLIGHTED, !!highlightedEdge);
+    if (highlightedEdge) {
+      this._updateMarkerOfSelectedEdge(highlightedEdge, false);
+    } else {
+      this._lastHighlightedEdgeGroup
+        .selectAll('path.' + tf_graph_scene.Class.Edge.LINE)
+        .each((d: tf_graph_render.EdgeData, i) => {
+          // Reset its marker.
+          if (
+            d.label &&
+            (d.v !== (this.selectedEdge as any)?.v ||
+              d.w !== (this.selectedEdge as any)?.w ||
+              d.id !== (this.selectedEdge as any)?.id)
+          ) {
+            const paths = this._lastHighlightedEdgeGroup.selectAll('path.edgeline');
+            if (d.label.startMarkerId) {
+              paths.style('marker-start', `url(#${d.label.startMarkerId.replace('highlighted', 'dataflow')})`);
+            }
+            if (d.label.endMarkerId) {
+              paths.style('marker-end', `url(#${d.label.endMarkerId.replace('highlighted', 'dataflow')})`);
+            }
+          }
+        });
+    }
+  }
   // Called only when a new (non-null) node is selected.
   _nodeSelected(event) {
     if (this._allowGraphSelect) {
       this.set('selectedNode', event.detail.name);
+      this.set('selectedEdge', null);
     }
     // Reset this variable as a bug in d3 zoom behavior can cause zoomend
     // callback not to be called if a right-click happens during a zoom event.
@@ -370,6 +424,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     if (this._allowGraphSelect) {
       this.set('_lastSelectedEdgeGroup', event.detail.edgeGroup);
       this.set('selectedEdge', event.detail.edgeData);
+      this.set('selectedNode', null);
     }
     // Reset this variable as a bug in d3 zoom behavior can cause zoomend
     // callback not to be called if a right-click happens during a zoom event.
@@ -378,32 +433,92 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   _nodeHighlighted(event) {
     this.set('highlightedNode', event.detail.name);
   }
+  _edgeHighlighted(event) {
+    if (
+      event.detail.edgeData?.v === (this.selectedEdge as any)?.v &&
+      event.detail.edgeData?.w === (this.selectedEdge as any)?.w &&
+      event.detail.edgeData?.id === (this.selectedEdge as any)?.id
+    ) {
+      return;
+    }
+    this.set('_lastHighlightedEdgeGroup', event.detail.edgeGroup);
+    this.set('highlightedEdge', event.detail.edgeData);
+  }
   _nodeUnhighlighted(event) {
     this.set('highlightedNode', null);
   }
-  _nodeToggleExpand(event) {
+  _edgeUnhighlighted(event) {
+    this.set('highlightedEdge', null);
+  }
+  async _parentNodeToggleExpand(event) {
+    const nodeName = event.detail.nodeData.node.name;
+    const matched_node_link = event.detail.nodeData.node.matchedNodeLink;
+    if (matched_node_link) {
+      let matched = matched_node_link[matched_node_link.length - 1];
+      this.set('selectedNode', matched);
+    } else {
+      const params = new URLSearchParams();
+      params.set('run', this.selection.run);
+      params.set('node', nodeName);
+      if (this.selection.tag) {
+        params.set('tag', this.selection.tag);
+      }
+      params.set('batch', String(this.selection.batch === -1 ? -1 : this.selection.batch - 1));
+      params.set('step', String(this.selection.step === -1 ? -1 : this.selection.step - 1));
+      const graphPath = getRouter().pluginRouteForSrc('graph_ascend', '/parent', params);
+      const compomentsStr = await tf_graph_parser.fetchPbTxt(graphPath);
+      const compoments = new TextDecoder().decode(compomentsStr).replace(/'/g, '"');
+      this.set('selectedNode', compoments);
+    }
+  }
+  _handleMenuExpandNodeChanged(event) {
+    const nodeName = event.detail.name;
+    const open = event.detail.open;
+    const renderNode = this.renderHierarchy.getRenderNodeByName(nodeName);
+    if (!renderNode.expanded && open == 'expand') {
+      this._nodeToggleExpand({ detail: { name: nodeName } });
+    } else if (renderNode.expanded && open == 'unexpand') {
+      this._nodeToggleExpand({ detail: { name: nodeName } });
+    }
+    this._nodeSelected({ detail: { name: nodeName } });
+  }
+  async _nodeToggleExpand(event) {
     // Immediately select the node that is about to be expanded.
-    this._nodeSelected(event);
+    // this._nodeSelected(event);
     // Compute the sub-hierarchy scene.
-    var nodeName = event.detail.name;
-    var renderNode = this.renderHierarchy.getRenderNodeByName(nodeName);
+    const nodeName = event.detail.name;
+    const renderNode = this.renderHierarchy.getRenderNodeByName(nodeName);
     // Op nodes are not expandable.
     if (renderNode.node.type === tf_graph.NodeType.OP) {
       return;
     }
-    this.renderHierarchy.buildSubhierarchy(nodeName);
-    renderNode.expanded = !renderNode.expanded;
-    // Expand the node with some delay so that the user can immediately see
-    // the visual effect of selecting that node, before the expansion is
-    // done.
-    this.async(function () {
-      this.$.scene.setNodeExpanded(renderNode);
-    }, 75);
-    tf_graph_util.notifyDebugEvent({
-      actionId: tb_debug.GraphDebugEventId.NODE_EXPANSION_TOGGLED,
-      eventLabel: renderNode.expanded ? 'expanded' : 'collapsed',
-    });
+    if (!renderNode.expanded && !this.renderHierarchy.checkSubhierarchy(nodeName)) {
+      const params = new URLSearchParams();
+      params.set('run', this.selection.run);
+      params.set('node', renderNode.node.name || '');
+      if (this.selection.tag) {
+        params.set('tag', this.selection.tag);
+      }
+      params.set('batch', String(this.selection.batch === -1 ? -1 : this.selection.batch - 1));
+      params.set('step', String(this.selection.step === -1 ? -1 : this.selection.step - 1));
+      const graphPath = getRouter().pluginRouteForSrc('graph_ascend', '/subgraph', params);
+      const arrayBuffer = await fetchPbTxt(graphPath); // 等待 fetchPbTxt 完成
+      const graphDef = await parseGraphPbTxt(arrayBuffer); // 等待 parseGraphPbTxt 完成
+      const slimGraph = await tf_graph.build(graphDef, tf_graph.DefaultBuildParams, undefined); // 等待 tf_graph.build 完成
+      tf_hierarchy.update(this.renderHierarchy.hierarchy, slimGraph, nodeName);
+      this.renderHierarchy.buildSubhierarchy(nodeName, slimGraph);
+      renderNode.expanded = !renderNode.expanded;
+      this.async(() => {
+        (this.$.scene as any).setNodeExpanded(renderNode);
+      }, 75);
+    } else {
+      renderNode.expanded = !renderNode.expanded;
+      this.async(() => {
+        (this.$.scene as any).setNodeExpanded(renderNode);
+      }, 75);
+    }
   }
+
   _nodeToggleExtract(event) {
     // Toggle the include setting of the specified node appropriately.
     var nodeName = event.detail.name;
@@ -457,41 +572,50 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   }
   _deselectPreviousEdge() {
     const selectedSelector = '.' + tf_graph_scene.Class.Edge.SELECTED;
+    const selectedEdge = this.$.scene.shadowRoot?.querySelector(selectedSelector);
+    const selectedPaths = this.$.scene.shadowRoot?.querySelectorAll('path.edgeline');
     // Visually mark the previously selected edge (if any) as deselected.
-    d3.select(selectedSelector)
-      .classed(tf_graph_scene.Class.Edge.SELECTED, false)
-      .each((d: any, i) => {
-        // Reset its marker.
-        if (d.label) {
-          const paths = d3.select(this).selectAll('path.edgeline');
-          if (d.label.startMarkerId) {
-            paths.style('marker-start', `url(#${d.label.startMarkerId})`);
+    !!selectedEdge &&
+      d3
+        .select(selectedEdge)
+        .classed(tf_graph_scene.Class.Edge.SELECTED, false)
+        .each((d: any, i) => {
+          // Reset its marker.
+          if (d.label && selectedPaths) {
+            const paths = d3.selectAll(selectedPaths);
+            if (d.label.startMarkerId) {
+              paths.style('marker-start', `url(#${d.label.startMarkerId})`);
+            }
+            if (d.label.endMarkerId) {
+              paths.style('marker-end', `url(#${d.label.endMarkerId})`);
+            }
           }
-          if (d.label.endMarkerId) {
-            paths.style('marker-end', `url(#${d.label.endMarkerId})`);
-          }
-        }
-      });
+        });
   }
-  _updateMarkerOfSelectedEdge(selectedEdge) {
+  _updateMarkerOfSelectedEdge(selectedEdge, isSelected) {
     if (selectedEdge.label) {
+      const statsName = isSelected ? 'selected-' : 'highlighted-';
       // The marker will vary based on the direction of the edge.
       const markerId = selectedEdge.label.startMarkerId || selectedEdge.label.endMarkerId;
       if (markerId) {
         // Find the corresponding marker for a selected edge.
-        const selectedMarkerId = markerId.replace('dataflow-', 'selected-');
-        let selectedMarker = this.$$('#' + selectedMarkerId) as HTMLElement;
+        const selectedMarkerId = markerId.replace('dataflow-', statsName);
+        let selectedMarker = this.$.scene.shadowRoot?.querySelector('#' + selectedMarkerId) as HTMLElement;
         if (!selectedMarker) {
           // The marker for a selected edge of this size does not exist yet. Create it.
-          const originalMarker = this.$.scene.querySelector('#' + markerId);
+          const originalMarker = this.$.scene.shadowRoot?.querySelector('#' + markerId);
           selectedMarker = originalMarker?.cloneNode(true) as HTMLElement;
           selectedMarker.setAttribute('id', selectedMarkerId);
-          selectedMarker.classList.add('selected-arrowhead');
+          selectedMarker.classList.add(`${statsName}arrowhead`);
           originalMarker?.parentNode?.appendChild(selectedMarker);
         }
         // Make the path use this new marker while it is selected.
         const markerAttribute = selectedEdge.label.startMarkerId ? 'marker-start' : 'marker-end';
-        this._lastSelectedEdgeGroup.selectAll('path.edgeline').style(markerAttribute, `url(#${selectedMarkerId})`);
+        if (isSelected) {
+          this._lastSelectedEdgeGroup.selectAll('path.edgeline').style(markerAttribute, `url(#${selectedMarkerId})`);
+        } else {
+          this._lastHighlightedEdgeGroup.selectAll('path.edgeline').style(markerAttribute, `url(#${selectedMarkerId})`);
+        }
       }
     }
   }

@@ -29,20 +29,28 @@ import * as tf_graph_render from '../tf_graph_common/render';
 import * as tf_graph_scene from '../tf_graph_common/scene';
 import { TfGraphScene } from '../tf_graph_common/tf-graph-scene';
 import * as tf_graph_util from '../tf_graph_common/util';
-import { ColorBy } from '../tf_graph_common/view_types';
 import './tf-graph-minimap';
 import { template } from './tf-graph-scene.html';
 
 @customElement('tf-graph-scene')
 class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) implements TfGraphScene {
   static readonly template = template;
-
+  @property({ type: Number })
+  _step: number = 20;
+  @property({ type: Number })
+  _scaleStep: number = 1;
+  @property({ type: Number })
+  mouseX: number = 0;
+  @property({ type: Number })
+  mouseY: number = 0;
+  @property({ type: Number })
+  x: number = 0;
+  @property({ type: Number })
+  y: number = 0;
   @property({ type: Object })
   renderHierarchy: tf_graph_render.RenderGraphInfo;
   @property({ type: String })
   name: string;
-  @property({ type: String })
-  colorBy: ColorBy;
   @property({ type: Boolean })
   traceInputs: boolean;
 
@@ -63,6 +71,11 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   /** This property is a d3_zoom object. */
   @property({ type: Object })
   _zoom: object;
+
+  /** This property is a d3_drag object. */
+  @property({ type: Object })
+  _drag: object;
+
   @property({
     type: String,
     observer: '_highlightedNodeChanged',
@@ -73,6 +86,11 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     observer: '_selectedNodeChanged',
   })
   selectedNode: string;
+  @property({
+    type: String,
+    observer: '_linkedNodeChanged',
+  })
+  linkedNode: string;
 
   // An optional callback that implements the tf.graph.edge.EdgeSelectionCallback signature. If
   // provided, edges are selectable, and this callback is run when an edge is selected.
@@ -183,7 +201,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   @property({
     type: Number,
   })
-  maxMetanodeLabelLength: number = 18;
+  maxMetanodeLabelLength: number = 50;
   @property({ type: Object })
   progress: any;
 
@@ -191,14 +209,6 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   // menu for a node.
   @property({ type: Array })
   nodeContextMenuItems: unknown[];
-
-  // A mapping between node name to the tf_graph_scene.HealthPill to render.
-  @property({ type: Object })
-  nodeNamesToHealthPills: object;
-
-  // The step of health pills to show throughout the graph.
-  @property({ type: Number })
-  healthPillStepIndex: number;
   getNode(nodeName) {
     return this.renderHierarchy.getRenderNodeByName(nodeName);
   }
@@ -245,6 +255,9 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   }
   /** Main method for building the scene */
   _build(renderHierarchy: tf_graph_render.RenderGraphInfo) {
+    if (!renderHierarchy) {
+      return;
+    }
     this.templateIndex = renderHierarchy.hierarchy.getTemplateIndex();
     tf_graph_util.time(
       'tf-graph-scene (layout):',
@@ -266,7 +279,6 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     // Update the minimap again when the graph is done animating.
     setTimeout(
       function () {
-        this._updateHealthPills(this.nodeNamesToHealthPills, this.healthPillStepIndex);
         this.minimap.update();
       }.bind(this),
       tf_graph_layout.PARAMS.animation.duration,
@@ -302,27 +314,22 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       .on(
         'zoom',
         function () {
-          // Store the coordinates of the zoom event.
           this._zoomTransform = d3.event.transform;
-          // If this is the first zoom event after a zoom-end, then
-          // store the coordinates as the start coordinates as well,
-          // and fire an event to indicate that zooming has started.
-          // This doesn't use the zoomstart event, as d3 sends this
-          // event on mouse-down, even if there has been no dragging
-          // done to translate the graph around.
           if (!this._zoomStartCoords) {
             this._zoomStartCoords = this._zoomTransform;
             this.fire('disable-click');
           }
           this._zoomed = true;
-          d3.select(this.$.root).attr('transform', d3.event.transform);
+          d3.select(this.$.root).attr('transform', d3.event.transform.toString());
+          this.x = d3.event.transform.x;
+          this.y = d3.event.transform.y;
+          this.k = d3.event.transform.k;
           // Notify the minimap.
           this.minimap.zoom(d3.event.transform);
         }.bind(this),
       );
-    d3.select(this.$.svg)
-      .call(this._zoom as any)
-      .on('dblclick.zoom', null);
+
+    d3.select(this.$.svg).call(this._addEventListener.bind(this)).on('dblclick.zoom', null);
     d3.select(window).on(
       'resize',
       function () {
@@ -340,7 +347,113 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       tf_graph_layout.PARAMS.minimap.size,
       tf_graph_layout.PARAMS.subscene.meta.labelHeight,
     );
+
+    // Add keyboard event listener
+    this._addEventListener();
   }
+
+  _addEventListener() {
+    let isDragging = false;
+    let startX, startY;
+    let lastTime = 0;
+    const smoothFactor = 0.2; // 控制平滑的因子
+    const maxDelta = 800; // 限制滚动速度
+    const svgElement = this.$.svg as SVGSVGElement;
+    svgElement.setAttribute('tabindex', '0');
+
+    svgElement.addEventListener('mousedown', (event: MouseEvent) => {
+      isDragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      svgElement.focus();
+
+      svgElement.addEventListener('mousemove', (event: MouseEvent) => {
+        if (isDragging) {
+          this.x = Math.min(Math.max(this.x + (event.clientX - startX) / 2, -10000), 10000);
+          this.y = Math.min(Math.max(this.y + (event.clientY - startY) / 2, -10000), 10000);
+          this._moveView();
+          startX = event.clientX;
+          startY = event.clientY;
+        }
+      });
+    });
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+    svgElement.addEventListener('wheel', (event: WheelEvent) => {
+      const currentTime = performance.now();
+      const deltaTime = currentTime - lastTime;
+      if (deltaTime > 16) {
+        // 确保每帧调用
+        const deltaY = Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY), maxDelta);
+        this.y = Math.min(Math.max(this.y - deltaY * smoothFactor * 2, -10000), 10000);
+        this._moveView();
+        lastTime = currentTime;
+      }
+    });
+    svgElement.addEventListener('keydown', (event: KeyboardEvent) => {
+      switch (event.key) {
+        case 'w':
+        case 'W':
+          this._scaleStep = 1.1;
+          this._scaleView(this._scaleStep);
+          break;
+        case 's':
+        case 'S':
+          this._scaleStep = 0.9;
+          this._scaleView(this._scaleStep);
+          break;
+        case 'a':
+        case 'A':
+          this.x += this._step;
+          this._moveView();
+          break;
+        case 'd':
+        case 'D':
+          this.x -= this._step;
+          this._moveView();
+          break;
+        default:
+          return; // Exit if it's not an arrow key
+      }
+    });
+  }
+
+  _scaleView(scaleFactor: number) {
+    if (this._zoomTransform) {
+      const svgElement = this.$.svg as SVGSVGElement;
+      const currentTransform = d3.zoomTransform(svgElement);
+      const k = currentTransform.k === 0 ? 1 : currentTransform.k;
+      const [mouseX, mouseY] = [
+        this.mouseX - svgElement.getBoundingClientRect().left,
+        this.mouseY - svgElement.getBoundingClientRect().top,
+      ];
+      const translateX = (mouseX - currentTransform.x) / k;
+      const translateY = (mouseY - currentTransform.y) / k;
+      const newScale = currentTransform.k * scaleFactor;
+      this.x = mouseX - translateX * newScale;
+      this.y = mouseY - translateY * newScale;
+      const newTransform = d3.zoomIdentity.translate(this.x, this.y).scale(newScale);
+      d3.select(this.$.svg).call(d3.zoom().transform, newTransform);
+      d3.select(this.$.root).attr('transform', newTransform.toString());
+      this._zoomTransform = newTransform;
+      this.minimap.zoom(newTransform);
+    }
+  }
+
+  _moveView() {
+    if (this._zoomTransform) {
+      const svgElement = this.$.svg as SVGElement;
+      const currentTransform = d3.zoomTransform(svgElement);
+      const newTransform = d3.zoomIdentity.translate(this.x, this.y).scale(currentTransform.k);
+      d3.select(this.$.svg).call(d3.zoom().transform, newTransform);
+      d3.select(this.$.root).attr('transform', newTransform.toString());
+      this._zoomTransform = newTransform;
+      // 通知小地图变更
+      this.minimap.zoom(newTransform);
+    }
+  }
+
   override attached() {
     this.set('_isAttached', true);
   }
@@ -413,27 +526,9 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       functionLibraryTitleStyle.display = 'none';
     }
   }
-  /**
-   * Called whenever the user changed the 'color by' option in the
-   * UI controls.
-   */
-  @observe('colorBy')
-  nodeColorsChanged() {
-    if (this.renderHierarchy != null) {
-      // Formatters will read `sceneElement.templateIndex` directly.
-      // Ensure that it is up to date.
-      this.templateIndex = this.renderHierarchy.hierarchy.getTemplateIndex();
-
-      // We iterate through each svg node and update its state.
-      _.each(this._nodeGroupIndex, (nodeGroup, nodeName) => {
-        this._updateNodeState(nodeName);
-      });
-      // Notify also the minimap.
-      (this.minimap as any).update();
-    }
-  }
   fit() {
     this._hasRenderHierarchyBeenFitOnce = true;
+    this._scaleStep = 1;
     tf_graph_scene.fit(
       this.$.svg,
       this.$.root,
@@ -451,6 +546,9 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   }
   isNodeHighlighted(n) {
     return n === this.highlightedNode;
+  }
+  isNodeLinked(n) {
+    return n === this.linkedNode;
   }
   addAnnotationGroup(a, d, selection) {
     var an = a.node.name;
@@ -478,23 +576,24 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   getEdgeGroup(e) {
     return this._edgeGroupIndex[e];
   }
-  @observe('nodeNamesToHealthPills', 'healthPillStepIndex')
-  _updateHealthPills() {
-    var nodeNamesToHealthPills = this.nodeNamesToHealthPills;
-    var healthPillStepIndex = this.healthPillStepIndex;
-    tf_graph_scene.addHealthPills(this.$.svg as SVGElement, nodeNamesToHealthPills as any, healthPillStepIndex);
-  }
   /**
    * Update node and annotation node of the given name.
    * @param  {String} n node name
    */
   _updateNodeState(n) {
     var node = this.getNode(n);
+    if (!node) {
+      return;
+    }
     var nodeGroup = this.getNodeGroup(n);
     if (nodeGroup) {
       tf_graph_scene_node.stylize(nodeGroup, node, this as any);
     }
-    if (node.node.type === tf_graph.NodeType.META && (node.node as any).associatedFunction && !node.isLibraryFunction) {
+    if (
+      node.node.type === (tf_graph.NodeType.META || tf_graph.NodeType.API_LIST) &&
+      (node.node as any).associatedFunction &&
+      !node.isLibraryFunction
+    ) {
       // The node is that of a function call. Also link the node within the
       // function library. This clarifies to the user that the library function
       // is being used.
@@ -530,11 +629,39 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this._updateNodeState(oldSelectedNode);
     }
     if (!selectedNode) {
+      this.linkedNode = '';
       return;
+    }
+    var node = this.renderHierarchy.hierarchy.node(selectedNode);
+    if (!node) {
+      return;
+    }
+    const linkNodes = node.nodeAttributes['_linked_node'];
+    if (Array.isArray(linkNodes)) {
+      let tempNode = '';
+      let lastRenderNode: tf_graph_render.RenderNodeInfo | undefined = undefined;
+      let lastExpandStatus = false;
+      for (let linkNode of linkNodes) {
+        const renderLinkedNode = this.renderHierarchy.getRenderNodeByName(linkNode);
+        // Expand all ancestors of the linked node.
+        if (renderLinkedNode) {
+          lastRenderNode = renderLinkedNode;
+          lastExpandStatus = renderLinkedNode.expanded;
+          renderLinkedNode.expanded = true;
+          tempNode = linkNode;
+        } else {
+          break;
+        }
+      }
+      if (lastRenderNode) {
+        lastRenderNode.expanded = lastExpandStatus;
+      }
+      this.linkedNode = tempNode;
+    } else {
+      this.linkedNode = '';
     }
     // Update the minimap to reflect the highlighted (selected) node.
     (this.minimap as any).update();
-    var node = this.renderHierarchy.hierarchy.node(selectedNode);
     var nodeParents: string[] = [];
     // Create list of all metanode parents of the selected node.
     while (node.parentNode != null && node.parentNode.name != tf_graph.ROOT_NAME) {
@@ -578,6 +705,18 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     if (oldHighlightedNode) {
       this._updateNodeState(oldHighlightedNode);
     }
+  }
+  _linkedNodeChanged(linkedNode, oldLinkedNode) {
+    if (linkedNode === oldLinkedNode) {
+      return;
+    }
+    if (oldLinkedNode) {
+      this._updateNodeState(oldLinkedNode);
+    }
+    if (linkedNode) {
+      this._updateNodeState(linkedNode);
+    }
+    this._build(this.renderHierarchy);
   }
   _onZoomChanged() {
     this._updateLabels(!this._zoomed);
