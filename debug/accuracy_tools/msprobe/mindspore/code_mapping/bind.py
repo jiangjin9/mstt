@@ -4,7 +4,7 @@ import glob
 from typing import Dict, List
 from pathlib import Path
 import pandas as pd
-from code_mapping.graph import GraphNode
+from msprobe.mindspore.code_mapping.graph import GraphNode
 
 
 # 定义Trie节点

@@ -1,7 +1,7 @@
 import re
 import logging
 from typing import Tuple, List, Dict
-from code_mapping.graph import GraphNode
+from msprobe.mindspore.code_mapping.graph import GraphNode
 
 
 class Parser:

@@ -3,7 +3,7 @@ import re
 import sys
 import argparse
 from typing import List
-from code_mapping.processor import process
+from msprobe.mindspore.code_mapping.processor import process
 
 
 

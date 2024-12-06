@@ -1,9 +1,9 @@
 import os
 import stat
 import json
-from code_mapping.graph import Graph, find_boundary_nodes
-from code_mapping.graph_parser import Parser
-from code_mapping.bind import bind_code_info_for_data, write_to_csv
+from msprobe.mindspore.code_mapping.graph import Graph, find_boundary_nodes
+from msprobe.mindspore.code_mapping.graph_parser import Parser
+from msprobe.mindspore.code_mapping.bind import bind_code_info_for_data, write_to_csv
 
 
 def serialize_domain_structure(domain_structure):
