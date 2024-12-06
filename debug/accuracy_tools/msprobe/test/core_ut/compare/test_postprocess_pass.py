@@ -16,6 +16,7 @@
 """
 from unittest import TestCase
 from msprobe.core.compare.layer_mapping.postprocess_pass import extract_next_item_last_number
+from msprobe.core.compare.layer_mapping.postprocess_pass import replace_next_item_index
 
 class TestFileUtils(TestCase):
 
@@ -31,10 +32,16 @@ class TestFileUtils(TestCase):
         result_2 = extract_next_item_last_number(input_data, prefix)
         self.assertEqual(result_2, 2)
 
+    def test_replace_next_item_index(self):
+        input_data = "conv1.Conv2d.forward.input.conv1"
+        prefix = "conv1"
+        replace_result = replace_next_item_index(input_data, prefix, 1)
+        self.assertEqual(replace_result, "conv1.1.forward.input.conv1")
 
+    def test_replace_next_item_index_with_inf(self):
+        input_data = "conv1.Conv2d.forward.input.conv1"
+        prefix = "conv1"
+        inf_value = float("inf")
+        replace_result = replace_next_item_index(input_data, prefix, inf_value)
+        self.assertEqual(replace_result, input_data)
 
-
-input_data = "conv1.Conv2d.forward.input.conv1"
-prefix = "conv1"
-result = extract_next_item_last_number(input_data, prefix)
-print(result)
