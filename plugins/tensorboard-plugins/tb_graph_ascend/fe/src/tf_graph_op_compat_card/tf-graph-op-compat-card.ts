@@ -152,7 +152,6 @@ class TfGraphOpCompatCard extends LegacyElementMixin(DarkModeMixin(PolymerElemen
                 item-render-info="[[_getRenderInfo(item.name, renderHierarchy)]]"
                 name="[[item.name]]"
                 template-index="[[_templateIndex]]"
-                color-by="[[colorBy]]"
                 item-type="incompatible-ops"
               >
               </tf-graph-op-compat-list-item>

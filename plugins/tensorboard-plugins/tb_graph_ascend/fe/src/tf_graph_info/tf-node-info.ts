@@ -23,11 +23,14 @@ import * as tf_graph_scene_edge from '../tf_graph_common/edge';
 import * as tf_graph from '../tf_graph_common/graph';
 import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_scene_node from '../tf_graph_common/node';
+import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-node-icon';
 import * as tf_graph_util from '../tf_graph_common/util';
-import { ColorBy } from '../tf_graph_common/view_types';
 import './tf-node-list-item';
+import './node-ioinfo-item';
 
+let matchStorage: [string, number, any[], any[]][] = [];
+let unMatchStorage: [] = [];
 @customElement('tf-node-info')
 class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   static readonly template = html`
@@ -40,24 +43,39 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
       }
 
       .sub-list {
-        max-height: 300px;
         overflow-y: scroll;
+      }
+
+      .attr-list-item {
+        padding-left: 8px;
       }
 
       .attr-left {
         float: left;
         width: 30%;
-        word-wrap: break-word;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--secondary-text-color);
+        font-size: 11pt;
+        font-weight: 400;
+      }
+
+      .new-attr-left {
+        float: left;
+        width: 100%;
+        white-space: nowrap;
         color: var(--secondary-text-color);
         font-size: 11pt;
         font-weight: 400;
       }
 
       .attr-right {
-        margin-left: 30%;
+        margin-left: 35%;
         word-wrap: break-word;
         color: var(--secondary-text-color);
         font-weight: 400;
+        white-space: pre-line;
       }
 
       .sub-list-table {
@@ -116,6 +134,14 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
         font-size: 12pt;
       }
 
+      .op-label {
+        display: inline-block;
+        max-width: 260px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
       .controlLine {
         font-size: 11pt;
         font-weight: 400;
@@ -155,6 +181,13 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
       .non-control-list-item {
         padding-left: 10px;
       }
+
+      #suggestion-content {
+        width: 100%;
+        padding: 10px;
+        font-size: 11pt;
+        font-weight: 400;
+      }
     </style>
     <paper-item>
       <paper-item-body two-line>
@@ -162,21 +195,19 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
           <paper-icon-button icon="{{_getToggleIcon(_expanded)}}" on-click="_toggleExpanded" class="toggle-button">
           </paper-icon-button>
           <div class="node-name">
-            <tf-wbr-string value="[[_node.name]]" delimiter-pattern="/"> </tf-wbr-string>
+            <tf-wbr-string value="[[_getNodeName(selectedEdge, _node)]]" delimiter-pattern="/"> </tf-wbr-string>
           </div>
         </div>
         <div secondary>
           <tf-node-icon
             class="node-icon"
             node="[[_node]]"
-            render-info="[[_getRenderInfo(graphNodeName, renderHierarchy)]]"
-            color-by="[[colorBy]]"
+            render-info="[[_getRenderInfo(selectedNode, renderHierarchy)]]"
             template-index="[[_templateIndex]]"
           ></tf-node-icon>
           <template is="dom-if" if="{{_node.op}}">
             <div class="subtitle">
-              Operation:
-              <span>[[_node.op]]</span>
+              <span class="op-label" title="[[_node.op]]">Operation:[[_node.op]]</span>
             </div>
           </template>
           <template is="dom-if" if="{{_node.metagraph}}">
@@ -191,16 +222,39 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     <iron-collapse opened="{{_expanded}}">
       <template is="dom-if" if="{{_expanded}}" restamp="true">
         <div class="expandedInfo">
+          <template is="dom-if" if="{{_suggestions}}">
+            <paper-icon-button
+              icon="{{_getToggleIcon(_suggestExpanded)}}"
+              on-click="_toggleSuggestExpanded"
+              class="toggle-button"
+            >
+            </paper-icon-button>
+            <div class="sub-list-group">
+              Suggestions
+              <template is="dom-if" if="{{_suggestExpanded}}">
+                <div id="suggestion-content" />
+              </template>
+            </div>
+          </template>
+
+          <paper-icon-button
+            icon="{{_getToggleIcon(_attrExpanded)}}"
+            on-click="_toggleAttrExpanded"
+            class="toggle-button"
+          >
+          </paper-icon-button>
           <div class="sub-list-group attributes">
             Attributes (<span>[[_attributes.length]]</span>)
-            <iron-list class="sub-list" id="attributesList" items="[[_attributes]]">
-              <template>
-                <div>
-                  <div class="attr-left">[[item.key]]</div>
-                  <div class="attr-right">[[item.value]]</div>
-                </div>
-              </template>
-            </iron-list>
+            <template is="dom-if" if="{{_attrExpanded}}">
+              <iron-list class="sub-list" id="attributesList" items="[[_attributes]]">
+                <template>
+                  <div class="attr-list-item">
+                    <div class="attr-left">[[item.key]]</div>
+                    <div class="attr-right">[[item.value]]</div>
+                  </div>
+                </template>
+              </iron-list>
+            </template>
           </div>
 
           <template is="dom-if" if="{{_device}}">
@@ -210,24 +264,28 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
             </div>
           </template>
 
+          <paper-icon-button
+            icon="{{_getToggleIcon(_inputsExpanded)}}"
+            on-click="_toggleInputsExpanded"
+            class="toggle-button"
+          >
+          </paper-icon-button>
           <div class="sub-list-group predecessors">
             Inputs (<span>[[_totalPredecessors]]</span>)
-            <iron-list class="sub-list" id="inputsList" items="[[_predecessors.regular]]">
-              <template>
-                <tf-node-list-item
-                  class="non-control-list-item"
-                  card-node="[[_node]]"
-                  item-node="[[item.node]]"
-                  edge-label="[[item.edgeLabel]]"
-                  item-render-info="[[item.renderInfo]]"
-                  name="[[item.name]]"
-                  item-type="predecessors"
-                  color-by="[[colorBy]]"
-                  template-index="[[_templateIndex]]"
-                >
-                </tf-node-list-item>
-              </template>
-            </iron-list>
+            <template is="dom-if" if="{{_inputsExpanded}}">
+              <iron-list class="sub-list" id="inputsList" items="{{_inputsData}}">
+                <template>
+                  <node-ioinfo-item
+                    class="non-control-list-item"
+                    name="[[item.key]]"
+                    attrs="[[item.value]]"
+                    tooltips="[[tooltips]]"
+                    on-io-item-toggle="_onInputsDataItemToggled"
+                  >
+                  </node-ioinfo-item>
+                </template>
+              </iron-list>
+            </template>
             <template is="dom-if" if="[[_predecessors.control.length]]">
               <div class="controlDeps">
                 <div class="controlLine">
@@ -249,7 +307,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
                           item-render-info="[[item.renderInfo]]"
                           name="[[item.name]]"
                           item-type="predecessors"
-                          color-by="[[colorBy]]"
                           template-index="[[_templateIndex]]"
                         >
                         </tf-node-list-item>
@@ -261,24 +318,28 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
             </template>
           </div>
 
+          <paper-icon-button
+            icon="{{_getToggleIcon(_outputsExpanded)}}"
+            on-click="_toggleOutputsExpanded"
+            class="toggle-button"
+          >
+          </paper-icon-button>
           <div class="sub-list-group successors">
             Outputs (<span>[[_totalSuccessors]]</span>)
-            <iron-list class="sub-list" id="outputsList" items="[[_successors.regular]]">
-              <template>
-                <tf-node-list-item
-                  class="non-control-list-item"
-                  card-node="[[_node]]"
-                  item-node="[[item.node]]"
-                  edge-label="[[item.edgeLabel]]"
-                  item-render-info="[[item.renderInfo]]"
-                  name="[[item.name]]"
-                  item-type="successor"
-                  color-by="[[colorBy]]"
-                  template-index="[[_templateIndex]]"
-                >
-                </tf-node-list-item>
-              </template>
-            </iron-list>
+            <template is="dom-if" if="{{_outputsExpanded}}">
+              <iron-list class="sub-list" id="outputsList" items="{{_outputsData}}">
+                <template>
+                  <node-ioinfo-item
+                    class="non-control-list-item"
+                    name="[[item.key]]"
+                    attrs="[[item.value]]"
+                    tooltips="[[tooltips]]"
+                    on-io-item-toggle="_onOutputsDataItemToggled"
+                  >
+                  </node-ioinfo-item>
+                </template>
+              </iron-list>
+            </template>
             <template is="dom-if" if="[[_successors.control.length]]">
               <div class="controlDeps">
                 <div class="controlLine">
@@ -300,7 +361,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
                           item-render-info="[[item.renderInfo]]"
                           name="[[item.name]]"
                           item-type="successors"
-                          color-by="[[colorBy]]"
                           template-index="[[_templateIndex]]"
                         >
                         </tf-node-list-item>
@@ -309,6 +369,24 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
                   </template>
                 </iron-collapse>
               </div>
+            </template>
+          </div>
+          <paper-icon-button
+            icon="{{_getToggleIcon(_stackExpanded)}}"
+            on-click="_toggleStackExpanded"
+            class="toggle-button"
+          >
+          </paper-icon-button>
+          <div class="sub-list-group attributes">
+            StackInfo (<span>[[_stackData.length]]</span>)
+            <template is="dom-if" if="{{_stackExpanded}}">
+              <iron-list class="sub-list" id="attributesList" items="[[_stackData]]">
+                <template>
+                  <div class="attr-list-item">
+                    <div class="new-attr-left">[[item]]</div>
+                  </div>
+                </template>
+              </iron-list>
             </template>
           </div>
           <template is="dom-if" if="{{_hasDisplayableNodeStats}}">
@@ -338,42 +416,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
               </div>
             </div>
           </template>
-
-          <template is="dom-if" if="[[_functionUsages.length]]">
-            <div class="sub-list-group predecessors">
-              Usages of the Function (<span>[[_functionUsages.length]]</span>)
-              <iron-list class="sub-list" id="functionUsagesList" items="[[_functionUsages]]">
-                <template>
-                  <tf-node-list-item
-                    class="non-control-list-item"
-                    card-node="[[_node]]"
-                    item-node="[[item]]"
-                    name="[[item.name]]"
-                    item-type="functionUsages"
-                    color-by="[[colorBy]]"
-                    template-index="[[_templateIndex]]"
-                  >
-                  </tf-node-list-item>
-                </template>
-              </iron-list>
-            </div>
-          </template>
-
-          <template is="dom-if" if="[[!_isLibraryFunction(_node)]]">
-            <div class="toggle-include-group">
-              <paper-button raised class="toggle-include" on-click="_toggleInclude">
-                <span>[[_auxButtonText]]</span>
-              </paper-button>
-            </div>
-          </template>
-
-          <template is="dom-if" if="{{_isInSeries(_node)}}">
-            <div class="toggle-include-group">
-              <paper-button raised class="toggle-include" on-click="_toggleGroup">
-                <span>[[_groupButtonText]]</span>
-              </paper-button>
-            </div>
-          </template>
         </div>
       </template>
     </iron-collapse>
@@ -386,23 +428,20 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
    * https://github.com/Polymer/polymer-resin/blob/master/lib/contracts/contracts.js
    */
   @property({ type: String })
-  graphNodeName: string;
+  selectedNode: string;
   @property({ type: Object })
   graphHierarchy: tf_graph_hierarchy.Hierarchy;
   @property({ type: Object })
   renderHierarchy: any;
-  /** What to color the nodes by (compute time, memory, device etc.) */
-  @property({ type: String })
-  colorBy: ColorBy;
   @property({
     type: Object,
-    computed: '_getNode(graphNodeName, graphHierarchy)',
+    computed: '_getNode(selectedNode, graphHierarchy)',
     observer: '_resetState',
   })
   _node: any;
   @property({
     type: Object,
-    computed: '_getNodeStats(graphNodeName, graphHierarchy)',
+    computed: '_getNodeStats(selectedNode, graphHierarchy)',
     observer: '_resetState',
   })
   _nodeStats: any;
@@ -419,6 +458,26 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   @property({
     type: Boolean,
   })
+  _suggestExpanded: boolean = true;
+  @property({
+    type: Boolean,
+  })
+  _attrExpanded: boolean = true;
+  @property({
+    type: Boolean,
+  })
+  _inputsExpanded: boolean = true;
+  @property({
+    type: Boolean,
+  })
+  _outputsExpanded: boolean = true;
+  @property({
+    type: Boolean,
+  })
+  _stackExpanded: boolean = true;
+  @property({
+    type: Boolean,
+  })
   _openedControlPred: boolean = false;
   @property({
     type: Boolean,
@@ -430,14 +489,36 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   _groupButtonText: string;
   @property({ type: Object })
   _templateIndex: (name: string) => number | null = null!;
+  @property({ type: Object })
+  selectedEdge: tf_graph_render.EdgeData;
+  @property({ type: Object })
+  tooltips: object;
   expandNode() {
     this.fire('_node.expand', (this as any).node);
   }
-  _getNode(graphNodeName, graphHierarchy) {
-    return graphHierarchy.node(graphNodeName);
+  _getNode(selectedNode, graphHierarchy) {
+    return graphHierarchy.node(selectedNode);
   }
-  _getNodeStats(graphNodeName, graphHierarchy) {
-    var node = this._getNode(graphNodeName, graphHierarchy);
+  @observe('_node')
+  changeSuggestion() {
+    let node = this._node;
+    if (node && node.suggestions && node.suggestions.text) {
+      let text: string = node.suggestions.text;
+      _.each(node.suggestions, (value, key) => {
+        if (key !== 'text') {
+          text = text.replace(new RegExp(key, 'g'), `<a href="${value}" target="_blank">${key}</a>`);
+        }
+      });
+      setTimeout(() => {
+        let textarea = this.shadowRoot?.getElementById('suggestion-content');
+        if (textarea) {
+          textarea.innerHTML = text;
+        }
+      });
+    }
+  }
+  _getNodeStats(selectedNode, graphHierarchy) {
+    var node = this._getNode(selectedNode, graphHierarchy);
     if (node) {
       return node.stats;
     }
@@ -450,6 +531,15 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   get _hasDisplayableNodeStats(): boolean {
     var stats = this._nodeStats;
     return tf_graph_util.hasDisplayableNodeStats(stats);
+  }
+  @computed('_node')
+  get _suggestions(): object | undefined {
+    const node = this._node;
+    if (!node || !node.suggestions || !node.suggestions.text) {
+      return undefined;
+    }
+
+    return node.suggestions;
   }
   @computed('_nodeStats')
   get _nodeStatsFormattedBytes(): string | undefined {
@@ -480,33 +570,214 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
       return '[' + shape.join(', ') + ']';
     });
   }
-  _getRenderInfo(graphNodeName, renderHierarchy) {
-    return this.renderHierarchy.getOrCreateRenderNodeByName(graphNodeName);
+  _getRenderInfo(selectedNode, renderHierarchy) {
+    return this.renderHierarchy.getOrCreateRenderNodeByName(selectedNode);
   }
-  @computed('_node')
-  get _attributes(): unknown[] {
-    var node = this._node;
-    this.async(this._resizeList.bind(this, '#attributesList'));
-    if (!node || !node.attr) {
+  _getNodeName(selectedEdge, _node) {
+    if (!!selectedEdge) {
+      return 'Edge';
+    } else {
+      if (_node.name.startsWith('N___') || _node.name.startsWith('B___')) {
+        return _node.name.slice(4);
+      } else {
+        return _node.name;
+      }
+    }
+  }
+  _objectToArray(obj: object): Array<{ key: string; value: any }> {
+    return Object.keys(obj)
+      .filter((key) => key !== 'data_name')
+      .map((key) => {
+        let tooltip = key;
+        if (tooltip in this.tooltips) {
+          tooltip += `: ${this.tooltips[key]}`;
+        }
+        return {
+          key,
+          tooltip,
+          value: obj[key],
+        };
+      });
+  }
+  @computed('_node', 'tooltips')
+  get _inputsData(): Array<{ key: string; value: any }> {
+    const node = this._node;
+    let nodeName = '';
+    if (!node || !node.inputData) {
       return [];
     }
-    var attrs: any[] = [];
-    _.each(node.attr, function (entry) {
-      // Unpack the "too large" attributes into separate attributes
-      // in the info card, with values "too large to show".
-      if (entry.key === tf_graph.LARGE_ATTRS_KEY) {
-        attrs = attrs.concat(
-          entry.value.list.s.map(function (key) {
-            return { key: key, value: 'Too large to show...' };
-          }),
-        );
+    if (this._node.name.startsWith('N___') || this._node.name.startsWith('B___')) {
+      nodeName = this._node.name.slice(4);
+    } else {
+      nodeName = this._node.name;
+    }
+    // 深拷贝 node.inputData，以免直接修改原始数据
+    const inputDataCopy = _.cloneDeep(node.inputData);
+    const foundMatchItem = matchStorage.find(
+      (item) => Array.isArray(item) && item.length > 0 && item[0] === this._node.name,
+    );
+    if (foundMatchItem) {
+      let counter = 0;
+      for (let key of Object.keys(inputDataCopy)) {
+        if (this._node.name.startsWith('N___')) {
+          const item = inputDataCopy[key];
+          if (item.hasOwnProperty('Norm') && matchStorage.length !== 0 && foundMatchItem[2].length !== 0) {
+            for (let [_key, value] of foundMatchItem[2][counter].entries()) {
+              item[value[0]] = value[1];
+            }
+          }
+        }
+        counter++;
+        if (counter === foundMatchItem[2].length) {
+          break;
+        }
+      }
+    }
+    // 使用 inputDataCopy 生成输出，而不影响原始的 node.outputData
+    return Object.keys(inputDataCopy).map((key, _index) => {
+      const uniqueKey = `${key.replace(`${nodeName}.`, '')}`;
+      return {
+        key: uniqueKey,
+        value: this._objectToArray(inputDataCopy[key]),
+      };
+    });
+  }
+
+  @computed('_node', 'tooltips')
+  get _outputsData(): Array<{ key: string; value: any }> {
+    const node = this._node;
+    let nodeName = '';
+    if (node !== undefined) {
+      if (this._node.name.startsWith('N___') || this._node.name.startsWith('B___')) {
+        nodeName = this._node.name.slice(4);
       } else {
-        attrs.push({
-          key: entry.key,
-          value: JSON.stringify(entry.value),
+        nodeName = this._node.name;
+      }
+    }
+    if (!node || !node.outputData) {
+      return [];
+    }
+    // 深拷贝 node.outputData，以免直接修改原始数据
+    const outputDataCopy = _.cloneDeep(node.outputData);
+    const foundMatchItem = matchStorage.find(
+      (item) => Array.isArray(item) && item.length > 0 && item[0] === this._node.name,
+    );
+    if (foundMatchItem) {
+      let counter = 0;
+      for (let key of Object.keys(outputDataCopy)) {
+        if (this._node.name.startsWith('N___')) {
+          const item = outputDataCopy[key];
+          if (item.hasOwnProperty('Norm') && matchStorage.length !== 0 && foundMatchItem[3].length !== 0) {
+            for (let [_key, value] of foundMatchItem[3][counter].entries()) {
+              item[value[0]] = value[1];
+            }
+          }
+        }
+        counter++;
+        if (counter === foundMatchItem[3].length) {
+          break;
+        }
+      }
+    }
+    // 使用 outputDataCopy 生成输出，而不影响原始的 node.outputData
+    return Object.keys(outputDataCopy).map((key, _index) => {
+      const uniqueKey = `${key.replace(`${nodeName}.`, '')}`;
+      return {
+        key: uniqueKey,
+        value: this._objectToArray(outputDataCopy[key]),
+      };
+    });
+  }
+
+  @computed('_node', 'tooltips')
+  get _stackData() {
+    const node = this._node;
+    if (!node || !node.stackData) {
+      return [];
+    }
+    let newStackData: string = node.stackData.slice(1, -1);
+    let segments = newStackData.split(", '");
+    segments = segments.map((segment) => `${segment.replace(/^'/, '').replace(/'$/, '')}`);
+    return segments;
+  }
+  @computed('_node', 'selectedEdge', 'tooltips')
+  get _attributes(): unknown[] {
+    if (!!this.selectedEdge) {
+      const edge = this.selectedEdge?.label.metaedge.baseEdgeList[0];
+      if (!edge || !edge.attr) {
+        return [];
+      }
+      var attrs: any[] = [];
+      _.each(Object.keys(edge.attr), (key) => {
+        if (key !== '_path') {
+          attrs.push({
+            key,
+            value: JSON.stringify(edge.attr?.[key]),
+          });
+        }
+      });
+    } else {
+      var node = this._node;
+      this.async(this._resizeList.bind(this, '#attributesList'));
+      if (!node || !node.attr) {
+        return [];
+      }
+      var attrs: any[] = [];
+      const tooltips = this.tooltips;
+      function addAttributeToAttrs(entry, attrs, tooltips) {
+        if (entry.key !== tf_graph.PRECISION_INDEX) {
+          let tooltip = entry.key;
+          if (entry.key in tooltips) {
+            tooltip += `: ${tooltips[entry.key]}`;
+          }
+          attrs.push({
+            key: entry.key,
+            tooltip,
+            value: processValue(entry.value),
+          });
+        }
+      }
+
+      function processValue(value) {
+        if (typeof value === 'object' && !Array.isArray(value)) {
+          // 安全的 JSON 处理：直接将对象转为 JSON 字符串
+          return JSON.stringify(value, (key, val) => {
+            return val;
+          });
+        }
+
+        if (Array.isArray(value) && value.every((item) => !Array.isArray(item))) {
+          return JSON.stringify(value); // 一维数组直接转为 JSON 字符串
+        }
+
+        if (Array.isArray(value) && value.some(Array.isArray)) {
+          return value
+            .map((arr) =>
+              [
+                `Name: ${arr[0] || ''}\n`,
+                `Type: ${arr[1] || ''}\n`,
+                `A Core: ${arr[2] || ''}\n`,
+                `Duration(US): ${arr[3] || ''}\n`,
+                `Input Shapes: ${arr[4] || ''}\n`,
+                `Input Data Types: ${arr[5] || ''}\n`,
+              ].join('\n'),
+            )
+            .join('\n'); // 将每个数组项的内容合并成一个长字符串
+        }
+
+        return typeof value === 'string' ? value : JSON.stringify(value);
+      }
+
+      if (node.name.startsWith('N___')) {
+        _.each(node.attr, (entry) => {
+          addAttributeToAttrs(entry, attrs, tooltips);
+        });
+      } else {
+        _.each(node.attr, (entry) => {
+          addAttributeToAttrs(entry, attrs, tooltips);
         });
       }
-    });
+    }
     return attrs;
   }
   @computed('_node')
@@ -514,58 +785,80 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     var node = this._node;
     return node ? node.device : null;
   }
-  @computed('_node', 'graphHierarchy')
+  @computed('_node', 'graphHierarchy', 'selectedEdge')
   get _successors(): any {
     var node = this._node;
     var hierarchy = this.graphHierarchy;
     this._refreshNodeItemList('inputsList');
-    if (!node) {
+    if (node) {
+      return this._convertEdgeListToEdgeInfoList(hierarchy.getSuccessors(node.name), false, node.isGroupNode);
+    } else if (this.selectedEdge) {
+      const successor: tf_graph.Edges = {
+        control: [],
+        regular: [this.selectedEdge.label.metaedge],
+      };
+      return this._convertEdgeListToEdgeInfoList(successor, false, false);
+    } else {
       return { regular: [], control: [] };
     }
-    return this._convertEdgeListToEdgeInfoList(hierarchy.getSuccessors(node.name), false, node.isGroupNode);
   }
-  @computed('_node', 'graphHierarchy')
+  @computed('_node', 'graphHierarchy', 'selectedEdge')
   get _predecessors(): any {
     var node = this._node;
     var hierarchy = this.graphHierarchy;
     this._refreshNodeItemList('outputsList');
-    if (!node) {
+    if (node) {
+      return this._convertEdgeListToEdgeInfoList(hierarchy.getPredecessors(node.name), true, node.isGroupNode);
+    } else if (this.selectedEdge) {
+      const predecessor: tf_graph.Edges = {
+        control: [],
+        regular: [this.selectedEdge.label.metaedge],
+      };
+      return this._convertEdgeListToEdgeInfoList(predecessor, true, false);
+    } else {
       return { regular: [], control: [] };
     }
-    return this._convertEdgeListToEdgeInfoList(hierarchy.getPredecessors(node.name), true, node.isGroupNode);
-  }
-  // Only relevant if this is a library function. A list of nodes that
-  // represent where the function is used.
-  @computed('_node', 'graphHierarchy')
-  get _functionUsages(): unknown[] {
-    var node = this._node;
-    var hierarchy = this.graphHierarchy;
-    this._refreshNodeItemList('functionUsagesList');
-    if (!node || node.type !== tf_graph.NodeType.META) {
-      // Functions must be represented by metanodes.
-      return [];
-    }
-    const libraryFunctionData = hierarchy.libraryFunctions[node.associatedFunction];
-    if (!libraryFunctionData) {
-      // This is no function.
-      return [];
-    }
-    // Return where the function is used.
-    return libraryFunctionData.usages;
   }
   // The iron lists that enumerate ops must be asynchronously updated when
   // the data they render changes. This function triggers that update.
   _refreshNodeItemList(nodeListId) {
     this.async(this._resizeList.bind(this, `#${nodeListId}`));
   }
+  _onInputsDataItemToggled() {
+    this.async(this._resizeList.bind(this, '#inputsList'));
+  }
+  _onOutputsDataItemToggled() {
+    this.async(this._resizeList.bind(this, '#outputsList'));
+  }
   _convertEdgeListToEdgeInfoList(list, isPredecessor, isGroupNode) {
+    var addParentNodes = (path: string, parentNodeList: string[]) => {
+      const nodeNameList = path.split(tf_graph.NAMESPACE_DELIM);
+      nodeNameList.pop();
+      _.each(nodeNameList, (nodeName) => {
+        if (!parentNodeList.includes(nodeName)) {
+          parentNodeList.push(nodeName);
+        }
+      });
+    };
     /**
      * Unpacks the metaedge into a list of base edge information
      * that can be rendered.
      */
-    var unpackMetaedge = (metaedge) => {
-      return _.map(metaedge.baseEdgeList, (baseEdge) => {
+    var unpackMetaedge = (metaedge, edgeKeyList: number[], parentNodeList: string[]) => {
+      return _.map(metaedge.baseEdgeList, (baseEdge: tf_graph.BaseEdge) => {
         var name = isPredecessor ? baseEdge.v : baseEdge.w;
+        name = name?.split(tf_graph.NAMESPACE_DELIM).pop();
+        if (name && parentNodeList.includes(name)) {
+          return undefined;
+        }
+        let edgeId = baseEdge.attr?.id;
+        if (typeof edgeId === 'number') {
+          if (edgeKeyList.includes(edgeId)) {
+            return undefined;
+          } else {
+            edgeKeyList.push(edgeId);
+          }
+        }
         return {
           name: name,
           node: this._getNode(name, this.graphHierarchy),
@@ -580,21 +873,28 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
      */
     var toEdgeInfoList = function (edges) {
       var edgeInfoList: any[] = [];
+      let edgeIdList: number[] = [];
+      let parentNodeList: string[] = [];
       _.each(edges, (metaedge) => {
-        var name = isPredecessor ? metaedge.v : metaedge.w;
+        const metaName = isPredecessor ? metaedge.v : metaedge.w;
+        metaName && addParentNodes(metaName, parentNodeList);
+        _.each(metaedge.baseEdgeList, (baseEdge: tf_graph.BaseEdge) => {
+          const name = isPredecessor ? baseEdge.v : baseEdge.w;
+          name && addParentNodes(name, parentNodeList);
+          let nodePath = baseEdge.attr?._path;
+          if (nodePath) {
+            addParentNodes(nodePath, parentNodeList);
+          }
+        });
+      });
+      _.each(edges, (metaedge) => {
+        var name: string = isPredecessor ? metaedge.v : metaedge.w;
+        addParentNodes(name, parentNodeList);
         // Enumerate all the base edges if the node is an OpNode, or the
         // metaedge has only 1 edge in it.
-        if (!isGroupNode || metaedge.baseEdgeList.length == 1) {
-          edgeInfoList = edgeInfoList.concat(unpackMetaedge(metaedge));
-        } else {
-          edgeInfoList.push({
-            name: name,
-            node: this._getNode(name, this.graphHierarchy),
-            edgeLabel: tf_graph_scene_edge.getLabelForEdge(metaedge, this.renderHierarchy),
-            renderInfo: this._getRenderInfo(name, this.renderHierarchy),
-          });
-        }
+        edgeInfoList = edgeInfoList.concat(unpackMetaedge(metaedge, edgeIdList, parentNodeList));
       });
+      edgeInfoList = edgeInfoList.filter((item) => !!item && !parentNodeList.includes(item.name));
       return edgeInfoList;
     }.bind(this);
     return {
@@ -607,15 +907,21 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     var node = this._node;
     return node && node.metagraph ? node.metagraph.nodes() : null;
   }
-  @computed('_predecessors')
+  @computed('_node', 'selectedEdge')
   get _totalPredecessors(): number {
-    var predecessors = this._predecessors;
-    return predecessors.regular.length + predecessors.control.length;
+    if (!!this.selectedEdge) {
+      return 0;
+    } else {
+      return Object.keys(this._node?.inputData ?? {}).length;
+    }
   }
-  @computed('_successors')
+  @computed('_node', 'selectedEdge')
   get _totalSuccessors(): number {
-    var successors = this._successors;
-    return successors.regular.length + successors.control.length;
+    if (!!this.selectedEdge) {
+      return 0;
+    } else {
+      return Object.keys(this._node?.outputData ?? {}).length;
+    }
   }
   _toggleControlPred() {
     this._openedControlPred = !this._openedControlPred;
@@ -626,6 +932,21 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   _toggleExpanded() {
     this._expanded = !this._expanded;
   }
+  _toggleSuggestExpanded() {
+    this._suggestExpanded = !this._suggestExpanded;
+  }
+  _toggleAttrExpanded() {
+    this._attrExpanded = !this._attrExpanded;
+  }
+  _toggleInputsExpanded() {
+    this._inputsExpanded = !this._inputsExpanded;
+  }
+  _toggleOutputsExpanded() {
+    this._outputsExpanded = !this._outputsExpanded;
+  }
+  _toggleStackExpanded() {
+    this._stackExpanded = !this._stackExpanded;
+  }
   _getToggleIcon(expanded) {
     return expanded ? 'expand-less' : 'expand-more';
   }
@@ -635,20 +956,13 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     this.set('_groupButtonText', tf_graph_scene_node.getGroupSettingLabel(this._node));
   }
   _resizeList(selector) {
-    var list = document.querySelector(selector);
+    var list = document.querySelector(selector) || this.shadowRoot?.querySelector(selector);
     if (list) {
       list.fire('iron-resize');
     }
   }
-  _toggleInclude() {
-    this.fire('node-toggle-inclusion', { name: this.graphNodeName });
-  }
   _nodeIncludeStateChanged(include, oldInclude) {
     this.set('_auxButtonText', tf_graph.getIncludeNodeButtonString(include));
-  }
-  _toggleGroup() {
-    var seriesName = tf_graph_scene_node.getSeriesName(this._node);
-    this.fire('node-toggle-seriesgroup', { name: seriesName });
   }
   _isLibraryFunction(node) {
     // If the node name starts with this string, the node is either a
@@ -667,4 +981,10 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
       this._templateIndex = this.graphHierarchy.getTemplateIndex();
     });
   }
+}
+export function getMatched(matched) {
+  matchStorage = matched;
+}
+export function getUnMatched(matched) {
+  unMatchStorage = matched;
 }

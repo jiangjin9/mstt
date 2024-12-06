@@ -24,6 +24,7 @@ import * as tf_graph_loader from '../tf_graph_common/loader';
 import * as tf_graph_op from '../tf_graph_common/op';
 import * as tf_graph_parser from '../tf_graph_common/parser';
 import * as tf_graph_util from '../tf_graph_common/util';
+import * as tf_graph_node from '../tf_graph_common/node';
 import * as tf_graph_controls from '../tf_graph_controls/tf-graph-controls';
 
 interface GraphRunTag {
@@ -31,6 +32,15 @@ interface GraphRunTag {
   tag: string | null;
 }
 
+interface Compoments {
+  Menu: object;
+  ToolTip: object;
+  Colors: object;
+  MicroSteps: number;
+  StepList: [];
+  UnMatchedNode: [];
+  match: [];
+}
 /**
  * Data loader for tf-graph-dashboard.
  *
@@ -93,6 +103,57 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   @property({ type: Object })
   _graphRunTag: GraphRunTag;
   override _template = null;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  menu: object;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  colorset: object;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  tooltips: object;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  colors: any;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  microsteps: any;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  steplist: any;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  unmatched: object;
+  @property({
+    type: Object,
+    readOnly: true, //readonly so outsider can't change this via binding
+    notify: true,
+  })
+  matchedlist: object;
+  getColors() {
+    return this.colors;
+  }
   @observe('selection', 'compatibilityProvider')
   _selectionChanged(): void {
     if (!this.selection) {
@@ -105,7 +166,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     });
   }
   _load(selection: tf_graph_controls.Selection) {
-    const { run, tag, type: selectionType } = selection;
+    const { run, tag, type: selectionType, batch, step } = selection;
     switch (selectionType) {
       case tf_graph_common.SelectionType.OP_GRAPH:
       case tf_graph_common.SelectionType.CONCEPTUAL_GRAPH: {
@@ -117,7 +178,52 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         params.set('run', run);
         params.set('conceptual', String(selectionType === tf_graph_common.SelectionType.CONCEPTUAL_GRAPH));
         if (tag) params.set('tag', tag);
-        const graphPath = getRouter().pluginRouteForSrc('graphs', '/graph', params);
+        params.set('batch', String(batch === -1 ? -1 : batch - 1));
+        params.set('step', String(step === -1 ? -1 : step - 1));
+        const compomentsPath = getRouter().pluginRouteForSrc('graph_ascend', '/compoments', params);
+        params.set('node', 'root');
+        const graphPath = getRouter().pluginRouteForSrc('graph_ascend', '/subgraph', params);
+        tf_graph_parser.fetchPbTxt(compomentsPath).then(
+          function (compomentsStr: BufferSource | undefined) {
+            let compoments: Compoments = {
+              Menu: [],
+              ToolTip: {},
+              Colors: {},
+              MicroSteps: 0,
+              StepList: [],
+              UnMatchedNode: [],
+              match: [],
+            };
+            try {
+              compoments = JSON.parse(new TextDecoder().decode(compomentsStr).replace(/'/g, '"')) as Compoments;
+            } catch (e) {
+              console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+            }
+            const entries = Object.entries(compoments.ToolTip);
+            const toolTipObject = Object.fromEntries(entries);
+            this._setMenu(compoments.Menu);
+            this._setTooltips(toolTipObject); // equals to set('tooltips', tooltips)
+            this._setColors(compoments.Colors);
+            this._setColorset(Object.entries(compoments.Colors));
+            this._setUnmatched(compoments.UnMatchedNode);
+            this._setMatchedlist(compoments.match);
+            tf_graph_node.getColors(compoments.Colors);
+            const microstepsCount = Number(compoments.MicroSteps);
+            if (microstepsCount) {
+              const microstepsArray = ['ALL', ...Array.from({ length: microstepsCount }, (_, index) => index)];
+              this._setMicrosteps(microstepsArray);
+            } else {
+              this._setMicrosteps([]);
+            }
+            const steplistCount = Number(compoments.MicroSteps);
+            if (steplistCount) {
+              this._setSteplist(compoments.StepList);
+            } else {
+              this._setSteplist([]);
+            }
+          }.bind(this),
+        );
+
         return this._fetchAndConstructHierarchicalGraph(graphPath).then(() => {
           this._graphRunTag = { run, tag };
         });
@@ -139,12 +245,14 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
               run,
               tag: requiredOpGraphTag,
               type: tf_graph_common.SelectionType.OP_GRAPH,
+              batch,
+              step,
             })
           : Promise.resolve();
         const params = new URLSearchParams();
         params.set('tag', tag!);
         params.set('run', run);
-        const metadataPath = getRouter().pluginRouteForSrc('graphs', '/run_metadata', params);
+        const metadataPath = getRouter().pluginRouteForSrc('graph_ascend', '/run_metadata', params);
         return maybeFetchGraphPromise.then(() => this._readAndParseMetadata(metadataPath));
       }
       default:

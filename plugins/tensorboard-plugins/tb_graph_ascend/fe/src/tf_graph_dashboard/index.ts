@@ -63,7 +63,7 @@ const RunItem = {};
  * If there are multiple runs with graphs, the first run's graph is shown
  * by default. The user can select a different run from a dropdown menu.
  */
-@customElement('tf-graph-dashboard')
+@customElement('graph-app')
 class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   static readonly template = html`
     <paper-dialog id="error-dialog" with-backdrop></paper-dialog>
@@ -73,16 +73,18 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         class="sidebar"
         slot="sidebar"
         devices-for-stats="{{_devicesForStats}}"
-        color-by-params="[[_colorByParams]]"
-        stats="[[_stats]]"
-        color-by="{{_colorBy}}"
+        menu="[[_menu]]"
+        colors="[[_colors]]"
+        colorset="[[_colorset]]"
+        microsteps="[[_microsteps]]"
+        steplist="[[_steplist]]"
+        unmatched="[[_unmatched]]"
+        matchedlist="[[_matchedlist]]"
         datasets="[[_datasets]]"
         render-hierarchy="[[_renderHierarchy]]"
         selection="{{_selection}}"
         selected-file="{{_selectedFile}}"
         selected-node="{{_selectedNode}}"
-        health-pills-feature-enabled="[[_debuggerDataEnabled]]"
-        health-pills-toggled-on="{{healthPillsToggledOn}}"
         on-fit-tap="_fit"
         trace-inputs="{{_traceInputs}}"
         auto-extract-nodes="{{_autoExtractNodes}}"
@@ -97,6 +99,14 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
           out-graph-hierarchy="{{_graphHierarchy}}"
           out-graph="{{_graph}}"
           out-stats="{{_stats}}"
+          tooltips="{{_tooltips}}"
+          menu="{{_menu}}"
+          colorset="{{_colorset}}"
+          colors="{{_colors}}"
+          microsteps="{{_microsteps}}"
+          steplist="{{_steplist}}"
+          unmatched="{{_unmatched}}"
+          matchedlist="{{_matchedlist}}"
           progress="{{_progress}}"
           hierarchy-params="[[_hierarchyParams]]"
           compatibility-provider="[[_compatibilityProvider]]"
@@ -131,25 +141,21 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         <div class="graphboard">
           <tf-graph-board
             id="graphboard"
+            selection="[[_selection]]"
             devices-for-stats="[[_devicesForStats]]"
-            color-by="{{_colorBy}}"
-            color-by-params="{{_colorByParams}}"
             graph-hierarchy="[[_graphHierarchy]]"
             graph="[[_graph]]"
             hierarchy-params="[[_hierarchyParams]]"
             progress="[[_progress]]"
             debugger-data-enabled="[[_debuggerDataEnabled]]"
-            are-health-pills-loading="[[_areHealthPillsLoading]]"
             debugger-numeric-alerts="[[_debuggerNumericAlerts]]"
-            node-names-to-health-pills="[[_nodeNamesToHealthPills]]"
             all-steps-mode-enabled="{{allStepsModeEnabled}}"
-            specific-health-pill-step="{{specificHealthPillStep}}"
-            health-pill-step-index="[[_healthPillStepIndex]]"
             render-hierarchy="{{_renderHierarchy}}"
             selected-node="{{_selectedNode}}"
             stats="[[_stats]]"
             trace-inputs="[[_traceInputs]]"
             auto-extract-nodes="[[_autoExtractNodes]]"
+            tooltips="[[_tooltips]]"
           ></tf-graph-board>
         </div>
       </div>
@@ -228,13 +234,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   _debuggerDataEnabled: boolean;
   @property({ type: Boolean })
   allStepsModeEnabled: boolean;
-  @property({ type: Number })
-  specificHealthPillStep: number = 0;
-  @property({
-    type: Boolean,
-    observer: '_healthPillsToggledOnChanged',
-  })
-  healthPillsToggledOn: boolean = false;
   @property({
     type: String,
     notify: true,
@@ -245,10 +244,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   // Whether this dashboard is initialized. This dashboard should only be initialized once.
   @property({ type: Boolean })
   _initialized: boolean;
-  // Whether health pills are currently being loaded, in which case we may want to say show a
-  // spinner.
-  @property({ type: Boolean })
-  _areHealthPillsLoading: boolean;
   // An array of alerts (in chronological order) provided by debugging libraries on when bad
   // values (NaN, +/- Inf) appear.
   @property({
@@ -256,30 +251,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     notify: true,
   })
   _debuggerNumericAlerts: unknown[] = [];
-  // Maps the names of nodes to an array of health pills (HealthPillDatums).
-  @property({
-    type: Object,
-  })
-  _nodeNamesToHealthPills: object = {};
-  @property({ type: Number })
-  _healthPillStepIndex: number;
-  // A strictly increasing ID. Each request for health pills has a unique ID. This helps us
-  // identify stale requests.
-  @property({ type: Number })
-  _healthPillRequestId: number = 1;
-  /**
-   * The setTimeout ID for the pending request for health pills at a
-   * specific step.
-   *
-   * @type {number?}
-   */
-  @property({ type: Number }) _healthPillStepRequestTimerId: number | null;
-  // The request for health pills at a specific step (as opposed to all sampled health pills) may
-  // involve slow disk reads. Hence, we throttle to 1 of those requests every this many ms.
-  @property({
-    type: Number,
-  })
-  _healthPillStepRequestTimerDelay: number = 500;
   @property({ type: Array })
   runs: unknown[];
   @property({
@@ -313,8 +284,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   }
   ready() {
     super.ready();
-
-    this.addEventListener('node-toggle-expand', this._handleNodeToggleExpand.bind(this));
   }
   reload() {
     if (!this._debuggerDataEnabled) {
@@ -334,7 +303,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         }),
       );
     }
-    this._maybeFetchHealthPills();
   }
   _fit() {
     (this.$$('#graphboard') as any).fit();
@@ -352,50 +320,10 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     useLocalStorage: false,
   });
   _fetchDataset() {
-    return this._requestManager.request(getRouter().pluginRoute('graphs', '/info'));
-  }
-  /*
-   * See also _maybeFetchHealthPills, _initiateNetworkRequestForHealthPills.
-   * This function returns a promise with the raw health pill data.
-   */
-  _fetchHealthPills(nodeNames, step) {
-    const postData = {
-      node_names: JSON.stringify(nodeNames),
-      // Events files with debugger data fall under this special run.
-      run: '__debugger_data__',
-    };
-    if (step !== undefined) {
-      // The user requested health pills for a specific step. This request
-      // might be slow since the backend reads events sequentially from disk.
-      postData['step'] = step;
-    }
-    const url = getRouter().pluginRoute('debugger', '/health_pills');
-    return this._requestManager.request(url, postData);
+    return this._requestManager.request(getRouter().pluginRouteForSrc('graph_ascend', '/info'));
   }
   _fetchDebuggerNumericsAlerts() {
-    return this._requestManager.request(getRouter().pluginRoute('debugger', '/numerics_alert_report'));
-  }
-  _graphUrl(run, limitAttrSize, largeAttrsKey) {
-    return getRouter().pluginRouteForSrc(
-      'graphs',
-      '/graph',
-      new URLSearchParams({
-        run: run,
-        limit_attr_size: limitAttrSize,
-        large_attrs_key: largeAttrsKey,
-      }),
-    );
-  }
-  _shouldRequestHealthPills() {
-    // Do not load debugger data if the feature is disabled, if the user toggled off the feature,
-    // or if the graph itself has not loaded yet. We need the graph to load so that we know which
-    // nodes to request health pills for.
-    return (
-      this._debuggerDataEnabled &&
-      this.healthPillsToggledOn &&
-      this._renderHierarchy &&
-      this._datasetsState(this._datasetsFetched, this._datasets, 'PRESENT')
-    );
+    return this._requestManager.request(getRouter().pluginRouteForSrc('debugger', '/numerics_alert_report'));
   }
   @observe('_isAttached')
   _maybeInitializeDashboard() {
@@ -477,68 +405,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     if (datasets.length <= selectedDataset) return;
     this.set('run', datasets[selectedDataset].name);
   }
-  _requestHealthPills() {
-    this.set('_areHealthPillsLoading', true);
-    var requestId = ++this._healthPillRequestId;
-    if (this._healthPillStepRequestTimerId !== null) {
-      // A request for health pills is already scheduled to be initiated. Clear it, and schedule a
-      // new request.
-      window.clearTimeout(this._healthPillStepRequestTimerId);
-      this._healthPillStepRequestTimerId = null;
-    }
-    if (this.allStepsModeEnabled) {
-      // This path may be slow. Schedule network requests to start some time later. If another
-      // request is scheduled in the mean time, drop this current request.
-      this._healthPillStepRequestTimerId = setTimeout(
-        function () {
-          this._healthPillStepRequestTimerId = null;
-          this._initiateNetworkRequestForHealthPills(requestId);
-        }.bind(this),
-        this._healthPillStepRequestTimerDelay,
-      );
-    } else {
-      // The user is fetching sampled steps. This path is fast, so no need to throttle. Directly
-      // fetch the health pills across the network.
-      this._initiateNetworkRequestForHealthPills(requestId);
-    }
-  }
-  // Initiates the network request for health pills. Do not directly call this method - network
-  // requests may be throttled. Instead, call _requestHealthPills, which uses this method.
-  _initiateNetworkRequestForHealthPills(requestId) {
-    if (this._healthPillRequestId !== requestId) {
-      // This possibly scheduled request was outdated before it was even sent across the network. Do
-      // not bother initiating it.
-      return;
-    }
-    const specificStep = this.allStepsModeEnabled ? this.specificHealthPillStep : undefined;
-    const healthPillsPromise = this._fetchHealthPills(this._renderHierarchy.getNamesOfRenderedOps(), specificStep);
-    const alertsPromise = this._fetchDebuggerNumericsAlerts();
-    Promise.all([healthPillsPromise, alertsPromise]).then(
-      function (result) {
-        var healthPillsResult = result[0];
-        var alertsResult = result[1];
-        if (!this.healthPillsToggledOn) {
-          // The user has opted to hide health pills via the toggle button.
-          return;
-        }
-        if (requestId !== this._healthPillRequestId) {
-          // This response is no longer relevant.
-          return;
-        }
-        // Set the index for which step to show for the health pills. By default, show the last step.
-        // A precondition we assume (that Tensorboard's reservoir sampling guarantees) is that all
-        // node names should be mapped to the same number of steps.
-        for (var nodeName in healthPillsResult) {
-          this.set('_healthPillStepIndex', healthPillsResult[nodeName].length - 1);
-          break;
-        }
-        this.set('_debuggerNumericAlerts', alertsResult);
-        this.set('_nodeNamesToHealthPills', healthPillsResult);
-        this.set('_areHealthPillsLoading', false);
-        this.set('_healthPillStepRequestTimerId', null);
-      }.bind(this),
-    );
-  }
   _datasetsState(datasetsFetched, datasets, state) {
     if (!datasetsFetched) return state === 'NOT_LOADED';
     if (!datasets || !datasets.length) return state === 'EMPTY';
@@ -548,25 +414,5 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     // Reload any data on the graph when the render hierarchy (which determines which nodes are
     // rendered) changes.
     this.reload();
-  }
-  _handleNodeToggleExpand() {
-    // Nodes were toggled. We may need to request health pills for more nodes.
-    this._maybeFetchHealthPills();
-  }
-  _healthPillsToggledOnChanged(healthPillsToggledOn) {
-    if (healthPillsToggledOn) {
-      // Load health pills.
-      this.reload();
-    } else {
-      // Remove all health pills by setting an empty mapping.
-      this.set('_nodeNamesToHealthPills', {});
-    }
-  }
-  // Fetch health pills for a specific step if applicable.
-  _maybeFetchHealthPills() {
-    if (!this._shouldRequestHealthPills()) {
-      return;
-    }
-    this._requestHealthPills();
   }
 }

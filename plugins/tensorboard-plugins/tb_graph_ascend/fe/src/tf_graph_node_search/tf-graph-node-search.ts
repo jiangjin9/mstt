@@ -13,11 +13,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 
-import {computed, customElement, observe, property} from '@polymer/decorators';
-import {html, PolymerElement} from '@polymer/polymer';
+import { computed, customElement, observe, property } from '@polymer/decorators';
+import { html, PolymerElement } from '@polymer/polymer';
 import * as _ from 'lodash';
 import '../polymer/irons_and_papers';
-import {LegacyElementMixin} from '../polymer/legacy_element_mixin';
+import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import * as tb_debug from '../tb_debug';
 import '../tf_dashboard_common/tensorboard-color';
 import * as tf_graph_util from '../tf_graph_common/util';
@@ -26,14 +26,9 @@ import * as tf_graph_util from '../tf_graph_common/util';
 class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
   static readonly template = html`
     <div id="search-container">
-      <paper-input
-        id="runs-regex"
-        label="Search nodes (regex)"
-        value="{{_rawRegexInput}}"
-      >
-      </paper-input>
+      <paper-input id="runs-regex" label="Search nodes (regex)" value="{{_rawRegexInput}}"> </paper-input>
       <div id="search-results-anchor">
-        <div id="search-results">
+        <div id="search-results" style="z-index: 10">
           <template is="dom-repeat" items="[[_regexMatches]]">
             <div id="search-match" on-click="_matchClicked">[[item]]</div>
           </template>
@@ -55,23 +50,23 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
       }
 
       #search-results {
+        background: var(--tb-orange-strong);
         color: #fff;
         position: absolute;
         max-height: 200px;
-        overflow-x: hidden;
+        overflow-x: auto;
         overflow-y: auto;
-        text-align: right;
+        text-align: left;
         max-width: 100%;
         box-sizing: border-box;
       }
 
       #search-match {
-        background: var(--tb-orange-strong);
         padding: 3px;
         float: right;
         width: 100%;
         box-sizing: border-box;
-        direction: rtl;
+        direction: ltr;
       }
 
       #search-match:hover {
@@ -80,8 +75,10 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
       }
     </style>
   `;
-  @property({type: Object})
+  @property({ type: Object })
   renderHierarchy: any;
+  @property({ type: Object })
+  menu: any;
   @property({
     type: String,
     notify: true,
@@ -100,14 +97,16 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
     type: Number,
   })
   _searchTimeoutDelay: number = 150;
-  @property({type: Boolean})
+  @property({ type: Boolean })
   _searchPending: boolean;
   @property({
     type: Number,
   })
   _maxRegexResults: number = 42;
-  @property({type: Array})
+  @property({ type: Array })
   _regexMatches: unknown[];
+  @property({ type: Number })
+  selectedSide: number = 0;
   // This is the cleaned input.
   @computed('renderHierarchy', '_rawRegexInput')
   get _regexInput(): string {
@@ -147,15 +146,15 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
       return;
     }
     try {
-      var regex = new RegExp(this._regexInput);
+      var regex = new RegExp(this._regexInput, 'i');
     } catch (e) {
       // The regular expression is invalid.
       this._clearSearchResults();
       return;
     }
     const matchedNodes: any[] = [];
-    const nodeMap = this.renderHierarchy.hierarchy.getNodeMap();
-    _.each(nodeMap, (_, nodeName) => {
+    // const nodeMap = this.renderHierarchy.hierarchy.getNodeMap();
+    _.each(this.menu[this.selectedSide], (nodeName) => {
       if (matchedNodes.length >= this._maxRegexResults) {
         // Terminate.
         return false;
@@ -168,7 +167,16 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
     this.set('_regexMatches', matchedNodes);
   }
   _matchClicked(e) {
-    const node = e.model.item;
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    let prefix = '';
+    if (hasBNode) {
+      if (this.selectedSide == 0) {
+        prefix = 'N___';
+      } else {
+        prefix = 'B___';
+      }
+    }
+    const node = prefix + e.model.item;
     this.set('selectedNode', node);
     tf_graph_util.notifyDebugEvent({
       actionId: tb_debug.GraphDebugEventId.NODE_SEARCH_RESULT_FOCUSED,

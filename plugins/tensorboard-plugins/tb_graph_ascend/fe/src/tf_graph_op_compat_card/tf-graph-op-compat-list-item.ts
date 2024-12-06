@@ -18,7 +18,6 @@ import { html, PolymerElement } from '@polymer/polymer';
 import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import '../tf_dashboard_common/tensorboard-color';
 import '../tf_graph_common/tf-node-icon';
-import { ColorBy } from '../tf_graph_common/view_types';
 
 @customElement('tf-graph-op-compat-list-item')
 class TfGraphOpCompatListItem extends LegacyElementMixin(PolymerElement) {
@@ -72,8 +71,6 @@ class TfGraphOpCompatListItem extends LegacyElementMixin(PolymerElement) {
         <tf-node-icon
           class="node-icon"
           height="12"
-          color-by="[[colorBy]]"
-          color-by-params="[[colorByParams]]"
           node="[[itemNode]]"
           render-info="[[itemRenderInfo]]"
           template-index="[[templateIndex]]"
@@ -111,10 +108,6 @@ class TfGraphOpCompatListItem extends LegacyElementMixin(PolymerElement) {
     observer: '_itemTypeChanged',
   })
   itemType: string;
-  @property({ type: String })
-  colorBy: ColorBy;
-  @property({ type: Object })
-  colorByParams: object;
   @property({ type: Object })
   templateIndex: (name: string) => number;
   _itemTypeChanged() {
