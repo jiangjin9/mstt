@@ -20,20 +20,7 @@ import '../tf_graph/tf-graph';
 import * as tf_graph from '../tf_graph_common/graph';
 import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
-import { ColorBy } from '../tf_graph_common/view_types';
 import '../tf_graph_info/tf-graph-info';
-
-/**
- * Some UX features, such as 'color by structure', rely on the 'template'
- * information of a graph. This can be very expensive to compute when the
- * graph is too large. This object's constants determine what constitutes
- * a 'large' graph. Graphs that exceed all these constraints should not
- * have templates computed by default.
- */
-const maxGraphSizeToComputeTemplates = {
-  MAX_NODE_COUNT: 10000,
-  MAX_EDGE_COUNT: 10000,
-};
 
 /**
  * Element for putting tf-graph and tf-graph-info side by side.
@@ -76,10 +63,29 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
         right: 5px;
         top: 5px;
         padding: 0px;
-        max-width: 380px;
-        min-width: 320px;
+        min-width: 400px;
         background-color: rgba(255, 255, 255, 0.9);
         @apply --shadow-elevation-2dp;
+      }
+
+      #graph-info {
+        position: relative;
+        right: 0px;
+        top: 0px;
+        max-width: 1000px;
+        max-height: 90vh;
+        min-width: 400px;
+        padding: 0px;
+      }
+
+      .resize-handle {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 20px;
+        height: 20px;
+        cursor: ne-resize;
+        z-index: 1;
       }
 
       #main {
@@ -147,6 +153,7 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
       <div id="main">
         <tf-graph
           id="graph"
+          selection="[[selection]]"
           graph-hierarchy="{{graphHierarchy}}"
           basic-graph="[[graph]]"
           hierarchy-params="[[hierarchyParams]]"
@@ -154,17 +161,16 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
           devices-for-stats="[[devicesForStats]]"
           stats="[[stats]]"
           selected-node="{{selectedNode}}"
+          selected-edge="{{selectedEdge}}"
           highlighted-node="{{_highlightedNode}}"
-          color-by="[[colorBy]]"
-          color-by-params="{{colorByParams}}"
           progress="{{progress}}"
           edge-label-function="[[edgeLabelFunction]]"
           edge-width-function="[[edgeWidthFunction]]"
-          node-names-to-health-pills="[[nodeNamesToHealthPills]]"
-          health-pill-step-index="[[healthPillStepIndex]]"
           handle-node-selected="[[handleNodeSelected]]"
           handle-edge-selected="[[handleEdgeSelected]]"
           trace-inputs="[[traceInputs]]"
+          menu="[[menu]]"
+          colorset="[[colorset]]"
           auto-extract-nodes="[[autoExtractNodes]]"
         ></tf-graph>
       </div>
@@ -176,21 +182,33 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
           render-hierarchy="[[renderHierarchy]]"
           graph="[[graph]]"
           selected-node="{{selectedNode}}"
+          selected-edge="{{selectedEdge}}"
           selected-node-include="{{_selectedNodeInclude}}"
           highlighted-node="{{_highlightedNode}}"
-          color-by="[[colorBy]]"
-          color-by-params="[[colorByParams]]"
           debugger-data-enabled="[[debuggerDataEnabled]]"
-          are-health-pills-loading="[[areHealthPillsLoading]]"
           debugger-numeric-alerts="[[debuggerNumericAlerts]]"
-          node-names-to-health-pills="[[nodeNamesToHealthPills]]"
+          tooltips="[[tooltips]]"
           all-steps-mode-enabled="{{allStepsModeEnabled}}"
-          specific-health-pill-step="{{specificHealthPillStep}}"
-          health-pill-step-index="{{healthPillStepIndex}}"
           compat-node-title="[[compatNodeTitle]]"
           on-node-toggle-inclusion="_onNodeInclusionToggled"
           on-node-toggle-seriesgroup="_onNodeSeriesGroupToggled"
-        ></tf-graph-info>
+        >
+        </tf-graph-info>
+        <div class="resize-handle" id="resize-handle">
+          <svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              opacity="0.5"
+              d="M2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12Z"
+              fill="#1C274C"
+            />
+            <path
+              fill-rule="evenodd"
+              clip-rule="evenodd"
+              d="M14 7.75C13.5858 7.75 13.25 7.41421 13.25 7C13.25 6.58579 13.5858 6.25 14 6.25H17C17.4142 6.25 17.75 6.58579 17.75 7V10C17.75 10.4142 17.4142 10.75 17 10.75C16.5858 10.75 16.25 10.4142 16.25 10V8.81066L14.0303 11.0303C13.7374 11.3232 13.2626 11.3232 12.9697 11.0303C12.6768 10.7374 12.6768 10.2626 12.9697 9.96967L15.1893 7.75H14ZM11.0303 12.9697C11.3232 13.2626 11.3232 13.7374 11.0303 14.0303L8.81066 16.25H10C10.4142 16.25 10.75 16.5858 10.75 17C10.75 17.4142 10.4142 17.75 10 17.75H7C6.58579 17.75 6.25 17.4142 6.25 17V14C6.25 13.5858 6.58579 13.25 7 13.25C7.41421 13.25 7.75 13.5858 7.75 14V15.1893L9.96967 12.9697C10.2626 12.6768 10.7374 12.6768 11.0303 12.9697Z"
+              fill="#1C274C"
+            />
+          </svg>
+        </div>
       </div>
     </div>
   `;
@@ -216,16 +234,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   @property({ type: Boolean })
   autoExtractNodes: boolean;
   @property({
-    type: String,
-    notify: true,
-  })
-  colorBy: ColorBy;
-  @property({
-    type: Object,
-    notify: true,
-  })
-  colorByParams: object;
-  @property({
     type: Object,
     notify: true,
   })
@@ -233,9 +241,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   // Whether debugger data is enabled for this instance of Tensorboard.
   @property({ type: Boolean })
   debuggerDataEnabled: boolean;
-  // Whether health pills are currently being loaded.
-  @property({ type: Boolean })
-  areHealthPillsLoading: boolean;
   @property({
     type: Array,
     notify: true,
@@ -243,31 +248,29 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   // An array of alerts (in chronological order) provided by debugging libraries on when bad
   // values (NaN, +/- Inf) appear.
   debuggerNumericAlerts: unknown[];
-  @property({ type: Object })
-  // A mapping between node name to the tf.graph.scene.HealthPill to render.
-  nodeNamesToHealthPills: object;
-  // Whether the user can request health pills for individual steps from the server. This can be
-  // slow compared the default of showing sampled health pills.
   @property({
     type: Boolean,
     notify: true,
   })
   allStepsModeEnabled: boolean = false;
-  // Relevant if allStepsModeEnabled. The specific step for which to fetch health pills from the
-  // server for.
   @property({
-    type: Number,
-    notify: true,
+    type: Object,
   })
-  specificHealthPillStep: number = 0;
-  // The step of health pills to show throughout the graph.
-  @property({ type: Number })
-  healthPillStepIndex: number;
+  menu: any;
+  @property({
+    type: Object,
+  })
+  colorset: any;
   @property({
     type: String,
     notify: true,
   })
   selectedNode: string;
+  @property({
+    type: Object,
+    notify: true,
+  })
+  selectedEdge: tf_graph_render.EdgeData;
   @property({
     type: String,
   })
@@ -294,6 +297,52 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   // provided, edges are selectable, and this callback is run when an edge is selected.
   @property({ type: Object })
   handleEdgeSelected: object;
+  @property({ type: Object })
+  selection: object;
+  @property({ type: Object })
+  tooltips: object;
+
+  ready() {
+    super.ready();
+
+    const handle = this.shadowRoot?.getElementById('resize-handle') as HTMLElement;
+
+    if (handle) {
+      let isResizing = false;
+      let lastDownX = 0;
+      let lastDownY = 0;
+
+      handle.addEventListener('mousedown', (e: MouseEvent) => {
+        e.preventDefault();
+        isResizing = true;
+        lastDownX = e.clientX;
+        lastDownY = e.clientY;
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp);
+      });
+
+      const handleMouseMove = (e: MouseEvent) => {
+        if (isResizing) {
+          const graphInfoDiv = this.shadowRoot?.getElementById('graph-info') as HTMLElement;
+          if (graphInfoDiv) {
+            const rect = graphInfoDiv.getBoundingClientRect();
+            const width = rect.width + (lastDownX - e.clientX);
+            const height = rect.height + (e.clientY - lastDownY);
+            graphInfoDiv.style.width = `${Math.max(width, 100)}px`;
+            graphInfoDiv.style.height = `${Math.max(height, 65)}px`;
+            lastDownX = e.clientX;
+            lastDownY = e.clientY;
+          }
+        }
+      };
+
+      const handleMouseUp = () => {
+        isResizing = false;
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }
   fit() {
     (this.$.graph as any).fit();
   }
@@ -329,29 +378,5 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   _updateNodeInclude() {
     const node = !this.renderHierarchy ? null : this.renderHierarchy.getNodeByName(this.selectedNode);
     this._selectedNodeInclude = node ? node.include : tf_graph.InclusionType.UNSPECIFIED;
-  }
-  @observe('graph')
-  _slimGraphChanged() {
-    // By default, avoid coloring by 'structure' for large graphs, since it may be very expensive.
-    // Color by 'structure' is still available to users via explicit gesture.
-    if (!this.graph) {
-      return;
-    }
-    const { MAX_NODE_COUNT, MAX_EDGE_COUNT } = maxGraphSizeToComputeTemplates;
-    const isGraphTooLarge =
-      Object.keys(this.graph.nodes).length > MAX_NODE_COUNT && this.graph.edges.length > MAX_EDGE_COUNT;
-    if (isGraphTooLarge && this.colorBy === ColorBy.STRUCTURE) {
-      this.colorBy = ColorBy.NONE;
-    }
-  }
-  @observe('colorBy', 'graphHierarchy')
-  _ensureTemplates() {
-    if (!this.graphHierarchy || this.colorBy !== ColorBy.STRUCTURE) {
-      return;
-    }
-    if (this.graphHierarchy.getTemplateIndex()) {
-      return;
-    }
-    this.graphHierarchy.updateTemplates();
   }
 }

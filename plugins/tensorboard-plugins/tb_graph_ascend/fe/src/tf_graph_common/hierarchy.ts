@@ -31,7 +31,6 @@ import {
   getSeriesNodeName,
   GraphType,
   GroupNode,
-  LibraryFunctionData,
   Metaedge,
   MetaedgeImpl,
   Metanode,
@@ -41,6 +40,7 @@ import {
   ROOT_NAME,
   SeriesNode,
   SlimGraph,
+  MetanodeImpl,
 } from './graph';
 import * as tf_graph_proto from './proto';
 import * as template from './template';
@@ -61,11 +61,7 @@ type SeriesGroupMap = Map<string, tf_graph.SeriesGroupingType>;
  */
 export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
   root: Metanode;
-  libraryFunctions: {
-    [key: string]: LibraryFunctionData;
-  };
   devices: string[];
-  xlaClusters: string[];
   /**
    * Whether at least one tensor in the graph has shape information.
    */
@@ -99,10 +95,8 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     this.graphOptions.compound = true;
     this.graphOptions.rankdir = params.rankDirection;
     this.root = createMetanode(ROOT_NAME, this.graphOptions);
-    this.libraryFunctions = {};
     this.seriesGroupMap = new Map(params.seriesMap);
     this.devices = null!;
-    this.xlaClusters = null!;
     this.verifyTemplate = params.verifyTemplate;
     /**
      * @type {Object} Dictionary object that maps node name to the node
@@ -184,22 +178,27 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
             // and which is the 'other' node (sibling of parent or ancestor).
             let [descendantName, otherName] = inbound ? [baseEdge.w, parentEdgeObj.v] : [baseEdge.v, parentEdgeObj.w];
             // Determine the immediate child containing this descendant node.
-            let childName = this.getChildName(nodeName, descendantName);
-            // Look for an existing Metaedge in the bridgegraph (or create a
-            // new one) that covers the relationship between child and other.
-            let bridgeEdgeObj = <any>{
-              v: inbound ? otherName : childName,
-              w: inbound ? childName : otherName,
-            };
-            let bridgeMetaedge = bridgegraph.edge(bridgeEdgeObj);
-            if (!bridgeMetaedge) {
-              bridgeMetaedge = createMetaedge(bridgeEdgeObj.v, bridgeEdgeObj.w) as any;
-              bridgeMetaedge.inbound = inbound;
-              bridgegraph.setEdge(bridgeEdgeObj.v, bridgeEdgeObj.w, bridgeMetaedge);
+            if (nodeName !== descendantName) {
+              let childName = this.getChildName(nodeName, descendantName);
+              if (!childName) {
+                return;
+              }
+              // Look for an existing Metaedge in the bridgegraph (or create a
+              // new one) that covers the relationship between child and other.
+              let bridgeEdgeObj = <any>{
+                v: inbound ? otherName : childName,
+                w: inbound ? childName : otherName,
+              };
+              let bridgeMetaedge = bridgegraph.edge(bridgeEdgeObj);
+              if (!bridgeMetaedge) {
+                bridgeMetaedge = createMetaedge(bridgeEdgeObj.v, bridgeEdgeObj.w) as any;
+                bridgeMetaedge.inbound = inbound;
+                bridgegraph.setEdge(bridgeEdgeObj.v, bridgeEdgeObj.w, bridgeMetaedge, baseEdge.attr?.id);
+              }
+              // Copy the BaseEdge from the parent's Metaedge into this
+              // bridgegraph Metaedge.
+              bridgeMetaedge.addBaseEdge(baseEdge, this);
             }
-            // Copy the BaseEdge from the parent's Metaedge into this
-            // bridgegraph Metaedge.
-            bridgeMetaedge.addBaseEdge(baseEdge, this);
           });
         });
     });
@@ -213,6 +212,9 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
   private getChildName(nodeName: string, descendantName: string): string {
     // Walk up the hierarchy from the descendant to find the child.
     let currentNode: Node = this.index[descendantName];
+    if (!currentNode) {
+      return '';
+    }
     while (currentNode) {
       if (currentNode.parentNode && currentNode.parentNode.name === nodeName) {
         return currentNode.name;
@@ -238,7 +240,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
             let metaedge = new MetaedgeImpl(embeddedNode.name, nodeName);
             metaedge.addBaseEdge(
               {
-                isControlDependency: input.isControlDependency,
                 outputTensorKey: input.outputTensorKey,
                 isReferenceEdge: false,
                 v: embeddedNode.name,
@@ -275,7 +276,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
             let metaedge = new MetaedgeImpl(nodeName, embeddedNode.name);
             metaedge.addBaseEdge(
               {
-                isControlDependency: input.isControlDependency,
                 outputTensorKey: input.outputTensorKey,
                 isReferenceEdge: false,
                 v: nodeName,
@@ -448,7 +448,7 @@ export const DefaultHierarchyParams: HierarchyParams = {
   verifyTemplate: true,
   seriesNodeMinSize: 5,
   seriesMap: new Map(),
-  rankDirection: 'BT',
+  rankDirection: 'TB',
   useGeneralizedSeriesPatterns: false,
 };
 /**
@@ -458,7 +458,7 @@ export const DefaultHierarchyParams: HierarchyParams = {
 export function build(
   graph: tf_graph.SlimGraph,
   params: HierarchyParams,
-  tracker: ProgressTracker,
+  tracker: ProgressTracker | undefined,
 ): Promise<Hierarchy> {
   const h = new Hierarchy(params);
   const seriesNames: {
@@ -481,8 +481,7 @@ export function build(
           }
         });
         h.devices = _.keys(deviceNames);
-        h.xlaClusters = _.keys(xlaClusterNames);
-        addNodes(h, graph);
+        addNodesInVis(h, graph, ROOT_NAME);
       },
       tracker,
       tb_debug.GraphDebugEventId.HIERARCHY_ADD_NODES,
@@ -512,7 +511,7 @@ export function build(
         'Adding edges',
         40,
         () => {
-          addEdges(h, graph, seriesNames);
+          addEdgesInVis(h, graph, ROOT_NAME);
         },
         tracker,
         tb_debug.GraphDebugEventId.HIERARCHY_ADD_EDGES,
@@ -522,186 +521,48 @@ export function build(
       return h;
     });
 }
-export function joinAndAggregateStats(h: Hierarchy, stats: tf_graph_proto.StepStats) {
-  // Get all the possible device and XLA cluster names.
-  let deviceNames = {};
-  let xlaClusterNames = {};
-  _.each(h.root.leaves(), (nodeName) => {
-    let leaf = <OpNode>h.node(nodeName);
-    if (leaf.device != null) {
-      deviceNames[leaf.device] = true;
-    }
-    if (leaf.xlaCluster != null) {
-      xlaClusterNames[leaf.xlaCluster] = true;
-    }
-  });
-  h.devices = _.keys(deviceNames);
-  h.xlaClusters = _.keys(xlaClusterNames);
-  // Reset stats for each group node.
-  _.each(h.getNodeMap(), (node, nodeName) => {
-    if (node.isGroupNode) {
-      node.stats = new NodeStats(null!);
-      (<GroupNode>node).deviceHistogram = {};
-    }
-  });
-  // Bubble-up the stats and device distribution from leaves to parents.
-  _.each(h.root.leaves(), (nodeName) => {
-    let leaf = <OpNode>h.node(nodeName);
-    let node = <GroupNode | OpNode>leaf;
-    while (node.parentNode != null) {
-      if (leaf.device != null) {
-        let deviceHistogram = (<GroupNode>node.parentNode).deviceHistogram;
-        deviceHistogram[leaf.device] = (deviceHistogram[leaf.device] || 0) + 1;
-      }
-      if (leaf.xlaCluster != null) {
-        let xlaClusterHistogram = (<GroupNode>node.parentNode).xlaClusterHistogram;
-        xlaClusterHistogram[leaf.xlaCluster] = (xlaClusterHistogram[leaf.xlaCluster] || 0) + 1;
-      }
-      if (leaf.stats != null) {
-        node.parentNode.stats.combine(leaf.stats);
-      }
-      node = <GroupNode>node.parentNode;
-    }
-  });
-}
-export function getIncompatibleOps(hierarchy: Hierarchy): Array<GroupNode | OpNode> {
-  const nodes: Array<GroupNode | OpNode> = [];
-  const addedSeriesNodes: {
-    [seriesName: string]: SeriesNode;
-  } = {};
-  _.each(hierarchy.root.leaves(), (leaf) => {
-    let node = hierarchy.node(leaf);
-    if (node.type == NodeType.OP) {
-      let opNode = <OpNode>node;
-      if (!opNode.compatible) {
-        if (opNode.owningSeries) {
-          if (hierarchy.getSeriesGroupType(opNode.owningSeries) === tf_graph.SeriesGroupingType.UNGROUP) {
-            // For un-grouped series node, add each node individually
-            nodes.push(opNode);
-          } else {
-            if (!addedSeriesNodes[opNode.owningSeries]) {
-              let series = <SeriesNode>hierarchy.node(opNode.owningSeries);
-              if (series) {
-                addedSeriesNodes[opNode.owningSeries] = series;
-                nodes.push(series);
-              }
-            }
-          }
-        } else {
-          nodes.push(opNode);
-        }
-      }
-      // Check the embeddings for invalid operations
-      _.each(opNode.inEmbeddings, (inNode) => {
-        if (!inNode.compatible) {
-          nodes.push(inNode);
-        }
-      });
-      _.each(opNode.outEmbeddings, (outNode) => {
-        if (!outNode.compatible) {
-          nodes.push(outNode);
-        }
-      });
-    }
-  });
-  return nodes;
+/**
+ * Updates hierarchy when the subgraph of a node is built.
+ * @param oldGraph
+ * @param slimGraph
+ */
+export function update(oldGraph: Hierarchy, slimGraph: tf_graph.SlimGraph, nodeName: string) {
+  let node = oldGraph.node(nodeName) as Metanode;
+  if (node) {
+    addNodesInVis(oldGraph, slimGraph, nodeName);
+    addEdgesInVis(oldGraph, slimGraph, nodeName);
+  }
 }
 /**
  * Creates the metanodes in the hierarchical graph and assigns parent-child
- * relationship between them. Also assigns relationships between library
- * functions and their usages throughout the graph.
+ * relationship between them in vis mode.
+ * @param h
+ * @param graph
+ * @param parentName
  */
-function addNodes(h: Hierarchy, graph: SlimGraph) {
-  // Maps the op of a node to names of nodes that have the op. Used to populate
-  // the libraryFunctions field of the hierarchy.
-  const opToNode = {};
-  _.each(graph.nodes, (node, nodeName) => {
-    let path = getHierarchicalPath(node.name);
-    let parent: Metanode = h.root;
-    parent.depth = Math.max(path.length, parent.depth);
-    // Track which nodes are associated with which ops.
-    if (!opToNode[node.op]) {
-      opToNode[node.op] = [];
-    }
-    opToNode[node.op].push(node);
-    // Create parent metanodes for each depth. For example if the node name
-    // is 'a/b/c', then create metanodes 'a' and 'a/b', where 'a/b' is a child
-    // of a.
-    for (let i = 0; i < path.length; i++) {
-      parent.depth = Math.max(parent.depth, path.length - i);
-      parent.cardinality += node.cardinality;
-      parent.opHistogram[node.op] = (parent.opHistogram[node.op] || 0) + 1;
-      if (node.device != null) {
-        parent.deviceHistogram[node.device] = (parent.deviceHistogram[node.device] || 0) + 1;
-      }
-      if (node.xlaCluster != null) {
-        parent.xlaClusterHistogram[node.xlaCluster] = (parent.xlaClusterHistogram[node.xlaCluster] || 0) + 1;
-      }
-      // Increment parents appropriate compatibility count
-      if (node.compatible) {
-        parent.compatibilityHistogram.compatible = (parent.compatibilityHistogram.compatible || 0) + 1;
-      } else {
-        parent.compatibilityHistogram.incompatible = (parent.compatibilityHistogram.incompatible || 0) + 1;
-      }
-      // Increment capability counts for in and out embeddings
-      _.each(node.inEmbeddings, (inNode) => {
-        if (inNode.compatible) {
-          parent.compatibilityHistogram.compatible = (parent.compatibilityHistogram.compatible || 0) + 1;
-        } else {
-          parent.compatibilityHistogram.incompatible = (parent.compatibilityHistogram.incompatible || 0) + 1;
-        }
+function addNodesInVis(h: Hierarchy, graph: SlimGraph, parentName: string) {
+  const parentNode = h.node(parentName);
+  if (!(parentNode instanceof MetanodeImpl)) {
+    return;
+  }
+  const orderedNodes: Array<{ idx: number; name: string; node: any }> = [];
+  _.each([graph.nodes, graph.metaNodes], (nodes) => {
+    _.each(nodes, (node) => {
+      node.parentNode = parentNode;
+      orderedNodes.push({
+        idx: node.nodeAttributes['_order'] ?? 0,
+        name: node.name,
+        node,
       });
-      _.each(node.outEmbeddings, (outNode) => {
-        if (outNode.compatible) {
-          parent.compatibilityHistogram.compatible = (parent.compatibilityHistogram.compatible || 0) + 1;
-        } else {
-          parent.compatibilityHistogram.incompatible = (parent.compatibilityHistogram.incompatible || 0) + 1;
-        }
-      });
-      if (i === path.length - 1) {
-        break;
-      }
-      let name = path[i];
-      let child = <Metanode>h.node(name);
-      if (!child) {
-        child = createMetanode(name, h.graphOptions);
-        child.parentNode = parent;
-        h.setNode(name, child);
-        parent.metagraph.setNode(name, child);
-        if (name.indexOf(tf_graph.FUNCTION_LIBRARY_NODE_PREFIX) === 0 && parent.name === tf_graph.ROOT_NAME) {
-          // This metanode represents a function in the Library. We later copy
-          // its contents to dynamically inject function data into the graph
-          // when the subhierarchy of a metanode is built (upon its expansion).
-          const functionName = name.substring(tf_graph.FUNCTION_LIBRARY_NODE_PREFIX.length);
-          // For now, remember the metanode that represents the function with
-          // this name.
-          if (!opToNode[functionName]) {
-            opToNode[functionName] = [];
-          }
-          h.libraryFunctions[functionName] = {
-            node: child,
-            usages: opToNode[functionName],
-          };
-          child.associatedFunction = functionName;
-        }
-      }
-      parent = child;
-    }
-    // Assuming node name is 'a/b/c', assign the OpNode as a child of the
-    // metanode 'a/b'.
-    h.setNode(node.name, node);
-    node.parentNode = parent;
-    parent.metagraph.setNode(node.name, node);
-    // Add each of the in-embeddings and out-embeddings in the hierarchy.
-    _.each(node.inEmbeddings, function (embedding) {
-      h.setNode(embedding.name, embedding);
-      embedding.parentNode = node;
-    });
-    _.each(node.outEmbeddings, function (embedding) {
-      h.setNode(embedding.name, embedding);
-      embedding.parentNode = node;
+      h.setNode(node.name, node);
     });
   });
+  _.each(
+    orderedNodes.sort((a, b) => a.idx - b.idx),
+    (item) => {
+      parentNode.metagraph.setNode(item.name, item.node);
+    },
+  );
 }
 /**
  * For each metanode in the hierarchical graph, this method adds:
@@ -764,10 +625,40 @@ function addEdges(
       metaedge = createMetaedge(sourceAncestorName, destAncestorName) as any;
       sharedAncestorNode.metagraph.setEdge(sourceAncestorName, destAncestorName, metaedge);
     }
-    if (!sharedAncestorNode.hasNonControlEdges && !baseEdge.isControlDependency) {
+    if (!sharedAncestorNode.hasNonControlEdges) {
       sharedAncestorNode.hasNonControlEdges = true;
     }
     metaedge.addBaseEdge(baseEdge, h);
+  });
+}
+/**
+ * Create edges in the metanode.
+ * @param h
+ * @param graph
+ * @param nodeName
+ */
+function addEdgesInVis(h: Hierarchy, graph: SlimGraph, nodeName: string) {
+  const metaNode = h.node(nodeName);
+  if (!(metaNode instanceof MetanodeImpl)) {
+    return;
+  }
+  _.each(graph.edges, (baseEdge) => {
+    if (!(baseEdge.w?.includes(tf_graph.NAMESPACE_DELIM) || baseEdge.v?.includes(tf_graph.NAMESPACE_DELIM))) {
+      if (
+        !(baseEdge.v! in graph.nodes || baseEdge.v! in graph.metaNodes) ||
+        !(baseEdge.w! in graph.nodes || baseEdge.w! in graph.metaNodes)
+      ) {
+        return;
+      }
+    }
+    const srcName = baseEdge.v!;
+    const dstName = baseEdge.w!;
+    let metaedge = metaNode.metagraph.edge(srcName, dstName, baseEdge.attr?.id);
+    if (!metaedge) {
+      metaedge = createMetaedge(srcName, dstName) as any;
+      metaNode.metagraph.setEdge(srcName, dstName, metaedge, baseEdge.attr?.id);
+    }
+    metaedge.addBaseEdge(baseEdge, h, true);
   });
 }
 /**
@@ -803,7 +694,7 @@ function groupSeries(
   let metagraph = metanode.metagraph;
   _.each(metagraph.nodes(), (n) => {
     let child = metagraph.node(n);
-    if (child.type === tf_graph.NodeType.META) {
+    if (child.type === (tf_graph.NodeType.META || tf_graph.NodeType.API_LIST)) {
       groupSeries(
         child as unknown as Metanode,
         hierarchy,
@@ -902,7 +793,7 @@ function clusterNodes(metagraph: graphlib.Graph): {
       n: string,
     ) => {
       let child = metagraph.node(n);
-      if (child.type === NodeType.META) {
+      if (child.type === (NodeType.META || NodeType.API_LIST)) {
         // skip metanodes
         return clusters;
       }

@@ -13,7 +13,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 import * as d3 from 'd3';
-import {TfGraphScene} from './tf-graph-scene';
+import { TfGraphScene } from './tf-graph-scene';
 
 export interface TitleFunction {
   (data: any): string;
@@ -37,11 +37,7 @@ function getOffset(sceneElement) {
   let leftDistance = 0;
   let topDistance = 0;
   let currentElement = sceneElement;
-  while (
-    currentElement &&
-    currentElement.offsetLeft >= 0 &&
-    currentElement.offsetTop >= 0
-  ) {
+  while (currentElement && currentElement.offsetLeft >= 0 && currentElement.offsetTop >= 0) {
     leftDistance += currentElement.offsetLeft - currentElement.scrollLeft;
     topDistance += currentElement.offsetTop - currentElement.scrollTop;
     currentElement = currentElement.offsetParent;
@@ -56,7 +52,7 @@ function getOffset(sceneElement) {
  * selection.on function. Renders the context menu that is to be displayed
  * in response to the event.
  */
-export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[]) {
+export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nodeData) {
   const menuNode = sceneElement.getContextMenu();
   const menuSelection = d3.select(sceneElement.getContextMenu());
   // Function called to populate the context menu.
@@ -95,11 +91,11 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[]) {
       .enter()
       .append('li')
       .on('click', (d, i) => {
-        d.action(this, data, index);
+        sceneElement.fire('parent-node-toggle-expand', { nodeData });
         maybeCloseMenu();
       })
       .text(function (d) {
-        return d.title(data);
+        return '展开对应侧节点';
       });
   };
 }

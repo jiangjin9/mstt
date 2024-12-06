@@ -205,7 +205,6 @@ const GRAPH_REPEATED_FIELDS: {
   'library.versions': true,
   node: true,
   'node.input': true,
-  'node.attr': true,
   'node.attr.value.list.b': true,
   'node.attr.value.list.f': true,
   'node.attr.value.list.func': true,
@@ -265,7 +264,31 @@ function parsePbtxtFile(
   function splitNameAndValueInAttribute(line: string) {
     let colonIndex = line.indexOf(':');
     let name = line.substring(0, colonIndex).trim();
-    let value = parseValue(line.substring(colonIndex + 2).trim());
+    let value: any = parseValue(line.substring(colonIndex + 2).trim());
+    if (name === 'input_data' || name === 'output_data') {
+      value = JSON.parse(
+        (value as string)
+          .replace(/'{/g, '{')
+          .replace(/}'/g, '}')
+          .replace(/'None'/g, '{"type": "None"}')
+          .replace(/'/g, '"'),
+      ) as object;
+    } else if (name === 'matched_node_link') {
+      value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
+    } else if (name === 'subnodes') {
+      value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
+    } else if (name === 'suggestions') {
+      value = JSON.parse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
+    }
+    if (name === 'attr') {
+      const valueObj = JSON.parse((value as string).replace(/'/g, '"')) as object;
+      value = Object.keys(valueObj).map((key) => {
+        return {
+          key,
+          value: valueObj[key],
+        };
+      });
+    }
     return {
       name: name,
       value: value,

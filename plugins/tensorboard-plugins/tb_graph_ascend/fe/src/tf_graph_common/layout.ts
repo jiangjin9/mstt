@@ -14,9 +14,9 @@ limitations under the License.
 ==============================================================================*/
 import * as d3 from 'd3';
 import * as dagre from 'dagre';
-import {graphlib} from 'dagre';
+import { graphlib } from 'dagre';
 import * as _ from 'lodash';
-import {NodeType} from './graph';
+import { NodeType } from './graph';
 import * as render from './render';
 
 export const PARAMS = {
@@ -74,14 +74,14 @@ export const PARAMS = {
      * element. The padding amounts are applied using an SVG transform of X and
      * Y coordinates.
      */
-    padding: {paddingTop: 40, paddingLeft: 20},
+    padding: { paddingTop: 40, paddingLeft: 20 },
   },
   subscene: {
     meta: {
       paddingTop: 10,
       paddingBottom: 10,
-      paddingLeft: 10,
-      paddingRight: 10,
+      paddingLeft: 30,
+      paddingRight: 30,
       /**
        * Used to leave room for the label on top of the highest node in
        * the core graph.
@@ -105,25 +105,32 @@ export const PARAMS = {
     meta: {
       radius: 5,
       width: 60,
-      maxLabelWidth: 52,
+      maxLabelWidth: 200,
       /** A scale for the node's height based on number of nodes inside */
       // Hack - set this as an any type to avoid issues in exporting a type
       // from an external module.
-      height: (d3 as any)
-        .scaleLinear()
-        .domain([1, 200])
-        .range([15, 60])
-        .clamp(true),
+      height: (d3 as any).scaleLinear().domain([1, 200]).range([15, 60]).clamp(true),
+      /** The radius of the circle denoting the expand button. */
+      expandButtonRadius: 3,
+    },
+    api_list: {
+      radius: 5,
+      width: 60,
+      maxLabelWidth: 200,
+      /** A scale for the node's height based on number of nodes inside */
+      // Hack - set this as an any type to avoid issues in exporting a type
+      // from an external module.
+      height: (d3 as any).scaleLinear().domain([1, 200]).range([15, 60]).clamp(true),
       /** The radius of the circle denoting the expand button. */
       expandButtonRadius: 3,
     },
     /** Size of op nodes. */
     op: {
-      width: 15,
-      height: 6,
-      radius: 3,
-      labelOffset: -8,
-      maxLabelWidth: 30,
+      width: 30,
+      height: 12,
+      radius: 6,
+      labelOffset: -12,
+      maxLabelWidth: 60,
     },
     /** Size of series nodes. */
     series: {
@@ -164,14 +171,15 @@ export const PARAMS = {
   },
   shortcutSize: {
     /** Size of shortcuts for op nodes */
-    op: {width: 10, height: 4},
+    op: { width: 10, height: 4 },
     /** Size of shortcuts for meta nodes */
-    meta: {width: 12, height: 4, radius: 1},
+    meta: { width: 12, height: 4, radius: 1 },
     /** Size of shortcuts for series nodes */
     series: {
       width: 14,
       height: 4,
     },
+    api_list: { width: 12, height: 4, radius: 1 },
   },
   annotations: {
     /** Maximum possible width of the bounding box for in annotations */
@@ -187,7 +195,7 @@ export const PARAMS = {
     /** Defines the max width for annotation label */
     maxLabelWidth: 40,
   },
-  constant: {size: {width: 4, height: 4}},
+  constant: { size: { width: 4, height: 4 } },
   series: {
     /** Maximum number of repeated item for unexpanded series node. */
     maxStackCount: 3,
@@ -215,6 +223,14 @@ export const PARAMS = {
  * section itself.
  */
 export const MIN_AUX_WIDTH = 140;
+/**
+ * Keep this number as the same as 'maxMetanodeLabelLength' in 'tf-graph-scene'
+ */
+export const MAX_TEXT_LENGTH = 50;
+/**
+ * 6 pixels per character.
+ */
+export const CHARACTER_WIDTH = 6;
 /** Calculate layout for a scene of a group node. */
 export function layoutScene(renderNodeInfo: render.RenderGroupNodeInfo): void {
   // Update layout, size, and annotations of its children nodes and edges.
@@ -226,6 +242,8 @@ export function layoutScene(renderNodeInfo: render.RenderGroupNodeInfo): void {
     layoutMetanode(renderNodeInfo);
   } else if (renderNodeInfo.node.type === NodeType.SERIES) {
     layoutSeriesNode(renderNodeInfo);
+  } else if (renderNodeInfo.node.type === NodeType.API_LIST) {
+    layoutMetanode(renderNodeInfo);
   }
 }
 /**
@@ -233,24 +251,19 @@ export function layoutScene(renderNodeInfo: render.RenderGroupNodeInfo): void {
  * in and out annotations.
  */
 function updateTotalWidthOfNode(renderInfo: render.RenderNodeInfo): void {
-  renderInfo.inboxWidth =
-    renderInfo.inAnnotations.list.length > 0
-      ? PARAMS.annotations.inboxWidth
-      : 0;
-  renderInfo.outboxWidth =
-    renderInfo.outAnnotations.list.length > 0
-      ? PARAMS.annotations.outboxWidth
-      : 0;
+  renderInfo.inboxWidth = renderInfo.inAnnotations.list.length > 0 ? PARAMS.annotations.inboxWidth : 0;
+  renderInfo.outboxWidth = renderInfo.outAnnotations.list.length > 0 ? PARAMS.annotations.outboxWidth : 0;
   // Assign the width of the core box (the main shape of the node).
   renderInfo.coreBox.width = renderInfo.width;
   renderInfo.coreBox.height = renderInfo.height;
   // TODO: Account for font width rather than using a magic number.
   let labelLength = renderInfo.displayName.length;
-  let charWidth = 3; // 3 pixels per character.
   // Compute the total width of the node.
+  const maxLabelWidth =
+    renderInfo.node.type === NodeType.OP ? PARAMS.nodeSize.op.maxLabelWidth : PARAMS.nodeSize.meta.maxLabelWidth;
   renderInfo.width = Math.max(
     renderInfo.coreBox.width + renderInfo.inboxWidth + renderInfo.outboxWidth,
-    labelLength * charWidth
+    Math.min(labelLength * CHARACTER_WIDTH, maxLabelWidth),
   );
 }
 /**
@@ -265,7 +278,7 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
     .concat(
       renderNodeInfo.isolatedInExtract,
       renderNodeInfo.isolatedOutExtract,
-      renderNodeInfo.libraryFunctionsExtract
+      renderNodeInfo.libraryFunctionsExtract,
     );
   _.each(children, (childNodeInfo) => {
     // Set size of each child
@@ -280,8 +293,10 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
         if (!childNodeInfo.expanded) {
           // Set fixed width and scalable height based on cardinality
           _.extend(childNodeInfo, PARAMS.nodeSize.meta);
-          childNodeInfo.height = PARAMS.nodeSize.meta.height(
-            childNodeInfo.node.cardinality
+          childNodeInfo.height = PARAMS.nodeSize.meta.height(childNodeInfo.node.cardinality);
+          childNodeInfo.width = Math.max(
+            childNodeInfo.width,
+            Math.min(childNodeInfo.displayName.length, MAX_TEXT_LENGTH) * CHARACTER_WIDTH,
           );
         } else {
           let childGroupNodeInfo = <render.RenderGroupNodeInfo>childNodeInfo;
@@ -299,6 +314,20 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
             ? PARAMS.nodeSize.series.vertical
             : PARAMS.nodeSize.series.horizontal;
           _.extend(childNodeInfo, seriesParams);
+        }
+        break;
+      case NodeType.API_LIST:
+        if (!childNodeInfo.expanded) {
+          // Set fixed width and scalable height based on cardinality
+          _.extend(childNodeInfo, PARAMS.nodeSize.meta);
+          childNodeInfo.height = PARAMS.nodeSize.meta.height(childNodeInfo.node.cardinality);
+          childNodeInfo.width = Math.max(
+            childNodeInfo.width,
+            Math.min(childNodeInfo.displayName.length, MAX_TEXT_LENGTH) * CHARACTER_WIDTH,
+          );
+        } else {
+          let childGroupNodeInfo = <render.RenderGroupNodeInfo>childNodeInfo;
+          layoutScene(childGroupNodeInfo); // Recursively layout its subscene.
         }
         break;
       default:
@@ -319,10 +348,7 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
  * @param params layout parameters
  * @return width and height of the core graph
  */
-function dagreLayout(
-  graph: graphlib.Graph,
-  params
-): {height: number; width: number} {
+function dagreLayout(graph: graphlib.Graph, params): { height: number; width: number } {
   _.extend(graph.graph(), {
     nodesep: params.nodeSep,
     ranksep: params.rankSep,
@@ -370,76 +396,11 @@ function dagreLayout(
     minY = y1 < minY ? y1 : minY;
     maxY = y2 > maxY ? y2 : maxY;
   });
-  _.each(graph.edges(), (edgeObj) => {
-    let edgeInfo = graph.edge(edgeObj);
-    if (edgeInfo.structural) {
-      return; // Skip structural edges from min/max calculations.
-    }
-    // Since the node size passed to dagre includes the in and out
-    // annotations, the endpoints of the edge produced by dagre may not
-    // point to the actual node shape (rectangle, ellipse). We correct the
-    // end-points by finding the intersection of a line between the
-    // next-to-last (next-to-first) point and the destination (source)
-    // rectangle.
-    let sourceNode = graph.node(edgeInfo.metaedge.v);
-    let destNode = graph.node(edgeInfo.metaedge.w);
-    // Straight 3-points edges are special case, since they are curved after
-    // our default correction. To keep them straight, we remove the mid point
-    // and correct the first and the last point to be the center of the
-    // source and destination node respectively.
-    if (edgeInfo.points.length === 3 && isStraightLine(edgeInfo.points)) {
-      if (sourceNode != null) {
-        let cxSource = sourceNode.expanded
-          ? sourceNode.x
-          : computeCXPositionOfNodeShape(sourceNode as any);
-        edgeInfo.points[0].x = cxSource;
-      }
-      if (destNode != null) {
-        let cxDest = destNode.expanded
-          ? destNode.x
-          : computeCXPositionOfNodeShape(destNode as any);
-        edgeInfo.points[2].x = cxDest;
-      }
-      // Remove the middle point so the edge doesn't curve.
-      edgeInfo.points = [edgeInfo.points[0], edgeInfo.points[1]];
-    }
-    // Correct the destination endpoint of the edge.
-    let nextToLastPoint = edgeInfo.points[edgeInfo.points.length - 2];
-    // The destination node might be null if this is a bridge edge.
-    if (destNode != null) {
-      edgeInfo.points[edgeInfo.points.length - 1] = intersectPointAndNode(
-        nextToLastPoint,
-        destNode as any
-      );
-    }
-    // Correct the source endpoint of the edge.
-    let secondPoint = edgeInfo.points[1];
-    // The source might be null if this is a bridge edge.
-    if (sourceNode != null) {
-      edgeInfo.points[0] = intersectPointAndNode(
-        secondPoint,
-        sourceNode as any
-      );
-    }
-    _.each(edgeInfo.points, (point: render.Point) => {
-      minX = point.x < minX ? point.x : minX;
-      maxX = point.x > maxX ? point.x : maxX;
-      minY = point.y < minY ? point.y : minY;
-      maxY = point.y > maxY ? point.y : maxY;
-    });
-  });
-  // Shift all nodes and edge points to account for the left-padding amount,
-  // and the invisible bridge nodes.
+
   _.each(graph.nodes(), (nodeName) => {
     let nodeInfo = graph.node(nodeName);
     nodeInfo.x -= minX;
     nodeInfo.y -= minY;
-  });
-  _.each(graph.edges(), (edgeObj) => {
-    _.each(graph.edge(edgeObj).points, (point: render.Point) => {
-      point.x -= minX;
-      point.y -= minY;
-    });
   });
   return {
     width: maxX - minX,
@@ -453,21 +414,14 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo): void {
   _.extend(renderNodeInfo, params);
   // Invoke dagre.layout() on the core graph and record the bounding box
   // dimensions.
-  _.extend(
-    renderNodeInfo.coreBox,
-    dagreLayout(renderNodeInfo.coreGraph, PARAMS.graph.meta)
-  );
+  _.extend(renderNodeInfo.coreBox, dagreLayout(renderNodeInfo.coreGraph, PARAMS.graph.meta));
   // Calculate the position of nodes in isolatedInExtract relative to the
   // top-left corner of inExtractBox (the bounding box for all inExtract nodes)
   // and calculate the size of the inExtractBox.
   let maxInExtractWidth = renderNodeInfo.isolatedInExtract.length
-    ? _.maxBy(
-        renderNodeInfo.isolatedInExtract,
-        (renderNode) => renderNode.width
-      )!.width
+    ? _.maxBy(renderNodeInfo.isolatedInExtract, (renderNode) => renderNode.width)!.width
     : null;
-  renderNodeInfo.inExtractBox.width =
-    maxInExtractWidth != null ? maxInExtractWidth : 0;
+  renderNodeInfo.inExtractBox.width = maxInExtractWidth != null ? maxInExtractWidth : 0;
   renderNodeInfo.inExtractBox.height = _.reduce(
     renderNodeInfo.isolatedInExtract,
     (height, child, i) => {
@@ -477,19 +431,15 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo): void {
       child.y = height + yOffset + child.height / 2;
       return height + yOffset + child.height;
     },
-    0
+    0,
   );
   // Calculate the position of nodes in isolatedOutExtract relative to the
   // top-left corner of outExtractBox (the bounding box for all outExtract
   // nodes) and calculate the size of the outExtractBox.
   let maxOutExtractWidth = renderNodeInfo.isolatedOutExtract.length
-    ? _.maxBy(
-        renderNodeInfo.isolatedOutExtract,
-        (renderNode) => renderNode.width
-      )!.width
+    ? _.maxBy(renderNodeInfo.isolatedOutExtract, (renderNode) => renderNode.width)!.width
     : null;
-  renderNodeInfo.outExtractBox.width =
-    maxOutExtractWidth != null ? maxOutExtractWidth : 0;
+  renderNodeInfo.outExtractBox.width = maxOutExtractWidth != null ? maxOutExtractWidth : 0;
   renderNodeInfo.outExtractBox.height = _.reduce(
     renderNodeInfo.isolatedOutExtract,
     (height, child, i) => {
@@ -499,19 +449,15 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo): void {
       child.y = height + yOffset + child.height / 2;
       return height + yOffset + child.height;
     },
-    0
+    0,
   );
   // Calculate the position of nodes in libraryFunctionsExtract relative to the
   // top-left corner of libraryFunctionsBox (the bounding box for all library
   // function nodes) and calculate the size of the libraryFunctionsBox.
   let maxLibraryFunctionsWidth = renderNodeInfo.libraryFunctionsExtract.length
-    ? _.maxBy(
-        renderNodeInfo.libraryFunctionsExtract,
-        (renderNode) => renderNode.width
-      )!.width
+    ? _.maxBy(renderNodeInfo.libraryFunctionsExtract, (renderNode) => renderNode.width)!.width
     : null;
-  renderNodeInfo.libraryFunctionsBox.width =
-    maxLibraryFunctionsWidth != null ? maxLibraryFunctionsWidth : 0;
+  renderNodeInfo.libraryFunctionsBox.width = maxLibraryFunctionsWidth != null ? maxLibraryFunctionsWidth : 0;
   renderNodeInfo.libraryFunctionsBox.height = _.reduce(
     renderNodeInfo.libraryFunctionsExtract,
     (height, child, i) => {
@@ -521,7 +467,7 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo): void {
       child.y = height + yOffset + child.height / 2;
       return height + yOffset + child.height;
     },
-    0
+    0,
   );
   // Compute the total padding between the core graph, in-extract and
   // out-extract boxes.
@@ -542,28 +488,22 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo): void {
   let padding = numParts <= 1 ? 0 : numParts * offset;
   // Add the in-extract and out-extract width to the core box width. Do not let
   // the auxiliary width be too small, lest it be smaller than the title.
-  const auxWidth = Math.max(
-    MIN_AUX_WIDTH,
-    renderNodeInfo.inExtractBox.width + renderNodeInfo.outExtractBox.width
-  );
-  renderNodeInfo.coreBox.width +=
-    auxWidth + padding + renderNodeInfo.libraryFunctionsBox.width + padding;
+  renderNodeInfo.coreBox.width += padding + renderNodeInfo.libraryFunctionsBox.width + padding;
   renderNodeInfo.coreBox.height =
     params.labelHeight +
     Math.max(
       renderNodeInfo.inExtractBox.height,
       renderNodeInfo.coreBox.height,
       renderNodeInfo.libraryFunctionsBox.height,
-      renderNodeInfo.outExtractBox.height
+      renderNodeInfo.outExtractBox.height,
     );
   // Determine the whole metanode's width (from left to right).
   renderNodeInfo.width =
-    renderNodeInfo.coreBox.width + params.paddingLeft + params.paddingRight;
+    Math.max(renderNodeInfo.displayName.length * CHARACTER_WIDTH, renderNodeInfo.coreBox.width) +
+    params.paddingLeft +
+    params.paddingRight;
   // Determine the whole metanode's height (from top to bottom).
-  renderNodeInfo.height =
-    renderNodeInfo.paddingTop +
-    renderNodeInfo.coreBox.height +
-    renderNodeInfo.paddingBottom;
+  renderNodeInfo.height = renderNodeInfo.paddingTop + renderNodeInfo.coreBox.height + renderNodeInfo.paddingBottom;
 }
 /**
  * Calculate layout for series node's core graph. Only called for an expanded
@@ -615,7 +555,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
       a.dy = height + yOffset + a.height / 2;
       return height + yOffset + a.height;
     },
-    0
+    0,
   );
   _.each(inAnnotations, (a) => {
     a.dy -= inboxHeight / 2;
@@ -634,7 +574,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
       a.dy = height + yOffset + a.height / 2;
       return height + yOffset + a.height;
     },
-    0
+    0,
   );
   _.each(outAnnotations, (a) => {
     // adjust by (half of ) the total height
@@ -644,10 +584,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
   });
   // Creating scales for touch point between the in-annotation edges
   // and their hosts.
-  let inTouchHeight = Math.min(
-    renderNodeInfo.height / 2 - renderNodeInfo.radius,
-    inboxHeight / 2
-  );
+  let inTouchHeight = Math.min(renderNodeInfo.height / 2 - renderNodeInfo.radius, inboxHeight / 2);
   inTouchHeight = inTouchHeight < 0 ? 0 : inTouchHeight;
   let inY = d3
     .scaleLinear()
@@ -672,10 +609,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
   });
   // Creating scales for touch point between the out-annotation edges
   // and their hosts.
-  let outTouchHeight = Math.min(
-    renderNodeInfo.height / 2 - renderNodeInfo.radius,
-    outboxHeight / 2
-  );
+  let outTouchHeight = Math.min(renderNodeInfo.height / 2 - renderNodeInfo.radius, outboxHeight / 2);
   outTouchHeight = outTouchHeight < 0 ? 0 : outTouchHeight;
   let outY = d3
     .scaleLinear()
@@ -698,11 +632,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
       },
     ];
   });
-  renderNodeInfo.height = Math.max(
-    renderNodeInfo.height,
-    inboxHeight,
-    outboxHeight
-  );
+  renderNodeInfo.height = Math.max(renderNodeInfo.height, inboxHeight, outboxHeight);
 }
 /**
  * Set size of an annotation node.
@@ -719,6 +649,8 @@ function sizeAnnotation(a: render.Annotation): void {
         _.extend(a, PARAMS.shortcutSize.meta);
       } else if (a.node.type === NodeType.SERIES) {
         _.extend(a, PARAMS.shortcutSize.series);
+      } else if (a.node.type === NodeType.API_LIST) {
+        _.extend(a, PARAMS.shortcutSize.api_list);
       } else {
         throw Error('Invalid node type: ' + a.node.type);
       }
@@ -732,16 +664,12 @@ function sizeAnnotation(a: render.Annotation): void {
  * Determines the center position of the node's shape. The position depends
  * on if the node has in and out-annotations.
  */
-export function computeCXPositionOfNodeShape(
-  renderInfo: render.RenderNodeInfo
-): number {
+export function computeCXPositionOfNodeShape(renderInfo: render.RenderNodeInfo): number {
   if (renderInfo.expanded) {
     return renderInfo.x;
   }
   let dx = renderInfo.inAnnotations.list.length ? renderInfo.inboxWidth : 0;
-  return (
-    renderInfo.x - renderInfo.width / 2 + dx + renderInfo.coreBox.width / 2
-  );
+  return renderInfo.x - renderInfo.width / 2 + dx + renderInfo.coreBox.width / 2;
 }
 /** Returns the angle (in degrees) between two points. */
 function angleBetweenTwoPoints(a: render.Point, b: render.Point): number {
@@ -768,10 +696,7 @@ function isStraightLine(points: render.Point[]) {
  * Returns the intersection of a line between the provided point
  * and the provided rectangle.
  */
-function intersectPointAndNode(
-  point: render.Point,
-  node: render.RenderNodeInfo
-): render.Point {
+function intersectPointAndNode(point: render.Point, node: render.RenderNodeInfo): render.Point {
   // cx and cy are the center of the rectangle.
   let cx = node.expanded ? node.x : computeCXPositionOfNodeShape(node);
   let cy = node.y;
@@ -796,5 +721,5 @@ function intersectPointAndNode(
     deltaX = w / 2;
     deltaY = dx === 0 ? 0 : ((w / 2) * dy) / dx;
   }
-  return {x: cx + deltaX, y: cy + deltaY};
+  return { x: cx + deltaX, y: cy + deltaY };
 }

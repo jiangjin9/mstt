@@ -25,6 +25,10 @@ export const ROOT_NAME = '__root__';
 export const FUNCTION_LIBRARY_NODE_PREFIX = '__function_library__';
 /** Attribute key used for storing attributes that are too large. */
 export const LARGE_ATTRS_KEY = '_too_large_attrs';
+/** Precision attributes are used to represent the color of nodes. */
+export const NODE_TYPE = 'node_type';
+export const PRECISION_INDEX = 'precision_index';
+export const MATCHED_NODE_LINK = 'matched_node_link';
 /**
  * Maximum allowed size in bytes, before the attribute is considered large
  * and filtered out of the graph.
@@ -43,11 +47,12 @@ export enum GraphType {
   EDGE,
 }
 export enum NodeType {
-  META,
-  OP,
+  META = 0,
+  OP = 1,
   SERIES,
   BRIDGE,
   ELLIPSIS,
+  API_LIST = 9,
 }
 /** Indicates if a node is to be included in the main graph when rendered. */
 export enum InclusionType {
@@ -71,10 +76,12 @@ const _XLA_CLUSTER_KEY = '_XlaCluster';
  * contain Metaedges (which in turn may contain any number of BaseEdges).
  */
 export interface BaseEdge {
-  isControlDependency: boolean;
   isReferenceEdge: boolean;
   /** The index of the output tensor of the source node. */
   outputTensorKey: string;
+  attr?: {
+    [key: string]: any;
+  };
   v?: string;
   w?: string;
 }
@@ -86,9 +93,13 @@ export class SlimGraph {
   nodes: {
     [nodeName: string]: OpNode;
   };
+  metaNodes: {
+    [nodeName: string]: Metanode;
+  };
   edges: BaseEdge[];
   constructor() {
     this.nodes = {};
+    this.metaNodes = {};
     this.edges = [];
   }
 }
@@ -96,7 +107,6 @@ export interface NormalizedInput {
   name: string;
   /** The index of the output tensor of the source node. */
   outputTensorKey: string;
-  isControlDependency: boolean;
 }
 export interface BuildParams {
   enableEmbedding: boolean;
@@ -114,6 +124,15 @@ export interface Node {
   name: string;
   /** Which type of node this is. */
   type: NodeType;
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  suggestions: {
+    [key: string]: string;
+  };
   /**
    * Whether this node is a type that may contain other nodes. Those types
    * should extend from GroupNode.
@@ -199,6 +218,17 @@ export interface OpNode extends Node {
   // This field is only defined if the op node represents an output_arg of a
   // library function. It is the index of the output_arg.
   functionOutputIndex: number;
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  stackData: [];
+  matchedNodeLink: [];
+  suggestions: {
+    [key: string]: string;
+  };
 }
 export interface BridgeNode extends Node {
   /**
@@ -338,8 +368,23 @@ export interface Metanode extends GroupNode {
   opHistogram: {
     [op: string]: number;
   };
+  attr: {
+    key: string;
+    value: any;
+  }[];
   // The name of the function this metanode is associated with if any.
   associatedFunction: string;
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  stackData: [];
+  matchedNodeLink: [];
+  suggestions: {
+    [key: string]: string;
+  };
   getFirstChild(): GroupNode | OpNode;
   getRootOp(): OpNode;
   /** Return name of all leaves inside a metanode. */
@@ -362,6 +407,15 @@ export class EllipsisNodeImpl implements EllipsisNode {
   cardinality: number;
   parentNode: Node;
   include: InclusionType;
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  suggestions: {
+    [key: string]: string;
+  };
   nodeAttributes: {
     [key: string]: any;
   };
@@ -409,6 +463,17 @@ export class OpNodeImpl implements OpNode {
   outputShapes: {
     [key: string]: TensorShape;
   };
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  stackData: [];
+  matchedNodeLink: [];
+  suggestions: {
+    [key: string]: string;
+  };
   nodeAttributes: {
     [key: string]: any;
   };
@@ -447,6 +512,12 @@ export class OpNodeImpl implements OpNode {
     this.parentNode = null!;
     this.include = InclusionType.UNSPECIFIED;
     this.owningSeries = null!;
+    this.inputData = rawNode.input_data;
+    this.outputData = rawNode.output_data;
+    this.suggestions = rawNode.suggestions;
+    this.stackData = rawNode.stack_info;
+    this.matchedNodeLink = rawNode.matched_node_link;
+    this.nodeAttributes = {};
   }
 }
 export function createMetanode(name: string, opt = {}): Metanode {
@@ -548,10 +619,25 @@ export class MetanodeImpl implements Metanode {
   parentNode: Node;
   hasNonControlEdges: boolean;
   include: InclusionType;
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  stackData: [];
+  matchedNodeLink: [];
+  suggestions: {
+    [key: string]: string;
+  };
   nodeAttributes: {
     [key: string]: any;
   };
   associatedFunction: string;
+  attr: {
+    key: string;
+    value: any;
+  }[];
   /** A label object for meta-nodes in the graph hierarchy */
   constructor(name: string, opt = {}) {
     this.name = name;
@@ -582,6 +668,13 @@ export class MetanodeImpl implements Metanode {
     this.hasNonControlEdges = false;
     this.include = InclusionType.UNSPECIFIED;
     this.associatedFunction = '';
+    this.attr = [];
+    this.inputData = {};
+    this.outputData = {};
+    this.stackData = [];
+    this.matchedNodeLink = [];
+    this.suggestions = {};
+    this.nodeAttributes = {};
   }
   getFirstChild(): GroupNode | OpNode {
     return this.metagraph.node(this.metagraph.nodes()[0]) as any;
@@ -642,10 +735,6 @@ export interface Metaedge {
    */
   numRegularEdges: number;
   /**
-   * Number of control dependency edges.
-   */
-  numControlEdges: number;
-  /**
    * Number of reference edges, which is an edge to an operation
    * that takes a reference to its input and changes its value.
    */
@@ -670,7 +759,6 @@ export class MetaedgeImpl implements Metaedge {
   baseEdgeList: BaseEdge[];
   inbound: boolean;
   numRegularEdges: number;
-  numControlEdges: number;
   numRefEdges: number;
   totalSize: number;
   constructor(v: string, w: string) {
@@ -679,23 +767,23 @@ export class MetaedgeImpl implements Metaedge {
     this.baseEdgeList = [];
     this.inbound = null!;
     this.numRegularEdges = 0;
-    this.numControlEdges = 0;
     this.numRefEdges = 0;
     this.totalSize = 0;
   }
   addBaseEdge(edge: BaseEdge, h: Hierarchy): void {
     this.baseEdgeList.push(edge);
-    if (edge.isControlDependency) {
-      this.numControlEdges += 1;
-    } else {
-      this.numRegularEdges += 1;
-    }
+    this.numRegularEdges += 1;
     if (edge.isReferenceEdge) {
       this.numRefEdges += 1;
     }
     // Compute the size of the tensor flowing through this
     // base edge.
-    this.totalSize += MetaedgeImpl.computeSizeOfEdge(edge, h);
+    this.totalSize += (JSON.parse(edge.outputTensorKey) as number[]).reduce((accumulated, currSize) => {
+      if (currSize === -1) {
+        currSize = 1;
+      }
+      return accumulated * currSize;
+    }, 1);
     h.maxMetaEdgeSize = Math.max(h.maxMetaEdgeSize, this.totalSize);
   }
   private static computeSizeOfEdge(edge: BaseEdge, h: Hierarchy): number {
@@ -780,6 +868,17 @@ class SeriesNodeImpl implements SeriesNode {
   };
   hasNonControlEdges: boolean;
   include: InclusionType;
+  inputData: {
+    [key: string]: any;
+  };
+  outputData: {
+    [key: string]: any;
+  };
+  stackData: [];
+  matchedNodeLink: [];
+  suggestions: {
+    [key: string]: string;
+  };
   nodeAttributes: {
     [key: string]: any;
   };
@@ -914,12 +1013,6 @@ function normalizeInputs(inputs: string[] | undefined): NormalizedInput[] {
   const normalizedInputs: NormalizedInput[] = [];
   let lastName: string | null = null;
   for (let inputName of inputs || []) {
-    const isControlDependency = inputName.startsWith('^');
-    if (isControlDependency) {
-      // The carat merely indicates whether this input is a control dependency.
-      // It should not be part of the name.
-      inputName = inputName.substring(1);
-    }
     let name = inputName;
     let outputTensorKey = '0';
     const match = inputName.includes(':') && inputName.match(INPUT_NAME_PART_MATCHER);
@@ -935,7 +1028,6 @@ function normalizeInputs(inputs: string[] | undefined): NormalizedInput[] {
       normalizedInputs.push({
         name: name,
         outputTensorKey: outputTensorKey,
-        isControlDependency: isControlDependency,
       });
     }
   }
@@ -960,9 +1052,29 @@ function addEdgeToGraph(
     v: inputName,
     w: outputNode.name,
     outputTensorKey: input.outputTensorKey,
-    isControlDependency: input.isControlDependency,
     isReferenceEdge: isRefEdge,
   });
+}
+function addEdgeToGraphByAttr(graph: SlimGraph, node: OpNode | Metanode, edgeInfo: any) {
+  const { shape, source, target, ...attr } = edgeInfo;
+  // Don't allow loops in the graph.
+  if ((!target && !source) || edgeInfo.target === node.name || edgeInfo.source === node.name) {
+    return;
+  }
+  let outputTensorKey = shape;
+  if (!shape || shape === 'N/A') {
+    outputTensorKey = '[]';
+  }
+  const edge = {
+    v: !!target ? node.name : source,
+    w: target || node.name,
+    outputTensorKey,
+    isReferenceEdge: false,
+    attr,
+  };
+  if (!graph.edges.find((item) => JSON.stringify(item) === JSON.stringify(edge))) {
+    graph.edges.push(edge);
+  }
 }
 export const DefaultBuildParams: BuildParams = {
   enableEmbedding: true,
@@ -990,7 +1102,7 @@ export const DefaultBuildParams: BuildParams = {
 export function build(
   graphDef: tf_graph_proto.GraphDef,
   params: BuildParams,
-  tracker: ProgressTracker,
+  tracker?: ProgressTracker,
 ): Promise<SlimGraph> {
   /**
    * A dictionary that maps each in-embedding node name to the node
@@ -1032,121 +1144,60 @@ export function build(
       'Normalizing names',
       30,
       () => {
-        let opNodes = new Array<OpNode>(rawNodes.length);
+        let opNodes = new Array<OpNode | Metanode>(rawNodes.length);
         let index = 0;
-        const processRawNode = (rawNode) => {
-          let opNode = new OpNodeImpl(rawNode);
-          if (isInEmbeddedPred(opNode)) {
-            embeddingNodeNames.push(opNode.name);
-            inEmbedding[opNode.name] = opNode;
+        const processRawNode = (rawNode: tf_graph_proto.NodeDef) => {
+          if (!rawNode.isLeaf) {
+            let metaNode = new MetanodeImpl(rawNode.name);
+            metaNode.attr = rawNode.attr;
+            metaNode.nodeAttributes['_order'] = index;
+            if (rawNode.matched_node_link && rawNode.matched_node_link.length > 0) {
+              metaNode.nodeAttributes['_linked_node'] = rawNode.matched_node_link;
+            }
+            metaNode.inputData = rawNode.input_data;
+            metaNode.outputData = rawNode.output_data;
+            metaNode.stackData = rawNode.stack_info;
+            metaNode.matchedNodeLink = rawNode.matched_node_link;
+            metaNode.suggestions = rawNode.suggestions;
+            if (Number(rawNode.node_type) == 1) {
+              metaNode.type == 0;
+            } else {
+              metaNode.type = Number(rawNode.node_type);
+            }
+            opNodes[index] = metaNode;
+            nodeNames[index] = metaNode.name;
+            index++;
+            return metaNode;
+          } else {
+            let opNode = new OpNodeImpl(rawNode);
+            opNode.nodeAttributes['_order'] = index;
+            if (rawNode.matched_node_link && rawNode.matched_node_link.length > 0) {
+              opNode.nodeAttributes['_linked_node'] = rawNode.matched_node_link;
+            }
+            if (isInEmbeddedPred(opNode)) {
+              embeddingNodeNames.push(opNode.name);
+              inEmbedding[opNode.name] = opNode;
+              return opNode;
+            }
+            if (isOutEmbeddedPred(opNode)) {
+              embeddingNodeNames.push(opNode.name);
+              outEmbedding[opNode.name] = opNode;
+              _.each(opNode.inputs, (input) => {
+                let inputName = input.name;
+                outEmbeddings[inputName] = outEmbeddings[inputName] || [];
+                outEmbeddings[inputName].push(opNode);
+              });
+              return opNode;
+            }
+            // The node is not an embedding, so add it to the names and nodes
+            // lists.
+            opNodes[index] = opNode;
+            nodeNames[index] = opNode.name;
+            index++;
             return opNode;
           }
-          if (isOutEmbeddedPred(opNode)) {
-            embeddingNodeNames.push(opNode.name);
-            outEmbedding[opNode.name] = opNode;
-            _.each(opNode.inputs, (input) => {
-              let inputName = input.name;
-              outEmbeddings[inputName] = outEmbeddings[inputName] || [];
-              outEmbeddings[inputName].push(opNode);
-            });
-            return opNode;
-          }
-          // The node is not an embedding, so add it to the names and nodes
-          // lists.
-          opNodes[index] = opNode;
-          nodeNames[index] = opNode.name;
-          index++;
-          return opNode;
         };
         _.each(rawNodes, processRawNode);
-        const processFunction = (func: tf_graph_proto.FunctionDef) => {
-          // Give the function itself a node.
-          const functionNodeName = FUNCTION_LIBRARY_NODE_PREFIX + func.signature.name;
-          // Create an op node for the function. Mark it as part of a
-          // function library.
-          processRawNode({
-            name: functionNodeName,
-            input: [],
-            device: '',
-            op: '',
-            attr: [],
-          });
-          // If the function has inputs, make nodes out of them.
-          if (func.signature.input_arg) {
-            // Makes an OpNode out of either an input_arg of a library
-            // function.
-            let currentInputIndex = 0;
-            const processInput = (arg) => {
-              const opNode = processRawNode({
-                name: functionNodeName + NAMESPACE_DELIM + arg.name,
-                input: [],
-                device: '',
-                op: 'input_arg',
-                attr: [
-                  {
-                    key: 'T',
-                    value: {
-                      type: arg.type,
-                    },
-                  },
-                ],
-              });
-              opNode.functionInputIndex = currentInputIndex;
-              currentInputIndex++;
-            };
-            // Make nodes for input args of the function. Unfortunately, the
-            // pbtxt configuration language is not rich enough to
-            // differentiate between an array with 1 item vs 1 object
-            // property.
-            if (func.signature.input_arg['name']) {
-              // There is only 1 input arg.
-              processInput(func.signature.input_arg);
-            } else {
-              // There are several input args.
-              _.each(func.signature.input_arg, processInput);
-            }
-          }
-          // Make nodes for output args of the function. Track the names of
-          // output args within the keys of this object. Unlike the
-          // input_args, the output_args are already defined within the
-          // node_defs of the library function.
-          let currentOutputIndex = 0;
-          const outputArgNames = {};
-          // If the function has outputs, make nodes out of them.
-          if (func.signature.output_arg) {
-            const processOutput = (arg) => {
-              outputArgNames[functionNodeName + NAMESPACE_DELIM + arg.name] = currentOutputIndex;
-              currentOutputIndex++;
-            };
-            if (func.signature.output_arg['name']) {
-              // There is only 1 output arg.
-              processOutput(func.signature.output_arg);
-            } else {
-              // There are several output args.
-              _.each(func.signature.output_arg, processOutput);
-            }
-          }
-          _.each(func.node_def, (rawNode) => {
-            // Prefix with the name of the function so that the graph
-            // correctly computes the hierarchy (and makes metanodes).
-            rawNode.name = functionNodeName + '/' + rawNode.name;
-            if (typeof rawNode.input === 'string') {
-              rawNode.input = [rawNode.input];
-            }
-            const opNode = processRawNode(rawNode);
-            if (_.isNumber(outputArgNames[rawNode.name])) {
-              // Mark the node as one of the outputs of the function.
-              opNode.functionOutputIndex = outputArgNames[rawNode.name];
-            }
-            _.each(opNode.inputs, (normalizedInput) => {
-              normalizedInput.name = functionNodeName + NAMESPACE_DELIM + normalizedInput.name;
-            });
-          });
-        };
-        if (graphDef.library && graphDef.library.function) {
-          // This graph contains functions.
-          _.each(graphDef.library.function, processFunction);
-        }
         opNodes.splice(index);
         nodeNames.splice(index);
         return opNodes;
@@ -1164,64 +1215,36 @@ export function build(
           let graph = new SlimGraph();
           // Add the nodes to the graph.
           _.each(opNodes, (opNode) => {
-            let normalizedName = normalizedNameDict[opNode.name] || opNode.name;
-            graph.nodes[normalizedName] = opNode;
-            // Check if the node has out-embeddings. If yes, add them to the
-            // node.
-            if (opNode.name in outEmbeddings) {
-              opNode.outEmbeddings = outEmbeddings[opNode.name];
-              // Normalize the names of the out-embeddings.
-              _.each(opNode.outEmbeddings, (node) => {
-                node.name = normalizedNameDict[node.name] || node.name;
-              });
+            if (opNode instanceof OpNodeImpl) {
+              let normalizedName = normalizedNameDict[opNode.name] || opNode.name;
+              graph.nodes[normalizedName] = opNode;
+              // Check if the node has out-embeddings. If yes, add them to the
+              // node.
+              if (opNode.name in outEmbeddings) {
+                opNode.outEmbeddings = outEmbeddings[opNode.name];
+                // Normalize the names of the out-embeddings.
+                _.each(opNode.outEmbeddings, (node) => {
+                  node.name = normalizedNameDict[node.name] || node.name;
+                });
+              }
+              // Update the name of the node.
+              opNode.name = normalizedName;
+            } else {
+              graph.metaNodes[opNode.name] = opNode as MetanodeImpl;
             }
-            // Update the name of the node.
-            opNode.name = normalizedName;
           });
           // Visit each node's inputs to add the edges to the graph. If the
           // input
           // is an in-embedding, then add it to the node's in-embeddings
           // instead.
           _.each(opNodes, (opNode) => {
-            _.each(opNode.inputs, (input, i) => {
-              let inputName = input.name;
-              if (inputName in inEmbedding) {
-                let inEmbedNode = inEmbedding[inputName];
-                opNode.inEmbeddings.push(inEmbedNode);
-                // Move the inputs of the in-embedding node into incoming
-                // edges of
-                // the main node. E.g. the control dependency of a constant
-                // node
-                // should be moved to the op node where the constant is
-                // embedded.
-                for (let embedInput of inEmbedNode.inputs) {
-                  addEdgeToGraph(
-                    graph,
-                    normalizedNameDict[embedInput.name] || embedInput.name,
-                    opNode,
-                    embedInput,
-                    params,
-                    i,
-                  );
-                }
-              } else if (inputName in outEmbedding) {
-                // Move the inputs of the out-embedding node into inputs of
-                // the main node where the out-embedding points to.
-                let outEmbedNode = outEmbedding[inputName];
-                for (let embedInput of outEmbedNode.inputs) {
-                  addEdgeToGraph(
-                    graph,
-                    normalizedNameDict[embedInput.name] || embedInput.name,
-                    opNode,
-                    input,
-                    params,
-                    i,
-                  );
-                }
-              } else {
-                addEdgeToGraph(graph, normalizedNameDict[inputName] || inputName, opNode, input, params, i);
+            _.each(opNode.attr, ({ key, value }) => {
+              if (key === 'edge_info') {
+                addEdgeToGraphByAttr(graph, opNode, value);
               }
             });
+            // Removes repeated edge info.
+            opNode.attr = _.filter(opNode.attr, ({ key, value }) => key !== 'edge_info');
           });
           // Normalize the names of in-embeddings.
           _.each(inEmbedding, (node, name) => {
@@ -1238,10 +1261,10 @@ export function build(
  * Create a new graphlib.Graph() instance with default parameters
  */
 export function createGraph<N, E>(name: string, type, graphOptions: LabeledGraphOptions = {}): graphlib.Graph {
-  const graph = new graphlib.Graph(graphOptions);
+  const graph = new graphlib.Graph({ ...graphOptions, multigraph: true });
   graph.setGraph({
     name: name,
-    rankdir: graphOptions.rankdir || 'BT',
+    rankdir: graphOptions.rankdir || 'TB',
     type: type,
   } as any);
   return graph;
@@ -1436,4 +1459,5 @@ export interface LibraryFunctionData {
 export type LabeledGraphOptions = {
   compound?: boolean;
   rankdir?: string;
+  multigraph?: boolean;
 };

@@ -26,8 +26,13 @@ limitations under the License.
  * subtle bugs.
  */
 
+export enum NodeOpType {
+  MODULE = 0,
+  DEFAULT = 1,
+  API_LIST = 9,
+}
+/** Name of the node */
 export interface NodeDef {
-  /** Name of the node */
   name: string;
   /** List of nodes that are inputs for this node. */
   input: string[];
@@ -35,7 +40,34 @@ export interface NodeDef {
   device: string;
   /** The name of the operation associated with this node. */
   op: string;
+  /** The op type of the node. */
+  node_type: NodeOpType;
+  /** The array of inputs data in JSON string format. */
+  input_data: {
+    [key: string]: any;
+  };
+  /** The array of outputs data in JSON string format. */
+  output_data: {
+    [key: string]: any;
+  };
+  stack_info: [];
+  matched_node_link: [];
+  suggestions: {
+    [key: string]: string;
+  };
+  /** The array consist of the path of linked node in graph comparison. */
+  subnodes?: string[];
+  isLeaf: boolean;
   /** List of attributes that describe/modify the operation. */
+  attr: {
+    key: string;
+    value: Object;
+  }[];
+}
+export interface EdgeInfo {
+  input: string;
+  output: string;
+  shape: string;
   attr: {
     key: string;
     value: Object;
@@ -97,6 +129,8 @@ export interface GraphDef {
   versions: VersionDef[];
   // Contains a library of functions that may composed through the graph.
   library: FunctionDefLibraryDef;
+  // The information of the list of edges.
+  edge: EdgeInfo[];
 }
 /**
  * Generic graph as defined in the graph_explorer.proto file.
