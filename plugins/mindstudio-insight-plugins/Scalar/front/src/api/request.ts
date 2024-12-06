@@ -8,7 +8,8 @@ const isProduction = import.meta.env.VITE_MODE === 'production';
 
 let baseURL: string = '';
 export const setBaseURL = (url: string) => {
-    baseURL = `//${url}`;
+    const [protocol, URL] = url.split('://');
+    baseURL = `${protocol === 'ws' ? 'http' : 'https'}://${URL}`;
 };
 const getBaseURL = () => {
     if (isProduction) {

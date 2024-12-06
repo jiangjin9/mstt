@@ -1,0 +1,186 @@
+.lossContainer {
+    background-color: var(--bg-color-primary);
+    height: calc(100% - 32px);
+    width: calc(100% - 32px);
+    margin: 16px;
+    overflow: hidden;
+    border-radius: 5px;
+
+    .tagSelect {
+        display: inline;
+        width: calc(100% - 79px);
+        padding: 20px;
+        position: fixed;
+        background-color: var(--bg-color-primary);
+        color: var(--text-color-primary);
+        border-bottom: 1px solid var(--border-color-primary);
+        z-index: 100;
+        border-radius: 5px;
+        z-index: 1000;
+
+        .item {
+            display: inline-flex;
+
+            .label {
+                flex: 1;
+                white-space: pre;
+                height: 32px;
+                line-height: 32px;
+            }
+
+            .select {
+                width: 400px;
+                margin-right: 20px;
+            }
+
+            .numInput {
+                width: 120px;
+            }
+        }
+
+        .upload {
+            display: inline;
+            margin-left: 30px;
+            text-align: center;
+        }
+    }
+
+    .main {
+        height: calc(100% - 50px);
+        padding-top: 72px;
+        overflow: auto;
+        background: var(--bg-color-primary);
+
+        .noData {
+            width: 100%;
+            height: calc(100vh - 100px);
+            line-height: calc(100vh - 100px);
+            text-align: center;
+            font-size: 30px;
+        }
+
+        .chartsContainer {
+            .title {
+                padding: 6px 24px;
+                background: var(--border-color-primary);
+                color: var(--text-color-primary);
+                font-weight: 500;
+                font-size: 16px;
+
+                .downloadBtn {
+                    margin-left: 10px;
+                }
+            }
+
+            .chartContainer {
+                display: flex;
+                margin: 0 20px;
+                height: 400px;
+                padding-top: 30px;
+
+                .fileList {
+                    width: 240px;
+                    height: 100%;
+                    overflow: auto;
+
+                    .ant-checkbox-group {
+                        display: inline;
+                    }
+
+                    .checkboxGroup {
+                        .checkboxItem {
+                            width: 100%;
+
+                            .ant-checkbox-wrapper {
+                                width: 100%;
+
+                                span:first-child {
+                                    min-width: 16px;
+                                }
+
+                                span:last-child {
+                                    width: 100%;
+                                    overflow: hidden;
+                                    white-space: nowrap;
+                                    text-overflow: ellipsis;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                .chart {
+                    flex: 1;
+                    min-width: 360px;
+                    height: 100%;
+                }
+
+                .table {
+                    flex: 1;
+                    max-width: 540px;
+                    height: 100%;
+                }
+            }
+
+            .comparisonChart {
+
+                .title {
+                    padding: 6px 24px;
+                    background: var(--border-color-primary);
+                    color: var(--text-color-primary);
+                    font-weight: 500;
+                    font-size: 16px;
+                }
+
+                .comparisonChartContainer {
+                    margin: 0 20px;
+                    padding-top: 30px;
+                    display: flex;
+                    height: 400px;
+
+                    .dataInfo {
+                        width: 240px;
+
+                        .item {
+                            position: relative;
+                            top: 25%;
+                            padding: 10px 0;
+                            color: var(--text-color-primary);
+
+                            .fileName {
+                                text-indent: 2em;
+                                overflow: hidden;
+                                white-space: nowrap;
+                                text-overflow: ellipsis;
+                            }
+                        }
+                    }
+
+                    .chart {
+                        flex: 1;
+                        min-width: 360px;
+                    }
+
+                    .table {
+                        flex: 1;
+                        max-width: 540px;
+                    }
+                }
+            }
+        }
+    }
+}
+
+.pollGetNewFileForm {
+    .dir {
+        padding-left: 10px;
+        font-size: 16px;
+        border-radius: 10px;
+    }
+
+    .checkboxGroup {
+        label {
+            width: 100%;
+        }
+    }
+}

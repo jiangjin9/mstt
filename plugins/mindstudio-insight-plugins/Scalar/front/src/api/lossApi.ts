@@ -10,26 +10,6 @@ interface ResponseBase<T> {
     msg?: string;
     errCode?: number;
 };
-
-interface FileTreeRequestParams {
-    path: string;
-};
-interface FileTreeResponseBody {
-    childrenFiles: FileTreeItem[];
-    childrenFolders: FileTreeItem[];
-};
-export interface FileTreeItem {
-    path: string;
-    name: string;
-}
-export const getFileTree = async (params: FileTreeRequestParams): Promise<ResponseBase<FileTreeResponseBody>> => {
-    return await request({
-        data: params,
-        url: '/ScalarVisually/GetFiles',
-        method: 'post',
-    });
-};
-
 interface ImportFileRequestParams {
     append: boolean;
     pathList: string[];
