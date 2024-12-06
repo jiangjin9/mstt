@@ -13,7 +13,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 
-import { computed, customElement, property } from '@polymer/decorators';
+import { customElement, property, observe } from '@polymer/decorators';
 import { html, PolymerElement } from '@polymer/polymer';
 import * as _ from 'lodash';
 import { DarkModeMixin } from '../polymer/dark_mode_mixin';
@@ -26,38 +26,20 @@ import * as tf_graph_proto from '../tf_graph_common/proto';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-graph-icon';
 import * as tf_graph_util from '../tf_graph_common/util';
-import { ColorBy } from '../tf_graph_common/view_types';
 import '../tf_graph_node_search/tf-graph-node-search';
+import { getRouter } from '../tf_backend/router';
+import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
+import '../tf_graph_loader/tf-graph-dashboard-loader';
+import * as tf_graph_parser from '../tf_graph_common/parser';
+import * as tf_graph_node from '../tf_graph_common/node';
+import * as tf_node_info from '../tf_graph_info/tf-node-info';
 
-interface DeviceNameExclude {
-  regex: RegExp;
-}
-const DEVICE_NAME_REGEX = /device:([^:]+:[0-9]+)$/;
-/**
- * Display only devices matching one of the following regex.
- */
-const DEVICE_NAMES_INCLUDE: DeviceNameExclude[] = [
-  {
-    // Don't include GPU stream, memcpy, etc. devices
-    regex: DEVICE_NAME_REGEX,
-  },
-];
-interface StatsDefaultOff {
-  regex: RegExp;
-  msg: string; // 'Excluded by default since...'
-}
-/**
- * Stats from device names that match these regexes will be disabled by default.
- * The user can still turn on a device by selecting the checkbox in the device list.
- */
-const DEVICE_STATS_DEFAULT_OFF: StatsDefaultOff[] = [];
 export interface Selection {
   run: string;
   tag: string | null;
   type: tf_graph_common.SelectionType;
-}
-export interface DeviceForStats {
-  [key: string]: boolean;
+  batch: number;
+  step: number;
 }
 // TODO(stephanwlee): Move this to tf-graph-dashboard
 export interface TagItem {
@@ -74,36 +56,6 @@ export interface RunItem {
 }
 // TODO(stephanwlee): Move this to tf-graph-dashboard
 export type Dataset = Array<RunItem>;
-interface CurrentDevice {
-  device: string;
-  suffix: string;
-  used: boolean;
-  ignoredMsg: string | null;
-}
-interface ColorParams {
-  minValue: number;
-  maxValue: number;
-  // HEX value describing color.
-  startColor: string;
-  // HEX value describing color.
-  endColor: string;
-}
-interface DeviceColor {
-  device: string;
-  color: string;
-}
-interface XlaClusterColor {
-  xla_cluster: string;
-  color: string;
-}
-// TODO(stephanwlee) Move this to tf-graph.html when it becomes TypeScript.
-interface ColorByParams {
-  compute_time: ColorParams;
-  memory: ColorParams;
-  device: DeviceColor[];
-  xla_cluster: XlaClusterColor[];
-}
-const GRADIENT_COMPATIBLE_COLOR_BY: Set<ColorBy> = new Set([ColorBy.COMPUTE_TIME, ColorBy.MEMORY]);
 @customElement('tf-graph-controls')
 class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   static readonly template = html`
@@ -161,7 +113,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       table td {
         padding: 0;
-        margin: 0;
+        margin: 10px;
       }
 
       .allcontrols {
@@ -170,7 +122,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         overflow-y: auto;
       }
 
-      .legend-holder {
+      .holder {
         background: var(--secondary-background-color);
         box-sizing: border-box;
         color: var(--tb-graph-controls-text-color);
@@ -191,6 +143,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         align-items: center;
         justify-content: space-between;
         width: 100%;
+        outline: none;
       }
 
       .legend-toolbar,
@@ -212,6 +165,22 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         display: block;
         padding: 5px;
       }
+
+      .rectangle {
+        width: 40px;
+        height: 18px;
+        display: inline-block;
+        border-radius: 1px;
+        margin-right: 10px;
+      }
+
+      .-rectangle {
+        width: 35px;
+        height: 16px;
+        background-color: red;
+        display: inline-block;
+      }
+
       svg.icon,
       tf-graph-icon {
         width: 60px;
@@ -254,11 +223,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       .title small {
         font-weight: normal;
       }
-      .deviceList,
-      .xlaClusterList {
-        max-height: 200px;
-        overflow-y: auto;
-      }
 
       #file {
         padding: 8px 0;
@@ -277,11 +241,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       .color-legend-row tf-graph-icon {
         flex: 0 0 40px;
         margin-right: 20px;
-      }
-
-      .devices-checkbox input {
-        text-align: left;
-        vertical-align: middle;
       }
 
       .control-holder .icon-button {
@@ -387,6 +346,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         width: 150px;
       }
 
+      .custom-tooltip {
+        font-size: 12px;
+      }
+
       /** Otherwise, polymer UI controls appear atop node search. */
       tf-graph-node-search {
         z-index: 1;
@@ -396,267 +359,374 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       paper-dropdown-menu {
         flex-grow: 1;
       }
+
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid #ccc;
+      }
+
+      .tab-button {
+        flex: 1;
+        padding: 10px;
+        background: #f1f1f1;
+        border: none;
+        cursor: pointer;
+        border-bottom: 3px solid transparent; /* 初始状态下的底部线条透明 */
+      }
+
+      .tab-button.active {
+        background: #fff;
+        border-bottom: 3px solid orange; /* 聚焦时显示橙色线条 */
+      }
+
+      .tab-content {
+        background: #fffcf3;
+        padding-left: 20px;
+        flex-grow: 1;
+        overflow-y: auto;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      .toggle-button {
+        float: right;
+        max-height: 20px;
+        max-width: 20px;
+        padding: 0;
+      }
+
+      .control-toggle-button {
+        float: left;
+        max-height: 20px;
+        max-width: 20px;
+        padding: 0;
+      }
+
+      details {
+        background: #fffcf3;
+        margin: 0;
+        padding: 0;
+      }
+
+      details > details {
+        padding-left: 5px;
+      }
+
+      details > details > * {
+        margin: 0;
+      }
+
+      details > details > details {
+        padding-left: 10px; /* 每层嵌套增加 5px*/
+      }
+
+      summary {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        background: #fffcf3;
+        white-space: nowrap; /* 防止内容换行 */
+      }
+
+      .no-arrow::before {
+        content: none; // 不显示三角形
+      }
+
+      summary::before {
+        content: '';
+        display: inline-block;
+        width: 0;
+        height: 0;
+        border-left: 4px solid black;
+        border-right: 4px solid transparent;
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+        margin-right: 5px;
+      }
+
+      details[open] > summary::before {
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 4px solid black;
+        border-bottom: 0;
+        margin-right: 5px;
+      }
+
+      details > details > summary::before {
+        border-left: 4px solid black;
+        border-right: 4px solid transparent;
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+        margin-right: 5px;
+      }
+
+      details > details[open] > summary::before {
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 4px solid black;
+        border-bottom: 0;
+        margin-right: 5px;
+      }
+
+      details > details > details > summary::before {
+        border-left: 4px solid black;
+        border-right: 4px solid transparent;
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+        margin-right: 5px;
+      }
+
+      details > details > details[open] > summary::before {
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 4px solid black;
+        border-bottom: 0;
+        margin-right: 5px;
+      }
+
+      paper-checkbox {
+        --paper-checkbox-unchecked-color: gray; /* 选中时的颜色 */
+      }
     </style>
 
-    <div class="allcontrols">
-      <div class="control-holder">
+    <div class="tabs">
+      <button class="tab-button" on-tap="_showNodeControls">设置</button>
+      <button class="tab-button" on-tap="_showDirectoryStructure">目录</button>
+      <button class="tab-button" on-tap="_showSearchStructure">搜索</button>
+      <button class="tab-button" on-tap="_showMatch">匹配</button>
+    </div>
+    <div id="nodes-content" class="tab-content">
+      <div class="allcontrols">
+        <div class="control-holder">
+          <paper-button class="icon-button" on-tap="_fit" alt="Fit to screen">
+            <iron-icon icon="aspect-ratio" class="button-icon"></iron-icon>
+            <span class="button-text">Fit to screen</span>
+          </paper-button>
+        </div>
+        <div class="control-holder">
+          <paper-button class="icon-button" on-click="download" alt="Download PNG">
+            <iron-icon icon="file-download" class="button-icon"></iron-icon>
+            <span class="button-text">Download PNG</span>
+          </paper-button>
+        </div>
+        <template is="dom-if" if="[[showUploadButton]]">
+          <div class="control-holder">
+            <paper-button
+              class="icon-button"
+              on-click="_getFile"
+              alt="Upload file"
+              title="Upload a pbtxt file to view a graph from the local filesystem"
+            >
+              <iron-icon icon="file-upload" class="button-icon"></iron-icon>
+              <span class="button-text">Upload file</span>
+            </paper-button>
+
+            <div class="hidden-input">
+              <input type="file" id="file" name="file" on-change="_updateFileInput" accept=".pbtxt" />
+            </div>
+          </div>
+        </template>
+        <div class="control-holder runs-row">
+          <div class="title">Run <span class="counter">([[datasets.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+            <paper-listbox class="dropdown-content" selected="{{_selectedRunIndex}}" slot="dropdown-content">
+              <template is="dom-repeat" items="[[datasets]]">
+                <paper-item>[[item.name]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+        <template is="dom-if" if="[[showSessionRunsDropdown]]">
+          <div class="control-holder tags-row">
+            <div class="title">
+              Tag
+              <span class="counter">([[_numTags(datasets, _selectedRunIndex)]])</span>
+            </div>
+            <paper-dropdown-menu no-label-float no-animations horizontal-align="left" noink class="run-dropdown">
+              <paper-listbox class="dropdown-content" selected="{{_selectedTagIndex}}" slot="dropdown-content">
+                <template is="dom-repeat" items="[[_getTags(datasets, _selectedRunIndex)]]">
+                  <paper-item on-click="_clearMicroStep">[[item.displayName]]</paper-item>
+                </template>
+              </paper-listbox>
+            </paper-dropdown-menu>
+          </div>
+        </template>
+        <div class="control-holder runs-row">
+          <template is="dom-if" if="{{steplist.length}}">
+            <div class="title">Step <span class="counter">([[steplist.length]])</span></div>
+            <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+              <paper-listbox class="dropdown-content" selected="{{_selectedStep}}" slot="dropdown-content">
+                <template is="dom-repeat" items="[[steplist]]">
+                  <paper-item>[[item]]</paper-item>
+                </template>
+              </paper-listbox>
+            </paper-dropdown-menu>
+          </template>
+          <template is="dom-if" if="{{microsteps.length}}">
+            <div class="title">MicroStep<span class="counter">([[computedLength(microsteps)]])</span></div>
+            <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+              <paper-listbox class="dropdown-content" selected="{{_selectedBatch}}" slot="dropdown-content">
+                <template is="dom-repeat" items="[[microsteps]]">
+                  <paper-item>[[item]]</paper-item>
+                </template>
+              </paper-listbox>
+            </paper-dropdown-menu>
+          </template>
+        </div>
+      </div>
+    </div>
+    <div id="directory-content" class="tab-content hidden">
+      <div id="menubox" style="padding-top: 10px">
+        <details>
+          <summary id="root" on-click="_getdata">目录</summary>
+        </details>
+      </div>
+    </div>
+    <div id="search-content" class="tab-content hidden">
+      <div class="control-holder" style="display: flex; align-items: center;">
         <tf-graph-node-search
           selected-node="{{selectedNode}}"
+          expand-node="{{expandNode}}"
           render-hierarchy="[[renderHierarchy]]"
+          menu="[[menu]]"
+          selected-side="{{selectedSide}}"
         ></tf-graph-node-search>
-      </div>
-      <div class="control-holder">
-        <paper-button class="icon-button" on-tap="_fit" alt="Fit to screen">
-          <iron-icon icon="aspect-ratio" class="button-icon"></iron-icon>
-          <span class="button-text">Fit to screen</span>
-        </paper-button>
-      </div>
-      <div class="control-holder">
-        <paper-button class="icon-button" on-click="download" alt="Download PNG">
-          <iron-icon icon="file-download" class="button-icon"></iron-icon>
-          <span class="button-text">Download PNG</span>
-        </paper-button>
-      </div>
-      <template is="dom-if" if="[[showUploadButton]]">
-        <div class="control-holder">
-          <paper-button
-            class="icon-button"
-            on-click="_getFile"
-            alt="Upload file"
-            title="Upload a pbtxt file to view a graph from the local filesystem"
-          >
-            <iron-icon icon="file-upload" class="button-icon"></iron-icon>
-            <span class="button-text">Upload file</span>
-          </paper-button>
-
-          <div class="hidden-input">
-            <input type="file" id="file" name="file" on-change="_updateFileInput" accept=".pbtxt" />
-          </div>
-        </div>
-      </template>
-      <div class="control-holder runs-row">
-        <div class="title">Run <span class="counter">([[datasets.length]])</span></div>
-        <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
-          <paper-listbox class="dropdown-content" selected="{{_selectedRunIndex}}" slot="dropdown-content">
-            <template is="dom-repeat" items="[[datasets]]">
-              <paper-item>[[item.name]]</paper-item>
-            </template>
+        <paper-dropdown-menu id="searchOption" label="请选择" style="margin-left: 20px; width: 75px;">
+          <paper-listbox slot="dropdown-content" id="dropdown">
+            <paper-item value="NPU" on-click="_searchNpu">NPU</paper-item>
+            <paper-item value="标杆" on-click="_searchBench">Bench</paper-item>
           </paper-listbox>
         </paper-dropdown-menu>
       </div>
-      <template is="dom-if" if="[[showSessionRunsDropdown]]">
-        <div class="control-holder tags-row">
-          <div class="title">
-            Tag
-            <span class="counter">([[_numTags(datasets, _selectedRunIndex)]])</span>
+      <template is="dom-if" if="{{colorSetChanged.length}}">
+        <div class="container" style="display: flex; flex-direction: column;">
+          <div class="title">精度筛选 <span class="counter">([[colorSetChanged.length]])</span></div>
+          <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
+            <template is="dom-repeat" items="[[colorSetChanged]]">
+              <div class="color-option" style="display: flex; align-items: center;">
+                <paper-checkbox id="checkbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
+                <div
+                  style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
+                ></div>
+                [[item.1.value]]
+              </div>
+            </template>
           </div>
-          <paper-dropdown-menu no-label-float no-animations horizontal-align="left" noink class="run-dropdown">
-            <paper-listbox class="dropdown-content" selected="{{_selectedTagIndex}}" slot="dropdown-content">
-              <template is="dom-repeat" items="[[_getTags(datasets, _selectedRunIndex)]]">
-                <paper-item>[[item.displayName]]</paper-item>
+        </div>
+      </template>
+      <template is="dom-if" if="{{precisionmenu || precisionmenu === ''}}">
+        <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
+          <div class="title">按精度筛选 <span class="counter">([[precisionmenu.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown" data-id="npu-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content">
+              <template is="dom-repeat" items="[[precisionmenu]]">
+                <paper-item on-click="_observePrecsionNode">[[item]]</paper-item>
               </template>
             </paper-listbox>
           </paper-dropdown-menu>
         </div>
       </template>
-      <div class="title">Graph type</div>
-      <div class="control-holder control-options">
-        <paper-radio-group
-          selected="{{_selectedGraphType}}"
-          on-paper-radio-group-changed="_onGraphTypeChangedByUserGesture"
-        >
-          <!-- Note that the name has to match that of tf_graph_common.SelectionType. -->
-          <paper-radio-button
-            name="op_graph"
-            disabled="[[_getSelectionOpGraphDisabled(datasets, _selectedRunIndex, _selectedTagIndex)]]"
-            >Op graph</paper-radio-button
-          >
-          <paper-radio-button
-            name="conceptual_graph"
-            disabled="[[_getSelectionConceptualGraphDisabled(datasets, _selectedRunIndex, _selectedTagIndex)]]"
-            >Conceptual graph</paper-radio-button
-          >
-          <paper-radio-button
-            name="profile"
-            disabled="[[_getSelectionProfileDisabled(datasets, _selectedRunIndex, _selectedTagIndex)]]"
-            >Profile</paper-radio-button
-          >
-        </paper-radio-group>
+      <div>
+        <button data-action="previous" on-click="_handlePrecisonSearch">搜索上一个</button>
+        <button data-action="next" on-click="_handlePrecisonSearch">搜索下一个</button>
       </div>
-      <div class="title">Node options</div>
-      <div class="control-holder control-options">
-        <paper-toggle-button checked="{{traceInputs}}" on-change="_onTraceInputsChangedByUserGesture">
-          Trace inputs
-        </paper-toggle-button>
-        <paper-toggle-button checked="{{autoExtractNodes}}"> Auto-extract high-degree nodes </paper-toggle-button>
-      </div>
-      <template is="dom-if" if="[[healthPillsFeatureEnabled]]">
-        <div class="control-holder">
-          <paper-toggle-button checked="{{healthPillsToggledOn}}">Show health pills</paper-toggle-button>
+      <template is="dom-if" if="{{Bench_unmatched || Bench_unmatched === ''}}">
+        <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
+          <div class="title">标杆侧未匹配节点 <span class="counter">([[Bench_unmatched.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown" data-id="bench-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content">
+              <template is="dom-repeat" items="[[Bench_unmatched]]">
+                <paper-item on-click="_observeBenchUnMatchedNode">[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
         </div>
       </template>
-      <div class="title">Color by</div>
-      <div class="control-holder control-options">
-        <paper-radio-group selected="{{colorBy}}" on-paper-radio-group-changed="_onColorByChangedByUserGesture">
-          <paper-radio-button name="[[ColorBy.NONE]]">None</paper-radio-button>
-
-          <paper-radio-button name="[[ColorBy.STRUCTURE]]">Structure</paper-radio-button>
-
-          <paper-radio-button name="[[ColorBy.DEVICE]]">Device</paper-radio-button>
-
-          <paper-radio-button
-            id="xla-cluster-radio-button"
-            name="[[ColorBy.XLA_CLUSTER]]"
-            disabled="[[!_xlaClustersProvided(renderHierarchy)]]"
-          >
-            XLA cluster
-          </paper-radio-button>
-          <paper-tooltip animation-delay="0" for="xla-cluster-radio-button" position="right" offset="0">
-            Coloring by XLA cluster is only enabled if at least 1 op specifies an XLA cluster.
-          </paper-tooltip>
-
-          <paper-radio-button id="compute-time-radio-button" name="[[ColorBy.COMPUTE_TIME]]" disabled="[[!stats]]">
-            Compute time
-          </paper-radio-button>
-          <paper-tooltip animation-delay="0" for="compute-time-radio-button" position="right" offset="0">
-            Coloring by compute time is only enabled if the RunMetadata proto is passed to the FileWriter when a
-            specific session is run.
-          </paper-tooltip>
-
-          <paper-radio-button id="memory-radio-button" name="[[ColorBy.MEMORY]]" disabled="[[!stats]]">
-            Memory
-          </paper-radio-button>
-          <paper-tooltip animation-delay="0" for="memory-radio-button" position="right" offset="0">
-            Coloring by memory is only enabled if the RunMetadata proto is passed to the FileWriter when a specific
-            session is run.
-          </paper-tooltip>
-
-          <paper-radio-button id="tpu-compatibility-radio-button" name="[[ColorBy.OP_COMPATIBILITY]]">
-            TPU compatibility
-          </paper-radio-button>
-          <paper-tooltip animation-delay="0" for="tpu-compatibility-radio-button" position="right" offset="0">
-            Coloring by whether an operation is compatible for the TPU device.
-          </paper-tooltip>
-        </paper-radio-group>
-        <span class="spacer"></span>
+      <div>
+        <button data-action="previous" on-click="_handleUnmatchSearch">搜索上一个</button>
+        <button data-action="next" on-click="_handleUnmatchSearch">搜索下一个</button>
       </div>
     </div>
-    <div class="legend-holder">
+    <div id="match-content" class="tab-content hidden">
+      <div class="title">未匹配节点:</div>
+      <template is="dom-if" if="{{NPU_unmatched || NPU_unmatched === ''}}">
+        <div class="container" style="display: flex; align-items: center;">
+          <div class="title">NPU <span class="counter">([[NPU_unmatched.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedNpuMatchMenu}}">
+              <template is="dom-repeat" items="[[NPU_unmatched]]">
+                <paper-item on-click="_observeNPUUnMatchedNode">[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+      </template>
+      <template is="dom-if" if="{{Bench_unmatched || Bench_unmatched === ''}}">
+        <div class="container" style="display: flex; align-items: center;">
+          <div class="title">标杆 <span class="counter">([[Bench_unmatched.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedBenchMatchMenu}}">
+              <template is="dom-repeat" items="[[Bench_unmatched]]">
+                <paper-item on-click="_observeBenchUnMatchedNode">[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+      </template>
+      <div><button on-click="_handleMatchedNodesClick">匹配节点</button></div>
+      <div class="title" style="padding-top: 30px">已匹配节点:</div>
+      <template is="dom-if" if="{{matched || matched === ''}}">
+        <div class="container" style="display: flex; align-items: center;">
+          <div class="title">匹配列表 <span class="counter">([[matched.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content">
+              <template is="dom-repeat" items="[[matched]]">
+                <paper-item>[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+      </template>
+      <template is="dom-if" if="{{NPU_matched || NPU_matched === ''}}">
+        <div class="container" style="display: flex; align-items: center;">
+          <div class="title">NPU <span class="counter">([[NPU_matched.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedUnMatchMenu}}">
+              <template is="dom-repeat" items="[[NPU_matched]]">
+                <paper-item on-click="_observeNPUMatchedNode">[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+      </template>
+      <template is="dom-if" if="{{Bench_matched || Bench_matched === ''}}">
+        <div class="container" style="display: flex; align-items: center;">
+          <div class="title">标杆 <span class="counter">([[Bench_matched.length]])</span></div>
+          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
+            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedUnMatchMenu}}">
+              <template is="dom-repeat" items="[[Bench_matched]]">
+                <paper-item on-click="_observeBenchMatchedNode">[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+      </template>
+      <div><button on-click="_handleUnMatchedNodesClick">取消匹配</button></div>
+    </div>
+    <div class="holder">
       <button class="legend-toolbar" on-click="_toggleLegendOpen">
         <span class="toggle-legend-text">Legend</span>
         <iron-icon icon="[[_getToggleLegendIcon(_legendOpened)]]" class="toggle-legend-button"> </iron-icon>
       </button>
       <iron-collapse opened="[[_legendOpened]]" class="legend-content">
         <!-- Color-mode-specific legend items -->
-        <div>
-          <template is="dom-if" if="[[_isGradientColoring(stats, colorBy)]]">
-            <svg width="140" height="20" class="color-text gradient-container">
-              <defs>
-                <linearGradient id="linearGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop class="start" offset="0%" stop-color$="[[_currentGradientParams.startColor]]"></stop>
-                  <stop class="end" offset="100%" stop-color$="[[_currentGradientParams.endColor]]"></stop>
-                </linearGradient>
-              </defs>
-              <rect x="0" y="0" width="135" height="20" fill="url(#linearGradient)" stroke="black"></rect>
-            </svg>
-            <div class="domainValues color-text">
-              <div class="domainStart">[[_currentGradientParams.minValue]]</div>
-              <div class="domainEnd">[[_currentGradientParams.maxValue]]</div>
-            </div>
-            <br style="clear: both" />
-            <div>Devices included in stats:</div>
-            <div class="deviceList">
-              <template is="dom-repeat" items="[[_currentDevices]]">
-                <div class="color-legend-row devices-checkbox">
-                  <span
-                    ><input
-                      type="checkbox"
-                      value$="[[item.device]]"
-                      checked$="[[item.used]]"
-                      on-click="_deviceCheckboxClicked"
-                  /></span>
-                  <span>[[item.suffix]]</span>
-                  <template is="dom-if" if="[[item.ignoredMsg]]">
-                    <paper-icon-button icon="help" class="help-icon"></paper-icon-button>
-                    <paper-tooltip position="right" offset="0" animation-delay="0">[[item.ignoredMsg]]</paper-tooltip>
-                  </template>
-                </div>
-              </template>
-            </div>
-          </template>
-          <template is="dom-if" if="[[_equals(colorBy, 'structure')]]">
-            <div class="color-text">
-              <div class="color-legend-row">
-                <span class="label"> colors </span>
-                <span class="color-legend-value">same substructure</span>
-              </div>
-              <div class="color-legend-row">
-                <tf-graph-icon type="META" height="16" fill-override="#eee" stroke-override="#a6a6a6"></tf-graph-icon>
-                <span class="color-legend-value">unique substructure</span>
-              </div>
-            </div>
-          </template>
-          <template is="dom-if" if="[[_equals(colorBy, 'device')]]">
-            <div>
-              <template is="dom-repeat" items="[[_currentDeviceParams]]">
-                <div class="color-legend-row">
-                  <tf-graph-icon
-                    type="META"
-                    height="16"
-                    fill-override="[[item.color]]"
-                    stroke-override="#a6a6a6"
-                  ></tf-graph-icon>
-                  <span class="color-legend-value">[[item.device]]</span>
-                </div>
-              </template>
-              <div class="color-legend-row">
-                <tf-graph-icon type="META" height="16" fill-override="#eee" stroke-override="#a6a6a6"></tf-graph-icon>
-                <span class="color-legend-value">unknown device</span>
-              </div>
-            </div>
-          </template>
-          <template is="dom-if" if="[[_equals(colorBy, 'xla_cluster')]]">
-            <div>
-              <template is="dom-repeat" items="[[_currentXlaClusterParams]]">
-                <div class="color-legend-row">
-                  <svg>
-                    <use
-                      xmlns:xlink="http://www.w3.org/1999/xlink"
-                      xlink:href="#unfilled-rect"
-                      x="0"
-                      y="0"
-                      style="fill:[[item.color]]"
-                    ></use>
-                  </svg>
-                  <span class="color-legend-value">[[item.xla_cluster]]</span>
-                </div>
-              </template>
-              <div class="color-legend-row">
-                <svg>
-                  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#grey-rect" x="0" y="0"></use>
-                </svg>
-                <span class="color-legend-value">unknown XLA cluster</span>
-              </div>
-            </div>
-          </template>
-          <template is="dom-if" if="[[_equals(colorBy, 'op_compatibility')]]">
-            <div class="color-text">
-              <div class="color-legend-row">
-                <tf-graph-icon type="OP" height="16" fill-override="#0f9d58" stroke-override="#ccc"></tf-graph-icon>
-                <span class="color-legend-value">Valid Op</span>
-              </div>
-              <div class="color-legend-row">
-                <tf-graph-icon type="OP" height="16" fill-override="#db4437" stroke-override="#ccc"></tf-graph-icon>
-                <span class="color-legend-value">Invalid Op</span>
-              </div>
-            </div>
-          </template>
-          <template is="dom-if" if="[[_statsNotNull(stats)]]">
-            <div class="color-legend-row">
-              <tf-graph-icon type="META" height="16" faded></tf-graph-icon>
-              <span class="color-legend-value">unused substructure</span>
-            </div>
-          </template>
+        <div class="color-text">
+          <div class="color-legend-row">
+            <tf-graph-icon type="META" height="16" fill-override="#eee" stroke-override="#a6a6a6"></tf-graph-icon>
+            <span class="color-legend-value">Module or Operators</span>
+          </div>
         </div>
 
         <!-- Common legend items -->
@@ -664,181 +734,56 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           <table>
             <tbody>
               <tr>
-                <td></td>
-                <td>(* = expandable)</td>
-              </tr>
-              <tr>
-                <td>
-                  <tf-graph-icon type="META" height="16" fill-override="#d9d9d9" stroke-override="#ccc"></tf-graph-icon>
-                </td>
-                <td>
-                  Namespace<span class="gray">*</span>
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Encapsulates a set of nodes. Namespace is hierarchical and based on scope.
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
                 <td>
                   <tf-graph-icon type="OP" height="16"></tf-graph-icon>
                 </td>
                 <td>
-                  OpNode
+                  Unexpanded Module or Operators
                   <div class="legend-clarifier">
                     <span>?</span>
                     <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Node that performs an operation. These nodes cannot expand.
+                      <div class="custom-tooltip">
+                        Unexpandable Node: It can be an Api, operator or module. It cannot be expanded because it has no
+                        subnodes
+                      </div>
                     </paper-tooltip>
                   </div>
                 </td>
               </tr>
               <tr>
                 <td>
-                  <tf-graph-icon type="SERIES" height="16"></tf-graph-icon>
+                  <tf-graph-icon type="API_LIST" height="16"></tf-graph-icon>
                 </td>
                 <td>
-                  Unconnected series<span class="gray">*</span>
+                  Api List
                   <div class="legend-clarifier">
                     <span>?</span>
                     <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Sequence of numbered nodes that are not connected to each other.
+                      <div class="custom-tooltip">Apis between modules</div>
                     </paper-tooltip>
                   </div>
                 </td>
               </tr>
               <tr>
                 <td>
-                  <tf-graph-icon type="SERIES" height="16" vertical></tf-graph-icon>
-                </td>
-                <td>
-                  Connected series<span class="gray">*</span>
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Sequence of numbered nodes that are connected to each other.
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <svg class="icon">
-                    <circle fill="white" stroke="#848484" cx="10" cy="10" r="5"></circle>
-                  </svg>
-                </td>
-                <td>
-                  Constant
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Node that outputs a constant value.
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <tf-graph-icon type="SUMMARY" height="20"></tf-graph-icon>
-                </td>
-                <td>
-                  Summary
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Node that collects data for visualization within TensorBoard.
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <svg class="icon" height="15px" preserveAspectRatio="xMinYMid meet" viewBox="0 0 15 15">
-                    <defs>
-                      <marker
-                        id="dataflow-arrowhead-legend"
-                        fill="#bbb"
-                        markerWidth="10"
-                        markerHeight="10"
-                        refX="9"
-                        refY="5"
-                        orient="auto-start-reverse"
-                      >
-                        <path d="M 0,0 L 10,5 L 0,10 C 3,7 3,3 0,0"></path>
-                      </marker>
-                    </defs>
-                    <path
-                      marker-end="url(#dataflow-arrowhead-legend)"
-                      stroke="#bbb"
-                      d="M2 9 l 29 0"
-                      stroke-linecap="round"
-                    ></path>
-                  </svg>
-                </td>
-                <td>
-                  Dataflow edge
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Edge showing the data flow between operations. Edges flow upwards unless arrowheads specify
-                      otherwise.
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <svg class="icon" height="15px" preserveAspectRatio="xMinYMid meet" viewBox="0 0 15 15">
-                    <path stroke="#bbb" d="M2 9 l 29 0" stroke-linecap="round" stroke-dasharray="2, 2"></path>
-                  </svg>
-                </td>
-                <td>
-                  Control dependency edge
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Edge showing the control dependency between operations.
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <svg class="icon" height="15px" preserveAspectRatio="xMinYMid meet" viewBox="0 0 15 15">
-                    <defs>
-                      <marker
-                        id="reference-arrowhead-legend"
-                        fill="#FFB74D"
-                        markerWidth="10"
-                        markerHeight="10"
-                        refX="9"
-                        refY="5"
-                        orient="auto-start-reverse"
-                      >
-                        <path d="M 0,0 L 10,5 L 0,10 C 3,7 3,3 0,0"></path>
-                      </marker>
-                    </defs>
-                    <path
-                      marker-end="url(#reference-arrowhead-legend)"
-                      stroke="#FFB74D"
-                      d="M2 9 l 29 0"
-                      stroke-linecap="round"
-                    ></path>
-                  </svg>
-                </td>
-                <td>
-                  Reference edge
-                  <div class="legend-clarifier">
-                    <span>?</span>
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      Edge showing that the outgoing operation node can mutate the incoming tensor.
-                    </paper-tooltip>
-                  </div>
+                  <svg class="icon"></svg>
                 </td>
               </tr>
             </tbody>
+          </table>
+        </div>
+      </iron-collapse>
+    </div>
+    <div class="holder">
+      <button class="legend-toolbar" on-click="_toggleColorsOpen">
+        <span class="toggle-legend-text">Colors</span>
+        <iron-icon icon="[[_getToggleLegendIcon(_Colors)]]" class="toggle-legend-button"> </iron-icon>
+      </button>
+      <iron-collapse opened="[[_Colors]]" class="legend-content">
+        <!-- Common legend items -->
+        <div>
+          <table id="coloritems">
+            <tbody></tbody>
           </table>
         </div>
       </iron-collapse>

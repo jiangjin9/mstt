@@ -20,7 +20,6 @@ import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import * as tf_graph from '../tf_graph_common/graph';
 import { Hierarchy } from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
-import { ColorBy } from '../tf_graph_common/view_types';
 import '../tf_graph_debugger_data_card/tf-graph-debugger-data-card';
 import '../tf_graph_op_compat_card/tf-graph-op-compat-card';
 import './tf-node-info';
@@ -35,53 +34,30 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
         margin: 0;
         padding: 0;
         display: block;
-        max-height: 650px;
         overflow-x: hidden;
         overflow-y: auto;
       }
-
       h2 {
         padding: 0;
         text-align: center;
         margin: 0;
       }
     </style>
-    <template is="dom-if" if="{{selectedNode}}">
-      <paper-material elevation="1" class="card">
+    <template is="dom-if" if="{{_checkSelected(selectedNode, selectedEdge)}}">
+      <paper-material elevation class="card">
         <tf-node-info
+          id="node-info"
           graph-hierarchy="[[graphHierarchy]]"
           render-hierarchy="[[renderHierarchy]]"
           flat-graph="[[graph]]"
-          graph-node-name="[[selectedNode]]"
+          selected-node="{{selectedNode}}"
+          selected-edge="[[selectedEdge]]"
           node-include="[[selectedNodeInclude]]"
           highlighted-node="{{highlightedNode}}"
-          color-by="[[colorBy]]"
+          tooltips="[[tooltips]]"
         >
         </tf-node-info>
       </paper-material>
-    </template>
-    <template is="dom-if" if="[[_equals(colorBy, 'op_compatibility')]]">
-      <tf-graph-op-compat-card
-        graph-hierarchy="[[graphHierarchy]]"
-        render-hierarchy="[[renderHierarchy]]"
-        color-by="[[colorBy]]"
-        node-title="[[compatNodeTitle]]"
-      >
-      </tf-graph-op-compat-card>
-    </template>
-    <template is="dom-if" if="[[_healthPillsAvailable(debuggerDataEnabled, nodeNamesToHealthPills)]]">
-      <tf-graph-debugger-data-card
-        render-hierarchy="[[renderHierarchy]]"
-        debugger-numeric-alerts="[[debuggerNumericAlerts]]"
-        node-names-to-health-pills="[[nodeNamesToHealthPills]]"
-        selected-node="{{selectedNode}}"
-        highlighted-node="{{highlightedNode}}"
-        are-health-pills-loading="[[areHealthPillsLoading]]"
-        all-steps-mode-enabled="{{allStepsModeEnabled}}"
-        specific-health-pill-step="{{specificHealthPillStep}}"
-        health-pill-step-index="{{healthPillStepIndex}}"
-      >
-      </tf-graph-debugger-data-card>
     </template>
   `;
   @property({ type: String })
@@ -92,15 +68,6 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
   graph: tf_graph.SlimGraph;
   @property({ type: Object })
   renderHierarchy: tf_graph_render.RenderGraphInfo;
-  @property({ type: Object })
-  nodeNamesToHealthPills: object;
-  @property({
-    type: Number,
-    notify: true,
-  })
-  healthPillStepIndex: number;
-  @property({ type: String })
-  colorBy: ColorBy;
   @property({ type: String })
   compatNodeTitle: string;
   // Two-ways
@@ -115,6 +82,11 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
     notify: true,
   })
   highlightedNode: string;
+  @property({
+    type: Object,
+    notify: true,
+  })
+  selectedEdge: tf_graph_render.EdgeData;
   // The enum value of the include property of the selected node.
   @property({
     type: Number,
@@ -124,16 +96,28 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
   // Whether debugger data is enabled for this instance of Tensorboard.
   @property({ type: Boolean })
   debuggerDataEnabled: boolean;
+  @property({ type: Object })
+  tooltips: object;
 
   ready() {
     super.ready();
 
-    this.addEventListener('node-list-item-click', this._nodeListItemClicked.bind(this));
-    this.addEventListener('node-list-item-mouseover', this._nodeListItemMouseover.bind(this));
-    this.addEventListener('node-list-item-mouseout', this._nodeListItemMouseout.bind(this));
+    this.addEventListener(
+      'node-list-item-click',
+      this._nodeListItemClicked.bind(this)
+    );
+    this.addEventListener(
+      'node-list-item-mouseover',
+      this._nodeListItemMouseover.bind(this)
+    );
+    this.addEventListener(
+      'node-list-item-mouseout',
+      this._nodeListItemMouseout.bind(this)
+    );
   }
   _nodeListItemClicked(event) {
     this.selectedNode = event.detail.nodeName;
+    this.selectedEdge = null!;
   }
   _nodeListItemMouseover(event) {
     this.highlightedNode = event.detail.nodeName;
@@ -141,15 +125,7 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
   _nodeListItemMouseout() {
     this.highlightedNode = null!;
   }
-  _healthPillsAvailable(debuggerDataEnabled, nodeNamesToHealthPills) {
-    // So long as there is a mapping (even if empty) from node name to health pills, show the
-    // legend and slider. We do that because, even if no health pills exist at the current step,
-    // the user may desire to change steps, and the slider must show for the user to do that.
-    return debuggerDataEnabled && nodeNamesToHealthPills && Object.keys(nodeNamesToHealthPills).length > 0;
+  _checkSelected(node, edge) {
+    return (node && this.graphHierarchy.node(node)) || !!edge;
   }
-  _equals(a, b) {
-    return a === b;
-  }
-  // Whether health pills are currently being loaded, in which case we show a spinner (and the
-  // current health pills shown might be out of date).
 }
