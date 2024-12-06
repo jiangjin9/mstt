@@ -789,41 +789,31 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       </iron-collapse>
     </div>
   `;
-  // Expose values for use in template.
-  ColorBy = ColorBy;
-
-  // Public API.
-  /**
-   * @type {?tf_graph_proto.StepStats}
-   */
-  @property({
-    type: Object,
-    observer: '_statsChanged',
-  })
-  stats: object | null = null;
-  /**
-   * @type {?Object<string, boolean>}
-   */
-  @property({
-    type: Object,
-    notify: true,
-  })
-  devicesForStats: object | null = null;
-  @property({
-    type: String,
-    notify: true,
-  })
-  colorBy: ColorBy = ColorBy.STRUCTURE;
-  @property({
-    type: Object,
-    notify: true,
-  })
-  colorByParams: ColorByParams;
   @property({
     type: Array,
     observer: '_datasetsChanged',
   })
   datasets: any = [];
+  @property({
+    type: Object,
+  })
+  colorset;
+  @property({
+    type: Object,
+  })
+  matchednodeset: any = [];
+  @property({
+    type: Object,
+  })
+  unMatchednodeset: any = [];
+  @property({
+    type: Object,
+  })
+  colorSetChanged;
+  @property({
+    type: Array,
+  })
+  selectColor: any = [];
   /**
    * @type {tf_graph_render.RenderGraphInfo}
    */
@@ -838,7 +828,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     type: Object,
     notify: true,
     readOnly: true,
-    computed: '_computeSelection(datasets, _selectedRunIndex, _selectedTagIndex, _selectedGraphType)',
+    computed:
+      '_computeSelection(datasets, _selectedRunIndex, _selectedTagIndex, _selectedGraphType, _selectedBatch, _selectedStep)',
   })
   selection: object;
   @property({
@@ -847,20 +838,27 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   })
   selectedFile: object;
   @property({
+    type: Object,
+  })
+  _selectedColors;
+  @property({
     type: Number,
     observer: '_selectedRunIndexChanged',
   })
   _selectedRunIndex: number = 0;
   @property({
-    type: Boolean,
-    notify: true,
+    type: Number,
   })
-  traceInputs: boolean = false;
+  _selectedBatch: number = -1;
+  @property({
+    type: Number,
+  })
+  _selectedStep: number = -1;
   @property({
     type: Boolean,
     notify: true,
   })
-  autoExtractNodes: boolean = true;
+  traceInputs: boolean = false;
   @property({
     type: Number,
     observer: '_selectedTagIndexChanged',
@@ -878,6 +876,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     notify: true,
   })
   selectedNode: string;
+  selectedNPUNode: string = '';
+  selectedBenchNode: string = '';
+  selectedMatchedNPUNode: string = '';
+  selectedMatchedBenchNode: string = '';
   @property({
     type: Boolean,
   })
@@ -885,23 +887,90 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   @property({
     type: Boolean,
   })
-  showUploadButton: boolean = true;
-  // This stores whether the feature for showing health pills is enabled in the first place.
-  @property({ type: Boolean })
-  healthPillsFeatureEnabled: boolean;
-  // This stores whether to show health pills. Only relevant if healthPillsFeatureEnabled. The
-  // user can toggle this value.
+  showUploadButton: boolean = false;
   @property({
     type: Boolean,
-    notify: true,
   })
-  healthPillsToggledOn: boolean;
+  _expanded: boolean = true;
   @property({
     type: Boolean,
   })
   _legendOpened: boolean = true;
-
+  _Colors: boolean = true;
+  @property({ type: Object })
   _downloadFilename = 'graph.png';
+  menuData: any;
+  graphDef: any;
+  @property({ type: Object, observer: '_newMenu' })
+  microsteps: any;
+  steplist: any;
+  @property({ type: Object, observer: '_updateColorItems' })
+  colors: any;
+  @property({ type: Object })
+  nodeName: any;
+  @property({ type: Object })
+  menu: any;
+  @property({ type: Object })
+  unmatched: any = [];
+  NPU_unmatched: any = [];
+  Bench_unmatched: any = [];
+  NPU_matched: any = [];
+  Bench_matched: any = [];
+  matched: any = [];
+  matchedlist: any = [];
+  @property({ type: Object })
+  precisionmenu: any = [];
+  @property({ type: Number })
+  selectedSide: number = 0;
+  _selectedNpuMatchMenu: number = -1;
+  _selectedBenchMatchMenu: number = -1;
+  _selectedUnMatchMenu: number = -1;
+
+  getMenuNodeName() {
+    return this.nodeName;
+  }
+  _showTabContent(buttonText, contentId) {
+    // Remove 'active' class from all buttons
+    this.shadowRoot?.querySelectorAll('.tab-button').forEach((button) => {
+      button.classList.remove('active');
+    });
+
+    // Add 'active' class to the clicked button
+    const buttons = this.shadowRoot?.querySelectorAll('.tab-button');
+    buttons?.forEach((button) => {
+      if ((button as HTMLElement).innerHTML === buttonText) {
+        button?.classList.add('active');
+      }
+    });
+
+    // Hide all content
+    this.shadowRoot?.querySelectorAll('.tab-content').forEach((content) => {
+      content.classList.add('hidden');
+    });
+
+    // Show the selected content
+    const selectedContent = this.shadowRoot?.getElementById(contentId);
+    if (selectedContent) {
+      selectedContent.classList.remove('hidden');
+    }
+  }
+
+  // 使用示例
+  _showNodeControls() {
+    this._showTabContent('设置', 'nodes-content');
+  }
+
+  _showDirectoryStructure() {
+    this._showTabContent('目录', 'directory-content');
+  }
+
+  _showSearchStructure() {
+    this._showTabContent('搜索', 'search-content');
+  }
+
+  _showMatch() {
+    this._showTabContent('匹配', 'match-content');
+  }
 
   _onGraphTypeChangedByUserGesture() {
     tf_graph_util.notifyDebugEvent({
@@ -910,91 +979,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     });
   }
 
-  _onColorByChangedByUserGesture() {
-    tf_graph_util.notifyDebugEvent({
-      actionId: tb_debug.GraphDebugEventId.NODE_COLOR_MODE_CHANGED,
-      eventLabel: this.colorBy,
-    });
-  }
-
-  _onTraceInputsChangedByUserGesture() {
-    tf_graph_util.notifyDebugEvent({
-      actionId: tb_debug.GraphDebugEventId.TRACE_INPUT_MODE_TOGGLED,
-    });
-  }
-
-  _xlaClustersProvided(renderHierarchy: tf_graph_render.RenderGraphInfo | null) {
-    return renderHierarchy && renderHierarchy.hierarchy && renderHierarchy.hierarchy.xlaClusters.length > 0;
-  }
-  _statsChanged(stats: tf_graph_proto.StepStats) {
-    if (stats == null) {
-      return;
-    }
-    var devicesForStats = {};
-    var devices = _.each(stats.dev_stats, function (d) {
-      // Only considered included devices.
-      var include = _.some(DEVICE_NAMES_INCLUDE, function (rule) {
-        return rule.regex.test(d.device);
-      });
-      // Exclude device names that are ignored by default.
-      var exclude = _.some(DEVICE_STATS_DEFAULT_OFF, function (rule) {
-        return rule.regex.test(d.device);
-      });
-      if (include && !exclude) {
-        devicesForStats[d.device] = true;
-      }
-    });
-    this.set('devicesForStats', devicesForStats);
-  }
-  @computed('devicesForStats')
-  get _currentDevices(): unknown[] {
-    var devicesForStats = this.devicesForStats;
-    const stats = this.stats as tf_graph_proto.StepStats | null;
-    const devStats: tf_graph_proto.DevStat[] = stats ? stats.dev_stats : [];
-    const allDevices = devStats.map((d) => d.device);
-    const devices = allDevices.filter((deviceName) => {
-      return DEVICE_NAMES_INCLUDE.some((rule) => {
-        return rule.regex.test(deviceName);
-      });
-    });
-    // Devices names can be long so we remove the longest common prefix
-    // before showing the devices in a list.
-    const suffixes = tf_graph_util.removeCommonPrefix(devices);
-    if (suffixes.length == 1) {
-      const found = suffixes[0].match(DEVICE_NAME_REGEX);
-      if (found) {
-        suffixes[0] = found[1];
-      }
-    }
-    return devices.map((device, i) => {
-      let ignoredMsg: string | null = null;
-      // TODO(stephanwlee): this should probably bail on the first match or
-      // do something useful with multiple rule.msgs.
-      DEVICE_STATS_DEFAULT_OFF.forEach((rule) => {
-        if (rule.regex.test(device)) {
-          ignoredMsg = rule.msg;
-        }
-      });
-      return {
-        device: device,
-        suffix: suffixes[i],
-        used: devicesForStats?.[device],
-        ignoredMsg: ignoredMsg,
-      };
-    });
-  }
-  _deviceCheckboxClicked(event: Event) {
-    // Update the device map.
-    const input = event.target as HTMLInputElement;
-    const devicesForStats: DeviceForStats = Object.assign({}, this.devicesForStats) as DeviceForStats;
-    const device = input.value;
-    if (input.checked) {
-      devicesForStats[device] = true;
-    } else {
-      delete devicesForStats[device];
-    }
-    this.set('devicesForStats', devicesForStats);
-  }
   _numTags(datasets: Dataset, _selectedRunIndex: number) {
     return this._getTags(datasets, _selectedRunIndex).length;
   }
@@ -1007,76 +991,482 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _fit() {
     this.fire('fit-tap');
   }
-  _isGradientColoring(stats: tf_graph_proto.StepStats, colorBy: ColorBy) {
-    return GRADIENT_COMPATIBLE_COLOR_BY.has(colorBy) && stats != null;
+  @observe('colorset')
+  _observe() {
+    if (this.colorset.length !== 0) {
+      const colorsets = this.colorset;
+      for (const item of colorsets) {
+        if (item[1].value.length === 0) {
+          item[1].value.push('无匹配节点');
+        }
+      }
+      this.colorSetChanged = colorsets;
+    } else {
+      return;
+    }
   }
-  _equals(a: any, b: any) {
-    return a === b;
+  @observe('unmatched')
+  _observeUnmatchedNode() {
+    this.set('NPU_unmatched', this.unmatched[0]);
+    this.set('Bench_unmatched', this.unmatched[1]);
   }
-  @computed('colorByParams')
-  get _currentDeviceParams(): unknown[] {
-    var colorByParams = this.colorByParams;
-    const deviceParams = colorByParams.device.filter((param) => {
-      return DEVICE_NAMES_INCLUDE.some((rule) => {
-        return rule.regex.test(param.device);
-      });
-    });
-    // Remove common prefix and merge back corresponding color. If
-    // there is only one device then remove everything up to "/device:".
-    const suffixes = tf_graph_util.removeCommonPrefix(deviceParams.map((d) => d.device));
-    if (suffixes.length == 1) {
-      var found = suffixes[0].match(DEVICE_NAME_REGEX);
-      if (found) {
-        suffixes[0] = found[1];
+  @observe('matchedlist', 'selection')
+  _observeMatchedList() {
+    this.set('NPU_matched', []);
+    this.set('Bench_matched', []);
+    this.set('matched', []);
+    if (this.matchedlist) {
+      for (const item of this.matchedlist) {
+        this.NPU_matched = [...this.NPU_matched, item[0]];
+        this.Bench_matched = [...this.Bench_matched, item[1]];
+        this.matched = [...this.matched, [item[0], item[1]]];
+      }
+      this.set('NPU_matched', this.NPU_matched);
+      this.set('Bench_matched', this.Bench_matched);
+      this.set('matched', this.matched);
+    }
+  }
+  _observePrecsionNode(event) {
+    let prefix = '';
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    if (hasBNode) {
+      prefix = 'N___';
+    }
+    const node = prefix + event.model.item;
+    this.set('selectedNode', node);
+  }
+  _observeNPUUnMatchedNode(event) {
+    let prefix = '';
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    if (hasBNode) {
+      prefix = 'N___';
+    }
+    const node = prefix + event.model.item;
+    this.set('selectedNPUNode', node);
+    this.set('selectedNode', node);
+  }
+  _observeBenchUnMatchedNode(event) {
+    let prefix = '';
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    if (hasBNode) {
+      prefix = 'B___';
+    }
+    const node = prefix + event.model.item;
+    this.set('selectedBenchNode', node);
+    this.set('selectedNode', node);
+  }
+  _observeNPUMatchedNode(event) {
+    let prefix = '';
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    if (hasBNode) {
+      prefix = 'N___';
+    }
+    const node = prefix + event.model.item;
+    this.set('selectedMatchedNPUNode', node);
+    const matched_node = this.findNodeInMatched(node.slice(4), 0);
+    if (matched_node) {
+      this.set('selectedMatchedBenchNode', `B___${matched_node}`);
+    }
+    this.set('selectedNode', node);
+  }
+  _observeBenchMatchedNode(event) {
+    let prefix = '';
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    if (hasBNode) {
+      prefix = 'B___';
+    }
+    const node = prefix + event.model.item;
+    this.set('selectedMatchedBenchNode', node);
+    const matched_node = this.findNodeInMatched(node.slice(4), 1);
+    if (matched_node) {
+      this.set('selectedMatchedNPUNode', `N___${matched_node}`);
+    }
+    this.set('selectedNode', node);
+  }
+  findNodeInMatched(node, side) {
+    // 遍历 matched 数组
+    for (let i = 0; i < this.matched.length; i++) {
+      // 获取当前子数组
+      const pair = this.matched[i];
+      // 确保子数组的长度为 2，防止越界
+      if (pair.length >= 2 && pair[side] === node) {
+        if (side == 0) {
+          return pair[1]; // 返回第二项
+        } else {
+          return pair[0]; // 返回第一项
+        }
       }
     }
-    return deviceParams.map((d, i) => {
-      return { device: suffixes[i], color: d.color };
-    });
+    // 如果没找到 node
+    return null; // 返回 null 或其他指示未找到的值
   }
-  @computed('colorByParams')
-  get _currentXlaClusterParams(): unknown[] {
-    var colorByParams = this.colorByParams;
-    return colorByParams.xla_cluster;
+  _searchNpu() {
+    this.selectedSide = 0;
   }
-  @computed('colorByParams', 'colorBy')
-  get _currentGradientParams(): object | null {
-    var colorByParams = this.colorByParams;
-    var colorBy = this.colorBy;
-    if (!this._isGradientColoring(this.stats as any, colorBy)) {
+  _searchBench() {
+    this.selectedSide = 1;
+  }
+  showDynamicDialog(message) {
+    // 检查是否已经有显示的对话框，避免重复添加
+    let existingDialog = this.shadowRoot?.querySelector('#dynamicDialog');
+    if (existingDialog) {
+      existingDialog.remove(); // 删除旧的对话框
+    }
+    // 创建新的对话框
+    const dialog = document.createElement('paper-dialog');
+    dialog.id = 'dynamicDialog';
+    // 添加标题
+    const title = document.createElement('h2');
+    title.textContent = '提示';
+    dialog.appendChild(title);
+    // 添加提示内容
+    const content = document.createElement('div');
+    content.textContent = message;
+    dialog.appendChild(content);
+    // 添加按钮
+    const buttonContainer = document.createElement('div');
+    buttonContainer.classList.add('buttons');
+    const closeButton = document.createElement('paper-button');
+    closeButton.setAttribute('dialog-dismiss', '');
+    closeButton.textContent = '关闭';
+    buttonContainer.appendChild(closeButton);
+    dialog.appendChild(buttonContainer);
+    // 添加到 shadow DOM
+    this.shadowRoot?.appendChild(dialog);
+    // 打开对话框
+    dialog.open();
+  }
+
+  _handleUnmatchSearch(event) {
+    const action = event.target.getAttribute('data-action');
+    const menuFirstRow = this.menu[1];
+    const selectedNode = this.selectedNode;
+    if (this.Bench_unmatched.length === 0) {
+      this.showDynamicDialog('标杆侧没有未匹配节点');
+      return;
+    }
+    /* 如果用户没选中节点，默认选中 precisionmenu 的第一个节点，
+    获取 selectedNode 在 menuFirstRow 中的索引，不存在则默认选中 precisionmenu 的第一个节点*/
+    const startIndex = selectedNode ? menuFirstRow.indexOf(selectedNode.slice(4)) : -1;
+    if (!selectedNode || startIndex === -1) {
+      this.set('selectedNode', `B___${this.Bench_unmatched[0]}`);
+      return;
+    }
+    const findNextNode = () => {
+      if (this.Bench_unmatched.includes(selectedNode)) {
+        const currentIndex = this.Bench_unmatched.indexOf(selectedNode);
+        if (currentIndex + 1 >= this.Bench_unmatched.length) {
+          this.showDynamicDialog('没有下一个未匹配节点');
+          return null;
+        }
+        return this.Bench_unmatched[currentIndex + 1];
+      }
+      for (let i = startIndex + 1; i < menuFirstRow.length; i++) {
+        if (this.Bench_unmatched.includes(menuFirstRow[i])) {
+          return menuFirstRow[i];
+        }
+      }
+      this.showDynamicDialog('没有下一个未匹配节点');
       return null;
-    }
-    const params: ColorParams = colorByParams[colorBy];
-    let minValue = params.minValue;
-    let maxValue = params.maxValue;
-    if (colorBy === ColorBy.MEMORY) {
-      // TODO: go/ts51upgrade - Auto-added to unblock TS5.1 migration.
-      //   TS2322: Type 'string' is not assignable to type 'number'.
-      // @ts-ignore
-      minValue = tf_graph_util.convertUnitsToHumanReadable(minValue, tf_graph_util.MEMORY_UNITS);
-      // TODO: go/ts51upgrade - Auto-added to unblock TS5.1 migration.
-      //   TS2322: Type 'string' is not assignable to type 'number'.
-      // @ts-ignore
-      maxValue = tf_graph_util.convertUnitsToHumanReadable(maxValue, tf_graph_util.MEMORY_UNITS);
-    } else if (colorBy === ColorBy.COMPUTE_TIME) {
-      // TODO: go/ts51upgrade - Auto-added to unblock TS5.1 migration.
-      //   TS2322: Type 'string' is not assignable to type 'number'.
-      // @ts-ignore
-      minValue = tf_graph_util.convertUnitsToHumanReadable(minValue, tf_graph_util.TIME_UNITS);
-      // TODO: go/ts51upgrade - Auto-added to unblock TS5.1 migration.
-      //   TS2322: Type 'string' is not assignable to type 'number'.
-      // @ts-ignore
-      maxValue = tf_graph_util.convertUnitsToHumanReadable(maxValue, tf_graph_util.TIME_UNITS);
-    }
-    return {
-      minValue,
-      maxValue,
-      startColor: params.startColor,
-      endColor: params.endColor,
     };
+    const findPreviousNode = () => {
+      if (this.Bench_unmatched.includes(selectedNode)) {
+        const currentIndex = this.Bench_unmatched.indexOf(selectedNode);
+        if (currentIndex === 0) {
+          this.showDynamicDialog('没有上一个未匹配节点');
+          return null;
+        }
+        return this.Bench_unmatched[currentIndex - 1];
+      }
+
+      for (let i = startIndex - 1; i >= 0; i--) {
+        if (this.Bench_unmatched.includes(menuFirstRow[i])) {
+          return menuFirstRow[i];
+        }
+      }
+      this.showDynamicDialog('没有上一个未匹配节点');
+      return null;
+    };
+    // 执行查找操作
+    const nextNode = action === 'next' ? findNextNode() : findPreviousNode();
+    if (nextNode) {
+      this.set('selectedNode', `B___${nextNode}`);
+    }
   }
+
+  _handlePrecisonSearch(event) {
+    const action = event.target.getAttribute('data-action');
+    const menuFirstRow = this.menu[0];
+    const selectedNode = this.selectedNode;
+    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const showDialog = (message: string) => {
+      this.showDynamicDialog(message);
+    };
+    // 设置 selectedNode 方法封装
+    const setDefaultNode = () => {
+      const defaultNode = hasBNode ? `N___${this.precisionmenu[0]}` : this.precisionmenu[0];
+      this.set('selectedNode', defaultNode);
+    };
+    // 校验用户是否选择了颜色
+    if (this.selectColor.length === 0) {
+      showDialog('请选择颜色');
+      return;
+    }
+    // 校验 precisionmenu 是否为空
+    if (this.precisionmenu.length === 0) {
+      showDialog('选择的颜色没有节点存在');
+      return;
+    }
+    // 如果用户未选中节点，设置默认节点
+    if (!selectedNode) {
+      setDefaultNode();
+      return;
+    }
+    // 获取 selectedNode 在 menuFirstRow 中的索引
+    const slicedNode = hasBNode ? selectedNode.slice(4) : selectedNode;
+    const startIndex = menuFirstRow.indexOf(slicedNode);
+    // 如果索引无效，设置默认节点
+    if (startIndex === -1) {
+      setDefaultNode();
+      return;
+    }
+    // 根据操作类型查找下一个或上一个节点
+    const findNextNode = () => {
+      if (this.precisionmenu.includes(selectedNode)) {
+        const currentIndex = this.precisionmenu.indexOf(selectedNode);
+        if (currentIndex + 1 >= this.precisionmenu.length) {
+          this.showDynamicDialog('没有下一个问题节点');
+          return null;
+        }
+        return this.precisionmenu[currentIndex + 1];
+      }
+      for (let i = startIndex + 1; i < menuFirstRow.length; i++) {
+        if (this.precisionmenu.includes(menuFirstRow[i])) {
+          return menuFirstRow[i];
+        }
+      }
+      this.showDynamicDialog('没有下一个问题节点');
+      return null;
+    };
+    const findPreviousNode = () => {
+      if (this.precisionmenu.includes(selectedNode)) {
+        const currentIndex = this.precisionmenu.indexOf(selectedNode);
+        if (currentIndex === 0) {
+          this.showDynamicDialog('没有上一个问题节点');
+          return null;
+        }
+        return this.precisionmenu[currentIndex - 1];
+      }
+
+      for (let i = startIndex - 1; i >= 0; i--) {
+        if (this.precisionmenu.includes(menuFirstRow[i])) {
+          return menuFirstRow[i];
+        }
+      }
+      this.showDynamicDialog('没有上一个问题节点');
+      return null;
+    };
+    // 执行查找操作
+    const nextNode = action === 'next' ? findNextNode() : findPreviousNode();
+    if (nextNode) {
+      if (hasBNode) {
+        this.set('selectedNode', `N___${nextNode}`);
+      } else {
+        this.set('selectedNode', nextNode);
+      }
+    }
+  }
+
+  async _handleMatchedNodesClick(this) {
+    // 打开弹窗
+    if (this.selectedNPUNode == '' || this.selectedBenchNode == '') {
+      this.showDynamicDialog('节点不可匹配');
+      return;
+    }
+    const params = new URLSearchParams();
+    const run = this.datasets[this._selectedRunIndex].name;
+    const tag = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].tag;
+    params.set('run', run);
+    if (tag) params.set('tag', tag);
+    params.set('NPU', this.selectedNPUNode);
+    params.set('Bench', this.selectedBenchNode);
+    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/match', params);
+    const precisionStr = await tf_graph_parser.fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
+    const decoder = new TextDecoder();
+    const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
+    const dialogMessageMap: { [key: string]: string } = {
+      inputshape: '匹配失败，inputshape不匹配',
+      outputshape: '匹配失败，outputshape不匹配',
+      inputNone: '匹配失败，input中包含None值',
+      outputNone: '匹配失败，output中包含None值',
+    };
+
+    const message = dialogMessageMap[decodedStr];
+    if (message) {
+      this.showDynamicDialog(message); // 使用动态生成的对话框
+    }
+    let resultArray: any[] = [];
+    resultArray = JSON.parse(decodedStr) as any[];
+    if (resultArray.length !== 0) {
+      this.push('matchednodeset', resultArray);
+      if (this.unMatchednodeset.length !== 0) {
+        const has = this.unMatchednodeset.indexOf(this.selectedNPUNode);
+        if (has !== -1) {
+          this.unMatchednodeset = [...this.unMatchednodeset.slice(0, has), ...this.unMatchednodeset.slice(has + 1)];
+        }
+      }
+      tf_graph_node.getMatched(this.matchednodeset);
+      tf_node_info.getMatched(this.matchednodeset);
+      const index_N = this.NPU_unmatched.indexOf(this.selectedNPUNode.slice(4));
+      if (index_N !== -1) {
+        this.splice('NPU_unmatched', index_N, 1);
+        this.notifyPath('NPU_unmatched');
+      }
+      const index_B = this.Bench_unmatched.indexOf(this.selectedBenchNode.slice(4));
+      if (index_B !== -1) {
+        this.splice('Bench_unmatched', index_B, 1);
+        this.notifyPath('Bench_unmatched');
+      }
+      this.set('_selectedNpuMatchMenu', -1);
+      this.set('_selectedBenchMatchMenu', -1);
+      this.NPU_matched = [...this.NPU_matched, this.selectedNPUNode.slice(4)];
+      this.Bench_matched = [...this.Bench_matched, this.selectedBenchNode.slice(4)];
+      this.matched = [...this.matched, [this.selectedNPUNode.slice(4), this.selectedBenchNode.slice(4)]];
+      this.showDynamicDialog('节点匹配成功');
+      this.set('selectedNode', '');
+      this.set('selectedNode', this.selectedNPUNode);
+      this.selectedNPUNode = '';
+      this.selectedBenchNode = '';
+    } else {
+      this.showDynamicDialog('节点不可匹配');
+    }
+  }
+
+  async _handleUnMatchedNodesClick(this) {
+    // 打开弹窗
+    if (this.selectedMatchedNPUNode == '' || this.selectedMatchedBenchNode == '') {
+      this.showDynamicDialog('取消匹配失败，请核对选择节点');
+      return;
+    }
+    const existsInMatch = this.matched.some(
+      ([NPU_matched, Bench_matched]) =>
+        NPU_matched === this.selectedMatchedNPUNode.slice(4) &&
+        Bench_matched === this.selectedMatchedBenchNode.slice(4),
+    );
+    if (!existsInMatch) {
+      this.showDynamicDialog('取消匹配失败，请核对选择节点');
+      return;
+    }
+    this.NPU_unmatched.push(this.selectedMatchedNPUNode.slice(4));
+    this.NPU_unmatched = [...this.NPU_unmatched];
+    this.notifyPath('NPU_unmatched');
+    this.Bench_unmatched.push(this.selectedMatchedBenchNode.slice(4));
+    this.Bench_unmatched = [...this.Bench_unmatched];
+    this.notifyPath('Bench_unmatched');
+    const index_N = this.NPU_matched.indexOf(this.selectedMatchedNPUNode.slice(4));
+    if (index_N !== -1) {
+      this.NPU_matched = [...this.NPU_matched.slice(0, index_N), ...this.NPU_matched.slice(index_N + 1)];
+    }
+    const index_B = this.Bench_matched.indexOf(this.selectedMatchedBenchNode.slice(4));
+    if (index_B !== -1) {
+      this.Bench_matched = [...this.Bench_matched.slice(0, index_B), ...this.Bench_matched.slice(index_B + 1)];
+    }
+    const index_M = this.matched.findIndex(
+      (item) => item[0] === this.selectedMatchedNPUNode.slice(4) && item[1] === this.selectedMatchedBenchNode.slice(4),
+    );
+    if (index_M !== -1) {
+      this.matched = [...this.matched.slice(0, index_M), ...this.matched.slice(index_M + 1)];
+    }
+    const index_U = this.matchednodeset.findIndex((item) => item[0] === this.selectedMatchedNPUNode);
+    if (index_U !== -1) {
+      this.matchednodeset = [...this.matchednodeset.slice(0, index_U), ...this.matchednodeset.slice(index_U + 1)];
+    } else {
+      this.unMatchednodeset.push(this.selectedMatchedNPUNode);
+    }
+    this.set('_selectedUnMatchMenu', -1);
+    const params = new URLSearchParams();
+    const run = this.datasets[this._selectedRunIndex].name;
+    const tag = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].tag;
+    params.set('run', run);
+    if (tag) params.set('tag', tag);
+    params.set('NPU', this.selectedMatchedNPUNode);
+    params.set('Bench', this.selectedMatchedBenchNode);
+    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/unmatch', params);
+    const precisionStr = await tf_graph_parser.fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
+    const decoder = new TextDecoder();
+    const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
+    tf_graph_node.getMatched(this.matchednodeset);
+    tf_node_info.getMatched(this.matchednodeset);
+    tf_graph_node.getUnMatched(this.unMatchednodeset);
+    tf_node_info.getUnMatched(this.unMatchednodeset);
+    this.set('selectedNode', '');
+    this.showDynamicDialog('已取消匹配');
+  }
+  // 写一个如果切换数据清除所有checkbox和所有this.selectColor
+  @observe('selection')
+  _clearAllToggleCheckbox() {
+    this._searchNpu();
+    const dropdown = this.$.dropdown as any;
+    dropdown.selected = 0;
+    const allCheckboxes = this.shadowRoot?.querySelectorAll('paper-checkbox');
+    if (allCheckboxes) {
+      allCheckboxes.forEach((checkbox) => {
+        checkbox.checked = false; // 清空每个 checkbox 的选中状态
+      });
+    }
+    this.selectColor = [];
+    this.precisionmenu = [];
+  }
+  async _toggleCheckbox(this, event) {
+    const { batch, step } = this.selection;
+    const item = event.model.item;
+    const checkbox = this.shadowRoot?.getElementById(`checkbox-${event.model.index}`) as HTMLInputElement;
+    const run = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].run;
+    const tag = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].tag;
+    this.precisionmenu = [];
+    // 更新 selectColor 数组
+    if (checkbox && checkbox.checked) {
+      this.selectColor.push(item[1].value); // 添加选中的颜色
+    } else {
+      const index = this.selectColor.findIndex(
+        (color) => color[0] === item[1].value[0] && color[1] === item[1].value[1],
+      );
+      if (index !== -1) {
+        this.selectColor.splice(index, 1); // 取消选中的颜色
+      }
+    }
+    // 无selectColor，对应没有选择，全清0
+    if (this.selectColor.length == 0) {
+      this.precisionmenu = [];
+      return;
+    }
+    const params = new URLSearchParams();
+    params.set('precison', this.selectColor.join(','));
+    if (run) params.set('run', run);
+    if (tag) params.set('tag', tag);
+    params.set('batch', String(batch === -1 ? -1 : batch - 1));
+    params.set('step', String(step === -1 ? -1 : step - 1));
+    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/precision', params);
+    try {
+      const precisionStr = tf_graph_parser.fetchPbTxt(precisionPath);
+      this.precisionmenu = JSON.parse(new TextDecoder().decode(await precisionStr).replace(/'/g, '"')) as object;
+    } catch (e) {
+      console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+    }
+    // 更新数据绑定
+    this.notifyPath(`menu.${event.model.index}.checked`, checkbox.checked);
+  }
+
   download() {
     this.fire('download-image-requested', this._downloadFilename);
+  }
+  _clearMicroStep() {
+    // 也清除一下MicroStep和Step
+    this.set('_selectedBatch', -1);
+    this.set('_selectedStep', -1);
+  }
+  computedLength(microsteps) {
+    return microsteps.length > 0 ? microsteps.length - 1 : 0;
   }
   _updateFileInput(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
@@ -1100,7 +1490,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     });
   }
   _datasetsChanged(newDatasets: Dataset, oldDatasets: Dataset) {
-    if (oldDatasets != null) {
+    if (oldDatasets !== null) {
       // Select the first dataset by default.
       this._selectedRunIndex = 0;
     }
@@ -1111,7 +1501,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     _selectedRunIndex: number,
     _selectedTagIndex: number,
     _selectedGraphType: tf_graph_common.SelectionType,
+    _selectedBatch: number,
+    _selectedStep: number,
   ) {
+    // _selectedStep = this.steplist[_selectedStep]
     if (!datasets[_selectedRunIndex] || !datasets[_selectedRunIndex].tags[_selectedTagIndex]) {
       return null;
     }
@@ -1119,12 +1512,12 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       run: datasets[_selectedRunIndex].name,
       tag: datasets[_selectedRunIndex].tags[_selectedTagIndex].tag,
       type: _selectedGraphType,
+      batch: _selectedBatch,
+      step: _selectedStep,
     };
   }
   _selectedRunIndexChanged(runIndex: number) {
     if (!this.datasets) return;
-    // Reset the states when user pick a different run.
-    this.colorBy = ColorBy.STRUCTURE;
     this._selectedTagIndex = 0;
     this._selectedGraphType = this._getDefaultSelectionType();
     this.traceInputs = false; // Set trace input to off-state.
@@ -1159,6 +1552,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _toggleLegendOpen(): void {
     this.set('_legendOpened', !this._legendOpened);
   }
+  _toggleColorsOpen(): void {
+    this.set('_Colors', !this._Colors);
+  }
   _getToggleLegendIcon(legendOpened: boolean): string {
     // This seems counter-intuitive, but actually makes sense because the
     // expand-more button points downwards, and the expand-less button points
@@ -1187,5 +1583,263 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       !datasets[_selectedRunIndex].tags[_selectedTagIndex] ||
       !datasets[_selectedRunIndex].tags[_selectedTagIndex].conceptualGraph
     );
+  }
+  _getToggleIcon(expanded) {
+    return expanded ? 'expand-less' : 'expand-more';
+  }
+  _toggleExpanded() {
+    this._expanded = !this._expanded;
+  }
+  triggerMenuExpandEvent(newName) {
+    const detailsElement = this.shadowRoot?.getElementById(newName) as HTMLDetailsElement;
+    if (detailsElement?.open) {
+      const event = new CustomEvent('menu-expand-node-changed', {
+        detail: { name: newName, open: 'unexpand' },
+      });
+      document.dispatchEvent(event);
+    } else {
+      const event = new CustomEvent('menu-expand-node-changed', {
+        detail: { name: newName, open: 'expand' },
+      });
+      document.dispatchEvent(event);
+    }
+  }
+  _getdata(this, event) {
+    const { batch, step } = this.selection;
+    var nodeName = event.currentTarget.getAttribute('id');
+    if (nodeName !== 'root') {
+      this.triggerMenuExpandEvent(nodeName);
+    }
+    const run = this.datasets[this._selectedRunIndex].name;
+    const tag = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].tag;
+    const params = new URLSearchParams();
+    params.set('run', run);
+    if (tag) params.set('tag', tag);
+    params.set('node', nodeName);
+    params.set('batch', String(batch === -1 ? -1 : batch - 1));
+    params.set('step', String(step === -1 ? -1 : step - 1));
+    const subnode_list = getRouter().pluginRouteForSrc('graph_ascend', '/subgraph', params);
+    fetchPbTxt(subnode_list).then((arrayBuffer: ArrayBuffer) => {
+      parseGraphPbTxt(arrayBuffer).then((graphDef) => {
+        this.updateGraphData(graphDef, nodeName);
+        return graphDef;
+      });
+    });
+  }
+  _newMenu() {
+    let menubox;
+    menubox = this.shadowRoot?.getElementById('menubox');
+    menubox.innerHTML = '';
+    const summary = document.createElement('summary');
+    const detail = document.createElement('details');
+    summary.id = 'root';
+    summary.textContent = '目录';
+    summary.addEventListener('click', this._getdata.bind(this));
+    detail.appendChild(summary);
+    menubox?.appendChild(detail);
+  }
+  _updateColorItems() {
+    const coloritems = this.shadowRoot?.getElementById('coloritems');
+    const tbody = coloritems?.querySelector('tbody');
+    if (Object.entries(this.colors).length !== 0) {
+      if (tbody) {
+        tbody.innerHTML = '';
+        Object.entries(this.colors).forEach(([color, details]) => {
+          let detailsArray: any[] = [];
+          detailsArray = [details];
+          if (detailsArray) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            const div = document.createElement('div');
+            div.className = 'rectangle';
+            div.style.backgroundColor = color;
+            const td2 = document.createElement('td');
+            const td3 = document.createElement('td');
+            const divInTd3 = document.createElement('div');
+            const span = document.createElement('span');
+            const paperTooltip = document.createElement('paper-tooltip');
+            const divInPaperTooltip = document.createElement('div');
+            divInTd3.className = 'legend-clarifier';
+            span.textContent = '?';
+            paperTooltip.setAttribute('animation-delay', '0');
+            paperTooltip.setAttribute('position', 'right');
+            paperTooltip.setAttribute('offset', '0');
+            divInPaperTooltip.className = 'custom-tooltip';
+            divInPaperTooltip.textContent = detailsArray[0].description;
+            if (detailsArray[0].value[0] !== undefined) {
+              td2.textContent = detailsArray[0].value[0] + '-' + detailsArray[0].value[1];
+            } else {
+              td2.textContent = '无匹配节点';
+            }
+            tbody.appendChild(tr);
+            tr.appendChild(td);
+            td.appendChild(div);
+            tr.appendChild(td2);
+            tr.appendChild(td3);
+            td3.appendChild(divInTd3);
+            divInTd3.appendChild(span);
+            divInTd3.appendChild(paperTooltip);
+            paperTooltip.appendChild(divInPaperTooltip);
+          }
+        });
+      }
+    } else {
+      if (tbody) {
+        tbody.innerHTML = '';
+        const rows = [
+          { color: '#FFFCF3', text: '1-0.8' },
+          { color: '#FFEDBE', text: '0.8-0.6' },
+          { color: '#FFDC7F', text: '0.6-0.4' },
+          { color: '#FFC62E', text: '0.4-0.2' },
+          { color: '#ff704d', text: '0.2-0' },
+          { color: '#C7C7C7', text: 'Not Connected' },
+        ];
+        rows.forEach(({ color, text }) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><div class="rectangle" style="background-color: ${color};"></div></td><td>${text}</td>`;
+          tbody.appendChild(tr);
+        });
+      }
+      this.colorset = [
+        [
+          '#FFFCF3',
+          {
+            description:
+              '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            value: [0.8, 1],
+          },
+        ],
+        [
+          '#FFEDBE',
+          {
+            description:
+              '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            value: [0.6, 0.8],
+          },
+        ],
+        [
+          '#FFDC7F',
+          {
+            description:
+              '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            value: [0.4, 0.6],
+          },
+        ],
+        [
+          '#FFC62E',
+          {
+            description:
+              '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            value: [0.2, 0.4],
+          },
+        ],
+        [
+          '#ff704d',
+          {
+            description:
+              '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            value: [0, 0.2],
+          },
+        ],
+        [
+          '#C7C7C7',
+          {
+            description: '对比过程中节点未匹配上',
+            value: [],
+          },
+        ],
+      ];
+    }
+  }
+  updateGraphData(graphDef, nodeName) {
+    this.graphDef = graphDef;
+    let menubox;
+    let detailsElement;
+    if (nodeName == 'root') {
+      menubox = this.shadowRoot?.getElementById('menubox');
+      detailsElement = menubox?.querySelector('details');
+    } else {
+      detailsElement = this.shadowRoot?.getElementById(nodeName);
+    }
+    this.graphDef.node.forEach((node) => {
+      const detail = document.createElement('details');
+      const summary = document.createElement('summary');
+      let nodeNameWithoutPrefix;
+      detail.id = node.name;
+      summary.id = node.name;
+      if (!this.shadowRoot?.getElementById(node.name)) {
+        if (nodeName == 'root' && node.name.substring(0, 4) == 'N___') {
+          nodeNameWithoutPrefix = node.name.substring(4) + '(对比)';
+        } else if (nodeName == 'root' && node.name.substring(0, 4) == 'B___') {
+          nodeNameWithoutPrefix = node.name.substring(4) + '(标杆)';
+        } else {
+          if (node.name.substring(0, 4) == 'B___' || node.name.substring(0, 4) == 'N___') {
+            nodeNameWithoutPrefix = node.name.substring(4);
+          } else {
+            nodeNameWithoutPrefix = node.name;
+          }
+        }
+
+        if (node.isLeaf) {
+          summary.classList.add('no-arrow');
+          detail.style.paddingLeft = '22px';
+        } else {
+          summary.classList.remove('no-arrow');
+        }
+        summary.style.backgroundColor = 'white';
+        if (Object.keys(this.colors).length == 0) {
+          this.colors = {
+            '#FFFCF3': {
+              value: [0.8, 1],
+              description:
+                '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            },
+            '#FFEDBE': {
+              value: [0.6, 0.8],
+              description:
+                '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            },
+            '#FFDC7F': {
+              value: [0.4, 0.6],
+              description:
+                '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            },
+            '#FFC62E': {
+              value: [0.2, 0.4],
+              description:
+                '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            },
+            '#ff704d': {
+              value: [0, 0.2],
+              description:
+                '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
+            },
+            '#C7C7C7': {
+              value: [],
+              description: '对比过程中节点未匹配上',
+            },
+          };
+        }
+        for (const [color, details] of Object.entries(this.colors)) {
+          let detailsArray: any[] = [];
+          detailsArray = [details];
+          const [start, end] = detailsArray[0].value;
+          if (
+            (start == end && node.precision_index == start) ||
+            (node.precision_index >= start && node.precision_index < end) ||
+            (node.precision_index == end && end == 1)
+          ) {
+            summary.style.backgroundColor = color;
+            break;
+          } else {
+            summary.style.backgroundColor = '#C7C7C7';
+          }
+        }
+        summary.textContent = nodeNameWithoutPrefix;
+        summary.addEventListener('click', this._getdata.bind(this));
+        detail.appendChild(summary);
+        detailsElement?.appendChild(detail);
+      }
+    });
   }
 }
