@@ -18,7 +18,8 @@ from unittest import TestCase
 from msprobe.core.compare.layer_mapping.postprocess_pass import extract_next_item_last_number
 from msprobe.core.compare.layer_mapping.postprocess_pass import replace_next_item_index
 
-class TestFileUtils(TestCase):
+
+class TestPostProcessPass(TestCase):
 
     def test_check_path_type_None(self):
         input_data = "conv1.Conv2d.forward.input"
