@@ -174,25 +174,25 @@ export function runAsyncTask<T>(
   msg: string,
   incProgressValue: number,
   task: () => T,
-  tracker: ProgressTracker,
+  tracker: ProgressTracker | undefined,
   debugEventId?: GraphDebugTimingEventId,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     // Update the progress message to say the current running task.
-    tracker.setMessage(msg);
+    tracker && tracker.setMessage(msg);
     // Run the expensive task with a delay that gives enough time for the
     // UI to update.
     setTimeout(function () {
       try {
         let result = time(msg, task, debugEventId);
         // Update the progress value.
-        tracker.updateProgress(incProgressValue);
+        tracker && tracker.updateProgress(incProgressValue);
         // Return the result to be used by other tasks.
         resolve(result);
       } catch (e: any) {
         // Errors that happen inside asynchronous tasks are
         // reported to the tracker using a user-friendly message.
-        tracker.reportError('Failed ' + msg, e);
+        tracker && tracker.reportError('Failed ' + msg, e);
       }
     }, ASYNC_TASK_DELAY);
   });

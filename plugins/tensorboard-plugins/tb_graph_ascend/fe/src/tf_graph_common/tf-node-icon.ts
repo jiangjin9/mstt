@@ -20,7 +20,6 @@ import * as tf_graph from '../tf_graph_common/graph';
 import * as tf_graph_scene_node from '../tf_graph_common/node';
 import './tf-graph-icon';
 import * as tf_graph_icon from './tf-graph-icon';
-import { ColorBy } from './view_types';
 
 @customElement('tf-node-icon')
 class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
@@ -62,24 +61,6 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
     type: Object,
   })
   renderInfo: object | null = null;
-
-  /**
-   * String indicating the type of coloring to use for this node, used
-   * only for determining the fill.
-   */
-  @property({
-    type: Object,
-  })
-  colorBy: ColorBy = ColorBy.STRUCTURE;
-
-  /**
-   * Function used by structural coloring algorithm to determine which
-   * color to use based on the template ID of the node. Optional.
-   */
-  @property({
-    type: Object,
-  })
-  templateIndex: ((name: string) => number | null) | null = null;
 
   /** Type of node to draw (ignored if node is set). */
   @property({
@@ -123,7 +104,7 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
 
   @property({
     type: String,
-    computed: '_computeFillOverride(node, renderInfo, colorBy, templateIndex, fill)',
+    computed: '_computeFillOverride(node, renderInfo, fill)',
     observer: '_onFillOverrideChanged',
   })
   _fillOverride: string;
@@ -134,9 +115,9 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
    * Note that if this evaluates to null, it will be chosen based on
    * the type of the node.
    */
-  _computeFillOverride(inputNode, inputRenderInfo, inputColorBy: ColorBy, inputTemplateIndex, inputFill) {
-    if (inputNode && inputRenderInfo && inputTemplateIndex) {
-      return tf_graph_scene_node.getFillForNode(inputTemplateIndex, inputColorBy, inputRenderInfo, false);
+  _computeFillOverride(inputNode, inputRenderInfo, inputFill) {
+    if (inputNode && inputRenderInfo) {
+      return tf_graph_scene_node.getFillForNode(inputRenderInfo);
     }
     return inputFill;
   }
@@ -184,18 +165,12 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
     return itemRenderInfo && itemRenderInfo.isFadedOut;
   }
   _onFillOverrideChanged(newFill, oldFill) {
-    const { node, renderInfo, colorBy, templateIndex } = this;
+    const { node, renderInfo } = this;
     if (newFill !== oldFill) {
       tf_graph_scene_node.removeGradientDefinitions((this.$.icon as any).getSvgDefinableElement());
     }
-    if (node && renderInfo && templateIndex) {
-      tf_graph_scene_node.getFillForNode(
-        templateIndex,
-        colorBy,
-        renderInfo as any,
-        false,
-        (this.$.icon as any).getSvgDefinableElement(),
-      );
+    if (node && renderInfo) {
+      tf_graph_scene_node.getFillForNode(renderInfo as any);
     }
   }
 }

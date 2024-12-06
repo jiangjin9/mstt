@@ -26,6 +26,7 @@ export enum GraphIconType {
   OP = 'OP',
   SERIES = 'SERIES',
   SUMMARY = 'SUMMARY',
+  API_LIST = 'API_LIST',
 }
 @customElement('tf-graph-icon')
 class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
@@ -125,6 +126,23 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
           stroke$="[[_stroke]]"
           class$="{{_fadedClass(faded, 'rect')}}"
           stroke-width="2px"
+          height="14"
+          width="35"
+          rx="5"
+          ry="5"
+        ></rect>
+      </svg>
+    </template>
+    <template is="dom-if" if="[[_isType(type, 'API_LIST')]]">
+      <svg height$="[[height]]" preserveAspectRatio="xMinYMid meet" viewBox="0 0 37 16">
+        <rect
+          x="1"
+          y="1"
+          fill$="[[_fill]]"
+          stroke$="[[_stroke]]"
+          class$="{{_fadedClass(faded, 'rect')}}"
+          stroke-width="2px"
+          stroke-dasharray="7, 2"
           height="14"
           width="35"
           rx="5"

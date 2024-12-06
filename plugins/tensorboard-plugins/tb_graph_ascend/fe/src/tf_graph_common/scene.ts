@@ -109,7 +109,7 @@ export function fit(svg, zoomG, d3zoom, callback) {
     // detached from the dom.
     return;
   }
-  let scale = 0.9 * Math.min(svgRect.width / sceneSize?.width!, svgRect.height / sceneSize?.height!, 2);
+  let scale = 0.9 * Math.min(svgRect.width / (sceneSize?.width ?? 1), svgRect.height / (sceneSize?.height ?? 1), 2);
   let params = layout.PARAMS.graph;
   const transform = d3.zoomIdentity.scale(scale).translate(params.padding.paddingLeft, params.padding.paddingTop);
   d3.select(svg)
