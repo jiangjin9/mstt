@@ -4,8 +4,10 @@
   "description": "#### Description {**When you're done, you can delete the content in this README and update the file with details for others getting started with your repository**}",
   "main": "index.js",
   "scripts": {
-    "build": "cross-env NODE_ENV=production webpack && cp dist/index.html ../server/static/",
-    "dev": "webpack server"
+    "buildLinux": "cross-env NODE_ENV=production webpack && cp dist/index.html ../server/static/",
+    "buildWin": "cross-env NODE_ENV=production webpack && copy dist\\index.html ..\\server\\static\\",
+    "dev": "webpack server",
+    "prettier": "prettier --config ./.prettierrc --write ./src/**/*.ts"
   },
   "devDependencies": {
     "@types/d3": "5.7.2",

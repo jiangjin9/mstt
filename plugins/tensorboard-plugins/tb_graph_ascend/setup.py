@@ -33,11 +33,11 @@ setuptools.setup(
     author_email="pmail_mindstudio@huawei.com",
     packages=setuptools.find_packages(),
     package_data={
-        "tb_graph_ascend": ["static/**"],
+        "server": ["static/**"],
     },
     entry_points={
         "tensorboard_plugins": [
-            "graph_ascend = tb_graph_ascend.plugin:GraphsPlugin",
+            "graph_ascend = server.plugin:GraphsPlugin",
         ],
     },
     python_requires=">=3.7",
