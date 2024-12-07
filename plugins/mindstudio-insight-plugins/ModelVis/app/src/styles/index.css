@@ -1,0 +1,78 @@
+@import "fonts.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body, .root {
+    background-color: rgba(255, 255, 255, 0.35);
+}
+
+.dark {
+    color-scheme: dark;
+}
+
+div::selection,
+span::selection,
+kbd::selection,
+h1::selection,
+h2::selection,
+h3::selection,
+input::selection {
+    color: white;
+    background-color: #31e2e1;
+}
+
+button, div {
+    outline: none;
+}
+
+image {
+    -webkit-user-drag: none;
+}
+
+@layer components {
+    .tooltip {
+        @apply bg-neutral-700 text-white rounded w-max
+    }
+}
+
+.Tooltip {
+    background-color: #444;
+    z-index: 50;
+    color: white;
+    font-size: 90%;
+    padding: 4px 8px;
+    border-radius: 4px;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 10px);
+}
+
+.scrollbar {
+    overflow-y: auto;
+}
+
+.scrollbar::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+.scrollbar::-webkit-scrollbar-track {
+    background: #ffffff;
+    border-radius: 2px;
+}
+
+.scrollbar::-webkit-scrollbar-thumb {
+    background: #a3e3f4;
+    border-radius: 2px;
+}
+
+.scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #74eff1;
+}
