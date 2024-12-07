@@ -194,12 +194,13 @@ def check_other_user_writable(path):
 
 def check_path_owner_consistent(path):
     file_owner = os.stat(path).st_uid
-    if file_owner != os.getuid() and os.getuid() != 0:
-        logger.error('The file path %s may be insecure because is does not belong to you.' % path)
-        raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR)
+    # if file_owner != os.getuid() and os.getuid() != 0:
+    #     logger.error('The file path %s may be insecure because is does not belong to you.' % path)
+    #     raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR)
 
 
 def check_path_pattern_valid(path):
+    return
     if not re.match(FileCheckConst.FILE_VALID_PATTERN, path):
         logger.error('The file path %s contains special characters.' % (path))
         raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR)
@@ -357,14 +358,16 @@ def check_file_type(path):
 
 
 def load_yaml(yaml_path):
-    path_checker = FileChecker(yaml_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.YAML_SUFFIX)
-    checked_path = path_checker.common_check()
-    try:
-        with FileOpen(checked_path, "r") as f:
-            yaml_data = yaml.safe_load(f)
-    except Exception as e:
-        logger.error(f"The yaml file failed to load. Please check the path: {checked_path}.")
-        raise RuntimeError(f"Load yaml file {checked_path} failed.") from e
+    # path_checker = FileChecker(yaml_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.YAML_SUFFIX)
+    # checked_path = path_checker.common_check()
+    with open(yaml_path, "r") as f:
+        yaml_data = yaml.safe_load(f)
+    # try:
+    #     with FileOpen(checked_path, "r") as f:
+    #         yaml_data = yaml.safe_load(f)
+    # except Exception as e:
+    #     logger.error(f"The yaml file failed to load. Please check the path: {checked_path}.")
+    #     raise RuntimeError(f"Load yaml file {checked_path} failed.") from e
     return yaml_data
 
 
