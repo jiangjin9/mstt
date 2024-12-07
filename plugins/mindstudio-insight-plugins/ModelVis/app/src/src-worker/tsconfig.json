@@ -1,0 +1,14 @@
+{
+    "compilerOptions": {
+        "module": "None",
+        "target": "ESNext",
+        "moduleResolution": "bundler",
+        "allowImportingTsExtensions": true,
+        "baseUrl": "../",
+        "lib": [
+            "WebWorker",
+            "WebWorker.ImportScripts"
+        ]
+    },
+    "include": ["../types", "."]
+}
