@@ -23,6 +23,7 @@ from profiler.advisor.common.graph.graph import Graph
 from profiler.advisor.common.graph.graph_parser import QueryGraphParser
 from profiler.advisor.dataset.graph_dataset import GraphDataset
 from profiler.advisor.common.graph.graph_match import find_isomorphisms
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -180,11 +181,20 @@ class GraphFusionRules:
         if not self.candidates:
             return
 
-        optimization_item = OptimizeItem(
-            "fusion issue",
-            f"Found {len(self.candidates)} fusion issues",
-            ["Check fusion issues detail in mstt_advisor*.html"]
-        )
+        language = AdditionalArgsManager().language
+        if language == "en":
+            optimization_item = OptimizeItem(
+                "fusion issue",
+                f"Found {len(self.candidates)} fusion issues",
+                ["Check fusion issues detail in mstt_advisor*.html"]
+            )
+        else:
+            optimization_item = OptimizeItem(
+                "融合问题",
+                f"发现 {len(self.candidates)} 个融合问题",
+                ["在mstt_advisor*.html中查看融合问题的细节信息"]
+            )
+
         total_time = 0.0
         for candidate in self.task_duration_list:
             for duration in candidate:

@@ -20,6 +20,7 @@ from profiler.advisor.dataset.profiling.info_collection import HcclTask
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.file_manager import FileManager
 from profiler.advisor.utils.utils import safe_division
 from profiler.prof_common.constant import Constant
@@ -49,9 +50,15 @@ class ByteAlignmentChecker:
         self.abnormal_ops = []
         self.suggestions = []
         self._init_rule()
-        self.headers = [
-            "op name", "total size(Byte)", "duration(us)", "abnormal duration(us)", "bandwidth(GB/s)"
-        ]
+        language = AdditionalArgsManager().language
+        if language == "en":
+            self.headers = [
+                "op name", "total size(Byte)", "duration(us)", "abnormal duration(us)", "bandwidth(GB/s)"
+            ]
+        else:
+            self.headers = [
+                "算子名称", "总大小(Byte)", "时长(us)", "异常时长(us)", "带宽(GB/s)"
+            ]
 
     @staticmethod
     def _calculate_bandwidth_gb_s(size, duration):
@@ -76,11 +83,18 @@ class ByteAlignmentChecker:
         """
         make record for what and how to optimize
         """
-        optimization_item = OptimizeItem("byte alignment analysis", self.desc, self.suggestions)
+        language = AdditionalArgsManager().language
+        if language == "en":
+            problem_str = "Byte Alignment Analysis"
+        else:
+            problem_str = "字节对齐分析"
+        optimization_item = OptimizeItem(problem_str, self.desc, self.suggestions)
         result.add(OptimizeRecord(optimization_item))
 
-        sub_table_name = "Byte Alignment Analysis" if not self.stage else f"Stage-{self.stage}: " \
-                                                                          f"Byte Alignment Analysis"
+        if language == "en":
+            sub_table_name = problem_str if not self.stage else f"Stage-{self.stage}: {problem_str} "
+        else:
+            sub_table_name = problem_str if not self.stage else f"阶段-{self.stage}：{problem_str} "
         result.add_detail(sub_table_name, headers=self.headers)
         for hccl_op in self.abnormal_ops:
             result.add_detail(sub_table_name, detail=hccl_op)
@@ -125,9 +139,11 @@ class ByteAlignmentChecker:
         return [size, duration, abnormal_dur, flag]
 
     def _init_rule(self):
+        language = AdditionalArgsManager().language
         rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             "rules",
+            language,
             "byte_alignment.yaml"
         )
 
@@ -140,7 +156,7 @@ class ByteAlignmentChecker:
             raise RuntimeError("The configuration file of the byte alignment analyzer is abnormal. Please check.")
         for solution in self.solutions:
             for key, val in solution.items():
-                self.suggestions.append(f"{key}, {val.get('desc')}")
+                self.suggestions.append(f"{val.get('desc')}")
 
     def _get_priority(self):
         if safe_division(self.abnormal_ops_dur, self.total_ops_dur) < self._LOW_PRIORITY:

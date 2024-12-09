@@ -21,6 +21,7 @@ from profiler.advisor.result.item import OptimizeRecord
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.utils.utils import convert_to_int
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 class EnvironmentVariabelChecker:
@@ -35,7 +36,11 @@ class EnvironmentVariabelChecker:
         "ASCEND_LAUNCH_BLOCKING": lambda x: convert_to_int(x) != 1,
     }
 
-    HEADERS = ["Environment", "Value", "Description", "Suggestion"]
+    language = AdditionalArgsManager().language
+    if language == "en":
+        HEADERS = ["Environment", "Value", "Description", "Suggestion"]
+    else:
+        HEADERS = ["环境变量", "值", "描述", "建议"]
 
     def __init__(self):
         self.environment_info = self.read_environment_info()
@@ -44,9 +49,11 @@ class EnvironmentVariabelChecker:
 
     @staticmethod
     def read_environment_info():
+        language = AdditionalArgsManager().language
         environment_variable_info_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
             "rules",
+            language,
             "environment_variable_info.yaml"
         )
         return FileManager.read_yaml_file(environment_variable_info_path)
@@ -78,8 +85,14 @@ class EnvironmentVariabelChecker:
     def make_record(self, result: OptimizeResult):
         if not self.env_suggest_csv:
             return
-        desc = f"Describe and suggest the optimal environment variable settings"
-        suggestion = "Please set the optimal environment variable"
+        language = AdditionalArgsManager().language
+        if language == "en":
+            desc = f"Describe and suggest the optimal environment variable settings"
+            suggestion = "Please set the optimal environment variable"
+        else:
+            desc = f"描述并给出最优的环境变量配置建议"
+            suggestion = "请设置最优的环境变量"
+
 
         optimization_item = OptimizeItem(
             SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS,

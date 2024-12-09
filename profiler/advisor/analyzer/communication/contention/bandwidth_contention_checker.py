@@ -23,6 +23,7 @@ from profiler.prof_common.file_manager import FileManager
 from profiler.advisor.utils.utils import convert_to_float
 from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
 from profiler.advisor.dataset.profiling.info_collection import OpInfo
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -70,7 +71,11 @@ class BandwidthContentionChecker:
         self.abnormal_sdma_list: List[SDMAOperator] = []
         self.suggestions = []
         self._init_rule()
-        self.headers = ["op name", "duration(ms)", "bandwidth(GB/s)"]
+        language = AdditionalArgsManager().language
+        if language == "en":
+            self.headers = ["op name", "duration(ms)", "bandwidth(GB/s)"]
+        else:
+            self.headers = ["算子名称", "时长(ms)", "带宽(GB/s)"]
 
     @staticmethod
     def check_sdma_operator(hccl_op: HcclInfo):
@@ -135,11 +140,20 @@ class BandwidthContentionChecker:
         """
         make record for what and how to optimize
         """
-        optimization_item = OptimizeItem("bandwidth contention analysis", self.desc, self.suggestions)
+        language = AdditionalArgsManager().language
+
+        if language == "en":
+            problem_str = "Bandwidth Contention Analysis"
+        else:
+            problem_str = "带宽分析"
+
+        optimization_item = OptimizeItem(problem_str, self.desc, self.suggestions)
         result.add(OptimizeRecord(optimization_item))
 
-        sub_table_name = "Bandwidth Contention Analysis" if not self.stage else f"Stage-{self.stage}: " \
-                                                                                f"Bandwidth Contention Analysis"
+        if language == "en":
+            sub_table_name = problem_str if not self.stage else f"Stage-{self.stage}: {problem_str}"
+        else:
+            sub_table_name = problem_str if not self.stage else f"阶段-{self.stage}：{problem_str}"
         result.add_detail(sub_table_name, headers=self.headers)
         for hccl_op in self.abnormal_sdma_list:
             result.add_detail(sub_table_name, detail=[hccl_op.name, round(hccl_op.dur, 4), round(hccl_op.bandwidth, 2)])
@@ -157,9 +171,11 @@ class BandwidthContentionChecker:
                                            priority_background_color=priority)
 
     def _init_rule(self):
+        language = AdditionalArgsManager().language
         contention_rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             "rules",
+            language,
             "bandwidth_contention.yaml"
         )
 
@@ -172,4 +188,4 @@ class BandwidthContentionChecker:
             raise RuntimeError("The configuration file of the bandwidth contention analyzer is abnormal. Please check.")
         for solution in self.solutions:
             for key, val in solution.items():
-                self.suggestions.append(f"{key}, {val.get('desc')}")
+                self.suggestions.append(f"{val.get('desc')}")

@@ -19,6 +19,7 @@ from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.prof_common.file_manager import FileManager
 from profiler.advisor.utils.utils import convert_to_float
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -109,10 +110,19 @@ class PacketChecker:
         """
         make record for what and how to optimize
         """
-        optimization_item = OptimizeItem("Packet analysis", self.desc, self.suggestions)
+        language = AdditionalArgsManager().language
+        if language == "en":
+            problem_str = "Packet analysis"
+        else:
+            problem_str = "包分析"
+        optimization_item = OptimizeItem(problem_str, self.desc, self.suggestions)
         result.add(OptimizeRecord(optimization_item))
 
-        sub_table_name = "Packet Analysis" if not self.stage else f"Stage-{self.stage}: Packet Analysis"
+        if language == "en":
+            sub_table_name = problem_str if not self.stage else f"Stage-{self.stage}: {problem_str}"
+        else:
+            sub_table_name = problem_str if not self.stage else f"阶段-{self.stage}：{problem_str}"
+
         result.add_detail(sub_table_name, headers=self.headers)
         result.add_detail(sub_table_name, detail=self.small_packet_detail)
 
@@ -128,9 +138,11 @@ class PacketChecker:
                                            priority_background_color=priority)
 
     def _init_rule(self):
+        language = AdditionalArgsManager().language
         syncbn_rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             "rules",
+            language,
             "packet.yaml"
         )
 

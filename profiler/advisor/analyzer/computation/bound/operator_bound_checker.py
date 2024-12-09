@@ -28,10 +28,13 @@ class OperatorBoundChecker(OperatorChecker):
     _MIN_TASK_DURATION = 20  # min task duration 20us
     _CHECKER = "operator no bound"
     _PROBLEM = "operator no bound"
+    _PROBLEM_CN = "算子瓶颈"
     _SUGGESTION: List[str] = []
     _description = (
             f"There is no mte, cube, vector, scalar ratio is more than {to_percent(Config().operator_bound_ratio)};\n" +
             f"Top task duration operators need to be tuned are as follows: \n")
+    _description_cn = ("mte,cube,vetor,scalar比都没有超过 {to_percent(Config().operator_bound_ratio)}；\n"
+                       "需要调整的任务执行时间最长的算子如下： \n")
     _ITEMS = [
         "op_name", "op_type", "task_type", "task_duration", "vec_ratio", "mac_ratio", "scalar_ratio", "mte1_ratio",
         "mte2_ratio", "mte3_ratio", "block_dim", "input_shapes", "input_data_types", "input_formats", "output_shapes",

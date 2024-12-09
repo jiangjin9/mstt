@@ -25,6 +25,7 @@ from profiler.advisor.dataset.profiling.info_collection import OpInfo
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
 from profiler.advisor.utils.utils import safe_division, convert_to_float
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -37,19 +38,29 @@ class OperatorChecker(VersionControl):
     _MIN_TOTAL_DURATION_RATIO = 1.0
     _CHECKER = str()
     _PROBLEM = str()
+    _PROBLEM_CN = str()
     _description = str()
+    _description_cn = str()
     STACK_INFO_ITEMS = ""
     _ITEMS: List[str] = []
     _SUGGESTION: List[str] = []
+    _SUGGESTION_CN: List[str] = []
     SKIP_CHECK_MSG = "Skip %s checker because of not containing %s"
     _tune_op_info_list: List[OpInfo] = []
     PyTorch_OPERATOR_TUNE_SUGGESTION = f"Optimize operator by AOE, such as:\n" \
                                        f"'aoe --job_type=2 --model_path=$user_dump_path " \
                                        f"--tune_ops_file={Config().tune_ops_file}'\n"
+    PyTorch_OPERATOR_TUNE_SUGGESTION_CN = f"通过AOE优化算子，使用样例如下：\n" \
+                                          f"'aoe --job_type=2 --model_path=$user_dump_path " \
+                                          f"--tune_ops_file={Config().tune_ops_file}'\n"
     MSLite_OPERATOR_TUNE_SUGGESTION = f"Optimize operator by AOE in mindspore lite framework, such as:\n" \
                                       f"converter_lite --fmk=ONNX --optimize=ascend_oriented --saveType=MINDIR " \
                                       f"--modelFile=$user_model.onnx --outputFile=user_model " \
                                       f"--configFile=./config.txt\n"
+    MSLite_OPERATOR_TUNE_SUGGESTION_CN = f"在Mindpore Lite 框架通过AOE优化算子，使用样例如下：\n" \
+                                         f"converter_lite --fmk=ONNX --optimize=ascend_oriented --saveType=MINDIR " \
+                                         f"--modelFile=$user_model.onnx --outputFile=user_model " \
+                                         f"--configFile=./config.txt\n"
 
     def __init__(self, cann_version: str):
         self.cann_version = cann_version
@@ -116,9 +127,12 @@ class OperatorChecker(VersionControl):
         :param profiling_data: profiling data
         :return: optimize record
         """
-
+        language = AdditionalArgsManager().language
         if rank is not None:
-            self._PROBLEM = f"rank {rank} ".capitalize() + self._PROBLEM.lower()
+            if language == "en":
+                self._PROBLEM = f"rank {rank} ".capitalize() + self._PROBLEM.lower()
+            else:
+                self._PROBLEM_CN = f"{rank}号卡".capitalize() + self._PROBLEM_CN
 
         task_duration_list = [float(op_info.get_attr("task_duration"))
                               for op_info in self._op_list
@@ -127,11 +141,19 @@ class OperatorChecker(VersionControl):
         total_task_duration = profiling_data.op_summary.get_total_task_duration()
         count = len(task_duration_list)
         statistics_item = StatisticsItem(total_task_duration, total_cost_time, count, self.get_incomes())
-        optimization_item = OptimizeItem(
-            self._PROBLEM,
-            self._get_description(self._description, self.get_op_type_list(self._op_list)[:self._MAX_TUNE_OP_NUM]),
-            self._SUGGESTION
-        )
+        if language == "en":
+            optimization_item = OptimizeItem(
+                self._PROBLEM,
+                self._get_description(self._description, self.get_op_type_list(self._op_list)[:self._MAX_TUNE_OP_NUM]),
+                self._SUGGESTION
+            )
+        else:
+            optimization_item = OptimizeItem(
+                self._PROBLEM_CN,
+                self._get_description(self._description_cn, self.get_op_type_list(self._op_list)[:self._MAX_TUNE_OP_NUM]),
+                self._SUGGESTION_CN
+            )
+
         return OptimizeRecord(optimization_item, statistics_item)
 
     def _get_description(self, description, op_type_list=None):
@@ -199,6 +221,9 @@ class OperatorChecker(VersionControl):
             if release_suggestion == OperatorChecker.PyTorch_OPERATOR_TUNE_SUGGESTION:
                 release_suggestion += \
                     (f"for details please refer to link : <a href={Config().pytorch_aoe_operator_tune_url} target='_blank'>LINK</a>")
+            elif release_suggestion == OperatorChecker.PyTorch_OPERATOR_TUNE_SUGGESTION_CN:
+                release_suggestion += \
+                    (f"详细信息请参考：<a href={Config().pytorch_aoe_operator_tune_url} target='_blank'>链接</a>")
             elif release_suggestion == OperatorChecker.MSLite_OPERATOR_TUNE_SUGGESTION:
                 release_suggestion += \
                     (f"\nThe config file for MSLite AOE usage is as follows:\n" \
@@ -207,6 +232,14 @@ class OperatorChecker(VersionControl):
                      f"--tune_ops_file={Config().tune_ops_file}\n"
                      f"\nFor details please refer to link : <a href="
                      f"{Config().mslite_infer_aoe_operator_tune_url} target='_blank'>LINK</a>")
+            elif release_suggestion == OperatorChecker.MSLite_OPERATOR_TUNE_SUGGESTION_CN:
+                release_suggestion += \
+                    (f"\nMSLite AOE的配置文件如下usage：\n" \
+                     f"[ascend_context]\n" \
+                     f"aoe_mode=\"operator tuning\"\n" \
+                     f"--tune_ops_file={Config().tune_ops_file}\n"
+                     f"\n详细信息请参考：<a href="
+                     f"{Config().mslite_infer_aoe_operator_tune_url} target='_blank'>链接</a>")
             release_suggestion_list.append(release_suggestion.replace('\n', '<br>'))
         format_result = {
             "record": record.__dict__,
@@ -321,10 +354,17 @@ class OperatorChecker(VersionControl):
         return details
 
     def format_suggestion_content(self, profiling_data: ProfilingDataset) -> None:
-        if profiling_data.prof_type == EnumParamsParser().profiling_type.ascend_pytorch_profiler:
-            self._SUGGESTION.append(self.PyTorch_OPERATOR_TUNE_SUGGESTION)
-        elif profiling_data.prof_type == EnumParamsParser.profiling_type.mslite:
-            self._SUGGESTION.append(self.MSLite_OPERATOR_TUNE_SUGGESTION)
+        language = AdditionalArgsManager().language
+        if profiling_data.PROF_TYPE == EnumParamsParser().profiling_type.ascend_pytorch_profiler:
+            if language == "en":
+                self._SUGGESTION.append(self.PyTorch_OPERATOR_TUNE_SUGGESTION)
+            else:
+                self._SUGGESTION.append(self.PyTorch_OPERATOR_TUNE_SUGGESTION_CN)
+        elif profiling_data.PROF_TYPE == EnumParamsParser.profiling_type.mslite:
+            if language == "en":
+                self._SUGGESTION_CN.append(self.MSLite_OPERATOR_TUNE_SUGGESTION)
+            else:
+                self._SUGGESTION_CN.append(self.MSLite_OPERATOR_TUNE_SUGGESTION_CN)
 
     def _check_data(self, profiling_data):
         return True

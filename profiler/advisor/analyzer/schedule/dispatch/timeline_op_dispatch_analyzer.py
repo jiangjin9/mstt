@@ -23,6 +23,7 @@ from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -79,17 +80,31 @@ class OpDispatchAnalyzer(BaseAnalyzer):
         """
         if not self._op_compile or len(self._issues_record) <= 0:
             return
-        desc = f"Found {self._op_compile.total_count} operator compile issues."
-        suggestion = ("Please place the following code at the entrance of the python script to disable jit compile. " \
-                      "Code: `torch_npu.npu.set_compile_mode(jit_compile=False); "
-                      "torch_npu.npu.config.allow_internal_format = False`")
-        self.optimization_item.append(OptimizeItem("Operator dispatch", desc, [suggestion]))
+        language = AdditionalArgsManager().language
+        if language == "en":
+            desc = f"Found {self._op_compile.total_count} operator compile issues."
+            suggestion = ("Please place the following code at the entrance of the python script to disable jit compile. \n" \
+                          "Code: `torch_npu.npu.set_compile_mode(jit_compile=False) \n"
+                          "torch_npu.npu.config.allow_internal_format = False` \n")
+            problem_str = "Operator dispatch"
+        else:
+            desc = f"发现{self._op_compile.total_count}个算子编译问题。"
+            suggestion = (
+                "请在python脚本入口添加以下代码关闭在线编译：\n" \
+                "'torch_npu.npu.set_compile_mode(jit_compile=False) \n"
+                "torch_npu.npu.config.allow_internal_format = False' \n")
+            problem_str = "算子下发"
+        self.optimization_item.append(OptimizeItem(problem_str, desc, [suggestion]))
         for optimization in self.optimization_item:
             result.add(OptimizeRecord(optimization))
-        record_title = ["Issues", "op name", "counts", "total time"]
-        result.add_detail('operator dispatch', headers=record_title)
+
+        if language == "en":
+            record_title = ["Issues", "op name", "counts", "total time"]
+        else:
+            record_title = ["问题", "算子名称", "数量", "总时长"]
+        result.add_detail(problem_str, headers=record_title)
         for op_info in self._issues_record:
-            result.add_detail('operator dispatch', detail=op_info)
+            result.add_detail(problem_str, detail=op_info)
 
     def make_render(self, html_render, **kwargs):
         issues = []
