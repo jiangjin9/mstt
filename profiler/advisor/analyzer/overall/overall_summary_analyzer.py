@@ -20,6 +20,7 @@ from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
 from profiler.compare_tools.compare_interface.comparison_interface import ComparisonInterface
+from profiler.prof_common.constant import Constant
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 
