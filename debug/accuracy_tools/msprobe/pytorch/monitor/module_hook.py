@@ -16,10 +16,12 @@ import time
 import json
 import os
 import uuid
+import inspect
 from collections import defaultdict
 from datetime import datetime, timezone
 from functools import partial
 
+import pandas as pd
 import pytz
 import torch
 import torch.distributed as dist
@@ -39,8 +41,10 @@ from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory, Optim
 from msprobe.pytorch.monitor.utils import get_param_struct, validate_config, validate_ops, is_recomputation, \
     get_output_base_dir, get_target_output_dir
 from msprobe.pytorch.monitor.visualizer import HeatmapVisualizer
+from msprobe.core.common.const import Const
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 from torch.utils.hooks import BackwardHook
+from msprobe.core.common.file_utils import change_mode, create_directory, write_df_to_csv
 
 try:
     import torch_npu
@@ -81,6 +85,7 @@ class ModuleHookContext:
         self.focused_in_col = 0
         self.focused_out_col = 0
         self.ignore_in = False  # no need to care when no key 'input' or 'input_grad' found
+        self.stack = ""
 
     def set_format_by_arg(self, key_name: str, target_config: dict):
         cared = target_config.get(self.module_name, self.struct)
@@ -94,6 +99,24 @@ class ModuleHookContext:
                 self.format_by_arg[key_name] = cared[key_name]
         elif key_name in ['input', 'input_grad']:
             self.ignore_in = True
+
+    @staticmethod
+    def analyze_api_call_stack():
+        try:
+            api_stack = inspect.stack()[5:]
+        except Exception as e:
+            logger.warning(f"The call stack of <{name}> failed to retrieve, {e}.")
+            api_stack = None
+        stack_str = []
+        if api_stack:
+            for (_, path, line, func, code, _) in api_stack:
+                if not code:
+                    continue
+                stack_line = f"File {path}, line {str(line)}, in {func}, \n {code[0].strip()}"
+                stack_str.append(stack_line)
+        else:
+            stack_str.append(Const.WITHOUT_CALL_STACK)
+        return str(stack_str)
 
 
 class OptimizerContext:
@@ -178,9 +201,11 @@ class TrainerMon:
         self.ur_distribution = self.config.get('ur_distribution', False)
         self.mv_distribution = self.config.get("mv_distribution", False)
         self.wg_distribution = self.config.get("wg_distribution", False)
+        self.stack_info = self.config.get("stack_info", False)
         self.param_distribution = self.config.get("param_distribution", False)
         self.mg_direction = self.config.get('mg_direction', False)
         self.cc_distribution = self.config.get("cc_distribution", {})
+        self.tensorboard_dir = ""
         if not self.cc_distribution.get('enable', False):
             self.cc_log_only = False
         else:
@@ -209,15 +234,15 @@ class TrainerMon:
         if dist.is_initialized():
             rank = dist.get_rank()
             if time_tags and str(rank) in output_append_dirs:
-                tensorboard_dir = output_append_dirs[str(rank)]
+                self.tensorboard_dir = output_append_dirs[str(rank)]
                 logger.info(f"append rank({rank}) result to {tensorboard_dir}")
             else:
-                tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
+                self.tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
             pp_stage = dist.get_group_rank(self.process_group, rank)
             group_mates = dist.get_process_group_ranks(self.process_group)
         else:
             rank = 0
-            tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-{unique_id}")
+            self.tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-{unique_id}")
             pp_stage = 0
             group_mates = [0]
         self.rank = rank
@@ -235,7 +260,7 @@ class TrainerMon:
         if (rank in self.module_rank_list) or len(self.module_rank_list) == 0:
             self.summary_writer = writer(
                 WriterInput(
-                    tensorboard_dir,
+                    self.tensorboard_dir,
                     self.alert_rules,
                     unique_id,
                     self.anomaly_data_factory,
@@ -342,6 +367,19 @@ class TrainerMon:
             if self.mv_distribution:
                 raise Exception("mv_distribution cannot be enabled with unknown optimizer.")
 
+    def hook_for_stack(self, model):
+        def stack_hook(name, module, module_input, module_output):
+            if not self.stack_info:
+                return
+            if module not in self.module_fwd_hook_context_by_module:
+                self.module_fwd_hook_context_by_module[module] = ModuleHookContext(name)
+            context: ModuleHookContext = self.module_fwd_hook_context_by_module[module]
+            context.stack = ModuleHookContext.analyze_api_call_stack()
+
+        for m in model:
+            for name, module in m.named_modules():
+                module.register_forward_hook(partial(stack_hook, name))
+
     def hook_modules(self, model: torch.nn.Module, grad_acc_steps):
         if self.module_rank_list and (self.rank not in self.module_rank_list):
             return
@@ -365,6 +403,9 @@ class TrainerMon:
             targets = [x for x, _ in model_chunk.named_modules()] if self.print_struct else self.config[
                 'targets'].keys()
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
+
+        if self.stack_info:
+            self.hook_for_stack(model)
 
         logger.info_on_rank_0(f"> {hooked_count} out of {len(self.config['targets'])} are monitored.")
 
@@ -473,6 +514,18 @@ class TrainerMon:
     def write_adhoc_check(self, step):
         self.tensor_metrics.flush(self.summary_writer)
 
+    def write_stack_info(self):
+        stack_data = []
+        header = ["module_name", "stack_info"]
+        stack_data.append(header)
+        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+            stack_data.append([fwd_context.module_name, fwd_context.stack])
+        filepath = os.path.join(self.tensorboard_dir, f'stack_info.csv')
+        if not os.path.exists(filepath):
+            data_frame = pd.DataFrame(columns=stack_data)
+            write_df_to_csv(data_frame, filepath)
+
+
     def write_xy_tb(self, step):
         if not self.xy_distribution:
             return
@@ -575,6 +628,9 @@ class TrainerMon:
             self.write_mv_tb(context)
             self.write_param_tb(context)
             self.write_adhoc_check(context.step)
+            if self.stack_info:
+                self.write_stack_info()
+                self.stack_info = False
 
             if self.ur_distribution:
                 for param_name, _ in context.param_adam_update.items():
