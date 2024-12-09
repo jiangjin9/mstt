@@ -4,7 +4,7 @@ set -e
 
 BUILD_PATH=$(pwd)
 
-BUILD_ARGS=$(getopt -o ha:j:ft --long help,release,debug,arch:CANN-path:,jobs:,force-rebuild,local,test-cases -- "$@")
+BUILD_ARGS=$(getopt -o ha:v:j:ft --long help,release,debug,arch:python-version:,CANN-path:,jobs:,force-rebuild,local,test-cases -- "$@")
 eval set -- "${BUILD_ARGS}"
 
 ARCH_TYPE=$(uname -m)
@@ -13,6 +13,7 @@ CANN_PATH=""
 CONCURRENT_JOBS=16
 BUILD_TEST_CASE=False
 USE_LOCAL_FIRST=False
+PYTHON_VERSION=""
 
 HELP_DOC=$(cat << EOF
 Usage: build.sh [OPTION]...\n
@@ -28,6 +29,7 @@ Arguments:\n
         --local                   Prioritize the use of on-premises, third-party resources as dependencies.\n
         --release                 Build the release version(default).\n
         --debug                   Build the debug version.
+    -v, --python-version          Specify version of python.
 EOF
 )
 
@@ -38,6 +40,8 @@ while true; do
             exit 0 ;;
         -a | --arch)
             ARCH_TYPE="$2" ; shift 2 ;;
+        -v | --python-version)
+            PYTHON_VERSION="$2" ; shift 2 ;;
         --release)
             BUILD_TYPE=release ; shift ;;
         --debug)
@@ -65,7 +69,8 @@ done
 BUILD_OUTPUT_PATH=${BUILD_PATH}/output/${BUILD_TYPE}
 
 cmake -B ${BUILD_OUTPUT_PATH} -S . -DARCH_TYPE=${ARCH_TYPE} -DBUILD_TYPE=${BUILD_TYPE} -DCANN_PATH=${CANN_PATH} \
-                                   -DUSE_LOCAL_FIRST=${USE_LOCAL_FIRST} -DBUILD_TEST_CASE=${BUILD_TEST_CASE}
+                                   -DUSE_LOCAL_FIRST=${USE_LOCAL_FIRST} -DBUILD_TEST_CASE=${BUILD_TEST_CASE} \
+                                   -DPYTHON_VERSION=${PYTHON_VERSION}
 cd ${BUILD_OUTPUT_PATH}
 make -j${CONCURRENT_JOBS}
 

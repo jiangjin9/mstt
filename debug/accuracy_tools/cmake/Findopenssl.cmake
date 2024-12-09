@@ -30,8 +30,8 @@ download_opensource_pkg(${PKG_NAME}
 
 include_directories(${DIR_NAME}/include)
 set(BUILD_DEPENDENCY_PATH "$ENV{PROJECT_ROOT_PATH}/build_dependency")
-file(GLOB OPENSSL_SO "${BUILD_DEPENDENCY_PATH}/lib/libssl.so")
-file(GLOB CRYPTO_SO "${BUILD_DEPENDENCY_PATH}/lib/libcrypto.so")
+file(GLOB OPENSSL_SO "${BUILD_DEPENDENCY_PATH}/lib/libssl.a")
+file(GLOB CRYPTO_SO "${BUILD_DEPENDENCY_PATH}/lib/libcrypto.a")
 if (OPENSSL_SO AND CRYPTO_SO)
     set(${PKG_NAME}_FOUND TRUE)
     set(${PKG_NAME}_LIBRARIES "${OPENSSL_SO};${CRYPTO_SO}")
@@ -40,7 +40,7 @@ endif()
 
 execute_process(
     WORKING_DIRECTORY ${DIR_NAME}
-    COMMAND ./config --prefix=${BUILD_DEPENDENCY_PATH}
+    COMMAND ./config -fPIC no-shared --prefix=${BUILD_DEPENDENCY_PATH}
     RESULT_VARIABLE RESULT
 )
 if (NOT RESULT EQUAL 0)
@@ -61,13 +61,13 @@ execute_process(
     COMMAND make install
 )
 
-file(GLOB OPENSSL_SO "${BUILD_DEPENDENCY_PATH}/lib/libssl.so")
-file(GLOB CRYPTO_SO "${BUILD_DEPENDENCY_PATH}/lib/libcrypto.so")
-if (NOT OPENSSL_SO OR NOT CRYPTO_SO)
+file(GLOB OPENSSL_LIB "${BUILD_DEPENDENCY_PATH}/lib/libssl.a")
+file(GLOB CRYPTO_LIB "${BUILD_DEPENDENCY_PATH}/lib/libcrypto.a")
+if (NOT OPENSSL_LIB OR NOT CRYPTO_LIB)
     message(FATAL_ERROR "Failed to build openssl.")
 endif()
 
-set(${PKG_NAME}_LIBRARIES "${OPENSSL_SO};${CRYPTO_SO}")
+set(${PKG_NAME}_LIBRARIES "${OPENSSL_LIB};${CRYPTO_LIB}")
 set(${PKG_NAME}_FOUND TRUE)
 
 endif()

@@ -212,7 +212,7 @@ TEST_F(TestConfigMindSpore, TestTensorCfg)
     EXPECT_EQ(cfg.LoadConfig(framework, cfgPath), 0);
     std::shared_ptr<const DumpTensorCfg> tensorcfg = cfg.GetDumpTensorCfg();
     ASSERT_NE(tensorcfg, nullptr);
-    EXPECT_EQ(tensorcfg->scope, (std::make_pair<std::string, std::string>("a", "b")));
+    EXPECT_EQ(tensorcfg->scope, std::vector<std::string>({"a", "b"}));
     EXPECT_EQ(tensorcfg->list, std::vector<std::string>({"name-regex(conv)", "add", "ReduceMean-op0.10.5"}));
     EXPECT_EQ(tensorcfg->direction, DebuggerDataDirection::DIRECTION_BOTH);
     EXPECT_EQ(tensorcfg->inout, DebuggerDataInOut::INOUT_BOTH);
@@ -234,7 +234,7 @@ TEST_F(TestConfigMindSpore, TestStatisticCfg)
     EXPECT_EQ(cfg.LoadConfig(framework, cfgPath), 0);
     std::shared_ptr<const StatisticsCfg> statisticscfg = cfg.GetStatisticsCfg();
     ASSERT_NE(statisticscfg, nullptr);
-    EXPECT_EQ(statisticscfg->scope, (std::make_pair<std::string, std::string>("c", "d")));
+    EXPECT_EQ(statisticscfg->scope, std::vector<std::string>({"c", "d"}));
     EXPECT_EQ(statisticscfg->list, std::vector<std::string>({"name-regex(conv)", "add", "ReduceMean-op0.10.5"}));
     EXPECT_EQ(statisticscfg->direction, DebuggerDataDirection::DIRECTION_BOTH);
     EXPECT_EQ(statisticscfg->inout, DebuggerDataInOut::INOUT_INPUT);
@@ -277,7 +277,7 @@ TEST_F(TestConfigMindSpore, TestFreeBenchmarkCfg)
     EXPECT_EQ(cfg.LoadConfig(framework, cfgPath), 0);
     std::shared_ptr<const FreeBenchmarkCfg> freeBenchmarkCfg = cfg.GetFreeBenchmarkCfg();
     ASSERT_NE(freeBenchmarkCfg, nullptr);
-    EXPECT_EQ(freeBenchmarkCfg->scope, (std::make_pair<std::string, std::string>("e", "f")));
+    EXPECT_EQ(freeBenchmarkCfg->scope, std::vector<std::string>({"e", "f"}));
     EXPECT_EQ(freeBenchmarkCfg->list, std::vector<std::string>({"mindspore.mint.div", "mindspore.ops.bmm", "mindspore.Tensor.__add__"}));
     EXPECT_EQ(freeBenchmarkCfg->fuzzDevice, DebuggerDevType::DEVICE_TYPE_NPU);
     EXPECT_EQ(freeBenchmarkCfg->pertMode, DebuggerPertMode::PERT_MODE_ADD_NOISE);

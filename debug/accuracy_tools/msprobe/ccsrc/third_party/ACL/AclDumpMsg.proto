@@ -1,6 +1,5 @@
 syntax = "proto3";
-
-package MindStudioDebugger.AclDumpMsg;
+package toolkit.dumpdata;
 
 enum OutputDataType {
   DT_UNDEFINED = 0;

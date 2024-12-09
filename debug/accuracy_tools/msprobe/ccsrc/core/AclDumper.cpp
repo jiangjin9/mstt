@@ -58,6 +58,7 @@ constexpr const char* kAclDumpStatsOpt = "dump_stats";
 constexpr const char* kAclDumpStatsMax = "Max";
 constexpr const char* kAclDumpStatsMin = "Min";
 constexpr const char* kAclDumpStatsAvg = "Avg";
+constexpr const char* kAclDumpStatsNorn = "L2Norm";
 constexpr const char* kAclDumpStatsNan = "Nan";
 constexpr const char* kAclDumpStatsNegInf = "Negative Inf";
 constexpr const char* kAclDumpStatsPosInf = "Positive Inf";
@@ -92,6 +93,7 @@ static std::vector<std::string> GenStatsOptions(const std::vector<DebuggerSummar
         {DebuggerSummaryOption::MAX, kAclDumpStatsMax},
         {DebuggerSummaryOption::MIN, kAclDumpStatsMin},
         {DebuggerSummaryOption::MEAN, kAclDumpStatsAvg},
+        {DebuggerSummaryOption::L2NORM, kAclDumpStatsNorn},
         {DebuggerSummaryOption::NAN_CNT, kAclDumpStatsNan},
         {DebuggerSummaryOption::NEG_INF_CNT, kAclDumpStatsNegInf},
         {DebuggerSummaryOption::POS_INF_CNT, kAclDumpStatsPosInf},

@@ -28,6 +28,7 @@
 #include "AclTensor.hpp"
 
 namespace MindStudioDebugger {
+namespace AclDumpMsg = toolkit::dumpdata;
 namespace AclTensor {
 
 using namespace MathUtils;

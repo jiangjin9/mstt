@@ -13,6 +13,10 @@ from msprobe.mindspore.runtime import Runtime
 from msprobe.mindspore.grad_probe.grad_monitor import GradientMonitor
 from msprobe.mindspore.common.utils import save_graphs
 
+try:
+    from msprobe.lib import msprobe_c
+except ImportError:
+    msprobe_c = None
 
 class PrecisionDebugger:
     _instance = None
@@ -40,6 +44,9 @@ class PrecisionDebugger:
             return
         self.config = DebuggerConfig(common_config, task_config)
 
+        if msprobe_c:
+            msprobe_c._PrecisionDebugger(framework="MindSpore", config_path=config_path)
+
         Runtime.step_count = 0
         Runtime.is_running = False
 
@@ -66,6 +73,9 @@ class PrecisionDebugger:
         instance = cls._instance
         if not instance:
             raise Exception("No instance of PrecisionDebugger found.")
+        if msprobe_c:
+            msprobe_c._PrecisionDebugger().start()
+
         if instance.task in PrecisionDebugger.task_not_need_service:
             return
 
@@ -99,6 +109,8 @@ class PrecisionDebugger:
         instance = cls._instance
         if not instance:
             raise Exception("PrecisionDebugger instance is not created.")
+        if msprobe_c:
+            msprobe_c._PrecisionDebugger().stop()
         if instance.task == Const.GRAD_PROBE:
             instance.gm.stop()
         if instance.task in PrecisionDebugger.task_not_need_service:
@@ -112,6 +124,8 @@ class PrecisionDebugger:
         instance = cls._instance
         if not instance:
             raise Exception("PrecisionDebugger instance is not created.")
+        if msprobe_c:
+            msprobe_c._PrecisionDebugger().step()
         if instance.task in PrecisionDebugger.task_not_need_service:
             return
         if instance.service:

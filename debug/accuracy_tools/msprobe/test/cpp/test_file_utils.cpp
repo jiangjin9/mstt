@@ -196,8 +196,8 @@ TEST_F(FileUtilsTest, TestIsPathLengthLegal)
 {
     std::string maxFile = std::string(FILE_NAME_LENGTH_MAX, 'a');
     std::string longFile = std::string(FILE_NAME_LENGTH_MAX + 1, 'a');
-    std::string maxPath = std::string(FULL_PATH_LENGTH_MAX - FILE_NAME_LENGTH_MAX - 1, 'a').append("/").append(maxFile);
-    std::string longPath = std::string(FULL_PATH_LENGTH_MAX - FILE_NAME_LENGTH_MAX, 'a').append("/").append(maxFile);
+    std::string maxPath(FILE_NAME_LENGTH_MAX, '/');
+    std::string longPath = maxPath + "/";
     EXPECT_TRUE(IsPathLengthLegal(maxFile));
     EXPECT_TRUE(IsPathLengthLegal(maxPath));
     EXPECT_FALSE(IsPathLengthLegal(longFile));

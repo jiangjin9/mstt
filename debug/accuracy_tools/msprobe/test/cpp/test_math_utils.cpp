@@ -29,7 +29,7 @@ TEST(MathUtilsTest, TestRandomInt)
     for (uint32_t i = 0; i < 5; i++) {
         int32_t floor = static_cast<int32_t>(i * 5) - 10;
         int32_t ceil = static_cast<int32_t>(i * 10);
-        int32_t result = Random(floor, ceil);
+        int32_t result = RandomInt(floor, ceil);
         EXPECT_GE(result, floor);
         EXPECT_LT(result, ceil);
     }

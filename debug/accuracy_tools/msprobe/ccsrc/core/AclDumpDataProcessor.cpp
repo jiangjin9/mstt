@@ -33,6 +33,8 @@
 
 namespace MindStudioDebugger {
 
+namespace AclDumpMsg = toolkit::dumpdata;
+
 constexpr size_t kDhaAtomicAddInfoSize = 128;
 constexpr size_t kL2AtomicAddInfoSize = 128;
 constexpr size_t kAiCoreInfoSize = 256;

@@ -35,6 +35,7 @@ static PyObject* NewPrecisionDebugger(PyTypeObject *type, PyObject *args, PyObje
         self = type->tp_alloc(type, 0);
     }
 
+    Py_XINCREF(self);
     return self;
 }
 

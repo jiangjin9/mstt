@@ -46,8 +46,8 @@ EXCLUDE_PKGS = [
     "third_party*",
 ]
 
-if "--plat-name" in sys.argv:
-    raise SystemError("Specified platforms are not supported.")
+if "--plat-name" in sys.argv or "--python-tag" in sys.argv:
+    raise SystemError("Specifing platforms or python version is not supported.")
 
 if (platform.system() != "Linux"):
     raise SystemError("MsProbe are only supported on Linux platforms.")
@@ -55,7 +55,9 @@ if (platform.system() != "Linux"):
 arch = platform.machine()
 sys.argv.append("--plat-name")
 sys.argv.append(f"linux_{arch}")
-build_cmd = f"bash ./build.sh -j16 -a {arch}"
+sys.argv.append("--python-tag")
+sys.argv.append(f"cp{sys.version_info.major}{sys.version_info.minor}")
+build_cmd = f"bash ./build.sh -j16 -a {arch} -v {sys.version_info.major}.{sys.version_info.minor}"
 p = subprocess.run(build_cmd.split(), shell=False)
 if p.returncode != 0:
     raise RuntimeError(f"Failed to build source({p.returncode})")

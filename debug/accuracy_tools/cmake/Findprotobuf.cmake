@@ -40,7 +40,7 @@ download_opensource_pkg(${PKG_NAME}
 include_directories(${DIR_NAME}/src)
 set(BUILD_DEPENDENCY_PATH "$ENV{PROJECT_ROOT_PATH}/build_dependency")
 file(GLOB PROTOC_EXECUTABLE "${BUILD_DEPENDENCY_PATH}/bin/protoc")
-file(GLOB ${PKG_NAME}_LIBRARIES "${BUILD_DEPENDENCY_PATH}/lib/libprotobuf.so")
+file(GLOB ${PKG_NAME}_LIBRARIES "${BUILD_DEPENDENCY_PATH}/lib/libprotobuf.a")
 if (PROTOC_EXECUTABLE AND ${PKG_NAME}_LIBRARIES)
     set(${PKG_NAME}_FOUND TRUE)
     set(PROTOC_EXECUTABLE ${PROTOC_EXECUTABLE})
@@ -59,7 +59,7 @@ endif()
 
 execute_process(
     WORKING_DIRECTORY ${DIR_NAME}
-    COMMAND ./configure --prefix=${BUILD_DEPENDENCY_PATH} --enable-cpp
+    COMMAND ./configure CFLAGS=-fPIC CXXFLAGS=-fPIC --prefix=${BUILD_DEPENDENCY_PATH} --enable-cpp
     RESULT_VARIABLE RESULT
 )
 if (NOT RESULT EQUAL 0)
@@ -81,7 +81,7 @@ execute_process(
 )
 
 file(GLOB PROTOC_EXECUTABLE "${BUILD_DEPENDENCY_PATH}/bin/protoc")
-file(GLOB ${PKG_NAME}_LIBRARIES "${BUILD_DEPENDENCY_PATH}/lib/libprotobuf.so")
+file(GLOB ${PKG_NAME}_LIBRARIES "${BUILD_DEPENDENCY_PATH}/lib/libprotobuf.a")
 if (NOT PROTOC_EXECUTABLE OR NOT ${PKG_NAME}_LIBRARIES)
     message(FATAL_ERROR "Failed to build protobuf.")
 endif()
