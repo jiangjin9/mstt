@@ -103,7 +103,7 @@ class TimelineFusionOpsAnalyzer(BaseAnalyzer):
             suggestion = "Please replace training api according to sub table 'Affinity training api'"
             if self.empty_stacks:
                 desc += ", but with no stack"
-                suggestion = const.TIMELINE_EMPTY_STACKS_PROMPT.format(
+                suggestion = Constant.TIMELINE_EMPTY_STACKS_PROMPT.format(
                     timeline_profiling_doc_url=Config().timeline_with_stack_doc_url
                 )
             sheet_name = "Affinity apis"
@@ -113,7 +113,7 @@ class TimelineFusionOpsAnalyzer(BaseAnalyzer):
             suggestion = "请根据子表'Affinity training api'替换训练api接口"
             if self.empty_stacks:
                 desc += ",但没有堆栈"
-                suggestion = const.TIMELINE_EMPTY_STACKS_PROMPT_CN.format(
+                suggestion = Constant.TIMELINE_EMPTY_STACKS_PROMPT_CN.format(
                     timeline_profiling_doc_url=Config().timeline_with_stack_doc_url
                 )
             sheet_name = "亲和API接口"

@@ -286,7 +286,9 @@ class Constant(object):
     TIMELINE_EMPTY_STACKS_PROMPT = "These APIs have no code stack. If parameter 'with_stack=False' while profiling, " \
                                 "please refer to {timeline_profiling_doc_url} to set 'with_stack=True'. " \
                                 "Otherwise, ignore following affinity APIs due to backward broadcast lack of stack."
-
+    TIMELINE_EMPTY_STACKS_PROMPT_CN = "这些API接口没有代码堆栈。如果采集profiling时参数为'with_stack=False'，" \
+                                      "请参考{timeline_profiling_doc_url}设置'with_stack=True'。" \
+                                      "另外，由于反向传播没有堆栈，请忽略以下亲和APIs。"
     CLUSTER_ANALYSIS = "Cluster analysis"
     SLOW_RANK_TIME_RATIO_THRESHOLD = 0.05
 
