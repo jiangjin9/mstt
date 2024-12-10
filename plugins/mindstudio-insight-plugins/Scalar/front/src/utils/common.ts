@@ -53,3 +53,25 @@ export const downloadCsv = async (header: string[], data: any[], fileName: strin
         a.remove();
     }
 };
+
+const removePrototype = (obj: any) => {
+    if (typeof obj !== 'object') {
+        return;
+    }
+    for (const key in obj) {
+        if (key === '__proto__' || key === 'constructor') {
+            delete obj[key];
+        } else if (typeof obj === 'object') {
+            removePrototype(obj[key]);
+        }
+    }
+};
+export const safeJSONParse = (str: any, defaultValue: any = null) => {
+    try {
+        const res = JSON.parse(str);
+        removePrototype(res);
+        return res;
+    } catch {
+        return defaultValue;
+    }
+};
