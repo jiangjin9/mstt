@@ -23,8 +23,9 @@ def serialize_domain_structure(domain_structure):
 def process(args):
     ir_file_path = args.ir
     with open(ir_file_path, 'r') as f:
-        input_text = f.read()
+        input_text = f.read()  # 改为安全类
 
+#
     parser = Parser()
     parser.parse(input_text)
 
@@ -35,13 +36,5 @@ def process(args):
         bind_result = bind_code_info_for_data(args.data, nodes)
         if bind_result:
             # 将 append 参数传递给 write_to_csv
-            write_to_csv(bind_result, args.output, args.append)
+            write_to_csv(bind_result, args.output)
 
-    domain_structure = find_boundary_nodes(nodes.values(), 1)
-    output_structure = serialize_domain_structure(domain_structure)
-    output_file = os.path.join(args.output, "struct.json")
-
-    # 使用 os.open() 指定文件权限
-    fd = os.open(output_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # 0o600 表示读写
-    with open(fd, "w") as f:
-        json.dump(output_structure, f, indent=4)

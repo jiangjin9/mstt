@@ -82,6 +82,7 @@ class Graph:
                         visited.add(successor)
         return independent_nodes
 
+
 def find_boundary_nodes(nodes, domain_level):
     domain_structure = defaultdict(lambda: {'boundary': {'upper': set(), 'lower': set()}, 'nodes': set()})
 
