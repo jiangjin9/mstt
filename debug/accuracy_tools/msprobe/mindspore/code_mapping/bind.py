@@ -5,6 +5,15 @@ from typing import Dict, List
 from pathlib import Path
 import pandas as pd
 from msprobe.mindspore.code_mapping.graph import GraphNode
+from msprobe.core.common.const import Const, CompareConst, MsCompareConst
+from msprobe.core.common.file_utils import (
+    FileOpen,
+    create_directory,
+    write_csv,
+    load_json,
+    load_yaml
+)
+from msprobe.mindspore.common.log import logger
 
 
 # 定义Trie节点
@@ -13,6 +22,7 @@ class TrieNode:
         self.children = {}
         self.is_end_of_key = False
         self.value = None
+
 
 # 定义Trie树
 class Trie:
@@ -44,6 +54,7 @@ class Trie:
                 j += 1
         return matched_values
 
+
 # 定义匹配函数
 def match_codes(trie, name):
     matched_nodes = trie.search_in_string(name)
@@ -69,30 +80,73 @@ def complex_map(df, match_dict):
 
 
 def find_npy_files(npy_path):
+    """
+    查找指定路径下所有的.npy文件。
+
+    Parameters:
+        npy_path (str): 搜索的路径，可以是文件或目录。
+
+    Returns:
+        List[Path]: 找到的.npy文件路径列表。
+    """
     npy_files = []
+    npy_path_obj = Path(npy_path)
+
     # 检查当前路径是否是一个以 .npy 结尾的文件
-    if npy_path.endswith('npy') and os.path.isfile(npy_path):
-        npy_files.append(Path(npy_path).resolve())
+    if npy_path_obj.suffix == '.npy' and npy_path_obj.is_file():
+        try:
+            # 使用FileOpen安全打开文件，虽然这里只是获取路径，但保持一致性
+            with FileOpen(str(npy_path_obj), "rb") as f:
+                # 如果需要，可以在这里进行额外的文件内容检查
+                npy_files.append(npy_path_obj.resolve())
+        except Exception as e:
+            logger.error(f"无法打开.npy文件 {npy_path}: {e}")
         return npy_files
 
-    npy_files = list(Path(npy_path).rglob('*.npy'))
+    # 如果是目录，使用Path.rglob查找所有.npy文件
+    if npy_path_obj.is_dir():
+        try:
+            for file in npy_path_obj.rglob('*.npy'):
+                npy_files.append(file.resolve())
+        except Exception as e:
+            logger.error(f"查找.npy文件失败: {e}")
+    else:
+        logger.warning(f"指定的路径既不是文件也不是目录: {npy_path}")
+
     return npy_files
 
 
 def write_to_csv(param: Dict, output_dir: str, append=False):
-    # 打开CSV文件以写入模式
-    os.makedirs(output_dir, exist_ok=True)
-    file_name = os.path.join(output_dir, "code.csv")
+    """
+    将参数写入CSV文件。
+
+    Parameters:
+        param (Dict): 要写入的数据，格式为{文件名: (代码堆栈, 作用域名称)}。
+        output_dir (str): 输出目录路径。
+        append (bool): 是否以追加模式写入。
+    """
+    try:
+        # 创建安全的输出目录
+        create_directory(output_dir)
+    except Exception as e:
+        logger.error(f"无法创建目录 {output_dir}: {e}")
+        raise
+
+    file_path = Path(output_dir) / "code.csv"
     data = [(name, res1, res2) for name, (res1, res2) in param.items()]
     df = pd.DataFrame(data, columns=['File Path', 'Code Stacks', 'Scope Name'])
-    # 如果 append 为 True 并且文件已经存在，追加写入
-    if append and os.path.exists(file_name):
-        # 清洗数据，筛选掉空字符串
-        df = df[(df['Code Stacks'] != '') | (df['Scope Name'] != '')]
-        df.to_csv(file_name, mode='a', header=False, index=False)
-    # 否则，覆盖写入或者文件不存在时正常写入
-    else:
-        df.to_csv(file_name, mode='w', header=True, index=False)
+
+    # 清洗数据，筛选掉空字符串
+    df = df[(df['Code Stacks'] != '') | (df['Scope Name'] != '')]
+
+    try:
+        if append and file_path.exists():
+            write_csv(df, str(file_path), mode="a", header=False, malicious_check=False)
+        else:
+            write_csv(df, str(file_path), mode="w", header=True, malicious_check=False)
+    except Exception as e:
+        logger.error(f"写入CSV文件失败: {file_path}, 错误: {e}")
+        raise
 
 
 def find_statistic_files(directory):
@@ -103,13 +157,33 @@ def find_statistic_files(directory):
     return statistic_files
 
 
-
 def bind_for_statistic(statistic_files: List[str], match_dict: Dict):
+    """
+    处理统计文件，绑定代码信息。
+
+    Parameters:
+        statistic_files (List[str]): 统计文件路径列表。
+        match_dict (Dict): 匹配字典，用于复杂映射。
+    """
     for statistic_file in statistic_files:
-        df = pd.read_csv(statistic_file)
+        try:
+            # 使用FileOpen安全打开文件
+            with FileOpen(statistic_file, "r") as f:
+                df = pd.read_csv(f)
+        except Exception as e:
+            logger.error(f"读取统计文件失败: {statistic_file}, 错误: {e}")
+            continue
+
+        # 进行复杂映射
         df = complex_map(df, match_dict)
-        logging.info("Processing %s completed, code stack saved in %s", statistic_file, statistic_file)
-        df.to_csv(statistic_file, index=False)
+
+        try:
+            # 使用write_csv安全写入文件
+            write_csv(df, statistic_file, mode="w", header=True, malicious_check=False)
+            logger.info("处理完成: %s，代码堆栈已保存至 %s", statistic_file, statistic_file)
+        except Exception as e:
+            logger.error(f"写入统计文件失败: {statistic_file}, 错误: {e}")
+            continue
 
 
 def bind_code_info_for_data(input_dir: str, nodes: Dict[str, GraphNode]) -> Dict[str, str]:
