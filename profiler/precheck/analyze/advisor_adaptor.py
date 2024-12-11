@@ -3,7 +3,6 @@ import os
 import logging
 from pathlib import Path
 
-sys.path.append("../../..")
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "compare_tools"))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "cluster_analyse"))
 
@@ -11,8 +10,7 @@ from profiler.advisor.analyzer.analyzer_controller import AnalyzerController
 from profiler.advisor.interface.interface import Interface
 from profiler.prof_common.path_manager import PathManager
 
-logger = logging.getLogger()
-logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 class advisor_adaptor:
@@ -38,7 +36,8 @@ class advisor_adaptor:
 
         PathManager.check_input_directory_path(output_path)
         PathManager.input_path_common_check(output_path)
-        return PathManager.check_path_owner_consistent(output_path)
+        PathManager.check_path_owner_consistent(output_path)
+        return True
 
     def analyze(self, input_profiling_path, output_path):
         if self._check_profiling_path_valid(input_profiling_path) and self._check_output_path_valid(output_path):

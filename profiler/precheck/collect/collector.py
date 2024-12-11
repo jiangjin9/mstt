@@ -1,6 +1,6 @@
 import sys
 import os
-from typing import Any
+from typing import Any, Dict
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -216,7 +216,7 @@ class Collector:
         try:
             # 设置环境变量，这些会在torch.dist中用到
             # 因为master node rank为0， 所以global rank直接等于local rank
-            GroupManager().set_env(master_env)
+            master_env.set_env()
             self.init(master_env)
 
             start_event = create_npu_event(self.stream)
@@ -232,6 +232,9 @@ class Collector:
             gather_tensor = torch.tensor([0, 0, 0, 0, 0, 0, 0, 0, 0], dtype=torch.int64, device=self.device)
             # 分为     (file_size, file_hash)
             dist.init_process_group(backend='hccl', rank=self.rank, world_size=self.world_size)
+            if not (dist.is_available() and dist.is_initialized()):
+                raise RuntimeError("Distributed environment is not available")
+            
             file_sizes_hash, wait_time, transfer_time = self.gather_rank_data(group=dist.group.WORLD,
                                                                               gather_tensor=gather_tensor,
                                                                               all_gather=True)
@@ -279,16 +282,16 @@ class Collector:
                 self.logger.info("[Rank %d] master rank not in sub group" % self.rank)
             dist.barrier()
         except Exception as e:
-            self.logger.error("%s", e, exc_info=True)
+            self.logger.error("%s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
             raise e
         finally:
             dist.destroy_process_group()
 
-    def slave_node_run(self, input_file_dir, master_rank_num, slave_env: EnvGroup):
+    def slave_node_run(self, slave_env: EnvGroup, input_file_dir, master_rank_num):
         try:
             self.logger.debug('Enter slave node run wrapper')
             # 设置环境变量，这些会在torch.dist中用到
-            GroupManager().set_env(slave_env)
+            slave_env.set_env()
             self.init(slave_env)
             torch.npu.set_device(self.device)
             start_event = create_npu_event(self.stream)
@@ -322,6 +325,9 @@ class Collector:
             gather_tensor = torch.tensor(file_hash_chunks, dtype=torch.int64, device=self.device)
 
             dist.init_process_group(backend='hccl', rank=self.rank, world_size=self.world_size)
+            if not (dist.is_available() and dist.is_initialized()):
+                raise RuntimeError("Distributed environment is not available")
+            
             file_sizes_hash, wait_time, transfer_time = self.gather_rank_data(group=dist.group.WORLD,
                                                                               gather_tensor=gather_tensor,
                                                                               all_gather=True)
@@ -347,12 +353,12 @@ class Collector:
                 self.logger.warning("[Rank %d] slave rank not in sub group" % (self.rank))
             dist.barrier()
         except Exception as e:
-            self.logger.error("%s", e, exc_info=True)
+            self.logger.error("%s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
             raise e
         finally:
             dist.destroy_process_group()
 
-    def run(self, args_dict: dict[str, Any]):
+    def run(self, args_dict: Dict[str, Any]):
         input_file_dir = args_dict.get("input_file_dir")
         output_file_dir = args_dict.get("output_file_dir")
         nnodes = args_dict.get("nnodes")
@@ -399,7 +405,7 @@ class Collector:
                         raise TimeoutError("Timeout reached. Terminating all subprocesses.")
 
             except TimeoutError as e:
-                self.logger.error("%s", e, exc_info=True)
+                self.logger.error("%s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
                 for process in processes:
                     if process.is_alive():
                         process.terminate()
@@ -413,7 +419,7 @@ class Collector:
             rank = node_rank + master_rank_num - 1
             slave_env = EnvGroup(rank=rank, local_rank=0, world_size=world_size, master_addr=master_addr,
                                  master_port=master_port, group_rank=node_rank, local_world_size=1)
-            self.slave_node_run(input_file_dir, master_rank_num, slave_env)
+            self.slave_node_run(slave_env, input_file_dir, master_rank_num)
 
 
 if __name__ == "__main__":
@@ -448,5 +454,5 @@ if __name__ == "__main__":
     try:
         collector.run(args_dict)
     except Exception as e:
-        logger.error("%s", e, exc_info=True)
+        logger.error("%s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
         raise e

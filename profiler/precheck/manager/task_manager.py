@@ -1,21 +1,17 @@
-import sys
 import os
 import logging
 import argparse
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from analyze.advisor_adaptor import advisor_adaptor
-from analyze.module1 import module1
+from profiler.precheck.analyze.advisor_adaptor import advisor_adaptor
 from profiler.prof_common.path_manager import PathManager
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
+
 
 class TaskManager:
-    ADVISOR='advisor'
-    MODULE1='module1'
+    ADVISOR = 'advisor'
     supported_analyzer = {
-        ADVISOR : advisor_adaptor,
-        MODULE1 : module1,
+        ADVISOR: advisor_adaptor,
     }
 
     all_analyzer = list(supported_analyzer.keys())
@@ -34,21 +30,20 @@ class TaskManager:
     def get_result(analyzer_name, input_path, output):
 
         if analyzer_name not in TaskManager.all_analyzer:
-            logger.error("Error analyzer %s, supported analyzer are %s",analyzer_name ,TaskManager.all_analyzer)
-            raise ValueError("Error analyzer %s, supported analyzer are %s",analyzer_name ,TaskManager.all_analyzer )
-        
+            logger.error("Error analyzer %s, supported analyzer are %s", analyzer_name, TaskManager.all_analyzer)
+            raise ValueError("Error analyzer %s, supported analyzer are %s", analyzer_name, TaskManager.all_analyzer)
+
         input_profiling_path_real = PathManager.get_realpath(input_path)
         output_path_real = PathManager.get_realpath(output)
         try:
             analyze = TaskManager.get_analyzer(analyzer_name)
             analyzer_instance = analyze()
-            result = analyzer_instance.analyze(input_profiling_path=input_profiling_path_real, output_path=output_path_real)
-            
+            result = analyzer_instance.analyze(input_profiling_path=input_profiling_path_real,
+                                               output_path=output_path_real)
+
         except Exception as e:
-            logger.error("%s is skipped when an exception is encountered. The exception is as follows: %s", analyzer_name, e)
-
-
-
+            logger.error("%s is skipped when an exception is encountered. The exception is as follows: %s",
+                         analyzer_name, e)
 
 
 def get_args():
@@ -80,6 +75,5 @@ if __name__ == "__main__":
             TaskManager.get_result(analyzer=analyzer, input_profiling_path=input_profiling_path,
                                    output_path=output_path)
 
-    except RuntimeError as error:
-        logger.error("[ERROR] {%s}",error)
-        
+    except Exception as error:
+        logger.error("%s", error)

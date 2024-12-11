@@ -63,7 +63,7 @@ class CollectorRunner:
         logger.info('%s init', self.__class__.__name__)
 
     @staticmethod
-    def zip_directory(self, src_dir):
+    def zip_directory(src_dir):
         """Zip the specified directory."""
         zip_file_path = f"{src_dir}.zip"
 
@@ -85,6 +85,8 @@ class CollectorRunner:
             src_dir=src_dir,
             output_path=zip_file_path,
             whitelist=Constant.PROFILER_FILE_PATTERNS,
+            use_regex=True,
+            regex_fullmatch=False,
         ))
 
         logger.info('Successfully created new zip file %s', zip_file_path)
@@ -100,17 +102,21 @@ class CollectorRunner:
         """Transport the zip file to the destination."""
 
         def run_collector(input_file_dir, output_file_dir: str, config: DistributeManager):
-            nnodes = config.nnodes
-            node_rank = config.node_rank
-            master_addr = config.master_addr
-            master_port = config.master_port
-            master_rank_num = Constant.COLLECTOR_MASTER_RANK_NUM
-            split_file_size = Constant.COLLECTOR_SPLIT_FILE_SIZE
-            timeout = Constant.COLLECTOR_DEFAULT_TIMEOUT
+            args_dict = {
+                "input_file_dir": input_file_dir,
+                "output_file_dir": output_file_dir,
+                "nnodes": config.nnodes,
+                "node_rank": config.node_rank,
+                "master_addr": config.master_addr,
+                "master_port": config.master_port,
+                "master_rank_num": Constant.COLLECTOR_MASTER_RANK_NUM,
+                "split_file_size": Constant.COLLECTOR_SPLIT_FILE_SIZE,
+                "time_out": Constant.COLLECTOR_DEFAULT_TIMEOUT,
+                "log_file": None
+            }
 
             from profiler.precheck.collect.collector import Collector
-            Collector().run(input_file_dir, output_file_dir, nnodes, node_rank, master_addr, master_port,
-                            master_rank_num, split_file_size, timeout)
+            Collector().run(args_dict)
 
         run_collector(zip_file, self.des_dir, self.config)
 
