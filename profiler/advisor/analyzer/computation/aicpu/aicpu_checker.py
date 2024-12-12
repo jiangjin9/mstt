@@ -22,15 +22,19 @@ from profiler.advisor.analyzer.schedule.fusion_ops.timeline_api_stack_checker im
 from profiler.advisor.dataset.dataset import Dataset
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.file_manager import FileManager
 from profiler.prof_common.constant import Constant
 
 class AicpuChecker(OperatorChecker):
     _CHECKER = "aicpu operator"
     _PROBLEM = "AICPU operator"
+    _PROBLEM_CN = "AICPU算子"
     _MIN_TASK_DURATION = 20
     _description = f"Some operators and task duration exceed {_MIN_TASK_DURATION} us, such as :\n"
+    _description_cn = f"一些算子和任务执行时间超过了{_MIN_TASK_DURATION}us，比如：\n"
     _SUGGESTION: List[str] = ["Modify code to avoid aicpu operator"]
+    _SUGGESTION_CN: List[str] = ["修改代码避免使用aicpu类算子"]
     STACK_INFO_ITEMS = "stack_info"
     SUGGESTION_INFO_ITEMS = "suggestions"
     _ITEMS = [
@@ -46,7 +50,9 @@ class AicpuChecker(OperatorChecker):
         self.total_task_duration = 0.0
         self.aicpu_task_duration = 0.0
 
-    def load_aicpu_rules(self, rule_path="rules/aicpu_rules.yaml"):
+    def load_aicpu_rules(self):
+        language = AdditionalArgsManager().language
+        rule_path = "rules/" + language + "/aicpu_rules.yaml"
         if not os.path.isabs(rule_path):
             rule_path = os.path.join(os.path.dirname(__file__),
                                      "../../../", rule_path)
@@ -152,8 +158,13 @@ class AicpuChecker(OperatorChecker):
                     and op.op_name not in double_type_ai_cpu_operator):
                 double_type_ai_cpu_operator.append(op.op_name)
         if bool(double_type_ai_cpu_operator):
-            self._SUGGESTION.append("Try to convert double type operator to float, such as {}".format(
-                ",".join(double_type_ai_cpu_operator)))
+            language = AdditionalArgsManager().language
+            if language == "en":
+                self._SUGGESTION.append("Try to convert double type operator to float, such as {}".format(
+                    ",".join(double_type_ai_cpu_operator)))
+            else:
+                self._SUGGESTION.append("尝试将double类型的算子转换成float，比如{}".format(
+                    ",".join(double_type_ai_cpu_operator)))
         return True
 
     def make_render(self, html_render, record, add_render_list=True, **kwargs):

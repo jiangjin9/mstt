@@ -19,6 +19,7 @@ from collections import defaultdict
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.file_manager import FileManager
 from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
 from profiler.prof_common.constant import Constant
@@ -102,11 +103,18 @@ class CommunicationRetransmissionChecker:
         """
         make record for what and how to optimize
         """
-        optimization_item = OptimizeItem("Communication retransmission analysis", self.desc, self.suggestions)
+        language = AdditionalArgsManager().language
+        if language == "en":
+            problem_str = "Communication retransmission analysis"
+        else:
+            problem_str = "通信重传分析"
+        optimization_item = OptimizeItem(problem_str, self.desc, self.suggestions)
         result.add(OptimizeRecord(optimization_item))
 
-        sub_table_name = \
-            "Comm Retransmission Analysis" if not self.stage else f"Stage-{self.stage}: Comm Retransmission Analysis"
+        if language == "en":
+            sub_table_name = problem_str if not self.stage else f"Stage-{self.stage}: {problem_str}"
+        else:
+            sub_table_name = problem_str if not self.stage else f"阶段-{self.stage}：{problem_str}"
         result.add_detail(sub_table_name, headers=self.headers)
 
         for row in self.abnormal_rdma_list:
@@ -124,9 +132,11 @@ class CommunicationRetransmissionChecker:
                                            priority_background_color=priority)
 
     def _init_rule(self):
+        language = AdditionalArgsManager().language
         syncbn_rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             "rules",
+            language,
             "rdma_analysis.yaml"
         )
 

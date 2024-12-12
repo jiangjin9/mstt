@@ -21,41 +21,79 @@ from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
 from profiler.compare_tools.compare_interface.comparison_interface import ComparisonInterface
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+
 
 class OverallSummaryAnalyzer(BaseAnalyzer):
-    OVERALL_SUMMARY_ANALYZER = "overall summary"
-    advice_map = {
-        "Computing Time": "if you want more detailed advice please go to mstt_advisor_*.html",
-        "Uncovered Communication Time": "if you want more detailed advice please go to mstt_advisor_*.html",
-        "Free Time": "if you want more detailed advice please go to mstt_advisor_*.html"
-    }
-    time_name_map = {
-        "Computing Time": "computing",
-        "Uncovered Communication Time": "communication",
-        "Free Time": "free",
-        'Cube Time(Num)': 'Cube Time',
-        'Vector Time(Num)': 'Vector Time',
-        'Flash Attention Time(Forward)(Num)': 'Flash Attention Time(Forward)',
-        'Flash Attention Time(Backward)(Num)': 'Flash Attention Time(Backward)',
-        'Other Time': "Other Computing Time",
-        'SDMA Time(Num)': 'SDMA Time'
-    }
-    performance_time_dict = {
-        "Computing Time": "computing_time_ms",
-        "    -- Flash Attention": "fa_time_ms",
-        "    -- Conv": "conv_time_ms",
-        "    -- Matmul": "matmul_time_ms",
-        "    -- Vector": "vector_time_ms",
-        "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
-        "    -- Other Cube": "other_cube_time_ms",
-        "Uncovered Communication Time": "uncovered_communication_time_ms",
-        "    -- Wait": "wait_time_ms",
-        "    -- Transmit": "transmit_time_ms",
-        "Free Time": "free_time_ms",
-        "    -- SDMA": "sdma_time_ms",
-        "    -- Free": "free_ms",
-        "E2E Time": "e2e_time_ms"
-    }
+    language = AdditionalArgsManager().language
+    if language == "en":
+        OVERALL_SUMMARY_ANALYZER = "overall summary"
+        advice_map = {
+            "Computing Time": "if you want more detailed advice please go to mstt_advisor_*.html",
+            "Uncovered Communication Time": "if you want more detailed advice please go to mstt_advisor_*.html",
+            "Free Time": "if you want more detailed advice please go to mstt_advisor_*.html"
+        }
+        time_name_map = {
+            "Computing Time": "computing",
+            "Uncovered Communication Time": "communication",
+            "Free Time": "free",
+            'Cube Time(Num)': 'Cube Time',
+            'Vector Time(Num)': 'Vector Time',
+            'Flash Attention Time(Forward)(Num)': 'Flash Attention Time(Forward)',
+            'Flash Attention Time(Backward)(Num)': 'Flash Attention Time(Backward)',
+            'Other Time': "Other Computing Time",
+            'SDMA Time(Num)': 'SDMA Time'
+        }
+        performance_time_dict = {
+            "Computing Time": "computing_time_ms",
+            "    -- Flash Attention": "fa_time_ms",
+            "    -- Conv": "conv_time_ms",
+            "    -- Matmul": "matmul_time_ms",
+            "    -- Vector": "vector_time_ms",
+            "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
+            "    -- Other Cube": "other_cube_time_ms",
+            "Uncovered Communication Time": "uncovered_communication_time_ms",
+            "    -- Wait": "wait_time_ms",
+            "    -- Transmit": "transmit_time_ms",
+            "Free Time": "free_time_ms",
+            "    -- SDMA": "sdma_time_ms",
+            "    -- Free": "free_ms",
+            "E2E Time": "e2e_time_ms"
+        }
+    else:
+        OVERALL_SUMMARY_ANALYZER = "整网耗时分析"
+        advice_map = {
+            "计算时长": "如果你想了解更多详细建议请看mstt_advisor_*.html",
+            "未被掩盖的通信时长": "如果你想了解更多详细建议请看mstt_advisor_*.html",
+            "空闲时长": "如果你想了解更多详细建议请看mstt_advisor_*.html"
+        }
+        time_name_map = {
+            "计算时长": "computing",
+            "未被掩盖的通信时长": "communication",
+            "空闲时长": "free",
+            'Cube算子时长(数量)': 'Cube Time',
+            'Vector算子时长(数量)': 'Vector Time',
+            'Flash Attention算子时长(前向)(数量)': 'Flash Attention Time(Forward)',
+            'Flash Attention算子时长(反向)(数量)': 'Flash Attention Time(Backward)',
+            '其它时长': "Other Computing Time",
+            'SDMA时长(数量)': 'SDMA Time'
+        }
+        performance_time_dict = {
+            "计算时长": "computing_time_ms",
+            "    -- Flash Attention": "fa_time_ms",
+            "    -- Conv": "conv_time_ms",
+            "    -- Matmul": "matmul_time_ms",
+            "    -- Vector": "vector_time_ms",
+            "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
+            "    -- 其它Cube": "other_cube_time_ms",
+            "未被掩盖的通信时长": "uncovered_communication_time_ms",
+            "    -- 等待时长": "wait_time_ms",
+            "    -- 传输时长": "transmit_time_ms",
+            "空闲时长": "free_time_ms",
+            "    -- SDMA": "sdma_time_ms",
+            "    -- 空闲时长": "free_ms",
+            "E2E时长": "e2e_time_ms"
+        }
 
     def __init__(self, collection_path: str, n_processes: int = 1, **kwargs):
         profile_path = get_profile_path(collection_path)
@@ -81,11 +119,19 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
 
     @staticmethod
     def get_time_category_dict(overall_dict: dict):
-        time_category_dict = {
-            "Computing Time": round(overall_dict.get('computing_time_ms', 0.0), 3),
-            "Uncovered Communication Time": round(overall_dict.get('uncovered_communication_time_ms', 0.0), 3),
-            "Free Time": round(overall_dict.get('free_time_ms', 0.0), 3)
-        }
+        language = AdditionalArgsManager().language
+        if language == "en":
+            time_category_dict = {
+                "Computing Time": round(overall_dict.get('computing_time_ms', 0.0), 3),
+                "Uncovered Communication Time": round(overall_dict.get('uncovered_communication_time_ms', 0.0), 3),
+                "Free Time": round(overall_dict.get('free_time_ms', 0.0), 3)
+            }
+        else:
+            time_category_dict = {
+                "计算时长": round(overall_dict.get('computing_time_ms', 0.0), 3),
+                "未被掩盖的通信时长": round(overall_dict.get('uncovered_communication_time_ms', 0.0), 3),
+                "空闲时长": round(overall_dict.get('free_time_ms', 0.0), 3)
+            }
         return time_category_dict
 
     def path_check(self):
@@ -111,14 +157,25 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         if not overall_data:
             return
         e2e_time = round(sum([data for data in overall_data.values()]), 3)
-        overall_bottleneck = f"The Model E2E Time is {e2e_time}ms.\n"
+
+        language = AdditionalArgsManager().language
+        if language == "en":
+            overall_bottleneck = f"The Model E2E Time is {e2e_time}ms.\n"
+        else:
+            overall_bottleneck = f"模型E2E的时间是{e2e_time}ms。\n"
         comparison_bottleneck = ""
         for time_type, time_value in overall_data.items():
             # add overall bottleneck
-            overall_bottleneck += f"    -- {time_type} is {time_value}ms\n"
+            if language == "en":
+                overall_bottleneck += f"    -- {time_type} is {time_value}ms\n"
+            else:
+                overall_bottleneck += f"    -- {time_type}是{time_value}ms\n"
             if time_type == "Free Time" and self._is_minimal_profiling and self.calculate_ratio(time_value,
                                                                                                 e2e_time) > 0.1:
-                overall_bottleneck += "percentage of free time exceed the threshold 10%."
+                if language == "en":
+                    overall_bottleneck += "percentage of free time exceed the threshold 10%."
+                else:
+                    overall_bottleneck += "空闲时间的百分比超过了阈值的10%。"
             if not self._has_benchmark_profiling:
                 continue
             # add comparison bottleneck
@@ -127,7 +184,10 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
             ).get(time_type)
             if time_value > base_duration:
                 ratio = "{:.2%}".format(self.calculate_ratio(time_value - base_duration, base_duration))
-                comparison_bottleneck += f"{time_type} exceeds the benchmark by {ratio}\n"
+                if language == "en":
+                    comparison_bottleneck += f"{time_type} exceeds the benchmark by {ratio}\n"
+                else:
+                    comparison_bottleneck += f"{time_type}超过了基线{ratio}。\n"
         self.cur_bottleneck["overall_data"] = overall_bottleneck
         if comparison_bottleneck:
             self.cur_bottleneck["comparison_result"] = comparison_bottleneck
@@ -151,11 +211,18 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         self.bottleneck_str = result
 
     def format_over_summary_analysis(self):
-        headers = ['Performance Index', 'Duration(ms)', 'Duration Ratio']
+        language = AdditionalArgsManager().language
+        if language == "en":
+            headers = ['Performance Index', 'Duration(ms)', 'Duration Ratio']
+        else:
+            headers = ['性能分析', '时长(ms)', '时长占比']
         performance_data = self.get_analysis_data(self._disaggregate_perf)
         benchmark_data = self.get_analysis_data(self._disaggregate_benchmark_perf)
         if self._has_benchmark_profiling:
-            headers.append('Diff Duration(ms)')
+            if language == "en":
+                headers.append('Diff Duration(ms)')
+            else:
+                headers.append('时长差距(ms)')
             self.format_analysis_with_benchmark(performance_data, benchmark_data, headers)
         else:
             self.format_analysis_only(performance_data, headers)

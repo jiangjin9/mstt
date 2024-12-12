@@ -20,6 +20,7 @@ from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisData
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.utils.utils import convert_to_float, convert_to_int, safe_division
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
 
@@ -84,12 +85,25 @@ class GcChecker:
         if not self.gc_issues:
             return
 
-        self.optimization_item.append(OptimizeItem("GC", self.desc, self.suggestions))
+        language = AdditionalArgsManager().language
+        if language == "en":
+            problem_str = "GC Analysis"
+        else:
+            problem_str = "GC分析"
+
+        self.optimization_item.append(OptimizeItem(problem_str, self.desc, self.suggestions))
         for optimization in self.optimization_item:
             result.add(OptimizeRecord(optimization))
-        if self.rank is not None:
-            self.headers = ["Rank id"] + self.headers
-        sub_table_name = "GcAnalysis" if not self.stage else f"Stage-{self.stage}: GcAnalysis"
+
+        if language == "en":
+            if self.rank is not None:
+                self.headers = ["Rank id"] + self.headers
+            sub_table_name = problem_str if not self.stage else f"Stage-{self.stage}: {problem_str}"
+        else:
+            if self.rank is not None:
+                self.headers = ["卡号"] + self.headers
+            sub_table_name = problem_str if not self.stage else f"阶段-{self.stage}：{problem_str}"
+
         result.add_detail(sub_table_name, headers=self.headers)
 
         for row in self.abnormal_gc_list:
@@ -164,9 +178,11 @@ class GcChecker:
         return {}
 
     def _init_rule(self):
+        language = AdditionalArgsManager().language
         gc_rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             "rules",
+            language,
             "gc.yaml"
         )
 

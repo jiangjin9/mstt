@@ -19,6 +19,7 @@ from profiler.advisor.analyzer.computation.operator_checker import OperatorCheck
 from profiler.prof_common.constant import Constant
 from profiler.advisor.config.config import Config
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -27,9 +28,11 @@ class BlockDimChecker(OperatorChecker):
     _SUGGESTION: List[str] = []
     _CHECKER = "block dim"
     _PROBLEM = "block dim"
+    _PROBLEM_CN = "AICore核数"
     _aicore_num = 0
     _aiv_num = 0
     _description = "some operator does not make full use of {} ai core"
+    _description_cn = "一些算子没有充分利用{}个AICore核"
     _ITEMS = [
         "op_name", "op_type", "task_type", "task_duration", "income", "block_dim", "mix_block_dim", "input_shapes",
         "input_data_types", "input_formats", "output_shapes", "output_data_types", "output_formats"
@@ -82,11 +85,19 @@ class BlockDimChecker(OperatorChecker):
                 self._aiv_num = int(Config().get_config("aiv_num"))
             except ValueError as e:
                 logger.warning("get aiv_num failed, please check info.json： %s", e)
-        self._description = self._description.format(self._aicore_num)
-        if self._aiv_num:
-            self._description += f" or {self._aiv_num} ai vector core"
-        self._description += f";\n Top-{OperatorChecker._MAX_TUNE_OP_NUM} operator of " \
-                             "task duration are as follows:\n"
+
+        language = AdditionalArgsManager().language
+        if language == "en":
+            self._description = self._description.format(self._aicore_num)
+            if self._aiv_num:
+                self._description += f" or {self._aiv_num} ai vector core"
+            self._description += f";\n Top-{OperatorChecker._MAX_TUNE_OP_NUM} operator of " \
+                                 "task duration are as follows:\n"
+        else:
+            self._description_cn = self._description_cn.format(self._aicore_num)
+            if self._aiv_num:
+                self._description_cn += f"或者{self._aiv_num}个AIVector核"
+            self._description_cn += f";\n 任务耗时最长的{OperatorChecker._MAX_TUNE_OP_NUM}个算子如下："
         return True
 
     def _check_operator(self, op_info) -> bool:
