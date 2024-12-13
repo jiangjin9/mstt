@@ -17,7 +17,6 @@ import logging
 from typing import List
 
 from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker
-from profiler.advisor.common import constant
 from profiler.advisor.config.config import Config
 from profiler.advisor.dataset.profiling.info_collection import OpInfo
 from profiler.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
@@ -26,9 +25,10 @@ logger = logging.getLogger()
 
 
 class DynamicShapeChecker(OperatorChecker):
-    ENABLE_COMPILED_SUGGESTION = "Please place the following code at the entrance of the python script to disable jit compile.\n " \
+    ENABLE_COMPILED_SUGGESTION = "1. Please try to set environment by execute `export HOST_CACHE_CAPACITY=20`.\n." \
+                                 "2. Please place the following code at the entrance of the python script to disable jit compile.\n " \
                                  "Code: `torch_npu.npu.set_compile_mode(jit_compile=False);\n " \
-                                 "torch_npu.npu.config.allow_internal_format = False`"
+                                 "torch_npu.npu.config.allow_internal_format = False`.\n"
     _SUGGESTION: List[str] = [ENABLE_COMPILED_SUGGESTION]
     _CHECKER = "dynamic shape operator"
     _PROBLEM = "Dynamic shape operator"

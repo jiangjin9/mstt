@@ -119,8 +119,8 @@ MindSpore性能调试工具采集结果数据目录结构如下：
    msprof-analyze compare -d [比对性能数据文件所在路径] -bp [基准性能数据文件所在路径] --output_path=[比对结果文件存放路径]
    ```
 
-   - --profiling_path或-d（必选）：比对性能数据文件所在路径。可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
-   - --benchmark_path或-bp（必选）：基准性能数据文件所在路径。基准性能数据文件若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件与-d一致。
+   - --profiling_path或-d（必选）：比对性能数据文件所在路径。可以指定以“ascend_pt”或“ascend_ms”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
+   - --benchmark_path或-bp（必选）：基准性能数据文件所在路径。基准性能数据文件若以GPU为基准，指定到以“.pt.trace”结尾的json文件；若以NPU不同版本为基准，指定文件与-d一致。
    - --output_path或-o（可选）：性能比对结果存放的路径，默认保存在当前目录。
 
 #### 脚本方式
@@ -135,7 +135,7 @@ python performance_compare.py [基准性能数据文件所在路径] [比对性�
 ```
 
 - 基准性能数据文件所在路径（必选）：若以GPU为基准，指定到以".pt.trace"结尾的json文件；若以NPU不同版本为基准，指定文件参考**比对性能数据文件所在路径**。
-- 比对性能数据文件所在路径（必选）：可以指定以“ascend_pt”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
+- 比对性能数据文件所在路径（必选）：可以指定以“ascend_pt”或“ascend_ms”结尾的目录、ASCEND_PROFILER_OUTPUT目录或trace_view.json文件，指定trace_view.json无法显示算子的内存占用。
 - --output_path或-o（可选）：性能比对结果存放的路径，默认保存在当前目录。
 
 #### 通用参数说明
@@ -147,10 +147,11 @@ python performance_compare.py [基准性能数据文件所在路径] [比对性�
 | --enable_communication_compare | 开启通信性能比对。                                           | 否       |
 | --enable_memory_compare        | 开启算子内存比对。MindSpore场景暂不支持。该开关较耗时，建议只采集一个step的性能数据。 | 否       |
 | --enable_kernel_compare        | 开启kernel性能比对。仅针对NPU与NPU比对的场景。需要使用性能数据中的kernel_details.csv文件。 | 否       |
-| --enable_api_compare           | 开启API性能比对。需要使用性能数据中的trace_view.csv文件。    | 否       |
+| --enable_api_compare           | 开启API性能比对。MindSpore场景暂不支持。需要使用性能数据中的trace_view.csv文件。 | 否       |
 | --disable_details              | 隐藏明细比对，只进行统计级比对。                             | 否       |
 | --base_step                    | 基准性能数据step ID，配置后使用基准性能数据对应step的数据进行比对。为整数，需配置实际数据存在的step ID，默认未配置，比对所有性能数据，需要与--comparison_step同时配置。配置示例：--base_step=1。 | 否       |
 | --comparison_step              | 比对性能数据step ID，配置后使用比对性能数据对应step的数据进行比对。为整数，需配置实际数据存在的step ID，默认未配置，比对所有性能数据，需要与--base_step同时配置。配置示例：--comparison_step=1。 | 否       |
+| --force                        | 强制执行compare。配置后可强制跳过如下情况：<br/>        指定的目录、文件的用户属主不属于当前用户，忽略属主判断直接执行。<br/>        csv文件大于5G、json文件大于10G、db文件大于8G，忽略文件过大判断直接执行。<br/>配置该参数表示开启强制执行，默认未配置表示关闭。 | 否       |
 
 说明：以上开关均不设置的情况下，**工具默认开启所有的性能比对**，当用户设置了以上开关，则按照用户设置的开关进行性能比对，示例如下：
 
@@ -168,16 +169,33 @@ python performance_compare.py [基准性能数据文件] [比对性能数据文�
 
 #### 算子性能比对特有参数说明
 
+MindSpore场景暂不支持。
+
 | 参数名            | 说明                                                         | 是否必选 |
 | ----------------- | ------------------------------------------------------------ | -------- |
 | --gpu_flow_cat    | 配置GPU trace中CPU侧算子与device kernel的连线标识，当GPU的Device Duration(us)均为0时设置。使用chrome://tracing打开GPU的json，右上角Flow events找到连线标识，将标识配置进该参数。使用示例：--gpu_flow_cat=async_gpu | 否       |
 | --use_input_shape | 开启算子精准匹配，默认关闭。使用示例：--use_input_shape      | 否       |
 | --max_kernel_num  | 设置CPU侧算子下发的最大kernel数量，当超过设定值时工具会自动往下找子算子，直至满足条件。默认仅比对最上层算子，粒度较粗；若想要更细粒度的算子比对，可设置该参数，参数值不得小于4，参数值设置越小，比对粒度越细。使用示例：--max_kernel_num=10 | 否       |
 | --op_name_map     | 设置GPU与NPU等价的算子名称的映射关系，以字典形式存入。使用示例：--op_name_map={'Optimizer.step#SGD.step':'Optimizer.step#NpuFusedSGD.step'} | 否       |
+| --disable_module  | 算子性能比对。当前配置该参数时，无论是否采集module信息，均进行算子级别的比对。 | 否       |
+
+#### 自定义比对算子
+
+一般情况下compare功能按照默认配置的算子进行比对，若用户需要对特定算子的性能进行比对和分析，可以通过在[compare_config.ini](https://gitee.com/ascend/mstt/blob/master/profiler/compare_tools/compare_backend/compare_config/compare_config.ini)文件中配置需要比对的算子名的识别关键词，之后再执行比对操作（msprof-analyze compare），比对结果在结果文件performance_comparison_result_{timestamp}.csv中呈现。
+
+配置算子名的识别关键词为算子名称中的一部分，代表只要算子名称中包含该关键词，那么该算子会进行比对。
+
+配置格式如下，算子名识别关键词之间用逗号隔开且名称为英文全小写：
+
+![config](img/config.PNG)
+
+上图中为compare_config.ini文件当前的默认配置，即默认进行如上类型算子的性能比对。
+
+其中FA_MASK、CONV_MASK、MATMUL_MASK为GPU和NPU共有的上层应用operator的识别关键词，CUBE_MASK为底层GPU kernel cube识别的关键词，TRANS_MASK为底层NPU转换类kernel识别的关键词。
 
 ## 比对结果说明
 
-MindSpore场景仅支持**总体性能**和**通信性能**的对比。
+MindSpore场景仅支持**总体性能**、**通信性能**和**kernel性能**的对比。
 
 比对结果分为打屏和performance_comparison_result_{timestamp}.csv两种形式输出，其中打屏输出为概要信息，csv文件保存详细结果。
 
@@ -207,7 +225,7 @@ MindSpore场景仅支持**总体性能**和**通信性能**的对比。
 | E2E Time(Not minimal profiling)         | E2E总耗时，计算流端到端耗时。当存在Not minimal profiling时，表示该时间存在性能膨胀，会影响通信和调度耗时。 |
 | Other Time                              | AI CPU、DSA、TensorMove等其他算子耗时。                      |
 
-#### csv文件结果
+#### xlsx文件结果
 
 总体性能比对结果在performance_comparison_result_*.xlsx中OverallMetrics的sheet页呈现时，示例如下：
 
@@ -301,7 +319,7 @@ MindSpore场景暂不支持。
 - Module Level：Module的层级。
 - Module Name：Module唯一标识名，如/ DynamicNet_0/ Linear_0。
 - Operator Name：框架侧算子名，如aten::add。字段为[ TOTAL ]代表该module的总体情况。
-- Kernel Detail：算子详细信息。
+- Kernel Details：算子详细信息，包括：算子名、task id、task type、input shape、执行耗时。
 - Device Self Time(ms)：该模块调用的算子（排除子模块）在device侧执行的总耗时，单位ms。
 - Number：该Module或算子被调用的次数。
 - Device Total Time(ms)：该模块调用的算子（包含子模块）在device侧执行的总耗时，单位ms。
@@ -317,7 +335,7 @@ ModuleCompare：模块及模块下算子比对的明细展示，可以查看每�
 - Module Level：Module的层级。
 - Module Name：Module唯一标识名，如/ DynamicNet_0/ Linear_0。
 - Operator Name：框架侧算子名，如aten::add。字段为[ TOTAL ]代表该module的总体情况。
-- Kernel Detail：算子详细信息。
+- Kernel Details：算子详细信息，包括：算子名、task id、task type、input shape、执行耗时。
 - Device Self Time(us)：该模块调用的算子（排除子模块）在device侧执行的总耗时，单位us。
 - Device Total Time(us)：该模块调用的算子（包含子模块）在device侧执行的总耗时，单位us。
 - Device Total Time Diff(us)：GPU与NPU的Device Total Time(us)差值。
@@ -376,6 +394,8 @@ kernel比对结果在performance_comparison_result_*.xlsx中KernelCompare页呈�
 - Calls：调用次数。
 
 ### API性能
+
+MindSpore场景暂不支持。
 
 API比对结果在performance_comparison_result_*.xlsx中ApiCompare页呈现。
 

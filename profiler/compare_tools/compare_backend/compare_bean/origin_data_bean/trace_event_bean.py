@@ -1,13 +1,35 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
 from decimal import Decimal
 
 from compare_backend.utils.common_func import convert_to_float, convert_to_decimal
-from compare_backend.utils.constant import Constant
+from compare_backend.compare_config.compare_config import CompareConfig
+from profiler.prof_common.constant import Constant
 
 
 class TraceEventBean:
+    _COMPUTE_TASK_TYPES = frozenset({'AI_CORE', 'MIX_AIC', 'MIX_AIV', 'AI_CPU',
+                                     'AI_VECTOR_CORE', 'FFTS_PLUS'})
+    _SDMA_TASK_TYPES = frozenset({'SDMA_SQE', 'PCIE_DMA_SQE'})
+    __slots__ = ['_id', '_pid', '_tid', '_ts', '_dur', '_ph', '_cat', '_name', '_args', '_is_torch_op',
+                 '_input_shape']
 
     def __init__(self, event: dict):
-        self._event = event
+        self._id = None
         self._pid = 0
         self._tid = 0
         self._ts = Decimal(0)
@@ -17,7 +39,9 @@ class TraceEventBean:
         self._name = ""
         self._args = {}
         self._is_torch_op = False
-        self.init()
+        self._input_shape = None
+        self.init(event)
+        del event
 
     @property
     def pid(self) -> int:
@@ -57,7 +81,7 @@ class TraceEventBean:
 
     @property
     def id(self) -> str:
-        return self._event.get("id")
+        return self._id
 
     @property
     def stream_id(self) -> int:
@@ -103,8 +127,8 @@ class TraceEventBean:
         return self._args.get("Addr")
 
     @property
-    def event(self) -> dict:
-        return self._event
+    def input_shapes(self):
+        return self._input_shape
 
     @property
     def is_torch_op(self) -> bool:
@@ -113,6 +137,10 @@ class TraceEventBean:
     @is_torch_op.setter
     def is_torch_op(self, value: bool):
         self._is_torch_op = value
+
+    @input_shapes.setter
+    def input_shapes(self, value: str):
+        self._input_shape = value
 
     @classmethod
     def is_sdma(cls):
@@ -174,11 +202,11 @@ class TraceEventBean:
     def is_comm_not_overlap(self):
         return self._name == 'Communication(Not Overlapped)'
 
-    def is_dict(self):
-        return isinstance(self._event, dict)
-
     def is_kernel_cat(self):
         return self.lower_cat == "kernel"
+
+    def is_memory_copy_cat(self):
+        return self.lower_cat == "gpu_memcpy"
 
     def is_nccl_name(self):
         return self.lower_name.startswith("nccl")
@@ -190,10 +218,10 @@ class TraceEventBean:
         return self.lower_name == '[memory]' and self.device_id >= 0
 
     def is_compute_event(self):
-        return self.task_type in ('AI_CORE', 'MIX_AIC', 'MIX_AIV', 'AI_CPU', 'AI_VECTOR_CORE', 'FFTS_PLUS')
+        return self.task_type in self._COMPUTE_TASK_TYPES
 
     def is_sdma_event(self):
-        return self.task_type in ('SDMA_SQE', 'PCIE_DMA_SQE')
+        return self.task_type in self._SDMA_TASK_TYPES
 
     def is_event_wait(self):
         return self.task_type == 'EVENT_WAIT_SQE'
@@ -226,19 +254,19 @@ class TraceEventBean:
         """
         这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
         """
-        return any(cube_mask in self.lower_name for cube_mask in Constant.CPU_OP_FA_MASK)
+        return any(cube_mask in self.lower_name for cube_mask in CompareConfig().fa_mask)
 
     def is_conv_for_cpu_op(self) -> bool:
         """
         这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
         """
-        return self.lower_name.startswith(Constant.CPU_OP_CONV)
+        return any(conv_mask in self.lower_name for conv_mask in CompareConfig().conv_mask)
 
     def is_matmul_for_cpu_op(self) -> bool:
         """
         这个类在cpu op和gpu中均有用到，这里是在cpu op阶段判断
         """
-        return any(bwd_mask in self.lower_name for bwd_mask in Constant.CPU_OP_MATMUL_MASK)
+        return any(bwd_mask in self.lower_name for bwd_mask in CompareConfig().mm_mask)
 
     def is_bwd_for_cpu_op(self) -> bool:
         """
@@ -250,18 +278,19 @@ class TraceEventBean:
         return self.is_matmul_for_cpu_op() or self.is_fa_for_cpu_op() or self.is_conv_for_cpu_op()
 
     def is_vector(self):
-        return not any(cube_mask in self.lower_name for cube_mask in Constant.KERNEL_CUBE_MASK)
+        return not any(cube_mask in self.lower_name for cube_mask in CompareConfig().cube_mask)
 
     def is_cube_kernel_cat(self):
-        return any(cube_mask in self.lower_name for cube_mask in Constant.KERNEL_CUBE_MASK)
+        return any(cube_mask in self.lower_name for cube_mask in CompareConfig().cube_mask)
 
-    def init(self):
-        if isinstance(self._event, dict):
-            self._pid = self._event.get("pid", 0)
-            self._tid = self._event.get("tid", 0)
-            self._ts = self._event.get("ts", 0)
-            self._dur = self._event.get("dur", 0)
-            self._ph = self._event.get("ph", "")
-            self._cat = self._event.get("cat", "")
-            self._name = self._event.get("name", "")
-            self._args = self._event.get("args", {})
+    def init(self, event):
+        if isinstance(event, dict):
+            self._id = event.get("id")
+            self._pid = event.get("pid", 0)
+            self._tid = event.get("tid", 0)
+            self._ts = event.get("ts", 0)
+            self._dur = event.get("dur", 0)
+            self._ph = str(event.get("ph", ""))
+            self._cat = event.get("cat", "")
+            self._name = event.get("name", "")
+            self._args = event.get("args", {})

@@ -1,5 +1,20 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 from compare_backend.utils.common_func import longest_common_subsequence_matching, calculate_diff_ratio
-from compare_backend.utils.constant import Constant
+from profiler.prof_common.constant import Constant
 from compare_backend.utils.excel_config import ExcelConfig
 from compare_backend.utils.module_node import ModuleNode
 from compare_backend.utils.name_function import NameFunction
@@ -7,6 +22,7 @@ from compare_backend.utils.torch_op_node import TorchOpNode
 
 
 class ModuleCompareBean:
+    __slots__ = ['_base_module', '_comparison_module', 'module_class', 'module_level', 'module_name']
     TABLE_NAME = Constant.MODULE_TABLE
     HEADERS = ExcelConfig.HEADERS.get(TABLE_NAME)
     OVERHEAD = ExcelConfig.OVERHEAD.get(TABLE_NAME)
@@ -51,6 +67,9 @@ class ModuleCompareBean:
 
 
 class ModuleInfo:
+    __slots__ = ['module_class', 'module_level', 'module_name', 'device_self_time', 'device_total_time',
+                 'top_layer_ops', 'call_stack']
+
     def __init__(self, module: ModuleNode):
         self.module_class = ""
         self.module_level = ""
@@ -70,6 +89,8 @@ class ModuleInfo:
 
 
 class OpInfo:
+    __slots__ = ['operator_name', 'kernel_details', 'device_self_time', 'call_stack']
+
     def __init__(self, operator: TorchOpNode):
         self.operator_name = ""
         self.kernel_details = ""
