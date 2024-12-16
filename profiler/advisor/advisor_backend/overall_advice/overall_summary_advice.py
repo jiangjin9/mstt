@@ -23,53 +23,6 @@ from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 class OverallSummaryAdvice(AdviceBase):
-    language = AdditionalArgsManager().language
-    if language == "en":
-        advice_map = {
-            "Computing Time": "if you want more detailed advice please use msprof-analyze advisor computation.",
-            "Uncovered Communication Time": "if you want more detailed advice, please use msprof-analyze advisor schedule.",
-            "Free Time": "if you want more detailed advice please use msprof-analyze advisor schedule."
-        }
-        time_name_map = {
-            "Computing Time": "computing",
-            "Uncovered Communication Time": "communication",
-            "Free Time": "free",
-            'Cube Time(Num)': 'Cube Time',
-            'Vector Time(Num)': 'Vector Time',
-            'Flash Attention Time(Forward)(Num)': 'Flash Attention Time(Forward)',
-            'Flash Attention Time(Backward)(Num)': 'Flash Attention Time(Backward)',
-            'Other Time': "Other Computing Time",
-            'SDMA Time(Num)': 'SDMA Time'
-        }
-        performance_time_dict = {
-            "Computing Time": ['Cube Time(Num)', 'Vector Time(Num)', 'Flash Attention Time(Forward)(Num)',
-                               'Flash Attention Time(Backward)(Num)', 'Other Time'],
-            "Uncovered Communication Time(Wait Time)": [],
-            "Free Time": ['SDMA Time(Num)']
-        }
-    else:
-        advice_map = {
-            "计算时长": "如果你想了解更多详细建议请使用 msprof-analyze advisor computation.",
-            "未被掩盖的通信时长": "如果你想了解更多详细建议请使用 msprof-analyze advisor schedule.",
-            "空闲时长": "如果你想了解更多详细建议请使用 msprof-analyze advisor schedule."
-        }
-        time_name_map = {
-            "计算时长": "computing",
-            "未被掩盖的通信时长": "communication",
-            "空闲时长": "free",
-            'Cube算子时长(数量)': 'Cube Time',
-            'Vector算子时长(数量)': 'Vector Time',
-            'Flash Attention算子时长(前向)(数量)': 'Flash Attention Time(Forward)',
-            'Flash Attention算子时长(反向)(数量)': 'Flash Attention Time(Backward)',
-            '其它时长': "Other Computing Time",
-            'SDMA时长(数量)': 'SDMA Time'
-        }
-        performance_time_dict = {
-            "计算时长": ['Cube时长(数量)', 'Vector时长(数量)', 'Flash Attention时长(前向)(数量)',
-                               'Flash Attention时长(反向)(数量)', '其它时长'],
-            "未被掩盖的通信时长(等待时长)": [],
-            "空闲时长": ['SDMA Time(Num)']
-        }
 
     def __init__(self, collection_path: str, kwargs: dict):
         super().__init__(collection_path)
@@ -82,6 +35,16 @@ class OverallSummaryAdvice(AdviceBase):
         self._headers = []
         self._base_data = []
         self._comparison_data = []
+
+        language = AdditionalArgsManager().language
+        if language == "en":
+            self.advice_map = Constant.ADVISOR_ADVICE_MAP
+            self.time_name_map = Constant.TIME_NAME_MAP
+            self.performance_time_dict = Constant.ADVISOR_PERFORMANCE_TIME_DICT
+        else:
+            self.advice_map = Constant.ADVISOR_ADVICE_MAP_CN
+            self.time_name_map = Constant.TIME_NAME_MAP_CN
+            self.performance_time_dict = Constant.ADVISOR_PERFORMANCE_TIME_DICT_CN
 
     @staticmethod
     def split_duration_and_num(time_value: str) -> tuple:

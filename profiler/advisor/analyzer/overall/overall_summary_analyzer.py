@@ -25,75 +25,6 @@ from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 class OverallSummaryAnalyzer(BaseAnalyzer):
-    language = AdditionalArgsManager().language
-    if language == "en":
-        OVERALL_SUMMARY_ANALYZER = "overall summary"
-        advice_map = {
-            "Computing Time": "if you want more detailed advice please go to mstt_advisor_*.html",
-            "Uncovered Communication Time": "if you want more detailed advice please go to mstt_advisor_*.html",
-            "Free Time": "if you want more detailed advice please go to mstt_advisor_*.html"
-        }
-        time_name_map = {
-            "Computing Time": "computing",
-            "Uncovered Communication Time": "communication",
-            "Free Time": "free",
-            'Cube Time(Num)': 'Cube Time',
-            'Vector Time(Num)': 'Vector Time',
-            'Flash Attention Time(Forward)(Num)': 'Flash Attention Time(Forward)',
-            'Flash Attention Time(Backward)(Num)': 'Flash Attention Time(Backward)',
-            'Other Time': "Other Computing Time",
-            'SDMA Time(Num)': 'SDMA Time'
-        }
-        performance_time_dict = {
-            "Computing Time": "computing_time_ms",
-            "    -- Flash Attention": "fa_time_ms",
-            "    -- Conv": "conv_time_ms",
-            "    -- Matmul": "matmul_time_ms",
-            "    -- Vector": "vector_time_ms",
-            "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
-            "    -- Other Cube": "other_cube_time_ms",
-            "Uncovered Communication Time": "uncovered_communication_time_ms",
-            "    -- Wait": "wait_time_ms",
-            "    -- Transmit": "transmit_time_ms",
-            "Free Time": "free_time_ms",
-            "    -- SDMA": "sdma_time_ms",
-            "    -- Free": "free_ms",
-            "E2E Time": "e2e_time_ms"
-        }
-    else:
-        OVERALL_SUMMARY_ANALYZER = "整网耗时分析"
-        advice_map = {
-            "计算时长": "如果你想了解更多详细建议请看mstt_advisor_*.html",
-            "未被掩盖的通信时长": "如果你想了解更多详细建议请看mstt_advisor_*.html",
-            "空闲时长": "如果你想了解更多详细建议请看mstt_advisor_*.html"
-        }
-        time_name_map = {
-            "计算时长": "computing",
-            "未被掩盖的通信时长": "communication",
-            "空闲时长": "free",
-            'Cube算子时长(数量)': 'Cube Time',
-            'Vector算子时长(数量)': 'Vector Time',
-            'Flash Attention算子时长(前向)(数量)': 'Flash Attention Time(Forward)',
-            'Flash Attention算子时长(反向)(数量)': 'Flash Attention Time(Backward)',
-            '其它时长': "Other Computing Time",
-            'SDMA时长(数量)': 'SDMA Time'
-        }
-        performance_time_dict = {
-            "计算时长": "computing_time_ms",
-            "    -- Flash Attention": "fa_time_ms",
-            "    -- Conv": "conv_time_ms",
-            "    -- Matmul": "matmul_time_ms",
-            "    -- Vector": "vector_time_ms",
-            "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
-            "    -- 其它Cube": "other_cube_time_ms",
-            "未被掩盖的通信时长": "uncovered_communication_time_ms",
-            "    -- 等待时长": "wait_time_ms",
-            "    -- 传输时长": "transmit_time_ms",
-            "空闲时长": "free_time_ms",
-            "    -- SDMA": "sdma_time_ms",
-            "    -- 空闲时长": "free_ms",
-            "E2E时长": "e2e_time_ms"
-        }
 
     def __init__(self, collection_path: str, n_processes: int = 1, **kwargs):
         profile_path = get_profile_path(collection_path)
@@ -110,6 +41,18 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         self.result = OptimizeResult()
         self.bottleneck_str = ""
         self.over_summary_analysis = {}
+
+        language = AdditionalArgsManager
+        if language == "en":
+            self.over_summary_analyzer = Constant.OVERALL_SUMMARY_ANALYZER
+            self.advice_map = Constant.ANALYZER_ADVICE_MAP
+            self.time_name_map = Constant.TIME_NAME_MAP
+            self.performance_time_dict = Constant.ANALYZER_PERFORMANCE_TIME_DICT
+        else:
+            self.over_summary_analyzer = Constant.OVERALL_SUMMARY_ANALYZER_CN
+            self.advice_map = Constant.ANALYZER_ADVICE_MAP_CN
+            self.time_name_map = Constant.TIME_NAME_MAP_CN
+            self.performance_time_dict = Constant.ANALYZER_PERFORMANCE_TIME_DICT_CN
 
     @staticmethod
     def calculate_ratio(dividend, divisor):

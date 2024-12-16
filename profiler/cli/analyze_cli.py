@@ -46,7 +46,7 @@ def analyze_cli(**kwargs):
 @click.option("--force",
               is_flag=True,
               help="Indicates whether to skip file size verification and owner verification")
-@click.option("--language",
+@click.option("--language", "-l",
               type=click.Choice(["cn", "en"]),
               default="cn",
               help="Language of Advisor html")
