@@ -62,8 +62,11 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         text-transform: none;
       }
     </style>
+
+
     <div class="container">
       <div class="vertical">
+   
         <template is="dom-if" if="[[title]]">
           <h2>[[title]]</h2>
         </template>
@@ -103,11 +106,13 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   progress: object;
   @property({ type: String })
   override title: string;
+
   @property({
     type: String,
     notify: true,
   })
   selectedNode: string;
+
   @property({
     type: Object,
     notify: true,

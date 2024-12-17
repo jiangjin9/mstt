@@ -57,7 +57,7 @@ class NodeIoInfoItem extends LegacyElementMixin(PolymerElement) {
         width: 30%;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space:normal;
         color: var(--secondary-text-color);
         font-size: 11pt;
         font-weight: 400;
@@ -65,7 +65,8 @@ class NodeIoInfoItem extends LegacyElementMixin(PolymerElement) {
 
       .attr-right {
         margin-left: 35%;
-        word-wrap: break-word;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         color: var(--secondary-text-color);
         font-size: 11pt;
         font-weight: 400;
@@ -73,6 +74,7 @@ class NodeIoInfoItem extends LegacyElementMixin(PolymerElement) {
 
       .attr-list-item {
         padding-left: 8px;
+
       }
 
       .attr-error > div {

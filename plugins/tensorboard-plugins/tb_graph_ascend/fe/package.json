@@ -6,7 +6,7 @@
   "scripts": {
     "buildLinux": "cross-env NODE_ENV=production webpack && cp dist/index.html ../server/static/",
     "buildWin": "cross-env NODE_ENV=production webpack && copy dist\\index.html ..\\server\\static\\",
-    "dev": "webpack server",
+    "dev": "tensorboard --logdir C:\\code\\output",
     "prettier": "prettier --config ./.prettierrc --write ./src/**/*.ts"
   },
   "devDependencies": {
