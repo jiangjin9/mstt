@@ -19,18 +19,7 @@ import { Class, FontSizeInPx, selectChild, selectOrCreateChild } from './common'
 import * as contextmenu from './contextmenu';
 import * as edge from './edge';
 import * as tf_graph from './graph';
-import * as tf_graph_proto from './proto';
-import {
-  BridgeNode,
-  getIncludeNodeButtonString,
-  Metanode,
-  MetanodeImpl,
-  Node,
-  NodeType,
-  OpNode,
-  OpNodeImpl,
-  SeriesNode,
-} from './graph';
+import { getIncludeNodeButtonString, MetanodeImpl, Node, NodeType, OpNode, OpNodeImpl, SeriesNode } from './graph';
 import * as layout from './layout';
 import * as render from './render';
 import { RenderNodeInfo } from './render';
@@ -113,10 +102,10 @@ export function buildGroup(sceneGroup, nodeData: render.RenderNodeInfo[], sceneE
     })
     .merge(nodeGroups)
     // ENTER + UPDATE
-    .attr('class', (d) => {
+    .attr('class', (d: render.RenderNodeInfo) => {
       return Class.Node.GROUP + ' ' + nodeClass(d);
     })
-    .each(function (d) {
+    .each(function (d: render.RenderNodeInfo) {
       let nodeGroup = d3.select(this);
       // Add g.in-annotations (always add -- to keep layer order
       // consistent.)
@@ -718,7 +707,7 @@ export function removeGradientDefinitions(svgRoot: SVGElement) {
   d3.select(svgRoot).select('defs#_graph-gradients').remove();
 }
 
-function getColorByPrecisionIndex(precisionStr: string): string | undefined {
+function getColorByPrecisionIndex(precisionStr: string): string {
   const precision = Number(precisionStr);
   if (isNaN(precision)) {
     return 'white';

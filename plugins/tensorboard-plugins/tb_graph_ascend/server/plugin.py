@@ -784,7 +784,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             if node_data.get("matched_node_link"):
                 protobuf_format += f'  matched_node_link: {node_data.get("matched_node_link")}\n'
             protobuf_format += f'  attr: "{node_data.get("data", "{}")}"\n'.replace('True', 'true').replace('False', 'false')
-            protobuf_format += f'  precision_index: {(node_data.get("data", "{}").get("precision_index"))}\n'
+            protobuf_format += f'  precision_index: {(node_data.get("data", {}).get("precision_index"))}\n'
             if node_data.get("input_data"):
                 protobuf_format += f'  input_data: "{node_data.get("input_data", "{}")}"\n'
             if node_data.get("output_data"):

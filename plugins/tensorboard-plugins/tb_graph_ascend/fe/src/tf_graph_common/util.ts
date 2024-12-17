@@ -23,7 +23,7 @@ import {
   GRAPH_DEBUG_ACTION_EVENT_CATEGORY,
   GRAPH_DEBUG_TIMING_EVENT_CATEGORY,
 } from '../tb_debug/types';
-import { NodeStats, ProgressTracker } from './common';
+import { ProgressTracker } from './common';
 
 const ASYNC_TASK_DELAY = 20;
 
@@ -293,12 +293,6 @@ export function convertUnitsToHumanReadable(value: number, units: Units, unitInd
   //   > Number(value.toPrecision(1))
   //   < 200
   return Number(value.toPrecision(3)) + ' ' + units[unitIndex].symbol;
-}
-export function hasDisplayableNodeStats(stats: NodeStats) {
-  if (stats && (stats.totalBytes > 0 || stats.getTotalMicros() > 0 || stats.outputSize)) {
-    return true;
-  }
-  return false;
 }
 /**
  * Given a list of strings, it returns a new list of strings with the longest

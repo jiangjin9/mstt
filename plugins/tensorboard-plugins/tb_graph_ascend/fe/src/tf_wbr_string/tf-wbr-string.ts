@@ -25,9 +25,7 @@ class TfWbrString extends PolymerElement {
       This ugly formatting is required to prevent spaces from slipping
       into the HTML.
     -->
-    <template is="dom-repeat" items="[[_parts]]" as="part"
-      >[[part]]<wbr
-    /></template>
+    <template is="dom-repeat" items="[[_parts]]" as="part">[[part]]<wbr /></template>
   `;
   @property({ type: String })
   value: string = '';

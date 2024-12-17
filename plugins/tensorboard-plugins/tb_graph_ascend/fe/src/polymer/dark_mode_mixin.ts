@@ -28,9 +28,7 @@ import { PolymerElement } from '@polymer/polymer';
  * [1]: https://developer.mozilla.org/en-US/docs/Web/CSS/:host-context()
  * [2]: https://bugzilla.mozilla.org/show_bug.cgi?id=1082060
  */
-export function DarkModeMixin<T extends PolymerElement>(
-  Base: new () => PolymerElement
-): new () => T {
+export function DarkModeMixin<T extends PolymerElement>(Base: new () => PolymerElement): new () => T {
   return class Foo extends Base {
     private observer?: MutationObserver;
 
@@ -53,10 +51,7 @@ export function DarkModeMixin<T extends PolymerElement>(
     }
 
     private _maybeSetDarkMode() {
-      this.classList.toggle(
-        'dark-mode',
-        document.body.classList.contains('dark-mode')
-      );
+      this.classList.toggle('dark-mode', document.body.classList.contains('dark-mode'));
     }
   } as unknown as new () => T;
 }

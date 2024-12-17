@@ -389,33 +389,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
               </iron-list>
             </template>
           </div>
-          <template is="dom-if" if="{{_hasDisplayableNodeStats}}">
-            <div class="sub-list-group node-stats">
-              Node Stats
-              <div class="sub-list-table">
-                <template is="dom-if" if="{{_nodeStats.totalBytes}}">
-                  <div class="sub-list-table-row">
-                    <div class="sub-list-table-cell">Memory</div>
-                    <div class="sub-list-table-cell">[[_nodeStatsFormattedBytes]]</div>
-                  </div>
-                </template>
-                <template is="dom-if" if="{{_getTotalMicros(_nodeStats)}}">
-                  <div class="sub-list-table-row">
-                    <div class="sub-list-table-cell">Compute Time</div>
-                    <div class="sub-list-table-cell">[[_nodeStatsFormattedComputeTime]]</div>
-                  </div>
-                </template>
-                <template is="dom-if" if="{{_nodeStats.outputSize}}">
-                  <div class="sub-list-table-row">
-                    <div class="sub-list-table-cell">Tensor Output Sizes</div>
-                    <div class="sub-list-table-cell">
-                      <template is="dom-repeat" items="{{_nodeStatsFormattedOutputSizes}}"> [[item]] <br /> </template>
-                    </div>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </template>
         </div>
       </template>
     </iron-collapse>
@@ -439,12 +412,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     observer: '_resetState',
   })
   _node: any;
-  @property({
-    type: Object,
-    computed: '_getNodeStats(selectedNode, graphHierarchy)',
-    observer: '_resetState',
-  })
-  _nodeStats: any;
   @property({
     type: Number,
     observer: '_nodeIncludeStateChanged',
@@ -517,20 +484,8 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
       });
     }
   }
-  _getNodeStats(selectedNode, graphHierarchy) {
-    var node = this._getNode(selectedNode, graphHierarchy);
-    if (node) {
-      return node.stats;
-    }
-    return null;
-  }
   _getTotalMicros(stats) {
     return stats ? stats.getTotalMicros() : 0;
-  }
-  @computed('_nodeStats')
-  get _hasDisplayableNodeStats(): boolean {
-    var stats = this._nodeStats;
-    return tf_graph_util.hasDisplayableNodeStats(stats);
   }
   @computed('_node')
   get _suggestions(): object | undefined {
@@ -540,35 +495,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     }
 
     return node.suggestions;
-  }
-  @computed('_nodeStats')
-  get _nodeStatsFormattedBytes(): string | undefined {
-    var stats = this._nodeStats;
-    if (!stats || !stats.totalBytes) {
-      return;
-    }
-    return tf_graph_util.convertUnitsToHumanReadable(stats.totalBytes, tf_graph_util.MEMORY_UNITS);
-  }
-  @computed('_nodeStats')
-  get _nodeStatsFormattedComputeTime(): string | undefined {
-    var stats = this._nodeStats;
-    if (!stats || !stats.getTotalMicros()) {
-      return;
-    }
-    return tf_graph_util.convertUnitsToHumanReadable(stats.getTotalMicros(), tf_graph_util.TIME_UNITS);
-  }
-  @computed('_nodeStats')
-  get _nodeStatsFormattedOutputSizes(): unknown[] | undefined {
-    var stats = this._nodeStats;
-    if (!stats || !stats.outputSize || !stats.outputSize.length) {
-      return;
-    }
-    return _.map(stats.outputSize, function (shape) {
-      if (shape.length === 0) {
-        return 'scalar';
-      }
-      return '[' + shape.join(', ') + ']';
-    });
   }
   _getRenderInfo(selectedNode, renderHierarchy) {
     return this.renderHierarchy.getOrCreateRenderNodeByName(selectedNode);

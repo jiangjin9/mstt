@@ -74,7 +74,7 @@ export class Minimap {
     mainZoom: d3.ZoomBehavior<any, any>,
     minimap: HTMLElement,
     maxWandH: number,
-    labelPadding: number
+    labelPadding: number,
   ) {
     this.svg = svg;
     this.labelPadding = labelPadding;
@@ -92,7 +92,7 @@ export class Minimap {
       this.viewpointCoord.y = (<DragEvent>d3.event).y;
       this.updateViewpoint();
     };
-    this.viewpointCoord = {x: 0, y: 0};
+    this.viewpointCoord = { x: 0, y: 0 };
     let drag = d3.drag().subject(Object).on('drag', dragmove);
     $viewpoint.datum(this.viewpointCoord as any).call(drag);
     // Make the minimap clickable.
@@ -113,12 +113,8 @@ export class Minimap {
     this.minimapSvg = <SVGSVGElement>$minimapSvg.node();
     this.minimap = minimap;
     this.canvas = <HTMLCanvasElement>$shadowRoot.select('canvas.first').node();
-    this.canvasBuffer = <HTMLCanvasElement>(
-      $shadowRoot.select('canvas.second').node()
-    );
-    this.downloadCanvas = <HTMLCanvasElement>(
-      $shadowRoot.select('canvas.download').node()
-    );
+    this.canvasBuffer = <HTMLCanvasElement>$shadowRoot.select('canvas.second').node();
+    this.downloadCanvas = <HTMLCanvasElement>$shadowRoot.select('canvas.download').node();
     d3.select(this.downloadCanvas).style('display', 'none');
     this.update();
   }
@@ -128,17 +124,12 @@ export class Minimap {
    */
   private updateViewpoint(): void {
     // Update the coordinates of the viewpoint rectangle.
-    d3.select(this.viewpoint)
-      .attr('x', this.viewpointCoord.x)
-      .attr('y', this.viewpointCoord.y);
+    d3.select(this.viewpoint).attr('x', this.viewpointCoord.x).attr('y', this.viewpointCoord.y);
     // Update the translation vector of the main svg to reflect the
     // new viewpoint.
     let mainX = (-this.viewpointCoord.x * this.scaleMain) / this.scaleMinimap;
     let mainY = (-this.viewpointCoord.y * this.scaleMain) / this.scaleMinimap;
-    d3.select(this.svg).call(
-      this.mainZoom.transform,
-      d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain)
-    );
+    d3.select(this.svg).call(this.mainZoom.transform, d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain));
   }
   /**
    * Takes a snapshot of the graph's image as a Blob.
@@ -177,21 +168,17 @@ export class Minimap {
     // MSEdge does not have `getRootNode`. In that case, manually get the root
     // node. This is more brittle than the getRootNode as changing DOM structure
     // will break this.
-    const rootNode = anySvg.getRootNode
-      ? anySvg.getRootNode()
-      : this.svg.parentNode;
+    const rootNode = anySvg.getRootNode ? anySvg.getRootNode() : this.svg.parentNode;
     const styleSheets = rootNode.styleSheets;
     for (let k = 0; k < styleSheets.length; k++) {
       try {
-        let cssRules =
-          (<any>styleSheets[k]).cssRules || (<any>styleSheets[k]).rules;
+        let cssRules = (<any>styleSheets[k]).cssRules || (<any>styleSheets[k]).rules;
         if (cssRules == null) {
           continue;
         }
         for (let i = 0; i < cssRules.length; i++) {
           // Remove tf-* selectors from the styles.
-          stylesText +=
-            cssRules[i].cssText.replace(/ ?tf-[\w-]+ ?/g, '') + '\n';
+          stylesText += cssRules[i].cssText.replace(/ ?tf-[\w-]+ ?/g, '') + '\n';
         }
       } catch (e: any) {
         if (e.name !== 'SecurityError') {
@@ -226,8 +213,7 @@ export class Minimap {
     // the aspect ratio have also changed. Thus, we need to update the scale
     // factor of the minimap. The scale factor is determined such that both
     // the width and height of the minimap are <= maximum specified w/h.
-    this.scaleMinimap =
-      this.maxWandH / Math.max(sceneSize.width, sceneSize.height);
+    this.scaleMinimap = this.maxWandH / Math.max(sceneSize.width, sceneSize.height);
     this.minimapSize = {
       width: sceneSize.width * this.scaleMinimap,
       height: sceneSize.height * this.scaleMinimap,
@@ -263,19 +249,8 @@ export class Minimap {
     image.onload = () => {
       // Draw the svg content onto the buffer canvas.
       let context = this.canvasBuffer.getContext('2d');
-      context?.clearRect(
-        0,
-        0,
-        this.canvasBuffer.width,
-        this.canvasBuffer.height
-      );
-      context?.drawImage(
-        image,
-        0,
-        0,
-        this.minimapSize.width,
-        this.minimapSize.height
-      );
+      context?.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
+      context?.drawImage(image, 0, 0, this.minimapSize.width, this.minimapSize.height);
       requestAnimationFrame(() => {
         // Hide the old canvas and show the new buffer canvas.
         d3.select(this.canvasBuffer).style('display', null);
@@ -284,26 +259,14 @@ export class Minimap {
         [this.canvas, this.canvasBuffer] = [this.canvasBuffer, this.canvas];
       });
       let downloadContext = this.downloadCanvas.getContext('2d');
-      downloadContext?.clearRect(
-        0,
-        0,
-        this.downloadCanvas.width,
-        this.downloadCanvas.height
-      );
-      downloadContext?.drawImage(
-        image,
-        0,
-        0,
-        this.downloadCanvas.width,
-        this.downloadCanvas.height
-      );
+      downloadContext?.clearRect(0, 0, this.downloadCanvas.width, this.downloadCanvas.height);
+      downloadContext?.drawImage(image, 0, 0, this.downloadCanvas.width, this.downloadCanvas.height);
     };
     image.onerror = () => {
-      let blob = new Blob([svgXml], {type: 'image/svg+xml;charset=utf-8'});
+      let blob = new Blob([svgXml], { type: 'image/svg+xml;charset=utf-8' });
       image.src = (URL as any).createObjectURL(blob);
     };
-    image.src =
-      'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgXml);
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgXml);
   }
   /**
    * Handles changes in zooming/panning. Should be called from the main svg
@@ -326,10 +289,8 @@ export class Minimap {
     // Update the location of the viewpoint rectangle.
     let svgRect = this.svg.getBoundingClientRect();
     let $viewpoint = d3.select(this.viewpoint);
-    this.viewpointCoord.x =
-      (-this.translate[0] * this.scaleMinimap) / this.scaleMain;
-    this.viewpointCoord.y =
-      (-this.translate[1] * this.scaleMinimap) / this.scaleMain;
+    this.viewpointCoord.x = (-this.translate[0] * this.scaleMinimap) / this.scaleMain;
+    this.viewpointCoord.y = (-this.translate[1] * this.scaleMinimap) / this.scaleMain;
     let viewpointWidth = (svgRect.width * this.scaleMinimap) / this.scaleMain;
     let viewpointHeight = (svgRect.height * this.scaleMinimap) / this.scaleMain;
     $viewpoint
@@ -343,12 +304,8 @@ export class Minimap {
     let mapHeight = this.minimapSize.height;
     let x = this.viewpointCoord.x;
     let y = this.viewpointCoord.y;
-    let w =
-      Math.min(Math.max(0, x + viewpointWidth), mapWidth) -
-      Math.min(Math.max(0, x), mapWidth);
-    let h =
-      Math.min(Math.max(0, y + viewpointHeight), mapHeight) -
-      Math.min(Math.max(0, y), mapHeight);
+    let w = Math.min(Math.max(0, x + viewpointWidth), mapWidth) - Math.min(Math.max(0, x), mapWidth);
+    let h = Math.min(Math.max(0, y + viewpointHeight), mapHeight) - Math.min(Math.max(0, y), mapHeight);
     let fracIntersect = (w * h) / (mapWidth * mapHeight);
     if (fracIntersect < FRAC_VIEWPOINT_AREA) {
       this.minimap.classList.remove('hidden');

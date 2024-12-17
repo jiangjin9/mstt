@@ -29,7 +29,7 @@ export interface DomModuleOptions {
  *   is a workaround for this fact. This process may be updated as required.
  */
 export function registerStyleDomModule(args: DomModuleOptions): void {
-  const {moduleName, styleContent} = args;
+  const { moduleName, styleContent } = args;
   const domModule = document.createElement('dom-module');
   const template = document.createElement('template');
 
@@ -42,7 +42,7 @@ export function registerStyleDomModule(args: DomModuleOptions): void {
     });
   }
   const style = document.createElement('style');
-  Object.assign(style, {textContent: styleContent});
+  Object.assign(style, { textContent: styleContent });
 
   styleIncludes.forEach((styleElement) => {
     template.content.appendChild(styleElement);

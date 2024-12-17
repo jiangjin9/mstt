@@ -200,15 +200,6 @@ class TfGraphOpCompatCard extends LegacyElementMixin(DarkModeMixin(PolymerElemen
     }
   }
   @computed('graphHierarchy')
-  get _incompatibleOpNodes(): Array<tf_graph.GroupNode | tf_graph.OpNode> {
-    const graphHierarchy = this.graphHierarchy;
-    if (!graphHierarchy || !graphHierarchy.root) {
-      return [];
-    }
-    this.async(this._resizeList.bind(this, '#incompatibleOpsList'));
-    return tf_graph_hierarchy.getIncompatibleOps(graphHierarchy);
-  }
-  @computed('graphHierarchy')
   get _opCompatScore(): number {
     var graphHierarchy = this.graphHierarchy;
     if (graphHierarchy && graphHierarchy.root) {

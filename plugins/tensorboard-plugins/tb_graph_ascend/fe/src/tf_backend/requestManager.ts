@@ -84,9 +84,7 @@ export class RequestOptions {
     if (this.methodType === HttpMethodType.GET) {
       // We don't allow a body for a GET.
       if (this.body) {
-        throw new InvalidRequestOptionsError(
-          'body must be missing for a GET request.'
-        );
+        throw new InvalidRequestOptionsError('body must be missing for a GET request.');
       }
     }
     // We allow body-less or contentType-less POSTs even if they don't
@@ -123,10 +121,7 @@ export class RequestManager {
     const requestOptions = requestOptionsFromPostData(postData);
     return this.requestWithOptions(url, requestOptions);
   }
-  public requestWithOptions(
-    url: string,
-    requestOptions: RequestOptions
-  ): Promise<any> {
+  public requestWithOptions(url: string, requestOptions: RequestOptions): Promise<any> {
     requestOptions.validate();
     const promise = new Promise((resolve, reject) => {
       const resolver = { resolve: resolve, reject: reject };
@@ -154,7 +149,7 @@ export class RequestManager {
             this.launchRequests();
           }
           return Promise.reject(rejection);
-        }
+        },
       );
     return promise;
   }
@@ -184,11 +179,7 @@ export class RequestManager {
   }
   public clearQueue() {
     while (this._queue.length > 0) {
-      this._queue
-        .pop()
-        ?.reject(
-          new RequestCancellationError('Request cancelled by clearQueue')
-        );
+      this._queue.pop()?.reject(new RequestCancellationError('Request cancelled by clearQueue'));
     }
   }
 
@@ -201,10 +192,7 @@ export class RequestManager {
     return this._nActiveRequests + this._queue.length;
   }
   private launchRequests() {
-    while (
-      this._nActiveRequests < this._nSimultaneousRequests &&
-      this._queue.length > 0
-    ) {
+    while (this._nActiveRequests < this._nSimultaneousRequests && this._queue.length > 0) {
       this._nActiveRequests++;
       this._queue.pop()!.resolve(undefined);
     }
@@ -219,11 +207,7 @@ export class RequestManager {
    * is a feature, if the request failures and retries are causing any
    * pain to users, they can see it and file issues.
    */
-  private promiseWithRetries(
-    url: string,
-    maxRetries: number,
-    requestOptions: RequestOptions
-  ) {
+  private promiseWithRetries(url: string, maxRetries: number, requestOptions: RequestOptions) {
     var success = (x) => x;
     var failure = (x) => {
       if (maxRetries > 0) {
@@ -241,12 +225,9 @@ export class RequestManager {
         requestOptions.methodType,
         url,
         requestOptions.withCredentials,
-        requestOptions.contentType
+        requestOptions.contentType,
       );
-      req.setRequestHeader(
-        FEATURE_FLAGS_HEADER_NAME,
-        JSON.stringify({})
-      );
+      req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
       req.onload = function () {
         if (req.status === 200) {
           resolve(JSON.parse(req.responseText) as any);
@@ -270,7 +251,7 @@ function buildXMLHttpRequest(
   methodType: HttpMethodType,
   url: string,
   withCredentials?: boolean,
-  contentType?: string
+  contentType?: string,
 ): XMLHttpRequest {
   const req = new XMLHttpRequest();
   req.open(methodType, url);

@@ -19,7 +19,7 @@ import * as d3 from 'd3';
 import { graphlib } from 'dagre';
 import * as _ from 'lodash';
 import * as tb_debug from '../tb_debug';
-import { NodeStats, ProgressTracker } from './common';
+import { ProgressTracker } from './common';
 import * as tf_graph from './graph';
 import {
   createGraph,
@@ -27,7 +27,6 @@ import {
   createMetanode,
   createSeriesNode,
   Edges,
-  getHierarchicalPath,
   getSeriesNodeName,
   GraphType,
   GroupNode,
@@ -469,18 +468,6 @@ export function build(
       'Adding nodes',
       30,
       () => {
-        // Get all the possible device and XLA cluster names.
-        let deviceNames = {};
-        let xlaClusterNames = {};
-        _.each(graph.nodes, (node, nodeName) => {
-          if (node.device) {
-            deviceNames[node.device] = true;
-          }
-          if (node.xlaCluster) {
-            xlaClusterNames[node.xlaCluster] = true;
-          }
-        });
-        h.devices = _.keys(deviceNames);
         addNodesInVis(h, graph, ROOT_NAME);
       },
       tracker,
@@ -739,12 +726,6 @@ function groupSeries(
       seriesNode.metagraph.setNode(n, child);
       seriesNode.parentNode = child.parentNode;
       seriesNode.cardinality++;
-      if (child.device != null) {
-        seriesNode.deviceHistogram[child.device] = (seriesNode.deviceHistogram[child.device] || 0) + 1;
-      }
-      if (child.xlaCluster != null) {
-        seriesNode.xlaClusterHistogram[child.xlaCluster] = (seriesNode.xlaClusterHistogram[child.xlaCluster] || 0) + 1;
-      }
       // Increment parents appropriate compatibility count
       if (child.compatible) {
         seriesNode.compatibilityHistogram.compatible = (seriesNode.compatibilityHistogram.compatible || 0) + 1;

@@ -12,21 +12,14 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
-import {graphlib} from 'dagre';
+import { graphlib } from 'dagre';
 import * as _ from 'lodash';
-import {
-  GroupNode,
-  hasSimilarDegreeSequence,
-  Metanode,
-  NodeType,
-  OpNode,
-  SeriesNode,
-} from './graph';
-import {Hierarchy} from './hierarchy';
+import { GroupNode, hasSimilarDegreeSequence, Metanode, NodeType, OpNode, SeriesNode } from './graph';
+import { Hierarchy } from './hierarchy';
 
 export function detect(
   h,
-  verifyTemplate
+  verifyTemplate,
 ): {
   [templateId: string]: string[];
 } {
@@ -67,7 +60,7 @@ function getSignature(metanode) {
     },
     function (v, k) {
       return k + '=' + v;
-    }
+    },
   ).join(' ');
   // optype1=count1,optype2=count2
   let ops = _.map(metanode.opHistogram, function (count, op) {
@@ -108,7 +101,7 @@ function clusterSimilarSubgraphs(h: Hierarchy) {
   return Object.keys(hashDict)
     .map((key) => [key, hashDict[key]])
     .filter(([_, subGraph]) => {
-      const {nodes} = subGraph;
+      const { nodes } = subGraph;
       if (nodes.length > 1) {
         // There is more than 1 node with this template. It is worth assigning
         // a unique color to this template.
@@ -118,9 +111,7 @@ function clusterSimilarSubgraphs(h: Hierarchy) {
       // it if it represents a function. In that case, the graph explorer may
       // add more nodes with the template later.
       const node = nodes[0];
-      return (
-        node.type === NodeType.META && (node as Metanode).associatedFunction
-      );
+      return node.type === NodeType.META && (node as Metanode).associatedFunction;
     })
     .sort(([_, subGraph]) => {
       // sort by depth
@@ -142,16 +133,11 @@ function groupTemplateAndAssignId(nnGroups, verifyTemplate) {
     function (templates, nnGroupPair) {
       let signature = nnGroupPair[0],
         nnGroup = nnGroupPair[1].nodes,
-        clusters: {metanode: Metanode; members: string[]}[] = [];
+        clusters: { metanode: Metanode; members: string[] }[] = [];
       nnGroup.forEach(function (metanode) {
         // check with each existing cluster
         for (let i = 0; i < clusters.length; i++) {
-          let similar =
-            !verifyTemplate ||
-            isSimilarSubgraph(
-              clusters[i].metanode.metagraph,
-              metanode.metagraph
-            );
+          let similar = !verifyTemplate || isSimilarSubgraph(clusters[i].metanode.metagraph, metanode.metagraph);
           // if similar, just add this metanode to the cluster
           if (similar) {
             // get template from the first one
@@ -175,7 +161,7 @@ function groupTemplateAndAssignId(nnGroups, verifyTemplate) {
       });
       return templates;
     },
-    result
+    result,
   );
 }
 function sortNodes(names: string[], graph: graphlib.Graph, prefix: string) {
@@ -199,7 +185,7 @@ function isSimilarSubgraph(g1: graphlib.Graph, g2: graphlib.Graph) {
   let g2prefix = (g2.graph() as any).name;
   let visited1 = {};
   let visited2 = {};
-  let stack: {n1: string; n2: string}[] = [];
+  let stack: { n1: string; n2: string }[] = [];
   /**
    * push sources or successors into the stack
    * if the visiting pattern has been similar.
@@ -209,20 +195,14 @@ function isSimilarSubgraph(g1: graphlib.Graph, g2: graphlib.Graph) {
       sub2 = n2.substr(g2prefix.length);
     /* tslint:disable */
     if (visited1[sub1] ^ visited2[sub2]) {
-      console.warn(
-        'different visit pattern',
-        '[' + g1prefix + ']',
-        sub1,
-        '[' + g2prefix + ']',
-        sub2
-      );
+      console.warn('different visit pattern', '[' + g1prefix + ']', sub1, '[' + g2prefix + ']', sub2);
       return true;
     }
     /* tslint:enable */
     if (!visited1[sub1]) {
       // implied && !visited2[sub2]
       visited1[sub1] = visited2[sub2] = true;
-      stack.push({n1: n1, n2: n2});
+      stack.push({ n1: n1, n2: n2 });
     }
     return false;
   }
@@ -246,10 +226,7 @@ function isSimilarSubgraph(g1: graphlib.Graph, g2: graphlib.Graph) {
   while (stack.length > 0) {
     let cur = stack.pop();
     // check node
-    let similar = isSimilarNode(
-      g1.node(cur?.n1!) as any,
-      g2.node(cur?.n2!) as any
-    );
+    let similar = isSimilarNode(g1.node(cur?.n1!) as any, g2.node(cur?.n2!) as any);
     if (!similar) {
       return false;
     }
@@ -276,19 +253,12 @@ function isSimilarSubgraph(g1: graphlib.Graph, g2: graphlib.Graph) {
 /**
  * Returns if two nodes have identical structure.
  */
-function isSimilarNode(
-  n1: OpNode | Metanode | SeriesNode,
-  n2: OpNode | Metanode | SeriesNode
-): boolean {
+function isSimilarNode(n1: OpNode | Metanode | SeriesNode, n2: OpNode | Metanode | SeriesNode): boolean {
   if (n1.type === NodeType.META) {
     // compare metanode
     let metanode1 = <Metanode>n1;
     let metanode2 = <Metanode>n2;
-    return (
-      !!metanode1.templateId &&
-      !!metanode2.templateId &&
-      metanode1.templateId === metanode2.templateId
-    );
+    return !!metanode1.templateId && !!metanode2.templateId && metanode1.templateId === metanode2.templateId;
   } else if (n1.type === NodeType.OP && n2.type === NodeType.OP) {
     // compare leaf node
     return (<OpNode>n1).op === (<OpNode>n2).op;

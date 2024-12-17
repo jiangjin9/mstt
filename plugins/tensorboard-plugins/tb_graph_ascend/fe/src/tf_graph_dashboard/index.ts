@@ -72,7 +72,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         id="controls"
         class="sidebar"
         slot="sidebar"
-        devices-for-stats="{{_devicesForStats}}"
         menu="[[_menu]]"
         colors="[[_colors]]"
         colorset="[[_colorset]]"
@@ -142,7 +141,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
           <tf-graph-board
             id="graphboard"
             selection="[[_selection]]"
-            devices-for-stats="[[_devicesForStats]]"
             graph-hierarchy="[[_graphHierarchy]]"
             graph="[[_graph]]"
             hierarchy-params="[[_hierarchyParams]]"

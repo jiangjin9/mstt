@@ -31,7 +31,7 @@ import {
   writeComponent,
 } from './storage_utils';
 
-export {getUrlDict as getUrlHashDict} from './storage_utils';
+export { getUrlDict as getUrlHashDict } from './storage_utils';
 
 /**
  * The name of the property for users to set on a Polymer component
@@ -59,7 +59,7 @@ export const {
   disposeBinding: disposeStringBinding,
 } = makeBindings(
   (x) => x,
-  (x) => x
+  (x) => x,
 );
 export const {
   get: getBoolean,
@@ -69,7 +69,7 @@ export const {
   disposeBinding: disposeBooleanBinding,
 } = makeBindings(
   (s) => (s === 'true' ? true : s === 'false' ? false : undefined),
-  (b) => b.toString()
+  (b) => b.toString(),
 );
 export const {
   get: getNumber,
@@ -79,7 +79,7 @@ export const {
   disposeBinding: disposeNumberBinding,
 } = makeBindings(
   (s) => +s,
-  (n) => n.toString()
+  (n) => n.toString(),
 );
 export const {
   get: getObject,
@@ -89,7 +89,7 @@ export const {
   disposeBinding: disposeObjectBinding,
 } = makeBindings(
   (s) => JSON.parse(atob(s)) as Record<string, string>,
-  (o) => btoa(JSON.stringify(o))
+  (o) => btoa(JSON.stringify(o)),
 );
 export interface StorageOptions<T> {
   defaultValue?: T;
@@ -105,7 +105,7 @@ export interface SetterOptions<T> extends StorageOptions<T> {
 }
 export function makeBindings<T>(
   fromString: (string) => T,
-  toString: (T) => string
+  toString: (T) => string,
 ): {
   get: (key: string, option?: StorageOptions<T>) => T;
   set: (key: string, value: T, option?: SetterOptions<T>) => void;
@@ -116,25 +116,19 @@ export function makeBindings<T>(
   const hashListeners: ListenKey[] = [];
   const storageListeners: ListenKey[] = [];
   function get(key: string, options: StorageOptions<T> = {}): T {
-    const {defaultValue, useLocalStorage = false} = options;
-    const value = useLocalStorage
-      ? window.localStorage.getItem(key)
-      : componentToDict(readComponent())[key];
+    const { defaultValue, useLocalStorage = false } = options;
+    const value = useLocalStorage ? window.localStorage.getItem(key) : componentToDict(readComponent())[key];
     return value == undefined ? _.cloneDeep(defaultValue)! : fromString(value)!;
   }
   function set(key: string, value: T, options: SetterOptions<T> = {}): void {
-    const {
-      defaultValue,
-      useLocalStorage = false,
-      useLocationReplace = false,
-    } = options;
+    const { defaultValue, useLocalStorage = false, useLocationReplace = false } = options;
     const stringValue = toString(value);
     if (useLocalStorage) {
       window.localStorage.setItem(key, stringValue);
       // Because of listeners.ts:[1], we need to manually notify all UI elements
       // listening to storage within the tab of a change.
       fireStorageChanged();
-    } else if (!_.isEqual(value, get(key, {useLocalStorage}))) {
+    } else if (!_.isEqual(value, get(key, { useLocalStorage }))) {
       if (_.isEqual(value, defaultValue)) {
         unsetFromURI(key, useLocationReplace);
       } else {
@@ -171,9 +165,7 @@ export function makeBindings<T>(
           this[fullOptions.polymerProperty] = storedValue;
         }
       };
-      const addListener = fullOptions.useLocalStorage
-        ? addStorageListener
-        : addHashListener;
+      const addListener = fullOptions.useLocalStorage ? addStorageListener : addHashListener;
       // TODO(stephanwlee): When using fakeHash, it _should not_ listen to the
       //                    window.hashchange.
       const listenKey = addListener(() => setComponentValue());
@@ -204,7 +196,7 @@ export function makeBindings<T>(
       set(uriStorageName, newVal, fullOptions);
     };
   }
-  return {get, set, getInitializer, getObserver, disposeBinding};
+  return { get, set, getInitializer, getObserver, disposeBinding };
 }
 export function migrateLegacyURLScheme() {
   /**

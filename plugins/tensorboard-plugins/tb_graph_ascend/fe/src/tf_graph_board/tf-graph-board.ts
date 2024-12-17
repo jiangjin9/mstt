@@ -158,8 +158,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
           basic-graph="[[graph]]"
           hierarchy-params="[[hierarchyParams]]"
           render-hierarchy="{{renderHierarchy}}"
-          devices-for-stats="[[devicesForStats]]"
-          stats="[[stats]]"
           selected-node="{{selectedNode}}"
           selected-edge="{{selectedEdge}}"
           highlighted-node="{{_highlightedNode}}"
@@ -220,8 +218,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   // that owns <tf-graph-board> and the graph loader should create these params.
   @property({ type: Object })
   hierarchyParams: tf_graph_hierarchy.HierarchyParams = tf_graph_hierarchy.DefaultHierarchyParams;
-  @property({ type: Object })
-  stats: object;
   /**
    * A number between 0 and 100 denoting the % of progress
    * for the progress bar and the displayed message.

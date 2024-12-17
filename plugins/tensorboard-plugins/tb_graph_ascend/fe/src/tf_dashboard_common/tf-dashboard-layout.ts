@@ -13,9 +13,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 
-import {customElement} from '@polymer/decorators';
-import {html, PolymerElement} from '@polymer/polymer';
-import {DarkModeMixin} from '../polymer/dark_mode_mixin';
+import { customElement } from '@polymer/decorators';
+import { html, PolymerElement } from '@polymer/polymer';
+import { DarkModeMixin } from '../polymer/dark_mode_mixin';
 import './scrollbar-style';
 import './tensorboard-color';
 

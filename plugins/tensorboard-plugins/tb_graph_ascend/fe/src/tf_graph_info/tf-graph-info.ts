@@ -102,18 +102,9 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
   ready() {
     super.ready();
 
-    this.addEventListener(
-      'node-list-item-click',
-      this._nodeListItemClicked.bind(this)
-    );
-    this.addEventListener(
-      'node-list-item-mouseover',
-      this._nodeListItemMouseover.bind(this)
-    );
-    this.addEventListener(
-      'node-list-item-mouseout',
-      this._nodeListItemMouseout.bind(this)
-    );
+    this.addEventListener('node-list-item-click', this._nodeListItemClicked.bind(this));
+    this.addEventListener('node-list-item-mouseover', this._nodeListItemMouseover.bind(this));
+    this.addEventListener('node-list-item-mouseout', this._nodeListItemMouseout.bind(this));
   }
   _nodeListItemClicked(event) {
     this.selectedNode = event.detail.nodeName;

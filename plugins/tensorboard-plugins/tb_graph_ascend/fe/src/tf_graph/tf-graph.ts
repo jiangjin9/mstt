@@ -91,10 +91,6 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   @property({ type: Object })
   basicGraph: tf_graph.SlimGraph;
   @property({ type: Object })
-  stats: object;
-  @property({ type: Object })
-  devicesForStats: object;
-  @property({ type: Object })
   hierarchyParams: tf_graph_hierarchy.HierarchyParams;
   @property({
     type: Object,
@@ -178,19 +174,6 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     if (!graphHierarchy) return;
     this._buildRenderHierarchy(graphHierarchy);
   }
-  @observe('stats', 'devicesForStats')
-  _statsChanged() {
-    var stats = this.stats;
-    var devicesForStats = this.devicesForStats;
-    if (this.graphHierarchy) {
-      if (stats && devicesForStats) {
-        tf_graph.joinStatsInfoWithGraph(this.basicGraph, stats as any, devicesForStats as any);
-        tf_graph_hierarchy.joinAndAggregateStats(this.graphHierarchy, stats as any);
-      }
-      // Recompute the rendering information.
-      this._buildRenderHierarchy(this.graphHierarchy);
-    }
-  }
   ready() {
     super.ready();
 
@@ -237,22 +220,9 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     const renderGraph = tf_graph_util.time(
       'new tf_graph_render.Hierarchy',
       () => {
-        const renderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy, !!this.stats /** displayingStats */);
+        const renderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy);
         renderGraph.edgeLabelFunction = this.edgeLabelFunction;
         renderGraph.edgeWidthFunction = this.edgeWidthFunction;
-        // Producing the 'color by' parameters to be consumed
-        // by the tf-graph-controls panel. It contains information about the
-        // min and max values and their respective colors, as well as list
-        // of devices with their respective colors.
-        function getColorParamsFromScale(scale) {
-          return {
-            minValue: scale.domain()[0],
-            maxValue: scale.domain()[1],
-            startColor: scale.range()[0],
-            endColor: scale.range()[1],
-          };
-        }
-
         return renderGraph;
       },
       tb_debug.GraphDebugEventId.RENDER_BUILD_HIERARCHY,

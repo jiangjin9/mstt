@@ -15,7 +15,7 @@ limitations under the License.
 import { graphlib } from 'dagre';
 import * as _ from 'lodash';
 import * as tb_debug from '../tb_debug';
-import { NodeStats, ProgressTracker } from './common';
+import { ProgressTracker } from './common';
 import { Hierarchy } from './hierarchy';
 import * as tf_graph_proto from './proto';
 import * as tf_graph_util from './util';
@@ -67,8 +67,6 @@ export enum SeriesGroupingType {
 }
 /** Attribute key reserved for the shapes of the output tensors. */
 const OUTPUT_SHAPES_KEY = '_output_shapes';
-/** Attribute key reserved for the XLA cluster that an op runs on. */
-const _XLA_CLUSTER_KEY = '_XlaCluster';
 /**
  * A BaseEdge is the label object (in the graphlib sense) for an edge in the
  * original, full graph produced after parsing. Subsequent graphs, like those
@@ -154,8 +152,6 @@ export interface Node {
    * GroupNode because of embeddings, which will have a parent OpNode.
    */
   parentNode: Node;
-  /** Runtime execution stats for this node, if available */
-  stats: NodeStats;
   /** If the node is to be included or excluded from the main graph when
    *  rendered. Defaults to UNSPECIFIED, which means that the rendering
    *  algorithm determines if it will be included or not. Then can be set to
@@ -204,8 +200,6 @@ export interface OpNode extends Node {
   outputShapes: {
     [key: string]: TensorShape;
   };
-  // The XLA Cluster on which the op ran. Null if it is unknown.
-  xlaCluster: string;
   // Whether op is compatible with its assigned device.  Currently, if an op
   // is not specified a device, the device is defaulted to the TPU.
   // Furthermore, all ops are considered compatible for CPU and GPU devices,
@@ -334,20 +328,6 @@ export interface GroupNode extends Node {
    */
   bridgegraph: graphlib.Graph;
   /**
-   * Stores how many times each device name appears in its children
-   * op nodes. Used to color group nodes by devices.
-   */
-  deviceHistogram: {
-    [device: string]: number;
-  };
-  /**
-   * Stores how many times each XLA cluster name appears in its children
-   * op nodes. Used to color group nodes by XLA clusters.
-   */
-  xlaClusterHistogram: {
-    [device: string]: number;
-  };
-  /**
    * Stores how many ops in sub-graph were compatible and how many are
    * incompatible.
    */
@@ -401,7 +381,6 @@ export interface SeriesNode extends GroupNode {
 export class EllipsisNodeImpl implements EllipsisNode {
   name: string;
   numMoreNodes: number;
-  stats: NodeStats;
   type: NodeType;
   isGroupNode: boolean;
   cardinality: number;
@@ -446,7 +425,6 @@ export class OpNodeImpl implements OpNode {
   name: string;
   op: string;
   device: string;
-  stats: NodeStats;
   attr: {
     key: string;
     value: any;
@@ -477,7 +455,6 @@ export class OpNodeImpl implements OpNode {
   nodeAttributes: {
     [key: string]: any;
   };
-  xlaCluster: string;
   compatible: boolean;
   // This field is only defined if the op node represents an input_arg to a
   // library function. It is the index of the input_arg.
@@ -501,7 +478,6 @@ export class OpNodeImpl implements OpNode {
     // control dependency.
     this.inputs = normalizeInputs(rawNode.input);
     this.outputShapes = extractOutputShapes(rawNode.attr);
-    this.xlaCluster = extractXlaCluster(rawNode.attr)!;
     this.compatible = false;
     // additional properties
     this.type = NodeType.OP;
@@ -523,79 +499,9 @@ export class OpNodeImpl implements OpNode {
 export function createMetanode(name: string, opt = {}): Metanode {
   return new MetanodeImpl(name, opt);
 }
-/**
- * Joins the information from the stats file (memory, compute time) with the
- * graph information.
- */
-export function joinStatsInfoWithGraph(
-  graph: SlimGraph,
-  stats: tf_graph_proto.StepStats,
-  devicesForStats?: {
-    [device: string]: boolean;
-  },
-): void {
-  // Reset stats for each node.
-  _.each(graph.nodes, (node) => {
-    node.stats = null!;
-  });
-  _.each(stats.dev_stats, (devStats) => {
-    // Ignore devices that are not selected.
-    if (devicesForStats && !devicesForStats[devStats.device]) {
-      return;
-    }
-    _.each(devStats.node_stats, (nodeStats) => {
-      // Lookup the node in the graph by its original name, e.g. A/B. If not
-      // found, lookup by the rewritten name A/B/(B) in case the name is both
-      // a namespace and a node name.
-      let nodeName = nodeStats.node_name in graph.nodes ? nodeStats.node_name : getStrictName(nodeStats.node_name);
-      // Couldn't find a matching node.
-      if (!(nodeName in graph.nodes)) {
-        return;
-      }
-      // Compute the total bytes used.
-      let totalBytes = 0;
-      if (nodeStats.memory) {
-        _.each(nodeStats.memory, (alloc) => {
-          if (alloc.total_bytes) {
-            if (alloc.total_bytes > 0) {
-              totalBytes += Number(alloc.total_bytes);
-            } else {
-              /* tslint:disable */
-              console.log('ignoring negative memory allocation for ' + nodeName);
-              /* tslint:enable */
-            }
-          }
-        });
-      }
-      let outputSize: number[][] = null!;
-      if (nodeStats.output) {
-        outputSize = _.map(nodeStats.output, (output) => {
-          return _.map(output.tensor_description.shape.dim, (dim) => Number(dim.size));
-        });
-      }
-      graph.nodes[nodeName].device = devStats.device;
-      if (graph.nodes[nodeName].stats == null) {
-        graph.nodes[nodeName].stats = new NodeStats(outputSize);
-      }
-      graph.nodes[nodeName].stats.addBytesAllocation(totalBytes);
-      if (nodeStats.all_end_rel_micros) {
-        if (nodeStats.all_end_rel_micros > 0) {
-          graph.nodes[nodeName].stats.addExecutionTime(
-            nodeStats.all_start_micros,
-            nodeStats.all_start_micros + nodeStats.all_end_rel_micros,
-          );
-        } else {
-          /* tslint:disable */
-          console.log('ignoring negative runtime for ' + nodeName);
-          /* tslint:enable */
-        }
-      }
-    });
-  });
-}
+
 export class MetanodeImpl implements Metanode {
   name: string;
-  stats: NodeStats;
   type: NodeType;
   depth: number;
   isGroupNode: boolean;
@@ -604,12 +510,6 @@ export class MetanodeImpl implements Metanode {
   bridgegraph: graphlib.Graph;
   templateId: string;
   opHistogram: {
-    [op: string]: number;
-  };
-  deviceHistogram: {
-    [op: string]: number;
-  };
-  xlaClusterHistogram: {
     [op: string]: number;
   };
   compatibilityHistogram: {
@@ -658,8 +558,6 @@ export class MetanodeImpl implements Metanode {
      * (op type => count).
      */
     this.opHistogram = {};
-    this.deviceHistogram = {};
-    this.xlaClusterHistogram = {};
     this.compatibilityHistogram = { compatible: 0, incompatible: 0 };
     /** unique id for a metanode of similar subgraph */
     this.templateId = null!;
@@ -844,7 +742,6 @@ export function getSeriesNodeName(
 class SeriesNodeImpl implements SeriesNode {
   name: string;
   type: NodeType;
-  stats: NodeStats;
   hasLoop: boolean;
   prefix: string;
   suffix: string;
@@ -856,12 +753,6 @@ class SeriesNodeImpl implements SeriesNode {
   metagraph: graphlib.Graph;
   bridgegraph: graphlib.Graph;
   parentNode: Node;
-  deviceHistogram: {
-    [op: string]: number;
-  };
-  xlaClusterHistogram: {
-    [op: string]: number;
-  };
   compatibilityHistogram: {
     compatible: number;
     incompatible: number;
@@ -904,8 +795,6 @@ class SeriesNodeImpl implements SeriesNode {
     // bridgegraph must be constructed lazily-see hierarchy.getBridgegraph()
     this.bridgegraph = null!;
     this.parentNode = null!;
-    this.deviceHistogram = {};
-    this.xlaClusterHistogram = {};
     this.compatibilityHistogram = { compatible: 0, incompatible: 0 };
     this.hasNonControlEdges = false;
     this.include = InclusionType.UNSPECIFIED;
@@ -966,30 +855,6 @@ function extractOutputShapes(
   // We didn't find OUTPUT_SHAPES_KEY in attributes, so we don't know anything
   // about the output tensors.
   return null!;
-}
-/**
- * Extracts the XLA Cluster that an op runs on from the attrs of the OpNode.
- * @param attr The attr property.
- * @return A string that is the name of the cluster. Or null if it could not be
- *     determined.
- */
-// tslint:disable-next-line:no-any
-function extractXlaCluster(
-  attr: Array<{
-    key: string;
-    value: any;
-  }>,
-): string | null {
-  if (!attr) {
-    return null;
-  }
-  // Find the attribute for XLA cluster if there is one.
-  for (let i = 0; i < attr.length; i++) {
-    if (attr[i].key === _XLA_CLUSTER_KEY) {
-      return attr[i].value['s'] || null;
-    }
-  }
-  return null;
 }
 
 /**
