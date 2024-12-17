@@ -167,10 +167,11 @@ Successfully installed msprof-analyze-{version}
 
 1. 安装依赖。
 
-   编译前需要安装wheel。
+   编译前需要安装wheel及相关依赖包。
 
    ```bash
    pip3 install wheel
+   pip3 install -r requirements.txt
    ```
 
 2. 下载源码。
