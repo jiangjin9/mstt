@@ -20,6 +20,8 @@ from profiler.advisor.dataset.environment_variable_dataset import EnvironmentVar
 from profiler.advisor.analyzer.overall.environment_variable_checker import EnvironmentVariabelChecker
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
 
+logger = logging.getLogger()
+
 
 class EnvironmentVariabelAnalyzer(BaseAnalyzer):
     dataset_cls_list = [EnvironmentVariableDataset]
