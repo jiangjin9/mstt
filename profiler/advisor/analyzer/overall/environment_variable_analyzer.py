@@ -32,9 +32,6 @@ class EnvironmentVariabelAnalyzer(BaseAnalyzer):
 
     @BaseAnalyzer.check_data((EnvironmentVariableDataset.get_key(),))
     def optimize(self, **kwargs):
-        if "mindspore" in self.profiling_type:
-            logger.warning("The analyzer %s does not support MindSpore.", self.__class__.__name__)
-            return self.result
         try:
             PathManager.check_input_directory_path(self.collection_path)
         except RuntimeError as e:
