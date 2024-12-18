@@ -36,11 +36,7 @@ class EnvironmentVariabelChecker:
         "ASCEND_LAUNCH_BLOCKING": lambda x: convert_to_int(x) != 1,
     }
 
-    language = AdditionalArgsManager().language
-    if language == "en":
-        HEADERS = ["Environment", "Value", "Description", "Suggestion"]
-    else:
-        HEADERS = ["环境变量", "值", "描述", "建议"]
+    HEADERS = ["Environment", "Value", "Description", "Suggestion"]
 
     def __init__(self):
         self.environment_info = self.read_environment_info()
@@ -85,24 +81,22 @@ class EnvironmentVariabelChecker:
     def make_record(self, result: OptimizeResult):
         if not self.env_suggest_csv:
             return
+
         language = AdditionalArgsManager().language
         if language == "en":
-            desc = f"Describe and suggest the optimal environment variable settings"
-            suggestion = "Please set the optimal environment variable"
+            from profiler.advisor.display.prompt.en.environment_variable_prompt import EnvironmentVariablePrompt
         else:
-            desc = f"描述并给出最优的环境变量配置建议"
-            suggestion = "请设置最优的环境变量"
-
+            from profiler.advisor.display.prompt.cn.environment_variable_prompt import EnvironmentVariablePrompt
 
         optimization_item = OptimizeItem(
-            SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS,
-            desc,
-            [suggestion]
+            EnvironmentVariablePrompt.PRIBLEM,
+            EnvironmentVariablePrompt.DESCRIPTION,
+            [EnvironmentVariablePrompt.SUGGESTION]
         )
         result.add(OptimizeRecord(optimization_item))
-        result.add_detail(SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS, headers=self.HEADERS)
+        result.add_detail(EnvironmentVariablePrompt.PRIBLEM, headers=self.HEADERS)
         for env_suggest in self.env_suggest_csv:
-            result.add_detail(SupportedScopes.ENVIRONMENT_VARIABLE_ANALYSIS, detail=env_suggest)
+            result.add_detail(EnvironmentVariablePrompt.PRIBLEM, detail=env_suggest)
 
     def make_render(self, html_render: HTMLRender):
         if not self.env_suggest_html:

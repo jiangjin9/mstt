@@ -80,31 +80,24 @@ class OpDispatchAnalyzer(BaseAnalyzer):
         """
         if not self._op_compile or len(self._issues_record) <= 0:
             return
+
         language = AdditionalArgsManager().language
         if language == "en":
-            desc = f"Found {self._op_compile.total_count} operator compile issues."
-            suggestion = ("Please place the following code at the entrance of the python script to disable jit compile. \n" \
-                          "Code: `torch_npu.npu.set_compile_mode(jit_compile=False) \n"
-                          "torch_npu.npu.config.allow_internal_format = False` \n")
-            problem_str = "Operator dispatch"
+            from profiler.advisor.display.prompt.en.timeline_op_dispatch_prompt import TimelineOpDispatchPrompt
         else:
-            desc = f"发现{self._op_compile.total_count}个算子编译问题。"
-            suggestion = (
-                "请在python脚本入口添加以下代码关闭在线编译：\n" \
-                "'torch_npu.npu.set_compile_mode(jit_compile=False) \n"
-                "torch_npu.npu.config.allow_internal_format = False' \n")
-            problem_str = "算子下发"
-        self.optimization_item.append(OptimizeItem(problem_str, desc, [suggestion]))
+            from profiler.advisor.display.prompt.cn.timeline_op_dispatch_prompt import TimelineOpDispatchPrompt
+
+        self.optimization_item.append(OptimizeItem(
+            TimelineOpDispatchPrompt.PRIBLEM,
+            TimelineOpDispatchPrompt.DESCRIPTION.format(self._op_compile.total_count),
+            [TimelineOpDispatchPrompt.SUGGESTION]))
         for optimization in self.optimization_item:
             result.add(OptimizeRecord(optimization))
 
-        if language == "en":
-            record_title = ["Issues", "op name", "counts", "total time"]
-        else:
-            record_title = ["问题", "算子名称", "数量", "总时长"]
-        result.add_detail(problem_str, headers=record_title)
+        record_title = ["Issues", "op name", "counts", "total time"]
+        result.add_detail(TimelineOpDispatchPrompt.PRIBLEM, headers=record_title)
         for op_info in self._issues_record:
-            result.add_detail(problem_str, detail=op_info)
+            result.add_detail(TimelineOpDispatchPrompt.PRIBLEM, detail=op_info)
 
     def make_render(self, html_render, **kwargs):
         issues = []

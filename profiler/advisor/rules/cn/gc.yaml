@@ -1,3 +1,4 @@
+problem: GC分析
 gc_problem_with_count: "检测到异常垃圾收集（GC）事件｛gc_count｝次，总时间为｛gc_total_time｝毫秒。\n
                         GC操作耗时且会阻塞整个过程。因此，模型训练过程中的某些步骤比其他步骤需要更长的时间。"
 gc_problem_with_free: "由于torch_npu的版本较低，在分析时没有收集垃圾收集（GC）数据。但在{free_duration_time}微秒（us）的空闲时间内几乎没有主机任务，这可能是由Python的异常GC引起的。"

@@ -18,6 +18,7 @@ from typing import List
 from profiler.advisor.dataset.communication.hccl_detail_dataset import HcclDetailDataset
 from profiler.advisor.dataset.profiling.info_collection import HcclTask
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
@@ -83,19 +84,12 @@ class ByteAlignmentChecker:
         """
         make record for what and how to optimize
         """
-        language = AdditionalArgsManager().language
-        if language == "en":
-            problem_str = "Byte Alignment Analysis"
-        else:
-            problem_str = "字节对齐分析"
-        optimization_item = OptimizeItem(problem_str, self.desc, self.suggestions)
+        optimization_item = OptimizeItem(self.problem, self.desc, self.suggestions)
         result.add(OptimizeRecord(optimization_item))
 
-        if language == "en":
-            sub_table_name = problem_str if not self.stage else f"Stage-{self.stage}: {problem_str} "
-        else:
-            sub_table_name = problem_str if not self.stage else f"阶段-{self.stage}：{problem_str} "
+        sub_table_name = BasePrompt.get_sub_table_name(self.problem, self.stage)
         result.add_detail(sub_table_name, headers=self.headers)
+
         for hccl_op in self.abnormal_ops:
             result.add_detail(sub_table_name, detail=hccl_op)
 
@@ -148,7 +142,8 @@ class ByteAlignmentChecker:
         )
 
         byte_alignment_rule = FileManager.read_yaml_file(rule_path)
-        self.desc = byte_alignment_rule.get("problem")
+        self.problem = byte_alignment_rule.get("problem")
+        self.desc = byte_alignment_rule.get("description")
         self.min_size = byte_alignment_rule.get("min_size", self._MIN_SIZE)
         self.topk = byte_alignment_rule.get("top_num", 3)
         self.solutions = byte_alignment_rule.get("solutions")

@@ -42,17 +42,19 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         self.bottleneck_str = ""
         self.over_summary_analysis = {}
 
-        language = AdditionalArgsManager
+        self._init_prompt_by_language()
+
+    def _init_prompt_by_language(self):
+        language = AdditionalArgsManager().language
         if language == "en":
-            self.over_summary_analyzer = Constant.OVERALL_SUMMARY_ANALYZER
-            self.advice_map = Constant.ANALYZER_ADVICE_MAP
-            self.time_name_map = Constant.TIME_NAME_MAP
-            self.performance_time_dict = Constant.ANALYZER_PERFORMANCE_TIME_DICT
+            from profiler.advisor.display.prompt.en.overall_summary_advice_prompt import OverallSummaryAnalyzePrompt
         else:
-            self.over_summary_analyzer = Constant.OVERALL_SUMMARY_ANALYZER_CN
-            self.advice_map = Constant.ANALYZER_ADVICE_MAP_CN
-            self.time_name_map = Constant.TIME_NAME_MAP_CN
-            self.performance_time_dict = Constant.ANALYZER_PERFORMANCE_TIME_DICT_CN
+            from profiler.advisor.display.prompt.cn.overall_summary_advice_prompt import OverallSummaryAnalyzePrompt
+
+        self.over_summary_analyzer = OverallSummaryAnalyzePrompt.OVERALL_SUMMARY_ANALYZER
+        self.advice_map = OverallSummaryAnalyzePrompt.PERFORMANCE_TIME_DICT
+        self.time_name_map = OverallSummaryAnalyzePrompt.TIME_NAME_MAP
+        self.performance_time_dict = OverallSummaryAnalyzePrompt.PERFORMANCE_TIME_DICT
 
     @staticmethod
     def calculate_ratio(dividend, divisor):
@@ -212,18 +214,18 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         if not self.bottleneck_str and not self.cur_advices:
             return
         optimization_item = OptimizeItem(
-            OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
+            self.over_summary_analyzer,
             self.bottleneck_str,
             self.cur_advices
         )
         self.result.add(OptimizeRecord(optimization_item))
 
         self.result.add_detail(
-            OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
+            self.over_summary_analyzer,
             headers=self.over_summary_analysis["headers"]
         )
         for data in self.over_summary_analysis["data"]:
-            self.result.add_detail(OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER, detail=data)
+            self.result.add_detail(self.over_summary_analyzer, detail=data)
 
     def make_render(self):
         if not self.bottleneck_str and not self.cur_advices:
@@ -236,7 +238,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
             "details": [self.over_summary_analysis]
         }
         self.html_render.render_template(key="overall",
-                                         title=OverallSummaryAnalyzer.OVERALL_SUMMARY_ANALYZER,
+                                         title=self.over_summary_analyzer,
                                          template_dir="templates",
                                          template_name="cluster_analysis.html",
                                          cann_version=self.cann_version,

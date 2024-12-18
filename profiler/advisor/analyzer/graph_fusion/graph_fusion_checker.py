@@ -183,17 +183,15 @@ class GraphFusionRules:
 
         language = AdditionalArgsManager().language
         if language == "en":
-            optimization_item = OptimizeItem(
-                "fusion issue",
-                f"Found {len(self.candidates)} fusion issues",
-                ["Check fusion issues detail in mstt_advisor*.html"]
-            )
+            from profiler.advisor.display.prompt.cn.graph_fusion_prompt import GraphFusionPrompt
         else:
-            optimization_item = OptimizeItem(
-                "融合问题",
-                f"发现 {len(self.candidates)} 个融合问题",
-                ["在mstt_advisor*.html中查看融合问题的细节信息"]
-            )
+            from profiler.advisor.display.prompt.en.graph_fusion_prompt import GraphFusionPrompt
+
+        optimization_item = OptimizeItem(
+            GraphFusionPrompt.PRIBLEM,
+            GraphFusionPrompt.DESCRIPTION.format(len(self.candidates)),
+            [GraphFusionPrompt.SUGGESTION]
+        )
 
         total_time = 0.0
         for candidate in self.task_duration_list:

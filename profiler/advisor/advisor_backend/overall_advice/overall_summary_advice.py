@@ -36,15 +36,18 @@ class OverallSummaryAdvice(AdviceBase):
         self._base_data = []
         self._comparison_data = []
 
+        self._init_prompt_by_language()
+
+    def _init_prompt_by_language(self):
         language = AdditionalArgsManager().language
         if language == "en":
-            self.advice_map = Constant.ADVISOR_ADVICE_MAP
-            self.time_name_map = Constant.TIME_NAME_MAP
-            self.performance_time_dict = Constant.ADVISOR_PERFORMANCE_TIME_DICT
+            from profiler.advisor.display.prompt.en.overall_summary_advice_prompt import OverallSummaryAdvicePrompt
         else:
-            self.advice_map = Constant.ADVISOR_ADVICE_MAP_CN
-            self.time_name_map = Constant.TIME_NAME_MAP_CN
-            self.performance_time_dict = Constant.ADVISOR_PERFORMANCE_TIME_DICT_CN
+            from profiler.advisor.display.prompt.cn.overall_summary_advice_prompt import OverallSummaryAdvicePrompt
+
+        self.advice_map = OverallSummaryAdvicePrompt.PERFORMANCE_TIME_DICT
+        self.time_name_map = OverallSummaryAdvicePrompt.TIME_NAME_MAP
+        self.performance_time_dict = OverallSummaryAdvicePrompt.PERFORMANCE_TIME_DICT
 
     @staticmethod
     def split_duration_and_num(time_value: str) -> tuple:

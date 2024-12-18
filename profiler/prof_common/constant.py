@@ -283,12 +283,6 @@ class Constant(object):
         TIMELINE_ACL_TO_NPU_NO_STACK_CODE: "Incoming flow is 'acl_to_npu', without call stacks in profiling."
     }
     AFFINITY_TRAINING_API = "Affinity training api"
-    TIMELINE_EMPTY_STACKS_PROMPT = "These APIs have no code stack. If parameter 'with_stack=False' while profiling, " \
-                                "please refer to {timeline_profiling_doc_url} to set 'with_stack=True'. " \
-                                "Otherwise, ignore following affinity APIs due to backward broadcast lack of stack."
-    TIMELINE_EMPTY_STACKS_PROMPT_CN = "这些API接口没有代码堆栈。如果采集profiling时参数为'with_stack=False'，" \
-                                      "请参考{timeline_profiling_doc_url}设置'with_stack=True'。" \
-                                      "另外，由于反向传播没有堆栈，请忽略以下亲和APIs。"
     CLUSTER_ANALYSIS = "Cluster analysis"
     SLOW_RANK_TIME_RATIO_THRESHOLD = 0.05
 
@@ -387,96 +381,4 @@ class Constant(object):
     MINDSPORE_VERSION = "mindspore_version"
     PYTORCH = "pytorch"
     MINDSPORE = "mindspore"
-
-    # overall summary advice
-    ADVISOR_ADVICE_MAP = {
-        "Computing Time": "if you want more detailed advice please use msprof-analyze advisor computation.",
-        "Uncovered Communication Time": "if you want more detailed advice, please use msprof-analyze advisor schedule.",
-        "Free Time": "if you want more detailed advice please use msprof-analyze advisor schedule."
-    }
-    TIME_NAME_MAP = {
-        "Computing Time": "computing",
-        "Uncovered Communication Time": "communication",
-        "Free Time": "free",
-        'Cube Time(Num)': 'Cube Time',
-        'Vector Time(Num)': 'Vector Time',
-        'Flash Attention Time(Forward)(Num)': 'Flash Attention Time(Forward)',
-        'Flash Attention Time(Backward)(Num)': 'Flash Attention Time(Backward)',
-        'Other Time': "Other Computing Time",
-        'SDMA Time(Num)': 'SDMA Time'
-    }
-    ADVISOR_PERFORMANCE_TIME_DICT = {
-        "Computing Time": ['Cube Time(Num)', 'Vector Time(Num)', 'Flash Attention Time(Forward)(Num)',
-                           'Flash Attention Time(Backward)(Num)', 'Other Time'],
-        "Uncovered Communication Time(Wait Time)": [],
-        "Free Time": ['SDMA Time(Num)']
-    }
-    ADVISOR_ADVICE_MAP_CN = {
-        "计算时长": "如果你想了解更多详细建议请使用 msprof-analyze advisor computation.",
-        "未被掩盖的通信时长": "如果你想了解更多详细建议请使用 msprof-analyze advisor schedule.",
-        "空闲时长": "如果你想了解更多详细建议请使用 msprof-analyze advisor schedule."
-    }
-    TIME_NAME_MAP_CN = {
-        "计算时长": "computing",
-        "未被掩盖的通信时长": "communication",
-        "空闲时长": "free",
-        'Cube算子时长(数量)': 'Cube Time',
-        'Vector算子时长(数量)': 'Vector Time',
-        'Flash Attention算子时长(前向)(数量)': 'Flash Attention Time(Forward)',
-        'Flash Attention算子时长(反向)(数量)': 'Flash Attention Time(Backward)',
-        '其它时长': "Other Computing Time",
-        'SDMA时长(数量)': 'SDMA Time'
-    }
-    ADVISOR_PERFORMANCE_TIME_DICT_CN = {
-        "计算时长": ['Cube时长(数量)', 'Vector时长(数量)', 'Flash Attention时长(前向)(数量)',
-                     'Flash Attention时长(反向)(数量)', '其它时长'],
-        "未被掩盖的通信时长(等待时长)": [],
-        "空闲时长": ['SDMA Time(Num)']
-    }
-
-    # overall summary analyzer
-    OVERALL_SUMMARY_ANALYZER = "overall summary"
-    ANALYZER_ADVICE_MAP = {
-        "Computing Time": "if you want more detailed advice please go to mstt_advisor_*.html",
-        "Uncovered Communication Time": "if you want more detailed advice please go to mstt_advisor_*.html",
-        "Free Time": "if you want more detailed advice please go to mstt_advisor_*.html"
-    }
-    ANALYZER_PERFORMANCE_TIME_DICT = {
-        "Computing Time": "computing_time_ms",
-        "    -- Flash Attention": "fa_time_ms",
-        "    -- Conv": "conv_time_ms",
-        "    -- Matmul": "matmul_time_ms",
-        "    -- Vector": "vector_time_ms",
-        "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
-        "    -- Other Cube": "other_cube_time_ms",
-        "Uncovered Communication Time": "uncovered_communication_time_ms",
-        "    -- Wait": "wait_time_ms",
-        "    -- Transmit": "transmit_time_ms",
-        "Free Time": "free_time_ms",
-        "    -- SDMA": "sdma_time_ms",
-        "    -- Free": "free_ms",
-        "E2E Time": "e2e_time_ms"
-    }
-    OVERALL_SUMMARY_ANALYZER_CN = "整网耗时分析"
-    ANALYZER_ADVICE_MAP_CN = {
-        "计算时长": "如果你想了解更多详细建议请看mstt_advisor_*.html",
-        "未被掩盖的通信时长": "如果你想了解更多详细建议请看mstt_advisor_*.html",
-        "空闲时长": "如果你想了解更多详细建议请看mstt_advisor_*.html"
-    }
-    ANALYZER_PERFORMANCE_TIME_DICT_CN = {
-        "计算时长": "computing_time_ms",
-        "    -- Flash Attention": "fa_time_ms",
-        "    -- Conv": "conv_time_ms",
-        "    -- Matmul": "matmul_time_ms",
-        "    -- Vector": "vector_time_ms",
-        "    -- SDMA(Tensor Move)": "tensor_move_time_ms",
-        "    -- 其它Cube": "other_cube_time_ms",
-        "未被掩盖的通信时长": "uncovered_communication_time_ms",
-        "    -- 等待时长": "wait_time_ms",
-        "    -- 传输时长": "transmit_time_ms",
-        "空闲时长": "free_time_ms",
-        "    -- SDMA": "sdma_time_ms",
-        "    -- 空闲时长": "free_ms",
-        "E2E时长": "e2e_time_ms"
-    }
 

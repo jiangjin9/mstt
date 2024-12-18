@@ -1,7 +1,7 @@
 ASCEND_GLOBAL_LOG_LEVEL:
   desc: "日志级别: 0-调试，1-信息，2-警告，3-错误。\n
          默认为错误级别。"
-  suggest: "调试或信息级别可能会导致培训性能下降，\n
+  suggest: "调试或信息级别可能会导致训练性能下降，\n
            建议通过执行命令'export ASCEND_GLOBAL_LOGLEVEL=3来设置错误级别。"
 HCCL_RDAM_TC:
   desc: "配置网络端口发送的RoCE数据包的DSCP值。\n
