@@ -16,6 +16,7 @@
 
 __version__ = '1.1.1'
 
+
 import setuptools
 
 INSTALL_REQUIRED = [
