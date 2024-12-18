@@ -47,9 +47,9 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
     def _init_prompt_by_language(self):
         language = AdditionalArgsManager().language
         if language == "en":
-            from profiler.advisor.display.prompt.en.overall_summary_advice_prompt import OverallSummaryAnalyzePrompt
+            from profiler.advisor.display.prompt.en.overall_summary_analyzer_prompt import OverallSummaryAnalyzePrompt
         else:
-            from profiler.advisor.display.prompt.cn.overall_summary_advice_prompt import OverallSummaryAnalyzePrompt
+            from profiler.advisor.display.prompt.cn.overall_summary_analyzer_prompt import OverallSummaryAnalyzePrompt
 
         self.over_summary_analyzer = OverallSummaryAnalyzePrompt.OVERALL_SUMMARY_ANALYZER
         self.advice_map = OverallSummaryAnalyzePrompt.PERFORMANCE_TIME_DICT
@@ -156,18 +156,11 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
         self.bottleneck_str = result
 
     def format_over_summary_analysis(self):
-        language = AdditionalArgsManager().language
-        if language == "en":
-            headers = ['Performance Index', 'Duration(ms)', 'Duration Ratio']
-        else:
-            headers = ['性能分析', '时长(ms)', '时长占比']
+        headers = ['Performance Index', 'Duration(ms)', 'Duration Ratio']
         performance_data = self.get_analysis_data(self._disaggregate_perf)
         benchmark_data = self.get_analysis_data(self._disaggregate_benchmark_perf)
         if self._has_benchmark_profiling:
-            if language == "en":
-                headers.append('Diff Duration(ms)')
-            else:
-                headers.append('时长差距(ms)')
+            headers.append('Diff Duration(ms)')
             self.format_analysis_with_benchmark(performance_data, benchmark_data, headers)
         else:
             self.format_analysis_only(performance_data, headers)
@@ -238,7 +231,7 @@ class OverallSummaryAnalyzer(BaseAnalyzer):
             "details": [self.over_summary_analysis]
         }
         self.html_render.render_template(key="overall",
-                                         title=self.over_summary_analyzer,
+                                         title="Overall Summary",
                                          template_dir="templates",
                                          template_name="cluster_analysis.html",
                                          cann_version=self.cann_version,

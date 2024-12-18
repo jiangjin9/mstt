@@ -20,17 +20,3 @@ class AICoreFreqPrompt(object):
                   "ratio is larger than {}."
     RANK_DESCRIPTION = "For rank {}, "
     SUGGESTION = "Please check the temperature or max power of your machine."
-
-
-if language == "en":
-    self.desc = (f"{len(self.decrease_freq_ops)} operators are found during frequency reduction, and the reduction "
-                 f"ratio is larger than {self.DECREASE_FREQ_RATIO}.")
-    if self.rank:
-        self.desc = f"For rank {self.rank}, " + self.desc.lower()
-    self.suggestions = "Please check the temperature or max power of your machine."
-else:
-    self.desc = (
-        f"在降频期间发现{len(self.decrease_freq_ops)}个算子，频率降低比例超过了{self.DECREASE_FREQ_RATIO}。")
-    if self.rank:
-        self.desc = f"对于{self.rank}号卡，" + self.desc
-    self.suggestions = "请检查您的机器温度或最大功率。"

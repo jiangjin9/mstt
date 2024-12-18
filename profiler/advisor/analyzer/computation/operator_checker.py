@@ -38,13 +38,10 @@ class OperatorChecker(VersionControl):
     _MIN_TOTAL_DURATION_RATIO = 1.0
     _CHECKER = str()
     _PROBLEM = str()
-    _PROBLEM_CN = str()
     _description = str()
-    _description_cn = str()
     STACK_INFO_ITEMS = ""
     _ITEMS: List[str] = []
     _SUGGESTION: List[str] = []
-    _SUGGESTION_CN: List[str] = []
     SKIP_CHECK_MSG = "Skip %s checker because of not containing %s"
     _tune_op_info_list: List[OpInfo] = []
 

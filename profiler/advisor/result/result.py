@@ -153,7 +153,11 @@ class OptimizeResult:
                 self._tune_op_list.append(operator_name)
 
     def add(self, overview_item):
-        sheet_name = "problems"
+        language = AdditionalArgsManager().language
+        if language == "en":
+            sheet_name = "problems"
+        else:
+            sheet_name = "问题综述"
 
         headers = overview_item.headers
         data = overview_item.data

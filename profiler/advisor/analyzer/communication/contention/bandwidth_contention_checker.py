@@ -72,11 +72,7 @@ class BandwidthContentionChecker:
         self.abnormal_sdma_list: List[SDMAOperator] = []
         self.suggestions = []
         self._init_rule()
-        language = AdditionalArgsManager().language
-        if language == "en":
-            self.headers = ["op name", "duration(ms)", "bandwidth(GB/s)"]
-        else:
-            self.headers = ["算子名称", "时长(ms)", "带宽(GB/s)"]
+        self.headers = ["op name", "duration(ms)", "bandwidth(GB/s)"]
 
     @staticmethod
     def check_sdma_operator(hccl_op: HcclInfo):

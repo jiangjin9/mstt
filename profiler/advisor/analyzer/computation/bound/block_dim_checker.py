@@ -27,16 +27,28 @@ logger = logging.getLogger()
 class BlockDimChecker(OperatorChecker):
     _SUGGESTION: List[str] = []
     _CHECKER = "block dim"
-    _PROBLEM = "block dim"
-    _PROBLEM_CN = "AICore核数"
     _aicore_num = 0
     _aiv_num = 0
-    _description = "some operator does not make full use of {} ai core"
-    _description_cn = "一些算子没有充分利用{}个AICore核"
     _ITEMS = [
         "op_name", "op_type", "task_type", "task_duration", "income", "block_dim", "mix_block_dim", "input_shapes",
         "input_data_types", "input_formats", "output_shapes", "output_data_types", "output_formats"
     ]
+
+    def __init__(self, cann_version):
+        super(BlockDimChecker, self).__init__(cann_version=cann_version)
+        self._init_prompt_by_language()
+
+    def _init_prompt_by_language(self):
+        language = AdditionalArgsManager().language
+        if language == "en":
+            from profiler.advisor.display.prompt.en.block_dim_prompt import BlockDimPrompt
+        else:
+            from profiler.advisor.display.prompt.cn.block_dim_prompt import BlockDimPrompt
+
+        self._PROBLEM = BlockDimPrompt.PROBLEM
+        self._description = BlockDimPrompt.DESCRIPTION
+        self.aiv_num_desc = BlockDimPrompt.AIV_NUM_DESCRIPTION
+        self.top_duration_op_desc = BlockDimPrompt.TOP_DURATION_OP_DESCRIPTION
 
     def pre_check(self, profiling_data) -> bool:
         return not self.is_dynamic_shape(profiling_data)
@@ -86,18 +98,10 @@ class BlockDimChecker(OperatorChecker):
             except ValueError as e:
                 logger.warning("get aiv_num failed, please check info.json： %s", e)
 
-        language = AdditionalArgsManager().language
-        if language == "en":
-            self._description = self._description.format(self._aicore_num)
-            if self._aiv_num:
-                self._description += f" or {self._aiv_num} ai vector core"
-            self._description += f";\n Top-{OperatorChecker._MAX_TUNE_OP_NUM} operator of " \
-                                 "task duration are as follows:\n"
-        else:
-            self._description_cn = self._description_cn.format(self._aicore_num)
-            if self._aiv_num:
-                self._description_cn += f"或者{self._aiv_num}个AIVector核"
-            self._description_cn += f";\n 任务耗时最长的{OperatorChecker._MAX_TUNE_OP_NUM}个算子如下："
+        self._description = self._description.format(self._aicore_num)
+        if self._aiv_num:
+            self._description += self.aiv_num_desc.format(self._aiv_num)
+        self._description += self.top_duration_op_desc.format(OperatorChecker._MAX_TUNE_OP_NUM)
         return True
 
     def _check_operator(self, op_info) -> bool:

@@ -51,15 +51,9 @@ class ByteAlignmentChecker:
         self.abnormal_ops = []
         self.suggestions = []
         self._init_rule()
-        language = AdditionalArgsManager().language
-        if language == "en":
-            self.headers = [
-                "op name", "total size(Byte)", "duration(us)", "abnormal duration(us)", "bandwidth(GB/s)"
-            ]
-        else:
-            self.headers = [
-                "算子名称", "总大小(Byte)", "时长(us)", "异常时长(us)", "带宽(GB/s)"
-            ]
+        self.headers = [
+            "op name", "total size(Byte)", "duration(us)", "abnormal duration(us)", "bandwidth(GB/s)"
+        ]
 
     @staticmethod
     def _calculate_bandwidth_gb_s(size, duration):
