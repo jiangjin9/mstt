@@ -7,11 +7,18 @@
 #include <vector>
 #include <string>
 #include "iostream"
+#ifdef _WIN32
 #include <filesystem>
+namespace fs = std::filesystem;
+#else
+
+#include <experimental/filesystem>
+
+namespace fs = std::experimental::filesystem;
+#endif
 
 namespace  Insight::Histogram::util {
 
-    namespace fs = std::filesystem;
     inline static std::vector<std::string> GetListFilesInDirectory(const fs::path& dirPath) {
         std::vector<std::string> fileList;
         if (!fs::exists(dirPath) || !fs::is_directory(dirPath)) {

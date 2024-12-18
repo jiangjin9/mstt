@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Hsitogram)
+project(Histogram)
 
 set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 

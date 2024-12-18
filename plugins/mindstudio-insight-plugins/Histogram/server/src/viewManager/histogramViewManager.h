@@ -7,13 +7,20 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
+#ifdef _WIN32
 #include <filesystem>
+namespace fs = std::filesystem;
+#else
+
+#include <experimental/filesystem>
+
+namespace fs = std::experimental::filesystem;
+#endif
 
 #include "ViewFile.h"
 #include "FileMonitor.h"
 
 namespace Insight::Histogram {
-    namespace fs = std::filesystem;
 // 在界面上呈现的文件数据
 struct ViewFileInfo {
     // 界面上已解析文件的偏移量，主要用来在文件有变更时做追加
