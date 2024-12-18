@@ -41,7 +41,6 @@ bool TFEventParser::ParseRecord(std::string &&record) {
         return true;
     }
     for (const auto& value : event.summary().value()) {
-        std::cout << value.value_case() << "----------------" << std::endl << "kHisto" << tensorboard::Summary::Value::kHisto << std::endl;
         if (!value.has_histo()) {
             continue;
         }

@@ -104,8 +104,6 @@ public:
     // 文件监控相关操作
     void StartFileWatch(const std::string &rootPath) {
         // 启动文件监控线程
-        std::cout << "----------------------------------filewatch---------------------------" << std::endl;
-        std::cout << "rootpath" << rootPath << std::endl;
         fileMonitor.StartMonitoring(rootPath);
     }
     void StopFileWatch() {
