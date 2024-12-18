@@ -9,7 +9,7 @@
 #include "GetHistoDataRequestHandler.h"
 #include "GetNewFilesRequestHandler.h"
 #include "PluginsManager.h"
-#include "Handler/ImportProjectRequestHandler.h"
+#include "handler/ImportProjectRequestHandler.h"
 #include "utils/HistogramProtocolUtil.h"
 
 using namespace Insight;
