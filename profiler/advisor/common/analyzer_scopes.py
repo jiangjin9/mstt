@@ -12,14 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-
-
 class SupportedScopes:
 
     # used for specify fourth-level commands and define the key of the result dict
     # the key defined bellow must be the same as value
-
     TIMELINE_FUSION_OPS = "timeline_fusion_ops"
     GRAPH = "graph"
     SLOW_RANK = "slow_rank"
@@ -42,4 +38,5 @@ class SupportedScopes:
     MEMORY = "memory"
     STAGE_COMPUTE = "stage_compute"
     GC_ANALYSIS = "gc_analysis"
+    CONJECTURED_GC_ANALYSIS = "conjectured_analysis"
     COMPARISON = "comparison"

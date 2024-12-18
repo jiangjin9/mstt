@@ -1,4 +1,4 @@
-problem: "{memory_op_nam} {memory-op_name}，花费{memory_op_dur}us，这将导致大量的空闲时间。"
+problem: "发现了{memory_op_num}个{memory_op_name}算子，花费{memory_op_dur}us，这将导致大量的空闲时间。"
 max_total_duration: 10000 #us
 solutions:
   - AscendCL@aclMallocMemInner:

@@ -362,7 +362,7 @@ class FreeEventsCollector(BaseOpCollector):
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
             "rules",
             language,
-            "gc.yaml")
+            "conjectured_gc.yaml")
 
         gc_rule = FileManager.read_yaml_file(sync_stream_rule_path)
         return gc_rule
