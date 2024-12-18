@@ -13,6 +13,8 @@ namespace Insight::Histogram::handler {
 
     bool ImportProjectRequestHandler::HandleRequest(std::string_view data, std::string &resultStr)
     {
+        // 工程最开始进来的时候先清空所有数据，停掉文件监控
+        HistogramViewManager::getInstance().Reset();
         ImportRequest req(data);
         std::vector<std::string> pathList = req.rootPathList;
 

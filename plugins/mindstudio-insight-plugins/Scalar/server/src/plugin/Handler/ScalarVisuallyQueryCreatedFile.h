@@ -3,9 +3,10 @@
 */
 #ifndef SCALARVISUALLYQUERYNEWFILE_H
 #define SCALARVISUALLYQUERYNEWFILE_H
+
+#include "ApiHandler.h"
 #include <unordered_map>
 #include <set>
-#include "ApiHandler.h"
 
 namespace Insight::Scalar {
 using namespace Dic::Core;

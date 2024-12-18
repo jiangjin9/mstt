@@ -3,8 +3,9 @@
  */
 #ifndef SUMMARYPARSER_H
 #define SUMMARYPARSER_H
-#include <mindspore_summary.pb.h>
+
 #include "FileParser.h"
+#include <mindspore_summary.pb.h>
 
 namespace Insight::Scalar::Parser {
 
@@ -15,7 +16,9 @@ public:
     }
 
     bool ReadRecord(std::string &eventStr, std::ifstream &input) override;
+
     bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
+
     ~SummaryParser() override = default;
 
 private:

@@ -2,26 +2,23 @@
 #include "ParserFactory.h"
 #include "proto/event.pb.h"
 #include "defs/ConceptDefs.h"
-/*
-* Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
-*/
+
 using namespace Insight::Scalar::Parser;
 using namespace Insight::Scalar;
 
 class ParserTestSuit : public ::testing::Test {
 protected:
     std::string pathPrefix = "../../../../";
-    std::string tfeventTestFile =
-            pathPrefix +
-            "mindstudio-board/server/plugins/ScalarVisually/test/test_data/tfevent_data/events.out.tfevents.1728628561";
+    std::string tfeventTestFile = pathPrefix
+                                  +
+                                  "mindstudio-board/server/plugins/ScalarVisually/test/test_data/tfevent_data/events.out.tfevents.1728628561";
 
-    void SetUp() override
-    {
+    void SetUp() override {
     }
+
 };
 
-TEST_F(ParserTestSuit, ParserFactoryGetParserInstance)
-{
+TEST_F(ParserTestSuit, ParserFactoryGetParserInstance) {
     std::shared_ptr<FileParser> parser = nullptr;
     parser = ParserFactory::Instance().CreateFileParse(ParseDataType::Unknown);
     EXPECT_EQ(parser, nullptr);
@@ -35,8 +32,8 @@ TEST_F(ParserTestSuit, ParserFactoryGetParserInstance)
     EXPECT_EQ(parser, nullptr);
 }
 
-TEST_F(ParserTestSuit, ParseTFevent)
-{
+TEST_F(ParserTestSuit, ParseTFevent) {
+
     auto parser = ParserFactory::Instance().CreateFileParse(ParseDataType::TF_EVENT);
     uint64_t offset = 0;
     auto res = parser->ParserData(tfeventTestFile, offset);
@@ -45,11 +42,10 @@ TEST_F(ParserTestSuit, ParseTFevent)
     EXPECT_EQ(res.size(), 1);
     EXPECT_EQ(res.count("Loss/train"), 1);
     std::vector<ScalarPoint> &datas = res.at("Loss/train");
-    // The expected value is the loss value from the training process, which is 0.136831999 in this test case.
+    EXPECT_EQ(datas[0].step_, 0);
     EXPECT_FLOAT_EQ(datas[0].value_, 0.136831999);
 }
 
-TEST_F(ParserTestSuit, ParseSummaryData)
-{
+TEST_F(ParserTestSuit, ParseSummaryData) {
     auto parser = ParserFactory::Instance().CreateFileParse(ParseDataType::MindSpore_Summary);
 }

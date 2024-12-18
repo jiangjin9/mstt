@@ -6,9 +6,10 @@
 
 #include <memory>
 #include <regex>
+#include "defs/HistoConceptDefs.h"
 
 #include "TFEventParser.h"
-#include "defs/HistoConceptDefs.h"
+#include "MindsporeParser.h"
 
 namespace Insight::Histogram::Parser {
 using namespace Insight::Histogram;
@@ -37,7 +38,7 @@ private:
 
     std::map<ParseDataType, std::shared_ptr<FileParser> > parsers_ = {
             {ParseDataType::TF_EVENT,          std::make_shared<TFEventParser>()},
-            {ParseDataType::MindSpore_Summary, std::make_shared<TFEventParser>()},
+            {ParseDataType::MindSpore_Summary, std::make_shared<MindsporeParser>()},
             {ParseDataType::Unknown,           nullptr}
     };
 

@@ -2,20 +2,23 @@
 * Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
 */
 #include "ScalarVisuallyImportFileHandler.h"
-#include <algorithm>
-#include <queue>
-#include <tuple>
-#ifdef _WIN32
-#include <filesystem>
-namespace fs = std::filesystem;
-#else
-#include <experimental/filesystem>
-namespace fs = std::experimental::filesystem;
-#endif
 #include "ScalarVisuallyServer.h"
 #include "Logger.h"
 #include "Util/FileUtil.h"
 #include "Util/ScalaryProtocolUtil.h"
+#include <algorithm>
+#include <queue>
+#include <tuple>
+
+#ifdef _WIN32
+#include <filesystem>
+namespace fs = std::filesystem;
+#else
+
+#include <experimental/filesystem>
+
+namespace fs = std::experimental::filesystem;
+#endif
 using namespace Insight::Scalar;
 using namespace Insight;
 
@@ -32,7 +35,6 @@ bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string &re
         ScalarVisuallyServer::Instance().Reset();
     }
     auto &pathList = request.pathList_;
-
 
     // get all file which need to be import
     std::vector<std::string> importFiles = GetImportFiles(pathList);
@@ -82,6 +84,8 @@ bool ScalarVisuallyImportFileHandler::HandleImportFile(std::string &&path, std::
         graphTags.insert(tag);
         ScalarVisuallyServer::Instance().UpdateGraph(tag, path, std::move(data));
     }
+    fileInfo->imported_ = true;
+    fileInfo->empty_ = false;
     ScalarVisuallyServer::Instance().AddFileWatch({path});
     return true;
 }
@@ -92,8 +96,7 @@ std::vector<std::string> ScalarVisuallyImportFileHandler::GetImportFiles(std::ve
         if (!fs::is_directory(path) && ScalarVisuallyServer::IsFileSupported(path)) {
             res.emplace_back(path);
         }
-        constexpr uint32_t MAX_DEPTH = 7;
-        RecursiveScanFolder(path, res, MAX_DEPTH);
+        RecursiveScanFolder(path, res, 7);
     }
     return res;
 }
@@ -179,6 +182,10 @@ void ScalarVisuallyImportFileHandler::RecursiveScanFolder(const std::string &pat
         auto [curPath, curDepth] = searchQueue.front();
         searchQueue.pop();
         if (curDepth == maxDepth) {
+            continue;
+        }
+        if (auto per = fs::status(curPath).permissions(); (per & fs::perms::owner_read) == fs::perms::none) {
+            LOG(LogRank::Error) << "Cur path has no read permission";
             continue;
         }
         for (const auto &entry: fs::directory_iterator(curPath)) {

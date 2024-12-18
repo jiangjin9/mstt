@@ -46,7 +46,7 @@ namespace Insight::Histogram {
         void MonitorDirectory() {
             std::unordered_set<std::string> existingFiles = GetAllFiles(directoryPath);
             while (true) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                std::this_thread::sleep_for(std::chrono::milliseconds(10000));
                 std::unordered_set<std::string> currentFiles = GetAllFiles(directoryPath);
                 {
                     std::lock_guard<std::mutex> lock(mtx);
@@ -69,6 +69,7 @@ namespace Insight::Histogram {
             for (const auto& entry : fs::recursive_directory_iterator(path)) {
                 if (fs::is_regular_file(entry.path())) {
                     files.insert(entry.path().string());
+                    std::cout << entry.path().string() <<std::endl;
                 }
             }
             return files;

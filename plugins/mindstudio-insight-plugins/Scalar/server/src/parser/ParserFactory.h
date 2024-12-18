@@ -14,7 +14,9 @@ namespace Insight::Scalar::Parser {
 class ParserFactory {
 public:
     ParserFactory(const ParserFactory &) = delete;
+
     ParserFactory &operator=(const ParserFactory &) = delete;
+
     ParserFactory(ParserFactory &&) = delete;
 
     static ParserFactory &Instance() {

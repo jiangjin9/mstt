@@ -35,11 +35,7 @@ bool TFEventParser::ReadRecord(std::string &eventStr, std::ifstream &input) {
         return false;
     }
     uint64_t length = 0;
-#ifdef _WIN32
-    memcpy_s(&length, sizeof(length), record.data(), sizeof(uint64_t));
-#else
-    length = *(uint64_t *)record.data();
-#endif
+    memcpy(&length, record.data(), sizeof(uint64_t));
     if (!ReadCheckSumRecord(input, record, length)) {
         return false;
     }

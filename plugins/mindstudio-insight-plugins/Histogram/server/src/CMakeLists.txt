@@ -34,7 +34,9 @@ add_library(${PROJECT_NAME} SHARED ${${PROJECT_NAME}_SRC}
         handler/AddImportFileRequestHandler.cpp
         handler/AddImportFileRequestHandler.h
         handler/ImportRequestHandler.h
-        viewManager/FileMonitor.h)
+        viewManager/FileMonitor.h
+        histoParser/MindsporeParser.h
+        histoParser/MindsporeParser.cpp)
 target_include_directories(${PROJECT_NAME} PRIVATE ${${PROJECT_NAME}_H})
 target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_ROOT_DIR}/rapidjson/include/rapidjson)
 if (${CMAKE_BUILD_TYPE} MATCHES "Debug")

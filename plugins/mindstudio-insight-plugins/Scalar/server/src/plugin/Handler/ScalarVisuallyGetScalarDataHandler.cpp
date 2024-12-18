@@ -2,9 +2,9 @@
 * Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
 */
 #include "ScalarVisuallyGetScalarDataHandler.h"
-#include <cmath>
 #include "Logger.h"
 #include "ScalarVisuallyServer.h"
+#include <cmath>
 
 using namespace Insight::Scalar;
 using namespace Insight::Scalar::Protocol;
@@ -53,7 +53,7 @@ bool ScalarVisuallyGetScalarDataHandler::CheckParamValid(const document_t &reque
         if (!item.HasMember("sampleOffset") || !item["sampleOffset"].IsUint64()) {
             return false;
         }
-        if (!item.HasMember("sampleWeight") || !item["sampleWeight"].IsFloat()) {
+        if (!item.HasMember("sampleWeight") || !item["sampleWeight"].IsNumber()) {
             return false;
         }
         return true;

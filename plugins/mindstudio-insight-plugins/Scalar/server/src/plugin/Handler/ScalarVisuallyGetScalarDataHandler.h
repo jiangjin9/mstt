@@ -17,11 +17,13 @@ using namespace Scalar::GraphOp;
 class ScalarVisuallyGetScalarDataHandler : public PostHandler {
 public:
     bool run(std::string_view data, std::string &resultStr) override;
+
     static bool CheckParamValid(const document_t &request);
 
 private:
     static void SetResponse(std::vector<GraphData> &&responseData,
                             std::string &resultStr);
+
     static inline ErrCode ParseRequestFromJson(std::string_view data,
                                                GetScalarDataRequest &request,
                                                std::string &errMsg);

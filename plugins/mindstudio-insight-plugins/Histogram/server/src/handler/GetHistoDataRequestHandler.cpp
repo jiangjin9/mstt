@@ -35,6 +35,9 @@ using namespace Insight::Histogram::Parser;
             }
             uint64_t offset = viewManager.GetReaderOffsetByFilePath(filePath);
             std::shared_ptr<FileParser> parser = parserFactory.CreateFileParse(filePath);
+            if (!parser) {
+                continue;
+            }
             // 从上次解析的偏移量开始解析新的数据
             parser->ParseData(filePath, offset);
             // 获取到最新数据交给infomanager追加到老数据里并做更新

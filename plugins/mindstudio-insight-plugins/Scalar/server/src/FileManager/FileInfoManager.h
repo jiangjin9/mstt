@@ -42,7 +42,7 @@ public:
      * @param filePath
      * @return
      */
-    bool DelFileFromMap(std::string_view filePath);
+    bool DelFile(std::string_view filePath);
 
     std::shared_ptr<FileInfo> GetFileInfo(std::string_view filePath);
 
@@ -84,7 +84,7 @@ private:
 
     inline static std::map<std::string, Insight::Scalar::ParseDataType> fileTypeMap_ = {
             {R"(out.tfevent)",        Insight::Scalar::ParseDataType::TF_EVENT},
-            {R"(out.events.summary)", Insight::Scalar::ParseDataType::MINDSPORE_SUMMARY},
+            {R"(out.events.summary)", Insight::Scalar::ParseDataType::MindSpore_Summary},
             {R"(worker_[0-9]+\.log)", Insight::Scalar::ParseDataType::TEXT_LOG}
     };
 };

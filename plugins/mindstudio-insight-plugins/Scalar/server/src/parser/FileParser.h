@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 #include <map>
+#include <set>
 #include "defs/ConceptDefs.h"
 
 namespace Insight::Scalar::Parser {
@@ -25,7 +26,6 @@ public:
      * @return
      */
     std::ifstream OpenFileSafe(const std::string &filePath);
-
     /**
      *
      * @param filePath
@@ -34,15 +34,10 @@ public:
      */
     std::map<std::string, std::vector<ScalarPoint>> ParserData(const std::string &filePath,
                                                                uint64_t &offset);
-
     virtual bool ReadRecord(std::string &recordStr, std::ifstream &input) = 0;
-
     virtual bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) = 0;
-
     static bool ReadCheckSumRecord(std::ifstream &input, std::vector<char> &buffer, size_t size);
-
     virtual ~FileParser() = default;
-
 private:
     bool CheckFilePathVaild(const std::string &filePath);
 

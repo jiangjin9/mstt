@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(Scalar)
 
+set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.3.0)
         message(FATAL_ERROR "GCC version must be 7.3.0 and above, but found ${CMAKE_CXX_COMPILER_VERSION}")
@@ -13,11 +15,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_C_STANDARD 11)
 
 set(HOME_DIR ${PROJECT_SOURCE_DIR})
-set(EXECUTABLE_OUTPUT_PATH ${SCALAR_PROJECT_ROOT_DIR}/output/bin)
-set(LIBRARY_OUTPUT_PATH ${SCALAR_PROJECT_ROOT_DIR}/output/bin)
+set(EXECUTABLE_OUTPUT_PATH ${PROJECT_ROOT_DIR}/output/plugins)
+set(LIBRARY_OUTPUT_PATH ${PROJECT_ROOT_DIR}/output/plugins)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstack-protector-all -D_FORTIFY_SOURCE=2 -O2 -ftrapv -fstack-protector-strong -fPIE -fPIC")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstack-protector-all -D_FORTIFY_SOURCE=2 -O2 -ftrapv -fstack-protector-strong -fPIE -fPIC")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstack-protector-all -D_FORTIFY_SOURCE=2 -O0 -g -ftrapv -fstack-protector-strong -fPIE -fPIC")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstack-protector-all -D_FORTIFY_SOURCE=2 -O0 -g -ftrapv -fstack-protector-strong -fPIE -fPIC")
 if (${CMAKE_BUILD_TYPE} MATCHES "Debug")
     message(STATUS "Enable debug symbol table, change optimization level to 0")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -O0")

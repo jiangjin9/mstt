@@ -4,7 +4,6 @@
 #ifndef BOARD_PLUGINS_SCALARVISUALLY_SRC_PROTOCOLUTIL_PROTOCOLUTIL_H_
 #define BOARD_PLUGINS_SCALARVISUALLY_SRC_PROTOCOLUTIL_PROTOCOLUTIL_H_
 
-#include "defs/ConceptDefs.h"
 #include "document.h"
 #include "writer.h"
 
@@ -23,7 +22,7 @@ namespace fs = std::experimental::filesystem;
 #include <string_view>
 #include <set>
 #include <optional>
-const std::string kPathSeparator = "/";
+
 namespace Insight::Scalar::Protocol {
 struct SingleGraphReqInfo {
     std::string tag_;
@@ -157,14 +156,13 @@ static inline std::string GetReadableFileName(std::string_view path) {
     if (!curPath.has_parent_path()) {
         return std::string(path);
     }
-    auto parentPath = curPath.parent_path();
+    auto parent  Path = curPath.parent_path();
     if (!parentPath.has_filename()) {
         return fileName.string();
     }
-    auto parentDir = parentPath.filename();
-    if (!parentDir.empty()) {
-        return parentDir.string() + kPathSeparator + fileName.string();
-    }
+    auto parentDir = paren tPath.filename();
+    auto res = parentDir / fileName;
+    return res.string();
 }
 }
 #endif //BOARD_PLUGINS_SCALARVISUALLY_SRC_PROTOCOLUTIL_PROTOCOLUTIL_H_

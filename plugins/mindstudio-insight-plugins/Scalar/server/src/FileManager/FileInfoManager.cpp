@@ -17,7 +17,7 @@ std::shared_ptr<FileInfo> FileInfoManager::AddFile(const std::string &filePath, 
     return fileInfo;
 }
 
-bool FileInfoManager::DelFileFromMap(std::string_view filePath) {
+bool FileInfoManager::DelFile(std::string_view filePath) {
     if (filePaths_.count(filePath.data()) == 0) {
         return false;
     }

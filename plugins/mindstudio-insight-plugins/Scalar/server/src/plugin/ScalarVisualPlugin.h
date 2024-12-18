@@ -12,8 +12,11 @@ using namespace Dic::Core;
 class ScalarVisualPlugin : public BasePlugin {
 public:
     ScalarVisualPlugin();
+
     ~ScalarVisualPlugin() override = default;
+
     std::map<std::string, std::shared_ptr<ApiHandler>> GetAllHandlers() override;
+
     std::vector<std::string> GetModuleConfig() override;
 
 

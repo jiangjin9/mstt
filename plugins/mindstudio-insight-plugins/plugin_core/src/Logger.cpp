@@ -25,7 +25,7 @@ Logger &Logger::start(std::string_view rank)
 #endif
     std::ostringstream oss;
     oss << std::put_time(&local_time, "%Y-%m-%d %H-%M-%S");
-    *this << std::endl << oss.str() << "|[" << rank << "] " << std::flush;
+    *this << std::endl << oss.str() << "|[" << rank << "] ";
     return *this;
 }
 }

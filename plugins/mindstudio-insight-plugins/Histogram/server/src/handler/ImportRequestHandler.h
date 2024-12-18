@@ -22,15 +22,18 @@ namespace Insight::Histogram::handler {
         }
     protected:
         virtual bool HandleRequest(std::string_view data, std::string &resultStr) = 0;
+
         std::map<std::string, std::set<std::string>> GetTagsByFilePath(const std::vector<std::string> &fileList)
         {
-            HistogramViewManager::getInstance().Reset();
             std::map<std::string, std::set<std::string>> filepathToTags;
             ParserFactory parserFactory;
             for (const auto& filepath :fileList) {
                 // 逐个解析每个文件的数据
                 uint64_t offset = 0;
                 std::shared_ptr<FileParser> parser = parserFactory.CreateFileParse(filepath);
+                if (!parser) {
+                    continue;
+                }
                 parser->ParseData(filepath, offset);
                 std::set<std::string> tags = parser->GetTags();
                 // 获取文件到tag的对应关系

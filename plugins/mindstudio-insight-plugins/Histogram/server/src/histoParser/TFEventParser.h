@@ -5,7 +5,6 @@
 #define TFEVENTPARSER_H
 
 #include "FileParser.h"
-#include "proto/event.pb.h"
 #include "defs/HistoConceptDefs.h"
 
 namespace Insight::Histogram::Parser {

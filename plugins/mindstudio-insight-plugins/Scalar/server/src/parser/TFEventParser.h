@@ -16,7 +16,9 @@ public:
     }
 
     ~TFEventParser() override = default;
+
     bool ReadRecord(std::string &eventStr, std::ifstream &input) override;
+
     bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
 
 private:

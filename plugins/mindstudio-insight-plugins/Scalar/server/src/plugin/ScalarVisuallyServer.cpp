@@ -2,9 +2,9 @@
 * Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
 */
 #include "ScalarVisuallyServer.h"
-#include <algorithm>
 #include "Logger.h"
 #include "FileManager/FileInfoManager.h"
+#include <algorithm>
 
 using namespace Insight::Scalar;
 

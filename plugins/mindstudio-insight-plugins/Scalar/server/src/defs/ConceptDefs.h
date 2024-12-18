@@ -18,7 +18,7 @@ namespace Insight::Scalar {
 using json_t = rapidjson::Value;
 using document_t = rapidjson::Document;
 enum class ParseDataType {
-    MINDSPORE_SUMMARY = 0,
+    MindSpore_Summary = 0,
     TF_EVENT = 1,
     TEXT_LOG = 2,
     Unknown = 3

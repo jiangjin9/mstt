@@ -2,16 +2,21 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
 */
 #include "ScalarVisuallyGetAllGraphHandler.h"
+#include "ScalarVisuallyServer.h"
+#include "Util/ScalaryProtocolUtil.h"
+
 #include <unordered_map>
+
 #ifdef _WIN32
 #include <filesystem>
 namespace fs = std::filesystem;
 #else
+
 #include <experimental/filesystem>
+
 namespace fs = std::experimental::filesystem;
 #endif
-#include "ScalarVisuallyServer.h"
-#include "Util/ScalaryProtocolUtil.h"
+
 using namespace Insight::Scalar;
 using namespace Insight::Scalar::Protocol;
 

@@ -3,8 +3,9 @@
  */
 #ifndef LOGTEXTPARSER_H
 #define LOGTEXTPARSER_H
-#include <string_view>
+
 #include "FileParser.h"
+#include <string_view>
 
 namespace Insight::Scalar::Parser {
 constexpr std::string_view TEXT_DEFAULT_TAG = "Loss";
@@ -14,11 +15,12 @@ public:
     LogTextParser() {
         type_ = ParseDataType::TEXT_LOG;
     }
-    bool ReadRecord(std::string &recordStr, std::ifstream &input) override;
-    bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
-    ~LogTextParser() override = default;
 
-private:
+    bool ReadRecord(std::string &recordStr, std::ifstream &input) override;
+
+    bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
+
+    ~LogTextParser() override = default;
 };
 }
 
