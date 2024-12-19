@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 
-class DistributeInfo:
+class DistributeManager:
     def __init__(self, args):
         self.master_addr = args.master_addr
         self.master_port = args.master_port
@@ -16,12 +16,12 @@ class DistributeInfo:
         self.local_world_size = self.nproc_per_node
 
         self.group_rank = -1
-
+    
     def __repr__(self):
         """
         Custom __repr__ method to print out the object in a human-readable format
         """
-        return (f"DistributeInfo(master_addr='{self.master_addr}', "
+        return (f"DistributeManager(master_addr='{self.master_addr}', "
                 f"master_port='{self.master_port}', nnodes={self.nnodes}, "
                 f"nproc_per_node={self.nproc_per_node}, node_rank={self.node_rank}, "
                 f"local_rank={self.local_rank}, rank={self.rank}, "
@@ -50,4 +50,3 @@ class DistributeInfo:
         for k in data:
             data[k] = str(data[k])
         return data
-

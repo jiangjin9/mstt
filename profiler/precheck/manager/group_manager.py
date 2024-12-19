@@ -1,7 +1,9 @@
 import math
 import os
 import torch.distributed as dist
-from profiler.precheck.common.singleton import singleton
+
+from profiler.advisor.utils.utils import singleton
+
 
 
 class EnvGroup:

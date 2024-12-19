@@ -30,6 +30,7 @@ class TaskManager:
     def get_analyzer(analyzer_name):
         return TaskManager.supported_analyzer.get(analyzer_name)
 
+    @staticmethod
     def get_result(analyzer_name, input_path, output):
 
         if analyzer_name not in TaskManager.all_analyzer:

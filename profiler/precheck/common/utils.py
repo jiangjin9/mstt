@@ -1,15 +1,20 @@
+
 import os
 import sys
 import hashlib
 import subprocess
 import logging
+from datetime import datetime
 import torch_npu
+
+from profiler.precheck.common.constant import TimeConstant
 
 logger = logging.getLogger()
 
 current_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.append(os.path.join(current_path, '..'))
 from profiler.prof_common.path_manager import PathManager
+
 
 def get_file_md5(filepath, chunk_size=4096, split_hash_size=4):
     PathManager.check_input_file_path(filepath)
@@ -19,14 +24,18 @@ def get_file_md5(filepath, chunk_size=4096, split_hash_size=4):
         for chunk in iter(lambda: file.read(chunk_size), b""):
             md5_hash.update(chunk)
     hash_bytes = int(md5_hash.hexdigest(), 16).to_bytes(16, 'big')
-    chunks = [int.from_bytes(hash_bytes[i:i+split_hash_size], 'big') for i in range(0, 16, split_hash_size)]#split hash data into 4 part
-    return chunks    
+    
+    chunks = []
+    for i in range(0, 16, split_hash_size):
+        chunks.append(int.from_bytes(hash_bytes[i:i + split_hash_size], 'big'))
+    return chunks
+
 
 def get_quick_hash(file_path, sample_size=65536, hash_spilt_size=4):
     PathManager.check_input_file_path(file_path)
     PathManager.check_path_readable(file_path)
     file_size = os.path.getsize(file_path)
-    if file_size < sample_size*5:
+    if file_size < sample_size * 5:
         return get_file_md5(file_path)
     hash_md5 = hashlib.md5()
     with open(file_path, "rb") as f:
@@ -36,14 +45,19 @@ def get_quick_hash(file_path, sample_size=65536, hash_spilt_size=4):
         f.seek(-sample_size, 2)
         hash_md5.update(f.read(sample_size))
     hash_bytes = int(hash_md5.hexdigest(), 16).to_bytes(16, 'big')
-    chunks = [int.from_bytes(hash_bytes[i:i+hash_spilt_size], 'big') for i in range(0, 16, hash_spilt_size)]#split hash byte into four parts
+    
+    chunks = []
+    for i in range(0, 16, hash_spilt_size):
+        chunks.append(int.from_bytes(hash_bytes[i:i + hash_spilt_size], 'big'))
     return chunks
+
 
 def is_equal_file_hash(chunks1, chunks2):
     for chunk1, chunk2 in zip(chunks1, chunks2):
         if chunk1 != chunk2:
             return False
     return True
+
 
 def cat_files(output_file, input_files):
     PathManager.check_input_file_path(output_file)
@@ -53,9 +67,9 @@ def cat_files(output_file, input_files):
     if result.returncode == 0:
         return True
     else:
-        logger.error("Error occurred during concatenation.")
-        logger.error(f"Error message: {result.stderr}")
+        logger.error("Occurred during concatenation. ERROR: {}".format(result.stderr))
         raise subprocess.CalledProcessError(result.returncode, cmd, output=result.stdout, stderr=result.stderr)
+
 
 def compress_directory(src_dir, output_file):
     PathManager.check_input_directory_path(src_dir)
@@ -75,16 +89,20 @@ def compress_directory(src_dir, output_file):
             f"Error: {e.stderr.decode('utf-8')}"
         ) from e
 
+
 def get_master_rank_collect_dir(output_file_dir, master_rank_i):
     return os.path.join(output_file_dir, 'rank_%d_collect' % master_rank_i)
+
 
 def get_slave_rank_collect_dir(master_rank_collect_dir, group_rank):
     return os.path.join(master_rank_collect_dir, 'node_%d' % group_rank)
 
+
 def parition_sub_group_ranks(master_rank_num, file_sizes):
+    master_rank_num = int(master_rank_num)
     indexed_lst = sorted(enumerate(file_sizes), key=lambda x: x[1])
-    sorted_indices = [index+master_rank_num for index, value in indexed_lst]
-    if master_rank_num != '0':
+    sorted_indices = [index + master_rank_num for index, value in indexed_lst]
+    if master_rank_num != 0:
         base_size = len(file_sizes) // master_rank_num
     else:
         logging.error("%s value can not be 0", master_rank_num)
@@ -99,18 +117,58 @@ def parition_sub_group_ranks(master_rank_num, file_sizes):
         start = end
     return partitions
 
+
 def get_split_file_size(memory_on_chip_size, sub_group_rank_num):
-    if sub_group_rank_num != '0':
+    if sub_group_rank_num != 0:
         return memory_on_chip_size // sub_group_rank_num
     else:
         logging.error("%s value can not be 0", sub_group_rank_num)
         return None
+
 
 def create_npu_event(stream):
     event = torch_npu.npu.Event(enable_timing=True)
     stream.record_event(event)
     return event
 
+
 def event_elaspe_second(stream, event1, event2):
     stream.synchronize()
-    return event1.elapsed_time(event2) /1000 #ms to s 
+    return event1.elapsed_time(event2) * TimeConstant.MS_TO_S
+
+
+def cn_now() -> datetime:
+    """
+    Get current time in China timezone as a formatted string.
+
+    Returns:
+        datetime: Current time in China timezone
+    """
+    return datetime.now(tz=TimeConstant.UTC).astimezone(TimeConstant.CHINA_TIMEZONE)
+
+
+def check_file_owner_and_permission(file_path):
+    """
+    Check if the file belongs to current user and only owner has write permission.
+    
+    Args:
+        file_path: Path to the file to check
+        
+    Raises:
+        RuntimeError: If file not found, not owned by current user, or has wrong permissions
+    """
+    PathManager.check_path_readable(file_path)
+    
+    if not os.path.isfile(file_path):
+        raise RuntimeError(f"File not found at {file_path}")
+        
+    # Check file owner
+    if os.stat(file_path).st_uid != os.getuid():
+        raise RuntimeError(f"File {file_path} is not owned by current user")
+        
+    # Check file permissions (only owner should have write permission)
+    current_mode = os.stat(file_path).st_mode
+    desired_mode = 0o700  # rwx------ (only owner has read/write/execute)
+    if (current_mode & 0o777) != desired_mode:
+        os.chmod(file_path, desired_mode)
+        logger.warning("File %s has wrong permissions, has been changed to %o", file_path, desired_mode)
