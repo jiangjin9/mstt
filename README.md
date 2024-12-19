@@ -2,6 +2,7 @@
 
 **1. Ascend Training Tools 更名为 MindStudio Training Tools (mstt)。**
 
+
 **2. 本代码仓 URL 变更为 [https://gitee.com/ascend/mstt](https://gitee.com/ascend/mstt)，原 URL 仍然可用（2024.07.04 ）。**
 
 ---
