@@ -293,12 +293,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       if (this.selection.tag) {
         params.set('tag', this.selection.tag);
       }
-      const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
-      if (hasBNode) {
-        params.set('node', this.selectedNode);
-      } else {
-        params.set('node', `N___${this.selectedNode}`);
-      }
+      params.set('node', this.selectedNode);
       const nodeMap = this.renderHierarchy.hierarchy.getNodeMap();
       const expandnodesPath = getRouter().pluginRouteForSrc('graph_ascend', '/expandnodes', params);
       let nodeName = '';

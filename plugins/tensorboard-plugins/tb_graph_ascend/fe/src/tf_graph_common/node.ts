@@ -758,6 +758,7 @@ function getColorByPrecisionIndex(precisionStr: string): string {
 export function getFillForNode(renderInfo: render.RenderNodeInfo): string {
   if (renderInfo.node instanceof OpNodeImpl || renderInfo.node instanceof MetanodeImpl) {
     const precisionItem = renderInfo.node.attr.find((item) => item.key === tf_graph.PRECISION_INDEX);
+    const overflowLevelItem = renderInfo.node.attr.find((item) => item.key === tf_graph.OVERFLOW_LEVEL);
     const matchedNodeLink = renderInfo.node.matchedNodeLink; //标杆侧没有任何颜色
     const result = matchStorage.find((item) => Array.isArray(item) && item[0] === renderInfo.node.name);
     const unmatch = unMatchStorage.find((item) => item === renderInfo.node.name);
@@ -773,7 +774,20 @@ export function getFillForNode(renderInfo: render.RenderNodeInfo): string {
         return '#C7C7C7';
       }
     }
-    if (precisionItem) {
+    if (overflowLevelItem) {
+      switch (overflowLevelItem.value) {
+        case 'medium':
+          return '#B6C7FC';
+        case 'high':
+          return '#7E96F0';
+        case 'critical':
+          return '#4668B8';
+        default:
+          console.error('Unknown overflow level.');
+          // 处理未知情况
+          return 'transparent';
+      }
+    } else if (precisionItem) {
       return getColorByPrecisionIndex(precisionItem.value);
     } else {
       return 'transparent';
@@ -805,8 +819,9 @@ export function stylize(nodeGroup, renderInfo: render.RenderNodeInfo, sceneEleme
   // so d3 selection is fine here.OLOR_TARGET)
   const node = nodeGroup.select(`.${nodeClass} .${Class.Node.COLOR_TARGET}`);
   const outerNode = nodeGroup.select(`.${Class.Node.OUTER} .${Class.Node.COLOR_TARGET}`);
+  const text = nodeGroup.select(`.${nodeClass}`);
   const fillColor = getFillForNode(renderInfo);
-  if (renderInfo.node.type === 0) {
+  if (renderInfo.node.type === tf_graph.NodeType.META || renderInfo.node.type === tf_graph.NodeType.API_LIST) {
     node.style('fill', 'white');
     outerNode.style('fill', fillColor);
   } else {

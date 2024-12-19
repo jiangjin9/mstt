@@ -29,6 +29,7 @@ export const LARGE_ATTRS_KEY = '_too_large_attrs';
 export const NODE_TYPE = 'node_type';
 export const PRECISION_INDEX = 'precision_index';
 export const MATCHED_NODE_LINK = 'matched_node_link';
+export const OVERFLOW_LEVEL = 'overflow_level';
 /**
  * Maximum allowed size in bytes, before the attribute is considered large
  * and filtered out of the graph.

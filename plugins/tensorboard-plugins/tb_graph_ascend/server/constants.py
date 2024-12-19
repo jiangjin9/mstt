@@ -39,3 +39,7 @@ PREFIX_MAP = {
 }
 UNMATCH_NAME_SET =['Max diff', 'Min diff', 'Mean diff', 'L2norm diff', 'MaxRelativeErr', 'MinRelativeErr', 'MeanRelativeErr', 'NormRelativeErr',
                 'Cosine', 'MaxAbsErr', 'MaxRelativeErr', 'One Thousandth Err Ratio', 'Five Thousandth Err Ratio']
+SCREEN_MAP = {
+        'precision_index': 'precision_index',
+        'overflow_level': 'overflow_level'
+    }

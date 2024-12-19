@@ -128,7 +128,7 @@
 | Run | 模型结构文件所在目录 |
 | Tag | 模型结构文件名称 |
 | MicroStep | 展示模型结构文件某个MicroStep（若未按MicroStep采集则不会出现） |
-| Step | 展示模型结构文件某个Step（若未按Step没有则不会出现） |
+| Step | 展示模型结构文件某个Step（若未按Step采集则不会出现） |
 
 ##### 目录
 

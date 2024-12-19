@@ -61,7 +61,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             "/info": self.info_route,
             "/compoments": self.get_all_data,
             "/expandnodes": self.get_all_upnodes,
-            "/precision": self.get_all_precisonNodes,
+            "/screen": self.get_all_screenNodes,
             "/unmatch": self.get_unmatch,
             "/match": self.get_match,
             "/parent": self.get_parent_node,
@@ -195,15 +195,25 @@ class GraphsPlugin(base_plugin.TBPlugin):
     
     #拿所有precisonNodes的，与controls的精度筛选联动
     @wrappers.Request.application
-    def get_all_precisonNodes(self, request):
-        grouped_precision_set, precision_node_ids = [], []
-        precision_set = request.args.get("precison")
-        precision_set_str = precision_set.split(',')
+    def get_all_screenNodes(self, request):
+        grouped_screen_set, inaccuracy_node_ids = [], []
         precision_none = 0
-        if '无匹配节点' in precision_set_str:
-            precision_set_str = [p for p in precision_set_str if p != '无匹配节点']
-            precision_none = 1
-        grouped_precision_set = [list(map(float, precision_set_str[i:i+2])) for i in range(0, len(precision_set_str), 2)]    
+        screen = ''
+        # 尝试获取 screen_set 和 screen 的值
+        for key, value in constants.SCREEN_MAP.items():
+            if request.args.get(key):
+                screen_set = request.args.get(key)
+                screen = value
+                break  # 找到一个匹配的 key 后跳出循环
+
+        if screen == 'precision_index':
+            precision_set_str = screen_set.split(',')
+            if '无匹配节点' in precision_set_str:
+                precision_set_str = [p for p in precision_set_str if p != '无匹配节点']
+                precision_none = 1
+            grouped_screen_set = [list(map(float, precision_set_str[i:i+2])) for i in range(0, len(precision_set_str), 2)]
+        else:
+            grouped_screen_set = screen_set   
         tag = request.args.get("tag")
         json_data = self.check_jsondata(request)
         def has_conditions_changed(tag):
@@ -221,16 +231,25 @@ class GraphsPlugin(base_plugin.TBPlugin):
         node_ids = self.dfs_node_ids
         for node in node_ids:
             node_data = self.json_get(json_data, 'NPU', 'node', node, 'data') or self.json_get(json_data, 'node', node, 'data')
-            precision = node_data.get('precision_index') if node_data is not None else None
-            # 检查 precision 是否在 grouped_precision_set 的任何子列表中
-            if precision is not None:
-                for group in grouped_precision_set:
-                    if all(g is not None for g in group) and group[0] <= precision <= group[1]:  # 判断 precision 是否在某个子列表中
-                        precision_node_ids.append(node)
-            else:
-                if precision_none == 1:
-                    precision_node_ids.append(node)
-        return http_util.Respond(request, precision_node_ids, "application/json")
+            inaccuracy = node_data.get(screen) if node_data is not None else None
+
+            # 如果 inaccuracy 为 None，直接检查是否符合条件
+            if inaccuracy is None:
+                if precision_none == 1 and (node_data is None or not node_data.get('overflow_level', True)):
+                    inaccuracy_node_ids.append(node)
+                continue  # 跳过后续的处理，进入下一个 node
+
+            # 对于 inaccuracy 是浮动类型，检查是否在某个子范围内
+            if isinstance(inaccuracy, float):
+                for group in grouped_screen_set:
+                    if all(g is not None for g in group) and group[0] <= inaccuracy <= group[1]:
+                        inaccuracy_node_ids.append(node)
+                        break  # 找到符合条件的，跳出当前循环
+            # 对于非浮动的 inaccuracy，检查是否在 grouped_screen_set 中
+            elif inaccuracy in grouped_screen_set:
+                inaccuracy_node_ids.append(node)
+
+        return http_util.Respond(request, inaccuracy_node_ids, "application/json")
     
     def group_precision_set(self, precision_set):
         if len(precision_set) % 2 != 0:

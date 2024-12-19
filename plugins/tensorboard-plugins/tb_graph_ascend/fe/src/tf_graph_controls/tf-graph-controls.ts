@@ -619,7 +619,14 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       <template is="dom-if" if="{{precisionmenu || precisionmenu === ''}}">
         <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
           <div class="title">按精度筛选 <span class="counter">([[precisionmenu.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown" data-id="npu-dropdown">
+          <paper-dropdown-menu
+            no-label-float
+            no-animations
+            noink
+            horizontal-align="left"
+            class="run-dropdown"
+            data-id="npu-dropdown"
+          >
             <paper-listbox class="dropdown-content" slot="dropdown-content">
               <template is="dom-repeat" items="[[precisionmenu]]">
                 <paper-item on-click="_observePrecsionNode">[[item]]</paper-item>
@@ -632,10 +639,56 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         <button data-action="previous" on-click="_handlePrecisonSearch">搜索上一个</button>
         <button data-action="next" on-click="_handlePrecisonSearch">搜索下一个</button>
       </div>
+      <template is="dom-if" if="{{overFlowSet.length}}">
+        <div class="container" style="display: flex; flex-direction: column;">
+          <div class="title">溢出筛选 <span class="counter">([[overFlowSet.length]])</span></div>
+          <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
+            <template is="dom-repeat" items="[[overFlowSet]]">
+              <div class="color-option" style="display: flex; align-items: center;">
+                <paper-checkbox id="overflowCheckbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
+                <div
+                  style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
+                ></div>
+                [[item.1]]
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+      <template is="dom-if" if="{{overflowmenu || overflowmenu === ''}}">
+        <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
+          <div class="title">按溢出等级筛选 <span class="counter">([[overflowmenu.length]])</span></div>
+          <paper-dropdown-menu
+            no-label-float
+            no-animations
+            noink
+            horizontal-align="left"
+            class="run-dropdown"
+            data-id="bench-dropdown"
+          >
+            <paper-listbox class="dropdown-content" slot="dropdown-content">
+              <template is="dom-repeat" items="[[overflowmenu]]">
+                <paper-item on-click="_observePrecsionNode">[[item]]</paper-item>
+              </template>
+            </paper-listbox>
+          </paper-dropdown-menu>
+        </div>
+      </template>
+      <div>
+        <button data-action="previous" on-click="_handleOverflowSearch">搜索上一个</button>
+        <button data-action="next" on-click="_handleOverflowSearch">搜索下一个</button>
+      </div>
       <template is="dom-if" if="{{Bench_unmatched || Bench_unmatched === ''}}">
         <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
           <div class="title">标杆侧未匹配节点 <span class="counter">([[Bench_unmatched.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown" data-id="bench-dropdown">
+          <paper-dropdown-menu
+            no-label-float
+            no-animations
+            noink
+            horizontal-align="left"
+            class="run-dropdown"
+            data-id="bench-dropdown"
+          >
             <paper-listbox class="dropdown-content" slot="dropdown-content">
               <template is="dom-repeat" items="[[Bench_unmatched]]">
                 <paper-item on-click="_observeBenchUnMatchedNode">[[item]]</paper-item>
@@ -777,13 +830,46 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     <div class="holder">
       <button class="legend-toolbar" on-click="_toggleColorsOpen">
         <span class="toggle-legend-text">Colors</span>
-        <iron-icon icon="[[_getToggleLegendIcon(_Colors)]]" class="toggle-legend-button"> </iron-icon>
+        <iron-icon icon="[[_getToggleLegendIcon(_colors)]]" class="toggle-legend-button"> </iron-icon>
       </button>
-      <iron-collapse opened="[[_Colors]]" class="legend-content">
+      <iron-collapse opened="[[_colors]]" class="legend-content">
         <!-- Common legend items -->
         <div>
           <table id="coloritems">
             <tbody></tbody>
+          </table>
+        </div>
+      </iron-collapse>
+    </div>
+    <div class="holder">
+      <button class="legend-toolbar" on-click="_toggleOverflowLevelOpen">
+        <span class="toggle-legend-text">Overflow_level</span>
+        <iron-icon icon="[[_getToggleLegendIcon(_overFlowLevel)]]" class="toggle-legend-button"> </iron-icon>
+      </button>
+      <iron-collapse opened="[[_overFlowLevel]]" class="legend-content">
+        <!-- Common legend items -->
+        <div>
+          <table id="coloritems">
+            <tbody>
+              <tr>
+                <td>
+                  <div class="rectangle" style="background-color: rgb(182,199,252);"></div>
+                </td>
+                <td>MEDIUM</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="rectangle" style="background-color: rgb(126,150,240);"></div>
+                </td>
+                <td>HIGH</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="rectangle" style="background-color: rgb(70,104,184);"></div>
+                </td>
+                <td>CRITICAL</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </iron-collapse>
@@ -811,9 +897,21 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   })
   colorSetChanged;
   @property({
+    type: Object,
+  })
+  overFlowSet: any = [
+    ['#B6C7FC', 'medium'],
+    ['#7E96F0', 'high'],
+    ['#4668B8', 'critical'],
+  ];
+  @property({
     type: Array,
   })
   selectColor: any = [];
+  @property({
+    type: Array,
+  })
+  overflowLevel: any = [];
   /**
    * @type {tf_graph_render.RenderGraphInfo}
    */
@@ -896,7 +994,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     type: Boolean,
   })
   _legendOpened: boolean = true;
-  _Colors: boolean = true;
+  _colors: boolean = true;
+  _overFlowLevel: boolean = true;
   @property({ type: Object })
   _downloadFilename = 'graph.png';
   menuData: any;
@@ -920,6 +1019,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   matchedlist: any = [];
   @property({ type: Object })
   precisionmenu: any = [];
+  overflowmenu: any = [];
   @property({ type: Number })
   selectedSide: number = 0;
   _selectedNpuMatchMenu: number = -1;
@@ -1137,144 +1237,128 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     dialog.open();
   }
 
-  _handleUnmatchSearch(event) {
+  _handleNodeSearch(event, type: 'unmatched' | 'precision' | 'overflow') {
     const action = event.target.getAttribute('data-action');
-    const menuFirstRow = this.menu[1];
+    const isUnmatched = type === 'unmatched';
+    const menuFirstRow = isUnmatched ? this.menu[1] : this.menu[0];
     const selectedNode = this.selectedNode;
-    if (this.Bench_unmatched.length === 0) {
-      this.showDynamicDialog('标杆侧没有未匹配节点');
-      return;
+    let nodeList;
+    let colorSet;
+    if (isUnmatched) {
+      nodeList = this.Bench_unmatched;
+    } else if (type === 'overflow') {
+      nodeList = this.overflowmenu;
+      colorSet = this.overflowLevel;
+    } else {
+      nodeList = this.precisionmenu;
+      if (type === 'precision') {
+        colorSet = this.selectColor;
+      } else {
+        colorSet = null;
+      }
     }
-    /* 如果用户没选中节点，默认选中 precisionmenu 的第一个节点，
-    获取 selectedNode 在 menuFirstRow 中的索引，不存在则默认选中 precisionmenu 的第一个节点*/
-    const startIndex = selectedNode ? menuFirstRow.indexOf(selectedNode.slice(4)) : -1;
-    if (!selectedNode || startIndex === -1) {
-      this.set('selectedNode', `B___${this.Bench_unmatched[0]}`);
-      return;
-    }
-    const findNextNode = () => {
-      if (this.Bench_unmatched.includes(selectedNode)) {
-        const currentIndex = this.Bench_unmatched.indexOf(selectedNode);
-        if (currentIndex + 1 >= this.Bench_unmatched.length) {
-          this.showDynamicDialog('没有下一个未匹配节点');
-          return null;
-        }
-        return this.Bench_unmatched[currentIndex + 1];
-      }
-      for (let i = startIndex + 1; i < menuFirstRow.length; i++) {
-        if (this.Bench_unmatched.includes(menuFirstRow[i])) {
-          return menuFirstRow[i];
-        }
-      }
-      this.showDynamicDialog('没有下一个未匹配节点');
-      return null;
-    };
-    const findPreviousNode = () => {
-      if (this.Bench_unmatched.includes(selectedNode)) {
-        const currentIndex = this.Bench_unmatched.indexOf(selectedNode);
-        if (currentIndex === 0) {
-          this.showDynamicDialog('没有上一个未匹配节点');
-          return null;
-        }
-        return this.Bench_unmatched[currentIndex - 1];
-      }
-
-      for (let i = startIndex - 1; i >= 0; i--) {
-        if (this.Bench_unmatched.includes(menuFirstRow[i])) {
-          return menuFirstRow[i];
-        }
-      }
-      this.showDynamicDialog('没有上一个未匹配节点');
-      return null;
-    };
-    // 执行查找操作
-    const nextNode = action === 'next' ? findNextNode() : findPreviousNode();
-    if (nextNode) {
-      this.set('selectedNode', `B___${nextNode}`);
-    }
-  }
-
-  _handlePrecisonSearch(event) {
-    const action = event.target.getAttribute('data-action');
-    const menuFirstRow = this.menu[0];
-    const selectedNode = this.selectedNode;
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const prefix = isUnmatched ? 'B___' : 'N___';
+    const hasBNode =
+      !isUnmatched && this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
     const showDialog = (message: string) => {
       this.showDynamicDialog(message);
     };
-    // 设置 selectedNode 方法封装
+
     const setDefaultNode = () => {
-      const defaultNode = hasBNode ? `N___${this.precisionmenu[0]}` : this.precisionmenu[0];
+      const defaultNode = hasBNode && !isUnmatched ? `${prefix}${nodeList[0]}` : `${prefix}${nodeList[0]}`;
       this.set('selectedNode', defaultNode);
     };
-    // 校验用户是否选择了颜色
-    if (this.selectColor.length === 0) {
+
+    // 校验逻辑
+    if (isUnmatched && nodeList.length === 0) {
+      showDialog('标杆侧没有未匹配节点');
+      return;
+    }
+    if (!isUnmatched && colorSet.length === 0) {
       showDialog('请选择颜色');
       return;
     }
-    // 校验 precisionmenu 是否为空
-    if (this.precisionmenu.length === 0) {
+    if (!isUnmatched && nodeList.length === 0) {
       showDialog('选择的颜色没有节点存在');
       return;
     }
+
     // 如果用户未选中节点，设置默认节点
     if (!selectedNode) {
       setDefaultNode();
       return;
     }
+
     // 获取 selectedNode 在 menuFirstRow 中的索引
     const slicedNode = hasBNode ? selectedNode.slice(4) : selectedNode;
     const startIndex = menuFirstRow.indexOf(slicedNode);
-    // 如果索引无效，设置默认节点
     if (startIndex === -1) {
       setDefaultNode();
       return;
     }
-    // 根据操作类型查找下一个或上一个节点
+
+    // 查找下一个节点
     const findNextNode = () => {
-      if (this.precisionmenu.includes(selectedNode)) {
-        const currentIndex = this.precisionmenu.indexOf(selectedNode);
-        if (currentIndex + 1 >= this.precisionmenu.length) {
-          this.showDynamicDialog('没有下一个问题节点');
+      if (nodeList.includes(selectedNode)) {
+        const currentIndex = nodeList.indexOf(selectedNode);
+        if (currentIndex + 1 >= nodeList.length) {
+          showDialog(isUnmatched ? '没有下一个未匹配节点' : '没有下一个问题节点');
           return null;
         }
-        return this.precisionmenu[currentIndex + 1];
+        return nodeList[currentIndex + 1];
       }
       for (let i = startIndex + 1; i < menuFirstRow.length; i++) {
-        if (this.precisionmenu.includes(menuFirstRow[i])) {
+        if (nodeList.includes(menuFirstRow[i])) {
           return menuFirstRow[i];
         }
       }
-      this.showDynamicDialog('没有下一个问题节点');
+      showDialog(isUnmatched ? '没有下一个未匹配节点' : '没有下一个问题节点');
       return null;
     };
+
+    // 查找上一个节点
     const findPreviousNode = () => {
-      if (this.precisionmenu.includes(selectedNode)) {
-        const currentIndex = this.precisionmenu.indexOf(selectedNode);
+      if (nodeList.includes(selectedNode)) {
+        const currentIndex = nodeList.indexOf(selectedNode);
         if (currentIndex === 0) {
-          this.showDynamicDialog('没有上一个问题节点');
+          showDialog(isUnmatched ? '没有上一个未匹配节点' : '没有上一个问题节点');
           return null;
         }
-        return this.precisionmenu[currentIndex - 1];
+        return nodeList[currentIndex - 1];
       }
-
       for (let i = startIndex - 1; i >= 0; i--) {
-        if (this.precisionmenu.includes(menuFirstRow[i])) {
+        if (nodeList.includes(menuFirstRow[i])) {
           return menuFirstRow[i];
         }
       }
-      this.showDynamicDialog('没有上一个问题节点');
+      showDialog(isUnmatched ? '没有上一个未匹配节点' : '没有上一个问题节点');
       return null;
     };
-    // 执行查找操作
+
+    // 执行查找
     const nextNode = action === 'next' ? findNextNode() : findPreviousNode();
+
     if (nextNode) {
-      if (hasBNode) {
-        this.set('selectedNode', `N___${nextNode}`);
+      let selectedNode;
+      if (isUnmatched || hasBNode) {
+        selectedNode = `${prefix}${nextNode}`;
       } else {
-        this.set('selectedNode', nextNode);
+        selectedNode = nextNode;
       }
+      this.set('selectedNode', selectedNode);
     }
+  }
+
+  _handleUnmatchSearch(event) {
+    this._handleNodeSearch(event, 'unmatched');
+  }
+
+  _handlePrecisonSearch(event) {
+    this._handleNodeSearch(event, 'precision');
+  }
+
+  _handleOverflowSearch(event) {
+    this._handleNodeSearch(event, 'overflow');
   }
 
   async _handleMatchedNodesClick(this) {
@@ -1416,45 +1500,75 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     this.selectColor = [];
     this.precisionmenu = [];
+    this.overflowLevel = [];
   }
+
   async _toggleCheckbox(this, event) {
     const { batch, step } = this.selection;
     const item = event.model.item;
-    const checkbox = this.shadowRoot?.getElementById(`checkbox-${event.model.index}`) as HTMLInputElement;
+    let checkbox, overflowCheckbox;
+    if (item[1].value) {
+      checkbox = this.shadowRoot?.getElementById(`checkbox-${event.model.index}`) as HTMLInputElement;
+    } else {
+      overflowCheckbox = this.shadowRoot?.getElementById(`overflowCheckbox-${event.model.index}`) as HTMLInputElement;
+    }
     const run = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].run;
     const tag = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].tag;
-    this.precisionmenu = [];
-    // 更新 selectColor 数组
-    if (checkbox && checkbox.checked) {
-      this.selectColor.push(item[1].value); // 添加选中的颜色
-    } else {
-      const index = this.selectColor.findIndex(
-        (color) => color[0] === item[1].value[0] && color[1] === item[1].value[1],
-      );
-      if (index !== -1) {
-        this.selectColor.splice(index, 1); // 取消选中的颜色
-      }
-    }
-    // 无selectColor，对应没有选择，全清0
-    if (this.selectColor.length == 0) {
-      this.precisionmenu = [];
-      return;
-    }
     const params = new URLSearchParams();
-    params.set('precison', this.selectColor.join(','));
     if (run) params.set('run', run);
     if (tag) params.set('tag', tag);
     params.set('batch', String(batch === -1 ? -1 : batch - 1));
     params.set('step', String(step === -1 ? -1 : step - 1));
-    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/precision', params);
-    try {
-      const precisionStr = tf_graph_parser.fetchPbTxt(precisionPath);
-      this.precisionmenu = JSON.parse(new TextDecoder().decode(await precisionStr).replace(/'/g, '"')) as object;
-    } catch (e) {
-      console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+    // 更新 selectColor 数组
+    if (checkbox) {
+      if (checkbox.checked) {
+        this.selectColor.push(item[1].value); // 添加选中的颜色
+      } else {
+        const index = this.selectColor.findIndex(
+          (color) => color[0] === item[1].value[0] && color[1] === item[1].value[1],
+        );
+        if (index !== -1) {
+          this.selectColor.splice(index, 1); // 取消选中的颜色
+        }
+      }
+      if (this.selectColor.length == 0) {
+        this.precisionmenu = [];
+        return;
+      }
+      params.set('precision_index', this.selectColor.join(','));
+      const screenPath = getRouter().pluginRouteForSrc('graph_ascend', '/screen', params);
+      try {
+        const screenStr = tf_graph_parser.fetchPbTxt(screenPath);
+        this.precisionmenu = JSON.parse(new TextDecoder().decode(await screenStr).replace(/'/g, '"')) as object;
+      } catch (e) {
+        console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+      }
+      // 更新数据绑定
+      this.notifyPath(`menu.${event.model.index}.checked`, checkbox.checked);
+    } else {
+      if (overflowCheckbox.checked) {
+        this.overflowLevel.push(item[1]); // 添加选中的颜色
+      } else {
+        const index = this.overflowLevel.findIndex((overflow) => overflow === item[1]);
+        if (index !== -1) {
+          this.overflowLevel.splice(index, 1); // 取消选中的颜色
+        }
+      }
+      if (this.overflowLevel.length == 0) {
+        this.overflowmenu = [];
+        return;
+      }
+      params.set('overflow_level', this.overflowLevel.join(','));
+      const screenPath = getRouter().pluginRouteForSrc('graph_ascend', '/screen', params);
+      try {
+        const screenStr = tf_graph_parser.fetchPbTxt(screenPath);
+        this.overflowmenu = JSON.parse(new TextDecoder().decode(await screenStr).replace(/'/g, '"')) as object;
+      } catch (e) {
+        console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+      }
+      // 更新数据绑定
+      this.notifyPath(`menu.${event.model.index}.checked`, overflowCheckbox.checked);
     }
-    // 更新数据绑定
-    this.notifyPath(`menu.${event.model.index}.checked`, checkbox.checked);
   }
 
   download() {
@@ -1553,7 +1667,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.set('_legendOpened', !this._legendOpened);
   }
   _toggleColorsOpen(): void {
-    this.set('_Colors', !this._Colors);
+    this.set('_colors', !this._colors);
+  }
+  _toggleOverflowLevelOpen(): void {
+    this.set('_overFlowLevel', !this._overFlowLevel);
   }
   _getToggleLegendIcon(legendOpened: boolean): string {
     // This seems counter-intuitive, but actually makes sense because the

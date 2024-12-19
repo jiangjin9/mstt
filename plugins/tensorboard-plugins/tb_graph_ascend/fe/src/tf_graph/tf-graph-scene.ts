@@ -366,19 +366,19 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       startX = event.clientX;
       startY = event.clientY;
       svgElement.focus();
-
-      svgElement.addEventListener('mousemove', (event: MouseEvent) => {
-        if (isDragging) {
-          this.x = Math.min(Math.max(this.x + (event.clientX - startX) / 2, -10000), 10000);
-          this.y = Math.min(Math.max(this.y + (event.clientY - startY) / 2, -10000), 10000);
-          this._moveView();
-          startX = event.clientX;
-          startY = event.clientY;
-        }
-      });
     });
     window.addEventListener('mouseup', () => {
       isDragging = false;
+    });
+    svgElement.addEventListener('mousemove', (event: MouseEvent) => {
+      [this.mouseX, this.mouseY] = [event.clientX, event.clientY];
+      if (isDragging) {
+        this.x = Math.min(Math.max(this.x + (event.clientX - startX) / 2, -10000), 10000);
+        this.y = Math.min(Math.max(this.y + (event.clientY - startY) / 2, -10000), 10000);
+        this._moveView();
+        startX = event.clientX;
+        startY = event.clientY;
+      }
     });
     svgElement.addEventListener('wheel', (event: WheelEvent) => {
       const currentTime = performance.now();
