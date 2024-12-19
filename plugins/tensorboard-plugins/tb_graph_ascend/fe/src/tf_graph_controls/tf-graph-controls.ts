@@ -975,7 +975,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     type: String,
     notify: true,
   })
-  selectedNode: string;
+  selectedNode: string | null = null;
   selectedNPUNode: string = '';
   selectedBenchNode: string = '';
   selectedMatchedNPUNode: string = '';
@@ -1590,6 +1590,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     // 也清除一下MicroStep和Step
     this.set('_selectedBatch', -1);
     this.set('_selectedStep', -1);
+    this.set('selectedNode', null);
   }
   computedLength(microsteps) {
     return microsteps.length > 0 ? microsteps.length - 1 : 0;

@@ -57,7 +57,7 @@ class NodeIoInfoItem extends LegacyElementMixin(PolymerElement) {
         width: 30%;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space: normal;
         color: var(--secondary-text-color);
         font-size: 11pt;
         font-weight: 400;
