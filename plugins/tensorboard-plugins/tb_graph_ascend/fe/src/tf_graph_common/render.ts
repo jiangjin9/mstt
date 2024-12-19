@@ -40,6 +40,7 @@ import { Hierarchy } from './hierarchy';
 import { NodeOpType } from './proto';
 import * as tf_graph_util from './util';
 
+const NODE_LINE_FEED_NUMBER = 5;
 export type EdgeData = {
   v: string;
   w: string;
@@ -208,7 +209,6 @@ const nodeDisplayNameRegex = new RegExp(
  */
 export class RenderGraphInfo {
   hierarchy: Hierarchy;
-  private displayingStats: boolean;
   private index: {
     [nodeName: string]: RenderNodeInfo;
   };
@@ -219,9 +219,6 @@ export class RenderGraphInfo {
     id: number;
     edge: tf_graph.Metaedge;
   }[];
-  deviceColorMap: d3.ScaleOrdinal<string, string>;
-  memoryUsageScale: d3.ScaleLinear<string, string>;
-  computeTimeScale: d3.ScaleLinear<string, string>;
   /** Scale for the thickness of edges when there is no shape information. */
   edgeWidthSizedBasedScale: d3.ScaleLinear<number, number> | d3.ScalePower<number, number>;
   // Since the rendering information for each node is constructed lazily,
@@ -237,13 +234,11 @@ export class RenderGraphInfo {
   // An optional function that computes the thickness of an edge given edge
   // data. If not provided, defaults to encoding tensor size in thickness.
   edgeWidthFunction: EdgeThicknessFunction;
-  constructor(hierarchy: Hierarchy, displayingStats: boolean) {
+  constructor(hierarchy: Hierarchy) {
     this.hierarchy = hierarchy;
-    this.displayingStats = displayingStats;
     this.index = {};
     this.toRenderEdgeObjs = [];
     this.renderedOpNames = [];
-    this.computeScales();
     // Maps node name to whether the rendering hierarchy was already
     // constructed.
     this.hasSubhierarchy = {};
@@ -253,37 +248,6 @@ export class RenderGraphInfo {
     this.buildSubhierarchy(hierarchy.root.name);
     this.root.expanded = true;
     this.traceInputs = false;
-  }
-  computeScales() {
-    this.deviceColorMap = d3
-      .scaleOrdinal<string>()
-      .domain(this.hierarchy.devices)
-      .range(_.map(d3.range(this.hierarchy.devices.length), MetanodeColors.DEVICE_PALETTE));
-    let topLevelGraph = this.hierarchy.root.metagraph;
-    // Find the maximum memory usage. Use 0 as the minimum.
-    let maxMemory = d3.max(topLevelGraph.nodes(), (nodeName, index) => {
-      let node = topLevelGraph.node(nodeName);
-      // Some ops don't have stats at all.
-      if (node.stats != null) {
-        return node.stats.totalBytes;
-      }
-    });
-    this.memoryUsageScale = d3
-      .scaleLinear<string, string>()
-      .domain([0, maxMemory as unknown as number])
-      .range(PARAMS.minMaxColors);
-    // Find the maximum compute time. Use 0 as the minimum.
-    let maxComputeTime = d3.max(topLevelGraph.nodes(), (nodeName, index) => {
-      let node = topLevelGraph.node(nodeName);
-      // Some ops don't have stats at all.
-      if (node.stats != null) {
-        return node.stats.getTotalMicros();
-      }
-    });
-    this.computeTimeScale = d3
-      .scaleLinear<string, string>()
-      .domain([0, maxComputeTime as unknown as number])
-      .range(PARAMS.minMaxColors);
     this.edgeWidthSizedBasedScale = tf_graph_common.EDGE_WIDTH_SIZE_BASED_SCALE;
   }
   /**
@@ -297,26 +261,6 @@ export class RenderGraphInfo {
    */
   getNodeByName(nodeName: string): Node {
     return this.hierarchy.node(nodeName);
-  }
-  private colorHistogram(
-    histogram: {
-      [name: string]: number;
-    },
-    colors: d3.ScaleOrdinal<string, string>,
-  ): Array<{
-    color: string;
-    proportion: number;
-  }> {
-    if (Object.keys(histogram).length > 0) {
-      // Compute the total # of items.
-      const numItems = _.sum(Object.keys(histogram).map((key) => histogram[key]));
-      return Object.keys(histogram).map((key) => ({
-        color: colors(key),
-        // Normalize to a proportion of total # of items.
-        proportion: histogram[key] / numItems,
-      }));
-    }
-    return null!;
   }
   /**
    * Get a previously created RenderNodeInfo for the specified node name,
@@ -342,38 +286,17 @@ export class RenderGraphInfo {
       : new RenderNodeInfo(node);
     this.index[nodeName] = renderInfo;
     this.renderedOpNames.push(nodeName);
-    if (node.stats) {
-      renderInfo.memoryColor = this.memoryUsageScale(node.stats.totalBytes);
-      renderInfo.computeTimeColor = this.computeTimeScale(node.stats.getTotalMicros());
-    }
-    // We only fade nodes when we're displaying stats.
-    renderInfo.isFadedOut = this.displayingStats && !tf_graph_util.hasDisplayableNodeStats(node.stats);
-    var deviceHistogram: {} | null = null;
-    var xlaClusterHistogram: {} | null = null;
     var opCompatibility: number | null = null;
     if (node.isGroupNode) {
-      deviceHistogram = (<GroupNode>node).deviceHistogram;
-      xlaClusterHistogram = (<GroupNode>node).xlaClusterHistogram;
       let compat = (<GroupNode>node).compatibilityHistogram.compatible;
       let incompat = (<GroupNode>node).compatibilityHistogram.incompatible;
       if (compat != 0 || incompat != 0) {
         opCompatibility = compat / (compat + incompat);
       }
     } else {
-      let device = (<OpNode>renderInfo.node).device;
-      if (device) {
-        deviceHistogram = { [device]: 1 };
-      }
-      let xlaCluster = (<OpNode>renderInfo.node).xlaCluster;
-      if (xlaCluster) {
-        xlaClusterHistogram = { [xlaCluster]: 1 };
-      }
       if (renderInfo.node.type === NodeType.OP) {
         opCompatibility = (<OpNode>renderInfo.node).compatible ? 1 : 0;
       }
-    }
-    if (deviceHistogram) {
-      renderInfo.deviceColors = this.colorHistogram(deviceHistogram, this.deviceColorMap);
     }
     if (opCompatibility != null) {
       renderInfo.compatibilityColors = [
@@ -498,7 +421,6 @@ export class RenderGraphInfo {
     newOpNode.cardinality = node.cardinality;
     newOpNode.include = node.include;
     newOpNode.outputShapes = _.cloneDeep(node.outputShapes);
-    newOpNode.xlaCluster = node.xlaCluster;
     newOpNode.functionInputIndex = node.functionInputIndex;
     newOpNode.functionOutputIndex = node.functionOutputIndex;
     // Update the inputs of the new node to reflect the new path.
@@ -592,8 +514,6 @@ export class RenderGraphInfo {
     newMetanode.cardinality = libraryMetanode.cardinality;
     newMetanode.templateId = libraryMetanode.templateId;
     newMetanode.opHistogram = _.clone(libraryMetanode.opHistogram);
-    newMetanode.deviceHistogram = _.clone(libraryMetanode.deviceHistogram);
-    newMetanode.xlaClusterHistogram = _.clone(libraryMetanode.xlaClusterHistogram);
     newMetanode.hasNonControlEdges = libraryMetanode.hasNonControlEdges;
     newMetanode.include = libraryMetanode.include;
     newMetanode.nodeAttributes = _.clone(libraryMetanode.nodeAttributes);
@@ -806,8 +726,11 @@ export class RenderGraphInfo {
       }
       let childNode = childRenderInfo.node;
       coreGraph.setNode(childName, childRenderInfo);
+      // 可展开节点自成一行，模块间游离节点每NODE_LINE_FEED_NUMBER个换行
       if (index >= 1 && subGraph && Object.keys(subGraph.metaNodes).length > 0) {
         coreGraph.setEdge(metagraph.nodes()[index - 1], childName, {});
+      } else if (index >= NODE_LINE_FEED_NUMBER && subGraph && Object.keys(subGraph.metaNodes).length === 0) {
+        coreGraph.setEdge(metagraph.nodes()[index - NODE_LINE_FEED_NUMBER], childName, {});
       }
       if (!childNode.isGroupNode) {
         _.each((<OpNode>childNode).inEmbeddings, (embedding) => {
@@ -1254,49 +1177,6 @@ export class RenderGraphInfo {
   removeSubhierarchy(nodeName: string): void {
     console.log(this.index[nodeName]);
   }
-  /**
-   * This method builds subhierarchies for function calls that are needed for
-   * rendering edges in the current subhierarchy being built.
-   *
-   * When building subhierarchies for a metagraph M, the subhierarchies of
-   * metanodes containing endpoint nodes for edges within metagraph M must
-   * already be built. Otherwise, bridge edges will be missing from the graph.
-   */
-  // private buildSubhierarchiesForNeededFunctions(metagraph: graphlib.Graph) {
-  //   _.each(metagraph.edges(), (edgeObj) => {
-  //     let metaedge = metagraph.edge(edgeObj);
-  //     let renderMetaedgeInfo = new RenderMetaedgeInfo(metaedge as any);
-  //     _.forEach(renderMetaedgeInfo.metaedge.baseEdgeList, (baseEdge) => {
-  //       const sourcePathList = baseEdge.v!.split(tf_graph.NAMESPACE_DELIM);
-  //       for (let i = sourcePathList.length; i >= 0; i--) {
-  //         const fromBeginningPathList = sourcePathList.slice(0, i);
-  //         const node = this.hierarchy.node(
-  //           fromBeginningPathList.join(tf_graph.NAMESPACE_DELIM)
-  //         );
-  //         if (node) {
-  //           if (
-  //             node.type === NodeType.OP &&
-  //             this.hierarchy.libraryFunctions[(node as OpNode).op]
-  //           ) {
-  //             for (let j = 1; j < fromBeginningPathList.length; j++) {
-  //               // Expand all hierarchies including the parent.
-  //               const currentNodeName = fromBeginningPathList
-  //                 .slice(0, j)
-  //                 .join(tf_graph.NAMESPACE_DELIM);
-  //               if (!currentNodeName) {
-  //                 continue;
-  //               }
-  //               // Build the hierarchy for this current level.
-  //               this.buildSubhierarchy(currentNodeName);
-  //             }
-  //           }
-  //           // No need to analyze the other higher hierarchies.
-  //           break;
-  //         }
-  //       }
-  //     });
-  //   });
-  // }
 }
 /**
  * A class for rendering annotation object which contains label
@@ -1524,41 +1404,6 @@ export class RenderNodeInfo {
    * case it should be rendered in a special scene group.
    */
   isLibraryFunction: boolean;
-  /**
-   * List of (color, proportion) tuples based on the proportion of devices of
-   * its children. If this node is an op node, this list will have only one
-   * color with proportion 1.0.
-   */
-  deviceColors: Array<{
-    color: string;
-    proportion: number;
-  }>;
-  /**
-   * List of (color, proportion) tuples based on the proportion of xlaClusters
-   * of its children. If this node is an op node, this list will have only one
-   * color with proportion 1.0.
-   */
-  xlaClusterColors: Array<{
-    color: string;
-    proportion: number;
-  }>;
-  /**
-   * List of (color, proportion) tuples based on the proportion of compatible
-   * nodes of its children. If this node is an op node, this list will have only
-   * one color with proportion 1.0.
-   */
-  compatibilityColors: Array<{
-    color: string;
-    proportion: number;
-  }>;
-  /**
-   * Color according to the memory usage of this node.
-   */
-  memoryColor: string;
-  /**
-   * Color according to the compute time of this node.
-   */
-  computeTimeColor: string;
   /**
    * Whether this node is faded out. Used when displaying stats.
    */

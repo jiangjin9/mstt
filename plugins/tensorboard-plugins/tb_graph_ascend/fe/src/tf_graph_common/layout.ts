@@ -40,7 +40,7 @@ export const PARAMS = {
        *
        * See https://github.com/cpettitt/dagre/wiki#configuring-the-layout
        */
-      rankSep: 25,
+      rankSep: 10,
       /**
        * Dagre's edgesep param - number of pixels that separate
        * edges horizontally in the layout.
@@ -78,10 +78,10 @@ export const PARAMS = {
   },
   subscene: {
     meta: {
-      paddingTop: 10,
-      paddingBottom: 10,
-      paddingLeft: 30,
-      paddingRight: 30,
+      paddingTop: 5,
+      paddingBottom: 5,
+      paddingLeft: 20,
+      paddingRight: 15,
       /**
        * Used to leave room for the label on top of the highest node in
        * the core graph.

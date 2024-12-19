@@ -183,7 +183,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       svg.icon,
       tf-graph-icon {
-        width: 60px;
+        width: 50px;
         height: 18px;
       }
       .domainValues {
@@ -240,7 +240,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       .color-legend-row svg,
       .color-legend-row tf-graph-icon {
         flex: 0 0 40px;
-        margin-right: 20px;
+        margin-right: 10px;
       }
 
       .control-holder .icon-button {
@@ -337,9 +337,13 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       .legend-clarifier {
         color: #266236;
-        cursor: help;
+        cursor: pointer;
+        height: 16px;
+        width: 16px;
+        margin-left: 4px;
         display: inline-block;
         text-decoration: underline;
+        background: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDIwMDAgMjAwMCI+PHBhdGggZmlsbD0iIzc5Nzk3OSIgZD0iTTk3MSAxMzY4cTE4IDAgMzEgMTIgMTIgMTMgMTIgMzF2MTQzcTAgMTgtMTIgMzEtMTMgMTItMzEgMTJIODI3cS0xNyAwLTMwLTEyLTEzLTEzLTEzLTMxdi0xNDNxMC0xOCAxMy0zMSAxMy0xMiAzMC0xMmgxNDR6bTEyMi03NDJxODYgNDMgMTM4IDExNSA1MiA3MSA1MiAxNjEgMCA5Ny01NyAxNjUtMzYgNDAtMTE5IDg3LTQzIDI1LTU3IDM5LTI1IDE4LTI1IDQzdjU5SDc3NHYtNzBxMC04MiA1Ny0xNDAgMzItMzIgMTA4LTc1bDctNHE1NC0zMiA3NS01MCAyNS0yNSAyNS01NyAwLTQzLTQ0LTcyLTQ1LTI5LTEwMS0yOXQtOTUgMjVxLTMyIDIyLTc5IDgzLTExIDExLTI3IDE0LTE2IDQtMzAtN2wtMTAxLTc1cS0xNC0xMS0xNi0yOXQ1LTMycTY4LTk3IDE1NS0xNDYgODYtNDggMjA4LTQ4IDg2IDAgMTcyIDQzem01NzYgMjlxMTIxIDIwNCAxMjEgNDQ1IDAgMjQwLTEyMSA0NDUtMTIwIDIwNC0zMjUgMzI1LTIwNCAxMjAtNDQ1IDEyMC0yNDAgMC00NDUtMTIwLTIwNC0xMjEtMzI1LTMyNVE5IDEzNDAgOSAxMTAwcTAtMjQxIDEyMC00NDUgMTIxLTIwNSAzMjUtMzI1IDIwNS0xMjEgNDQ1LTEyMSAyNDEgMCA0NDUgMTIxIDIwNSAxMjAgMzI1IDMyNXptLTE0OSA4MDRxOTctMTY1IDk3LTM1OXQtOTctMzU5cS05Ny0xNjUtMjYyLTI2MnQtMzU5LTk3cS0xOTQgMC0zNTkgOTdUMjc4IDc0MXEtOTcgMTY1LTk3IDM1OXQ5NyAzNTlxOTcgMTY1IDI2MiAyNjJ0MzU5IDk3cTE5NCAwIDM1OS05N3QyNjItMjYyeiIvPjwvc3ZnPg==');
       }
 
       .legend-clarifier paper-tooltip {
@@ -793,7 +797,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
                 <td>
                   Unexpanded Module or Operators
                   <div class="legend-clarifier">
-                    <span>?</span>
                     <paper-tooltip animation-delay="0" position="right" offset="0">
                       <div class="custom-tooltip">
                         Unexpandable Node: It can be an Api, operator or module. It cannot be expanded because it has no
@@ -810,7 +813,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
                 <td>
                   Api List
                   <div class="legend-clarifier">
-                    <span>?</span>
                     <paper-tooltip animation-delay="0" position="right" offset="0">
                       <div class="custom-tooltip">Apis between modules</div>
                     </paper-tooltip>
@@ -1783,11 +1785,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
             const td2 = document.createElement('td');
             const td3 = document.createElement('td');
             const divInTd3 = document.createElement('div');
-            const span = document.createElement('span');
             const paperTooltip = document.createElement('paper-tooltip');
             const divInPaperTooltip = document.createElement('div');
             divInTd3.className = 'legend-clarifier';
-            span.textContent = '?';
             paperTooltip.setAttribute('animation-delay', '0');
             paperTooltip.setAttribute('position', 'right');
             paperTooltip.setAttribute('offset', '0');
@@ -1804,7 +1804,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
             tr.appendChild(td2);
             tr.appendChild(td3);
             td3.appendChild(divInTd3);
-            divInTd3.appendChild(span);
             divInTd3.appendChild(paperTooltip);
             paperTooltip.appendChild(divInPaperTooltip);
           }
