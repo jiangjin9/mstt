@@ -1026,6 +1026,15 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _selectedBenchMatchMenu: number = -1;
   _selectedUnMatchMenu: number = -1;
 
+  ready() {
+    super.ready();
+    document.addEventListener('contextMenuTag-changed', this._getTagChanged.bind(this));
+  }
+
+  _getTagChanged(contextMenuTag) {
+    this.set('_selectedTagIndex', contextMenuTag.detail);
+  }
+
   getMenuNodeName() {
     return this.nodeName;
   }
@@ -1501,6 +1510,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.selectColor = [];
     this.precisionmenu = [];
     this.overflowLevel = [];
+    this.set('selectedNode', '');
   }
 
   async _toggleCheckbox(this, event) {

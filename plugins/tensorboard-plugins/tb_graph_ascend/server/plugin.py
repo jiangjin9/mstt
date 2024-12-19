@@ -65,6 +65,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             "/unmatch": self.get_unmatch,
             "/match": self.get_match,
             "/parent": self.get_parent_node,
+            "/rank": self.get_rank,
             "/subgraph": self.subgraph_route,
         }
 
@@ -578,6 +579,25 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     return http_util.Respond(request, {}, "application/json")  # 如果没有找到上级节点，返回空响应
 
         return find_upnode(node)
+    
+    #多卡跳转后端的方法，负责拿到rank数据
+    @wrappers.Request.application
+    def get_rank(self, request):
+        node_name = request.args.get('node')
+        side = request.args.get('side')
+
+        # 构建 JSON 路径
+        json_path = [side] if side else []  # 如果 side 存在，路径中包含 side
+        json_path.extend(['node', node_name, 'matched_distributed'])
+
+        # 获取 matched_distributed
+        matched_distributed = self.json_get(self._current_file_data, *json_path)
+
+        # 返回结果
+        if matched_distributed:
+            return http_util.Respond(request, matched_distributed, "application/json")
+        else:
+            return http_util.Respond(request, {}, "application/json")
 
     #拿json_data里面所有配置数据的
     @wrappers.Request.application
@@ -585,7 +605,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         """Returns all data in json format."""
         keys = ['ToolTip', 'Colors']
         response_data = {}
-        tag = request.args.get("tag")
+        tag = request.args.get('tag')
         json_data = self.check_jsondata(request)
         allNodeName = self.get_all_nodeName(json_data, request)
         response_data['Menu'] = allNodeName

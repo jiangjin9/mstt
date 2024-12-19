@@ -26,6 +26,7 @@ import * as tf_graph_scene_node from '../tf_graph_common/node';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-node-icon';
 import * as tf_graph_util from '../tf_graph_common/util';
+import * as contextmenu from '../tf_graph_common/contextmenu';
 import './tf-node-list-item';
 import './node-ioinfo-item';
 
@@ -503,6 +504,9 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     if (!!selectedEdge) {
       return 'Edge';
     } else {
+      if (!_node) {
+        return contextmenu.selectedNode.slice(4);
+      }
       if (_node.name.startsWith('N___') || _node.name.startsWith('B___')) {
         return _node.name.slice(4);
       } else {

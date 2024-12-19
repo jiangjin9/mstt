@@ -25,12 +25,19 @@ import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
 import * as tf_graph_scene from '../tf_graph_common/scene';
 import * as tf_graph_util from '../tf_graph_common/util';
+import * as tf_graph_layout from '../tf_graph_common/layout';
 import './tf-graph-scene';
 import { Selection } from '../tf_graph_controls/tf-graph-controls';
 import { getRouter } from '../tf_backend/router';
 import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import * as tf_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_parser from '../tf_graph_common/parser';
+
+let _isRankJump = '';
+
+export function setRankJump(value: string) {
+  _isRankJump = value;
+}
 
 @customElement('tf-graph')
 class TfGraph extends LegacyElementMixin(PolymerElement) {
@@ -227,6 +234,12 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       },
       tb_debug.GraphDebugEventId.RENDER_BUILD_HIERARCHY,
     );
+    setTimeout(() => {
+      if (_isRankJump) {
+        this.fire('node-select', { name: _isRankJump });
+        _isRankJump = '';
+      }
+    }, tf_graph_layout.PARAMS.animation.duration);
 
     anyThis._setRenderHierarchy(renderGraph);
   }
@@ -285,7 +298,11 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   }
   @observe('selectedNode')
   async _menuSelectedNodeExpand() {
-    if (this.renderHierarchy.renderedOpNames.includes(this.selectedNode) || this.selectedNode == '') {
+    if (
+      !this.renderHierarchy ||
+      this.renderHierarchy.renderedOpNames.includes(this.selectedNode) ||
+      this.selectedNode == ''
+    ) {
       return;
     } else {
       const current = this.selectedNode;
@@ -377,13 +394,8 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   }
   // Called only when a new (non-null) node is selected.
   _nodeSelected(event) {
-    if (this._allowGraphSelect) {
-      this.set('selectedNode', event.detail.name);
-      this.set('selectedEdge', null);
-    }
-    // Reset this variable as a bug in d3 zoom behavior can cause zoomend
-    // callback not to be called if a right-click happens during a zoom event.
-    this._allowGraphSelect = true;
+    this.set('selectedNode', event.detail.name);
+    this.set('selectedEdge', null);
   }
   _edgeSelected(event) {
     if (this._allowGraphSelect) {

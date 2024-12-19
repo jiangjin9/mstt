@@ -707,7 +707,7 @@ export function removeGradientDefinitions(svgRoot: SVGElement) {
   d3.select(svgRoot).select('defs#_graph-gradients').remove();
 }
 
-function getColorByPrecisionIndex(precisionStr: string): string {
+export function getColorByPrecisionIndex(precisionStr: string): string {
   const precision = Number(precisionStr);
   if (isNaN(precision)) {
     return 'white';

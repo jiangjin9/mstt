@@ -14,13 +14,19 @@ limitations under the License.
 ==============================================================================*/
 import * as d3 from 'd3';
 import { TfGraphScene } from './tf-graph-scene';
+import { getRouter } from '../tf_backend/router';
+import * as tf_graph_parser from '../tf_graph_common/parser';
+import { getColorByPrecisionIndex } from './node';
+import { setRankJump } from '../tf_graph/tf-graph';
+
+export let selectedNode = '';
 
 export interface TitleFunction {
   (data: any): string;
 }
 /** Function that takes action based on item clicked in the context menu. */
 export interface ActionFunction {
-  (elem: any, d: any, i: number): void;
+  (data: any): string;
 }
 /**
  * The interface for an item in the context menu
@@ -56,7 +62,7 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
   const menuNode = sceneElement.getContextMenu();
   const menuSelection = d3.select(sceneElement.getContextMenu());
   // Function called to populate the context menu.
-  return function (data, index: number): void {
+  return async function (data, index: number): Promise<void> {
     // Position and display the menu.
     let event = <MouseEvent>d3.event;
     const sceneOffset = getOffset(sceneElement);
@@ -84,18 +90,135 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
     });
     // Add provided items to the context menu.
     menuSelection.text('');
+    const { name } = nodeData.node;
+    let nodePrefix = name.substring(0, 4);
+    let side = '',
+      nodeName = name;
+    if (nodePrefix === 'N___') {
+      side = 'NPU';
+      nodeName = name.substring(4);
+    } else if (nodePrefix === 'B___') {
+      side = 'Bench';
+      nodeName = name.substring(4);
+    } else {
+      nodePrefix = '';
+    }
+
+    // 设置 URL 参数
+    const params = new URLSearchParams();
+    params.set('side', side);
+    params.set('node', nodeName);
+
+    // 获取侧路径并解析
+    const sidePath = getRouter().pluginRouteForSrc('graph_ascend', '/rank', params);
+    const sideStr = await tf_graph_parser.fetchPbTxt(sidePath);
+    const decodedStr = new TextDecoder().decode(sideStr);
+    const decodedObj = JSON.parse(decodedStr);
+
+    // 构建菜单选项
+    const communicationsType = decodedObj.communications_type;
+    const menuOptions = [{ text: '展开对应侧节点', action: 'expand' }];
+    if (communicationsType) {
+      let titleText = '';
+      if (communicationsType === 'send') {
+        titleText = '数据发送';
+      } else if (communicationsType === 'receive') {
+        titleText = '数据接收';
+      } else {
+        titleText = '数据发送接收';
+      }
+      menuOptions.push({ text: titleText, action: 'rank' });
+    }
     let list = menuSelection.append('ul');
     list
       .selectAll('li')
-      .data(menu)
+      .data(menuOptions)
       .enter()
       .append('li')
       .on('click', (d, i) => {
-        sceneElement.fire('parent-node-toggle-expand', { nodeData });
+        switch (d.action) {
+          case 'expand':
+            sceneElement.fire('parent-node-toggle-expand', { nodeData });
+            break;
+          default:
+            break;
+        }
         maybeCloseMenu();
       })
-      .text(function (d) {
-        return '展开对应侧节点';
-      });
+      .on('mouseover', (d, i, nodes) => {
+        if (d.action === 'rank') {
+          const parentLi = d3.select(nodes[i]);
+          // 检查是否已经有子菜单，防止重复添加
+          if (!parentLi.select('.submenu').empty()) return;
+          // 动态生成子菜单
+          const nodeInfo: Record<string, [number, string]> = decodedObj.nodes_info;
+          const subMenuOptions: { text: string; action: string; color: string }[] = []; // 定义 subMenuOptions 数组的类型
+
+          for (const [key, value] of Object.entries(nodeInfo)) {
+            const rank = `rank${key}`;
+            const screen = getColorByPrecisionIndex(String(value[0]));
+            const name = value[1];
+            subMenuOptions.push({ text: rank, action: name, color: screen });
+          }
+          // 定义一个函数来设置样式，减少重复代码
+          const setStyle = (element, styles) => {
+            Object.keys(styles).forEach((key) => {
+              element.style(key, styles[key]);
+            });
+          };
+
+          // 常用样式
+          const submenuStyles = {
+            position: 'absolute',
+            left: '100%',
+            top: '26px',
+            background: '#e2e2e2',
+            color: 'black',
+          };
+
+          // 鼠标悬停时的样式
+          const hoverStyles = {
+            border: '1px solid #000',
+            color: 'black',
+          };
+
+          // 鼠标离开时的样式
+          const normalStyles = {
+            border: '1px solid rgb(199, 199, 199)',
+          };
+
+          // 创建子菜单
+          const submenu = parentLi.append('ul').attr('class', 'submenu').call(setStyle, submenuStyles);
+
+          // 创建子菜单项
+          submenu
+            .selectAll('li')
+            .data(subMenuOptions)
+            .enter()
+            .append('li')
+            .text((d) => d.text)
+            .style('background-color', (d) => d.color)
+            .call(setStyle, normalStyles)
+            .on('mouseover', function () {
+              d3.select(this).call(setStyle, hoverStyles);
+            })
+            .on('mouseout', function () {
+              d3.select(this).call(setStyle, normalStyles);
+            })
+            .on('click', (subD) => {
+              // 添加子菜单点击逻辑
+              selectedNode = `${nodePrefix}${subD.action}`;
+              setRankJump(selectedNode);
+              sceneElement.fire('contextMenuTag-changed', parseInt(subD.text.slice(4), 10));
+              maybeCloseMenu();
+            });
+        }
+      })
+      .on('mouseleave', (d, i, nodes) => {
+        if (d.action === 'rank') {
+          d3.select(nodes[i]).select('.submenu').remove(); // 隐藏子菜单
+        }
+      })
+      .text((d) => d.text);
   };
 }
