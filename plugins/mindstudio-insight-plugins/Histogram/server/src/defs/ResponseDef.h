@@ -38,8 +38,8 @@ struct ResponseDef {
         document_t document;
         document.SetObject();
         document_t::AllocatorType& allocator = document.GetAllocator();
-        document.AddMember("errorCode", errCode_, allocator);
-        document.AddMember("message", value_t().SetString(message_.c_str(), allocator), allocator);
+        document.AddMember("errCode", errCode_, allocator);
+        document.AddMember("msg", value_t().SetString(message_.c_str(), allocator), allocator);
         document.AddMember("result", result_, allocator);
 
         value_t body = CreatDataValue(allocator);
@@ -80,7 +80,7 @@ struct ImportResponse : public ResponseDef {
             for (const auto& tag : tags) {
                 tagList.PushBack(value_t().SetString(tag.c_str(), allocator), allocator);
             }
-            entry.AddMember("tagLsit", tagList, allocator);
+            entry.AddMember("tagList", tagList, allocator);
             data.PushBack(entry, allocator);
         }
         value_t body(rapidjson::kObjectType);

@@ -47,8 +47,8 @@ namespace Insight::Histogram {
             if (document.Parse(jsonString.c_str()).HasParseError()) {
                 return;
             }
-            if (document.HasMember("FilePathList") && document["FilePathList"].IsArray()) {
-                const value_t& pathList = document["FilePathList"];
+            if (document.HasMember("filePathList") && document["filePathList"].IsArray()) {
+                const value_t& pathList = document["filePathList"];
                 for (size_type_t i = 0; i < pathList.Size(); i++) {
                     filepathList.emplace_back(pathList[i].GetString());
                 }
@@ -76,17 +76,17 @@ namespace Insight::Histogram {
             if (document.Parse(jsonString.c_str()).HasParseError()) {
                 return;
             }
-            if (document.HasMember("filePathTotags") && document["filePathTotags"].IsArray()) {
-                const value_t& pathList = document["filePathTotags"];
+            if (document.HasMember("filePathToTags") && document["filePathToTags"].IsArray()) {
+                const value_t& pathList = document["filePathToTags"];
                 for (size_type_t i = 0; i < pathList.Size(); i++) {
                     const value_t& pathToTag = pathList[i];
-                    if (!pathToTag.HasMember("filepath") || !pathToTag.HasMember("tag")) {
+                    if (!pathToTag.HasMember("filePath") || !pathToTag.HasMember("tag")) {
                         continue;
                     }
-                    if (!pathToTag["filepath"].IsString() || !pathToTag["tag"].IsString()) {
+                    if (!pathToTag["filePath"].IsString() || !pathToTag["tag"].IsString()) {
                         continue;
                     }
-                    std::string path = pathToTag["filepath"].GetString();
+                    std::string path = pathToTag["filePath"].GetString();
                     if (filePathTotags.find(path) == filePathTotags.end()) {
                         filePathTotags[path] = std::set<std::string>();
                     }

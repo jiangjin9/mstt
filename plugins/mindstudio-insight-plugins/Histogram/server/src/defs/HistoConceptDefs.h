@@ -91,23 +91,14 @@ namespace Insight::Histogram {
             hsitogramLines_.insert(hsitogramLines_.begin(),graph.hsitogramLines_.begin(), graph.hsitogramLines_.end());
         }
 
+        // 对数据进行下采样
         void SetdDownsampleCatchLines() {
             constexpr int reservoirNum = 50;
-            // hsitogramLines_ 大于 length 说明有新增数据，需要抽样
-            if (hsitogramLines_.size() > length) {
-                downsampleCatchLines = Downsample(reservoirNum);
+            // hsitogramLines_ 小于 length 或者抽样数量比存储的数量多
+            if (hsitogramLines_.size() <= length || reservoirNum > hsitogramLines_.size()) {
+                return;
             }
-            // 其他场景不进行抽样，只有新增才做抽样
-        }
 
-        // 对数据进行下采样
-        std::vector<HistogramLine> Downsample(int k) {
-            if (k > hsitogramLines_.size()) {
-                return hsitogramLines_;
-            }
-            if (k == 0) {
-                return {};
-            }
             std::vector<int> indices(hsitogramLines_.size() - 1);
             std::iota(indices.begin(), indices.end(), 0);
 
@@ -116,15 +107,14 @@ namespace Insight::Histogram {
             std::shuffle(indices.begin(), indices.end(), generator);
 
             // 选择前k - 1 个元素，并添加最后一个元素
-            indices.resize(k - 1);
+            indices.resize(reservoirNum - 1);
             std::sort(indices.begin(), indices.end());
             indices.push_back(hsitogramLines_.size() - 1);
 
-            std::vector<HistogramLine> result(k);
+            std::vector<HistogramLine> result;
             for (int idx : indices) {
-                downsampleCatchLines[idx] = hsitogramLines_[idx];
+                downsampleCatchLines.push_back(hsitogramLines_[idx]);
             }
-            return result;
         }
 
         void UpdateCatchData() {
