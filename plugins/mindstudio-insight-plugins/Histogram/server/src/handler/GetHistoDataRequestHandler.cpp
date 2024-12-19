@@ -34,7 +34,6 @@ using namespace Insight::Histogram::Parser;
                 continue;
             }
             uint64_t offset = viewManager.GetReaderOffsetByFilePath(filePath);
-            std::cout << "Offset: " << offset << "\n";
             std::shared_ptr<FileParser> parser = parserFactory.CreateFileParse(filePath);
             if (!parser) {
                 continue;

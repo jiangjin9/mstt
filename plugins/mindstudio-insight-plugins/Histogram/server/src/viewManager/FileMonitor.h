@@ -77,7 +77,6 @@ namespace Insight::Histogram {
             for (const auto& entry : fs::recursive_directory_iterator(path)) {
                 if (fs::is_regular_file(entry.path())) {
                     files.insert(entry.path().string());
-                    std::cout << entry.path().string() <<std::endl;
                 }
             }
             return files;

@@ -3,6 +3,9 @@
  */
 #ifndef CONCEPTDEFS_H
 #define CONCEPTDEFS_H
+#include <numeric>
+#include <random>
+
 #include "rapidjson.h"
 #include "document.h"
 #ifdef _WIN32
@@ -75,6 +78,10 @@ namespace Insight::Histogram {
 
     struct HistogramGraph {
         std::vector<HistogramLine> hsitogramLines_;
+        // 记录上一次getdata请求的时候hsitogramLines_长度，初始未请求时是0
+        uint64_t length{0};
+        // 下采样的缓存数据
+        std::vector<HistogramLine> downsampleCatchLines;
         HistogramGraph() = default;
         explicit  HistogramGraph(const std::vector<HistogramLine>& hsitogramLines) : hsitogramLines_(hsitogramLines) {}
         void AddValue(const HistogramLine& line) {
@@ -83,31 +90,56 @@ namespace Insight::Histogram {
         void MergeData(const HistogramGraph& graph) {
             hsitogramLines_.insert(hsitogramLines_.begin(),graph.hsitogramLines_.begin(), graph.hsitogramLines_.end());
         }
-        // 对数据进行水塘抽样
-        std::vector<HistogramLine> ReservoirData(int k) {
-            std::vector<HistogramLine> hsitoReservoir(k);
-            int n = hsitogramLines_.size();
-            for (int i = 0; i < k; i++) {
-                hsitoReservoir[i] = hsitogramLines_[i];
+
+        void SetdDownsampleCatchLines() {
+            constexpr int reservoirNum = 50;
+            // hsitogramLines_ 大于 length 说明有新增数据，需要抽样
+            if (hsitogramLines_.size() > length) {
+                downsampleCatchLines = Downsample(reservoirNum);
             }
-            for (int i = k; i < n; i++) {
-                int j =rand() % (i +1);
-                if (j < k) {
-                    hsitoReservoir[j] = hsitogramLines_[i];
-                }
+            // 其他场景不进行抽样，只有新增才做抽样
+        }
+
+        // 对数据进行下采样
+        std::vector<HistogramLine> Downsample(int k) {
+            if (k > hsitogramLines_.size()) {
+                return hsitogramLines_;
             }
-            return hsitoReservoir;
+            if (k == 0) {
+                return {};
+            }
+            std::vector<int> indices(hsitogramLines_.size() - 1);
+            std::iota(indices.begin(), indices.end(), 0);
+
+            // 使用固定的随机数种子0进行随机打乱
+            std::default_random_engine generator(0);
+            std::shuffle(indices.begin(), indices.end(), generator);
+
+            // 选择前k - 1 个元素，并添加最后一个元素
+            indices.resize(k - 1);
+            std::sort(indices.begin(), indices.end());
+            indices.push_back(hsitogramLines_.size() - 1);
+
+            std::vector<HistogramLine> result(k);
+            for (int idx : indices) {
+                downsampleCatchLines[idx] = hsitogramLines_[idx];
+            }
+            return result;
+        }
+
+        void UpdateCatchData() {
+            // 更新缓存的下采样数据
+            SetdDownsampleCatchLines();
+            // 更新长度到最新的长度
+            length = hsitogramLines_.size();
         }
 
         value_t CreatHistogramValue(document_t::AllocatorType& allocator) {
-            // 水塘抽样50条数据，小于50不抽样全部返回，大于50做抽样
-            constexpr int reservoirNum = 50;
-            std::vector<HistogramLine> histReservoirData = hsitogramLines_;
-            if (hsitogramLines_.size() > reservoirNum) {
-                histReservoirData = ReservoirData(reservoirNum);
-            }
+            // 获取json说明接收到了getdata的请求,所以更新下采样数据
+            UpdateCatchData();
+            // 转成json格式
             value_t hsitogramLinesValue(rapidjson::kArrayType);
-            for (auto& hsitogramLine: histReservoirData) {
+            for (auto& hsitogramLine: downsampleCatchLines) {
                 value_t histogram = hsitogramLine.CreatHistoLineValue(allocator);
                 hsitogramLinesValue.PushBack(histogram, allocator);
             }
