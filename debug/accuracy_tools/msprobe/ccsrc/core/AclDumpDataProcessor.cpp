@@ -596,19 +596,10 @@ static AclTensorStats CalTensorSummary(AclTensorInfo& tensor, std::vector<Debugg
     return stat;
 }
 
-inline bool IsDtypeUnsupportByNpy(AclTensorInfo& tensor)
-{
-    if (tensor.dtype == DataUtils::DataType::DT_BF16 || tensor.dtype == DataUtils::DataType::DT_INT4 ||
-        tensor.dtype == DataUtils::DataType::DT_UINT1) {
-        return true;
-    }
-    return false;
-}
-
 static DebuggerErrno DumpOneAclTensor(AclTensorInfo& tensor, std::vector<DebuggerSummaryOption>& opt)
 {
     DEBUG_FUNC_TRACE();
-    if (tensor.dumpOriginData || IsDtypeUnsupportByNpy(tensor)) {
+    if (tensor.dumpOriginData || !FileOperation::IsDtypeSupportByNpy(tensor.dtype)) {
         return DumpOneAclTensorFmtBin(tensor);
     }
 

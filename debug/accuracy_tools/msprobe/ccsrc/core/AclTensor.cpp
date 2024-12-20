@@ -302,21 +302,16 @@ AclTensorInfo ParseAttrsFromDumpData(const std::string& dumpPath, const uint8_t*
 {
     AclDumpMsg::OutputDataType oriDtype = tensor.data_type();
     AclDtype dtype = transAclDtype2MS(oriDtype);
+    bool dumpOriginData = false;
     size_t dataSize = static_cast<size_t>(tensor.size());
     if (dtype == AclDtype::DT_MAX || kSupportedDtypes.find(dtype) == kSupportedDtypes.end()) {
-        LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_FIELD, "Tensor(" +  dumpPath + "): Unknown dtype " +
-                  std::to_string(static_cast<int>(dtype)) + ".");
-        return AclTensorInfo{dumpPath, data, AclDtype::DT_MAX, AclFormat::FORMAT_MAX, AclFormat::FORMAT_MAX,
-                             AclShape(), AclShape(), dataSize, 0, io, slot, true};
+        dumpOriginData = true;
     }
 
     AclDumpMsg::OutputFormat oriDeviceFmt = tensor.format();
     AclFormat dFmt = transAclFormat2MS(oriDeviceFmt);
     if (dFmt == AclFormat::FORMAT_MAX || kSupportedFormat.find(dFmt) == kSupportedFormat.end()) {
-        LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_FIELD, "Tensor(" +  dumpPath + "): Unknown format " +
-                  std::to_string(static_cast<int>(dFmt)) + ".");
-        return AclTensorInfo{dumpPath, data, AclDtype::DT_MAX, AclFormat::FORMAT_MAX, AclFormat::FORMAT_MAX,
-                             AclShape(), AclShape(), dataSize, 0, io, slot, true};
+        dumpOriginData = true;
     }
 
     AclShape dShape;
@@ -348,7 +343,7 @@ AclTensorInfo ParseAttrsFromDumpData(const std::string& dumpPath, const uint8_t*
     }
 
     int32_t subFormat = tensor.sub_format();
-    return AclTensorInfo{dumpPath, data, dtype, dFmt, hFmt, dShape, hShape, dataSize, subFormat, io, slot};
+    return AclTensorInfo{dumpPath, data, dtype, dFmt, hFmt, dShape, hShape, dataSize, subFormat, io, slot, dumpOriginData};
 }
 
 template AclTensorInfo ParseAttrsFromDumpData<AclDumpMsg::OpOutput>(

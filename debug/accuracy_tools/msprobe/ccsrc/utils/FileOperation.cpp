@@ -146,6 +146,11 @@ static std::string GenerateNpyHeader(const DataUtils::TensorShape &shape, DataUt
     return out.str();
 }
 
+bool IsDtypeSupportByNpy(DataUtils::DataType dt)
+{
+    return npyTypeDescMap.find(dt) != npyTypeDescMap.end();
+}
+
 DebuggerErrno DumpNpy(const std::string &path, const uint8_t* data, size_t len, DataUtils::DataType dt,
                       const DataUtils::TensorShape& shape)
 {

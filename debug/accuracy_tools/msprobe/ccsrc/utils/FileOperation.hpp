@@ -30,6 +30,7 @@ constexpr const char* CSV_SUFFIX = "csv";
 namespace FileOperation {
 
 DebuggerErrno DumpJson(const std::string &path, const nlohmann::json& content);
+bool IsDtypeSupportByNpy(DataUtils::DataType dt);
 DebuggerErrno DumpNpy(const std::string &path, const uint8_t* data, size_t len, DataUtils::DataType dt,
                       const DataUtils::TensorShape& shape);
 
