@@ -19,7 +19,7 @@ namespace Insight::Histogram::handler {
         std::vector<std::string> pathList = req.rootPathList;
         if (!fs::is_directory(pathList[0])) {
             ResponseDef response("ERROR: The path is not a directory.", false, 0);
-            response.ToJsonString();
+            resultStr = response.ToJsonString();
             return false;
         }
         // 根目录只有一个，每次只查看一个工程下的数据，不支持集群数据

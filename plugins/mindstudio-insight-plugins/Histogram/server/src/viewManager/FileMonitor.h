@@ -34,13 +34,13 @@ namespace Insight::Histogram {
         void StopMonitoring() {
             {
                 std::lock_guard<std::mutex> lock(mtx);
+                newFiles.clear();
                 monitoring = false;
             }
             cv.notify_one();
             if (monitorThread.joinable()) {
                 monitorThread.join();
             }
-
         }
 
         std::vector<std::string> GetNewFiles() {
