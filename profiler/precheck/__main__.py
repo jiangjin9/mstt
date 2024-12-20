@@ -1,25 +1,21 @@
 import os
-import re
-import sys
-import threading
-import subprocess
-import argparse
-from datetime import datetime
 from copy import deepcopy
 import logging
-from typing import Union
 
+from profiler.precheck.common.constant import Constant
 from profiler.precheck.common.logger import add_file_handler, create_logger
 from profiler.precheck.common.utils import cn_now
-from profiler.precheck.manager.args_manager import PrecheckArgsManager, get_precheck_args
+from profiler.precheck.manager.args_manager import PrecheckArgsManager
 from profiler.precheck.tools.ssh_utils import run_remote_command
-from profiler.prof_common.constant import Constant
 from profiler.prof_common.path_manager import PathManager
 
 
 def get_command_tpl():
     cwd = os.getcwd()
-    EXECUTOR = f'cd {cwd} && {{python_path}} -m profiler.precheck.runner'
+    from profiler.precheck.runner.__main__ import get_conda_envs_info
+    conda_env, conda_activate_script = get_conda_envs_info()
+
+    EXECUTOR = f'source {conda_activate_script} {conda_env} && cd {cwd} && {Constant.MS_PROF_PRECHECK_CMD} start_node'
     ARGS = ('--nnodes={nnodes}', '--nproc_per_node={nproc_per_node}',
             '--node_rank={node_rank}', '--master_addr={master_addr}',
             '--master_port={master_port}',
@@ -34,21 +30,7 @@ def get_command_tpl():
     return TPL
 
 
-def main():
-    logger = create_logger("profiler.precheck", logging.DEBUG, use_memory_handler=True)
-    args = get_precheck_args()
-
-    PathManager.create_file_safety(args.task_output_dir)
-
-    timestamp = cn_now().strftime('%Y%m%d_%H%M%S')
-    log_filename = f'precheck_{timestamp}.log'
-    log_file_path = os.path.join(args.task_output_dir, log_filename)
-    PathManager.check_path_writeable(log_file_path)
-
-    logger = add_file_handler(logger, log_file_path)
-    logger.info("Starting precheck with arguments: %s", args)
-    logger.info("Precheck log file will be saved at %s", log_file_path)
-
+def start_precheck(args: PrecheckArgsManager, logger):
     config = dict(
         nnodes=args.nnodes,
         node_rank=-1,
@@ -65,8 +47,7 @@ def main():
     )
 
     hosts_info = []
-    for host in args.host_ips:
-        node_id = args.host_ips.index(host)
+    for node_id, host in enumerate(args.host_ips):
         node_config = deepcopy(config)
         node_config['node_rank'] = node_id
 
@@ -83,17 +64,32 @@ def main():
             "port": 22
         }
 
-        if args.ssh_config_file:
+        if args.host_config_file:
             host_info.update(args.ssh_remote_hosts[host])
 
         hosts_info.append(host_info)
-        logger.info("Prepared command for host %s: %s, log file will be saved at %s:%s",
-                    host, cmd, host, log_file_path)
 
     logger.info("Starting remote command execution on %d hosts", len(hosts_info))
     run_remote_command(hosts_info)
     logger.info("Precheck main processes have been started on all hosts")
 
 
-if __name__ == "__main__":
-    main()
+def main(args=None):
+    logger = create_logger("profiler.precheck", logging.DEBUG, use_memory_handler=True)
+
+    PathManager.make_dir_safety(args.task_output_dir)
+
+    timestamp = cn_now().strftime('%Y%m%d_%H%M%S')
+    log_filename = f'precheck_{timestamp}.log'
+    log_file_path = os.path.join(args.task_output_dir, log_filename)
+    PathManager.create_file_safety(log_file_path)
+    PathManager.check_path_writeable(log_file_path)
+
+    logger = add_file_handler(logger, log_file_path)
+    logger.info("Starting precheck, Precheck log file will be saved at %s", log_file_path)
+    logger.info("Precheck arguments: %s", args)
+
+    try:
+        start_precheck(args, logger)
+    except Exception as e:
+        logger.error("Precheck runner failed with error: %s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)

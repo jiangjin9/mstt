@@ -3,14 +3,13 @@ import subprocess
 import sys
 import os
 import logging
-import datetime
 
+from profiler.precheck.common.constant import Constant
 from profiler.precheck.common.logger import add_file_handler, create_logger
 from profiler.precheck.common.utils import check_file_owner_and_permission, cn_now
-from profiler.precheck.manager.args_manager import get_precheck_runner_args
+from profiler.precheck.manager.args_manager import PrecheckRunnerArgsManager
 from profiler.precheck.runner.runners import CollectorRunner, AdvisorRunner
 from profiler.precheck.manager.distribute_manager import DistributeManager
-from profiler.precheck.examples.profiler.profiler_demo import ProfilerRunner
 from profiler.prof_common.path_manager import PathManager
 
 
@@ -46,7 +45,7 @@ def get_conda_envs_info(python_path=sys.executable):
     return conda_env, conda_activate_script
 
 
-def main(args, logger):
+def start_precheck_runner(args: PrecheckRunnerArgsManager, logger: logging.Logger):
     logger.info("Starting precheck runner with arguments: %s", args)
 
     dist_config = DistributeManager(args)
@@ -66,27 +65,44 @@ def main(args, logger):
 
     # start profiling
     logger.info("Starting profiler runner")
-    if args.profiling_cmd:
-        # Build command list
-        conda_env, conda_activate_script = get_conda_envs_info()
+    conda_env, conda_activate_script = get_conda_envs_info()
+
+    profiler_example_name = Constant.DEFAULT_PROFILING_COMMANDS.get(args.profiling_cmd, None)
+    if profiler_example_name is None:
+        profiling_cmd = [
+            "/bin/bash", "-c",
+            f"source {conda_activate_script} {conda_env} && cd {os.getcwd()} && "
+            f"MASTER_ADDR={dist_config.master_addr} MASTER_PORT={dist_config.master_port} "
+            f"NNODES={dist_config.nnodes} NODE_RANK={dist_config.node_rank} "
+            f"NPROC_PER_NODE={dist_config.nproc_per_node} "
+            f"{args.profiling_cmd}"
+        ]
+    else:
+        profiler_example_base = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "profiler", )
 
         profiling_cmd = [
             "/bin/bash", "-c",
             f"source {conda_activate_script} {conda_env} && cd {os.getcwd()} && "
-            f"NODE_RANK={dist_config.node_rank} {args.profiling_cmd}"
+            f"torchrun "
+            f"--master_addr={dist_config.master_addr} "
+            f"--master_port={dist_config.master_port} "
+            f"--nproc_per_node={dist_config.nproc_per_node} "
+            f"--nnodes={dist_config.nnodes} "
+            f"--node_rank={dist_config.node_rank} "
+            f"{os.path.join(profiler_example_base, 'train_with_profiler.py')} "
+            f"--example_name {profiler_example_name} "
+            f"--prof_output_dir {prof_node_res_dir}"
+            + (" --static" if args.static else "")
         ]
 
-        logger.info("Using custom profiling command: %s", ' '.join(profiling_cmd))
-        try:
-            logger.info("Executing profiling command...")
-            subprocess.run(profiling_cmd, check=True, capture_output=False, text=True)
-            logger.info("Profiling command completed successfully")
-        except subprocess.CalledProcessError as e:
-            logger.error("Profiling command failed with error: %s", e, exc_info=False)
-            raise RuntimeError("Profiling command failed with error: %s" % e) from e
-    else:
-        # Use default ProfilerRunner
-        ProfilerRunner(prof_res_dir=prof_node_res_dir, is_dynamic=(not args.static), config=dist_config).run()
+    logger.info("Using custom profiling command: %s", ' '.join(profiling_cmd))
+    try:
+        logger.info("Executing profiling command...")
+        subprocess.run(profiling_cmd, check=True, capture_output=False, text=True)
+        logger.info("Profiling command completed successfully")
+    except subprocess.CalledProcessError as e:
+        logger.error("Profiling command failed with error: %s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
+        raise
 
     # zip and transport to master
     logger.info("Starting collector runner")
@@ -100,9 +116,8 @@ def main(args, logger):
     logger.info("Completed precheck runner execution")
 
 
-if __name__ == '__main__':
+def main(args=None):
     logger = create_logger("profiler.precheck", logging.DEBUG, use_memory_handler=True)
-    args = get_precheck_runner_args()
 
     output_dir = os.path.join(args.output_dir, args.task_name)
     PathManager.make_dir_safety(output_dir)
@@ -112,6 +127,7 @@ if __name__ == '__main__':
     logger = add_file_handler(logger, log_file_path)
 
     try:
-        main(args, logger)
+        start_precheck_runner(args, logger)
     except Exception as e:
-        logger.error("Precheck runner failed with error: %s", e, exc_info=False)
+        logger.error("Precheck runner failed with error: %s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
+

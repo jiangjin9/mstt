@@ -117,7 +117,7 @@ def execute_ssh_command(config: SSHConfig, command: str) -> dict:
             'output': result.stdout
         }
     except subprocess.CalledProcessError as e:
-        logger.error("SSH command failed on %s: %s", config.host, e, exc_info=True)
+        logger.error("SSH command failed on %s: %s", config.host, e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
         return {
             'success': False,
             'output': e.stderr
@@ -183,7 +183,7 @@ def execute_ssh_command_in_tmux(config: SSHConfig, session_name: str, command: s
                     attach_cmd, config.username, config.host)
 
     except Exception as e:
-        logger.error("Failed to connect to %s: %s", config.host, e, exc_info=True)
+        logger.error("Failed to connect to %s: %s", config.host, e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
         raise RuntimeError(f"Fail to start host {config.host}") from e
 
     return dict(
@@ -223,6 +223,7 @@ def run_remote_command(hosts_info: List[dict], session_name: str = None, using_t
         session_name = f"auto_{user}_{cn_now().strftime('%m%d')}"
 
     results = []
+
     for host_info in hosts_info:
         config = SSHConfig(
             host=host_info["host"],

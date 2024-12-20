@@ -93,6 +93,9 @@ class TestClusterAnalyseCmdPytorchText(TestCase):
         cmd = ["msprof-analyze", "cluster", "-d", self.CLUSTER_PATH, "-m", mode,
                "--output_path", self.OUTPUT_PATH, "--force"]
         completed_process = subprocess.run(cmd, capture_output=True, shell=False)
+        print(completed_process.stdout)
+        print(completed_process.stderr)
+        print(os.path.exists(self.OUTPUT_DATA))
         if (completed_process.returncode != self.COMMAND_SUCCESS
                 or not os.path.exists(self.OUTPUT_DATA)):
             self.assertEqual(False, True, msg="pytorch text cluster analyse task failed.")
@@ -101,6 +104,9 @@ class TestClusterAnalyseCmdPytorchText(TestCase):
         cmd = ["python3", self.CLUSTER_ANALYSE, "-d", self.CLUSTER_PATH, "-m", mode,
                "--output_path", self.OUTPUT_PATH, "--force"]
         completed_process = subprocess.run(cmd, capture_output=True, shell=False)
+        print(completed_process.stdout)
+        print(completed_process.stderr)
+        print(os.path.exists(self.OUTPUT_DATA))
         if (completed_process.returncode != self.COMMAND_SUCCESS
                 or not os.path.exists(self.OUTPUT_DATA)):
             self.assertEqual(False, True, msg="pytorch text cluster analyse task failed.")
