@@ -124,6 +124,7 @@ class PipelineTraceViewer:
 
         return data
 
+
 class ClusterPipelineAdvice(ClusterAdviceBase):
     BUBBLE = "Bubble"
     STAGE = "Stage"
@@ -139,21 +140,6 @@ class ClusterPipelineAdvice(ClusterAdviceBase):
         self.cur_bottleneck = {}
         self.cur_advices = ""
 
-
-    @staticmethod
-    def _align_trace_bound(results: List) -> None:
-        """
-        align all rank trace bound for better visualization
-        """
-        start_list, end_list = [], []
-        for res in results:
-            start_list.append(res[0].start)
-            end_list.append(res[-1].end)
-
-        # update all rank trace bound
-        for res in results:
-            res[0].start = min(start_list)
-            res[-1].end = max(end_list)
 
     @staticmethod
     def load_trace_view_data(json_path) -> Optional[FineTraceViewData]:
@@ -444,3 +430,18 @@ class ClusterPipelineAdvice(ClusterAdviceBase):
                 pipeline_que.popleft()
             else:
                 bp_bound_que.popleft()
+
+    @staticmethod
+    def _align_trace_bound(results: List) -> None:
+        """
+        align all rank trace bound for better visualization
+        """
+        start_list, end_list = [], []
+        for res in results:
+            start_list.append(res[0].start)
+            end_list.append(res[-1].end)
+
+        # update all rank trace bound
+        for res in results:
+            res[0].start = min(start_list)
+            res[-1].end = max(end_list)

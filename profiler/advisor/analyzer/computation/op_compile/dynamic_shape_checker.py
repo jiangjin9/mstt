@@ -39,7 +39,7 @@ class DynamicShapeChecker(OperatorChecker):
         self._PROBLEM = self.prompt_class.PROBLEM
         self._description = self.prompt_class.DESCRIPTION
         self.enable_compiled_suggestion = self.prompt_class.ENABLE_COMPILED_SUGGESTION
-        self._SUGGESTION = [self.prompt_class.ENABLE_COMPILED_SUGGESTION]
+        self._suggestion = [self.prompt_class.ENABLE_COMPILED_SUGGESTION]
         self.release_suggestion = self.prompt_class.RELEASE_SUGGESTION
 
     def check(self, profiling_data) -> bool:
@@ -54,7 +54,7 @@ class DynamicShapeChecker(OperatorChecker):
         optimization_item = OptimizeItem(
             self._PROBLEM,
             self._description,
-            self._SUGGESTION
+            self._suggestion
         )
         statistics_item = StatisticsItem("", "", 1)
         return OptimizeRecord(optimization_item, statistics_item)

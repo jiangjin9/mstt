@@ -25,6 +25,7 @@ from profiler.prof_common.file_manager import FileManager
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
+
 class TimelineAdviceBase(AdviceBase):
     class PreParseType:
         OPTIMIZER = 0
@@ -53,7 +54,7 @@ class TimelineAdviceBase(AdviceBase):
         check whether input path is valid
         """
         if not os.path.exists(self.collection_path):
-            logger.error("Path: %s is not exist.",str(self.collection_path))
+            logger.error("Path: %s is not exist.", str(self.collection_path))
             return False
         if os.path.isdir(self.collection_path) and \
             (self.collection_path.endswith("ascend_pt") or self.collection_path.endswith("ascend_ms")):

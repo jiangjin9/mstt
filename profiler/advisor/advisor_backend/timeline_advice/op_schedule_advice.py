@@ -19,6 +19,7 @@ from timeline_advice.timeline_advice_base import TimelineAdviceBase
 
 logger = logging.getLogger()
 
+
 class OpScheduleAdvice(TimelineAdviceBase):
     def __init__(self, collection_path: str):
         super().__init__(collection_path)

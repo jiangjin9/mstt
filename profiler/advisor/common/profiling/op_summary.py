@@ -43,7 +43,7 @@ class OpSummary(ProfilingParser):
         self._total_task_wait_time = 0.0
         self._raw_data: List[List[str]] = []
 
-    def parse_from_file(self, file: str):
+    def parse_from_file(self, file: str = ""):
         if not self._parse_csv(file):
             return False
         title_dict = dict(enumerate(self._raw_data[0]))

@@ -43,7 +43,7 @@ class GeInfo(ProfilingParser):
         super().__init__(path)
         self.op_state_info_list = None
 
-    def parse_from_file(self, file: str):
+    def parse_from_file(self, file: str = ""):
         """
         ge info
         """
