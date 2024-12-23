@@ -9,7 +9,7 @@ class Constant:
     UNZIP_DISK_SIZE_RAIO = 1.0  # 需要x倍压缩文件的空间进行解压操作
     DEFAULT_TIME_OUT = 1200
 
-    ARG_MAX_LEN = 100  # 参数最大长度
+    ARG_MAX_LEN = 255  # 参数最大长度
     ARG_MIN_INT_VALUE = - (1 << 31)  # 32位整数最小值
     ARG_MAX_INT_VALUE = (1 << 31) - 1  # 32位整数最大值
     ARG_MIN_PORT_VALUE = 0
@@ -21,14 +21,18 @@ class Constant:
     COLLECTOR_DEFAULT_TIMEOUT = 1200  # seconds
     COLLECTOR_SPLIT_FILE_SIZE = None  # 文件传输的split块大小，默认split size设为根据显存自动计算
     LOCALHOST_ADDRESSES = {'localhost', '127.0.0.1'}
-
+    
     MAX_ARCHIVE_SIZE = 20 * 1024 * 1024 * 1024  # 20 GB
     MAX_ARCHIVE_FILE_COUNT = 10000
     MAX_ARCHIVE_RATIO = 10
 
     DEFAULT_PROFILING_COMMANDS = {
-        "[resnet]": "[resnet]",
+        "[resnet]": "resnet",
     }
+
+    MS_PROF_PRECHECK_CMD = "msprof-analyze precheck"
+
+    ENABLE_STACKTRACE_LOGGING = False
 
 
 class TimeConstant:
