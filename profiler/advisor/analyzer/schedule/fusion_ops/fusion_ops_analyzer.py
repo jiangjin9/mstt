@@ -12,25 +12,23 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import os
-import multiprocessing
 import logging
+import multiprocessing
+import os
 import re
 
 from tqdm import tqdm
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.common.timeline.event import TimelineEvent
+from profiler.advisor.common.timeline.fusion_ops_db import init_timeline_ops_db
 from profiler.advisor.config.config import Config
 from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
+from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.utils.utils import format_timeline_result
-from profiler.advisor.common.timeline.fusion_ops_db import init_timeline_ops_db
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from profiler.prof_common.constant import Constant
 
 logger = logging.getLogger()
 
@@ -96,11 +94,11 @@ class TimelineFusionOpsAnalyzer(BaseAnalyzer):
         """
         if not self.matched_op_stacks:
             return
-        
+
         prompt_class = BasePrompt.get_prompt_class(self.__class__.__name__)
 
         desc = prompt_class.DESCRIPTION.format(self.cann_version, self.profiling_version,
-                                                  len(format_timeline_result(self.matched_op_stacks)))
+                                               len(format_timeline_result(self.matched_op_stacks)))
         suggestion = prompt_class.SUGGESTION
         if self.empty_stacks:
             desc += prompt_class.EMPTY_STACK_DESCRIPTION
@@ -210,7 +208,8 @@ class TimelineFusionOpsAnalyzer(BaseAnalyzer):
         # by the regex index and then calculate the real index for matched fusion operators in event dataset
         for left, right in zip(total_ops_split_points, total_ops_split_points[1:]):
             matched_op_flag = True if (left, right) in matched_pattern_index_tuple else False
-            matched_ops_list = total_op_name[left: right].strip(Constant.OP_SEP).split(Constant.OP_SEP + Constant.OP_SEP)
+            matched_ops_list = (
+                total_op_name[left: right].strip(Constant.OP_SEP).split(Constant.OP_SEP + Constant.OP_SEP))
             op_index.append([matched_op_flag, len(matched_ops_list)])
         for i, _ in enumerate(op_index):
             if i > 0:

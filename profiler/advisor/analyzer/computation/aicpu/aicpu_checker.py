@@ -23,8 +23,9 @@ from profiler.advisor.dataset.dataset import Dataset
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.file_manager import FileManager
+
 
 class AicpuChecker(OperatorChecker):
     _CHECKER = "aicpu operator"
