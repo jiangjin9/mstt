@@ -108,14 +108,15 @@ def create_archive(archive_args: ArchiveConfig):
         return any(map(pattern_matcher, whitelist))
 
     # Get all files in source directory recursively
-    files = glob.glob('**/*', root_dir=archive_args.src_dir, recursive=True)
+    abs_files = glob.glob(os.path.join(archive_args.src_dir, '**', '*'), recursive=True)
+    files = [os.path.relpath(file, archive_args.src_dir) for file in abs_files]
 
     files_to_add = [
-        file for file in files
-        if should_include_file(file) and os.path.isfile(os.path.join(archive_args.src_dir, file))
+        file for file_abs_path, file in zip(abs_files, files)
+        if should_include_file(file) and os.path.isfile(file_abs_path)
     ]
 
-    logger.info("Has find %d files to add at path: %s", len(files_to_add), archive_args.src_dir)
+    logger.info("Has found %d files to add at path: %s", len(files_to_add), archive_args.src_dir)
 
     # Process files based on archive type (tar or zip)
     def add_files_to_tar(files_to_add):
