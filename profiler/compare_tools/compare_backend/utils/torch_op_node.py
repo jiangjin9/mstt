@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-# Copyright (C) 2023-2024. Huawei Technologies Co., Ltd. All rights reserved.
-# Licensed under the Apache License, Version 2.0 (the "License");
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -13,14 +12,15 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
-
 from compare_backend.compare_bean.origin_data_bean.compare_event import MemoryEvent
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
+
 from profiler.prof_common.constant import Constant
 
 
 class TorchOpNode:
+    __slots__ = ['_event', '_parent_node', '_child_nodes', '_kernel_list', '_kernel_num', '_memory_allocated_list']
+
     def __init__(self, event=TraceEventBean, parent_node=None):
         self._event = event
         self._parent_node = parent_node
@@ -102,9 +102,9 @@ class TorchOpNode:
         self._kernel_list.extend(kernel_list)
         kernel_num = len(kernel_list)
         cur_node = self
-        while cur_node._parent_node:
+        while cur_node.parent:
             cur_node._kernel_num += kernel_num
-            cur_node = cur_node._parent_node
+            cur_node = cur_node.parent
 
     def update_kernel_list(self, kernel_list: list):
         if not kernel_list:

@@ -52,12 +52,12 @@ def run_real_data(dump_path_param, csv_path, framework, is_cross_frame=False):
     """
     if framework == Const.PT_FRAMEWORK:
         from msprobe.pytorch.compare.pt_compare import PTComparator
-        return PTComparator()._do_multi_process(dump_path_param, csv_path)
+        return PTComparator().do_multi_process(dump_path_param, csv_path)
     else:
         from msprobe.mindspore.compare.ms_compare import MSComparator
         ms_comparator = MSComparator()
         ms_comparator.cross_frame = is_cross_frame
-        return ms_comparator._do_multi_process(dump_path_param, csv_path)
+        return ms_comparator.do_multi_process(dump_path_param, csv_path)
 
 
 def get_input_output(node_data, node_id):
@@ -179,6 +179,13 @@ def _format_data(data_dict):
     """
     pattern = r'^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)$'
     all_null = False
+
+    keys_to_keep = ['type', 'group_ranks', 'group_id', 'data_name']
+    if data_dict.get('type') == 'torch.ProcessGroup':
+        keys_to_remove = [key for key in data_dict if key not in keys_to_keep]
+        for key in keys_to_remove:
+            del data_dict[key]
+
     for key, value in data_dict.items():
         if isinstance(value, str):
             # 将单引号删掉，None换成null避免前端解析错误

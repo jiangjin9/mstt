@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-# Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
-# Licensed under the Apache License, Version 2.0 (the "License");
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -13,8 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
-
 import re
 from math import ceil
 
@@ -23,25 +20,28 @@ from compare_backend.utils.torch_op_node import TorchOpNode
 
 
 class ModuleNode:
+    __slots__ = ['_event', '_parent_node', '_child_nodes', '_module_level', '_kernel_self_list', '_kernel_total_list',
+                 '_call_stack', '_root_torch_op_node', '_cur_torch_op_node']
     ts = "ts"
     kernels = "kernels"
+    _call_stack_pool = {}
 
     def __init__(self, event: TraceEventBean, parent_node=None):
         self._event = event
         self._parent_node = parent_node
         self._child_nodes = []
-        self._module_name = f"{parent_node.module_name}/{event.name}" if parent_node else event.name
         self._module_level = parent_node.module_level + 1 if parent_node else 1
         self._kernel_self_list = []
         self._kernel_total_list = []
-        self._call_stack = f"{parent_node.call_stack};\n{event.name}" if parent_node and parent_node.call_stack \
+        call_stack = f"{parent_node.call_stack};\n{event.name}" if parent_node and parent_node.call_stack \
             else event.name
+        self._call_stack = self._call_stack_pool.setdefault(call_stack, call_stack)
         self._root_torch_op_node = TorchOpNode()
         self._cur_torch_op_node = self._root_torch_op_node
 
     @property
     def module_name(self):
-        return self._module_name
+        return f"{self._parent_node.module_name}/{self._event.name}" if self._parent_node else self._event.name
 
     @property
     def module_class(self):
@@ -130,16 +130,16 @@ class ModuleNode:
         return None
 
     def reset_call_stack(self, call_stack):
-        self._call_stack = call_stack
+        self._call_stack = self._call_stack_pool.setdefault(call_stack, call_stack)
 
     def update_child_nodes(self, node):
         self._child_nodes.append(node)
 
     def update_kernel_list(self, ts, kernel_list: list):
-        self._update_kernel_self_list(ts, kernel_list)
+        self.update_kernel_self_list(ts, kernel_list)
         node = self
         while node.parent_node:
-            node._update_kernel_total_list(ts, kernel_list)
+            node.update_kernel_total_list(ts, kernel_list)
             node = node.parent_node
 
     def find_module_call(self, ts_time):
@@ -181,8 +181,8 @@ class ModuleNode:
                 top_node_list[cur_index].update_kernel_list(kernel_list)
                 break
 
-    def _update_kernel_self_list(self, ts, kernel_list: list):
+    def update_kernel_self_list(self, ts, kernel_list: list):
         self._kernel_self_list.append({self.ts: ts, self.kernels: kernel_list})
 
-    def _update_kernel_total_list(self, ts, kernel_list: list):
+    def update_kernel_total_list(self, ts, kernel_list: list):
         self._kernel_total_list.append({self.ts: ts, self.kernels: kernel_list})

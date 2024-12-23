@@ -12,7 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import itertools
 import os
 import sys
 import statistics as st
@@ -22,6 +22,7 @@ from typing import List
 from collections import defaultdict
 
 import pandas as pd
+import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from msprobe.core.common.log import logger
@@ -30,6 +31,8 @@ from msprobe.core.common.const import FileCheckConst, MonitorConst
 
 
 class ScanRule(ABC):
+    name = "ScanRule"
+
     def apply(self, history, cur):
         raise NotImplementedError("abstract method apply is not implemented")
 
@@ -54,6 +57,9 @@ class AnomalyScanner:
 
     @staticmethod
     def load_rules(specs: List[dict]):
+        """
+        specs: [{"rule_name": "AnomalyTurbulence", "args": {"threshold": 0.5}}]
+        """
         if specs is None:
             return []
         alert_rules = []
@@ -129,7 +135,7 @@ class AnomalyDataFactory(ABC):
             raise ValueError("tag must be a tuple with length 2")
         tag_name = tag[0]
         param_name = tag_name.split('/')[0]
-        call_id = self.name2callid.get(param_name, -1)
+        call_id = self.name2callid.get(tag_name, -1)
         if MonitorConst.VPP_SEP in param_name:
             vpp_stage = int(param_name.split(MonitorConst.VPP_SEP)[0])
         else:
@@ -148,6 +154,23 @@ class AnomalyDataFactory(ABC):
         )
 
 
+class TrainStage:
+    DEFAULT_STAGE = -1
+    FORWARD_STAGE = 0
+    BACKWARD_STAGE = 1
+    OPTIMIZER_STAGE = 2
+
+
+FORWARD_KEY = [MonitorConst.ACTV_IN, MonitorConst.ACTV_OUT]
+BACKWARD_KEY = [MonitorConst.ACTVGRAD_IN, MonitorConst.ACTVGRAD_OUT,
+                MonitorConst.PRE_GRAD, MonitorConst.POST_GRAD, MonitorConst.ACC_GRAD]
+OPTIMIZER_KEY = [MonitorConst.EXP_AVG, MonitorConst.EFXP_AVG_SQ]
+TRAIN_STAGE = {
+    **{key_: TrainStage.FORWARD_STAGE for key_ in FORWARD_KEY},
+    **{key_: TrainStage.BACKWARD_STAGE for key_ in BACKWARD_KEY},
+    **{key_: TrainStage.OPTIMIZER_STAGE for key_ in OPTIMIZER_KEY}
+}
+
 @dataclass(eq=True)
 class GradAnomalyData:
     rank: int = 0
@@ -161,41 +184,74 @@ class GradAnomalyData:
     group_mates: list = field(default=None, compare=False)
 
     def __lt__(self, other):
+        """
+        自定义比较函数，用于确定 GradAnomalyData 实例之间的顺序。
+        比较规则为：
+            step 和 micro_step 值越小优先级越高；
+            vpp 和 pp 在前向阶段值越小优先级越高，在非前向阶段值越大优先级越高；
+            call_id 值越小优先级越高。
+        """
         if not isinstance(other, GradAnomalyData):
             return NotImplemented
-        if self.step != other.step:
-            return self.step < other.step
-        if self.micro_step != other.micro_step:
-            return self.micro_step < other.micro_step
-        if self.vpp_stage != other.vpp_stage:
-            return self.vpp_stage > other.vpp_stage
-        if self.pp_stage != other.pp_stage:
-            return self.pp_stage > other.pp_stage
-        if self.call_id != other.call_id:
-            return self.call_id < other.call_id
-        return False
+
+        self_train_stage = self.get_train_stage(self.tag_name)
+        other_train_stage = self.get_train_stage(other.tag_name)
+
+        def vpp_pp_comparator(anomaly):
+            """
+            Determine the priority rule for vpp and pp based on train stage
+            Forward stage prefers smaller vpp and pp
+            Other stages prefer larger vpp and pp
+            """
+            if self_train_stage == TrainStage.FORWARD_STAGE:
+                return anomaly.vpp_stage, anomaly.pp_stage
+            else:
+                return -anomaly.vpp_stage, -anomaly.pp_stage
+
+        self_cmp = [self.step, self.micro_step, self_train_stage, *vpp_pp_comparator(self), self.call_id]
+        other_cmp = [other.step, other.micro_step, other_train_stage, *vpp_pp_comparator(other), other.call_id]
+        return self_cmp < other_cmp
 
     def __le__(self, other):
         if not isinstance(other, GradAnomalyData):
             return NotImplemented
         return self == other or self < other
 
+    @staticmethod
+    def get_train_stage(tag_name):
+        """
+        :param tag_name: "0:fc2_0/rank0/input", "0:fc1.weight/rank0/post_grad", "0:fc2.weight/rank0/efxp_avg_sq"
+        :return: int, if forward return 0; if backward return 1; if optimizer return 2
+        """
+        key_ = tag_name.split("/")[-1]
+        return TRAIN_STAGE.get(key_, TrainStage.DEFAULT_STAGE)
+
     def to_dict(self):
         return self.__dict__
 
     def get_key(self):
+        # 0:1.self_attention.core_attention_flash_0/rank0/input_grad
         return ''.join([str(self.tag_name), "_step_", str(self.step), "_call_", str(self.call_id)])
 
 
+@dataclass
+class WriterInput:
+    path: str
+    ad_rules: list
+    job_id: str
+    anomaly_factory: AnomalyDataFactory = None
+    ndigits: int = 6
+    step_count_per_record: int = 1
+
+
 class BaseWriterWithAD:
-    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6):
+    def __init__(self, writer_input: WriterInput):
         self.tag2scalars = {}
-        self.ad_rules = ad_rules
-        self.job_id = job_id
-        self.anomaly_inform = anomaly_inform
-        self.anomaly_factory = anomaly_factory
+        self.ad_rules = writer_input.ad_rules
+        self.job_id = writer_input.job_id
+        self.anomaly_factory = writer_input.anomaly_factory
         self.anomalies = []
-        self.ndigits = ndigits
+        self.ndigits = writer_input.ndigits
 
     def get_anomalies(self):
         """返回已检测到的异常列表
@@ -206,6 +262,14 @@ class BaseWriterWithAD:
         self.anomalies.clear()
 
     def add_scalar(self, tag, scalar_value, global_step=None):
+        """If an anomaly is detected, the anomaly information is recorded and added to self.anomalies.
+        Args:
+            tag (tuple): tuple of tag_name and tag like ('0:1.post_attention_norm.weight/rank0/pre_grad', 'min').
+            scalar_value (float): scalar_value.
+            global_step (int): global_step.
+        Returns:
+            None
+        """
         detected = False
         if self.ad_rules:
             avg = self._update_tag2scalars(tag, scalar_value)
@@ -213,11 +277,21 @@ class BaseWriterWithAD:
         if detected:
             exception_message = f"Rule {rule_name} reports anomaly signal in {tag} at step {global_step}."
             logger.info(f"{BCOLORS.WARNING}> {exception_message}{BCOLORS.ENDC}")
-            if self.anomaly_inform:
-                self.anomaly_inform.run(exception_message, self.job_id)
-
+            # append to self.anomalies for dump
             if self.anomaly_factory:
                 self.anomalies.append(self.anomaly_factory.create(tag, exception_message, global_step))
+
+    def write_metrics(self, ops, metric_value, step, prefix=''):
+        if not metric_value:
+            return
+        tensors = []
+        tags = list(itertools.product(metric_value.keys(), ops))
+        for op2tensor in metric_value.values():
+            tensors.extend(op2tensor.values())
+        with torch.no_grad():
+            metric_list = torch.stack(tensors).cpu()
+        for tag, metric in zip(tags, metric_list):
+            self.add_scalar(tag, metric, step)
 
     def _ad(self, scalar_value, history):
         return AnomalyScanner.scan(self.ad_rules, history, cur=scalar_value)
@@ -245,19 +319,32 @@ class BaseWriterWithAD:
 
 
 class CSVWriterWithAD(BaseWriterWithAD):
-    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6):
-        super().__init__(path, ad_rules, job_id, anomaly_inform, anomaly_factory, ndigits)
+    def __init__(self, writer_input: WriterInput):
+        super().__init__(writer_input)
 
+        path = writer_input.path
         self.log_dir = path
         create_directory(path)
         change_mode(path, FileCheckConst.DATA_DIR_AUTHORITY)
         self.context_dict = defaultdict(list)
         self.header = []
+        self.step_count_per_record = writer_input.step_count_per_record
+
+    def get_step_interval(self, step):
+        count = step // self.step_count_per_record
+        return count * self.step_count_per_record, (count + 1) * self.step_count_per_record - 1
 
     def write_csv(self, prefix, step):
+        """
+        Args:
+            prefix[str]: prefix of output csv file e.g. grad_unreduced
+            step[int]
+        """
         if len(self.context_dict) == 0:
             return
-        filepath = os.path.join(self.log_dir, f'{prefix}_{step}.csv')
+
+        ster_start, step_end = self.get_step_interval(step)
+        filepath = os.path.join(self.log_dir, f'{prefix}_{ster_start}-{step_end}.csv')
         if not os.path.exists(filepath):
             data_frame = pd.DataFrame(columns=self.header)
             write_df_to_csv(data_frame, filepath)
@@ -265,30 +352,59 @@ class CSVWriterWithAD(BaseWriterWithAD):
         new_data = []
         for name, metric_value in self.context_dict.items():
             if MonitorConst.VPP_SEP not in name:
-                new_data.append([name] + metric_value)
+                new_data.append([name] + [step] + metric_value)
             else:
-                new_data.append(name.split(MonitorConst.VPP_SEP) + metric_value)
+                new_data.append(name.split(MonitorConst.VPP_SEP) + [step] + metric_value)
         new_data = pd.DataFrame(new_data).round(self.ndigits)
         write_df_to_csv(new_data, filepath, mode='a+', header=False)
         self.context_dict = defaultdict(list)
 
     def add_scalar(self, tag, scalar_value, global_step):
+        """
+        ('0:1.post_attention_norm.weight/rank0/pre_grad', 'min')
+        """
         super().add_scalar(tag, scalar_value, global_step)
 
         name = tag[0].split('/')[0]
         self.context_dict[name].append(scalar_value.item())
+
+    def write_metrics(self, ops, metric_value, step, prefix=''):
+        super().write_metrics(ops, metric_value, step, prefix='')
+
+        # generate csv headers
+        # set hashmap to reduce the number of headers generated.
+        # 前向的norm用input.ops_和output.ops_，反向的用input_grad.ops_和output_grad.ops_
+        if prefix in {"actv", "actv_grad"}:
+            if prefix == "actv":
+                input_and_output = [MonitorConst.ACTV_IN, MonitorConst.ACTV_OUT]
+            else:
+                input_and_output = [MonitorConst.ACTVGRAD_IN, MonitorConst.ACTVGRAD_OUT]
+            ops_ = [MonitorConst.DOT.join(i[::-1]) for i in itertools.product(ops, input_and_output)]
+            csv_header = ["module_name", "step", *ops_]
+        else:
+            csv_header = ["param_name", "step", *ops]
+
+        for key in metric_value.keys():
+            if MonitorConst.VPP_SEP in key:
+                csv_header.insert(0, 'vpp_stage')
+            break
+
+        self.header = csv_header
+        self.write_csv(prefix, step)
+        self.header = []
 
     def close(self):
         pass
 
 
 class SummaryWriterWithAD(SummaryWriter, BaseWriterWithAD):
-    def __init__(self, path, ad_rules, job_id, anomaly_inform=False, anomaly_factory=None, ndigits=6):
+    def __init__(self, writer_input: WriterInput):
 
+        path = writer_input.path
         if not os.path.exists(path):
             create_directory(path)
         try:
-            super(SummaryWriter, self).__init__(path, ad_rules, job_id, anomaly_inform, anomaly_factory, ndigits)
+            super(SummaryWriter, self).__init__(writer_input)
             super().__init__(path)
         except Exception as e:
             logger.error(f'error when init summary writer at {path}: {e}')

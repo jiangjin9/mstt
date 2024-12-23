@@ -15,8 +15,8 @@
 
 import functools
 import os
-
 from collections import namedtuple
+
 import torch
 from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import DistributedNotInitializedError, MsprobeException
@@ -25,13 +25,13 @@ from msprobe.core.common.utils import print_tools_ends_info
 from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
 from msprobe.core.data_dump.scope import BaseScope
+from msprobe.pytorch.api_accuracy_checker.common.utils import ApiData
 from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.common.utils import get_rank_if_initialized
-from msprobe.pytorch.hook_module import remove_dropout
+from msprobe.pytorch.common.utils import get_rank_if_initialized, remove_dropout
+from msprobe.pytorch.dump.kernel_dump.kernel_config import create_kernel_config_json
 from msprobe.pytorch.hook_module.api_registry import api_register
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
 from msprobe.pytorch.module_processer import ModuleProcesser
-from msprobe.pytorch.api_accuracy_checker.common.utils import ApiData
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if torch_version_above_or_equal_2:
@@ -86,29 +86,73 @@ class Service:
                 return None, None
             if self.data_collector:
                 module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=None)
-                self.data_collector.pre_forward_data_collect(api_or_module_name, module, pid, module_input_output)
+                self.data_collector.forward_input_data_collect(api_or_module_name, module, pid, module_input_output)
             return args, kwargs
+
+        def grad_hook(ori_name, param_name):
+            def hook_fn(grad):
+                if not self.should_execute_hook():
+                    return grad
+                self.data_collector.params_data_collect(ori_name, param_name, pid, grad)
+                return grad
+
+            return hook_fn
+
+        def register_param_hook(module_name, module, params_dict):
+            # data_mode为forward时，不注册参数hook
+            if not (Const.FORWARD in self.config.data_mode and Const.BACKWARD not in self.config.data_mode):
+                # 判断参数是否已经注册过hook
+                if params_dict and hasattr(module, 'has_param_hook') and not module.has_param_hook:
+                    ori_name = module_name.rsplit(Const.SEP, 2)[0]
+                    grad_name = ori_name + Const.SEP + Const.PARAMS_GRAD
+                    # 注册hook时，初始化grad_name的data_info
+                    data_info = {grad_name: {key: [None] for key in params_dict}}
+                    # 将grad_name的data_info先写入cache_data中, 梯度计算后再更新
+                    self.data_collector.handle_data(grad_name, data_info,
+                                                    flush=self.data_collector.data_processor.is_terminated)
+                    for param_name, param in params_dict.items():
+                        param.register_hook(grad_hook(ori_name, param_name))
+                    module.has_param_hook = True
 
         def forward_hook(api_or_module_name, module, args, kwargs, output):
             if not self.should_execute_hook():
                 return None
 
-            if module_type == BaseScope.Module_Type_Module:
-                api_or_module_name = module.mindstudio_reserved_name
-            self.data_collector.update_api_or_module_name(api_or_module_name)
-
             if self.config.online_run_ut:
+                self.data_collector.update_api_or_module_name(api_or_module_name)
                 if self.data_collector.scope and not self.data_collector.scope.check(api_or_module_name):
                     return None
                 api_data = ApiData(name[:-1], args, kwargs, output, self.current_iter, self.current_rank)
                 self.attl_send(api_data)
                 return None
 
-            if self.data_collector:
-                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
-                self.data_collector.forward_data_collect(api_or_module_name, module, pid, module_input_output)
-                if self.data_collector.if_return_forward_new_output():
-                    return self.data_collector.get_forward_new_output()
+            module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
+            if module_type == BaseScope.Module_Type_Module:
+                api_or_module_name = module.mindstudio_reserved_name
+                self.data_collector.update_api_or_module_name(api_or_module_name)
+                params_dict = {key.split(Const.SEP)[-1]: value for key, value in module.named_parameters(recurse=False)}
+                setattr(module_input_output, Const.PARAMS, params_dict)
+                # 设置has_param_hook属性，避免重复注册hook
+                if not hasattr(module, 'has_param_hook'):
+                    setattr(module, 'has_param_hook', False)
+                self.data_collector.forward_data_collect(
+                    api_or_module_name,
+                    module,
+                    pid,
+                    module_input_output
+                )
+                register_param_hook(api_or_module_name, module, params_dict)
+            else:
+                self.data_collector.update_api_or_module_name(api_or_module_name)
+                self.data_collector.forward_output_data_collect(
+                    api_or_module_name,
+                    module,
+                    pid,
+                    module_input_output
+                )
+
+            if self.data_collector.if_return_forward_new_output():
+                return self.data_collector.get_forward_new_output()
             return output
 
         def forward_hook_torch_version_below_2(api_or_module_name, module, args, output):
@@ -162,20 +206,20 @@ class Service:
             run_ut_dispatch(self.attl, True, self.config.online_run_ut_recompute)
         self.switch = True
         logger.info_on_rank_0(f"Dump switch is turned on at step {self.current_iter}. ")
-        if self.config.level != "L2" and not self.config.online_run_ut:
+        if not self.config.online_run_ut:
             self.create_dirs()
             logger.info_on_rank_0(f"Dump data will be saved in {self.dump_iter_dir}.")
 
     def stop(self):
         if self.should_stop_service:
             return
-        if self.config.level == "L2":
-            return
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.config.rank and self.current_rank not in self.config.rank:
             return
         self.switch = False
+        if self.config.level == Const.LEVEL_L2:
+            return
         if self.config.online_run_ut and torch_version_above_or_equal_2:
             run_ut_dispatch(self.attl, False, self.config.online_run_ut_recompute)
             return
@@ -186,10 +230,7 @@ class Service:
             return
         self.current_iter += 1
         self.data_collector.update_iter(self.current_iter)
-
-        ModuleProcesser.reset_module_stats()
-        HOOKModule.reset_module_stats()
-        self.data_collector.data_writer.reset_cache()
+        self.reset_status()
 
     def need_stop_service(self):
         if self.should_stop_service:
@@ -221,6 +262,12 @@ class Service:
         create_directory(self.config.dump_path)
         self.dump_iter_dir = os.path.join(self.config.dump_path, f"step{self.current_iter}")
         cur_rank = self.current_rank if self.current_rank is not None else ''
+        if self.config.level == Const.LEVEL_L2:
+            create_directory(self.dump_iter_dir)
+            kernel_config_path = create_kernel_config_json(self.dump_iter_dir, cur_rank)
+            self.config.kernel_config_path = kernel_config_path
+            return
+
         dump_dir = os.path.join(self.dump_iter_dir, f"rank{cur_rank}")
         create_directory(dump_dir)
         if self.config.task in self.data_collector.tasks_need_tensor_data:
@@ -309,3 +356,20 @@ class Service:
         elif self.attl.socket_manager is not None:
             logger.info(f"pid: {os.getpid()} finished, start send STOP signal.")
             self.attl.socket_manager.send_stop_signal()
+ 
+    def reset_status(self):
+        ModuleProcesser.reset_module_stats()
+        HOOKModule.reset_module_stats()
+        self.data_collector.data_writer.reset_cache()
+
+        if self.config.level == Const.LEVEL_L2:
+            self.data_collector.data_processor.reset_status()
+            return 
+        if self.config.step and self.current_iter not in self.config.step:
+            return
+        if self.config.rank and self.current_rank not in self.config.rank:
+            return
+        if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L0] and self.model:
+            for _, module in self.model.named_modules():
+                if hasattr(module, 'has_param_hook'):
+                    del module.has_param_hook

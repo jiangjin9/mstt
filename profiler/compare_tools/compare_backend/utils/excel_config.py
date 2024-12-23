@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-# Copyright (C) 2023-2024. Huawei Technologies Co., Ltd. All rights reserved.
-# Licensed under the Apache License, Version 2.0 (the "License");
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -13,8 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
-
 from profiler.prof_common.constant import Constant
 
 
@@ -96,6 +93,8 @@ class ExcelConfig(object):
     DIFF_AVG_RATIO = "Diff Avg Ratio"
     DIFF_CALLS_RATIO = "Diff Calls Ratio"
     KERNEL = "Kernel"
+    KERNEL_TYPE = "Kernel Type"
+    CORE_TYPE = "Core Type"
 
     HEADERS = {
         Constant.OPERATOR_TABLE: [
@@ -235,10 +234,27 @@ class ExcelConfig(object):
             {"name": DIFF_AVG_RATIO, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
             {"name": DIFF_CALLS_RATIO, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
         ],
-        Constant.KERNEL_COMPARE: [
+        Constant.KERNEL_TABLE: [
             {"name": ORDER, "type": CellFormatType.DEFAULT, "width": 10},
             {"name": KERNEL, "type": CellFormatType.BOLD_STR, "width": 30},
             {"name": INPUT_SHAPE, "type": CellFormatType.DEFAULT, "width": 20},
+            {"name": TOTAL_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": AVG_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": MAX_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": MIN_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": CALLS, "type": CellFormatType.DEFAULT, "width": 20},
+            {"name": TOTAL_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": AVG_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": MAX_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": MIN_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": CALLS, "type": CellFormatType.DEFAULT, "width": 20},
+            {"name": DIFF_TOTAL_RATIO, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+            {"name": DIFF_AVG_RATIO, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
+        ],
+        Constant.KERNEL_TYPE_TABLE: [
+            {"name": ORDER, "type": CellFormatType.DEFAULT, "width": 10},
+            {"name": KERNEL_TYPE, "type": CellFormatType.BOLD_STR, "width": 30},
+            {"name": CORE_TYPE, "type": CellFormatType.DEFAULT, "width": 20},
             {"name": TOTAL_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
             {"name": AVG_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
             {"name": MAX_DURATION, "type": CellFormatType.DEFAULT_FLOAT, "width": 20},
@@ -261,12 +277,16 @@ class ExcelConfig(object):
         Constant.MODULE_TABLE: ["E1:H1", "I1:L1"],
         Constant.OVERALL_METRICS_TABLE: ["B1:D1", "E1:G1"],
         Constant.API_TABLE: ["C1:F1", "G1:J1"],
-        Constant.KERNEL_TABLE: ["D1:H1", "I1:M1"]
+        Constant.KERNEL_TABLE: ["D1:H1", "I1:M1"],
+        Constant.KERNEL_TYPE_TABLE: ["D1:H1", "I1:M1"]
     }
 
     # overall metrics index
     # computing time
     COMPUTING = "Computing Time"
+
+    MC2_COMMUNICATION_TIME = "\t\tCommunication"
+    MC2_COMPUTING_TIME = "\t\tComputing"
 
     FA_FWD = "\tFlash Attention (Forward)"
     FA_FWD_CUBE = "\t\tFlash Attention (Forward) (Cube)"

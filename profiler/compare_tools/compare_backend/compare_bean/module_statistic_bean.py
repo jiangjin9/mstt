@@ -12,15 +12,16 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 import re
 
 from compare_backend.utils.common_func import calculate_diff_ratio
-from profiler.prof_common.constant import Constant
 from compare_backend.utils.excel_config import ExcelConfig
+
+from profiler.prof_common.constant import Constant
 
 
 class ModuleStatisticBean:
+    __slots__ = ['_module_name', '_module_class', '_module_level', '_base_info', '_comparison_info']
     TABLE_NAME = Constant.MODULE_TOP_TABLE
     HEADERS = ExcelConfig.HEADERS.get(TABLE_NAME)
     OVERHEAD = ExcelConfig.OVERHEAD.get(TABLE_NAME)
@@ -95,6 +96,8 @@ class ModuleStatisticBean:
 
 
 class ModuleStatisticInfo:
+    __slots__ = ['_data_list', 'device_self_dur_ms', 'device_total_dur_ms', 'call_stack', 'number', 'api_dict']
+
     def __init__(self, data_list: list):
         self._data_list = data_list
         self.device_self_dur_ms = 0

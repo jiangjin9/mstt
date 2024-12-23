@@ -36,14 +36,14 @@ def get_rank_if_initialized():
 
 def convert_bf16_to_fp32(tensor):
     if tensor.dtype == ms.bfloat16:
-        tensor = tensor.to(ms.float32)
+        tensor = tensor.contiguous().to(ms.float32)
     return tensor
 
 
 def save_tensor_as_npy(tensor, file_path):
     if not path_len_exceeds_limit(file_path):
         tensor = convert_bf16_to_fp32(tensor)
-        saved_tensor = tensor.contiguous().asnumpy()
+        saved_tensor = tensor.asnumpy()
         save_npy(saved_tensor, file_path)
     else:
         logger.warning(f'The file path {file_path} length exceeds limit.')
@@ -54,6 +54,11 @@ def convert_to_int(value):
         return int(value)
     except Exception:
         return -1
+    
+
+def clean_input_kwargs(cell):
+    if hasattr(cell, 'input_kwargs'):
+        del cell.input_kwargs
 
 
 def list_lowest_level_directories(root_dir):
@@ -121,8 +126,8 @@ class DropoutExt(nn.Dropout):
         super().__init__(0)
 
 
-def dropout_ext(input, p=0.5, training=True):
-    return input
+def dropout_ext(input_tensor, p=0.5, training=True):
+    return input_tensor
 
 
 def remove_dropout():

@@ -12,31 +12,32 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
-import inspect
 import time
 import json
 import os
 import uuid
 from collections import defaultdict
+from datetime import datetime, timezone
 from functools import partial
 
+import pytz
 import torch
 import torch.distributed as dist
 from msprobe.core.common.const import MonitorConst
-from msprobe.core.common.file_utils import load_json
+from msprobe.core.common.file_utils import load_json, save_json
 from msprobe.core.common.log import logger
 from msprobe.pytorch.monitor.anomaly_analyse import AnomalyDataWriter
 from msprobe.pytorch.monitor.anomaly_detect import AnomalyScanner, SummaryWriterWithAD, AnomalyDataFactory, \
-    CSVWriterWithAD, BaseWriterWithAD
+    CSVWriterWithAD, BaseWriterWithAD, WriterInput
 from msprobe.pytorch.monitor.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, \
     get_process_group
 from msprobe.pytorch.monitor.features import get_sign_matches
-from msprobe.pytorch.monitor.module_metric import get_metrics, write_metrics_base, get_summary_writer_tag_name, \
-    TensorMetrics, write_metrics_csv, squash_param_name
+from msprobe.pytorch.monitor.module_metric import get_metrics, get_summary_writer_tag_name, \
+    TensorMetrics, squash_param_name
 from msprobe.pytorch.monitor.module_spec_verifier import validate_config_spec
 from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory, OptimizerMon
-from msprobe.pytorch.monitor.utils import get_param_struct, validate_config, validate_ops
+from msprobe.pytorch.monitor.utils import get_param_struct, validate_config, validate_ops, is_recomputation, \
+    get_output_base_dir
 from msprobe.pytorch.monitor.visualizer import HeatmapVisualizer
 from torch.optim.optimizer import register_optimizer_step_pre_hook, register_optimizer_step_post_hook
 from torch.utils.hooks import BackwardHook
@@ -50,12 +51,10 @@ torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if not torch_version_above_or_equal_2:
     raise ValueError("monitor require torch>=2.0")
 
-output_base_dir = os.getenv(MonitorConst.MONITOR_OUTPUT_DIR, MonitorConst.DEFAULT_MONITOR_OUTPUT_DIR)
-
 FORMAT_MAPPING = {
-    MonitorConst.TENSORBOARD: (SummaryWriterWithAD, write_metrics_base),
-    MonitorConst.CSV: (CSVWriterWithAD, write_metrics_csv),
-    MonitorConst.API: (BaseWriterWithAD, write_metrics_base)
+    MonitorConst.TENSORBOARD: SummaryWriterWithAD,
+    MonitorConst.CSV: CSVWriterWithAD,
+    MonitorConst.API: BaseWriterWithAD
 }
 
 
@@ -106,9 +105,9 @@ class OptimizerContext:
         self.param_adam_ratio = defaultdict()
         self.param_weight_grad = defaultdict()
         self.param_exp_avg = defaultdict()
-        self.exp_avg_metric = []
+        self.exp_avg_metric = {}
         self.param_exp_avg_sq = defaultdict()
-        self.exp_avg_sq_metric = []
+        self.exp_avg_sq_metric = {}
         self.metric_dict = {}
         self.param_metric = {}
 
@@ -192,12 +191,18 @@ class TrainerMon:
             api_register.initialize_hook(*create_hooks(context=self.cc_context, monitor=self))
             api_register.redirect_api()
 
+        self.common_info()
+
         alert_setting = self.config.get('alert', {"rules": []})
         self.alert_rules = AnomalyScanner.load_rules(alert_setting["rules"])
 
-        cur_time = time.strftime('%b%d_%H-%M-%S', time.localtime())
+        # 设置时区，使用 'UTC' 作为示例
+        local_tz = pytz.timezone("Asia/Shanghai")  # 根据需要调整为目标时区
+
+        cur_time = datetime.now(local_tz).strftime('%b%d_%H-%M-%S')
         unique_id = str(uuid.uuid4())[:8]
 
+        output_base_dir = get_output_base_dir()
         if dist.is_initialized():
             rank = dist.get_rank()
             tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
@@ -217,16 +222,19 @@ class TrainerMon:
 
         if self.format not in FORMAT_MAPPING:
             raise ValueError(f"Unsupported format: {self.format}")
-        writer, self.write_metrics = FORMAT_MAPPING[self.format]
+        writer = FORMAT_MAPPING[self.format]
+        self.step_count_per_record = self.config.get('step_count_per_record', 1)
 
         if (rank in self.module_rank_list) or len(self.module_rank_list) == 0:
             self.summary_writer = writer(
-                tensorboard_dir,
-                self.alert_rules,
-                unique_id,
-                None,
-                self.anomaly_data_factory,
-                self.ndigits
+                WriterInput(
+                    tensorboard_dir,
+                    self.alert_rules,
+                    unique_id,
+                    self.anomaly_data_factory,
+                    self.ndigits,
+                    self.step_count_per_record
+                )
             )
             # 初始化anomaly detected文件目录
             if self.anomaly_data_factory:
@@ -280,24 +288,6 @@ class TrainerMon:
         OptimizerMon.set_wrapped_optimizer(_wrapped_optimizer)
 
     @staticmethod
-    def adhoc_check(target_tensor: torch.tensor, module_name: str, tensor_name: str, rank_list, ops_list):
-        rank = None
-        if dist.is_initialized():
-            rank = dist.get_rank()
-            if (rank not in rank_list) and len(rank_list) != 0:
-                return
-        TrainerMon.tensor_metrics.stat_insert(target_tensor, ops_list, module_name, tensor_name, rank)
-
-    @staticmethod
-    def build_tbtag_tensor_map(module_name, tag, tensor):
-        metrics = {}
-        rank = dist.get_rank() if dist.is_initialized() else None
-        key = get_summary_writer_tag_name(module_name, tag, rank)
-        if torch.is_tensor(tensor):
-            metrics[key] = tensor
-        return metrics
-
-    @staticmethod
     def generate_cc_metrics(cc_name, cc_tensor):
         metrics = defaultdict(dict)
         rank = dist.get_rank() if dist.is_initialized() else None
@@ -306,6 +296,22 @@ class TrainerMon:
                 key = get_summary_writer_tag_name(cc_name, tag, rank)
                 metrics[op].update({key: tensor})
         cc_tensor.reset()
+        return metrics
+
+    def adhoc_check(self, target_tensor: torch.tensor, module_name: str, tensor_name: str, rank_list, ops_list):
+        rank = None
+        if dist.is_initialized():
+            rank = dist.get_rank()
+            if (rank not in rank_list) and len(rank_list) != 0:
+                return
+        self.tensor_metrics.stat_insert(target_tensor, ops_list, module_name, tensor_name, rank)
+
+    def build_tbtag_tensor_map(self, module_name, tag, tensor):
+        metrics = {}
+        key = get_summary_writer_tag_name(module_name, tag, self.rank)
+        if torch.is_tensor(tensor):
+            self._register_param_call_id("_hook_module", key)
+            metrics[key] = tensor
         return metrics
 
     def common_info(self):
@@ -323,7 +329,7 @@ class TrainerMon:
             logger.info_on_rank_0('> grad and momentum direction will not be compared.')
         if not self.cc_distribution.get('enable', False):
             logger.info_on_rank_0("> cc operator is not monitored.")
-        if self.opt_ty is None:
+        if not self.opt_ty:
             if self.ur_distribution:
                 raise Exception("ur_distribution cannot be enabled with unknown optimizer.")
             if self.mv_distribution:
@@ -377,8 +383,10 @@ class TrainerMon:
         if not self.optimizer_hooked:
             self.hook_optimizer()
         return
-    
+
     def generate_param_metrics(self, opt_context):
+        if not self.param_distribution:
+            return
         get_metrics(self.ops, self.name2param, self.eps, opt_context.param_metric)
 
     def generate_mv_metrics(self, opt_context):
@@ -407,6 +415,7 @@ class TrainerMon:
                 logger.warning(f"grad is None: {name}, maybe something wrong happened.")
                 continue
             tag = self.name2tag.get(name, {}).get(MonitorConst.POST_GRAD)
+            self._register_param_call_id("hook_optimizer", tag)
             grad_dict[tag] = grad
 
         get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
@@ -427,9 +436,9 @@ class TrainerMon:
 
     def generate_param_map(self, tag, param_tensor):
         metrics = {}
-        rank = dist.get_rank() if dist.is_initialized() else None
         for name in self.param2name.values():
-            key = get_summary_writer_tag_name(name, tag, rank)
+            key = get_summary_writer_tag_name(name, tag, self.rank)
+            self._register_param_call_id("optimizer_pre_step_hook", key)
             if name not in param_tensor or param_tensor[name] is None:
                 continue
             metrics[key] = param_tensor[name]
@@ -455,7 +464,7 @@ class TrainerMon:
             fwd_context.actv.clear()
 
     def write_adhoc_check(self, step):
-        TrainerMon.tensor_metrics.flush(self.summary_writer)
+        self.tensor_metrics.flush(self.summary_writer)
 
     def write_xy_tb(self, step):
         if not self.xy_distribution:
@@ -463,33 +472,31 @@ class TrainerMon:
         for _, fwd_context in self.module_fwd_hook_context_by_module.items():
             if len(fwd_context.actv) == 0:
                 continue
-            self.write_metrics(self.ops, self.summary_writer, fwd_context.actv, step, 'actv')
+            self.summary_writer.write_metrics(self.ops, fwd_context.actv, step, 'actv')
             fwd_context.actv.clear()
         if self.grad_context.actv:
-            self.write_metrics(self.ops, self.summary_writer, self.grad_context.actv, step, 'actv_grad')
+            self.summary_writer.write_metrics(self.ops, self.grad_context.actv, step, 'actv_grad')
 
     def write_param_tb(self, opt_context):
         if not self.param_distribution:
             return
-        self.write_metrics(self.ops, self.summary_writer, opt_context.param_metric, opt_context.step, 'param')
+        self.summary_writer.write_metrics(self.ops, opt_context.param_metric, opt_context.step, 'param')
 
     def write_mv_tb(self, opt_context):
         if not self.mv_distribution:
             return
-        self.write_metrics(self.ops, self.summary_writer, opt_context.exp_avg_metric,
-                           opt_context.step, 'exp_avg')
-        self.write_metrics(self.ops, self.summary_writer, opt_context.exp_avg_sq_metric,
-                           opt_context.step, 'exp_avg_sq')
+        self.summary_writer.write_metrics(self.ops, opt_context.exp_avg_metric, opt_context.step, 'exp_avg')
+        self.summary_writer.write_metrics(self.ops, opt_context.exp_avg_sq_metric, opt_context.step, 'exp_avg_sq')
 
     def write_grad_tb(self, step):
         if not self.wg_distribution:
             return
 
         if self.enable_megatron:
-            self.write_metrics(self.ops, self.summary_writer, self.grad_context.pre, step, 'grad_unreduced')
+            self.summary_writer.write_metrics(self.ops, self.grad_context.pre, step, 'grad_unreduced')
         else:
-            self.write_metrics(self.ops, self.summary_writer, self.grad_context.acc_metric, step, 'grad_unreduced')
-        self.write_metrics(self.ops, self.summary_writer, self.grad_context.post, step, 'grad_reduced')
+            self.summary_writer.write_metrics(self.ops, self.grad_context.acc_metric, step, 'grad_unreduced')
+        self.summary_writer.write_metrics(self.ops, self.grad_context.post, step, 'grad_reduced')
 
     def hook_optimizer(self, optimizer=None):
         # in DDP by default use params_have_main_grad
@@ -511,9 +518,7 @@ class TrainerMon:
 
             if (self.print_struct and not all(value == {} for value in self.module_struct.values())
                     and not self.struct_printed):
-                self._smallest_rank_print("> module struct:")
-                self._smallest_rank_print(json.dumps(self.module_struct))
-                self.struct_printed = True
+                self._save_module_struct()
                 if not self.cc_log_only:
                     raise Exception("exit after first step when print model struct")
             if self.cc_log_only and context.step > 0:
@@ -573,13 +578,14 @@ class TrainerMon:
                         get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
 
             if context.metric_dict:
-                self.write_metrics(self.ops, self.summary_writer, context.metric_dict, context.step, 'other')
+                self.summary_writer.write_metrics(self.ops, context.metric_dict, context.step, 'other')
             context.metric_dict.clear()
             context.step += 1
             if self.anomaly_data_factory:
                 self.anomaly_data_writer.write_detected_json(self.summary_writer.get_anomalies())
             self.summary_writer.clear_anomalies()
             self.call_id = 0
+            self.param_name_call_id.clear()
             return
 
         def patch_step(func, optimizer):
@@ -615,6 +621,17 @@ class TrainerMon:
         else:
             logger.info(msg)
 
+    def _save_module_struct(self):
+        save_module_struct = (not dist.is_initialized()
+                              or (self.module_rank_list and dist.get_rank() == min(self.module_rank_list))
+                              or (not self.module_rank_list and dist.get_rank() == 0))
+
+        if save_module_struct:
+            module_struct_file = os.path.join(get_output_base_dir(), 'module_struct.json')
+            save_json(module_struct_file, self.module_struct, indent=2)
+            logger.info(f"> module struct: {module_struct_file}")
+        self.struct_printed = True
+
     def _is_target_param(self, param_name, param, prefix):
         squash_name = prefix + squash_param_name(param_name)
         name = prefix + param_name
@@ -626,15 +643,14 @@ class TrainerMon:
         return False
 
     def _register_chunk(self, model_chunk, prefix):
-        for index, (param_name, param) in enumerate(model_chunk.named_parameters()):
+        index = 0
+        for (param_name, param) in model_chunk.named_parameters():
             if not param.requires_grad:
                 continue
             if self._is_target_param(param_name, param, prefix):
                 name = prefix + squash_param_name(param_name)
                 if name in self.param2name.values():
-                    logger.error(f'same name {name} for different param. Current param is {param_name}. \
-                                    May be error of squash_param_name')
-                    raise Exception("param with same name will be overwritten.")
+                    name = prefix + param_name
                 self.param2name[param] = name
                 self.name2param[name] = param
                 self.name2index[name] = index
@@ -643,11 +659,11 @@ class TrainerMon:
                     self.duplicate_param[name] = True
                 if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
                     self.duplicate_param[name] = True
-                self.name2tag[name] = {}
-                self.name2tag[name][MonitorConst.PRE_GRAD] = get_summary_writer_tag_name(name, MonitorConst.PRE_GRAD,
-                                                                                         self.rank)
-                self.name2tag[name][MonitorConst.POST_GRAD] = get_summary_writer_tag_name(name, MonitorConst.POST_GRAD,
-                                                                                          self.rank)
+                self.name2tag[name] = {
+                    MonitorConst.PRE_GRAD: get_summary_writer_tag_name(name, MonitorConst.PRE_GRAD, self.rank),
+                    MonitorConst.POST_GRAD: get_summary_writer_tag_name(name, MonitorConst.POST_GRAD, self.rank)
+                }
+                index += 1
 
     def _register_param_name(self, model):
         if self.param_registered:
@@ -682,49 +698,8 @@ class TrainerMon:
             # nothing to hook
             return 0
 
-        def _is_recomputation():
-            """Check if the current operation is in the re-computation phase.
-
-            This function inspects the current call stack to indicate whether the current operation is in the
-            re-computation phase. We use a blacklist mechanism, now supported megatron and mindspeed framework.
-            megatron: The 'backward' function is called by the 'torch/autograd/function.py' file.
-            mindspeed: The 'checkpoint_function_backward' function is called by the 'torch/autograd/function.py'
-            file or the custom module(use CheckpointWithoutOutput) with the 'backward' function is executed within the
-            'torch/_tensor.py' file.
-
-            Returns:
-                bool: True if in the re-computation phase, False otherwise.
-            """
-            backward_function_indices = []
-            call_stack = inspect.stack()
-
-            # Identify the function 'backward' is being executed within the 'torch/_tensor.py' file.
-            for frame_info in call_stack:
-                if frame_info.function == 'backward' and frame_info.filename.endswith('torch/_tensor.py'):
-                    del call_stack
-                    return True
-
-            # Identify indices in the call stack where the specific function is being executed
-            for idx, frame_info in enumerate(call_stack):
-                if frame_info.function == 'backward' or frame_info.function == 'checkpoint_function_backward':
-                    backward_function_indices.append(idx)
-
-            # Check if the execution is within 'torch/autograd/function.py' file
-            for idx in backward_function_indices:
-                # The Megatron and MindSpeed L0&L1 scenes
-                if idx + 1 < len(call_stack) and call_stack[idx + 1].filename.endswith('torch/autograd/function.py'):
-                    del call_stack
-                    return True
-                # The latest MindSpeed L2 and ModelLink scenes
-                if idx + 2 < len(call_stack) and call_stack[idx + 2].filename.endswith('torch/autograd/function.py'):
-                    del call_stack
-                    return True
-
-            del call_stack
-            return False
-
         def fwd_hook_fun(module, module_input, module_output, name):
-            if _is_recomputation():
+            if is_recomputation():
                 return
             if module not in self.module_fwd_hook_context_by_module:
                 self.module_fwd_hook_context_by_module[module] = ModuleHookContext(name)
@@ -766,7 +741,6 @@ class TrainerMon:
                                             cared_output))
 
             get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
-
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
                 context.micro_step = 0
@@ -857,6 +831,7 @@ class TrainerMon:
                     if tag is None:
                         continue
                     grad_dict[tag] = grad
+                    self._register_param_call_id("sync_grad_func", tag)
                 get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
                 out = sync_grad_func(bucket)
                 return out
@@ -869,6 +844,9 @@ class TrainerMon:
         except ImportError:
             self.enable_megatron = False
 
+        if not self.wg_distribution:
+            return
+
         if self.enable_megatron:
             Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)  # differ in different megatron version
         else:
@@ -880,8 +858,7 @@ class TrainerMon:
         @torch.no_grad
         def param_hook(*args, context_dict, param, key, name):
             param.micro_step += 1
-            self.param_name_call_id[name] = self.call_id
-            self.call_id += 1
+            self._register_param_call_id("param_hook", key)
             if param.micro_step == self.micro_batch_number:
                 param.micro_step = 0
                 if self.params_have_main_grad:
@@ -900,3 +877,13 @@ class TrainerMon:
             self.handles['wgrads'].append(handle)
 
         self.weight_hooked = True
+
+    def _register_param_call_id(self, hook_name: str, key: str):
+        """
+        :param hook_name:
+        :param key: str, '0:relu_0/output_grad'
+        :return:
+        """
+        logger.debug(f"{hook_name} {key}: {self.call_id}")
+        self.param_name_call_id[key] = self.call_id
+        self.call_id += 1

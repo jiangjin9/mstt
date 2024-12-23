@@ -1,3 +1,17 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import os
 import sys
 import logging
@@ -8,6 +22,8 @@ from compare_backend.compare_bean.origin_data_bean.memory_record_bean import Mem
 from compare_backend.compare_bean.origin_data_bean.operator_memory_bean import OperatorMemoryBean
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from compare_backend.profiling_parser.base_profiling_parser import BaseProfilingParser
+
+from profiler.compare_tools.compare_backend.compare_bean.origin_data_bean.op_stastic_bean import OpStatisticBean
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
 
@@ -22,12 +38,13 @@ class NPUProfilingParser(BaseProfilingParser):
 
     def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
         super().__init__(args, path_dict, step_id)
+        self._path_level = self._get_path_level(path_dict)
         self._operator_memory_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "operator_memory.csv")
         self._memory_record_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "memory_record.csv")
         self._kernel_detail_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "kernel_details.csv")
+        self._op_statistic_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "op_statistic.csv")
         self._communication_path = os.path.join(path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""), "communication.json")
         self._info_json_path = path_dict.get(Constant.INFO_JSON_PATH, "")
-        self._trace_events = [TraceEventBean(event) for event in self._trace_events]
         self._hccl_pid = None
         self._hccl_op_tid_list = []
         self._kernel_pid = None
@@ -37,8 +54,20 @@ class NPUProfilingParser(BaseProfilingParser):
         self._overlap_analysis = []
         self._group_comm_tid_dict = {}
         self._hccl_tid_name_dict = {}
+        self._c_core_sqe_list = []
+        self._c_core_sqe_index = 0
         self._dispatch_func = self._get_dispatch_func()
-        self._filter_meta_id()
+        if any((self._enable_profiling_compare, self._enable_operator_compare, self._enable_memory_compare,
+                self._enable_api_compare, self._enable_communication_compare)):
+            self._filter_meta_id()
+
+    @staticmethod
+    def _get_path_level(path_dict):
+        if path_dict.get(Constant.PROFILING_PATH, "") == path_dict.get(Constant.TRACE_PATH, ""):
+            return Constant.TRACE_PATH
+        if path_dict.get(Constant.PROFILING_PATH, "") == path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""):
+            return Constant.ASCEND_OUTPUT_PATH
+        return Constant.PROFILING_PATH
 
     @staticmethod
     def __calculate_overlap_time_with_uncovered_communication(uncovered_communication_events: list, events: list):
@@ -97,12 +126,20 @@ class NPUProfilingParser(BaseProfilingParser):
         return list(func_list)
 
     def _update_kernel_details(self):
+        if self._args.use_kernel_type:
+            op_statistics = self._read_csv_data(self._op_statistic_path, OpStatisticBean)
+            if not op_statistics:
+                return
+            self._result_data.update_kernel_details(
+                {f"{kernel.kernel_type}-{kernel.core_type}": kernel for kernel in op_statistics})
+            return
+
         kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
         if not kernel_details:
             return
         kernels_dict = {}
         for kernel in kernel_details:
-            if kernel.is_invalid():
+            if kernel.is_invalid_op_type():
                 continue
             if self._step_id != Constant.VOID_STEP and kernel.step_id != self._step_id:
                 continue
@@ -115,7 +152,7 @@ class NPUProfilingParser(BaseProfilingParser):
                       " please check whether the data contains this step."
                 raise RuntimeError(msg)
             else:
-                logger.warning("Failed to enable enable_kernel_compare, type of kernel_details.csv is null.")
+                logger.warning("Failed to enable enable_kernel_compare,kernel_details.csv lacks duration.")
             return
         self._result_data.update_kernel_details(kernels_dict)
 
@@ -190,11 +227,12 @@ class NPUProfilingParser(BaseProfilingParser):
                     sdma_time_ms += sdma_info.get("Transit Time(ms)", 0)  # 单位为 MS
                 rdma_bandwidth = rdma_size_mb / rdma_time_ms if rdma_time_ms > 0 else 0
                 sdma_bandwidth = sdma_size_mb / sdma_time_ms if sdma_time_ms > 0 else 0
-        self._result_data.overall_metrics.set_RDMA_bandwidth(rdma_bandwidth)
-        self._result_data.overall_metrics.set_SDMA_bandwidth(sdma_bandwidth)
+        self._result_data.overall_metrics.set_rdma_bandwidth(rdma_bandwidth)
+        self._result_data.overall_metrics.set_sdma_bandwidth(sdma_bandwidth)
 
     def _update_overall_metrics(self):
-        self.__parse_info_json()
+        if self._path_level==Constant.PROFILING_PATH:
+            self.__parse_info_json()
         self.__parse_mem_csv()
         self.__parse_kernel_csv()
         self.__add_lccl_time()
@@ -274,6 +312,24 @@ class NPUProfilingParser(BaseProfilingParser):
             return True
         return False
 
+    def _calculate_mc2_communication_time(self, kernel: KernelDetailsBean):
+        sqe_data = []
+        while self._c_core_sqe_index < len(self._c_core_sqe_list):
+            end_time = self._c_core_sqe_list[self._c_core_sqe_index].end_time
+            if end_time < kernel.start_time:
+                self._c_core_sqe_index += 1
+                continue
+            if end_time <= kernel.end_time:
+                sqe_data.append(self._c_core_sqe_list[self._c_core_sqe_index])
+                self._c_core_sqe_index += 1
+                continue
+            break
+        communication_time = 0
+        for i in range(0, len(sqe_data), 2):
+            if i + 1 < len(sqe_data):
+                communication_time += sqe_data[i + 1].end_time - sqe_data[i].end_time
+        return float(communication_time)
+
     def _is_kernel_event(self, event: TraceEventBean):
         return event.pid == self._kernel_pid and event.is_x_mode()
 
@@ -285,7 +341,7 @@ class NPUProfilingParser(BaseProfilingParser):
 
     def _filter_meta_id(self):
         thread_events, thread_sort_events = [], []
-        for event in self._trace_events:
+        for event in self._trace_event_generator(Constant.NPU):
             if event.is_fwdbwd() and event.is_flow_end():
                 self._bwd_tid = event.tid
             if not event.is_m_mode():
@@ -349,7 +405,7 @@ class NPUProfilingParser(BaseProfilingParser):
 
     def __parse_kernel_csv(self):
         try:
-            kernel_details = FileManager.read_csv_file(self._kernel_detail_path, KernelDetailsBean)
+            kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
         except Exception:
             logger.error('Npu kernel details csv file is not available.')
             return
@@ -360,17 +416,21 @@ class NPUProfilingParser(BaseProfilingParser):
         ordered_computing_events = sorted(
             ((flow_dict_new.get(kernel.start_time, 0), kernel) for kernel in kernel_details if not kernel.is_invalid()),
             key=lambda x: x[0])
+        self._c_core_sqe_list = list(filter(lambda x: x.is_c_core_sqe(), self._all_kernels.values()))
+        self._c_core_sqe_list.sort(key=lambda x: x.start_time)
         for flow_start_time, event in ordered_computing_events:
             self.categorize_computing_performance_data(event, flow_start_time)
 
     def __parse_mem_csv(self):
         try:
-            memory_record = FileManager.read_csv_file(self._memory_record_path, MemoryRecordBean)
+            memory_record = self._read_csv_data(self._memory_record_path, MemoryRecordBean)
         except FileNotFoundError:
             logger.warning('Npu memory record csv file is not available.')
+            return
         except Exception:
             logger.error('Load memory info failed.')
-        else:
+            return
+        if memory_record:
             memory_used = max([memory.total_reserved_mb for memory in memory_record]) / 1024
             self._result_data.overall_metrics.set_memory_used(memory_used)
 

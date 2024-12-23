@@ -16,11 +16,13 @@ from math import isclose
 
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
 from compare_backend.utils.common_func import calculate_diff_ratio
-from profiler.prof_common.constant import Constant
 from compare_backend.utils.excel_config import ExcelConfig, CellFormatType
+
+from profiler.prof_common.constant import Constant
 
 
 class OverallMetricsBean:
+    __slots__ = ['_base_data', '_comparison_data']
     TABLE_NAME = Constant.OVERALL_METRICS_TABLE
     HEADERS = ExcelConfig.HEADERS.get(TABLE_NAME)
     OVERHEAD = ExcelConfig.OVERHEAD.get(TABLE_NAME)
@@ -35,7 +37,37 @@ class OverallMetricsBean:
     def rows(self):
         rows_data = []
         rows_data.extend(
+            self._get_rows(self._base_data.get("before_mc2", {}), self._comparison_data.get("before_mc2", {})))
+
+        base_mc2_data = self._base_data.get("mc2", {})
+        comparison_mc2_data = self._comparison_data.get("mc2", {})
+        default_value = [0, 0, "/"]
+        for kernel_name, base_data in base_mc2_data.items():
+            comparison_data = comparison_mc2_data.pop(kernel_name, {})
+            self._append_data(rows_data, self._get_row_data(kernel_name, base_data.get("mc2", default_value),
+                                                            comparison_data.get("mc2", default_value)))
+            self._append_data(rows_data,
+                              self._get_row_data(ExcelConfig.MC2_COMPUTING_TIME,
+                                                 base_data.get(ExcelConfig.MC2_COMPUTING_TIME, default_value),
+                                                 comparison_data.get(ExcelConfig.MC2_COMPUTING_TIME, default_value)))
+            self._append_data(rows_data,
+                              self._get_row_data(ExcelConfig.MC2_COMMUNICATION_TIME,
+                                                 base_data.get(ExcelConfig.MC2_COMMUNICATION_TIME, default_value),
+                                                 comparison_data.get(ExcelConfig.MC2_COMMUNICATION_TIME,
+                                                                     default_value)))
+        for kernel_name, comparison_data in comparison_mc2_data.items():
+            self._append_data(rows_data, self._get_row_data(kernel_name, default_value,
+                                                            comparison_data.get("mc2", default_value)))
+            self._append_data(rows_data, self._get_row_data(ExcelConfig.MC2_COMPUTING_TIME, default_value,
+                                                            comparison_data.get(ExcelConfig.MC2_COMPUTING_TIME,
+                                                                                default_value)))
+            self._append_data(rows_data, self._get_row_data(ExcelConfig.MC2_COMMUNICATION_TIME, default_value,
+                                                            comparison_data.get(ExcelConfig.MC2_COMMUNICATION_TIME,
+                                                                                default_value)))
+
+        rows_data.extend(
             self._get_rows(self._base_data.get("before_group", {}), self._comparison_data.get("before_group", {})))
+
         base_group_data = self._base_data.get("group", {})
         comparison_group_data = self._comparison_data.get("group", {})
         default_value = [0, 0, "/"]
@@ -57,6 +89,7 @@ class OverallMetricsBean:
                                                             comparison_data.get(ExcelConfig.WAIT, default_value)))
             self._append_data(rows_data, self._get_row_data(ExcelConfig.TRANSMIT, default_value,
                                                             comparison_data.get(ExcelConfig.TRANSMIT, default_value)))
+
         rows_data.extend(
             self._get_rows(self._base_data.get("after_group", {}), self._comparison_data.get("after_group", {})))
         return rows_data
@@ -89,6 +122,8 @@ class OverallMetricsBean:
 
 
 class OverallMetricsInfo:
+    __slots__ = ['_profiling_info', '_comm_group_list', '_overall_metrics_data']
+
     def __init__(self, profiling_info: ProfilingInfo):
         self._profiling_info = profiling_info
         self._comm_group_list = list(profiling_info.communication_group_time.keys())
@@ -247,7 +282,8 @@ class OverallMetricsInfo:
                           self._profiling_info.fa_bwd_time - self._profiling_info.conv_fwd_time -
                           self._profiling_info.conv_bwd_time - self._profiling_info.mm_total_time -
                           self._profiling_info.vector_total_time - self._profiling_info.sdma_time_tensor_move -
-                          self._profiling_info.other_cube_time - self._profiling_info.page_attention_time))
+                          self._profiling_info.other_cube_time - self._profiling_info.page_attention_time -
+                          self._profiling_info.all_mc2_time))
         return [other_time, other_time / self.e2e_time, "/"]
 
     @property
@@ -287,33 +323,54 @@ class OverallMetricsInfo:
         return [self._profiling_info.get_transmit_time_by_group(group_name),
                 self._profiling_info.get_transmit_time_by_group(group_name) / self.e2e_time, "/"]
 
+    def mc2_data_by_name(self, kernel_name: str):
+        return [self._profiling_info.get_mc2_time_by_name(kernel_name),
+                self._profiling_info.get_mc2_time_by_name(kernel_name) / self.e2e_time,
+                self._profiling_info.get_mc2_number_by_name(kernel_name)]
+
+    def mc2_computing_data_by_name(self, kernel_name: str):
+        return [self._profiling_info.get_mc2_computing_time_by_name(kernel_name),
+                self._profiling_info.get_mc2_computing_time_by_name(kernel_name) / self.e2e_time, "/"]
+
+    def mc2_communication_data_by_name(self, kernel_name: str):
+        return [self._profiling_info.get_mc2_communication_time_by_name(kernel_name),
+                self._profiling_info.get_mc2_communication_time_by_name(kernel_name) / self.e2e_time, "/"]
+
     def _init_overall_metrics_data(self):
         overall_metrics_data = {
+            "before_mc2": {
+                ExcelConfig.COMPUTING: self.computing_data
+            },
             "before_group": {
-            ExcelConfig.COMPUTING: self.computing_data,
-            ExcelConfig.FA_FWD: self.fa_fwd_data,
-            ExcelConfig.FA_FWD_CUBE: self.fa_fwd_cube_data,
-            ExcelConfig.FA_FWD_VECTOR: self.fa_fwd_vector_data,
-            ExcelConfig.FA_BWD: self.fa_bwd_data,
-            ExcelConfig.FA_BWD_CUBE: self.fa_bwd_cube_data,
-            ExcelConfig.FA_BWD_VECTOR: self.fa_bwd_vector_data,
-            ExcelConfig.CONV_FWD: self.conv_fwd_data,
-            ExcelConfig.CONV_FWD_CUBE: self.conv_fwd_cube_data,
-            ExcelConfig.CONV_FWD_VECTOR: self.conv_fwd_vector_data,
-            ExcelConfig.CONV_BWD: self.conv_bwd_data,
-            ExcelConfig.CONV_BWD_CUBE: self.conv_bwd_cube_data,
-            ExcelConfig.CONV_BWD_VECTOR: self.conv_bwd_vector_data,
-            ExcelConfig.MM: self.mm_data,
-            ExcelConfig.MM_CUBE: self.mm_cube_data,
-            ExcelConfig.MM_VECTOR: self.mm_vector_data,
-            ExcelConfig.PA: self.pa_data,
-            ExcelConfig.VECTOR: self.vector_data,
-            ExcelConfig.VECTOR_TRANS: self.vector_trans_data,
-            ExcelConfig.VECTOR_NO_TRANS: self.vector_no_trans_data,
-            ExcelConfig.CUBE: self.cube_data,
-            ExcelConfig.SDMA_TM: self.sdma_tm_data,
-            ExcelConfig.OTHER: self.other_data,
-            ExcelConfig.COMMUNICATION_TIME: self.communication_data
+                ExcelConfig.FA_FWD: self.fa_fwd_data,
+                ExcelConfig.FA_FWD_CUBE: self.fa_fwd_cube_data,
+                ExcelConfig.FA_FWD_VECTOR: self.fa_fwd_vector_data,
+                ExcelConfig.FA_BWD: self.fa_bwd_data,
+                ExcelConfig.FA_BWD_CUBE: self.fa_bwd_cube_data,
+                ExcelConfig.FA_BWD_VECTOR: self.fa_bwd_vector_data,
+                ExcelConfig.CONV_FWD: self.conv_fwd_data,
+                ExcelConfig.CONV_FWD_CUBE: self.conv_fwd_cube_data,
+                ExcelConfig.CONV_FWD_VECTOR: self.conv_fwd_vector_data,
+                ExcelConfig.CONV_BWD: self.conv_bwd_data,
+                ExcelConfig.CONV_BWD_CUBE: self.conv_bwd_cube_data,
+                ExcelConfig.CONV_BWD_VECTOR: self.conv_bwd_vector_data,
+                ExcelConfig.MM: self.mm_data,
+                ExcelConfig.MM_CUBE: self.mm_cube_data,
+                ExcelConfig.MM_VECTOR: self.mm_vector_data,
+                ExcelConfig.PA: self.pa_data,
+                ExcelConfig.VECTOR: self.vector_data,
+                ExcelConfig.VECTOR_TRANS: self.vector_trans_data,
+                ExcelConfig.VECTOR_NO_TRANS: self.vector_no_trans_data,
+                ExcelConfig.CUBE: self.cube_data,
+                ExcelConfig.SDMA_TM: self.sdma_tm_data,
+                ExcelConfig.OTHER: self.other_data,
+                ExcelConfig.COMMUNICATION_TIME: self.communication_data
+            },
+            "after_group": {
+                ExcelConfig.FREE_TIME: self.free_time_data,
+                ExcelConfig.SDMA: self.sdma_data,
+                ExcelConfig.FREE: self.free_data,
+                ExcelConfig.E2E_TIME: self.e2e_time_data
             }
         }
         if self._comm_group_list:
@@ -325,10 +382,12 @@ class OverallMetricsInfo:
                     ExcelConfig.WAIT: self.wait_data_by_group(group_name),
                     ExcelConfig.TRANSMIT: self.transmit_data_by_group(group_name)
                 }
-        overall_metrics_data["after_group"] = {
-            ExcelConfig.FREE_TIME: self.free_time_data,
-            ExcelConfig.SDMA: self.sdma_data,
-            ExcelConfig.FREE: self.free_data,
-            ExcelConfig.E2E_TIME: self.e2e_time_data
-        }
+        for kernel_name in self._profiling_info.mc2_time_dict.keys():
+            mc2_name_index = f"\t{kernel_name}"
+            ExcelConfig.ROW_STYLE_MAP[mc2_name_index] = CellFormatType.LIGHT_BLUE_NORMAL
+            overall_metrics_data.setdefault("mc2", {})[mc2_name_index] = {
+                "mc2": self.mc2_data_by_name(kernel_name),
+                ExcelConfig.MC2_COMPUTING_TIME: self.mc2_computing_data_by_name(kernel_name),
+                ExcelConfig.MC2_COMMUNICATION_TIME: self.mc2_communication_data_by_name(kernel_name)
+            }
         return overall_metrics_data

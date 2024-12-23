@@ -13,17 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import logging
-import sys
-import os
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
+
 from compare_backend.generator.detail_performance_generator import DetailPerformanceGenerator
 from compare_backend.generator.overall_performance_generator import OverallPerformanceGenerator
 from compare_backend.interface.overall_interface import OverallInterface
 from compare_backend.interface.compare_interface import CompareInterface
 from compare_backend.profiling_parser.gpu_profiling_parser import GPUProfilingParser
 from compare_backend.profiling_parser.npu_profiling_parser import NPUProfilingParser
-from profiler.prof_common.constant import Constant
 from compare_backend.utils.args_manager import ArgsManager
+from profiler.prof_common.constant import Constant
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 
@@ -65,14 +63,10 @@ class ComparisonGenerator:
             Constant.BASE_DATA: self._data_dict.get(Constant.BASE_DATA).overall_metrics,
             Constant.COMPARISON_DATA: self._data_dict.get(Constant.COMPARISON_DATA).overall_metrics,
         }
-        generator_list = [
-            OverallPerformanceGenerator(overall_data, self._args_manager.args),
-            DetailPerformanceGenerator(self._data_dict, self._args_manager.args),
-        ]
-        for generator in generator_list:
-            generator.start()
-        for generator in generator_list:
-            generator.join()
+        overall_generator = OverallPerformanceGenerator(overall_data, self._args_manager.args)
+        overall_generator.start()
+        DetailPerformanceGenerator(self._data_dict, self._args_manager.args).run()
+        overall_generator.join()
 
     def run_interface(self, compare_type: str) -> dict:
         try:

@@ -45,10 +45,6 @@ ulp_standard_api = apis.get('ULPStandard')
 thousandth_standard_api = apis.get('ThousandthStandard')
 
 
-threshold_yaml_path = os.path.join(cur_path, "api_precision_threshold.yaml")
-apis_threshold = load_yaml(threshold_yaml_path)
-
-
 DETAIL_TEST_ROWS = [
             [
             "API Name", "Bench Dtype", "DEVICE Dtype", "Shape",
@@ -134,6 +130,7 @@ ULP_PARAMETERS = {
 class ApiPrecisionCompareColumn:
     API_NAME = 'API Name'
     DEVICE_DTYPE = 'DEVICE Dtype'
+    SHAPE = 'Shape'
     SMALL_VALUE_ERROR_RATE = '小值域错误占比'
     RMSE = '均方根误差'
     MAX_REL_ERR = '相对误差最大值'

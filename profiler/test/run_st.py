@@ -18,43 +18,40 @@ def print_stout(output):
             break
 
 
+def stop_stout_threads(thread_list):
+    global stop_print_thread
+    stop_print_thread = True
+    for stout_thread in thread_list:
+        if stout_thread.is_alive():
+            stout_thread.join()
+
+
 def start_st_process(module_name):
     st_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), "st", module_name)
     cmd = ["python3", "-m", "pytest", "-s", st_path]
     process = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     stout_thread = threading.Thread(target=print_stout, args=(process.stdout,))
     stout_thread.start()
-    return process
+    return process, stout_thread
 
 
-def read_modify_file():
-    modify_file = os.path.join(os.path.dirname(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(os.path.dirname(__file__)))))),
-        "modify_files.txt")
-    with open(modify_file, "rt") as file:
-        data = file.read()
-    return data
+def stop_st_process(process_list):
+    for process in process_list:
+        if process.poll() is None:
+            process.terminate()
+            process.wait()
 
 
 def run_st():
     timeout = 3600
-    global stop_print_thread
 
-    sub_modules_match = {
-        "advisor": ["profiler/advisor/", "profiler/prof_common/", "profiler/test/st/", "profiler/cli/analyze_cli.py",
-                    "profiler/cli/entrance.py"],
-        "cluster_analyse": ["profiler/cluster_analyse/", "profiler/prof_common/", "profiler/test/st/",
-                            "profiler/cli/cluster_cli.py", "profiler/cli/entrance.py"],
-        "compare_tools": ["profiler/compare_tools/", "profiler/prof_common/", "profiler/test/st/",
-                          "profiler/cli/compare_cli.py", "profiler/cli/entrance.py"]
-    }
-    modify_file_data = read_modify_file()
+    modules = ["advisor", "cluster_analyse", "compare_tools"]
     process_list = []
-    for module, match_list in sub_modules_match.items():
-        for match_str in match_list:
-            if match_str in modify_file_data:
-                process_list.append(start_st_process(module))
-                break
+    thread_list = []
+    for module in modules:
+        process, stout_thread = start_st_process(module)
+        process_list.append(process)
+        thread_list.append(stout_thread)
 
     success, failed = True, False
     start_time = datetime.datetime.utcnow()
@@ -62,7 +59,8 @@ def run_st():
         duration = datetime.datetime.utcnow() - start_time
         if duration.total_seconds() >= timeout:
             logging.error("run st use case timeout.")
-            stop_print_thread = True
+            stop_stout_threads(thread_list)
+            stop_st_process(process_list)
             return failed
         for process in process_list:
             if process.poll() is None:
@@ -70,9 +68,10 @@ def run_st():
             if process.returncode == 0:
                 process_list.remove(process)
                 continue
-            stop_print_thread = True
+            stop_stout_threads(thread_list)
+            stop_st_process(process_list)
             return failed
-    stop_print_thread = True
+    stop_stout_threads(thread_list)
     return success
 
 

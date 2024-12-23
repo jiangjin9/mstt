@@ -1,6 +1,22 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 from abc import abstractmethod, ABC
 from decimal import Decimal
 import logging
+
+import ijson
 
 from compare_backend.compare_bean.origin_data_bean.compare_event import KernelEvent, MemoryEvent
 from compare_backend.compare_bean.origin_data_bean.kernel_details_bean import KernelDetailsBean
@@ -8,6 +24,7 @@ from compare_backend.compare_bean.origin_data_bean.trace_event_bean import Trace
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
+from profiler.prof_common.path_manager import PathManager
 
 logger = logging.getLogger()
 
@@ -57,13 +74,13 @@ class ProfilingResult:
 
 
 class BaseProfilingParser(ABC):
+    trace_event_item = {Constant.GPU: "traceEvents.item", Constant.NPU: "item"}
 
     def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
         self._args = args
         self._profiling_type = path_dict.get(Constant.PROFILING_TYPE)
         self._profiling_path = path_dict.get(Constant.PROFILING_PATH)
         self._json_path = path_dict.get(Constant.TRACE_PATH)
-        self._trace_events = [] if self._profiling_path == Constant.NPU else {}
         self._enable_profiling_compare = args.enable_profiling_compare
         self._enable_operator_compare = args.enable_operator_compare
         self._enable_memory_compare = args.enable_memory_compare
@@ -78,7 +95,6 @@ class BaseProfilingParser(ABC):
         self._all_kernels = {}
         self._comm_task_list = []
         self._comm_list = []
-        self._read_trace_event()
         self._cur_func_index = 0
         self._categorize_performance_index = 0
         self._cpu_cube_op = None
@@ -122,14 +138,20 @@ class BaseProfilingParser(ABC):
     def _get_dispatch_func(self):
         raise NotImplementedError("Function _get_dispatch_func need to be implemented.")
 
+    @abstractmethod
+    def _calculate_mc2_communication_time(self, kernel: KernelDetailsBean):
+        raise NotImplementedError("Function _calculate_mc2_communication_time need to be implemented.")
+
     def load_data(self) -> ProfilingResult:
         self._result_data.update_bwd_tid(self._bwd_tid)
         if self._step_id != Constant.VOID_STEP and self._profiling_type == Constant.GPU:
             msg = "[WARNING] step id is invalid in GPU data, please use this when comparing between NPU datas."
             raise RuntimeError(msg)
-        self._dispatch_events()
-        self._update_kernel_dict()
-        self._update_communication_dict()
+        if any((self._enable_profiling_compare, self._enable_operator_compare, self._enable_memory_compare,
+                self._enable_api_compare, self._enable_communication_compare)):
+            self._dispatch_events()
+            self._update_kernel_dict()
+            self._update_communication_dict()
         if self._enable_memory_compare:
             self._update_memory_list()
         if self._enable_profiling_compare:
@@ -145,6 +167,11 @@ class BaseProfilingParser(ABC):
             return
         if tk.is_sdma():
             self._result_data.overall_metrics.update_sdma_tensor_move_info(tk.dur)
+            return
+        if tk.is_mc2():
+            communication_time = self._calculate_mc2_communication_time(tk)
+            computing_time = tk.mc2_computing_time
+            self._result_data.overall_metrics.update_mc2_info(tk.name, tk.dur, computing_time, communication_time)
             return
         if flow_start_time:
             while self._categorize_performance_index < len(self.cpu_cube_op):
@@ -226,9 +253,7 @@ class BaseProfilingParser(ABC):
         if not self._dispatch_func:
             return
         index_list = list(range(0, len(self._dispatch_func))) * 2
-        for event in self._trace_events:
-            if not event.is_dict():
-                continue
+        for event in self._trace_event_generator(self._profiling_type):
             if event.is_m_mode():
                 continue
             self.__picking_event(event, index_list)
@@ -331,8 +356,10 @@ class BaseProfilingParser(ABC):
                                "make sure that the profiling data is greater than level0 and "
                                "aic_metrics=PipeUtilization.", self._profiling_path)
 
-    def _read_trace_event(self):
-        try:
-            self._trace_events = FileManager.read_json_file(self._json_path)
-        except Exception:
-            print(f"[ERROR] Failed to read the file: {self._json_path}")
+    def _trace_event_generator(self, profiling_type):
+        PathManager.check_path_readable(self._json_path)
+        FileManager.check_file_size(self._json_path)
+        item = self.trace_event_item.get(profiling_type)
+        with open(self._json_path, 'r') as file:
+            for event in ijson.items(file, item):
+                yield TraceEventBean(event)
