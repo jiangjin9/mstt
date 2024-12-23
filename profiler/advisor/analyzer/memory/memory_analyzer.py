@@ -15,11 +15,11 @@
 import logging
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.analyzer.memory.memory_checker import MemoryOpsChecker
-from profiler.advisor.display.html.render import HTMLRender
 from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from profiler.advisor.display.html.render import HTMLRender
+from profiler.advisor.result.result import OptimizeResult
 
 logger = logging.getLogger()
 
@@ -39,7 +39,8 @@ class MemoryAnalyzer(BaseAnalyzer):
         memory_checker = MemoryOpsChecker()
         memory_checker.check_memory_ops(self.dataset)
         memory_checker.make_record(self.result)
-        memory_checker.make_render(self.html_render, priority=self.get_priority(memory_checker.max_mem_op_dur), rank=kwargs.get("rank"))
+        memory_checker.make_render(self.html_render, priority=self.get_priority(memory_checker.max_mem_op_dur),
+                                   rank=kwargs.get("rank"))
         return self.result
 
     def get_priority(self, max_mem_op_dur):
