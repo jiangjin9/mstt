@@ -67,21 +67,6 @@ class ProfilingParser:
         # 实现解析文件的逻辑，这里可以根据需要进行扩展
         return False
 
-    def parse_data(self) -> bool:
-        """
-        Parse task time file
-        :return: true or false
-        """
-        if self._parse_from_file():
-            return True
-        return False
-
-    def get_raw_data(self):
-        """
-        get raw file name and data
-        """
-        return self._filename, self._raw_data
-
     @staticmethod
     def _check_csv_file_format(csv_file_name: str, csv_content: List[List[str]]):
         if not csv_content:
@@ -103,6 +88,21 @@ class ProfilingParser:
             else:
                 title_dict[idx] = title.replace(" ", "_")
         return title_dict
+
+    def parse_data(self) -> bool:
+        """
+        Parse task time file
+        :return: true or false
+        """
+        if self._parse_from_file():
+            return True
+        return False
+
+    def get_raw_data(self):
+        """
+        get raw file name and data
+        """
+        return self._filename, self._raw_data
 
     def _parse_from_file(self):
         if not isinstance(self.file_pattern_list, list):
