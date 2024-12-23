@@ -8,6 +8,7 @@ from compare_backend.compare_bean.origin_data_bean.memory_record_bean import Mem
 from compare_backend.compare_bean.origin_data_bean.operator_memory_bean import OperatorMemoryBean
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from compare_backend.profiling_parser.base_profiling_parser import BaseProfilingParser
+from numpy import kernel_version
 
 from profiler.compare_tools.compare_backend.compare_bean.origin_data_bean.op_stastic_bean import OpStatisticBean
 from profiler.prof_common.constant import Constant
@@ -112,6 +113,8 @@ class NPUProfilingParser(BaseProfilingParser):
         return list(func_list)
 
     def _update_kernel_details(self):
+        if self._path_level == Constant.TRACE_PATH:
+            return
         if self._args.use_kernel_type:
             op_statistics = self._read_csv_data(self._op_statistic_path, OpStatisticBean)
             if not op_statistics:
@@ -143,6 +146,8 @@ class NPUProfilingParser(BaseProfilingParser):
         self._result_data.update_kernel_details(kernels_dict)
 
     def _update_memory_list(self):
+        if self._path_level == Constant.TRACE_PATH:
+            return
         memory_data = self._read_csv_data(self._operator_memory_path, OperatorMemoryBean)
         if memory_data:
             self._dequeue_data.sort(key=lambda x: x.start_time)
@@ -165,7 +170,9 @@ class NPUProfilingParser(BaseProfilingParser):
                                                       Constant.RELEASE_TIME: data.release_time})
 
     def _update_kernel_dict(self):
-        kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
+        kernel_details=[]
+        if self._path_level != Constant.TRACE_PATH:
+            kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
         input_shape_dict = {kernel.start_time: kernel.input_shapes for kernel in kernel_details}
         for kernel in self._all_kernels.values():
             input_shape = input_shape_dict.get(kernel.start_time, "")
@@ -189,7 +196,8 @@ class NPUProfilingParser(BaseProfilingParser):
         try:
             communication_json = FileManager.read_json_file(self._communication_path)
         except FileNotFoundError:
-            logger.warning("The file communication.json does not exist.")
+            if self._path_level != Constant.TRACE_PATH:
+                logger.warning("The file communication.json does not exist.")
             return
         except Exception:
             logger.error("Failed to read communication.json.")
@@ -390,8 +398,10 @@ class NPUProfilingParser(BaseProfilingParser):
                 self._result_data.overall_metrics.update_lccl_info(event.dur)
 
     def __parse_kernel_csv(self):
+        kernel_details=[]
         try:
-            kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
+            if self._path_level != Constant.TRACE_PATH:
+                kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
         except Exception:
             logger.error('Npu kernel details csv file is not available.')
             return
@@ -408,8 +418,10 @@ class NPUProfilingParser(BaseProfilingParser):
             self.categorize_computing_performance_data(event, flow_start_time)
 
     def __parse_mem_csv(self):
+        memory_record=[]
         try:
-            memory_record = self._read_csv_data(self._memory_record_path, MemoryRecordBean)
+            if self._path_level != Constant.TRACE_PATH:
+                memory_record = self._read_csv_data(self._memory_record_path, MemoryRecordBean)
         except FileNotFoundError:
             logger.warning('Npu memory record csv file is not available.')
             return
