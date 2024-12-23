@@ -17,9 +17,10 @@ import os
 import logging
 
 from analysis.base_analysis import BaseAnalysis
-from profiler.prof_common.constant import Constant
 from common_func.db_manager import DBManager
 from common_func.utils import increase_shared_value
+
+from profiler.prof_common.constant import Constant
 
 logger = logging.getLogger("cluster")
 
@@ -101,4 +102,4 @@ class HostInfoAnalysis(BaseAnalysis):
             self.all_rank_host_info[host_uid] = host_name
             self.all_rank_device_info.extend(rank_device_info)
         if print_empty_host_info:
-            print(print_empty_host_info)
+            logger.warning(print_empty_host_info)
