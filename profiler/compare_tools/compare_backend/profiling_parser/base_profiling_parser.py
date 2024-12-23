@@ -78,6 +78,7 @@ class BaseProfilingParser(ABC):
 
     def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
         self._args = args
+        self._path_level = self._get_path_level(path_dict)
         self._profiling_type = path_dict.get(Constant.PROFILING_TYPE)
         self._profiling_path = path_dict.get(Constant.PROFILING_PATH)
         self._json_path = path_dict.get(Constant.TRACE_PATH)
@@ -109,6 +110,14 @@ class BaseProfilingParser(ABC):
         cpu_cube_op.sort(key=lambda x: x.start_time)
         self._cpu_cube_op = cpu_cube_op
         return self._cpu_cube_op
+
+    @staticmethod
+    def _get_path_level(path_dict):
+        if path_dict.get(Constant.PROFILING_PATH, "") == path_dict.get(Constant.TRACE_PATH, ""):
+            return Constant.TRACE_PATH
+        if path_dict.get(Constant.PROFILING_PATH, "") == path_dict.get(Constant.ASCEND_OUTPUT_PATH, ""):
+            return Constant.ASCEND_OUTPUT_PATH
+        return Constant.PROFILING_PATH
 
     @abstractmethod
     def _update_kernel_details(self):
@@ -339,6 +348,8 @@ class BaseProfilingParser(ABC):
                 task_index += 1
 
     def _check_result_data(self):
+        if self._path_level == Constant.TRACE_PATH:
+            return
         if self._enable_operator_compare or self._enable_memory_compare or self._enable_api_compare:
             if not self._result_data.torch_op_data:
                 logger.warning("Can't find any torch op in the file: %s", self._profiling_path)
