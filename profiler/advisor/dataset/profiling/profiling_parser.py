@@ -60,28 +60,6 @@ class ProfilingParser:
             return 0.0
 
     @staticmethod
-    def _check_csv_file_format(csv_file_name: str, csv_content: List[List[str]]):
-        if not csv_content:
-            logger.error("%s is empty", csv_file_name)
-            return False
-        return True
-
-    @staticmethod
-    def _get_csv_title(data: List, number=0, title_index=0):
-        """
-        number = 0 replace (us) (ns)..
-        other replace " " to "_"
-        title_index: position of title default 0
-        """
-        title_dict: Dict[int, str] = {}
-        for idx, title in enumerate(data[title_index]):
-            if number == 0:
-                title_dict[idx] = format_excel_title(title)
-            else:
-                title_dict[idx] = title.replace(" ", "_")
-        return title_dict
-
-    @staticmethod
     def parse_from_file(file):
         """
         parse from file as a static method
@@ -103,6 +81,28 @@ class ProfilingParser:
         get raw file name and data
         """
         return self._filename, self._raw_data
+
+    @staticmethod
+    def _check_csv_file_format(csv_file_name: str, csv_content: List[List[str]]):
+        if not csv_content:
+            logger.error("%s is empty", csv_file_name)
+            return False
+        return True
+
+    @staticmethod
+    def _get_csv_title(data: List, number=0, title_index=0):
+        """
+        number = 0 replace (us) (ns)..
+        other replace " " to "_"
+        title_index: position of title default 0
+        """
+        title_dict: Dict[int, str] = {}
+        for idx, title in enumerate(data[title_index]):
+            if number == 0:
+                title_dict[idx] = format_excel_title(title)
+            else:
+                title_dict[idx] = title.replace(" ", "_")
+        return title_dict
 
     def _parse_from_file(self):
         if not isinstance(self.file_pattern_list, list):

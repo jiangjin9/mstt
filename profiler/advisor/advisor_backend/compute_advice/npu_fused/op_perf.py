@@ -85,15 +85,15 @@ class OpPerf:
         self.aiv_mte3_ratio = op_row.get("aiv_mte3_ratio")
         self.aiv_icache_miss_rate = op_row.get("aiv_icache_miss_rate")
         self.cube_utilization = op_row.get("cube_utilization( %)")
-    
+
     @staticmethod
     def get_dtype_size(dtype_str: str):
         return Constant.DTYPE_SIZE_MAP.get(dtype_str.lower(), 0)
-    
+
     @staticmethod
     def get_element_count(shape: list):
         return functools.reduce(lambda x, y: int(x) * int(y), shape)
-    
+
     @staticmethod
     def shape_to_tuple(shape_str: str) -> tuple:
         if not isinstance(shape_str, str):
@@ -110,7 +110,7 @@ class OpPerf:
             elements = tuple(int(element) if "" != element else 0 for element in elements)
             shape_result.append(elements)
         return tuple(shape_result)
-    
+
     @staticmethod
     def dtype_to_tuple(dtypes_str: str) -> tuple:
         if not isinstance(dtypes_str, str):
@@ -121,10 +121,10 @@ class OpPerf:
             return []
         pairs = split_dtypes.split(';')
         return tuple(pairs)
-    
+
     def get_mac_ratio(self):
         return self.aic_mac_ratio
-    
+
     def get_size(self, shapes_str, dtypes_str):
         shapes = self.shape_to_tuple(shapes_str)
         dtypes = self.dtype_to_tuple(dtypes_str)
@@ -140,7 +140,7 @@ class OpPerf:
             dtype_size = self.get_dtype_size(dtypes[index])
             all_size += element_count * dtype_size
         return all_size
-    
+
     def get_calc_size(self):
         # input and output bytes (MB)
         if not self.input_shapes or not self.output_shapes:
@@ -149,14 +149,16 @@ class OpPerf:
         intput_size = self.get_size(self.input_shapes, self.input_data_types)
         output_size = self.get_size(self.output_shapes, self.output_data_types)
         return (intput_size + output_size) / (Constant.BYTE_UNIT_TRANS * Constant.BYTE_UNIT_TRANS)
-    
+
     def get_throughput(self):
-        # throughput(GB/s)
+        # throughput bytes (GB/s)
         if not self.task_duration or abs(self.task_duration) < 1e-6:
             print("[ERROR] There is no task_duration, do not assess vector op performance.")
             return 0
-        return self.row[Constant.TITLE.SIZE] / Constant.BYTE_UNIT_TRANS / self.task_duration * Constant.UNIT_TRANS * Constant.UNIT_TRANS
-    
+        return (self.row[
+                    Constant.TITLE.SIZE] / Constant.BYTE_UNIT_TRANS
+                / self.task_duration * Constant.UNIT_TRANS * Constant.UNIT_TRANS)
+
     def get_perf_color(self):
         return PerfColor.WHITE
 

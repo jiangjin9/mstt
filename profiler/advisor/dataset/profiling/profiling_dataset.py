@@ -16,18 +16,12 @@
 import logging
 import os
 
-import yaml
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.profiling.ge_info import GeInfo
-from profiler.advisor.common.profiling.msprof import Msprof
-from profiler.advisor.common.profiling.op_summary import OpSummary
-from profiler.advisor.common.profiling.tasktime import TaskTime
 from profiler.advisor.common.enum_params_parser import EnumParamsParser
 from profiler.advisor.dataset.dataset import Dataset
 from profiler.advisor.dataset.profiling.device_info import DeviceInfoParser
 from profiler.advisor.utils.utils import join_prof_path
+from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
-
 
 logger = logging.getLogger()
 
@@ -37,7 +31,8 @@ class ProfilingDataset(Dataset):
 
     def __init__(self, collection_path, data: dict, **kwargs) -> None:
         self.cann_version = kwargs.get(Constant.CANN_VERSION, EnumParamsParser().get_default(Constant.CANN_VERSION))
-        self.prof_type = kwargs.get(Constant.PROFILING_TYPE_UNDER_LINE, EnumParamsParser().get_default(Constant.PROFILING_TYPE_UNDER_LINE))
+        self.prof_type = kwargs.get(Constant.PROFILING_TYPE_UNDER_LINE,
+                                    EnumParamsParser().get_default(Constant.PROFILING_TYPE_UNDER_LINE))
         self.patterns = self.parse_pattern()
         self.current_version_pattern = self.get_current_version_pattern()
         self._info = None
@@ -66,10 +61,10 @@ class ProfilingDataset(Dataset):
                 if is_success:
                     setattr(self, item, data_object)
                 elif current_path:
-                    logger.info("Skip parse %s with file pattern %s from local path %s", 
+                    logger.info("Skip parse %s with file pattern %s from local path %s",
                                 self.current_version_pattern.get('class_attr').get(item),
                                 file_pattern_list, current_path
-                    )
+                                )
         else:
             logger.warning(f"Unsupported arguments : %s to build %s", dirs_pattern, self.__class__.__name__)
 
@@ -83,7 +78,7 @@ class ProfilingDataset(Dataset):
 
         if not os.path.isabs(config_path):
             config_path = os.path.join(os.path.dirname(__file__),
-                                     "../", "../", config_path)
+                                       "../", "../", config_path)
 
         if not os.path.exists(config_path):
             logger.warning("Skip parse profiling dataset, because %s does not exist.", config_path)
@@ -96,7 +91,7 @@ class ProfilingDataset(Dataset):
     def collection_path(self):
         """collection_path"""
         return self.collection_path
-    
+
     def _parse(self):
         info = DeviceInfoParser(self.collection_path)
         if info.parse_data():
