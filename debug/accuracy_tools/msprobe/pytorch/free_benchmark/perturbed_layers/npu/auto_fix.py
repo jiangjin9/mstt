@@ -15,18 +15,19 @@
 
 import torch
 import torch_npu
+import numpy as np
+
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import NpuBaseLayer
+from msprobe.pytorch.free_benchmark.common.utils import Tools
+from msprobe.pytorch.free_benchmark.common.enums import DeviceType
 from msprobe.core.common.const import Const
 from msprobe.pytorch.free_benchmark import logger
 from msprobe.pytorch.free_benchmark.common.constant import CommonField
 from msprobe.pytorch.free_benchmark.common.enums import PerturbationMode
 from msprobe.pytorch.free_benchmark.common.params import DataParams
-from msprobe.pytorch.free_benchmark.perturbed_layers.npu.npu_base_layser import (
-    NpuBaseLayer,
-)
-from msprobe.pytorch.free_benchmark.common.utils import Tools
-from msprobe.pytorch.free_benchmark.common.enums import DeviceType
-from typing import Any, Callable, Dict, List, Optional, Tuple
-import numpy as np
+
 class ScaleConst:
     """
     Class for ScaleLayer's const
@@ -116,6 +117,13 @@ class AutoLayer(NpuBaseLayer):
         return tensor_obj
     
     def handle(self, params: DataParams):
+        is_scale_applicable = (
+            ScaleConst.SOFTMAX_NAME in self.api_name or
+            ScaleConst.LINEAR_NAME in self.api_name or
+            ScaleConst.MATMUL_NAME in self.api_name or
+            ScaleConst.BMM_NAME in self.api_name
+        )
+        
         self.scale_factor = 1.0
         params.perturbed_result = params.original_result
         if not self.check_catastrophe(params.perturbed_result):
@@ -125,7 +133,7 @@ class AutoLayer(NpuBaseLayer):
             )
         
         #! Try Scale
-        if ScaleConst.SOFTMAX_NAME in self.api_name or ScaleConst.LINEAR_NAME in self.api_name or ScaleConst.MATMUL_NAME or ScaleConst.BMM_NAME in self.api_name:
+        if is_scale_applicable:
             logger.info_on_rank_0(
                 f"[msprobe] Free benchmark: Perturbation is "
                 f"{PerturbationMode.AUTO} of {self.api_name}. "
@@ -244,11 +252,11 @@ class AutoLayer(NpuBaseLayer):
     def _unscale(self, output):
         if (ScaleConst.SOFTMAX_NAME in self.api_name):
             unscaled_outputs = (torch.log(output + ScaleConst.FP16_EPS) / self.scale_factor)
+            return unscaled_outputs
         else:
             rescale_factor = max(self.scale_factor, (torch.max(output)) / ScaleConst.SQRT_UB)
             unscaled_outputs = output / rescale_factor
- 
-        return unscaled_outputs
+            return unscaled_outputs
     
     def _set_improve_values(self, inputs):
         if inputs.dtype in [torch.float16, torch.bfloat16]:
