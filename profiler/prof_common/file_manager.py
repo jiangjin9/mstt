@@ -39,7 +39,7 @@ class FileManager:
                 f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
                 logger.warning("The user choose not to read the file: %s", file_path)
-                return []
+                return {}
         try:
             with open(file_path, "r") as json_file:
                 result_data = json.loads(json_file.read())
@@ -59,7 +59,7 @@ class FileManager:
             check_msg = input(
                 f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
-                print(f"[WARNING] The user choose not to read the file: {file_path}")
+                logger.warning(f"The user choose not to read the file: {file_path}")
                 return []
         result_data = []
         try:
