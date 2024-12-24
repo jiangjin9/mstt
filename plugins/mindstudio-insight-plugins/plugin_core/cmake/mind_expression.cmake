@@ -15,7 +15,7 @@ endif()
 set(TOP_DIR ${CMAKE_SOURCE_DIR})
 set(ENABLE_GITEE ON)
 
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/options.cmake)
+#include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/options.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/utils.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/protobuf.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/json.cmake)

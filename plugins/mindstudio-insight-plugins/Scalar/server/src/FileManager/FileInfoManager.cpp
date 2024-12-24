@@ -7,11 +7,12 @@
 using namespace Insight::Scalar::FileInfo;
 using namespace Insight;
 
-std::shared_ptr<FileInfo> FileInfoManager::AddFile(const std::string &filePath, ParseDataType dataType) {
+std::shared_ptr<File> FileInfoManager::AddFile(const std::string &filePath, ParseDataType dataType)
+{
     if (filePaths_.count(filePath) != 0) {
         return fileInfoMap_[filePath];
     }
-    auto fileInfo = std::make_shared<FileInfo>(filePath, dataType);
+    auto fileInfo = std::make_shared<File>(filePath, dataType);
     filePaths_.insert(filePath);
     fileInfoMap_[filePath] = fileInfo;
     return fileInfo;
@@ -26,7 +27,8 @@ bool FileInfoManager::DelFileFromMap(std::string_view filePath) {
     return true;
 }
 
-std::shared_ptr<FileInfo> FileInfoManager::GetFileInfo(std::string_view filePath) {
+std::shared_ptr<File> FileInfoManager::GetFileInfo(std::string_view filePath)
+{
     if (filePaths_.count(filePath.data()) == 0) {
         return nullptr;
     }

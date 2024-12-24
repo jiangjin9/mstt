@@ -1,10 +1,11 @@
+/*
+* Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
+*/
 #include "gtest/gtest.h"
 #include "ParserFactory.h"
 #include "proto/event.pb.h"
 #include "defs/ConceptDefs.h"
-/*
-* Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
-*/
+
 using namespace Insight::Scalar::Parser;
 using namespace Insight::Scalar;
 

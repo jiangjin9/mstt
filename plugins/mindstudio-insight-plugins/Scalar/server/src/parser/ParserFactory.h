@@ -34,7 +34,7 @@ private:
 
     static inline std::map<ParseDataType, std::shared_ptr<FileParser> > parsers_ = {
             {ParseDataType::TF_EVENT,          std::make_shared<TFEventParser>()},
-            {ParseDataType::MindSpore_Summary, std::make_shared<SummaryParser>()},
+            {ParseDataType::MINDSPORE_SUMMARY, std::make_shared<SummaryParser>()},
             {ParseDataType::TEXT_LOG,          std::make_shared<LogTextParser>()},
             {ParseDataType::Unknown,           nullptr}
     };
