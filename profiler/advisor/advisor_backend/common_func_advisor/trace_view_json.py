@@ -28,6 +28,7 @@ from profiler.advisor.advisor_backend.logger import Logger
 
 logger = Logger()
 
+
 @dataclass
 class TraceObj:
     ph: str = ""
@@ -39,7 +40,7 @@ class TraceObj:
     id: int = 0
     ts: str = ""
     dur: float = 0.0
-    args: dict = field(default='unknown')
+    args: dict = field(default_factory=lambda: {})
 
     @abstractmethod
     def hash(self):

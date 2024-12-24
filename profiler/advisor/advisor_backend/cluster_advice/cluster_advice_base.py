@@ -23,6 +23,7 @@ from profiler.prof_common.constant import Constant
 
 logger = Logger()
 
+
 class ClusterAdviceBase(AdviceBase):
     def __init__(self, collection_path: str):
         super().__init__(collection_path)

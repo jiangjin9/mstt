@@ -40,7 +40,7 @@ class StepCollector(BaseOpCollector):
         super().__init__()
         self.require_filter_by_step = False
 
-    def add_op(self, event):
+    def add_op(self, event = None):
         if event.name.startswith(self.KEY_WORD):
             self.op_list.append(event)
 

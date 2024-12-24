@@ -25,6 +25,10 @@ from common_func_advisor.constant import Constant
 from common_func_advisor.constant import PerfColor
 from advisor_backend.common_func_advisor.trace_view_json import TraceViewJson
 
+from profiler.advisor.advisor_backend.logger import Logger
+
+logger = Logger()
+
 
 class NpuSlowAdvice(ComputeAdviceBase, ABC):
     OP_PERF_SHEET = "op_perf"
@@ -64,7 +68,7 @@ class NpuSlowAdvice(ComputeAdviceBase, ABC):
     
     def get_call_stack(self, data: pd.DataFrame, index_id: int, ts_col: str) -> str:
         if not self.has_callstack():
-            print("There is no call stack info, please set 'with_stack=True'")
+            logger.warning("There is no call stack info, please set 'with_stack=True'")
             return ""
         trace_json = TraceViewJson(self.trace_view_path)
         return trace_json.get_call_stack(data, index_id, ts_col)

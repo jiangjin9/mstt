@@ -15,6 +15,7 @@
 
 import logging
 
+
 class Logger:
     def __init__(self):
         if not hasattr(self, 'logger'):

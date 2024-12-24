@@ -43,5 +43,5 @@ class SynchronizeStreamAnalyzer(BaseAnalyzer):
                                                rank=kwargs.get("rank"))
         return self.result
 
-    def get_priority(self, synchronize_stream_checker):
+    def get_priority(self, synchronize_stream_checker = None):
         return synchronize_stream_checker.priority

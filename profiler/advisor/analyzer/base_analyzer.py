@@ -102,7 +102,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
         pass
 
     @abstractmethod
-    def get_priority(self, max_mem_op_dur):
+    def get_priority(self):
         pass
 
     def identify_profiling_type(self, profiling_type_list):
