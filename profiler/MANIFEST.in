@@ -3,5 +3,6 @@ recursive-include profiler/cli/ *
 recursive-include profiler/prof_common/ *
 recursive-include profiler/compare_tools/ *
 recursive-include profiler/cluster_analyse/ *
+recursive-include profiler/precheck/ *
 global-exclude */__pycache__/*
 global-exclude *.pyc

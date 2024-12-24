@@ -7,6 +7,7 @@ import shutil
 import sys
 import logging
 from typing import List, Union
+from collections import OrderedDict
 
 from profiler.precheck.common.constant import Constant
 from profiler.precheck.common.utils import cn_now
@@ -249,9 +250,8 @@ class BaseArgsManager:
         self._check_profiling_cmd_valid(self.profiling_cmd)
 
     def _check_profiling_cmd_valid(self, profiling_cmd: str) -> None:
-        if not profiling_cmd:
-            logger.warning('Profiling command is not provided.')
-            return
+        if not profiling_cmd.strip():
+            logger.error('Profiling command should not be empty.')
 
         if profiling_cmd in Constant.DEFAULT_PROFILING_COMMANDS:
             logger.info('Using default profiling command for {}', profiling_cmd)
@@ -276,16 +276,17 @@ class PrecheckArgsManager(BaseArgsManager):
 
         self._args = args
         self._ssh_remote_hosts = {}
+        self._host_ips = []
 
         self.check_args()
 
     @property
     def host_ips(self):
-        return self._args.host_ips
+        return self._host_ips
 
     @property
-    def ssh_config_file(self):
-        return self._args.ssh_config_file
+    def host_config_file(self):
+        return self._args.host_config_file
 
     @property
     def ssh_remote_hosts(self):
@@ -305,7 +306,7 @@ class PrecheckArgsManager(BaseArgsManager):
     @classmethod
     def _check_host_ips_valid(cls, host_ips: List[str]) -> Union[Exception, None]:
         if not host_ips:
-            return ValueError("Host IPs must be provided.")
+            return None
 
         for i, ip in enumerate(host_ips):
             if not ipaddress.ip_address(ip):
@@ -316,30 +317,33 @@ class PrecheckArgsManager(BaseArgsManager):
 
         return None
 
-    def try_to_parse_ssh_config_file(self, ssh_config_file: str) -> Union[Exception, dict]:
-        if not ssh_config_file:
+    def try_to_parse_host_config_file(self, host_config_file: str) -> Union[Exception, OrderedDict]:
+        if not host_config_file:
             logger.info("SSH config file is not provided.")
             logger.info("Use default ssh settings for all nodes: ssh_key_file, user, port = ~/.ssh/id_rsa, $USER, 22")
             return {}
 
-        if not os.path.isfile(ssh_config_file):
-            return FileNotFoundError(f"SSH config file {ssh_config_file} does not exist.")
+        if not os.path.isfile(host_config_file):
+            return FileNotFoundError(f"SSH config file {host_config_file} does not exist.")
 
-        PathManager.check_path_readable(ssh_config_file)
+        PathManager.check_path_readable(host_config_file)
+        PathManager.check_file_size(host_config_file)
 
         ssh_remote_hosts = []
         required_fields = ['host_ip', 'ssh_key_file', 'user', 'port']
-        with open(ssh_config_file, 'r') as f:
+        with open(host_config_file, 'r') as f:
             header = f.readline().strip().split(',')
             if any(field not in header for field in required_fields):
-                return ValueError(f"SSH config file {ssh_config_file} is missing required fields: {required_fields}")
+                return ValueError(f"Host config file {host_config_file} is missing required fields: {required_fields}")
 
             for line in f:
                 values = line.strip().split(',')
                 if len(values) != len(required_fields):
-                    return ValueError(f"SSH config file {ssh_config_file} has invalid number of fields in line: {line}")
+                    return ValueError(
+                        f"Host config file {host_config_file} has invalid number of fields in line: {line}")
 
                 host_ip, ssh_key_file, user, port = values
+                port = int(port)
 
                 exception = None
                 try:
@@ -357,7 +361,7 @@ class PrecheckArgsManager(BaseArgsManager):
 
                 if exception:
                     return RuntimeError(
-                        f"SSH config file {ssh_config_file} is not valid, invalid line: {line}, error: {exception}")
+                        f"Host config file {host_config_file} is not valid, invalid line: {line}, error: {exception}")
 
                 ssh_remote_hosts.append({
                     'host': host_ip,
@@ -366,8 +370,8 @@ class PrecheckArgsManager(BaseArgsManager):
                     'port': int(port)
                 })
 
-        self._ssh_remote_hosts = {item['host']: item for item in ssh_remote_hosts}
-        return self._ssh_remote_hosts
+        ssh_remote_hosts = OrderedDict({item['host']: item for item in ssh_remote_hosts})
+        return ssh_remote_hosts
 
     def check_args(self):
         super().check_args()
@@ -376,25 +380,46 @@ class PrecheckArgsManager(BaseArgsManager):
         if error:
             self.raise_error('Python path {} is not valid: {}', self.python_path, error)
 
-        error = self._check_host_ips_valid(self.host_ips)
-        if error:
-            self.raise_error('Host ips {} is not valid: {}', self.host_ips, error)
+        # Ensure either host_ips or host_config_file is provided
+        if not self.host_config_file and not self._args.host_ips:
+            self.raise_error('Either host config file or host ips must be provided')
 
+        # If host_ips is provided, validate it first
+        if self._args.host_ips:
+            error = self._check_host_ips_valid(self._args.host_ips)
+            if error:
+                self.raise_error('Host ips {} is not valid: {}', self._args.host_ips, error)
+
+            # Set the validated host_ips
+            self._host_ips = self._args.host_ips
+
+        # If config file is provided, parse and validate it
+        if self.host_config_file:
+            res = self.try_to_parse_host_config_file(self.host_config_file)
+            if isinstance(res, Exception):
+                self.raise_error('Host config file {} is not valid: {}', self.host_config_file, res)
+            self._ssh_remote_hosts = res
+            config_file_ips = list(self._ssh_remote_hosts.keys())
+
+            # If host_ips is also provided, verify they match
+            if self._args.host_ips:
+                if not set(self._args.host_ips) == set(config_file_ips):
+                    self.raise_error('Host ips does not match the IPs in host config file. Given: {}, In file: {}',
+                                     self._args.host_ips, config_file_ips)
+            else:
+                # If only config file is provided, use IPs from the config file
+                self._host_ips = config_file_ips
+
+        # Validate number of nodes and master node configuration
         if self.nnodes != len(self.host_ips):
             self.raise_error(
-                'The number of nodes {} is not equal to the number of host ips {}', self.nnodes, len(self.host_ips))
+                'The number of nodes {} is not equal to the number of host ips {}',
+                self.nnodes, len(self.host_ips))
 
         if self.master_addr != self.host_ips[0]:
             self.raise_error(
-                'The master address {} is not the first host ip {}', self.master_addr, self.host_ips[0])
-
-        res = self.try_to_parse_ssh_config_file(self.ssh_config_file)
-        if isinstance(res, Exception):
-            self.raise_error('SSH config file {} is not valid: {}', self.ssh_config_file, res)
-
-        if self.ssh_config_file and not set(self.host_ips) == set(self.ssh_remote_hosts.keys()):
-            self.raise_error('Host ips is not equal to the host ips in ssh config file {}', self.args.host_ips,
-                             self.ssh_config_file)
+                'The master address {} is not the first host ip {}',
+                self.master_addr, self.host_ips[0])
 
 
 class PrecheckRunnerArgsManager(BaseArgsManager):
@@ -414,68 +439,3 @@ class PrecheckRunnerArgsManager(BaseArgsManager):
         error = self._check_int_range(self.node_rank, min_value=0, max_value=self.nnodes - 1)
         if error:
             self.raise_error('Node rank {} is not valid: {}', self.node_rank, error)
-
-
-def _add_precheck_base_args(parser: argparse.ArgumentParser):
-    parser.add_argument('--master_addr', type=str, required=True,
-                        help='IP address of the master node (first node in the cluster).')
-
-    parser.add_argument('--master_port', type=int, default=29500,
-                        help='Port on the master node for communication. Default is 29500.')
-
-    parser.add_argument('--nnodes', type=int, required=True,
-                        help='Total number of nodes in the distributed setup.')
-
-    parser.add_argument('--nproc_per_node', type=int, required=True,
-                        help='Number of processes to run per node '
-                             '(usually corresponds to the number of NPUs per node).')
-
-    parser.add_argument('--node_prof_save_dir', default='', type=str,
-                        help='Directory for saving node profiling data.')
-
-    parser.add_argument('--master_prof_gather_dir', default='', type=str,
-                        help='Directory for saving gathered profiling data in master node.')
-
-    parser.add_argument('--output_dir', default='./output', type=str,
-                        help='Directory to save profiling dump data, logs, and advisor reports.')
-
-    parser.add_argument('--task_name', default='', type=str,
-                        help='Name of the task or experiment, used to organize output directories.')
-
-    parser.add_argument('--static', action='store_true',
-                        help='If set, run profiling in static mode.')
-
-    parser.add_argument('--profiling_cmd', type=str, default="",
-                        help='Command to run the profiler script')
-
-
-def get_precheck_args():
-    parser = argparse.ArgumentParser()
-
-    _add_precheck_base_args(parser)
-
-    parser.add_argument('--host_ips', nargs='+', type=str, default=None,
-                        help='List of IP addresses for nodes in distributed training')
-
-    parser.add_argument('--python_path', default=sys.executable, type=str,
-                        help='Path to the Python interpreter to use for launching the distributed precheck.')
-
-    parser.add_argument('--ssh_configs', default='', type=str,
-                        help='Path to the SSH config file for nodes in distributed training, in csv format with fields: host_ip, ssh_key_file, user, port')
-
-    args = PrecheckArgsManager(parser.parse_args())
-
-    return args
-
-
-def get_precheck_runner_args():
-    parser = argparse.ArgumentParser()
-
-    _add_precheck_base_args(parser)
-
-    parser.add_argument('--node_rank', required=True, type=int,
-                        help='Rank of the current node (unique ID for each node in the cluster).')
-
-    args = PrecheckRunnerArgsManager(parser.parse_args())
-
-    return args

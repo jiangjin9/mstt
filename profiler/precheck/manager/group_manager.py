@@ -5,7 +5,6 @@ import torch.distributed as dist
 from profiler.advisor.utils.utils import singleton
 
 
-
 class EnvGroup:
     def __init__(self, rank, local_rank, world_size, master_addr, master_port, group_rank, local_world_size):
         self.rank = rank
@@ -39,8 +38,14 @@ class EnvGroup:
         if not isinstance(self.local_world_size, int):
             raise ValueError('local_world_size must be an integer')
 
-        if not (dist.is_available() and dist.is_initialized()):
-            raise RuntimeError("Distributed environment is not available")
+    def set_env(self):
+        os.environ["RANK"] = str(self.rank)
+        os.environ["LOCAL_RANK"] = str(self.local_rank)
+        os.environ["WORLD_SIZE"] = str(self.world_size)
+        os.environ["MASTER_ADDR"] = self.master_addr
+        os.environ["MASTER_PORT"] = str(self.master_port)
+        os.environ["GROUP_RANK"] = str(self.group_rank)
+        os.environ["LOCAL_WORLD_SIZE"] = str(self.local_world_size)
 
 
 class SubGroup:
@@ -84,16 +89,6 @@ class GroupManager:
             self._local_group = None
             self._node_group = None
             self._sub_group_dict = {}
-
-    @staticmethod
-    def set_env(slave_env: EnvGroup):
-        os.environ["RANK"] = str(slave_env.rank)
-        os.environ["LOCAL_RANK"] = str(slave_env.local_rank)
-        os.environ["WORLD_SIZE"] = str(slave_env.world_size)
-        os.environ["MASTER_ADDR"] = slave_env.master_addr
-        os.environ["MASTER_PORT"] = str(slave_env.master_port)
-        os.environ["GROUP_RANK"] = str(slave_env.group_rank)
-        os.environ["LOCAL_WORLD_SIZE"] = str(slave_env.local_world_size)
 
     def get_rank(self):
         return self._rank

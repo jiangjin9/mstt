@@ -1,19 +1,15 @@
-
 import os
 import sys
 import hashlib
 import subprocess
 import logging
 from datetime import datetime
+
 import torch_npu
-
 from profiler.precheck.common.constant import TimeConstant
-
-logger = logging.getLogger()
-
-current_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-sys.path.append(os.path.join(current_path, '..'))
 from profiler.prof_common.path_manager import PathManager
+
+logger = logging.getLogger(__name__)
 
 
 def get_file_md5(filepath, chunk_size=4096, split_hash_size=4):
@@ -24,7 +20,7 @@ def get_file_md5(filepath, chunk_size=4096, split_hash_size=4):
         for chunk in iter(lambda: file.read(chunk_size), b""):
             md5_hash.update(chunk)
     hash_bytes = int(md5_hash.hexdigest(), 16).to_bytes(16, 'big')
-    
+
     chunks = []
     for i in range(0, 16, split_hash_size):
         chunks.append(int.from_bytes(hash_bytes[i:i + split_hash_size], 'big'))
@@ -45,7 +41,7 @@ def get_quick_hash(file_path, sample_size=65536, hash_spilt_size=4):
         f.seek(-sample_size, 2)
         hash_md5.update(f.read(sample_size))
     hash_bytes = int(hash_md5.hexdigest(), 16).to_bytes(16, 'big')
-    
+
     chunks = []
     for i in range(0, 16, hash_spilt_size):
         chunks.append(int.from_bytes(hash_bytes[i:i + hash_spilt_size], 'big'))
@@ -60,15 +56,38 @@ def is_equal_file_hash(chunks1, chunks2):
 
 
 def cat_files(output_file, input_files):
+    """
+    Concatenate multiple binary input files into a single output file using cat command.
+    
+    Args:
+        output_file (str): Path to the output file
+        input_files (list): List of input file paths to concatenate
+        
+    Returns:
+        bool: True if concatenation was successful
+        
+    Raises:
+        subprocess.CalledProcessError: If the cat command fails
+    """
     PathManager.check_input_file_path(output_file)
-    cmd = ["cat", *list(input_files), ">>", output_file]
-    with open(output_file, 'w') as outfile:
-        result = subprocess.run(cmd, stdout=outfile, capture_output=True, text=True)
-    if result.returncode == 0:
-        return True
-    else:
-        logger.error("Occurred during concatenation. ERROR: {}".format(result.stderr))
-        raise subprocess.CalledProcessError(result.returncode, cmd, output=result.stdout, stderr=result.stderr)
+    cmd = ["cat"] + list(input_files)
+
+    try:
+        with open(output_file, 'wb') as outfile:
+            result = subprocess.run(cmd, stdout=outfile, stderr=subprocess.PIPE)
+
+        if result.returncode == 0:
+            return True
+        else:
+            logger.error("Error occurred during concatenation: %s",
+                         result.stderr.decode('utf-8', errors='replace'))
+            raise subprocess.CalledProcessError(result.returncode, cmd,
+                                                output=None,
+                                                stderr=result.stderr)
+
+    except OSError as e:
+        logger.error("OS error occurred during file operation: %s", str(e))
+        raise
 
 
 def compress_directory(src_dir, output_file):
@@ -158,14 +177,14 @@ def check_file_owner_and_permission(file_path):
         RuntimeError: If file not found, not owned by current user, or has wrong permissions
     """
     PathManager.check_path_readable(file_path)
-    
+
     if not os.path.isfile(file_path):
         raise RuntimeError(f"File not found at {file_path}")
-        
+
     # Check file owner
     if os.stat(file_path).st_uid != os.getuid():
         raise RuntimeError(f"File {file_path} is not owned by current user")
-        
+
     # Check file permissions (only owner should have write permission)
     current_mode = os.stat(file_path).st_mode
     desired_mode = 0o700  # rwx------ (only owner has read/write/execute)
