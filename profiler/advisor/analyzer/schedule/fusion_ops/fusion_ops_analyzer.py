@@ -20,6 +20,7 @@ import re
 from tqdm import tqdm
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.advisor.common.analyzer_scopes import SupportedScopes
 from profiler.advisor.common.timeline.event import TimelineEvent
 from profiler.advisor.common.timeline.fusion_ops_db import init_timeline_ops_db
 from profiler.advisor.config.config import Config
@@ -29,6 +30,7 @@ from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.utils.utils import format_timeline_result
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
