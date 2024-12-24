@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
+
 # Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,16 +13,16 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
-import os
-import logging
+
 import itertools
+import logging
+import os
 from collections import deque
 from dataclasses import dataclass
 from typing import List, Tuple, Dict
 
-from profiler.prof_common.file_manager import FileManager
 from profiler.advisor.utils.file import FileOpen
+from profiler.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 
@@ -95,6 +95,7 @@ class HostGraphParser:
     """
     Parse graph metadata from text file
     """
+
     def __init__(self, file_path):
         self.buffer = deque(maxlen=100)
         self.line_no = 0
@@ -303,7 +304,7 @@ class QueryGraphNode:
 
     def __eq__(self, other):
         return self._op_type == other._op_type and \
-               self._id == other._id
+            self._id == other._id
 
     def __hash__(self):
         return hash(self._op_type + str(self._id))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
+
 # Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,9 +13,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
+
 import logging
-from typing import Dict, List, Tuple, Callable, Any, Optional, Union
+from typing import Dict, List, Tuple, Optional, Union, Callable, Any
 
 import networkx as nx
 
@@ -33,7 +33,7 @@ class Graph:
     def __init__(self,
                  nodes: Dict[str, Optional[Union[HostGraphNode, QueryGraphNode]]] = None,
                  edges: List[Tuple[Optional[Union[HostGraphNode, QueryGraphNode]],
-                                   Optional[Union[HostGraphNode, QueryGraphNode]]]] = None,
+                 Optional[Union[HostGraphNode, QueryGraphNode]]]] = None,
                  name: str = None):
         self.name = name
         self.graph = nx.DiGraph(name=name)

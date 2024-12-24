@@ -309,20 +309,20 @@ class AnalyzerController:
             output_path: analysis output path(including html and xlsx).
 
         Example:
-            >>> # initialize a global analyzer controller
-            >>> analyzer_controller = AnalyzerController()
-            >>> analysis_kwargs = dict(advisor_analyze_processes=2, disable_profiling_comparison=True)
-            >>>
-            >>> async_analysis_process = analyzer_controller.async_do_analysis(Interface.all_dimension, **analysis_kwargs)
-            >>>
-            >>> # query the job status every second
-            >>> while True:
-            >>>     response = analyzer_controller.get_response_by_pid(async_analysis_process.pid)
-            >>>     print(f'analysis response is {response}')
-            >>>     if response.get("status") in ["success", "failed"]:
-            >>>         async_analysis_process.join()
-            >>>          break
-            >>>     time.sleep(1)
+        >>> # initialize a global analyzer controller
+        >>> analyzer_controller = AnalyzerController()
+        >>> analysis_kwargs = dict(advisor_analyze_processes=2, disable_profiling_comparison=True)
+        >>>
+        >>> async_analysis_process = analyzer_controller.async_do_analysis(Interface.all_dimension, **analysis_kwargs)
+        >>>
+        >>> # query the job status every second
+        >>> while True:
+        >>>     response = analyzer_controller.get_response_by_pid(async_analysis_process.pid)
+        >>>     print(f'analysis response is {response}')
+        >>>     if response.get("status") in ["success", "failed"]:
+        >>>         async_analysis_process.join()
+        >>>          break
+        >>>     time.sleep(1)
         """
         kwargs["is_async_analysis"] = True
 
