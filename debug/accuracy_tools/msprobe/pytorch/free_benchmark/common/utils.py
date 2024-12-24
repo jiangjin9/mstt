@@ -16,7 +16,7 @@
 import torch
 from msprobe.core.common.exceptions import FreeBenchmarkException
 from msprobe.pytorch.free_benchmark.common.enums import DeviceType
-
+from msprobe.pytorch.free_benchmark.common.enums import PerturbationMode
 
 class Tools:
 
@@ -74,8 +74,11 @@ class Tools:
         return tensor_seq
 
     @staticmethod
-    def convert_fuzz_output_to_origin(origin, perturbed):
+    def convert_fuzz_output_to_origin(origin, perturbed, pert_mode):
         if isinstance(origin, torch.Tensor) and isinstance(perturbed, torch.Tensor):
+            if pert_mode == PerturbationMode.AUTO:
+                origin = perturbed
+                return origin 
             origin.data = perturbed.to(origin.dtype).to(origin.device)
             return origin
         if isinstance(origin, dict) and isinstance(perturbed, dict):

@@ -8,6 +8,7 @@ class PerturbationMode:
     NO_CHANGE = "no_change"
     BIT_NOISE = "bit_noise"
     TO_CPU = "to_cpu"
+    AUTO = "auto_fix"
 
 
 class DeviceType:
@@ -48,6 +49,7 @@ class PytorchFreeBenchmarkConst:
         PerturbationMode.NO_CHANGE,
         PerturbationMode.BIT_NOISE,
         PerturbationMode.TO_CPU,
+        PerturbationMode.AUTO,
     ]
     DEFAULT_MODE = PerturbationMode.IMPROVE_PRECISION
     DEVICE_LIST = [DeviceType.NPU, DeviceType.CPU]
@@ -57,7 +59,7 @@ class PytorchFreeBenchmarkConst:
     FUZZ_LEVEL_LIST = [FuzzLevel.BASE_LEVEL]
     DEFAULT_FUZZ_LEVEL = FuzzLevel.BASE_LEVEL
     FUZZ_STAGE_LIST = [Const.FORWARD, Const.BACKWARD]
-    FIX_MODE_LIST = [PerturbationMode.IMPROVE_PRECISION, PerturbationMode.TO_CPU]
+    FIX_MODE_LIST = [PerturbationMode.IMPROVE_PRECISION, PerturbationMode.TO_CPU, PerturbationMode.AUTO]
     DEFAULT_FUZZ_STAGE = Const.FORWARD
     DEFAULT_PREHEAT_STEP = 15
     DEFAULT_MAX_SAMPLE = 20

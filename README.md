@@ -1,4 +1,4 @@
-# 🚨 重要通知
+# 🚨 重要通知:
 
 **1. Ascend Training Tools 更名为 MindStudio Training Tools (mstt)。**
 
