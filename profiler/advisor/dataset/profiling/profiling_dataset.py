@@ -87,7 +87,7 @@ class ProfilingDataset(Dataset):
 
         if not os.path.exists(config_path):
             logger.warning("Skip parse profiling dataset, because %s does not exist.", config_path)
-            return []g
+            return []
 
         patterns = FileManager.read_yaml_file(config_path)
 

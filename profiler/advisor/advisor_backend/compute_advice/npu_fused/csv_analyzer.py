@@ -16,6 +16,7 @@
 import multiprocessing
 
 import pandas as pd
+import numpy as np
 
 from common_func.path_manager import PathManager
 from common_func_advisor.constant import Constant
