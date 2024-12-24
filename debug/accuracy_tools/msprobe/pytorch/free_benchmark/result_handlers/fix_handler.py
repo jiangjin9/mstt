@@ -20,17 +20,17 @@ from msprobe.pytorch.free_benchmark import logger
 from msprobe.pytorch.free_benchmark.common.params import DataParams
 from msprobe.pytorch.free_benchmark.common.utils import Tools
 from msprobe.pytorch.free_benchmark.result_handlers.base_handler import FuzzHandler
-
+from msprobe.pytorch.free_benchmark.common.enums import PerturbationMode
 
 class FixHandler(FuzzHandler):
 
     def get_threshold(self, dtype):
         return self._get_default_threshold(dtype)
 
-    def handle(self, data_params: DataParams) -> Any:
+    def handle(self, data_params: DataParams, pert_mode: PerturbationMode = None) -> Any:
         try:
             return Tools.convert_fuzz_output_to_origin(
-                data_params.original_result, data_params.perturbed_result
+                data_params.original_result, data_params.perturbed_result, pert_mode
             )
         except FreeBenchmarkException as e:
             logger.warning(
