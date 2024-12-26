@@ -3,6 +3,7 @@
  */
 
 import axios from 'axios';
+import i18n from '@/i18n';
 
 const isProduction = import.meta.env.VITE_MODE === 'production';
 
@@ -21,7 +22,7 @@ const getBaseURL = () => {
 
 const requestBase = axios.create({
     baseURL: '',
-    timeout: 6000,
+    timeout: 10000,
 });
 
 requestBase.interceptors.request.use(
@@ -63,7 +64,7 @@ export const request = async (requestOpts: RequestOpts) => {
             如果是其它异常，抛出异常的请求
         */
         if (err.message !== 'canceled') {
-            return { result: false, msg: `请求失败：${requestOpts.url}` };
+            return { result: false, msg: `${i18n.t('common:requestFail')}：${requestOpts.url}` };
         }
     }
 };

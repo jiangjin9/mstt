@@ -33,8 +33,7 @@ const pollRequest = (f: ((data: any) => any) = () => { }) => {
 
 eventBus.on('removeFile', clearPollRequest);
 
-export const UpLoadFile = observer(({ lossShowInfo, callback }:
-    { lossShowInfo: LossShowInfo; callback?: () => any }): JSX.Element => {
+export const UpLoadFile = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo; }): JSX.Element => {
     const handleData = (body: NewFileResponseBody) => {
         if (body.data.length > 0) {
             lossShowInfo.modifyNewFileList(body.data);
@@ -43,6 +42,7 @@ export const UpLoadFile = observer(({ lossShowInfo, callback }:
     };
 
     const request = async (path: string) => {
+        eventBus.emit('setLoading', true);
         const { result, msg, body } = await importFile({
             pathList: [path],
             append: false,
@@ -54,9 +54,8 @@ export const UpLoadFile = observer(({ lossShowInfo, callback }:
         pollRequest(handleData);
         lossShowInfo.clearFileList();
         lossShowInfo.addFile(body.data);
-        if (callback !== undefined) {
-            callback();
-        }
+        eventBus.emit('setLoading', false);
+        eventBus.emit('updataChartData');
     };
 
     useEffect(() => {
@@ -113,17 +112,13 @@ export const PollGetNewFile = observer(({ lossShowInfo }: { lossShowInfo: LossSh
     };
 
     useEffect(() => {
-        pollRequest(handleData);
-    }, []);
-
-    useEffect(() => {
         if (lossShowInfo.newFileList.length > 0) {
             setShowModal(true);
             clearPollRequest();
         }
     }, [lossShowInfo.newFileList]);
-
-    return <Modal title={t('folderChange')} open={showModal} onOk={handleOk}
+    
+    return <Modal title={t('folderChange')} open={showModal} onOk={handleOk} width="540px"
         onCancel={handleCancel} maskClosable={false}>
         <Form form={form} className="pollGetNewFileForm">
             {

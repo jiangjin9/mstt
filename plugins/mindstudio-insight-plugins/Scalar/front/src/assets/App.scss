@@ -25,6 +25,9 @@
         color: var(--text-color-primary);
     }
 
+    .ant-select-selection-item {
+        color: var(--text-color-primary) !important;
+    }
 }
 
 .ant-select-dropdown {
@@ -94,6 +97,9 @@
         }
     }
 
+    .ant-form-item {
+        margin-bottom: 0;
+    }
 }
 
 .ant-pagination {
@@ -124,6 +130,27 @@
         }
     }
 
+    .ant-pagination-prev,
+    .ant-pagination-next {
+        .ant-pagination-item-link {
+            color: var(--text-color-primary);
+
+            &:hover {
+                background-color: var(--bg-color-secondary) !important;
+            }
+        }
+    }
+
+    .ant-pagination-disabled {
+        .ant-pagination-item-link {
+            color: var(--text-color-secondary);
+
+            &:hover {
+                color: var(--text-color-secondary);
+                background-color: transparent !important;
+            }
+        }
+    }
 }
 
 .ant-table {
@@ -209,6 +236,10 @@
     .ant-modal-content {
         background-color: var(--border-color-primary);
 
+        .ant-modal-close {
+            color: var(--text-color-primary);
+        }
+
         .ant-modal-header {
             background-color: var(--border-color-primary);
 
@@ -238,4 +269,55 @@
 
 .ant-form {
     color: var(--text-color-primary);
+}
+
+.ant-slider {
+    .ant-slider-rail {
+        background-color: var(--bg-color-secondary);
+    }
+
+    &:hover {
+        .ant-slider-rail {
+            background-color: var(--bg-color-secondary);
+            opacity: 0.8;
+        }
+    }
+
+    .ant-slider-track {
+        background-color: rgb(0, 119, 255);
+    }
+
+    .ant-slider-handle {
+        &::after {
+            box-shadow: 0 0 0 2px rgb(0, 119, 255);
+        }
+    }
+
+}
+
+.ant-message-notice-wrapper {
+    .ant-message-notice-content {
+        background-color: var(--bg-color-primary) !important;
+        color: var(--text-color-primary) !important;
+    }
+}
+
+.ant-checkbox-wrapper {
+    color: var(--text-color-primary);
+
+    .ant-checkbox-inner {
+        background-color: var(--bg-color-primary);
+        border-color: var(--border-color-secondary);
+    }
+
+    .ant-checkbox-checked {
+        .ant-checkbox-inner {
+            background-color: #1677ff;
+            border-color: #1677ff;
+        }
+    }
+}
+
+.ant-spin-fullscreen {
+    z-index: 10000;
 }

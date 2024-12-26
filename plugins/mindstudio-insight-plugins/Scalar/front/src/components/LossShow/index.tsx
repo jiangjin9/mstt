@@ -5,14 +5,15 @@
 import React, { useEffect, useState } from 'react';
 import { observer } from 'mobx-react';
 import { PollGetNewFile, UpLoadFile } from './Upload';
-import { ChartsContainer } from './Chart';
+import { ChartsContainer, ChartsContainerTagAggregation } from './Chart';
 import './index.scss';
 import { getChartsData, type ChartsDataResponseBody } from '@/api/lossApi';
 import type { FileListResult, LossShowInfo } from '@/entity/lossShow';
-import { InputNumber, Select, type SelectProps } from 'antd';
+import { Checkbox, InputNumber, Select, type SelectProps } from 'antd';
 import { creatPollRequest, type PollRequest } from '@/utils/pollRequest';
 import { useTranslation } from 'react-i18next';
 import eventBus from '@/eventBus';
+import type { CheckboxChangeEvent } from 'antd/es/checkbox';
 
 let getChartsDataPoll: PollRequest;
 
@@ -25,7 +26,6 @@ eventBus.on('removeFile', clearPollRequest);
 
 export const LossContainer = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }) => {
     const [listenFile, setListenFile] = useState(false);
-    const [showFileList, setShowFileList] = useState<FileListResult[]>([]);
 
     const getData = async () => {
         return await getChartsData({ graphList: lossShowInfo.getGraphList() });
@@ -36,19 +36,29 @@ export const LossContainer = observer(({ lossShowInfo }: { lossShowInfo: LossSho
     };
 
     const pollRequest = () => {
-        if (getChartsDataPoll) {
-            getChartsDataPoll.clear();
-        }
+        getChartsDataPoll?.clear();
         getChartsDataPoll = creatPollRequest(lossShowInfo.stepGetData * 1000, getData, handleData);
         setListenFile(true);
     };
-    
+
+    useEffect(() => {
+        eventBus.on('updataChartData', pollRequest);
+        return () => {
+            eventBus.off('updataChartData', pollRequest);
+            getChartsDataPoll?.clear();
+        };
+    }, []);
+
     return (
         <>
             <div className="lossContainer">
-                <HeaderOptions lossShowInfo={lossShowInfo} callback={pollRequest} setShowFileList={setShowFileList} />
+                <HeaderOptions lossShowInfo={lossShowInfo} />
                 <div className="main">
-                    <ChartsContainer lossShowInfo={lossShowInfo} showFileList={showFileList} />
+                    {
+                        lossShowInfo.isTagPolymerize
+                            ? <ChartsContainerTagAggregation lossShowInfo={lossShowInfo} />
+                            : <ChartsContainer lossShowInfo={lossShowInfo} />
+                    }
                 </div>
             </div>
             {listenFile && <PollGetNewFile lossShowInfo={lossShowInfo} />}
@@ -56,28 +66,16 @@ export const LossContainer = observer(({ lossShowInfo }: { lossShowInfo: LossSho
     );
 });
 
-const HeaderOptions = observer(({ lossShowInfo, callback, setShowFileList }:
-    { lossShowInfo: LossShowInfo; callback: () => void; setShowFileList: (data: any) => void }): JSX.Element => {
+const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }): JSX.Element => {
     const { t } = useTranslation('lossShow');
-    const [dataList, setDataList] = useState<FileListResult[]>([]);
-    const [options, setOptions] = useState<SelectProps['options']>([]);
-    const [selectValue, setSelectValue] = useState<string[]>([]);
-
+    const [options, setOptions] = useState([] as SelectProps['options']);
+    
     const getSelectOptions = (fileList: FileListResult[]) => {
-        return fileList.map(item => ({
-            label: item.tag,
-            value: item.tag,
-        }));
-    };
-
-    const getShowTagList = (fileList: FileListResult[], value: string[]) => {
-        const res = value.map(tag => (fileList.find(item => item.tag === tag) ?? {} as FileListResult));
-        setSelectValue(value);
-        setShowFileList(res);
+        return fileList.map(item => ({ label: item.tag, value: item.tag }));
     };
 
     const handleChange = (value: string[]) => {
-        getShowTagList(dataList, value);
+        lossShowInfo.modifyShowTagList(value);
     };
 
     const onChange = (value: number | null) => {
@@ -85,27 +83,13 @@ const HeaderOptions = observer(({ lossShowInfo, callback, setShowFileList }:
         lossShowInfo.modifyStepGetData(num);
 
         if (lossShowInfo.getTagList().length > 0) {
-            callback();
+            eventBus.emit('updataChartData');
         }
     };
 
     const init = () => {
         const fileList = lossShowInfo.getFileListByModel('isChecked');
-        setDataList(fileList);
         setOptions(getSelectOptions(fileList));
-        if (fileList.length === 0) {
-            setSelectValue([]);
-            setShowFileList([]);
-        } else if (fileList.length > 3) {
-            const tagList = [];
-            for (let i = 0; i < 3; i++) {
-                tagList.push(fileList[i].tag);
-            }
-            getShowTagList(fileList, tagList);
-        } else {
-            const tagList = fileList.map(file => file.tag);
-            getShowTagList(fileList, tagList);
-        }
     };
 
     useEffect(() => {
@@ -117,8 +101,15 @@ const HeaderOptions = observer(({ lossShowInfo, callback, setShowFileList }:
             <div className="item">
                 <div className="label">{t('tagList')}：</div>
                 <div className="select">
-                    <Select mode="tags" allowClear style={{ width: '100%' }} placeholder={t('tagListplaceholder')} value={selectValue}
+                    <Select mode="tags" allowClear style={{ width: '100%' }} placeholder={t('tagListplaceholder')} value={lossShowInfo.showTagList}
                         onChange={handleChange} options={options} maxTagCount={'responsive'} />
+                </div>
+            </div>
+            <div className="item">
+                <div className="label">{t('tagAggregation')}：</div>
+                <div className="checkBox">
+                    <Checkbox onChange={(e: CheckboxChangeEvent) => lossShowInfo.modifyIsTagPolymerize(e.target.checked)}
+                        checked={lossShowInfo.isTagPolymerize} />
                 </div>
             </div>
             <div className="item">
@@ -129,7 +120,7 @@ const HeaderOptions = observer(({ lossShowInfo, callback, setShowFileList }:
             </div>
 
             <div className="upload">
-                <UpLoadFile lossShowInfo={lossShowInfo} callback={callback} />
+                <UpLoadFile lossShowInfo={lossShowInfo} />
             </div>
         </div>
     </>;

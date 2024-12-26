@@ -14,9 +14,9 @@
         background-color: var(--bg-color-primary);
         color: var(--text-color-primary);
         border-bottom: 1px solid var(--border-color-primary);
-        z-index: 100;
         border-radius: 5px;
         z-index: 1000;
+        min-width: 1280px;
 
         .item {
             display: inline-flex;
@@ -35,6 +35,12 @@
 
             .numInput {
                 width: 120px;
+            }
+
+            .checkBox {
+                margin-right: 20px;
+                height: 32px;
+                line-height: 32px;
             }
         }
 
@@ -57,6 +63,7 @@
             line-height: calc(100vh - 100px);
             text-align: center;
             font-size: 30px;
+            color: var(--text-color-primary);
         }
 
         .chartsContainer {
@@ -66,10 +73,6 @@
                 color: var(--text-color-primary);
                 font-weight: 500;
                 font-size: 16px;
-
-                .downloadBtn {
-                    margin-left: 10px;
-                }
             }
 
             .chartContainer {
@@ -89,7 +92,8 @@
 
                     .checkboxGroup {
                         .checkboxItem {
-                            width: 100%;
+                            margin-right: 20px;
+                            border-radius: 4px;
 
                             .ant-checkbox-wrapper {
                                 width: 100%;
@@ -103,6 +107,22 @@
                                     overflow: hidden;
                                     white-space: nowrap;
                                     text-overflow: ellipsis;
+                                }
+                            }
+
+                            .checkedFirst {
+                                .ant-checkbox-inner {
+                                    background-color: rgba(84, 112, 198, 1);
+                                    border-color: rgba(84, 112, 198, 1);
+
+                                }
+                            }
+
+                            .checkedSecond {
+                                .ant-checkbox-inner {
+                                    background-color: rgba(145, 204, 117, 1);
+                                    border-color: rgba(145, 204, 117, 1);
+
                                 }
                             }
                         }
@@ -119,6 +139,11 @@
                     flex: 1;
                     max-width: 540px;
                     height: 100%;
+
+                    .downloadBtn {
+                        position: relative;
+                        top: -40px;
+                    }
                 }
             }
 
@@ -164,6 +189,11 @@
                     .table {
                         flex: 1;
                         max-width: 540px;
+
+                        .downloadBtn {
+                            position: relative;
+                            top: -40px;
+                        }
                     }
                 }
             }
@@ -181,6 +211,56 @@
     .checkboxGroup {
         label {
             width: 100%;
+        }
+    }
+}
+
+.smoothingConfig {
+    margin-right: 20px;
+
+    .item {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        margin-bottom: 4px;
+
+        .label {
+            flex: 1;
+            line-height: 22px;
+            color: var(--text-color-primary);
+        }
+
+        .select {
+            width: calc(100% - 90px);
+        }
+    }
+}
+
+.chartTooltip {
+    background-color: var(--bg-color-primary) !important;
+    border-color: var(--bg-color-primary) !important;
+    color: var(--text-color-primary) !important;
+
+    .tooltip {
+        .tooltipItem {
+            display: grid;
+            grid-template-columns: 20px 1fr 1fr;
+
+            .circle {
+                width: 10px;
+                min-width: 10px;
+                height: 10px;
+                margin: auto;
+                border-radius: 5px;
+            }
+
+            .value {
+                flex: 1;
+            }
+
+            .smoothing {
+                flex: 1;
+            }
         }
     }
 }

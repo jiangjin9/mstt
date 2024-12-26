@@ -10,6 +10,7 @@ interface ResponseBase<T> {
     msg?: string;
     errCode?: number;
 };
+
 interface ImportFileRequestParams {
     append: boolean;
     pathList: string[];
@@ -30,7 +31,14 @@ export const importFile = async (params: ImportFileRequestParams): Promise<Respo
 };
 
 export interface ChartsDataRequestParams {
-    graphList: Array<{ tag: string; file: string; offset: number }>;
+    graphList: Array<{
+        tag: string;
+        file: string;
+        offset: number;
+        sampleOffset: number;
+        sampleAlgorithm: string;
+        sampleWeight: number;
+    }>;
 };
 export interface ChartsDataResponseBody {
     data: ChartsDataItem[];
@@ -39,6 +47,7 @@ interface ChartsDataItem {
     tag: string;
     file: string;
     points: DataItem[];
+    sampledPoints?: DataItem[];
 };
 export interface DataItem {
     step: number;
