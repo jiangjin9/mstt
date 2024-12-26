@@ -245,14 +245,14 @@ class CommunicationAnalysisOptimized(BaseAnalysis):
             return total_bw_info, total_transit_size, total_transit_time
     
         for _, step_dict in self._aggregate_bandwidth.items():
-            for step_id, rank_dict in step_dict.items():
-                for rank_id, communication_op_info in rank_dict.items():
-                    for transport_type, bandwidth_info in communication_op_info.items():
+            for _, rank_dict in step_dict.items():
+                for _, communication_op_info in rank_dict.items():
+                    for _, bandwidth_info in communication_op_info.items():
                         total_transit_size = 0.0
                         total_transit_time = 0.0
                         total_info = []
                         op_group_set = set()
-                        for package_size, package_info in bandwidth_info.items():
+                        for _, package_info in bandwidth_info.items():
                             total_bandwidth_info, total_transit_size, total_transit_time = process_package_info(
                                 package_info, total_transit_size, total_transit_time, op_group_set
                             )

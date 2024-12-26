@@ -18,6 +18,7 @@ import logging
 
 logger = logging.getLogger()
 
+
 class StepTraceTimeBean:
     STEP = "Step"
     COMPLEMENT_HEADER = ["Step", "Type", "Index"]
