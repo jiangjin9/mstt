@@ -708,6 +708,16 @@ export function removeGradientDefinitions(svgRoot: SVGElement) {
 }
 
 export function getColorByPrecisionIndex(precisionStr: string): string {
+  if (['medium', 'high', 'critical'].includes(precisionStr)) {
+    switch (precisionStr) {
+      case 'medium':
+        return '#B6C7FC';
+      case 'high':
+        return '#7E96F0';
+      case 'critical':
+        return '#4668B8';
+    }
+  }
   const precision = Number(precisionStr);
   if (isNaN(precision)) {
     return 'white';
