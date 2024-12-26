@@ -12,6 +12,7 @@ using namespace Insight::Scalar::GraphOp;
 using namespace Insight;
 using namespace Protocol;
 
+constexpr uint64_t MAX_POINT_PER_REQUEST = 30000;  // avoid frontend performance problem, not pull data in one request
 std::optional<GraphData>
 Graph::GetFileData(const std::string &file, uint64_t offset, uint64_t sampleOffset,
                    std::unique_ptr<Sample::SampleParam> sampleParam) {
@@ -23,7 +24,13 @@ Graph::GetFileData(const std::string &file, uint64_t offset, uint64_t sampleOffs
     }
     auto &dataSrc = dataMap_[file];
     offset = offset > dataSrc.size() ? dataSrc.size() : offset;
-    std::copy(dataSrc.begin() + static_cast<int64_t>(offset), dataSrc.end(), std::back_inserter(data.graphData_));
+    auto end = dataSrc.begin();
+    if (offset + MAX_POINT_PER_REQUEST > dataSrc.size()) {
+        end = dataSrc.end();
+    } else {
+        end = end + offset + MAX_POINT_PER_REQUEST - 1;
+    }
+    std::copy(dataSrc.begin() + static_cast<int64_t>(offset), end, std::back_inserter(data.graphData_));
     if (!sampleParam->algorithm_.empty()) {
         UpdateSample(file, std::move(sampleParam));
         GetSampledData(file, sampleOffset, data);

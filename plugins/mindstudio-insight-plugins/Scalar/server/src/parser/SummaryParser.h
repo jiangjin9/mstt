@@ -11,11 +11,13 @@ namespace Insight::Scalar::Parser {
 class SummaryParser : public FileParser {
 public:
     SummaryParser() {
-        type_ = ParseDataType::MindSpore_Summary;
+        type_ = ParseDataType::MINDSPORE_SUMMARY;
     }
 
     bool ReadRecord(std::string &eventStr, std::ifstream &input) override;
+
     bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
+
     ~SummaryParser() override = default;
 
 private:

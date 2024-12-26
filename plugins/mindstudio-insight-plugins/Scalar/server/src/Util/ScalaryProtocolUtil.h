@@ -36,6 +36,10 @@ struct SingleGraphReqInfo {
 struct GetScalarDataRequest {
     std::vector<SingleGraphReqInfo> data_;
 };
+
+struct GetParseStateReq {
+    std::string projectName_;
+};
 using json = rapidjson::Value;
 using document_t = rapidjson::Document;
 

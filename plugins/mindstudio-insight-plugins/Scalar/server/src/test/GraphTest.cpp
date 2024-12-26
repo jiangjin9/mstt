@@ -3,6 +3,7 @@
 */
 #include "gtest/gtest.h"
 #include "GraphManager/GraphManager.h"
+
 using namespace Insight::Scalar;
 using namespace Insight::Scalar::GraphOp;
 

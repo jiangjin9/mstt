@@ -53,7 +53,7 @@ bool ScalarVisuallyGetScalarDataHandler::CheckParamValid(const document_t &reque
         if (!item.HasMember("sampleOffset") || !item["sampleOffset"].IsUint64()) {
             return false;
         }
-        if (!item.HasMember("sampleWeight") || !item["sampleWeight"].IsFloat()) {
+        if (!item.HasMember("sampleWeight") || !item["sampleWeight"].IsNumber()) {
             return false;
         }
         return true;

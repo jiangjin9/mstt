@@ -10,20 +10,7 @@ using namespace Insight::Scalar;
 using namespace Insight;
 
 bool FileParser::CheckFilePathVaild(const std::string &filePath) {
-    if (filePath.empty()) {
-        LOG(LogRank::Error) << "File path is empty";
-        return false;
-    }
-    if (!fs::exists(filePath)) {
-        LOG(LogRank::Error) << "File path  does not exist";
-        return false;
-    }
-    auto readPermission = fs::status(filePath).permissions() & fs::perms::owner_read;
-    if (readPermission == fs::perms::none) {
-        LOG(LogRank::Error) << "File not permit to read";
-        return false;
-    }
-    return true;
+
 }
 
 std::ifstream FileParser::OpenFileSafe(const std::string &filePath) {
@@ -37,16 +24,18 @@ std::ifstream FileParser::OpenFileSafe(const std::string &filePath) {
     return file;
 }
 
-std::map<std::string, std::vector<ScalarPoint> > FileParser::ParserData(const std::string &filePath, uint64_t &offset) {
-    std::map<std::string, std::vector<ScalarPoint> > data;
+bool FileParser::ParserData(const std::string &filePath, uint64_t &offset)
+{
     std::ifstream file = OpenFileSafe(filePath);
     if (!file.is_open()) {
         LOG(LogRank::Warning) << "Parse data faild, open file error";
-        return data;
+        return true;
     }
     file.seekg(static_cast<int64_t>(offset), std::ios::beg);
     std::string recordStr;
+    bool flag = true;
     while (file && ReadRecord(recordStr, file)) {
+        std::map<std::string, std::vector<ScalarPoint> > data;
         if (!ParseRecordToScalar(std::move(recordStr), data)) {
             break;
         }
@@ -54,8 +43,15 @@ std::map<std::string, std::vector<ScalarPoint> > FileParser::ParserData(const st
         if (index != -1) {
             offset = index;
         }
+        if (data.empty()) {
+            continue;
+        }
+        flag = false;
+        for (auto &[tag, points]: data) {
+            updater_.UpdateData(filePath, tag, std::move(points));
+        }
     }
-    return data;
+    return flag;
 }
 
 bool FileParser::ReadCheckSumRecord(std::ifstream &input, std::vector<char> &buffer, size_t size) {

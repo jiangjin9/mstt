@@ -12,6 +12,7 @@ namespace fs = std::experimental::filesystem;
 #endif
 #include "ScalarVisuallyServer.h"
 #include "Util/ScalaryProtocolUtil.h"
+
 using namespace Insight::Scalar;
 using namespace Insight::Scalar::Protocol;
 
