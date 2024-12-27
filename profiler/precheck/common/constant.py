@@ -41,3 +41,4 @@ class TimeConstant:
     CHINA_OFFSET = timedelta(hours=8)
     CHINA_TIMEZONE = timezone(CHINA_OFFSET, name='Asia/Shanghai')
     MS_TO_S = 1 / 1000  # Milliseconds to seconds conversion factor
+
