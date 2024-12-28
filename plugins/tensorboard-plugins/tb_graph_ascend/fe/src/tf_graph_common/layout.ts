@@ -35,13 +35,6 @@ export const PARAMS = {
        */
       nodeSep: 5,
       /**
-       * Dagre's ranksep param - number of pixels
-       * between each rank in the layout.
-       *
-       * See https://github.com/cpettitt/dagre/wiki#configuring-the-layout
-       */
-      rankSep: 10,
-      /**
        * Dagre's edgesep param - number of pixels that separate
        * edges horizontally in the layout.
        */
@@ -80,8 +73,8 @@ export const PARAMS = {
     meta: {
       paddingTop: 5,
       paddingBottom: 5,
-      paddingLeft: 20,
-      paddingRight: 15,
+      paddingLeft: 8,
+      paddingRight: 8,
       /**
        * Used to leave room for the label on top of the highest node in
        * the core graph.
@@ -130,7 +123,7 @@ export const PARAMS = {
       height: 12,
       radius: 6,
       labelOffset: -12,
-      maxLabelWidth: 60,
+      maxLabelWidth: 40,
     },
     /** Size of series nodes. */
     series: {
@@ -239,11 +232,11 @@ export function layoutScene(renderNodeInfo: render.RenderGroupNodeInfo): void {
   }
   // Update position of its children nodes and edges
   if (renderNodeInfo.node.type === NodeType.META) {
-    layoutMetanode(renderNodeInfo);
+    layoutMetanode(renderNodeInfo, 10);
   } else if (renderNodeInfo.node.type === NodeType.SERIES) {
     layoutSeriesNode(renderNodeInfo);
   } else if (renderNodeInfo.node.type === NodeType.API_LIST) {
-    layoutMetanode(renderNodeInfo);
+    layoutMetanode(renderNodeInfo, 32);
   }
 }
 /**
@@ -259,12 +252,14 @@ function updateTotalWidthOfNode(renderInfo: render.RenderNodeInfo): void {
   // TODO: Account for font width rather than using a magic number.
   let labelLength = renderInfo.displayName.length;
   // Compute the total width of the node.
-  const maxLabelWidth =
-    renderInfo.node.type === NodeType.OP ? PARAMS.nodeSize.op.maxLabelWidth : PARAMS.nodeSize.meta.maxLabelWidth;
-  renderInfo.width = Math.max(
-    renderInfo.coreBox.width + renderInfo.inboxWidth + renderInfo.outboxWidth,
-    Math.min(labelLength * CHARACTER_WIDTH, maxLabelWidth),
-  );
+  if (renderInfo.node.type === NodeType.OP) {
+    renderInfo.width = PARAMS.nodeSize.op.maxLabelWidth;
+  } else {
+    renderInfo.width = Math.max(
+      renderInfo.coreBox.width + renderInfo.inboxWidth + renderInfo.outboxWidth,
+      Math.min(labelLength * CHARACTER_WIDTH, PARAMS.nodeSize.meta.maxLabelWidth),
+    );
+  }
 }
 /**
  * Update layout, size, and annotations of its children nodes and edges.
@@ -408,13 +403,13 @@ function dagreLayout(graph: graphlib.Graph, params): { height: number; width: nu
   };
 }
 /** Layout a metanode. Only called for an expanded node. */
-function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo): void {
+function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo, rankSep: number): void {
   // First, copy params specific to meta nodes onto this render info object.
   let params = PARAMS.subscene.meta;
   _.extend(renderNodeInfo, params);
   // Invoke dagre.layout() on the core graph and record the bounding box
   // dimensions.
-  _.extend(renderNodeInfo.coreBox, dagreLayout(renderNodeInfo.coreGraph, PARAMS.graph.meta));
+  _.extend(renderNodeInfo.coreBox, dagreLayout(renderNodeInfo.coreGraph, { ...PARAMS.graph.meta, rankSep }));
   // Calculate the position of nodes in isolatedInExtract relative to the
   // top-left corner of inExtractBox (the bounding box for all inExtract nodes)
   // and calculate the size of the inExtractBox.
