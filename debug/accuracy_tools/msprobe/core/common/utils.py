@@ -465,6 +465,7 @@ def recursion_depth_decorator(func_info):
         @wraps(func)
         def wrapper(*args, **kwargs):
             func_id = id(func)
+            global recursion_depth
             recursion_depth[func_id] += 1
             if recursion_depth[func_id] > Const.MAX_DEPTH:
                 msg = f"call {func_info} exceeds the recursion limit."
