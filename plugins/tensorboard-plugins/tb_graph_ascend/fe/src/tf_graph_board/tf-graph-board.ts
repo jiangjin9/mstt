@@ -338,8 +338,7 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
         isResizing = false;
         //鼠标抬起重新渲染一遍组件
         this.selectNodeCopy = _.cloneDeep(this.selectedNode);
-        //此处一定要切换到有效节点，不能为undefined，否则子组件找不到有效数据，不会触发重新渲染
-        this.set('selectedNode', Object.keys(this.graph.metaNodes)[0]); // 临时切换到根节点
+        this.set('selectedNode','refresh'); // 临时切换到指定node名称，触发信息看板临时刷新
         this.set('selectedNode', this.selectNodeCopy); // 恢复原值
 
         document.removeEventListener('mousemove', handleMouseMove);

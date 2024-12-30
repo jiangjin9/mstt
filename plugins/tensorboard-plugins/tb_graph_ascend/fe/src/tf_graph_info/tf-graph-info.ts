@@ -117,6 +117,7 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
     this.highlightedNode = null!;
   }
   _checkSelected(node, edge) {
+    if (node === 'refresh') return true; // refresh 通过校验，刷新信息看板.
     return (node && this.graphHierarchy.node(node)) || !!edge;
   }
 }

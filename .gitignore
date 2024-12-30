@@ -3,9 +3,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# 忽略tb_graph_ascend的打包文件
-plugins/tensorboard-plugins/tb_graph_ascend/server/static/index.html
-
 # C extensions
 *.so
 
