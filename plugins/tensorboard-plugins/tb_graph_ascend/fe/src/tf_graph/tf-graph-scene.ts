@@ -370,16 +370,19 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     window.addEventListener('mouseup', () => {
       isDragging = false;
     });
-    svgElement.addEventListener('mousemove', (event: MouseEvent) => {
-      [this.mouseX, this.mouseY] = [event.clientX, event.clientY];
-      if (isDragging) {
-        this.x = Math.min(Math.max(this.x + (event.clientX - startX) / 2, -10000), 10000);
-        this.y = Math.min(Math.max(this.y + (event.clientY - startY) / 2, -10000), 10000);
-        this._moveView();
-        startX = event.clientX;
-        startY = event.clientY;
-      }
-    });
+    svgElement.addEventListener(
+      'mousemove',
+      _.throttle((event: MouseEvent) => {
+        [this.mouseX, this.mouseY] = [event.clientX, event.clientY];
+        if (isDragging) {
+          this.x = Math.min(Math.max(this.x + (event.clientX - startX) / 2, -10000), 10000);
+          this.y = Math.min(Math.max(this.y + (event.clientY - startY) / 2, -10000), 10000);
+          this._moveView();
+          startX = event.clientX;
+          startY = event.clientY;
+        }
+      }, 15),
+    ); // 节流，限制触发频率。每15毫秒，事件最多执行一次
     svgElement.addEventListener('wheel', (event: WheelEvent) => {
       const currentTime = performance.now();
       const deltaTime = currentTime - lastTime;
@@ -443,14 +446,19 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
 
   _moveView() {
     if (this._zoomTransform) {
-      const svgElement = this.$.svg as SVGElement;
-      const currentTransform = d3.zoomTransform(svgElement);
-      const newTransform = d3.zoomIdentity.translate(this.x, this.y).scale(currentTransform.k);
-      d3.select(this.$.svg).call(d3.zoom().transform, newTransform);
-      d3.select(this.$.root).attr('transform', newTransform.toString());
-      this._zoomTransform = newTransform;
-      // 通知小地图变更
-      this.minimap.zoom(newTransform);
+      requestAnimationFrame(() => {
+        const svgElement = this.$.svg as SVGElement;
+        const currentTransform = d3.zoomTransform(svgElement);
+        const newTransform = d3.zoomIdentity.translate(this.x, this.y).scale(currentTransform.k);
+        const svgSelection = d3.select(this.$.svg);
+        const rootSelection = d3.select(this.$.root);
+        svgSelection.call(d3.zoom().transform, newTransform);
+        rootSelection.attr('transform', newTransform.toString());
+        // 更新存储的变换对象
+        this._zoomTransform = newTransform;
+        // 通知小地图更新，只在变换发生变化时调用
+        this.minimap.zoom(newTransform);
+      });
     }
   }
 

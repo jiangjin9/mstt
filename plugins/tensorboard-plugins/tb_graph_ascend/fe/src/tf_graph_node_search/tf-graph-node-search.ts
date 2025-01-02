@@ -99,10 +99,6 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
   _searchTimeoutDelay: number = 150;
   @property({ type: Boolean })
   _searchPending: boolean;
-  @property({
-    type: Number,
-  })
-  _maxRegexResults: number = 42;
   @property({ type: Array })
   _regexMatches: unknown[];
   @property({ type: Number })
@@ -155,10 +151,6 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
     const matchedNodes: any[] = [];
     // const nodeMap = this.renderHierarchy.hierarchy.getNodeMap();
     _.each(this.menu[this.selectedSide], (nodeName) => {
-      if (matchedNodes.length >= this._maxRegexResults) {
-        // Terminate.
-        return false;
-      }
       if (!regex.test(nodeName)) {
         return;
       }

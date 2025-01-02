@@ -307,6 +307,9 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     } else {
       const current = this.selectedNode;
       const params = new URLSearchParams();
+      if (this.selection.run) {
+        params.set('run', this.selection.run);
+      }
       if (this.selection.tag) {
         params.set('tag', this.selection.tag);
       }
