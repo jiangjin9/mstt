@@ -15,7 +15,7 @@ class BlockAdapter(ABC):
     @abstractmethod
     def get_output_name(self):
         """指定`origin_forward`返回张量的字符串名称，供匹配到下个子图的输入张量"""
-        pass
+        return None
 
     @abstractmethod
     def weight_module(self):
