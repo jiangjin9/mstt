@@ -88,8 +88,7 @@ class McoreEmbeddingAdapter(BlockAdapter):
         rotary_pos_emb = None
         if self.position_embedding_type == 'rope':
             rotary_seq_len = self.rotary_pos_emb.get_rotary_seq_len(
-                inference_params, self.decoder, decoder_input, self.config
-            )
+                inference_params, self.decoder, decoder_input, self.config)
             rotary_pos_emb = self.rotary_pos_emb(rotary_seq_len)
 
         return decoder_input, rotary_pos_emb
