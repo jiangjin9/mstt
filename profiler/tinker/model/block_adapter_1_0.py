@@ -1,4 +1,20 @@
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 from contextlib import nullcontext
+from dataclasses import dataclass
 
 import torch
 
@@ -10,37 +26,43 @@ from tinker.megatron_patch.microbatches import get_num_microbatches
 from tinker.model.block_adapter import BlockAdapter
 
 
+@dataclass
+class TransformerForwardInput:
+    hidden_states: any = None
+    attention_mask: any = None
+    encoder_output: any = None
+    enc_dec_attn_mask: any = None
+    retriever_input: any = None
+    retriever_output: any = None
+    retriever_attn_mask: any = None
+    inference_params: any = None
+    rotary_pos_emb: any = None
+
+
 class TransformerBlockAdapter(BlockAdapter):
     """megatron.model.transformer.ParallelTransformer"""
 
-    def get_output_name(self):
-        return ['hidden_states']
-    
-    def copy_method_module(self,other):
-        other._get_layer = self.module._get_layer
-        other.layers = self.module.layers
-        other._checkpointed_forward = self.module._checkpointed_forward  # 其实没必要，因为profile时不会用到，但可起到标注作用
-        if other.transformer_impl == 'transformer_engine':
-            global transformer_engine
-    
-    def weight_module(self):
-        return self.module
-    
+    def __init__(self):
+        pass
+
     @staticmethod
-    def origin_forward(self,hidden_states=None,attention_mask=None,
-                       encoder_output=None,enc_dec_attn_mask=None,
-                       retriever_input=None,
-                       retriever_output=None,
-                       retriever_attn_mask=None,
-                       inference_params=None,
-                       rotary_pos_emb=None):
+    def origin_forward(self, input_data: TransformerForwardInput):
+        hidden_states = input_data.hidden_states
+        attention_mask = input_data.attention_mask
+        encoder_output = input_data.encoder_output
+        enc_dec_attn_mask = input_data.enc_dec_attn_mask
+        retriever_input = input_data.retriever_input
+        retriever_output = input_data.retriever_output
+        retriever_attn_mask = input_data.retriever_attn_mask
+        inference_params = input_data.inference_params
+        rotary_pos_emb = input_data.rotary_pos_emb
+
         self.seq_length = get_args().seq_length
-        # hidden_states: [s, b, h]
 
         # Checks.
-        if inference_params:
-            assert self.recompute_granularity is None, \
-                'inference does not work with activation checkpointing'
+        if input_data.inference_params:
+            if self.recompute_granularity is not None:
+                raise ValueError('inference does not work with activation checkpointing')
             
         if not self.pre_process:
             # See set_input_tensor()
@@ -126,7 +148,8 @@ class TransformerBlockAdapter(BlockAdapter):
                         # add retriever_output. Make retriever_output available
                         # to subsequence Retro layers.
                         if isinstance(hidden_states, tuple):
-                            assert len(hidden_states) == 2
+                            if len(hidden_states) != 2:
+                                raise ValueError("hidden_states should be a tuple of length 2")
                             hidden_states, retriever_output = hidden_states
                             forward_kwargs['retriever_output'] = retriever_output
                 
@@ -134,32 +157,64 @@ class TransformerBlockAdapter(BlockAdapter):
                 if torch.is_grad_enabled() and self.training:
                     self.microbatch_count += 1
         return hidden_states
+    
+    def get_output_name(self):
+        return ['hidden_states']
+    
+    def copy_method_module(self,other):
+        other._get_layer = self.module._get_layer
+        other.layers = self.module.layers
+        other._checkpointed_forward = self.module._checkpointed_forward  # 其实没必要，因为profile时不会用到，但可起到标注作用
+        if other.transformer_impl == 'transformer_engine':
+            global transformer_engine
+    
+    def weight_module(self):
+        return self.module
+
+  
+@dataclass
+class EmbeddingForwardInput:
+    enc_input_ids: any = None
+    enc_position_ids: any = None
+    enc_attn_mask: any = None
+    dec_input_ids: any = None
+    dec_position_ids: any = None
+    dec_attn_mask: any = None
+    retriever_input_ids: any = None
+    retriever_position_ids: any = None
+    retriever_attn_mask: any = None
+    enc_dec_attn_mask: any = None
+    tokentype_ids: any = None
+    inference_params: any = None
+    pooling_sequence_index: any = 0
+    enc_hidden_states: any = None
+    output_enc_hidden: any = False
 
 
 class EmbeddingAdapter(BlockAdapter):
     """megatron.model.language_model.TransformerLanguageModel.forward"""
 
-    def get_output_name(self):
-        return ['encoder_input', 'rotary_pos_emb']
-
-    def copy_method_module(self, other):
-        other.embedding = self.module.embedding
-        if other.use_rotary_position_embeddings:
-            other.rotary_pos_emb = self.module.rotary_pos_emb
-
-    def weight_module(self):
-        return self.module.embedding
+    def __init__(self):
+        pass
 
     @staticmethod
-    def origin_forward(self, enc_input_ids=None, enc_position_ids=None, enc_attn_mask=None,
-                       dec_input_ids=None, dec_position_ids=None, dec_attn_mask=None,
-                       retriever_input_ids=None,
-                       retriever_position_ids=None,
-                       retriever_attn_mask=None,
-                       enc_dec_attn_mask=None, tokentype_ids=None,
-                       inference_params=None,
-                       pooling_sequence_index=0,
-                       enc_hidden_states=None, output_enc_hidden=False):
+    def origin_forward(self, input_data: EmbeddingForwardInput):
+        enc_input_ids = input_data.enc_input_ids
+        enc_position_ids = input_data.enc_position_ids
+        enc_attn_mask = input_data.enc_attn_mask
+        dec_input_ids = input_data.dec_input_ids
+        dec_position_ids = input_data.dec_position_ids
+        dec_attn_mask = input_data.dec_attn_mask
+        retriever_input_ids = input_data.retriever_input_ids
+        retriever_position_ids = input_data.retriever_position_ids
+        retriever_attn_mask = input_data.retriever_attn_mask
+        enc_dec_attn_mask = input_data.enc_dec_attn_mask
+        tokentype_ids = input_data.tokentype_ids
+        inference_params = input_data.inference_params
+        pooling_sequence_index = input_data.pooling_sequence_index
+        enc_hidden_states = input_data.enc_hidden_states
+        output_enc_hidden = input_data.output_enc_hidden
+
         # Encoder embedding.
         if self.pre_process:
             encoder_input = self.embedding(enc_input_ids, enc_position_ids,
@@ -185,11 +240,31 @@ class EmbeddingAdapter(BlockAdapter):
                 rotary_pos_emb = self.rotary_pos_emb(self.seq_length)
         
         return encoder_input, rotary_pos_emb
+    
+    def get_output_name(self):
+        return ['encoder_input', 'rotary_pos_emb']
+
+    def copy_method_module(self, other):
+        other.embedding = self.module.embedding
+        if other.use_rotary_position_embeddings:
+            other.rotary_pos_emb = self.module.rotary_pos_emb
+
+    def weight_module(self):
+        return self.module.embedding
 
 
 class FinalNormAdapter(BlockAdapter):
     """ParallelTransformer forward 中 self.final_norm 相关部分"""
 
+    def __init__(self):
+        pass
+
+    @staticmethod
+    def origin_forward(self, hidden_states):
+        hidden_states = self.final_norm(hidden_states)
+
+        return hidden_states
+    
     def get_output_name(self):
         return ['hidden_states']
 
@@ -199,16 +274,49 @@ class FinalNormAdapter(BlockAdapter):
     def weight_module(self):
         return self.module.final_norm
 
-    @staticmethod
-    def origin_forward(self, hidden_states):
-        hidden_states = self.final_norm(hidden_states)
 
-        return hidden_states
+@dataclass
+class LossForwardInput:
+    input_ids: any = None
+    position_ids: any = None
+    attention_mask: any = None
+    lm_output: any = None
+    retriever_input_ids: any = None
+    retriever_position_ids: any = None
+    retriever_attn_mask: any = None
+    labels: any = None
+    tokentype_ids: any = None
+    inference_params: any = None
 
 
 class LossAdapter(BlockAdapter):
     """modellink.model.GPTModel"""
 
+    def __init__(self):
+        pass
+    
+    @staticmethod
+    def origin_forward(self, input_data: LossForwardInput):
+        input_ids = input_data.input_ids
+        position_ids = input_data.position_ids
+        attention_mask = input_data.attention_mask
+        lm_output = input_data.lm_output
+        retriever_input_ids = input_data.retriever_input_ids
+        retriever_position_ids = input_data.retriever_position_ids
+        retriever_attn_mask = input_data.retriever_attn_mask
+        labels = input_data.labels
+        tokentype_ids = input_data.tokentype_ids 
+        inference_params = input_data.inference_params
+
+        output = post_language_model_processing(
+            lm_output, labels,
+            # 此处不进行判断 而直接输入该形状匹配的内容
+            self.logit_weights,
+            self.parallel_output,
+            self.fp16_lm_cross_entropy)
+        
+        return output
+    
     def get_output_name(self):
         return ["output"]
 
@@ -221,19 +329,4 @@ class LossAdapter(BlockAdapter):
 
     def weight_module(self):
         return self.module.language_model.output_layer
-    
-    @staticmethod
-    def origin_forward(self, input_ids=None, position_ids=None, attention_mask=None, lm_output=None,
-                       retriever_input_ids=None,
-                       retriever_position_ids=None,
-                       retriever_attn_mask=None,
-                       labels=None, tokentype_ids=None, inference_params=None):
-        output = post_language_model_processing(
-            lm_output, labels,
-            # 此处不进行判断 而直接输入该形状匹配的内容
-            self.logit_weights,
-            self.parallel_output,
-            self.fp16_lm_cross_entropy)
-        
-        return output
-        
+ 

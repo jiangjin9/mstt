@@ -1,4 +1,20 @@
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 from contextlib import nullcontext
+from dataclasses import dataclass
 
 
 import torch
@@ -22,30 +38,36 @@ class DummyDecoder:
         self.input_tensor = None
 
 
+@dataclass
+class McoreForwardInput:
+    input_ids: Tensor = None
+    position_ids: Tensor = None
+    attention_mask: Tensor = None
+    decoder_input: Tensor = None
+    labels: Tensor = None
+    inference_params: InferenceParams = None
+    packed_seq_params: PackedSeqParams = None
+    extra_block_kwargs: dict = None
+    tokentype_ids=None
+
+
 class McoreEmbeddingAdapter(BlockAdapter):
     """modellink.core.gpt_model_forward"""
 
-    def get_output_name(self):
-        return ['decoder_input', 'rotary_pos_emb']
-    
-    def copy_method_module(self, other):
-        # 此decoder用于避免前向报错，但其本身值并不被使用
-        other.decoder = DummyDecoder()
-        other.embedding = self.module.embedding
-        other.rotary_pos_emb = self.module.rotary_pos_emb
-
-    def weight_module(self):
-        return self.module.embedding, self.module.rotary_pos_emb
+    def __init__(self):
+        pass
 
     @staticmethod
-    def origin_forward(self, input_ids: Tensor = None,
-                       position_ids: Tensor = None, attention_mask: Tensor = None,
-                       decoder_input: Tensor = None,
-                       labels: Tensor = None,
-                       inference_params: InferenceParams = None,
-                       packed_seq_params: PackedSeqParams = None,
-                       extra_block_kwargs: dict = None,
-                       tokentype_ids=None):
+    def origin_forward(self, input_data: McoreForwardInput):
+        input_ids = input_data.input_ids
+        position_ids = input_data.position_ids
+        attention_mask = input_data.attention_mask
+        decoder_input = input_data.decoder_input
+        labels = input_data.labels
+        inference_params = input_data.inference_params
+        packed_seq_params = input_data.packed_seq_params
+        extra_block_kwargs = input_data.extra_block_kwargs
+        tokentype_ids = input_data.tokentype_ids
         """modellink.core.gpt_model_forward"""
         # If decoder_input is provides (not None), then input_ids and position_ids are ignored.
         # Otherwise, apply embedding layer on input_ids and position_ids to get decoder_input.
@@ -72,34 +94,47 @@ class McoreEmbeddingAdapter(BlockAdapter):
 
         return decoder_input, rotary_pos_emb
     
+    def get_output_name(self):
+        return ['decoder_input', 'rotary_pos_emb']
+    
+    def copy_method_module(self, other):
+        # 此decoder用于避免前向报错，但其本身值并不被使用
+        other.decoder = DummyDecoder()
+        other.embedding = self.module.embedding
+        other.rotary_pos_emb = self.module.rotary_pos_emb
+
+    def weight_module(self):
+        return self.module.embedding, self.module.rotary_pos_emb
+
+
+@dataclass
+class McoreTransformerForwardInput:
+    hidden_states: Tensor = None
+    attention_mask: Tensor = None
+    context: Tensor = None
+    context_mask: Tensor = None
+    rotary_pos_emb: Tensor = None
+    inference_params: InferenceParams = None
+    packed_seq_params: PackedSeqParams = None
+
 
 class McoreTransformerBlockAdapter(BlockAdapter):
     """megatron.core.transformer.transformer_block.TransformerBlock"""
-    def get_output_name(self):
-        return ['hidden_states']
-    
-    def copy_method_module(self, other):
-        other.layers = self.module.layers
-        # other.group_prefetch_offload_commit_async = self.module.group_prefetch_offload_commit_async
-        # other.input_embeds_norm = self.module.input_embeds_norm
-        # other.offload_context = self.module.offload_context
 
-
-    def weight_module(self):
-        return self.module.layers
+    def __init__(self):
+        pass
     
     @staticmethod
-    def origin_forward(
-            self,
-            hidden_states: Tensor = None,
-            attention_mask: Tensor = None,
-            context: Tensor = None,
-            context_mask: Tensor = None,
-            rotary_pos_emb: Tensor = None,
-            inference_params: InferenceParams = None,
-            packed_seq_params: PackedSeqParams = None,
-    ):
+    def origin_forward(self, input_data: McoreTransformerForwardInput):
         """modellink.core.transformer_block_forward"""
+        hidden_states = input_data.hidden_states
+        attention_mask = input_data.attention_mask
+        context = input_data.context
+        context_mask = input_data.context_mask
+        rotary_pos_emb = input_data.rotary_pos_emb
+        inference_params = input_data.inference_params
+        packed_seq_params = input_data.packed_seq_params
+
         # hidden_states (float): [s, b, h]
         # attention_mask (bool): [1, 1, s, s]
 
@@ -194,9 +229,29 @@ class McoreTransformerBlockAdapter(BlockAdapter):
                         hidden_states = self.group_prefetch_offload_commit_async(hidden_states)
 
         return hidden_states
+
+    def get_output_name(self):
+        return ['hidden_states']
+    
+    def copy_method_module(self, other):
+        other.layers = self.module.layers
+
+    def weight_module(self):
+        return self.module.layers
     
 
 class McoreFinalNormAdapter(BlockAdapter):
+
+    def __init__(self):
+        pass
+    
+    @staticmethod
+    def origin_forward(self, hidden_states: Tensor = None):
+        """modellink.core.transformer_block_forward"""
+        hidden_states = self.final_layernorm(hidden_states)
+
+        return hidden_states
+    
     def get_output_name(self):
         return ['hidden_states']
     
@@ -206,40 +261,45 @@ class McoreFinalNormAdapter(BlockAdapter):
     def weight_module(self):
         return self.module.final_layernorm
     
-    @staticmethod
-    def origin_forward(self, hidden_states: Tensor = None):
-        """modellink.core.transformer_block_forward"""
-        hidden_states = self.final_layernorm(hidden_states)
 
-        return hidden_states
-    
+@dataclass
+class McoreLossForwardInput:
+    input_ids: Tensor = None
+    label: any = None
+    hidden_states: any = None
+    position_ids: Tensor = None
+    attention_mask: Tensor = None
+    decoder_input: Tensor = None
+    labels: Tensor = None
+    inference_params: InferenceParams = None
+    packed_seq_params: PackedSeqParams = None
+    extra_block_kwargs: dict = None
+    tokentype_ids: any = None
+
 
 class McoreLossAdapter(BlockAdapter):
     """modellink.core.gpt_model_forward"""
 
-    def get_output_name(self):
-        return ['loss']
-    
-    def copy_method_module(self, other):
-        other.output_layer = self.module.output_layer
-        other.compute_language_model_loss = self.module.compute_language_model_loss
-        other.shared_embedding_or_output_weight = self.module.shared_embedding_or_output_weight
+    def __init__(self):
+        pass
 
-    def weight_module(self):
-        return self.module.output_layer
-    
     @staticmethod
-    def origin_forward(self, input_ids: Tensor = None, label=None, hidden_states=None,
-                       position_ids: Tensor = None, attention_mask: Tensor = None,
-                       decoder_input: Tensor = None,
-                       labels: Tensor = None,
-                       inference_params: InferenceParams = None,
-                       packed_seq_params: PackedSeqParams = None,
-                       extra_block_kwargs: dict = None,
-                       tokentype_ids=None):
+    def origin_forward(self, input_data: McoreLossForwardInput):
         """modellink.core.gpt_model_forward"""
+        input_ids = input_data.input_ids
+        label = input_data.label
+        hidden_states = input_data.hidden_states
+        position_ids = input_data.position_ids
+        attention_mask = input_data.attention_mask
+        decoder_input = input_data.decoder_input
+        labels = input_data.labels
+        inference_params = input_data.inference_params
+        packed_seq_params = input_data.packed_seq_params
+        extra_block_kwargs = input_data.extra_block_kwargs
+        tokentype_ids = input_data.tokentype_ids
+
         args = get_args()
-         # logits and loss
+        # logits and loss
         output_weight = None
         if self.share_embeddings_and_output_weights:
             output_weight = self.shared_embedding_or_output_weight()
@@ -267,4 +327,14 @@ class McoreLossAdapter(BlockAdapter):
         loss = self.compute_language_model_loss(labels, logits)
 
         return loss
+
+    def get_output_name(self):
+        return ['loss']
     
+    def copy_method_module(self, other):
+        other.output_layer = self.module.output_layer
+        other.compute_language_model_loss = self.module.compute_language_model_loss
+        other.shared_embedding_or_output_weight = self.module.shared_embedding_or_output_weight
+
+    def weight_module(self):
+        return self.module.output_layer
