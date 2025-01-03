@@ -1,0 +1,234 @@
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import glob
+import json
+import os
+import re
+
+from tinker.utils.logger import LOGGER
+from tinker.version import optimizer_version
+
+
+def project_root():
+    """
+    获取项目路径
+    Returns:
+    """
+    # 一般不会动，写死
+    root_path = os.path.abspath(__file__)
+    for _ in range(3):
+        root_path = os.path.dirname(root_path)
+    return root_path
+
+
+def read_file(file_path: str):
+    """
+    读取文件
+    :param file_path 文件路径
+    Returns: 字符串
+    """
+    with open(file_path, 'r') as file:
+        return file.read()
+
+
+def extract_line(reserve_str, content):
+    """
+    提取content中以reserve_str开头的指定行
+    :param reserve_str 起始字符串
+    :param content 待识别内容
+    Returns:
+    """
+    res = list()
+    lines = content.splitlines()
+    for line in lines:
+        if line.startswith(reserve_str):
+            res.append(line)
+    return res
+
+
+def extract_line_ignore_blank(reserve_str, content):
+    """
+    提取content中以reserve_str开头的指定行（忽略空格）
+    :param reserve_str 起始字符串
+    :param content 待识别内容
+    Returns:
+    """
+    res = list()
+    lines = content.splitlines()
+    for line in lines:
+        if line.lstrip().startswith(reserve_str):
+            res.append(line)
+    return res
+
+
+def extract_between(start_word, end_word, content):
+    """
+    提取 start_word 和 end_word 之间的字符串（包含start_word和end_word）
+    :param start_word 起始字符串
+    :param end_word 结束字符串
+    :param content 待识别内容
+    Returns:
+    """
+
+    # 正则表达式匹配 start_word 和 end_word 之间的内容，包括这两个标记
+    pattern = re.escape(start_word) + r'(.*?)' + re.escape(end_word)
+
+    # 使用 re.search 查找第一个匹配项
+    match = re.search(pattern, content, re.DOTALL)
+
+    if match:
+        # 返回匹配到的内容
+        return match.group(0)
+    else:
+        # 如果没有找到匹配项，返回 None
+        return None
+
+
+def del_line(del_params: list, content: str):
+    """
+    删除content中以del_params开头的内容
+    :param del_params 待删除关键字
+    :param content 给定内容
+    Returns:
+    """
+    # 按行分割字符串
+    lines = content.splitlines()
+
+    # 过滤掉以 start_strs 中任意一个字符串开头的行
+    filtered_lines = [line for line in lines if not any(start_str in line for start_str in del_params)]
+
+    # 将过滤后的行重新组合成字符串
+    return '\n'.join(filtered_lines)
+
+
+def del_content(start_word, end_word, content: str):
+    """
+    删除content 中 start_word 开始到 end_word结束的内容，不能是同一行（最相邻原则）
+    :param start_word:
+    :param end_word:
+    :param content:
+    :return:
+    """
+    lines = content.splitlines()
+    start_idx = -1
+    end_idx = -1
+    del_idx_pair = None
+    for line in lines:
+        if line.startswith(start_word):
+            start_idx = i
+            continue
+        if line.startswith(end_word):
+            end_idx = i
+            if start_idx != -1:
+                del_idx_pair = (start_idx, end_idx)
+                break
+            continue
+
+    if del_idx_pair is None:
+        raise RuntimeError('cannot find del word pair in content')
+
+    del lines[del_idx_pair[0]: del_idx_pair[1] + 1]
+
+    return '\n'.join(lines)
+
+
+def write_lines(final_res: list, dest_file: str):
+    """
+    写入指定内容至文件
+    :param final_res 待写入内容
+    :param dest_file 写入路径
+    Returns:
+    """
+    try:
+        with open(dest_file, 'w', encoding='utf-8') as file:
+            for line in final_res:
+                file.write(line + '\n')
+    except Exception as e:
+        raise RuntimeError(f'write to file: {dest_file} failed.') from e
+
+
+def print_result(user_args, config_result_pair):
+    strategy, metric = config_result_pair
+    time_costs = [round(time_cost / 1000, 3) for time_cost in metric.time_costs]
+    mem_costs = [round(mem_cost, 2) for mem_cost in metric.mem_costs]
+    tokens_per_npu_per_sec = (user_args.seq_length * user_args.global_batch_size / user_args.num_npus /
+                              metric.time_cost * 1000000)
+    info_text = (f'token/npu/sec = {tokens_per_npu_per_sec:.1f}, time_cost = {metric.time_cost / 1000:.3f}, '
+                 f'mem_cost = {metric.mem_cost:.2f}, ')
+
+    value_dict = dict(tp=strategy.tp, pp=strategy.pp, dp=strategy.dp, sp=strategy.sp, ep=strategy.ep,
+                      zero=strategy.zero, mbs=strategy.mbs,
+                      num_layer_list=list(map(int, strategy.num_layers.split(','))), rc=strategy.rc,
+                      time_costs=time_costs, mem_costs=mem_costs)
+    # 先加后删
+    if not strategy.is_moe:
+        del value_dict['ep']
+    info_text += ', '.join([f'{k}={v}' for k, v in value_dict.items()])
+    LOGGER.info(info_text)
+
+
+def load_infos(args):
+    """读取前序流程保存的模型结构等信息，并保存到全局变量args中"""
+    model_info = find_files(args.profiled_data_path, 'model_info*.json')
+    if not model_info:
+        LOGGER.info('model_info未找到，seq_length取4096')
+        args.seq_length = 4096
+    else:
+        with open(model_info, 'r') as file:
+            data = json.load(file)
+        for k, v in data.items():
+            if k == 'num_layers' and v == 1:  # 留None 避免存下减层后脚本跑出来的num_layers: 1
+                continue
+            setattr(args, k, v)
+
+    # 记录使用测量数据基于的感知器版本
+    task_info = find_files(args.profiled_data_path, 'VERSION*.json')
+    if task_info:
+        with open(task_info, 'r') as file:
+            data = json.load(file)
+        args.version_profiler = data['version']
+    args.version_optimizer = optimizer_version()
+
+
+def find_files(dir_path, pattern):
+    load_path = os.path.join(dir_path, pattern)
+    files = glob.glob(load_path)
+    if files:
+        return files[0]
+    return None
+
+
+def extract_and_format_model_size(model_size: str):
+    """
+    提取模型尺寸中的数字部分，可能是小数（除去b\B）
+    :param model_size 用户输入的模型尺寸，待统一化
+    Returns:
+    """
+    model_size_search = re.search(r'\d+(?:\.\d+)?[bB]?', model_size)
+    if model_size_search is None:
+        raise RuntimeError(f'The model size {model_size} is not valid, accept pattern like xxb, xxB or xx.')
+    # 这里除去b\B
+    model_size = model_size_search.group(0)[:-1]
+    return f'{model_size}b'
+
+
+def byte_to_mb(x):
+    """
+    将以字节为单位的内存尺寸转换为MB为单位的内存尺寸
+    :param x: 内存开销(Bytes)
+    :return: 内存开销(MB)
+    """
+    return x / 1024.0 / 1024.0
