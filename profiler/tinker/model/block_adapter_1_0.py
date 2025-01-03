@@ -31,7 +31,7 @@ class TransformerForwardInput:
     model_hidden_states: any = None
     model_attention_mask: any = None
     model_encoder_output: any = None
-    model_enc_dec_attn_mask: any = None
+    model_enc_model_dec_attn_mask: any = None
     model_retriever_input: any = None
     model_retriever_output: any = None
     model_retriever_attn_mask: any = None
@@ -50,7 +50,7 @@ class TransformerBlockAdapter(BlockAdapter):
         model_hidden_states = input_data.model_hidden_states
         model_attention_mask = input_data.model_attention_mask
         model_encoder_output = input_data.model_encoder_output
-        model_enc_dec_attn_mask = input_data.model_enc_dec_attn_mask
+        model_enc_model_dec_attn_mask = input_data.model_enc_model_dec_attn_mask
         model_retriever_input = input_data.model_retriever_input
         model_retriever_output = input_data.model_retriever_output
         model_retriever_attn_mask = input_data.model_retriever_attn_mask
@@ -81,13 +81,13 @@ class TransformerBlockAdapter(BlockAdapter):
                 model_hidden_states = self.checkpointed_forward(model_hidden_states,
                                                           model_attention_mask,
                                                           model_encoder_output,
-                                                          model_enc_dec_attn_mask,
+                                                          model_enc_model_dec_attn_mask,
                                                           model_rotary_pos_emb,
                                                           is_first_microbatch)
             else:
                 forward_pass_kwargs = self.prepare_forward_pass_kwargs(model_attention_mask,
                                                              model_encoder_output,
-                                                             model_enc_dec_attn_mask,
+                                                             model_enc_model_dec_attn_mask,
                                                              model_inference_params,
                                                              model_retriever_input,
                                                              model_retriever_output,
@@ -133,7 +133,7 @@ class TransformerBlockAdapter(BlockAdapter):
     def prepare_forward_pass_kwargs(self, **kwargs):
         forward_pass_kwargs = {
                         'model_encoder_output': kwargs['model_encoder_output'],
-                        'model_enc_dec_attn_mask': kwargs['model_enc_dec_attn_mask'],
+                        'model_enc_model_dec_attn_mask': kwargs['model_enc_model_dec_attn_mask'],
                         'model_inference_params': kwargs['model_inference_params'],
                     }
 
@@ -170,21 +170,21 @@ class TransformerBlockAdapter(BlockAdapter):
   
 @dataclass
 class EmbeddingForwardInput:
-    enc_input_ids: any = None
-    enc_position_ids: any = None
-    enc_attn_mask: any = None
-    dec_input_ids: any = None
-    dec_position_ids: any = None
-    dec_attn_mask: any = None
+    model_enc_input_ids: any = None
+    model_enc_position_ids: any = None
+    model_enc_attn_mask: any = None
+    model_dec_input_ids: any = None
+    model_dec_position_ids: any = None
+    model_dec_attn_mask: any = None
     model_retriever_input_ids: any = None
-    retriever_position_ids: any = None
+    model_retriever_position_ids: any = None
     model_retriever_attn_mask: any = None
-    model_enc_dec_attn_mask: any = None
-    tokentype_ids: any = None
+    model_enc_model_dec_attn_mask: any = None
+    model_tokentype_ids: any = None
     model_inference_params: any = None
-    pooling_sequence_index: any = 0
-    enc_model_hidden_states: any = None
-    output_enc_hidden: any = False
+    model_pooling_sequence_index: any = 0
+    model_enc_model_hidden_states: any = None
+    model_output_enc_hidden: any = False
 
 
 class EmbeddingAdapter(BlockAdapter):
@@ -195,34 +195,34 @@ class EmbeddingAdapter(BlockAdapter):
 
     @staticmethod
     def origin_forward(self, input_data: EmbeddingForwardInput):
-        enc_input_ids = input_data.enc_input_ids
-        enc_position_ids = input_data.enc_position_ids
-        enc_attn_mask = input_data.enc_attn_mask
-        dec_input_ids = input_data.dec_input_ids
-        dec_position_ids = input_data.dec_position_ids
-        dec_attn_mask = input_data.dec_attn_mask
+        model_enc_input_ids = input_data.model_enc_input_ids
+        model_enc_position_ids = input_data.model_enc_position_ids
+        model_enc_attn_mask = input_data.model_enc_attn_mask
+        model_dec_input_ids = input_data.model_dec_input_ids
+        model_dec_position_ids = input_data.model_dec_position_ids
+        model_dec_attn_mask = input_data.model_dec_attn_mask
         model_retriever_input_ids = input_data.model_retriever_input_ids
-        retriever_position_ids = input_data.retriever_position_ids
+        model_retriever_position_ids = input_data.model_retriever_position_ids
         model_retriever_attn_mask = input_data.model_retriever_attn_mask
-        model_enc_dec_attn_mask = input_data.model_enc_dec_attn_mask
-        tokentype_ids = input_data.tokentype_ids
+        model_enc_model_dec_attn_mask = input_data.model_enc_model_dec_attn_mask
+        model_tokentype_ids = input_data.model_tokentype_ids
         model_inference_params = input_data.model_inference_params
-        pooling_sequence_index = input_data.pooling_sequence_index
-        enc_model_hidden_states = input_data.enc_model_hidden_states
-        output_enc_hidden = input_data.output_enc_hidden
+        model_pooling_sequence_index = input_data.model_pooling_sequence_index
+        model_enc_model_hidden_states = input_data.model_enc_model_hidden_states
+        model_output_enc_hidden = input_data.model_output_enc_hidden
 
         # Encoder embedding.
         if self.pre_process:
-            encoder_input = self.embedding(enc_input_ids, enc_position_ids,
-                                           tokentype_ids=tokentype_ids)
+            encoder_input = self.embedding(model_enc_input_ids, model_enc_position_ids,
+                                           model_tokentype_ids=model_tokentype_ids)
         else:
             encoder_input = None
         
         # Retriever embedding.
         if self.add_retriever and self.pre_process:
             model_retriever_input = self.embedding(model_retriever_input_ids,
-                                             retriever_position_ids,
-                                             tokentype_ids=tokentype_ids)
+                                             model_retriever_position_ids,
+                                             model_tokentype_ids=model_tokentype_ids)
         else:
             model_retriever_input = None
 
@@ -272,15 +272,15 @@ class FinalNormAdapter(BlockAdapter):
 
 @dataclass
 class LossForwardInput:
-    input_ids: any = None
-    position_ids: any = None
+    model_input_ids: any = None
+    model_position_ids: any = None
     model_attention_mask: any = None
-    lm_output: any = None
+    model_lm_output: any = None
     model_retriever_input_ids: any = None
-    retriever_position_ids: any = None
+    model_retriever_position_ids: any = None
     model_retriever_attn_mask: any = None
-    labels: any = None
-    tokentype_ids: any = None
+    model_labels: any = None
+    model_tokentype_ids: any = None
     model_inference_params: any = None
 
 
@@ -292,19 +292,19 @@ class LossAdapter(BlockAdapter):
     
     @staticmethod
     def origin_forward(self, input_data: LossForwardInput):
-        input_ids = input_data.input_ids
-        position_ids = input_data.position_ids
+        model_input_ids = input_data.model_input_ids
+        model_position_ids = input_data.model_position_ids
         model_attention_mask = input_data.model_attention_mask
-        lm_output = input_data.lm_output
+        model_lm_output = input_data.model_lm_output
         model_retriever_input_ids = input_data.model_retriever_input_ids
-        retriever_position_ids = input_data.retriever_position_ids
+        model_retriever_position_ids = input_data.model_retriever_position_ids
         model_retriever_attn_mask = input_data.model_retriever_attn_mask
-        labels = input_data.labels
-        tokentype_ids = input_data.tokentype_ids 
+        model_labels = input_data.model_labels
+        model_tokentype_ids = input_data.model_tokentype_ids 
         model_inference_params = input_data.model_inference_params
 
         output = post_language_model_processing(
-            lm_output, labels,
+            model_lm_output, model_labels,
             # 此处不进行判断 而直接输入该形状匹配的内容
             self.logit_weights,
             self.parallel_output,
