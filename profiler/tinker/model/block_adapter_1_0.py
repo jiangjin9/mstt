@@ -64,81 +64,96 @@ class TransformerBlockAdapter(BlockAdapter):
             if self.recompute_granularity is not None:
                 raise ValueError('inference does not work with activation checkpointing')
             
+        hidden_states = self.preprocess_hidden_states(hidden_states)
+        hidden_states = self.make_viewless_tensor(hidden_states)
+
+        rng_context = self.get_rng_context()
+        fp8_context = self.get_fp8_context()
+
+        with rng_context, fp8_context:
+            if self.num_microbatches_in_previous_step != get_num_microbatches():
+                self.microbatch_count = 0
+            self.num_microbatches_in_previous_step = get_num_microbatches()
+            is_first_microbatch = self.microbatch_count % get_num_microbatches() == 0
+
+            # Forward pass.
+            if self.recompute_granularity == 'full':
+                hidden_states = self.checkpointed_forward(hidden_states,
+                                                          attention_mask,
+                                                          encoder_output,
+                                                          enc_dec_attn_mask,
+                                                          rotary_pos_emb,
+                                                          is_first_microbatch)
+            else:
+                forward_kwargs = self.prepare_forward_kwargs(attention_mask,
+                                                             encoder_output,
+                                                             enc_dec_attn_mask,
+                                                             inference_params,
+                                                             retriever_input,
+                                                             retriever_output,
+                                                             retriever_attn_mask,
+                                                             rotary_pos_emb,
+                                                             is_first_microbatch)   
+
+                for index in range(self.num_layers):
+                    layer = self._get_layer(index)
+                    hidden_states = layer(hidden_states, attention_mask, **forward_kwargs)
+                        
+                    if isinstance(hidden_states, tuple):
+                        if len(hidden_states) != 2:
+                            raise ValueError("hidden_states should be a tuple of length 2")
+                        hidden_states, retriever_output = hidden_states
+                        forward_kwargs['retriever_output'] = retriever_output
+
+        self.update_microbatch_count()
+        return hidden_states
+
+    def preprocess_hidden_states(self, hidden_states):
         if not self.pre_process:
-            # See set_input_tensor()
             hidden_states = self.input_tensor
+        return hidden_states
 
-        hidden_states = core.utils.make_viewless_tensor(
-            hidden_states,
-            requires_grad=True,
-            keep_graph=True,
-        )
-
-        # RNG context.
-        rng_context = nullcontext()
+    def make_viewless_tensor(self, hidden_states):
+        return core.utils.make_viewless_tensor(hidden_states, requires_grad=True, keep_graph=True)
+    
+    def get_rng_context(self):
         if self.sequence_parallel:
-            rng_context = tensor_parallel.get_cuda_rng_tracker().fork()
+            return tensor_parallel.get_cuda_rng_tracker().fork()
+        else:
+            return nullcontext()
         
-        # Forward layers.
-        with rng_context:
-            fp8_context = nullcontext()
-            if self.use_fp8:
-                fp8_context = transformer_engine.pytorch.fp8_autocast(
-                    enabled=True,
-                    fp8_recipe=self.fp8_recipe,
-                    fp8_group=self.fp8_group
-                )
-            
-            with fp8_context:
-                if self.num_microbatches_in_previous_step != get_num_microbatches():
-                    self.microbatch_count = 0
-                self.num_microbatches_in_previous_step = get_num_microbatches()
-                is_first_microbatch = self.microbatch_count % get_num_microbatches() == 0
-
-                # Forward pass.
-                if self.recompute_granularity == 'full':
-                    hidden_states = self.checkpointed_forward(hidden_states,
-                                                              attention_mask,
-                                                              encoder_output,
-                                                              enc_dec_attn_mask,
-                                                              rotary_pos_emb,
-                                                              is_first_microbatch)
-                else:
-                    forward_kwargs = {
-                        'encoder_output': encoder_output,
-                        'enc_dec_attn_mask': enc_dec_attn_mask,
-                        'inference_params': inference_params,
+    def get_fp8_context(self):
+        if self.use_fp8:
+            return transformer_engine.pytorch.fp8_autocast(enabled=True,
+                                                           fp8_recipe=self.fp8_recipe,
+                                                           fp8_group=self.fp8_group)
+        else:
+            return nullcontext()
+    
+    def prepare_forward_kwargs(self, **kwargs):
+        forward_kwargs = {
+                        'encoder_output': kwargs['encoder_output'],
+                        'enc_dec_attn_mask': kwargs['enc_dec_attn_mask'],
+                        'inference_params': kwargs['inference_params'],
                     }
 
-                    if self.transformer_impl == 'transformer_engine':
-                        forward_kwargs['is_first_microbatch'] = is_first_microbatch
-                        forward_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
-                        if self.tansformer_engine_v_0_10:
-                            forward_kwargs['rotary_pos_emb'] = rotary_pos_emb
-                    else:
-                        forward_kwargs['rotary_pos_emb'] = rotary_pos_emb
-                        forward_kwargs['retriever_input'] = retriever_input
-                        forward_kwargs['retriever_output'] = retriever_output
-                        forward_kwargs['retriever_attn_mask'] = retriever_attn_mask
+        if self.transformer_impl == 'transformer_engine':
+            forward_kwargs['is_first_microbatch'] = kwargs['is_first_microbatch']
+            forward_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
+            if self.tansformer_engine_v_0_10:
+                forward_kwargs['rotary_pos_emb'] = kwargs['rotary_pos_emb']
+        else:
+            forward_kwargs['rotary_pos_emb'] = kwargs['rotary_pos_emb']
+            forward_kwargs['retriever_input'] = kwargs['retriever_input']
+            forward_kwargs['retriever_output'] = kwargs['retriever_output']
+            forward_kwargs['retriever_attn_mask'] = kwargs['retriever_attn_mask']
 
-                    for index in range(self.num_layers):
-                        layer = self._get_layer(index)
-
-                        hidden_states = layer(
-                            hidden_states,
-                            attention_mask,
-                            **forward_kwargs)
-                        
-                        if isinstance(hidden_states, tuple):
-                            if len(hidden_states) != 2:
-                                raise ValueError("hidden_states should be a tuple of length 2")
-                            hidden_states, retriever_output = hidden_states
-                            forward_kwargs['retriever_output'] = retriever_output
-                
-                if torch.is_grad_enabled() and self.training:
-                    self.microbatch_count += 1
-        return hidden_states
+        return forward_kwargs
     
+    def update_microbatch_count(self):
+        if torch.is_grad_enabled() and self.training:
+                self.microbatch_count += 1
+
     def get_output_name(self):
         return ['hidden_states']
     
