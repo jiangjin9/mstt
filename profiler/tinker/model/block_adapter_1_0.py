@@ -68,21 +68,6 @@ class TransformerBlockAdapter(BlockAdapter):
             # See set_input_tensor()
             hidden_states = self.input_tensor
 
-        # Viewless tensor.
-        # - We only need to create a viewless tensor in the case of mirco batch
-        #   size (mbs) == 1, since in this case, 'hidden_states.transpose()'
-        #   above creates a view tensor, and '.contiguous()' is a pass-through.
-        #   For mbs >= 2, '.contiguous()' creates a new tensor, eliminating
-        #   the need to make it viewless.
-        #
-        #   However, we don't explicitly check mbs == 1 here because
-        #   make_viewless_tensor() has negligible overhead when its input
-        #   is already viewless.
-        #
-        # - For the 'else' case above,calling make_viewless_tensor() here is
-        #   likely redundant, since p2p_communication.py (likely originator)
-        #   already creates viewless tensors. That said, make_viewless_tensor()
-        #   is called here to be future-proof and corner-case-proof.
         hidden_states = core.utils.make_viewless_tensor(
             hidden_states,
             requires_grad=True,
@@ -97,16 +82,13 @@ class TransformerBlockAdapter(BlockAdapter):
         
         # Forward layers.
         with rng_context:
-            # The fp8_autocast context manager is a no-op when enable=True
-            # The if...else serves to short circuit name resolution for fp8_autocast
             with transformer_engine.pytorch.fp8_autocast(
                     enabled=self.use_fp8,
                     fp8_recipe=self.fp8_recipe,
                     fp8_group=self.fp8_group
             ) if self.use_fp8 else nullcontext():
-                # Determine if the current iteration is first microbatch
                 if self.num_microbatches_in_previous_step != get_num_microbatches():
-                    self.microbatch_count = 0  # Reset count on new batch size rampup interval
+                    self.microbatch_count = 0
                 self.num_microbatches_in_previous_step = get_num_microbatches()
                 is_first_microbatch = self.microbatch_count % get_num_microbatches() == 0
 
@@ -119,22 +101,22 @@ class TransformerBlockAdapter(BlockAdapter):
                                                               rotary_pos_emb,
                                                               is_first_microbatch)
                 else:
-                    forward_kwargs = {
+                    forwardpass_kwargs = {
                         'encoder_output': encoder_output,
                         'enc_dec_attn_mask': enc_dec_attn_mask,
                         'inference_params': inference_params,
                     }
 
                     if self.transformer_impl == 'transformer_engine':
-                        forward_kwargs['is_first_microbatch'] = is_first_microbatch
-                        forward_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
+                        forwardpass_kwargs['is_first_microbatch'] = is_first_microbatch
+                        forwardpass_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
                         if self.tansformer_engine_v_0_10:
-                            forward_kwargs['rotary_pos_emb'] = rotary_pos_emb
+                            forwardpass_kwargs['rotary_pos_emb'] = rotary_pos_emb
                     else:
-                        forward_kwargs['rotary_pos_emb'] = rotary_pos_emb
-                        forward_kwargs['retriever_input'] = retriever_input
-                        forward_kwargs['retriever_output'] = retriever_output
-                        forward_kwargs['retriever_attn_mask'] = retriever_attn_mask
+                        forwardpass_kwargs['rotary_pos_emb'] = rotary_pos_emb
+                        forwardpass_kwargs['retriever_input'] = retriever_input
+                        forwardpass_kwargs['retriever_output'] = retriever_output
+                        forwardpass_kwargs['retriever_attn_mask'] = retriever_attn_mask
 
                     for index in range(self.num_layers):
                         layer = self._get_layer(index)
@@ -142,18 +124,14 @@ class TransformerBlockAdapter(BlockAdapter):
                         hidden_states = layer(
                             hidden_states,
                             attention_mask,
-                            **forward_kwargs)
+                            **forwardpass_kwargs)
                         
-                        # First Retro decoder layer returns both hidden_states
-                        # add retriever_output. Make retriever_output available
-                        # to subsequence Retro layers.
                         if isinstance(hidden_states, tuple):
                             if len(hidden_states) != 2:
                                 raise ValueError("hidden_states should be a tuple of length 2")
                             hidden_states, retriever_output = hidden_states
-                            forward_kwargs['retriever_output'] = retriever_output
+                            forwardpass_kwargs['retriever_output'] = retriever_output
                 
-                # Skip counter update for eval and activating checkpointing
                 if torch.is_grad_enabled() and self.training:
                     self.microbatch_count += 1
         return hidden_states
