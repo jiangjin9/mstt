@@ -131,49 +131,10 @@ class McoreTransformerBlockAdapter(BlockAdapter):
         model_inference_params = input_data.model_inference_params
         model_packed_seq_params = input_data.model_packed_seq_params
 
-        if not self.pre_process:
-            # See set_input_tensor()
-            model_hidden_states = self.input_tensor
-
-        if self.input_embeds_norm and self.pre_process:
-            normalizer = torch.tensor(self.hidden_size ** 0.5, dtype=model_hidden_states.dtype)
-            model_hidden_states = model_hidden_states * normalizer
-
-        model_hidden_states = make_viewless_tensor(
-            inp=model_hidden_states, requires_grad=True, keep_graph=True,
-        )
-
-        if self.config.sequence_parallel:
-            forward_rng_context = tensor_parallel.get_cuda_rng_tracker().fork()
-        else:
-            forward_rng_context = nullcontext()
-
-        if self.config.fp8:
-            import transformer_engine  # To keep out TE dependency when not training in fp8
-
-            if self.config.fp8 == "e4m3":
-                fp8_format = transformer_engine.common.recipe.Format.E4M3
-            elif self.config.fp8 == "hybrid":
-                fp8_format = transformer_engine.common.recipe.Format.HYBRID
-            else:
-                raise ValueError("E4M3 and HYBRID are the only supported FP8 formats.")
-
-            forward_fp8_recipe = transformer_engine.common.recipe.DelayedScaling(
-                margin=self.config.fp8_margin,
-                interval=self.config.fp8_interval,
-                fp8_format=fp8_format,
-                amax_compute_algo=self.config.fp8_amax_compute_algo,
-                amax_history_len=self.config.fp8_amax_history_len,
-                override_linear_precision=(False, False, not self.config.fp8_wgrad),
-            )
-            forward_fp8_group = None
-            if parallel_state.model_parallel_is_initialized():
-                forward_fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=True)
-            forward_fp8_context = transformer_engine.pytorch.fp8_autocast(
-                enabled=True, forward_fp8_recipe=forward_fp8_recipe, forward_fp8_group=forward_fp8_group
-            )
-        else:
-            forward_fp8_context = nullcontext()
+        model_hidden_states = self.preprocess_model_hidden_states(model_hidden_states)
+        model_hidden_states = self.make_viewless_tensor(model_hidden_states)
+        forward_rng_context = self.get_forward_rng_context()
+        forward_fp8_context = self.get_forward_fp8_context()
 
         with forward_rng_context and forward_fp8_context:
             # Forward pass.
@@ -207,6 +168,51 @@ class McoreTransformerBlockAdapter(BlockAdapter):
                         model_hidden_states = self.group_prefetch_offload_commit_async(model_hidden_states)
 
         return model_hidden_states
+    
+    def preprocess_hidden_states(self, model_hidden_states, model_attention_mask):
+        if not self.pre_process:
+            model_hidden_states = self.input_tensor
+
+        if self.input_embeds_norm and self.pre_process:
+            normalizer = torch.tensor(self.hidden_size ** 0.5, dtype=model_hidden_states.dtype)
+            model_hidden_states = model_hidden_states * normalizer
+        return model_hidden_states
+
+    def make_viewless_tensor(self, inp):
+        return make_viewless_tensor(inp=inp, requires_grad=True, keep_graph=True)
+    
+    def get_rng_context(self):
+        if self.config.sequence_parallel:
+            return tensor_parallel.get_cuda_rng_tracker().fork()
+        else:
+            return nullcontext()
+
+    def get_fp8_context(self):
+        if self.config.fp8:
+            import transformer_engine
+
+            model_fp8_format = {
+                "e4m3": transformer_engine.common.recipe.Format.E4M3,
+                "hybrid": transformer_engine.common.recipe.Format.HYBRID,
+            }[self.config.fp8]
+
+            forward_fp8_recipe = transformer_engine.common.recipe.DelayedScaling(
+                margin=self.config.fp8_margin,
+                interval=self.config.fp8_interval,
+                model_fp8_format=model_fp8_format,
+                amax_compute_algo=self.config.fp8_amax_compute_algo,
+                amax_history_len=self.config.fp8_amax_history_len,
+                override_linear_precision=(False, False, not self.config.fp8_wgrad),
+            )
+            forward_fp8_group = None
+            if parallel_state.model_parallel_is_initialized():
+                forward_fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=True)
+            
+            return transformer_engine.pytorch.fp8_autocast(
+                enabled=True, forward_fp8_recipe=forward_fp8_recipe, forward_fp8_group=forward_fp8_group
+            )
+        else:
+            return nullcontext()
 
     def get_output_name(self):
         return ['model_hidden_states']
