@@ -75,18 +75,21 @@ class TransformerBlockAdapter(BlockAdapter):
         )
 
         # RNG context.
+        rng_context = nullcontext()
         if self.sequence_parallel:
             rng_context = tensor_parallel.get_cuda_rng_tracker().fork()
-        else:
-            rng_context = nullcontext()
         
         # Forward layers.
         with rng_context:
-            with transformer_engine.pytorch.fp8_autocast(
-                    enabled=self.use_fp8,
+            fp8_context = nullcontext()
+            if self.use_fp8:
+                fp8_context = transformer_engine.pytorch.fp8_autocast(
+                    enabled=True,
                     fp8_recipe=self.fp8_recipe,
                     fp8_group=self.fp8_group
-            ) if self.use_fp8 else nullcontext():
+                )
+            
+            with fp8_context:
                 if self.num_microbatches_in_previous_step != get_num_microbatches():
                     self.microbatch_count = 0
                 self.num_microbatches_in_previous_step = get_num_microbatches()
@@ -101,22 +104,22 @@ class TransformerBlockAdapter(BlockAdapter):
                                                               rotary_pos_emb,
                                                               is_first_microbatch)
                 else:
-                    forwardpass_kwargs = {
+                    forward_kwargs = {
                         'encoder_output': encoder_output,
                         'enc_dec_attn_mask': enc_dec_attn_mask,
                         'inference_params': inference_params,
                     }
 
                     if self.transformer_impl == 'transformer_engine':
-                        forwardpass_kwargs['is_first_microbatch'] = is_first_microbatch
-                        forwardpass_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
+                        forward_kwargs['is_first_microbatch'] = is_first_microbatch
+                        forward_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
                         if self.tansformer_engine_v_0_10:
-                            forwardpass_kwargs['rotary_pos_emb'] = rotary_pos_emb
+                            forward_kwargs['rotary_pos_emb'] = rotary_pos_emb
                     else:
-                        forwardpass_kwargs['rotary_pos_emb'] = rotary_pos_emb
-                        forwardpass_kwargs['retriever_input'] = retriever_input
-                        forwardpass_kwargs['retriever_output'] = retriever_output
-                        forwardpass_kwargs['retriever_attn_mask'] = retriever_attn_mask
+                        forward_kwargs['rotary_pos_emb'] = rotary_pos_emb
+                        forward_kwargs['retriever_input'] = retriever_input
+                        forward_kwargs['retriever_output'] = retriever_output
+                        forward_kwargs['retriever_attn_mask'] = retriever_attn_mask
 
                     for index in range(self.num_layers):
                         layer = self._get_layer(index)
@@ -124,13 +127,13 @@ class TransformerBlockAdapter(BlockAdapter):
                         hidden_states = layer(
                             hidden_states,
                             attention_mask,
-                            **forwardpass_kwargs)
+                            **forward_kwargs)
                         
                         if isinstance(hidden_states, tuple):
                             if len(hidden_states) != 2:
                                 raise ValueError("hidden_states should be a tuple of length 2")
                             hidden_states, retriever_output = hidden_states
-                            forwardpass_kwargs['retriever_output'] = retriever_output
+                            forward_kwargs['retriever_output'] = retriever_output
                 
                 if torch.is_grad_enabled() and self.training:
                     self.microbatch_count += 1
