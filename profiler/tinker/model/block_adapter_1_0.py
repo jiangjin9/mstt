@@ -28,15 +28,15 @@ from tinker.model.block_adapter import BlockAdapter
 
 @dataclass
 class TransformerForwardInput:
-    hidden_states: any = None
-    attention_mask: any = None
-    encoder_output: any = None
-    enc_dec_attn_mask: any = None
-    retriever_input: any = None
-    retriever_output: any = None
-    retriever_attn_mask: any = None
-    inference_params: any = None
-    rotary_pos_emb: any = None
+    model_hidden_states: any = None
+    model_attention_mask: any = None
+    model_encoder_output: any = None
+    model_enc_dec_attn_mask: any = None
+    model_retriever_input: any = None
+    model_retriever_output: any = None
+    model_retriever_attn_mask: any = None
+    model_inference_params: any = None
+    model_rotary_pos_emb: any = None
 
 
 class TransformerBlockAdapter(BlockAdapter):
@@ -47,82 +47,82 @@ class TransformerBlockAdapter(BlockAdapter):
 
     @staticmethod
     def origin_forward(self, input_data: TransformerForwardInput):
-        hidden_states = input_data.hidden_states
-        attention_mask = input_data.attention_mask
-        encoder_output = input_data.encoder_output
-        enc_dec_attn_mask = input_data.enc_dec_attn_mask
-        retriever_input = input_data.retriever_input
-        retriever_output = input_data.retriever_output
-        retriever_attn_mask = input_data.retriever_attn_mask
-        inference_params = input_data.inference_params
-        rotary_pos_emb = input_data.rotary_pos_emb
+        model_hidden_states = input_data.model_hidden_states
+        model_attention_mask = input_data.model_attention_mask
+        model_encoder_output = input_data.model_encoder_output
+        model_enc_dec_attn_mask = input_data.model_enc_dec_attn_mask
+        model_retriever_input = input_data.model_retriever_input
+        model_retriever_output = input_data.model_retriever_output
+        model_retriever_attn_mask = input_data.model_retriever_attn_mask
+        model_inference_params = input_data.model_inference_params
+        model_rotary_pos_emb = input_data.model_rotary_pos_emb
 
         self.seq_length = get_args().seq_length
 
         # Checks.
-        if input_data.inference_params:
+        if input_data.model_inference_params:
             if self.recompute_granularity is not None:
                 raise ValueError('inference does not work with activation checkpointing')
             
-        hidden_states = self.preprocess_hidden_states(hidden_states)
-        hidden_states = self.make_viewless_tensor(hidden_states)
+        model_hidden_states = self.preprocess_model_hidden_states(model_hidden_states)
+        model_hidden_states = self.make_viewless_tensor(model_hidden_states)
 
-        rng_context = self.get_rng_context()
-        fp8_context = self.get_fp8_context()
+        forward_rng_context = self.get_forward_rng_context()
+        forward_fp8_context = self.get_forward_fp8_context()
 
-        with rng_context, fp8_context:
-            if self.num_microbatches_in_previous_step != get_num_microbatches():
+        with forward_rng_context, forward_fp8_context:
+            if self.num_microbatches_previous != get_num_microbatches():
                 self.microbatch_count = 0
-            self.num_microbatches_in_previous_step = get_num_microbatches()
+            self.num_microbatches_previous = get_num_microbatches()
             is_first_microbatch = self.microbatch_count % get_num_microbatches() == 0
 
             # Forward pass.
             if self.recompute_granularity == 'full':
-                hidden_states = self.checkpointed_forward(hidden_states,
-                                                          attention_mask,
-                                                          encoder_output,
-                                                          enc_dec_attn_mask,
-                                                          rotary_pos_emb,
+                model_hidden_states = self.checkpointed_forward(model_hidden_states,
+                                                          model_attention_mask,
+                                                          model_encoder_output,
+                                                          model_enc_dec_attn_mask,
+                                                          model_rotary_pos_emb,
                                                           is_first_microbatch)
             else:
-                forward_kwargs = self.prepare_forward_kwargs(attention_mask,
-                                                             encoder_output,
-                                                             enc_dec_attn_mask,
-                                                             inference_params,
-                                                             retriever_input,
-                                                             retriever_output,
-                                                             retriever_attn_mask,
-                                                             rotary_pos_emb,
+                forward_pass_kwargs = self.prepare_forward_pass_kwargs(model_attention_mask,
+                                                             model_encoder_output,
+                                                             model_enc_dec_attn_mask,
+                                                             model_inference_params,
+                                                             model_retriever_input,
+                                                             model_retriever_output,
+                                                             model_retriever_attn_mask,
+                                                             model_rotary_pos_emb,
                                                              is_first_microbatch)   
 
                 for index in range(self.num_layers):
                     layer = self._get_layer(index)
-                    hidden_states = layer(hidden_states, attention_mask, **forward_kwargs)
+                    model_hidden_states = layer(model_hidden_states, model_attention_mask, **forward_pass_kwargs)
                         
-                    if isinstance(hidden_states, tuple):
-                        if len(hidden_states) != 2:
-                            raise ValueError("hidden_states should be a tuple of length 2")
-                        hidden_states, retriever_output = hidden_states
-                        forward_kwargs['retriever_output'] = retriever_output
+                    if isinstance(model_hidden_states, tuple):
+                        if len(model_hidden_states) != 2:
+                            raise ValueError("model_hidden_states should be a tuple of length 2")
+                        model_hidden_states, model_retriever_output = model_hidden_states
+                        forward_pass_kwargs['model_retriever_output'] = model_retriever_output
 
         self.update_microbatch_count()
-        return hidden_states
+        return model_hidden_states
 
-    def preprocess_hidden_states(self, hidden_states):
+    def preprocess_model_hidden_states(self, model_hidden_states):
         if not self.pre_process:
-            hidden_states = self.input_tensor
-        return hidden_states
+            model_hidden_states = self.input_tensor
+        return model_hidden_states
 
-    def make_viewless_tensor(self, hidden_states):
-        return core.utils.make_viewless_tensor(hidden_states, requires_grad=True, keep_graph=True)
+    def make_viewless_tensor(self, model_hidden_states):
+        return core.utils.make_viewless_tensor(model_hidden_states, requires_grad=True, keep_graph=True)
     
-    def get_rng_context(self):
+    def get_forward_rng_context(self):
         if self.sequence_parallel:
             return tensor_parallel.get_cuda_rng_tracker().fork()
         else:
             return nullcontext()
         
-    def get_fp8_context(self):
+    def get_forward_fp8_context(self):
         if self.use_fp8:
             return transformer_engine.pytorch.fp8_autocast(enabled=True,
                                                            fp8_recipe=self.fp8_recipe,
@@ -130,32 +130,32 @@ class TransformerBlockAdapter(BlockAdapter):
         else:
             return nullcontext()
     
-    def prepare_forward_kwargs(self, **kwargs):
-        forward_kwargs = {
-                        'encoder_output': kwargs['encoder_output'],
-                        'enc_dec_attn_mask': kwargs['enc_dec_attn_mask'],
-                        'inference_params': kwargs['inference_params'],
+    def prepare_forward_pass_kwargs(self, **kwargs):
+        forward_pass_kwargs = {
+                        'model_encoder_output': kwargs['model_encoder_output'],
+                        'model_enc_dec_attn_mask': kwargs['model_enc_dec_attn_mask'],
+                        'model_inference_params': kwargs['model_inference_params'],
                     }
 
         if self.transformer_impl == 'transformer_engine':
-            forward_kwargs['is_first_microbatch'] = kwargs['is_first_microbatch']
-            forward_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
+            forward_pass_kwargs['is_first_microbatch'] = kwargs['is_first_microbatch']
+            forward_pass_kwargs['checkpoint_core_attention'] = self.checkpoint_core_attention
             if self.tansformer_engine_v_0_10:
-                forward_kwargs['rotary_pos_emb'] = kwargs['rotary_pos_emb']
+                forward_pass_kwargs['model_rotary_pos_emb'] = kwargs['model_rotary_pos_emb']
         else:
-            forward_kwargs['rotary_pos_emb'] = kwargs['rotary_pos_emb']
-            forward_kwargs['retriever_input'] = kwargs['retriever_input']
-            forward_kwargs['retriever_output'] = kwargs['retriever_output']
-            forward_kwargs['retriever_attn_mask'] = kwargs['retriever_attn_mask']
+            forward_pass_kwargs['model_rotary_pos_emb'] = kwargs['model_rotary_pos_emb']
+            forward_pass_kwargs['model_retriever_input'] = kwargs['model_retriever_input']
+            forward_pass_kwargs['model_retriever_output'] = kwargs['model_retriever_output']
+            forward_pass_kwargs['model_retriever_attn_mask'] = kwargs['model_retriever_attn_mask']
 
-        return forward_kwargs
+        return forward_pass_kwargs
     
     def update_microbatch_count(self):
         if torch.is_grad_enabled() and self.training:
                 self.microbatch_count += 1
 
     def get_output_name(self):
-        return ['hidden_states']
+        return ['model_hidden_states']
     
     def copy_method_module(self,other):
         other._get_layer = self.module._get_layer
@@ -176,14 +176,14 @@ class EmbeddingForwardInput:
     dec_input_ids: any = None
     dec_position_ids: any = None
     dec_attn_mask: any = None
-    retriever_input_ids: any = None
+    model_retriever_input_ids: any = None
     retriever_position_ids: any = None
-    retriever_attn_mask: any = None
-    enc_dec_attn_mask: any = None
+    model_retriever_attn_mask: any = None
+    model_enc_dec_attn_mask: any = None
     tokentype_ids: any = None
-    inference_params: any = None
+    model_inference_params: any = None
     pooling_sequence_index: any = 0
-    enc_hidden_states: any = None
+    enc_model_hidden_states: any = None
     output_enc_hidden: any = False
 
 
@@ -201,14 +201,14 @@ class EmbeddingAdapter(BlockAdapter):
         dec_input_ids = input_data.dec_input_ids
         dec_position_ids = input_data.dec_position_ids
         dec_attn_mask = input_data.dec_attn_mask
-        retriever_input_ids = input_data.retriever_input_ids
+        model_retriever_input_ids = input_data.model_retriever_input_ids
         retriever_position_ids = input_data.retriever_position_ids
-        retriever_attn_mask = input_data.retriever_attn_mask
-        enc_dec_attn_mask = input_data.enc_dec_attn_mask
+        model_retriever_attn_mask = input_data.model_retriever_attn_mask
+        model_enc_dec_attn_mask = input_data.model_enc_dec_attn_mask
         tokentype_ids = input_data.tokentype_ids
-        inference_params = input_data.inference_params
+        model_inference_params = input_data.model_inference_params
         pooling_sequence_index = input_data.pooling_sequence_index
-        enc_hidden_states = input_data.enc_hidden_states
+        enc_model_hidden_states = input_data.enc_model_hidden_states
         output_enc_hidden = input_data.output_enc_hidden
 
         # Encoder embedding.
@@ -220,29 +220,29 @@ class EmbeddingAdapter(BlockAdapter):
         
         # Retriever embedding.
         if self.add_retriever and self.pre_process:
-            retriever_input = self.embedding(retriever_input_ids,
+            model_retriever_input = self.embedding(model_retriever_input_ids,
                                              retriever_position_ids,
                                              tokentype_ids=tokentype_ids)
         else:
-            retriever_input = None
+            model_retriever_input = None
 
         # Rotary positional embeddings.
-        rotary_pos_emb = None
+        model_rotary_pos_emb = None
         if self.use_rotary_position_embeddings:
-            if inference_params is not None:
-                rotary_pos_emb = self.rotary_pos_emb(inference_params.max_sequence_length)
+            if model_inference_params is not None:
+                model_rotary_pos_emb = self.model_rotary_pos_emb(model_inference_params.max_sequence_length)
             else:
-                rotary_pos_emb = self.rotary_pos_emb(self.seq_length)
+                model_rotary_pos_emb = self.model_rotary_pos_emb(self.seq_length)
         
-        return encoder_input, rotary_pos_emb
+        return encoder_input, model_rotary_pos_emb
     
     def get_output_name(self):
-        return ['encoder_input', 'rotary_pos_emb']
+        return ['encoder_input', 'model_rotary_pos_emb']
 
     def copy_method_module(self, other):
         other.embedding = self.module.embedding
         if other.use_rotary_position_embeddings:
-            other.rotary_pos_emb = self.module.rotary_pos_emb
+            other.model_rotary_pos_emb = self.module.model_rotary_pos_emb
 
     def weight_module(self):
         return self.module.embedding
@@ -255,13 +255,13 @@ class FinalNormAdapter(BlockAdapter):
         pass
 
     @staticmethod
-    def origin_forward(self, hidden_states):
-        hidden_states = self.final_norm(hidden_states)
+    def origin_forward(self, model_hidden_states):
+        model_hidden_states = self.final_norm(model_hidden_states)
 
-        return hidden_states
+        return model_hidden_states
     
     def get_output_name(self):
-        return ['hidden_states']
+        return ['model_hidden_states']
 
     def copy_method_module(self, other):
         other.final_norm = self.module.final_norm
@@ -274,14 +274,14 @@ class FinalNormAdapter(BlockAdapter):
 class LossForwardInput:
     input_ids: any = None
     position_ids: any = None
-    attention_mask: any = None
+    model_attention_mask: any = None
     lm_output: any = None
-    retriever_input_ids: any = None
+    model_retriever_input_ids: any = None
     retriever_position_ids: any = None
-    retriever_attn_mask: any = None
+    model_retriever_attn_mask: any = None
     labels: any = None
     tokentype_ids: any = None
-    inference_params: any = None
+    model_inference_params: any = None
 
 
 class LossAdapter(BlockAdapter):
@@ -294,14 +294,14 @@ class LossAdapter(BlockAdapter):
     def origin_forward(self, input_data: LossForwardInput):
         input_ids = input_data.input_ids
         position_ids = input_data.position_ids
-        attention_mask = input_data.attention_mask
+        model_attention_mask = input_data.model_attention_mask
         lm_output = input_data.lm_output
-        retriever_input_ids = input_data.retriever_input_ids
+        model_retriever_input_ids = input_data.model_retriever_input_ids
         retriever_position_ids = input_data.retriever_position_ids
-        retriever_attn_mask = input_data.retriever_attn_mask
+        model_retriever_attn_mask = input_data.model_retriever_attn_mask
         labels = input_data.labels
         tokentype_ids = input_data.tokentype_ids 
-        inference_params = input_data.inference_params
+        model_inference_params = input_data.model_inference_params
 
         output = post_language_model_processing(
             lm_output, labels,
