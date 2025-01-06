@@ -172,8 +172,6 @@ export interface Node {
 export type TensorShape = number[];
 export interface OpNode extends Node {
   op: string;
-  // The device on which the op ran. Null if it is unknown.
-  device: string;
   attr: {
     key: string;
     value: any;
@@ -201,12 +199,6 @@ export interface OpNode extends Node {
   outputShapes: {
     [key: string]: TensorShape;
   };
-  // Whether op is compatible with its assigned device.  Currently, if an op
-  // is not specified a device, the device is defaulted to the TPU.
-  // Furthermore, all ops are considered compatible for CPU and GPU devices,
-  // while a whitelist of compatible ops are specified for the TPU.
-  // Reference: opValid func in op.ts.
-  compatible: boolean;
   // This field is only defined if the op node represents an input_arg to a
   // library function. It is the index of the input_arg.
   functionInputIndex: number;
@@ -329,14 +321,6 @@ export interface GroupNode extends Node {
    */
   bridgegraph: graphlib.Graph;
   /**
-   * Stores how many ops in sub-graph were compatible and how many are
-   * incompatible.
-   */
-  compatibilityHistogram: {
-    compatible: number;
-    incompatible: number;
-  };
-  /**
    * Flag indicating whether this GroupNode's metagraph contains any edges that
    * are not control edges. Used to quickly determine how to draw a collapsed
    * series (vertically or horizontally).
@@ -425,7 +409,6 @@ export class EllipsisNodeImpl implements EllipsisNode {
 export class OpNodeImpl implements OpNode {
   name: string;
   op: string;
-  device: string;
   attr: {
     key: string;
     value: any;
@@ -456,7 +439,6 @@ export class OpNodeImpl implements OpNode {
   nodeAttributes: {
     [key: string]: any;
   };
-  compatible: boolean;
   // This field is only defined if the op node represents an input_arg to a
   // library function. It is the index of the input_arg.
   functionInputIndex: number;
@@ -471,7 +453,6 @@ export class OpNodeImpl implements OpNode {
   constructor(rawNode: tf_graph_proto.NodeDef) {
     this.op = rawNode.op;
     this.name = rawNode.name;
-    this.device = rawNode.device;
     this.attr = rawNode.attr;
     // An array of normalized inputs that denote the incoming edges to
     // the current node. Each input contains the normalized name of the
@@ -479,7 +460,6 @@ export class OpNodeImpl implements OpNode {
     // control dependency.
     this.inputs = normalizeInputs(rawNode.input);
     this.outputShapes = extractOutputShapes(rawNode.attr);
-    this.compatible = false;
     // additional properties
     this.type = NodeType.OP;
     this.isGroupNode = false;
@@ -512,10 +492,6 @@ export class MetanodeImpl implements Metanode {
   templateId: string;
   opHistogram: {
     [op: string]: number;
-  };
-  compatibilityHistogram: {
-    compatible: number;
-    incompatible: number;
   };
   parentNode: Node;
   hasNonControlEdges: boolean;
@@ -559,7 +535,6 @@ export class MetanodeImpl implements Metanode {
      * (op type => count).
      */
     this.opHistogram = {};
-    this.compatibilityHistogram = { compatible: 0, incompatible: 0 };
     /** unique id for a metanode of similar subgraph */
     this.templateId = null!;
     /** Metanode which contains this node, if any */
@@ -754,10 +729,6 @@ class SeriesNodeImpl implements SeriesNode {
   metagraph: graphlib.Graph;
   bridgegraph: graphlib.Graph;
   parentNode: Node;
-  compatibilityHistogram: {
-    compatible: number;
-    incompatible: number;
-  };
   hasNonControlEdges: boolean;
   include: InclusionType;
   inputData: {
@@ -796,7 +767,6 @@ class SeriesNodeImpl implements SeriesNode {
     // bridgegraph must be constructed lazily-see hierarchy.getBridgegraph()
     this.bridgegraph = null!;
     this.parentNode = null!;
-    this.compatibilityHistogram = { compatible: 0, incompatible: 0 };
     this.hasNonControlEdges = false;
     this.include = InclusionType.UNSPECIFIED;
   }

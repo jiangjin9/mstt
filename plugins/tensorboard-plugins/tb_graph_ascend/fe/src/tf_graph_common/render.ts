@@ -58,8 +58,6 @@ export type Point = {
 export let OpNodeColors = {
   DEFAULT_FILL: '#ffffff',
   DEFAULT_STROKE: '#b2b2b2',
-  COMPATIBLE: '#0f9d58',
-  INCOMPATIBLE: '#db4437',
 };
 /**
  * Color parameters for node encoding.
@@ -286,30 +284,6 @@ export class RenderGraphInfo {
       : new RenderNodeInfo(node);
     this.index[nodeName] = renderInfo;
     this.renderedOpNames.push(nodeName);
-    var opCompatibility: number | null = null;
-    if (node.isGroupNode) {
-      let compat = (<GroupNode>node).compatibilityHistogram.compatible;
-      let incompat = (<GroupNode>node).compatibilityHistogram.incompatible;
-      if (compat != 0 || incompat != 0) {
-        opCompatibility = compat / (compat + incompat);
-      }
-    } else {
-      if (renderInfo.node.type === NodeType.OP) {
-        opCompatibility = (<OpNode>renderInfo.node).compatible ? 1 : 0;
-      }
-    }
-    if (opCompatibility != null) {
-      renderInfo.compatibilityColors = [
-        {
-          color: OpNodeColors.COMPATIBLE,
-          proportion: opCompatibility,
-        },
-        {
-          color: OpNodeColors.INCOMPATIBLE,
-          proportion: 1 - opCompatibility,
-        },
-      ];
-    }
     return this.index[nodeName];
   }
   /**
@@ -406,7 +380,6 @@ export class RenderGraphInfo {
     newOpNode = new OpNodeImpl({
       name: newName,
       input: [],
-      device: node.device,
       op: node.op,
       input_data: _.cloneDeep(node.inputData),
       output_data: _.cloneDeep(node.outputData),

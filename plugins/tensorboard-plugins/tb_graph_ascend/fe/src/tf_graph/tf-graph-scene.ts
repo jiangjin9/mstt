@@ -131,14 +131,6 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   _maxZoomDistanceForClick: number = 20;
 
   /**
-   * Scale mapping from template name to a number between 0 and N-1
-   * where N is the number of different template names. Used by
-   * tf_graph_scene_node when computing node color by structure.
-   * This property is a d3.scale.ordinal object.
-   */
-  @property({ type: Object }) templateIndex: (name: string) => number | null;
-
-  /**
    * A minimap object to notify for zoom events.
    */
   private minimap: tf_graph_minimap.Minimap;
@@ -258,7 +250,6 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     if (!renderHierarchy) {
       return;
     }
-    this.templateIndex = renderHierarchy.hierarchy.getTemplateIndex();
     tf_graph_util.time(
       'tf-graph-scene (layout):',
       function () {

@@ -28,7 +28,6 @@ export function fetchAndConstructHierarchicalGraph(
   tracker: tf_graph_common.ProgressTracker,
   remotePath: string | null,
   pbTxtFile: Blob | null,
-  compatibilityProvider: op.CompatibilityProvider = new op.TpuCompatibilityProvider(),
   hierarchyParams: hierarchy.HierarchyParams = hierarchy.DefaultHierarchyParams,
 ): Promise<GraphAndHierarchy> {
   const dataTracker = tf_graph_util.getSubtaskTracker(tracker, 30, 'Data');
@@ -59,8 +58,6 @@ export function fetchAndConstructHierarchicalGraph(
       },
     )
     .then(async (graph) => {
-      // Populate compatibile field of OpNode based on whitelist
-      op.checkOpsForCompatibility(graph, compatibilityProvider);
       const graphHierarchy = await hierarchy.build(graph, hierarchyParams, hierarchyTracker);
       tf_graph_util.notifyDebugEvent({
         timingId: tb_debug.GraphDebugEventId.GRAPH_LOAD_SUCCEEDED,

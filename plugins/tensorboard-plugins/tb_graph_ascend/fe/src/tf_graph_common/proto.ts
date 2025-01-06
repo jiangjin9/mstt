@@ -36,8 +36,6 @@ export interface NodeDef {
   name: string;
   /** List of nodes that are inputs for this node. */
   input: string[];
-  /** The name of the device where the computation will run. */
-  device: string;
   /** The name of the operation associated with this node. */
   op: string;
   /** The op type of the node. */

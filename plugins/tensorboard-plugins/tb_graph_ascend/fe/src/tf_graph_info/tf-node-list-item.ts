@@ -73,13 +73,7 @@ class TfNodeListItem extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
     </style>
     <div id="list-item" on-mouseover="_nodeListener" on-mouseout="_nodeListener" on-click="_nodeListener">
       <div class$="{{_fadedClass(itemRenderInfo)}}">
-        <tf-node-icon
-          class="node-icon"
-          height="12"
-          node="[[itemNode]]"
-          render-info="[[itemRenderInfo]]"
-          template-index="[[templateIndex]]"
-        ></tf-node-icon>
+        <tf-node-icon class="node-icon" height="12" node="[[itemNode]]" render-info="[[itemRenderInfo]]"></tf-node-icon>
         <span title$="[[name]]">[[name]]</span>
         <span class="edge-label">[[edgeLabel]]</span>
       </div>
@@ -113,8 +107,6 @@ class TfNodeListItem extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
     observer: '_itemTypeChanged',
   })
   itemType: string;
-  @property({ type: Object })
-  templateIndex: object;
   _itemTypeChanged() {
     if (this.itemType !== 'subnode') {
       this.$['list-item'].classList.add('clickable');

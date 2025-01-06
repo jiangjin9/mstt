@@ -204,7 +204,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
             class="node-icon"
             node="[[_node]]"
             render-info="[[_getRenderInfo(selectedNode, renderHierarchy)]]"
-            template-index="[[_templateIndex]]"
           ></tf-node-icon>
           <template is="dom-if" if="{{_node.op}}">
             <div class="subtitle">
@@ -258,13 +257,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
             </template>
           </div>
 
-          <template is="dom-if" if="{{_device}}">
-            <div class="sub-list-group device">
-              <div class="attr-left">Device</div>
-              <div class="attr-right">[[_device]]</div>
-            </div>
-          </template>
-
           <paper-icon-button
             icon="{{_getToggleIcon(_inputsExpanded)}}"
             on-click="_toggleInputsExpanded"
@@ -308,7 +300,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
                           item-render-info="[[item.renderInfo]]"
                           name="[[item.name]]"
                           item-type="predecessors"
-                          template-index="[[_templateIndex]]"
                         >
                         </tf-node-list-item>
                       </template>
@@ -362,7 +353,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
                           item-render-info="[[item.renderInfo]]"
                           name="[[item.name]]"
                           item-type="successors"
-                          template-index="[[_templateIndex]]"
                         >
                         </tf-node-list-item>
                       </template>
@@ -455,8 +445,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   _auxButtonText: string;
   @property({ type: String })
   _groupButtonText: string;
-  @property({ type: Object })
-  _templateIndex: (name: string) => number | null = null!;
   @property({ type: Object })
   selectedEdge: tf_graph_render.EdgeData;
   @property({ type: Object })
@@ -710,11 +698,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
     }
     return attrs;
   }
-  @computed('_node')
-  get _device(): string {
-    var node = this._node;
-    return node ? node.device : null;
-  }
   @computed('_node', 'graphHierarchy', 'selectedEdge')
   get _successors(): any {
     var node = this._node;
@@ -903,13 +886,6 @@ class TfNodeInfo extends LegacyElementMixin(PolymerElement) {
   }
   _isInSeries(node) {
     return tf_graph_scene_node.canBeInSeries(node);
-  }
-  @observe('graphHierarchy')
-  _graphHierarchyChanged() {
-    this._templateIndex = this.graphHierarchy.getTemplateIndex();
-    this.graphHierarchy.addListener(tf_graph_hierarchy.HierarchyEvent.TEMPLATES_UPDATED, () => {
-      this._templateIndex = this.graphHierarchy.getTemplateIndex();
-    });
   }
 }
 export function getMatched(matched) {

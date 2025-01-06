@@ -98,8 +98,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 run,
                 {
                     "run": run,
-                    "tags": {},
-                    "run_graph": False,
+                    "tags": {}
                 },
             )
 

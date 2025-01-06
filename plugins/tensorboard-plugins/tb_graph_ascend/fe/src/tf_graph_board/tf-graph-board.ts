@@ -188,7 +188,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
           debugger-numeric-alerts="[[debuggerNumericAlerts]]"
           tooltips="[[tooltips]]"
           all-steps-mode-enabled="{{allStepsModeEnabled}}"
-          compat-node-title="[[compatNodeTitle]]"
           on-node-toggle-inclusion="_onNodeInclusionToggled"
           on-node-toggle-seriesgroup="_onNodeSeriesGroupToggled"
         >
@@ -268,10 +267,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
     notify: true,
   })
   selectedEdge: tf_graph_render.EdgeData;
-  @property({
-    type: String,
-  })
-  compatNodeTitle: string = 'TPU Compatibility';
   // A function with signature EdgeThicknessFunction that computes the
   // thickness of a given edge.
   @property({ type: Object })
@@ -338,7 +333,7 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
         isResizing = false;
         //鼠标抬起重新渲染一遍组件
         this.selectNodeCopy = _.cloneDeep(this.selectedNode);
-        this.set('selectedNode','refresh'); // 临时切换到指定node名称，触发信息看板临时刷新
+        this.set('selectedNode', 'refresh'); // 临时切换到指定node名称，触发信息看板临时刷新
         this.set('selectedNode', this.selectNodeCopy); // 恢复原值
 
         document.removeEventListener('mousemove', handleMouseMove);

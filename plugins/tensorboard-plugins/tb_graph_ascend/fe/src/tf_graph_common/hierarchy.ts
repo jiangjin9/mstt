@@ -41,8 +41,6 @@ import {
   SlimGraph,
   MetanodeImpl,
 } from './graph';
-import * as tf_graph_proto from './proto';
-import * as template from './template';
 import * as tf_graph_util from './util';
 
 export enum HierarchyEvent {
@@ -60,7 +58,6 @@ type SeriesGroupMap = Map<string, tf_graph.SeriesGroupingType>;
  */
 export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
   root: Metanode;
-  devices: string[];
   /**
    * Whether at least one tensor in the graph has shape information.
    */
@@ -80,10 +77,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
    */
   graphOptions: tf_graph.LabeledGraphOptions = {};
 
-  private verifyTemplate: boolean;
-  private templates: {
-    [templateId: string]: string[];
-  } | null = null;
   private index: {
     [nodeName: string]: GroupNode | OpNode;
   };
@@ -95,8 +88,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     this.graphOptions.rankdir = params.rankDirection;
     this.root = createMetanode(ROOT_NAME, this.graphOptions);
     this.seriesGroupMap = new Map(params.seriesMap);
-    this.devices = null!;
-    this.verifyTemplate = params.verifyTemplate;
     /**
      * @type {Object} Dictionary object that maps node name to the node
      * (could be op-node, metanode, or series-node)
@@ -374,40 +365,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
       delete successors[childName!]; // Prevent cycles from infinite looping.
     }
     return ordering;
-  }
-  /**
-   * Returns a d3 Ordinal function that can be used to look up the index of
-   * a node based on its template id.
-   *
-   * When templates update, the Hierarchy will dispatch an event
-   * `HierarchyEvent.TEMPLATES_UPDATED` to consumers.
-   */
-  getTemplateIndex(): (string) => number | null {
-    if (!this.templates) {
-      return null!;
-    }
-    let templateNames = d3.keys(this.templates);
-    if (!templateNames.length) {
-      return null!;
-    }
-    let templateIndex = d3.scaleOrdinal().domain(templateNames).range(d3.range(0, templateNames.length));
-    return (templateId: string) => <number>templateIndex(templateId);
-  }
-
-  /**
-   * Statically computes the templateId for every MetaNode in the graph, even
-   * if it is never rendered. This may be a very expensive call for large
-   * graphs.
-   */
-  updateTemplates() {
-    tf_graph_util.time(
-      'Finding similar subgraphs',
-      () => {
-        this.templates = template.detect(this, this.verifyTemplate);
-        this.dispatchEvent(HierarchyEvent.TEMPLATES_UPDATED);
-      },
-      tb_debug.GraphDebugEventId.HIERARCHY_FIND_SIMILAR_SUBGRAPHS,
-    );
   }
 }
 /**
@@ -726,27 +683,6 @@ function groupSeries(
       seriesNode.metagraph.setNode(n, child);
       seriesNode.parentNode = child.parentNode;
       seriesNode.cardinality++;
-      // Increment parents appropriate compatibility count
-      if (child.compatible) {
-        seriesNode.compatibilityHistogram.compatible = (seriesNode.compatibilityHistogram.compatible || 0) + 1;
-      } else {
-        seriesNode.compatibilityHistogram.incompatible = (seriesNode.compatibilityHistogram.incompatible || 0) + 1;
-      }
-      // Increment capability counts for in and out embeddings
-      _.each(child.inEmbeddings, (inNode) => {
-        if (inNode.compatible) {
-          seriesNode.compatibilityHistogram.compatible = (seriesNode.compatibilityHistogram.compatible || 0) + 1;
-        } else {
-          seriesNode.compatibilityHistogram.incompatible = (seriesNode.compatibilityHistogram.incompatible || 0) + 1;
-        }
-      });
-      _.each(child.outEmbeddings, (outNode) => {
-        if (outNode.compatible) {
-          seriesNode.compatibilityHistogram.compatible = (seriesNode.compatibilityHistogram.compatible || 0) + 1;
-        } else {
-          seriesNode.compatibilityHistogram.incompatible = (seriesNode.compatibilityHistogram.incompatible || 0) + 1;
-        }
-      });
       child.parentNode = seriesNode;
       seriesNames[n] = seriesName;
       // Remove now-grouped node from its original parent's metagraph.

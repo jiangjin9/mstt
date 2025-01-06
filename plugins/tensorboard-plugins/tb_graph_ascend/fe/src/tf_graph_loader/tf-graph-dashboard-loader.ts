@@ -77,10 +77,6 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   @property({
     type: Object,
   })
-  compatibilityProvider = new tf_graph_op.TpuCompatibilityProvider();
-  @property({
-    type: Object,
-  })
   hierarchyParams = tf_graph_hierarchy.DefaultHierarchyParams;
   @property({
     type: Object,
@@ -154,7 +150,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   getColors() {
     return this.colors;
   }
-  @observe('selection', 'compatibilityProvider')
+  @observe('selection')
   _selectionChanged(): void {
     if (!this.selection) {
       return;
@@ -284,7 +280,6 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         tracker,
         path,
         pbTxtFile !== undefined ? pbTxtFile : null,
-        this.compatibilityProvider,
         this.hierarchyParams,
       )
       .then(
@@ -294,7 +289,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         }.bind(this),
       );
   }
-  @observe('selectedFile', 'compatibilityProvider')
+  @observe('selectedFile')
   _selectedFileChanged() {
     var e = this.selectedFile;
     if (!e) {

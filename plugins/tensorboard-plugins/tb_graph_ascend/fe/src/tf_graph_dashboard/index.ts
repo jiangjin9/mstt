@@ -24,7 +24,6 @@ import '../tf_dashboard_common/tf-dashboard-layout';
 import * as tf_storage from '../tf_storage';
 import * as vz_sorting from '../vz_sorting/sorting';
 import '../tf_graph_board/tf-graph-board';
-import * as tf_graph_op from '../tf_graph_common/op';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_controls/tf-graph-controls';
 import '../tf_graph_loader/tf-graph-dashboard-loader';
@@ -108,7 +107,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
           matchedlist="{{_matchedlist}}"
           progress="{{_progress}}"
           hierarchy-params="[[_hierarchyParams]]"
-          compatibility-provider="[[_compatibilityProvider]]"
         ></tf-graph-dashboard-loader>
         <div class="no-data-message">
           <h3>No graph definition files were found.</h3>
@@ -266,8 +264,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     type: Object,
   })
   _selection: object;
-  @property({ type: Object })
-  _compatibilityProvider: object;
   @property({ type: Boolean })
   _traceInputs: boolean;
   @property({ type: Boolean })
@@ -330,7 +326,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
       // Either this dashboard is already initialized ... or we are not yet ready to initialize.
       return;
     }
-    this.set('_compatibilityProvider', new tf_graph_op.TpuCompatibilityProvider());
     // Set this to true so we only initialize once.
     this._initialized = true;
     this._fetchDataset().then((dataset) => {
@@ -348,22 +343,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             opGraph: op_graph,
             profile,
           }));
-        // Translate a run-wide GraphDef into specially named (without a tag) op graph
-        // to abstract the difference between run_graph vs. op_graph from other
-        // components.
-        const tagsWithV1Graph = runData.run_graph
-          ? [
-              {
-                tag: null,
-                displayName: 'Default',
-                conceptualGraph: false,
-                opGraph: true,
-                profile: false,
-              },
-              ...tags,
-            ]
-          : tags;
-        return { name: runName, tags: tagsWithV1Graph };
+        return { name: runName, tags };
       });
       this._datasetsFetched = true;
     });

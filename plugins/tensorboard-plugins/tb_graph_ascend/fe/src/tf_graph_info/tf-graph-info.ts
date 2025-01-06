@@ -21,7 +21,6 @@ import * as tf_graph from '../tf_graph_common/graph';
 import { Hierarchy } from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_debugger_data_card/tf-graph-debugger-data-card';
-import '../tf_graph_op_compat_card/tf-graph-op-compat-card';
 import './tf-node-info';
 
 @customElement('tf-graph-info')
@@ -68,8 +67,6 @@ class TfGraphInfo extends LegacyElementMixin(PolymerElement) {
   graph: tf_graph.SlimGraph;
   @property({ type: Object })
   renderHierarchy: tf_graph_render.RenderGraphInfo;
-  @property({ type: String })
-  compatNodeTitle: string;
   // Two-ways
   @property({
     type: String,
