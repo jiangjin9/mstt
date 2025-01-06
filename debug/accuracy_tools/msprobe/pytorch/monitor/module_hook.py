@@ -828,11 +828,14 @@ class TrainerMon:
         return hooked_count
 
     def _patch_grad_sync(self):
+        if not self.wg_distribution:
+            return
+
         def patch_sync(sync_grad_func):
             def wrapper(bucket):
                 grad_dict = {}
                 for param, name in self.param2name.items():
-                    if param not in bucket.params_list:
+                    if not param_in_bucket(param, bucket):
                         continue
                     grad = param.main_grad if self.params_have_main_grad else param.grad
                     if grad is None:
@@ -848,19 +851,28 @@ class TrainerMon:
                 return out
 
             return wrapper
-
+        
         try:
             from megatron.core.distributed.param_and_grad_buffer import Bucket
+            Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)
             self.enable_megatron = True
+            logger.info("megatron version is >= core_r0.6.0 <= core_r0.8.0")
+            def param_in_bucket(param, bucket):
+                return param in bucket.params
         except ImportError:
             self.enable_megatron = False
 
-        if not self.wg_distribution:
-            return
+        try:
+            from megatron.core.distributed.param_and_grad_buffer import _ParamAndGradBucketGroup
+            _ParamAndGradBucketGroup.start_grad_sync = patch_sync(_ParamAndGradBucketGroup.start_grad_sync)
+            self.enable_megatron = True
+            logger.info("megatron version is > core_r0.8.0")
+            def param_in_bucket(param, bucket_group):
+                return param in bucket_group.param_to_bucket
+        except ImportError:
+            self.enable_megatron = False
 
-        if self.enable_megatron:
-            Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)  # differ in different megatron version
-        else:
+        if not self.enable_megatron:
             self._hook_weights()
 
     def _hook_weights(self):
@@ -877,6 +889,7 @@ class TrainerMon:
                 else:
                     context_dict[key] = param.grad.clone()
 
+        logger.info('hooking weights')
         for param, name in self.param2name.items():
             key = get_summary_writer_tag_name(name, 'acc_grad', self.rank)
             setattr(param, 'micro_step', 0)
