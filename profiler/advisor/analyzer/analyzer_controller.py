@@ -313,7 +313,9 @@ class AnalyzerController:
             >>> analyzer_controller = AnalyzerController()
             >>> analysis_kwargs = dict(advisor_analyze_processes=2, disable_profiling_comparison=True)
             >>>
-            >>> async_analysis_process = analyzer_controller.async_do_analysis(Interface.all_dimension, **analysis_kwargs)
+            >>> async_analysis_process = analyzer_controller.async_do_analysis(
+            >>>                     Interface.all_dimension, **analysis_kwargs)
+            >>>
             >>>
             >>> # query the job status every second
             >>> while True:
@@ -406,8 +408,8 @@ class AnalyzerController:
         return job_list
 
     def overall(self, profiling_path):
-        from profiler.advisor.analyzer.overall.environment_variable_analyzer import EnvironmentVariabelAnalyzer
-        env_analyzer = EnvironmentVariabelAnalyzer(profiling_path)
+        from profiler.advisor.analyzer.overall.environment_variable_analyzer import EnvironmentVariableAnalyzer
+        env_analyzer = EnvironmentVariableAnalyzer(profiling_path)
         env_analyzer.optimize()
 
         if self._is_cluster:
@@ -655,8 +657,8 @@ class AnalyzerController:
         if not self._is_cluster:
             job_list = self.single_rank_analysis(profiling_path, benchmark_profiling_path)
         else:
-            self.slow_rank_analyzer = SlowRankAnalyzer(profiling_path)
-            self.slow_link_analyzer = SlowLinkAnalyzer(profiling_path)
+            self.slow_rank_analyzer = SlowRankAnalyzer(profiling_path, output_path=self.kwargs.get("output_path"))
+            self.slow_link_analyzer = SlowLinkAnalyzer(profiling_path, output_path=self.kwargs.get("output_path"))
             job_list = self.do_cluster_analysis(profiling_path, benchmark_profiling_path)
 
         for i, (dimension, scope, interface, kwargs) in enumerate(job_list[::-1]):

@@ -1,3 +1,17 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import os
 
 from compare_backend.utils.singleton import Singleton
@@ -8,7 +22,7 @@ from profiler.prof_common.utils import SafeConfigReader
 @Singleton
 class CompareConfig:
     _REQUIRED_SECTIONS = {
-        "OP_MASK": ["FA_MASK", "CONV_MASK", "MATMUL_MASK", "CUBE_MASK", "TRANS_MASK"]
+        "OP_MASK": ["FA_MASK", "CONV_MASK", "MATMUL_MASK", "CUBE_MASK", "TRANS_MASK", "MC2_KERNEL"]
     }
 
     def __init__(self, cls):
@@ -21,6 +35,7 @@ class CompareConfig:
         self._mm_mask = self.get_mask_by_key("MATMUL_MASK")
         self._cube_mask = self.get_mask_by_key("CUBE_MASK")
         self._trans_mask = self.get_mask_by_key("TRANS_MASK")
+        self._mc2_kernel = self.get_mask_by_key("MC2_KERNEL")
 
     @property
     def fa_mask(self):
@@ -42,5 +57,9 @@ class CompareConfig:
     def trans_mask(self):
         return self._trans_mask
 
+    @property
+    def mc2_kernel(self):
+        return self._mc2_kernel
+
     def get_mask_by_key(self, key):
-        return set((mask.strip() for mask in self.config.get("OP_MASK", key).split(",") if mask.strip()))
+        return set((mask.strip().lower() for mask in self.config.get("OP_MASK", key).split(",") if mask.strip()))

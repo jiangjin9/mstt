@@ -12,7 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 from profiler.prof_common.constant import Constant
 
 
@@ -28,7 +27,7 @@ class ProfilingInfo:
                  'page_attention_time', 'page_attention_num', 'vector_time_trans', 'vector_num_trans',
                  'vector_time_notrans', 'vector_num_notrans', 'sdma_time_tensor_move', 'sdma_num_tensor_move',
                  'sdma_time_stream', 'sdma_num_stream', 'other_cube_time', 'other_cube_num', 'RDMA_bandwidth',
-                 'SDMA_bandwidth', 'communication_group_time']
+                 'SDMA_bandwidth', 'communication_group_time', 'mc2_time_dict']
     TABLE_NAME = Constant.PERFORMANCE_TABLE
     HEADERS = []
     OVERHEAD = []
@@ -89,6 +88,8 @@ class ProfilingInfo:
         self.other_cube_num = 0
         self.RDMA_bandwidth = 0.0
         self.SDMA_bandwidth = 0.0
+
+        self.mc2_time_dict = {}
 
         # 按group展示通信的卡间等待和传输耗时
         self.communication_group_time = {}
@@ -167,7 +168,7 @@ class ProfilingInfo:
 
     @property
     def cube_time(self):
-        return ((self.matmul_time_cube + self.matmul_time_vector + self.other_cube_time)
+        return ((self.matmul_time_cube + self.matmul_time_vector + self.other_cube_time + self.all_mc2_time)
                 / Constant.MILLISECONDS_TO_SECONDS)
 
     @property
@@ -230,12 +231,16 @@ class ProfilingInfo:
     def fa_time_bwd(self):
         return (self.fa_time_bwd_cube + self.fa_time_bwd_vector) / Constant.MILLISECONDS_TO_SECONDS
 
+    @property
+    def all_mc2_time(self):
+        return sum((self.get_mc2_time_by_name(kernel_name) for kernel_name in self.mc2_time_dict.keys()))
+
     def calculate_other_time(self):
         self.other_time = max(0,
                               (self.compute_time_ms - self.fa_fwd_time -
                                self.fa_bwd_time - self.conv_fwd_time -
                                self.conv_bwd_time - self.mm_total_time -
-                               self.vector_total_time - self.sdma_time_tensor_move -
+                               self.vector_total_time - self.sdma_time_tensor_move - self.all_mc2_time -
                                self.other_cube_time - self.page_attention_time) / Constant.MILLISECONDS_TO_SECONDS)
 
     def calculate_schedule_time(self):
@@ -335,11 +340,19 @@ class ProfilingInfo:
     def is_not_minimal_profiling(self) -> bool:
         return self.profiling_type == Constant.NPU and not self.minimal_profiling
 
-    def set_RDMA_bandwidth(self, bandwidth: float):
+    def set_rdma_bandwidth(self, bandwidth: float):
         self.RDMA_bandwidth = bandwidth
 
-    def set_SDMA_bandwidth(self, bandwidth: float):
+    def set_sdma_bandwidth(self, bandwidth: float):
         self.SDMA_bandwidth = bandwidth
+
+    def update_mc2_info(self, kernel_name, mc2_time, computing_time, communication_time):
+        default_dict = {Constant.MC2_TIME: 0, Constant.MC2_COMPUTING: 0, Constant.MC2_COMMUNICATION: 0,
+                        Constant.MC2_NUMBER: 0}
+        self.mc2_time_dict.setdefault(kernel_name, default_dict)[Constant.MC2_TIME] += mc2_time
+        self.mc2_time_dict.setdefault(kernel_name, default_dict)[Constant.MC2_COMPUTING] += computing_time
+        self.mc2_time_dict.setdefault(kernel_name, default_dict)[Constant.MC2_COMMUNICATION] += communication_time
+        self.mc2_time_dict.setdefault(kernel_name, default_dict)[Constant.MC2_NUMBER] += 1
 
     def trans_time_to_s(self):
         # 新指标单位为ms
@@ -376,3 +389,15 @@ class ProfilingInfo:
     def get_communication_time_by_group(self, group_name: str):
         return (self.communication_group_time.get(group_name, {}).get(Constant.WAIT_TIME, 0)
                 + self.communication_group_time.get(group_name, {}).get(Constant.TRANSMIT_TIME, 0)) / 10 ** 3
+
+    def get_mc2_time_by_name(self, kernel_name: str):
+        return self.mc2_time_dict.get(kernel_name, {}).get(Constant.MC2_TIME, 0) / 10 ** 3
+
+    def get_mc2_computing_time_by_name(self, kernel_name: str):
+        return self.mc2_time_dict.get(kernel_name, {}).get(Constant.MC2_COMPUTING, 0) / 10 ** 3
+
+    def get_mc2_communication_time_by_name(self, kernel_name: str):
+        return self.mc2_time_dict.get(kernel_name, {}).get(Constant.MC2_COMMUNICATION, 0) / 10 ** 3
+
+    def get_mc2_number_by_name(self, kernel_name: str):
+        return self.mc2_time_dict.get(kernel_name, {}).get(Constant.MC2_NUMBER, 0)

@@ -14,11 +14,13 @@
 # limitations under the License.
 import logging
 
-from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.config.config import Config
+from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
+from profiler.advisor.display.prompt.base_prompt import BasePrompt
+from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
+from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.utils.utils import convert_to_float
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -73,17 +75,10 @@ class AICoreFreqChecker:
 
         if self.decrease_freq_ops:
             # 按算子总耗时和降频比率 降序排列
-            self.decrease_freq_ops.sort(key =
-                                        lambda x: (x[self.TOTAL_DURATION_INDEX], x[self.DECREASE_FREQ_RATIO_INDEX]),
-                                        reverse = True)
+            self.decrease_freq_ops.sort(
+                key=lambda x: (x[self.TOTAL_DURATION_INDEX], x[self.DECREASE_FREQ_RATIO_INDEX]), reverse=True)
         if not self.ai_core_freq_issues:
             return
-
-        self.desc = (f"{len(self.decrease_freq_ops)} operators are found during frequency reduction, and the reduction "
-                     f"ratio is larger than {self.DECREASE_FREQ_RATIO}.")
-        if self.rank:
-            self.desc = f"For rank {self.rank}, " + self.desc.lower()
-        self.suggestions = "Please check the temperature or max power of your machine."
 
     def make_record(self, result: OptimizeResult):
         """
@@ -92,11 +87,17 @@ class AICoreFreqChecker:
         if not self.ai_core_freq_issues:
             return self.ai_core_freq_issues
 
-        sheet_name = "AI Core Frequency"
-        if self.rank is not None:
-            sheet_name = f"rank {self.rank} AI Core Frequency".capitalize()
+        prompt_class = BasePrompt.get_prompt_class(self.__class__.__name__)
 
-        optimization_item = OptimizeItem(sheet_name, self.desc, [self.suggestions])
+        problem = prompt_class.PROBLEM
+        if self.rank is not None:
+            problem += prompt_class.RANK_ID.format(self.rank)
+
+        self.desc = prompt_class.DESCRIPTION.format(len(self.decrease_freq_ops), self.DECREASE_FREQ_RATIO)
+        if self.rank:
+            self.desc = prompt_class.RANK_DESCRIPTION.format(self.rank) + self.desc.lower()
+
+        optimization_item = OptimizeItem(problem, self.desc, [prompt_class.SUGGESTION])
         result.add(OptimizeRecord(optimization_item))
 
         self.headers = [
@@ -108,10 +109,10 @@ class AICoreFreqChecker:
             "Max frequency",
             "Min frequency",
         ]
-        result.add_detail(sheet_name, headers=self.headers)
+        result.add_detail(problem, headers=self.headers)
 
         for row in self.decrease_freq_ops:
-            result.add_detail(sheet_name, detail=row)
+            result.add_detail(problem, detail=row)
         return True
 
     def make_render(self, html_render, add_render_list=True, **kwargs):

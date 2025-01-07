@@ -1,5 +1,4 @@
 import configparser
-import logging
 import os
 from email.utils import parseaddr
 from typing import Dict, List
@@ -7,9 +6,10 @@ from urllib.parse import urlparse
 
 from decimal import Decimal
 
+from .logger import get_logger
 from .path_manager import PathManager
 
-logger = logging.getLogger()
+logger = get_logger()
 
 
 class SafeConfigReader:
@@ -76,6 +76,28 @@ def convert_to_decimal(data: any) -> Decimal:
     try:
         decimal_value = Decimal(data)
     except Exception:
-        logging.error('Invalid profiling data which failed to convert data to decimal.')
+        logger.error('Invalid profiling data which failed to convert data to decimal.')
         return 0.0
     return decimal_value
+
+
+def convert_to_int(num):
+    try:
+        return int(num)
+    except (ValueError, NameError):
+        logger.error(f"Can not convert %s to int", num)
+    return 0
+
+
+class PrintUtils:
+    @staticmethod
+    def print_warning(msg):
+        print("[WARNING] " + msg)
+
+    @staticmethod
+    def print_info(msg):
+        print("[INFO] " + msg)
+
+    @staticmethod
+    def print_error(msg):
+        print("[ERROR] " + msg)

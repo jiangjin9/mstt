@@ -16,14 +16,14 @@
 import os
 import csv
 import json
-import logging
 
 import yaml
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
 from profiler.prof_common.path_manager import PathManager
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
-logger = logging.getLogger()
+logger = get_logger()
 
 
 class FileManager:
@@ -59,7 +59,7 @@ class FileManager:
             check_msg = input(
                 f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
-                print(f"[WARNING] The user choose not to read the file: {file_path}")
+                logger.warning(f"The user choose not to read the file: {file_path}")
                 return []
         result_data = []
         try:

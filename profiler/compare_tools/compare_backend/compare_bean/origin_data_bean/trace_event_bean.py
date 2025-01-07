@@ -12,12 +12,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
-
 from decimal import Decimal
 
 from compare_backend.utils.common_func import convert_to_float, convert_to_decimal
 from compare_backend.compare_config.compare_config import CompareConfig
+
 from profiler.prof_common.constant import Constant
 
 
@@ -157,6 +156,13 @@ class TraceEventBean:
         """
         return False
 
+    @classmethod
+    def is_mc2(cls) -> bool:
+        """
+        GPU没有mc2算子，全部返回False
+        """
+        return False
+
     def is_m_mode(self) -> bool:
         return self._ph == "M"
 
@@ -282,6 +288,9 @@ class TraceEventBean:
 
     def is_cube_kernel_cat(self):
         return any(cube_mask in self.lower_name for cube_mask in CompareConfig().cube_mask)
+
+    def is_c_core_sqe(self):
+        return self.name == "C_CORE_SQE"
 
     def init(self, event):
         if isinstance(event, dict):

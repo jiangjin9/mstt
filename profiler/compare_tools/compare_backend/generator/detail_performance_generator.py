@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
-import logging
+from collections import OrderedDict
 from datetime import datetime
 
 from compare_backend.comparator.communication_comparator import CommunicationComparator
@@ -36,21 +36,28 @@ from compare_backend.compare_bean.kernel_compare_bean import KernelCompareBean
 from compare_backend.compare_bean.overall_metrics_bean import OverallMetricsBean
 from compare_backend.data_prepare.module_data_prepare import ModuleDataPrepare
 from compare_backend.data_prepare.operator_data_prepare import OperatorDataPrepare
-from compare_backend.generator.base_generator import BaseGenerator
-
-from profiler.compare_tools.compare_backend.comparator.kernel_type_comparator import KernelTypeComparator
-from profiler.compare_tools.compare_backend.compare_bean.kernel_type_compare_bean import KernelTypeCompareBean
-from profiler.prof_common.constant import Constant
+from compare_backend.comparator.kernel_type_comparator import KernelTypeComparator
+from compare_backend.compare_bean.kernel_type_compare_bean import KernelTypeCompareBean
 from compare_backend.view.excel_view import ExcelView
-
 from compare_backend.data_prepare.sequence_pre_matching import SequencePreMatching
 
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
 
-class DetailPerformanceGenerator(BaseGenerator):
+logger = get_logger()
+
+
+class DetailPerformanceGenerator:
     def __init__(self, profiling_data_dict: dict, args: any):
-        super().__init__(profiling_data_dict, args)
+        self._profiling_data_dict = profiling_data_dict
+        self._args = args
+        self._result_data = OrderedDict()
         self._base_step_id = int(args.base_step) if args.base_step else Constant.VOID_STEP
         self._comparison_step_id = int(args.comparison_step) if args.comparison_step else Constant.VOID_STEP
+
+    def run(self):
+        self.compare()
+        self.generate_view()
 
     def compare(self):
         enable_compare = [
@@ -62,7 +69,7 @@ class DetailPerformanceGenerator(BaseGenerator):
             self._args.enable_profiling_compare,
         ]
         if any(enable_compare):
-            logging.info("Start to compare performance detail data, please wait.")
+            logger.info("Start to compare performance detail data, please wait.")
             comparator_list = self._create_comparator()
         else:
             comparator_list = []
@@ -76,7 +83,7 @@ class DetailPerformanceGenerator(BaseGenerator):
         file_name = "performance_comparison_result_{}.xlsx".format(datetime.utcnow().strftime("%Y%m%d%H%M%S"))
         result_file_path = os.path.abspath(os.path.join(dir_path, file_name))
         ExcelView(self._result_data, result_file_path, self._args).generate_view()
-        logging.info("The comparison result file has been generated: %s", result_file_path)
+        logger.info("The comparison result file has been generated: %s", result_file_path)
 
     def _create_comparator(self):
         comparator_list = []

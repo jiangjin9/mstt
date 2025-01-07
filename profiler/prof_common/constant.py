@@ -184,6 +184,7 @@ class Constant(object):
     MEMORY_COMPARE = "MemoryCompare"
     API_COMPARE = "ApiCompare"
     KERNEL_COMPARE = "KernelCompare"
+    KERNEL_TYPE_COMPARE = "KernelTypeCompare"
 
     # sheet name
     OPERATOR_SHEET = "OperatorCompare"
@@ -312,6 +313,7 @@ class Constant(object):
 
     ADVISOR_LOG_LEVEL = "ADVISOR_LOG_LEVEL"
     DEFAULT_LOG_LEVEL = "INFO"
+    MSPROF_ANALYZE_LOG_LEVEL = "MSPROF_ANALYZE_LOG_LEVEL"
     SUPPORTED_LOG_LEVEL = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
     RULE_BUCKET = "RULE-BUCKET"
@@ -348,6 +350,7 @@ class Constant(object):
 
     PT_PROF_SUFFIX = "ascend_pt"
     ASCEND_PROFILER_OUTPUT = "ASCEND_PROFILER_OUTPUT"
+    KERNEL_DETAILS_CSV = "kernel_details.csv"
     CLUSTER_STEP_TIME_CSV = "cluster_step_trace_time.csv"
     CLUSTER_COMM_JSON = "cluster_communication.json"
     COMMUNICATION_JSON = "communication.json"
@@ -371,6 +374,7 @@ class Constant(object):
 
     MAX_READ_LINE_BYTES = 8196 * 1024
     MAX_READ_FILE_BYTES = 64 * 1024 * 1024 * 1024
+    MAX_READ_DB_FILE_BYTES = 8 * 1024 * 1024 * 1024
 
     # Unit Conversion
     COMMUNICATION_B_TO_GB = 0.001 ** 3
@@ -401,3 +405,8 @@ class Constant(object):
     COMPUTING_EVENT = "Computing"
     FREE_EVENT = "Free"
     UNCOVERED_COMMUNICATION_EVENT = "Communication(Not Overlapped)"
+
+    MC2_TIME = "mc2"
+    MC2_COMPUTING = "mc2_p"
+    MC2_COMMUNICATION = "mc2_m"
+    MC2_NUMBER = "mc2_num"

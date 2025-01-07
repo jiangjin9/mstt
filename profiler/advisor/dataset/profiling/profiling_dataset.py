@@ -37,7 +37,8 @@ class ProfilingDataset(Dataset):
 
     def __init__(self, collection_path, data: dict, **kwargs) -> None:
         self.cann_version = kwargs.get(Constant.CANN_VERSION, EnumParamsParser().get_default(Constant.CANN_VERSION))
-        self.prof_type = kwargs.get(Constant.PROFILING_TYPE_UNDER_LINE, EnumParamsParser().get_default(Constant.PROFILING_TYPE_UNDER_LINE))
+        self.prof_type = kwargs.get(
+            Constant.PROFILING_TYPE_UNDER_LINE, EnumParamsParser().get_default(Constant.PROFILING_TYPE_UNDER_LINE))
         self.patterns = self.parse_pattern()
         self.current_version_pattern = self.get_current_version_pattern()
         self._info = None
@@ -65,7 +66,7 @@ class ProfilingDataset(Dataset):
                 is_success = data_object.parse_data()
                 if is_success:
                     setattr(self, item, data_object)
-                else:
+                elif current_path:
                     logger.info("Skip parse %s with file pattern %s from local path %s", 
                                 self.current_version_pattern.get('class_attr').get(item),
                                 file_pattern_list, current_path

@@ -4,7 +4,7 @@ from unittest import TestCase
 import pandas as pd
 
 from profiler.prof_common.path_manager import PathManager
-from .utils import execute_cmd, check_result_file
+from profiler.test.st.utils import execute_cmd, check_result_file
 
 
 class TestCompareToolsCmdPytorchNpuVsNpuEnableKernelCompare(TestCase):
@@ -37,5 +37,5 @@ class TestCompareToolsCmdPytorchNpuVsNpuEnableKernelCompare(TestCase):
                    "Max Duration(us)", "Min Duration(us)", "Calls", "Total Duration(us).1", "Avg Duration(us).1",
                    "Max Duration(us).1", "Min Duration(us).1", "Calls.1", "Diff Total Ratio", "Diff Avg Ratio"]
         df = pd.read_excel(self.RESULT_EXCEL, sheet_name="KernelCompare", header=2)
-        self.assertEqual(len(df), 703, msg="pytorch npu vs npu kernel compare results quantity is wrong")
+        self.assertEqual(len(df), 709, msg="pytorch npu vs npu kernel compare results quantity is wrong")
         self.assertEqual(headers, df.columns.tolist(), msg="pytorch npu vs npu kernel compare results headers is wrong")

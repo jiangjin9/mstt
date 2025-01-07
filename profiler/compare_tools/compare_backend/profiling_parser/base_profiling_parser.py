@@ -1,6 +1,19 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 from abc import abstractmethod, ABC
 from decimal import Decimal
-import logging
 
 import ijson
 
@@ -10,9 +23,10 @@ from compare_backend.compare_bean.origin_data_bean.trace_event_bean import Trace
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
+from profiler.prof_common.logger import get_logger
 from profiler.prof_common.path_manager import PathManager
 
-logger = logging.getLogger()
+logger = get_logger()
 
 
 class ProfilingResult:
@@ -124,6 +138,10 @@ class BaseProfilingParser(ABC):
     def _get_dispatch_func(self):
         raise NotImplementedError("Function _get_dispatch_func need to be implemented.")
 
+    @abstractmethod
+    def _calculate_mc2_communication_time(self, kernel: KernelDetailsBean):
+        raise NotImplementedError("Function _calculate_mc2_communication_time need to be implemented.")
+
     def load_data(self) -> ProfilingResult:
         self._result_data.update_bwd_tid(self._bwd_tid)
         if self._step_id != Constant.VOID_STEP and self._profiling_type == Constant.GPU:
@@ -149,6 +167,11 @@ class BaseProfilingParser(ABC):
             return
         if tk.is_sdma():
             self._result_data.overall_metrics.update_sdma_tensor_move_info(tk.dur)
+            return
+        if tk.is_mc2():
+            communication_time = self._calculate_mc2_communication_time(tk)
+            computing_time = tk.mc2_computing_time
+            self._result_data.overall_metrics.update_mc2_info(tk.name, tk.dur, computing_time, communication_time)
             return
         if flow_start_time:
             while self._categorize_performance_index < len(self.cpu_cube_op):
@@ -316,6 +339,8 @@ class BaseProfilingParser(ABC):
                 task_index += 1
 
     def _check_result_data(self):
+        if self._json_path == self._profiling_path:
+            return
         if self._enable_operator_compare or self._enable_memory_compare or self._enable_api_compare:
             if not self._result_data.torch_op_data:
                 logger.warning("Can't find any torch op in the file: %s", self._profiling_path)

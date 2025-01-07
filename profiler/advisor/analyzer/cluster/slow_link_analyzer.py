@@ -23,6 +23,7 @@ from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
 from profiler.advisor.utils.utils import safe_index_value, convert_to_int
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 
@@ -40,6 +41,7 @@ class SlowLinkAnalyzer(BaseAnalyzer):
     SDMA = "SDMA"
     RDMA = "RDMA"
     SLOW_LINK_ANALYSIS = "slow link"
+    SLOW_LINK_ANALYSIS_CN = "慢链路分析"
     RATIO_THRESHOLD = 0.05
     dataset_cls_list = [ClusterCommunicationDataset]
 
@@ -86,11 +88,19 @@ class SlowLinkAnalyzer(BaseAnalyzer):
             logger.info("The slow link (identified bottleneck) cannot provide a bottleneck \
                            because the analysis data is missing bandwidth information.")
             return
-        self.bottelneck += f'{link_type}: \n' \
-                           f'    The average is {avg_bw}, \n' \
-                           f'    while the maximum  is {round(max(data_list), 3)}GB/s \n' \
-                           f'    and the minimum is {round(min(data_list), 3)}GB/s. \n' \
-                           f'    the difference is {round(max(data_list) - min(data_list), 3)}GB/s. \n'
+        language = AdditionalArgsManager().language
+        if language == "en":
+            self.bottelneck += f'{link_type}: \n' \
+                               f'    The average is {avg_bw}, \n' \
+                               f'    while the maximum  is {round(max(data_list), 3)}GB/s \n' \
+                               f'    and the minimum is {round(min(data_list), 3)}GB/s. \n' \
+                               f'    the difference is {round(max(data_list) - min(data_list), 3)}GB/s. \n'
+        else:
+            self.bottelneck += f'{link_type}： \n' \
+                               f'    平均值是 {avg_bw}， \n' \
+                               f'    但最大值是 {round(max(data_list), 3)}GB/s ，\n' \
+                               f'    最小值是 {round(min(data_list), 3)}GB/s。\n' \
+                               f'    差距为 {round(max(data_list) - min(data_list), 3)}GB/s。 \n'
 
     def format_details(self):
         if not self.rank_bw_dict:
@@ -119,8 +129,11 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         """
         make record for what and how to optimize
         """
+        title = self.SLOW_LINK_ANALYSIS_CN
+        if AdditionalArgsManager().language == "en":
+            title = self.SLOW_LINK_ANALYSIS
         optimization_item = OptimizeItem(
-            SlowLinkAnalyzer.SLOW_LINK_ANALYSIS,
+            title,
             self.bottelneck,
             self.suggestion
         )
@@ -129,7 +142,7 @@ class SlowLinkAnalyzer(BaseAnalyzer):
         data_list = self.format_datas.get("data", [])
         headers = self.format_datas.get("headers", [])
         for data in data_list:
-            self.result.add_detail(SlowLinkAnalyzer.SLOW_LINK_ANALYSIS, headers, data)
+            self.result.add_detail(title, headers, data)
 
     def make_render(self, template_key="cluster"):
         result_for_html = {
@@ -192,5 +205,5 @@ class SlowLinkAnalyzer(BaseAnalyzer):
 
         return global_step_rank
 
-    def get_priority(self):
+    def get_priority(self, max_mem_op_dur=None):
         pass

@@ -1,8 +1,22 @@
+# Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import logging
 import math
 import os
 from abc import abstractmethod, ABCMeta
 
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.constant import Constant
 from profiler.advisor.common.timeline.event import TimelineEvent
 from profiler.advisor.utils.utils import convert_to_float
@@ -19,13 +33,13 @@ class BaseOpCollector(metaclass=ABCMeta):
         self.require_filter_by_step = True
 
     @abstractmethod
-    def add_op(self):
+    def add_op(self, event):
         """ add timeline event into self.op_list, and then will filter event in self.op_list by specific step
         """
         pass
 
     @abstractmethod
-    def post_process(self):
+    def post_process(self, target_op_list, **kwargs):
         """ convert self.op_list to required format like dict, set and so on and then record the final object into
             self.attribute_to_dataset which used to set property of timeline event dataset
         """
@@ -109,8 +123,10 @@ class MemCollector(BaseOpCollector):
 
     @staticmethod
     def _load_rule():
+        language = AdditionalArgsManager().language
         memory_rule_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
                                         "rules",
+                                        language,
                                         "memory.yaml")
 
         memory_rule = FileManager.read_yaml_file(memory_rule_path)
@@ -354,10 +370,12 @@ class FreeEventsCollector(BaseOpCollector):
 
     @staticmethod
     def _load_rule():
+        language = AdditionalArgsManager().language
         sync_stream_rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
             "rules",
-            "gc.yaml")
+            language,
+            "conjectured_gc.yaml")
 
         gc_rule = FileManager.read_yaml_file(sync_stream_rule_path)
         return gc_rule

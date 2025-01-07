@@ -17,8 +17,10 @@ import os
 from typing import Dict, List
 from collections import defaultdict
 from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
+from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.file_manager import FileManager
 from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
 from profiler.prof_common.constant import Constant
@@ -102,11 +104,10 @@ class CommunicationRetransmissionChecker:
         """
         make record for what and how to optimize
         """
-        optimization_item = OptimizeItem("Communication retransmission analysis", self.desc, self.suggestions)
+        optimization_item = OptimizeItem(self.problem, self.desc, self.suggestions)
         result.add(OptimizeRecord(optimization_item))
 
-        sub_table_name = \
-            "Comm Retransmission Analysis" if not self.stage else f"Stage-{self.stage}: Comm Retransmission Analysis"
+        sub_table_name = BasePrompt.get_sub_table_name(self.problem, self.stage)
         result.add_detail(sub_table_name, headers=self.headers)
 
         for row in self.abnormal_rdma_list:
@@ -124,14 +125,17 @@ class CommunicationRetransmissionChecker:
                                            priority_background_color=priority)
 
     def _init_rule(self):
+        language = AdditionalArgsManager().language
         syncbn_rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             "rules",
+            language,
             "rdma_analysis.yaml"
         )
 
         syncbn_rule = FileManager.read_yaml_file(syncbn_rule_path)
-        self.desc = syncbn_rule.get("problem")
+        self.problem = syncbn_rule.get("problem")
+        self.desc = syncbn_rule.get("description")
         self.min_retransmission_time = syncbn_rule.get("min_retransmission_time")
 
         self.solutions = syncbn_rule.get("solutions")
