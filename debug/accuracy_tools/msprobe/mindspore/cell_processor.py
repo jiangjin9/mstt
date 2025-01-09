@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msprobe.core.data_dump.scope import ModuleRangeScope, MixRangeScope
+from msprobe.core.data_dump.scope import BaseScope, ModuleRangeScope, MixRangeScope
 from msprobe.core.common.const import Const
 
 
@@ -77,3 +77,25 @@ class CellProcessor:
             index = self.set_cell_count(cell_name)
             cell.mindstudio_reserved_name = cell_name + Const.SEP + str(index)
         return cell.mindstudio_reserved_name
+
+    def hook_cells(self, model, build_hook):
+        self.register_cell_hook(model, build_hook)
+
+    def register_cell_hook(self, model, build_hook):
+        for name, cell in model.cells_and_names():
+            if cell == model:
+                continue
+
+            prefix = (
+                    Const.CELL + Const.SEP +
+                    name + Const.SEP +
+                    cell.__class__.__name__ + Const.SEP
+            )
+            _, forward_hook, backward_hook = build_hook(BaseScope.Module_Type_Module, prefix)
+            cell.register_forward_hook(forward_hook)
+            cell.register_backward_hook(backward_hook)
+
+            cell.register_forward_pre_hook(self.node_hook(prefix + Const.FORWARD, Const.START))
+            cell.register_forward_hook(self.node_hook(prefix + Const.FORWARD, Const.STOP))
+            cell.register_backward_pre_hook(self.node_hook(prefix + Const.BACKWARD, Const.START))
+            cell.register_backward_hook(self.node_hook(prefix + Const.BACKWARD, Const.STOP))
