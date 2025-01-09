@@ -13,6 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from multiprocessing import Value, Lock
+
 import numpy as np
 import pandas as pd
 
@@ -68,6 +70,12 @@ def stdev(df, aggregated):
 
 
 def convert_unit(df: pd.DataFrame, src_unit, dst_unit):
-    df.loc[:, df.columns.str.endswith(src_unit)] = df.loc[:, df.columns.str.endswith(src_unit)].apply(lambda x: x / 1000.0)
+    df.loc[:, df.columns.str.endswith(src_unit)] = df.loc[:, df.columns.str.endswith(src_unit)].apply(
+        lambda x: x / 1000.0)
     df = df.rename(columns=lambda x: x.replace(src_unit, "".join(["(", dst_unit, ")"])))
     return df
+
+
+def increase_shared_value(shared_value: Value, lock: Lock):
+    with lock:
+        shared_value.value += 1

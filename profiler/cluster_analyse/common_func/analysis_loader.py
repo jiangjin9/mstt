@@ -17,8 +17,10 @@ import importlib
 import inspect
 import sys
 
-from common_func.constant import Constant
 from analysis.base_analysis import BaseRecipeAnalysis
+
+from profiler.prof_common.constant import Constant
+
 
 def is_analysis_class(obj):
     return inspect.isclass(obj) and issubclass(obj, BaseRecipeAnalysis) and obj != BaseRecipeAnalysis

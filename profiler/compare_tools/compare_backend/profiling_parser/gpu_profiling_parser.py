@@ -1,21 +1,35 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import sys
 from collections import defaultdict, Counter
 
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from compare_backend.profiling_parser.base_profiling_parser import BaseProfilingParser
-from compare_backend.utils.constant import Constant
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
 
 
 class GPUProfilingParser(BaseProfilingParser):
-    CUBE_MARK = ['gemm', 'conv', 'cutlass', 'wgrad']
-    FA_MARK_LIST = [['fmha', 'kernel'], ['flash', 'kernel'], ['attention', 'kernel']]
     SDMA_MARK_LIST = ['htod', 'dtod', 'dtoh', 'memset (device)']
     FLOW_CAT = ("async_gpu", "async_cpu_to_gpu", "ac2g", "async")
     TORCH_OP_CAT = ("cpu_op", "user_annotation", "cuda_runtime", "operator", "runtime")
 
-    def __init__(self, args: any, path_dict: dict):
-        super().__init__(args, path_dict)
-        self._trace_events = [TraceEventBean(event) for event in self._trace_events.get("traceEvents", [])]
+    def __init__(self, args: any, path_dict: dict, step_id: int = Constant.VOID_STEP):
+        super().__init__(args, path_dict, step_id)
         self._flow_cat = (args.gpu_flow_cat,) if args.gpu_flow_cat else self.FLOW_CAT
         self._compute_stream_id = self._infer_compute_stream_id()
         self._marks = defaultdict(int)
@@ -23,17 +37,13 @@ class GPUProfilingParser(BaseProfilingParser):
         self._find_bwd_tid()
 
     @classmethod
-    def __is_flash_attention(cls, name: str):
-        for fa_mark in cls.FA_MARK_LIST:
-            if not [1 for mark in fa_mark if mark not in name.lower()]:
-                return True
-        return False
-
-    @classmethod
     def __is_sdma_time(cls, name: str):
         return any(mask in name.lower() for mask in cls.SDMA_MARK_LIST)
 
     def _update_kernel_details(self):
+        pass
+
+    def _calculate_mc2_communication_time(self):
         pass
 
     def _update_memory_list(self):
@@ -61,22 +71,21 @@ class GPUProfilingParser(BaseProfilingParser):
     def _update_overall_metrics(self):
         self._calculate_performance_time()
         self.__parse_memory_reserved()
-        self._result_data.overall_metrics.calculate_vec_time()
         self._result_data.overall_metrics.calculate_schedule_time()
         self._result_data.overall_metrics.trans_time_to_s()
 
     def _calculate_performance_time(self):
         min_ts = sys.float_info.max
         max_ts = sys.float_info.min
-        self._trace_events.sort(key=lambda x: x.start_time)
-        aten_events = [event for event in self._trace_events if event.name.startswith("aten::")]
+        kernels = list(self._all_kernels.values())
+        kernels.sort(key=lambda x: x.start_time)
         flow_dict_new = self._get_flow_time_dict()
-        for event in self._trace_events:
+        computing_events = []
+        for event in kernels:
             if event.stream:
                 min_ts = min(event.start_time, min_ts)
                 max_ts = max(event.end_time, max_ts)
             if event.stream == self._compute_stream_id and self.__is_sdma_time(event.name):
-                self._result_data.overall_metrics.update_sdma_info(event.dur)
                 self._result_data.overall_metrics.update_sdma_stream_info(event.dur)
                 continue
             if not event.is_kernel_cat():
@@ -84,9 +93,11 @@ class GPUProfilingParser(BaseProfilingParser):
             self.__add_marks(event)
             if event.is_nccl_name():
                 continue
-            self.__add_compute_time(event, aten_events, flow_dict_new)
-            self.categorize_computing_performance_data(event, flow_dict_new)
-        self._aten_events = None
+            computing_events.append(event)
+        ordered_computing_events = sorted(
+            ((flow_dict_new.get(event.start_time, 0), event) for event in computing_events), key=lambda x: x[0])
+        for flow_start_time, event in ordered_computing_events:
+            self.categorize_computing_performance_data(event, flow_start_time)
         self._result_data.overall_metrics.set_e2e_time(float(max_ts - min_ts))
         self.__add_compute_and_overlap_time()
 
@@ -103,23 +114,6 @@ class GPUProfilingParser(BaseProfilingParser):
         else:
             for timestep in range(int(event.start_time + 1), int(event.end_time + 1)):
                 self._marks[str(timestep)] += -100  # mark this timestep in compute stream
-
-    def __add_compute_time(self, event: TraceEventBean, aten_events: list, flow_dict_new: dict):
-        if self.__is_flash_attention(event.name):
-            if event.is_backward():
-                self._result_data.overall_metrics.update_fa_bwd_info(event.dur)
-            else:
-                self._result_data.overall_metrics.update_fa_fwd_info(event.dur)
-        elif any(cube_mark in event.lower_name for cube_mark in self.CUBE_MARK):
-            is_conv = self.__check_is_conv(event, aten_events, flow_dict_new)
-            if is_conv == "conv_fwd":
-                self._result_data.overall_metrics.update_conv_fwd_info(event.dur)
-            elif is_conv == "conv_bwd":
-                self._result_data.overall_metrics.update_conv_bwd_info(event.dur)
-            else:
-                self._result_data.overall_metrics.update_cube_info(event.dur)
-        else:
-            self._result_data.overall_metrics.update_vec_info(event.dur)
 
     def __check_is_conv(self, event: TraceEventBean, aten_events: list, flow_dict_new: dict) -> str:
         flow_start_time = flow_dict_new.get(event.start_time)
@@ -146,14 +140,14 @@ class GPUProfilingParser(BaseProfilingParser):
         return event.lower_cat in self.TORCH_OP_CAT
 
     def _is_kernel_event(self, event: TraceEventBean):
-        return event.is_kernel_cat()
+        return event.is_kernel_cat() or event.is_memory_copy_cat()
 
     def _is_flow_event(self, event: TraceEventBean):
         return event.lower_cat in self._flow_cat
 
     def __parse_memory_reserved(self):
         if not self._memory_events:
-            print("[INFO] Gpu profiling data doesn't contain memory info.")
+            logger.info("Gpu profiling data doesn't contain memory info.")
             return
         memory_used = max([event.total_reserved for event in self._memory_events]) / 1024 ** 3
         self._result_data.overall_metrics.set_memory_used(memory_used)
@@ -162,7 +156,7 @@ class GPUProfilingParser(BaseProfilingParser):
         func_set = set()
         if self._enable_memory_compare or self._enable_operator_compare or self._enable_profiling_compare:
             func_set.add(self._picking_torch_op_event)
-        if self._enable_communication_compare:
+        if self._enable_communication_compare or self._enable_profiling_compare:
             func_set.add(self._picking_kernel_event)
         if self._enable_operator_compare:
             func_set.add(self._picking_python_function_event)
@@ -182,16 +176,16 @@ class GPUProfilingParser(BaseProfilingParser):
         if not self._enable_profiling_compare:
             return -1
         kernel_stream_ids = []
-        for event in self._trace_events:
+        for event in self._trace_event_generator(Constant.GPU):
             if event.is_kernel_except_nccl() and event.stream:
                 kernel_stream_ids.append(event.stream)
         if not kernel_stream_ids:
-            raise RuntimeError('[ERROR] The profiling data does not contain kernel running data.')
+            raise RuntimeError('The profiling data does not contain kernel running data.')
         counter = Counter(kernel_stream_ids)
         return counter.most_common(1)[0][0]
 
     def _find_bwd_tid(self):
-        for event in self._trace_events:
+        for event in self._trace_event_generator(Constant.GPU):
             if event.is_fwdbwd() and event.is_flow_end():
                 self._bwd_tid = event.tid
                 break

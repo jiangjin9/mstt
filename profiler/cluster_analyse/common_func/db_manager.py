@@ -1,4 +1,4 @@
-# Copyright (c) 2023, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -15,12 +15,14 @@
 
 import os
 import sqlite3
+import logging
 
-from common_func.constant import Constant
 from common_func.empty_class import EmptyClass
-from common_func.file_manager import check_db_path_valid
 from common_func.tables_config import TablesConfig
-from common_func.sql_extention_func import SqlExtentionAggregateFunc
+
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.file_manager import check_db_path_valid
+from profiler.prof_common.utils import PrintUtils
 
 class DBManager:
     """
@@ -39,21 +41,15 @@ class DBManager:
             try:
                 conn = sqlite3.connect(db_path)
             except sqlite3.Error as err:
-                print(f"[ERROR] {err}")
+                PrintUtils.print_error(f"{err}")
                 return EmptyClass("empty conn"), EmptyClass("empty curs")
             try:
-                if mode == Constant.ANALYSIS:
-                    try:
-                        for func_name, params_count, class_name in SqlExtentionAggregateFunc:
-                            conn.create_aggregate(func_name, params_count, class_name)
-                    except sqlite3.Error as err:
-                        print(f"[ERROR] {err}")
                 if isinstance(conn, sqlite3.Connection):
                     curs = conn.cursor()
                     os.chmod(db_path, Constant.FILE_AUTHORITY)
                     return conn, curs
             except sqlite3.Error as err:
-                print(f"[ERROR] {err}")
+                PrintUtils.print_error(f"{err}")
                 return EmptyClass("empty conn"), EmptyClass("empty curs")
         return EmptyClass("empty conn"), EmptyClass("empty curs")
 
@@ -66,12 +62,12 @@ class DBManager:
             if isinstance(curs, sqlite3.Cursor):
                 curs.close()
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            PrintUtils.print_error(f"{err}")
         try:
             if isinstance(conn, sqlite3.Connection):
                 conn.close()
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            PrintUtils.print_error(f"{err}")
 
     @staticmethod
     def judge_table_exists(curs: any, table_name: str) -> any:
@@ -84,7 +80,7 @@ class DBManager:
             curs.execute("select count(*) from sqlite_master where type='table' and name=?", (table_name,))
             return curs.fetchone()[0]
         except sqlite3.Error as err:
-            print("[ERROR] {}".format(err))
+            PrintUtils.print_error(f"{err}")
             return False
 
     @staticmethod
@@ -139,13 +135,13 @@ class DBManager:
         conn, curs = cls.create_connect_db(db_path)
         if not (conn and curs):
             return 0
-        sql = "SELECT COUNT(*) FROM pragma_table_info('{}')".format(table)
+        sql = f"PRAGMA table_info({table})"
         res = 0
         try:
             curs.execute(sql)
-            res = curs.fetchone()[0]
+            res = len(curs.fetchall())
         except sqlite3.Error as err:
-            print("[ERROR] {}".format(err))
+            PrintUtils.print_error(f"{err}")
         finally:
             cls.destroy_db_connect(conn, curs)
         return res
@@ -164,9 +160,9 @@ class DBManager:
                 conn.commit()
                 return True
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            PrintUtils.print_error(f"{err}")
             return False
-        print("[ERROR] conn is invalid param")
+        PrintUtils.print_error("conn is invalid param")
         return False
 
     @staticmethod
@@ -180,9 +176,9 @@ class DBManager:
                 conn.commit()
                 return True
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            PrintUtils.print_error(f"{err}")
             return False
-        print("[ERROR] conn is invalid param")
+        PrintUtils.print_error("conn is invalid param")
         return False
 
     @classmethod
@@ -199,7 +195,7 @@ class DBManager:
             else:
                 res = curs.execute(sql)
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            PrintUtils.print_error(f"{err}")
             curs.row_factory = None
             return []
         try:
@@ -211,12 +207,12 @@ class DBManager:
                 else:
                     data += res
                 if len(data) > cls.MAX_ROW_COUNT:
-                    print("[WARRING] The records count in the table exceeds the limit!")
+                    PrintUtils.print_warning("The records count in the table exceeds the limit!")
                 if len(res) < cls.FETCH_SIZE:
                     break
             return data
         except sqlite3.Error as err:
-            print(f"[ERROR] {err}")
+            PrintUtils.print_error(f"{err}")
             return []
         finally:
             curs.row_factory = None

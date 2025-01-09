@@ -57,7 +57,7 @@ class FileReader:
                 indent = 4 if format_json else None
                 file.write(json.dumps(data, indent=indent))
         except Exception as e:
-            raise RuntimeError(f"Can't create the file: {output_path}") from e
+            raise RuntimeError(f"Can't create the file: {output_file}") from e
 
     @classmethod
     def read_csv_file(cls, file_path: str, bean_class: any = None) -> any:

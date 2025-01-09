@@ -23,9 +23,11 @@ from profiler.module_visualization.prof_parse.prof_data_pre_process import ProfD
 
 
 class ProfGraphBuilder:
+
     def __init__(self, prof_data_path: str):
         self._prof_data_path = prof_data_path
         self._prof_data = {}
+        self._fwd_bwd_id = 1
 
     @classmethod
     def _create_event_bean_from_ops(cls, op_list: list, name: str) -> TraceEventBean:
@@ -54,7 +56,8 @@ class ProfGraphBuilder:
         return result_data
 
     @classmethod
-    def _create_virtual_node(cls, root_node: ProfNode):
+    def _create_virtual_node(cls, all_nodes: list):
+        root_node = all_nodes[0]
         virtual_nodes = []
         first_level_nodes = root_node.child_nodes
         root_node.reset_child_nodes([])
@@ -65,7 +68,8 @@ class ProfGraphBuilder:
                 merged_nodes.append(node)
                 continue
             if len(merged_nodes) >= 2:
-                virtual_node = ProfNode(TraceEventBean({}, f"Operators_Between_Modules_{order_id}"), root_node)
+                virtual_node = ProfNode(TraceEventBean({"ts": min((node.start_time for node in merged_nodes))},
+                                                       f"Operators_Between_Modules_{order_id}"), root_node)
                 root_node.update_child_nodes(virtual_node)
                 order_id += 1
                 for op_node in merged_nodes:
@@ -77,7 +81,8 @@ class ProfGraphBuilder:
             root_node.update_child_nodes(node)
             merged_nodes = []
         if len(merged_nodes) >= 2:
-            virtual_node = ProfNode(TraceEventBean({}, f"Operators_Between_Modules_{order_id}"), root_node)
+            virtual_node = ProfNode(TraceEventBean({"ts": min((node.start_time for node in merged_nodes))},
+                                                   f"Operators_Between_Modules_{order_id}"), root_node)
             root_node.update_child_nodes(virtual_node)
             for op_node in merged_nodes:
                 op_node.parent_node = virtual_node
@@ -85,7 +90,15 @@ class ProfGraphBuilder:
             virtual_nodes.append(virtual_node)
         elif len(merged_nodes) == 1:
             root_node.update_child_nodes(merged_nodes[0])
-        return virtual_nodes
+        all_nodes.extend(virtual_nodes)
+
+    @classmethod
+    def _set_event_order_id(cls, all_events: list):
+        name_dict = {}
+        for event in all_events:
+            order_id = name_dict.get(event.name, 0)
+            event.set_id(f"{event.name}_{order_id}")
+            name_dict[event.name] = order_id + 1
 
     def build_graph(self):
         self._prof_data = ProfDataPreProcess(self._prof_data_path).run()
@@ -93,28 +106,23 @@ class ProfGraphBuilder:
                     *self.find_bwd_module(),
                     *self._prof_data.get(Constant.CPU_OP_EVENT, [])]
         all_data.sort(key=lambda x: x.start_time)
-        name_dict = {}
-        for event in all_data:
-            order_id = name_dict.get(event.name, 0)
-            event.set_id(f"{event.name}_{order_id}")
-            name_dict[event.name] = order_id + 1
+        self._set_event_order_id(all_data)
         all_nodes = TreeBuilder.build_tree(all_data, ProfNode, TraceEventBean({}, Constant.NPU_ROOT_ID))
         if len(all_nodes) < 2:
             msg = "Failed to build graph."
             raise RuntimeError(msg)
         self._update_kernel_details(all_nodes[0])
         self._update_communication_details(all_nodes[0])
-        virtual_nodes = self._create_virtual_node(all_nodes[0])
-        all_nodes.extend(virtual_nodes)
-        for node in all_nodes:
-            node.update_child_precision_index()
-            if node.node_type != Constant.OPERATOR_TYPE:
-                node.update_overall_metrics(self._prof_data.get(Constant.OVERLAP_ANALYSIS_EVENT, []))
+        self._create_virtual_node(all_nodes)
+        self._update_precision_index_and_overall_metrics(all_nodes)
+        self._update_step_info(all_nodes[0])
         return all_nodes
 
     def find_bwd_module(self) -> list:
         bwd_module_list = []
         fwdbwd_flow = self._prof_data.get(Constant.FWD_BWD_FLOW, {})
+        fwdbwd_flow = {key: value for key, value in fwdbwd_flow.items() if
+                       value.get("start") and value.get("end") and value.get("start").tid != value.get("end").tid}
         module_list = self._prof_data.get(Constant.MODULE_EVENT, [])
         cpu_op_list = self._prof_data.get(Constant.CPU_OP_EVENT, [])
         if not fwdbwd_flow or not module_list or not cpu_op_list:
@@ -137,12 +145,12 @@ class ProfGraphBuilder:
                 pre_status = Constant.BACKWARD
                 continue
             elif pre_status == Constant.BACKWARD:
-                bwd_module_list.append(self._create_event_bean_from_ops(bwd_op_list, "nn.Module: BACKWARD"))
+                bwd_module_list.append(self._create_event_bean_from_ops(bwd_op_list, Constant.BACKWARD_MODULE))
                 bwd_module_list.extend(self._match_fwd_module(module_list, fwdbwd_flow, bwd_op_list))
                 bwd_op_list.clear()
                 pre_status = Constant.FWD_OR_OPT
         if bwd_op_list:
-            bwd_module_list.append(self._create_event_bean_from_ops(bwd_op_list, "nn.Module: BACKWARD"))
+            bwd_module_list.append(self._create_event_bean_from_ops(bwd_op_list, Constant.BACKWARD_MODULE))
             bwd_module_list.extend(self._match_fwd_module(module_list, fwdbwd_flow, bwd_op_list))
             bwd_op_list.clear()
         return bwd_module_list
@@ -160,8 +168,11 @@ class ProfGraphBuilder:
                 matched_node = matched_node.binary_search(start_time)
         for module_node in all_nodes:
             if module_node.bwd_op_list:
+                module_node.event.fwd_bwd_id = self._fwd_bwd_id
                 bwd_module_list.append(
                     self._create_event_bean_from_ops(module_node.bwd_op_list, f"{module_node.name} [BACKWARD]"))
+                bwd_module_list[-1].fwd_bwd_id = self._fwd_bwd_id
+                self._fwd_bwd_id += 1
         return bwd_module_list
 
     def _update_kernel_details(self, root_node):
@@ -181,3 +192,46 @@ class ProfGraphBuilder:
             while matched_node != Constant.INVALID_RETURN:
                 matched_node.update_communication_total_list(communications)
                 matched_node = matched_node.binary_search(start_time)
+
+    def _update_step_info(self, root_node):
+        first_level_nodes = root_node.child_nodes
+        step_events = self._prof_data.get(Constant.STEP_EVENT, [])
+        node_dict = {}
+        if not step_events:
+            node_dict[None] = first_level_nodes
+        else:
+            for node in first_level_nodes:
+                for step_event in step_events:
+                    if step_event.start_time <= node.start_time <= step_event.end_time:
+                        node.step_id = step_event.step_id
+                        node_dict.setdefault(step_event.step_id, []).append(node)
+                        break
+        for nodes in node_dict.values():
+            micro_step_list = []
+            micro_events = []
+            for node in nodes:
+                micro_events.append(node)
+                if node.is_backward:
+                    micro_step_list.append(micro_events)
+                    micro_events = []
+            if micro_step_list:
+                micro_step_list[-1].extend(micro_events)
+            else:
+                micro_step_list.append(micro_events)
+            for index, micro_events in enumerate(micro_step_list):
+                for node in micro_events:
+                    node.micro_step_id = index
+
+    def _update_precision_index_and_overall_metrics(self, all_nodes: list):
+        overlap_analysis_event = self._prof_data.get(Constant.OVERLAP_ANALYSIS_EVENT, [])
+        overlap_analysis_event.sort(key=lambda x: x.start_time)
+        bwd_infos = {}
+        for node in all_nodes:
+            node.update_child_precision_index()
+            if node.node_type != Constant.OPERATOR_TYPE:
+                node.update_overall_metrics(overlap_analysis_event)
+                if node.is_bwd and node.fwd_bwd_id:
+                    bwd_infos[node.fwd_bwd_id] = node.overall_data
+        for node in all_nodes:
+            if node.node_type != Constant.OPERATOR_TYPE and not node.is_bwd:
+                node.update_bwd_overall_metrics(bwd_infos.get(node.fwd_bwd_id, {}))

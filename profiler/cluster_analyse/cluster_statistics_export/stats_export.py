@@ -16,7 +16,8 @@
 import pandas as pd
 
 from common_func.db_manager import DBManager
-from common_func.constant import Constant
+
+from profiler.prof_common.constant import Constant
 
 
 class StatsExport:

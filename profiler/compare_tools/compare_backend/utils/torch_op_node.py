@@ -1,9 +1,26 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 from compare_backend.compare_bean.origin_data_bean.compare_event import MemoryEvent
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
-from compare_backend.utils.constant import Constant
+
+from profiler.prof_common.constant import Constant
 
 
 class TorchOpNode:
+    __slots__ = ['_event', '_parent_node', '_child_nodes', '_kernel_list', '_kernel_num', '_memory_allocated_list']
+
     def __init__(self, event=TraceEventBean, parent_node=None):
         self._event = event
         self._parent_node = parent_node
@@ -23,6 +40,10 @@ class TorchOpNode:
     @property
     def name(self):
         return self._event.name
+
+    @property
+    def tid(self):
+        return self._event.tid
 
     @property
     def input_shape(self):
@@ -67,7 +88,7 @@ class TorchOpNode:
     @property
     def api_dur(self):
         return self._event.dur
-    
+
     @property
     def api_self_time(self):
         return self.api_dur - sum(child.api_dur for child in self._child_nodes)
@@ -81,9 +102,9 @@ class TorchOpNode:
         self._kernel_list.extend(kernel_list)
         kernel_num = len(kernel_list)
         cur_node = self
-        while cur_node._parent_node:
+        while cur_node.parent:
             cur_node._kernel_num += kernel_num
-            cur_node = cur_node._parent_node
+            cur_node = cur_node.parent
 
     def update_kernel_list(self, kernel_list: list):
         if not kernel_list:
@@ -95,6 +116,11 @@ class TorchOpNode:
 
     def is_step_profiler(self) -> bool:
         return self._event.is_step_profiler()
+
+    def get_step_id(self) -> int:
+        if self.is_step_profiler():
+            return int(self._event.name.split("#")[1])
+        return Constant.VOID_STEP
 
     def get_op_info(self) -> list:
         return [self.name, self.input_shape, self.input_type, self.call_stack]

@@ -1,9 +1,27 @@
-from common_func.path_manager import PathManager
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 from compare_backend.profiling_parser.gpu_profiling_parser import GPUProfilingParser
 from compare_backend.profiling_parser.npu_profiling_parser import NPUProfilingParser
 from compare_backend.utils.args_manager import ArgsManager
 from compare_backend.utils.compare_args import Args
-from compare_backend.utils.constant import Constant
+
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+from profiler.prof_common.path_manager import PathManager
+
+logger = get_logger()
 
 
 class OverallPerfInterface:
@@ -13,11 +31,21 @@ class OverallPerfInterface:
         self._profiling_path = profiling_path
         self._profiling_path_dict = {}
         self._result_data = {}
+        self._profiling_data = None
 
     def run(self):
-        self._check_path()
-        self._load_data()
-        self._generate_result()
+        try:
+            self._check_path()
+            self._load_data()
+            self._generate_result()
+        except NotImplementedError as e:
+            logger.error("%s", e)
+        except RuntimeError as e:
+            logger.error("%s", e)
+        except FileNotFoundError as e:
+            logger.error("%s", e)
+        except Exception as e:
+            logger.error("%s", e)
         return self._result_data
 
     def _check_path(self):
@@ -39,15 +67,15 @@ class OverallPerfInterface:
                         "computing_time_ms": overall_data.compute_time_ms,
                         "uncovered_communication_time_ms": overall_data.communication_not_overlapped_ms,
                         "free_time_ms": overall_data.free_time_ms},
-            "computing_time_disaggregate": {"fa_time_ms": overall_data.fa_total_time,
-                                            "conv_time_ms": overall_data.conv_total_time,
+            "computing_time_disaggregate": {"fa_time_ms": overall_data.fa_fwd_time + overall_data.fa_bwd_time,
+                                            "conv_time_ms": overall_data.conv_fwd_time + overall_data.conv_bwd_time,
                                             "matmul_time_ms": overall_data.mm_total_time,
                                             "page_attention_time_ms": overall_data.page_attention_time,
                                             "vector_time_ms": overall_data.vector_total_time,
                                             "tensor_move_time_ms": overall_data.sdma_time_tensor_move,
                                             "other_cube_time_ms": overall_data.other_cube_time},
-            "computing_num_disaggregate": {"fa_num": overall_data.fa_total_num,
-                                           "conv_num": overall_data.conv_total_num,
+            "computing_num_disaggregate": {"fa_num": overall_data.fa_fwd_num + overall_data.fa_bwd_num,
+                                           "conv_num": overall_data.conv_fwd_num + overall_data.conv_bwd_num,
                                            "matmul_num": overall_data.mm_total_num,
                                            "page_attention_num": overall_data.page_attention_num,
                                            "vector_num": overall_data.vector_total_num,

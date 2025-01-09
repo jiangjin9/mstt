@@ -31,7 +31,7 @@ class ProfDataPreProcess:
         self._overlap_analysis_pid = None
         self._result_data = {Constant.CPU_OP_EVENT: [], Constant.MODULE_EVENT: [], Constant.KERNEL_EVENT: [],
                              Constant.TORCH_TO_NPU_FLOW: {}, Constant.FWD_BWD_FLOW: {}, Constant.HCCL_EVENT: [],
-                             Constant.OVERLAP_ANALYSIS_EVENT: []}
+                             Constant.OVERLAP_ANALYSIS_EVENT: [], Constant.STEP_EVENT: []}
 
     @staticmethod
     def _check_trace_data(trace_data):
@@ -92,7 +92,9 @@ class ProfDataPreProcess:
                 event.event_type = Constant.MODULE_TYPE
                 self._result_data[Constant.MODULE_EVENT].append(event)
             elif event.is_cpu_op():
-                if not event.is_step():
+                if event.is_step():
+                    self._result_data[Constant.STEP_EVENT].append(event)
+                else:
                     event.event_type = Constant.OPERATOR_TYPE
                     self._result_data[Constant.CPU_OP_EVENT].append(event)
             elif event.is_nn_module():

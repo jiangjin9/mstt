@@ -1,3 +1,17 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import copy
 import os
 from functools import partial
@@ -5,19 +19,17 @@ from typing import List, Dict, Optional
 
 from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker, logger
 from profiler.advisor.analyzer.schedule.fusion_ops.timeline_api_stack_checker import OpStackFinder
-from profiler.advisor.common import constant
 from profiler.advisor.dataset.dataset import Dataset
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.dataset.timeline_event_dataset import TimelineEventDataset
-from profiler.cluster_analyse.common_func.file_manager import FileManager
+from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from profiler.prof_common.file_manager import FileManager
+from profiler.prof_common.constant import Constant
 
 
 class AicpuChecker(OperatorChecker):
     _CHECKER = "aicpu operator"
-    _PROBLEM = "AICPU operator"
     _MIN_TASK_DURATION = 20
-    _description = f"Some operators and task duration exceed {_MIN_TASK_DURATION} us, such as :\n"
-    _SUGGESTION: List[str] = ["Modify code to avoid aicpu operator"]
     STACK_INFO_ITEMS = "stack_info"
     SUGGESTION_INFO_ITEMS = "suggestions"
     _ITEMS = [
@@ -29,26 +41,28 @@ class AicpuChecker(OperatorChecker):
         super(AicpuChecker, self).__init__(cann_version=cann_version)
         self.aicpu_rules: Dict = {}
         self.aicpu_checker: Dict = {}
+        self.total_task_duration = 0.0
+        self.aicpu_task_duration = 0.0
+        self.double_suggestion = None
         self.load_aicpu_rules()
 
-    def _check_data(self, profiling_data: ProfilingDataset) -> bool:
-        if not self._check_summary(profiling_data):
-            return False
-        return True
-
-    def _check_operator(self, op_info) -> bool:
-        return op_info.task_type == constant.AI_CPU
-
-    def load_aicpu_rules(self, rule_path="rules/aicpu_rules.yaml") -> Dict:
-        if not os.path.isabs(rule_path):
-            rule_path = os.path.join(os.path.dirname(__file__),
-                                     "../../../", rule_path)
+    def load_aicpu_rules(self):
+        language = AdditionalArgsManager().language
+        rule_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
+            "rules",
+            language,
+            "aicpu_rules.yaml"
+        )
 
         if not os.path.exists(rule_path):
             logger.warning("Skip analyze aicpu issues, because %s does not exist.", rule_path)
-            return {}
 
         self.aicpu_rules = FileManager.read_yaml_file(rule_path)
+        self._PROBLEM = self.aicpu_rules.get("problem")
+        self._description = self.aicpu_rules.get("description").format(self._MIN_TASK_DURATION)
+        self._SUGGESTION = [self.aicpu_rules.get("suggestion")]
+        self.double_suggestion = self.aicpu_rules.get("double_suggestion")
         self.filter_aicpu_rules(self.aicpu_rules)
         for checker_name, check_rule in self.aicpu_rules.items():
             if not isinstance(check_rule, (list, dict,)):
@@ -88,22 +102,26 @@ class AicpuChecker(OperatorChecker):
 
         def get_opeartor_stack_info(api_stack_finder: OpStackFinder, op_name_list: list) -> list:
             data: Dict[str, Dataset] = {}
-            event_dataset = TimelineEventDataset(collection_path=profiling_data.collection_path, data=data, task_type=constant.AI_CPU)
+            event_dataset = ComputationAnalysisDataset(collection_path=profiling_data.collection_path,
+                                                       data=data,
+                                                       task_type=Constant.AI_CPU)
 
             # disable multiprocessing, avoid cost time of enable new process for light task
-            api_stack_finder.get_api_stack_by_op(event_dataset, op_name_list, constant.AI_CPU,
+            api_stack_finder.get_api_stack_by_op(event_dataset, op_name_list, Constant.AI_CPU,
                                                  disable_multiprocess=True)
-            return api_stack_finder._stack_record
+            return api_stack_finder.get_stack_record()
 
         self._op_list = []
-        total_task_duration = 0.0
+
         max_task_duration = 0.0
         for op_info in op_summary.op_list:
+            task_duration = float(op_info.task_duration)
+
             if self._check_operator(op_info):
                 self._op_list.append(op_info)
+                self.aicpu_task_duration += task_duration
 
-            task_duration = float(op_info.task_duration)
-            total_task_duration += task_duration
+            self.total_task_duration += task_duration
             max_task_duration = max(max_task_duration, task_duration)
         if (not self._op_list) or (max_task_duration < self._MIN_TASK_DURATION):
             return False
@@ -135,21 +153,26 @@ class AicpuChecker(OperatorChecker):
         for op in self._op_list:
             if not op.has_attr("input_data_types"):
                 logger.warning(
-                    "Skip checking of input data in AICPU checker because of not containing input_data_dtypes in op summary")
+                    "Skip checking of input data in AICPU checker "
+                    "because of not containing input_data_dtypes in op summary")
                 break
-            if op.has_attr(
-                    "input_data_types") and "DOUBLE" in op.input_data_types and op.op_name not in double_type_ai_cpu_operator:
+            if (op.has_attr("input_data_types") and "DOUBLE" in op.input_data_types
+                    and op.op_name not in double_type_ai_cpu_operator):
                 double_type_ai_cpu_operator.append(op.op_name)
         if bool(double_type_ai_cpu_operator):
-            self._SUGGESTION.append("Try to convert double type operator to float, such as {}".format(
-                ",".join(double_type_ai_cpu_operator)))
+            self._SUGGESTION.append(self.double_suggestion.format(",".join(double_type_ai_cpu_operator)))
         return True
 
-    def make_render(self, html_render, record):
-        html_render.render_template(key="computation",
-                                    template_dir="templates",
-                                    template_name="operator_ai_cpu.html",
-                                    format_result=self.format_operator_result(record, constant.OPERATOR_LIST_UNLIMIT))
+    def make_render(self, html_render, record, add_render_list=True, **kwargs):
+        priority = kwargs.get("priority")
+        return html_render.render_template(key="computation",
+                                           template_dir="templates",
+                                           template_name="operator_ai_cpu.html",
+                                           format_result=self.format_operator_result(record,
+                                                                                     Constant.OPERATOR_LIST_UNLIMIT),
+                                           add_render_list=add_render_list,
+                                           priority_background_color=priority,
+                                           rank=kwargs.get("rank"))
 
     def format_operator_result(self, record, limit):
         """
@@ -163,23 +186,28 @@ class AicpuChecker(OperatorChecker):
         for suggestion in optimization_item.suggestion:
             release_suggestion_list.append(suggestion.replace('\n', '<br>'))
         logger.debug("suggestion list is %s", release_suggestion_list)
-        format_result = {"record": record.__dict__, "suggestion": '<br> '.join(release_suggestion_list),
-                         "task_duration": round(record.statistics_item.task_duration, 2)}
+        format_result = {
+            "record": record.__dict__,
+            "suggestion": '<br> '.join(release_suggestion_list),
+            "task_duration": round(record.statistics_item.task_duration, 2),
+        }
 
         statistic = self.group_by(copy.deepcopy(self._op_list), op_key='op_type',
                                   limit=limit)
         format_result["statistic"] = statistic
         stack_key_list = ["stack_info", "input_data_types", "output_data_types"]
         if statistic:
-            for key, info in statistic:
+            for _, info in statistic:
                 op_info_list = self.group_by_list(info.get("op_info_list"), stack_key_list, limit)
                 info["op_info_list"] = op_info_list
         return format_result
 
-    def group_by_list(self, op_list, op_key_list: List = ["stack_info", "input_data_types", "output_data_types"],
-                      limit: int = constant.OPERATOR_LIST_UNLIMIT):
+    def group_by_list(self, op_list, op_key_list: List = None,
+                      limit: int = Constant.OPERATOR_LIST_UNLIMIT):
         if op_list is None:
             op_list = []
+        if op_key_list is None:
+            op_key_list = ["stack_info", "input_data_types", "output_data_types"]
 
         # op_key_list 合并添加合并的属性，作为 groupby 的 key value
         op_key = '+'.join(op_key_list)  # str, json
@@ -191,6 +219,14 @@ class AicpuChecker(OperatorChecker):
             op_info.add_attr(op_key, attribute)
 
         return self.group_by(op_list, op_key=op_key, limit=limit)
+
+    def _check_data(self, profiling_data: ProfilingDataset) -> bool:
+        if not self._check_summary(profiling_data):
+            return False
+        return True
+
+    def _check_operator(self, op_info) -> bool:
+        return op_info.task_type == Constant.AI_CPU
 
 
 class BaserChecker:
@@ -242,6 +278,7 @@ class CommonChecker(BaserChecker):
             return suggestion.format(",".join(unsupported_dtype_diff).upper(),
                                      op_type,
                                      ",".join(valid_inputs).upper())
+        return None
 
     def build(self):
         for check in self.check_rules:
@@ -266,6 +303,7 @@ class ExampleGuideChecker(BaserChecker):
 
             if getattr(op_info, 'op_type', "UNKNOWN").lower() in supported_op_type:
                 return suggestion if "{}" not in suggestion else suggestion.format(url)
+            return None
 
         for check in self.check_rules:
             (_, check_rule), = check.items()

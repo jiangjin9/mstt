@@ -17,11 +17,11 @@ import os
 import pandas as pd
 from collections import namedtuple
 from analysis.base_analysis import BaseRecipeAnalysis
-from common_func.constant import Constant
 from common_func.utils import describe_duration
 from cluster_statistics_export.mstx_mark_export import MstxMarkExport
 from cluster_statistics_export.mstx_step_export import MstxStepExport
 
+from profiler.prof_common.constant import Constant
 
 MarkInfo = namedtuple("MarkInfo", ["name", "framework_duration", "cann_duration", "device_duration",
                                    "tid", "start_ns"])

@@ -1,7 +1,20 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import os
-from collections import deque
+from collections import OrderedDict
 from datetime import datetime
-from queue import Queue
 
 from compare_backend.comparator.communication_comparator import CommunicationComparator
 from compare_backend.comparator.module_comparetor import ModuleComparator
@@ -23,40 +36,43 @@ from compare_backend.compare_bean.kernel_compare_bean import KernelCompareBean
 from compare_backend.compare_bean.overall_metrics_bean import OverallMetricsBean
 from compare_backend.data_prepare.module_data_prepare import ModuleDataPrepare
 from compare_backend.data_prepare.operator_data_prepare import OperatorDataPrepare
-from compare_backend.generator.base_generator import BaseGenerator
-from compare_backend.utils.common_func import longest_common_subsequence_matching
-from compare_backend.utils.constant import Constant
-from compare_backend.utils.module_node import ModuleNode
-from compare_backend.utils.name_function import NameFunction
-from compare_backend.utils.torch_op_node import TorchOpNode
+from compare_backend.comparator.kernel_type_comparator import KernelTypeComparator
+from compare_backend.compare_bean.kernel_type_compare_bean import KernelTypeCompareBean
 from compare_backend.view.excel_view import ExcelView
+from compare_backend.data_prepare.sequence_pre_matching import SequencePreMatching
+
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
 
 
-class DetailPerformanceGenerator(BaseGenerator):
+class DetailPerformanceGenerator:
     def __init__(self, profiling_data_dict: dict, args: any):
-        super().__init__(profiling_data_dict, args)
+        self._profiling_data_dict = profiling_data_dict
+        self._args = args
+        self._result_data = OrderedDict()
+        self._base_step_id = int(args.base_step) if args.base_step else Constant.VOID_STEP
+        self._comparison_step_id = int(args.comparison_step) if args.comparison_step else Constant.VOID_STEP
 
-    @classmethod
-    def _match_none_subsequence(cls, base_ops: list, comparison_ops: list) -> list:
-        op_compare_result = [[op, None] for op in iter(base_ops)]
-        op_compare_result.extend([[None, op] for op in iter(comparison_ops)])
-        return op_compare_result
+    def run(self):
+        self.compare()
+        self.generate_view()
 
     def compare(self):
-        enable_compare = [self._args.enable_operator_compare, self._args.enable_memory_compare,
-                          self._args.enable_communication_compare, self._args.enable_api_compare,
-                          self._args.enable_kernel_compare]
+        enable_compare = [
+            self._args.enable_operator_compare,
+            self._args.enable_memory_compare,
+            self._args.enable_communication_compare,
+            self._args.enable_api_compare,
+            self._args.enable_kernel_compare,
+            self._args.enable_profiling_compare,
+        ]
         if any(enable_compare):
-            print("[INFO] Start to compare performance detail data, please wait.")
+            logger.info("Start to compare performance detail data, please wait.")
             comparator_list = self._create_comparator()
         else:
             comparator_list = []
-        if self._args.enable_profiling_compare:
-            overall_data = {Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).overall_metrics,
-                            Constant.COMPARISON_DATA: self._profiling_data_dict.get(
-                                Constant.COMPARISON_DATA).overall_metrics}
-            # overall 数据在最前面
-            comparator_list.insert(0, OverallMetricsComparator(overall_data, OverallMetricsBean))
         for comparator in comparator_list:
             self._result_data.update(comparator.generate_data())
 
@@ -65,126 +81,94 @@ class DetailPerformanceGenerator(BaseGenerator):
             return
         dir_path = self._args.output_path if self._args.output_path else "./"
         file_name = "performance_comparison_result_{}.xlsx".format(datetime.utcnow().strftime("%Y%m%d%H%M%S"))
-        result_file_path = os.path.realpath(os.path.join(dir_path, file_name))
+        result_file_path = os.path.abspath(os.path.join(dir_path, file_name))
         ExcelView(self._result_data, result_file_path, self._args).generate_view()
-        print(f"[INFO] The comparison result file has been generated: {result_file_path}")
+        logger.info("The comparison result file has been generated: %s", result_file_path)
 
     def _create_comparator(self):
         comparator_list = []
-
-        op_compare_result = []
-
-        if self._args.enable_operator_compare:
-            module_compare_result = self.match_nn_module() if self._profiling_data_dict.get(
-                Constant.BASE_DATA).python_function_data and self._profiling_data_dict.get(
-                Constant.COMPARISON_DATA).python_function_data else []
-            if not module_compare_result:
-                op_compare_result = self.match_torch_op()
-
-        if self._args.enable_memory_compare and not op_compare_result:
-            op_compare_result = self.match_torch_op()
-
+        # 总体性能拆解
+        if self._args.enable_profiling_compare:
+            overall_data = {
+                Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).overall_metrics,
+                Constant.COMPARISON_DATA: self._profiling_data_dict.get(Constant.COMPARISON_DATA).overall_metrics
+            }
+            comparator_list.append(OverallMetricsComparator(overall_data, OverallMetricsBean))
+        # 通信性能比对
         if self._args.enable_communication_compare:
             communication_data = {
                 Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).communication_dict,
-                Constant.COMPARISON_DATA: self._profiling_data_dict.get(Constant.COMPARISON_DATA).communication_dict}
+                Constant.COMPARISON_DATA: self._profiling_data_dict.get(Constant.COMPARISON_DATA).communication_dict,
+            }
             comparator_list.append(CommunicationComparator(communication_data, CommunicationBean))
 
+        # 算子性能比对-module级
+        enable_operator_compare = False
         if self._args.enable_operator_compare:
+            module_compare_result = self._module_match() if not self._args.disable_module else []
             if module_compare_result:
                 comparator_list.append(ModuleStatisticComparator(module_compare_result, ModuleStatisticBean))
                 if not self._args.disable_details:
                     comparator_list.append(ModuleComparator(module_compare_result, ModuleCompareBean))
             else:
-                comparator_list.append(OperatorStatisticComparator(op_compare_result, OperatorStatisticBean))
-                if not self._args.disable_details:
-                    comparator_list.append(OperatorComparator(op_compare_result, OperatorCompareBean))
+                enable_operator_compare = True
+
+        # build tree for operator_compare memory_compare and api_compare
+        base_op_prepare, comparison_op_prepare = None, None
+        if self._args.enable_memory_compare or self._args.enable_api_compare or enable_operator_compare:
+            base_op_prepare = OperatorDataPrepare(self._profiling_data_dict.get(Constant.BASE_DATA),
+                                                  self._base_step_id)
+            comparison_op_prepare = OperatorDataPrepare(self._profiling_data_dict.get(Constant.COMPARISON_DATA),
+                                                        self._comparison_step_id)
+
+        # 算子性能比对-operator级
+        op_compare_result = []
+        if enable_operator_compare:
+            op_compare_result = self._operator_match(base_op_prepare.get_top_layer_ops(),
+                                                     comparison_op_prepare.get_top_layer_ops())
+            comparator_list.append(OperatorStatisticComparator(op_compare_result, OperatorStatisticBean))
+            if not self._args.disable_details:
+                comparator_list.append(OperatorComparator(op_compare_result, OperatorCompareBean))
+        # 算子内存比对
         if self._args.enable_memory_compare:
+            if not op_compare_result:
+                op_compare_result = self._operator_match(base_op_prepare.get_top_layer_ops(),
+                                                         comparison_op_prepare.get_top_layer_ops())
             comparator_list.append(OperatorStatisticComparator(op_compare_result, MemoryStatisticBean))
             if not self._args.disable_details:
                 comparator_list.append(OperatorComparator(op_compare_result, MemoryCompareBean))
+        # host api比对
         if self._args.enable_api_compare:
             api_compare_result = {
-                Constant.BASE_DATA: OperatorDataPrepare(
-                    self._profiling_data_dict.get(Constant.BASE_DATA)).get_all_layer_ops(),
-                Constant.COMPARISON_DATA: OperatorDataPrepare(
-                    self._profiling_data_dict.get(Constant.COMPARISON_DATA)).get_all_layer_ops()}
+                Constant.BASE_DATA: base_op_prepare.get_all_layer_ops(),
+                Constant.COMPARISON_DATA: comparison_op_prepare.get_all_layer_ops(),
+            }
             comparator_list.append(ApiCompareComparator(api_compare_result, ApiCompareBean))
+        # kernel比对
         if self._args.enable_kernel_compare:
             kernel_compare_result = {
                 Constant.BASE_DATA: self._profiling_data_dict.get(Constant.BASE_DATA).kernel_details,
-                Constant.COMPARISON_DATA: self._profiling_data_dict.get(Constant.COMPARISON_DATA).kernel_details}
-            comparator_list.append(KernelCompareComparator(kernel_compare_result, KernelCompareBean))
+                Constant.COMPARISON_DATA: self._profiling_data_dict.get(Constant.COMPARISON_DATA).kernel_details,
+            }
+            if self._args.use_kernel_type:
+                comparator_list.append(KernelTypeComparator(kernel_compare_result, KernelTypeCompareBean))
+            else:
+                comparator_list.append(KernelCompareComparator(kernel_compare_result, KernelCompareBean))
         return comparator_list
 
-    def match_torch_op(self) -> list:
-        base_ops = OperatorDataPrepare(self._profiling_data_dict.get(Constant.BASE_DATA)).get_top_layer_ops()
-        comparison_ops = OperatorDataPrepare(
-            self._profiling_data_dict.get(Constant.COMPARISON_DATA)).get_top_layer_ops()
-        if not base_ops and not comparison_ops:
+    def _module_match(self):
+        if not self._profiling_data_dict.get(Constant.BASE_DATA).python_function_data or not \
+                self._profiling_data_dict.get(Constant.COMPARISON_DATA).python_function_data:
             return []
-        name_func = NameFunction(self._args).get_name_func()
-        op_compare_result = longest_common_subsequence_matching(base_ops, comparison_ops, name_func) \
-            if not self._args.disable_details else self._match_none_subsequence(base_ops, comparison_ops)
-        if self._args.max_kernel_num is not None:
-            op_compare_result = self._drill_down(op_compare_result, name_func)
-        return op_compare_result
-
-    def _drill_down(self, compare_result_data: list, name_func: any) -> list:
-        drill_down_result = []
-        compare_result_data.reverse()
-        op_deque = deque(compare_result_data)
-        while op_deque:
-            match_data = op_deque.pop()
-            base_op = match_data[0] if match_data[0] else TorchOpNode()
-            comparison_op = match_data[1] if match_data[1] else TorchOpNode()
-            if not base_op.child_nodes or not comparison_op.child_nodes:
-                drill_down_result.append(match_data)
-                continue
-            if max(base_op.kernel_num, comparison_op.kernel_num) <= self._args.max_kernel_num:
-                drill_down_result.append(match_data)
-                continue
-            match_list = longest_common_subsequence_matching(base_op.child_nodes,
-                                                             comparison_op.child_nodes,
-                                                             name_func) \
-                if not self._args.disable_details else self._match_none_subsequence(base_op.child_nodes,
-                                                                                    comparison_op.child_nodes)
-            match_list.reverse()
-            for data in match_list:
-                op_deque.append(data)
-
-        return drill_down_result
-
-    def match_nn_module(self) -> list:
-        module_compare_result = []
-        base_root_node = ModuleDataPrepare(self._profiling_data_dict.get(Constant.BASE_DATA)).build_module_tree()
+        base_root_node = ModuleDataPrepare(
+            self._profiling_data_dict.get(Constant.BASE_DATA)).build_module_tree()
         comparison_root_node = ModuleDataPrepare(
             self._profiling_data_dict.get(Constant.COMPARISON_DATA)).build_module_tree()
-        for index, base_node in enumerate(base_root_node):
-            comparison_node = comparison_root_node[index] if index < len(comparison_root_node) else None
-            if not base_node or not comparison_node:
-                continue
-            module_compare_result.extend(self._matching_all_modules(base_node, comparison_node))
-        return module_compare_result
+        return SequencePreMatching(self._args).run(SequencePreMatching.MODULE_TYPE, base_root_node,
+                                                   comparison_root_node)
 
-    def _matching_all_modules(self, base_node: ModuleNode, comparison_node: ModuleNode):
-        all_matched_modules = []
-        matched_queue = Queue()
-        matched_queue.put([base_node, comparison_node])
-        while not matched_queue.empty():
-            matched_base_node, matched_comparison_node = matched_queue.get()
-            matched_node_list = self._matching_common_subsequence(matched_base_node, matched_comparison_node)
-            all_matched_modules.extend(matched_node_list)
-            for matched_node in matched_node_list:
-                matched_queue.put(matched_node)
-        return all_matched_modules
-
-    def _matching_common_subsequence(self, base_node: ModuleNode, comparison_node: ModuleNode):
-        base_modules = base_node.child_nodes if base_node else []
-        comparison_modules = comparison_node.child_nodes if comparison_node else []
-        if not base_modules and not comparison_modules:
-            return []
-        name_func = NameFunction(self._args).get_module_name
-        result = longest_common_subsequence_matching(base_modules, comparison_modules, name_func) \
-            if not self._args.disable_details else self._match_none_subsequence(base_modules, comparison_modules)
-        return result
+    def _operator_match(self, base_ops, comparison_ops):
+        base_bwd_tid = self._profiling_data_dict.get(Constant.BASE_DATA).bwd_tid
+        comparison_bwd_tid = self._profiling_data_dict.get(Constant.COMPARISON_DATA).bwd_tid
+        return SequencePreMatching(self._args, base_bwd_tid, comparison_bwd_tid).run(SequencePreMatching.OP_TYPE,
+                                                                                     base_ops, comparison_ops)

@@ -16,9 +16,10 @@
 import os
 import pandas as pd
 from analysis.base_analysis import BaseRecipeAnalysis
-from common_func.constant import Constant
 from common_func.utils import describe_duration
 from cluster_statistics_export.compute_op_sum_export import ComputeOpSumExport
+
+from profiler.prof_common.constant import Constant
 
 
 class ComputeOpSum(BaseRecipeAnalysis):

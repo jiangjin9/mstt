@@ -14,10 +14,16 @@
 # limitations under the License.
 
 import os
+import logging
 
 from analysis.base_analysis import BaseAnalysis
-from common_func.constant import Constant
 from common_func.db_manager import DBManager
+from common_func.utils import increase_shared_value
+
+from profiler.prof_common.constant import Constant
+from profiler.prof_common.utils import PrintUtils
+
+logger = logging.getLogger("cluster")
 
 
 class HostInfoAnalysis(BaseAnalysis):
@@ -30,18 +36,22 @@ class HostInfoAnalysis(BaseAnalysis):
         self.all_rank_host_info = {}
         self.all_rank_device_info = []
 
-    def run(self):
+    def run(self, completed_processes, lock):
         if self.data_type != Constant.DB:
+            increase_shared_value(completed_processes, lock)
+            logger.info("HostInfoAnalysis completed")
             return
         self.analyze_host_info()
         self.dump_db()
+        increase_shared_value(completed_processes, lock)
+        logger.info("HostInfoAnalysis completed")
 
     def dump_db(self):
-        output_path = os.path.join(self.collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        output_path = os.path.join(self.cluster_analysis_output_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         result_db = os.path.join(output_path, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER)
         conn, curs = DBManager.create_connect_db(result_db)
         if not (conn and curs):
-            print(f"[ERROR] Failed to create db {Constant.DB_CLUSTER_COMMUNICATION_ANALYZER}")
+            logger.error("Failed to create db %s", str(Constant.DB_CLUSTER_COMMUNICATION_ANALYZER))
             return
         self.dump_host_info(result_db, conn)
         self.dump_rank_device_map(result_db, conn)
@@ -49,7 +59,7 @@ class HostInfoAnalysis(BaseAnalysis):
 
     def dump_host_info(self, result_db, db_conn):
         if not self.all_rank_host_info:
-            print(f"[WARNING] No host info data be analyzed.")
+            logger.warning("No host info data be analyzed.")
             return
         DBManager.create_tables(result_db, Constant.TABLE_HOST_INFO)
         save_host_info = list(self.all_rank_host_info.items())
@@ -59,7 +69,7 @@ class HostInfoAnalysis(BaseAnalysis):
 
     def dump_rank_device_map(self, result_db, db_conn):
         if not self.all_rank_device_info:
-            print(f"[WARNING] No rank device map data be analyzed.")
+            logger.warning("No rank device map data be analyzed.")
             return
         self.all_rank_device_info.sort()
         DBManager.create_tables(result_db, Constant.TABLE_RANK_DEVICE_MAP)
@@ -80,17 +90,17 @@ class HostInfoAnalysis(BaseAnalysis):
                 DBManager.destroy_db_connect(conn, curs)
             if not (host_info and host_info[0]):
                 if not print_empty_host_info:
-                    print_empty_host_info = f"[WARNING] No {self.TABLE_HOST_INFO} data in {self.data_type} file."
+                    print_empty_host_info = f"No {self.TABLE_HOST_INFO} data in {self.data_type} file."
                 continue
             if (os.path.exists(db_path) and DBManager.check_tables_in_db(db_path, self.TABLE_RANK_DEVICE_MAP)):
                 conn, curs = DBManager.create_connect_db(db_path)
                 sql = "select * from {0}".format(self.TABLE_RANK_DEVICE_MAP)
                 rank_device_info = DBManager.fetch_all_data(curs, sql, is_dict=False)
                 DBManager.destroy_db_connect(conn, curs)
-            host_uid, host_name = host_info[0][0], host_info[0][1]
+            host_uid, host_name = str(host_info[0][0]), str(host_info[0][1])
             for idx, data in enumerate(rank_device_info):
                 rank_device_info[idx] = list(data) + [host_uid, ]
             self.all_rank_host_info[host_uid] = host_name
             self.all_rank_device_info.extend(rank_device_info)
         if print_empty_host_info:
-            print(print_empty_host_info)
+            PrintUtils.print_warning(print_empty_host_info)

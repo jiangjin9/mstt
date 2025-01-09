@@ -22,6 +22,7 @@ from profiler.cli.complete_cli import auto_complete_cli
 from profiler.cli.compare_cli import compare_cli
 from profiler.cli.cluster_cli import cluster_cli
 from profiler.advisor.version import print_version_callback, cli_version
+from profiler.cli.precheck_cli import precheck_cli
 
 logger = logging.getLogger()
 CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'],
@@ -31,7 +32,8 @@ COMMAND_PRIORITY = {
     "advisor": 1,
     "compare": 2,
     "cluster": 3,
-    "auto-completion": 4
+    "precheck": 4,
+    "auto-completion": 5
 }
 
 
@@ -64,4 +66,6 @@ def msprof_analyze_cli(**kwargs):
 msprof_analyze_cli.add_command(analyze_cli, name="advisor")
 msprof_analyze_cli.add_command(compare_cli, name="compare")
 msprof_analyze_cli.add_command(cluster_cli, name="cluster")
+msprof_analyze_cli.add_command(precheck_cli, name="precheck")
 msprof_analyze_cli.add_command(auto_complete_cli, name="auto-completion")
+

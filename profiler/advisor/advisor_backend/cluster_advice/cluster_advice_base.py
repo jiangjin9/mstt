@@ -15,9 +15,14 @@
 
 import os
 from abc import abstractmethod
-from common_func.constant import Constant
+
 from advice_base import AdviceBase
 from cluster_analysis import Interface
+
+from profiler.advisor.advisor_backend.logger import Logger
+from profiler.prof_common.constant import Constant
+
+logger = Logger()
 
 
 class ClusterAdviceBase(AdviceBase):
@@ -37,11 +42,11 @@ class ClusterAdviceBase(AdviceBase):
         """
         for file in os.listdir(self.collection_path):
             if file == 'cluster_analysis_output':
-                print("[INFO]Cluster has been analyzed "
-                      "because of the existence of cluster analysis output directory.")
-                print("[INFO]Skip Cluster analyze backend.")
+                logger.info("Cluster has been analyzed "
+                            "because of the existence of cluster analysis output directory.")
+                logger.info("Skip Cluster analyze backend.")
                 return
-        print("[INFO] cluster analysis is in the process, please wait...")
+        logger.info("cluster analysis is in the process, please wait...")
         self.cluster_analyze()
 
     def cluster_analyze(self):

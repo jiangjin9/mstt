@@ -16,7 +16,8 @@
 import os
 from functools import partial
 from concurrent import futures
-from common_func.constant import Constant
+
+from profiler.prof_common.constant import Constant
 
 
 class Context(object):

@@ -24,6 +24,9 @@ class TraceEventBean(AnalyzeDict):
         super().__init__(data)
         self._id = unique_id
         self._type = None
+        self._start_time = convert_to_decimal(self.ts) if self.ts else 0
+        self._end_time = self._start_time + convert_to_decimal(self.dur) if self.dur else 0
+        self._fwd_bwd_id = None
 
     @property
     def unique_id(self):
@@ -31,11 +34,15 @@ class TraceEventBean(AnalyzeDict):
 
     @property
     def start_time(self) -> Decimal:
-        return convert_to_decimal(self.ts)
+        return self._start_time
+
+    @property
+    def step_id(self) -> int:
+        return self.name.split("#")[-1]
 
     @property
     def end_time(self) -> Decimal:
-        return self.start_time + convert_to_decimal(self.dur)
+        return self._end_time
 
     @property
     def kernel_info(self):
@@ -45,9 +52,17 @@ class TraceEventBean(AnalyzeDict):
     def event_type(self):
         return self._type
 
+    @property
+    def fwd_bwd_id(self):
+        return self._fwd_bwd_id
+
     @event_type.setter
     def event_type(self, event_type):
         self._type = event_type
+
+    @fwd_bwd_id.setter
+    def fwd_bwd_id(self, fwd_bwd_id):
+        self._fwd_bwd_id = fwd_bwd_id
 
     def set_id(self, name_id):
         self._id = name_id

@@ -17,9 +17,10 @@ import os
 import pandas as pd
 
 from analysis.base_analysis import BaseRecipeAnalysis
-from common_func.constant import Constant
 from common_func.utils import stdev
 from cluster_statistics_export.cann_api_sum_export import CannApiSumExport
+
+from profiler.prof_common.constant import Constant
 
 
 class CannApiSum(BaseRecipeAnalysis):

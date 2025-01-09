@@ -1,5 +1,20 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 from compare_backend.comparator.base_comparator import BaseComparator
-from compare_backend.utils.constant import Constant
+
+from profiler.prof_common.constant import Constant
 
 
 class OverallPerformanceComparator(BaseComparator):
@@ -64,6 +79,14 @@ class OverallPerformanceComparator(BaseComparator):
         else:
             comp_col.extend(
                 [f'{comp_profiling_info.communication_not_overlapped: .3f}s({comp_profiling_info.wait_time:.3f}s)'])
+        if base_profiling_info.RDMA_bandwidth or comp_profiling_info.RDMA_bandwidth:
+            self._headers.extend(['RDMA Bandwidth'])
+            base_col.append(f'{base_profiling_info.RDMA_bandwidth:.3f}GB/s')
+            comp_col.append(f'{comp_profiling_info.RDMA_bandwidth:.3f}GB/s')
+        if base_profiling_info.SDMA_bandwidth or comp_profiling_info.SDMA_bandwidth:
+            self._headers.extend(['SDMA Bandwidth'])
+            base_col.append(f'{base_profiling_info.SDMA_bandwidth:.3f}GB/s')
+            comp_col.append(f'{comp_profiling_info.SDMA_bandwidth:.3f}GB/s')
         if base_profiling_info.sdma_time or comp_profiling_info.sdma_time:
             self._headers.append('SDMA Time(Num)')
             base_col.append(f'{base_profiling_info.sdma_time:.3f}s({base_profiling_info.sdma_num})')

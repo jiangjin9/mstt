@@ -1,27 +1,80 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import json
 import os
 import stat
-from textwrap import fill
 from collections import OrderedDict
 
 import click
 import xlsxwriter
 from prettytable import ALL, PrettyTable
 
-from profiler.advisor.common import constant as const
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from profiler.prof_common.constant import Constant
 from profiler.advisor.utils.utils import singleton, logger
 from profiler.advisor.config.config import Config
+from profiler.advisor.utils.file import FdOpen, check_dir_writable
+from profiler.prof_common.file_manager import FileManager
 
 
 class ResultWriter:
+
+    MAX_SHEET_NAME_LENGTH = 31
+
     def __init__(self, result_path=None):
         self.result_path = result_path
-        self.workbook = xlsxwriter.Workbook(result_path)
+        check_dir_writable(os.path.dirname(result_path))
+        self.workbook = xlsxwriter.Workbook(result_path, {"nan_inf_to_errors": True})
 
         self.header_format = None
         self.data_cell_format = None
         self._init_header_format()
         self._init_data_cell_format()
+
+    def add_data(self, sheet_name, headers, data_list):
+        if len(sheet_name) > self.MAX_SHEET_NAME_LENGTH:
+            sheet_name = sheet_name[:self.MAX_SHEET_NAME_LENGTH]
+
+        worksheet_name_list = [worksheet.name for worksheet in self.workbook.worksheets()]
+        if sheet_name.lower() in [name.lower() for name in worksheet_name_list]:
+            logger.warning(
+                "Exists worksheets %s, skip add duplicate worksheet with name '%s'",
+                           worksheet_name_list, sheet_name
+            )
+            return
+
+        sheet = self.workbook.add_worksheet(sheet_name)
+
+        if headers:
+            for col_index, header in enumerate(headers):
+                sheet.write(0, col_index, header, self.header_format)
+
+        if data_list:
+            for i, row_data in enumerate(data_list):
+                row_index = i + 1
+                for col_index, value in enumerate(row_data):
+                    sheet.write(row_index, col_index, value, self.data_cell_format)
+
+        sheet.autofit()
+
+    def save(self):
+        try:
+            self.workbook.close()
+        except Exception as e:
+            logger.error("Failed to save analysis results, reason is %s", e)
 
     def _init_header_format(self):
         self.header_format = self.workbook.add_format({
@@ -43,27 +96,6 @@ class ResultWriter:
             'text_wrap': True
         })
 
-    def add_data(self, sheet_name, headers, data_list):
-        sheet = self.workbook.add_worksheet(sheet_name)
-
-        if headers:
-            for col_index, header in enumerate(headers):
-                sheet.write(0, col_index, header, self.header_format)
-
-        if data_list:
-            for i, row_data in enumerate(data_list):
-                row_index = i + 1
-                for col_index, value in enumerate(row_data):
-                    sheet.write(row_index, col_index, value, self.data_cell_format)
-
-        sheet.autofit()
-
-    def save(self):
-        try:
-            self.workbook.close()
-        except Exception as e:
-            logger.error("Failed to save analysis results, reason is %s", e)
-
 
 @singleton
 class SheetRecoder:
@@ -74,10 +106,6 @@ class SheetRecoder:
     @property
     def sheet_data(self):
         return self._sheet_data
-
-    def _init_sheet_name(self, sheet_name):
-        if sheet_name not in self._sheet_data:
-            self._sheet_data[sheet_name] = {}
 
     def add_headers(self, sheet_name, headers):
         self._init_sheet_name(sheet_name)
@@ -95,6 +123,10 @@ class SheetRecoder:
 
     def clear(self):
         self._sheet_data.clear()
+
+    def _init_sheet_name(self, sheet_name):
+        if sheet_name not in self._sheet_data:
+            self._sheet_data[sheet_name] = {}
 
 
 @singleton
@@ -121,7 +153,11 @@ class OptimizeResult:
                 self._tune_op_list.append(operator_name)
 
     def add(self, overview_item):
-        sheet_name = "problems"
+        language = AdditionalArgsManager().language
+        if language == "en":
+            sheet_name = "problems"
+        else:
+            sheet_name = "问题综述"
 
         headers = overview_item.headers
         data = overview_item.data
@@ -159,12 +195,11 @@ class OptimizeResult:
             return
         tune_op_dict = {"tune_ops_name": self._tune_op_list}
         tune_ops_file = Config().tune_ops_file
+        path = os.path.dirname(tune_ops_file)
+        file_name = os.path.basename(tune_ops_file)
         try:
-
-            with os.fdopen(os.open(tune_ops_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IWUSR | stat.S_IRUSR),
-                           'w', encoding="utf-8") as op_tune_file:
-                json.dump(tune_op_dict, op_tune_file)
-        except OSError as error:
+            FileManager.create_json_file(path, tune_op_dict, file_name, True)
+        except RuntimeError as error:
             logger.error("Dump op_list to %s failed, %s", tune_ops_file, error)
             return
         logger.info("Save tune op name list to %s", tune_ops_file)
@@ -178,11 +213,19 @@ class TerminalResult:
 
     def __init__(self):
         self.width, _ = self.get_terminal_size()
-        if self.width is None:
-            self.table = PrettyTable(["No.", "Category", "Description", "Suggestion"])
+        language = AdditionalArgsManager().language
+        if language == "en":
+            if self.width is None:
+                self.table = PrettyTable(["No.", "Category", "Description", "Suggestion"])
+            else:
+                self.table = PrettyTable(["No.", "Category", "Description", "Suggestion"],
+                                         max_table_width=max(self.width - 20, 180))
         else:
-            self.table = PrettyTable(["No.", "Category", "Description", "Suggestion"],
-                                     max_table_width=max(self.width - 20, 180))
+            if self.width is None:
+                self.table = PrettyTable(["No.", "类型", "描述", "建议"])
+            else:
+                self.table = PrettyTable(["No.", "类型", "描述", "建议"],
+                                         max_table_width=max(self.width - 20, 180))
         self.table.hrules = ALL
         self.result_list = []
 
@@ -213,4 +256,4 @@ class TerminalResult:
         if table_row_cnt > 0:
             click.echo(self.table)
         else:
-            click.echo(click.style(const.SKIP_ANALYZE_PROMPT, fg='red'))
+            click.echo(click.style(Constant.SKIP_ANALYZE_PROMPT, fg='red'))
