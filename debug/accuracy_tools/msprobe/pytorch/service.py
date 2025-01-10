@@ -336,7 +336,7 @@ class Service:
         elif self.attl.socket_manager is not None:
             logger.info(f"pid: {os.getpid()} finished, start send STOP signal.")
             self.attl.socket_manager.send_stop_signal()
- 
+
     def reset_status(self):
         ModuleProcesser.reset_module_stats()
         HOOKModule.reset_module_stats()
@@ -344,7 +344,7 @@ class Service:
 
         if self.config.level == Const.LEVEL_L2:
             self.data_collector.data_processor.reset_status()
-            return 
+            return
         if self.config.step and self.current_iter not in self.config.step:
             return
         if self.config.rank and self.current_rank not in self.config.rank:
