@@ -283,6 +283,15 @@ def process_file(file_path):
         return None, None, None
 
 
+def extract_number(file_name):
+    # 使用正则表达式匹配数字
+    match = re.search(r'(\d+)_\w+_(\d+)', file_name[0])
+    if match:
+        # 提取第二个数字
+        return int(match.group(2))
+    return 0
+
+
 def generate_dump_info(path):
     if not os.path.exists(path):
         logger.error("The provided path does not exist.")
@@ -297,7 +306,7 @@ def generate_dump_info(path):
             for file in files:
                 if file.endswith(FileCheckConst.NUMPY_SUFFIX):
                     file_paths.append((os.path.join(root, file),))
-        file_paths.sort()
+        file_paths = sorted(file_paths, key=extract_number)
         results = pool.starmap(process_file, file_paths)
 
     # 收集结果
