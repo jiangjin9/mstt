@@ -283,9 +283,13 @@ def process_file(file_path):
         return None, None, None
 
 
-def extract_number(file_name):
+def __extract_number(file_name_tuple):
+    file_name = file_name_tuple[0]
+    # 如果文件名过长，返回0
+    if len(file_name) > FileCheckConst.DIRECTORY_LENGTH:
+        return 0
     # 使用正则表达式匹配数字
-    match = re.search(r'(\d+)_\w+_(\d+)', file_name[0])
+    match = re.search(r'(\d+)_\w+_(\d+)', file_name)
     if match:
         # 提取第二个数字
         return int(match.group(2))
@@ -306,7 +310,7 @@ def generate_dump_info(path):
             for file in files:
                 if file.endswith(FileCheckConst.NUMPY_SUFFIX):
                     file_paths.append((os.path.join(root, file),))
-        file_paths = sorted(file_paths, key=extract_number)
+        file_paths = sorted(file_paths, key=__extract_number)
         results = pool.starmap(process_file, file_paths)
 
     # 收集结果
