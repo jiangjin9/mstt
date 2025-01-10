@@ -40,3 +40,4 @@ class SupportedScopes:
     GC_ANALYSIS = "gc_analysis"
     CONJECTURED_GC_ANALYSIS = "conjectured_analysis"
     COMPARISON = "comparison"
+    OPERATOR_PERFORMANCE_ANALYSIS = "operator_performance_analysis"
