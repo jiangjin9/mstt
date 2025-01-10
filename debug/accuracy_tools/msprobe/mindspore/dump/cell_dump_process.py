@@ -25,7 +25,7 @@ from mindspore import nn, ops
 
 from msprobe.mindspore.common.log import logger
 from msprobe.core.common.const import Const as CoreConst
-from msprobe.core.common.file_utils import load_npy, save_json
+from msprobe.core.common.file_utils import load_npy, save_json, remove_path
 from msprobe.core.common.const import FileCheckConst
 
 
@@ -128,8 +128,33 @@ def sort_filenames(path):
     return filenames
 
 
+# 删除多余dump的文件
+def del_same_file(path, filenames):
+    result_list = []
+    seen_prefixes = {}
+    for current_filename in filenames:
+        parts = current_filename.rsplit(CoreConst.REPLACEMENT_CHARACTER, 1)
+        prefix = parts[0]
+        if prefix not in seen_prefixes:
+            result_list.append(current_filename)
+            seen_prefixes[prefix] = current_filename
+        else:
+            current_file_path = os.path.join(path, current_filename)
+            current_file = load_npy(current_file_path)
+            prev_filename = seen_prefixes[prefix]
+            prev_file_path = os.path.join(path, prev_filename)
+            prev_file = load_npy(prev_file_path)
+            if np.array_equal(current_file, prev_file):
+                remove_path(current_file_path)
+                logger.warning(f"{current_file_path} is deleted!")
+            else:
+                result_list.append(current_filename)
+    return result_list
+
+
 def rename_filename(path):
-    filenames = sort_filenames
+    filenames = sort_filenames(path)
+    filenames = del_same_file(path, filenames)
 
     filename_dict = {}
     for filename in filenames:
@@ -220,7 +245,7 @@ def get_construct(cell_list):
 
 def generate_construct(path):
     global construct
-    filenames = sort_filenames
+    filenames = sort_filenames(path)
 
     # 提取文件名中Cell.{cell_name}.{class_name}.{data_mode}.{重复调用此cell的序号}字段，并存入cell_list
     cell_list = []
