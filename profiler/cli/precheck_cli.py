@@ -21,6 +21,8 @@ from functools import wraps
 
 import click
 
+from profiler.prof_common.path_manager import PathManager
+
 logger = logging.getLogger(__name__)
 CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'])
 
@@ -46,11 +48,11 @@ def common_options(f):
                            help='Total number of nodes in the distributed setup')(wrapper)
     wrapper = click.option('--nproc_per_node', type=int, required=True,
                            help='Number of processes to run per node')(wrapper)
-    wrapper = click.option('--node_prof_save_dir', default='',
+    wrapper = click.option('--node_prof_save_dir', default='', callback=PathManager.expanduser_for_cli,
                            help='Directory for saving node profiling data')(wrapper)
-    wrapper = click.option('--master_prof_gather_dir', default='',
+    wrapper = click.option('--master_prof_gather_dir', default='', callback=PathManager.expanduser_for_cli,
                            help='Directory for saving gathered profiling data in master node')(wrapper)
-    wrapper = click.option('--output_dir', default='./output',
+    wrapper = click.option('--output_dir', default='./output', callback=PathManager.expanduser_for_cli,
                            help='Directory to save profiling dump data, logs, and advisor reports')(wrapper)
     wrapper = click.option('--task_name', default='',
                            help='Name of the task or experiment')(wrapper)
@@ -81,9 +83,9 @@ def validate_ip_list(ctx, param, value):
 @click.option('--host_ips',
               callback=validate_ip_list,
               help='Comma-separated list of IP addresses for nodes in distributed training (e.g., "192.168.1.1,192.168.1.2")')
-@click.option('--python_path', default=sys.executable,
+@click.option('--python_path', default=sys.executable, callback=PathManager.expanduser_for_cli,
               help='Path to the Python interpreter')
-@click.option('--host_config_file', default='',
+@click.option('--host_config_file', default='', callback=PathManager.expanduser_for_cli,
               help='Path to the host configuration file (CSV format with node connection details)')
 def precheck_start_all(**kwargs):
     """Run precheck command"""

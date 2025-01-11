@@ -343,6 +343,7 @@ class PrecheckArgsManager(BaseArgsManager):
                         f"Host config file {host_config_file} has invalid number of fields in line: {line}")
 
                 host_ip, ssh_key_file, user, port = values
+                ssh_key_file = PathManager.expanduser_for_argumentparser(ssh_key_file)
                 port = int(port)
 
                 exception = None

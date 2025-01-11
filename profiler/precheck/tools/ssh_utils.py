@@ -10,6 +10,7 @@ from typing import List, Union
 
 from profiler.precheck.common.constant import Constant
 from profiler.precheck.common.utils import cn_now
+from profiler.prof_common.path_manager import PathManager
 
 logger = logging.getLogger(__name__)
 
@@ -231,6 +232,7 @@ def run_remote_command(hosts_info: List[dict], session_name: str = None, using_t
             key_file=host_info.get("key_filename", "~/.ssh/id_rsa"),
             port=host_info.get("port", 22)
         )
+        config.key_file = PathManager.expanduser_for_argumentparser(config.key_file)
         if using_tmux:
             results.append(execute_ssh_command_in_tmux(config, session_name, host_info["command"]))
         else:
