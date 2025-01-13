@@ -20,6 +20,8 @@ from collections import defaultdict
 
 import mindspore as ms
 from mindspore import nn
+import torch
+from mindspore.ops import Primitive
 from mindspore.common.api import _no_grad
 try:
     from mindspore.common._pijit_context import PIJitCaptureContext
@@ -36,9 +38,9 @@ from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutpu
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.mindspore.cell_processor import CellProcessor
 from msprobe.mindspore.common.log import logger
-from msprobe.mindspore.common.utils import get_rank_if_initialized, clean_input_kwargs
+from msprobe.mindspore.common.utils import get_rank_if_initialized, clean_input_kwargs, is_mindtorch, get_model_modules
 from msprobe.mindspore.dump.hook_cell.api_registry import api_register
-from msprobe.mindspore.dump.hook_cell.primitive_hooks import PrimitiveHookService
+from msprobe.mindspore.dump.hook_cell.primitive_hooks import PrimitiveHookService, find_primitives
 from msprobe.mindspore.dump.jit_dump import JitDump
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 
@@ -64,11 +66,11 @@ class Service:
 
     @staticmethod
     def check_model_valid(model):
-        if not model or isinstance(model, nn.Cell):
-            return model
-        raise MsprobeException(
-            MsprobeException.INVALID_PARAM_ERROR, "model 参数必须是 mindspore.nn.Cell 类型。"
-        )
+        # if not model or isinstance(model, nn.Cell) :
+        return model
+        # raise MsprobeException(
+        #     MsprobeException.INVALID_PARAM_ERROR, "model 参数必须是 mindspore.nn.Cell 类型。"
+        # )
 
     @staticmethod
     def prepare_module_input_output(target_type, cell, input_data, output):
@@ -202,17 +204,24 @@ class Service:
 
         return wrap_pre_forward_hook, wrap_forward_hook, wrap_backward_hook
 
-    def update_primitive_counters(self, primitive_name):
-        if primitive_name not in self.primitive_counters:
-            self.primitive_counters[primitive_name] = 0
-        else:
-            self.primitive_counters[primitive_name] += 1
 
     def register_primitive_hooks(self):
         primitive_set = set()
-        for _, cell in self.model.cells_and_names():
-            for pname, primitive in cell._primitives.items():
-                primitive_set.add((pname, primitive))
+        print("=== Debugging: 在 register_primitive_hooks 中调用 find_primitives 前的 self.model ===")
+        # print(self.model)
+        # print(type(self.model))
+        # # 使用 find_primitives 递归查找所有 Primitive 实例
+        # self.find_primitives(self.model, primitive_set)
+        # for _, cell in self.model.cells_and_names():
+        #     for pname, primitive in cell._primitives.items():
+        #         primitive_set.add((pname, primitive))
+        for name, module in get_model_modules(self.model):
+            # full_name = f"{prefix}.{name}" if prefix else name
+            print(f"遍历子模块: {name}, 类型: {type(module)}")
+            # if isinstance(sub_module, torch.nn.Module):
+            find_primitives(module, primitive_set, name)
+
+
 
         for pname, primitive in primitive_set:
             primitive_class_name = primitive.__class__.__name__
