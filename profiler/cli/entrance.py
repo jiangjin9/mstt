@@ -70,6 +70,6 @@ if __name__ == "__main__":
     msprof_analyze_cli.main(
         [
             "analyze","all","-d",
-            r"D:\da","-l","cn"
+            r"D:\data\file","-l","cn"
         ]
     )

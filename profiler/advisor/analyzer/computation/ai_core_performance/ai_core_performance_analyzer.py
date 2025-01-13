@@ -15,6 +15,7 @@
 import logging
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_checker import AICoreFreqChecker
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
@@ -27,11 +28,11 @@ logger = logging.getLogger()
 
 
 class AICorePerformanceAnalyzer(BaseAnalyzer):
-    dataset_cls_list = [ComputationAnalysisDataset]
+    dataset_cls_list = [ProfilingDataset]
 
     def __init__(self, collection_path, n_processes: int = 1, **kwargs) -> None:
         super().__init__(collection_path, n_processes, **kwargs)
-        key = ComputationAnalysisDataset.get_key()
+        key = ProfilingDataset.get_key()
         self.dataset = self.get_first_data_by_key(self.dataset_list, key)
         self.result = OptimizeResult()
         self.html_render = HTMLRender()

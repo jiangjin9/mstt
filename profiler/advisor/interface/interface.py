@@ -25,7 +25,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.
 from profiler.advisor.utils.utils import Timer
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.analyzer.computation.profiling_analyzer import AicpuAnalyzer, BlockDimAnalyzer, \
-    DynamicShapeAnalyzer, OperatorBoundAnalyzer, AicpuPerformanceAnalyzer
+    DynamicShapeAnalyzer, OperatorBoundAnalyzer
 from profiler.advisor.analyzer.schedule.fusion_ops.fusion_ops_analyzer import TimelineFusionOpsAnalyzer
 from profiler.advisor.analyzer.graph_fusion.graph_fusion_analyzer import FusionOPAnalyzer
 from profiler.advisor.common.analyzer_scopes import SupportedScopes
@@ -47,6 +47,8 @@ from profiler.advisor.analyzer.communication.alignment.byte_alignment_analyzer i
 from profiler.advisor.analyzer.schedule.gc.gc_analyzer import GcAnalyzer
 from profiler.advisor.analyzer.schedule.conjectured_gc.conjectured_gc_analyzer import ConjecturedGcAnalyzer
 from profiler.advisor.analyzer.comparison.comparison_analyzer import ComparisonAnalyzer
+from profiler.advisor.analyzer.computation.ai_core_performance.ai_core_performance_analyzer import \
+    AICorePerformanceAnalyzer
 
 logger = logging.getLogger()
 
@@ -77,7 +79,7 @@ class Interface:
             SupportedScopes.BLOCK_DIM_ANALYSIS: BlockDimAnalyzer,
             SupportedScopes.GRAPH: FusionOPAnalyzer,
             SupportedScopes.FREQ_ANALYSIS: AICoreFreqAnalyzer,
-            SupportedScopes.OPERATOR_PERFORMANCE_ANALYSIS: AicpuPerformanceAnalyzer
+            SupportedScopes.AICORE_PERFORMANCE_ANALYSIS: AICorePerformanceAnalyzer
         }),
         COMMUNICATION: OrderedDict({SupportedScopes.PACKET: PacketAnalyzer,
                                     SupportedScopes.COMMUNICATION_RETRANSMISSION_DETECTION: RDMARetransmissionAnalyzer,
