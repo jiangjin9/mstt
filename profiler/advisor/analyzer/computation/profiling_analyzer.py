@@ -116,8 +116,3 @@ class AicpuAnalyzer(ProfilingAnalyzer):
     def __init__(self, collection_path, **kwargs) -> None:
         super().__init__(collection_path, **kwargs)
         self.checker = AicpuChecker(self.cann_version)
-
-class AicpuPerformanceAnalyzer(ProfilingAnalyzer):
-    def __init__(self, collection_path, **kwargs) -> None:
-        super().__init__(collection_path, **kwargs)
-        pass
