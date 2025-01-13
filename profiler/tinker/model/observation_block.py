@@ -12,7 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import types
 import torch
 
 from tinker.model.block_adapter import BlockAdapter
@@ -29,6 +29,7 @@ class ObservationBlock(torch.nn.Module):
         # 提取block_adapter中属性，以及特定方法和module到self中
         self.extract_init_attr(self.block_adapter.module)
         self.block_adapter.copy_method_module(self)
+        self.copy_func_module(self.block_adapter)
         weight_module = self.block_adapter.weight_module()
         if not isinstance(weight_module, tuple):
             weight_module = (weight_module,)
@@ -46,16 +47,24 @@ class ObservationBlock(torch.nn.Module):
             self.weight_size += sum(p.numel() for p in module.parameters() if p.requires_grad)
 
     def forward(self, input_tensors):
-        outputs = self.block_adapter.origin_forward(self=self, **input_tensors)
+        outputs = self.block_adapter.origin_forward(self, **input_tensors)
         if not isinstance(outputs, tuple):
             outputs = (outputs,)
         return {k: v for k, v in zip(self.block_adapter.output_name, outputs)}
-    
+
+    def copy_func_module(self, block_adapter):
+        for k, _ in block_adapter.__class__.__dict__.items():
+            if k.startswith('_'):
+                continue
+            func = getattr(block_adapter, k, None)
+            if not isinstance(func, types.FunctionType):
+                continue
+            setattr(self, k, func)
+
 
 def gen_block(block_info: BlockInfo):
     """基于block_info,给出模型实例"""
     if block_info.block_adapter is not None:
         return ObservationBlock(block_info.block_adapter(block_info.name, block_info.module))
     else:
-        return RuntimeError(f"operator {block_info.name} is not supported.")
-
+        raise RuntimeError(f"operator {block_info.name} is not supported.")

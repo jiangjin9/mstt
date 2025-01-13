@@ -283,7 +283,7 @@ class TinkerProfiler:
         for _ in range(remaining_bwd_times):
             self.adapter.custom_backward(origin_outputs, output_grads[0])
         self.bwd_timer.stop()
-        avg_fwd_time = self.fwd_timer.get_average_time() / remaining_fwd_times
+        avg_fwd_time = self.fwd_timer.get_average_time() / remaining_bwd_times
         avg_bwd_time = self.bwd_timer.get_average_time() / remaining_bwd_times
         self.fwd_timer.reset()
         self.bwd_timer.reset()

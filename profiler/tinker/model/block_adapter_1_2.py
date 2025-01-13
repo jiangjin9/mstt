@@ -16,13 +16,12 @@
 from contextlib import nullcontext
 from dataclasses import dataclass
 
-
 import torch
 from torch import Tensor
 
 from megatron.core import parallel_state, tensor_parallel, InferenceParams
-from megatron.core.model_packed_seq_params import PackedSeqParams
-from meagtron.core.utils import make_viewless_tensor
+from megatron.core.packed_seq_params import PackedSeqParams
+from megatron.core.utils import make_viewless_tensor
 from megatron.training import get_args
 from tinker.model import block_adapter_1_1
 from tinker.model.block_adapter import BlockAdapter
@@ -38,44 +37,28 @@ class DummyDecoder:
         self.input_tensor = None
 
 
-@dataclass
-class McoreForwardInput:
-    model_input_ids: Tensor = None
-    model_position_ids: Tensor = None
-    model_attention_mask: Tensor = None
-    model_decoder_input: Tensor = None
-    model_labels: Tensor = None
-    model_inference_params: InferenceParams = None
-    model_packed_seq_params: PackedSeqParams = None
-    model_extra_block_kwargs: dict = None
-    model_tokentype_ids=None
-
-
 class McoreEmbeddingAdapter(BlockAdapter):
     """modellink.core.gpt_model_forward"""
 
-    def __init__(self):
-        pass
-
     @staticmethod
-    def origin_forward(self, input_data: McoreForwardInput):
-        model_input_ids = input_data.model_input_ids
-        model_position_ids = input_data.model_position_ids
-        model_attention_mask = input_data.model_attention_mask
-        model_decoder_input = input_data.model_decoder_input
-        model_labels = input_data.model_labels
-        model_inference_params = input_data.model_inference_params
-        model_packed_seq_params = input_data.model_packed_seq_params
-        model_extra_block_kwargs = input_data.model_extra_block_kwargs
-        model_tokentype_ids = input_data.model_tokentype_ids
+    def origin_forward(obj, **kwargs):
+        model_input_ids = kwargs.get("input_ids", None)
+        model_position_ids = kwargs.get("position_ids", None)
+        model_attention_mask = kwargs.get("attention_mask", None)
+        model_decoder_input = kwargs.get("decoder_input", None)
+        model_labels = kwargs.get("labels", None)
+        model_inference_params = kwargs.get("inference_params", None)
+        model_packed_seq_params = kwargs.get("packed_seq_params", None)
+        model_extra_block_kwargs = kwargs.get("extra_block_kwargs", 0)
+        model_tokentype_ids = kwargs.get("tokentype_ids", None)
         """modellink.core.gpt_model_forward"""
-  
+
         args = get_args()
         # Decoder embedding.
         if model_decoder_input is not None:
             pass
-        elif self.pre_process:
-            model_decoder_input = self.embedding(model_input_ids=model_input_ids, model_position_ids=model_position_ids)
+        elif obj.pre_process:
+            model_decoder_input = obj.embedding(input_ids=model_input_ids, position_ids=model_position_ids)
             if args.scale_emb is not None:
                 model_decoder_input = model_decoder_input * args.scale_emb
         else:
@@ -83,131 +66,117 @@ class McoreEmbeddingAdapter(BlockAdapter):
 
         # Rotary positional embeddings (embedding is None for PP intermediate devices)
         model_rotary_pos_emb = None
-        if self.position_embedding_type == 'rope':
-            rotary_seq_len = self.model_rotary_pos_emb.get_rotary_seq_len(
-                model_inference_params, self.decoder, model_decoder_input, self.config)
-            model_rotary_pos_emb = self.model_rotary_pos_emb(rotary_seq_len)
+        if obj.position_embedding_type == 'rope':
+            rotary_seq_len = obj.model_rotary_pos_emb.get_rotary_seq_len(
+                model_inference_params, obj.decoder, model_decoder_input, obj.config)
+            model_rotary_pos_emb = obj.model_rotary_pos_emb(rotary_seq_len)
 
         return model_decoder_input, model_rotary_pos_emb
-    
+
     def get_output_name(self):
-        return ['model_decoder_input', 'model_rotary_pos_emb']
-    
+        return ['decoder_input', 'rotary_pos_emb']
+
     def copy_method_module(self, other):
         # 此decoder用于避免前向报错，但其本身值并不被使用
         other.decoder = DummyDecoder()
         other.embedding = self.module.embedding
-        other.model_rotary_pos_emb = self.module.model_rotary_pos_emb
+        other.model_rotary_pos_emb = self.module.rotary_pos_emb
 
     def weight_module(self):
-        return self.module.embedding, self.module.model_rotary_pos_emb
-
-
-@dataclass
-class McoreTransformerForwardInput:
-    model_hidden_states: Tensor = None
-    model_attention_mask: Tensor = None
-    model_context: Tensor = None
-    model_context_mask: Tensor = None
-    model_rotary_pos_emb: Tensor = None
-    model_inference_params: InferenceParams = None
-    model_packed_seq_params: PackedSeqParams = None
+        return self.module.embedding, self.module.rotary_pos_emb
 
 
 class McoreTransformerBlockAdapter(BlockAdapter):
     """megatron.core.transformer.transformer_block.TransformerBlock"""
 
-    def __init__(self):
-        pass
-    
     @staticmethod
-    def origin_forward(self, input_data: McoreTransformerForwardInput):
+    def origin_forward(obj, **kwargs):
         """modellink.core.transformer_block_forward"""
-        model_hidden_states = input_data.model_hidden_states
-        model_attention_mask = input_data.model_attention_mask
-        model_context = input_data.model_context
-        model_context_mask = input_data.model_context_mask
-        model_rotary_pos_emb = input_data.model_rotary_pos_emb
-        model_inference_params = input_data.model_inference_params
-        model_packed_seq_params = input_data.model_packed_seq_params
+        model_hidden_states = kwargs.get("hidden_states", None)
+        model_attention_mask = kwargs.get("attention_mask", None)
+        model_context = kwargs.get("context", None)
+        model_context_mask = kwargs.get("context_mask", None)
+        model_rotary_pos_emb = kwargs.get("rotary_pos_emb", None)
+        model_inference_params = kwargs.get("inference_params", None)
+        model_packed_seq_params = kwargs.get("packed_seq_params", None)
 
-        model_hidden_states = self.preprocess_model_hidden_states(model_hidden_states)
-        model_hidden_states = self.make_viewless_tensor(model_hidden_states)
-        forward_rng_context = self.get_forward_rng_context()
-        forward_fp8_context = self.get_forward_fp8_context()
+        model_hidden_states = obj.preprocess_model_hidden_states(obj, model_hidden_states)
+        model_hidden_states = make_viewless_tensor(inp=model_hidden_states, requires_grad=True, keep_graph=True)
+        forward_rng_context = obj.get_forward_rng_context(obj)
+        forward_fp8_context = obj.get_forward_fp8_context(obj)
 
         with forward_rng_context and forward_fp8_context:
             # Forward pass.
-            if self.config.recompute_granularity == 'full' and self.training:
-                model_hidden_states = self._checkpointed_forward(
-                    model_hidden_states=model_hidden_states,
-                    model_attention_mask=model_attention_mask,
-                    model_context=model_context,
-                    model_context_mask=model_context_mask,
-                    model_rotary_pos_emb=model_rotary_pos_emb,
-                    model_packed_seq_params=model_packed_seq_params,
+            if obj.config.recompute_granularity == 'full' and obj.training:
+                model_hidden_states = obj._checkpointed_forward(
+                    hidden_states=model_hidden_states,
+                    attention_mask=model_attention_mask,
+                    context=model_context,
+                    context_mask=model_context_mask,
+                    rotary_pos_emb=model_rotary_pos_emb,
+                    packed_seq_params=model_packed_seq_params,
                 )
             else:
-                for layer in self.layers:
-                    with self.offload_context:
+                for layer in obj.layers:
+                    with obj.offload_context:
                         model_hidden_states, model_context = layer(
-                            model_hidden_states=model_hidden_states,
-                            model_attention_mask=model_attention_mask,
-                            model_context=model_context,
-                            model_context_mask=model_context_mask,
-                            model_rotary_pos_emb=model_rotary_pos_emb,
-                            model_inference_params=model_inference_params,
-                            model_packed_seq_params=model_packed_seq_params,
+                            hidden_states=model_hidden_states,
+                            attention_mask=model_attention_mask,
+                            context=model_context,
+                            context_mask=model_context_mask,
+                            rotary_pos_emb=model_rotary_pos_emb,
+                            inference_params=model_inference_params,
+                            packed_seq_params=model_packed_seq_params,
                         )
 
                     if (
                             torch.is_grad_enabled()
-                            and self.config.cpu_offloading
-                            and self.group_prefetch_offload_commit_async is not None
+                            and obj.config.cpu_offloading
+                            and obj.group_prefetch_offload_commit_async is not None
                     ):
-                        model_hidden_states = self.group_prefetch_offload_commit_async(model_hidden_states)
+                        model_hidden_states = obj.group_prefetch_offload_commit_async(model_hidden_states)
 
         return model_hidden_states
-    
-    def preprocess_hidden_states(self, model_hidden_states, model_attention_mask):
-        if not self.pre_process:
-            model_hidden_states = self.input_tensor
 
-        if self.input_embeds_norm and self.pre_process:
-            normalizer = torch.tensor(self.hidden_size ** 0.5, dtype=model_hidden_states.dtype)
+    @staticmethod
+    def preprocess_model_hidden_states(obj, model_hidden_states):
+        if not obj.pre_process:
+            model_hidden_states = obj.input_tensor
+
+        if obj.input_embeds_norm and obj.pre_process:
+            normalizer = torch.tensor(obj.hidden_size ** 0.5, dtype=model_hidden_states.dtype)
             model_hidden_states = model_hidden_states * normalizer
         return model_hidden_states
 
-    def make_viewless_tensor(self, inp):
-        return make_viewless_tensor(inp=inp, requires_grad=True, keep_graph=True)
-    
-    def get_rng_context(self):
-        if self.config.sequence_parallel:
+    @staticmethod
+    def get_forward_rng_context(obj):
+        if obj.config.sequence_parallel:
             return tensor_parallel.get_cuda_rng_tracker().fork()
         else:
             return nullcontext()
 
-    def get_fp8_context(self):
-        if self.config.fp8:
+    @staticmethod
+    def get_forward_fp8_context(obj):
+        if obj.config.fp8:
             import transformer_engine
 
             model_fp8_format = {
                 "e4m3": transformer_engine.common.recipe.Format.E4M3,
                 "hybrid": transformer_engine.common.recipe.Format.HYBRID,
-            }[self.config.fp8]
+            }[obj.config.fp8]
 
             forward_fp8_recipe = transformer_engine.common.recipe.DelayedScaling(
-                margin=self.config.fp8_margin,
-                interval=self.config.fp8_interval,
-                model_fp8_format=model_fp8_format,
-                amax_compute_algo=self.config.fp8_amax_compute_algo,
-                amax_history_len=self.config.fp8_amax_history_len,
-                override_linear_precision=(False, False, not self.config.fp8_wgrad),
+                margin=obj.config.fp8_margin,
+                interval=obj.config.fp8_interval,
+                fp8_format=model_fp8_format,
+                amax_compute_algo=obj.config.fp8_amax_compute_algo,
+                amax_history_len=obj.config.fp8_amax_history_len,
+                override_linear_precision=(False, False, not obj.config.fp8_wgrad),
             )
             forward_fp8_group = None
             if parallel_state.model_parallel_is_initialized():
                 forward_fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=True)
-            
+
             return transformer_engine.pytorch.fp8_autocast(
                 enabled=True, forward_fp8_recipe=forward_fp8_recipe, forward_fp8_group=forward_fp8_group
             )
@@ -215,82 +184,62 @@ class McoreTransformerBlockAdapter(BlockAdapter):
             return nullcontext()
 
     def get_output_name(self):
-        return ['model_hidden_states']
-    
+        return ['hidden_states']
+
     def copy_method_module(self, other):
         other.layers = self.module.layers
 
     def weight_module(self):
         return self.module.layers
-    
+
 
 class McoreFinalNormAdapter(BlockAdapter):
 
-    def __init__(self):
-        pass
-    
     @staticmethod
-    def origin_forward(self, model_hidden_states: Tensor = None):
+    def origin_forward(self, **kwargs):
         """modellink.core.transformer_block_forward"""
+        model_hidden_states = kwargs.get("hidden_states", None)
         model_hidden_states = self.final_layernorm(model_hidden_states)
 
         return model_hidden_states
-    
+
     def get_output_name(self):
-        return ['model_hidden_states']
-    
+        return ['hidden_states']
+
     def copy_method_module(self, other):
         other.final_layernorm = self.module.final_layernorm
 
     def weight_module(self):
         return self.module.final_layernorm
-    
-
-@dataclass
-class McoreLossForwardInput:
-    model_input_ids: Tensor = None
-    model_label: any = None
-    model_hidden_states: any = None
-    model_position_ids: Tensor = None
-    model_attention_mask: Tensor = None
-    model_decoder_input: Tensor = None
-    model_labels: Tensor = None
-    model_inference_params: InferenceParams = None
-    model_packed_seq_params: PackedSeqParams = None
-    model_extra_block_kwargs: dict = None
-    model_tokentype_ids: any = None
 
 
 class McoreLossAdapter(BlockAdapter):
     """modellink.core.gpt_model_forward"""
 
-    def __init__(self):
-        pass
-
     @staticmethod
-    def origin_forward(self, input_data: McoreLossForwardInput):
+    def origin_forward(obj, **kwargs):
         """modellink.core.gpt_model_forward"""
-        model_input_ids = input_data.model_input_ids
-        model_label = input_data.model_label
-        model_hidden_states = input_data.model_hidden_states
-        model_position_ids = input_data.model_position_ids
-        model_attention_mask = input_data.model_attention_mask
-        model_decoder_input = input_data.model_decoder_input
-        model_labels = input_data.model_labels
-        model_inference_params = input_data.model_inference_params
-        model_packed_seq_params = input_data.model_packed_seq_params
-        model_extra_block_kwargs = input_data.model_extra_block_kwargs
-        model_tokentype_ids = input_data.model_tokentype_ids
+        model_input_ids = kwargs.get("input_ids", None)
+        model_label = kwargs.get("label", None)
+        model_hidden_states = kwargs.get("hidden_states", None)
+        model_position_ids = kwargs.get("position_ids", None)
+        model_attention_mask = kwargs.get("attention_mask", None)
+        model_decoder_input = kwargs.get("decoder_input", None)
+        model_labels = kwargs.get("labels", None)
+        model_inference_params = kwargs.get("inference_params", None)
+        model_packed_seq_params = kwargs.get("packed_seq_params", None)
+        model_extra_block_kwargs = kwargs.get("extra_block_kwargs", None)
+        model_tokentype_ids = kwargs.get("tokentype_ids", None)
 
         args = get_args()
         # logits and loss
         output_weight = None
-        if self.share_embeddings_and_output_weights:
-            output_weight = self.shared_embedding_or_output_weight()
+        if obj.share_embeddings_and_output_weights:
+            output_weight = obj.shared_embedding_or_output_weight()
 
         if args.dim_model_base is not None:
             model_hidden_states = model_hidden_states / (args.hidden_size / args.dim_model_base)
-        logits, _ = self.output_layer(model_hidden_states, weight=output_weight)
+        logits, _ = obj.output_layer(model_hidden_states, weight=output_weight)
         # new add to scale logits
         if args.output_multiplier_scale:
             logits = logits * args.output_multiplier_scale
@@ -308,13 +257,13 @@ class McoreLossAdapter(BlockAdapter):
             model_labels = model_labels[:, 1:].contiguous()
             logits = logits[:-1, :, :].contiguous()
 
-        loss = self.compute_language_model_loss(model_labels, logits)
+        loss = obj.compute_language_model_loss(model_labels, logits)
 
         return loss
 
     def get_output_name(self):
         return ['loss']
-    
+
     def copy_method_module(self, other):
         other.output_layer = self.module.output_layer
         other.compute_language_model_loss = self.module.compute_language_model_loss

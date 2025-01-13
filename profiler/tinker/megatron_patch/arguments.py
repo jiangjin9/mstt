@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from functools import wraps
+from functools import wraps, partial
 from typing import Callable, Optional
 
 STORE_TRUE = 'store_true'
@@ -49,6 +49,15 @@ def parse_args_decorator(parse_args):
     return wrapper
 
 
+def partial_build_tokenizer(function):
+    @wraps(function)
+    def wrapper(*args):
+        res = function(*args, build_tokenizer=False)
+        return res
+
+    return wrapper
+
+
 def process_args(parser):
     parser.conflict_handler = 'resolve'
 
@@ -63,24 +72,24 @@ def _add_tinker_args(parser):
 
 
 def _add_profiler_args(parser):
-    group = parser.add_argument_group(title='flexpipe_profiler')
+    profiler_group = parser.add_argument_group(title='flexpipe_profiler')
 
-    group.add_argument('--prof-path', type=str, default=None, help='')
-    group.add_argument('--prof-cache-file', type=str, default=None, help='')
-    group.add_argument('--prof-model-name', type=str, default='all', help='')
-    group.add_argument('--prof-model-size', type=str, default='all', help='')
-    group.add_argument('--prof-time-only', action=STORE_TRUE, help='')
-    group.add_argument('--prof-memory-only', action=STORE_TRUE, help='')
-    group.add_argument('--prof-warmup-times', type=int, default=20, help='')
-    group.add_argument('--prof-repeat-times', nargs='+', type=int, default=[50], help='')
-    group.add_argument('--prof-warmup-threshold', type=int, default=None, help='')
-    group.add_argument('--prof-repeat-threshold', type=int, default=None, help='')
-    group.add_argument('--prof-skip-running', action=STORE_TRUE, help='')
-    group.add_argument('--prof-num-nodes', type=int, default=None, help='')
-    group.add_argument('--prof-node-rank', type=int, default=None, help='')
-    group.add_argument('--prof-ref-data', type=str, default=None, help='')
-    group.add_argument('--prof-mbs-list', nargs='+', type=int, default=None, help='')
-    group.add_argument('--prof-mbs-limit', type=int, default=None, help='')
+    profiler_group.add_argument('--prof-path', type=str, default=None, help='')
+    profiler_group.add_argument('--prof-cache-file', type=str, default=None, help='')
+    profiler_group.add_argument('--prof-model-name', type=str, default='all', help='')
+    profiler_group.add_argument('--prof-model-size', type=str, default='all', help='')
+    profiler_group.add_argument('--prof-time-only', action=STORE_TRUE, help='')
+    profiler_group.add_argument('--prof-memory-only', action=STORE_TRUE, help='')
+    profiler_group.add_argument('--prof-warmup-times', type=int, default=20, help='')
+    profiler_group.add_argument('--prof-repeat-times', nargs='+', type=int, default=[50], help='')
+    profiler_group.add_argument('--prof-warmup-threshold', type=int, default=None, help='')
+    profiler_group.add_argument('--prof-repeat-threshold', type=int, default=None, help='')
+    profiler_group.add_argument('--prof-skip-running', action=STORE_TRUE, help='')
+    profiler_group.add_argument('--prof-num-nodes', type=int, default=None, help='')
+    profiler_group.add_argument('--prof-node-rank', type=int, default=None, help='')
+    profiler_group.add_argument('--prof-ref-data', type=str, default=None, help='')
+    profiler_group.add_argument('--prof-mbs-list', nargs='+', type=int, default=None, help='')
+    profiler_group.add_argument('--prof-mbs-limit', type=int, default=None, help='')
 
     return parser
 
@@ -98,7 +107,7 @@ def profile_args_wrapper(fn: Callable):
 def override_profile_args(args):
     args.data_parallel_size = args.world_size // (args.pipeline_model_parallel_size *
                                                   args.tensor_model_parallel_size * args.context_parallel_size)
-    args.global_batch_size = args.data_parallel_size # 此次仅用于通过validation
+    args.global_batch_size = args.data_parallel_size  # 此次仅用于通过validation
     args.micro_batch_size = 1
     args.num_ops_in_each_stage = [1]
     args.virtual_pipeline_model_parallel_size = 1

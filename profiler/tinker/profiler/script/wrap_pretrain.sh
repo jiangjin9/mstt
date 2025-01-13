@@ -8,7 +8,7 @@ export(){
   # 遍历所有传递给export的参数
   for var in "$@"; do
     # 检查参数是否为 VAR=VALUE的形式
-    if [["$var" == *=*]]; then
+    if [[ "$var" == *=* ]]; then
       var_name="${var%%=*}"
       var_value="${var#*=}"
       # 存储到关联数组

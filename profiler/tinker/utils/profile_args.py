@@ -15,17 +15,15 @@
 
 import re
 from dataclasses import dataclass, fields
-from typing import Dict, Optional
 
 from tinker.profiler.script.profile_space import ScriptArgs
-from tinker.utils.logger import LOGGER
 
 
 @dataclass(frozen=True)
 class ProfileArgs(ScriptArgs):
-    mbs: int
-    algo: int
-    model: str
+    mbs: int = 1
+    algo: int = 0
+    model: str = None
 
     @property
     def hint(self):
@@ -38,9 +36,11 @@ class ProfileArgs(ScriptArgs):
 
     @property
     def npu_used(self):
-        if self.ep:
-            return self.tp * self.ep
-        return self.tp
+        p_times = 1
+        for p in [self.tp, self.ep]:
+            if p and p > 1:
+                p_times *= p
+        return p_times
 
     @property
     def is_moe(self):
@@ -49,23 +49,18 @@ class ProfileArgs(ScriptArgs):
     @classmethod
     def new_from_file_name(cls, file_name: str) -> 'ProfileArgs':
         """从文件名中还原出profile args """
-        # 删除.csv后缀
-        if file_name.endswith('.csv'):
-            file_name = file_name[:-4]
-        parts = file_name.strip().split('_')
-        profile_args_dict = {k.name: None for k in fields(cls)}  # type: Dict[str, Optional[int]]
+        parser_data = {key: int(value) for key, value in re.findall(r"([a-zA-Z]+)(\d+)", file_name)}
 
-        # 解析文件对应的并行策略
-        for part in parts:
-            match = re.match(r'([a-zA-Z]+)(\d+)', part)
-            if match:
-                arg_name, value = match.groups()
-            else:
-                continue
-            if arg_name in profile_args_dict:
-                profile_args_dict[arg_name] = int(value)
+        # 获取所有数据类的属性名， 并使用默认值
+        default_values = {field.name: field.default for field in fields(cls)}
 
-        return cls(**profile_args_dict)
+        # 更新默认值为字符串中的值， 忽略不存在的属性
+        for key, value in parser_data.items():
+            if key in default_values:
+                default_values[key] = value
+
+        # 使用解析后的值来创建数据实例
+        return cls(**default_values)
 
     def update_mbs(self, mbs):
         """支撑一个script内的profile循环 当前功能为 接受要更新的mbs 返回一个新实例"""
@@ -75,9 +70,7 @@ class ProfileArgs(ScriptArgs):
 
     def _text(self, pre_split="", post_split=""):
         # todo ep什么时候加 什么时候不加
-        exclude_info = {"model", "moe"}
-        if 'mixtral' not in self.model:
-            exclude_info.add("ep")
+        exclude_info = {"model"}
 
         text = ""
         for k, v in self.__dict__.items():

@@ -12,11 +12,11 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
 
 | 软件及版本     | ModelLink 1.0.RC3 (1.2) | ModelLink 1.0.RC2 (1.1) | ModelLink 1.0.RC1 (1.0) |
 |-----------|-------------------------|-------------------------|-------------------------|
-| Python    | 3.8                     | 3.8                     |                         |
+| Python    | 3.8                     | 3.8                     | 3.8                     |
 | driver    | Ascend HDK 24.1.RC3     | Ascend HDK 24.1.RC2     | Ascend HDK 24.1.RC1     |                         
 | driver    | Ascend HDK 24.1.RC3     | Ascend HDK 24.1.RC2     | Ascend HDK 24.1.RC1     |                         
 | firmware  | Ascend HDK 24.1.RC3     | Ascend HDK 24.1.RC2     | Ascend HDK 24.1.RC1     |
-| CANN      | CANN 8.0.RC3            | CANN 8.0.RC3            | CANN 8.0.RC3            |
+| CANN      | CANN 8.0.RC3            | CANN 8.0.RC2            | CANN 8.0.RC1            |
 | torch     | 2.1.0、  2.2.0           | 2.1.0、  2.2.0           | 2.1.0                   |                         
 | torch_npu | release v6.0.RC3        | release v6.0.RC2        | release v6.0.RC1        |
 | mindspeed | git checkout 4ea42a23   | git checkout 2b0edd     | git checkout 224ae35    |
@@ -24,6 +24,8 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
 其他依赖安装步骤请参考训练框架readme
 
 2.准备`待优化训练脚本`： 配置待优化的`.sh`训练脚本， 特别是词表文件（TOKENIZER_PATH或TOKENIZER_MODEL）和数据文件（DATA_PATH）路径配置（Tinker寻优时需要对齐用户实际训练时的模型（训练配置））；
+
+2.导入ModelLink（MindSpeed-LLM）框架路径`export ML_PATH=/XX/XX/XX/MindSpeed-LLM`
 
 # 具体使用方式
 
@@ -43,7 +45,7 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
 
 【命令示例】
 ```shell
-python ./tinker/profiler/script/profile_space.py qwen15 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1
+python tinker/profiler/script/profile_space.py qwen15 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1
 ```
 
 运行后， Tinker会在`./profiled_data`下生成形如`profiled_data_xxx`的测量数据文件夹， 内含若干`.csv`文件以及运行日志
@@ -57,15 +59,21 @@ python ./tinker/profiler/script/profile_space.py qwen15 7b -sh ./pretrain_qwen15
 - `-profiled`指定性能数据路径， 仅传入文件夹名称时， Tinker会在`./profiled_data`路径下寻找该文件
 - `-name` `-size`用于标识输出文件夹
 - `-gbs` `-nodes` `-n` 分别指定数据尺寸、节点数量、单节点计算卡数
-- `-mem`指定内存上限
+- `-mem`指定内存上限(单位MB,仅算子内存占用， 64G推荐设定57000，性能摸高时可设定60000； 32G内存推荐设定25000， 性能摸高可设定27000)
 - `-cpus`指定多线程加速计算时使用的进程数
 - `-pretrain`可选， 指定原始训练脚本， Tinker会将推荐策略注入该脚本。请保留`torchrun`或`python`关键字，来定位插入命令行参数。若未指定，则只生成推荐策略对应命令行参数。
 
 【命令示例】请修改入参后运行
+```shell
+
+#长命令参数
+python tinker/search/gen_modellink_plan.py -profiled profiled-data-qwen15-7b-241026-165956 -name qwen15 -size 7b -gbs 32 -nodes 1 -nodes 8 -mem 57000 --cpus 10 -pretrain pretrain_qwen15_7b_ptd.sh
+```
 
 ```shell
+
 #长命令参数
-python ./tinker/search/gen_modellink_plan.py --profiled-data-path /xxx/profiled_data/profiled-data-qwen15-7b-241026-165956 --model-name qwen15 --model-size 7b --global-batch-size 32 --num-nodes 1 --num-npus-per-node 8 --memory-limit 57000 --cus 10
+python tinker/search/gen_modellink_plan.py --profiled-data-path /xxx/profiled_data/profiled-data-qwen15-7b-241026-165956 --model-name qwen15 --model-size 7b --global-batch-size 32 --num-nodes 1 --num-npus-per-node 8 --memory-limit 57000 --cpus 10
 ```
 
 运行完成后， Tinker会在`results`文件中生成`qwen15-7b-gbs32-56000-1nodes8npus-2024-11-18-01-50-38`的文件夹， 其中`.log`为运行日志， `config`文件夹存放命令行参数结果。

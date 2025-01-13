@@ -20,7 +20,7 @@ import os
 # MAJOR和MAJOR编号目前暂时跟随ModelLink， 如1.2指支持到1.0.RC2， PATCH版本随时更新
 PROFILER_VERSION_MAJOR = 1
 PROFILER_VERSION_MINOR = 3
-PROFILER_VERSION_PATCH = 0
+PROFILER_VERSION_PATCH = '1b'
 
 OPTIMIZER_VERSION_MAJOR = 1
 OPTIMIZER_VERSION_MINOR = 3
@@ -37,11 +37,17 @@ def optimizer_version():
 
 def dump_task_info(dir_path, infos=None, cm=False):
     now = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M:%S')
-    version = optimizer_version() if cm else profiler_version()
-    version_info = {
-        'version': version,
-        'task_time': now
-    }
+    version = profiler_version()
+    if cm:
+        version_info = {
+            'version_optimizer': optimizer_version(),
+            'task_time': now
+        }
+    else:
+        version_info = {
+            'version_profiler': profiler_version(),
+            'task_time': now
+        }
     if infos:
         version_info.update(infos)
     os.makedirs(dir_path, exist_ok=True)

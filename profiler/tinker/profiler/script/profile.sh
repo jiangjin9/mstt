@@ -20,14 +20,14 @@ if [[ $(pwd) == *"ma-user"* ]]; then
 fi
 
 # 1. 命令行入参校验 若异常则提示检查“profile_space.py”
-if [ "$#" -lt 4]; then
+if [ "$#" -lt 4 ]; then
   echo "Error: Script profile.sh requires at least 4 arguments, but get $# arguments"
   echo "       Supposed arguments: model_name model_size TP SP EP=0 mbs_limit=65536 save_path=./profiled_data suffix=DateTimeStamp version=1.1"
   echo "       Please check TinkerScripter.run_config() in profile_space.py"
   exit 1
 fi
 SUFFIX=-${8:-"$(date '+%y%m%d-%H%M%S')"}
-if [ $SUFFIX == "-"]; then
+if [ $SUFFIX == "-" ]; then
   SUFFIX=""
 fi
 RUNTIME_PATH=${7:-"$(pwd)/profiled_data"}
@@ -104,7 +104,7 @@ MODEL_SIZE=$2
 
 # 4. 数据落盘地址
 PROFILING_PATH="${RUNTIME_PATH}/profiled-data-${MODEL_NAME}-${MODEL_SIZE}${SUFFIX}" # 若目录不存在， 则会自动创建
-if [ "$#" -lt 8]; then
+if [ "$#" -lt 8 ]; then
   rm -rf $PROFILING_PATH # 未指定时，才删除重复拉起的目录，但目前没用
 fi
 mkdir -p ${PROFILING_PATH}

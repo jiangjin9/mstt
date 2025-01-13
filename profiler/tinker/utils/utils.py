@@ -126,7 +126,7 @@ def del_content(start_word, end_word, content: str):
     start_idx = -1
     end_idx = -1
     del_idx_pair = None
-    for line in lines:
+    for i, line in enumerate(lines):
         if line.startswith(start_word):
             start_idx = i
             continue
@@ -199,7 +199,10 @@ def load_infos(args):
     if task_info:
         with open(task_info, 'r') as file:
             data = json.load(file)
-        args.version_profiler = data['version']
+        if 'version_profiler' not in data:
+            args.version_profiler = data['version']
+        else:
+            args.version_profiler = data['version_profiler']
     args.version_optimizer = optimizer_version()
 
 

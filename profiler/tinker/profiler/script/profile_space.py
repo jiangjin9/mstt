@@ -29,7 +29,6 @@ import datetime
 from typing import List, Optional, Tuple
 
 from tinker.profiler.script import gen_model_structure
-from tinker.utils.constant import version_parse
 from tinker.utils.logger import init_log, LOGGER
 from tinker.utils.utils import extract_and_format_model_size
 from tinker.version import dump_task_info
@@ -318,7 +317,6 @@ def parse_arguments():
 
     # 解析命令行参数
     args = parser.parse_args()
-    args.version = version_parse(args.version).value
     TinkerScripter.MAX_NPU = args.max_npu
     # todo 将TinkerScripter.MAX_MBS逻辑更换为可取的最大mbs取值（当前取不到）
     TinkerScripter.MAX_MBS = args.max_mbs + 1

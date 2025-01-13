@@ -106,12 +106,12 @@ class ProfiledData:
 
     def get_block_names(self):
         """返回"""
-        names = []
         for block_data in self._block_data.values():
             if isinstance(block_data, dict):
-                names.extend(list(block_data.keys()))
-                break
-        return names
+                return list(block_data.keys())
+
+        return []
+
 
 @dataclass
 class BlockNames:
@@ -274,7 +274,7 @@ class TinkerCostModel:
             block.attention_mask_mem = attention_mask_mem
         return block_list
 
-    def get_stage_status(self, current_blocks, num_npu_before):
+    def get_stage_status(self, current_blocks, num_npu_before, is_first_stage, is_last_stage):
         time_cost = 0
         head_block = current_blocks[0]
         tail_block = current_blocks[-1]
@@ -282,10 +282,11 @@ class TinkerCostModel:
             time_cost += block.block_time()
 
         # 头尾通信开销
-        time_cost += self.p2p_comm_time(head_block, num_npu_before, head=True)
+        input_comm = 0 if is_first_stage else self.p2p_comm_time(head_block, num_npu_before, head=True)
         num_npu_before += head_block.num_npu_block
-        time_cost += self.p2p_comm_time(tail_block, num_npu_before, tail=True)
-        return num_npu_before, time_cost
+        outpout_comm = 0 if is_last_stage else self.p2p_comm_time(tail_block, num_npu_before, tail=True)
+        time_cost += input_comm + outpout_comm
+        return num_npu_before, time_cost, input_comm, outpout_comm
 
     def calculate_cost(self, param: TaskParam, pp_stage_block_intervals: list, detail=False):
         if detail:
@@ -313,9 +314,9 @@ class TinkerCostModel:
             for block_idx in range(head_idx, tail_idx + 1):
                 block = param.blocks[block_idx]
                 block.num_fwd_act = TinkerCostModel.get_num_fwd_act(param.pp, p, micro_batch_num)
-
-                time_cost += block.block_time()
                 mem_cost += block.block_mem()
+            num_npu_before, time_cost, input_comm, output_comm = self.get_stage_status(
+                param.blocks[head_idx: tail_idx + 1], num_npu_before, p == 0, p == param.pp - 1)
             # 头尾通信开销
             input_comm = self.p2p_comm_time(head_block, num_npu_before, head=True)
             num_npu_before += head_block.num_npu_block
