@@ -9,7 +9,7 @@ import { ChartsContainer, ChartsContainerTagAggregation } from './Chart';
 import './index.scss';
 import { getChartsData, type ChartsDataResponseBody } from '@/api/lossApi';
 import type { FileListResult, LossShowInfo } from '@/entity/lossShow';
-import { Checkbox, InputNumber, Select, type SelectProps } from 'antd';
+import { Checkbox, InputNumber, Select, Flex, Progress, type SelectProps } from 'antd';
 import { creatPollRequest, type PollRequest } from '@/utils/pollRequest';
 import { useTranslation } from 'react-i18next';
 import eventBus from '@/eventBus';
@@ -69,7 +69,7 @@ export const LossContainer = observer(({ lossShowInfo }: { lossShowInfo: LossSho
 const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }): JSX.Element => {
     const { t } = useTranslation('lossShow');
     const [options, setOptions] = useState([] as SelectProps['options']);
-    
+    const [perCent, setPercent] = useState(0);
     const getSelectOptions = (fileList: FileListResult[]) => {
         return fileList.map(item => ({ label: item.tag, value: item.tag }));
     };
@@ -81,7 +81,6 @@ const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }
     const onChange = (value: number | null) => {
         const num = value === null ? 1 : value;
         lossShowInfo.modifyStepGetData(num);
-
         if (lossShowInfo.getTagList().length > 0) {
             eventBus.emit('updataChartData');
         }
@@ -91,9 +90,10 @@ const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }
         const fileList = lossShowInfo.getFileListByModel('isChecked');
         setOptions(getSelectOptions(fileList));
     };
-
+    const changePercent = (e: number) => { setPercent(e); };
     useEffect(() => {
         init();
+        eventBus.on('setPercent', changePercent);
     }, [lossShowInfo.fileListChange]);
 
     return <>
@@ -118,7 +118,12 @@ const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }
                     <InputNumber min={1} max={10} step={1} precision={0} onChange={onChange} value={lossShowInfo.stepGetData} style={{ width: '100%' }} />
                 </div>
             </div>
-
+            <div className='item' style={{ marginLeft: 200 }}>
+                <div className='label'>{t('parseState')}</div>
+                <Flex vertical gap="small" style={{ width: 180, marginLeft: 6, marginTop: 6 }}>
+                    <Progress percent={perCent} size="small" />
+                </Flex>
+            </div>
             <div className="upload">
                 <UpLoadFile lossShowInfo={lossShowInfo} />
             </div>

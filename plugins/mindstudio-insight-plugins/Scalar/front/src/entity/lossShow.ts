@@ -59,7 +59,7 @@ export class LossShowInfo {
     isTagPolymerize: boolean = false;
     smoothingConfigList: SmoothingConfig = {};
     showTagList: string[] = [];
-
+    chartInit: boolean = false;
     constructor() {
         makeAutoObservable(this);
     };

@@ -23,6 +23,8 @@
         "zoom":"Zoom",
         "zoomReset": "Zoom Reset",
         "restore": "Restore",
-        "algorithm": "Smoothing Algorithm"
+        "algorithm": "Smoothing Algorithm",
+        "parseState":"Data parsing status: ",
+        "parseFailed":"Failed to parse data"
     }
 }

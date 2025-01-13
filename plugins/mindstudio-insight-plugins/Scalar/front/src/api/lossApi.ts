@@ -16,8 +16,19 @@ interface ImportFileRequestParams {
     pathList: string[];
 };
 interface ImportFileResponseBody {
-    data: FileItem[];
+    projectName: ProjectName
 };
+interface GetParseStateList {
+    percent: number;
+    finish: boolean;
+    projectName: ProjectName
+}
+export interface ProjectName {
+    projectName: string
+}
+export interface GetParseStateResponseBody {
+    stateList: GetParseStateList[]
+}
 export interface FileItem {
     tag: string;
     fileList: Array<{ name: string; path: string }>;
@@ -43,6 +54,9 @@ export interface ChartsDataRequestParams {
 export interface ChartsDataResponseBody {
     data: ChartsDataItem[];
 };
+export interface IncrementalTagResponseBody {
+    data: FileItem[]
+}
 interface ChartsDataItem {
     tag: string;
     file: string;
@@ -80,9 +94,16 @@ export const getNewFile = async (): Promise<ResponseBase<NewFileResponseBody>> =
     });
 };
 
-export const getAllGraph = async (): Promise<ResponseBase<ImportFileResponseBody>> => {
+export const getParseState = async (params: any): Promise<ResponseBase<GetParseStateResponseBody>> => {
     return await request({
-        url: '/ScalarVisually/GetAllGraph',
+        url: '/ScalarVisually/GetParseState',
+        method: 'post',
+        data: { projectNameLists: [params] }
+    });
+};
+export const getIncrementalTag = async (): Promise<ResponseBase<IncrementalTagResponseBody>> => {
+    return await request({
+        url: '/ScalarVisually/GetIncrementalTag',
         method: 'post',
     });
 };

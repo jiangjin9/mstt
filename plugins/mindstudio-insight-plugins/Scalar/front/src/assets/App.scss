@@ -321,3 +321,7 @@
 .ant-spin-fullscreen {
     z-index: 10000;
 }
+
+.ant-progress .ant-progress-text {
+    color: var(--text-color-primary) !important
+}

@@ -5,17 +5,16 @@
 import { observer } from 'mobx-react';
 import { LossContainer } from './components/LossShow';
 import { useRootStore } from './context/context';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { setBaseURL } from './api/request';
 import eventBus from './eventBus';
 import './assets/App.scss';
 import i18n from './i18n';
-import { Button, Spin } from 'antd';
+import { Button } from 'antd';
 import { safeJSONParse } from './utils/common';
 
 const App = observer(() => {
     const [hasURL, setHasURL] = useState(false);
-    const [loading, setLoading] = useState(false);
     const { lossShowStore } = useRootStore();
     const lossShowInfo = lossShowStore.activeLossShow;
     const isProduction = import.meta.env.VITE_MODE === 'production';
@@ -82,19 +81,10 @@ const App = observer(() => {
         }
     };
 
-    useEffect(() => {
-        eventBus.on('setLoading', setLoading);
-        return () => {
-            eventBus.off('setLoading', setLoading);
-        };
-    });
     return <>
-        <Spin spinning={loading} fullscreen />
         {
             isProduction && (lossShowInfo !== undefined && hasURL ? (
-                <div className="mainContainer" style={{ display: loading ? 'none' : 'block' }}>
-                    <LossContainer lossShowInfo={lossShowInfo} />
-                </div>
+                <LossContainer lossShowInfo={lossShowInfo} />
             ) : <></>)
         }
         {

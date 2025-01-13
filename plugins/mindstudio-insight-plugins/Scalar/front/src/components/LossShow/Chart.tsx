@@ -272,7 +272,7 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
 
     const exportFile = (tag: string | string[]): void => {
         const fileName = `${typeof tag === 'string' ? tag : 'tagAggregation'}_${Date.now()}.csv`;
-        downloadCsv(columns?.map(item => ({ key: item.key, title: item.title })) as HeaderType[], tableData, fileName);
+        downloadCsv(columns?.map(item => ({ key: item.key, title: item.title })) as HeaderType[], tableData || [], fileName);
     };
 
     useEffect(() => {
@@ -281,7 +281,7 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
 
     useEffect(() => {
         setResizeChartFlag(Math.random());
-    }, [t]);
+    }, [t, lossShowInfo.chartInit]);
 
     return <div className="chartContainer" style={{ height: isExpand && columns?.length !== 3 ? chartHeight.large : chartHeight.small }}>
         <div className="fileList" ref={beforeRef} style={{ width: 240 }}>

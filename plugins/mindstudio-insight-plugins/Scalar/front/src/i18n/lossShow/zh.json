@@ -23,6 +23,8 @@
         "zoom":"区域缩放",
         "zoomReset": "区域缩放还原",
         "restore": "还原",
-        "algorithm": "平滑算法"
+        "algorithm": "平滑算法",
+        "parseState":"数据解析状态: ",
+        "parseFailed":"数据解析失败"
     }
 }
