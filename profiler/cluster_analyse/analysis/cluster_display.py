@@ -19,6 +19,10 @@ import plotly.graph_objects as go
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
 
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
+
 
 def get_stats_cols(df):
     cols = df.columns.tolist()
@@ -47,7 +51,7 @@ def display_box(df, x=None, **layout_args):
     )
     fig.update_layout(**layout_args)
     fig.show()
-    
+
 
 def display_stats_scatter(df, x=None, **layout_args):
     if x is None:
@@ -58,26 +62,27 @@ def display_stats_scatter(df, x=None, **layout_args):
     for name in col_names:
         fig.add_trace(
             go.Scatter(
-            x=df[x],
-            y=df[name],
-            name=name
+                x=df[x],
+                y=df[name],
+                name=name
+            )
         )
-    )
     fig.update_layout(**layout_args)
     fig.show()
-    
+
 
 def display_table_per_rank(df):
     if df.empty:
         display(df)
         return
-    
+
     rank_groups = df.groupby("rank")
+
     def display_table(name):
         rank_df = rank_groups.get_group(name)
         rank_df = rank_df.drop(columns=["rank"])
         display(rank_df)
-    
+
     dropdown = Dropdown(
         options=rank_groups.groups.keys(),
         description="rank:",
@@ -93,12 +98,12 @@ def display_stats_per_operation(df, x=None, box=True, scatter=True, table=True, 
     if df.empty:
         display(df)
         return
-    
+
     if x is None:
         x = df.columns[0]
-    
+
     op_groups = df.groupby(x)
-    
+
     def display_graphs(name):
         op_df = op_groups.get_group(name)
         if table:
@@ -107,9 +112,9 @@ def display_stats_per_operation(df, x=None, box=True, scatter=True, table=True, 
             display_box(op_df, x=op_df["rank"], **layout_args)
         if scatter:
             display_stats_scatter(op_df, x=op_df["rank"], **layout_args)
-        
+
     operations = list(op_groups.groups.keys())
-    
+
     if len(operations) > 1:
         dropdown = Dropdown(
             options=operations,
@@ -203,7 +208,7 @@ def display_stats_per_rank_groups_combobox(rank_stats_gdf):
     elif len(names) == 1:
         __display_stats_per_rank_group(names[0], rank_stats_gdf)
     else:
-        print("cluster_display func:input rank_stats_gdf groups is null so no need to display")
+        logger.info("cluster_display func:input rank_stats_gdf groups is null so no need to display")
 
 
 def __display_stats_per_rank_group(selected, rank_stats_gdf):

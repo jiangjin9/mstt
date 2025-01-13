@@ -15,22 +15,24 @@
 
 import os
 import pandas as pd
-from analysis.base_analysis import BaseRecipeAnalysis
-from common_func.utils import describe_duration
-from cluster_statistics_export.compute_op_sum_export import ComputeOpSumExport
 
+from common_func.utils import describe_duration
+from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+from profiler.prof_db_exports.compute_op_sum_export import ComputeOpSumExport
+
+logger = get_logger()
 
 
 class ComputeOpSum(BaseRecipeAnalysis):
-
     TABLE_ALL_RANK_STATS = "ComputeOpAllRankStats"
     TABLE_PER_RANK_STATS_BY_OPTYPE = "ComputeOpPerRankStatsByOpType"
     TABLE_PER_RANK_STATS_BY_OPNAME = "ComputeOpPerRankStatsByOpName"
 
     def __init__(self, params):
         super().__init__(params)
-        print("[INFO] ComputeOpSum init.")
+        logger.info("ComputeOpSum init.")
         self.all_rank_stats = None
         self.per_rank_stats_by_optype = None
         self.per_rank_stats_by_opname = None
@@ -44,29 +46,30 @@ class ComputeOpSum(BaseRecipeAnalysis):
         df = ComputeOpSumExport(data_map[1], analysis_class).read_export_db()
 
         if df is None or df.empty:
-            print(f"[WARNING] There is no stats data in {data_map[1]}.")
+            logger.warning(f"There is no stats data in {data_map[1]}.")
             return None
 
         df["Rank"] = data_map[0]
         return df
-    
+
     def mapper_func(self, context):
         return context.wait(
             context.map(
-            self._mapper_func,
-            self._get_rank_db(),
-            analysis_class=self._recipe_name
+                self._mapper_func,
+                self._get_rank_db(),
+                analysis_class=self._recipe_name
             )
         )
-    
+
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))
         if not mapper_res:
-            print("[ERROR] Mapper data is None.")
+            logger.error("Mapper data is None.")
             return
         # get per rank stats by optype
         self.per_rank_stats_by_optype = pd.concat(
-            describe_duration(df.groupby(["OpType", "TaskType"])["Duration"]).assign(Rank=df["Rank"][0]) for df in mapper_res)
+            describe_duration(df.groupby(["OpType", "TaskType"])["Duration"]).assign(Rank=df["Rank"][0]) for df in
+            mapper_res)
         self.per_rank_stats_by_optype.sort_values(by=["SumNs"], inplace=True, ascending=False)
 
         # get all rank stats by optype
@@ -76,7 +79,8 @@ class ComputeOpSum(BaseRecipeAnalysis):
 
         # get per rank stats by opname
         self.per_rank_stats_by_opname = pd.concat(
-            describe_duration(df.groupby(["OpName", "OpType", "TaskType", "InputShapes"])["Duration"]).assign(Rank=df["Rank"][0]) for df in mapper_res)
+            describe_duration(df.groupby(["OpName", "OpType", "TaskType", "InputShapes"])["Duration"]).assign(
+                Rank=df["Rank"][0]) for df in mapper_res)
         self.per_rank_stats_by_opname.sort_values(by=["SumNs"], inplace=True, ascending=False)
 
     def run(self, context):
@@ -85,20 +89,22 @@ class ComputeOpSum(BaseRecipeAnalysis):
         self.reducer_func(mapper_res)
 
         if self._export_type == "db":
-            self.save_db()    
+            self.save_db()
         elif self._export_type == "notebook":
             self.save_notebook()
         else:
-            print("[ERROR] Unknown export type.")
-        
+            logger.error("Unknown export type.")
+
     def save_notebook(self):
         self.dump_data(self.all_rank_stats, os.path.join(self._get_output_dir(), "all_stats.csv"))
         self.dump_data(self.per_rank_stats_by_optype, os.path.join(self._get_output_dir(), "rank_stats_by_optype.csv"))
         self.dump_data(self.per_rank_stats_by_opname, os.path.join(self._get_output_dir(), "rank_stats_by_opname.csv"))
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
-    
+
     def save_db(self):
         self.dump_data(self.all_rank_stats, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_ALL_RANK_STATS)
-        self.dump_data(self.per_rank_stats_by_optype, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_PER_RANK_STATS_BY_OPTYPE)
-        self.dump_data(self.per_rank_stats_by_opname, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_PER_RANK_STATS_BY_OPNAME)
+        self.dump_data(self.per_rank_stats_by_optype, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
+                       self.TABLE_PER_RANK_STATS_BY_OPTYPE)
+        self.dump_data(self.per_rank_stats_by_opname, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
+                       self.TABLE_PER_RANK_STATS_BY_OPNAME)

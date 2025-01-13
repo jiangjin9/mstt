@@ -25,6 +25,9 @@ from analysis.host_info_analysis import HostInfoAnalysis
 from common_func.context import Context
 
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
 
 
 class AnalysisFacade:
@@ -73,10 +76,10 @@ class AnalysisFacade:
 
     def recipe_analyze(self):
         HostInfoAnalysis(self.params).run()
-        print("[INFO] Recipe analysis launched.")
+        logger.info("Recipe analysis launched.")
         try:
             with Context.create_context(self.params.get(Constant.PARALLEL_MODE)) as context:
                 with self.params.get(Constant.RECIPE_CLASS)(self.params) as recipe:
                     recipe.run(context)
         except Exception as e:
-            print("[ERROR] Recipe analysis launched failed, %s." % str(e))
+            logger.error("Recipe analysis launched failed, %s." % str(e))

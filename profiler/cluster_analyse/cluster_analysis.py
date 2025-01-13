@@ -12,10 +12,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 import argparse
 import os
-import logging
 import sys
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -29,17 +27,22 @@ from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
 from profiler.prof_common.path_manager import PathManager
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
+
+
+def get_all_recipes():
+    recipes_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes")
+    all_recipes = []
+    for dir_name in os.listdir(recipes_path):
+        if os.path.isdir(os.path.join(recipes_path, dir_name)) and dir_name != "__pycache__":
+            all_recipes.append(dir_name)
+    return all_recipes
+
 
 COMM_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix']
-ALL_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix', 'cann_api_sum', 'hccl_sum', 'compute_op_sum',
-                    'mstx_sum']
-
-logger = logging.getLogger("cluster")
-stream_handler = logging.StreamHandler()
-stream_handler.setLevel(logging.INFO)
-formatter = logging.Formatter('\r\033[K[%(asctime)s][%(levelname)s] %(message)s', datefmt='%Y-%m-%d,%H:%M:%S')
-stream_handler.setFormatter(formatter)
-logger.addHandler(stream_handler)
+ALL_FEATURE_LIST = COMM_FEATURE_LIST + get_all_recipes()
 
 
 def get_analysis_args(analysis_class, analysis_args):
@@ -53,7 +56,7 @@ def get_analysis_args(analysis_class, analysis_args):
 def parse_specific_params(analysis_name, analysis_args):
     analysis_class = analysis_loader.get_class_from_name(analysis_name)
     if not analysis_class:
-        print("[ERROR] undefined analysis.")
+        logger.error("Undefined analysis.")
         return None
 
     args_parsed = get_analysis_args(analysis_class, analysis_args)
@@ -120,13 +123,14 @@ class Interface:
         PathManager.check_input_directory_path(self.cluster_analysis_output_path)
         if self.analysis_mode not in COMM_FEATURE_LIST:
             if data_type != Constant.DB:
-                print("[ERROR] The current analysis node only supports DB as input data. Please check.")
+                logger.error("The current analysis node only supports DB as input data. Please check.")
                 return
             FileManager.create_output_dir(self.collection_path, is_overwrite=True)
             params = {
                 Constant.COLLECTION_PATH: self.collection_path,
                 Constant.DATA_MAP: data_map,
                 Constant.DATA_TYPE: data_type,
+                Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path,
                 Constant.RECIPE_NAME: self.origin_params.get(Constant.RECIPE_NAME, ""),
                 Constant.RECIPE_CLASS: self.origin_params.get(Constant.RECIPE_CLASS),
                 Constant.PARALLEL_MODE: self.origin_params.get(Constant.PARALLEL_MODE, ""),
@@ -176,7 +180,7 @@ def cluster_analysis_main(args=None):
     }
     if args_parsed.mode in COMM_FEATURE_LIST:
         if args_remained:
-            print(f"[ERROR] The specific argument {args_remained} is not supported for communication analysis.")
+            logger.error(f"The specific argument {args_remained} is not supported for communication analysis.")
             return
         AdditionalArgsManager().init(parameter)
     else:

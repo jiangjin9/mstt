@@ -13,44 +13,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from cluster_statistics_export.stats_export import StatsExport
-
+from profiler.prof_db_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
-WITH
-    FRAMEWORK_API AS (
-        SELECT
-            PYTORCH_API.startNs,
-            CONNECTION_IDS.connectionId
-        FROM
-            PYTORCH_API
-        LEFT JOIN
-            CONNECTION_IDS
-            ON PYTORCH_API.connectionId == CONNECTION_IDS.id
-    )
 SELECT
-    MSG_IDS.value AS "msg",
-    MSTX_EVENTS.startNs AS "cann_ts",
-    TASK.startNs AS "device_ts",
-    FRAMEWORK_API.startNs AS "framework_ts",
-    MSTX_EVENTS.globalTid AS "tid"
+    NAME_IDS.value AS "OpName",
+    OPTYPE_IDS.value AS "OpType",
+    TASKTYPE_IDS.value AS "TaskType",
+    INPUTSHAPES_IDS.value AS "InputShapes",
+    round(TASK.endNs - TASK.startNs) AS "Duration"
 FROM
-    MSTX_EVENTS
+    COMPUTE_TASK_INFO
+LEFT JOIN TASK
+    ON TASK.globalTaskId == COMPUTE_TASK_INFO.globalTaskId
 LEFT JOIN
-    TASK
-    ON MSTX_EVENTS.connectionId == TASK.connectionId
+    STRING_IDS AS NAME_IDS
+    ON NAME_IDS.id == COMPUTE_TASK_INFO.name
 LEFT JOIN
-    FRAMEWORK_API
-    ON MSTX_EVENTS.connectionId == FRAMEWORK_API.connectionId
+    STRING_IDS AS OPTYPE_IDS
+    ON OPTYPE_IDS.id == COMPUTE_TASK_INFO.opType
 LEFT JOIN
-    STRING_IDS AS MSG_IDS
-    ON MSTX_EVENTS.message == MSG_IDS.id
-ORDER BY
-    MSTX_EVENTS.startNs
+    STRING_IDS AS TASKTYPE_IDS
+    ON TASKTYPE_IDS.id == COMPUTE_TASK_INFO.taskType
+LEFT JOIN
+    STRING_IDS AS INPUTSHAPES_IDS
+    ON INPUTSHAPES_IDS.id == COMPUTE_TASK_INFO.inputShapes
     """
 
 
-class MstxMarkExport(StatsExport):
+class ComputeOpSumExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name)

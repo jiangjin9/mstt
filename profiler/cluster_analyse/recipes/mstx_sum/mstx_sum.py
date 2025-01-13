@@ -12,16 +12,19 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+from collections import namedtuple
 
 import os
 import pandas as pd
-from collections import namedtuple
-from analysis.base_analysis import BaseRecipeAnalysis
-from common_func.utils import describe_duration
-from cluster_statistics_export.mstx_mark_export import MstxMarkExport
-from cluster_statistics_export.mstx_step_export import MstxStepExport
 
+from common_func.utils import describe_duration
+from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+from profiler.prof_db_exports.mstx_mark_export import MstxMarkExport
+from profiler.prof_db_exports.mstx_step_export import MstxStepExport
+
+logger = get_logger()
 
 MarkInfo = namedtuple("MarkInfo", ["name", "framework_duration", "cann_duration", "device_duration",
                                    "tid", "start_ns"])
@@ -32,9 +35,9 @@ def format_mark_info(df: pd.DataFrame, start_idx, stop_idx, name) -> MarkInfo:
     stop_series = df.iloc[stop_idx]
     return MarkInfo(
         name=name,
-        framework_duration=float(stop_series["framework_ts"]-start_series["framework_ts"]),
-        cann_duration=float(stop_series["cann_ts"]-start_series["cann_ts"]),
-        device_duration=float(stop_series["device_ts"]-start_series["device_ts"]),
+        framework_duration=float(stop_series["framework_ts"] - start_series["framework_ts"]),
+        cann_duration=float(stop_series["cann_ts"] - start_series["cann_ts"]),
+        device_duration=float(stop_series["device_ts"] - start_series["device_ts"]),
         tid=start_series["tid"],
         start_ns=start_series["cann_ts"]
     )
@@ -56,7 +59,7 @@ def compute_step_id(mark_stat, step_stats_df: pd.DataFrame):
     for step_info in step_stats_df.itertuples(index=False):
         if step_info.start_ns <= mark_stat.start_ns <= step_info.end_ns:
             return step_info.step_id
-    print(f"[WARNING] {mark_stat.name} is not in any step.")
+    logger.warning(f"{mark_stat.name} is not in any step.")
     return 0
 
 
@@ -78,7 +81,6 @@ def format_columns(df: pd.DataFrame):
 
 
 class MstxSum(BaseRecipeAnalysis):
-
     TABLE_FRAMEWORK_STATS = "MSTXAllFrameworkStats"
     TABLE_CANN_STATS = "MSTXAllCannStats"
     TABLE_DEVICE_STATS = "MSTXAllDeviceStats"
@@ -89,7 +91,7 @@ class MstxSum(BaseRecipeAnalysis):
 
     def __init__(self, params):
         super().__init__(params)
-        print("[INFO] MstxSum init.")
+        logger.info("MstxSum init.")
         self.mark_stats = None
         self.all_fwk_stats = None
         self.all_cann_stats = None
@@ -106,7 +108,7 @@ class MstxSum(BaseRecipeAnalysis):
             step_df = pd.DataFrame({"start_ns": [0], "end_ns": [float("inf")], "step_id": [0]})
         mark_df = MstxMarkExport(data_map[1], analysis_class).read_export_db()
         if mark_df is None or mark_df.empty:
-            print(f"[WARNING] There is no mark data in {data_map[1]}.")
+            logger.warning(f"There is no mark data in {data_map[1]}.")
             return None
         mark_df["framework_ts"] = mark_df["framework_ts"].astype("int64")
 
@@ -134,8 +136,8 @@ class MstxSum(BaseRecipeAnalysis):
                 mismatch_msg.extend((msg + MstxSum.START_SUFFIX, idx) for idx in idx_list)
         if mismatch_msg:
             mismatch_msg.sort(key=lambda msg: msg[1])
-            print(f"[WARNING] The following mark messages do not match anyone in "
-                  f"rank {data_map[0]}: {','.join(msg[0] for msg in mismatch_msg)}.")
+            logger.warning(f"The following mark messages do not match anyone in "
+                           f"rank {data_map[0]}: {','.join(msg[0] for msg in mismatch_msg)}.")
 
         mark_stats_df = pd.DataFrame(mark_res).assign(Rank=data_map[0])
         mark_stats_df["step_id"] = mark_stats_df.apply(compute_step_id, axis=1, step_stats_df=step_df)
@@ -146,16 +148,16 @@ class MstxSum(BaseRecipeAnalysis):
     def mapper_func(self, context):
         return context.wait(
             context.map(
-            self._mapper_func,
-            self._get_rank_db(),
-            analysis_class=self._recipe_name
+                self._mapper_func,
+                self._get_rank_db(),
+                analysis_class=self._recipe_name
             )
         )
 
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))
         if not mapper_res:
-            print("[ERROR] Mapper data is None.")
+            logger.error("Mapper data is None.")
             return
         self.mark_stats = pd.concat(mapper_res)
         all_fwk_stats = []
@@ -183,11 +185,11 @@ class MstxSum(BaseRecipeAnalysis):
         self.reducer_func(mapper_res)
 
         if self._export_type == "db":
-            self.save_db()    
+            self.save_db()
         elif self._export_type == "notebook":
             self.save_notebook()
         else:
-            print("[ERROR] Unknown export type.")
+            logger.error("Unknown export type.")
 
     def save_notebook(self):
         self.dump_data(self.mark_stats, os.path.join(self._get_output_dir(), "mark_stats.csv"))

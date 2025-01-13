@@ -18,6 +18,9 @@ from functools import partial
 from concurrent import futures
 
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
 
 
 class Context(object):
@@ -38,7 +41,7 @@ class Context(object):
         return cls.ctx_map[mode]()
 
     def __init__(self):
-        print("[INFO] context {} initialized.".format(self._mode))
+        logger.info("context {} initialized.".format(self._mode))
 
     def __enter__(self):
         return self
@@ -46,16 +49,17 @@ class Context(object):
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
         if exc_type is not None:
-            print(f"[ERROR] Failed to exit context: {exc_val}")
+            logger.error(f"Failed to exit context: {exc_val}")
 
     def launch(self, func, *args, **kwargs):
         raise NotImplementedError
 
     def map(self, func, *iterables, **kwargs):
         raise NotImplementedError
-    
+
     def wait(self, waitable):
         raise NotImplementedError
+
 
 class ConcurrentContext(Context):
 
@@ -81,6 +85,6 @@ class ConcurrentContext(Context):
     def map(self, func, *iterables, **kwargs):
         partial_func = partial(func, **kwargs)
         return list(self._executor.map(partial_func, *iterables))
-    
+
     def wait(self, waitable):
         return waitable

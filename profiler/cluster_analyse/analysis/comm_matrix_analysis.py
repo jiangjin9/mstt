@@ -14,7 +14,6 @@
 # limitations under the License.
 
 import os
-import logging
 from collections import defaultdict
 
 from analysis.base_analysis import BaseAnalysis
@@ -22,8 +21,9 @@ from common_func.db_manager import DBManager
 from common_func.utils import increase_shared_value
 
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
 
-logger = logging.getLogger("cluster")
+logger = get_logger()
 
 
 class CommMatrixAnalysis(BaseAnalysis):

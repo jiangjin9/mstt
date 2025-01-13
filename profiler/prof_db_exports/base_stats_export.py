@@ -15,12 +15,14 @@
 
 import pandas as pd
 
-from common_func.db_manager import DBManager
-
+from profiler.cluster_analyse.common_func.db_manager import DBManager
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
 
 
-class StatsExport:
+class BaseStatsExport:
 
     def __init__(self, db_path, analysis_class):
         self._db_path = db_path
@@ -34,12 +36,12 @@ class StatsExport:
         try:
             query = self.get_query()
             if query is None:
-                print(f"[ERROR] query is None.")
-                return
+                logger.error("query is None.")
+                return None
             conn, cursor = DBManager.create_connect_db(self._db_path, Constant.ANALYSIS)
             data = pd.read_sql(query, conn)
             DBManager.destroy_db_connect(conn, cursor)
             return data
         except Exception as e:
-            print("[ERROR] File {} read failed error: {}".format(self._db_path, e))
+            logger.error(f"File {self._db_path} read failed error: {e}")
             return None

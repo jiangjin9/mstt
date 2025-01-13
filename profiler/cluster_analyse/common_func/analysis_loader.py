@@ -17,24 +17,27 @@ import importlib
 import inspect
 import sys
 
-from analysis.base_analysis import BaseRecipeAnalysis
-
+from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
+from profiler.prof_common.logger import get_logger
+
+logger = get_logger()
 
 
 def is_analysis_class(obj):
     return inspect.isclass(obj) and issubclass(obj, BaseRecipeAnalysis) and obj != BaseRecipeAnalysis
 
-def get_class_from_name(analysis_name : str):
+
+def get_class_from_name(analysis_name: str):
     sys.path.append(Constant.ANALYSIS_PATH)
-    analysis_path = f"analysis.{analysis_name}.{analysis_name}"
+    analysis_path = f"recipes.{analysis_name}.{analysis_name}"
     module = None
     try:
         module = importlib.import_module(analysis_path)
     except Exception as e:
-        print(f"[ERROR] {analysis_path} not find:{e}")
-    
+        logger.error(f"{analysis_path} not find:{e}")
+
     specific_analysis = inspect.getmembers(module, is_analysis_class)
     if not specific_analysis:
-        print(f"[ERROR] {analysis_name} not found.")
+        logger.error(f"{analysis_name} not found.")
     return specific_analysis[0]

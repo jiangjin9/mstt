@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from cluster_statistics_export.stats_export import StatsExport
+from profiler.prof_db_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
 WITH
@@ -58,8 +58,8 @@ ORDER BY 2 DESC;
     """
 
 
-class CannApiSumExport(StatsExport):
-    
+class CannApiSumExport(BaseStatsExport):
+
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name)
         self._query = QUERY
