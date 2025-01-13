@@ -25,51 +25,26 @@ from msprobe.core.data_dump.data_processor.base import (ModuleBackwardInputs, Mo
 from msprobe.mindspore.common.log import logger
 
 
-def find_primitives(nn_model, primitives_set, visited=None):
+def find_primitives(module_or_cell, primitives_set):
     """
     递归遍历模块，查找所有 Primitive 的实例，并将其名称和实例添加到 primitives_set 中。
 
-    :param module: 需要遍历的 MindSpore 模块
+    :param module_or_cell: 需要遍历的 MindSpore 与 Mindtorch模块
     :param primitives_set: 用于存储 (pname, instance) 的集合
-    :param visited: 用于跟踪已访问模块的集合
     """
-    # if visited is None:
-    #     visited = set()
-
-    print("=== Debugging: find_primitives 被调用 ===")
-    print("module:", nn_model)
-    print("module 类型:", type(nn_model))
-    print("===================================")
-
-    # if id(nn_model) in visited:
-    #     print(f"已访问模块: {prefix if prefix else 'root'}，跳过")
-    #     return
-    # visited.add(id(nn_model))
-
-    print(f"正在遍历模块类型: {type(nn_model)}")
-
-    # 遍历 cells_and_names()
-    # for name, sub_module in nn_model.cells_and_names():
-    #     named_modules
-    # for name, sub_module in nn_model.named_modules():
 
     # 遍历所有其他属性，检查是否为 Primitive 实例
-    print(f"遍历子模块: {nn_model}, 类型: {type(nn_model)}")
-    for attr_name, attr_value in vars(nn_model).items():
-        print(f"检查属性: {attr_name}, 类型: {type(attr_value)}")
-        # if attr_name.startswith('_'):
-        #     continue  # 跳过私有和特殊属性
-        full_attr_name = f"{prefix}.{attr_name}" if prefix else attr_name
-        print(f"完整属性名: {full_attr_name}")  # 打印完整的属性名称
+    print(f"遍历子模块: {module_or_cell}, 类型: {type(module_or_cell)}")
+    for attr_name, attr_value in vars(module_or_cell).items():
 
         if isinstance(attr_value, Primitive):
-            if (full_attr_name, attr_value) not in primitives_set:
+            if (attr_name, attr_value) not in primitives_set:
                 primitives_set.add((attr_name, attr_value))
-                print(f"找到 Primitive (属性): {full_attr_name}, 实例: {attr_value}")
+                print(f"找到 Primitive (属性): {attr_name}, 实例: {attr_value}")
             else:
-                print(f"Primitive 已存在于集合中: {full_attr_name}")  # 打印已存在的 Primitive
+                print(f"Primitive 已存在于集合中: {attr_name}")  # 打印已存在的 Primitive
         else:
-            print(f"属性 {full_attr_name} 不是 Primitive 类型")  # 打印属性不是 Primitive 类型的提示
+            print(f"属性 {attr_name} 不是 Primitive 类型")  # 打印属性不是 Primitive 类型的提示
         print("-" * 50)  # 分隔线，便于阅读输出
 
 
