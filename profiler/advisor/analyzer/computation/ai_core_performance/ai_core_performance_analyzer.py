@@ -15,6 +15,8 @@
 import logging
 
 from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.advisor.analyzer.computation.ai_core_performance.ai_core_performance_checker import \
+    AICorePerformanceChecker
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.result import OptimizeResult
 from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_checker import AICoreFreqChecker
@@ -32,27 +34,24 @@ class AICorePerformanceAnalyzer(BaseAnalyzer):
 
     def __init__(self, collection_path, n_processes: int = 1, **kwargs) -> None:
         super().__init__(collection_path, n_processes, **kwargs)
-        key = ProfilingDataset.get_key()
-        self.dataset = self.get_first_data_by_key(self.dataset_list, key)
+        profiling_key = ProfilingDataset.get_key()
+        self.profiling_dataset = self.get_first_data_by_key(self.dataset_list, profiling_key)
         self.result = OptimizeResult()
         self.html_render = HTMLRender()
         self.html = None
-        info = DeviceInfoParser(collection_path)
-        info.parse_data()
 
-    @BaseAnalyzer.check_data((ComputationAnalysisDataset.get_key(),))
     def optimize(self, **kwargs):
         if not Config().get_config("aic_frequency"):
             logger.warning("Can not find ai core frequency in info.json*, please check data integrity.")
             return self.result
 
         add_render_list = kwargs.get("add_render_list", True)
-        ai_core_freq_checker = AICoreFreqChecker()
-        ai_core_freq_checker.check_ai_core_freq(self.dataset, rank=kwargs.get("rank"), stage=kwargs.get("stage"))
+        ai_core_freq_checker = AICorePerformanceChecker()
+        ai_core_freq_checker.check_ai_core_freq(self.profiling_dataset, rank=kwargs.get("rank"), stage=kwargs.get("stage"))
         ai_core_freq_checker.make_record(self.result)
         self.html = ai_core_freq_checker.make_render(self.html_render, add_render_list, priority=self.get_priority(),
                                                      rank=kwargs.get("rank"))
         return self.result
 
     def get_priority(self, max_mem_op_dur=None):
-        return PriorityBackgroundColor.high
+        return PriorityBackgroundColor.high # todo 未知内容

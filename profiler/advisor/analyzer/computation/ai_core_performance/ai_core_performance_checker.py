@@ -15,6 +15,7 @@
 import logging
 
 from profiler.advisor.config.config import Config
+from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
 from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
@@ -48,19 +49,28 @@ class AICorePerformanceChecker:
         self.op_freq = None
         self.rank = None
         self.stage = None
+        self.cube_dict = {}
+        self.fa_dict = {}
+        self.vector_dict = {}
 
-    def check_ai_core_freq(self, event_dataset: ComputationAnalysisDataset, rank=None, stage=None):
+
+
+    def data_filter(self, profiling_dataset: ProfilingDataset):
+        self.cude_dict = {}
+        self.fa_dict = {}
+        self.vector_dict = {}
+
+    def check_ai_core_performance(self, profiling_dataset: ProfilingDataset):
         """
         :Param event_dataset: dataset of timeline event
         """
-        if not hasattr(event_dataset, "op_freq") or not getattr(event_dataset, "op_freq"):
+        if not hasattr(profiling_dataset, "op_freq") or not getattr(profiling_dataset, "op_freq"):
             logger.debug("Skip slow ai core frequency checker, "
                          "because no ai core frequency were recorded in trace_view.json")
             return
 
         self.rank = rank
         self.stage = stage
-        self.op_freq = event_dataset.op_freq
         for op_name, op_info in self.op_freq.items():
             freq_list = op_info.get("freq_list", [])
             if not freq_list:
