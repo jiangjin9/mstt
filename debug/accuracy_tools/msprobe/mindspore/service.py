@@ -219,7 +219,7 @@ class Service:
             # full_name = f"{prefix}.{name}" if prefix else name
             print(f"遍历子模块: {name}, 类型: {type(module)}")
             # if isinstance(sub_module, torch.nn.Module):
-            find_primitives(module, primitive_set, name)
+            find_primitives(module, primitive_set)
 
 
 

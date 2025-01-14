@@ -150,7 +150,7 @@ def is_mindtorch():
     if mindtorch_check_result is None:
         try:
             import torch
-            import torch_npu  # 假设 torch_npu 是 MindTorch 所需的包
+            import torch_npu
         except ImportError:
             mindtorch_check_result = False
             return mindtorch_check_result
@@ -164,7 +164,7 @@ def is_mindtorch():
     return mindtorch_check_result
 
 
-# 然后，定义一个通用的函数来获取模型的子模块
+# 定义一个通用的函数来获取模型的子模块
 def get_model_modules(nn_model):
     if is_mindtorch():
         return nn_model.cells_and_names()
