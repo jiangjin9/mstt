@@ -145,12 +145,6 @@ def analyze_schedule(**kwargs) -> None:
               required=False,
               default="cn",
               help="Language of the profiling advisor.")
-@click.option("-p",
-              "--performance",
-              metavar="",
-              required=False,
-              default=False,
-              help="Indicates whether to analyze operator performance.")
 @debug_option
 def analyze_computation(**kwargs) -> None:
     try:

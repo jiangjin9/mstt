@@ -38,10 +38,12 @@ class AICorePerformanceChecker:
         "op_name", "op_type", "task_duration", "input_shapes", "input_data_types", "input_formats", "output_shapes",
         "output_data_types", "output_formats"
     ]
+    _CHECKER = "AICorePerformanceChecker"
+    CUBE_OPERATOR_MEMORY_SIZE = 52428800
 
     def __init__(self):
 
-        self.ai_core_freq_issues = False
+        self.ai_core_performance_issues = False
         self.desc = ""
         self.suggestions = ""
         self.decrease_freq_ops = []
@@ -49,16 +51,29 @@ class AICorePerformanceChecker:
         self.op_freq = None
         self.rank = None
         self.stage = None
-        self.cube_dict = {}
-        self.fa_dict = {}
-        self.vector_dict = {}
-
-
+        self.cube_list = []
+        self.fa_list = []
+        self.vector_list = []
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
-        profiling_key =  profiling_dataset.get_key()
-        for item in profiling_key:
-            print(item)
+        if not self.check_task_dict(profiling_dataset):
+            return
+        operator_list = profiling_dataset.op_summary.op_list
+        total_duration = sum(operator.task_duration / 1000 for operator in operator_list
+                             if operator.op_type in ["AI_VECTOR_CORE", "MIX_AIV"])
+        centi_of_total_duration = total_duration / 100
+        for operator in operator_list:
+            if operator.task_type == "AI_CORE" and "matmul" in operator.op_type.lower():
+                mm = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in operator.input_shapes)
+                mm += int(operator.output_shapes[1:-1].split(",")[0]) * int(operator.output_shapes[1:-1].split(",")[1])
+                if mm >= self.CUBE_OPERATOR_MEMORY_SIZE:
+                    self.cube_list.append(operator)
+            elif operator.op_type == "FlashAttentionScore" and "varlen" in operator.op_name.lower():
+                self.fa_list.append(operator)
+            elif operator.op_type in ["AI_VECTOR_CORE", "MIX_AIV"] and operator.task_duration > centi_of_total_duration:
+                self.vector_list.append(operator)
+        if any([self.cube_list, self.fa_list, self.vector_list]):
+            self.ai_core_performance_issues = True
 
     def check_ai_core_performance(self, profiling_dataset: ProfilingDataset):
         """
@@ -69,8 +84,6 @@ class AICorePerformanceChecker:
                          "because no ai core frequency were recorded in trace_view.json")
             return
 
-        self.rank = rank
-        self.stage = stage
         for op_name, op_info in self.op_freq.items():
             freq_list = op_info.get("freq_list", [])
             if not freq_list:
@@ -149,3 +162,12 @@ class AICorePerformanceChecker:
                                            add_render_list=add_render_list,
                                            priority_background_color=priority,
                                            rank=kwargs.get("rank"))
+
+    def check_task_dict(self, profiling_dataset: ProfilingDataset) -> bool:
+        if not hasattr(profiling_dataset, "op_summary"):
+            logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
+            return False
+        if not hasattr(profiling_dataset.op_summary, "task_dict"):
+            logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
+            return False
+        return True
