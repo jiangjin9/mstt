@@ -44,7 +44,7 @@ DETAILS_FILE_NAME = "accuracy_checking_details_" + current_time + ".csv"
 
 
 class PtdbgDispatch(TorchDispatchMode):
-    def __init__(self, dump_mode=Const.OFF, api_list=None, debug=False, dump_path=None, tag=None, process_num=0):
+    def __init__(self, dump_mode=Const.OFF, api_list=[], debug=False, dump_path=None, tag=None, process_num=0):
         super(PtdbgDispatch, self).__init__()
         logger.info(COMPARE_LOGO)
         if not is_npu:
@@ -148,7 +148,7 @@ class PtdbgDispatch(TorchDispatchMode):
             return func(*args, **kwargs)
 
         self.enable_autograd(aten_api)
-        if aten_api in self.aten_ops_blacklist:
+        if aten_api in self.aten_ops_blacklist or Const.NPU_LOWERCASE in aten_api:
             npu_out = func(*args, **kwargs)
             return npu_out
 
