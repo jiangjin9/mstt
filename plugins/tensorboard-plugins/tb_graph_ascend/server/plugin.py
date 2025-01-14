@@ -43,7 +43,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         """
         super().__init__(context)
         self._data_provider = context.data_provider
-        self.logdir = os.path.abspath(context.logdir.rstrip('/'))
+        self.logdir = os.path.abspath(os.path.expanduser(context.logdir.rstrip('/')))
         self._current_file_path = None  # Store the path of the currently loaded file
         self._current_file_data = None  # Store the data of the currently loaded file
         self._current_tag = None # Store the tag of the currently loaded file
