@@ -18,40 +18,61 @@ class AdvisorRunner:
         self.src_dir = src_dir
         self.dest_dir = des_dir
         self.config = config
+        self.is_shared_storage = kwargs.get('is_shared_storage', False)
 
         logger.info('%s init, args: %s, kwargs: %s', self.__class__.__name__, args, kwargs)
-
         self.archive_extract_dir = os.path.join(self.dest_dir, 'prof_unzipped')
+
+    def prepare_analysis_dir(self):
+        """Prepare directory for analysis, either by extracting archives or using source directly"""
+        if self.is_shared_storage:
+            logger.info("Using shared storage directory directly: %s", self.src_dir)
+            return self.src_dir
+
+        logger.info("Preparing analysis directory by extracting archives")
         PathManager.make_dir_safety(self.archive_extract_dir)
 
-    def run(self):
+        archives_found = False
         for root, _, files in os.walk(self.src_dir):
             for file in files:
                 if any(file.endswith(ext) for ext in ['.zip', '.tar', '.tar.gz', '.tgz', ]):
-                    extract_archive(os.path.join(root, file), self.archive_extract_dir)
+                    archives_found = True
+                    archive_path = os.path.join(root, file)
+                    logger.info("Extracting archive: %s", archive_path)
+                    extract_archive(archive_path, self.archive_extract_dir)
 
+        if not archives_found:
+            logger.info("No archives found in %s, using source directory directly", self.src_dir)
+            return self.src_dir
+
+        return self.archive_extract_dir
+
+    def run(self):
         if self.config.node_rank == 0 and self.config.local_rank == 0:
-            self.run_analyzer(self.archive_extract_dir)
+            analysis_dir = self.prepare_analysis_dir()
+            self.run_analyzer(analysis_dir)
 
-    def run_analyzer(self, extract_dir):
-        """Find and process ascend_pt files in the extracted directory"""
+    def run_analyzer(self, analysis_dir):
+        """Find and process ascend_pt files in the analysis directory"""
 
         def call_analyzer(input_profiling_path, output_path):
             from profiler.precheck.manager.task_manager import TaskManager
             all_analyzer = TaskManager.all_analyzer
             for analyzer in all_analyzer:
-                TaskManager.get_result(analyzer_name=analyzer, input_path=input_profiling_path, output=output_path)
+                TaskManager.get_result(analyzer_name=analyzer,
+                                       input_path=input_profiling_path,
+                                       output=output_path)
 
-        ascend_pt_dirs = glob.glob(os.path.join(extract_dir, "*_ascend_pt"), recursive=False)
+        ascend_pt_dirs = glob.glob(os.path.join(analysis_dir, "*_ascend_pt"), recursive=False)
 
         if ascend_pt_dirs:
-            logger.info("Found %d ascend_pt directories in %s:", len(ascend_pt_dirs), extract_dir)
+            logger.info("Found %d ascend_pt directories in %s:", len(ascend_pt_dirs), analysis_dir)
             for ascend_pt_dir in ascend_pt_dirs:
                 logger.debug("Found ascend_pt directory: %s", ascend_pt_dir)
 
-            call_analyzer(extract_dir, self.dest_dir)
+            call_analyzer(analysis_dir, self.dest_dir)
         else:
-            logger.warning("No ascend_pt files found in %s", extract_dir)
+            logger.warning("No ascend_pt files found in %s", analysis_dir)
 
 
 class CollectorRunner:

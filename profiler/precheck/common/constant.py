@@ -1,3 +1,4 @@
+import logging
 import os
 import stat
 from datetime import timezone, timedelta
@@ -33,6 +34,7 @@ class Constant:
     MS_PROF_PRECHECK_CMD = "msprof-analyze precheck"
 
     ENABLE_STACKTRACE_LOGGING = False
+    LOGGING_LEVEL = logging.INFO
 
 
 class TimeConstant:

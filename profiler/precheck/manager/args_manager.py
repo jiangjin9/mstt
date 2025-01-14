@@ -69,6 +69,10 @@ class BaseArgsManager:
     def profiling_cmd(self):
         return self._args.profiling_cmd
 
+    @property
+    def prof_in_shared_storage(self):
+        return getattr(self._args, 'prof_in_shared_storage', False)
+
     @staticmethod
     def escape_special_chars(text):
         ESCAPE_CHARS_MAP = {
@@ -254,7 +258,7 @@ class BaseArgsManager:
             logger.error('Profiling command should not be empty.')
 
         if profiling_cmd in Constant.DEFAULT_PROFILING_COMMANDS:
-            logger.info('Using default profiling command for {}', profiling_cmd)
+            logger.info(self.safe_format('Using default profiling command for {}', profiling_cmd))
             return
 
         if len(self.profiling_cmd) > Constant.ARG_MAX_LEN:

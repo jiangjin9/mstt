@@ -1,4 +1,3 @@
-import argparse
 import subprocess
 import sys
 import os
@@ -12,40 +11,56 @@ from profiler.precheck.runner.runners import CollectorRunner, AdvisorRunner
 from profiler.precheck.manager.distribute_manager import DistributeManager
 from profiler.prof_common.path_manager import PathManager
 
+logging.basicConfig(level=Constant.LOGGING_LEVEL)
+logger = create_logger("profiler.precheck", Constant.LOGGING_LEVEL, use_memory_handler=True)
+
 
 def get_conda_envs_info(python_path=sys.executable):
     """
-    Extracts the conda environment name and the path to the conda activation script from the given Python exe path.
+    Get the conda environment activation command based on Python executable path.
+    For non-conda environments, returns source ~/.bashrc command.
 
     Args:
         python_path (str): The path to the Python executable.
 
     Returns:
-        tuple: A tuple containing the conda environment name and the path to the conda activation script.
-
-    Raises:
-        RuntimeError: If the Python executable is not running within a conda environment
+        tuple: A tuple containing (env_name, activation_command).
+               For conda: (env_name, "source /path/to/conda/bin/activate env_name")
+               For non-conda: (None, "source ~/.bashrc")
     """
-    # The python executable should be in a path like /path/of/conda_base/envs/env_name/bin/python
-    CONDA_ENV_BASE_BIAS = 4
-    path_splits = python_path.rsplit(os.path.sep, CONDA_ENV_BASE_BIAS)
-    if len(path_splits) != CONDA_ENV_BASE_BIAS + 1:
-        raise RuntimeError("Python executable is not running within a conda environment.")
+    try:
+        # Check if we're in a conda environment using CONDA_PREFIX
+        conda_prefix = os.environ.get('CONDA_PREFIX')
+        if conda_prefix:
+            conda_env = os.path.basename(conda_prefix)
+            conda_base = os.path.dirname(os.path.dirname(conda_prefix)) if 'envs' in conda_prefix else conda_prefix
+            activate_script = os.path.join(conda_base, "bin", "activate")
 
-    conda_base_path, envs_str, conda_env, _, _ = path_splits
+            if os.path.exists(activate_script):
+                check_file_owner_and_permission(activate_script)
+                return conda_env, f"source {activate_script} {conda_env}"
 
-    if envs_str != 'envs':
-        raise RuntimeError("Python executable is not running within a conda environment.")
+        # Fallback to path-based detection
+        CONDA_ENV_BASE_BIAS = 4
+        path_splits = python_path.rsplit(os.path.sep, CONDA_ENV_BASE_BIAS)
 
-    # Get conda activate script
-    conda_activate_script = os.path.join(conda_base_path, "bin", "activate")
+        if len(path_splits) == CONDA_ENV_BASE_BIAS + 1:
+            conda_base_path, envs_str, conda_env, _, _ = path_splits
 
-    check_file_owner_and_permission(conda_activate_script)
+            if envs_str == 'envs':
+                activate_script = os.path.join(conda_base_path, "bin", "activate")
+                if os.path.exists(activate_script):
+                    check_file_owner_and_permission(activate_script)
+                    return conda_env, f"source {activate_script} {conda_env}"
 
-    return conda_env, conda_activate_script
+        return None, "source ~/.bashrc"
+
+    except Exception as e:
+        logger.warning("Failed to get conda environment info: %s. Falling back to source ~/.bashrc", str(e))
+        return None, "source ~/.bashrc"
 
 
-def start_precheck_runner(args: PrecheckRunnerArgsManager, logger: logging.Logger):
+def start_precheck_runner(args: PrecheckRunnerArgsManager):
     logger.info("Starting precheck runner with arguments: %s", args)
 
     dist_config = DistributeManager(args)
@@ -65,13 +80,17 @@ def start_precheck_runner(args: PrecheckRunnerArgsManager, logger: logging.Logge
 
     # start profiling
     logger.info("Starting profiler runner")
-    conda_env, conda_activate_script = get_conda_envs_info()
+    env_name, conda_activate_cmd = get_conda_envs_info()
+    if env_name is None:
+        logger.warning("No conda environment found. Using system environment.")
+    else:
+        logger.info("Using conda environment: %s", env_name)
 
     profiler_example_name = Constant.DEFAULT_PROFILING_COMMANDS.get(args.profiling_cmd, None)
     if profiler_example_name is None:
         profiling_cmd = [
-            "/bin/bash", "-c",
-            f"source {conda_activate_script} {conda_env} && cd {os.getcwd()} && "
+            "/bin/bash", "-ic",
+            f"{conda_activate_cmd} && cd {os.getcwd()} && "
             f"MASTER_ADDR={dist_config.master_addr} MASTER_PORT={dist_config.master_port} "
             f"NNODES={dist_config.nnodes} NODE_RANK={dist_config.node_rank} "
             f"NPROC_PER_NODE={dist_config.nproc_per_node} "
@@ -81,8 +100,8 @@ def start_precheck_runner(args: PrecheckRunnerArgsManager, logger: logging.Logge
         profiler_example_base = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "profiler", )
 
         profiling_cmd = [
-            "/bin/bash", "-c",
-            f"source {conda_activate_script} {conda_env} && cd {os.getcwd()} && "
+            "/bin/bash", "-ic",
+            f"{conda_activate_cmd} && cd {os.getcwd()} && "
             f"torchrun "
             f"--master_addr={dist_config.master_addr} "
             f"--master_port={dist_config.master_port} "
@@ -105,20 +124,29 @@ def start_precheck_runner(args: PrecheckRunnerArgsManager, logger: logging.Logge
         raise
 
     # zip and transport to master
-    logger.info("Starting collector runner")
-    CollectorRunner(src_dir=prof_node_res_dir, des_dir=transporter_res_dir_base, config=dist_config).run()
+    if args.prof_in_shared_storage:
+        logger.info("Skipping data collection as profiling data is in shared storage")
+        prof_gather_dir = prof_node_res_dir
+    else:
+        logger.info("Starting collector runner")
+        CollectorRunner(src_dir=prof_node_res_dir, des_dir=transporter_res_dir_base, config=dist_config).run()
+        prof_gather_dir = transporter_res_dir_base
 
     # analyse the gathered files
     if dist_config.rank == 0:
         logger.info("Starting advisor runner")
-        AdvisorRunner(src_dir=transporter_res_dir_base, des_dir=advisor_res_dir_base, config=dist_config).run()
+        AdvisorRunner(
+            src_dir=prof_gather_dir,
+            des_dir=advisor_res_dir_base,
+            config=dist_config,
+            is_shared_storage=args.prof_in_shared_storage
+        ).run()
 
     logger.info("Completed precheck runner execution")
 
 
 def main(args=None):
-    logger = create_logger("profiler.precheck", logging.DEBUG, use_memory_handler=True)
-
+    global logger
     output_dir = os.path.join(args.output_dir, args.task_name)
     PathManager.make_dir_safety(output_dir)
 
@@ -127,7 +155,6 @@ def main(args=None):
     logger = add_file_handler(logger, log_file_path)
 
     try:
-        start_precheck_runner(args, logger)
+        start_precheck_runner(args)
     except Exception as e:
         logger.error("Precheck runner failed with error: %s", e, exc_info=Constant.ENABLE_STACKTRACE_LOGGING)
-

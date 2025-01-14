@@ -60,6 +60,8 @@ def common_options(f):
                            help='If set, run profiling in static mode')(wrapper)
     wrapper = click.option('--profiling_cmd', default="",
                            help='Command to run the profiler script')(wrapper)
+    wrapper = click.option('--prof_in_shared_storage', is_flag=True,
+                           help='If set, skip data collection as profiling data is in shared storage')(wrapper)
     return wrapper
 
 

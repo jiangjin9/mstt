@@ -13,9 +13,9 @@ from profiler.prof_common.path_manager import PathManager
 def get_command_tpl():
     cwd = os.getcwd()
     from profiler.precheck.runner.__main__ import get_conda_envs_info
-    conda_env, conda_activate_script = get_conda_envs_info()
+    _, conda_activate_cmd = get_conda_envs_info()
 
-    EXECUTOR = f'source {conda_activate_script} {conda_env} && cd {cwd} && {Constant.MS_PROF_PRECHECK_CMD} start_node'
+    EXECUTOR = f'source ~/.bashrc && {conda_activate_cmd} && cd {cwd} && {Constant.MS_PROF_PRECHECK_CMD} start_node'
     ARGS = ('--nnodes={nnodes}', '--nproc_per_node={nproc_per_node}',
             '--node_rank={node_rank}', '--master_addr={master_addr}',
             '--master_port={master_port}',
@@ -44,6 +44,7 @@ def start_precheck(args: PrecheckArgsManager, logger):
         python_path=args.python_path,
         output_dir=args.output_dir,
         profiling_cmd=args.profiling_cmd,
+        prof_in_shared_storage=args.prof_in_shared_storage,
     )
 
     hosts_info = []
@@ -55,6 +56,8 @@ def start_precheck(args: PrecheckArgsManager, logger):
         cmd = TPL.format(**node_config)
         if node_config.get('static', False) is True:
             cmd += ' --static'
+        if node_config.get('prof_in_shared_storage', False) is True:
+            cmd += ' --prof_in_shared_storage'
 
         host_info = {
             "host": host,
@@ -75,7 +78,7 @@ def start_precheck(args: PrecheckArgsManager, logger):
 
 
 def main(args=None):
-    logger = create_logger("profiler.precheck", logging.DEBUG, use_memory_handler=True)
+    logger = create_logger("profiler.precheck", Constant.LOGGING_LEVEL, use_memory_handler=True)
 
     PathManager.make_dir_safety(args.task_output_dir)
 
