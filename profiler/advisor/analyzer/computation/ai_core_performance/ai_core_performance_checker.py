@@ -56,9 +56,9 @@ class AICorePerformanceChecker:
 
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
-        self.cude_dict = {}
-        self.fa_dict = {}
-        self.vector_dict = {}
+        profiling_key =  profiling_dataset.get_key()
+        for item in profiling_key:
+            print(item)
 
     def check_ai_core_performance(self, profiling_dataset: ProfilingDataset):
         """
