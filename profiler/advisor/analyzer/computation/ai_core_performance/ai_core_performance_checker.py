@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import logging
+from queue import PriorityQueue
 
 from profiler.advisor.config.config import Config
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
@@ -59,14 +60,14 @@ class AICorePerformanceChecker:
         if not self.check_task_dict(profiling_dataset):
             return
         operator_list = profiling_dataset.op_summary.op_list
-        total_duration = sum(operator.task_duration / 1000 for operator in operator_list
-                             if operator.op_type in ["AI_VECTOR_CORE", "MIX_AIV"])
-        centi_of_total_duration = total_duration / 100
+        centi_of_total_duration = sum(operator.task_duration / 1000 for operator in operator_list
+                                      if operator.op_type in ["AI_VECTOR_CORE", "MIX_AIV"]) / 100
         for operator in operator_list:
             if operator.task_type == "AI_CORE" and "matmul" in operator.op_type.lower():
-                mm = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in operator.input_shapes)
-                mm += int(operator.output_shapes[1:-1].split(",")[0]) * int(operator.output_shapes[1:-1].split(",")[1])
-                if mm >= self.CUBE_OPERATOR_MEMORY_SIZE:
+                memory = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in operator.input_shapes)
+                memory += int(operator.output_shapes[1:-1].split(",")[0]) * int(
+                    operator.output_shapes[1:-1].split(",")[1])
+                if memory >= self.CUBE_OPERATOR_MEMORY_SIZE:
                     self.cube_list.append(operator)
             elif operator.op_type == "FlashAttentionScore" and "varlen" in operator.op_name.lower():
                 self.fa_list.append(operator)
@@ -75,40 +76,35 @@ class AICorePerformanceChecker:
         if any([self.cube_list, self.fa_list, self.vector_list]):
             self.ai_core_performance_issues = True
 
-    def check_ai_core_performance(self, profiling_dataset: ProfilingDataset):
+    def check_ai_core_performance(self):
         """
-        :Param event_dataset: dataset of timeline event
+        :Param profiling_dataset: dataset of operator performance from kernel_details.csv
         """
-        if not hasattr(profiling_dataset, "op_freq") or not getattr(profiling_dataset, "op_freq"):
-            logger.debug("Skip slow ai core frequency checker, "
-                         "because no ai core frequency were recorded in trace_view.json")
-            return
+        if self.cube_list:
+            self.check_cube_operator()
+        if self.fa_list:
+            self.check_fa_operator()
+        if self.vector_list:
+            self.check_vector_operator()
 
-        for op_name, op_info in self.op_freq.items():
-            freq_list = op_info.get("freq_list", [])
-            if not freq_list:
-                continue
 
-            op_count = op_info.get("count", 0)
-            op_total_duration = round(op_info.get("dur", 0), 2)
-            max_freq = convert_to_float(Config().get_config("aic_frequency"))
 
-            if max_freq == 0:
-                raise ValueError("max_freq cannot be zero.")
-            decrease_freq_ratio = sum(max_freq - freq for freq in freq_list) / (max_freq * len(freq_list))
-            if decrease_freq_ratio >= Config().get_config("frequency_threshold"):
-                self.ai_core_freq_issues = True
-                self.decrease_freq_ops.append([op_name, op_count, op_total_duration,
-                                               f"{round(decrease_freq_ratio, 4):.2%}",
-                                               round(sum(freq_list) / len(freq_list), 2),
-                                               max(freq_list), min(freq_list)])
+    def check_cube_operator(self):
+        cube_list =  self.cube_list
+        performance_queue = PriorityQueue()
+        bound_queue = PriorityQueue()
+        affinity_queue = PriorityQueue()
+        # for operator in cube_list:
 
-        if self.decrease_freq_ops:
-            # 按算子总耗时和降频比率 降序排列
-            self.decrease_freq_ops.sort(
-                key=lambda x: (x[self.TOTAL_DURATION_INDEX], x[self.DECREASE_FREQ_RATIO_INDEX]), reverse=True)
-        if not self.ai_core_freq_issues:
-            return
+        pass
+
+    def check_fa_operator(self):
+        pass
+
+    def check_vector_operator(self):
+        pass
+
+
 
     def make_record(self, result: OptimizeResult):
         """
@@ -154,7 +150,7 @@ class AICorePerformanceChecker:
             self.desc += f" Only show {self.SHOW_TOPK_OPS} operators here, see latest mstt_advisor.xlsx for details."
         return html_render.render_template(key="computation",
                                            template_dir="templates",
-                                           template_name="ai_core_frequency.html",
+                                           template_name="ai_core_performance.html",
                                            desc=self.desc,
                                            suggestion=self.suggestions,
                                            headers=self.headers,
@@ -167,7 +163,7 @@ class AICorePerformanceChecker:
         if not hasattr(profiling_dataset, "op_summary"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
-        if not hasattr(profiling_dataset.op_summary, "task_dict"):
+        if not hasattr(profiling_dataset.op_summary, "task_dict") or hasattr(profiling_dataset.op_summary, "op_list"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
         return True

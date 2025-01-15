@@ -46,9 +46,11 @@ class AICorePerformanceAnalyzer(BaseAnalyzer):
         ai_core_freq_checker.data_filter(self.profiling_dataset)
         if not ai_core_freq_checker.ai_core_performance_issues:
             return self.result
-        ai_core_freq_checker.check_ai_core_performance(self.profiling_dataset)
+        ai_core_freq_checker.check_ai_core_performance()
         ai_core_freq_checker.make_record(self.result)
-        self.html = ai_core_freq_checker.make_render(self.html_render, add_render_list, priority=self.get_priority(),
+        self.html = ai_core_freq_checker.make_render(self.html_render,
+                                                     add_render_list,
+                                                     priority=self.get_priority(),
                                                      rank=kwargs.get("rank"))
         return self.result
 
