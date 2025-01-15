@@ -64,14 +64,6 @@ class Service:
         self.params_grad_info = {}
 
     @staticmethod
-    def check_model_valid(model):
-        if not model or isinstance(model, nn.Cell):
-            return model
-        raise MsprobeException(
-            MsprobeException.INVALID_PARAM_ERROR, "model 参数必须是 mindspore.nn.Cell 类型。"
-        )
-
-    @staticmethod
     def prepare_module_input_output(target_type, cell, input_data, output):
         if target_type == BaseScope.Module_Type_Module:
             module_input_output = ModuleForwardInputsOutputs(args=input_data, kwargs={}, output=output)
@@ -84,6 +76,30 @@ class Service:
             raise MsprobeException(
                 MsprobeException.INVALID_PARAM_ERROR, "L2 level dump function is currently not supported."
             )
+        
+    def check_model_valid(self, model):
+        if self.level in [Const.LEVEL_L0, Const.LEVEL_MIX] and model is None:
+            logger.error_on_rank_0(
+                f"For level {self.level}, start interface must receive a 'model' parameter.")
+            raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR, f"missing the parameter 'model'")
+        
+        if not isinstance(model, nn.Cell):
+            if isinstance(model, list):
+                for item in model:
+                    if not isinstance(model, nn.Cell):
+                        logger.error_on_rank_0(
+                                f"The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
+                                f"currently there is a {type(item)} type in the list."
+                        )
+                        raise MsprobeException(
+                            MsprobeException.INVALID_PARAM_ERROR, f"model must be a mindspore.nn.Cell or list[mindspore.nn.Cell]")
+                return
+            logger.error_on_rank_0(
+                                f"The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
+                                f"currently there is a {type(model)} type."
+                        )
+            raise MsprobeException(
+                MsprobeException.INVALID_PARAM_ERROR, f"model must be a mindspore.nn.Cell or list[mindspore.nn.Cell]")    
 
     def build_hook(self, target_type, name):
         def pre_hook(api_or_cell_name, cell, input_data):
@@ -360,27 +376,35 @@ class Service:
                 self.register_primitive_hooks()
 
         if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L0]:
-            if not self.model:
-                raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR,
-                                       f"The current level is {self.config.level}, the model cannot be None")
-            for name, cell in self.model.cells_and_names():
-                if cell == self.model:
-                    continue
-
+            if isinstance(self.model, nn.Cell):
+                self.register_cell_hook(self.model, index=None)
+            else:
+                for index, model in enumerate(self.model):
+                    self.register_cell_hook(model, index)
+    
+    def register_cell_hook(self, model, index):
+        for name, cell in model.cells_and_names():
+            if cell == model:
+                continue
+            
+            if index:
+                prefix = 'Cell' + Const.SEP + str(index) + Const.SEP + name + Const.SEP + \
+                            cell.__class__.__name__ + Const.SEP
+            else:
                 prefix = 'Cell' + Const.SEP + name + Const.SEP + \
-                         cell.__class__.__name__ + Const.SEP
-                _, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
-                cell.register_forward_hook(forward_hook)
-                cell.register_backward_hook(backward_hook)
+                            cell.__class__.__name__ + Const.SEP
+            _, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
+            cell.register_forward_hook(forward_hook)
+            cell.register_backward_hook(backward_hook)
 
-                cell.register_forward_pre_hook(
-                    self.cell_processor.node_hook(prefix + Const.FORWARD, Const.START))
-                cell.register_forward_hook(
-                    self.cell_processor.node_hook(prefix + Const.FORWARD, Const.STOP))
-                cell.register_backward_pre_hook(
-                    self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.START))
-                cell.register_backward_hook(
-                    self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.STOP))
+            cell.register_forward_pre_hook(
+                self.cell_processor.node_hook(prefix + Const.FORWARD, Const.START))
+            cell.register_forward_hook(
+                self.cell_processor.node_hook(prefix + Const.FORWARD, Const.STOP))
+            cell.register_backward_pre_hook(
+                self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.START))
+            cell.register_backward_hook(
+                self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.STOP))
 
     def reset_status(self):
         self.primitive_hook_service.primitive_counters.clear()

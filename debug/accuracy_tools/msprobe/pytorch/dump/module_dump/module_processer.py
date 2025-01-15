@@ -113,19 +113,29 @@ class ModuleProcesser:
 
     def hook_modules(self, models, build_hook):
         logger.info_on_rank_0("The init dump is enabled, and the module dump function will not be available.")
-        for model in models:
-            self.register_module_hook(model, build_hook)
+        if isinstance(models, torch.nn.Module):
+            self.register_module_hook(models, build_hook, index=None)
+        else:
+            for index, model in enumerate(models):
+                self.register_module_hook(model, build_hook, index)
 
-    def register_module_hook(self, model, build_hook):
+    def register_module_hook(self, model, build_hook, index):
         for name, module in model.named_modules():
             if module == model:
                 continue
+            
+            if index:
+                prefix_name = (
+                        BaseScope.Module_Type_Module + Const.SEP +
+                        str(index) + Const.SEP + name + Const.SEP +
+                        module.__class__.__name__ + Const.SEP
+                )
+            else:
+                prefix_name = (
+                        BaseScope.Module_Type_Module + Const.SEP +
+                        + name + Const.SEP + module.__class__.__name__ + Const.SEP
+                )
 
-            prefix_name = (
-                    BaseScope.Module_Type_Module + Const.SEP +
-                    name + Const.SEP +
-                    module.__class__.__name__ + Const.SEP
-            )
             pre_forward_hook, forward_hook, backward_hook, forward_hook_torch_version_below_2 = build_hook(
                 BaseScope.Module_Type_Module,
                 prefix_name

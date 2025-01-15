@@ -324,7 +324,7 @@ class Service:
         if self.config.level in [Const.LEVEL_L0, Const.LEVEL_MIX]:
             self.module_processor.hook_modules(self.model, self.build_hook)
 
-        if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L1, Const.LEVEL_L2]:
+        if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L1, Const.LEVEL_L2]: 
             api_register.initialize_hook(
                 functools.partial(self.build_hook, BaseScope.Module_Type_API),
                 self.config.online_run_ut

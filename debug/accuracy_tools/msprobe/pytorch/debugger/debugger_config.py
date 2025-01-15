@@ -89,21 +89,26 @@ class DebuggerConfig:
             logger.error_on_rank_0(
                 f"For level {self.level}, PrecisionDebugger or start interface must receive a 'model' parameter.")
             raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR, f"missing the parameter 'model'")
-        if instance.model and not isinstance(instance.model, list):
-            instance.model = [instance.model]
-        if start_model:
-            if not isinstance(start_model, list):
-                instance.model = [start_model]
-            else:
-                instance.model = start_model
-        for single_model in instance.model:
-            if not isinstance(single_model, torch.nn.Module):
-                logger.error_on_rank_0(
+        
+        instance.model = start_model if start_model else instance.model
+
+        if not instance(instance.model, torch.nn.Moudle):
+            if isinstance(instance.model, list):
+                for item in instance.model:
+                    if not isinstance(item, torch.nn.Moudle):
+                        logger.error_on_rank_0(
+                                f"The 'model' parameter must be a torch.nn.Module or list[torch.nn.Module] type, "
+                                f"currently there is a {type(item)} type in the list."
+                        )
+                        raise MsprobeException(
+                            MsprobeException.INVALID_PARAM_ERROR, f"model must be a torch.nn.Module or list[torch.nn.Module]")
+                return
+            logger.error_on_rank_0(
                     f"The 'model' parameter must be a torch.nn.Module or list[torch.nn.Module] type, "
-                    f"currently there is a {type(single_model)} type."
-                )
-                raise MsprobeException(
-                    MsprobeException.INVALID_PARAM_ERROR, f"model must be a torch.nn.Module or list[torch.nn.Module]")
+                    f"currently there is a {type(instance.model)} type."
+            )
+            raise MsprobeException(
+                MsprobeException.INVALID_PARAM_ERROR, f"model must be a torch.nn.Module or list[torch.nn.Module]")
 
     def _check_and_adjust_config_with_l2(self):
         if self.scope:
