@@ -141,6 +141,8 @@ class PtdbgDispatch(TorchDispatchMode):
 
         func_name_split_list = func.__name__.split(".")
         aten_api = func_name_split_list[0]
+        print("aten_api:", aten_api)
+        print("aten_api in self.aten_ops_blacklist:", aten_api in self.aten_ops_blacklist)
         try:
             aten_api_overload_name = func_name_split_list[1]
         except IndexError:
@@ -148,7 +150,7 @@ class PtdbgDispatch(TorchDispatchMode):
             return func(*args, **kwargs)
 
         self.enable_autograd(aten_api)
-        if aten_api in self.aten_ops_blacklist or Const.NPU_LOWERCASE in aten_api:
+        if aten_api in self.aten_ops_blacklist:
             npu_out = func(*args, **kwargs)
             return npu_out
 
