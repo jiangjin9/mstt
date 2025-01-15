@@ -141,8 +141,6 @@ class PtdbgDispatch(TorchDispatchMode):
 
         func_name_split_list = func.__name__.split(".")
         aten_api = func_name_split_list[0]
-        print("aten_api:", aten_api)
-        print("aten_api in self.aten_ops_blacklist:", aten_api in self.aten_ops_blacklist)
         try:
             aten_api_overload_name = func_name_split_list[1]
         except IndexError:
@@ -184,7 +182,11 @@ class PtdbgDispatch(TorchDispatchMode):
         npu_out_cpu = safe_get_value(npu_out_cpu, 0, "npu_out_cpu")
 
         with TimeStatistics("CPU RUN", run_param):
-            cpu_out = func(*cpu_args, **cpu_kwargs)
+            try:
+                cpu_out = func(*cpu_args, **cpu_kwargs)
+            except RuntimeError:
+                logger.warning(f"This aten_api {aten_api} does not support running on cpu, so skip it.")
+                return npu_out
 
         if isinstance(cpu_out, torch.Tensor) and cpu_out.dtype in [torch.bfloat16, torch.float16, torch.half]:
             cpu_out = cpu_out.float()
