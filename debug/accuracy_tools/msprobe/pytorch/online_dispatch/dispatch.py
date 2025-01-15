@@ -141,7 +141,6 @@ class PtdbgDispatch(TorchDispatchMode):
 
         func_name_split_list = func.__name__.split(".")
         aten_api = func_name_split_list[0]
-        print("aten_api:", aten_api)
         try:
             aten_api_overload_name = func_name_split_list[1]
         except IndexError:

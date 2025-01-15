@@ -48,6 +48,23 @@ aten_ops_blacklist:
   - zero_
   - zeros
   - zeros_like
+  - send
+  - recv
+  - broadcast
+  - all_reduce
+  - reduce
+  - all_gather
+  - gather
+  - isend
+  - irecv
+  - scatter
+  - reduce_scatter
+  - _reduce_scatter_base
+  - _all_gather_base
+  - all_to_all_single
+  - all_to_all
+  - all_gather_into_tensor
+  - reduce_scatter_tensor
 
 npu_adjust_autograd:
   - adaptive_avg_pool2d
