@@ -138,11 +138,6 @@ def dispatch_workflow(run_param: DispatchRunParam, data_info: DisPatchDataInfo):
             dump_data(npu_out_cpu, prefix_output, run_param.root_npu_path)
 
     if run_param.process_num == 0:
-        print("all summary", all_summary)
-        print("len(all_summary)", len(all_summary))
-        print("run_param.api_index", run_param.api_index)
-        print("single_api_summary", single_api_summary)
-        print("all_summary[run_param.api_index - 1]",all_summary[run_param.api_index - 1])
         all_summary[run_param.api_index - 1] = copy.deepcopy(single_api_summary)
     else:
         save_temp_summary(run_param.api_index - 1, single_api_summary, run_param.root_cpu_path, lock)
