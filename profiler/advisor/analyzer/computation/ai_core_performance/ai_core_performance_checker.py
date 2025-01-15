@@ -40,7 +40,7 @@ class AICorePerformanceChecker:
         "output_data_types", "output_formats"
     ]
     _CHECKER = "AICorePerformanceChecker"
-    CUBE_OPERATOR_MEMORY_SIZE = 52428800
+    CUBE_OPERATOR_MEMORY_SIZE_MB = 100
 
     def __init__(self):
 
@@ -52,29 +52,50 @@ class AICorePerformanceChecker:
         self.op_freq = None
         self.rank = None
         self.stage = None
-        self.cube_list = []
-        self.fa_list = []
-        self.vector_list = []
+        self.cube_dict = {}
+        self.fa_dict = {}
+        self.vector_dict = {}
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
         if not self.check_task_dict(profiling_dataset):
             return
         operator_list = profiling_dataset.op_summary.op_list
-        centi_of_total_duration = sum(operator.task_duration / 1000 for operator in operator_list
-                                      if operator.op_type in ["AI_VECTOR_CORE", "MIX_AIV"]) / 100
-        for operator in operator_list:
-            if operator.task_type == "AI_CORE" and "matmul" in operator.op_type.lower():
-                memory = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in operator.input_shapes)
-                memory += int(operator.output_shapes[1:-1].split(",")[0]) * int(
-                    operator.output_shapes[1:-1].split(",")[1])
-                if memory >= self.CUBE_OPERATOR_MEMORY_SIZE:
-                    self.cube_list.append(operator)
-            elif operator.op_type == "FlashAttentionScore" and "varlen" in operator.op_name.lower():
-                self.fa_list.append(operator)
-            elif operator.op_type in ["AI_VECTOR_CORE", "MIX_AIV"] and operator.task_duration > centi_of_total_duration:
-                self.vector_list.append(operator)
-        if any([self.cube_list, self.fa_list, self.vector_list]):
+        total_duration = sum(float(operator.task_duration) for operator in operator_list)
+        cube_memory_dict = {}
+        vector_type_dict = {}
+        # filter cube operator and fa operator
+        for op in operator_list:
+            shapes = op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1]
+            if op.task_type == "AI_CORE" and "matmul" in op.op_type.lower():
+                cube_memory_dict.setdefault(op.op_name, {}).setdefault(shapes, 0)
+                cube_memory_dict[op.op_name][shapes] += self.memory_size(op)
+            elif op.op_type == "FlashAttentionScore" and "varlen" in op.op_name.lower():
+                self.fa_dict.setdefault(op.op_name, set()).add(shapes)
+            elif op.task_type in ["AI_VECTOR_CORE", "MIX_AIV"]:
+                vector_type_dict.setdefault(op.op_type, set()).add(op)
+
+        # filter cube operator
+        for op_name in cube_memory_dict:
+            for shapes in cube_memory_dict[op_name]:
+                if cube_memory_dict[op_name][shapes] >= self.CUBE_OPERATOR_MEMORY_SIZE_MB:
+                    self.cube_dict.setdefault(op_name, set()).add(shapes)
+
+        # filter vector operator
+        for op_type in vector_type_dict:
+            duration_group_by_time = sum(float(op.task_duration) for op in vector_type_dict[op_type])
+            if (duration_group_by_time / total_duration) >= 0.01 or duration_group_by_time >= 1000000:
+                for op in vector_type_dict[op_type]:
+                    shapes = op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1]
+                    self.vector_dict.setdefault(op.op_name, set()).add(shapes)
+
+        if any([self.cube_dict, self.fa_dict, self.vector_dict]):
             self.ai_core_performance_issues = True
+
+    def memory_size(self, operator):
+        input_shapes = operator.input_shapes[1:-1].split(";")
+        memory = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in input_shapes)
+        memory += int(operator.output_shapes[1:-1].split(",")[0]) * int(operator.output_shapes[1:-1].split(",")[1])
+        return memory * 2 / 1024 / 1024
 
     def check_ai_core_performance(self):
         """
@@ -87,13 +108,16 @@ class AICorePerformanceChecker:
         if self.vector_list:
             self.check_vector_operator()
 
-
-
     def check_cube_operator(self):
-        cube_list =  self.cube_list
+        cube_dict = self.cube_dict
         performance_queue = PriorityQueue()
         bound_queue = PriorityQueue()
         affinity_queue = PriorityQueue()
+        for name in cube_dict:
+            cube_list = cube_dict[name]
+            for shape in cube_list:
+                pass
+
         # for operator in cube_list:
 
         pass
@@ -103,8 +127,6 @@ class AICorePerformanceChecker:
 
     def check_vector_operator(self):
         pass
-
-
 
     def make_record(self, result: OptimizeResult):
         """
