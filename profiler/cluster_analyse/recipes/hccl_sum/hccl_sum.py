@@ -21,7 +21,7 @@ from common_func.utils import describe_duration
 from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.logger import get_logger
-from profiler.prof_db_exports.hccl_sum_export import HcclSumExport
+from profiler.prof_exports.hccl_sum_export import HcclSumExport
 
 logger = get_logger()
 
@@ -63,13 +63,15 @@ class HcclSum(BaseRecipeAnalysis):
 
     @staticmethod
     def _mapper_func(data_map, analysis_class):
-        df = HcclSumExport(data_map[1], analysis_class).read_export_db()
+        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        rank_id = data_map.get(Constant.RANK_ID)
+        df = HcclSumExport(profiler_db_path, analysis_class).read_export_db()
 
         if df is None or df.empty:
-            logger.warning(f"There is no stats data in {data_map[1]}.")
+            logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
 
-        df["Rank"] = data_map[0]
+        df["Rank"] = rank_id
         return df
 
     @classmethod
@@ -92,15 +94,6 @@ class HcclSum(BaseRecipeAnalysis):
             cls.TOP_NUM: params.get(cls.TOP_NUM, cls.DEFAULT_TOP_NUM)
         })
         return argument_dict
-
-    def mapper_func(self, context):
-        return context.wait(
-            context.map(
-                self._mapper_func,
-                self._get_rank_db(),
-                analysis_class=self._recipe_name
-            )
-        )
 
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))
@@ -137,7 +130,6 @@ class HcclSum(BaseRecipeAnalysis):
         self.group_name_map.sort_values("GroupId", inplace=True)
 
     def run(self, context):
-        super().run(context)
         if self.top_num <= 0:
             logger.warning(f"HcclSum: top_num is set to a invalid value, "
                            f"it will be reset to default value({self.DEFAULT_TOP_NUM}).")
@@ -153,10 +145,10 @@ class HcclSum(BaseRecipeAnalysis):
             logger.error("Unknown export type.")
 
     def save_notebook(self):
-        self.dump_data(self.all_rank_stats, os.path.join(self._get_output_dir(), "all_stats.csv"))
-        self.dump_data(self.per_rank_stats, os.path.join(self._get_output_dir(), "rank_stats.csv"))
-        self.dump_data(self.top_op_stats, os.path.join(self._get_output_dir(), "top_op_stats.csv"))
-        self.dump_data(self.group_name_map, os.path.join(self._get_output_dir(), "group_name_map.csv"))
+        self.dump_data(self.all_rank_stats, "all_stats.csv")
+        self.dump_data(self.per_rank_stats, "rank_stats.csv")
+        self.dump_data(self.top_op_stats, "top_op_stats.csv")
+        self.dump_data(self.group_name_map, "group_name_map.csv")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 

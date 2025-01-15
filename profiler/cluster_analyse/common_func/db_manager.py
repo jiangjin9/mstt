@@ -18,6 +18,7 @@ import sqlite3
 
 from common_func.empty_class import EmptyClass
 from common_func.tables_config import TablesConfig
+from common_func.sql_extention_func import SqlExtentionAggregateFunc
 
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import check_db_path_valid
@@ -46,6 +47,12 @@ class DBManager:
                 logger.error(err)
                 return EmptyClass("empty conn"), EmptyClass("empty curs")
             try:
+                if mode == Constant.ANALYSIS:
+                    try:
+                        for func_name, params_count, class_name in SqlExtentionAggregateFunc:
+                            conn.create_aggregate(func_name, params_count, class_name)
+                    except sqlite3.Error as err:
+                        logger.error(err)
                 if isinstance(conn, sqlite3.Connection):
                     curs = conn.cursor()
                     os.chmod(db_path, Constant.FILE_AUTHORITY)
@@ -137,11 +144,11 @@ class DBManager:
         conn, curs = cls.create_connect_db(db_path)
         if not (conn and curs):
             return 0
-        sql = f"PRAGMA table_info({table})"
+        sql = "SELECT COUNT(*) FROM pragma_table_info('{}')".format(table)
         res = 0
         try:
             curs.execute(sql)
-            res = len(curs.fetchall())
+            res = curs.fetchone()[0]
         except sqlite3.Error as err:
             logger.error(err)
         finally:
@@ -218,6 +225,30 @@ class DBManager:
             return []
         finally:
             curs.row_factory = None
+
+    @classmethod
+    def insert_data_into_table(cls, conn: sqlite3.Connection, table_name: str, data: list) -> None:
+        """
+        insert data into certain table
+        """
+        index = 0
+        if not data:
+            return
+        sql = "insert into {table_name} values ({value_form})".format(
+            table_name=table_name, value_form="?, " * (len(data[0]) - 1) + "?")
+        while index < len(data):
+            if not cls.executemany_sql(conn, sql, data[index:index + cls.INSERT_SIZE]):
+                raise RuntimeError("Failed to insert data into profiler db file.")
+            index += cls.INSERT_SIZE
+
+    @classmethod
+    def insert_data_into_db(cls, db_path: str, table_name: str, data: list):
+        conn, curs = cls.create_connect_db(db_path)
+        if not (conn and curs):
+            logger.warning(f"Failed to connect to db file: {db_path}")
+            return
+        cls.insert_data_into_table(conn, table_name, data)
+        cls.destroy_db_connect(conn, curs)
 
 
 class CustomizedDictFactory:

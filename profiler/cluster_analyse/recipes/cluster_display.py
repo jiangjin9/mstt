@@ -12,6 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import logging
 
 import numpy as np
 import pandas as pd
@@ -19,9 +20,7 @@ import plotly.graph_objects as go
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
 
-from profiler.prof_common.logger import get_logger
-
-logger = get_logger()
+logger = logging.getLogger("cluster_display")
 
 
 def get_stats_cols(df):
@@ -171,7 +170,6 @@ def display_boxplot(figs, x_axis, min_ds, q1_ds, median_ds, q3_ds, max_ds, mean_
 
 def display_graph(figs, x_axis, y_axes, title=None,
                   x_title=None, y_title=None, legend_title="Legend"):
-    data = None
     if isinstance(y_axes, pd.DataFrame):
         data = y_axes.set_index(x_axis)
     elif isinstance(y_axes, dict):
@@ -181,7 +179,7 @@ def display_graph(figs, x_axis, y_axes, title=None,
     elif isinstance(y_axes, np.ndarray):
         data = pd.DataFrame({"": pd.Series(y_axes)}, index=x_axis)
     else:
-        return
+        return None
 
     fig = data.plot.line()
     fig.update_layout(

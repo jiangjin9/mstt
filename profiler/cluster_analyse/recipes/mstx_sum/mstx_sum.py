@@ -21,8 +21,8 @@ from common_func.utils import describe_duration
 from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.logger import get_logger
-from profiler.prof_db_exports.mstx_mark_export import MstxMarkExport
-from profiler.prof_db_exports.mstx_step_export import MstxStepExport
+from profiler.prof_exports.mstx_mark_export import MstxMarkExport
+from profiler.prof_exports.mstx_step_export import MstxStepExport
 
 logger = get_logger()
 
@@ -103,12 +103,14 @@ class MstxSum(BaseRecipeAnalysis):
 
     @staticmethod
     def _mapper_func(data_map, analysis_class):
-        step_df = MstxStepExport(data_map[1], analysis_class).read_export_db()
+        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        rank_id = data_map.get(Constant.RANK_ID)
+        step_df = MstxStepExport(profiler_db_path, analysis_class).read_export_db()
         if step_df is None or step_df.empty:
             step_df = pd.DataFrame({"start_ns": [0], "end_ns": [float("inf")], "step_id": [0]})
-        mark_df = MstxMarkExport(data_map[1], analysis_class).read_export_db()
+        mark_df = MstxMarkExport(profiler_db_path, analysis_class).read_export_db()
         if mark_df is None or mark_df.empty:
-            logger.warning(f"There is no mark data in {data_map[1]}.")
+            logger.warning(f"There is no mark data in {profiler_db_path}.")
             return None
         mark_df["framework_ts"] = mark_df["framework_ts"].astype("int64")
 
@@ -137,22 +139,13 @@ class MstxSum(BaseRecipeAnalysis):
         if mismatch_msg:
             mismatch_msg.sort(key=lambda msg: msg[1])
             logger.warning(f"The following mark messages do not match anyone in "
-                           f"rank {data_map[0]}: {','.join(msg[0] for msg in mismatch_msg)}.")
+                           f"rank {rank_id}: {','.join(msg[0] for msg in mismatch_msg)}.")
 
-        mark_stats_df = pd.DataFrame(mark_res).assign(Rank=data_map[0])
+        mark_stats_df = pd.DataFrame(mark_res).assign(Rank=rank_id)
         mark_stats_df["step_id"] = mark_stats_df.apply(compute_step_id, axis=1, step_stats_df=step_df)
         rename_mark_msg_name(mark_stats_df)
         mark_stats_df = format_columns(mark_stats_df).set_index("Name", drop=True)
         return mark_stats_df
-
-    def mapper_func(self, context):
-        return context.wait(
-            context.map(
-                self._mapper_func,
-                self._get_rank_db(),
-                analysis_class=self._recipe_name
-            )
-        )
 
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))
@@ -180,7 +173,6 @@ class MstxSum(BaseRecipeAnalysis):
         self.all_device_stats = pd.concat(all_device_stats)
 
     def run(self, context):
-        super().run(context)
         mapper_res = self.mapper_func(context)
         self.reducer_func(mapper_res)
 
@@ -192,10 +184,10 @@ class MstxSum(BaseRecipeAnalysis):
             logger.error("Unknown export type.")
 
     def save_notebook(self):
-        self.dump_data(self.mark_stats, os.path.join(self._get_output_dir(), "mark_stats.csv"))
-        self.dump_data(self.all_fwk_stats, os.path.join(self._get_output_dir(), "all_fwk_stats.csv"))
-        self.dump_data(self.all_cann_stats, os.path.join(self._get_output_dir(), "all_cann_stats.csv"))
-        self.dump_data(self.all_device_stats, os.path.join(self._get_output_dir(), "all_device_stats.csv"))
+        self.dump_data(self.mark_stats, "mark_stats.csv")
+        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv")
+        self.dump_data(self.all_cann_stats, "all_cann_stats.csv")
+        self.dump_data(self.all_device_stats, "all_device_stats.csv")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 

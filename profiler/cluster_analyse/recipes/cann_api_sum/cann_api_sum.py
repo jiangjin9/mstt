@@ -20,7 +20,7 @@ from common_func.utils import stdev
 from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.logger import get_logger
-from profiler.prof_db_exports.cann_api_sum_export import CannApiSumExport
+from profiler.prof_exports.cann_api_sum_export import CannApiSumExport
 
 logger = get_logger()
 
@@ -30,6 +30,8 @@ class CannApiSum(BaseRecipeAnalysis):
     def __init__(self, params):
         super().__init__(params)
         logger.info("CannApiSum init.")
+        self._stats_rank_data = None
+        self._stats_data = None
 
     @property
     def base_dir(self):
@@ -37,12 +39,14 @@ class CannApiSum(BaseRecipeAnalysis):
 
     @staticmethod
     def _mapper_func(data_map, analysis_class):
-        df = CannApiSumExport(data_map[1], analysis_class).read_export_db()
+        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        rank_id = data_map.get(Constant.RANK_ID)
+        df = CannApiSumExport(profiler_db_path, analysis_class).read_export_db()
 
         if df is None or df.empty:
-            logger.warning(f"There is no stats data in {data_map[1]}.")
+            logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
-        return data_map[0], df
+        return rank_id, df
 
     @staticmethod
     def _aggregate_stats(stats_res):
@@ -75,37 +79,31 @@ class CannApiSum(BaseRecipeAnalysis):
         res.sort_values(by="totalTimeNs", ascending=False, inplace=True)
         return res
 
-    def mapper_func(self, context):
-        return context.wait(
-            context.map(
-                self._mapper_func,
-                self._get_rank_db(),
-                analysis_class=self._recipe_name
-            )
-        )
-
     def reducer_func(self, mapper_res):
         stats_rank_data = self._filter_data(mapper_res)
         if not stats_rank_data:
             logger.error("Mapper data is None.")
             return
         stats_rank_data = [df.assign(rank=rank) for rank, df in stats_rank_data]
-        stats_rank_data = pd.concat(stats_rank_data)
-        stats_data = self._aggregate_stats(stats_rank_data)
-        if self._export_type == "db":
-            self.dump_data(stats_rank_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "CannApiSumRank")
-            self.dump_data(stats_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "CannApiSum")
-        elif self._export_type == "notebook":
-            self.dump_data(stats_rank_data, os.path.join(self._get_output_dir(), "rank_stats.csv"), index=False)
-            self.dump_data(stats_data, os.path.join(self._get_output_dir(), "all_stats.csv"))
-            self.save_notebook()
-        else:
-            logger.error("Unknown export type.")
+        self._stats_rank_data = pd.concat(stats_rank_data)
+        self._stats_data = self._aggregate_stats(self._stats_rank_data)
 
     def run(self, context):
         mapper_res = self.mapper_func(context)
         self.reducer_func(mapper_res)
+        if self._export_type == "db":
+            self.save_db()
+        elif self._export_type == "notebook":
+            self.save_notebook()
+        else:
+            logger.error("Unknown export type.")
 
     def save_notebook(self):
+        self.dump_data(self._stats_rank_data, "rank_stats.csv", index=False)
+        self.dump_data(self._stats_data, "all_stats.csv")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
+
+    def save_db(self):
+        self.dump_data(self._stats_rank_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "CannApiSumRank")
+        self.dump_data(self._stats_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "CannApiSum")

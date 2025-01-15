@@ -415,7 +415,8 @@ class Constant(object):
     RECIPE_NAME = "recipe_name"
     RECIPE_CLASS = "recipe_class"
     PARALLEL_MODE = "parallel_mode"
-    CLUSTER_CUSTOM_ANALYSE_PATH = os.path.abspath(os.path.dirname(__file__))
-    ANALYSIS_PATH = os.path.join(CLUSTER_CUSTOM_ANALYSE_PATH, 'analysis')
+    MSPROF_ANALYZE_PATH = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+    RECIPES_PATH = os.path.join(MSPROF_ANALYZE_PATH, 'cluster_analyse', 'recipes')
 
     CONCURRENT_MODE = "concurrent"
+    PROFILER_DB_PATH = "profiler_db_path"

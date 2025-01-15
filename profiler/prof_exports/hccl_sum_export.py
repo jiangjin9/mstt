@@ -13,21 +13,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from profiler.prof_db_exports.base_stats_export import BaseStatsExport
+from profiler.prof_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
 SELECT
-    id AS "step_id",
-    startNs AS "start_ns",
-    endNs AS "end_ns"
+    NAME_IDS.value AS "OpName",
+    TYPE_IDS.value AS "OpType",
+    round(endNs - startNs) AS "Duration",
+    GROUP_NAME_IDS.value AS "GroupName"
 FROM
-    STEP_TIME
-ORDER BY
-    startNs
+    COMMUNICATION_OP
+LEFT JOIN
+    STRING_IDS AS TYPE_IDS
+    ON TYPE_IDS.id == COMMUNICATION_OP.opType
+LEFT JOIN
+    STRING_IDS AS NAME_IDS
+    ON NAME_IDS.id == COMMUNICATION_OP.opName
+LEFT JOIN
+    STRING_IDS AS GROUP_NAME_IDS
+    ON GROUP_NAME_IDS.id == COMMUNICATION_OP.groupName
     """
 
 
-class MstxStepExport(BaseStatsExport):
+class HcclSumExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name)

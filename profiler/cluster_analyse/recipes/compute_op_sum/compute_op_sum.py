@@ -20,7 +20,7 @@ from common_func.utils import describe_duration
 from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.logger import get_logger
-from profiler.prof_db_exports.compute_op_sum_export import ComputeOpSumExport
+from profiler.prof_exports.compute_op_sum_export import ComputeOpSumExport
 
 logger = get_logger()
 
@@ -43,23 +43,16 @@ class ComputeOpSum(BaseRecipeAnalysis):
 
     @staticmethod
     def _mapper_func(data_map, analysis_class):
-        df = ComputeOpSumExport(data_map[1], analysis_class).read_export_db()
+        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        rank_id = data_map.get(Constant.RANK_ID)
+        df = ComputeOpSumExport(profiler_db_path, analysis_class).read_export_db()
 
         if df is None or df.empty:
-            logger.warning(f"There is no stats data in {data_map[1]}.")
+            logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
 
-        df["Rank"] = data_map[0]
+        df["Rank"] = rank_id
         return df
-
-    def mapper_func(self, context):
-        return context.wait(
-            context.map(
-                self._mapper_func,
-                self._get_rank_db(),
-                analysis_class=self._recipe_name
-            )
-        )
 
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))
@@ -84,7 +77,6 @@ class ComputeOpSum(BaseRecipeAnalysis):
         self.per_rank_stats_by_opname.sort_values(by=["SumNs"], inplace=True, ascending=False)
 
     def run(self, context):
-        super().run(context)
         mapper_res = self.mapper_func(context)
         self.reducer_func(mapper_res)
 
@@ -96,9 +88,9 @@ class ComputeOpSum(BaseRecipeAnalysis):
             logger.error("Unknown export type.")
 
     def save_notebook(self):
-        self.dump_data(self.all_rank_stats, os.path.join(self._get_output_dir(), "all_stats.csv"))
-        self.dump_data(self.per_rank_stats_by_optype, os.path.join(self._get_output_dir(), "rank_stats_by_optype.csv"))
-        self.dump_data(self.per_rank_stats_by_opname, os.path.join(self._get_output_dir(), "rank_stats_by_opname.csv"))
+        self.dump_data(self.all_rank_stats, "all_stats.csv")
+        self.dump_data(self.per_rank_stats_by_optype, "rank_stats_by_optype.csv")
+        self.dump_data(self.per_rank_stats_by_opname, "rank_stats_by_opname.csv")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 

@@ -61,7 +61,7 @@ def describe_duration(series_groupby):
 
 def stdev(df, aggregated):
     if len(df) <= 1:
-        return df["stdevNs"].iloc[0]
+        return df["stdev"].iloc[0]
     instance = aggregated["totalCount"].loc[df.name]
     var_sum = np.dot(df["totalCount"] - 1, df["stdev"] ** 2)
     deviation = df["averageNs"] - aggregated["averageNs"].loc[df.name]

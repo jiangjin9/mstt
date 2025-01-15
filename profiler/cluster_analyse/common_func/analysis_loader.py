@@ -29,7 +29,7 @@ def is_analysis_class(obj):
 
 
 def get_class_from_name(analysis_name: str):
-    sys.path.append(Constant.ANALYSIS_PATH)
+    sys.path.append(Constant.RECIPES_PATH)
     analysis_path = f"recipes.{analysis_name}.{analysis_name}"
     module = None
     try:

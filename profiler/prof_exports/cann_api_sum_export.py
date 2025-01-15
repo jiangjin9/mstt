@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from profiler.prof_db_exports.base_stats_export import BaseStatsExport
+from profiler.prof_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
 WITH
