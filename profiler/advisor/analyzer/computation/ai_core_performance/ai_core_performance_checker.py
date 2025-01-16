@@ -18,7 +18,6 @@ from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDatase
 from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
-from queue import PriorityQueue
 
 logger = logging.getLogger()
 
@@ -282,6 +281,59 @@ class AICorePerformanceChecker:
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
 
     def check_vector_operator(self, profiling_dataset: ProfilingDataset):
+        vector_dict = self.vector_dict
+        vector_list = []
+        optimization_queue = []
+        bound_queue = []
+        for op_name in vector_dict:
+            for shape in vector_dict[op_name]:
+                for operator in profiling_dataset.op_summary.op_list:
+                    if (operator.op_name == op_name and
+                            operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                        vector_list.append(operator)
+        for op_name in vector_dict:
+            for shape in vector_dict[op_name]:
+                aiv_vec_ratio = 0.
+                aiv_met2_ratio = 0.
+                aiv_met3_ratio = 0.
+                bound = ""
+                shape_duration = 0.
+                optimization = 0.
+                dtype = ""
+                for operator in vector_list:
+                    if (operator.op_name == op_name and
+                            operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                        aiv_vec_ratio += float(operator.aiv_vec_ratio)
+                        aiv_met2_ratio += float(operator.aiv_met2_ratio)
+                        aiv_met3_ratio += float(operator.aiv_met3_ratio)
+                        shape_duration += float(operator.task_duration)
+                        dtype = operator.input_data_types
+                if aiv_vec_ratio + aiv_met2_ratio + aiv_met3_ratio >= 0.9:
+                    bound = "vec_met2_met3_bound"
+                elif aiv_met2_ratio >= 0.7:
+                    bound = "met2_bound"
+                elif aiv_met3_ratio >= 0.7:
+                    bound = "met3_bound"
+                elif aiv_vec_ratio >= 0.7:
+                    bound = "vec_bound"
+                else:
+                    optimization = max(0.7 - aiv_vec_ratio, 0.7 - aiv_met2_ratio, 0.7 - aiv_met3_ratio)
+                if bound:
+                    bound_queue.append(
+                        {"op_name": op_name,
+                         "shape": shape,
+                         "bound": bound,
+                         "dtype": dtype,
+                         "duration": shape_duration})
+                else:
+                    optimization_queue.append(
+                        {"op_name": op_name,
+                         "shape": shape,
+                         "dtype": dtype,
+                         "optimization": optimization})
+        return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
+                sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5]]
+
         pass
 
     def make_record(self, result: OptimizeResult):
