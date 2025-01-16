@@ -19,12 +19,8 @@ from profiler.advisor.analyzer.computation.ai_core_performance.ai_core_performan
     AICorePerformanceChecker
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.analyzer.computation.ai_core_freq.ai_core_freq_checker import AICoreFreqChecker
 from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
 from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
-from profiler.advisor.dataset.profiling.device_info import DeviceInfoParser
-from profiler.advisor.config.config import Config
 
 logger = logging.getLogger()
 
@@ -46,7 +42,7 @@ class AICorePerformanceAnalyzer(BaseAnalyzer):
         ai_core_freq_checker.data_filter(self.profiling_dataset)
         if not ai_core_freq_checker.ai_core_performance_issues:
             return self.result
-        ai_core_freq_checker.check_ai_core_performance()
+        ai_core_freq_checker.check_ai_core_performance(self.profiling_dataset)
         ai_core_freq_checker.make_record(self.result)
         self.html = ai_core_freq_checker.make_render(self.html_render,
                                                      add_render_list,

@@ -13,16 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import logging
-from queue import PriorityQueue
 
-from profiler.advisor.config.config import Config
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
 from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.utils.utils import convert_to_float
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from queue import PriorityQueue
 
 logger = logging.getLogger()
 
@@ -31,14 +27,6 @@ class AICorePerformanceChecker:
     """
         operator performance checker
     """
-    # DECREASE_FREQ_RATIO = 0.05
-    # SHOW_TOPK_OPS = 10
-    # TOTAL_DURATION_INDEX = 2
-    # DECREASE_FREQ_RATIO_INDEX = 3
-    _ITEMS = [
-        "op_name", "op_type", "task_duration", "input_shapes", "input_data_types", "input_formats", "output_shapes",
-        "output_data_types", "output_formats"
-    ]
     _CHECKER = "AICorePerformanceChecker"
     CUBE_OPERATOR_MEMORY_SIZE_MB = 100
 
@@ -47,14 +35,12 @@ class AICorePerformanceChecker:
         self.ai_core_performance_issues = False
         self.desc = ""
         self.suggestions = ""
-        self.decrease_freq_ops = []
-        self.headers = []
-        self.op_freq = None
-        self.rank = None
-        self.stage = None
         self.cube_dict = {}
+        self.cube_list = []
         self.fa_dict = {}
+        self.fa_list = []
         self.vector_dict = {}
+        self.vector_list = []
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
         if not self.check_task_dict(profiling_dataset):
@@ -69,8 +55,12 @@ class AICorePerformanceChecker:
             if op.task_type == "AI_CORE" and "matmul" in op.op_type.lower():
                 cube_memory_dict.setdefault(op.op_name, {}).setdefault(shapes, 0)
                 cube_memory_dict[op.op_name][shapes] += self.memory_size(op)
-            elif op.op_type == "FlashAttentionScore" and "varlen" in op.op_name.lower():
+            elif op.op_type == "FlashAttentionScore":
                 self.fa_dict.setdefault(op.op_name, set()).add(shapes)
+                self.fa_list.append(op)
+            elif op.op_type == "FlashAttentionScoreGrad":
+                self.fa_dict.setdefault(op.op_name, set()).add(shapes + "-grad")
+                self.fa_list.append(op)
             elif op.task_type in ["AI_VECTOR_CORE", "MIX_AIV"]:
                 vector_type_dict.setdefault(op.op_type, set()).add(op)
 
@@ -91,41 +81,207 @@ class AICorePerformanceChecker:
         if any([self.cube_dict, self.fa_dict, self.vector_dict]):
             self.ai_core_performance_issues = True
 
-    def memory_size(self, operator):
+    @staticmethod
+    def memory_size(operator):
         input_shapes = operator.input_shapes[1:-1].split(";")
         memory = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in input_shapes)
         memory += int(operator.output_shapes[1:-1].split(",")[0]) * int(operator.output_shapes[1:-1].split(",")[1])
         return memory * 2 / 1024 / 1024
 
-    def check_ai_core_performance(self):
+    def check_ai_core_performance(self, promoting_dataset: ProfilingDataset):
         """
         :Param profiling_dataset: dataset of operator performance from kernel_details.csv
         """
-        if self.cube_list:
-            self.check_cube_operator()
-        if self.fa_list:
-            self.check_fa_operator()
-        if self.vector_list:
-            self.check_vector_operator()
+        self.result = dict()
+        if self.cube_dict:
+            self.result["cube"] = self.check_cube_operator(promoting_dataset)
+        if self.fa_dict:
+            self.result["fa"] = self.check_fa_operator(promoting_dataset)
+        if self.vector_dict:
+            self.result["vector"] = self.check_vector_operator(promoting_dataset)
 
-    def check_cube_operator(self):
+    def check_cube_operator(self, profiling_dataset: ProfilingDataset):
+        # todo 未处理ND、NZ格式
         cube_dict = self.cube_dict
-        performance_queue = PriorityQueue()
-        bound_queue = PriorityQueue()
-        affinity_queue = PriorityQueue()
-        for name in cube_dict:
-            cube_list = cube_dict[name]
-            for shape in cube_list:
-                pass
+        optimization_queue = []
+        bound_queue = []
+        affinity_queue = []
+        operator_list = []
+        for op in profiling_dataset.op_summary.op_list:
+            if (op.op_name in cube_dict and
+                    op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1] in cube_dict[op.op_name]):
+                operator_list.append(op)
+        for op in cube_dict:
+            shap_list = []
+            for shape in cube_dict[op]:
+                dtype = None
+                shape_duration = 0.
+                # 判断输入shape内轴是否为256的倍数
+                affinity_flag = (int(shape.split("-")[0].split(";")[0].split(",")[1]) +
+                                 int(shape.split("-")[0].split(";")[1].split(",")[0])) % 256 != 0
+                if affinity_flag:
+                    for operator in operator_list:
+                        if (operator.op_name == op and
+                                operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                            dtype = operator.input_data_types
+                            shape_duration += float(operator.task_duration)
+                    affinity_queue.append(
+                        {"op_name": op, "shape": shape.split("-")[0], "dtype": dtype, "duration": shape_duration})
+                    continue
+                else:
+                    for operator in operator_list:
+                        if (operator.op_name == op and
+                                operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                            shap_list.append(operator)
+                            shape_duration += float(operator.task_duration)
+                            dtype = operator.input_data_types
+                    aic_mac_ratio = sum(operator.aic_mac_ratio for operator in shap_list) / len(shap_list)
+                    aic_mte2_ratio = sum(operator.aic_mte2_ratio for operator in shap_list) / len(shap_list)
+                    if (aic_mac_ratio >= 0.8) and aic_mte2_ratio >= 0.95:
+                        bound_queue.append(
+                            {"op_name": op,
+                             "shape": shape.split("-")[0],
+                             "dtype": dtype,
+                             "bound": "mac_and_mte2_bound",
+                             "duration": shape_duration})
+                    elif aic_mac_ratio >= 0.8:
+                        bound_queue.append(
+                            {"op_name": op,
+                             "shape": shape.split("-")[0],
+                             "dtype": dtype,
+                             "bound": "mac_bound",
+                             "duration": shape_duration})
+                    elif aic_mte2_ratio >= 0.95:
+                        bound_queue.append(
+                            {"op_name": op,
+                             "shape": shape.split("-")[0],
+                             "dtype": dtype,
+                             "bound": "mte2_bound",
+                             "duration": shape_duration})
+                    else:
+                        optimization_queue.append(
+                            {"op_name": op,
+                             "shape": shape.split("-")[0],
+                             "dtype": dtype,
+                             "optimization": max(0.8 - aic_mac_ratio, 0.95 - aic_mte2_ratio)})
+        return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
+                sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
+                sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
 
-        # for operator in cube_list:
+    def check_fa_operator(self, profiling_dataset: ProfilingDataset):
+        fa_list = self.fa_list
+        fa_dict = self.fa_dict
+        optimization_queue = []
+        bound_queue = []
+        affinity_queue = []
+        # 不亲和算子筛选
+        for op in fa_dict:
+            for shape in fa_dict[op]:
+                affinity_flag = False
+                shape_duration = 0.
+                dtype = None
+                suggestion = ""
+                if "varlen" in op.lower():
+                    # 处理变长算子 如果不亲和则affinity_flag为False
+                    if shape.split("-")[0].split(";")[0].split(",")[2] % 128 != 0:
+                        affinity_flag = True
+                        suggestion = "D不能被128整除"
+                        for operator in fa_list:
+                            if (operator.op_name == op and
+                                    operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                                shape_duration += float(operator.task_duration)
+                                dtype = operator.input_data_types
+                else:
+                    # 处理定长算子 如果不亲和则affinity_flag为False
+                    head_dim = 0
+                    seq_len = int(shape.split("-")[1].split(";")[1].split(",")[2])
+                    input_first_tensor = shape.split("-")[0].split(";")[0].split(",")
+                    if len(input_first_tensor) == 3:
+                        head_dim = int(input_first_tensor[2]) / int(shape.split("-")[1].split(";")[0].split(",")[1])
+                    else:
+                        head_dim = int(input_first_tensor[3])
+                    if head_dim % 128 != 0 and seq_len % 128 != 0:
+                        affinity_flag = True
+                        suggestion = "D和S均不能被128整除"
+                    elif head_dim % 128 != 0:
+                        affinity_flag = True
+                        suggestion = "D不能被128整除"
+                    elif seq_len % 128 != 0:
+                        affinity_flag = True
+                        suggestion = "S不能被128整除"
+                    if affinity_flag:
+                        for operator in fa_list:
+                            if (operator.op_name == op and
+                                    operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                                shape_duration += float(operator.task_duration)
+                                dtype = operator.input_data_types
 
-        pass
+                if affinity_flag:
+                    # 不亲和算子 计算耗时，加入affinity_queue
+                    affinity_queue.append(
+                        {"op_name": op,
+                         "shape": shape.split("-")[0],
+                         "dtype": dtype,
+                         "suggestion": suggestion,
+                         "duration": shape_duration})
+                    continue
+                else:
+                    # 处理bound算子和优化算子
+                    aiv_vec_ratio = 0.
+                    aic_fixpipe_ratio = 0.
+                    aic_mte2_ratio = 0.
+                    bound = ""
+                    optimization = 0.
+                    if len(shape.split("-")) > 2:
+                        for operator in fa_list:
+                            if (operator.op_name == op and
+                                    operator.input_shapes[1:-1] + "-" + operator.output_shapes[
+                                                                        1:-1] + "-grad" == shape):
+                                aic_fixpipe_ratio += float(operator.aic_fixpipe_ratio)
+                                aic_mte2_ratio += float(operator.aic_mte2_ratio)
+                                shape_duration += float(operator.task_duration)
+                        if aic_mte2_ratio >= 0.8 and aic_fixpipe_ratio >= 0.75:
+                            bound = "mte2_and_fixpipe_bound"
+                        elif aic_mte2_ratio >= 0.8:
+                            bound = "mte2_bound"
+                        elif aiv_vec_ratio >= 0.75:
+                            bound = "vec_bound"
+                        else:
+                            optimization = max(0.8 - aic_mte2_ratio, 0.75 - aiv_vec_ratio)
+                    else:
+                        for operator in fa_list:
+                            if (operator.op_name == op and
+                                    operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                                aiv_vec_ratio += float(operator.aic_vec_ratio)
+                                aic_mte2_ratio += float(operator.aic_mte2_ratio)
+                                shape_duration += float(operator.task_duration)
+                        if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
+                            bound = "mte2_and_vec_bound"
+                        elif aic_mte2_ratio >= 0.8:
+                            bound = "mte2_bound"
+                        elif aiv_vec_ratio >= 0.75:
+                            bound = "vec_bound"
+                        else:
+                            optimization = max(0.8 - aic_mte2_ratio, 0.75 - aiv_vec_ratio)
+                    if bound:
+                        bound_queue.append(
+                            {"op_name": op,
+                             "shape": shape.split("-")[0],
+                             "dtype": dtype,
+                             "bound": bound,
+                             "duration": shape_duration})
+                    else:
+                        optimization_queue.append(
+                            {"op_name": op,
+                             "shape": shape.split("-")[0],
+                             "dtype": dtype,
+                             "optimization": optimization})
 
-    def check_fa_operator(self):
-        pass
+        return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
+                sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
+                sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
 
-    def check_vector_operator(self):
+    def check_vector_operator(self, profiling_dataset: ProfilingDataset):
         pass
 
     def make_record(self, result: OptimizeResult):
