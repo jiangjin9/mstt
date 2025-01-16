@@ -11,6 +11,7 @@ from mindspore import nn
 from mindspore.communication import get_rank
 
 from msprobe.core.common.log import logger
+from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import create_directory, load_json
 
 fun_map = {"min": mint.min,
@@ -18,6 +19,35 @@ fun_map = {"min": mint.min,
            "mean": mint.mean,
            "norm": mint.norm if hasattr(mint, "norm") else ops.norm
           }
+
+
+def get_summary_writer_tag_name(module_or_param_name: str, tag: str, rank):
+    if rank is None:
+        return f"{module_or_param_name}/{tag}"
+    else:
+        return f"{module_or_param_name}/rank{rank}/{tag}"
+
+
+def param_is_not_tensor_parallel_duplicate(param, tp_group):
+    return (hasattr(param, 'tensor_model_parallel') and param.tensor_model_parallel) or (
+            mint.distributed.get_rank(group=tp_group) == 0
+    )
+
+
+def param_is_data_parallel_duplicate(dp_group):
+    return mint.distributed.get_rank(group=dp_group) != 0
+
+
+def squash_param_name(param_name):
+    name = ''
+    for pattern in ['layers?\.(.*)', 'embeddings?\.(.*)', 'final.*', 'output.*', 'norm.*']:
+        match = re.findall(pattern, param_name)
+        if match:
+            name += match[0]
+            break
+    if name == '':
+        name = param_name
+    return name
 
 
 def get_metrics(ops, tag, tensor, output=None):
@@ -137,13 +167,63 @@ class TrainMon:
             return False
         return True
 
-    def hook_module(self, module, grad_acc_steps):
+    def _register_param_name(self, model):
+        if self.param_registered:
+            return
+
+        if not isinstance(model, list):
+            model = [model]
+
+        if len(model) > 1:
+            self.vpp = True
+            logger.info('vpp enabled')
+
+        for vpp_stage, model_chunk in enumerate(model):
+            prefix = f'{vpp_stage}{MonitorConst.VPP_SEP}'
+            self._register_chunk(model_chunk, prefix)
+
+        self.param_registered = True
+
+    def _is_target_param(self, param_name, param, prefix):
+        squash_name = prefix + squash_param_name(param_name)
+        name = prefix + param_name
+        for target in self.config['targets'].keys():
+            if param_name.startswith(target) or squash_name.startswith(target) or name.startswith(target):
+                setattr(param, "zero_out_wgrad", True)
+                return True
+        return False
+
+    def _register_chunk(self, model_chunk, prefix):
+        index = 0
+        for (param_name, param) in model_chunk.get_parameters():
+            if not param.requires_grad:
+                continue
+            if self._is_target_param(param_name, param, prefix):
+                name = prefix + squash_param_name(param_name)
+                if name in self.param2name.values():
+                    name = prefix + param_name
+                self.param2name[param] = name
+                self.name2param[name] = param
+                self.name2index[name] = index
+
+                if self.tp_group and not param_is_not_tensor_parallel_duplicate(param, self.tp_group):
+                    self.duplicate_param[name] = True
+                if self.dp_group and param_is_data_parallel_duplicate(self.dp_group):
+                    self.duplicate_param[name] = True
+                self.name2tag[name] = {
+                    MonitorConst.PRE_GRAD: get_summary_writer_tag_name(name, MonitorConst.PRE_GRAD, self.rank),
+                    MonitorConst.POST_GRAD: get_summary_writer_tag_name(name, MonitorConst.POST_GRAD, self.rank)
+                }
+                index += 1
+
+    def hook_modules(self, module, grad_acc_steps):
         if not is_target_rank():
             return
         if not isinstance(model, list):
             model = [model]
-        self.model = model
-
+        self.model = model # list
+        self._register_param_name(model)
+        self.micro_batch_number = grad_acc_steps
         def _hook_weights(module):
             if not self.wg_distribution:
                 return
@@ -154,14 +234,13 @@ class TrainMon:
                 param.register_hook(wrap_forward_hook)
 
         self.micro_batch_number = grad_acc_steps
-        module_in_all_stage = [key for key in targets.keys() if MonitorConst.VPP_SEP not in key]
+        module_in_all_stage = [key for key in self.targets.keys() if MonitorConst.VPP_SEP not in key]
 
         for key in module_in_all_stage:
             struct = self.targets.pop(key)
-            targets.update({f'{vpp_stage}{MonitorConst.VPP_SEP}{key}': struct for vpp_stage in range(len(model))})
+            self.targets.update({f'{vpp_stage}{MonitorConst.VPP_SEP}{key}': struct for vpp_stage in range(len(model))})
 
         hooked_count = 0
-
         for vpp_stage, model_chunk in enumerate(model):
             if not isinstance(model_chunk, nn.Cell):
                 logger.info("Target Model is not Cell")
@@ -171,10 +250,64 @@ class TrainMon:
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
         logger.info_on_rank_0(f"> {hooked_count} modules are monitored.")
 
+    def build_tbtag_tensor_map(self, module_name, tag, tensor):
+        metrics = {}
+        key = get_summary_writer_tag_name(module_name, tag, self.rank)
+        if torch.is_tensor(tensor):
+            self._register_param_call_id("_hook_module", key)
+            metrics[key] = tensor
+        return metrics
+
     def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
         if not isinstance(module, nn.Cell):
             # nothing to hook
             return 0
+        def fwd_hook_fun(module, module_input, module_output, name):
+            if module not in self.module_fwd_hook_context_by_module:
+                self.module_fwd_hook_context_by_module[module] = ModuleHookContext(name)
+            context: ModuleHookContext = self.module_fwd_hook_context_by_module[module]
+            if not context.struct:
+                context.struct = {
+                    MonitorConst.ACTV_IN: get_param_struct(module_input),
+                    MonitorConst.ACTV_OUT: get_param_struct(module_output)
+                }
+            if self.print_struct:
+                self.module_struct[context.module_name].update(context.struct)
+                return
+            if not context.format_by_arg:
+                context.set_format_by_arg(MonitorConst.ACTV_IN, self.config['targets'])
+                context.set_format_by_arg(MonitorConst.ACTV_OUT, self.config['targets'])
+            if not context.format_by_arg:
+                return
+            if not context.verified:
+                if not context.ignore_in:
+                    context.focused_in_col = validate_config_spec(context.format_by_arg[MonitorConst.ACTV_IN],
+                                                                  module_input, context.module_name,
+                                                                  MonitorConst.ACTV_IN)
+                context.focused_out_col = validate_config_spec(context.format_by_arg[MonitorConst.ACTV_OUT],
+                                                               module_output, context.module_name,
+                                                               MonitorConst.ACTV_OUT)
+                context.verified = True
+
+
+
+            tbtag_tensor_map = {}
+            if not context.ignore_in:
+                cared_input = module_input if context.focused_in_col is None else module_input[context.focused_in_col]
+                tbtag_tensor_map.update(
+                    self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTV_IN,
+                                                cared_input))
+            cared_output = module_output if context.focused_out_col is None else module_output[context.focused_out_col]
+            tbtag_tensor_map.update(
+                self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTV_OUT,
+                                            cared_output))
+
+            get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
+            context.micro_step += 1
+            if context.micro_step == self.micro_batch_number:
+                context.micro_step = 0
+                context.step += 1
+            return
     """
     Start
     """
