@@ -134,8 +134,8 @@ class AICorePerformanceChecker:
                             shap_list.append(operator)
                             shape_duration += float(operator.task_duration)
                             dtype = operator.input_data_types
-                    aic_mac_ratio = sum(operator.aic_mac_ratio for operator in shap_list) / len(shap_list)
-                    aic_mte2_ratio = sum(operator.aic_mte2_ratio for operator in shap_list) / len(shap_list)
+                    aic_mac_ratio = sum(float(operator.aic_mac_ratio) for operator in shap_list) / len(shap_list)
+                    aic_mte2_ratio = sum(float(operator.aic_mte2_ratio) for operator in shap_list) / len(shap_list)
                     if (aic_mac_ratio >= 0.8) and aic_mte2_ratio >= 0.95:
                         bound_queue.append(
                             {"op_name": op,
@@ -251,7 +251,7 @@ class AICorePerformanceChecker:
                         for operator in fa_list:
                             if (operator.op_name == op and
                                     operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
-                                aiv_vec_ratio += float(operator.aic_vec_ratio)
+                                aiv_vec_ratio += float(operator.aiv_vec_ratio)
                                 aic_mte2_ratio += float(operator.aic_mte2_ratio)
                                 shape_duration += float(operator.task_duration)
                         if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
@@ -294,8 +294,8 @@ class AICorePerformanceChecker:
         for op_name in vector_dict:
             for shape in vector_dict[op_name]:
                 aiv_vec_ratio = 0.
-                aiv_met2_ratio = 0.
-                aiv_met3_ratio = 0.
+                aiv_mte2_ratio = 0.
+                aiv_mte3_ratio = 0.
                 bound = ""
                 shape_duration = 0.
                 optimization = 0.
@@ -304,20 +304,20 @@ class AICorePerformanceChecker:
                     if (operator.op_name == op_name and
                             operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
                         aiv_vec_ratio += float(operator.aiv_vec_ratio)
-                        aiv_met2_ratio += float(operator.aiv_met2_ratio)
-                        aiv_met3_ratio += float(operator.aiv_met3_ratio)
+                        aiv_mte2_ratio += float(operator.aiv_mte2_ratio)
+                        aiv_mte3_ratio += float(operator.aiv_mte3_ratio)
                         shape_duration += float(operator.task_duration)
                         dtype = operator.input_data_types
-                if aiv_vec_ratio + aiv_met2_ratio + aiv_met3_ratio >= 0.9:
-                    bound = "vec_met2_met3_bound"
-                elif aiv_met2_ratio >= 0.7:
-                    bound = "met2_bound"
-                elif aiv_met3_ratio >= 0.7:
-                    bound = "met3_bound"
+                if aiv_vec_ratio + aiv_mte2_ratio + aiv_mte3_ratio >= 0.9:
+                    bound = "vec_mte2_mte3_bound"
+                elif aiv_mte2_ratio >= 0.7:
+                    bound = "mte2_bound"
+                elif aiv_mte3_ratio >= 0.7:
+                    bound = "mte3_bound"
                 elif aiv_vec_ratio >= 0.7:
                     bound = "vec_bound"
                 else:
-                    optimization = max(0.7 - aiv_vec_ratio, 0.7 - aiv_met2_ratio, 0.7 - aiv_met3_ratio)
+                    optimization = max(0.7 - aiv_vec_ratio, 0.7 - aiv_mte2_ratio, 0.7 - aiv_mte3_ratio)
                 if bound:
                     bound_queue.append(
                         {"op_name": op_name,
@@ -393,7 +393,7 @@ class AICorePerformanceChecker:
         if not hasattr(profiling_dataset, "op_summary"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
-        if not hasattr(profiling_dataset.op_summary, "task_dict") or hasattr(profiling_dataset.op_summary, "op_list"):
+        if not hasattr(profiling_dataset.op_summary, "task_dict") or not hasattr(profiling_dataset.op_summary, "op_list"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
         return True
