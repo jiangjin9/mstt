@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,6 +23,7 @@ from msprobe.core.common.const import Const, MsgConst
 from msprobe.mindspore.cell_processor import CellProcessor
 from msprobe.mindspore.common.const import Const as MsConst
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
+from msprobe.mindspore.dump.hook_cell.api_registry import api_register
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 from msprobe.mindspore.grad_probe.grad_monitor import GradientMonitor
 from msprobe.mindspore.ms_config import parse_json_config
@@ -34,6 +35,7 @@ try:
     from msprobe.lib import _msprobe_c
 except ImportError:
     _msprobe_c = None
+
 
 class PrecisionDebugger:
     _instance = None
@@ -63,6 +65,10 @@ class PrecisionDebugger:
 
         if _msprobe_c:
             _msprobe_c._PrecisionDebugger(framework="MindSpore", config_path=config_path)
+
+        self.config.execution_mode = self._get_execution_mode()
+        if self._need_service():
+            self.service = Service(self.config)
 
         Runtime.step_count = 0
         Runtime.is_running = False
@@ -97,11 +103,10 @@ class PrecisionDebugger:
 
         instance.config.execution_mode = cls._get_execution_mode()
         if cls._need_service():
-            if not instance.service:
-                instance.service = Service(instance.config)
             instance.service.start(model)
         else:
             if not instance.first_start:
+                api_register.api_set_ori_func()
                 handler = TaskHandlerFactory.create(instance.config)
                 handler.handle()
 
