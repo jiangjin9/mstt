@@ -31,11 +31,11 @@ class AICorePerformanceChecker:
 
     def __init__(self):
 
+        self.result = dict()
         self.ai_core_performance_issues = False
         self.desc = ""
         self.suggestions = ""
         self.cube_dict = {}
-        self.cube_list = []
         self.fa_dict = {}
         self.fa_list = []
         self.vector_dict = {}
@@ -91,7 +91,6 @@ class AICorePerformanceChecker:
         """
         :Param profiling_dataset: dataset of operator performance from kernel_details.csv
         """
-        self.result = dict()
         if self.cube_dict:
             self.result["cube"] = self.check_cube_operator(promoting_dataset)
         if self.fa_dict:
