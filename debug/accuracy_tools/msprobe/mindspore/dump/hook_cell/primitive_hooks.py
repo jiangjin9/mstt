@@ -17,11 +17,35 @@ import os
 
 from mindspore import ops
 from mindspore.common.tensor import Tensor
+from mindspore.ops import Primitive
 
 from msprobe.core.common.utils import Const, DumpException
 from msprobe.core.data_dump.data_processor.base import (ModuleBackwardInputs, ModuleBackwardOutputs,
                                                         ModuleForwardInputsOutputs)
 from msprobe.mindspore.common.log import logger
+
+
+def find_primitives(module_or_cell, primitives_set):
+    """
+    递归遍历模块，查找所有 Primitive 的实例，并将其名称和实例添加到 primitives_set 中。
+
+    :param module_or_cell: 需要遍历的 MindSpore 与 Mindtorch模块
+    :param primitives_set: 用于存储 (pname, instance) 的集合
+    """
+
+    # 遍历所有其他属性，检查是否为 Primitive 实例
+    print(f"遍历子模块: {module_or_cell}, 类型: {type(module_or_cell)}")
+    for attr_name, attr_value in vars(module_or_cell).items():
+
+        if isinstance(attr_value, Primitive):
+            if (attr_name, attr_value) not in primitives_set:
+                primitives_set.add((attr_name, attr_value))
+                print(f"找到 Primitive (属性): {attr_name}, 实例: {attr_value}")
+            else:
+                print(f"Primitive 已存在于集合中: {attr_name}")  # 打印已存在的 Primitive
+        else:
+            print(f"属性 {attr_name} 不是 Primitive 类型")  # 打印属性不是 Primitive 类型的提示
+        print("-" * 50)  # 分隔线，便于阅读输出
 
 
 class PrimitiveHookService:
@@ -58,7 +82,9 @@ class PrimitiveHookService:
             def backward_hook(grad):
                 captured_grads.extend(grad)
                 backward_primitive_name = f"{updated_primitive_name}{Const.SEP}{Const.BACKWARD}"
-
+                if self.service_instance.inner_switch:
+                    return
+                self.service_instance.inner_switch = True
                 try:
                     if hook_type == Const.INPUT:
                         self.service_instance.data_collector.update_api_or_module_name(backward_primitive_name)
@@ -77,6 +103,7 @@ class PrimitiveHookService:
                     logger.error(f"This is a primitive op {hook_type}_backward dump error: {exception}, "
                                  f"updated_primitive_name: {updated_primitive_name}")
                     raise DumpException(DumpException.BACKWARD_DATA_COLLECTION_ERROR) from exception
+                self.service_instance.inner_switch = False
 
             return backward_hook
 
@@ -96,11 +123,20 @@ class PrimitiveHookService:
             num_tensors = sum(isinstance(arg, Tensor) for arg in args)
             input_backward_hook = create_backward_hook(captured_grads_input, num_tensors, updated_primitive_name,
                                                        Const.INPUT)
-            for arg in args:
+            print(f"[hook_primitive_inputs] (args) 类型: {type((args))}")
+            for idx, arg in enumerate(args):
                 if isinstance(arg, Tensor):
-                    arg_hooked = ops.HookBackward(input_backward_hook)(arg)
-                    hooked_inputs.append(arg_hooked)
+                    # print(f"[hook_primitive_inputs] arg: {arg}")
+                    print(f"[hook_primitive_inputs] arg 类型: {type(arg)}")
+                    print(f"[hook_primitive_inputs] 为第 {idx} 个 Tensor 输入添加 hook。")
+                    # arg_hooked = ops.HookBackward(input_backward_hook)(arg)
+                    arg_hooked = arg.register_hook(input_backward_hook)
+                    hooked_inputs.append(arg)
+                    print(f"[hook_primitive_inputs] Tensor 输入 {idx} 已添加 hook。")
+                    # print(f"[hook_primitive_inputs] arg_hooked: {arg_hooked}")
+                    print(f"[hook_primitive_inputs] arg_hooked 类型: {type(arg_hooked)}")
                 else:
+                    print(f"[hook_primitive_inputs] 第 {idx} 个输入不是 Tensor，跳过 hook。")
                     hooked_inputs.append(arg)
             return tuple(hooked_inputs)
 
@@ -124,12 +160,14 @@ class PrimitiveHookService:
                                                         updated_primitive_name, Const.OUTPUT)
 
             if isinstance(out, Tensor):
-                return ops.HookBackward(output_backward_hook)(out)
+                out.register_hook(output_backward_hook)
+                return out
             elif isinstance(out, tuple):
                 hooked_outputs = []
                 for tensor in out:
                     if isinstance(tensor, Tensor):
-                        hooked_outputs.append(ops.HookBackward(output_backward_hook)(tensor))
+                        tensor.register_hook(output_backward_hook)
+                        hooked_outputs.append(tensor)
                     else:
                         hooked_outputs.append(tensor)
                 return tuple(hooked_outputs)
@@ -137,6 +175,9 @@ class PrimitiveHookService:
 
         def pre_forward_hook(primitive_name, primitive_instance, args, kwargs):
             module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=None)
+            if self.service_instance.inner_switch:
+                return
+            self.service_instance.inner_switch = True
             try:
                 self.service_instance.data_collector.forward_input_data_collect(
                     primitive_name,
@@ -148,9 +189,13 @@ class PrimitiveHookService:
                 logger.error(f"This is a primitive op dump error during forward input data collection: {exception}, "
                              f"primitive_name: {primitive_name}")
                 raise DumpException(DumpException.FORWARD_DATA_COLLECTION_ERROR) from exception
+            self.service_instance.inner_switch = False
 
         def post_forward_hook(primitive_name, primitive_instance, args, kwargs, output):
             module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
+            if self.service_instance.inner_switch:
+                return
+            self.service_instance.inner_switch = True
             try:
                 self.service_instance.data_collector.forward_output_data_collect(
                     primitive_name,
@@ -162,6 +207,7 @@ class PrimitiveHookService:
                 logger.error(f"This is a primitive op dump error during forward output data collection: {exception}, "
                              f"primitive_name: {primitive_name}")
                 raise DumpException(DumpException.FORWARD_DATA_COLLECTION_ERROR) from exception
+            self.service_instance.inner_switch = False
 
         def wrapped_primitive_call(instance_self, *args, **kwargs):
             """
@@ -175,12 +221,13 @@ class PrimitiveHookService:
             Returns:
                 Tensor/tuple: primitive 的返回值。
             """
+            if not self.service_instance.primitive_switch:
+                return origin_func(*args, **kwargs)
+            if self.service_instance.inner_switch:
+                return origin_func(*args, **kwargs)
             self.update_primitive_counters(primitive_name)
             current_count = self.primitive_counters.get(primitive_name, 0)
             updated_primitive_name = f"{Const.PRIMITIVE_PREFIX}{Const.SEP}{primitive_name}{Const.SEP}{current_count}"
-
-            if not self.service_instance.primitive_switch:
-                return origin_func(*args, **kwargs)
 
             captured_grads_input, captured_grads_output = [], []
 
@@ -191,8 +238,13 @@ class PrimitiveHookService:
                              f"primitive_name: {primitive_name}")
                 raise DumpException(DumpException.INPUT_HOOK_ERROR) from exception
 
+            if self.service_instance.inner_switch:
+                return origin_func(*args, **kwargs)
+            self.service_instance.inner_switch = True
             forward_primitive_name = f"{updated_primitive_name}{Const.SEP}{Const.FORWARD}"
+
             self.service_instance.data_collector.update_api_or_module_name(forward_primitive_name)
+            self.service_instance.inner_switch = False
 
             pre_forward_hook(forward_primitive_name, instance_self, hooked_inputs, kwargs)
             try:

@@ -20,6 +20,7 @@ import mindspore as ms
 
 from mindspore import ops
 from mindspore.mint import nn
+from mindspore._c_expression import Tensor as Tensor_
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy
 from msprobe.core.common.log import logger
@@ -54,7 +55,7 @@ def convert_to_int(value):
         return int(value)
     except Exception:
         return -1
-    
+
 
 def clean_input_kwargs(cell):
     if hasattr(cell, 'input_kwargs'):
@@ -139,3 +140,33 @@ def remove_dropout():
     ops.operations.Dropout3D = Dropout3D
     nn.Dropout = DropoutExt
     nn.functional.dropout = dropout_ext
+
+
+mindtorch_check_result = None
+
+
+def is_mindtorch():
+    global mindtorch_check_result
+    if mindtorch_check_result is None:
+        try:
+            import torch
+            import torch_npu
+        except ImportError:
+            mindtorch_check_result = False
+            return mindtorch_check_result
+
+        tensor_object = torch.tensor(0)
+        # 假设 Tensor_ 是 MindTorch 的张量类
+        if isinstance(tensor_object, Tensor_) or isinstance(tensor_object.data, Tensor_):
+            mindtorch_check_result = True
+        else:
+            mindtorch_check_result = False
+    return mindtorch_check_result
+
+
+# 定义一个通用的函数来获取模型的子模块
+def get_model_modules(nn_model):
+    if is_mindtorch():
+        return nn_model.cells_and_names()
+    else:
+        return nn_model.named_modules()
