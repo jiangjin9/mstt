@@ -325,3 +325,9 @@
 .ant-progress .ant-progress-text {
     color: var(--text-color-primary) !important
 }
+.ant-tree{
+    .ant-tree-treenode, .ant-tree-list{
+        background-color: var(--bg-color-primary);
+        color: var(--text-color-primary);
+    }
+}

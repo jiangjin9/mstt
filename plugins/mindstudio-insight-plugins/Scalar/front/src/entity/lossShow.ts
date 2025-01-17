@@ -8,17 +8,27 @@ import type {
     DataItem,
     FileItem,
     NewFileResponseBody,
+    TokenChart,
+    DateItem,
+    LineItem
 } from '@/api/lossApi';
 import { makeAutoObservable } from 'mobx';
-
+import { getRandomRGBColor, getChartColor } from '@/utils/common';
 interface FileInfoItem {
-    [key: string]: string | number | boolean | DataItem[];
+    [key: string]: string | number | boolean | string[] | DataItem | DateItem[] | LineItem;
     name: string;
-    data: DataItem[];
+    data: DataItem;
+    tokenData: DataItem;
     offset: number;
+    tokenOffset: number;
     isChecked: boolean;
-    smoothingData: DataItem[];
+    smoothingData: DataItem;
+    tokenSmoothingData: DataItem;
     sampleOffset: number;
+    tokenSampleOffset: number;
+    dirs: string[];
+    dateConfig: DateItem[];
+    lineConfig: LineItem;
 };
 interface TagItem {
     [key: string]: FileInfoItem;
@@ -31,13 +41,15 @@ export interface FileListResult {
     file: {
         filePath: string;
         fileName: string;
-        value: string | number | boolean | DataItem[];
+        dirs: string[];
+        value: string | number | boolean | string[] | DataItem | DateItem[] | LineItem;
     }[];
 };
 export interface CheckListItem {
     tag: string;
     filePath: string;
     fileName: string;
+    dirs?: string[];
 };
 interface SmoothingConfig {
     [key: string]: {
@@ -45,7 +57,17 @@ interface SmoothingConfig {
         sampleWeight: number;
     };
 };
-
+interface TokenOptions {
+    [key: string]: {
+        files: {
+            [key: string]: {
+                globalBatchSize: number;
+                seqLength: number;
+            }
+        }
+        enable: boolean;
+    }
+}
 export class LossShowInfo {
     renderChart: boolean = false;
     showList: { [key: string]: string[]; } = {};
@@ -60,6 +82,7 @@ export class LossShowInfo {
     smoothingConfigList: SmoothingConfig = {};
     showTagList: string[] = [];
     chartInit: boolean = false;
+    tokenOptions: TokenOptions = {}; //token相关配置
     constructor() {
         makeAutoObservable(this);
     };
@@ -83,17 +106,32 @@ export class LossShowInfo {
                 this.fileList[item.tag] = {};
                 this.showList[item.tag] = [];
                 this.smoothingConfigList[item.tag] = { sampleAlgorithm: '', sampleWeight: 0 };
+                this.tokenOptions[item.tag] = { files: {}, enable: false };
             }
-            item.fileList.forEach((file: { name: string; path: string }) => {
+            item.fileList.forEach((file: { name: string; path: string, dirs: string[] }, index: number) => {
                 if (!Object.keys(this.fileList[item.tag]).includes(file.path)) {
+                    let color = '';
+                    if (index === 0) {
+                        color = getChartColor(0);
+                    } else {
+                        color = getRandomRGBColor();
+                    }
                     this.fileList[item.tag][file.path] = {
                         name: file.name,
-                        data: [],
+                        data: {},
+                        tokenData: {},
                         offset: 0,
+                        tokenOffset: 0,
                         isChecked: this.getIsChecked(item.tag, file),
-                        smoothingData: [],
+                        smoothingData: {},
+                        tokenSmoothingData: {},
                         sampleOffset: 0,
+                        tokenSampleOffset: 0,
+                        dirs: file.dirs,
+                        dateConfig: [],
+                        lineConfig: { name: '', color }
                     };
+                    this.tokenOptions[item.tag].files[file.path] = { globalBatchSize: -1, seqLength: -1 };
                 }
             });
         });
@@ -102,19 +140,65 @@ export class LossShowInfo {
 
     addData(dataList: ChartsDataResponseBody['data']) {
         dataList.forEach(item => {
-            this.fileList[item.tag][item.file].data.push(...item.points);
-            this.fileList[item.tag][item.file].offset = this.fileList[item.tag][item.file].data.length;
-
-            this.fileList[item.tag][item.file].smoothingData.push(...(item.sampledPoints ?? []));
-            this.fileList[item.tag][item.file].sampleOffset = this.fileList[item.tag][item.file].smoothingData.length;
+            const file = this.fileList[item.tag][item.file];
+            file.data = Object.assign(file.data, item.normal);
+            file.offset = Object.keys(file.data).length;
+            file.smoothingData = Object.assign(file.smoothingData, item.normalSmoothing);
+            file.sampleOffset = Object.keys(file.smoothingData).length;
+            file.dateConfig.push(...(item.dateConfig ?? []));
+            file.tokenData = Object.assign(file.tokenData, item.token);
+            file.tokenOffset = Object.keys(file.tokenData).length;
+            file.tokenSmoothingData = Object.assign(file.tokenSmoothingData, item.tokenSmoothing);
+            file.tokenSampleOffset = Object.keys(file.tokenSmoothingData).length;
         });
         this.renderChart = !this.renderChart;
     };
-
+    /**
+     * @description: 获取折线配置
+     * @param {string} 标签
+     * @return {*}
+     */
+    getLineConfig(tag: string | string[]) {
+        if (typeof tag === 'string') {
+            const res: { name: string, color: string, key: string }[] = Object.keys(this.fileList[tag]).map(filePath => {
+                return {
+                    name: filePath,
+                    color: this.fileList[tag][filePath].lineConfig.color,
+                    key: `${tag}:${filePath}`
+                };
+            });
+            return res;
+        } else {
+            const res: { name: string, color: string, key: string }[] = [];
+            tag.forEach(item => {
+                res.push(...Object.keys(this.fileList[item]).map(filePath => ({
+                    name: `${item}:${filePath}`,
+                    color: this.fileList[item][filePath].lineConfig.color,
+                    key: `${item}:${filePath}`,
+                })));
+            });
+            return res;
+        }
+    };
+    /**
+     * @description: 设置折线配置
+     * @param {object} config
+     * @return {*}
+     */
+    setLineConfig(config: { name: string, color: string, key: string }[]) {
+        config.forEach(item => {
+            const index = item.key.lastIndexOf(':');
+            const tag = item.key.slice(0, index);
+            const filePath = item.key.slice(index + 1);
+            this.fileList[tag][filePath].lineConfig = { name: item.name, color: item.color };
+        });
+    }
     checkedListFormat(value: string[]) {
         const checkedList: { [key: string]: string[] } = {};
         value.forEach(item => {
-            const [tag, file] = item.split(':');
+            const index = item.lastIndexOf(':');
+            const tag = item.slice(0, index);
+            const file = item.slice(index + 1);
             if (checkedList[tag] === undefined) {
                 checkedList[tag] = [];
             }
@@ -177,12 +261,48 @@ export class LossShowInfo {
             this.smoothingConfigList[tag].sampleAlgorithm = value.sampleAlgorithm;
             this.smoothingConfigList[tag].sampleWeight = value.sampleWeight;
             Object.keys(this.fileList[tag]).forEach(filePath => {
-                this.fileList[tag][filePath].smoothingData = [];
-                this.fileList[tag][filePath].sampleOffset = 0;
+                const file = this.fileList[tag][filePath];
+                if (this.tokenOptions[tag].enable) {
+                    file.tokenSmoothingData = {};
+                    file.tokenSampleOffset = 0;
+                } else {
+                    file.smoothingData = {};
+                    file.sampleOffset = 0;
+                }
             });
         });
     };
-
+    modifyTokenOption = (tag: string | string[], option: { [key: string]: { [key: string]: { globalBatchSize: number, seqLength: number } } }, enable: boolean) => {
+        if (typeof tag === 'string') {
+            Object.keys(option[tag]).forEach(item => {
+                this.tokenOptions[tag].files[item].globalBatchSize = option[tag][item].globalBatchSize;
+                this.tokenOptions[tag].files[item].seqLength = option[tag][item].seqLength;
+                //原来的数据要清除
+                const file = this.fileList[tag][item];
+                file.tokenData = {};
+                file.tokenOffset = 0;
+                file.tokenSmoothingData = {};
+                file.tokenSampleOffset = 0;
+                file.dateConfig = [];
+            });
+            this.tokenOptions[tag].enable = enable;
+        } else {
+            tag.forEach(t => {
+                Object.keys(option[t]).forEach(item => {
+                    this.tokenOptions[t].files[item].globalBatchSize = option[t][item].globalBatchSize;
+                    this.tokenOptions[t].files[item].seqLength = option[t][item].seqLength;
+                    //原来的数据要清除
+                    const file = this.fileList[t][item];
+                    file.tokenData = {};
+                    file.tokenOffset = 0;
+                    file.tokenSmoothingData = {};
+                    file.tokenSampleOffset = 0;
+                    file.dateConfig = [];
+                });
+                this.tokenOptions[t].enable = enable;
+            });
+        }
+    };
     modifyShowTagList(tags: string[]) {
         this.showTagList = tags;
     };
@@ -191,9 +311,10 @@ export class LossShowInfo {
         const res: FileListResult[] = [];
         Object.keys(this.fileList).forEach((tag: string) => {
             const file = Object.keys(this.fileList[tag]).map((filePath: string) => ({
+                value: this.fileList[tag][filePath][model],
                 filePath,
                 fileName: this.fileList[tag][filePath].name,
-                value: this.fileList[tag][filePath][model],
+                dirs: this.fileList[tag][filePath].dirs
             }));
             res.push({
                 tag,
@@ -212,63 +333,73 @@ export class LossShowInfo {
     };
 
     private getDataByOneTag(tag: string) {
-        const data: { [key: string]: DataItem[] } = {};
-        const smoothingData: { [key: string]: DataItem[] } = {};
+        const data: { [key: string]: DataItem } = {};
+        const smoothingData: { [key: string]: DataItem } = {};
+        const dateConfig: { [key: string]: { coord: [string, string], value: string }[] } = {};
         if (!this.fileList[tag]) {
-            return { data, columns: [], showList: [], smoothingData, smoothingColumns: [] };
+            return { data, columns: [], showList: [], smoothingData, smoothingColumns: [], tokenEnable: false, dateConfig };
         }
-
+        const tokenEnable: boolean = this.tokenOptions[tag].enable;
         Object.keys(this.fileList[tag]).forEach((file: string) => {
             const { sampleAlgorithm, sampleWeight } = this.smoothingConfigList[tag];
-            if (this.fileList[tag][file].isChecked) {
-                data[this.fileList[tag][file].name] = this.fileList[tag][file].data;
-                smoothingData[`${this.fileList[tag][file].name}_smoothing`] =
+            const oneFile = this.fileList[tag][file];
+            if (oneFile.isChecked) {
+                data[`${tag}:${file}`] = tokenEnable ? oneFile.tokenData : oneFile.data;
+                smoothingData[`${tag}:${file}_smoothing`] =
                     (sampleAlgorithm === '' || sampleWeight === 0)
-                        ? this.fileList[tag][file].data : this.fileList[tag][file].smoothingData;
+                        ? (tokenEnable ? oneFile.tokenData : oneFile.data) : (tokenEnable ? oneFile.tokenSmoothingData : oneFile.smoothingData);
+                dateConfig[`${tag}:${file}`] = oneFile.dateConfig.map(item => ({ coord: [String(item.step), String(item.value)], value: item.date }));
             }
         });
 
-        const columns: string[] = this.showList[tag].map(filePath => this.fileList[tag][filePath].name);
+        const columns: string[] = this.showList[tag].map(item => `${tag}:${item}`);
         const smoothingColumns: string[] = columns.map(item => `${item}_smoothing`);
-        const showList: string[] = [...this.showList[tag]];
 
-        return { data, columns, showList, smoothingData, smoothingColumns };
+        return { data, columns, smoothingData, smoothingColumns, tokenEnable, dateConfig };
     };
 
     private getDataByTagList(tags: string[]) {
-        const data: { [key: string]: DataItem[] } = {};
-        const smoothingData: { [key: string]: DataItem[] } = {};
+        const data: { [key: string]: DataItem } = {};
+        const smoothingData: { [key: string]: DataItem } = {};
         const columns: string[] = [];
-        const showList: string[] = [];
+        const dateConfig: { [key: string]: { coord: [string, string], value: string }[] } = {};
+        const tokenEnable: boolean = this.tokenOptions[tags[0]].enable;
         tags.forEach(tag => {
-            const { data: oneTagData, smoothingData: oneTagSmoothingData } = this.getDataByOneTag(tag);
+            const { data: oneTagData, smoothingData: oneTagSmoothingData, dateConfig: oneTagDateConfig } = this.getDataByOneTag(tag);
             Object.keys(oneTagData).forEach(key => {
-                data[`${tag}:${key}`] = oneTagData[key];
-                smoothingData[`${tag}:${key}_smoothing`] = oneTagSmoothingData[`${key}_smoothing`];
+                data[key] = oneTagData[key];
+                smoothingData[`${key}_smoothing`] = oneTagSmoothingData[`${key}_smoothing`];
+                dateConfig[key] = oneTagDateConfig[key];
             });
         });
         this.tagAggregationShowList.forEach(item => {
-            columns.push(item.fileName);
-            showList.push(item.filePath);
+            columns.push(item.filePath);
         });
         const smoothingColumns: string[] = columns.map(item => `${item}_smoothing`);
 
-        return { data, columns, showList, smoothingData, smoothingColumns };
+        return { data, columns, smoothingData, smoothingColumns, tokenEnable, dateConfig };
     };
 
     getGraphList() {
         const graphList: ChartsDataRequestParams['graphList'] = [];
         Object.keys(this.fileList).forEach((tag: string) => {
             if (this.showTagList.includes(tag)) {
-                const smoothingConfig = this.smoothingConfigList[tag];
+                const { sampleAlgorithm: algorithm, sampleWeight: weight } = this.smoothingConfigList[tag];
                 Object.keys(this.fileList[tag]).forEach((file: string) => {
-                    if (this.fileList[tag][file].isChecked) {
+                    const tokenOption: TokenChart = { type: 'token', globalBatchSize: -1, seqLength: -1 };
+                    const oneFile = this.fileList[tag][file];
+                    let offset = oneFile.sampleOffset;
+                    if (oneFile.isChecked) {
+                        if (this.tokenOptions[tag].enable) {
+                            tokenOption.globalBatchSize = this.tokenOptions[tag].files[file].globalBatchSize;
+                            tokenOption.seqLength = this.tokenOptions[tag].files[file].seqLength;
+                            offset = oneFile.tokenSampleOffset;
+                        }
                         graphList.push({
-                            ...smoothingConfig,
                             tag,
                             file,
-                            offset: this.fileList[tag][file].offset,
-                            sampleOffset: this.fileList[tag][file].sampleOffset,
+                            offset: this.tokenOptions[tag].enable ? oneFile.tokenOffset : oneFile.offset,
+                            graphConfig: [{ type: 'normal' }, tokenOption, { type: 'smoothing', algorithm, weight, offset }]
                         });
                     }
                 });

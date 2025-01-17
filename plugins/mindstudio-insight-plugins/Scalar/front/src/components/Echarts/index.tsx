@@ -75,6 +75,7 @@ const MyChart = ({ option, opts = {}, toolbox = { show: true }, style, doResize 
             if (toolbox.show) {
                 option.toolbox = getToolbox(toolbox, cInstance, t);
             }
+            cInstance.current?.clear();
             cInstance.current?.setOption(option, opts);
         }
     };

@@ -20,11 +20,15 @@
         "comparisonNormal": "正常对比",
         "comparisonAbsolute": "绝对对比",
         "comparisonRelative": "相对对比(%)",
-        "zoom":"区域缩放",
+        "zoom": "区域缩放",
         "zoomReset": "区域缩放还原",
         "restore": "还原",
         "algorithm": "平滑算法",
-        "parseState":"数据解析状态: ",
-        "parseFailed":"数据解析失败"
+        "parseState": "数据解析状态: ",
+        "parseFailed": "数据解析失败",
+        "tokenEnable": "开启Token",
+        "tokenConfigChange": "修改Token配置",
+        "setBatchLength": "设置GlobalBatch和SeqLength",
+        "setLine": "自定义折线"
     }
 }

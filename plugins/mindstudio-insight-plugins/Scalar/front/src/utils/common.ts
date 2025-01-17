@@ -33,7 +33,7 @@ export const downloadCsv = async (header: HeaderType[], data: any[], fileName: s
     if (header.length < 1 || data.length < 1) {
         return;
     }
-    
+
     let csvContent = '';
     data.forEach((item, index) => {
         let dataString = '';
@@ -110,4 +110,12 @@ const CHART_COLOR = ['rgba(84, 112, 198, 0.4)', 'rgba(84, 112, 198, 1)', 'rgba(1
 
 export const getChartColor = (index: number) => {
     return CHART_COLOR[index];
+};
+
+// 生成随机的颜色
+export const getRandomRGBColor = () => {
+    const r = Math.floor(Math.random() * 256);
+    const g = Math.floor(Math.random() * 256);
+    const b = Math.floor(Math.random() * 256);
+    return `rgba(${r},${g},${b})`;
 };

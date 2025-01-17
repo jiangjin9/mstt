@@ -16,13 +16,14 @@ import { safeJSONParse } from './utils/common';
 const App = observer(() => {
     const [hasURL, setHasURL] = useState(false);
     const { lossShowStore } = useRootStore();
-    const lossShowInfo = lossShowStore.activeLossShow;
+    const lossShowInfo = lossShowStore.activeLossShow; //全局的store
     const isProduction = import.meta.env.VITE_MODE === 'production';
 
     if (isProduction) {
         window.parent.postMessage({ event: 'pluginMounted' }, '*');
 
         window.onmessage = async (e) => {
+            //向上层发送“插件挂载”的信息
             const { target, event, data, body } = typeof e.data === 'string' ? safeJSONParse(e.data) : e.data;
             if (target !== 'plugin') {
                 return;

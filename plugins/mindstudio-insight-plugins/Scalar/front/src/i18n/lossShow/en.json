@@ -20,11 +20,15 @@
         "comparisonNormal": "Comparison Normal",
         "comparisonAbsolute": "Comparison Absolute",
         "comparisonRelative": "Comparison Relative(%)",
-        "zoom":"Zoom",
+        "zoom": "Zoom",
         "zoomReset": "Zoom Reset",
         "restore": "Restore",
         "algorithm": "Smoothing Algorithm",
-        "parseState":"Data parsing status: ",
-        "parseFailed":"Failed to parse data"
+        "parseState": "Data parsing status: ",
+        "parseFailed": "Failed to parse data",
+        "tokenEnable": "Enable token",
+        "tokenConfigChange": "Modify Token Conifg",
+        "setBatchLength": "GlobalBatch & SeqLength Setting",
+        "setLine": "Custom polyline"
     }
 }

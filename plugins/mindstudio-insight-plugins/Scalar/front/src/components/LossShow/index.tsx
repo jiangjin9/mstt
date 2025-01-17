@@ -118,11 +118,13 @@ const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }
                     <InputNumber min={1} max={10} step={1} precision={0} onChange={onChange} value={lossShowInfo.stepGetData} style={{ width: '100%' }} />
                 </div>
             </div>
-            <div className='item' style={{ marginLeft: 200 }}>
+            <div className='item'>
                 <div className='label'>{t('parseState')}</div>
-                <Flex vertical gap="small" style={{ width: 180, marginLeft: 6, marginTop: 6 }}>
-                    <Progress percent={perCent} size="small" />
-                </Flex>
+                <div className='parseState'>
+                    <Flex vertical gap="small" style={{ width: 180, marginLeft: 6, marginTop: 6 }}>
+                        <Progress percent={perCent} size="small" />
+                    </Flex>
+                </div>
             </div>
             <div className="upload">
                 <UpLoadFile lossShowInfo={lossShowInfo} />

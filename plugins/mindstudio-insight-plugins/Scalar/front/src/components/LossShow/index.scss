@@ -16,7 +16,7 @@
         border-bottom: 1px solid var(--border-color-primary);
         border-radius: 5px;
         z-index: 1000;
-        min-width: 1280px;
+        min-width: 1500px;
 
         .item {
             display: inline-flex;
@@ -35,12 +35,17 @@
 
             .numInput {
                 width: 120px;
+                margin-right: 20px;
             }
 
             .checkBox {
                 margin-right: 20px;
                 height: 32px;
                 line-height: 32px;
+            }
+
+            .parseState {
+                margin-right: 20px;
             }
         }
 
@@ -133,6 +138,10 @@
                     flex: 1;
                     min-width: 360px;
                     height: 100%;
+
+                    .token {
+                        color: var(--text-color-primary);
+                    }
                 }
 
                 .table {
@@ -262,5 +271,16 @@
                 flex: 1;
             }
         }
+    }
+}
+
+.tokenConfigModal {
+    .token {
+        color: var(--text-color-primary);
+    }
+
+    .ant-input {
+        background-color: var(--bg-color-primary);
+        color: var(--text-color-primary);
     }
 }
