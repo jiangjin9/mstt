@@ -13,11 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import logging
+import os
 
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
+from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from profiler.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 
@@ -40,6 +43,27 @@ class AICorePerformanceChecker:
         self.fa_list = []
         self.vector_dict = {}
         self.vector_list = []
+        self.load_aicore_perf_rules()
+
+    def load_aicore_perf_rules(self):
+        language = AdditionalArgsManager().language
+        rule_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
+            "rules",
+            language,
+            "aicore_performance.yaml"
+        )
+
+        if not os.path.exists(rule_path):
+            logger.warning("Skip analyze aicpu issues, because %s does not exist.", rule_path)
+
+        self.aicore_rules = FileManager.read_yaml_file(rule_path)
+        self._PROBLEM = self.aicore_rules.get("problem")
+        self.desc = self.aicore_rules.get("description")
+        self.suggestion = self.aicore_rules.get("suggestion")
+        self._AFFINITY_SUGGESTION = self.aicore_rules.get("affinity_suggestion")
+        self._BOUND_SUGGESTION = self.aicore_rules.get("bound_suggestion")
+        self._OPTI_SUGGESTION = self.aicore_rules.get("optimization_suggestion")
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
         if not self.check_task_dict(profiling_dataset):
@@ -83,6 +107,9 @@ class AICorePerformanceChecker:
     @staticmethod
     def memory_size(operator):
         input_shapes = operator.input_shapes[1:-1].split(";")
+        # todo batchmatmul
+        if len(input_shapes) > 2:
+            return 1
         memory = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in input_shapes)
         memory += int(operator.output_shapes[1:-1].split(",")[0]) * int(operator.output_shapes[1:-1].split(",")[1])
         return memory * 2 / 1024 / 1024
@@ -106,6 +133,7 @@ class AICorePerformanceChecker:
         bound_queue = []
         affinity_queue = []
         operator_list = []
+        suggestion = "内轴无法被256整除"
         for op in profiling_dataset.op_summary.op_list:
             if (op.op_name in cube_dict and
                     op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1] in cube_dict[op.op_name]):
@@ -125,7 +153,7 @@ class AICorePerformanceChecker:
                             dtype = operator.input_data_types
                             shape_duration += float(operator.task_duration)
                     affinity_queue.append(
-                        {"op_name": op, "shape": shape.split("-")[0], "dtype": dtype, "duration": shape_duration})
+                        {"op_name": op, "shape": shape.split("-")[0], "dtype": dtype, "duration": shape_duration, "suggestion": suggestion})
                     continue
                 else:
                     for operator in operator_list:
@@ -340,51 +368,85 @@ class AICorePerformanceChecker:
         """
         make record for what and how to optimize
         """
-        if not self.ai_core_freq_issues:
-            return self.ai_core_freq_issues
+        if not self.ai_core_performance_issues:
+            return self.ai_core_performance_issues
 
-        prompt_class = BasePrompt.get_prompt_class(self.__class__.__name__)
+        cube_problem = "Cube算子性能分析"
+        fa_problem = "FA算子性能分析"
+        vector_problem = "Vector算子性能分析"
+        sugg_keys = ['opti', 'bound', 'affinity']
+        cube_desc = dict.fromkeys(sugg_keys, "")
+        fa_desc = dict.fromkeys(sugg_keys, "")
+        vector_desc = dict.fromkeys(sugg_keys, "")
+        if self.result["cube"]:
+            optimization_item = OptimizeItem(cube_problem, self.desc, [self.suggestion])
+            result.add(OptimizeRecord(optimization_item))
+            headers = [
+                "Type",
+                "Description and Suggestion",
+            ]
+            result.add_detail(cube_problem, headers=headers)
+            for cube_opti_issue in self.result["cube"][0]:
+                opti_sugg = self._OPTI_SUGGESTION.format(**cube_opti_issue)
+                cube_desc["opti"] += opti_sugg
+            result.add_detail(cube_problem, detail=["性能优化算子集合", cube_desc["opti"]])
+            for cube_bound_issue in self.result["cube"][1]:
+                bound_sugg = self._BOUND_SUGGESTION.format(**cube_bound_issue)
+                cube_desc["bound"] += bound_sugg
+            result.add_detail(cube_problem, detail=["bound算子集合", cube_desc["bound"]])
+            for cube_affinity_issue in self.result["cube"][2]:
+                affinity_sugg = self._AFFINITY_SUGGESTION.format(**cube_affinity_issue)
+                cube_desc["affinity"] += affinity_sugg
+            result.add_detail(cube_problem, detail=["不亲和算子集合", cube_desc["affinity"]])
 
-        problem = prompt_class.PROBLEM
-        if self.rank is not None:
-            problem += prompt_class.RANK_ID.format(self.rank)
+        if self.result["fa"]:
+            optimization_item = OptimizeItem(cube_problem, self.desc, [self.suggestion])
+            result.add(OptimizeRecord(optimization_item))
+            headers = [
+                "Type",
+                "Description and Suggestion",
+            ]
+            result.add_detail(fa_problem, headers=headers)
+            for fa_opti_issue in self.result["fa"][0]:
+                opti_sugg = self._OPTI_SUGGESTION.format(**fa_opti_issue)
+                fa_desc["opti"] += opti_sugg
+            result.add_detail(fa_problem, detail=["性能优化算子集合", fa_desc["opti"]])
+            for fa_bound_issue in self.result["fa"][1]:
+                bound_sugg = self._BOUND_SUGGESTION.format(**fa_bound_issue)
+                fa_desc["bound"] += bound_sugg
+            result.add_detail(fa_problem, detail=["bound算子集合", fa_desc["bound"]])
+            for fa_affinity_issue in self.result["fa"][2]:
+                affinity_sugg = self._AFFINITY_SUGGESTION.format(**fa_affinity_issue)
+                fa_desc["affinity"] += affinity_sugg
+            result.add_detail(fa_problem, detail=["不亲和算子集合", fa_desc["affinity"]])
 
-        self.desc = prompt_class.DESCRIPTION.format(len(self.decrease_freq_ops), self.DECREASE_FREQ_RATIO)
-        if self.rank:
-            self.desc = prompt_class.RANK_DESCRIPTION.format(self.rank) + self.desc.lower()
-
-        optimization_item = OptimizeItem(problem, self.desc, [prompt_class.SUGGESTION])
-        result.add(OptimizeRecord(optimization_item))
-
-        self.headers = [
-            "Operator name",
-            "Count",
-            "Total duration(us)",
-            "AI CORE frequency decreased ratio",
-            "Average frequency",
-            "Max frequency",
-            "Min frequency",
-        ]
-        result.add_detail(problem, headers=self.headers)
-
-        for row in self.decrease_freq_ops:
-            result.add_detail(problem, detail=row)
+        if self.result["vector"]:
+            optimization_item = OptimizeItem(vector_problem, self.desc, [self.suggestion])
+            result.add(OptimizeRecord(optimization_item))
+            headers = [
+                "Type",
+                "Description and Suggestion",
+            ]
+            result.add_detail(vector_problem, headers=headers)
+            for vector_opti_issue in self.result["vector"][0]:
+                opti_sugg = self._OPTI_SUGGESTION.format(**vector_opti_issue)
+                vector_desc["opti"] += opti_sugg
+            result.add_detail(vector_problem, detail=["性能优化算子集合", vector_desc["opti"]])
+            for vector_bound_issue in self.result["vector"][1]:
+                bound_sugg = self._BOUND_SUGGESTION.format(**vector_bound_issue)
+                vector_desc["bound"] += bound_sugg
+            result.add_detail(vector_problem, detail=["bound算子集合", vector_desc["bound"]])
         return True
 
     def make_render(self, html_render, add_render_list=True, **kwargs):
-        if not self.ai_core_freq_issues:
-            return self.ai_core_freq_issues
+        if not self.ai_core_performance_issues:
+            return self.ai_core_performance_issues
 
         priority = kwargs.get("priority")
-        if self.SHOW_TOPK_OPS:
-            self.desc += f" Only show {self.SHOW_TOPK_OPS} operators here, see latest mstt_advisor.xlsx for details."
         return html_render.render_template(key="computation",
                                            template_dir="templates",
                                            template_name="ai_core_performance.html",
-                                           desc=self.desc,
-                                           suggestion=self.suggestions,
-                                           headers=self.headers,
-                                           data=self.decrease_freq_ops[:self.SHOW_TOPK_OPS],
+                                           format_result=self.result,
                                            add_render_list=add_render_list,
                                            priority_background_color=priority,
                                            rank=kwargs.get("rank"))

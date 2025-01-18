@@ -1,0 +1,6 @@
+problem: "AICORE Operator"
+description: "Provide some reference bottlenecks for the AICORE operator"
+suggestion: "Please try to analyze the filtered operators based on affinity, bound type or optimization space"
+affinity_suggestion: "{op_name} Op shape{shape} dtype{dtype} with disaffection characteristics: {suggestion}\n"
+bound_suggestion: "{op_name} Op shape{shape} dtype{dtype} bound type: {bound} bound\n"
+optimization_suggestion: "{op_name} Op shape{shape} dtype{dtype} suspect there is room for performance optimization, refer to Performance Optimization Space: {optimization}\n"

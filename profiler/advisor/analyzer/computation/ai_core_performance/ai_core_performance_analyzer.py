@@ -38,13 +38,13 @@ class AICorePerformanceAnalyzer(BaseAnalyzer):
 
     def optimize(self, **kwargs):
         add_render_list = kwargs.get("add_render_list", True)
-        ai_core_freq_checker = AICorePerformanceChecker()
-        ai_core_freq_checker.data_filter(self.profiling_dataset)
-        if not ai_core_freq_checker.ai_core_performance_issues:
+        ai_core_perf_checker = AICorePerformanceChecker()
+        ai_core_perf_checker.data_filter(self.profiling_dataset)
+        if not ai_core_perf_checker.ai_core_performance_issues:
             return self.result
-        ai_core_freq_checker.check_ai_core_performance(self.profiling_dataset)
-        ai_core_freq_checker.make_record(self.result)
-        self.html = ai_core_freq_checker.make_render(self.html_render,
+        ai_core_perf_checker.check_ai_core_performance(self.profiling_dataset)
+        ai_core_perf_checker.make_record(self.result)
+        self.html = ai_core_perf_checker.make_render(self.html_render,
                                                      add_render_list,
                                                      priority=self.get_priority(),
                                                      rank=kwargs.get("rank"))
