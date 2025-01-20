@@ -51,4 +51,4 @@ class AICorePerformanceAnalyzer(BaseAnalyzer):
         return self.result
 
     def get_priority(self, max_mem_op_dur=None):
-        return PriorityBackgroundColor.high # html 底色设置
+        return PriorityBackgroundColor.low
