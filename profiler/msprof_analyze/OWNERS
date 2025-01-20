@@ -1,0 +1,12 @@
+options:
+  no_parent_owners: true
+approvers:
+- xhahn
+- aerfaliang
+- chenhao_1209
+- feng123www
+- sunboquan
+reviewers:
+- sunboquan
+- Seanesmhxocism
+- wjchuee
