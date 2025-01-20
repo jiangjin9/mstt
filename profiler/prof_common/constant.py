@@ -18,7 +18,7 @@ import stat
 
 class Constant(object):
     COLLECTION_PATH = "collection_path"
-    ANALYSIS_MODE = "analysis_mode"
+    ANALYSIS_MODE = "mode"
     CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'])
 
     MAX_FILE_SIZE_5_GB = 1024 * 1024 * 1024 * 5
@@ -128,7 +128,7 @@ class Constant(object):
     # data config key
     CONFIG = "config"
     EXPER_CONFIG = "experimental_config"
-    EXPORT_TYPE = "_export_type"
+    EXPER_EXPORT_TYPE = "_export_type"
 
     # metadata key
     DISTRIBUTED_ARGS = "distributed_args"
@@ -420,3 +420,6 @@ class Constant(object):
 
     CONCURRENT_MODE = "concurrent"
     PROFILER_DB_PATH = "profiler_db_path"
+    RANK_LIST = "rank_list"
+    EXPORT_TYPE = "export_type"
+    EXTRA_ARGS = "args"

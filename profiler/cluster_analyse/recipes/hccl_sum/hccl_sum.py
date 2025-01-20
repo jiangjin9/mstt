@@ -55,7 +55,8 @@ class HcclSum(BaseRecipeAnalysis):
         self.all_rank_stats = None
         self.group_name_map = None
         self.top_op_stats = None
-        self.top_num = params.get(self.TOP_NUM, self.DEFAULT_TOP_NUM)
+        top_num = self._extra_args.get(self.TOP_NUM, self.DEFAULT_TOP_NUM)
+        self.top_num = int(top_num) if isinstance(top_num, str) and top_num.isdigit() else self.DEFAULT_TOP_NUM
 
     @property
     def base_dir(self):
@@ -76,24 +77,7 @@ class HcclSum(BaseRecipeAnalysis):
 
     @classmethod
     def add_parser_argument(cls, parser):
-        BaseRecipeAnalysis.add_parser_argument(parser)
-        parser.add_argument("--top_num", type=int, help="Duration cost top count", default=cls.DEFAULT_TOP_NUM)
-
-    @classmethod
-    def parse_argument(cls, args_parsed) -> dict:
-        argument_dict = BaseRecipeAnalysis.parse_argument(args_parsed)
-        argument_dict.update({
-            cls.TOP_NUM: args_parsed.top_num
-        })
-        return argument_dict
-
-    @classmethod
-    def get_extra_argument(cls, params) -> dict:
-        argument_dict = BaseRecipeAnalysis.get_extra_argument(params)
-        argument_dict.update({
-            cls.TOP_NUM: params.get(cls.TOP_NUM, cls.DEFAULT_TOP_NUM)
-        })
-        return argument_dict
+        parser.add_argument("--top_num", type=str, help="Duration cost top count", default=cls.DEFAULT_TOP_NUM)
 
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))

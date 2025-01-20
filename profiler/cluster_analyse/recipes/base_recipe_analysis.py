@@ -1,3 +1,4 @@
+import argparse
 import os
 import shutil
 import sys
@@ -31,7 +32,10 @@ class BaseRecipeAnalysis(ABC):
             params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH, self._collection_dir), Constant.CLUSTER_ANALYSIS_OUTPUT)
         self._output_path = self._cluster_analysis_output_path if self._export_type == "db" else os.path.join(
             self._cluster_analysis_output_path, self._recipe_name)
-        self._rank_list = params.get(self.RANK_LIST, 'all')
+        rank_list = params.get(Constant.RANK_LIST, 'all')
+        self._rank_list = rank_list if rank_list == "all" else [int(rank) for rank in rank_list.split(",") if
+                                                                rank.isdigit()]
+        self._extra_args = self.get_extra_argument(params.get(Constant.EXTRA_ARGS))
         PathManager.make_dir_safety(self._output_path)
 
     def __enter__(self):
@@ -72,26 +76,14 @@ class BaseRecipeAnalysis(ABC):
 
     @classmethod
     def add_parser_argument(cls, parser):
-        parser.add_argument("--rank_list", type=str, help="Rank id list", default='all')
+        pass
 
     @classmethod
-    def parse_argument(cls, args_parsed) -> dict:
-        if args_parsed.rank_list == 'all':
-            return {
-                cls.RANK_LIST: 'all'
-            }
-        else:
-            rank_str_list = args_parsed.rank_list.split(",")
-            rank_list = [int(rank) for rank in rank_str_list if rank.isdigit()]
-            return {
-                cls.RANK_LIST: rank_list
-            }
-
-    @classmethod
-    def get_extra_argument(cls, params) -> dict:
-        return {
-            cls.RANK_LIST: params.get(cls.RANK_LIST, "all")
-        }
+    def get_extra_argument(cls, args_list) -> dict:
+        parser = argparse.ArgumentParser()
+        cls.add_parser_argument(parser)
+        args, _ = parser.parse_known_args(args_list)
+        return vars(args)
 
     @abstractmethod
     def run(self, context):

@@ -41,7 +41,7 @@ class PytorchDataPreprocessor(DataPreprocessor):
                     file_path = os.path.join(dir_name, file_name)
                     config = FileManager.read_json_file(file_path)
                     self.data_type.add(config.get(Constant.CONFIG, {}).get(Constant.EXPER_CONFIG, {}).
-                                       get(Constant.EXPORT_TYPE, Constant.TEXT))
+                                       get(Constant.EXPER_EXPORT_TYPE, Constant.TEXT))
             rank_id_map[rank_id].append(dir_name)
 
         try:

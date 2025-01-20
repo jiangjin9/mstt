@@ -22,7 +22,6 @@ from analysis.analysis_facade import AnalysisFacade
 from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 from cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
 from communication_group.communication_group_generator import CommunicationGroupGenerator
-from common_func import analysis_loader
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.file_manager import FileManager
@@ -45,37 +44,12 @@ COMM_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix']
 ALL_FEATURE_LIST = COMM_FEATURE_LIST + get_all_recipes()
 
 
-def get_analysis_args(analysis_class, analysis_args):
-    parser = argparse.ArgumentParser(description="custom analysis args")
-    parser.add_argument("--parallel_mode", type=str, help="context mode", default="concurrent")
-    parser.add_argument("--export_type", type=str, help="export type", default="db")
-    analysis_class[1].add_parser_argument(parser)
-    return parser.parse_args(analysis_args)
-
-
-def parse_specific_params(analysis_name, analysis_args):
-    analysis_class = analysis_loader.get_class_from_name(analysis_name)
-    if not analysis_class:
-        logger.error("Undefined analysis.")
-        return None
-
-    args_parsed = get_analysis_args(analysis_class, analysis_args)
-    specific_params = {
-        Constant.RECIPE_NAME: analysis_class[0],
-        Constant.RECIPE_CLASS: analysis_class[1],
-        Constant.PARALLEL_MODE: args_parsed.parallel_mode,
-        Constant.EXPORT_TYPE: args_parsed.export_type
-    }
-    specific_params.update(analysis_class[1].parse_argument(args_parsed))
-    return specific_params
-
-
 class Interface:
     ASCEND_PT = "ascend_pt"
     ASCEND_MS = "ascend_ms"
 
     def __init__(self, params: dict):
-        self.collection_path = PathManager.get_realpath(params.get(Constant.COLLECTION_PATH))
+        self.collection_path = PathManager.get_realpath(params.get(Constant.PROFILING_PATH))
         self.analysis_mode = params.get(Constant.ANALYSIS_MODE)
         self.data_map = {}
         self.communication_group = {}
@@ -85,6 +59,7 @@ class Interface:
         self.origin_params = params
         self.cluster_analysis_output_path = self.get_cluster_analysis_output_path(params)
         self.force = params.get(Constant.FORCE, False)
+        AdditionalArgsManager().init(params)
 
     def get_cluster_analysis_output_path(self, params):
         cluster_analysis_output_path = params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
@@ -112,7 +87,9 @@ class Interface:
 
     def run(self):
         PathManager.check_input_directory_path(self.collection_path)
-        PathManager.check_path_owner_consistent([self.collection_path])
+        PathManager.check_input_directory_path(self.cluster_analysis_output_path)
+        PathManager.check_path_owner_consistent([self.collection_path, self.cluster_analysis_output_path])
+
         data_map, data_type = self.allocate_prof_data()
         if not data_map:
             logger.warning("Can not get rank info or profiling data.")
@@ -120,71 +97,53 @@ class Interface:
         if data_type == Constant.INVALID:
             logger.error("The current folder contains both DB and other files. Please check.")
             return
-        PathManager.check_input_directory_path(self.cluster_analysis_output_path)
-        if self.analysis_mode not in COMM_FEATURE_LIST:
-            if data_type != Constant.DB:
-                logger.error("The current analysis node only supports DB as input data. Please check.")
-                return
-            FileManager.create_output_dir(self.collection_path, is_overwrite=True)
-            params = {
-                Constant.COLLECTION_PATH: self.collection_path,
-                Constant.DATA_MAP: data_map,
-                Constant.DATA_TYPE: data_type,
-                Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path,
-                Constant.RECIPE_NAME: self.origin_params.get(Constant.RECIPE_NAME, ""),
-                Constant.RECIPE_CLASS: self.origin_params.get(Constant.RECIPE_CLASS),
-                Constant.PARALLEL_MODE: self.origin_params.get(Constant.PARALLEL_MODE, ""),
-                Constant.EXPORT_TYPE: self.origin_params.get(Constant.EXPORT_TYPE, "")
-            }
-            params.update(params[Constant.RECIPE_CLASS].get_extra_argument(self.origin_params))
-            AnalysisFacade(params).recipe_analyze()
-        else:
-            FileManager.create_output_dir(self.cluster_analysis_output_path)
-            PathManager.check_path_writeable(self.cluster_analysis_output_path)
-            PathManager.check_path_owner_consistent([self.cluster_analysis_output_path])
-            params = {
-                Constant.COLLECTION_PATH: self.collection_path,
-                Constant.DATA_MAP: data_map,
-                Constant.ANALYSIS_MODE: self.analysis_mode,
-                Constant.DATA_TYPE: data_type,
-                Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path,
-                Constant.DATA_SIMPLIFICATION: self.origin_params.get(Constant.DATA_SIMPLIFICATION, False),
-                Constant.FORCE: self.force
-            }
+
+        params = {
+            Constant.COLLECTION_PATH: self.collection_path,
+            Constant.DATA_MAP: data_map,
+            Constant.DATA_TYPE: data_type,
+            Constant.ANALYSIS_MODE: self.analysis_mode,
+            Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: self.cluster_analysis_output_path,
+            Constant.DATA_SIMPLIFICATION: self.origin_params.get(Constant.DATA_SIMPLIFICATION, False),
+            Constant.FORCE: self.force
+        }
+
+        FileManager.create_output_dir(self.cluster_analysis_output_path)
+        PathManager.check_path_writeable(self.cluster_analysis_output_path)
+        for self.analysis_mode in COMM_FEATURE_LIST:
             logger.info("Begin generate communication data.")
             comm_data_dict = CommunicationGroupGenerator(params).generate()
             logger.info("Communication data read completed.")
             params[Constant.COMM_DATA_DICT] = comm_data_dict
             AnalysisFacade(params).cluster_analyze()
-            logger.info("The cluster analysis result file has been generated: %s", self.cluster_analysis_output_path)
+            logger.info("The cluster analysis result file has been generated: %s",
+                        self.cluster_analysis_output_path)
+            return
+
+        if data_type != Constant.DB:
+            logger.error("The current analysis node only supports DB as input data. Please check.")
+            return
+
+        self.origin_params.update(params)
+        AnalysisFacade(self.origin_params).recipe_analyze()
 
 
-def cluster_analysis_main(args=None):
+def cluster_analysis_main():
     parser = argparse.ArgumentParser(description="cluster analysis module")
     parser.add_argument('-d', '--profiling_path', type=str, required=True, help="profiling data path")
-    parser.add_argument('-m', '--mode', choices=ALL_FEATURE_LIST,
-                        default='all', help="different analysis mode")
+    parser.add_argument('-m', '--mode', choices=ALL_FEATURE_LIST, default='all', help="different analysis mode")
     parser.add_argument('-o', '--output_path', type=str, help='Path of cluster analysis output')
-    parser.add_argument(
-        '--data_simplification', default=False, action='store_true', help='data simplification switch for db data'
-    )
+    parser.add_argument('--data_simplification', default=False, action='store_true',
+                        help='data simplification switch for db data')
     parser.add_argument('--force', action='store_true',
                         help="Indicates whether to skip file size verification and owner verification")
-    args_parsed, args_remained = parser.parse_known_args(args=args)
-    parameter = {
-        Constant.COLLECTION_PATH: args_parsed.profiling_path,
-        Constant.ANALYSIS_MODE: args_parsed.mode,
-        Constant.CLUSTER_ANALYSIS_OUTPUT_PATH: args_parsed.output_path,
-        Constant.DATA_SIMPLIFICATION: args_parsed.data_simplification,
-        Constant.FORCE: args_parsed.force
-    }
-    if args_parsed.mode in COMM_FEATURE_LIST:
-        if args_remained:
-            logger.error(f"The specific argument {args_remained} is not supported for communication analysis.")
-            return
-        AdditionalArgsManager().init(parameter)
-    else:
-        parameter.update(parse_specific_params(args_parsed.mode, args_remained))
+    parser.add_argument("--parallel_mode", type=str, help="context mode", default="concurrent")
+    parser.add_argument("--export_type", type=str, help="recipe export type", choices=["db", "notebook"], default="db")
+    parser.add_argument("--rank_list", type=str, help="Rank id list", default='all')
+
+    args, extra_args = parser.parse_known_args()
+    parameter = vars(args)
+    parameter[Constant.EXTRA_ARGS] = extra_args
     Interface(parameter).run()
 
 
