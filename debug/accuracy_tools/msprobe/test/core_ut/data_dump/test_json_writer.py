@@ -54,11 +54,16 @@ class TestDataWriter(unittest.TestCase):
         self.data_writer.dump_file_path = os.path.join(self.cur_path, "dump.json")
         self.data_writer.stack_file_path = os.path.join(self.cur_path, "stack.json")
         self.data_writer.construct_file_path = os.path.join(self.cur_path, "construct.json")
+        self.data_writer.debug_file_path = os.path.join(self.cur_path, "debug.json")
 
         self.data_writer.initialize_json_file(task="tensor", level="L1")
         load_data = load_json(self.data_writer.dump_file_path)
         expected = {"task": "tensor", "level": "L1", "dump_data_dir": "./dump_tensor_data", "data": {}}
         self.assertEqual(load_data, expected)
+
+        load_data = load_json(self.data_writer.debug_file_path)
+        self.assertEqual(load_data, expected)
+        self.assertEqual(self.data_writer.cache_debug, expected)
 
         expected = {}
         load_data = load_json(self.data_writer.stack_file_path)
@@ -70,6 +75,7 @@ class TestDataWriter(unittest.TestCase):
         remove_path(self.data_writer.dump_file_path)
         remove_path(self.data_writer.stack_file_path)
         remove_path(self.data_writer.construct_file_path)
+        remove_path(self.data_writer.debug_file_path)
 
     def test_update_dump_paths(self):
         self.assertIsNone(self.data_writer.dump_file_path)
