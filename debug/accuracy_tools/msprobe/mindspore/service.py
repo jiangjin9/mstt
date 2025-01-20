@@ -62,6 +62,8 @@ class Service:
         self.check_level_valid()
         self.should_stop_service = False
         self.params_grad_info = {}
+        if self.config.level == Const.LEVEL_DEBUG:
+            self.init_for_debug_level()
 
     @staticmethod
     def check_model_valid(model):
@@ -139,7 +141,7 @@ class Service:
                     # 当模块中的参数有requires_grad属性为True时，才会进行梯度计算，此时才需要占位
                     if data_info.get(grad_name):
                         # 将grad_name的data_info先写入cache_data中, 梯度计算后再更新
-                        self.data_collector.handle_data(grad_name, data_info, 
+                        self.data_collector.handle_data(grad_name, data_info,
                                                         flush=self.data_collector.data_processor.is_terminated)
                     # 记录当前模块的参数梯度信息已占位
                     self.params_grad_info[grad_name] = True
@@ -241,12 +243,16 @@ class Service:
             primitive.__class__ = new_primitive
 
     def step(self):
+        if self.config.level == Const.LEVEL_DEBUG:
+            return
         self.data_collector.write_json()
         self.current_iter += 1
         self.data_collector.update_iter(self.current_iter)
         self.reset_status()
 
     def start(self, model=None):
+        if self.config.level == Const.LEVEL_DEBUG:
+            return
         self.start_call = True
         if self.should_stop_service:
             return
@@ -291,6 +297,8 @@ class Service:
         JitDump.jit_dump_switch = True
 
     def stop(self):
+        if self.config.level == Const.LEVEL_DEBUG:
+            return
         if self.should_stop_service:
             return
         logger.info(f"{Const.TOOL_NAME}: debugger.stop() is set successfully. "
@@ -307,6 +315,57 @@ class Service:
         self.start_call = False
         self.data_collector.write_json()
         JitDump.jit_dump_switch = False
+
+    def save(self, variable, name, save_backward):
+        '''
+        Args:
+            variable: Union[List[variable], dict{str: variable}, mindspore.tensor, str, float, int]
+            name: str
+            save_backward: boolean
+        Return:
+            void
+        '''
+        if self.config.level != Const.LEVEL_DEBUG:
+            return
+        count = self.debug_variable_counter[name]
+        self.debug_variable_counter[name] += 1
+
+        name_with_count = f"{name}.{count}"
+        grad_name_with_count = f"{name}_grad.{count}"
+
+        # forward save
+        self.data_collector.debug_data_collect_forward(variable, name_with_count)
+
+        # backward save
+        if save_backward:
+            self.data_collector.debug_data_collect_backward(variable, grad_name_with_count)
+
+    def init_for_debug_level(self):
+        try:
+            self.current_rank = get_rank_if_initialized()
+        except DistributedNotInitializedError:
+            self.current_rank = None
+
+        # dir: dump_path -- rank{} -- debug.json
+        create_directory(self.config.dump_path)
+        self.dump_iter_dir = self.config.dump_path
+        cur_rank = self.current_rank if self.current_rank is not None else ''
+        dump_dir = os.path.join(self.dump_iter_dir, f"rank{cur_rank}")
+        create_directory(dump_dir)
+        if self.config.task in self.data_collector.tasks_need_tensor_data:
+            dump_data_dir = os.path.join(dump_dir, "dump_tensor_data")
+            create_directory(dump_data_dir)
+        else:
+            dump_data_dir = None
+
+        dump_file_path = os.path.join(dump_dir, "dump.json")
+        stack_file_path = os.path.join(dump_dir, "stack.json")
+        construct_file_path = os.path.join(dump_dir, "construct.json")
+        debug_file_path = os.path.join(dump_dir, "debug.json")
+        self.data_collector.update_dump_paths(
+            dump_file_path, stack_file_path, construct_file_path, dump_data_dir, None, debug_file_path)
+
+        self.debug_variable_counter = defaultdict(int)
 
     def need_end_service(self):
         if self.config.step and self.current_iter > max(self.config.step):

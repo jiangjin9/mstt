@@ -65,7 +65,7 @@ class TestBaseDataProcessor(unittest.TestCase):
         self.data_writer.dump_tensor_data_dir = "./dump_data"
         self.processor.current_api_or_module_name = "test_api"
         self.processor.api_data_category = "input"
-    
+
     @patch('inspect.stack')
     def test_analyze_api_call_stack(self, mock_stack):
         mock_stack.return_value = [
@@ -81,8 +81,8 @@ class TestBaseDataProcessor(unittest.TestCase):
         result = BaseDataProcessor.analyze_api_call_stack('test_stack')
         expected_output = {
             'test_stack': [
-                'File file5.py, line 50, in function5, \n code line 5', 
-                'File file6.py, line 60, in function6, \n code line 6', 
+                'File file5.py, line 50, in function5, \n code line 5',
+                'File file6.py, line 60, in function6, \n code line 6',
                 'File file7.py, line 70, in function7, \n code line 7',
             ]
         }
@@ -128,7 +128,7 @@ class TestBaseDataProcessor(unittest.TestCase):
             last_hidden_state: int = None
             hidden_states: Optional[Tuple[int, ...]] = None
             attentions: Optional[Tuple[int, ...]] = None
-        
+
         myData = MyDataClass(
             last_hidden_state=1,
             hidden_states=(2, 3),
@@ -253,3 +253,31 @@ class TestBaseDataProcessor(unittest.TestCase):
         expected_file_name = "test_api.input.suffix.pt"
         expected_file_path = os.path.join(self.data_writer.dump_tensor_data_dir, expected_file_name)
         self.assertEqual(result, (expected_file_name, expected_file_path))
+
+    def test_get_save_file_path_with_custom_dump_data_name(self):
+        self.config.framework = "pytorch"
+        self.processor.custom_dump_data_name = "custom_name"
+        result = self.processor.get_save_file_path("suffix")
+        expected_file_name = "custom_name"
+        expected_file_path = os.path.join(self.data_writer.dump_tensor_data_dir, expected_file_name)
+        self.assertEqual(result, (expected_file_name, expected_file_path))
+
+    def test_set_value_into_nested_structure(self):
+        dst_data_structure = {"key1": [None, None]}
+        result = self.processor.set_value_into_nested_structure(dst_data_structure, ["key1", "0"], 12)
+        excepted_result = {"key1": [None, 12]}
+        self.assertEqual(result, excepted_result)
+
+    def test_analyze_element_to_all_none(self):
+        element = {"key1": [12, 3, {"key2": 10, "key3":["12"]}]}
+        result = self.processor.analyze_element_to_all_none(element)
+        excepted_result = {"key1": [None, None, {"key2": None, "key3":[None]}]}
+        self.assertEqual(result, excepted_result)
+
+    def test_analyze_hook_single_element(self):
+        element = MagicMock()
+        element.hasattr = MagicMock(side_effect=lambda attr: attr == "register_hook")
+        element.requires_grad = True
+        hook_fn = MagicMock()
+        self.processor.analyze_hook_single_element(element, [1, 2], hook_fn)
+        element.register_hook.assert_called_once()

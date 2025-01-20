@@ -162,6 +162,19 @@ class DataCollector:
     def update_iter(self, current_iter):
         self.data_processor.update_iter(current_iter)
 
+    def debug_data_collect_forward(self, variable, name_with_count):
+        self.update_api_or_module_name(name_with_count)
+        data_info = self.data_processor.analyze_debug_forward(variable)
+        self.data_writer.update_debug({name_with_count: data_info})
+
+    def debug_data_collect_backward(self, variable, grad_name_with_count):
+        # prepare all None nested data structure
+        all_none_data_info = self.data_processor.analyze_element_to_all_none(variable)
+        self.data_writer.update_debug({grad_name_with_count: all_none_data_info})
+
+        # register tensor backward hook
+        self.data_processor.analyze_debug_backward(variable, grad_name_with_count, self.data_writer.cache_debug)
+
     def params_data_collect(self, name, param_name, pid, data):
         grad_name = name + Const.SEP + Const.PARAMS_GRAD
         # 校验scope和pid，以及当前name是否有过反向计算
