@@ -69,7 +69,7 @@ msprof_analyze_cli.add_command(auto_complete_cli, name="auto-completion")
 if __name__ == "__main__":
     msprof_analyze_cli.main(
         [
-            "advisor","computation","-d",
-            r"E:\B站\910b-33f-cpsp4-add_contiguous\train-2184159-master-0_1058382_20240910063706363_ascend_pt","-l","cn"
+            "analyze","all","-d",
+            r"D:\data\file","-l","cn"
         ]
     )
