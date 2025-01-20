@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -33,6 +33,7 @@ from msprobe.pytorch.dump.kernel_dump.kernel_config import create_kernel_config_
 from msprobe.pytorch.dump.module_dump.module_processer import ModuleProcesser
 from msprobe.pytorch.hook_module.api_registry import api_register
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
+from msprobe.pytorch.hook_module.register_optimizer_hook import register_optimizer_hook
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if torch_version_above_or_equal_2:
@@ -56,8 +57,6 @@ class Service:
         self.should_stop_service = False
         self.attl = None
         self.params_grad_info = {}
-        if self.config.level == Const.LEVEL_DEBUG:
-            self.init_for_debug_level()
 
     def build_hook(self, module_type, name):
         def pre_hook(api_or_module_name, module, args, kwargs):
@@ -232,7 +231,7 @@ class Service:
 
             if self.config.rank and self.current_rank not in self.config.rank:
                 return
-            self.register_hook_new()
+            self.register_module_hook()
             self.first_start = False
         if self.config.online_run_ut and torch_version_above_or_equal_2:
             run_ut_dispatch(self.attl, True, self.config.online_run_ut_recompute)
@@ -278,8 +277,6 @@ class Service:
             if self.config.online_run_ut:
                 # send stop signal if online_run_ut
                 self.attl_stop()
-            if self.config.level in [Const.LEVEL_L1, Const.LEVEL_L2, Const.LEVEL_MIX]:
-                api_register.api_originality()
             self.switch = False
             self.should_stop_service = True
             print_tools_ends_info()
@@ -326,7 +323,10 @@ class Service:
         construct_file_path = os.path.join(dump_dir, "construct.json")
         free_benchmark_file_path = os.path.join(self.config.dump_path, "free_benchmark.csv")
         self.data_collector.update_dump_paths(
-            dump_file_path, stack_file_path, construct_file_path, dump_data_dir, free_benchmark_file_path)
+            dump_file_path, stack_file_path, construct_file_path, dump_data_dir, free_benchmark_file_path
+        )
+        self.data_collector.initialize_json_file(framework=Const.PT_FRAMEWORK)
+
 
     def save(self, variable, name, save_backward):
         if self.config.level != Const.LEVEL_DEBUG:
@@ -374,17 +374,27 @@ class Service:
 
         self.debug_variable_counter = defaultdict(int)
 
-    def register_hook_new(self):
+
+    def register_api_hook(self):
         logger.info_on_rank_0("The {} hook function is successfully mounted to the model.".format(self.config.task))
         if self.config.level in [Const.LEVEL_L0, Const.LEVEL_MIX]:
             self.module_processor.hook_modules(self.model, self.build_hook)
 
         if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L1, Const.LEVEL_L2]:
+            logger.info_on_rank_0(f"The api {self.config.task} hook function is successfully mounted to the model.")
             api_register.initialize_hook(
                 functools.partial(self.build_hook, BaseScope.Module_Type_API),
                 self.config.online_run_ut
             )
             api_register.api_modularity()
+
+        if self.config.level == Const.LEVEL_MIX:
+            register_optimizer_hook(self.data_collector)
+
+    def register_module_hook(self):
+        if self.config.level in [Const.LEVEL_L0, Const.LEVEL_MIX]:
+            logger.info_on_rank_0(f"The module {self.config.task} hook function is successfully mounted to the model.")
+            self.module_processor.hook_modules(self.model, self.build_hook)
 
     def attl_init(self):
         if self.config.online_run_ut:

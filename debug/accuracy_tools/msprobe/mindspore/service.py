@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,6 +21,7 @@ from collections import defaultdict
 import mindspore as ms
 from mindspore import nn
 from mindspore.common.api import _no_grad
+from mindspore.ops.primitive import Primitive
 try:
     from mindspore.common._pijit_context import PIJitCaptureContext
 except ImportError:
@@ -36,11 +37,15 @@ from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutpu
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.mindspore.cell_processor import CellProcessor
 from msprobe.mindspore.common.log import logger
-from msprobe.mindspore.common.utils import get_rank_if_initialized, clean_input_kwargs
+from msprobe.mindspore.common.utils import (get_rank_if_initialized, clean_input_kwargs,
+                                            is_mindtorch, register_backward_hook_functions)
 from msprobe.mindspore.dump.hook_cell.api_registry import api_register
 from msprobe.mindspore.dump.hook_cell.primitive_hooks import PrimitiveHookService
 from msprobe.mindspore.dump.jit_dump import JitDump
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
+
+if is_mindtorch():
+    import torch
 
 
 class Service:
@@ -62,16 +67,21 @@ class Service:
         self.check_level_valid()
         self.should_stop_service = False
         self.params_grad_info = {}
+        # 提前注册，确保注册尽可能多的API hook
+        self.register_api_hook()
         if self.config.level == Const.LEVEL_DEBUG:
             self.init_for_debug_level()
 
     @staticmethod
     def check_model_valid(model):
-        if not model or isinstance(model, nn.Cell):
+        if not model:
             return model
-        raise MsprobeException(
-            MsprobeException.INVALID_PARAM_ERROR, "model 参数必须是 mindspore.nn.Cell 类型。"
-        )
+        targer_module_type = (torch.nn.Module, "torch.nn.Module") if is_mindtorch() else (nn.Cell, "mindspore.nn.Cell")
+        if not isinstance(model, targer_module_type[0]):
+            raise MsprobeException(
+                MsprobeException.INVALID_PARAM_ERROR, f"model 参数必须是 {targer_module_type[1]} 类型。"
+            )
+        return model
 
     @staticmethod
     def prepare_module_input_output(target_type, cell, input_data, output):
@@ -228,20 +238,6 @@ class Service:
         else:
             self.primitive_counters[primitive_name] += 1
 
-    def register_primitive_hooks(self):
-        primitive_set = set()
-        for _, cell in self.model.cells_and_names():
-            for pname, primitive in cell._primitives.items():
-                primitive_set.add((pname, primitive))
-
-        for pname, primitive in primitive_set:
-            primitive_class_name = primitive.__class__.__name__
-            primitive_combined_name = pname + Const.SEP + primitive_class_name
-            new_primitive = type('NewPrimitive', (primitive.__class__,),
-                                 {'__call__': self.primitive_hook_service.wrap_primitive(primitive.__call__,
-                                                                                         primitive_combined_name)})
-            primitive.__class__ = new_primitive
-
     def step(self):
         if self.config.level == Const.LEVEL_DEBUG:
             return
@@ -257,7 +253,6 @@ class Service:
         if self.should_stop_service:
             return
         if self.need_end_service():
-            api_register.api_set_ori_func()
             self.should_stop_service = True
             self.switch = False
             self.primitive_switch = False
@@ -277,7 +272,8 @@ class Service:
 
             if self.config.rank and self.current_rank not in self.config.rank:
                 return
-            self.register_hook_new()
+            self.register_primitive_hook()
+            self.register_cell_hook()
             if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L1]:
                 JitDump.set_config(self.config)
                 JitDump.set_data_collector(self.data_collector)
@@ -405,41 +401,73 @@ class Service:
         stack_file_path = os.path.join(dump_dir, "stack.json")
         construct_file_path = os.path.join(dump_dir, "construct.json")
         self.data_collector.update_dump_paths(
-            dump_file_path, stack_file_path, construct_file_path, dump_data_dir, None)
+            dump_file_path, stack_file_path, construct_file_path, dump_data_dir, None
+        )
+        self.data_collector.initialize_json_file(
+            framework=Const.MT_FRAMEWORK if is_mindtorch() else Const.MS_FRAMEWORK
+        )
 
     def empty(self, *args, **kwargs):
         pass
 
-    def register_hook_new(self):
-        logger.info("The {} hook function is successfully mounted to the model.".format(self.config.task))
+    def register_api_hook(self):
         if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L1]:
+            logger.info(f"The api {self.config.task} hook function is successfully mounted to the model.")
             api_register.initialize_hook(functools.partial(self.build_hook, BaseScope.Module_Type_API))
             api_register.api_set_hook_func()
-            if self.model and self.config.task in Const.DUMP_DATA_COLLECTION_LIST:
-                self.register_primitive_hooks()
 
+    def register_primitive_hook(self):
+        if self.config.level not in [Const.LEVEL_MIX, Const.LEVEL_L1]:
+            return
+        if not self.model or self.config.task not in Const.DUMP_DATA_COLLECTION_LIST:
+            return
+
+        primitive_set = set()
+        if is_mindtorch():
+            cells_and_names = self.model.named_modules()
+        else:
+            cells_and_names = self.model.cells_and_names()
+        for _, cell in cells_and_names:
+            for attribute, value in vars(cell).items():
+                if isinstance(value, Primitive):
+                    primitive_set.add((attribute, value))
+
+        for pname, primitive in primitive_set:
+            primitive_class_name = primitive.__class__.__name__
+            primitive_combined_name = pname + Const.SEP + primitive_class_name
+            new_primitive = type('NewPrimitive', (primitive.__class__,),
+                                 {'__call__': self.primitive_hook_service.wrap_primitive(primitive.__call__,
+                                                                                         primitive_combined_name)})
+            primitive.__class__ = new_primitive
+
+    def register_cell_hook(self):
         if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L0]:
+            logger.info(f"The cell {self.config.task} hook function is successfully mounted to the model.")
             if not self.model:
                 raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR,
                                        f"The current level is {self.config.level}, the model cannot be None")
-            for name, cell in self.model.cells_and_names():
+
+            cell_names_and_type = (self.model.named_modules(), Const.MODULE) \
+                if is_mindtorch() else (self.model.cells_and_names(), Const.CELL)
+
+            for name, cell in cell_names_and_type[0]:
                 if cell == self.model:
                     continue
 
-                prefix = 'Cell' + Const.SEP + name + Const.SEP + \
-                         cell.__class__.__name__ + Const.SEP
+                prefix = (cell_names_and_type[1] + Const.SEP + name + Const.SEP +
+                          cell.__class__.__name__ + Const.SEP)
                 _, forward_hook, backward_hook = self.build_hook(BaseScope.Module_Type_Module, prefix)
                 cell.register_forward_hook(forward_hook)
-                cell.register_backward_hook(backward_hook)
-
                 cell.register_forward_pre_hook(
                     self.cell_processor.node_hook(prefix + Const.FORWARD, Const.START))
                 cell.register_forward_hook(
                     self.cell_processor.node_hook(prefix + Const.FORWARD, Const.STOP))
-                cell.register_backward_pre_hook(
-                    self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.START))
-                cell.register_backward_hook(
-                    self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.STOP))
+
+                register_backward_hook_functions["full"](cell, backward_hook)
+                register_backward_hook_functions["pre"](
+                    cell, self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.START))
+                register_backward_hook_functions["full"](
+                    cell, self.cell_processor.node_hook(prefix + Const.BACKWARD, Const.STOP))
 
     def reset_status(self):
         self.primitive_hook_service.primitive_counters.clear()
