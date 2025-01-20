@@ -116,17 +116,19 @@ class AICorePerformanceChecker:
 
     @staticmethod
     def memory_size(operator):
-        input_shapes = operator.input_shapes[1:-1].split(";")
         memory = 0
-        if len(input_shapes[0].split(",")) == 4:
-            memory = sum(int(shape[0]) * int(shape[1]) * int(shape[2]) * int(shape[3])
-                         for shape in (shapes.split(",") for shapes in input_shapes))
-            output_shape = operator.output_shapes[1:-1].split(",")
-            memory += (int(output_shape[0]) * int(output_shape[1]) * int(output_shape[2]) * int(output_shape[3]))
-        else:
-            memory += sum(int(shape[0]) * int(shape[1]) for shape in (shapes.split(",") for shapes in input_shapes))
-            output_shape = operator.output_shapes[1:-1].split(",")
-            memory += (int(output_shape[0]) * int(output_shape[1]))
+        input_shapes = operator.input_shapes[1:-1].split(";")
+        for shapes in input_shapes:
+            start = 1
+            for shape in shapes.split(","):
+                start *= int(shape)
+            memory += start
+
+        output_shape = operator.output_shapes[1:-1].split(",")
+        start = 1
+        for shapes in output_shape:
+            start *= int(shapes)
+        memory += int(start)
         return memory * 2 / 1024 / 1024
 
     def check_ai_core_performance(self, promoting_dataset: ProfilingDataset):
@@ -471,8 +473,7 @@ class AICorePerformanceChecker:
         if not hasattr(profiling_dataset, "op_summary"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
-        if not hasattr(profiling_dataset.op_summary, "task_dict") or not hasattr(profiling_dataset.op_summary,
-                                                                                 "op_list"):
-            logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
+        if not not hasattr(profiling_dataset.op_summary, "op_list"):
+            logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op_list")
             return False
         return True
