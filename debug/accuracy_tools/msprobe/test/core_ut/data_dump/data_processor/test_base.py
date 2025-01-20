@@ -265,7 +265,7 @@ class TestBaseDataProcessor(unittest.TestCase):
     def test_set_value_into_nested_structure(self):
         dst_data_structure = {"key1": [None, None]}
         result = self.processor.set_value_into_nested_structure(dst_data_structure, ["key1", "0"], 12)
-        excepted_result = {"key1": [None, 12]}
+        excepted_result = {"key1": [12, None]}
         self.assertEqual(result, excepted_result)
 
     def test_analyze_element_to_all_none(self):
@@ -282,34 +282,35 @@ class TestBaseDataProcessor(unittest.TestCase):
         self.processor.analyze_hook_single_element(element, [1, 2], hook_fn)
         element.register_hook.assert_called_once()
 
-    def test_analyze_debug_backward(self):
+    @patch("msprobe.core.data_dump.data_processor.base.partial")
+    def test_analyze_debug_backward(self, mock_partial):
         variable = MagicMock()  # 模拟输入变量
         grad_name_with_count = "grad_name_1"
         nested_data_structure = {"key": "value"}  # 模拟嵌套数据结构
 
         self.processor.recursive_apply_transform = MagicMock()
         self.processor.set_value_into_nested_structure = MagicMock()
-        self.processor.analyze_element = MagicMock()
+        self.processor.analyze_element = MagicMock(return_value="grad_data_info")
         self.processor.analyze_hook_single_element = MagicMock()
-        self.processor.recursive_apply_transform.assert_called_once_with(
-            variable, self.processor.analyze_hook_single_element
-        )
 
+        # call
+        self.processor.analyze_debug_backward(variable, grad_name_with_count, nested_data_structure)
 
-        self.processor.analyze_debug_backward(variable, grad_name_with_count, nested_data_structure)\
-        # 验证 analyze_hook_single_element 的调用
-        self.processor.analyze_hook_single_element.assert_called_once()
-        args, kwargs = self.processor.analyze_hook_single_element.call_args
+        # check partial
+        args, kwargs = mock_partial.call_args
         self.assertIn("hook_fn", kwargs)
+        self.assertEqual(args[0], self.processor.analyze_hook_single_element)
         self.assertEqual(kwargs["hook_fn"].__name__, "hook_fn")
+
+        wrap_func = mock_partial.return_value
+        self.processor.recursive_apply_transform.assert_called_once_with(variable, wrap_func)
 
         grad = MagicMock()
         index = ["layer1", "layer2"]
         result = kwargs["hook_fn"](grad, index)
 
         # 验证 hook_fn 内部逻辑
-        self.assertEqual(self.processor.api_data_category, "OUTPUT")
-        self.assertEqual(self.processor.custom_dump_data_name, "grad_name_1__OUTPUT__layer1__layer2.pt")
+        self.assertEqual(self.processor.api_data_category, "output")
         self.processor.analyze_element.assert_called_once_with(grad)
         self.processor.set_value_into_nested_structure.assert_called_once_with(
             nested_data_structure, ["grad_name_1", "layer1", "layer2"], "grad_data_info"
