@@ -107,11 +107,16 @@ class AICorePerformanceChecker:
     @staticmethod
     def memory_size(operator):
         input_shapes = operator.input_shapes[1:-1].split(";")
-        # todo batchmatmul
-        if len(input_shapes) > 2:
-            return 1
-        memory = sum(int(shape.split(",")[0]) * int(shape.split(",")[1]) for shape in input_shapes)
-        memory += int(operator.output_shapes[1:-1].split(",")[0]) * int(operator.output_shapes[1:-1].split(",")[1])
+        memory = 0
+        if len(input_shapes.split(",")) == 4:
+            memory = sum(int(shape[0]) * int(shape[1]) * int(shape[2]) * int(shape[3])
+                         for shape in (shapes.split(",") for shapes in input_shapes))
+            output_shape = operator.output_shapes[1:-1].split(",")
+            memory += (int(output_shape[0]) * int(output_shape[1]) * int(output_shape[2]) * int(output_shape[3]))
+        else:
+            memory += sum(int(shape[0]) * int(shape[1]) for shape in (shapes.split(",") for shapes in input_shapes))
+            output_shape = operator.output_shapes[1:-1].split(",")
+            memory += (int(output_shape[0]) * int(output_shape[1]))
         return memory * 2 / 1024 / 1024
 
     def check_ai_core_performance(self, promoting_dataset: ProfilingDataset):
@@ -126,7 +131,6 @@ class AICorePerformanceChecker:
             self.result["vector"] = self.check_vector_operator(promoting_dataset)
 
     def check_cube_operator(self, profiling_dataset: ProfilingDataset):
-        # todo 未处理ND、NZ格式
         cube_dict = self.cube_dict
         optimization_queue = []
         bound_queue = []
@@ -140,9 +144,22 @@ class AICorePerformanceChecker:
                 dtype = None
                 shape_duration = 0.
                 # 判断输入shape内轴是否为256的倍数
-                affinity_flag = (int(shape.split("-")[0].split(";")[0].split(",")[1]) +
-                                 int(shape.split("-")[0].split(";")[1].split(",")[0])) % 256 != 0
-                if affinity_flag:
+                if (len(shape.split("-")[0].split(";")[0].split(","))) == 4:
+                    # NZ格式
+                    shapes = shape.split("-")[0].split(";")
+                    b = shapes[0].split(",")[1]
+                    c = shapes[0].split(",")[2]
+
+                    f = shapes[1].split(",")[1]
+                    g = shapes[1].split(",")[2]
+                    affinity_flag = (b * c % 256 == 0) and (f * g % 256 == 0)
+                else:
+                    # ND格式
+                    shapes = shape.split("-")[0].split(";")
+                    l = shapes[0].split(",")[1]
+                    k = shapes[1].split(",")[1]
+                    affinity_flag = (l % 256 == 0) and (k % 256 == 0)
+                if not affinity_flag:
                     for operator in operator_list:
                         if (operator.op_name == op and
                                 operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
@@ -342,17 +359,17 @@ class AICorePerformanceChecker:
                     optimization = max(0.7 - aiv_vec_ratio, 0.7 - aiv_mte2_ratio, 0.7 - aiv_mte3_ratio)
                 if bound:
                     bound_queue.append({
-                         "op_name": op_name,
-                         "shape": shape,
-                         "bound": bound,
-                         "dtype": dtype,
-                         "duration": shape_duration})
+                        "op_name": op_name,
+                        "shape": shape,
+                        "bound": bound,
+                        "dtype": dtype,
+                        "duration": shape_duration})
                 else:
                     optimization_queue.append({
-                         "op_name": op_name,
-                         "shape": shape,
-                         "dtype": dtype,
-                         "optimization": optimization})
+                        "op_name": op_name,
+                        "shape": shape,
+                        "dtype": dtype,
+                        "optimization": optimization})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5]]
 
