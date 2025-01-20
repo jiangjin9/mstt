@@ -16,7 +16,6 @@ import logging
 import os
 
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
 from profiler.prof_common.additional_args_manager import AdditionalArgsManager
@@ -119,7 +118,7 @@ class AICorePerformanceChecker:
         memory = 0
         input_shapes = operator.input_shapes[1:-1].split(";")
         for shapes in input_shapes:
-            if not "," in shapes:
+            if not "," in shapes and shapes != "":
                 # 多的一维是 bias ，预先乘2
                 memory += int (shapes) * 2
                 continue
@@ -184,7 +183,6 @@ class AICorePerformanceChecker:
                         "dtype": dtype,
                         "duration": shape_duration,
                         "suggestion": suggestion})
-                    continue
                 else:
                     shap_list = [operator for operator in operator_list if
                                  operator.op_name == op and
@@ -281,7 +279,6 @@ class AICorePerformanceChecker:
                         "dtype": dtype,
                         "suggestion": suggestion,
                         "duration": shape_duration})
-                    continue
                 else:
                     # 处理bound算子和优化算子
                     aiv_vec_ratio, aic_fixpipe_ratio, aic_mte2_ratio, optimization = 0., 0., 0., 0.
