@@ -108,7 +108,7 @@ class AICorePerformanceChecker:
     def memory_size(operator):
         input_shapes = operator.input_shapes[1:-1].split(";")
         memory = 0
-        if len(input_shapes.split(",")) == 4:
+        if len(input_shapes[0].split(",")) == 4:
             memory = sum(int(shape[0]) * int(shape[1]) * int(shape[2]) * int(shape[3])
                          for shape in (shapes.split(",") for shapes in input_shapes))
             output_shape = operator.output_shapes[1:-1].split(",")
@@ -147,17 +147,17 @@ class AICorePerformanceChecker:
                 if (len(shape.split("-")[0].split(";")[0].split(","))) == 4:
                     # NZ格式
                     shapes = shape.split("-")[0].split(";")
-                    b = shapes[0].split(",")[1]
-                    c = shapes[0].split(",")[2]
+                    b = int(shapes[0].split(",")[1])
+                    c = int(shapes[0].split(",")[2])
 
-                    f = shapes[1].split(",")[1]
-                    g = shapes[1].split(",")[2]
+                    f = int(shapes[1].split(",")[1])
+                    g = int(shapes[1].split(",")[2])
                     affinity_flag = (b * c % 256 == 0) and (f * g % 256 == 0)
                 else:
                     # ND格式
                     shapes = shape.split("-")[0].split(";")
-                    l = shapes[0].split(",")[1]
-                    k = shapes[1].split(",")[1]
+                    l = int(shapes[0].split(",")[1])
+                    k = int(shapes[1].split(",")[1])
                     affinity_flag = (l % 256 == 0) and (k % 256 == 0)
                 if not affinity_flag:
                     for operator in operator_list:
