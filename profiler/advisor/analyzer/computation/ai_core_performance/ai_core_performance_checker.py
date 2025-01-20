@@ -133,12 +133,9 @@ class AICorePerformanceChecker:
         """
         :Param profiling_dataset: dataset of operator performance from kernel_details.csv
         """
-        if self.cube_dict:
-            self.result["cube"] = self.check_cube_operator(promoting_dataset)
-        if self.fa_dict:
-            self.result["fa"] = self.check_fa_operator(promoting_dataset)
-        if self.vector_dict:
-            self.result["vector"] = self.check_vector_operator(promoting_dataset)
+        self.result["cube"] = self.check_cube_operator(promoting_dataset)
+        self.result["fa"] = self.check_fa_operator(promoting_dataset)
+        self.result["vector"] = self.check_vector_operator(promoting_dataset)
 
     def check_cube_operator(self, profiling_dataset: ProfilingDataset):
         cube_dict = self.cube_dict
