@@ -105,7 +105,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
     def get_priority(self, max_mem_op_dur):
         pass
 
-    def identify_profiling_type(self, profiling_type_list): # 确定分析类型
+    def identify_profiling_type(self, profiling_type_list):
         profiling_type = None
         if self.collection_path.endswith(ASCEND_MS):
             profiling_type = [elem for elem in profiling_type_list if Constant.MINDSPORE in elem][0]
@@ -134,7 +134,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
             profiling_type = profiling_type_list[0]
         return profiling_type
 
-    def identify_profiling_version(self): # 确定分析版本
+    def identify_profiling_version(self):
         profiling_version = ""
         if Constant.MINDSPORE in self.profiling_type:
             ascend_dirs = []
@@ -166,7 +166,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
                                self.__class__.__name__, self.kwargs.get(Constant.TORCH_VERSION), profiling_version)
         return profiling_version
 
-    def init_dataset_list(self) -> None: # 初始化数据集列表
+    def init_dataset_list(self) -> None:
         dataset_cls_list = self.dataset_cls_list
         if len(dataset_cls_list) == 0:
             logger.warning(f"Analyser: %s don't rely on any dataset!", self.__class__.__name__)
@@ -184,7 +184,7 @@ class BaseAnalyzer(VersionControl, metaclass=ABCMeta):
                     self.dataset_list[key] = []
                     self.dataset_list[key].append(dataset)
 
-    def get_priority_by_time_ratio(self, dur, step_dur): # 根据时间比例确定优先级
+    def get_priority_by_time_ratio(self, dur, step_dur):
         time_ratio = safe_division(dur, step_dur)
         if time_ratio >= self.ANALYZER_HIGH_PRIORITY_TIME_RATIO:
             return PriorityBackgroundColor.high

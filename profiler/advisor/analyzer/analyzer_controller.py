@@ -186,6 +186,7 @@ class AnalyzerController:
 
         return True
 
+
     @staticmethod
     def _get_step_rank_for_cluster_statistic_diff(target_cluster_statistic_data, benchmark_cluster_statistic_data,
                                                   headers, dimension, get_max=False):
@@ -255,10 +256,10 @@ class AnalyzerController:
         return dimensions, AsyncParams.user_total_params
 
     def do_analysis(self, dimensions, **kwargs):
-        pid = os.getpid()  # 获取当前进程的pid
+        pid = os.getpid()
         resp = {"id": pid}
-        self.args_manager = AdditionalArgsManager()  # 初始化参数管理器
-        self.args_manager.init(kwargs)  # 初始化参数管理器
+        self.args_manager = AdditionalArgsManager()
+        self.args_manager.init(kwargs)
         output_path = kwargs.get("output_path")
 
         AnalyzerController._set_analysis_process_priority(pid)
@@ -277,9 +278,9 @@ class AnalyzerController:
                     PathManager.make_dir_safety(output_path)
 
                 Config().set_config("_work_path", output_path)
-            Config().set_log_path(f"mstt_advisor_{Timer().strftime}.xlsx")  # 设置日志路径
+            Config().set_log_path(f"mstt_advisor_{Timer().strftime}.xlsx")
 
-            self._do_analysis(dimensions, pid=pid, async_resp=resp, **kwargs)  # 执行分析
+            self._do_analysis(dimensions, pid=pid, async_resp=resp, **kwargs)
         except Exception as e:
             self._update_analysis_process_resp(pid, resp, status_code=AsyncAnalysisStatus.INNER_ERROR_STATUS_CODE,
                                                status=AsyncAnalysisStatus.FAILED, error_msg=str(e))
@@ -611,8 +612,8 @@ class AnalyzerController:
         return job_list
 
     def _do_analysis(self, dimensions, pid=0, async_resp=None, **kwargs):
-        self.dimensions = dimensions  # 设置分析维度
-        self.kwargs = kwargs  # 设置分析参数
+        self.dimensions = dimensions
+        self.kwargs = kwargs
         result_list = []
         profiling_path = PathManager.get_realpath(self.kwargs.get("profiling_path"))
         benchmark_profiling_path = self.kwargs.get("benchmark_profiling_path")
@@ -621,7 +622,7 @@ class AnalyzerController:
             benchmark_profiling_path = PathManager.get_realpath(benchmark_profiling_path)
             PathManager.check_path_owner_consistent([benchmark_profiling_path])
 
-        if not self._check_profiling_path_valid(profiling_path):  # 检查profiling路径是否有效
+        if not self._check_profiling_path_valid(profiling_path):
             error_msg = f"Got invalid argument '-d/--profiling_path' {profiling_path}, skip analysis"
             self._update_analysis_process_resp(pid, async_resp, error_msg=error_msg,
                                                status_code=AsyncAnalysisStatus.BAD_REQUEST_STATUS_CODE,
@@ -629,8 +630,8 @@ class AnalyzerController:
             logger.error(error_msg)
             return
 
-        if benchmark_profiling_path and not self._check_profiling_path_valid(
-                benchmark_profiling_path):  # 检查benchmark_profiling路径是否有效
+
+        if benchmark_profiling_path and not self._check_profiling_path_valid(benchmark_profiling_path):
             error_msg = (f"Got invalid argument '-bp/--benchmark_profiling_path' {benchmark_profiling_path}, "
                          f"skip analysis")
             self._update_analysis_process_resp(pid, async_resp, error_msg=error_msg,
@@ -639,7 +640,7 @@ class AnalyzerController:
             logger.error(error_msg)
             return
 
-        self._is_cluster = self._is_cluster_profiling(profiling_path)  # 判断是否是集群profiling
+        self._is_cluster = self._is_cluster_profiling(profiling_path)
         if benchmark_profiling_path:
             # 构建benchmark profiling的map，用于根据rank获取profiling路径，否则无法进行比对
             is_benchmark_cluster = self._is_cluster_profiling(benchmark_profiling_path)
@@ -654,16 +655,16 @@ class AnalyzerController:
                 return
 
         if not self._is_cluster:
-            job_list = self.single_rank_analysis(profiling_path, benchmark_profiling_path)  # 单卡分析
+            job_list = self.single_rank_analysis(profiling_path, benchmark_profiling_path)
         else:
             self.slow_rank_analyzer = SlowRankAnalyzer(profiling_path, output_path=self.kwargs.get("output_path"))
             self.slow_link_analyzer = SlowLinkAnalyzer(profiling_path, output_path=self.kwargs.get("output_path"))
-            job_list = self.do_cluster_analysis(profiling_path, benchmark_profiling_path)  # 集群分析
+            job_list = self.do_cluster_analysis(profiling_path, benchmark_profiling_path)
 
-        for i, (dimension, scope, interface, kwargs) in enumerate(job_list[::-1]):  # dimension: 分析维度，scope: 分析器
+        for i, (dimension, scope, interface, kwargs) in enumerate(job_list[::-1]):
             result_list.append(
-                # 获取分析结果
-                interface.get_result(dimension, scope, render_html=i == len(job_list) - 1, output_dict=False, **kwargs)
+                interface.get_result(dimension, scope, render_html=i == len(job_list) - 1, output_dict=False,
+                                     **kwargs)
             )
 
         for result in result_list[::-1]:

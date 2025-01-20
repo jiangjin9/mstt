@@ -36,12 +36,10 @@ class AICorePerformanceChecker:
         self.result = dict()
         self.ai_core_performance_issues = False
         self.desc = ""
-        self.suggestions = ""
         self.cube_dict = {}
         self.fa_dict = {}
         self.fa_list = []
         self.vector_dict = {}
-        self.vector_list = []
         self.load_aicore_perf_rules()
 
     def load_aicore_perf_rules(self):
@@ -392,10 +390,10 @@ class AICorePerformanceChecker:
         if not self.ai_core_performance_issues:
             return self.ai_core_performance_issues
 
-        sugg_keys = ['opti', 'bound', 'affinity']
-        cube_desc = dict.fromkeys(sugg_keys, "")
-        fa_desc = dict.fromkeys(sugg_keys, "")
-        vector_desc = dict.fromkeys(sugg_keys, "")
+        suggestion_keys = ['opti', 'bound', 'affinity']
+        cube_desc = dict.fromkeys(suggestion_keys, "")
+        fa_desc = dict.fromkeys(suggestion_keys, "")
+        vector_desc = dict.fromkeys(suggestion_keys, "")
         if self.result["cube"]:
             optimization_item = OptimizeItem(self._CUBE_PROBLEM, self.desc, [self.suggestion])
             result.add(OptimizeRecord(optimization_item))
