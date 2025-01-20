@@ -473,7 +473,7 @@ class AICorePerformanceChecker:
         if not hasattr(profiling_dataset, "op_summary"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
-        if not not hasattr(profiling_dataset.op_summary, "op_list"):
+        if not hasattr(profiling_dataset.op_summary, "op_list"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op_list")
             return False
         return True
