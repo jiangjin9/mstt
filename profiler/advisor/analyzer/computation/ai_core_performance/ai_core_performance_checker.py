@@ -119,6 +119,10 @@ class AICorePerformanceChecker:
         memory = 0
         input_shapes = operator.input_shapes[1:-1].split(";")
         for shapes in input_shapes:
+            if not "," in shapes:
+                # 多的一维是 bias ，预先乘2
+                memory += int (shapes) * 2
+                continue
             start = 1
             for shape in shapes.split(","):
                 start *= int(shape)
