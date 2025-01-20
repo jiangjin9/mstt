@@ -264,9 +264,9 @@ class TestBaseDataProcessor(unittest.TestCase):
 
     def test_set_value_into_nested_structure(self):
         dst_data_structure = {"key1": [None, None]}
-        result = self.processor.set_value_into_nested_structure(dst_data_structure, ["key1", "0"], 12)
+        self.processor.set_value_into_nested_structure(dst_data_structure, ["key1", "0"], 12)
         excepted_result = {"key1": [12, None]}
-        self.assertEqual(result, excepted_result)
+        self.assertEqual(dst_data_structure, excepted_result)
 
     def test_analyze_element_to_all_none(self):
         element = {"key1": [12, 3, {"key2": 10, "key3":["12"]}]}
