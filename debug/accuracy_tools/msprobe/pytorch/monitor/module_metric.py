@@ -12,11 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import itertools
-import math
-import re
-import statistics
-
 import torch
 
 from msprobe.core.common.const import MonitorConst
@@ -30,18 +25,6 @@ def get_summary_writer_tag_name(module_or_param_name: str, tag: str, rank):
         return f"{module_or_param_name}/{tag}"
     else:
         return f"{module_or_param_name}/rank{rank}/{tag}"
-
-
-def squash_param_name(param_name):
-    name = ''
-    for pattern in ['layers?\.(.*)', 'embeddings?\.(.*)', 'final.*', 'output.*', 'norm.*']:
-        match = re.findall(pattern, param_name)
-        if match:
-            name += match[0]
-            break
-    if name == '':
-        name = param_name
-    return name
 
 
 # 用于存储所有metric实现类的注册表
