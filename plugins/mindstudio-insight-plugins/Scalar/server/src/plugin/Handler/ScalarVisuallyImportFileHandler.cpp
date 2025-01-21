@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <queue>
 #include <tuple>
+
 #ifdef _WIN32
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -32,21 +33,18 @@ bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string &re
         ScalarVisuallyServer::Instance().Reset();
     }
     auto &pathList = request.pathList_;
-
-
+    std::string projectName = ScalarVisuallyServer::GetProjectName();
+    std::for_each(pathList.begin(), pathList.end(), [](const std::string &filePath) {
+        if (fs::is_directory(filePath)) {
+            ScalarVisuallyServer::Instance().AddImportedPath(filePath);
+        } else {
+            ScalarVisuallyServer::Instance().AddImportedPath(fs::path(filePath).parent_path().string());
+        }
+    });
     // get all file which need to be import
     std::vector<std::string> importFiles = GetImportFiles(pathList);
-    // delete the invalid path
-    const auto end = std::remove_if(pathList.begin(), pathList.end(), [](const auto &path) {
-        return ScalarVisuallyImportFileHandler::PathInvalid(path);
-    });
-    pathList.erase(end);
-    // import file, record the tags of parsed result
-    std::set<std::string> graphTags;
-    for (auto &file: importFiles) {
-        HandleImportFile(std::move(file), graphTags);
-    }
-    SetResponse(graphTags, resultStr);
+    ScalarVisuallyServer::Instance().AddParseTask(projectName, importFiles);
+    SetResponse(projectName, resultStr);
     return true;
 }
 
@@ -62,62 +60,29 @@ bool ScalarVisuallyImportFileHandler::PathInvalid(std::string_view path) {
     return false;
 }
 
-bool ScalarVisuallyImportFileHandler::HandleImportFile(std::string &&path, std::set<std::string> &graphTags) {
-    ScalarVisuallyServer &instance = ScalarVisuallyServer::Instance();
-    if (instance.IsFileImported(path)) {
-        LOG(LogRank::Info) << "File already imported before";
-        return true;
-    }
-    const std::shared_ptr<FileInfo::FileInfo> fileInfo = instance.AddFile(path);
-    const auto parser = instance.GetFileParser(fileInfo->parseDataType_);
-    if (!parser) {
-        return false;
-    }
-    std::map<std::string, std::vector<ScalarPoint> > parsedData = parser->ParserData(path, fileInfo->offSet_);
-    if (parsedData.empty()) {
-        LOG(LogRank::Error) << "File not contains data, file=" << path;
-        return false;
-    }
-    for (auto &[tag, data]: parsedData) {
-        graphTags.insert(tag);
-        ScalarVisuallyServer::Instance().UpdateGraph(tag, path, std::move(data));
-    }
-    ScalarVisuallyServer::Instance().AddFileWatch({path});
-    return true;
-}
-
 std::vector<std::string> ScalarVisuallyImportFileHandler::GetImportFiles(std::vector<std::string> &pathList) {
     std::vector<std::string> res;
     for (const auto &path: pathList) {
-        if (!fs::is_directory(path) && ScalarVisuallyServer::IsFileSupported(path)) {
-            res.emplace_back(path);
+        try {
+            if (!fs::is_directory(path) && ScalarVisuallyServer::IsFileSupported(path)) {
+                res.emplace_back(path);
+            }
+            constexpr uint32_t MAX_DEPTH = 7;
+            RecursiveScanFolder(path, res, MAX_DEPTH);
+        } catch (const fs::filesystem_error &e) {
+            LOG(LogRank::Error) << "Cause filesystem error when import, e =" << e.what();
+            continue;
         }
-        constexpr uint32_t MAX_DEPTH = 7;
-        RecursiveScanFolder(path, res, MAX_DEPTH);
     }
     return res;
 }
 
-void ScalarVisuallyImportFileHandler::SetResponse(std::set<std::string> &graphTags, std::string &resultStr) {
+void ScalarVisuallyImportFileHandler::SetResponse(const std::string &projectName, std::string &resultStr)
+{
     document_t document = ParseJsonToStr(resultStr);
     auto &allocator = document.GetAllocator();
     json &body = document["body"];
-    json data(rapidjson::kArrayType);
-    for (auto &tag: graphTags) {
-        std::vector<std::string> dataFiles = ScalarVisuallyServer::Instance().GetGraphInfo(tag);
-        json graph(rapidjson::kObjectType);
-        AddJsonMember(graph, "tag", tag, allocator);
-        json fileList(rapidjson::kArrayType);
-        for (const std::string &dataFile: dataFiles) {
-            json file(rapidjson::kObjectType);
-            AddJsonMember(file, "path", dataFile, allocator);
-            AddJsonMember(file, "name", GetReadableFileName(dataFile), allocator);
-            fileList.PushBack(file, allocator);
-        }
-        AddJsonMember(graph, "fileList", fileList, allocator);
-        data.PushBack(graph, allocator);
-    }
-    AddJsonMember(body, "data", data, allocator);
+    AddJsonMember(body, "projectName", projectName, allocator);
     resultStr = DumpJsonToStr(document);
 }
 
@@ -179,6 +144,10 @@ void ScalarVisuallyImportFileHandler::RecursiveScanFolder(const std::string &pat
         auto [curPath, curDepth] = searchQueue.front();
         searchQueue.pop();
         if (curDepth == maxDepth) {
+            continue;
+        }
+        if (auto per = fs::status(curPath).permissions(); (per & fs::perms::owner_read) == fs::perms::none) {
+            LOG(LogRank::Error) << "Cur path has no read permission";
             continue;
         }
         for (const auto &entry: fs::directory_iterator(curPath)) {

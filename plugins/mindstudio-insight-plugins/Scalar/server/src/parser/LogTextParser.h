@@ -7,18 +7,20 @@
 #include "FileParser.h"
 
 namespace Insight::Scalar::Parser {
-constexpr std::string_view TEXT_DEFAULT_TAG = "Loss";
-
+constexpr std::string_view TEXT_DEFAULT_TAG_LOSS = "Loss";
+constexpr std::string_view TEXT_DEFAULT_TAG_GLOBAL_NORM = "global_norm";
 class LogTextParser : public FileParser {
 public:
     LogTextParser() {
         type_ = ParseDataType::TEXT_LOG;
     }
-    bool ReadRecord(std::string &recordStr, std::ifstream &input) override;
-    bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
-    ~LogTextParser() override = default;
 
-private:
+    bool ReadRecord(std::string &recordStr, std::ifstream &input) override;
+
+    bool ParseRecordToScalar(std::string &&record, std::map<std::string, std::vector<ScalarPoint>> &res) override;
+
+    void BeforeParse() override;
+    ~LogTextParser() override = default;
 };
 }
 

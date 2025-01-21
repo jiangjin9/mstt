@@ -15,7 +15,7 @@ namespace fs = std::experimental::filesystem;
 #include "Util/ScalaryProtocolUtil.h"
 #include "ScalarVisuallyServer.h"
 using namespace Insight::Scalar;
-using namespace Dic::Core;
+using namespace Scalar::Core;
 using namespace Insight::Scalar::Protocol;
 
 class PluginTestSuit : public testing::Test {

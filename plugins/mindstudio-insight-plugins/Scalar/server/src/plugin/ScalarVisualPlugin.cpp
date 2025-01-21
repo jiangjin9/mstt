@@ -1,3 +1,4 @@
+
 /*
 * Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
 */
@@ -7,14 +8,18 @@
 #include "Handler/ScalarVisuallyGetAllGraphHandler.h"
 #include "Handler/ScalarVisuallyGetScalarDataHandler.h"
 #include "Handler/ScalarVisuallyQueryCreatedFile.h"
+#include "Handler/ScalarVisuallyGetParseState.h"
+#include "Handler/ScalarVisuallyGetIncrementalTag.h"
 
 using namespace Insight;
 namespace Insight::Scalar {
-ScalarVisualPlugin::ScalarVisualPlugin() : Dic::Core::BasePlugin("ScalarVisually") {
+ScalarVisualPlugin::ScalarVisualPlugin() : Scalar::Core::BasePlugin("ScalarVisually") {
     handlers_.emplace("ImportFile", std::make_shared<ScalarVisuallyImportFileHandler>());
     handlers_.emplace("GetAllGraph", std::make_shared<ScalarVisuallyGetAllGraphHandler>());
     handlers_.emplace("GetScalarData", std::make_shared<ScalarVisuallyGetScalarDataHandler>());
     handlers_.emplace("GetAddFiles", std::make_shared<ScalarVisuallyQueryCreatedFile>());
+    handlers_.emplace("GetParseState", std::make_shared<ScalarVisuallyGetParseState>());
+    handlers_.emplace("GetIncrementalTag", std::make_shared<ScalarVisuallyGetIncrementalTag>());
 }
 
 std::map<std::string, std::shared_ptr<ApiHandler>> ScalarVisualPlugin::GetAllHandlers() {

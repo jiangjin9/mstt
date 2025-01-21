@@ -58,14 +58,15 @@ bool SummaryParser::ParseRecordToScalar(std::string &&record, std::map<std::stri
         // not contains scalar, skip
         return true;
     }
-    int64_t step = event.step();
+    const int64_t step = event.step();
+    const double wallTime = event.wall_time();
     for (const auto &value: event.summary().value()) {
         if (value.value_case() != mindspore::irpb::Summary::Value::kScalarValue) {
             continue;
         }
         const std::string &tag = value.tag();
         float scalarValue = value.scalar_value();
-        res[tag].emplace_back(step, scalarValue);
+        res[tag].emplace_back(step, scalarValue, wallTime);
     }
     return true;
 }

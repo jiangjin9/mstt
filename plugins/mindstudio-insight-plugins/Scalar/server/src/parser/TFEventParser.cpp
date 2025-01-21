@@ -58,6 +58,7 @@ bool TFEventParser::ParseRecordToScalar(std::string &&record, std::map<std::stri
         return true;
     }
     const int64_t step = event.step();
+    const double wallTime = event.wall_time();
     const tensorboard::Summary &summary = event.summary();
     for (const auto &value: summary.value()) {
         if (value.value_case() != tensorboard::Summary::Value::kSimpleValue) {
@@ -65,10 +66,7 @@ bool TFEventParser::ParseRecordToScalar(std::string &&record, std::map<std::stri
         }
         const std::string &tag = value.tag();
         const float scalarValue = value.simple_value();
-        ScalarPoint point;
-        point.step_ = step;
-        point.value_ = scalarValue;
-        res[tag].emplace_back(step, scalarValue);
+        res[tag].emplace_back(step, scalarValue, wallTime);
     }
     return true;
 }

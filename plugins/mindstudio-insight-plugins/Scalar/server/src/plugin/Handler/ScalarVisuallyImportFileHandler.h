@@ -24,12 +24,17 @@ public:
     static bool CheckParamValid(const document_t &request);
 
 private:
+
     static ErrCode ParseReqeustFromJson(std::string_view data, ImportFileRequest &request, std::string &errMsg);
+
     static bool PathInvalid(std::string_view);
+
     static std::vector<std::string> GetImportFiles(std::vector<std::string> &pathList);
-    static bool HandleImportFile(std::string &&path, std::set<std::string> &graphTags);
-    static void SetResponse(std::set<std::string> &graphTags, std::string &resultStr);
+
+    static void SetResponse(const std::string &projectName, std::string &resultStr);
+
     static void AddFileWatch(const std::string &path);
+
     static void RecursiveScanFolder(const std::string &path,
                                     std::vector<std::string> &fileList,
                                     int maxDepth);
