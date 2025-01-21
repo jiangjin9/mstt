@@ -364,7 +364,6 @@ class AICorePerformanceChecker:
                         shape_duration += float(operator.task_duration)
                         dtype = operator.input_data_types
                         length += 1
-                # todo 取平均值
                 aiv_vec_ratio = aiv_vec_ratio / length
                 aiv_mte2_ratio = aiv_mte2_ratio / length
                 aiv_mte2_ratio = aiv_mte2_ratio / length
