@@ -552,7 +552,7 @@ export const template = html`
         #minimap {
           position: absolute;
           right: 20px;
-          bottom: 20px;
+          bottom: 28%;
         }
 
         .context-menu {

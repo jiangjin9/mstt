@@ -21,7 +21,7 @@ SETS = {
     'Bench': ('Bench', 'B___', 'N___'),
     'NPU': ('NPU', 'N___', 'B___'),
     'B___': ('Bench', 'N___'),
-    'N___': ('NPU', 'B___')
+    'N___': ('NPU', 'B___'),
 }
 NA_DATA = [
     ['Max diff', 'N/A'],
@@ -31,15 +31,22 @@ NA_DATA = [
     ['MaxRelativeErr', 'N/A'],
     ['MinRelativeErr', 'N/A'],
     ['MeanRelativeErr', 'N/A'],
-    ['NormRelativeErr', 'N/A']
+    ['NormRelativeErr', 'N/A'],
 ]
-PREFIX_MAP = {
-    'N___': 'NPU',
-    'B___': 'Bench'
-}
-UNMATCH_NAME_SET =['Max diff', 'Min diff', 'Mean diff', 'L2norm diff', 'MaxRelativeErr', 'MinRelativeErr', 'MeanRelativeErr', 'NormRelativeErr',
-                'Cosine', 'MaxAbsErr', 'MaxRelativeErr', 'One Thousandth Err Ratio', 'Five Thousandth Err Ratio']
-SCREEN_MAP = {
-        'precision_index': 'precision_index',
-        'overflow_level': 'overflow_level'
-    }
+PREFIX_MAP = {'N___': 'NPU', 'B___': 'Bench'}
+UNMATCH_NAME_SET = [
+    'Max diff',
+    'Min diff',
+    'Mean diff',
+    'L2norm diff',
+    'MaxRelativeErr',
+    'MinRelativeErr',
+    'MeanRelativeErr',
+    'NormRelativeErr',
+    'Cosine',
+    'MaxAbsErr',
+    'MaxRelativeErr',
+    'One Thousandth Err Ratio',
+    'Five Thousandth Err Ratio',
+]
+SCREEN_MAP = {'precision_index': 'precision_index', 'overflow_level': 'overflow_level'}

@@ -1466,10 +1466,18 @@ export function getColors(colors) {
   colorStorage = colors;
 }
 
-export function getMatched(matched) {
+export function setMatched(matched) {
   matchStorage = matched;
 }
 
-export function getUnMatched(unmatched) {
+export function setUnMatched(unmatched) {
   unMatchStorage = unmatched;
+}
+
+export function getMatched() {
+  return matchStorage;
+}
+
+export function getUnMatched() {
+  return unMatchStorage;
 }

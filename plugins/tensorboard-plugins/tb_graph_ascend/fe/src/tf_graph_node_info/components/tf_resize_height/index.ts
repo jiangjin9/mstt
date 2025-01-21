@@ -1,0 +1,99 @@
+import { PolymerElement, html } from '@polymer/polymer';
+import { customElement, property, observe } from '@polymer/decorators';
+
+@customElement('tf-resize-height')
+class ResizableTabsheet extends PolymerElement {
+  static get template() {
+    return html`
+      <style>
+        :host {
+          display: block;
+          font-family: Arial, sans-serif;
+        }
+
+        .tabsheet {
+          width: 100%;
+          height: var(--tabsheet-height, 300px); /* 默认高度 */
+          background-color: rgb(255, 255, 255);
+          overflow: hidden;
+          transition: height 0.1s;
+        }
+
+        .resize-handle {
+          height: 6px;
+          width: 100%;
+          background-color: #ddd;
+          cursor: ns-resize;
+          z-index: 999;
+          position: relative;
+          bottom: 10px;
+          background-color: transparent;
+        }
+
+        .resize-handle:hover {
+          background-color: hsl(214, 100%, 43%);
+        }
+      </style>
+
+      <div class="resize-handle" id="resizeHandle"></div>
+      <div class="tabsheet" id="tabsheet">
+        <slot></slot>
+      </div>
+    `;
+  }
+
+  @property({
+    type: Number,
+    notify: true,
+  })
+  height: number = 300;
+
+  _resize!: (event: MouseEvent) => void;
+  _stopResize!: (this: Document, ev: MouseEvent) => any;
+
+  override ready() {
+    super.ready();
+    this._initResizeHandle();
+  }
+
+  _initResizeHandle() {
+    const tabsheet = this.$.tabsheet;
+    const resizeHandle = this.$.resizeHandle;
+
+    let isResizing = false;
+    let startY = 0;
+    let startHeight = 0;
+
+    // 开始拖拽
+    resizeHandle.addEventListener('mousedown', (event) => {
+      isResizing = true;
+      //@ts-ignore
+      startY = event.clientY;
+      //@ts-ignore
+      startHeight = tabsheet.offsetHeight;
+      document.body.style.cursor = 'ns-resize';
+      document.addEventListener('mousemove', this._resize);
+      document.addEventListener('mouseup', this._stopResize);
+    });
+
+    // 拖拽过程
+    this._resize = (event) => {
+      if (!isResizing) return;
+      const deltaY = startY - event.clientY; // 向上拖拽为正
+      this.set('height', Math.max(10, startHeight + deltaY)); // 更新高度
+    };
+
+    // 停止拖拽
+    this._stopResize = () => {
+      isResizing = false;
+      document.body.style.cursor = '';
+      document.removeEventListener('mousemove', this._resize);
+      document.removeEventListener('mouseup', this._stopResize);
+    };
+  }
+
+  @observe('height')
+  _updateHeight(newHeight) {
+    this.updateStyles({ '--tabsheet-height': `${newHeight}px` });
+  }
+}

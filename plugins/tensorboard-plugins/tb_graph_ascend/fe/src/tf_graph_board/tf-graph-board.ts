@@ -21,6 +21,7 @@ import * as tf_graph from '../tf_graph_common/graph';
 import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_info/tf-graph-info';
+import '../tf_graph_node_info/index';
 import * as _ from 'lodash';
 
 /**
@@ -48,6 +49,8 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
         width: 100%;
         height: 100%;
         opacity: 1;
+        display: flex;
+        flex-direction: column;
       }
 
       .container.loading {
@@ -92,6 +95,12 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
       #main {
         width: 100%;
         height: 100%;
+      }
+
+      #tab-info {
+        /* height: 30%; */
+        background-color: #ffffff;
+        border-top: 2px solidrgb(153, 152, 152);
       }
 
       #progress-bar {
@@ -173,40 +182,17 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
           auto-extract-nodes="[[autoExtractNodes]]"
         ></tf-graph>
       </div>
-      <div id="info">
-        <tf-graph-info
-          id="graph-info"
-          title="selected"
+      <div id="tab-info">
+        <tf-graph-vaadin-tab
+          class="tf-graph-node-info"
           graph-hierarchy="[[graphHierarchy]]"
           render-hierarchy="[[renderHierarchy]]"
           graph="[[graph]]"
           selected-node="{{selectedNode}}"
-          selected-edge="{{selectedEdge}}"
-          selected-node-include="{{_selectedNodeInclude}}"
-          highlighted-node="{{_highlightedNode}}"
-          debugger-data-enabled="[[debuggerDataEnabled]]"
-          debugger-numeric-alerts="[[debuggerNumericAlerts]]"
           tooltips="[[tooltips]]"
-          all-steps-mode-enabled="{{allStepsModeEnabled}}"
-          on-node-toggle-inclusion="_onNodeInclusionToggled"
-          on-node-toggle-seriesgroup="_onNodeSeriesGroupToggled"
+          selection="[[selection]]"
         >
-        </tf-graph-info>
-        <div class="resize-handle" id="resize-handle">
-          <svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              opacity="0.5"
-              d="M2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12Z"
-              fill="#1C274C"
-            />
-            <path
-              fill-rule="evenodd"
-              clip-rule="evenodd"
-              d="M14 7.75C13.5858 7.75 13.25 7.41421 13.25 7C13.25 6.58579 13.5858 6.25 14 6.25H17C17.4142 6.25 17.75 6.58579 17.75 7V10C17.75 10.4142 17.4142 10.75 17 10.75C16.5858 10.75 16.25 10.4142 16.25 10V8.81066L14.0303 11.0303C13.7374 11.3232 13.2626 11.3232 12.9697 11.0303C12.6768 10.7374 12.6768 10.2626 12.9697 9.96967L15.1893 7.75H14ZM11.0303 12.9697C11.3232 13.2626 11.3232 13.7374 11.0303 14.0303L8.81066 16.25H10C10.4142 16.25 10.75 16.5858 10.75 17C10.75 17.4142 10.4142 17.75 10 17.75H7C6.58579 17.75 6.25 17.4142 6.25 17V14C6.25 13.5858 6.58579 13.25 7 13.25C7.41421 13.25 7.75 13.5858 7.75 14V15.1893L9.96967 12.9697C10.2626 12.6768 10.7374 12.6768 11.0303 12.9697Z"
-              fill="#1C274C"
-            />
-          </svg>
-        </div>
+        </tf-graph-vaadin-tab>
       </div>
     </div>
   `;
@@ -297,49 +283,6 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
 
   ready() {
     super.ready();
-
-    const handle = this.shadowRoot?.getElementById('resize-handle') as HTMLElement;
-
-    if (handle) {
-      let isResizing = false;
-      let lastDownX = 0;
-      let lastDownY = 0;
-
-      handle.addEventListener('mousedown', (e: MouseEvent) => {
-        e.preventDefault();
-        isResizing = true;
-        lastDownX = e.clientX;
-        lastDownY = e.clientY;
-        document.addEventListener('mousemove', handleMouseMove);
-        document.addEventListener('mouseup', handleMouseUp);
-      });
-
-      const handleMouseMove = (e: MouseEvent) => {
-        if (isResizing) {
-          const graphInfoDiv = this.shadowRoot?.getElementById('graph-info') as HTMLElement;
-          if (graphInfoDiv) {
-            const rect = graphInfoDiv.getBoundingClientRect();
-            const width = rect.width + (lastDownX - e.clientX);
-            const height = rect.height + (e.clientY - lastDownY);
-            graphInfoDiv.style.width = `${Math.max(width, 100)}px`;
-            graphInfoDiv.style.height = `${Math.max(height, 65)}px`;
-            lastDownX = e.clientX;
-            lastDownY = e.clientY;
-          }
-        }
-      };
-
-      const handleMouseUp = () => {
-        isResizing = false;
-        //鼠标抬起重新渲染一遍组件
-        this.selectNodeCopy = _.cloneDeep(this.selectedNode);
-        this.set('selectedNode', 'refresh'); // 临时切换到指定node名称，触发信息看板临时刷新
-        this.set('selectedNode', this.selectNodeCopy); // 恢复原值
-
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-      };
-    }
   }
   fit() {
     (this.$.graph as any).fit();
