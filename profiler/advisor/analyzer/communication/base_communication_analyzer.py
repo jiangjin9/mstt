@@ -12,7 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
 
 
 class BaseCommunicationAnalyzer(BaseAnalyzer):

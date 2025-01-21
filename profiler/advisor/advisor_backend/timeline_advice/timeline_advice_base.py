@@ -21,7 +21,7 @@ from collections import defaultdict
 
 from advice_base import AdviceBase
 
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)

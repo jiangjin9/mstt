@@ -59,7 +59,7 @@ class TestPytorchDataPreprocessor(unittest.TestCase):
 
     def test_get_data_map_given_cluster_files_expect_rank_12(self):
         check = PytorchDataPreprocessor(self.dirs)
-        with mock.patch("profiler.prof_common.file_manager.FileManager.read_json_file", return_value={}):
+        with mock.patch("msprof_analyze.prof_common.file_manager.FileManager.read_json_file", return_value={}):
             ret = check.get_data_map()
             self.assertIn(1, ret.keys())
             self.assertIn(2, ret.keys())

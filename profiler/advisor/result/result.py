@@ -22,12 +22,12 @@ import click
 import xlsxwriter
 from prettytable import ALL, PrettyTable
 
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.constant import Constant
-from profiler.advisor.utils.utils import singleton, logger
-from profiler.advisor.config.config import Config
-from profiler.advisor.utils.file import FdOpen, check_dir_writable
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.utils.utils import singleton, logger
+from msprof_analyze.advisor.config.config import Config
+from msprof_analyze.advisor.utils.file import FdOpen, check_dir_writable
+from msprof_analyze.prof_common.file_manager import FileManager
 
 
 class ResultWriter:
@@ -79,7 +79,7 @@ class ResultWriter:
     def _init_header_format(self):
         self.header_format = self.workbook.add_format({
             "bold": True,
-            "color": "#FFFFFF",
+            "font_color": "#FFFFFF",
             "bg_color": "#187498",
             "align": "center",
             "border": 1,

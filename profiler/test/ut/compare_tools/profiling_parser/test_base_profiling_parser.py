@@ -78,14 +78,15 @@ class MockEvent:
     def start_time(self):
         return self.ts
 
+    @staticmethod
+    def is_nccl_name():
+        return False
+
     def is_flow_start(self):
         return self.ph == "s"
 
     def is_flow_end(self):
         return self.ph == "f"
-
-    def is_nccl_name(self):
-        return False
 
 
 class TestBaseProfilingParser(unittest.TestCase):

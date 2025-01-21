@@ -21,13 +21,13 @@ import click
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "compare_tools"))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "cluster_analyse"))
 
-from profiler.prof_common.path_manager import PathManager
-from profiler.advisor.analyzer.analyzer_controller import AnalyzerController
-from profiler.advisor.utils.tools import CONTEXT_SETTINGS, ClickAliasedGroup
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.enum_params_parser import EnumParamsParser
-from profiler.advisor.utils.utils import debug_option
-from profiler.advisor.interface.interface import Interface
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.advisor.analyzer.analyzer_controller import AnalyzerController
+from msprof_analyze.advisor.utils.tools import CONTEXT_SETTINGS, ClickAliasedGroup
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
+from msprof_analyze.advisor.utils.utils import debug_option
+from msprof_analyze.advisor.interface.interface import Interface
 
 logger = logging.getLogger()
 

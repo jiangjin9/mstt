@@ -16,14 +16,14 @@ import logging
 import os
 from typing import Dict, List
 from collections import defaultdict
-from profiler.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
-from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
-from profiler.prof_common.constant import Constant
+from msprof_analyze.advisor.dataset.cluster.cluster_dataset import ClusterCommunicationDataset
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.dataset.cluster.hccl_collection import HcclInfo
+from msprof_analyze.prof_common.constant import Constant
 
 logger = logging.getLogger()
 

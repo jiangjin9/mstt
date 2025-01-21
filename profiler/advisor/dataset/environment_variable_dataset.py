@@ -15,8 +15,8 @@
 import os
 import logging
 
-from profiler.prof_common.constant import Constant
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.file_manager import FileManager
 
 
 class EnvironmentVariableDataset:

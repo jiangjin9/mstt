@@ -17,7 +17,7 @@ from decimal import Decimal
 from compare_backend.utils.common_func import convert_to_float, convert_to_decimal
 from compare_backend.compare_config.compare_config import CompareConfig
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class TraceEventBean:

@@ -18,13 +18,12 @@ from abc import abstractmethod
 from collections import defaultdict
 from copy import deepcopy
 from multiprocessing import Pool
-import logging
 
 from cluster_utils.data_transfer_adapter import DataTransferAdapter
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.logger import get_logger
 
-
-logger = logging.getLogger()
+logger = get_logger()
 
 
 class BaseCommunicationGroup:
@@ -80,7 +79,7 @@ class BaseCommunicationGroup:
 
     def generate_p2p_communication_group(self):
         stage_group = {}
-        for group_name, rank_set in self.collective_group_dict.items():
+        for _, rank_set in self.collective_group_dict.items():
             if not self.whether_valid_comm_group(rank_set):
                 continue
             unioned_set = set()

@@ -15,12 +15,12 @@
 from typing import List
 from functools import partial
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.dataset.graph_dataset import GraphDataset
-from profiler.advisor.analyzer.graph_fusion.graph_fusion_checker import GraphFusionRules
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.dataset.graph_dataset import GraphDataset
+from msprof_analyze.advisor.analyzer.graph_fusion.graph_fusion_checker import GraphFusionRules
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.display.html.render import HTMLRender
 
 
 class FusionOPAnalyzer(BaseAnalyzer):

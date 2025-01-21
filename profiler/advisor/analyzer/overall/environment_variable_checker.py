@@ -14,16 +14,16 @@
 # limitations under the License.
 import os
 
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem
-from profiler.advisor.result.item import OptimizeRecord
-from profiler.advisor.common.analyzer_scopes import SupportedScopes
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.utils.utils import convert_to_int_with_exception
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem
+from msprof_analyze.advisor.result.item import OptimizeRecord
+from msprof_analyze.advisor.common.analyzer_scopes import SupportedScopes
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.utils.utils import convert_to_int_with_exception
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 class EnvironmentVariableChecker:

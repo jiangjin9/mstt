@@ -23,9 +23,9 @@ sys.path.append(
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from compare_backend.comparison_generator import ComparisonGenerator
-from profiler.prof_common.analyze_dict import AnalyzeDict
-from profiler.prof_common.logger import get_logger
-from profiler.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.analyze_dict import AnalyzeDict
+from msprof_analyze.prof_common.logger import get_logger
+from msprof_analyze.prof_common.path_manager import PathManager
 
 logger = get_logger()
 

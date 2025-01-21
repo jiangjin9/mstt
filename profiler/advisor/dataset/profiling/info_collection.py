@@ -19,7 +19,7 @@ profiling info
 import decimal
 import logging
 from typing import List
-from profiler.advisor.utils.utils import lazy_property
+from msprof_analyze.advisor.utils.utils import lazy_property
 
 logger = logging.getLogger()
 

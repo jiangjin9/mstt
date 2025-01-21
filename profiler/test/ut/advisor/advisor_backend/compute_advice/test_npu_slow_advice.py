@@ -15,18 +15,6 @@ class TestNpuSlowAdvice(unittest.TestCase):
     interface = None
     err_interface = None
 
-    def tearDown(self):
-        if os.path.exists(TestNpuSlowAdvice.ASCEND_PT_DIR):
-            shutil.rmtree(TestNpuSlowAdvice.ASCEND_PT_DIR)
-
-    def setUp(self):
-        if os.path.exists(TestNpuSlowAdvice.ASCEND_PT_DIR):
-            shutil.rmtree(TestNpuSlowAdvice.ASCEND_PT_DIR)
-        if not os.path.exists(TestNpuSlowAdvice.ASCEND_PT_DIR):
-            os.makedirs(TestNpuSlowAdvice.ASCEND_PT_DIR)
-        if not os.path.exists(TestNpuSlowAdvice.OUTPUT_DIR):
-            os.makedirs(TestNpuSlowAdvice.OUTPUT_DIR)
-
     @classmethod
     def get_basic_trace_view(cls):
         # Python pid
@@ -171,6 +159,18 @@ class TestNpuSlowAdvice(unittest.TestCase):
             csv_writer.writerow(csv_row7)
             csv_writer.writerow(csv_row8)
             csv_writer.writerow(csv_row9)
+
+    def setUp(self):
+        if os.path.exists(TestNpuSlowAdvice.ASCEND_PT_DIR):
+            shutil.rmtree(TestNpuSlowAdvice.ASCEND_PT_DIR)
+        if not os.path.exists(TestNpuSlowAdvice.ASCEND_PT_DIR):
+            os.makedirs(TestNpuSlowAdvice.ASCEND_PT_DIR)
+        if not os.path.exists(TestNpuSlowAdvice.OUTPUT_DIR):
+            os.makedirs(TestNpuSlowAdvice.OUTPUT_DIR)
+
+    def tearDown(self):
+        if os.path.exists(TestNpuSlowAdvice.ASCEND_PT_DIR):
+            shutil.rmtree(TestNpuSlowAdvice.ASCEND_PT_DIR)
 
     def test_run_should_return_empty_when_ascend_pt_path_not_exist(self):
         interface = Interface("")

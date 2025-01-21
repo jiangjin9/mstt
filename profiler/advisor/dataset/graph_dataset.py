@@ -16,10 +16,10 @@
 import logging
 from typing import List
 
-from profiler.advisor.dataset.dataset import Dataset
-from profiler.advisor.common.graph.graph_parser import HostGraphParser
-from profiler.advisor.common.graph.graph import Graph
-from profiler.advisor.utils.utils import load_parameter, lazy_property, get_file_path_from_directory
+from msprof_analyze.advisor.dataset.dataset import Dataset
+from msprof_analyze.advisor.common.graph.graph_parser import HostGraphParser
+from msprof_analyze.advisor.common.graph.graph import Graph
+from msprof_analyze.advisor.utils.utils import load_parameter, lazy_property, get_file_path_from_directory
 
 logger = logging.getLogger()
 

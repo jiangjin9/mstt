@@ -17,14 +17,14 @@ import os
 from functools import partial
 from typing import List, Dict, Optional
 
-from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker, logger
-from profiler.advisor.analyzer.schedule.fusion_ops.timeline_api_stack_checker import OpStackFinder
-from profiler.advisor.dataset.dataset import Dataset
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
-from profiler.prof_common.constant import Constant
+from msprof_analyze.advisor.analyzer.computation.operator_checker import OperatorChecker, logger
+from msprof_analyze.advisor.analyzer.schedule.fusion_ops.timeline_api_stack_checker import OpStackFinder
+from msprof_analyze.advisor.dataset.dataset import Dataset
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
 
 
 class AicpuChecker(OperatorChecker):

@@ -17,8 +17,8 @@
 import logging
 from typing import Dict, List
 
-from profiler.advisor.dataset.profiling.info_collection import TaskInfo
-from profiler.advisor.dataset.profiling.profiling_parser import ProfilingParser
+from msprof_analyze.advisor.dataset.profiling.info_collection import TaskInfo
+from msprof_analyze.advisor.dataset.profiling.profiling_parser import ProfilingParser
 
 logger = logging.getLogger()
 

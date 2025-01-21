@@ -14,12 +14,12 @@
 # limitations under the License.
 import logging
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.analyzer.schedule.syncbn.syncbn_checker import SyncBNChecker
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.analyzer.schedule.syncbn.syncbn_checker import SyncBNChecker
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
 
 logger = logging.getLogger()
 

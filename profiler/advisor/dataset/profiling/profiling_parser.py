@@ -19,9 +19,9 @@ import re
 from abc import abstractmethod
 from typing import List, Dict
 
-from profiler.advisor.dataset.profiling.info_collection import logger
-from profiler.advisor.utils.utils import get_file_path_from_directory, SafeOpen, format_excel_title
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.dataset.profiling.info_collection import logger
+from msprof_analyze.advisor.utils.utils import get_file_path_from_directory, SafeOpen, format_excel_title
+from msprof_analyze.prof_common.file_manager import FileManager
 
 
 class ProfilingParser:

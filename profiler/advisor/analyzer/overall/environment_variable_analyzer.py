@@ -14,11 +14,11 @@
 # limitations under the License.
 import logging
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.prof_common.path_manager import PathManager
-from profiler.advisor.dataset.environment_variable_dataset import EnvironmentVariableDataset
-from profiler.advisor.analyzer.overall.environment_variable_checker import EnvironmentVariableChecker
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.advisor.dataset.environment_variable_dataset import EnvironmentVariableDataset
+from msprof_analyze.advisor.analyzer.overall.environment_variable_checker import EnvironmentVariableChecker
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
 
 logger = logging.getLogger()
 

@@ -14,10 +14,10 @@
 # limitations under the License.
 import logging
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.analyzer.comparison.comparison_checker import ComparisonChecker
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.analyzer.comparison.comparison_checker import ComparisonChecker
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.result.result import OptimizeResult
 
 logger = logging.getLogger()
 

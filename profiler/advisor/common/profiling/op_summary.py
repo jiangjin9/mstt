@@ -18,9 +18,9 @@ import logging
 from decimal import Decimal
 from typing import List, Any
 
-from profiler.advisor.dataset.profiling.info_collection import OpInfo
-from profiler.advisor.dataset.profiling.profiling_parser import ProfilingParser
-from profiler.advisor.utils.utils import format_excel_title, lazy_property
+from msprof_analyze.advisor.dataset.profiling.info_collection import OpInfo
+from msprof_analyze.advisor.dataset.profiling.profiling_parser import ProfilingParser
+from msprof_analyze.advisor.utils.utils import format_excel_title, lazy_property
 
 logger = logging.getLogger()
 

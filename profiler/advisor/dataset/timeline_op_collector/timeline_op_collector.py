@@ -16,11 +16,11 @@ import math
 import os
 from abc import abstractmethod, ABCMeta
 
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.advisor.utils.utils import convert_to_float
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.advisor.utils.utils import convert_to_float
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 

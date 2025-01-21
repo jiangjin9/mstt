@@ -16,12 +16,12 @@ import logging
 
 from typing import List, Dict, Any
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.analyzer.dataloader.dataloader_checker import DataloaderChecker
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.analyzer.dataloader.dataloader_checker import DataloaderChecker
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
 
 logger = logging.getLogger()
 

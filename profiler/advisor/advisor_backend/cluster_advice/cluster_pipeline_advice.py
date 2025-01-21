@@ -32,8 +32,8 @@ from common_func_advisor.constant import Constant
 from common_func_advisor.trace_view_preprocessor import FineTraceViewData
 from common_func_advisor.trace_view_preprocessor import TraceViewPreProcessor
 
-from profiler.advisor.advisor_backend.logger import Logger
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.advisor_backend.logger import Logger
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = Logger()
 

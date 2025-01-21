@@ -15,17 +15,17 @@
 import logging
 import os
 from typing import List
-from profiler.advisor.dataset.communication.communication_dataset import CommunicationDataset
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
-from profiler.advisor.utils.utils import convert_to_float
-from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
-from profiler.advisor.dataset.profiling.info_collection import OpInfo
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.dataset.communication.communication_dataset import CommunicationDataset
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.utils.utils import convert_to_float
+from msprof_analyze.advisor.dataset.cluster.hccl_collection import HcclInfo
+from msprof_analyze.advisor.dataset.profiling.info_collection import OpInfo
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 

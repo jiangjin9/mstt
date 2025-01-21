@@ -6,11 +6,11 @@ work_path = os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))))))
 sys.path.insert(0, work_path)
 from unittest.mock import patch
-from profiler.advisor.analyzer.schedule import dispatch
-from profiler.advisor.analyzer.schedule.dispatch.timeline_op_dispatch_analyzer import OpDispatchAnalyzer
-from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
+from msprof_analyze.advisor.analyzer.schedule import dispatch
+from msprof_analyze.advisor.analyzer.schedule.dispatch.timeline_op_dispatch_analyzer import OpDispatchAnalyzer
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
 
 class TestOperatorDispatchAnalyzer(unittest.TestCase):
@@ -18,7 +18,7 @@ class TestOperatorDispatchAnalyzer(unittest.TestCase):
     def tearDownClass(cls) -> None:
         recover_env()
 
-    @patch("profiler.prof_common.constant.Constant.MAX_OP_COMPILE_NUM", 5)
+    @patch("msprof_analyze.prof_common.constant.Constant.MAX_OP_COMPILE_NUM", 5)
     def test_ops_dispatch_analyzer(self):
         kwargs = {"analysis_mode": "all"}
         data_root_dir = os.path.dirname(os.path.realpath(__file__))
@@ -28,7 +28,7 @@ class TestOperatorDispatchAnalyzer(unittest.TestCase):
         self.assertTrue(results.page_dict)
         self.assertIsNotNone(results.sheet_recorder.sheet_data.get("算子下发"))
 
-    @patch("profiler.prof_common.constant.Constant.MAX_OP_COMPILE_NUM", 5)
+    @patch("msprof_analyze.prof_common.constant.Constant.MAX_OP_COMPILE_NUM", 5)
     def test_ops_dispatch_make_render(self):
         kwargs = {"analysis_mode": "timeline"}
         data_root_dir = os.path.dirname(os.path.realpath(__file__))

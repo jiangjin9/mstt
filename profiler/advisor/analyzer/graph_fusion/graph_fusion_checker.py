@@ -17,14 +17,14 @@ from typing import List
 
 from tqdm import tqdm
 
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord, StatisticsItem
-from profiler.advisor.common.graph.graph import Graph
-from profiler.advisor.common.graph.graph_parser import QueryGraphParser
-from profiler.advisor.dataset.graph_dataset import GraphDataset
-from profiler.advisor.common.graph.graph_match import find_isomorphisms
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord, StatisticsItem
+from msprof_analyze.advisor.common.graph.graph import Graph
+from msprof_analyze.advisor.common.graph.graph_parser import QueryGraphParser
+from msprof_analyze.advisor.dataset.graph_dataset import GraphDataset
+from msprof_analyze.advisor.common.graph.graph_match import find_isomorphisms
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 

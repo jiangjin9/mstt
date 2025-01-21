@@ -14,7 +14,7 @@
 # limitations under the License.
 from compare_backend.comparator.overall_performance_comparator import OverallPerformanceComparator
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class OverallInterface:

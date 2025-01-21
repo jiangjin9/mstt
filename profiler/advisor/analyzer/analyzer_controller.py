@@ -27,21 +27,21 @@ import psutil
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "compare_tools"))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "cluster_analyse"))
 
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyzer
-from profiler.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
-from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
-from profiler.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
-from profiler.advisor.config.config import Config
-from profiler.advisor.common.analyzer_scopes import SupportedScopes
-from profiler.advisor.common.async_analysis_status import AsyncAnalysisStatus
-from profiler.advisor.common.enum_params_parser import EnumParamsParser
-from profiler.advisor.utils.utils import Timer, safe_index_value, safe_division, safe_index, convert_to_int
-from profiler.advisor.interface.interface import Interface
-from profiler.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
-from profiler.cluster_analyse.cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
-from profiler.prof_common.path_manager import PathManager
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.analyzer.cluster.slow_rank_analyzer import SlowRankAnalyzer
+from msprof_analyze.advisor.analyzer.cluster.slow_link_analyzer import SlowLinkAnalyzer
+from msprof_analyze.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
+from msprof_analyze.advisor.analyzer.overall.overall_summary_analyzer import OverallSummaryAnalyzer
+from msprof_analyze.advisor.config.config import Config
+from msprof_analyze.advisor.common.analyzer_scopes import SupportedScopes
+from msprof_analyze.advisor.common.async_analysis_status import AsyncAnalysisStatus
+from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
+from msprof_analyze.advisor.utils.utils import Timer, safe_index_value, safe_division, safe_index, convert_to_int
+from msprof_analyze.advisor.interface.interface import Interface
+from msprof_analyze.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
+from msprof_analyze.cluster_analyse.cluster_data_preprocess.mindspore_data_preprocessor import MindsporeDataPreprocessor
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.constant import Constant
 
 # 以spawn模式启动多进程，避免fork主进程资源。如果主进程逻辑较为复杂，fork可能会导致异常。
 mp.set_start_method("spawn", force=True)
@@ -290,7 +290,7 @@ class AnalyzerController:
     def async_do_analysis(self, dimensions, **kwargs):
         """ Deploy a online service to start async analysis job, wrap this api by flask or tornado and so on,
             then could query the analysis status by restful api.
-            You can view file 'profiler/advisor/config/enum_parameters.yaml' to obtain detailed information for
+            You can view file 'profiler/msprof_analyze/advisor/config/enum_parameters.yaml' to obtain detailed information for
             all the args listed below.
 
         Args:
@@ -408,7 +408,7 @@ class AnalyzerController:
         return job_list
 
     def overall(self, profiling_path):
-        from profiler.advisor.analyzer.overall.environment_variable_analyzer import EnvironmentVariableAnalyzer
+        from msprof_analyze.advisor.analyzer.overall.environment_variable_analyzer import EnvironmentVariableAnalyzer
         env_analyzer = EnvironmentVariableAnalyzer(profiling_path)
         env_analyzer.optimize()
 

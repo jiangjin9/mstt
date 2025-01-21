@@ -19,9 +19,9 @@ from unittest import TestCase
 
 import pandas as pd
 
-from profiler.test.st.utils import execute_cmd, select_count, select_by_query
-from profiler.prof_common.file_manager import FileManager
-from profiler.prof_common.path_manager import PathManager
+from msprof_analyze.test.st.utils import execute_cmd, select_count, select_by_query
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.path_manager import PathManager
 from .cluster_communication_analyzer_bandwidth_db import ClusterCommunicationAnalyzerBandwidthDb
 from .cluster_communication_analyzer_matrix_db import ClusterCommunicationAnalyzerMatrixDb
 from .cluster_communication_analyzer_time_db import ClusterCommunicationAnalyzerTime

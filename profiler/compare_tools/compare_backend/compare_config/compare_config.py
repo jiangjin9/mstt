@@ -16,7 +16,7 @@ import os
 
 from compare_backend.utils.singleton import Singleton
 
-from profiler.prof_common.utils import SafeConfigReader
+from msprof_analyze.prof_common.utils import SafeConfigReader
 
 
 @Singleton

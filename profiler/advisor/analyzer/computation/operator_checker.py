@@ -17,16 +17,16 @@ import logging
 from textwrap import fill
 from typing import List
 
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.enum_params_parser import EnumParamsParser
-from profiler.advisor.common.version_control import VersionControl
-from profiler.advisor.config.config import Config
-from profiler.advisor.dataset.profiling.info_collection import OpInfo
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
-from profiler.advisor.utils.utils import safe_division, convert_to_float
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
+from msprof_analyze.advisor.common.version_control import VersionControl
+from msprof_analyze.advisor.config.config import Config
+from msprof_analyze.advisor.dataset.profiling.info_collection import OpInfo
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
+from msprof_analyze.advisor.utils.utils import safe_division, convert_to_float
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 

@@ -2,7 +2,7 @@
 import copy
 import logging
 
-from profiler.advisor.utils.log import get_log_level
+from msprof_analyze.advisor.utils.log import get_log_level
 
 logger = logging.getLogger()
 logger.setLevel(get_log_level())

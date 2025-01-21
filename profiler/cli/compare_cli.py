@@ -19,11 +19,11 @@ import click
 
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 
-from profiler.prof_common.path_manager import PathManager
-from profiler.prof_common.constant import Constant
-from profiler.prof_common.analyze_dict import AnalyzeDict
-from profiler.compare_tools.compare_backend.comparison_generator import ComparisonGenerator
-from profiler.advisor.utils.utils import debug_option
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.analyze_dict import AnalyzeDict
+from msprof_analyze.compare_tools.compare_backend.comparison_generator import ComparisonGenerator
+from msprof_analyze.advisor.utils.utils import debug_option
 
 
 @click.command(context_settings=Constant.CONTEXT_SETTINGS, name="compare",

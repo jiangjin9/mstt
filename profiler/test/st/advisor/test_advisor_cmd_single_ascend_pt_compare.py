@@ -7,7 +7,7 @@ import math
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from profiler.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.path_manager import PathManager
 from .utils import get_files, execute_cmd
 
 

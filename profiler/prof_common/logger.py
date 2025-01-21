@@ -13,7 +13,7 @@
 import logging
 import os
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 def get_log_level():

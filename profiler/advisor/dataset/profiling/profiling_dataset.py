@@ -17,16 +17,16 @@ import logging
 import os
 
 import yaml
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.profiling.ge_info import GeInfo
-from profiler.advisor.common.profiling.msprof import Msprof
-from profiler.advisor.common.profiling.op_summary import OpSummary
-from profiler.advisor.common.profiling.tasktime import TaskTime
-from profiler.advisor.common.enum_params_parser import EnumParamsParser
-from profiler.advisor.dataset.dataset import Dataset
-from profiler.advisor.dataset.profiling.device_info import DeviceInfoParser
-from profiler.advisor.utils.utils import join_prof_path
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.profiling.ge_info import GeInfo
+from msprof_analyze.advisor.common.profiling.msprof import Msprof
+from msprof_analyze.advisor.common.profiling.op_summary import OpSummary
+from msprof_analyze.advisor.common.profiling.tasktime import TaskTime
+from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
+from msprof_analyze.advisor.dataset.dataset import Dataset
+from msprof_analyze.advisor.dataset.profiling.device_info import DeviceInfoParser
+from msprof_analyze.advisor.utils.utils import join_prof_path
+from msprof_analyze.prof_common.file_manager import FileManager
 
 
 logger = logging.getLogger()

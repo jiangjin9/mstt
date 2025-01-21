@@ -14,9 +14,9 @@
 # limitations under the License.
 import logging
 from typing import List
-from profiler.advisor.utils.utils import singleton
-from profiler.advisor.common.profiling.msprof import Msprof
-from profiler.advisor.dataset.profiling.info_collection import TaskInfo, HcclOp, HcclTask
+from msprof_analyze.advisor.utils.utils import singleton
+from msprof_analyze.advisor.common.profiling.msprof import Msprof
+from msprof_analyze.advisor.dataset.profiling.info_collection import TaskInfo, HcclOp, HcclTask
 
 logger = logging.getLogger()
 

@@ -3,9 +3,9 @@ import os
 import sys
 import yaml
 
-from profiler.advisor.analyzer.memory.memory_checker import MemoryOpsChecker
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
+from msprof_analyze.advisor.analyzer.memory.memory_checker import MemoryOpsChecker
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
 
 class TestMemOpChecker(unittest.TestCase):

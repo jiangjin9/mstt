@@ -4,8 +4,8 @@ from unittest import TestCase
 
 import pandas as pd
 
-from profiler.prof_common.path_manager import PathManager
-from profiler.test.st.utils import execute_cmd, check_result_file
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.test.st.utils import execute_cmd, check_result_file
 
 
 class TestCompareToolsCmdPytorchNpuVsNpuEnableOperatorCompare(TestCase):

@@ -21,7 +21,7 @@ import logging
 from datetime import datetime
 from datetime import timezone
 
-from profiler.prof_common.utils import PrintUtils
+from msprof_analyze.prof_common.utils import PrintUtils
 
 class PathManager:
     DATA_FILE_AUTHORITY = 0o640

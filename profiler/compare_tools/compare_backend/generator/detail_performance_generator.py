@@ -41,8 +41,8 @@ from compare_backend.compare_bean.kernel_type_compare_bean import KernelTypeComp
 from compare_backend.view.excel_view import ExcelView
 from compare_backend.data_prepare.sequence_pre_matching import SequencePreMatching
 
-from profiler.prof_common.constant import Constant
-from profiler.prof_common.logger import get_logger
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.logger import get_logger
 
 logger = get_logger()
 

@@ -14,7 +14,7 @@
 # limitations under the License.
 from compare_backend.comparator.base_comparator import BaseComparator
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class OverallPerformanceComparator(BaseComparator):

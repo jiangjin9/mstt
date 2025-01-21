@@ -15,7 +15,7 @@
 from compare_backend.comparator.base_comparator import BaseComparator
 from compare_backend.utils.common_func import update_order_id
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class KernelCompareComparator(BaseComparator):

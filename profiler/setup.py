@@ -23,9 +23,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from setuptools import find_packages, setup  # type: ignore
 
-from profiler.prof_common.path_manager import PathManager
-from profiler.prof_common.file_manager import FileManager
-from profiler.prof_common.utils import SafeConfigReader
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.utils import SafeConfigReader
 
 extras = {
     "test": [
@@ -63,7 +63,10 @@ try:
 except Exception as e:
     raise RuntimeError("The configuration file is incomplete and not configured ms_email information.") from e
 
-root_path = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
+root_path = os.path.dirname(os.path.dirname(os.path.abspath(os.path.dirname(__file__))))
+msprof_analyze_path = os.path.abspath(os.path.dirname(__file__))
+child_packages = find_packages(msprof_analyze_path, exclude=["example"])
+msprof_analyze_packages = [f"msprof_analyze.{package}" for package in child_packages]
 setup(
     name="msprof-analyze",
     version=version,
@@ -74,8 +77,9 @@ setup(
     url=url,
     author="MindStudio",
     author_email=author_email,
-    package_dir={"": root_path},
-    packages=find_packages(root_path, exclude=["example"]),
+    package_dir={"": root_path,
+                 "msprof_analyze": msprof_analyze_path},
+    packages=find_packages(root_path, exclude=["example"]) + msprof_analyze_packages,
     include_package_data=False,
     python_requires='>=3.7',
     install_requires=requires,
@@ -84,7 +88,7 @@ setup(
     license='Apache License 2.0',
     entry_points="""
         [console_scripts]
-        msprof-analyze=profiler.cli.entrance:msprof_analyze_cli
+        msprof-analyze=msprof_analyze.cli.entrance:msprof_analyze_cli
     """
 )
 

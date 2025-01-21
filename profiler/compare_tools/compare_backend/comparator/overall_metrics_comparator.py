@@ -17,7 +17,7 @@ from math import isclose
 from compare_backend.comparator.base_comparator import BaseComparator
 from compare_backend.utils.excel_config import ExcelConfig
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class OverallMetricsComparator(BaseComparator):

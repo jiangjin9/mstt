@@ -3,11 +3,11 @@ import os
 import sys
 import yaml
 
-from profiler.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_checker import SynchronizeStreamChecker
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.prof_common.constant import Constant
-from profiler.advisor.utils.utils import safe_division
-from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
+from msprof_analyze.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_checker import SynchronizeStreamChecker
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.utils.utils import safe_division
+from msprof_analyze.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
 
 class TestSynchronizeChecker(unittest.TestCase):

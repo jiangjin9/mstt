@@ -22,11 +22,11 @@ import traceback
 import ijson
 from tqdm import tqdm
 
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.advisor.utils.utils import get_file_path_from_directory
-from profiler.advisor.utils.utils import convert_to_float, parse_json_with_generator
-from profiler.advisor.dataset.profiling.device_info import DeviceInfoParser
-from profiler.advisor.config.config import Config
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.advisor.utils.utils import get_file_path_from_directory
+from msprof_analyze.advisor.utils.utils import convert_to_float, parse_json_with_generator
+from msprof_analyze.advisor.dataset.profiling.device_info import DeviceInfoParser
+from msprof_analyze.advisor.config.config import Config
 
 logger = logging.getLogger()
 

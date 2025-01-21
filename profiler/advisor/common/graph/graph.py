@@ -19,7 +19,7 @@ from typing import Dict, List, Tuple, Callable, Any, Optional, Union
 
 import networkx as nx
 
-from profiler.advisor.common.graph.graph_parser import HostGraphNode, QueryGraphNode
+from msprof_analyze.advisor.common.graph.graph_parser import HostGraphNode, QueryGraphNode
 
 logger = logging.getLogger()
 

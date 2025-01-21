@@ -15,16 +15,16 @@
 import logging
 import os
 from typing import List
-from profiler.advisor.dataset.communication.hccl_detail_dataset import HcclDetailDataset
-from profiler.advisor.dataset.profiling.info_collection import HcclTask
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
-from profiler.advisor.utils.utils import safe_division
-from profiler.prof_common.constant import Constant
+from msprof_analyze.advisor.dataset.communication.hccl_detail_dataset import HcclDetailDataset
+from msprof_analyze.advisor.dataset.profiling.info_collection import HcclTask
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.utils.utils import safe_division
+from msprof_analyze.prof_common.constant import Constant
 
 logger = logging.getLogger()
 

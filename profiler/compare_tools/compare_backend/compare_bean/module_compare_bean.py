@@ -18,7 +18,7 @@ from compare_backend.utils.module_node import ModuleNode
 from compare_backend.utils.name_function import NameFunction
 from compare_backend.utils.torch_op_node import TorchOpNode
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class ModuleCompareBean:

@@ -14,7 +14,7 @@
 # limitations under the License.
 import click
 
-from profiler.advisor.utils.tools import CONTEXT_SETTINGS
+from msprof_analyze.advisor.utils.tools import CONTEXT_SETTINGS
 
 
 @click.command(context_settings=CONTEXT_SETTINGS,

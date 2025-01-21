@@ -18,15 +18,15 @@ from functools import wraps
 from typing import Dict, List, Union
 from abc import abstractmethod, ABCMeta
 
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.enum_params_parser import EnumParamsParser
-from profiler.advisor.common.version_control import VersionControl
-from profiler.advisor.dataset.dataset import Dataset
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.utils.utils import safe_division
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
+from msprof_analyze.advisor.common.version_control import VersionControl
+from msprof_analyze.advisor.dataset.dataset import Dataset
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.utils.utils import safe_division
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 

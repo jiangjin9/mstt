@@ -17,9 +17,9 @@
 import logging
 import os
 
-from profiler.advisor.utils.utils import Timer
-from profiler.advisor.utils.utils import singleton
-from profiler.prof_common.utils import SafeConfigReader
+from msprof_analyze.advisor.utils.utils import Timer
+from msprof_analyze.advisor.utils.utils import singleton
+from msprof_analyze.prof_common.utils import SafeConfigReader
 
 logger = logging.getLogger()
 

@@ -16,10 +16,10 @@ from abc import ABC, abstractmethod
 import multiprocessing
 import logging
 
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
-from profiler.advisor.result.result import OptimizeResult
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset
+from msprof_analyze.advisor.result.result import OptimizeResult
 
 logger = logging.getLogger()
 

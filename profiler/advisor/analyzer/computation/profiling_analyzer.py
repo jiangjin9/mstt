@@ -15,16 +15,16 @@
 import logging
 from abc import ABC
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.analyzer.computation.aicpu.aicpu_checker import AicpuChecker
-from profiler.advisor.analyzer.computation.bound.block_dim_checker import BlockDimChecker
-from profiler.advisor.analyzer.computation.bound.operator_bound_checker import OperatorBoundChecker
-from profiler.advisor.analyzer.computation.op_compile.dynamic_shape_checker import DynamicShapeChecker
-from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.analyzer.computation.aicpu.aicpu_checker import AicpuChecker
+from msprof_analyze.advisor.analyzer.computation.bound.block_dim_checker import BlockDimChecker
+from msprof_analyze.advisor.analyzer.computation.bound.operator_bound_checker import OperatorBoundChecker
+from msprof_analyze.advisor.analyzer.computation.op_compile.dynamic_shape_checker import DynamicShapeChecker
+from msprof_analyze.advisor.analyzer.computation.operator_checker import OperatorChecker
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 
 logger = logging.getLogger()
 

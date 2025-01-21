@@ -14,7 +14,7 @@
 # limitations under the License.
 import copy
 from common_func.table_constant import TableConstant
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class DataTransferAdapter(object):
@@ -69,16 +69,16 @@ class DataTransferAdapter(object):
     def transfer_comm_from_json_to_db(self, res_data: dict):
         res_comm_data, res_bd_data = list(), list()
 
-        def split_comm_time():
+        def split_comm_time(rank_set, step, op_name, op_data):
             for rank_id, comm_data in op_data.items():
                 time_data = comm_data.get(Constant.COMMUNICATION_TIME_INFO)
-                res_time = set_only_value(rank_id)
+                res_time = set_only_value(rank_set, step, op_name, rank_id)
                 for key, value in dict(zip(self.COMM_TIME_TABLE_COLUMN, self.COMM_TIME_JSON_COLUMN)).items():
                     res_time[key] = time_data.get(value, 0)
                 res_comm_data.append(res_time)
                 bd_data = comm_data.get(Constant.COMMUNICATION_BANDWIDTH_INFO, {})
                 for transport_type, data in bd_data.items():
-                    res_bandwidth = set_only_value(rank_id)
+                    res_bandwidth = set_only_value(rank_set, step, op_name, rank_id)
                     key_dict = dict(zip(self.COMM_BD_TABLE_COLUMN, self.COMM_BD_JSON_COLUMN))
                     res_bandwidth[TableConstant.TRANSPORT_TYPE] = transport_type
                     self.set_value_by_key(res_bandwidth, data, key_dict)
@@ -89,7 +89,7 @@ class DataTransferAdapter(object):
                         temp_dict = copy.deepcopy(res_bandwidth)
                         res_bd_data.append(temp_dict)
 
-        def set_only_value(rank_id):
+        def set_only_value(rank_set, step, op_name, rank_id):
             res_dict = dict()
             res_dict[TableConstant.RANK_SET] = str(rank_set)
             res_dict[TableConstant.STEP] = step
@@ -101,7 +101,7 @@ class DataTransferAdapter(object):
         for rank_set, step_dict in res_data.items():
             for step, op_dict in step_dict.items():
                 for op_name, op_data in op_dict.items():
-                    split_comm_time()
+                    split_comm_time(rank_set, step, op_name, op_data)
         return res_comm_data, res_bd_data
 
     def set_value_by_key(self, src_dict, dst_dict, key_dict):
@@ -130,7 +130,7 @@ class DataTransferAdapter(object):
     def transfer_matrix_from_json_to_db(self, res_data: dict):
         result = list()
 
-        def split_matrix_data():
+        def split_matrix_data(rank_set, step, op_dict):
             group_name = ""
             for op_name, op_data in op_dict.items():
                 for link_key, link_data in op_data.items():
@@ -152,5 +152,5 @@ class DataTransferAdapter(object):
 
         for rank_set, step_dict in res_data.items():
             for step, op_dict in step_dict.items():
-                split_matrix_data()
+                split_matrix_data(rank_set, step, op_dict)
         return result

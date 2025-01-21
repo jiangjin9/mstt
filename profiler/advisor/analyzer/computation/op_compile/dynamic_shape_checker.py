@@ -16,13 +16,13 @@ import copy
 import logging
 from typing import List
 
-from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker
-from profiler.advisor.config.config import Config
-from profiler.advisor.dataset.profiling.info_collection import OpInfo
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.analyzer.computation.operator_checker import OperatorChecker
+from msprof_analyze.advisor.config.config import Config
+from msprof_analyze.advisor.dataset.profiling.info_collection import OpInfo
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.item import OptimizeItem, StatisticsItem, OptimizeRecord
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 

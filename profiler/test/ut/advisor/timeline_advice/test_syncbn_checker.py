@@ -3,9 +3,9 @@ import os
 import sys
 import yaml
 
-from profiler.advisor.analyzer.schedule.syncbn.syncbn_checker import SyncBNChecker
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
+from msprof_analyze.advisor.analyzer.schedule.syncbn.syncbn_checker import SyncBNChecker
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
 
 class TestSyncBNChecker(unittest.TestCase):

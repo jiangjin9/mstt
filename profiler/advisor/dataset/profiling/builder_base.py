@@ -19,8 +19,8 @@ profiling base
 import logging
 from typing import Dict, List
 
-from profiler.advisor.dataset.profiling.profiling_parser import ProfilingParser
-from profiler.advisor.utils.utils import join_prof_path
+from msprof_analyze.advisor.dataset.profiling.profiling_parser import ProfilingParser
+from msprof_analyze.advisor.utils.utils import join_prof_path
 
 logger = logging.getLogger()
 

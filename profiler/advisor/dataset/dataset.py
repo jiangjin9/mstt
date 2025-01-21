@@ -19,7 +19,7 @@ dataset module
 import logging
 import os
 
-from profiler.advisor.config.config import Config
+from msprof_analyze.advisor.config.config import Config
 
 logger = logging.getLogger()
 

@@ -21,8 +21,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import List, Tuple, Dict
 
-from profiler.prof_common.file_manager import FileManager
-from profiler.advisor.utils.file import FileOpen
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.utils.file import FileOpen
 
 logger = logging.getLogger()
 

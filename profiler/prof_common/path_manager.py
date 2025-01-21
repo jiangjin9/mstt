@@ -17,8 +17,8 @@ import re
 import shutil
 import platform
 
-from profiler.prof_common.constant import Constant
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 class PathManager:

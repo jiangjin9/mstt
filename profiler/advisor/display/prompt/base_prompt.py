@@ -14,7 +14,7 @@
 # limitations under the License.
 import importlib
 
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 
 def split_camel_case(word):
@@ -39,7 +39,7 @@ class BasePrompt:
 
         language = AdditionalArgsManager().language
         py_name = '_'.join(res).lower()
-        prompt_module_name = f"profiler.advisor.display.prompt.{language}.{py_name}_prompt"
+        prompt_module_name = f"msprof_analyze.advisor.display.prompt.{language}.{py_name}_prompt"
         prompt_module = importlib.import_module(prompt_module_name)
 
         prompt_class_name = f"{''.join(res)}Prompt"

@@ -17,9 +17,9 @@ import re
 import logging
 import yaml
 
-from profiler.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset, MemCollector
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ScheduleAnalysisDataset, MemCollector
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
 
 
 logger = logging.getLogger()

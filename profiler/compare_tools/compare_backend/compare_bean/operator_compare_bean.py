@@ -17,7 +17,7 @@ from compare_backend.utils.excel_config import ExcelConfig
 from compare_backend.utils.torch_op_node import TorchOpNode
 from compare_backend.utils.tree_builder import TreeBuilder
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class OperatorCompareBean:

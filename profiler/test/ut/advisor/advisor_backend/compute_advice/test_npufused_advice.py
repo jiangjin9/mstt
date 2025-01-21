@@ -15,18 +15,6 @@ class TestComputeAdvice(unittest.TestCase):
     interface = None
     err_interface = None
 
-    def tearDown(self):
-        if os.path.exists(TestComputeAdvice.TMP_DIR):
-            shutil.rmtree(TestComputeAdvice.TMP_DIR)
-
-    def setUp(self):
-        if os.path.exists(TestComputeAdvice.TMP_DIR):
-            shutil.rmtree(TestComputeAdvice.TMP_DIR)
-        if not os.path.exists(TestComputeAdvice.TMP_DIR):
-            os.makedirs(TestComputeAdvice.TMP_DIR)
-        if not os.path.exists(TestComputeAdvice.OUTPUT_DIR):
-            os.makedirs(TestComputeAdvice.OUTPUT_DIR)
-
     @classmethod
     def get_basic_trace_view(cls):
         # Python pid
@@ -145,6 +133,18 @@ class TestComputeAdvice(unittest.TestCase):
             csv_writer.writerow(csv_row3)
             csv_writer.writerow(csv_row4)
             csv_writer.writerow(csv_row5)
+
+    def setUp(self):
+        if os.path.exists(TestComputeAdvice.TMP_DIR):
+            shutil.rmtree(TestComputeAdvice.TMP_DIR)
+        if not os.path.exists(TestComputeAdvice.TMP_DIR):
+            os.makedirs(TestComputeAdvice.TMP_DIR)
+        if not os.path.exists(TestComputeAdvice.OUTPUT_DIR):
+            os.makedirs(TestComputeAdvice.OUTPUT_DIR)
+
+    def tearDown(self):
+        if os.path.exists(TestComputeAdvice.TMP_DIR):
+            shutil.rmtree(TestComputeAdvice.TMP_DIR)
 
     def test_run_should_return_empty_when_ascend_pt_path_not_exist(self):
         interface = Interface("")

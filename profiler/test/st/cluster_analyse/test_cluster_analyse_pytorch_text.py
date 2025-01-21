@@ -4,7 +4,7 @@ import logging
 import subprocess
 import pandas as pd
 from unittest import TestCase
-from profiler.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.path_manager import PathManager
 
 
 class TestClusterAnalyseCmdPytorchText(TestCase):

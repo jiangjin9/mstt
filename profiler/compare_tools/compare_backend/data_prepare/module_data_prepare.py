@@ -20,7 +20,7 @@ from compare_backend.profiling_parser.base_profiling_parser import ProfilingResu
 from compare_backend.utils.module_node import ModuleNode
 from compare_backend.utils.tree_builder import TreeBuilder
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class ModuleDataPrepare:

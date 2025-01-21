@@ -17,13 +17,13 @@
 import logging
 import os
 
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.enum_params_parser import EnumParamsParser
-from profiler.advisor.common.timeline.fusion_ops_rule import OpRule
-from profiler.advisor.common.timeline.fusion_ops_rule_handler import TimelineOpRuleHandler
-from profiler.advisor.utils.log import get_log_level
-from profiler.advisor.utils.utils import get_file_path_by_walk
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
+from msprof_analyze.advisor.common.timeline.fusion_ops_rule import OpRule
+from msprof_analyze.advisor.common.timeline.fusion_ops_rule_handler import TimelineOpRuleHandler
+from msprof_analyze.advisor.utils.log import get_log_level
+from msprof_analyze.advisor.utils.utils import get_file_path_by_walk
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = logging.getLogger()
 logger.setLevel(get_log_level())

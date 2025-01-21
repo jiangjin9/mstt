@@ -14,13 +14,13 @@
 # limitations under the License.
 import logging
 
-from profiler.advisor.config.config import Config
-from profiler.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.utils.utils import convert_to_float
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.config.config import Config
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.utils.utils import convert_to_float
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 

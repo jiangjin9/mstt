@@ -2,8 +2,8 @@ import unittest
 import copy
 import os
 
-from profiler.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
-from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
+from msprof_analyze.advisor.analyzer.computation.pp_stage_computation_analyzer import PPStageComputationAnalyzer
+from msprof_analyze.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
 
 mock_profiling_path = os.path.realpath(__file__)

@@ -21,10 +21,10 @@ from compare_backend.compare_bean.origin_data_bean.compare_event import KernelEv
 from compare_backend.compare_bean.origin_data_bean.kernel_details_bean import KernelDetailsBean
 from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
 from compare_backend.compare_bean.profiling_info import ProfilingInfo
-from profiler.prof_common.constant import Constant
-from profiler.prof_common.file_manager import FileManager
-from profiler.prof_common.logger import get_logger
-from profiler.prof_common.path_manager import PathManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.logger import get_logger
+from msprof_analyze.prof_common.path_manager import PathManager
 
 logger = get_logger()
 

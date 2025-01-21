@@ -23,8 +23,8 @@ from typing import List
 
 import pandas as pd
 
-from profiler.advisor.advisor_backend.logger import Logger
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.advisor.advisor_backend.logger import Logger
+from msprof_analyze.prof_common.file_manager import FileManager
 
 logger = Logger()
 
@@ -40,7 +40,7 @@ class TraceObj:
     id: int = 0
     ts: str = ""
     dur: float = 0.0
-    args: dict = field(default='unknown')
+    args: dict = field(default_factory=dict)
 
     @abstractmethod
     def hash(self):

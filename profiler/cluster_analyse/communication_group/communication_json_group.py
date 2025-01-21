@@ -16,7 +16,7 @@
 import os
  
 from communication_group.base_communication_group import BaseCommunicationGroup
-from profiler.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.file_manager import FileManager
 
 
 class CommunicationJsonGroup(BaseCommunicationGroup):

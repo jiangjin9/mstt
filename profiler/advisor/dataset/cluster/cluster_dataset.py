@@ -18,13 +18,13 @@ import os
 import re
 
 from collections import defaultdict
-from profiler.advisor.dataset.dataset import Dataset
-from profiler.advisor.utils.utils import singleton
-from profiler.prof_common.file_manager import FileManager
-from profiler.prof_common.constant import Constant
-from profiler.cluster_analyse.cluster_analysis import Interface
-from profiler.advisor.dataset.cluster.cluster_step_trace_time_bean import ClusterStepTraceTimeBean
-from profiler.advisor.dataset.cluster.hccl_collection import HcclInfo
+from msprof_analyze.advisor.dataset.dataset import Dataset
+from msprof_analyze.advisor.utils.utils import singleton
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.cluster_analyse.cluster_analysis import Interface
+from msprof_analyze.advisor.dataset.cluster.cluster_step_trace_time_bean import ClusterStepTraceTimeBean
+from msprof_analyze.advisor.dataset.cluster.hccl_collection import HcclInfo
 
 logger = logging.getLogger()
 

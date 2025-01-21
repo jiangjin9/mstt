@@ -23,7 +23,7 @@ from compare_backend.data_prepare.sequence_pre_matching import SequencePreMatchi
 from compare_backend.comparator.kernel_type_comparator import KernelTypeComparator
 from compare_backend.compare_bean.kernel_type_compare_bean import KernelTypeCompareBean
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class CompareInterface:

@@ -17,11 +17,11 @@
 import logging
 import click
 
-from profiler.cli.analyze_cli import analyze_cli
-from profiler.cli.complete_cli import auto_complete_cli
-from profiler.cli.compare_cli import compare_cli
-from profiler.cli.cluster_cli import cluster_cli
-from profiler.advisor.version import print_version_callback, cli_version
+from msprof_analyze.cli.analyze_cli import analyze_cli
+from msprof_analyze.cli.complete_cli import auto_complete_cli
+from msprof_analyze.cli.compare_cli import compare_cli
+from msprof_analyze.cli.cluster_cli import cluster_cli
+from msprof_analyze.advisor.version import print_version_callback, cli_version
 
 logger = logging.getLogger()
 CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'],
@@ -45,8 +45,10 @@ class SpecialHelpOrder(click.Group):
         reorder the list of commands when listing the help
         """
         commands = super(SpecialHelpOrder, self).list_commands(ctx)
-        return [item[1] for item in sorted((COMMAND_PRIORITY.get(command, float('INF')),
-                                            command) for command in commands)]
+        priority_items = []
+        for command in commands:
+            priority_items.append((COMMAND_PRIORITY.get(command, float('INF')), command))
+        return [item[1] for item in sorted(priority_items)]
 
     def get_help(self, ctx):
         self.list_commands = self.list_commands_for_help

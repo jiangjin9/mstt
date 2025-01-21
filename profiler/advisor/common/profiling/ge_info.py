@@ -21,9 +21,9 @@ from typing import Any, List
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from profiler.advisor.dataset.profiling.db_manager import ConnectionManager
-from profiler.advisor.dataset.profiling.profiling_parser import ProfilingParser
-from profiler.advisor.utils.utils import check_path_valid
+from msprof_analyze.advisor.dataset.profiling.db_manager import ConnectionManager
+from msprof_analyze.advisor.dataset.profiling.profiling_parser import ProfilingParser
+from msprof_analyze.advisor.utils.utils import check_path_valid
 
 logger = logging.getLogger()
 

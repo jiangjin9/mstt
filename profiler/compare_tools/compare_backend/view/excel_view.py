@@ -18,7 +18,7 @@ from xlsxwriter import Workbook
 
 from compare_backend.view.base_view import BaseView
 from compare_backend.view.work_sheet_creator import WorkSheetCreator
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class ExcelView(BaseView):

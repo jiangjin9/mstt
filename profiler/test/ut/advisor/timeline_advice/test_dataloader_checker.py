@@ -3,9 +3,9 @@ import os
 import sys
 import yaml
 
-from profiler.advisor.analyzer.dataloader.dataloader_checker import DataloaderChecker
-from profiler.advisor.common.timeline.event import TimelineEvent
-from profiler.test.ut.advisor.advisor_backend.tools.tool import recover_env
+from msprof_analyze.advisor.analyzer.dataloader.dataloader_checker import DataloaderChecker
+from msprof_analyze.advisor.common.timeline.event import TimelineEvent
+from msprof_analyze.test.ut.advisor.advisor_backend.tools.tool import recover_env
 
 
 class TestDataloaderChecker(unittest.TestCase):

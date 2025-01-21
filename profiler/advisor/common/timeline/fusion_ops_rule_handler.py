@@ -2,9 +2,9 @@
 import copy
 import logging
 
-from profiler.prof_common.constant import Constant
-from profiler.advisor.common.timeline.fusion_ops_rule import OpRule
-from profiler.advisor.utils.log import get_log_level
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.common.timeline.fusion_ops_rule import OpRule
+from msprof_analyze.advisor.utils.log import get_log_level
 
 logger = logging.getLogger()
 logger.setLevel(get_log_level())

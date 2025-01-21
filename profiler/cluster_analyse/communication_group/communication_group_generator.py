@@ -16,7 +16,7 @@
 from communication_group.communication_db_group import CommunicationDBGroup
 from communication_group.communication_db_group import CommunicationDBGroupOptimized
 from communication_group.communication_json_group import CommunicationJsonGroup
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 SIMPLIFIED = "SIMPLIFIED"

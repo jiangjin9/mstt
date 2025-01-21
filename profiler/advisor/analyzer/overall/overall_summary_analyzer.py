@@ -15,14 +15,14 @@
 import logging
 import os
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
-from profiler.advisor.result.result import OptimizeResult
-from profiler.compare_tools.compare_interface.comparison_interface import ComparisonInterface
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
-from profiler.prof_common.constant import Constant
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.compare_tools.compare_interface.comparison_interface import ComparisonInterface
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.constant import Constant
 
 
 class OverallSummaryAnalyzer(BaseAnalyzer):

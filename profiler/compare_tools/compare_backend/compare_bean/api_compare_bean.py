@@ -15,7 +15,7 @@
 from compare_backend.utils.common_func import calculate_diff_ratio
 from compare_backend.utils.excel_config import ExcelConfig
 
-from profiler.prof_common.constant import Constant
+from msprof_analyze.prof_common.constant import Constant
 
 
 class ApiInfo:

@@ -16,14 +16,14 @@ import logging
 import os
 from multiprocessing import Manager
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.common.analyzer_scopes import SupportedScopes
-from profiler.advisor.display.html.render import HTMLRender
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.interface.interface import Interface
-from profiler.advisor.utils.utils import ParallelJob, get_analyze_processes
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
+from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from msprof_analyze.advisor.common.analyzer_scopes import SupportedScopes
+from msprof_analyze.advisor.display.html.render import HTMLRender
+from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.interface.interface import Interface
+from msprof_analyze.advisor.utils.utils import ParallelJob, get_analyze_processes
+from msprof_analyze.advisor.result.result import OptimizeResult
+from msprof_analyze.advisor.result.item import OptimizeItem, OptimizeRecord
 
 logger = logging.getLogger()
 

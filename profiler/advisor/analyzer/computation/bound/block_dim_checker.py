@@ -15,12 +15,12 @@
 import logging
 from typing import List
 
-from profiler.advisor.analyzer.computation.operator_checker import OperatorChecker
-from profiler.advisor.display.prompt.base_prompt import BasePrompt
-from profiler.prof_common.constant import Constant
-from profiler.advisor.config.config import Config
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.advisor.analyzer.computation.operator_checker import OperatorChecker
+from msprof_analyze.advisor.display.prompt.base_prompt import BasePrompt
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.advisor.config.config import Config
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 
 logger = logging.getLogger()
 

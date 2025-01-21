@@ -19,8 +19,8 @@ from abc import abstractmethod
 from advice_base import AdviceBase
 from cluster_analysis import Interface
 
-from profiler.advisor.advisor_backend.logger import Logger
-from profiler.prof_common.constant import Constant
+from msprof_analyze.advisor.advisor_backend.logger import Logger
+from msprof_analyze.prof_common.constant import Constant
 
 logger = Logger()
 
