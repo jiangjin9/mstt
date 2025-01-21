@@ -281,6 +281,7 @@ class AICorePerformanceChecker:
                     # 处理bound算子和优化算子
                     aiv_vec_ratio, aic_fixpipe_ratio, aic_mte2_ratio, optimization = 0., 0., 0., 0.
                     bound = ""
+                    length = 0
                     if len(shape.split("-")) > 2:
                         for operator in fa_list:
                             if (operator.op_name == op and
@@ -290,6 +291,9 @@ class AICorePerformanceChecker:
                                 aic_mte2_ratio += float(operator.aic_mte2_ratio)
                                 shape_duration += float(operator.task_duration)
                                 dtype = operator.input_data_types
+                                length += 1
+                        aic_fixpipe_ratio = aic_fixpipe_ratio / length
+                        aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aic_fixpipe_ratio >= 0.75:
                             bound = "mte2_and_fixpipe_bound"
                         elif aic_mte2_ratio >= 0.8:
@@ -305,6 +309,9 @@ class AICorePerformanceChecker:
                                 aiv_vec_ratio += float(operator.aiv_vec_ratio)
                                 aic_mte2_ratio += float(operator.aic_mte2_ratio)
                                 shape_duration += float(operator.task_duration)
+                                length += 1
+                        aiv_vec_ratio = aiv_vec_ratio / length
+                        aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
                             bound = "mte2_and_vec_bound"
                         elif aic_mte2_ratio >= 0.8:
@@ -346,6 +353,7 @@ class AICorePerformanceChecker:
         for op_name in vector_dict:
             for shape in vector_dict[op_name]:
                 aiv_vec_ratio, aiv_mte2_ratio, aiv_mte3_ratio, shape_duration, optimization = 0., 0., 0., 0., 0.
+                length = 0
                 bound, dtype = "", ""
                 for operator in vector_list:
                     if (operator.op_name == op_name and
@@ -355,6 +363,11 @@ class AICorePerformanceChecker:
                         aiv_mte3_ratio += float(operator.aiv_mte3_ratio)
                         shape_duration += float(operator.task_duration)
                         dtype = operator.input_data_types
+                        length += 1
+                # todo 取平均值
+                aiv_vec_ratio = aiv_vec_ratio / length
+                aiv_mte2_ratio = aiv_mte2_ratio / length
+                aiv_mte2_ratio = aiv_mte2_ratio / length
                 if aiv_vec_ratio + aiv_mte2_ratio + aiv_mte3_ratio >= 0.9:
                     bound = "vec_mte2_mte3_bound"
                 elif aiv_mte2_ratio >= 0.7:
