@@ -2,8 +2,6 @@
 
 All notable changes to the "MindStudio Debug VSCode Plugin" extension will be documented in this file.
 
-Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
-
 ## [Unreleased] - 2024-01-19
 
 - Initial release
