@@ -13,12 +13,28 @@ from mindspore.communication import get_rank
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import create_directory, load_json
+from msprobe.mindspore.monitor.module_spec_verifier import validate_config_spec
 
 fun_map = {"min": mint.min,
            "max": mint.max,
            "mean": mint.mean,
            "norm": mint.norm if hasattr(mint, "norm") else ops.norm
           }
+
+
+def get_param_struct(param):
+    res = {}
+    if isinstance(param, (tuple, list)):
+        res['config'] = f'{type(param).__name__}[{len(param)}]'
+        for i, x in enumerate(param):
+            res[i] = f'size={tuple(x.shape)}, dtype={x.dtype}' if isinstance(x, Tensor) else f'{type(x)}'
+    elif isinstance(param, Tensor):
+        res['config'] = 'tensor'
+        res['tensor'] = f'size={tuple(param.shape)}, dtype={param.dtype}'
+    else:
+        res['config'] = f'{type(param)}'
+        logger.warning(f'Not support type({type(param)}) now, please check the type of param {param}')
+    return res
 
 
 def get_summary_writer_tag_name(module_or_param_name: str, tag: str, rank):
@@ -128,11 +144,19 @@ class TrainMon:
         self.output = self.config.get('output', './')
 
         # context intialize
-        self.optimizer_context = OptimizerContext()
+        self.optimizer_context = defaultdict(OptimizerContext)
         self.cc_context = defaultdict(CommunicationContext)
         self.grad_context = GradContext()
-
+        self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
+        self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.optimizer_hooked = False
+
+        # param dict
+        self.param2name = defaultdict(str)
+        self.name2index = defaultdict()
+        self.name2indices = defaultdict()
+        self.name2param = {}
+
         # vpp_stage, name, step, norm...min
         self.header = ["vpp_stage", "name"]
         self.header.extend(self.ops)
@@ -187,7 +211,7 @@ class TrainMon:
     def _is_target_param(self, param_name, param, prefix):
         squash_name = prefix + squash_param_name(param_name)
         name = prefix + param_name
-        for target in self.config['targets'].keys():
+        for target in self.targets.keys():
             if param_name.startswith(target) or squash_name.startswith(target) or name.startswith(target):
                 setattr(param, "zero_out_wgrad", True)
                 return True
@@ -250,14 +274,6 @@ class TrainMon:
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
         logger.info_on_rank_0(f"> {hooked_count} modules are monitored.")
 
-    def build_tbtag_tensor_map(self, module_name, tag, tensor):
-        metrics = {}
-        key = get_summary_writer_tag_name(module_name, tag, self.rank)
-        if torch.is_tensor(tensor):
-            self._register_param_call_id("_hook_module", key)
-            metrics[key] = tensor
-        return metrics
-
     def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
         if not isinstance(module, nn.Cell):
             # nothing to hook
@@ -275,8 +291,8 @@ class TrainMon:
                 self.module_struct[context.module_name].update(context.struct)
                 return
             if not context.format_by_arg:
-                context.set_format_by_arg(MonitorConst.ACTV_IN, self.config['targets'])
-                context.set_format_by_arg(MonitorConst.ACTV_OUT, self.config['targets'])
+                context.set_format_by_arg(MonitorConst.ACTV_IN, self.targets)
+                context.set_format_by_arg(MonitorConst.ACTV_OUT, self.targets)
             if not context.format_by_arg:
                 return
             if not context.verified:
@@ -288,8 +304,6 @@ class TrainMon:
                                                                module_output, context.module_name,
                                                                MonitorConst.ACTV_OUT)
                 context.verified = True
-
-
 
             tbtag_tensor_map = {}
             if not context.ignore_in:
@@ -303,11 +317,79 @@ class TrainMon:
                                             cared_output))
 
             get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
+            # context.micro_step += 1
+            # if context.micro_step == self.micro_batch_number:
+            #     context.micro_step = 0
+            #     context.step += 1
+            return
+
+        def bwd_hook_fun(module, input_grad, output_grad):
+            context: ModuleHookContext = self.module_bwd_hook_context_by_module[module]
+            if not context.struct:
+                context.struct = {
+                    MonitorConst.ACTVGRAD_IN: get_param_struct(input_grad),
+                    MonitorConst.ACTVGRAD_OUT: get_param_struct(output_grad)
+                }
+            if self.print_struct:
+                self.module_struct[context.module_name].update(context.struct)
+                return
+            if not context.format_by_arg:
+                context.set_format_by_arg(MonitorConst.ACTVGRAD_IN, self.targets)
+                context.set_format_by_arg(MonitorConst.ACTVGRAD_OUT, self.targets)
+            if not context.format_by_arg:
+                return
+            if not context.verified:
+                if not context.ignore_in:
+                    context.focused_in_col = validate_config_spec(context.format_by_arg[MonitorConst.ACTVGRAD_IN],
+                                                                  input_grad, context.module_name,
+                                                                  MonitorConst.ACTVGRAD_IN)
+                context.focused_out_col = validate_config_spec(context.format_by_arg[MonitorConst.ACTVGRAD_OUT],
+                                                               output_grad, context.module_name,
+                                                               MonitorConst.ACTVGRAD_OUT)
+                context.verified = True
+
+            tbtag_tensor_map = {}
+            if not context.ignore_in:
+                cared_input_grad = input_grad if context.focused_in_col is None else input_grad[context.focused_in_col]
+                tbtag_tensor_map.update(
+                    self.build_tbtag_tensor_map(
+                        f'{context.module_name}_{context.micro_step}', MonitorConst.ACTVGRAD_IN, cared_input_grad))
+            cared_output_grad = output_grad if context.focused_out_col is None else output_grad[context.focused_out_col]
+            tbtag_tensor_map.update(
+                self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTVGRAD_OUT,
+                                            cared_output_grad))
+
+            if context.micro_step == 0 and context.actvgrad:
+                logger.warning(f"actvgrad context of {context.module_name} is not empty when first micro_step, "
+                               f"maybe something wrong happened. Now clear it.")
+                context.actvgrad.clear()
+
+            get_metrics(self.ops, tbtag_tensor_map, self.eps, self.grad_context.actv)
+
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
                 context.micro_step = 0
                 context.step += 1
             return
+
+    def build_tbtag_tensor_map(self, module_name, tag, tensor):
+        metrics = {}
+        key = get_summary_writer_tag_name(module_name, tag, self.rank)
+        if isinstance(tensor, Tensor):
+            self._register_param_call_id("_hook_module", key)
+            metrics[key] = tensor
+        return metrics
+
+    def _register_param_call_id(self, hook_name: str, key: str):
+        """
+        :param hook_name:
+        :param key: str, '0:relu_0/output_grad'
+        :return:
+        """
+        logger.debug(f"{hook_name} {key}: {self.call_id}")
+        self.param_name_call_id[key] = self.call_id
+        self.call_id += 1
+
     """
     Start
     """
@@ -339,7 +421,7 @@ class TrainMon:
         m/v
         """
         def optimizer_pre_hook_function(opt, gradients, grad_names):
-            context = self.optimizer_context
+            context = self.optimizer_context[opt]
             if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
                 return
             gradient_list = gradients[0] if isinstance(gradients, tuple) else gradients
@@ -374,7 +456,7 @@ class TrainMon:
             self.cc_dict = cc_dict
 
         def optimizer_post_hook_function(opt, output_dir, gradients, outputs):
-            context = self.optimizer_context
+            context = self.optimizer_context[opt]
             step_interval = self.step_interval
             if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
                 return
