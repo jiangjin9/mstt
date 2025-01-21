@@ -32,7 +32,7 @@ from msprobe.pytorch.monitor.distributed.wrap_distributed import api_register, c
     get_process_group
 from msprobe.pytorch.monitor.features import get_sign_matches
 from msprobe.pytorch.monitor.module_metric import get_metrics, get_summary_writer_tag_name, \
-    TensorMetrics, squash_param_name
+    TensorMetrics
 from msprobe.pytorch.monitor.module_spec_verifier import validate_config_spec
 from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory, OptimizerMon
 from msprobe.pytorch.monitor.utils import get_param_struct, validate_config, validate_ops, is_recomputation, \
@@ -651,10 +651,9 @@ class TrainerMon:
         self.struct_printed = True
 
     def _is_target_param(self, param_name, param, prefix):
-        squash_name = prefix + squash_param_name(param_name)
         name = prefix + param_name
         for target in self.config['targets'].keys():
-            if param_name.startswith(target) or squash_name.startswith(target) or name.startswith(target):
+            if param_name.startswith(target) or name.startswith(target):
                 setattr(param, "zero_out_wgrad", True)
                 return True
 
@@ -666,9 +665,7 @@ class TrainerMon:
             if not param.requires_grad:
                 continue
             if self._is_target_param(param_name, param, prefix):
-                name = prefix + squash_param_name(param_name)
-                if name in self.param2name.values():
-                    name = prefix + param_name
+                name = prefix + param_name
                 self.param2name[param] = name
                 self.name2param[name] = param
                 self.name2index[name] = index
@@ -701,14 +698,11 @@ class TrainerMon:
         self.param_registered = True
 
     def _is_target_module(self, module_name, targets, vpp_stage):
+        name = vpp_stage + module_name
         if self.all_xy or self.print_struct:
-            return vpp_stage + squash_param_name(module_name)
-        for pattern in [
-            vpp_stage + squash_param_name(module_name),
-            vpp_stage + module_name,
-        ]:
-            if pattern in targets:
-                return pattern
+            return name
+        if name in targets:
+            return name
         return ""
 
     def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
