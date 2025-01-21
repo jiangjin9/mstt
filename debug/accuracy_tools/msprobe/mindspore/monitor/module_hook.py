@@ -489,19 +489,31 @@ class TrainMon:
             context = self.optimizer_context[opt]
             step_interval = self.step_interval
             if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
+                context.step += 1
                 return
-            for idx, grad_value in enumerate(gradient_list):
-                name = context.grad_names[idx]
-                if is_select and name not in self.targets:
-                    continue
-                statistics = self.calculate_statistics(grad_value)
-                context.result.append(statistics)
-            step = str(context.step)
-            output_file_name = 'grad_reduced-' + step + '.csv'
-            output_file_path = os.path.join(output_dir, output_file_name)
-            save_csv(output_file_path, context.result, self.header, grad_names)
-            context.result.clear()
+            self.write_xy_tb(context.step)
+            self.write_grad_tb(context.step)
+            self.write_mv_tb(context)
+            self.write_param_tb(context)
+            self.write_adhoc_check(context.step)
+            if self.ur_distribution:
+                for param_name, _ in context.param_adam_update.items():
+                    self.update_heatmap_visualizer[param_name].visualize(
+                        get_summary_writer_tag_name(param_name, 'adam_update', rank), context.step, self.summary_writer)
+                for param_name, _ in context.param_adam_ratio.items():
+                    self.ratio_heatmap_visualizer[param_name].visualize(
+                        get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
+
+            if context.metric_dict:
+                self.summary_writer.write_metrics(self.ops, context.metric_dict, context.step, 'other')
+            context.metric_dict.clear()
             context.step += 1
+            if self.anomaly_data_factory:
+                self.anomaly_data_writer.write_detected_json(self.summary_writer.get_anomalies())
+            self.summary_writer.clear_anomalies()
+            self.call_id = 0
+            self.param_name_call_id.clear()
+            return
 
         def optimizer_pre_hook_wrapper(func, grad_names):
             def wrapper(opt, gradients):
@@ -517,6 +529,7 @@ class TrainMon:
         optimizer.register_forward_hook(optimizer_post_hook_wrapper(optimizer_post_hook_function, output_dir))
 
         self.optimizer_hooked = True
+        return
 
     def _patch_grad_sync(self):
         def patch_sync(sync_grad_func):
@@ -543,6 +556,51 @@ class TrainMon:
                 return out
 
             return wrapper
+
+        try:
+            from megatron.core.distributed.param_and_grad_buffer import Bucket
+            self.enable_megatron = True
+        except ImportError:
+            self.enable_megatron = False
+
+        if not self.wg_distribution:
+            return
+
+        if self.enable_megatron:
+            Bucket.start_grad_sync = patch_sync(Bucket.start_grad_sync)  # differ in different megatron version
+        else:
+            self._hook_weights()
+
+    def _hook_weights(self):
+        context = self.grad_context
+
+        @_no_grad()
+        def param_hook(grad, context_dict, param, key, name):
+            param.micro_step += 1
+            self._register_param_call_id("param_hook", key)
+            if param.micro_step == self.micro_batch_number:
+                param.micro_step = 0
+                context_dict[key] = grad
+
+        #         if self.params_have_main_grad:
+        #             context_dict[key] = param.main_grad.clone()
+        #         else:
+        #             context_dict[key] = param.grad.clone()
+
+        for param, name in self.param2name.items():
+            key = get_summary_writer_tag_name(name, 'acc_grad', self.rank)
+            setattr(param, 'micro_step', 0)
+            handle = param.register_hook(partial(param_hook, context_dict=context.acc, param=param, key=key, name=name))
+            self.handles['wgrads'].append(handle)
+        self.weight_hooked = True
+        #     param_tmp = param.expand_as(param)
+        #     grad_acc = param_tmp.grad_fn.next_functions[0][0]
+        #     handle = grad_acc.register_hook(
+        #         partial(param_hook, context_dict=context.acc, param=param, key=key, name=name))
+        #     self.grad_accs.append(grad_acc)
+        #     self.handles['wgrads'].append(handle)
+
+        # self.weight_hooked = True
 
     """
     Start
