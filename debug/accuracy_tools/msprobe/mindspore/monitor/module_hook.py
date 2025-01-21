@@ -66,7 +66,7 @@ def squash_param_name(param_name):
     return name
 
 
-def get_metrics(ops, tag, tensor, output=None):
+def get_single_metrics(ops, tag, tensor, output=None):
     statistic_list = []
     for op in ops:
         func = fun_map.get(op)
@@ -79,6 +79,15 @@ def get_metrics(ops, tag, tensor, output=None):
         statistic_list.append(statistic)
     statistics = ops.stack(statistic_list)
     output[tag] = statistics
+
+def get_metrics(ops, tag2tensor, eps, output=None):
+    if out_dict is None:
+        out_dict = {}
+    for tag, tensor in tag2tensor.items():
+        if tag not in out_dict:
+            out_dict[tag] = {}
+        get_single_metrics(ops, tag, tensor, output)
+    return out_dict
 
 """
 ===================================== Context area ====================================
@@ -128,7 +137,7 @@ class OptimizerContext:
 ===================================== Main Processor ====================================
 """
 class TrainMon:
-    def __init__(self, config_file_path):
+    def __init__(self, config_file_path, process_group=None, params_have_main_grad=True, opt_ty=None):
         # basic config
         self.config = load_json(config_file_path)
         self.module_rank_list = self.config.get("module_ranks", [])
@@ -161,6 +170,8 @@ class TrainMon:
         self.header = ["vpp_stage", "name"]
         self.header.extend(self.ops)
         self.micro_batch_number = 1
+        self.params_have_main_grad = params_have_main_grad
+        self.opt_ty = opt_ty
 
         # module input output relative
         self.xy_distribution = self.config.get('xy_distribution', False)
@@ -183,7 +194,7 @@ class TrainMon:
     def param_grad_hook(self, cell, input_data, output_data, params):
         for param in params:
             if self.is_select and param.name not in self.targets:
-                get_metrics(self.ops, param.name, param, self.grad_context.result)
+                get_single_metrics(self.ops, param.name, param, self.grad_context.result)
 
     def is_target_rank():
         rank_id = str(get_rank())
@@ -372,6 +383,25 @@ class TrainMon:
                 context.step += 1
             return
 
+        if self.backward_only and self.forward_only:
+            logger.warning('not enable backward_only and forward_only simultaneously')
+        hooked_count = 0
+        if self.xy_distribution or self.print_struct:
+            for module_name, submodule in module.cells_and_names():
+                name = self._is_target_module(module_name, target_names, vpp_stage)
+                if not name:
+                    continue
+                if not self.backward_only:
+                    handle = submodule.register_forward_hook(partial(fwd_hook_fun, name=name))
+                    self.handles['xy'].append(handle)
+                if not self.forward_only:
+                    handle = submodule.register_backward_hook(bwd_hook_fun)
+                    self.handles['xy'].append(handle)
+                    self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
+                logger.info(f"> {name} is monitored successfully")
+                hooked_count += 1
+        return hooked_count
+
     def build_tbtag_tensor_map(self, module_name, tag, tensor):
         metrics = {}
         key = get_summary_writer_tag_name(module_name, tag, self.rank)
@@ -430,7 +460,7 @@ class TrainMon:
                 grad_name = grad_names[idx]
                 if is_select and grad_name not in self.targets:
                     continue
-                get_metrics(self.ops, grad_name, grad, context.param_weight_grad)
+                get_single_metrics(self.ops, grad_name, grad, context.param_weight_grad)
             
             if self.mv_distribution:
                 # fetch mean
@@ -438,13 +468,13 @@ class TrainMon:
                     name = param.name
                     if is_select and name not in self.targets:
                         continue
-                    get_metrics(self.ops, name, param, context.exp_avg_metric)
+                    get_single_metrics(self.ops, name, param, context.exp_avg_metric)
                 # fetch variance
                 for param in v_list:
                     name = param.Name
                     if is_select and name not in self.targets:
                         continue
-                    get_metrics(self.ops, name, param, context.exp_avg_sq_metric)
+                    get_single_metrics(self.ops, name, param, context.exp_avg_sq_metric)
             self.generate_wgrad_metrics()
             cc_dict = {}
             for cc in self.cc_context.values():
