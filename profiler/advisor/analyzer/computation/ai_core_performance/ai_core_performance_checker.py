@@ -73,7 +73,7 @@ class AICorePerformanceChecker:
         self._OPTI_SUGGESTION = self.aicore_rules.get("optimization_suggestion")
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
-        if not self.check_task_dict(profiling_dataset):
+        if not self.check_task_list(profiling_dataset):
             return
         operator_list = profiling_dataset.op_summary.op_list
         total_duration = sum(float(operator.task_duration) for operator in operator_list)
@@ -118,7 +118,7 @@ class AICorePerformanceChecker:
         for shapes in input_shapes:
             if not "," in shapes and shapes != "":
                 # 多的一维是 bias ，预先乘2
-                memory += int (shapes) * 2
+                memory += int(shapes) * 2
                 continue
             start = 1
             for shape in shapes.split(","):
@@ -468,11 +468,16 @@ class AICorePerformanceChecker:
                                            priority_background_color=priority,
                                            rank=kwargs.get("rank"))
 
-    def check_task_dict(self, profiling_dataset: ProfilingDataset) -> bool:
+    def check_task_list(self, profiling_dataset: ProfilingDataset) -> bool:
         if not hasattr(profiling_dataset, "op_summary"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op summary")
             return False
         if not hasattr(profiling_dataset.op_summary, "op_list"):
             logger.warning("Skip %s checker because of not containing %s", self._CHECKER, "op_list")
+            return False
+        if (not hasattr(profiling_dataset.op_summary, "input_shapes") or
+                not hasattr(profiling_dataset.op_summary, "input_data_types")):
+            logger.warning("Skip %s checker because of not containing input datas, "
+                           "Please use L1 and above", self._CHECKER)
             return False
         return True
