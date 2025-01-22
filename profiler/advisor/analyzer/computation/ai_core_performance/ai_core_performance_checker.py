@@ -138,26 +138,24 @@ class AICorePerformanceChecker:
         """
         try:
             self.result["cube"] = self.check_cube_operator(promoting_dataset)
-        except (IndexError, ValueError, AttributeError):
-            logger.error("Failed to check ai core performance, cube operator incorrect shapes value.")
+        except (IndexError, ValueError, AttributeError) as e:
+            logger.error(f"Failed to check ai core performance, {e}.")
             self.result["cube"] = []
 
         try:
             self.result["fa"] = self.check_fa_operator(promoting_dataset)
-        except (IndexError, ValueError, AttributeError):
-            logger.error("Failed to check ai core performance, fa operator incorrect shapes value.")
+        except (IndexError, ValueError, AttributeError) as e:
+            logger.error(f"Failed to check ai core performance, {e}.")
             self.result["fa"] = []
 
         try:
             self.result["vector"] = self.check_vector_operator(promoting_dataset)
-        except (IndexError, ValueError, AttributeError):
-            logger.error("Failed to check ai core performance, vector operator incorrect shapes value.")
+        except (IndexError, ValueError, AttributeError) as e:
+            logger.error(f"Failed to check ai core performance, {e}.")
             self.result["vector"] = []
 
         if not any([self.result["cube"], self.result["fa"], self.result["vector"]]):
             self.ai_core_performance_issues = False
-
-
 
     def check_cube_operator(self, profiling_dataset: ProfilingDataset):
         cube_dict = self.cube_dict
