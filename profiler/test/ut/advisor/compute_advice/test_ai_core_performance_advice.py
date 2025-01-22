@@ -58,27 +58,32 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
 
     def test_ai_core_performance_total(self):
         file_path = "kernel_details.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
         self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
-        dimension = Interface.COMMUNICATION
+        dimension = Interface.COMPUTATION
         scope = SupportedScopes.AICORE_PERFORMANCE_ANALYSIS
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
         result.clear()
 
     def test_ai_core_performance_cube_operator(self):
-        self.copy_kernel_details()
+        file_path = "kernel_details_cube.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
-        dimension = Interface.COMMUNICATION
+        dimension = Interface.COMPUTATION
         scope = SupportedScopes.AICORE_PERFORMANCE_ANALYSIS
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
         result.clear()
 
     def test_ai_core_performance_fa_operator(self):
-        self.copy_kernel_details()
+        file_path = "kernel_details_fa.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
-        dimension = Interface.COMMUNICATION
+        dimension = Interface.COMPUTATION
         scope = SupportedScopes.AICORE_PERFORMANCE_ANALYSIS
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
@@ -86,9 +91,11 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
 
 
     def test_ai_core_performance_vector_operator(self):
-        self.copy_kernel_details()
+        file_path = "kernel_details_vector.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
-        dimension = Interface.COMMUNICATION
+        dimension = Interface.COMPUTATION
         scope = SupportedScopes.AICORE_PERFORMANCE_ANALYSIS
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
