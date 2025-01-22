@@ -232,7 +232,7 @@ class AICorePerformanceChecker:
                             "op_name": op,
                             "shape": shape.split("-")[0],
                             "dtype": dtype,
-                            "optimization": max(0.8 - aic_mac_ratio, 0.95 - aic_mte2_ratio)})
+                            "optimization": round(max(0.8 - aic_mac_ratio, 0.95 - aic_mte2_ratio) * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
@@ -349,7 +349,7 @@ class AICorePerformanceChecker:
                             "op_name": op,
                             "shape": shape.split("-")[0],
                             "dtype": dtype,
-                            "optimization": optimization})
+                            "optimization": round(optimization * 100, 2)})
 
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
@@ -406,7 +406,7 @@ class AICorePerformanceChecker:
                         "op_name": op_name,
                         "shape": shape,
                         "dtype": dtype,
-                        "optimization": optimization})
+                        "optimization": round(optimization * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5]]
 
