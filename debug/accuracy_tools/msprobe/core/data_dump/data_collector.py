@@ -23,6 +23,15 @@ from msprobe.core.common.const import Const
 from msprobe.core.data_dump.data_processor.factory import DataProcessorFactory
 
 
+class DumpPathAggregation:
+    dump_file_path: str
+    stack_file_path: str
+    construct_file_path: str
+    dump_tensor_data_dir: str
+    free_benchmark_file_path: str
+    debug_file_path = None
+
+
 def build_data_collector(config):
     return DataCollector(config)
 

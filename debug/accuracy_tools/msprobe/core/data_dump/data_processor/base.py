@@ -200,6 +200,48 @@ class BaseDataProcessor:
                 allowed_data_mode += [Const.INPUT, Const.OUTPUT]
         return allowed_data_mode
 
+    @staticmethod
+    def set_value_into_nested_structure(data_structure, index, value):
+        '''
+        Args:
+            data_structure: nested data structure
+            index: List[str]
+            value: value to be set
+        '''
+        if not index:
+            raise ValueError(f"index need to be non empty when set value to nested data structure")
+        current_level = data_structure
+        for i in index[:-1]:
+            if isinstance(current_level, list):
+                current_level = current_level[int(i)]
+            elif isinstance(current_level, dict):
+                current_level = current_level[i]
+            else:
+                raise ValueError(f"Unsupported type in nested structure: {type(current_level)}")
+
+        if isinstance(current_level, list):
+            current_level[int(index[-1])] = value
+        elif isinstance(current_level, dict):
+            current_level[index[-1]] = value
+        else:
+            raise ValueError(f"Unsupported type for final assignment: {type(current_level)}")
+
+    @staticmethod
+    def analyze_element_to_none(element, suffix_stack):
+        return None
+
+    @staticmethod
+    def analyze_hook_single_element(element, suffix_stack, hook_fn):
+        if hasattr(element, "register_hook"):
+            # element might be mindspore.tensor or torch.tensor
+            if hasattr(element, "requires_grad") and not element.requires_grad:
+                return
+            indexes = copy.deepcopy(suffix_stack)
+            wrap_hook_fn = partial(hook_fn, index=indexes)
+            def real_hook_fn(grad):
+                return wrap_hook_fn(grad)
+            element.register_hook(real_hook_fn)
+
     @classmethod
     def get_special_types(cls):
         return cls.special_type
@@ -281,46 +323,6 @@ class BaseDataProcessor:
 
     def analyze_element_to_all_none(self, element):
         return self.recursive_apply_transform(element, self.analyze_element_to_none)
-
-    def analyze_element_to_none(self, element, suffix_stack):
-        return None
-
-    def analyze_hook_single_element(self, element, suffix_stack, hook_fn):
-        if hasattr(element, "register_hook"):
-            # element might be mindspore.tensor or torch.tensor
-            if hasattr(element, "requires_grad") and not element.requires_grad:
-                return
-            indexes = copy.deepcopy(suffix_stack)
-            wrap_hook_fn = partial(hook_fn, index=indexes)
-            def real_hook_fn(grad):
-                return wrap_hook_fn(grad)
-            element.register_hook(real_hook_fn)
-
-    @staticmethod
-    def set_value_into_nested_structure(data_structure, index, value):
-        '''
-        Args:
-            data_structure: nested data structure
-            index: List[str]
-            value: value to be set
-        '''
-        if not index:
-            raise ValueError(f"index need to be non empty when set value to nested data structure")
-        current_level = data_structure
-        for i in index[:-1]:
-            if isinstance(current_level, list):
-                current_level = current_level[int(i)]
-            elif isinstance(current_level, dict):
-                current_level = current_level[i]
-            else:
-                raise ValueError(f"Unsupported type in nested structure: {type(current_level)}")
-
-        if isinstance(current_level, list):
-            current_level[int(index[-1])] = value
-        elif isinstance(current_level, dict):
-            current_level[index[-1]] = value
-        else:
-            raise ValueError(f"Unsupported type for final assignment: {type(current_level)}")
 
     def analyze_debug_forward(self, variable):
         self.api_data_category = Const.OUTPUT
