@@ -69,7 +69,7 @@ def run_distributed_command(args):
         forward_contents.append(distributed_api)
         real_data_paths.append(real_data_path)
     
-    out_path = args.out_path if args.out_path else Const.DEFAULT_OUT_PATH
+    out_path = args.out_path if args.out_path else Const.DEFAULT_PATH
     create_directory(out_path)
     out_path_checker = FileChecker(out_path, FileCheckConst.DIR, ability=FileCheckConst.WRITE_ABLE)
     out_path = out_path_checker.common_check()
@@ -103,6 +103,7 @@ def distributed_check(api_full_name, all_args, all_kwargs, group_ranks, result_f
     nprocs = len(group_ranks)
     distributed_config = {}
     distributed_config['api_full_name'] = api_full_name
+    distributed_config['api_name'] = api_name
     distributed_config['group_ranks'] = group_ranks
     distributed_config['all_args'] = all_args
     distributed_config['all_kwargs'] = all_kwargs
