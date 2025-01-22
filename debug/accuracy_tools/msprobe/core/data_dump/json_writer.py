@@ -109,7 +109,7 @@ class DataWriter:
         self.cache_construct.update(new_data)
 
     def update_debug(self, new_data):
-        self.cache_debug.update(new_data)
+        self.cache_debug['data'].update(new_data)
 
     def write_data_json(self, file_path):
         logger.info(f"dump.json is at {os.path.dirname(os.path.dirname(file_path))}. ")

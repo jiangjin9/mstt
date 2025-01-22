@@ -176,18 +176,6 @@ class BaseDataProcessor:
         return None
 
     @staticmethod
-    def analyze_hook_single_element(element, suffix_stack, hook_fn):
-        if hasattr(element, "register_hook"):
-            # element might be mindspore.tensor or torch.tensor
-            if hasattr(element, "requires_grad") and not element.requires_grad:
-                return
-            indexes = copy.deepcopy(suffix_stack)
-            wrap_hook_fn = partial(hook_fn, index=indexes)
-            def real_hook_fn(grad):
-                return wrap_hook_fn(grad)
-            element.register_hook(real_hook_fn)
-
-    @staticmethod
     def _convert_numpy_to_builtin(arg):
         type_mapping = {
             np.integer: int,
@@ -290,6 +278,15 @@ class BaseDataProcessor:
             result_list.append(cls.recursive_apply_transform(arg, transform, depth=depth + 1))
             cls._recursive_key_stack.pop()
         return result_list
+
+    @classmethod
+    def analyze_hook_single_element(cls, element, suffix_stack, hook_fn):
+        if cls.is_hookable_element(element):
+            indexes = copy.deepcopy(suffix_stack)
+            wrap_hook_fn = partial(hook_fn, index=indexes)
+            def real_hook_fn(grad):
+                return wrap_hook_fn(grad)
+            element.register_hook(real_hook_fn)
 
     def if_return_forward_new_output(self):
         return self._return_forward_new_output
