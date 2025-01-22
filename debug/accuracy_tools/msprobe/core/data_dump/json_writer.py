@@ -78,7 +78,7 @@ class DataWriter:
         self.dump_file_path = dump_path_aggregation.dump_file_path
         self.stack_file_path = dump_path_aggregation.stack_file_path
         self.construct_file_path = dump_path_aggregation.construct_file_path
-        self.dump_tensor_data_dir = dump_path_aggregation.dump_data_dir
+        self.dump_tensor_data_dir = dump_path_aggregation.dump_tensor_data_dir
         self.free_benchmark_file_path = dump_path_aggregation.free_benchmark_file_path
         self.debug_file_path = dump_path_aggregation.debug_file_path
 
