@@ -36,9 +36,14 @@ def distributed_setup(rank, world_size, master_ip, master_port):
     
 
 def parse_distributed_api(forward_content):
-    distributed_api = []
+    distributed_api = {}
+    for api_full_name, api_info_dict in forward_content.items():
+        split_name = api_full_name.split(Const.SEP)[0]
+        if split_name == Const.DISTRIBUTED:
+            distributed_api.update({api_full_name: api_info_dict})
     return distributed_api
-    
+
+
 def _run_distributed_parser(parser):
     parser.add_argument("-api_info", "--api_info_dir", dest="api_info_dir", default="", type=str,
                         help="<Required> The api param tool result dir: generate from api param tool. ",
