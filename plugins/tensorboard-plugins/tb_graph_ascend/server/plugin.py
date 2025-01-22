@@ -20,14 +20,17 @@
 import json
 import os
 from werkzeug import wrappers, Response, exceptions
-
 from tensorboard import errors
 from tensorboard.backend import http_util
 from tensorboard.plugins import base_plugin
 from tensorboard.util import tb_logging
+
 from . import constants
+from .app.views.graph_views import GraphView
+from .app.utils.global_state import set_global_value
 
 logger = tb_logging.get_logger()
+
 
 class GraphsPlugin(base_plugin.TBPlugin):
     """Graphs Plugin for TensorBoard."""
@@ -44,14 +47,16 @@ class GraphsPlugin(base_plugin.TBPlugin):
         super().__init__(context)
         self._data_provider = context.data_provider
         self.logdir = os.path.abspath(os.path.expanduser(context.logdir.rstrip('/')))
+        # 将logdir赋值给global_state中的logdir属性,方便其他模块使用
+        set_global_value('logdir', os.path.abspath(os.path.expanduser(context.logdir.rstrip('/'))))
         self._current_file_path = None  # Store the path of the currently loaded file
         self._current_file_data = None  # Store the data of the currently loaded file
-        self._current_tag = None # Store the tag of the currently loaded file
+        self._current_tag = None  # Store the tag of the currently loaded file
         self.batch_id = 0  # 将 batch_id 声明为实例变量
-        self.step_id = 0   # 可以同样声明 step_id
-        self.dfs_node_ids = [] # batch和step没变的话就将所有的nodename存起来，方便快速读取
+        self.step_id = 0  # 可以同样声明 step_id
+        self.dfs_node_ids = []  # batch和step没变的话就将所有的nodename存起来，方便快速读取
         self.check_batch_id = 0  # 来配合node_ids监察用的，他不变node_ids就不用重新读取了
-        self.check_step_id = 0   # 同上
+        self.check_step_id = 0  # 同上
         self.check_tag = None
 
     def get_plugin_apps(self):
@@ -67,6 +72,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             "/parent": self.get_parent_node,
             "/rank": self.get_rank,
             "/subgraph": self.subgraph_route,
+            '/getNodeInfo': GraphView.get_node_info,
         }
 
     def is_active(self):
@@ -96,10 +102,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         def add_row_item(run, tag=None, is_vis=False):
             run_item = result.setdefault(
                 run,
-                {
-                    "run": run,
-                    "tags": {}
-                },
+                {"run": run, "tags": {}},
             )
 
             tag_item = None
@@ -130,7 +133,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         if run is None or tag is None:
             error_message = 'The query parameters "run" and "tag" are required'
             return json_data, error_message
-        
+
         run_dir = os.path.join(self.logdir, run)
         file_path = self._load_json_file(run_dir, tag)
         json_data = self._read_json_file(file_path)
@@ -139,7 +142,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             error_message = f'vis file for tag "{tag}" not found in run "{run}"'
 
         return json_data, error_message
-    
+
     # 拿所有nodename的
     def get_all_nodeName(self, json_data, request):
         npu_ids, bench_ids = [], []
@@ -151,12 +154,16 @@ class GraphsPlugin(base_plugin.TBPlugin):
         # 获取 NPU 和 Bench 数据
         npu_data = self.json_get(json_data, 'NPU')
         bench_data = self.json_get(json_data, 'Bench')
+
         def extract_ids(nodes_data, id_list):
             for node_name in nodes_data.get("node"):
                 id_list.append(node_name)
+
         def traverse_npu(subnodes):
             for node in subnodes:
-                node_data = self.json_get(npu_data, 'node', node) if npu_data else self.json_get(json_data, 'node', node)
+                node_data = (
+                    self.json_get(npu_data, 'node', node) if npu_data else self.json_get(json_data, 'node', node)
+                )
                 micro_step_id = node_data.get('micro_step_id')
                 if micro_step_id == batch or micro_step_id is None:
                     npu_ids.append(node)
@@ -182,8 +189,11 @@ class GraphsPlugin(base_plugin.TBPlugin):
             step = int(request.args.get("step"))
         except ValueError:
             logger.error('The param "batch" or "step" does not exist or not a valid value')
+
         def should_include_node(micro_step_id, step_id):
-            return (micro_step_id is batch or batch == -1 or micro_step_id is None) and (step_id is step or step == -1 or step_id is None)
+            return (micro_step_id is batch or batch == -1 or micro_step_id is None) and (
+                step_id is step or step == -1 or step_id is None
+            )
 
         nodes_data = self.json_get(json_data, 'NPU', 'node') or self.json_get(json_data, 'node')
         for node in nodes_data:
@@ -192,8 +202,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
             if should_include_node(micro_step_id, step_id) and not self.json_get(nodes_data, node, 'subnodes'):
                 all_node_names.append(node)
         return all_node_names
-    
-    #拿所有precisonNodes的，与controls的精度筛选联动
+
+    # 拿所有precisonNodes的，与controls的精度筛选联动
     @wrappers.Request.application
     def get_all_screenNodes(self, request):
         grouped_screen_set, inaccuracy_node_ids = [], []
@@ -211,18 +221,22 @@ class GraphsPlugin(base_plugin.TBPlugin):
             if '无匹配节点' in precision_set_str:
                 precision_set_str = [p for p in precision_set_str if p != '无匹配节点']
                 precision_none = 1
-            grouped_screen_set = [list(map(float, precision_set_str[i:i+2])) for i in range(0, len(precision_set_str), 2)]
+            grouped_screen_set = [
+                list(map(float, precision_set_str[i : i + 2])) for i in range(0, len(precision_set_str), 2)
+            ]
         else:
-            grouped_screen_set = screen_set   
+            grouped_screen_set = screen_set
         tag = request.args.get("tag")
         json_data = self.check_jsondata(request)
+
         def has_conditions_changed(tag):
             return (
-                self.check_batch_id != self.batch_id or
-                self.check_step_id != self.step_id or
-                self.check_tag != tag or
-                self.check_tag is None
+                self.check_batch_id != self.batch_id
+                or self.check_step_id != self.step_id
+                or self.check_tag != tag
+                or self.check_tag is None
             )
+
         if has_conditions_changed(tag):
             self.dfs_node_ids = self.dfs_collect_nodes(json_data, request)
             self.check_batch_id = self.batch_id
@@ -230,7 +244,9 @@ class GraphsPlugin(base_plugin.TBPlugin):
             self.check_tag = tag
         node_ids = self.dfs_node_ids
         for node in node_ids:
-            node_data = self.json_get(json_data, 'NPU', 'node', node, 'data') or self.json_get(json_data, 'node', node, 'data')
+            node_data = self.json_get(json_data, 'NPU', 'node', node, 'data') or self.json_get(
+                json_data, 'node', node, 'data'
+            )
             inaccuracy = node_data.get(screen) if node_data is not None else None
             # 如果 inaccuracy 为 None，直接检查是否符合条件
             if inaccuracy is None:
@@ -251,20 +267,25 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 logger.error(f'The inaccuracy in {node} is not a valid value')
 
         return http_util.Respond(request, inaccuracy_node_ids, "application/json")
-    
+
     def group_precision_set(self, precision_set):
         if len(precision_set) % 2 != 0:
             raise ValueError('The number of elements in precision_set is not even')
-        grouped_precision_set = [precision_set[i:i+2] for i in range(0, len(precision_set), 2)]
+        grouped_precision_set = [precision_set[i : i + 2] for i in range(0, len(precision_set), 2)]
         return grouped_precision_set
-    
+
     def get_all_unmatchedNodes(self, allNodeName, request):
         json_data = self.check_jsondata(request)
         is_npu_present = 'NPU' in json_data
+
         def collect_unmatched_nodes(node_list, *path):
             return [node for node in node_list if not self.json_get(json_data, *path, node, 'matched_node_link')]
-        NPU_Unmatched = collect_unmatched_nodes(allNodeName[0], 'NPU', 'node') if is_npu_present else \
-                        collect_unmatched_nodes(allNodeName[0], 'node')
+
+        NPU_Unmatched = (
+            collect_unmatched_nodes(allNodeName[0], 'NPU', 'node')
+            if is_npu_present
+            else collect_unmatched_nodes(allNodeName[0], 'node')
+        )
         Bench_Unmatched = collect_unmatched_nodes(allNodeName[1], 'Bench', 'node') if is_npu_present else []
         return [NPU_Unmatched, Bench_Unmatched]
 
@@ -280,11 +301,13 @@ class GraphsPlugin(base_plugin.TBPlugin):
         Bench_node_data = self.json_get(json_data, 'Bench', 'node', Bench_node)
         # 获取输入输出数据
         NPU_input_data, Bench_input_data, NPU_output_data, Bench_output_data = self.get_input_output_data(
-            NPU_node_data, Bench_node_data)
+            NPU_node_data, Bench_node_data
+        )
         # 计算输入输出的最小长度
-        input_min_length, output_min_length = self.calculate_min_length(NPU_input_data, Bench_input_data,
-                                                                       NPU_output_data, Bench_output_data)
-        precision_index, max_precision_index, result = -1, -1, 0
+        input_min_length, output_min_length = self.calculate_min_length(
+            NPU_input_data, Bench_input_data, NPU_output_data, Bench_output_data
+        )
+        max_precision_index = -1
         input, output = [], []
         if input_min_length > 0:
             npu_input_keys, bench_input_keys = self.get_keys(NPU_input_data, Bench_input_data)
@@ -296,12 +319,11 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 'npu_keys': npu_input_keys,
                 'bench_keys': bench_input_keys,
                 'data_type': data_type,
-                'precision_index': precision_index,
-                'file_path': file_path
+                'precision_index': -1,  # 初始值
+                'file_path': file_path,
             }
-            max_precision_index = self.process_input_data(input, data_set, NPU_node)
-            if max_precision_index > precision_index:
-                precision_index = max_precision_index
+            max_input_precision_index = self.process_input_data(input, data_set, NPU_node)
+            max_precision_index = max(max_precision_index, max_input_precision_index)
 
         if output_min_length > 0:
             npu_output_keys, bench_output_keys = self.get_keys(NPU_output_data, Bench_output_data)
@@ -313,31 +335,37 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 'npu_keys': npu_output_keys,
                 'bench_keys': bench_output_keys,
                 'data_type': data_type,
-                'precision_index': precision_index,
-                'file_path': file_path
+                'precision_index': -1,  # 初始值
+                'file_path': file_path,
             }
-            max_precision_index = self.process_output_data(output, data_set, NPU_node)
-            if max_precision_index > precision_index:
-                precision_index = max_precision_index
-                
-        result = [request.args.get("NPU"), precision_index, input, output]
+            max_output_precision_index = self.process_output_data(output, data_set, NPU_node)
+            max_precision_index = max(max_precision_index, max_output_precision_index)
 
-        if not input and not output and precision_index == -1:
-            return http_util.Respond(request, [], "application/json")
+        if not input and not output and max_precision_index == -1:
+            result = {"success": False, "error": "input and output are empty"}
+            return http_util.Respond(request, result, "application/json")
 
-        # 添加匹配的节点链接
-        matched_result = self.add_matched_node_link(NPU_node, Bench_node)
-        if not matched_result:
-            result = {"error": f"Unable to link matched nodes for NPU_node: {NPU_node} and Bench_node: {Bench_node}"}
-            return http_util.Respond(request, result, "application/json", status_code=400)
-        
-        precision_result = self.add_precision_index(NPU_node, precision_index)
-        if not precision_result:
-             result = {"error": f"Unable to add precision index for NPU_node: {NPU_node} with precision_index: {precision_index}"}
-             return http_util.Respond(request, result, "application/json", status_code=400)
-        
+        if not self.add_matched_node_link(NPU_node, Bench_node):
+            result = {
+                "success": False,
+                "error": f"Unable to link matched nodes for NPU_node: {NPU_node} and Bench_node: {Bench_node}",
+            }
+            return http_util.Respond(request, result, "application/json")
+
+        if not self.add_precision_index(NPU_node, max_precision_index):
+            result = {
+                "success": False,
+                "error": f"Unable to add precision index for NPU_node: {NPU_node} with precision_index: {max_precision_index}",
+            }
+            return http_util.Respond(request, result, "application/json")
+
         # 保存修改后的内容
         self.save_results(file_path)
+
+        result = {
+            "success": True,
+            "data": [request.args.get("NPU"), max_precision_index, input, output],
+        }
 
         return http_util.Respond(request, result, "application/json")
 
@@ -374,11 +402,11 @@ class GraphsPlugin(base_plugin.TBPlugin):
     def calculate_diff_and_relative_error(self, npu_data, bench_data):
         """计算最大值、最小值、均值和L2范数的差异以及相对误差"""
         results = {}
-        
+
         for key in ['Max', 'Min', 'Mean', 'Norm']:
             NPU_value = self.safe_float_conversion(npu_data.get(key, 0))
             Bench_value = self.safe_float_conversion(bench_data.get(key, 0))
-            
+
             # 计算差异
             if NPU_value is not None:
                 results[f'NPU_{key}'] = NPU_value
@@ -388,19 +416,24 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 results[f'Bench_{key}'] = Bench_value
             else:
                 results[f'Bench_{key}'] = 'N/A'
-            
+
             # 计算相对误差
             if NPU_value is not None and Bench_value is not None and Bench_value != 0:
                 results[f'{key}_relative_err'] = f"{abs(NPU_value - Bench_value) / float(Bench_value) * 100:.6f}%"
             else:
                 results[f'{key}_relative_err'] = "N/A"
-        
+
         return results
 
     def process_data(self, data, data_set, NPU_node):
         """处理数据的公共逻辑"""
         for npu_key, bench_key in zip(data_set['npu_keys'], data_set['bench_keys']):
-            if data_set['input_data'].get(npu_key) not in ['None', None] and data_set['output_data'].get(bench_key) not in ['None', None]:
+            if data_set['input_data'].get(npu_key) not in ['None', None] and data_set['output_data'].get(
+                bench_key
+            ) not in [
+                'None',
+                None,
+            ]:
                 npu_value = data_set['input_data'][npu_key]
                 bench_value = data_set['output_data'][bench_key]
 
@@ -418,7 +451,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 NPU_min, Bench_min = results['NPU_Min'], results['Bench_Min']
                 NPU_mean, Bench_mean = results['NPU_Mean'], results['Bench_Mean']
                 NPU_norm, Bench_norm = results['NPU_Norm'], results['Bench_Norm']
-                
+
                 max_relative_err = results['Max_relative_err']
                 min_relative_err = results['Min_relative_err']
                 mean_relative_err = results['Mean_relative_err']
@@ -433,16 +466,21 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     ['MaxRelativeErr', max_relative_err],
                     ['MinRelativeErr', min_relative_err],
                     ['MeanRelativeErr', mean_relative_err],
-                    ['NormRelativeErr', norm_relative_err]
+                    ['NormRelativeErr', norm_relative_err],
                 ]
 
                 # 更新最大差异
-                Max_value = max(abs(NPU_max - Bench_max), abs(NPU_min - Bench_min), abs(NPU_mean - Bench_mean), abs(NPU_norm - Bench_norm))
+                Max_value = max(
+                    abs(NPU_max - Bench_max),
+                    abs(NPU_min - Bench_min),
+                    abs(NPU_mean - Bench_mean),
+                    abs(NPU_norm - Bench_norm),
+                )
                 if Max_value > data_set['precision_index']:
                     data_set['precision_index'] = Max_value
 
                 # 将数据添加到列表中
-                data.append(data_entry)
+                data.append([npu_key, *data_entry])
 
                 # 保存数据到文件
                 self.save_data(data_set['file_path'], NPU_node, npu_key, data_entry, data_set['data_type'])
@@ -468,7 +506,9 @@ class GraphsPlugin(base_plugin.TBPlugin):
         """添加匹配的节点链接"""
         # 获取匹配的节点链接
         NPU_matched_node_link = self.json_get(self._current_file_data, "NPU", "node", NPU_node, "matched_node_link")
-        Bench_matched_node_link = self.json_get(self._current_file_data, "Bench", "node", Bench_node, "matched_node_link")
+        Bench_matched_node_link = self.json_get(
+            self._current_file_data, "Bench", "node", Bench_node, "matched_node_link"
+        )
 
         # 检查是否为可变列表类型
         if isinstance(NPU_matched_node_link, list) and isinstance(Bench_matched_node_link, list):
@@ -497,13 +537,12 @@ class GraphsPlugin(base_plugin.TBPlugin):
             logger.error(f'Error: add precision_index failed.')
             return False
         return True
-        
+
     def save_results(self, file_path):
         """保存修改后的结果"""
         with open(file_path, "w", encoding="utf-8") as file:
             json.dump(self._current_file_data, file, ensure_ascii=False, indent=4)
 
-    
     @wrappers.Request.application
     def get_unmatch(self, request):
         # 需要处理的项目为input, output, matched_node_link data里面的precision_index 和 来判断的
@@ -556,7 +595,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             json.dump(self._current_file_data, file, ensure_ascii=False, indent=4)
         result = 'unmatched!!!'
         return http_util.Respond(request, result, "application/json")
-    
+
     @wrappers.Request.application
     def get_parent_node(self, request):
         node = request.args.get("node")[4:]  # 获取节点信息
@@ -564,8 +603,10 @@ class GraphsPlugin(base_plugin.TBPlugin):
         json_data = self.check_jsondata(request)  # 检查请求中的 JSON 数据
 
         def find_upnode(node):
-            matched_node_link_list = self.json_get(json_data, constants.PREFIX_MAP[prefix], 'node', node, 'matched_node_link')
-            
+            matched_node_link_list = self.json_get(
+                json_data, constants.PREFIX_MAP[prefix], 'node', node, 'matched_node_link'
+            )
+
             if matched_node_link_list:
                 result = matched_node_link_list[-1]  # 获取匹配的最后一个节点
                 return http_util.Respond(request, result, "application/json")  # 返回响应
@@ -579,8 +620,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     return http_util.Respond(request, {}, "application/json")  # 如果没有找到上级节点，返回空响应
 
         return find_upnode(node)
-    
-    #多卡跳转后端的方法，负责拿到rank数据
+
+    # 多卡跳转后端的方法，负责拿到rank数据
     @wrappers.Request.application
     def get_rank(self, request):
         node_name = request.args.get('node')
@@ -599,7 +640,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         else:
             return http_util.Respond(request, {}, "application/json")
 
-    #拿json_data里面所有配置数据的
+    # 拿json_data里面所有配置数据的
     @wrappers.Request.application
     def get_all_data(self, request):
         """Returns all data in json format."""
@@ -609,7 +650,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         json_data = self.check_jsondata(request)
         allNodeName = self.get_all_nodeName(json_data, request)
         response_data['Menu'] = allNodeName
-        response_data['UnMatchedNode'] = self.get_all_unmatchedNodes(allNodeName , request)
+        response_data['UnMatchedNode'] = self.get_all_unmatchedNodes(allNodeName, request)
         self._current_tag = tag
         for field in ['MicroSteps', 'StepList', 'match']:
             if json_data.get(field, {}):
@@ -619,7 +660,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 json_data[key].insert(0, 'ALL')
             response_data[key] = json_data.get(key, {})
         return http_util.Respond(request, response_data, "application/json")
-    
+
     @wrappers.Request.application
     def static_file_route(self, request):
         filename = os.path.basename(request.path)
@@ -636,11 +677,9 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 contents = infile.read()
         except IOError as e:
             raise exceptions.NotFound('404 Not Found') from e
-        return Response(
-            contents, content_type=mimetype, headers=GraphsPlugin.headers
-        )
-    
-    #方便多层级展开的upnodes节点集合，与tf-graph的_menuSelectedNodeExpand联动
+        return Response(contents, content_type=mimetype, headers=GraphsPlugin.headers)
+
+    # 方便多层级展开的upnodes节点集合，与tf-graph的_menuSelectedNodeExpand联动
     @wrappers.Request.application
     def get_all_upnodes(self, request):
         npu_upnodes_list, matched_upnodes_list, node_list = [], [], []
@@ -658,6 +697,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             if node_list.get(node, {}).get('matched_node_link')
             else None
         )
+
         def get_upnodes(node, prefix):
             upnodes_list = []
             if prefix == '':
@@ -671,6 +711,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 upnodes_list.insert(0, upnode)
                 node = upnode
             return upnodes_list
+
         npu_upnodes_list = get_upnodes(node, prefix)
         # 如果 matched_node 是 None 的话
         if matched_node is None:
@@ -683,7 +724,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         if prefix in constants.PREFIX_MAP:
             matched_upnodes_list = get_upnodes(matched_node, prefix)
         return http_util.Respond(request, [[prefix], npu_upnodes_list, matched_upnodes_list], "application/json")
-    
+
     # 检查到底是读一般还是用之前存的
     def check_jsondata(self, request):
         tag = request.args.get("tag")
@@ -694,7 +735,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         else:
             json_data = self._current_file_data
         return json_data
-    
+
     # 处理xx.get
     def json_get(self, data, *args):
         result = data
@@ -713,16 +754,14 @@ class GraphsPlugin(base_plugin.TBPlugin):
         self.batch_id = request.args.get("batch")
         self.step_id = request.args.get("step")
         if node_id is None:
-            return http_util.Respond(
-                request, 'The query parameter "node" is required', "text/plain", 400
-            )
+            return http_util.Respond(request, 'The query parameter "node" is required', "text/plain", 400)
         if node_id == 'root':
             if json_data.get('Bench', {}):
                 subgraph_pbtxt_set = {}
                 for node_type in ('Bench', 'NPU'):
                     subgraph = {'node': {}, 'edge': {}}
                     node = self.json_get(json_data, constants.SETS[node_type][0], 'root')
-                    node_data = self.json_get(json_data ,constants.SETS[node_type][0], 'node', node)
+                    node_data = self.json_get(json_data, constants.SETS[node_type][0], 'node', node)
                     node = constants.SETS[node_type][1] + node
                     matched_node_link = node_data['matched_node_link']
                     if matched_node_link[0][:4] != constants.SETS[node_type][2]:
@@ -740,13 +779,13 @@ class GraphsPlugin(base_plugin.TBPlugin):
             subgraph = self._extract_subgraph(json_data, node_id)
             subgraph_pbtxt = self._convert_to_protobuf_format(subgraph)
         return http_util.Respond(request, subgraph_pbtxt, "text/x-protobuf")
-    
+
     @wrappers.Request.application
     def info_route(self, request):
         info = self.info_impl()
         return http_util.Respond(request, info, "application/json")
 
-    #同上二者一体
+    # 同上二者一体
     def _extract_subgraph(self, json_data, node_id):
         """提取子图，支持多种节点前缀逻辑"""
         subgraph = {'node': {}, 'edge': []}
@@ -759,11 +798,11 @@ class GraphsPlugin(base_plugin.TBPlugin):
         else:
             prefix = ''
             node_set = json_data.get('node', {})
-        
+
         # 获取当前节点数据
         node_data = node_set.get(node_id, {})
         subnodes = node_data.get('subnodes', [])
-        
+
         # 遍历子节点
         for subnode_id in subnodes:
             subnode_id_data = node_set.get(subnode_id, {})
@@ -771,19 +810,19 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 self._process_subnode(subgraph, prefix, subnode_id, subnode_id_data, json_data)
             else:
                 self._process_non_root_subnode(subgraph, prefix, subnode_id, subnode_id_data)
-        
+
         return subgraph
 
     def _process_non_root_subnode(self, subgraph, prefix, subnode_id, subnode_id_data):
         """处理非根子节点"""
         # 更新匹配的节点链接
         self._update_matched_node_links(subnode_id_data, prefix)
-        
+
         # 添加前缀并存入子图
         full_subnode_id = prefix + subnode_id
         subgraph['node'][full_subnode_id] = subnode_id_data
 
-    #针对分micro_step_id和step_id取的部分节点
+    # 针对分micro_step_id和step_id取的部分节点
     def _process_subnode(self, subgraph, prefix, subnode_id, subnode_id_data, json_data):
         batchid = subnode_id_data.get('micro_step_id')
         stepid = subnode_id_data.get('step_id')
@@ -812,7 +851,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     matched_node_link = constants.SETS[prefix][1] + matched_node_link
                 subnode_id_data['matched_node_link'][index] = matched_node_link
 
-    #拼接成类json
+    # 拼接成类json
     def _convert_to_protobuf_format(self, subgraph):
         """Converts subgraph data to the protobuf text format expected by the frontend."""
         nodes = subgraph.get('node', {})
@@ -822,7 +861,9 @@ class GraphsPlugin(base_plugin.TBPlugin):
             protobuf_format += f'  node_type: {node_data.get("node_type", 0)}\n'
             if node_data.get("matched_node_link"):
                 protobuf_format += f'  matched_node_link: {node_data.get("matched_node_link")}\n'
-            protobuf_format += f'  attr: "{node_data.get("data", "{}")}"\n'.replace('True', 'true').replace('False', 'false')
+            protobuf_format += f'  attr: "{node_data.get("data", "{}")}"\n'.replace('True', 'true').replace(
+                'False', 'false'
+            )
             protobuf_format += f'  precision_index: {(node_data.get("data", {}).get("precision_index"))}\n'
             if node_data.get("input_data"):
                 protobuf_format += f'  input_data: "{node_data.get("input_data", "{}")}"\n'
@@ -850,11 +891,13 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     file_path = os.path.join(root, file)
                     file_size = os.path.getsize(file_path)
                     if file_size > constants.MAX_FILE_SIZE:
-                        logger.error(f'Error: the vis file "{file_path}" exceeds the maximum limit size of 1GB and will be skipped.')
+                        logger.error(
+                            f'Error: the vis file "{file_path}" exceeds the maximum limit size of 1GB and will be skipped.'
+                        )
                         continue
                     run_tag_pairs.append((run, tag))
         return run_tag_pairs
-    
+
     def _load_json_file(self, run_dir, tag):
         """Load a single .vis file from a given directory based on the tag."""
         file_path = os.path.join(run_dir, f"{tag}.vis")

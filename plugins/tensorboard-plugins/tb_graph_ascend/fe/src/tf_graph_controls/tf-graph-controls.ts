@@ -34,6 +34,8 @@ import * as tf_graph_parser from '../tf_graph_common/parser';
 import * as tf_graph_node from '../tf_graph_common/node';
 import * as tf_node_info from '../tf_graph_info/tf-node-info';
 
+import type { MactchResult } from '../types/service';
+
 export interface Selection {
   run: string;
   tag: string | null;
@@ -1028,7 +1030,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _selectedBenchMatchMenu: number = -1;
   _selectedUnMatchMenu: number = -1;
 
-  ready() {
+  override ready() {
     super.ready();
     document.addEventListener('contextMenuTag-changed', this._getTagChanged.bind(this));
   }
@@ -1378,6 +1380,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       this.showDynamicDialog('节点不可匹配');
       return;
     }
+    // 请求参数
     const params = new URLSearchParams();
     const run = this.datasets[this._selectedRunIndex].name;
     const tag = this.datasets[this._selectedRunIndex].tags[this._selectedTagIndex].tag;
@@ -1385,33 +1388,24 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     if (tag) params.set('tag', tag);
     params.set('NPU', this.selectedNPUNode);
     params.set('Bench', this.selectedBenchNode);
+    // 接口请求
     const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/match', params);
     const precisionStr = await tf_graph_parser.fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
-    const dialogMessageMap: { [key: string]: string } = {
-      inputshape: '匹配失败，inputshape不匹配',
-      outputshape: '匹配失败，outputshape不匹配',
-      inputNone: '匹配失败，input中包含None值',
-      outputNone: '匹配失败，output中包含None值',
-    };
+    // 接口返回
+    const mactchResult: MactchResult = JSON.parse(decodedStr);
 
-    const message = dialogMessageMap[decodedStr];
-    if (message) {
-      this.showDynamicDialog(message); // 使用动态生成的对话框
-    }
-    let resultArray: any[] = [];
-    resultArray = JSON.parse(decodedStr) as any[];
-    if (resultArray.length !== 0) {
-      this.push('matchednodeset', resultArray);
+    if (mactchResult.success) {
+      const mactchData = mactchResult.data;
+      this.push('matchednodeset', mactchData);
       if (this.unMatchednodeset.length !== 0) {
         const has = this.unMatchednodeset.indexOf(this.selectedNPUNode);
         if (has !== -1) {
           this.unMatchednodeset = [...this.unMatchednodeset.slice(0, has), ...this.unMatchednodeset.slice(has + 1)];
         }
       }
-      tf_graph_node.getMatched(this.matchednodeset);
-      tf_node_info.getMatched(this.matchednodeset);
+      tf_graph_node.setMatched(this.matchednodeset); //节点上色
       const index_N = this.NPU_unmatched.indexOf(this.selectedNPUNode.slice(4));
       if (index_N !== -1) {
         this.splice('NPU_unmatched', index_N, 1);
@@ -1433,7 +1427,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       this.selectedNPUNode = '';
       this.selectedBenchNode = '';
     } else {
-      this.showDynamicDialog('节点不可匹配');
+      this.showDynamicDialog(mactchResult.error);
     }
   }
 
@@ -1490,10 +1484,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     const precisionStr = await tf_graph_parser.fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
-    tf_graph_node.getMatched(this.matchednodeset);
-    tf_node_info.getMatched(this.matchednodeset);
-    tf_graph_node.getUnMatched(this.unMatchednodeset);
-    tf_node_info.getUnMatched(this.unMatchednodeset);
+    tf_graph_node.setMatched(this.matchednodeset);
+    tf_graph_node.setUnMatched(this.unMatchednodeset);
     this.set('selectedNode', '');
     this.showDynamicDialog('已取消匹配');
   }

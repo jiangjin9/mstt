@@ -1,0 +1,272 @@
+import '@vaadin/tabs';
+import '@vaadin/tabsheet';
+import { Notification } from '@vaadin/notification';
+import { isEmpty } from 'lodash';
+import { PolymerElement, html } from '@polymer/polymer';
+import { observe, customElement, property } from '@polymer/decorators';
+import useNodeInfo from './useNodeInfo';
+import './components/tf_vaadin_table/index';
+import './components/tf_vaddin_text_table/index';
+import './components/tf_resize_height/index';
+import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
+import type { useNodeInfoType } from './useNodeInfo';
+import { Metanode, OpNode } from '../tf_graph_common/graph';
+
+@customElement('tf-graph-vaadin-tab')
+class TfGraphNodeInfo extends PolymerElement {
+  static get template() {
+    return html`
+    <style>
+      :host {
+        --selected-color: rgb(255, 255, 255); 
+        --matched-color: rgb(255, 198, 46);
+      }
+      .tab-content-wrapper{
+        height: 100%;
+        display: flex;
+        justify-content: space-between;
+      }
+      .io-vaadin-table {
+        width: 100%;
+        height: 100%;
+      }
+      .vaadin-tab{
+        font-size: 14px;
+      }
+      .table-wrapper{
+        height: 100%;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      .node-info-wrapper{
+        display: flex;
+        justify-content: space-between;
+        background-color:rgb(237 237 237);
+      }
+      .node-info{
+        font-family: Roboto, sans-serif;
+        padding-left: 20px;
+        display: flex;
+        justify-content: flex-start;
+        font-weight: 400;
+        font-size: 14px;
+
+      }
+      .node-info-item{
+        margin-right: 20px;
+        display: flex;
+        align-items: center;
+      }
+      .legend-wrapper{
+        display: flex;
+        align-items: center;
+      }
+      .legend-selected{
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        background-color: var(--selected-color);
+        margin-right: 5px;
+      }
+      .legend-matched{
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        background-color: var(--matched-color);
+        margin-right: 5px;
+      }
+      .matched-yes {
+          display: inline-block;
+          width: 10px;
+          height: 8px;
+          background: #52c41a;
+          padding-top: 2px;
+          margin-right: 5px;
+          border-radius: 50%;
+        }
+      .matched-no {
+        display: inline-block;
+        width: 10px;
+        height: 8px;
+        background: #ff4d4f;
+        padding-top: 2px;
+        margin-right: 5px;
+        border-radius: 50%;
+      }
+    </style>
+    <vaadin-tabsheet>
+      <vaadin-tabs slot="tabs">
+        <vaadin-tab id="io-tab" class='vaadin-tab' >比对详情</vaadin-tab>
+        <vaadin-tab id="stack-info-tab" class='vaadin-tab'>节点信息</vaadin-tab>
+      </vaadin-tabs>
+     
+      <div tab="io-tab" class='vaadin-tab-content'>
+        <tf-resize-height height="{{height}}">   
+          <div class='table-wrapper'>
+            <div class='node-info-wrapper'>
+              <div class='node-info'>
+                <p class='node-info-item selected-node'>
+                  <span class='legend-selected'></span>
+                  NPU节点：[[npuNodeName]]
+                </p>
+                <template is="dom-if" if="[[benchNodeName]]">
+                  <p class='node-info-item match-node' >
+                    <span class='legend-matched'></span>
+                    标杆节点：[[benchNodeName]]
+                  </p>
+                </template>
+              </div>
+              <div class='node-info'>
+                <p class='node-info-item '>
+                  <span class='matched-yes'></span>
+                   已匹配
+                </p>
+                <p class='node-info-item match-node' >
+                  <span class='matched-no'></span>
+                  未匹配
+                </p>
+              </div>
+            </div>
+
+              <tf-vaadin-table 
+                id='main-table' 
+                class='io-vaadin-table' 
+                io-dataset="[[ioDataset]]"
+                handle-cell-click="[[handleGridCellClick]]"
+              >
+              <tf-vaadin-table/>
+          </div>
+        </tf-resize-height>
+      </div>
+    
+      <div tab="stack-info-tab" class='vaadin-tab-content'>
+        <tf-resize-height height="{{height}}">   
+          <div class='table-wrapper'>
+            <tf-vaadin-text-table
+              id='main-table' 
+              class='io-vaadin-table' 
+              dataset="[[detailData]]"
+              handle-cell-click="[[handleGridCellClick]]"
+            >
+            <tf-vaadin-text-table/>
+          </div>
+        </tf-resize-height>
+      </div>
+    </vaadin-tabsheet>
+  `;
+  }
+
+  @property({
+    type: Object,
+    computed: '_getNode(selectedNode)',
+  })
+  _node: any;
+
+  @property({
+    type: Object,
+  })
+  _matchedNode: any;
+
+  @property({ type: Object })
+  selectedNode: any;
+
+  @property({ type: Object })
+  selection: any;
+
+  @property({ type: Object })
+  graphHierarchy?: tf_graph_hierarchy.Hierarchy;
+
+  @property({ type: Array })
+  ioDataset: any[] = [];
+
+  @property({ type: Array })
+  detailData: any[] = [];
+
+  useNodeInfo: useNodeInfoType = useNodeInfo();
+
+  @property({ type: String })
+  npuNodeName!: string;
+
+  @property({ type: String })
+  benchNodeName!: string;
+
+  @observe('_node')
+  async _updateTableData() {
+    if (!this._node) {
+      this.set('ioDataset', []);
+      this.set('detailData', []);
+      return;
+    }
+    const isNodeStartWithN = this._node.name.startsWith('N___');
+    const isSingleGraphNode = !isNodeStartWithN && !this._node?.name?.startsWith('B___');
+    if (!isSingleGraphNode) await this._updateMatchedNodeLink(this.selectedNode);
+    // 考虑选中的节点是匹配节点的情况
+    const npuNode = isNodeStartWithN || isSingleGraphNode ? this._node : this._matchedNode;
+    const benchNode = isSingleGraphNode
+      ? undefined
+      : isNodeStartWithN
+        ? this._matchedNode
+        : this._node;
+    this.set('npuNodeName', npuNode?.name);
+    this.set('benchNodeName', benchNode?.name);
+    const inputDataset = this.useNodeInfo.getIoDataSet(npuNode, benchNode, 'inputData');
+    const outputDataSet = this.useNodeInfo.getIoDataSet(npuNode, benchNode, 'outputData');
+    const ioDataset = [
+      ...inputDataset.matchedIoDataset,
+      ...outputDataSet.matchedIoDataset,
+      ...inputDataset.unMatchedNpuIoDataset,
+      ...outputDataSet.unMatchedNpuIoDataset,
+      ...inputDataset.unMatchedBenchIoDataset,
+      ...outputDataSet.unMatchedBenchIoDataset,
+    ];
+    this.set('ioDataset', ioDataset);
+    const detailData = this.useNodeInfo.getDetailDataSet(npuNode, benchNode);
+    this.set('detailData', detailData);
+  }
+
+  _getNode(selectedNode) {
+    return this.graphHierarchy?.node(selectedNode);
+  }
+
+  async _updateMatchedNodeLink(selectedNode) {
+    const matchedNodes: Array<string> = (this.graphHierarchy?.node(selectedNode) as Metanode | OpNode)?.matchedNodeLink;
+    if (isEmpty(matchedNodes)) {
+      this.set('_matchedNode', null);
+      return;
+    }
+    const matchNodeName = matchedNodes[matchedNodes.length - 1];
+    let matchNode = matchNodeName ? this.graphHierarchy?.node(matchNodeName) : null;
+    // 如果没有匹配节点，则通过接口获取匹配节点的信息
+    if (isEmpty(matchNode)) {
+      const nodeInfo = {
+        nodeName: matchNodeName?.replace(/^(N___|B___)/, ''), // 去掉前缀
+        nodeType: this._node.name.startsWith('N___') ? 'Bench' : 'NPU',
+      };
+      const { success, data, error } = await this.useNodeInfo.getNodeInfo(nodeInfo, this.selection);
+      if (success) {
+        this.set('_matchedNode', data);
+      } else {
+        Notification.show(`获取匹配节点失败：${error}`, {
+          position: 'middle',
+          duration: 2000,
+          theme: 'error',
+        });
+      }
+    } else {
+      this.set('_matchedNode', matchNode);
+    }
+  }
+
+  // 点击单元格高亮
+  handleGridCellClick(e: MouseEvent, syncGrid: HTMLElement) {
+    const target = e.composedPath()[0] as HTMLElement; // 获取点击的目标元素
+    const slotValue = target.getAttribute('slot'); // 提取 slot 属性
+    if (!slotValue || !slotValue.startsWith('vaadin-grid-cell-content-')) return;
+    const cellIndex = parseInt(slotValue.split('-').pop() || '0', 10);
+    if (cellIndex <= 8) return; // 前8个元素是表头不可选中，所以跳过
+    const highlightedCells = this.shadowRoot?.querySelectorAll('.highlight-cell');
+    highlightedCells?.forEach((cell) => cell.classList.remove('highlight-cell')); // 清除所有高亮样式
+    target.classList.add('highlight-cell'); // 添加高亮样式到当前单元格
+  }
+}
