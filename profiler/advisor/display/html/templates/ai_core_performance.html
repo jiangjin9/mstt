@@ -10,7 +10,7 @@
         bound_set='set of bound operators', affinity_set='set of unaffine operators', opti_refer=' refer to Performance Optimization Space: ',
          bound_refer=' bound type: ', affinity_refer=' type of disaffinity: ', title_desc=' Operator related analysis, referenced below: ') %}
         {% endif %}
-        {% if format_result.cube|length > 0 %}
+        {% if format_result.cube[0]|length + format_result.cube[1]|length + format_result.cube[2]|length > 0 %}
         <a style="font-weight: bold" id="timeline_api_instruction">MatMul{{ title_ns.title_desc }}</a>
         <br>
         <table>
@@ -63,7 +63,7 @@
         </table>
         {% endif %}
 
-        {% if format_result.fa|length > 0 %}
+        {% if format_result.fa[0]|length + format_result.fa[1]|length + format_result.fa[2]|length > 0 %}
         <a style="font-weight: bold" id="timeline_api_instruction">FA{{ title_ns.title_desc }}</a>
         <br>
         <table>
@@ -116,7 +116,7 @@
         </table>
         {% endif %}
 
-        {% if format_result.vector|length > 0 %}
+        {% if format_result.vector[0]|length + format_result.vector[1]|length > 0 %}
         <a style="font-weight: bold" id="timeline_api_instruction">Vector{{ title_ns.title_desc }}</a>
         <br>
         <table>
