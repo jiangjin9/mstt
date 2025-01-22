@@ -158,7 +158,7 @@ def get_distributed_args_kwargs(forward_contents, api_full_name, real_data_paths
         if target_api_info.get('used'):
             continue
         target_api_info['used'] = True
-        args, kwargs = get_api_info(target_api_info, api_name, real_data_paths[group_rank])
+        args, kwargs, _ = get_api_info(target_api_info, api_name, real_data_paths[group_rank])
         all_args.append(args)
         all_kwargs.append(kwargs)
     return all_args, all_kwargs
