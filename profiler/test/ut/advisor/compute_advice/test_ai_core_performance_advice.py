@@ -42,7 +42,7 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
     def copy_kernel_details(cls,path):
         # Define source and destination paths
         source_csv_path = f"./data/{path}"
-        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_details.csv"
 
         # Check if source CSV file exists
         if not os.path.exists(source_csv_path):
