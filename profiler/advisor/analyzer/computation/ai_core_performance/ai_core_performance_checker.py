@@ -397,14 +397,14 @@ class AICorePerformanceChecker:
                 if bound:
                     bound_queue.append({
                         "op_name": op_name,
-                        "shape": shape,
+                        "shape": shape.split("-")[0],
                         "bound": bound,
                         "dtype": dtype,
                         "duration": shape_duration})
                 else:
                     optimization_queue.append({
                         "op_name": op_name,
-                        "shape": shape,
+                        "shape": shape.split("-")[0],
                         "dtype": dtype,
                         "optimization": round(optimization * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
