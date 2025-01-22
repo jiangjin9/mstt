@@ -17,7 +17,6 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
     def tearDown(self):
         if os.path.exists(TestAICorePerformanceAdvice.TMP_DIR):
             shutil.rmtree(TestAICorePerformanceAdvice.TMP_DIR)
-        self.clear_htmls()
 
     def setUp(self):
         if os.path.exists(TestAICorePerformanceAdvice.TMP_DIR):
@@ -58,7 +57,7 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
 
     def test_ai_core_performance_total(self):
         file_path = "kernel_details.csv"
-        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_details.csv"
         self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
         dimension = Interface.COMPUTATION
@@ -66,10 +65,11 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
         result.clear()
+        self.clear_htmls()
 
     def test_ai_core_performance_cube_operator(self):
         file_path = "kernel_details_cube.csv"
-        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_details.csv"
         self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
         dimension = Interface.COMPUTATION
@@ -77,10 +77,11 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
         result.clear()
+        self.clear_htmls()
 
     def test_ai_core_performance_fa_operator(self):
         file_path = "kernel_details_fa.csv"
-        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_details.csv"
         self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
         dimension = Interface.COMPUTATION
@@ -88,11 +89,12 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
         result.clear()
+        self.clear_htmls()
 
 
     def test_ai_core_performance_vector_operator(self):
         file_path = "kernel_details_vector.csv"
-        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_detail.csv"
+        destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_details.csv"
         self.copy_kernel_details(file_path)
         interface = Interface(profiling_path=self.TMP_DIR)
         dimension = Interface.COMPUTATION
@@ -100,3 +102,4 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
         # TODO 测试结果验证
         result.clear()
+        self.clear_htmls()
