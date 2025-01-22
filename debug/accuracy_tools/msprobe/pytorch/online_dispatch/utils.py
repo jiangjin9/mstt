@@ -1,9 +1,23 @@
-import os
+# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import inspect
-import logging
+
+import numpy as np
 import psutil
 import torch
-import numpy as np
 
 try:
     import torch_npu
@@ -12,8 +26,8 @@ except ImportError:
 else:
     pta_cpu_device = torch.device("cpu")
 
-from msprobe.core.common.const import CompareConst, FileCheckConst
-from msprobe.core.common.file_utils import change_mode
+from msprobe.core.common.const import CompareConst
+from msprobe.pytorch.common.log import logger
 
 cpu_device = torch._C.device("cpu")
 COLOR_RED = '\033[31m'
@@ -34,24 +48,26 @@ COMPARE_LOGO = '''
                                                  |_|    
 '''
 
-CSV_COLUMN_NAME = [CompareConst.NPU_NAME,
-                   CompareConst.BENCH_NAME,
-                   CompareConst.NPU_DTYPE,
-                   CompareConst.BENCH_DTYPE,
-                   CompareConst.NPU_SHAPE,
-                   CompareConst.BENCH_SHAPE,
-                   CompareConst.NPU_MAX,
-                   CompareConst.NPU_MIN,
-                   CompareConst.NPU_MEAN,
-                   CompareConst.BENCH_MAX,
-                   CompareConst.BENCH_MIN,
-                   CompareConst.BENCH_MEAN,
-                   CompareConst.COSINE,
-                   CompareConst.MAX_ABS_ERR,
-                   CompareConst.MAX_RELATIVE_ERR,
-                   CompareConst.ACCURACY,
-                   CompareConst.STACK,
-                   CompareConst.ERROR_MESSAGE]
+CSV_COLUMN_NAME = [
+    CompareConst.NPU_NAME,
+    CompareConst.BENCH_NAME,
+    CompareConst.NPU_DTYPE,
+    CompareConst.BENCH_DTYPE,
+    CompareConst.NPU_SHAPE,
+    CompareConst.BENCH_SHAPE,
+    CompareConst.NPU_MAX,
+    CompareConst.NPU_MIN,
+    CompareConst.NPU_MEAN,
+    CompareConst.BENCH_MAX,
+    CompareConst.BENCH_MIN,
+    CompareConst.BENCH_MEAN,
+    CompareConst.COSINE,
+    CompareConst.MAX_ABS_ERR,
+    CompareConst.MAX_RELATIVE_ERR,
+    CompareConst.ACCURACY,
+    CompareConst.STACK,
+    CompareConst.ERROR_MESSAGE
+]
 
 FLOAT_TYPE = [np.half, np.single, float, np.double, np.float64, np.longdouble, np.float32, np.float16]
 BOOL_TYPE = [bool, np.uint8]
@@ -61,25 +77,12 @@ INT_TYPE = [np.int32, np.int64]
 def get_callstack():
     callstack = []
     for (_, path, line, func, code, _) in inspect.stack()[2:]:
-        if code:
+        try:
             stack_line = [path, str(line), func, code[0].strip() if code else code]
-        else:
-            stack_line = [path, str(line), func, code]
-        callstack.append(stack_line)
+            callstack.append(stack_line)
+        except IndexError:
+            logger.error("Failed to get callstack for code:{} index out of range".format(code))
     return callstack
-
-
-def np_save_data(data, file_name, data_path):
-    try:
-        if hasattr(data, "numpy"):
-            data = data.numpy()
-        dump_path = os.path.join(data_path, f'{file_name}.npy')
-        np.save(dump_path, data)
-        change_mode(dump_path, FileCheckConst.DATA_FILE_AUTHORITY)
-    except Exception as e:
-        logger_error("save numpy failed, error: {}".format(e))
-    finally:
-        pass
 
 
 def data_to_cpu(data, deep, data_cpu):
@@ -124,47 +127,6 @@ def data_to_cpu(data, deep, data_cpu):
         return data
 
 
-def get_mp_logger():
-    logger = logging.getLogger(__name__)
-    if not logger.handlers:
-        logger.setLevel(logging.INFO)
-        handler = logging.StreamHandler()
-        formatter = logging.Formatter('%(asctime)s %(message)s')
-        logger.propagate = True
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-    return logger.info
-
-
-def logger_debug(mesg):
-    logger = get_mp_logger()
-    logger(f'DEBUG ' + mesg)
-
-
-def logger_info(mesg):
-    logger = get_mp_logger()
-    logger(f'INFO ' + mesg)
-
-
-def logger_warn(mesg):
-    logger = get_mp_logger()
-    logger(f'{COLOR_YELLOW}WARNING {mesg} {COLOR_RESET}')
-
-
-def logger_error(mesg):
-    logger = get_mp_logger()
-    logger(f'{COLOR_RED}ERROR {mesg} {COLOR_RESET}')
-
-
-def logger_user(mesg):
-    logger = get_mp_logger()
-    logger(mesg)
-
-
-def logger_logo():
-    logger_user(f'{COLOR_CYAN}{COMPARE_LOGO} {COLOR_RESET}')
-
-
 def get_sys_info():
     mem = psutil.virtual_memory()
     cpu_percent = psutil.cpu_percent(interval=1)
@@ -185,3 +147,9 @@ class DispatchException(Exception):
 
     def __str__(self):
         return self.err_msg
+
+
+def check_idx_valid(data, idx):
+    if data is not None and data.numel() > 0 and 0 <= idx < data.numel():
+        return True
+    return False

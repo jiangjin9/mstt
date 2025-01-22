@@ -1,0 +1,9 @@
+stack:
+<<<<<<<< HEAD:debug/accuracy_tools/monitor/monitor/distributed/stack_blacklist.yaml
+- monitor/distributed
+========
+- msprobe/pytorch/monitor/distributed
+>>>>>>>> refs/heads/master:debug/accuracy_tools/msprobe/pytorch/monitor/distributed/stack_blacklist.yaml
+- site-packages/torch/nn/modules/module.py
+- multiprocessing
+- debugpy

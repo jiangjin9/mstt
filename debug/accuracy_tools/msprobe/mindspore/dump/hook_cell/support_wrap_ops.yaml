@@ -15,7 +15,7 @@
 
 # List of ops that register hooks
 
-  
+
 ops:
   - adaptive_avg_pool1d
   - adaptive_avg_pool2d
@@ -85,6 +85,7 @@ ops:
   - relu6
   - celu
   - rrelu
+  - rms_norm
   - selu
   - sigmoid
   - silu
@@ -185,6 +186,7 @@ ops:
   - float_power
   - fmod
   - frac
+  - flash_attention_score
   - gcd
   - hypot
   - igamma
@@ -347,7 +349,6 @@ ops:
   - linspace
   - logspace
   - one_hot
-  - arange
   - range
   - heaviside
   - bernoulli
@@ -490,6 +491,31 @@ ops:
   - scatter_update
   - derivative
   - jet
+  - row_stack
+  - gather
+  - arange
+  - cond
+  - slice_scatter
+  - clip_by_norm
+  - eps
+  - layer_norm
+  - cast
+  - numel
+  - permute
+  - select_scatter
+  - group_norm
+  - eq
+  - embedding
+  - ones_like
+  - zeros
+  - nanmean
+  - shape
+  - zeros_like
+  - ones
+  - diagonal_scatter
+  - vander
+  - is_nonzero
+  - rotary_position_embedding
 
 tensor:
   - __abs__
@@ -528,6 +554,7 @@ tensor:
   - acos
   - acosh
   - add
+  - add_
   - addbmm
   - addcdiv
   - addcmul
@@ -582,6 +609,7 @@ tensor:
   - diff
   - digamma
   - div
+  - div_
   - divide
   - equal
   - erf
@@ -714,6 +742,8 @@ tensor:
   - square
   - squeeze
   - std
+  - sub
+  - sub_
   - subtract
   - subtract
   - svd
@@ -726,7 +756,6 @@ tensor:
   - trace
   - swapaxes
   - tile
-  - to
   - topk
   - tril
   - tensor_split
@@ -760,7 +789,6 @@ mint.ops:
   - all
   - any
   - any_ex
-  - arange
   - argmax
   - avg_pool2d
   - baddbmm
@@ -879,16 +907,60 @@ mint.ops:
   - zeros
   - zeros_ex
   - zeros_like
-
-mint.nn:
-  - Dropout
-  - Embedding
-  - Fold
-  - LayerNorm
-  - Linear
-  - MaxPool2d
-  - Unfold
-  - Upsample
+  - inverse
+  - select
+  - item
+  - unsqueeze
+  - median
+  - floor
+  - histc
+  - special
+  - arctan2
+  - sign
+  - concat
+  - atanh
+  - greater_equal
+  - eye
+  - fix
+  - argmin
+  - asinh
+  - atan
+  - nan_to_num
+  - tan
+  - round
+  - cosh
+  - norm
+  - roll
+  - log1p
+  - reshape
+  - arccos
+  - outer
+  - arcsin
+  - rand_like
+  - acosh
+  - multinomial
+  - logical_xor
+  - acos
+  - linalg
+  - sinc
+  - arcsinh
+  - asin
+  - narrow
+  - arctanh
+  - trace
+  - erfc
+  - bernoulli
+  - expm1
+  - logaddexp
+  - sinh
+  - arccosh
+  - atan2
+  - rand
+  - arange
+  - trunc
+  - arctan
+  - swapaxes
+  - transpose
 
 mint.nn.functional:
   - absolute_import
@@ -916,6 +988,7 @@ mint.nn.functional:
   - one_hot_ext
   - pad
   - relu
+  - relu_
   - sigmoid
   - silu
   - softmax
@@ -923,3 +996,34 @@ mint.nn.functional:
   - softplus
   - tanh
   - unfold
+  - mse_loss
+  - adaptive_avg_pool1d
+  - binary_cross_entropy
+  - adaptive_avg_pool2d
+  - hardsigmoid
+  - selu
+  - softshrink
+  - prelu
+  - logsigmoid
+  - hardswish
+  - mish
+  - log_softmax
+  - hardshrink
+  - l1_loss
+  - elu
+
+communication.comm_func:
+  - all_reduce
+  - all_gather_into_tensor
+  - reduce
+  - reduce_scatter_tensor
+  - all_to_all_single_with_output_shape
+  - all_to_all_with_output_shape
+  - batch_isend_irecv
+  - broadcast
+  - gather_into_tensor
+  - scatter_tensor
+  - send
+  - recv
+  - isend
+  - irecv
