@@ -434,15 +434,18 @@ class AICorePerformanceChecker:
             for cube_opti_issue in self.result["cube"][0]:
                 opti_sugg = self._OPTI_SUGGESTION.format(**cube_opti_issue)
                 cube_desc["opti"] += opti_sugg
-            result.add_detail(self._CUBE_PROBLEM, detail=[self._OPTI_DESC, cube_desc["opti"]])
+            if cube_desc["opti"]:
+                result.add_detail(self._CUBE_PROBLEM, detail=[self._OPTI_DESC, cube_desc["opti"]])
             for cube_bound_issue in self.result["cube"][1]:
                 bound_sugg = self._BOUND_SUGGESTION.format(**cube_bound_issue)
                 cube_desc["bound"] += bound_sugg
-            result.add_detail(self._CUBE_PROBLEM, detail=[self._BOUND_DESC, cube_desc["bound"]])
+            if cube_desc["bound"]:
+                result.add_detail(self._CUBE_PROBLEM, detail=[self._BOUND_DESC, cube_desc["bound"]])
             for cube_affinity_issue in self.result["cube"][2]:
                 affinity_sugg = self._AFFINITY_SUGGESTION.format(**cube_affinity_issue)
                 cube_desc["affinity"] += affinity_sugg
-            result.add_detail(self._CUBE_PROBLEM, detail=[self._AFFINITY_DESC, cube_desc["affinity"]])
+            if cube_desc["affinity"]:
+                result.add_detail(self._CUBE_PROBLEM, detail=[self._AFFINITY_DESC, cube_desc["affinity"]])
 
         if self.result["fa"]:
             optimization_item = OptimizeItem(self._FA_PROBLEM, self.desc, [self.suggestion])
@@ -455,15 +458,18 @@ class AICorePerformanceChecker:
             for fa_opti_issue in self.result["fa"][0]:
                 opti_sugg = self._OPTI_SUGGESTION.format(**fa_opti_issue)
                 fa_desc["opti"] += opti_sugg
-            result.add_detail(self._FA_PROBLEM, detail=[self._OPTI_DESC, fa_desc["opti"]])
+            if fa_desc["opti"]:
+                result.add_detail(self._FA_PROBLEM, detail=[self._OPTI_DESC, fa_desc["opti"]])
             for fa_bound_issue in self.result["fa"][1]:
                 bound_sugg = self._BOUND_SUGGESTION.format(**fa_bound_issue)
                 fa_desc["bound"] += bound_sugg
-            result.add_detail(self._FA_PROBLEM, detail=[self._BOUND_DESC, fa_desc["bound"]])
+            if fa_desc["bound"]:
+                result.add_detail(self._FA_PROBLEM, detail=[self._BOUND_DESC, fa_desc["bound"]])
             for fa_affinity_issue in self.result["fa"][2]:
                 affinity_sugg = self._AFFINITY_SUGGESTION.format(**fa_affinity_issue)
                 fa_desc["affinity"] += affinity_sugg
-            result.add_detail(self._FA_PROBLEM, detail=[self._AFFINITY_DESC, fa_desc["affinity"]])
+            if fa_desc["affinity"]:
+                result.add_detail(self._FA_PROBLEM, detail=[self._AFFINITY_DESC, fa_desc["affinity"]])
 
         if self.result["vector"]:
             optimization_item = OptimizeItem(self._VECTOR_PROBLEM, self.desc, [self.suggestion])
@@ -476,11 +482,13 @@ class AICorePerformanceChecker:
             for vector_opti_issue in self.result["vector"][0]:
                 opti_sugg = self._OPTI_SUGGESTION.format(**vector_opti_issue)
                 vector_desc["opti"] += opti_sugg
-            result.add_detail(self._VECTOR_PROBLEM, detail=[self._OPTI_DESC, vector_desc["opti"]])
+            if vector_desc["opti"]:
+                result.add_detail(self._VECTOR_PROBLEM, detail=[self._OPTI_DESC, vector_desc["opti"]])
             for vector_bound_issue in self.result["vector"][1]:
                 bound_sugg = self._BOUND_SUGGESTION.format(**vector_bound_issue)
                 vector_desc["bound"] += bound_sugg
-            result.add_detail(self._VECTOR_PROBLEM, detail=[self._BOUND_DESC, vector_desc["bound"]])
+            if vector_desc["bound"]:
+                result.add_detail(self._VECTOR_PROBLEM, detail=[self._BOUND_DESC, vector_desc["bound"]])
         return True
 
     def make_render(self, html_render, add_render_list=True, **kwargs):
