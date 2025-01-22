@@ -83,10 +83,14 @@ def run_distributed_command(args):
 
 
 def run_distributed_check(forward_contents, real_data_paths, result_file_path):
+    white_list = []
     for rank, forward_content in enumerate(forward_contents):
         logger.info("Start to check distributed api in rank {}.".format(rank))
         
         for api_full_name, api_info_dict in forward_content.items():
+            _, api_name = extract_basic_api_segments(api_full_name)
+            if api_name not in white_list:
+                continue
             if api_info_dict.get('used'):
                 continue
             
@@ -98,6 +102,7 @@ def run_distributed_check(forward_contents, real_data_paths, result_file_path):
                                                                real_data_paths, group_ranks)
             try:
                 distributed_check(api_full_name, all_args, all_kwargs, group_ranks, result_file_path)
+                import traceback; traceback.print_exc()
             except Exception as e:
                 logger.error("The api {} in rank {} distributed check failed.".format(api_full_name, rank))
                 logger.error(e)
