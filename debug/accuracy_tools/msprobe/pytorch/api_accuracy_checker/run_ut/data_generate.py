@@ -27,6 +27,11 @@ from msprobe.core.common.file_utils import FileChecker, load_npy
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import load_pt
 from msprobe.core.common.const import Const, FileCheckConst, CompareConst
+from msprobe.pytorch.hook_module.wrap_distributed import get_distributed_ops
+
+
+distribute_api_set = get_distributed_ops()
+distribute_api_list = list(distribute_api_set)
 
 
 TORCH_TYPE = ["torch.device", "torch.dtype"]
@@ -68,7 +73,7 @@ def gen_data(info, api_name, need_grad, convert_type, real_data_path=None):
             data = gen_random_tensor(info, convert_type)
         if api_name in hf_32_standard_api and data.dtype == torch.float32:
             data = fp32_to_hf32_to_fp32(data)
-        if info.get('requires_grad') and need_grad:
+        if info.get('requires_grad') and need_grad and api_name not in distribute_api_list:
             data.requires_grad_(True)
             temp_data = data * 1
             data = temp_data.type_as(data)
