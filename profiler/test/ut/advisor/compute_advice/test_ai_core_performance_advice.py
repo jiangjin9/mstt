@@ -63,5 +63,7 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
         dimension = Interface.COMPUTATION
         scope = SupportedScopes.AICORE_PERFORMANCE_ANALYSIS
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
-        # TODO 测试结果验证
+        self.assertLess(1,len(result.data.get("Cube算子性能分析").get("data")[0]))
+        self.assertLess(1,len(result.data.get("Cube算子性能分析").get("data")[1]))
+        self.assertLess(1,len(result.data.get("Cube算子性能分析").get("data")[2]))
         result.clear()

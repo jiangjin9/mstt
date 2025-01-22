@@ -252,7 +252,7 @@ class AICorePerformanceChecker:
                 suggestion = ""
                 if "varlen" in op.lower():
                     # 处理变长算子 如果不亲和则affinity_flag为False
-                    if shape.split("-")[0].split(";")[0].split(",")[2] % 128 != 0:
+                    if int(shape.split("-")[0].split(";")[0].split(",")[2]) % 128 != 0:
                         affinity_flag = True
                         suggestion = self._FA_AFFINITY_DESC_TYPE1
                         for operator in fa_list:
