@@ -57,6 +57,8 @@ class Service:
         self.should_stop_service = False
         self.attl = None
         self.params_grad_info = {}
+        if self.config.level == Const.LEVEL_DEBUG:
+            self.init_for_debug_level()
 
     def build_hook(self, module_type, name):
         def pre_hook(api_or_module_name, module, args, kwargs):
