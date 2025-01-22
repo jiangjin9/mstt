@@ -110,7 +110,7 @@ class Interface:
 
         FileManager.create_output_dir(self.cluster_analysis_output_path)
         PathManager.check_path_writeable(self.cluster_analysis_output_path)
-        for self.analysis_mode in COMM_FEATURE_LIST:
+        if self.analysis_mode in COMM_FEATURE_LIST:
             logger.info("Begin generate communication data.")
             comm_data_dict = CommunicationGroupGenerator(params).generate()
             logger.info("Communication data read completed.")
