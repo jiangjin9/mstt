@@ -14,12 +14,12 @@
 # limitations under the License.
 from unittest import TestCase
 from unittest.mock import patch
-import mindspore
+import torch
 
-from msprobe.mindspore import PrecisionDebugger
+from msprobe.pytorch import PrecisionDebugger
 
 
-class TestDebuggerSave(TestCase):
+class TestPytorchDebuggerSave(TestCase):
     def setUp(self):
         statistics_task_json = {
             "task": "statistics",
@@ -35,43 +35,47 @@ class TestDebuggerSave(TestCase):
                 "summary_mode": "statistics"
             }
         }
-        with patch("msprobe.mindspore.ms_config.load_json", return_value=statistics_task_json):
+        with patch("msprobe.pytorch.pt_config.load_json", return_value=statistics_task_json):
             self.debugger = PrecisionDebugger()
 
     def test_forward_and_backward(self):
         def forward_func(x, y):
             PrecisionDebugger.save(x, "x_tensor")
             return x * y
-        x = mindspore.Tensor([1.])
-        y = mindspore.Tensor([2.])
+        x = torch.tensor([1.])
+        y = torch.tensor([2.])
+        x.requires_grad = True
+        y.requires_grad = True
         result_json = {
             "task": "statistics",
             "level": "debug",
-            "framework": "mindspore",
+            "framework": "pytorch",
             "dump_data_dir": None,
             "data": {
                 "x_tensor.0": {
-                    "type": "mindspore.Tensor",
-                    "dtype": "Float32",
-                    "shape": (1,),
+                    "type": "torch.Tensor",
+                    "dtype": "torch.float32",
+                    "shape": torch.Size([1]),
                     "Max": 1.0,
                     "Min": 1.0,
                     "Mean": 1.0,
-                    "Norm": 1.0
+                    "Norm": 1.0,
+                    "requires_grad": True
                 },
                 "x_tensor_grad.0": {
-                    "type": "mindspore.Tensor",
-                    "dtype": "Float32",
-                    "shape": (1,),
+                    "type": "torch.Tensor",
+                    "dtype": "torch.float32",
+                    "shape": torch.Size([1]),
                     "Max": 2.0,
                     "Min": 2.0,
                     "Mean": 2.0,
-                    "Norm": 2.0
+                    "Norm": 2.0,
+                    "requires_grad": False
                 }
             }
         }
-        grad_fn = mindspore.value_and_grad(forward_func, (0, 1))
-        grad_fn(x, y)
+        loss = forward_func(x, y)
+        loss.backward()
         self.assertEqual(self.debugger.service.data_collector.data_writer.cache_debug, result_json)
 
 
