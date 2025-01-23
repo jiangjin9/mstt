@@ -20,7 +20,7 @@ from msprobe.mindspore import PrecisionDebugger
 
 
 class TestMindsporeDebuggerSave(TestCase):
-    def setUp(self):
+    def test_forward_and_backward(self):
         statistics_task_json = {
             "task": "statistics",
             "dump_path": "./dump_path",
@@ -37,8 +37,6 @@ class TestMindsporeDebuggerSave(TestCase):
         }
         with patch("msprobe.mindspore.ms_config.load_json", return_value=statistics_task_json):
             self.debugger = PrecisionDebugger()
-
-    def test_forward_and_backward(self):
         def forward_func(x, y):
             PrecisionDebugger.save(x, "x_tensor")
             return x * y
