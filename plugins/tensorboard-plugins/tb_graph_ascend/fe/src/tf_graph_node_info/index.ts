@@ -1,3 +1,18 @@
+/* Copyright (c) 2025, Huawei Technologies.
+ * All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0  (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 import '@vaadin/tabs';
 import '@vaadin/tabsheet';
 import { Notification } from '@vaadin/notification';
@@ -117,16 +132,18 @@ class TfGraphNodeInfo extends PolymerElement {
                   </p>
                 </template>
               </div>
-              <div class='node-info'>
-                <p class='node-info-item '>
-                  <span class='matched-yes'></span>
-                   已匹配
-                </p>
-                <p class='node-info-item match-node' >
-                  <span class='matched-no'></span>
-                  未匹配
-                </p>
-              </div>
+              <template is="dom-if" if="[[!isSingleGraphNode]]">
+                <div class='node-info'>
+                  <p class='node-info-item '>
+                    <span class='matched-yes'></span>
+                    已匹配
+                  </p>
+                  <p class='node-info-item match-node' >
+                    <span class='matched-no'></span>
+                    未匹配
+                  </p>
+                </div>
+              </template>
             </div>
 
               <tf-vaadin-table 
@@ -134,6 +151,7 @@ class TfGraphNodeInfo extends PolymerElement {
                 class='io-vaadin-table' 
                 io-dataset="[[ioDataset]]"
                 handle-cell-click="[[handleGridCellClick]]"
+                is-single-graph-node="[[isSingleGraphNode]]"
               >
               <tf-vaadin-table/>
           </div>
@@ -186,10 +204,13 @@ class TfGraphNodeInfo extends PolymerElement {
   useNodeInfo: useNodeInfoType = useNodeInfo();
 
   @property({ type: String })
-  npuNodeName!: string;
+  npuNodeName?: string;
 
   @property({ type: String })
-  benchNodeName!: string;
+  benchNodeName?: string;
+
+  @property({ type: Number })
+  isSingleGraphNode: boolean = false;
 
   @observe('_node')
   async _updateTableData() {
@@ -200,6 +221,7 @@ class TfGraphNodeInfo extends PolymerElement {
     }
     const isNodeStartWithN = this._node.name.startsWith('N___');
     const isSingleGraphNode = !isNodeStartWithN && !this._node?.name?.startsWith('B___');
+    this.set('isSingleGraphNode', isSingleGraphNode);
     if (!isSingleGraphNode) await this._updateMatchedNodeLink(this.selectedNode);
     // 考虑选中的节点是匹配节点的情况
     const npuNode = isNodeStartWithN || isSingleGraphNode ? this._node : this._matchedNode;

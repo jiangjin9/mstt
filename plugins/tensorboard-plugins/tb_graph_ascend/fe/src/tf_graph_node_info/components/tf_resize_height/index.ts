@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Huawei Technologies.
+/* Copyright (c) 2025, Huawei Technologies.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0  (the "License");
@@ -31,8 +31,7 @@ class ResizableTabsheet extends PolymerElement {
           width: 100%;
           height: var(--tabsheet-height, 300px); /* 默认高度 */
           background-color: rgb(255, 255, 255);
-          overflow: hidden;
-          transition: height 0.1s;
+          will-change: transform;
         }
 
         .resize-handle {
@@ -64,8 +63,8 @@ class ResizableTabsheet extends PolymerElement {
   })
   height: number = 300;
 
-  _resize!: (event: MouseEvent) => void;
-  _stopResize!: (this: Document, ev: MouseEvent) => any;
+  _resize: (event: MouseEvent) => void = () => { };
+  _stopResize: (this: Document, ev: MouseEvent) => any = () => { };
 
   override ready() {
     super.ready();
@@ -73,19 +72,17 @@ class ResizableTabsheet extends PolymerElement {
   }
 
   _initResizeHandle() {
-    const tabsheet = this.$.tabsheet;
-    const resizeHandle = this.$.resizeHandle;
+    const tabsheet = this.$.tabsheet as HTMLElement;
+    const resizeHandle = this.$.resizeHandle as HTMLElement;
 
     let isResizing = false;
     let startY = 0;
     let startHeight = 0;
 
     // 开始拖拽
-    resizeHandle.addEventListener('mousedown', (event) => {
+    resizeHandle.addEventListener('mousedown', (event: MouseEvent) => {
       isResizing = true;
-      //@ts-ignore
       startY = event.clientY;
-      //@ts-ignore
       startHeight = tabsheet.offsetHeight;
       document.body.style.cursor = 'ns-resize';
       document.addEventListener('mousemove', this._resize);

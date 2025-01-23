@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Huawei Technologies.
+/* Copyright (c) 2025, Huawei Technologies.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0  (the "License");
@@ -93,7 +93,10 @@ class TfVaadinTable extends PolymerElement {
   renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
 
   @property({ type: Object })
-  syncGrid!: HTMLElement; // 点击高亮需要同步的表格元素
+  syncGrid?: HTMLElement; // 点击高亮需要同步的表格元素
+
+  @property({ type: Boolean })
+  isSingleGraphNode = false; // 是否是单节点图
 
   @property({ type: Object })
   handleCellClick!: (e: MouseEvent, syncGrid: HTMLElement) => void;
@@ -147,7 +150,7 @@ class TfVaadinTable extends PolymerElement {
     const matchedColor = this._getCssVariable('--matched-color');
     if (rowData.item['isBench']) root.style.backgroundColor = matchedColor;
     else root.style.backgroundColor = selectedColor;
-    if (column.path === 'name') {
+    if (column.path === 'name' && !this.isSingleGraphNode) {
       const className = rowData.item['isMatched'] ? 'avater-matched' : 'avater-unmatched';
       root.innerHTML = `<span class='${className}'>${rowData.item[column.path]}</span>`;
       return;
@@ -157,7 +160,7 @@ class TfVaadinTable extends PolymerElement {
   }
 
   handleGridClick(e: MouseEvent) {
-    this.handleCellClick(e, this.syncGrid); // 调用后方法的this会指向当前组件，无法拿到同级别的表格组件，所以需要回传
+    this.handleCellClick(e, this.syncGrid as HTMLElement); // 调用后方法的this会指向当前组件，无法拿到同级别的表格组件，所以需要回传
   }
   _getCssVariable(variableName) {
     const computedStyle = getComputedStyle(this);
