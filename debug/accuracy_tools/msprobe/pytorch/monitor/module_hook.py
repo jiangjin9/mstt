@@ -257,6 +257,8 @@ class TrainerMon:
                     self.step_count_per_record
                 )
             )
+            # 初始化anomaly_detect状态
+            self.is_anomaly_detected = False
             # 初始化anomaly detected文件目录
             if self.anomaly_data_factory:
                 self.anomaly_data_writer = AnomalyDataWriter(os.path.join(output_base_dir, "anomaly_detected"), rank)
@@ -530,6 +532,9 @@ class TrainerMon:
             self.summary_writer.write_metrics(self.ops, self.grad_context.acc_metric, step, 'grad_unreduced')
         self.summary_writer.write_metrics(self.ops, self.grad_context.post, step, 'grad_reduced')
 
+    def get_anomaly_status(self):
+        return self.is_anomaly_detected
+
     def hook_optimizer(self, optimizer=None):
         # in DDP by default use params_have_main_grad
         def optimizer_pre_step_hook(optimizer, args, kwargs):
@@ -584,6 +589,8 @@ class TrainerMon:
                 metric_dict.update(cc.data)
                 cc.reset()
 
+            # clear anomaly detection status
+            self.is_anomaly_detected = False
             if not metric_dict:
                 return
             context.metric_dict = metric_dict
@@ -613,8 +620,13 @@ class TrainerMon:
                 self.summary_writer.write_metrics(self.ops, context.metric_dict, context.step, 'other')
             context.metric_dict.clear()
             context.step += 1
+
+            anomaly_data = self.summary_writer.get_anomalies()
+            if anomaly_data:
+                # set anomaly detected status
+                self.is_anomaly_detected = True
             if self.anomaly_data_factory:
-                self.anomaly_data_writer.write_detected_json(self.summary_writer.get_anomalies())
+                self.anomaly_data_writer.write_detected_json(anomaly_data)
             self.summary_writer.clear_anomalies()
             self.call_id = 0
             self.param_name_call_id.clear()
