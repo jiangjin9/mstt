@@ -9,6 +9,7 @@ import numpy as np
 from msprobe.core.common.log import logger
 from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs, \
     TensorStatInfo, BaseDataProcessor
+from msprobe.core.data_dump.data_processor.mindspore_processor import MindsporeDataProcessor
 
 
 class TestModuleForwardInputsOutputs(unittest.TestCase):
@@ -274,12 +275,13 @@ class TestBaseDataProcessor(unittest.TestCase):
         excepted_result = {"key1": [None, None, {"key2": None, "key3":[None]}]}
         self.assertEqual(result, excepted_result)
 
-    def test_analyze_hook_single_element(self):
+    @patch.object(MindsporeDataProcessor, "is_hookable_element", return_value=True)
+    def test_analyze_hook_single_element(self, _):
         element = MagicMock()
         element.hasattr = MagicMock(side_effect=lambda attr: attr == "register_hook")
         element.requires_grad = True
         hook_fn = MagicMock()
-        self.processor.analyze_hook_single_element(element, [1, 2], hook_fn)
+        MindsporeDataProcessor.analyze_hook_single_element(element, [1, 2], hook_fn)
         element.register_hook.assert_called_once()
 
     @patch("msprobe.core.data_dump.data_processor.base.partial")

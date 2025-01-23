@@ -114,6 +114,8 @@ class TestDataCollector(unittest.TestCase):
     @patch.object(BaseDataProcessor, "analyze_debug_backward")
     @patch.object(BaseDataProcessor, "analyze_element_to_all_none", return_value = "all_none_data_info")
     def test_debug_data_collect_backward(self, _, mock_analyze_debug_backward, mock_update_debug):
+        self.data_collector.data_writer.cache_debug = {"data": None}
         self.data_collector.debug_data_collect_backward("variable", "name_with_count")
         mock_update_debug.assert_called_with({"name_with_count": "all_none_data_info"})
-        mock_analyze_debug_backward.assert_called_with("variable", "name_with_count", self.data_collector.data_writer.cache_debug)
+        mock_analyze_debug_backward.assert_called_with("variable", "name_with_count", self.data_collector.data_writer.cache_debug['data'])
+        self.data_collector.data_writer.cache_debug = None
