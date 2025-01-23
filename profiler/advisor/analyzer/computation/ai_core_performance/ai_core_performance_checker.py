@@ -141,19 +141,19 @@ class AICorePerformanceChecker:
         try:
             self.result["cube"] = self.check_cube_operator(promoting_dataset)
         except (IndexError, ValueError, AttributeError) as e:
-            logger.error(f"Failed to check ai core performance, {e}.")
+            logger.error(f"Failed to check ai core performance cube operator, {e}.")
             self.result["cube"] = []
 
         try:
             self.result["fa"] = self.check_fa_operator(promoting_dataset)
         except (IndexError, ValueError, AttributeError) as e:
-            logger.error(f"Failed to check ai core performance, {e}.")
+            logger.error(f"Failed to check ai core performance fa operator, {e}.")
             self.result["fa"] = []
 
         try:
             self.result["vector"] = self.check_vector_operator(promoting_dataset)
         except (IndexError, ValueError, AttributeError) as e:
-            logger.error(f"Failed to check ai core performance, {e}.")
+            logger.error(f"Failed to check ai core performance vector operator, {e}.")
             self.result["vector"] = []
 
         if not any([self.result["cube"], self.result["fa"], self.result["vector"]]):
@@ -206,10 +206,19 @@ class AICorePerformanceChecker:
                                  operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape]
                     shape_duration = sum(float(operator.task_duration) for operator in shap_list)
                     dtype = shap_list[0].input_data_types if shap_list else None
-                    aic_mac_ratio = sum(float(operator.aic_mac_ratio) for operator in shap_list
-                                        if operator.aic_mac_ratio != "N/A") / len(shap_list)
-                    aic_mte2_ratio = sum(float(operator.aic_mte2_ratio) for operator in shap_list
-                                         if operator.aic_mac_ratio != "N/A") / len(shap_list)
+                    aic_mac_ratio, aic_mte2_ratio = 0., 0.
+                    length = 0
+                    for operator in shap_list:
+                        try:
+                            aic_mac_ratio += float(operator.aic_mac_ratio)
+                            aic_mte2_ratio += float(operator.aic_mte2_ratio)
+                            length += 1
+                        except ValueError:
+                            continue
+                    if length == 0:
+                        continue
+                    aic_mac_ratio = aic_mac_ratio / length
+                    aic_mte2_ratio = aic_mte2_ratio / length
                     if aic_mac_ratio >= 0.8 and aic_mte2_ratio >= 0.95:
                         bound_queue.append({
                             "op_name": op,
@@ -316,6 +325,8 @@ class AICorePerformanceChecker:
                                     length += 1
                                 except ValueError:
                                     continue
+                        if length == 0:
+                            continue
                         aic_fixpipe_ratio = aic_fixpipe_ratio / length
                         aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aic_fixpipe_ratio >= 0.75:
@@ -337,6 +348,8 @@ class AICorePerformanceChecker:
                                     length += 1
                                 except ValueError:
                                     continue
+                        if length == 0:
+                            continue
                         aiv_vec_ratio = aiv_vec_ratio / length
                         aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
@@ -394,6 +407,8 @@ class AICorePerformanceChecker:
                             length += 1
                         except ValueError:
                             continue
+                if length == 0:
+                    continue
                 aiv_vec_ratio = aiv_vec_ratio / length
                 aiv_mte2_ratio = aiv_mte2_ratio / length
                 aiv_mte2_ratio = aiv_mte2_ratio / length
