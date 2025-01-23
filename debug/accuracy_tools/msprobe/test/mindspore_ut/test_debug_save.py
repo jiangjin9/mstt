@@ -37,7 +37,8 @@ class TestDebuggerSave(TestCase):
         }
         with patch("msprobe.mindspore.ms_config.load_json", return_value=statistics_task_json):
             self.debugger = PrecisionDebugger()
-    def test_only_forward(self):
+
+    def test_forward_and_backward(self):
         def forward_func(x, y):
             PrecisionDebugger.save(x, "x_tensor")
             return x * y
@@ -58,10 +59,19 @@ class TestDebuggerSave(TestCase):
                     "Mean": 1.0,
                     "Norm": 1.0
                 },
-                "x_tensor_grad.0": None
+                "x_tensor_grad.0": {
+                    "type": "mindspore.Tensor",
+                    "dtype": "Float32",
+                    "shape": (1,),
+                    "Max": 2.0,
+                    "Min": 2.0,
+                    "Mean": 2.0,
+                    "Norm": 2.0
+                }
             }
         }
-        forward_func(x, y)
+        grad_fn = mindspore.value_and_grad(forward_func, (0, 1))
+        grad_fn(x, y)
         self.assertEqual(self.debugger.service.data_collector.data_writer.cache_debug, result_json)
 
 
