@@ -17,10 +17,12 @@ from unittest.mock import patch
 import torch
 
 from msprobe.pytorch import PrecisionDebugger
+from msprobe.core.common_config import CommonConfig, BaseConfig
 
 
 class TestPytorchDebuggerSave(TestCase):
     def setUp(self):
+        PrecisionDebugger._instance = None
         statistics_task_json = {
             "task": "statistics",
             "dump_path": "./dump_path",
@@ -35,7 +37,9 @@ class TestPytorchDebuggerSave(TestCase):
                 "summary_mode": "statistics"
             }
         }
-        with patch("msprobe.pytorch.pt_config.load_json", return_value=statistics_task_json):
+        common_config = CommonConfig(statistics_task_json)
+        task_config = BaseConfig(statistics_task_json)
+        with patch("msprobe.pytorch.debugger.precision_debugger.parse_json_config", return_value=(common_config, task_config)):
             self.debugger = PrecisionDebugger()
 
     def test_forward_and_backward(self):

@@ -17,10 +17,12 @@ from unittest.mock import patch
 import mindspore
 
 from msprobe.mindspore import PrecisionDebugger
-
+from msprobe.core.common_config import CommonConfig, BaseConfig
 
 class TestMindsporeDebuggerSave(TestCase):
-    def test_forward_and_backward(self):
+    def setUp(self):
+        PrecisionDebugger._instance = None
+        mindspore.set_context(mode=mindspore.PYNATIVE_MODE)
         statistics_task_json = {
             "task": "statistics",
             "dump_path": "./dump_path",
@@ -35,8 +37,12 @@ class TestMindsporeDebuggerSave(TestCase):
                 "summary_mode": "statistics"
             }
         }
-        with patch("msprobe.mindspore.ms_config.load_json", return_value=statistics_task_json):
+        common_config = CommonConfig(statistics_task_json)
+        task_config = BaseConfig(statistics_task_json)
+        with patch("msprobe.mindspore.debugger.precision_debugger.parse_json_config", return_value=(common_config, task_config)):
             self.debugger = PrecisionDebugger()
+
+    def test_forward_and_backward(self):
         def forward_func(x, y):
             PrecisionDebugger.save(x, "x_tensor")
             return x * y
