@@ -19,7 +19,6 @@ import mindspore
 from msprobe.mindspore import PrecisionDebugger
 
 
-
 class TestDebuggerSave(TestCase):
     def setUp(self):
         statistics_task_json = {
@@ -36,18 +35,33 @@ class TestDebuggerSave(TestCase):
                 "summary_mode": "statistics"
             }
         }
-        with patch("msprobe.core.common.utils.load_json", return_value=statistics_task_json):
-            debugger = PrecisionDebugger()
-    def test_simple_case():
+        with patch("msprobe.mindspore.ms_config.load_json", return_value=statistics_task_json):
+            self.debugger = PrecisionDebugger()
+    def test_only_forward(self):
         def forward_func(x, y):
             PrecisionDebugger.save(x, "x_tensor")
-            PrecisionDebugger.save(y, "y_tensor")
             return x * y
         x = mindspore.Tensor([1.])
         y = mindspore.Tensor([2.])
-        result_json = {}
-        with patch("msprobe.core.common.utils.save_json") as mock_save_json:
-            forward_func(x, y)
-            mock_save_json.assert_called_once_with("./dump_path", result_json, 1)
+        result_json = {
+            "task": "statistics",
+            "level": "debug",
+            "framework": "mindspore",
+            "dump_data_dir": None,
+            "data": {
+                "x_tensor.0": {
+                    "type": "mindspore.Tensor",
+                    "dtype": "Float32",
+                    "shape": (1,),
+                    "Max": 1.0,
+                    "Min": 1.0,
+                    "Mean": 1.0,
+                    "Norm": 1.0
+                },
+                "x_tensor_grad.0": None
+            }
+        }
+        forward_func(x, y)
+        self.assertEqual(self.debugger.service.data_collector.data_writer.cache_debug, result_json)
 
 
