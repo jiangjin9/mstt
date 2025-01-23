@@ -373,6 +373,7 @@ class Service:
         dump_path_aggregation.free_benchmark_file_path = None
         dump_path_aggregation.debug_file_path = os.path.join(dump_dir, "debug.json")
         self.data_collector.update_dump_paths(dump_path_aggregation)
+        self.data_collector.initialize_json_file(framework=Const.PT_FRAMEWORK)
 
         self.debug_variable_counter = defaultdict(int)
 

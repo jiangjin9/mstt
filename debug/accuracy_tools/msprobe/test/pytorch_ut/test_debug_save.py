@@ -35,7 +35,7 @@ class TestDebuggerSave(TestCase):
                 "summary_mode": "statistics"
             }
         }
-        with patch("msprobe.mindspore.pt_config.load_json", return_value=statistics_task_json):
+        with patch("msprobe.pytorch.pt_config.load_json", return_value=statistics_task_json):
             self.debugger = PrecisionDebugger()
 
     def test_forward_and_backward(self):
@@ -44,6 +44,8 @@ class TestDebuggerSave(TestCase):
             return x * y
         x = torch.tensor([1.])
         y = torch.tensor([2.])
+        x.requires_grad = True
+        y.requires_grad = True
         result_json = {
             "task": "statistics",
             "level": "debug",
@@ -53,20 +55,22 @@ class TestDebuggerSave(TestCase):
                 "x_tensor.0": {
                     "type": "torch.Tensor",
                     "dtype": "torch.float32",
-                    "shape": (1,),
+                    "shape": torch.Size([1]),
                     "Max": 1.0,
                     "Min": 1.0,
                     "Mean": 1.0,
-                    "Norm": 1.0
+                    "Norm": 1.0,
+                    "requires_grad": True
                 },
                 "x_tensor_grad.0": {
                     "type": "torch.Tensor",
                     "dtype": "torch.float32",
-                    "shape": (1,),
+                    "shape": torch.Size([1]),
                     "Max": 2.0,
                     "Min": 2.0,
                     "Mean": 2.0,
-                    "Norm": 2.0
+                    "Norm": 2.0,
+                    "requires_grad": False
                 }
             }
         }
