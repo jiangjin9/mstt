@@ -36,6 +36,7 @@ def get_class_from_name(analysis_name: str):
         module = importlib.import_module(analysis_path)
     except Exception as e:
         logger.error(f"{analysis_path} not find:{e}")
+        return module
 
     specific_analysis = inspect.getmembers(module, is_analysis_class)
     if not specific_analysis:

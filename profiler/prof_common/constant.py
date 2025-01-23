@@ -18,7 +18,8 @@ import stat
 
 class Constant(object):
     COLLECTION_PATH = "collection_path"
-    ANALYSIS_MODE = "mode"
+    ANALYSIS_MODE = "analysis_mode"
+    MODE = "mode"
     CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'])
 
     MAX_FILE_SIZE_5_GB = 1024 * 1024 * 1024 * 5

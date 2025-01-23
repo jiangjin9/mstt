@@ -17,16 +17,22 @@ import sys
 import click
 
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+
 from profiler.prof_common.constant import Constant
 from profiler.cluster_analyse.cluster_analysis import ALL_FEATURE_LIST, Interface
+from profiler.prof_common.path_manager import PathManager
+
+context_settings = dict(Constant.CONTEXT_SETTINGS)
+context_settings['ignore_unknown_options'] = True
 
 
-@click.command(context_settings=Constant.CONTEXT_SETTINGS, name="cluster",
+@click.command(context_settings=context_settings, name="cluster",
                short_help='Analyze cluster data to locate slow nodes and slow links.')
-@click.option('--profiling_path', '-d', type=click.Path(), required=True,
+@click.option('--profiling_path', '-d', type=click.Path(), required=True, callback=PathManager.expanduser_for_cli,
               help='path of the profiling data')
 @click.option('--mode', '-m', type=click.Choice(ALL_FEATURE_LIST), default='all')
-@click.option('--output_path', '-o', type=click.Path(), default='', help='Path of cluster analysis output')
+@click.option('--output_path', '-o', type=click.Path(), default='', callback=PathManager.expanduser_for_cli,
+              help='Path of cluster analysis output')
 @click.option('--data_simplification', is_flag=True, help='data simplification switch for db data')
 @click.option('--force', is_flag=True, help="Indicates whether to skip file size verification and owner verification")
 @click.option("--parallel_mode", type=str, help="context mode", default="concurrent")

@@ -50,7 +50,7 @@ class Interface:
 
     def __init__(self, params: dict):
         self.collection_path = PathManager.get_realpath(params.get(Constant.PROFILING_PATH))
-        self.analysis_mode = params.get(Constant.ANALYSIS_MODE)
+        self.analysis_mode = params.get(Constant.MODE)
         self.data_map = {}
         self.communication_group = {}
         self.collective_group_dict = {}
@@ -108,9 +108,9 @@ class Interface:
             Constant.FORCE: self.force
         }
 
-        FileManager.create_output_dir(self.cluster_analysis_output_path)
-        PathManager.check_path_writeable(self.cluster_analysis_output_path)
         if self.analysis_mode in COMM_FEATURE_LIST:
+            FileManager.create_output_dir(self.cluster_analysis_output_path)
+            PathManager.check_path_writeable(self.cluster_analysis_output_path)
             logger.info("Begin generate communication data.")
             comm_data_dict = CommunicationGroupGenerator(params).generate()
             logger.info("Communication data read completed.")
@@ -123,16 +123,18 @@ class Interface:
         if data_type != Constant.DB:
             logger.error("The current analysis node only supports DB as input data. Please check.")
             return
-
+        FileManager.create_output_dir(self.cluster_analysis_output_path, is_overwrite=True)
         self.origin_params.update(params)
         AnalysisFacade(self.origin_params).recipe_analyze()
 
 
 def cluster_analysis_main():
     parser = argparse.ArgumentParser(description="cluster analysis module")
-    parser.add_argument('-d', '--profiling_path', type=str, required=True, help="profiling data path")
+    parser.add_argument('-d', '--profiling_path', type=PathManager.expanduser_for_argumentparser, required=True,
+                        help="profiling data path")
     parser.add_argument('-m', '--mode', choices=ALL_FEATURE_LIST, default='all', help="different analysis mode")
-    parser.add_argument('-o', '--output_path', type=str, help='Path of cluster analysis output')
+    parser.add_argument('-o', '--output_path', type=PathManager.expanduser_for_argumentparser,
+                        help='Path of cluster analysis output')
     parser.add_argument('--data_simplification', default=False, action='store_true',
                         help='data simplification switch for db data')
     parser.add_argument('--force', action='store_true',

@@ -91,4 +91,5 @@ class AnalysisFacade:
 
     def recipe_analyze(self):
         recipe_class = get_class_from_name(self.params.get(Constant.ANALYSIS_MODE))
-        self.do_recipe(recipe_class)
+        if recipe_class:
+            self.do_recipe(recipe_class)
