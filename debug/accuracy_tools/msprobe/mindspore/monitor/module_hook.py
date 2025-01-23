@@ -7,13 +7,15 @@ import pandas as pd
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore import Tensor, ops, mint
-from mindspore import nn
+from mindspore import nn, _no_grad
 from mindspore.communication import get_rank
 
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import create_directory, load_json
 from msprobe.mindspore.monitor.module_spec_verifier import validate_config_spec
+# from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, \
+#     get_process_group
 
 fun_map = {"min": mint.min,
            "max": mint.max,
@@ -129,6 +131,26 @@ class OptimizerContext:
         self.exp_avg_metric = {}
         self.exp_avg_sq_metric = {}
 
+
+# class CommunicationContext:
+#     def __init__(self) -> None:
+#         self.data = {}
+
+#     @staticmethod
+#     def _agg(data):
+#         aggregated_data = {}
+#         for tag, op2tensorlist in data.items():
+#             aggregated_data[tag] = {}
+#             for op, tensorlist in op2tensorlist.items():
+#                 aggregated_data[tag][op] = op_aggregate(op, tensorlist)
+#         return aggregated_data
+
+#     def reset(self):
+#         self.data = {}
+
+#     def aggregate(self):
+#         self.data = self._agg(self.data)
+
 """
 ===================================== Context area ====================================
 """
@@ -154,7 +176,7 @@ class TrainMon:
 
         # context intialize
         self.optimizer_context = defaultdict(OptimizerContext)
-        self.cc_context = defaultdict(CommunicationContext)
+        # self.cc_context = defaultdict(CommunicationContext)
         self.grad_context = GradContext()
         self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
@@ -252,7 +274,7 @@ class TrainMon:
                 index += 1
 
     def hook_modules(self, module, grad_acc_steps):
-        if not is_target_rank():
+        if not self.is_target_rank():
             return
         if not isinstance(model, list):
             model = [model]
@@ -262,10 +284,9 @@ class TrainMon:
         def _hook_weights(module):
             if not self.wg_distribution:
                 return
-            params = module.get_parameters()
             def wrap_forward_hook(cell, input_data, output_data):
                 return self.param_grad_hook(cell, input_data, output_data, params)
-            for param in params:
+            for param in self.param2name:
                 param.register_hook(wrap_forward_hook)
 
         self.micro_batch_number = grad_acc_steps
@@ -285,7 +306,7 @@ class TrainMon:
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
         logger.info_on_rank_0(f"> {hooked_count} modules are monitored.")
 
-    def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
+    def _hook_module(self, target_names, module, vpp_stage=''):
         if not isinstance(module, nn.Cell):
             # nothing to hook
             return 0
@@ -476,14 +497,14 @@ class TrainMon:
                         continue
                     get_single_metrics(self.ops, name, param, context.exp_avg_sq_metric)
             self.generate_wgrad_metrics()
-            cc_dict = {}
-            for cc in self.cc_context.values():
-                cc.aggregate()
-                cc_dict.update(cc.data)
-                cc.reset()
-            if not cc_dict:
-                return
-            self.cc_dict = cc_dict
+            # cc_dict = {}
+            # for cc in self.cc_context.values():
+            #     cc.aggregate()
+            #     cc_dict.update(cc.data)
+            #     cc.reset()
+            # if not cc_dict:
+            #     return
+            # self.cc_dict = cc_dict
 
         def optimizer_post_hook_function(opt, output_dir, gradients, outputs):
             context = self.optimizer_context[opt]
@@ -525,11 +546,43 @@ class TrainMon:
                 return func(opt, output_dir, gradients, outputs)
             return wrapper
 
-        optimizer.register_forward_pre_hook(optimizer_pre_hook(optimizer_context, grad_names))
+        optimizer.register_forward_pre_hook(optimizer_pre_hook_wrapper(optimizer_pre_hook_function, grad_names))
         optimizer.register_forward_hook(optimizer_post_hook_wrapper(optimizer_post_hook_function, output_dir))
 
         self.optimizer_hooked = True
         return
+
+    def write_xy_tb(self, step):
+        if not self.xy_distribution:
+            return
+        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+            if len(fwd_context.actv) == 0:
+                continue
+            self.summary_writer.write_metrics(self.ops, fwd_context.actv, step, 'actv')
+            fwd_context.actv.clear()
+        if self.grad_context.actv:
+            self.summary_writer.write_metrics(self.ops, self.grad_context.actv, step, 'actv_grad')
+
+    def write_param_tb(self, opt_context):
+        if not self.param_distribution:
+            return
+        self.summary_writer.write_metrics(self.ops, opt_context.param_metric, opt_context.step, 'param')
+
+    def write_mv_tb(self, opt_context):
+        if not self.mv_distribution:
+            return
+        self.summary_writer.write_metrics(self.ops, opt_context.exp_avg_metric, opt_context.step, 'exp_avg')
+        self.summary_writer.write_metrics(self.ops, opt_context.exp_avg_sq_metric, opt_context.step, 'exp_avg_sq')
+
+    def write_grad_tb(self, step):
+        if not self.wg_distribution:
+            return
+
+        if self.enable_megatron:
+            self.summary_writer.write_metrics(self.ops, self.grad_context.pre, step, 'grad_unreduced')
+        else:
+            self.summary_writer.write_metrics(self.ops, self.grad_context.acc_metric, step, 'grad_unreduced')
+        self.summary_writer.write_metrics(self.ops, self.grad_context.post, step, 'grad_reduced')
 
     def _patch_grad_sync(self):
         def patch_sync(sync_grad_func):
