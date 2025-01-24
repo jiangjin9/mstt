@@ -26,7 +26,7 @@ import OpenSSL
 import yaml
 import numpy as np
 import pandas as pd
-
+import logging
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.common.const import FileCheckConst
@@ -645,3 +645,17 @@ def check_crt_valid(pem_path):
     now_utc = datetime.now(tz=timezone.utc)
     if cert.has_expired() or not (pem_start <= now_utc <= pem_end):
         raise RuntimeError(f"The SSL certificate has expired and needs to be replaced, {pem_path}")
+
+
+def save_abnormal_txt(txt_path, data, mode="w"):
+    check_path_before_create(txt_path)
+    txt_path = os.path.realpath(txt_path)
+    try:
+        with FileOpen(txt_path, mode) as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.write(data)
+            fcntl.flock(f, fcntl.LOCK_UN)
+    except Exception as e:
+        logger.error(f'Save txt file "{os.path.basename(txt_path)}" failed: {e}')
+        raise RuntimeError(f"Save txt file {txt_path} failed.") from e
+    change_mode(txt_path, FileCheckConst.DATA_FILE_AUTHORITY)

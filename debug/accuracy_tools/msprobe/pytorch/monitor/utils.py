@@ -235,3 +235,20 @@ def validate_config(config):
 
     alert = config.get('alert', {})
     validate_alert(alert)
+
+# 获取每个数据并行组最后的一个流水线stage的所有张量并行的rank
+def get_last_pipeline_stage_tensor_parallel_ranks(mpu):
+    last_pipeline_rank = mpu.get_pipeline_model_parallel_last_rank()
+    
+    data_parallel_group = mpu.get_data_parallel_group()
+    tensor_parallel_group = mpu.get_tensor_model_parallel_group()
+
+    data_parallel_ranks = torch.distributed.get_process_group_ranks(data_parallel_group)
+    tensor_parallel_ranks = torch.distributed.get_process_group_ranks(tensor_parallel_group)
+    
+    last_pipeline_stage_tensor_parallel_ranks = []
+    for rank in data_parallel_ranks:
+        if rank in tensor_parallel_ranks and rank == last_pipeline_rank:
+            last_pipeline_stage_tensor_parallel_ranks.append(rank)
+    
+    return last_pipeline_stage_tensor_parallel_ranks

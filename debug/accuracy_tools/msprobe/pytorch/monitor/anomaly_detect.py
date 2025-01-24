@@ -27,6 +27,10 @@ from torch.utils.tensorboard import SummaryWriter
 from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import change_mode, create_directory, write_df_to_csv
 from msprobe.core.common.const import FileCheckConst, MonitorConst
+import torch
+from datetime import datetime
+from apex.multi_tensor_apply import multi_tensor_applier
+import amp_C
 
 
 class ScanRule(ABC):
@@ -318,3 +322,84 @@ class SummaryWriterWithAD(SummaryWriter, BaseWriterWithAD):
         super(SummaryWriter, self).add_scalar(tag, scalar_value, global_step)
         tag = f'{tag[0]}_{tag[1]}'
         super().add_scalar(tag, scalar_value, global_step)
+        
+
+def compute_anomaly_mbs_index(threshold=1.5, ops="max", global_step=1, mbs_grad_list=[]):
+    # 只监控梯度的最大值
+    if ops != "max":
+        raise Exception("moitor config data_backtrack_ops.ops must be max")
+
+    gard_list_for_norm = []
+    mbs_grad_norm = []
+    anomaly_mbs_grad_index_list = []
+    
+    for step, value in mbs_grad_list.items():
+        gard_list_for_norm = []
+        for param_name, grad_val in value.items():
+            gard_list_for_norm.append(grad_val)
+
+        dummy_overflow_buf = torch.cuda.IntTensor([0])
+        
+        grad_of_mbs, _ = multi_tensor_applier(
+            amp_C.multi_tensor_l2norm,
+            dummy_overflow_buf,
+            gard_list_for_norm,
+            False
+        )
+
+        if step == 1:
+            mbs_grad_norm.append(grad_of_mbs)
+        else:
+            gard_acc_diff = grad_of_mbs - mbs_grad_norm[step - 2]
+            mbs_grad_norm.append(gard_acc_diff)
+
+    # 计算mbs grad_norm均值，判断异常值
+    values = [grad.item() for grad in mbs_grad_norm]
+    values_tensor = torch.tensor(values)
+    mean_value = values_tensor.mean()
+
+    for index, grad in enumerate(mbs_grad_norm):
+        # if (grad.item() > mean_value * (1 + threshold)) or (grad.item() < mean_value * abs(1 - threshold)): # 在阈值范围之外
+        if grad.item() > mean_value * (1 + threshold): # 在阈值范围之外
+            anomaly_mbs_grad_index_list.append(index + 1)
+
+    return { 'mbs_index': anomaly_mbs_grad_index_list, 'mbs_grad_norm': [tensor.item() for tensor in mbs_grad_norm] }
+
+class DataHolder:
+    global_iteration = 0
+    abnormal_signal = {
+        'abnormal_iteration': 0,
+        'micro_batch_ids': [],
+        'ranks': [],
+
+        'micro_batch_grad': []
+    }
+
+    @staticmethod
+    def add_abnormal_signal(iteration, micro_batch_ids, rank_ids, micro_batch_grad):
+        DataHolder.abnormal_signal['ranks'] = rank_ids
+        DataHolder.abnormal_signal['abnormal_iteration'] = iteration
+        DataHolder.abnormal_signal['micro_batch_grad'] = micro_batch_grad
+        DataHolder.abnormal_signal['micro_batch_ids'] = list(set(DataHolder.abnormal_signal['micro_batch_ids'] + micro_batch_ids))
+
+    @staticmethod
+    def reset_abnormal_signal():
+        DataHolder.abnormal_signal['abnormal_iteration'] = 0
+        DataHolder.abnormal_signal['micro_batch_ids'] = []
+        DataHolder.abnormal_signal['micro_batch_grad'] = []
+        DataHolder.abnormal_signal['ranks'] = []
+
+def gbs_grad_norm_anyalyse(threshold, save_grad_norm_num):
+    ddp_grad_norm = []
+    def anomaly_grad_norm(grad_norm, iteration):
+        ddp_grad_norm.append(grad_norm)
+        if len(ddp_grad_norm) > save_grad_norm_num:
+            ddp_grad_norm.pop(0)
+            mean_ddp_grad_norm = (sum(ddp_grad_norm) - grad_norm) / (len(ddp_grad_norm) - 1)
+            if grad_norm > threshold * mean_ddp_grad_norm:
+                return True
+            else:
+                False
+        else:
+            return False
+    return anomaly_grad_norm
