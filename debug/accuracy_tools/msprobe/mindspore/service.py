@@ -68,7 +68,8 @@ class Service:
         self.should_stop_service = False
         self.params_grad_info = {}
         # 提前注册，确保注册尽可能多的API hook
-        self.register_api_hook()
+        if self.need_register_hook():
+            self.register_api_hook()
         if self.config.level == Const.LEVEL_DEBUG:
             self.init_for_debug_level()
 
@@ -90,6 +91,9 @@ class Service:
         else:
             module_input_output = ModuleForwardInputsOutputs(args=input_data, kwargs=cell.input_kwargs, output=output)
         return module_input_output
+
+    def need_register_hook(self):
+        return self.config.level != Const.LEVEL_DEBUG
 
     def build_hook(self, target_type, name):
         def pre_hook(api_or_cell_name, cell, input_data):

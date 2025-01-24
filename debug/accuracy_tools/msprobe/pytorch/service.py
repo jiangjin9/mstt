@@ -57,8 +57,14 @@ class Service:
         self.should_stop_service = False
         self.attl = None
         self.params_grad_info = {}
+        # 提前注册，确保注册尽可能多的API hook
+        if self.need_register_hook():
+            self.register_api_hook()
         if self.config.level == Const.LEVEL_DEBUG:
             self.init_for_debug_level()
+
+    def need_register_hook(self):
+        return self.config.level != Const.LEVEL_DEBUG
 
     def build_hook(self, module_type, name):
         def pre_hook(api_or_module_name, module, args, kwargs):
