@@ -218,7 +218,7 @@ class TrainMon:
             if self.is_select and param.name not in self.targets:
                 get_single_metrics(self.ops, param.name, param, self.grad_context.result)
 
-    def is_target_rank():
+    def is_target_rank(self):
         rank_id = str(get_rank())
         if self.module_rank_list and (rank_id not in self.module_rank_list):
             return False
@@ -449,7 +449,7 @@ class TrainMon:
         if self.optimizer_hooked:
             return
 
-        if rank_id not in self.module_rank_list:
+        if not self.is_target_rank():
             return
 
         output_dir = os.path.join(self.output, rank_id)
