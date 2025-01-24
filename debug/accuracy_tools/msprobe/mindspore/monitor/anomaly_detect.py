@@ -22,10 +22,10 @@ from typing import List
 from collections import defaultdict
 
 import pandas as pd
-import torch
-from torch.utils.tensorboard import SummaryWriter
 
-from msprobe.pytorch.common.log import logger
+from mindspore import ops
+from mindspore import _no_grad
+from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import change_mode, create_directory, write_df_to_csv
 from msprobe.core.common.const import FileCheckConst, MonitorConst
 
@@ -281,15 +281,15 @@ class BaseWriterWithAD:
             if self.anomaly_factory:
                 self.anomalies.append(self.anomaly_factory.create(tag, exception_message, global_step))
 
-    def write_metrics(self, ops, metric_value, step, prefix=''):
+    def write_metrics(self, op_list, metric_value, step, prefix=''):
         if not metric_value:
             return
         tensors = []
-        tags = list(itertools.product(metric_value.keys(), ops))
+        tags = list(itertools.product(metric_value.keys(), op_list))
         for op2tensor in metric_value.values():
             tensors.extend(op2tensor.values())
-        with torch.no_grad():
-            metric_list = torch.stack(tensors).cpu() if tensors else []
+        with _no_grad():
+            metric_list = ops.stack(tensors).tolist() if tensors else []
         for tag, metric in zip(tags, metric_list):
             self.add_scalar(tag, metric, step)
 
@@ -366,10 +366,10 @@ class CSVWriterWithAD(BaseWriterWithAD):
         super().add_scalar(tag, scalar_value, global_step)
 
         name = tag[0].split('/')[0]
-        self.context_dict[name].append(scalar_value.item())
+        self.context_dict[name].append(scalar_value)
 
-    def write_metrics(self, ops, metric_value, step, prefix=''):
-        super().write_metrics(ops, metric_value, step, prefix='')
+    def write_metrics(self, op_list, metric_value, step, prefix=''):
+        super().write_metrics(op_list, metric_value, step, prefix='')
 
         # generate csv headers
         # set hashmap to reduce the number of headers generated.
@@ -379,10 +379,10 @@ class CSVWriterWithAD(BaseWriterWithAD):
                 input_and_output = [MonitorConst.ACTV_IN, MonitorConst.ACTV_OUT]
             else:
                 input_and_output = [MonitorConst.ACTVGRAD_IN, MonitorConst.ACTVGRAD_OUT]
-            ops_ = [MonitorConst.DOT.join(i) for i in itertools.product(input_and_output, ops)]
+            ops_ = [MonitorConst.DOT.join(i) for i in itertools.product(input_and_output, op_list)]
             csv_header = ["module_name", "step", *ops_]
         else:
-            csv_header = ["param_name", "step", *ops]
+            csv_header = ["param_name", "step", *op_list]
 
         keys = list(metric_value.keys())
         if keys and MonitorConst.VPP_SEP in keys[0]:

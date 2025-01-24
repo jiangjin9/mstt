@@ -1,10 +1,14 @@
 import os
+import time
 import re
 import csv
+import uuid
 from collections import defaultdict
+from datetime import datetime, timezone
 
 import pandas as pd
 
+import pytz
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore import Tensor, ops, mint
@@ -15,14 +19,21 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import create_directory, load_json
 from msprobe.mindspore.monitor.module_spec_verifier import validate_config_spec
+from msprobe.mindspore.monitor.anomaly_detect import AnomalyScanner, AnomalyDataFactory, \
+    CSVWriterWithAD, BaseWriterWithAD, WriterInput
+from msprobe.mindspore.monitor.features import FUNC_MAP
 # from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, \
 #     get_process_group
 
-fun_map = {"min": mint.min,
-           "max": mint.max,
-           "mean": mint.mean,
-           "norm": mint.norm if hasattr(mint, "norm") else ops.norm
-          }
+
+FORMAT_MAPPING = {
+    MonitorConst.CSV: CSVWriterWithAD,
+    MonitorConst.API: BaseWriterWithAD
+}
+
+
+def get_output_base_dir():
+    return os.getenv(MonitorConst.MONITOR_OUTPUT_DIR, MonitorConst.DEFAULT_MONITOR_OUTPUT_DIR)
 
 
 def get_param_struct(param):
@@ -69,28 +80,31 @@ def squash_param_name(param_name):
     return name
 
 
-def get_single_metrics(ops, tag, tensor, output=None):
-    statistic_list = []
-    for op in ops:
-        func = fun_map.get(op)
+def get_single_metrics(op_list, tag, tensor, output=None):
+    # statistic_list = []
+    if output is None:
+        output = {}
+    if tag not in output:
+        output[tag] = {}
+    for op in op_list:
+        func = FUNC_MAP.get(op)
         statistic = func(tensor)
-        if statistic.dtype == mstype.bfloat16:
+        if hasattr(statistic, "dtype") and statistic.dtype == mstype.bfloat16:
             statistic = float(statistic)
-        # 这里需要try
-        if not isinstance(statistic, ms.Tensor):
-            statistic = ms.Tensor(statistic)
-        statistic_list.append(statistic)
-    statistics = ops.stack(statistic_list)
-    output[tag] = statistics
+            statistic = Tensor(statistic)
+        output[tag][op] = statistic.astype(mstype.float32)
+        # statistic_list.append(statistic)
+    # statistics = ops.stack(statistic_list)
+    # output[tag] = statistic_list
 
-def get_metrics(ops, tag2tensor, eps, output=None):
-    if out_dict is None:
-        out_dict = {}
+def get_metrics(op_list, tag2tensor, eps, output=None):
+    if output is None:
+        output = {}
     for tag, tensor in tag2tensor.items():
-        if tag not in out_dict:
-            out_dict[tag] = {}
-        get_single_metrics(ops, tag, tensor, output)
-    return out_dict
+        if tag not in output:
+            output[tag] = {}
+        get_single_metrics(op_list, tag, tensor, output)
+    return output
 
 """
 ===================================== Context area ====================================
@@ -99,10 +113,19 @@ def get_metrics(ops, tag2tensor, eps, output=None):
 Used For Weight Grad Collect
 """
 class GradContext:
-    def __init__(self):
+    def __init__(self) -> None:
         self.pre = {}
         self.post = {}
-        self.result = {}
+        self.acc_metric = {}
+        self.acc = {}
+        self.actv = {}
+
+    def reset(self):
+        self.pre.clear()
+        self.post.clear()
+        self.acc_metric.clear()
+        self.acc.clear()
+        self.actv.clear()
 
 
 """
@@ -120,17 +143,39 @@ class ModuleHookContext:
         self.verified = False
         self.focused_in_col = 0
         self.focused_out_col = 0
+        self.ignore_in = False  # no need to care when no key 'input' or 'input_grad' found
+
+    def set_format_by_arg(self, key_name: str, target_config: dict):
+        cared = target_config.get(self.module_name, self.struct)
+        if key_name in cared:
+            if isinstance(cared[key_name], dict):
+                # current cared is self.struct
+                config = cared[key_name].get('config')
+                self.format_by_arg[key_name] = config
+            else:
+                # current cared is target_config[self.module_name]
+                self.format_by_arg[key_name] = cared[key_name]
+        elif key_name in ['input', 'input_grad']:
+            self.ignore_in = True
 
 
 """
 Used For Optimizer Weight Grad & M/V Collect
 """
 class OptimizerContext:
-    def __init__(self):
-        self.step = 0
-        self.param_weight_grad = {}
+    def __init__(self, start_step=0) -> None:
+        self.step = start_step
+        self.param_effective_rank = defaultdict(float)
+        self.param_mg_direction = defaultdict(float)
+        self.param_adam_update = defaultdict()
+        self.param_adam_ratio = defaultdict()
+        self.param_weight_grad = defaultdict()
+        self.param_exp_avg = defaultdict()
         self.exp_avg_metric = {}
+        self.param_exp_avg_sq = defaultdict()
         self.exp_avg_sq_metric = {}
+        self.metric_dict = {}
+        self.param_metric = {}
 
 
 # class CommunicationContext:
@@ -160,66 +205,165 @@ class OptimizerContext:
 ===================================== Main Processor ====================================
 """
 class TrainMon:
-    def __init__(self, config_file_path, process_group=None, params_have_main_grad=True, opt_ty=None):
-        # basic config
-        self.config = load_json(config_file_path)
-        self.module_rank_list = self.config.get("module_ranks", [])
-        self.ops = self.config.get('ops', [])
-
-        # step control config
-        self.step_interval = self.config.get('step_interval', 1)
-        self.start_step = self.config.get('start_step', 0)
-        self.collect_times = self.config.get('collect_times', -1)
-        
-        # selective config
-        self.targets  = self.config.get('targets', None)
-        self.output = self.config.get('output', './')
-
-        # context intialize
+    def __init__(self, config_file_path, process_group=None, params_have_main_grad=True, opt_ty=None) -> None:
+        """
+        opt_ty: "Megatron_Float16OptimizerWithFloat16Params" or "Megatron_DistributedOptimizer"
+        """
+        self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
+        self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.optimizer_context = defaultdict(OptimizerContext)
         # self.cc_context = defaultdict(CommunicationContext)
         self.grad_context = GradContext()
-        self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
-        self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
-        self.optimizer_hooked = False
+        # self.process_group = get_process_group(process_group)
+        self.params_have_main_grad = params_have_main_grad
+        self.opt_ty = opt_ty
+        self.config = load_json(config_file_path)
+        # validate_config(self.config)
 
-        # param dict
+        self.targets = self.config.get("targets", None)
+        self.module_rank_list = self.config.get("module_ranks", [])
+        self.format = self.config.get('format', 'csv')
+        self.eps = self.config.get('eps', 1e-8)
+        self.ops = self.config.get('ops', [])
+        self.ndigits = self.config.get('ndigits', 6)
+        self.all_xy = self.config.get('all_xy', False)
+        self.xy_distribution = self.config.get('xy_distribution', False)
+        self.forward_only = self.config.get('forward_only', False)
+        self.backward_only = self.config.get('backward_only', False)
+        self.ur_distribution = self.config.get('ur_distribution', False)
+        self.mv_distribution = self.config.get("mv_distribution", False)
+        self.wg_distribution = self.config.get("wg_distribution", False)
+        self.param_distribution = self.config.get("param_distribution", False)
+        self.mg_direction = self.config.get('mg_direction', False)
+        self.cc_distribution = self.config.get("cc_distribution", {})
+        if not self.cc_distribution.get('enable', False):
+            self.cc_log_only = False
+        else:
+            self.cc_codeline = self.cc_distribution.get('cc_codeline', [])
+            self.cc_log_only = self.cc_distribution.get('cc_log_only', False)
+            self.cc_logged_stack = defaultdict(set)
+            self.cc_pre_hook = self.cc_distribution.get('cc_pre_hook', False)
+            api_register.initialize_hook(*create_hooks(context=self.cc_context, monitor=self))
+            api_register.redirect_api()
+        self.output = self.config.get("output", "./")
+        self.common_info()
+
+        alert_setting = self.config.get('alert', {"rules": []})
+        self.alert_rules = AnomalyScanner.load_rules(alert_setting["rules"])
+
+        # 设置时区，使用 'UTC' 作为示例
+        local_tz = pytz.timezone("Asia/Shanghai")  # 根据需要调整为目标时区
+
+        cur_time = datetime.now(local_tz).strftime('%b%d_%H-%M-%S')
+        unique_id = str(uuid.uuid4())[:8]
+        output_base_dir = get_output_base_dir()
+
+        time_tags = self.config.get("append_output", [])
+        if time_tags:
+            output_append_dirs = get_target_output_dir(output_base_dir, time_tags[0], time_tags[1])
+        try:
+            rank = get_rank()
+            if time_tags and str(rank) in output_append_dirs:
+                tensorboard_dir = output_append_dirs[str(rank)]
+                logger.info(f"append rank({rank}) result to {tensorboard_dir}")
+            else:
+                tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
+            pp_stage = 0
+            group_mates = [0]
+        except Exception as e:
+            rank = 0
+            tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-{unique_id}")
+            pp_stage = 0
+            group_mates = [0]
+            
+        self.rank = rank
+
+        # 初始化AnomalyData工厂
+        self.anomaly_data_factory = None
+        if alert_setting.get('dump', False):
+            self.anomaly_data_factory = AnomalyDataFactory(rank, pp_stage, group_mates)
+
+        if self.format not in FORMAT_MAPPING:
+            raise ValueError(f"Unsupported format: {self.format}")
+        writer = FORMAT_MAPPING[self.format]
+        self.step_count_per_record = self.config.get('step_count_per_record', 1)
+
+        # if (rank in self.module_rank_list) or len(self.module_rank_list) == 0:
+        self.summary_writer = writer(
+            WriterInput(
+                tensorboard_dir,
+                self.alert_rules,
+                unique_id,
+                self.anomaly_data_factory,
+                self.ndigits,
+                self.step_count_per_record
+            )
+        )
+            # 这几个先不做
+            # 初始化anomaly detected文件目录
+            # if self.anomaly_data_factory:
+            #     self.anomaly_data_writer = AnomalyDataWriter(os.path.join(output_base_dir, "anomaly_detected"), rank)
+            #     self.anomaly_data_writer.init_detected_json()
+
+        # A HeatmapVisualizer instance is associated with an image
+        # self.update_heatmap_visualizer = defaultdict(HeatmapVisualizer)
+        # self.ratio_heatmap_visualizer = defaultdict(HeatmapVisualizer)
+        self.micro_batch_number = 1
+
+        self.model = None
+        self.weight_hooked = False
+        self.optimizer_hooked = False
+        self.param_registered = False
+        self.vpp = False
+        self.dp_group = None
+        self.tp_group = None
+        self.enable_megatron = False
+
         self.param2name = defaultdict(str)
         self.name2index = defaultdict()
         self.name2indices = defaultdict()
         self.name2param = {}
+        self.param_name_call_id = {}
+        self.duplicate_param = {}
+        self.name2tag = {}
+        self.call_id = 0
+        self.grad_accs = []
+        self.handles = defaultdict(list)
 
-        # vpp_stage, name, step, norm...min
-        self.header = ["vpp_stage", "name"]
-        self.header.extend(self.ops)
-        self.micro_batch_number = 1
-        self.params_have_main_grad = params_have_main_grad
-        self.opt_ty = opt_ty
-
-        # module input output relative
-        self.xy_distribution = self.config.get('xy_distribution', False)
-        self.all_xy = self.config.get('all_xy', False)
-        self.forward_only = self.config.get('forward_only', False)
-        self.backward_only = self.config.get('backward_only', False)
-
-        # optimizer config
-        self.mv_distribution = self.config.get("mv_distribution", False)
-        self.wg_distribution = self.config.get("wg_distribution", False)
-
-        self.param_distribution = self.config.get("param_distribution", False)
-        self.is_select = self.targets is not None and len(self.targets)
+        # self.mix_precision_optimizer_mon = OptimizerMonFactory.create_optimizer_mon(opt_ty)
         self.print_struct = self.config.get("print_struct", False)
-        self.param_registered = False
-
+        self.struct_printed = False
+        self.module_struct = defaultdict(dict)
     # check ok
     """
     Backward Param Grad Hook
     """
-    @_no_grad()
-    def param_grad_hook(self, cell, input_data, output_data, params):
-        for param in params:
-            if self.is_select and param.name not in self.targets:
-                get_single_metrics(self.ops, param.name, param, self.grad_context.result)
+    # @_no_grad()
+    # def param_grad_hook(self, cell, input_data, output_data, params):
+    #     for param in params:
+    #         if self.is_select and param.name not in self.targets:
+    #             get_single_metrics(self.ops, param.name, param, self.grad_context.result)
+
+    def common_info(self):
+        if not self.xy_distribution:
+            logger.info("> module input/output input_grad/output_grad is not monitored. ")
+        if self.forward_only:
+            logger.info("> only module forward is monitored. ")
+        if not self.ur_distribution:
+            logger.info("> update vector and ratio vector of adam is not monitored. ")
+        if not self.mv_distribution:
+            logger.info("> momentum and variance of adam is not monitored. ")
+        if not self.wg_distribution:
+            logger.info("> weight grad of specified module is not monitored. ")
+        if not self.mg_direction:
+            logger.info('> grad and momentum direction will not be compared.')
+        if not self.cc_distribution.get('enable', False):
+            logger.info("> cc operator is not monitored.")
+        if not self.opt_ty:
+            if self.ur_distribution:
+                raise Exception("ur_distribution cannot be enabled with unknown optimizer.")
+            if self.mv_distribution:
+                raise Exception("mv_distribution cannot be enabled with unknown optimizer.")
 
     def is_target_rank(self):
         rank_id = str(get_rank())
@@ -245,6 +389,8 @@ class TrainMon:
         self.param_registered = True
 
     def _is_target_param(self, param_name, param, prefix):
+        if not self.targets:
+            return True
         squash_name = prefix + squash_param_name(param_name)
         name = prefix + param_name
         for target in self.targets.keys():
@@ -277,6 +423,17 @@ class TrainMon:
                 }
                 index += 1
 
+    def _is_target_module(self, module_name, targets, vpp_stage):
+        if self.all_xy or self.print_struct:
+            return vpp_stage + squash_param_name(module_name)
+        for pattern in [
+            vpp_stage + squash_param_name(module_name),
+            vpp_stage + module_name,
+        ]:
+            if pattern in targets:
+                return pattern
+        return ""
+
     def hook_modules(self, model, grad_acc_steps):
         if not self.is_target_rank():
             return
@@ -285,13 +442,6 @@ class TrainMon:
         self.model = model # list
         self._register_param_name(model)
         self.micro_batch_number = grad_acc_steps
-        # def _hook_weights(module):
-        #     if not self.wg_distribution:
-        #         return
-        #     def wrap_forward_hook(cell, input_data, output_data):
-        #         return self.param_grad_hook(cell, input_data, output_data, params)
-        #     for param in self.param2name:
-        #         param.register_hook(wrap_forward_hook)
 
         self.micro_batch_number = grad_acc_steps
         module_in_all_stage = [key for key in self.targets.keys() if MonitorConst.VPP_SEP not in key]
@@ -308,7 +458,7 @@ class TrainMon:
             vpp_stage = f'{vpp_stage}{MonitorConst.VPP_SEP}'
             targets = [x for x, _ in model_chunk.cells_and_names()] if self.print_struct else self.targets.keys()
             hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
-        logger.info_on_rank_0(f"> {hooked_count} modules are monitored.")
+        logger.info(f"> {hooked_count} modules are monitored.")
 
     def _hook_module(self, target_names, module, vpp_stage=''):
         if not isinstance(module, nn.Cell):
@@ -325,6 +475,8 @@ class TrainMon:
                 }
             if self.print_struct:
                 self.module_struct[context.module_name].update(context.struct)
+                return
+            if not module.training:
                 return
             if not context.format_by_arg:
                 context.set_format_by_arg(MonitorConst.ACTV_IN, self.targets)
@@ -353,10 +505,6 @@ class TrainMon:
                                             cared_output))
 
             get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
-            # context.micro_step += 1
-            # if context.micro_step == self.micro_batch_number:
-            #     context.micro_step = 0
-            #     context.step += 1
             return
 
         def bwd_hook_fun(module, input_grad, output_grad):
@@ -408,6 +556,11 @@ class TrainMon:
                 context.step += 1
             return
 
+        def fwd_hook_fun_wrapper(fwd_hook_fun, name):
+            def wrapper(module, module_input, module_output):
+                return fwd_hook_fun(module, module_input, module_output, name)
+            return wrapper
+
         if self.backward_only and self.forward_only:
             logger.warning('not enable backward_only and forward_only simultaneously')
         hooked_count = 0
@@ -417,7 +570,7 @@ class TrainMon:
                 if not name:
                     continue
                 if not self.backward_only:
-                    handle = submodule.register_forward_hook(partial(fwd_hook_fun, name=name))
+                    handle = submodule.register_forward_hook(fwd_hook_fun_wrapper(fwd_hook_fun, name=name))
                     self.handles['xy'].append(handle)
                 if not self.forward_only:
                     handle = submodule.register_backward_hook(bwd_hook_fun)
@@ -428,8 +581,9 @@ class TrainMon:
         return hooked_count
 
     def build_tbtag_tensor_map(self, module_name, tag, tensor):
+        rank_id = str(get_rank())
         metrics = {}
-        key = get_summary_writer_tag_name(module_name, tag, self.rank)
+        key = get_summary_writer_tag_name(module_name, tag, rank_id)
         if isinstance(tensor, Tensor):
             self._register_param_call_id("_hook_module", key)
             metrics[key] = tensor
@@ -445,6 +599,28 @@ class TrainMon:
         self.param_name_call_id[key] = self.call_id
         self.call_id += 1
 
+    def generate_wgrad_metrics(self):
+        if not self.wg_distribution:
+            return {}, {}
+
+        if self.weight_hooked:
+            get_metrics(self.ops, self.grad_context.acc, self.eps, self.grad_context.acc_metric)
+
+        grad_dict = {}
+        for param, name in self.param2name.items():
+            if self.duplicate_param.get(name, False):
+                continue
+            grad = param.main_grad if self.params_have_main_grad else param.grad
+            if grad is None:
+                logger.warning(f"grad is None: {name}, maybe something wrong happened.")
+                continue
+            tag = self.name2tag.get(name, {}).get(MonitorConst.POST_GRAD)
+            self._register_param_call_id("hook_optimizer", tag)
+            grad_dict[tag] = grad
+
+        get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
+        return self.grad_context.post, self.grad_context.pre
+
     """
     Start
     """
@@ -456,8 +632,6 @@ class TrainMon:
         if not self.is_target_rank():
             return
 
-        output_dir = os.path.join(self.output, rank_id)
-        create_directory(output_dir)
         m_list = []
         v_list = []
         param_list = []
@@ -475,10 +649,10 @@ class TrainMon:
         grad reduced
         m/v
         """
-        def optimizer_pre_hook_function(opt, gradients, grad_names):
+        def optimizer_pre_hook_function(opt, grad_names, gradients):
             context = self.optimizer_context[opt]
-            if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
-                return
+            # if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
+            #     return
             gradient_list = gradients[0] if isinstance(gradients, tuple) else gradients
             is_select = self.targets is not None and len(self.targets)
             for idx, grad in enumerate(gradient_list):
@@ -500,6 +674,9 @@ class TrainMon:
                     if is_select and name not in self.targets:
                         continue
                     get_single_metrics(self.ops, name, param, context.exp_avg_sq_metric)
+            if self.param_distribution:
+                for param in param_list:
+                    get_single_metrics(self.ops, param.name, param, context.param_metric)
             self.generate_wgrad_metrics()
             # cc_dict = {}
             # for cc in self.cc_context.values():
@@ -510,17 +687,17 @@ class TrainMon:
             #     return
             # self.cc_dict = cc_dict
 
-        def optimizer_post_hook_function(opt, output_dir, gradients, outputs):
+        def optimizer_post_hook_function(opt, args, gradients, outputs):
             context = self.optimizer_context[opt]
-            step_interval = self.step_interval
-            if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
-                context.step += 1
-                return
+            # step_interval = self.step_interval
+            # if context.step < self.start_step or (context.step - self.start_step) % self.step_interval:
+            #     context.step += 1
+            #     return
             self.write_xy_tb(context.step)
             self.write_grad_tb(context.step)
             self.write_mv_tb(context)
             self.write_param_tb(context)
-            self.write_adhoc_check(context.step)
+            # self.write_adhoc_check(context.step)
             if self.ur_distribution:
                 for param_name, _ in context.param_adam_update.items():
                     self.update_heatmap_visualizer[param_name].visualize(
@@ -545,13 +722,13 @@ class TrainMon:
                 return func(opt, grad_names, gradients)
             return wrapper
 
-        def optimizer_post_hook_wrapper(func, output_dir):
+        def optimizer_post_hook_wrapper(func, args=None):
             def wrapper(opt, gradients, outputs):
-                return func(opt, output_dir, gradients, outputs)
+                return func(opt, args, gradients, outputs)
             return wrapper
 
         optimizer.register_forward_pre_hook(optimizer_pre_hook_wrapper(optimizer_pre_hook_function, grad_names))
-        optimizer.register_forward_hook(optimizer_post_hook_wrapper(optimizer_post_hook_function, output_dir))
+        optimizer.register_forward_hook(optimizer_post_hook_wrapper(optimizer_post_hook_function))
 
         self.optimizer_hooked = True
         return
@@ -614,11 +791,13 @@ class TrainMon:
 
             return wrapper
 
-        try:
-            from megatron.core.distributed.param_and_grad_buffer import Bucket
-            self.enable_megatron = True
-        except ImportError:
-            self.enable_megatron = False
+        # # megatron in mindspore not implemented
+        # try:
+        #     from megatron.core.distributed.param_and_grad_buffer import Bucket
+        #     self.enable_megatron = True
+        # except ImportError:
+        #     self.enable_megatron = False
+        self.enable_megatron = False
 
         if not self.wg_distribution:
             return
@@ -632,22 +811,27 @@ class TrainMon:
         context = self.grad_context
 
         @_no_grad()
-        def param_hook(grad, context_dict, param, key, name):
+        def param_hook(grad, context_dict, param, key):
             param.micro_step += 1
             self._register_param_call_id("param_hook", key)
             if param.micro_step == self.micro_batch_number:
                 param.micro_step = 0
                 context_dict[key] = grad
+                # get_single_metrics(self.ops, key, grad, context_dict)
 
         #         if self.params_have_main_grad:
         #             context_dict[key] = param.main_grad.clone()
         #         else:
         #             context_dict[key] = param.grad.clone()
+        def param_hook_wrapper(param_hook, context_dict, param, key):
+            def wrapper(grad):
+                return param_hook(grad, context_dict, param, key)
+            return wrapper
 
         for param, name in self.param2name.items():
             key = get_summary_writer_tag_name(name, 'acc_grad', self.rank)
             setattr(param, 'micro_step', 0)
-            handle = param.register_hook(partial(param_hook, context_dict=context.acc, param=param, key=key, name=name))
+            handle = param.register_hook(param_hook_wrapper(param_hook, context_dict=context.acc, param=param, key=key))
             self.handles['wgrads'].append(handle)
         self.weight_hooked = True
         #     param_tmp = param.expand_as(param)
@@ -671,5 +855,5 @@ class TrainMon:
         self.tp_group = tp_group
 
         # self._register_param_name(model)
-        self._patch_grad_sync()
         self.hook_modules(model, grad_acc_steps)
+        self._patch_grad_sync()
