@@ -1,4 +1,5 @@
 import os
+import re
 import csv
 from collections import defaultdict
 
@@ -207,6 +208,8 @@ class TrainMon:
 
         self.param_distribution = self.config.get("param_distribution", False)
         self.is_select = self.targets is not None and len(self.targets)
+        self.print_struct = self.config.get("print_struct", False)
+        self.param_registered = False
 
     # check ok
     """
@@ -252,7 +255,8 @@ class TrainMon:
 
     def _register_chunk(self, model_chunk, prefix):
         index = 0
-        for (param_name, param) in model_chunk.get_parameters():
+        for param in model_chunk.get_parameters():
+            param_name = param.name
             if not param.requires_grad:
                 continue
             if self._is_target_param(param_name, param, prefix):
@@ -273,7 +277,7 @@ class TrainMon:
                 }
                 index += 1
 
-    def hook_modules(self, module, grad_acc_steps):
+    def hook_modules(self, model, grad_acc_steps):
         if not self.is_target_rank():
             return
         if not isinstance(model, list):
@@ -281,13 +285,13 @@ class TrainMon:
         self.model = model # list
         self._register_param_name(model)
         self.micro_batch_number = grad_acc_steps
-        def _hook_weights(module):
-            if not self.wg_distribution:
-                return
-            def wrap_forward_hook(cell, input_data, output_data):
-                return self.param_grad_hook(cell, input_data, output_data, params)
-            for param in self.param2name:
-                param.register_hook(wrap_forward_hook)
+        # def _hook_weights(module):
+        #     if not self.wg_distribution:
+        #         return
+        #     def wrap_forward_hook(cell, input_data, output_data):
+        #         return self.param_grad_hook(cell, input_data, output_data, params)
+        #     for param in self.param2name:
+        #         param.register_hook(wrap_forward_hook)
 
         self.micro_batch_number = grad_acc_steps
         module_in_all_stage = [key for key in self.targets.keys() if MonitorConst.VPP_SEP not in key]
