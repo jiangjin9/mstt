@@ -18,10 +18,6 @@ import os
 
 import yaml
 from msprof_analyze.prof_common.constant import Constant
-from msprof_analyze.advisor.common.profiling.ge_info import GeInfo
-from msprof_analyze.advisor.common.profiling.msprof import Msprof
-from msprof_analyze.advisor.common.profiling.op_summary import OpSummary
-from msprof_analyze.advisor.common.profiling.tasktime import TaskTime
 from msprof_analyze.advisor.common.enum_params_parser import EnumParamsParser
 from msprof_analyze.advisor.dataset.dataset import Dataset
 from msprof_analyze.advisor.dataset.profiling.device_info import DeviceInfoParser
