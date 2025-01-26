@@ -29,7 +29,7 @@ from msprobe.mindspore.common.utils import register_backward_hook_functions
 from msprobe.mindspore.dump.hook_cell.api_registry import ApiRegistry, api_register
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 from msprobe.mindspore.dump.jit_dump import JitDump
-from msprobe.mindspore.service import Service
+from msprobe.mindspore.service import Service, DumpPathAggregation
 
 
 class TestService(unittest.TestCase):
@@ -87,13 +87,13 @@ class TestService(unittest.TestCase):
         mock_create_directory.assert_has_calls(
             [unittest.mock.call(path) for path in expected_calls], any_order=True)
 
-        self.service.data_collector.update_dump_paths.assert_called_once_with(
-            "/tmp/dump/step1/rank0/dump.json",
-            "/tmp/dump/step1/rank0/stack.json",
-            "/tmp/dump/step1/rank0/construct.json",
-            "/tmp/dump/step1/rank0/dump_tensor_data",
-            None
-        )
+        dump_path_aggregation = DumpPathAggregation
+        dump_path_aggregation.dump_file_path = "/tmp/dump/step1/rank0/dump.json"
+        dump_path_aggregation.stack_file_path = "/tmp/dump/step1/rank0/stack.json"
+        dump_path_aggregation.construct_file_path = "/tmp/dump/step1/rank0/construct.json"
+        dump_path_aggregation.dump_tensor_data_dir = "/tmp/dump/step1/rank0/dump_tensor_data"
+        dump_path_aggregation.free_benchmark_file_path = None
+        self.service.data_collector.update_dump_paths.assert_called_once_with(dump_path_aggregation)
         self.service.data_collector.initialize_json_file.assert_called_once_with(
             framework=Const.MS_FRAMEWORK
         )

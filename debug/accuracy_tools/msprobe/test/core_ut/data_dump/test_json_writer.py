@@ -1,7 +1,7 @@
 import csv
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 from msprobe.core.common.file_utils import FileOpen, remove_path, load_json
 from msprobe.core.data_dump.json_writer import DataWriter
@@ -54,11 +54,16 @@ class TestDataWriter(unittest.TestCase):
         self.data_writer.dump_file_path = os.path.join(self.cur_path, "dump.json")
         self.data_writer.stack_file_path = os.path.join(self.cur_path, "stack.json")
         self.data_writer.construct_file_path = os.path.join(self.cur_path, "construct.json")
+        self.data_writer.debug_file_path = os.path.join(self.cur_path, "debug.json")
 
         self.data_writer.initialize_json_file(task="tensor", level="L1")
         load_data = load_json(self.data_writer.dump_file_path)
         expected = {"task": "tensor", "level": "L1", "dump_data_dir": "./dump_tensor_data", "data": {}}
         self.assertEqual(load_data, expected)
+
+        load_data = load_json(self.data_writer.debug_file_path)
+        self.assertEqual(load_data, expected)
+        self.assertEqual(self.data_writer.cache_debug, expected)
 
         expected = {}
         load_data = load_json(self.data_writer.stack_file_path)
@@ -70,17 +75,26 @@ class TestDataWriter(unittest.TestCase):
         remove_path(self.data_writer.dump_file_path)
         remove_path(self.data_writer.stack_file_path)
         remove_path(self.data_writer.construct_file_path)
+        remove_path(self.data_writer.debug_file_path)
 
     def test_update_dump_paths(self):
         self.assertIsNone(self.data_writer.dump_file_path)
         test_path = os.path.join(self.cur_path, "test1.json")
+        mock_dump_path_aggregation = MagicMock()
+        mock_dump_path_aggregation.dump_file_path = test_path
+        mock_dump_path_aggregation.stack_file_path = test_path
+        mock_dump_path_aggregation.construct_file_path = test_path
+        mock_dump_path_aggregation.dump_tensor_data_dir = test_path
+        mock_dump_path_aggregation.free_benchmark_file_path = test_path
+        mock_dump_path_aggregation.debug_file_path = test_path
 
-        self.data_writer.update_dump_paths(test_path, test_path, test_path, test_path, test_path)
+        self.data_writer.update_dump_paths(mock_dump_path_aggregation)
         self.assertTrue(self.data_writer.dump_file_path == test_path)
         self.assertTrue(self.data_writer.stack_file_path == test_path)
         self.assertTrue(self.data_writer.construct_file_path == test_path)
         self.assertTrue(self.data_writer.dump_tensor_data_dir == test_path)
         self.assertTrue(self.data_writer.free_benchmark_file_path == test_path)
+        self.assertTrue(self.data_writer.debug_file_path == test_path)
 
     @patch.object(DataWriter, "write_json")
     def test_flush_data_periodically(self, mock_write_json):

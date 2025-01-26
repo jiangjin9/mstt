@@ -90,7 +90,7 @@ class TestService(unittest.TestCase):
                 patch("msprobe.pytorch.service.api_register.initialize_hook") as mock_init_hook, \
                 patch("msprobe.pytorch.service.api_register.api_modularity") as mock_api_modularity:
             self.service.register_api_hook()
-            self.assertEqual(mock_logger.call_count, 1)
+            self.assertEqual(mock_logger.call_count, 2)
             mock_init_hook.assert_called_once()
             mock_api_modularity.assert_called_once()
 

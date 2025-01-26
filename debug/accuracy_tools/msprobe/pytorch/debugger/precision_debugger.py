@@ -126,6 +126,15 @@ class PrecisionDebugger:
             instance.service.start(instance.model)
 
     @classmethod
+    def save(cls, variable, name, save_backward=True):
+        instance = cls._instance
+        if not instance:
+            raise Exception(MsgConst.NOT_CREATED_INSTANCE)
+        if instance.task not in [Const.TENSOR, Const.STATISTICS]:
+            return
+        instance.service.save(variable, name, save_backward)
+
+    @classmethod
     def forward_backward_dump_end(cls):
         instance = cls._instance
         instance.stop()
