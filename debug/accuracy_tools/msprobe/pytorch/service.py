@@ -22,8 +22,8 @@ import torch
 from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.core.common.file_utils import create_directory
-from msprobe.core.common.utils import print_tools_ends_info
-from msprobe.core.data_dump.data_collector import build_data_collector, DumpPathAggregation
+from msprobe.core.common.utils import print_tools_ends_info, DumpPathAggregation
+from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.pytorch.api_accuracy_checker.common.utils import ApiData
@@ -58,13 +58,9 @@ class Service:
         self.attl = None
         self.params_grad_info = {}
         # 提前注册，确保注册尽可能多的API hook
-        if self.need_register_hook():
-            self.register_api_hook()
+        self.register_api_hook()
         if self.config.level == Const.LEVEL_DEBUG:
             self.init_for_debug_level()
-
-    def need_register_hook(self):
-        return self.config.level != Const.LEVEL_DEBUG
 
     def build_hook(self, module_type, name):
         def pre_hook(api_or_module_name, module, args, kwargs):
@@ -326,12 +322,12 @@ class Service:
         else:
             dump_data_dir = None
 
-        dump_path_aggregation = DumpPathAggregation
+        dump_path_aggregation = DumpPathAggregation()
         dump_path_aggregation.dump_file_path = os.path.join(dump_dir, "dump.json")
         dump_path_aggregation.stack_file_path = os.path.join(dump_dir, "stack.json")
         dump_path_aggregation.construct_file_path = os.path.join(dump_dir, "construct.json")
         dump_path_aggregation.dump_tensor_data_dir = dump_data_dir
-        dump_path_aggregation.free_benchmark_file_path = None
+        dump_path_aggregation.free_benchmark_file_path = os.path.join(dump_dir, "free_benchmark.csv")
         self.data_collector.update_dump_paths(dump_path_aggregation)
         self.data_collector.initialize_json_file(framework=Const.PT_FRAMEWORK)
 
@@ -360,7 +356,6 @@ class Service:
             self.current_rank = None
 
         # dir: dump_path -- rank{} -- debug.json
-        create_directory(self.config.dump_path)
         self.dump_iter_dir = self.config.dump_path
         cur_rank = self.current_rank if self.current_rank is not None else ''
         dump_dir = os.path.join(self.dump_iter_dir, f"rank{cur_rank}")
@@ -371,12 +366,8 @@ class Service:
         else:
             dump_data_dir = None
 
-        dump_path_aggregation = DumpPathAggregation
-        dump_path_aggregation.dump_file_path = os.path.join(dump_dir, "dump.json")
-        dump_path_aggregation.stack_file_path = os.path.join(dump_dir, "stack.json")
-        dump_path_aggregation.construct_file_path = os.path.join(dump_dir, "construct.json")
+        dump_path_aggregation = DumpPathAggregation()
         dump_path_aggregation.dump_tensor_data_dir = dump_data_dir
-        dump_path_aggregation.free_benchmark_file_path = None
         dump_path_aggregation.debug_file_path = os.path.join(dump_dir, "debug.json")
         self.data_collector.update_dump_paths(dump_path_aggregation)
         self.data_collector.initialize_json_file(framework=Const.PT_FRAMEWORK)
@@ -385,10 +376,6 @@ class Service:
 
 
     def register_api_hook(self):
-        logger.info_on_rank_0("The {} hook function is successfully mounted to the model.".format(self.config.task))
-        if self.config.level in [Const.LEVEL_L0, Const.LEVEL_MIX]:
-            self.module_processor.hook_modules(self.model, self.build_hook)
-
         if self.config.level in [Const.LEVEL_MIX, Const.LEVEL_L1, Const.LEVEL_L2]:
             logger.info_on_rank_0(f"The api {self.config.task} hook function is successfully mounted to the model.")
             api_register.initialize_hook(

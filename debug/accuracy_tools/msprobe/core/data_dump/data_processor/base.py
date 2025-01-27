@@ -106,7 +106,6 @@ class BaseDataProcessor:
         self.save_name = None
         if hasattr(config, "data_mode"):
             self.allowed_data_mode = self._get_allowed_data_mode(config.data_mode)
-        self.custom_dump_data_name = None
 
     @property
     def data_path(self):
@@ -146,34 +145,29 @@ class BaseDataProcessor:
             return data
 
     @staticmethod
-    def set_value_into_nested_structure(data_structure, index, value):
+    def set_value_into_nested_structure(data_structure, indexes, value):
         '''
         Args:
             data_structure: nested data structure
-            index: List[str]
+            indexes: List
             value: value to be set
         '''
-        if not index:
-            raise ValueError(f"index need to be non empty when set value to nested data structure")
+        if not indexes:
+            raise ValueError(f"set_value_into_nested_structure failed: \
+                             indexes need to be non empty when set value to nested data structure")
         current_level = data_structure
-        for i in index[:-1]:
-            if isinstance(current_level, list):
-                current_level = current_level[int(i)]
-            elif isinstance(current_level, dict):
-                current_level = current_level[i]
+        for i, index in enumerate(indexes):
+            valid_for_list = isinstance(current_level, list) and isinstance(index, int) and len(current_level) > index
+            valid_for_dict = isinstance(current_level, dict) and index in current_level
+            is_last = i == len(index)-1
+            if valid_for_dict or valid_for_list:
+                if is_last:
+                    current_level = value
+                else:
+                    current_level = current_level[index]
             else:
-                raise ValueError(f"Unsupported type in nested structure: {type(current_level)}")
-
-        if isinstance(current_level, list):
-            current_level[int(index[-1])] = value
-        elif isinstance(current_level, dict):
-            current_level[index[-1]] = value
-        else:
-            raise ValueError(f"Unsupported type for final assignment: {type(current_level)}")
-
-    @staticmethod
-    def analyze_element_to_none(element, suffix_stack):
-        return None
+                raise ValueError(f"set_value_into_nested_structure failed: \
+                                 invalid data_structure type(dict or list) or invalid index")
 
     @staticmethod
     def _convert_numpy_to_builtin(arg):
@@ -265,7 +259,7 @@ class BaseDataProcessor:
     def apply_transform_dict(cls, args, transform, depth):
         result_dict = {}
         for k, arg in args.items():
-            cls._recursive_key_stack.append(str(k))
+            cls._recursive_key_stack.append(k)
             result_dict[k] = cls.recursive_apply_transform(arg, transform, depth=depth + 1)
             cls._recursive_key_stack.pop()
         return result_dict
@@ -274,13 +268,13 @@ class BaseDataProcessor:
     def apply_transform_list(cls, args, transform, depth):
         result_list = []
         for i, arg in enumerate(args):
-            cls._recursive_key_stack.append(str(i))
+            cls._recursive_key_stack.append(i)
             result_list.append(cls.recursive_apply_transform(arg, transform, depth=depth + 1))
             cls._recursive_key_stack.pop()
         return result_list
 
     @classmethod
-    def analyze_hook_single_element(cls, element, suffix_stack, hook_fn):
+    def register_hook_single_element(cls, element, suffix_stack, hook_fn):
         if cls.is_hookable_element(element):
             indexes = copy.deepcopy(suffix_stack)
             wrap_hook_fn = partial(hook_fn, index=indexes)
@@ -319,26 +313,26 @@ class BaseDataProcessor:
         return self.recursive_apply_transform(element, self.analyze_single_element)
 
     def analyze_element_to_all_none(self, element):
-        return self.recursive_apply_transform(element, self.analyze_element_to_none)
+        return self.recursive_apply_transform(element, lambda element, stack: None)
 
-    def analyze_debug_forward(self, variable):
-        self.api_data_category = Const.OUTPUT
+    def analyze_debug_forward(self, variable, name_with_count):
+        self.current_api_or_module_name = name_with_count
+        self.api_data_category = Const.TENSOR
+        # these two attributes are used to construct tensor file name {name_with_count}.tensor.{indexes}.npy/pt
         data_info = self.analyze_element(variable)
         return data_info
 
     def analyze_debug_backward(self, variable, grad_name_with_count, nested_data_structure):
-        def hook_fn(grad, index):
-            self.api_data_category = Const.OUTPUT
-            file_format = Const.PT_SUFFIX if self.config.framework == Const.PT_FRAMEWORK else Const.NUMPY_SUFFIX
-            suffix = Const.SEP.join(index)
-            self.custom_dump_data_name = (grad_name_with_count + Const.SEP + Const.OUTPUT + Const.SEP + suffix + file_format)
+        def hook_fn(grad, indexes):
+            suffix = Const.SEP.join([str(index) for index in indexes])
+            self.save_name = grad_name_with_count + Const.SEP + Const.TENSOR + Const.SEP + suffix
             grad_data_info = self.analyze_element(grad)
-            self.custom_dump_data_name = None
-            full_index = [grad_name_with_count] + index
+            self.save_name = None
+            full_index = [grad_name_with_count] + indexes
             self.set_value_into_nested_structure(nested_data_structure, full_index, grad_data_info)
             return grad
-        wrap_analyze_hook_single_element = partial(self.analyze_hook_single_element, hook_fn=hook_fn)
-        self.recursive_apply_transform(variable, wrap_analyze_hook_single_element)
+        wrap_register_hook_single_element = partial(self.register_hook_single_element, hook_fn=hook_fn)
+        self.recursive_apply_transform(variable, wrap_register_hook_single_element)
 
     def analyze_forward_input(self, name, module, module_input_output: ModuleForwardInputsOutputs):
         api_info_struct = {}
@@ -437,10 +431,6 @@ class BaseDataProcessor:
         return api_info_struct
 
     def get_save_file_path(self, suffix):
-        if self.custom_dump_data_name:
-            dump_data_name = self.custom_dump_data_name
-            file_path = os.path.join(self.data_writer.dump_tensor_data_dir, dump_data_name)
-            return dump_data_name, file_path
         file_format = Const.PT_SUFFIX if self.config.framework == Const.PT_FRAMEWORK else Const.NUMPY_SUFFIX
         if self.save_name is not None:
             dump_data_name = (self.save_name + file_format)

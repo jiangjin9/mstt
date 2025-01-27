@@ -31,8 +31,8 @@ else:
 
 from msprobe.core.common.exceptions import DistributedNotInitializedError, MsprobeException
 from msprobe.core.common.file_utils import create_directory
-from msprobe.core.common.utils import Const, print_tools_ends_info
-from msprobe.core.data_dump.data_collector import build_data_collector, DumpPathAggregation
+from msprobe.core.common.utils import Const, print_tools_ends_info, DumpPathAggregation
+from msprobe.core.data_dump.data_collector import build_data_collector
 from msprobe.core.data_dump.data_processor.base import ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs, ModuleBackwardInputs
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.mindspore.cell_processor import CellProcessor
@@ -68,8 +68,7 @@ class Service:
         self.should_stop_service = False
         self.params_grad_info = {}
         # 提前注册，确保注册尽可能多的API hook
-        if self.need_register_hook():
-            self.register_api_hook()
+        self.register_api_hook()
         if self.config.level == Const.LEVEL_DEBUG:
             self.init_for_debug_level()
 
@@ -91,9 +90,6 @@ class Service:
         else:
             module_input_output = ModuleForwardInputsOutputs(args=input_data, kwargs=cell.input_kwargs, output=output)
         return module_input_output
-
-    def need_register_hook(self):
-        return self.config.level != Const.LEVEL_DEBUG
 
     def build_hook(self, target_type, name):
         def pre_hook(api_or_cell_name, cell, input_data):
@@ -355,7 +351,6 @@ class Service:
             self.current_rank = None
 
         # dir: dump_path -- rank{} -- debug.json
-        create_directory(self.config.dump_path)
         self.dump_iter_dir = self.config.dump_path
         cur_rank = self.current_rank if self.current_rank is not None else ''
         dump_dir = os.path.join(self.dump_iter_dir, f"rank{cur_rank}")
@@ -366,12 +361,8 @@ class Service:
         else:
             dump_data_dir = None
 
-        dump_path_aggregation = DumpPathAggregation
-        dump_path_aggregation.dump_file_path = os.path.join(dump_dir, "dump.json")
-        dump_path_aggregation.stack_file_path = os.path.join(dump_dir, "stack.json")
-        dump_path_aggregation.construct_file_path = os.path.join(dump_dir, "construct.json")
+        dump_path_aggregation = DumpPathAggregation()
         dump_path_aggregation.dump_tensor_data_dir = dump_data_dir
-        dump_path_aggregation.free_benchmark_file_path = None
         dump_path_aggregation.debug_file_path = os.path.join(dump_dir, "debug.json")
         self.data_collector.update_dump_paths(dump_path_aggregation)
         self.data_collector.initialize_json_file(
@@ -419,7 +410,7 @@ class Service:
         else:
             dump_data_dir = None
 
-        dump_path_aggregation = DumpPathAggregation
+        dump_path_aggregation = DumpPathAggregation()
         dump_path_aggregation.dump_file_path = os.path.join(dump_dir, "dump.json")
         dump_path_aggregation.stack_file_path = os.path.join(dump_dir, "stack.json")
         dump_path_aggregation.construct_file_path = os.path.join(dump_dir, "construct.json")

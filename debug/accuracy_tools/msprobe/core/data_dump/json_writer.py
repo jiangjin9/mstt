@@ -59,6 +59,13 @@ class DataWriter:
         self.cache_debug = {}
 
     def initialize_json_file(self, **kwargs):
+        if self.debug_file_path and not self.cache_debug:
+            # debug level case only create debug.json
+            debug_dict = copy.deepcopy(kwargs)
+            debug_dict.update({"dump_data_dir": self.dump_tensor_data_dir, Const.DATA: {}})
+            self.cache_debug = debug_dict
+            save_json(self.debug_file_path, self.cache_debug, indent=1)
+            return
         if not self.cache_data:
             kwargs.update({"dump_data_dir": self.dump_tensor_data_dir, Const.DATA: {}})
             self.cache_data = kwargs
@@ -67,11 +74,6 @@ class DataWriter:
             save_json(self.stack_file_path, self.cache_stack, indent=1)
         if not self.cache_construct:
             save_json(self.construct_file_path, self.cache_construct, indent=1)
-        if self.debug_file_path and not self.cache_debug:
-            debug_dict = copy.deepcopy(kwargs)
-            debug_dict.update({"dump_data_dir": self.dump_tensor_data_dir, Const.DATA: {}})
-            self.cache_debug = debug_dict
-            save_json(self.debug_file_path, self.cache_debug, indent=1)
 
 
     def update_dump_paths(self, dump_path_aggregation):

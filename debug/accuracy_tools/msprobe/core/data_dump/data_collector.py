@@ -23,15 +23,6 @@ from msprobe.core.common.const import Const
 from msprobe.core.data_dump.data_processor.factory import DataProcessorFactory
 
 
-class DumpPathAggregation:
-    dump_file_path: str
-    stack_file_path: str
-    construct_file_path: str
-    dump_tensor_data_dir: str
-    free_benchmark_file_path: str
-    debug_file_path = None
-
-
 def build_data_collector(config):
     return DataCollector(config)
 
@@ -178,8 +169,7 @@ class DataCollector:
         self.data_processor.update_iter(current_iter)
 
     def debug_data_collect_forward(self, variable, name_with_count):
-        self.update_api_or_module_name(name_with_count)
-        data_info = self.data_processor.analyze_debug_forward(variable)
+        data_info = self.data_processor.analyze_debug_forward(variable, name_with_count)
         self.data_writer.update_debug({name_with_count: data_info})
 
     def debug_data_collect_backward(self, variable, grad_name_with_count):
