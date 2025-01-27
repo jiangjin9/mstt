@@ -29,6 +29,7 @@
         "tokenEnable": "Enable token",
         "tokenConfigChange": "Modify Token Conifg",
         "setBatchLength": "GlobalBatch & SeqLength Setting",
-        "setLine": "Custom polyline"
+        "setLine": "Custom polyline",
+        "fileMerge": "File Merge"
     }
 }

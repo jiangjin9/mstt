@@ -4,11 +4,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react';
+import styled from '@emotion/styled';
 import {
-    Form,
     Button,
     Table,
-    Checkbox,
     Tree,
     Switch,
     Modal,
@@ -30,6 +29,18 @@ import { Smoothing } from './Smoothing';
 import { TFunction } from 'i18next';
 import eventBus from '@/eventBus';
 import { DataNode } from 'antd/es/tree';
+interface Position {
+    left: string;
+    top: string;
+}
+interface MenuItemModel {
+    name: string;
+    key: string;
+    event: (menuItem?: MenuItemModel) => void;
+    disabled?: boolean;
+    visible: boolean;
+    title?: string;
+}
 interface MaxMin {
     max: number;
     min: number;
@@ -41,7 +52,7 @@ interface ChartDataLenInfo {
 };
 interface TreeItem {
     title: string;
-    key?: string;
+    key: string;
     checkable?: boolean;
     selectable?: boolean;
     children?: TreeItem[];
@@ -277,6 +288,7 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     const batchLengthRecord: { [key: string]: { [key: string]: { globalBatchSize: number, seqLength: number } } } = {}; //记录每一个tag的modal框内的globalBatchSize和seqLength
     const [lineConfig, setLineConfig] = useState<{ name: string, color: string, key: string }[]>(lossShowInfo.getLineConfig(tag)); //名称和color的配置
     const fileList = lossShowInfo.getFileListByModel('isChecked'); //所有文件列表
+    const [changeKey, setChangeKey] = useState(''); //要修改颜色和图例的文件的key值
     fileList.forEach(item => {
         batchLengthRecord[item.tag] = {};
         item.file.forEach(file => {
@@ -348,20 +360,19 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
         });
         return res;
     };
-    const isRefreshChart = (showList: string[], len: ChartDataLenInfo, tableDataSourceSmoothing: Array<{ [key: string]: string | number | null }>, tokenEnable: boolean) => {
+    const isRefreshChart = (showList: string[], len: ChartDataLenInfo, tableDataSourceSmoothing: Array<{ [key: string]: string | number | null }>) => {
         const dataListChange = showFileList.toString() !== showList.toString();
         const dataNumChange = Object.keys(dataNum).map(key => {
             return dataNum[key].min !== len[key].min || dataNum[key].max !== len[key].max;
         }).some(item => (item === true));
         const smoothingDataChange = JSON.stringify(smoothingData) !== JSON.stringify(tableDataSourceSmoothing);
-        const tokenChange = tokenEnable !== enableToken;
-        return dataListChange || dataNumChange || smoothingDataChange || tokenChange;
+        return dataListChange || dataNumChange || smoothingDataChange;
     };
     const init = (forceRefresh: boolean = false) => {
         const { data, columns, smoothingData, smoothingColumns, tokenEnable, dateConfig } = lossShowInfo.getDataByTag(tag);
         const { tableDataSource, len: dataLen } = getTableData(data);
         const { tableDataSource: tableDataSourceSmoothing, len: smoothingDataLen } = getTableData(smoothingData);
-        if (forceRefresh || isRefreshChart(columns, { dataLen, smoothingDataLen }, tableDataSourceSmoothing.slice(0, 50), tokenEnable)) {
+        if (forceRefresh || isRefreshChart(columns, { dataLen, smoothingDataLen }, tableDataSourceSmoothing.slice(0, 50))) {
             const chartParam: ChartParam = { columns, tableDataSource, tableDataSourceSmoothing, smoothingColumns, dateConfig, lineCallback, colorCallback };
             setChartOption(creatDataChart(chartParam));
             setDataNum({ dataLen, smoothingDataLen });
@@ -369,7 +380,6 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             setColumns(getColumns(columns, tokenEnable));
             setTableData(tableDataSource);
             setShowFileList(columns);
-            setToken(tokenEnable);
         }
     };
 
@@ -383,9 +393,11 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      * @return {*}
      */
     const handleOk = () => {
-        lossShowInfo.modifyTokenOption(tag, tokenOption, true);
+        lossShowInfo.modifyTokenOption(tag, tokenOption, enableToken);
         setShowModal(false);
-        eventBus.emit('updataChartData');
+        if (enableToken) {
+            eventBus.emit('updataChartData');
+        }
     };
     /**
      * @description: token的modal框取消事件
@@ -400,12 +412,9 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      * @return {*}
      */
     const tokenChange = (checked: boolean) => {
-        if (checked) {
-            setShowModal(checked);
-        } else {
-            lossShowInfo.modifyTokenOption(tag, tokenOption, false);
-            eventBus.emit('updataChartData');
-        }
+        setToken(checked);
+        lossShowInfo.modifyTokenOption(tag, tokenOption, checked);
+        eventBus.emit('updataChartData');
     };
     /**
      * @description: batch或seqLength的change事件
@@ -426,70 +435,47 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     };
     /**
      * @description: 根据tag数量动态生成TokenModal中的配置
+     * @param {string} key 文件名
      * @return {*}
      */
-    const generateTokenModal = () => {
-        let res: Array<JSX.Element> = [];
-        if (typeof tag === 'string') {
-            res = Object.keys(tokenOption[tag]).map(filePath => {
-                return (
-                    <div style={{ display: 'flex' }} className='token'>
-                        <div>
-                            <span style={{ margin: '5px 10px', lineHeight: '40px' }}>{filePath}</span>
-                        </div>
-                        <div>
-                            <span style={{ margin: '5px 10px' }}>globalBatch:</span>
-                            <InputNumber style={{ margin: '5px 10px' }} value={tokenOption[tag][filePath].globalBatchSize} onChange={(value: number | null) => {
-                                if (value === null) {
-                                    value = -1;
-                                }
-                                batchLenChange(tag, filePath, 'batch', value);
-                            }}></InputNumber>
-                        </div>
-                        <div>
-                            <span style={{ margin: '5px 10px' }}>seqLength:</span>
-                            <InputNumber style={{ margin: '5px 10px' }} value={tokenOption[tag][filePath].seqLength} onChange={(value: number | null) => {
-                                if (value === null) {
-                                    value = -1;
-                                }
-                                batchLenChange(tag, filePath, 'seqLength', value);
-                            }}></InputNumber>
-                        </div>
+    const generateTokenModal = (key: string) => {
+        if (!key) return <></>;
+        const newTag = typeof tag === 'string' ? tag : key.split(':')[0];
+        const file = key.split(':')[1];
+        const token = tokenOption[newTag][file];
+        if (!token) return <></>;
+        return (
+            <div className='token'>
+                <div style={{ display: 'flex' }}>
+                    <span style={{ margin: '5px 10px', lineHeight: '12px' }}>Tag:</span>
+                    <span>{newTag}</span>
+                </div>
+                <div style={{ display: 'flex', margin: '10px 0' }}>
+                    <span style={{ margin: '5px 10px', lineHeight: '12px' }}>FilePath:</span>
+                    <span>{file}</span>
+                </div>
+                <div style={{ display: 'flex' }}>
+                    <div>
+                        <span style={{ margin: '5px 10px' }}>GlobalBatch:</span>
+                        <InputNumber style={{ margin: '5px 10px' }} value={token.globalBatchSize} onChange={(value: number | null) => {
+                            if (value === null) {
+                                value = -1;
+                            }
+                            batchLenChange(newTag, file, 'batch', value);
+                        }}></InputNumber>
                     </div>
-                );
-            });
-        } else {
-            tag.forEach(item => {
-                Object.keys(tokenOption[item]).forEach(filePath => {
-                    res.push(
-                        <div style={{ display: 'flex' }} className='token'>
-                            <div>
-                                <span style={{ margin: '5px 10px', lineHeight: '40px' }}>{filePath}</span>
-                            </div>
-                            <div>
-                                <span style={{ margin: '5px 10px' }}>globalBatch:</span>
-                                <InputNumber style={{ margin: '5px 10px' }} value={tokenOption[item][filePath].globalBatchSize} onChange={(value: number | null) => {
-                                    if (value === null) {
-                                        value = -1;
-                                    }
-                                    batchLenChange(item, filePath, 'batch', value);
-                                }}></InputNumber>
-                            </div>
-                            <div>
-                                <span style={{ margin: '5px 10px' }}>seqLength:</span>
-                                <InputNumber style={{ margin: '5px 10px' }} value={tokenOption[item][filePath].seqLength} onChange={(value: number | null) => {
-                                    if (value === null) {
-                                        value = -1;
-                                    }
-                                    batchLenChange(item, filePath, 'seqLength', value);
-                                }}></InputNumber>
-                            </div>
-                        </div>
-                    );
-                });
-            });
-        }
-        return res;
+                    <div>
+                        <span style={{ margin: '5px 10px' }}>SeqLength:</span>
+                        <InputNumber style={{ margin: '5px 10px' }} value={token.seqLength} onChange={(value: number | null) => {
+                            if (value === null) {
+                                value = -1;
+                            }
+                            batchLenChange(newTag, file, 'seqLength', value);
+                        }}></InputNumber>
+                    </div>
+                </div>
+            </div>
+        );
     };
     /**
      * @description: line的modal框确认事件
@@ -509,59 +495,72 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     };
     /**
      * @description: name或color的change事件
-     * @param {number} index 索引
+     * @param {string} key key值
      * @param {string} type 事件类型
      * @param {string} value 变化值
      * @return {*}
      */
-    const nameColorChange = (index: number, type: string, value: string) => {
+    const nameColorChange = (key: string, type: string, value: string) => {
+        const index = lineConfig.findIndex(item => item.key === key);
         if (type === 'name') {
             lineConfig[index].name = value;
         } else {
             lineConfig[index].color = value;
         }
-        setLineConfig(lineConfig);
+        const newLineConfig = JSON.parse(JSON.stringify(lineConfig));
+        setLineConfig(newLineConfig);
+    };
+    /**
+     * @description: 处理颜色图例或token配置
+     * @param {string} type line或token
+     * @param {string} key 文件名
+     * @return {*}
+     */
+    const setConfigChange = (type: string, key: string) => {
+        setChangeKey(key);
+        if (type === 'line') {
+            setShowLineModal(true);
+        } else {
+            setShowModal(true);
+        }
     };
     /**
      * @description: 根据tag数量动态生成LineModal中的设置
+     * @param {string} key 文件名
      * @return {*}
      */
-    const generateLineModal = () => {
-        const res: Array<JSX.Element> = [];
-        lineConfig.forEach((item, index) => {
-            const tagIndex = item.key.indexOf(':');
-            //根据操作系统的不同使用不同的分隔符
-            const isWindow = /Windows NT/.test(navigator.userAgent);
-            const nameIndex = item.key.lastIndexOf(isWindow ? '\\' : '/');
-            const tag = item.key.slice(0, tagIndex);
-            const filePath = item.key.slice(tagIndex + 1);
-            const name = item.key.slice(nameIndex + 1);
-            res.push((
+    const generateLineModal = (key: string) => {
+        const line = lineConfig.find(item => item.key === key);
+        if (line) {
+            const tagIndex = line.key.indexOf(':');
+            const tag = line.key.slice(0, tagIndex);
+            const filePath = line.key.slice(tagIndex + 1);
+            return ((
                 <div className='token' style={{ marginBottom: '17px' }}>
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '12px' }}>Tag:</span>
                         <span>{tag}</span>
                     </div>
-                    <div style={{ display: 'flex' }}>
+                    <div style={{ display: 'flex', margin: '10px 0' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '12px' }}>FilePath:</span>
                         <span>{filePath}</span>
                     </div>
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>Name:</span>
-                        <Input style={{ margin: '5px 10px' }} defaultValue={name} onChange={(e) => {
-                            nameColorChange(index, 'name', e.target.value);
+                        <Input style={{ margin: '5px 10px' }} value={line.name} onChange={(e) => {
+                            nameColorChange(line.key, 'name', e.target.value);
                         }}></Input>
                     </div>
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '28px' }}>Color:</span>
-                        <ColorPicker style={{ margin: '5px 10px' }} defaultValue={item.color} disabledAlpha onChange={(config, color) => {
-                            nameColorChange(index, 'color', color);
+                        <ColorPicker style={{ margin: '5px 10px' }} value={line.color} disabledAlpha onChange={(config, color) => {
+                            nameColorChange(line.key, 'color', color);
                         }}></ColorPicker>
                     </div>
                 </div>
             ));
-        });
-        return res;
+        }
+        return <></>;
     };
     useEffect(() => {
         init();
@@ -574,39 +573,29 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     return <div className="chartContainer" style={{ height: isExpand && columns?.length !== 3 ? chartHeight.large : chartHeight.small }}>
         <div className="fileList" ref={beforeRef} style={{ width: 240 }}>
             <Smoothing lossShowInfo={lossShowInfo} tag={tag} />
-            {
-                Array.isArray(tag)
-                    ? <FileListTagAggregation lossShowInfo={lossShowInfo} tags={tag} />
-                    : <FileTreeList lossShowInfo={lossShowInfo} tag={tag} />
-            }
+            <FileTreeList lossShowInfo={lossShowInfo} tag={tag} setConfigChange={setConfigChange} />
         </div>
         <Resizer beforeRef={beforeRef} range={{ min: 240, max: 800 }} callback={resizeChart}
             style={{ backgroundColor: 'var(--border-color-primary)', marginBottom: 30 }} />
         <div className="chart">
             <div className='item'>
-                <span style={{ marginRight: 20 }} className='token'>{t('tokenEnable') + ':'}</span>
+                <span style={{ margin: '0 15px' }} className='token'>{t('tokenEnable') + ':'}</span>
                 <Switch value={enableToken} onChange={tokenChange} />
-                {enableToken && <Button type='primary' style={{ marginLeft: 20 }} onClick={() => setShowModal(true)}>
-                    {t('tokenConfigChange')}
-                </Button>}
-                <Button type='primary' style={{ marginLeft: 50 }} onClick={() => setShowLineModal(true)}>
-                    {t('setLine')}
-                </Button>
             </div>
             {
                 showFileList.length > 0 && <Chart option={chartOption} opts={{ replaceMerge: ['series', 'legend'] }} toolbox={{ show: true, right: '10%', top: '20px' }}
                     style={{ height: isExpand && columns?.length !== 3 ? chartHeight.large : chartHeight.small }} doResize={resizeChartFlag} />
             }
-            <Modal title={t('setBatchLength')} open={showModal} onOk={handleOk} width='1000px' className='tokenConfigModal' onCancel={handleCancel} maskClosable={false} key='tokenConfig'>
+            <Modal title={t('setBatchLength')} open={showModal} onOk={handleOk} width='800px' className='tokenConfigModal' onCancel={handleCancel} maskClosable={false} key='tokenConfig'>
                 <div style={{ overflowY: 'auto', maxHeight: '700px' }} className='token'>
-                    {generateTokenModal()}
+                    {generateTokenModal(changeKey)}
                 </div>
             </Modal>
-            {showFileList.length ? <Modal title={t('setLine')} open={showLineModal} onOk={lineHandelOk} width='950px' className='tokenConfigModal' onCancel={lineHandleCancel} maskClosable={false} key='lineConfig'>
+            <Modal title={t('setLine')} open={showLineModal} onOk={lineHandelOk} width='800px' className='tokenConfigModal' onCancel={lineHandleCancel} maskClosable={false} key='lineConfig'>
                 <div style={{ overflowY: 'auto', maxHeight: '700px' }} className='token'>
-                    {generateLineModal()}
+                    {generateLineModal(changeKey)}
                 </div>
-            </Modal> : <></>}
+            </Modal>
         </div>
         <div className="table">
             {
@@ -753,11 +742,43 @@ const ComparisonChart = observer(({ lossShowInfo, tag }: { lossShowInfo: LossSho
 });
 
 
-const FileTreeList = ({ lossShowInfo, tag }:
-    { lossShowInfo: LossShowInfo; tag: string }): JSX.Element => {
+const FileTreeList = ({ lossShowInfo, tag, setConfigChange }:
+    { lossShowInfo: LossShowInfo; tag: string | string[], setConfigChange: (type: string, key: string) => void }): JSX.Element => {
+    const { t } = useTranslation('lossShow');
+    const [line, setLine] = useState('');
+    const MenuContainer = styled.div`
+            padding:3px 0;
+            min-width:170px;
+            border-radius:4px;
+            position:fixed;
+            z-index:99999;
+            transition:all .1s ease;
+            box-shadow:'0px 0px 12px';
+            user-select:none;
+        `;
+    const MenuItem = styled.div`
+            padding:4px 16px;
+            color:var(--text-color-primary);
+            white-space:nowrap;
+            overflow:hidden;
+            text-overflow:ellipsis;
+            max-width:300px;
+            &:not(.disabled):hover{
+                background:#3291FE;
+                color:#ffffff;
+            }
+            &.disabled{
+                color:#c0c4cc;
+            }
+        `;
     const [tree, setTree] = useState<TreeItem[]>([]);
     const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
     const [checkedKeys, setCheckedKeys] = useState<React.Key[]>([]);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const [contextMenuVisible, setContextMenuVisible] = useState(false);
+    const [position, setPosition] = useState<Position>({ left: '0px', top: '0px' });
+    const xPos = useRef(0);
+    const yPos = useRef(0);
     const onExpand: TreeProps['onExpand'] = (expandedKeysValue) => { setExpandedKeys(expandedKeysValue); };
     const onCheck = (checked: React.Key[] | { checked: React.Key[]; halfChecked: React.Key[] }) => {
         let checkedKeys: React.Key[] = [];
@@ -767,7 +788,32 @@ const FileTreeList = ({ lossShowInfo, tag }:
             checkedKeys = checked;
         }
         setCheckedKeys(checkedKeys);
-        lossShowInfo.modifyCheck({ tag, fileList: checkedKeys.slice(-2) as string[] });
+        if (typeof tag === 'string') {
+            lossShowInfo.modifyCheck({ tag, fileList: checkedKeys.slice(-2) as string[] });
+        } else {
+            handleAggCheckParam(checkedKeys as string[], -2);
+        }
+    };
+    /**
+     * @description: 处理聚合时传递给lossShowInfo.modifyCheck的参数
+     * @param {string} keys 路径相关信息的字符串数组
+     * @param {number} start 起始索引
+     * @param {number} end 结束索引
+     * @return {*}
+     */
+    const handleAggCheckParam = (keys: string[], start: number, end?: number) => {
+        const param: CheckListItem[] = keys.map(item => {
+            const index = item.lastIndexOf(':');
+            const tag = item.slice(0, index).split('&&')[0];
+            const fileName = `${tag}:${item.slice(0, index).split('&&')[1]}`;
+            const filePath = `${tag}:${item.slice(index + 1)}`;
+            return { tag, filePath, fileName };
+        });
+        if (end) {
+            lossShowInfo.modifyCheck(param.slice(start, end));
+        } else {
+            lossShowInfo.modifyCheck(param.slice(start));
+        }
     };
     /**
      * @description: 生成树状列表的数据源
@@ -786,7 +832,7 @@ const FileTreeList = ({ lossShowInfo, tag }:
         file.dirs.forEach((item: string, index: number) => {
             const exist: false | TreeItem = cur.find(i => i.title === item) || false;
             if (!exist) {
-                const obj: TreeItem = { title: '', selectable: false };
+                const obj: TreeItem = { title: '', selectable: false, key: '' };
                 if (index === len - 1) {
                     obj.title = name;
                     obj.key = path;
@@ -794,6 +840,7 @@ const FileTreeList = ({ lossShowInfo, tag }:
                 } else {
                     obj.title = item;
                     obj.checkable = false;
+                    obj.key = `${Math.random()}${item}`;
                     obj.children = [];
                     cur.push(obj);
                     cur = obj.children;
@@ -803,96 +850,184 @@ const FileTreeList = ({ lossShowInfo, tag }:
             }
         });
     };
-    const init = () => {
-        //当前tag的所有file
-        const fileList = lossShowInfo.getFileListByModel('isChecked').find(item => item.tag === tag);
-        if (fileList === undefined) {
+    /**
+     * @description: 调整右键菜单的位置
+     * @return {*}
+     */
+    const adjustMenuPosition = ({ menu, setPosition, xPos, yPos }: {
+        menu: HTMLDivElement;
+        setPosition: (_: Position) => void;
+        xPos: React.MutableRefObject<number>,
+        yPos: React.MutableRefObject<number>,
+    }): void => {
+        const winWidth = document.documentElement.clientWidth || document.body.clientWidth;
+        const winHeight = document.documentElement.clientHeight || document.body.clientHeight;
+        if (xPos.current >= winWidth - menu.offsetWidth) {
+            xPos.current -= menu.offsetWidth;
+        }
+        if (yPos.current >= winHeight - menu.offsetHeight) {
+            yPos.current -= menu.offsetHeight;
+        }
+        setPosition({ left: `${xPos.current}px`, top: `${yPos.current}px` });
+        menu.focus();
+    };
+    /**
+     * @description: 处理颜色和图例或token配置的修改
+     * @param {string} type 上述两种类型
+     * @return {*}
+     */
+    const handleConfig = (type: string) => {
+        setContextMenuVisible(false);
+        if (typeof tag === 'string') {
+            setConfigChange(type, `${tag}:${line}`);
+        } else {
+            const index = line.lastIndexOf(':');
+            const tag = line.slice(0, index).split('&&')[0];
+            const filePath = `${tag}:${line.slice(index + 1)}`;
+            setConfigChange(type, filePath);
+        }
+    };
+    /**
+     * @description: 获取右键菜单选项
+     * @return {*}
+     */
+    const getMenuItems = (): JSX.Element => {
+        const menuItems: MenuItemModel[] = [
+            { name: t('setLine'), key: 'setLine', event: () => { handleConfig('line'); }, visible: true },
+            { name: t('tokenConfigChange'), key: 'tokenConfigChange', event: () => { handleConfig('token'); }, visible: true }
+        ];
+        return <>
+            {menuItems.filter(menuItem => menuItem.visible).map(item => (
+                <MenuItem className={`menu-item ${item.disabled ? 'disabled' : ''}`} key={item.key} title={item.title}
+                    onClick={() => {
+                        if (item.disabled) {
+                            return;
+                        }
+                        item.event(item);
+                    }}
+                >
+                    {item.name}
+                </MenuItem>
+            ))}
+        </>;
+    };
+    /**
+     * @description: 处理鼠标点击事件
+     * @param {MouseEvent} e
+     * @return {*}
+     */
+    const handleMouseDown = (e: MouseEvent): void => {
+        if ((e.target as HTMLElement)?.parentNode !== menuRef.current) {
+            setContextMenuVisible(false);
+        }
+    };
+    /**
+     * @description: 处理滚轮滚动事件
+     * @return {*}
+     */
+    const handleCloseMenu = (): void => {
+        setContextMenuVisible(false);
+    };
+    /**
+     * @description: 右键点击事件
+     * @param {object} 事件对象和节点
+     * @return {*}
+     */
+    const onRightClick = ({ event, node }: { event: React.MouseEvent<Element, MouseEvent>, node: DataNode }) => {
+        //只有叶子结点有右键点击事件
+        if (!node.children) {
+            setLine(node.key as string);
+            xPos.current = event.clientX;
+            yPos.current = event.clientY;
+            setPosition({ left: `${xPos.current}px`, top: `${yPos.current}px` });
+            setContextMenuVisible(true);
+            const menu = menuRef.current;
+            if (menu !== null) {
+                adjustMenuPosition({ menu, setPosition, xPos, yPos });
+            }
+        }
+    };
+    /**
+     * @description: 递归获取所有树节点的key值方便在第一次展示时默认展开所有节点
+     * @param {TreeItem} item TreeItem
+     * @param {string} expandedKeys 储存key值的数组
+     * @return {*}
+     */
+    const getExpandedKeys = (item: TreeItem, expandedKeys: string[]) => {
+        if (!item.children) {
             return;
         }
+        expandedKeys.push(item.key);
+        item.children.forEach(i => {
+            getExpandedKeys(i, expandedKeys);
+        });
+    };
+    const init = () => {
         const tree: TreeItem[] = [];
         const res: string[] = [];
-        fileList.file.forEach(item => {
-            initTree(tree, item as unknown as CheckListItem);
-            if (item.value) {
-                res.push(item.filePath);
+        if (typeof tag === 'string') {
+            const expandedKeys: string[] = [];
+            //当前tag的所有file
+            const fileList = lossShowInfo.getFileListByModel('isChecked').find(item => item.tag === tag);
+            if (fileList === undefined) {
+                return;
             }
-        });
+            fileList.file.forEach(item => {
+                initTree(tree, item as unknown as CheckListItem);
+                if (item.value) {
+                    res.push(item.filePath);
+                }
+            });
+            tree.forEach(item => {
+                getExpandedKeys(item, expandedKeys);
+            });
+            setExpandedKeys(expandedKeys);
+        } else {
+            //所有tag的所有file
+            const fileList = lossShowInfo.getFileListByModel('isChecked');
+            if (fileList === undefined) {
+                return;
+            }
+            tag.forEach(oneTag => {
+                fileList.find(item => item.tag === oneTag)?.file.forEach(file => {
+                    tree.push({ title: `${oneTag}:${file.fileName}`, key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
+                    if (file.value) {
+                        res.push(`${oneTag}&&${file.fileName}:${file.filePath}`);
+                    }
+                });
+            });
+            handleAggCheckParam(res, 0, 2);
+        }
         setCheckedKeys(res);
         setTree(tree);
     };
     useEffect(() => {
-        init();
-    }, [lossShowInfo.fileListChange]);
-    return <Tree
-        checkable
-        onExpand={onExpand}
-        expandedKeys={expandedKeys}
-        onCheck={onCheck}
-        checkedKeys={checkedKeys}
-        treeData={tree as DataNode[]}
-        showLine
-        autoExpandParent
-    />;
-};
-
-const FileListTagAggregation = ({ lossShowInfo, tags }: { lossShowInfo: LossShowInfo; tags: string[] }): JSX.Element => {
-    const [form] = Form.useForm();
-    const [tagAggregationCheck, setTagAggregationCheck] = useState([] as Array<{ tag: string; filePath: string; fileName: string }>);
-
-    const onChange = (checkedValue: string[]): void => {
-        if (checkedValue.length > 2) {
-            checkedValue.shift();
-        }
-        lossShowInfo.modifyCheck(checkedValue.map(item => JSON.parse(item)));
-        eventBus.emit('updataChartData');
-    };
-
-    const init = () => {
-        const selectList: CheckListItem[] = [];
-        const checkedList: CheckListItem[] = [];
-
-        const fileList = lossShowInfo.getFileListByModel('isChecked');
-
-        tags.forEach(tag => {
-            fileList.find(item => item.tag === tag)?.file.forEach(file => {
-                selectList.push({
-                    tag: tag,
-                    filePath: `${tag}:${file.filePath}`,
-                    fileName: `${tag}:${file.fileName}`,
-                });
-                if (file.value) {
-                    checkedList.push({
-                        tag: tag,
-                        filePath: `${tag}:${file.filePath}`,
-                        fileName: `${tag}:${file.fileName}`,
-                    });
-                }
-            });
-        });
-
-        setTagAggregationCheck(selectList);
-        lossShowInfo.modifyCheck(checkedList.slice(0, 2));
-        form.setFieldValue('tagAggregationCheckbox', checkedList.slice(0, 2).map(item => JSON.stringify(item)));
-    };
-
+        window.addEventListener('mousedown', handleMouseDown);
+        window.addEventListener('wheel', handleCloseMenu);
+        return () => {
+            window.removeEventListener('mousedown', handleMouseDown);
+            window.removeEventListener('wheel', handleCloseMenu);
+        };
+    });
     useEffect(() => {
         init();
-    }, [tags]);
-
-    return <Form form={form}>
-        <Form.Item name="tagAggregationCheckbox" key="tagAggregationCheckbox" style={{ marginLeft: 10 }}>
-            <Checkbox.Group className="checkboxGroup"
-                onChange={onChange} >
-                {
-                    tagAggregationCheck.map(item => (
-                        <div className="checkboxItem" title={item.filePath} key={item.filePath}>
-                            <Checkbox value={JSON.stringify(item)} >{item.fileName}</Checkbox>
-                        </div>
-                    ))
-                }
-            </Checkbox.Group>
-        </Form.Item>
-    </Form>;
+    }, [lossShowInfo.fileListChange, tag]);
+    return <>
+        <Tree
+            checkable
+            onExpand={onExpand}
+            expandedKeys={expandedKeys}
+            defaultExpandedKeys={expandedKeys}
+            onCheck={onCheck}
+            checkedKeys={checkedKeys}
+            treeData={tree as DataNode[]}
+            showLine
+            onRightClick={onRightClick}
+        />
+        {contextMenuVisible ? <MenuContainer ref={menuRef} style={{ ...position, backgroundColor: 'var(--border-color-primary)' }}>
+            {getMenuItems()}
+        </MenuContainer> : <></>}
+    </>;
 };
 
 export const ChartsContainer = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }) => {

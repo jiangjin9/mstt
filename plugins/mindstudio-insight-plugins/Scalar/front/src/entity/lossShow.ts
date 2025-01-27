@@ -129,7 +129,7 @@ export class LossShowInfo {
                         tokenSampleOffset: 0,
                         dirs: file.dirs,
                         dateConfig: [],
-                        lineConfig: { name: '', color }
+                        lineConfig: { name: `${item.tag}:${file.name}`, color }
                     };
                     this.tokenOptions[item.tag].files[file.path] = { globalBatchSize: -1, seqLength: -1 };
                 }
@@ -162,7 +162,7 @@ export class LossShowInfo {
         if (typeof tag === 'string') {
             const res: { name: string, color: string, key: string }[] = Object.keys(this.fileList[tag]).map(filePath => {
                 return {
-                    name: filePath,
+                    name: this.fileList[tag][filePath].lineConfig.name,
                     color: this.fileList[tag][filePath].lineConfig.color,
                     key: `${tag}:${filePath}`
                 };
@@ -172,7 +172,7 @@ export class LossShowInfo {
             const res: { name: string, color: string, key: string }[] = [];
             tag.forEach(item => {
                 res.push(...Object.keys(this.fileList[item]).map(filePath => ({
-                    name: `${item}:${filePath}`,
+                    name: this.fileList[item][filePath].lineConfig.name,
                     color: this.fileList[item][filePath].lineConfig.color,
                     key: `${item}:${filePath}`,
                 })));
@@ -253,6 +253,10 @@ export class LossShowInfo {
         this.modifyTagAggregationCheck((this.showListCopy));
         this.showListCopy = copyMid;
         this.isTagPolymerize = value;
+        //切换聚合状态时统一使能token为false，界面展示normal的数据
+        for (const tag in this.tokenOptions) {
+            this.tokenOptions[tag].enable = false;
+        }
     };
 
     modifySmoothingConfig(tag: string | string[], value: { sampleAlgorithm: string, sampleWeight: number }) {

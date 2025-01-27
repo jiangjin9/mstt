@@ -29,6 +29,7 @@
         "tokenEnable": "开启Token",
         "tokenConfigChange": "修改Token配置",
         "setBatchLength": "设置GlobalBatch和SeqLength",
-        "setLine": "自定义折线"
+        "setLine": "自定义折线",
+        "fileMerge": "文件合并"
     }
 }
