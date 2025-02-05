@@ -73,6 +73,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             "/rank": self.get_rank,
             "/subgraph": self.subgraph_route,
             '/getNodeInfo': GraphView.get_node_info,
+            '/setNewColors': self.set_new_colors,
         }
 
     def is_active(self):
@@ -644,7 +645,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
     @wrappers.Request.application
     def get_all_data(self, request):
         """Returns all data in json format."""
-        keys = ['ToolTip', 'Colors']
+        keys = ['ToolTip']
         response_data = {}
         tag = request.args.get('tag')
         json_data = self.check_jsondata(request)
@@ -659,8 +660,40 @@ class GraphsPlugin(base_plugin.TBPlugin):
             if key == 'StepList' and 'ALL' not in json_data.get('StepList', {}):
                 json_data[key].insert(0, 'ALL')
             response_data[key] = json_data.get(key, {})
+        file_path = self._get_first_visFilePath()
+        json_data = self._read_json_file(file_path)
+        response_data['Colors'] = json_data.get('Colors', {})
         return http_util.Respond(request, response_data, "application/json")
-
+    
+    # 设置新的精度误差颜色
+    @wrappers.Request.application
+    def set_new_colors(self, request):
+        """Set new colors in jsondata."""
+        try:
+            colors = json.loads(request.args.get('colors'))
+            file_path = self._get_first_visFilePath()
+            json_data = self._read_json_file(file_path)
+            json_data['Colors'] = colors
+            with open(file_path, "w", encoding="utf-8") as file:
+                json.dump(json_data, file, ensure_ascii=False, indent=4)
+            self._current_file_data = json_data
+            #返回成功响应
+            response = {
+                'success': True,
+                'error': None,
+                'data': {}
+            }
+            return http_util.Respond(request, response, "application/json")
+        
+        except Exception as e:
+            #返回错误响应
+            response = {
+                'success': False,
+                'error': str(e),
+                'data': None
+            }
+            return http_util.Respond(request, response, "application/json")
+    
     @wrappers.Request.application
     def static_file_route(self, request):
         filename = os.path.basename(request.path)
@@ -918,3 +951,12 @@ class GraphsPlugin(base_plugin.TBPlugin):
         else:
             logger.error(f'Error: the vis file "{file_path}" is not a legal JSON file!')
         return None
+    
+    def _get_first_visFilePath(self):
+        for _, _, files in os.walk(self.logdir):
+            for file in files:
+                if file.endswith('.vis'):
+                    tag = file.replace('.vis', '')
+                    break
+        file_path = self._load_json_file(self.logdir, tag)
+        return file_path

@@ -249,6 +249,10 @@ export class RenderGraphInfo {
     this.edgeWidthSizedBasedScale = tf_graph_common.EDGE_WIDTH_SIZE_BASED_SCALE;
   }
   /**
+   * Get index.
+   */
+  getIndex() { return this.index; }
+  /**
    * Get a previously created RenderNodeInfo by its node name.
    */
   getRenderNodeByName(nodeName: string): RenderNodeInfo {
