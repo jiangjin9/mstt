@@ -592,7 +592,7 @@ class MonitorConst:
 
     EXP_AVG = "exp_avg"
     EFXP_AVG_SQ = "efxp_avg_sq"
-
+    EXP_AVG_SQ = "exp_avg_sq"
     ANOMALY_JSON = "anomaly.json"
     ANALYSE_JSON = "anomaly_analyse.json"
     TENSORBOARD = "tensorboard"

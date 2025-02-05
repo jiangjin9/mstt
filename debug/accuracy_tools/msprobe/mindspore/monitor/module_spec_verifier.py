@@ -19,6 +19,7 @@ from mindspore import Tensor
 
 from msprobe.core.common.log import logger
 
+
 # 用于存储所有validator实现类的注册表
 config_validator_registry = {}
 

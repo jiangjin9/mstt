@@ -172,6 +172,7 @@ TRAIN_STAGE = {
     **{key_: TrainStage.OPTIMIZER_STAGE for key_ in OPTIMIZER_KEY}
 }
 
+
 @dataclass(eq=True)
 class GradAnomalyData:
     rank: int = 0
