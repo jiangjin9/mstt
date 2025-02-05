@@ -12,7 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from msprof_analyze.compare_tools.compare_backend.utils.common_func import longest_common_subsequence_matching, calculate_diff_ratio
+from msprof_analyze.compare_tools.compare_backend.utils.common_func import (
+    longest_common_subsequence_matching, 
+    calculate_diff_ratio
+)
 from msprof_analyze.compare_tools.compare_backend.utils.excel_config import ExcelConfig
 from msprof_analyze.compare_tools.compare_backend.utils.module_node import ModuleNode
 from msprof_analyze.compare_tools.compare_backend.utils.name_function import NameFunction

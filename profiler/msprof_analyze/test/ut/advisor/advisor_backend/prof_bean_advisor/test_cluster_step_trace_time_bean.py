@@ -1,6 +1,7 @@
 import unittest
 
-from msprof_analyze.advisor.advisor_backend.prof_bean_advisor.cluster_step_trace_time_bean import ClusterStepTraceTimeBean
+from msprof_analyze.advisor.advisor_backend.prof_bean_advisor.cluster_step_trace_time_bean \
+    import ClusterStepTraceTimeBean
 
 
 class TestClusterStepTraceTimeBean(unittest.TestCase):
