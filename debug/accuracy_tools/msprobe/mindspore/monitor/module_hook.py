@@ -1,3 +1,18 @@
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import os
 import time
 import re
@@ -18,12 +33,11 @@ from mindspore.communication import get_rank
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import create_directory, load_json
+from msprobe.mindspore.monitor.utils import get_summary_writer_tag_name, validate_config
 from msprobe.mindspore.monitor.module_spec_verifier import validate_config_spec
 from msprobe.mindspore.monitor.anomaly_detect import AnomalyScanner, AnomalyDataFactory, \
     CSVWriterWithAD, BaseWriterWithAD, WriterInput
 from msprobe.mindspore.monitor.features import FUNC_MAP
-# from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, \
-#     get_process_group
 
 
 FORMAT_MAPPING = {
@@ -49,13 +63,6 @@ def get_param_struct(param):
         res['config'] = f'{type(param)}'
         logger.warning(f'Not support type({type(param)}) now, please check the type of param {param}')
     return res
-
-
-def get_summary_writer_tag_name(module_or_param_name: str, tag: str, rank):
-    if rank is None:
-        return f"{module_or_param_name}/{tag}"
-    else:
-        return f"{module_or_param_name}/rank{rank}/{tag}"
 
 
 def param_is_not_tensor_parallel_duplicate(param, tp_group):
@@ -93,9 +100,6 @@ def get_single_metrics(op_list, tag, tensor, output=None):
             statistic = float(statistic)
             statistic = Tensor(statistic)
         output[tag][op] = statistic.astype(mstype.float32)
-        # statistic_list.append(statistic)
-    # statistics = ops.stack(statistic_list)
-    # output[tag] = statistic_list
 
 def get_metrics(op_list, tag2tensor, eps, output=None):
     if output is None:
@@ -177,26 +181,6 @@ class OptimizerContext:
         self.metric_dict = {}
         self.param_metric = {}
 
-
-# class CommunicationContext:
-#     def __init__(self) -> None:
-#         self.data = {}
-
-#     @staticmethod
-#     def _agg(data):
-#         aggregated_data = {}
-#         for tag, op2tensorlist in data.items():
-#             aggregated_data[tag] = {}
-#             for op, tensorlist in op2tensorlist.items():
-#                 aggregated_data[tag][op] = op_aggregate(op, tensorlist)
-#         return aggregated_data
-
-#     def reset(self):
-#         self.data = {}
-
-#     def aggregate(self):
-#         self.data = self._agg(self.data)
-
 """
 ===================================== Context area ====================================
 """
@@ -204,37 +188,44 @@ class OptimizerContext:
 """
 ===================================== Main Processor ====================================
 """
-class TrainMon:
+class TrainerMon:
     def __init__(self, config_file_path, process_group=None, params_have_main_grad=True, opt_ty=None) -> None:
-        """
-        opt_ty: "Megatron_Float16OptimizerWithFloat16Params" or "Megatron_DistributedOptimizer"
-        """
         self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.optimizer_context = defaultdict(OptimizerContext)
-        # self.cc_context = defaultdict(CommunicationContext)
         self.grad_context = GradContext()
-        # self.process_group = get_process_group(process_group)
         self.params_have_main_grad = params_have_main_grad
         self.opt_ty = opt_ty
         self.config = load_json(config_file_path)
-        # validate_config(self.config)
+        validate_config(self.config)
 
+        # monitor target in module, such as layer, weight, grad
         self.targets = self.config.get("targets", None)
         self.module_rank_list = self.config.get("module_ranks", [])
+        # only csv supported in mindspore
         self.format = self.config.get('format', 'csv')
         self.eps = self.config.get('eps', 1e-8)
+        # monitor mean/max/norm/min/nan...    
         self.ops = self.config.get('ops', [])
         self.ndigits = self.config.get('ndigits', 6)
         self.all_xy = self.config.get('all_xy', False)
+        # module input/output input_grad/output_grad
         self.xy_distribution = self.config.get('xy_distribution', False)
+        # activation forward
         self.forward_only = self.config.get('forward_only', False)
+        # activation backward
         self.backward_only = self.config.get('backward_only', False)
+        # update vector and ratio vector of adam
         self.ur_distribution = self.config.get('ur_distribution', False)
+        # m/v of adam
         self.mv_distribution = self.config.get("mv_distribution", False)
+        # weight grad
         self.wg_distribution = self.config.get("wg_distribution", False)
+        # optimizer param
         self.param_distribution = self.config.get("param_distribution", False)
+        # main grad direction
         self.mg_direction = self.config.get('mg_direction', False)
+        # communication ops
         self.cc_distribution = self.config.get("cc_distribution", {})
         if not self.cc_distribution.get('enable', False):
             self.cc_log_only = False
@@ -245,17 +236,15 @@ class TrainMon:
             self.cc_pre_hook = self.cc_distribution.get('cc_pre_hook', False)
             api_register.initialize_hook(*create_hooks(context=self.cc_context, monitor=self))
             api_register.redirect_api()
-        self.output = self.config.get("output", "./")
         self.common_info()
 
         alert_setting = self.config.get('alert', {"rules": []})
         self.alert_rules = AnomalyScanner.load_rules(alert_setting["rules"])
 
-        # 设置时区，使用 'UTC' 作为示例
         local_tz = pytz.timezone("Asia/Shanghai")  # 根据需要调整为目标时区
 
         cur_time = datetime.now(local_tz).strftime('%b%d_%H-%M-%S')
-        unique_id = str(uuid.uuid4())[:8]
+        unique_id = str(uuid.uuid4())[:8]   
         output_base_dir = get_output_base_dir()
 
         time_tags = self.config.get("append_output", [])
@@ -299,15 +288,7 @@ class TrainMon:
                 self.step_count_per_record
             )
         )
-            # 这几个先不做
-            # 初始化anomaly detected文件目录
-            # if self.anomaly_data_factory:
-            #     self.anomaly_data_writer = AnomalyDataWriter(os.path.join(output_base_dir, "anomaly_detected"), rank)
-            #     self.anomaly_data_writer.init_detected_json()
 
-        # A HeatmapVisualizer instance is associated with an image
-        # self.update_heatmap_visualizer = defaultdict(HeatmapVisualizer)
-        # self.ratio_heatmap_visualizer = defaultdict(HeatmapVisualizer)
         self.micro_batch_number = 1
 
         self.model = None
@@ -330,19 +311,9 @@ class TrainMon:
         self.grad_accs = []
         self.handles = defaultdict(list)
 
-        # self.mix_precision_optimizer_mon = OptimizerMonFactory.create_optimizer_mon(opt_ty)
         self.print_struct = self.config.get("print_struct", False)
         self.struct_printed = False
         self.module_struct = defaultdict(dict)
-    # check ok
-    """
-    Backward Param Grad Hook
-    """
-    # @_no_grad()
-    # def param_grad_hook(self, cell, input_data, output_data, params):
-    #     for param in params:
-    #         if self.is_select and param.name not in self.targets:
-    #             get_single_metrics(self.ops, param.name, param, self.grad_context.result)
 
     def common_info(self):
         if not self.xy_distribution:
@@ -374,9 +345,6 @@ class TrainMon:
     def _register_param_name(self, model):
         if self.param_registered:
             return
-
-        if not isinstance(model, list):
-            model = [model]
 
         if len(model) > 1:
             self.vpp = True
@@ -441,8 +409,6 @@ class TrainMon:
             model = [model]
         self.model = model # list
         self._register_param_name(model)
-        self.micro_batch_number = grad_acc_steps
-
         self.micro_batch_number = grad_acc_steps
         module_in_all_stage = [key for key in self.targets.keys() if MonitorConst.VPP_SEP not in key]
 
@@ -636,14 +602,14 @@ class TrainMon:
         v_list = []
         param_list = []
         grad_names = []
-        for ii in optimizer.get_parameters():
-            if "exp_avg_sq" in ii.name:
-                v_list.append(ii)
-            elif "exp_avg" in ii.name:
-                m_list.append(ii)
+        for param in optimizer.get_parameters():
+            if "exp_avg_sq" in param.name:
+                v_list.append(param)
+            elif "exp_avg" in param.name:
+                m_list.append(param)
             else:
-                param_list.append(ii)
-                grad_names.append(ii.name)
+                param_list.append(param)
+                grad_names.append(param.name)
 
         """
         grad reduced
@@ -678,14 +644,6 @@ class TrainMon:
                 for param in param_list:
                     get_single_metrics(self.ops, param.name, param, context.param_metric)
             self.generate_wgrad_metrics()
-            # cc_dict = {}
-            # for cc in self.cc_context.values():
-            #     cc.aggregate()
-            #     cc_dict.update(cc.data)
-            #     cc.reset()
-            # if not cc_dict:
-            #     return
-            # self.cc_dict = cc_dict
 
         def optimizer_post_hook_function(opt, args, gradients, outputs):
             context = self.optimizer_context[opt]
@@ -697,14 +655,6 @@ class TrainMon:
             self.write_grad_tb(context.step)
             self.write_mv_tb(context)
             self.write_param_tb(context)
-            # self.write_adhoc_check(context.step)
-            if self.ur_distribution:
-                for param_name, _ in context.param_adam_update.items():
-                    self.update_heatmap_visualizer[param_name].visualize(
-                        get_summary_writer_tag_name(param_name, 'adam_update', rank), context.step, self.summary_writer)
-                for param_name, _ in context.param_adam_ratio.items():
-                    self.ratio_heatmap_visualizer[param_name].visualize(
-                        get_summary_writer_tag_name(param_name, 'adam_ratio', rank), context.step, self.summary_writer)
 
             if context.metric_dict:
                 self.summary_writer.write_metrics(self.ops, context.metric_dict, context.step, 'other')
@@ -766,14 +716,13 @@ class TrainMon:
         self.summary_writer.write_metrics(self.ops, self.grad_context.post, step, 'grad_reduced')
 
     def _patch_grad_sync(self):
+        # mindspore 暂不使用megatron
         def patch_sync(sync_grad_func):
             def wrapper(bucket):
                 grad_dict = {}
-                # 还在调试，这里param2name得搞定下
                 for param, name in self.param2name.items():
                     if param not in bucket.params_list:
                         continue
-                    # mindspore 没有param.grad 这里需要改
                     grad = param.main_grad if self.params_have_main_grad else param.grad
                     if grad is None:
                         logger.warning(f"grad is None: {name}, maybe something wrong happened.")
@@ -782,21 +731,12 @@ class TrainMon:
                     if tag is None:
                         continue
                     grad_dict[tag] = grad
-                # bucket是个什么函数还没弄清楚
-                # out得到的是什么还没弄清楚
-                # get_metrics是计算统计值到指定的 self.grad_context.pre中
                 get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
                 out = sync_grad_func(bucket)
                 return out
 
             return wrapper
 
-        # # megatron in mindspore not implemented
-        # try:
-        #     from megatron.core.distributed.param_and_grad_buffer import Bucket
-        #     self.enable_megatron = True
-        # except ImportError:
-        #     self.enable_megatron = False
         self.enable_megatron = False
 
         if not self.wg_distribution:
@@ -817,12 +757,6 @@ class TrainMon:
             if param.micro_step == self.micro_batch_number:
                 param.micro_step = 0
                 context_dict[key] = grad
-                # get_single_metrics(self.ops, key, grad, context_dict)
-
-        #         if self.params_have_main_grad:
-        #             context_dict[key] = param.main_grad.clone()
-        #         else:
-        #             context_dict[key] = param.grad.clone()
         def param_hook_wrapper(param_hook, context_dict, param, key):
             def wrapper(grad):
                 return param_hook(grad, context_dict, param, key)
@@ -834,14 +768,6 @@ class TrainMon:
             handle = param.register_hook(param_hook_wrapper(param_hook, context_dict=context.acc, param=param, key=key))
             self.handles['wgrads'].append(handle)
         self.weight_hooked = True
-        #     param_tmp = param.expand_as(param)
-        #     grad_acc = param_tmp.grad_fn.next_functions[0][0]
-        #     handle = grad_acc.register_hook(
-        #         partial(param_hook, context_dict=context.acc, param=param, key=key, name=name))
-        #     self.grad_accs.append(grad_acc)
-        #     self.handles['wgrads'].append(handle)
-
-        # self.weight_hooked = True
 
     """
     Start
