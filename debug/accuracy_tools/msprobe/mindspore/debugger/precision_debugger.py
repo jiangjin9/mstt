@@ -31,6 +31,7 @@ from msprobe.mindspore.ms_config import parse_json_config
 from msprobe.mindspore.runtime import Runtime
 from msprobe.mindspore.service import Service
 from msprobe.mindspore.task_handler_factory import TaskHandlerFactory
+from msprobe.mindspore.dump.graph_mode_cell_dump import GraphModeCellDump
 
 try:
     from msprobe.lib import _msprobe_c
@@ -113,7 +114,7 @@ class PrecisionDebugger:
         else:
             if not instance.first_start:
                 api_register.api_set_ori_func()
-                handler = TaskHandlerFactory.create(instance.config)
+                handler = TaskHandlerFactory.create(instance.config, model)
                 handler.handle()
 
         instance.first_start = True
@@ -147,6 +148,9 @@ class PrecisionDebugger:
         if _msprobe_c:
             _msprobe_c._PrecisionDebugger().step()
         if instance.task in PrecisionDebugger.task_not_need_service:
+            return
+        if instance.config.execution_mode != MsConst.PYNATIVE_MODE and instance.config.level == MsConst.CELL:
+            GraphModeCellDump.step()
             return
         if instance.service:
             instance.service.step()

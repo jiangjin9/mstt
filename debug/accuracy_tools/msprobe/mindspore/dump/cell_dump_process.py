@@ -1,0 +1,450 @@
+# Copyright (c) 2025-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import os
+import time
+import re
+import json
+import atexit
+from multiprocessing import Pool
+
+import numpy as np
+import mindspore as ms
+from mindspore import nn, ops
+
+from msprobe.mindspore.common.log import logger
+from msprobe.core.common.const import Const as CoreConst
+from msprobe.core.common.file_utils import load_npy, save_json, remove_path
+from msprobe.core.common.const import FileCheckConst
+
+
+CONSTRUCT_FILE_NAME = "construct.json"
+DEFAULT_RANK_DIR = "rank0"
+KEY_LAYERS = "layers"
+construct = {}
+cell_list = []
+KEY_SIDE_EFFECT = "side_effect_io"
+td = ops.TensorDump()
+td_in = ops.TensorDump("in")
+td.add_prim_attr(KEY_SIDE_EFFECT, False)
+td_in.add_prim_attr(KEY_SIDE_EFFECT, False)
+np_ms_dtype_dict = {
+    "bool": ms.bool_,
+    "int8": ms.int8,
+    "byte": ms.byte,
+    "int16": ms.int16,
+    "short": ms.short,
+    "int32": ms.int32,
+    "intc": ms.intc,
+    "int64": ms.int64,
+    "intp": ms.intp,
+    "uint8": ms.uint8,
+    "ubyte": ms.ubyte,
+    "uint16": ms.uint16,
+    "ushort": ms.ushort,
+    "uint32": ms.uint32,
+    "uintc": ms.uintc,
+    "uint64": ms.uint64,
+    "uintp": ms.uintp,
+    "float16": ms.float16,
+    "half": ms.half,
+    "float32": ms.float32,
+    "single": ms.single,
+    "float64": ms.float64,
+    "double": ms.double,
+    "bfloat16": ms.bfloat16,
+    "complex64": ms.complex64,
+    "complex128": ms.complex128
+}
+
+
+def generate_file_path(dump_path, cell_prefix, suffix, io_type, index):
+    step_path = os.path.join(dump_path, "{step}")
+    rank_path = os.path.join(step_path, "{rank}")
+    data_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
+    file_name = CoreConst.SEP.join([cell_prefix, suffix, io_type, str(index)])
+    return os.path.join(data_path, file_name)
+
+
+def partial_func(func, dump_path, cell_prefix, index, io_type):
+    def newfunc(*args, **kwargs):
+        return func(dump_path, cell_prefix, index, io_type, *args, **kwargs)
+    return newfunc
+
+
+def clip_gradient(dump_path, cell_prefix, index, io_type, dx):
+    if io_type == CoreConst.OUTPUT:
+        temp = td(generate_file_path(dump_path, cell_prefix, CoreConst.BACKWARD, io_type, index), dx)
+        dx = ops.depend(dx, temp)
+    if io_type == CoreConst.INPUT:
+        temp = td_in(generate_file_path(dump_path, cell_prefix, CoreConst.BACKWARD, io_type, index), dx)
+        dx = ops.depend(dx, temp)
+    return dx
+
+
+def cell_construct_wrapper(func, self):
+    def new_construct(self, *args, **kwargs):
+        new_args = []
+        out_list = []
+
+        index = 0
+        item = None
+        # The inputs of the cell.
+        for index, item in enumerate(args):
+            if self.data_mode == "backward" or self.data_mode == "all":
+                if ops.is_tensor(item):
+                    item = self.output_clips[index](item)
+            if self.data_mode == "forward" or self.data_mode == "all":
+                if ops.is_tensor(item):
+                    temp = td_in(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.INPUT, index), item)
+                    item = ops.depend(item, temp)
+            new_args.append(item)
+
+        out = func(*new_args, **kwargs)
+
+        # The outputs of the cell.
+        if isinstance(out, tuple):
+            for index, item in enumerate(out):
+                if self.data_mode == "backward" or self.data_mode == "all":
+                    if ops.is_tensor(item):
+                        item = self.input_clips[index](item)
+                if self.data_mode == "forward" or self.data_mode == "all":
+                    if ops.is_tensor(item):
+                        temp = td(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.OUTPUT, index), item)
+                        item = ops.depend(item, temp)
+                        out_list.append(item)
+                    else:
+                        out_list.append(item)
+            out_list = tuple(out_list)
+            return out_list
+        else:
+            if self.data_mode == "backward" or self.data_mode == "all":
+                out = self.input_clips[0](out)
+            if self.data_mode == "forward" or self.data_mode == "all":
+                if ops.is_tensor(out):
+                    temp = td(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.OUTPUT, index), out)
+                    out = ops.depend(out, temp)
+            return out
+
+    return new_construct.__get__(self, type(self))
+
+
+# 获取目录下所有文件名并根据TensorDump落盘自增id从小到大排序
+def sort_filenames(path):
+    filenames = os.listdir(path)
+    id_pattern = re.compile(rf'{CoreConst.REPLACEMENT_CHARACTER}(\d+){CoreConst.NUMPY_SUFFIX}$')
+    filenames.sort(key=lambda x: int(id_pattern.findall(x)[0]))
+    return filenames
+
+
+# 删除重复dump的文件：自定义文件名相同，并且数据相同
+def del_same_file(path, filenames):
+    result_list = []
+    seen_prefixes = {}
+    for current_filename in filenames:
+        parts = current_filename.rsplit(CoreConst.REPLACEMENT_CHARACTER, 1)
+        prefix = parts[0]
+        if prefix not in seen_prefixes:
+            result_list.append(current_filename)
+            seen_prefixes[prefix] = current_filename
+        else:
+            current_file_path = os.path.join(path, current_filename)
+            current_file = load_npy(current_file_path)
+            prev_filename = seen_prefixes[prefix]
+            prev_file_path = os.path.join(path, prev_filename)
+            prev_file = load_npy(prev_file_path)
+            if np.array_equal(current_file, prev_file):
+                remove_path(current_file_path)
+                logger.warning(f"{current_file_path} is deleted!")
+            else:
+                result_list.append(current_filename)
+    return result_list
+
+
+def rename_filename(path):
+    filenames = sort_filenames(path)
+    filenames = del_same_file(path, filenames)
+
+    filename_dict = {}
+    for filename in filenames:
+        name_field = filename.rsplit(CoreConst.REPLACEMENT_CHARACTER, 1)[0]
+
+        if name_field in filename_dict:
+            filename_dict[name_field] += 1
+        else:
+            filename_dict[name_field] = 0
+  
+        cell_index = filename_dict[name_field]
+
+        # 修改文件名，增加重复调用Cell的序号
+        if CoreConst.FORWARD_PATTERN in filename:
+            #Format: Cell.{cell_name}.{class_name}.{forward/backward}.{number}.{input/output}.{index}_{dtype}_{id}.npy
+            newFileName = filename.replace(CoreConst.FORWARD_PATTERN, CoreConst.FORWARD_PATTERN + str(cell_index) + CoreConst.SEP)
+        if CoreConst.BACKWARD_PATTERN in filename:
+            newFileName = filename.replace(CoreConst.BACKWARD_PATTERN, CoreConst.BACKWARD_PATTERN + str(cell_index) + CoreConst.SEP)
+        os.rename(os.path.join(path, filename), os.path.join(path, newFileName))
+    logger.info(f"==========The rename_filename phase is Finished!==========")
+
+
+# Extract the field between the first "." and the third to last ".", i.e. {cell_name}
+def get_cell_name(str):
+    parts = str.split(CoreConst.SEP)
+    if len(parts) < 4:
+        return None
+    start_index = 1
+    end_index = len(parts) - 3
+    return CoreConst.SEP.join(parts[start_index:end_index])
+
+
+# Extract the field between the last "." and the second to last ".", i.e. {data_made}
+def get_data_mode(str):
+    last_dot_index = str.rfind(CoreConst.SEP)
+    second_last_dot_index = str.rfind(CoreConst.SEP, 0, last_dot_index)
+    data_mode = str[second_last_dot_index + 1:last_dot_index]
+    return data_mode
+
+
+# 判断二者之间是否存在父子关系
+def check_relation(cell_name, parent_cell_name):
+    layers_pattern = rf"{CoreConst.SEP}{KEY_LAYERS}{CoreConst.SEP}\d+$"
+    last_dot_index = cell_name.rfind(CoreConst.SEP)
+    if last_dot_index != -1:
+        # 如果cell_name最后一个'.'之前的字段等于parent_cell_name，则判定存在父子关系
+        sub_cell_name = cell_name[:last_dot_index]
+        if sub_cell_name == parent_cell_name:
+            return True
+        elif re.search(layers_pattern, cell_name):
+            # 如果cell_name以".layer.{layer_id}"结尾，且去掉该字段后等于parent_cell_name，则判定存在父子关系
+            sub_cell_name = re.sub(layers_pattern, '', cell_name)
+            if sub_cell_name == parent_cell_name:
+                return True
+    return False
+
+
+def get_construct(cell_list_input):
+    for cell in cell_list_input:
+        cell_name = get_cell_name(cell)
+        cell_data_mode = get_data_mode(cell)
+        found_flag = False
+        for parent_cell in cell_list_input:
+            parent_cell_name = get_cell_name(parent_cell)
+            parent_data_mode = get_data_mode(parent_cell)
+            has_relation = check_relation(cell_name, parent_cell_name)
+            if has_relation and parent_data_mode == cell_data_mode:
+                construct.update({cell: parent_cell})
+                found_flag = True
+                break
+        if not found_flag:
+            construct.update({cell: None})
+
+
+def generate_construct(path):
+    global construct
+    filenames = sort_filenames(path)
+
+    # 提取文件名中Cell.{cell_name}.{class_name}.{data_mode}.{重复调用此cell的序号}字段，并存入cell_list
+    for filename in filenames:
+        point_position = 3
+        mid_field = filename.rsplit(CoreConst.SEP, point_position)[0]
+        if CoreConst.INPUT in filename:
+            if mid_field in cell_list:
+                cell_list.remove(mid_field)
+            cell_list.append(mid_field)
+        else:
+            if mid_field not in cell_list:
+                index = filenames.index(filename)
+                output_field = mid_field + CoreConst.OUTPUT
+                find_flag = False
+                for filename_other in cell_list[index + 1:]:
+                    if output_field in filename_other:
+                        find_flag = True
+                if find_flag is False:
+                    cell_list.append(mid_field)
+
+    get_construct(cell_list)
+
+    # 生成JSON文件
+    rank_dir = os.path.dirname(path)
+    json_path = os.path.join(rank_dir, CONSTRUCT_FILE_NAME)
+    save_json(json_path, construct, indent=1)
+
+    # 清空'construct'继续处理下一个路径下的数据
+    construct = {}
+    logger.info(f"Construct data saved to {json_path}")
+
+
+def process_file(file_path):
+    try:
+        # 读取.npy文件内容
+        npy_content = load_npy(file_path)
+        logger.info(f"Loaded {file_path}: shape is {npy_content.shape}, dtype is {npy_content.dtype}")
+
+        # 文件名举例:Cell.network._backbone.loss.CrossEntropyLoss.forward.0.input.0_float32_165.npy
+        parts = os.path.basename(file_path).split(CoreConst.SEP)
+        data_dtype = ""
+        # 获取0_float32_165或者0_in_float32_165中的float32
+        data_dtype_list = parts[-2].split('_')
+        if len(data_dtype_list) > 1:
+            data_dtype = data_dtype_list[-2]
+        # op_name是Cell.network._backbone.loss.CrossEntropyLoss.forward.0
+        op_name = CoreConst.SEP.join(parts[:-3])
+        ms_dtype = np_ms_dtype_dict.get(data_dtype)
+        if ms_dtype is None:
+            logger.warning(f"Get dtype None from file {file_path}")
+        tensor_json = {
+            CoreConst.TYPE: 'mindspore.Tensor',
+            CoreConst.DTYPE: str(ms_dtype),
+            CoreConst.SHAPE: list(npy_content.shape),
+            CoreConst.MAX: npy_content.max().item(),
+            CoreConst.MIN: npy_content.min().item(),
+            CoreConst.MEAN: npy_content.mean().item(),
+            CoreConst.NORM: np.linalg.norm(npy_content).item(),
+            CoreConst.DATA_NAME: os.path.basename(file_path)
+        }
+
+        # 根据文件名的最后一个部分（输入或输出）确定是添加到input_args还是output
+        if parts[-3] == CoreConst.INPUT:
+            return op_name, CoreConst.INPUT_ARGS, tensor_json
+        elif parts[-3] == CoreConst.OUTPUT:
+            return op_name, CoreConst.OUTPUT, tensor_json
+        else:
+            return None, None, None
+
+    except Exception as e:
+        logger.error(f"Error reading {file_path}: {e}")
+        return None, None, None
+
+
+def custom_sort(item, key_to_index):
+    key = item[0]
+    return key_to_index.get(key, float('inf'))
+
+
+def generate_dump_info(path):
+    if not os.path.exists(path):
+        logger.error("The provided path does not exist.")
+        return
+
+    dump_data = {"task": "tensor", "level": "L0", "dump_data_dir": path, "data": {}}
+
+    with Pool(processes=10) as pool:
+        file_paths = []
+        for root, _, files in os.walk(path):
+            for file in files:
+                if file.endswith(FileCheckConst.NUMPY_SUFFIX):
+                    file_paths.append((os.path.join(root, file),))
+        file_paths.sort()
+        results = pool.starmap(process_file, file_paths)
+
+    # 收集结果
+    for op_name, key, tensor_json in results:
+        if op_name:
+            if op_name not in dump_data.get(CoreConst.DATA, {}):
+                dump_data.get(CoreConst.DATA, {})[op_name] = {CoreConst.INPUT_ARGS: [],
+                                                              CoreConst.INPUT_KWARGS: {},
+                                                              CoreConst.OUTPUT: []}
+            if key not in dump_data.get(CoreConst.DATA, {}).get(op_name, {}):
+                dump_data.get(CoreConst.DATA, {}).get(op_name, {})[key] = []
+            dump_data.get(CoreConst.DATA, {}).get(op_name, {}).get(key, []).append(tensor_json)
+
+    # 根据cell_list排序
+    data_dict = dump_data.get(CoreConst.DATA, {})
+    key_to_index = {key: index for index, key in enumerate(cell_list)}
+    sorted_data_dict = dict(sorted(data_dict.items(), key=lambda item: custom_sort(item, key_to_index)))
+    dump_data[CoreConst.DATA] = sorted_data_dict
+
+    # 将数据写入dump.json
+    json_path = os.path.join(os.path.dirname(path), 'dump.json')
+    save_json(json_path, dump_data, indent=1)
+
+    logger.info(f"Dump data saved to {json_path}")
+
+
+def generate_stack_info(path):
+    if not os.path.exists(path):
+        logger.error("The provided path does not exist.")
+        return
+
+    stack_data = {}
+    file_paths = []
+    # 传入的path为工具生成的./dump_tensor_data，内容为npy文件
+    for root, _, files in os.walk(path):
+        for file in files:
+            if file.endswith(FileCheckConst.NUMPY_SUFFIX):
+                file_paths.append(os.path.join(root, file))
+    file_paths.sort()
+    for file_path in file_paths:
+        # 文件名举例:Cell.network._backbone.loss.CrossEntropyLoss.forward.0.input.0_float32_165.npy
+        parts = os.path.basename(file_path).split(CoreConst.SEP)
+        # op_name是Cell.network._backbone.loss.CrossEntropyLoss.forward.0
+        op_name = CoreConst.SEP.join(parts[:-3])
+        stack_data.update({op_name: []})
+
+    # 将数据写入stack.json
+    json_path = os.path.join(os.path.dirname(path), 'stack.json')
+    save_json(json_path, stack_data, indent=1)
+
+    logger.info(f"Stack data saved to {json_path}")
+
+
+def process(dump_path):
+    logger.info(f"==========Start processing data that has already been stored on the disk!==========")
+    rank_id = os.environ.get('RANK_ID')
+    rank_dir = DEFAULT_RANK_DIR
+    if rank_id is not None:
+        rank_dir = CoreConst.RANK + str(rank_id)
+
+    step_dir_list = os.listdir(dump_path)
+    for step_dir in step_dir_list:
+        step_path = os.path.join(dump_path, step_dir)
+        rank_path = os.path.join(step_path, rank_dir)
+        npy_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
+        rename_filename(npy_path)
+        generate_construct(npy_path)
+        generate_dump_info(npy_path)
+        generate_stack_info(npy_path)
+
+
+def start(net=None, dump_path="./", data_mode=CoreConst.ALL):
+    if net is None:
+        return
+
+    black_list = ["grad_reducer", ""]
+    for name, cell in net.cells_and_names():
+        class_name = cell.__class__.__name__
+        # 跳过黑名单cell
+        if name in black_list:
+            logger.info(f"Cell {name}.{class_name} is skipped!")
+            continue
+        # 跳过框架内部的cell
+        if class_name.startswith(CoreConst.REPLACEMENT_CHARACTER):
+            logger.info(f"Cell {name}.{class_name} is skipped!")
+            continue
+        else:
+            #Format: Cell.{cell_name}.{class_name}
+            cell.cell_prefix = CoreConst.SEP.join([CoreConst.CELL, name, cell.__class__.__name__])
+
+        cell.construct = cell_construct_wrapper(cell.construct, cell)
+        logger.info(f"Cell {name}: construct function is wrapped!")
+        cell.dump_path = dump_path
+        cell.data_mode = data_mode
+        cell.input_clips = []
+        cell.output_clips = []
+        # It is assumed that each cell has a maximum of 50 outputs and 50 inputs.
+        for i in range(50):
+            cell.input_clips.append(ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, CoreConst.INPUT)))
+            cell.output_clips.append(ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, CoreConst.OUTPUT)))
+
+    logger.info(f"==========The cell_dump_process_start phase is Finished!==========")
+    atexit.register(process, dump_path=dump_path)
