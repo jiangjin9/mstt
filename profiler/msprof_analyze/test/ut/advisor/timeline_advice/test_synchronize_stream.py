@@ -17,7 +17,8 @@ import os
 import sys
 import yaml
 
-from msprof_analyze.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_checker import SynchronizeStreamChecker
+from msprof_analyze.advisor.analyzer.schedule.synchronize_stream.synchronize_stream_checker import (
+    SynchronizeStreamChecker)
 from msprof_analyze.advisor.common.timeline.event import TimelineEvent
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.advisor.utils.utils import safe_division

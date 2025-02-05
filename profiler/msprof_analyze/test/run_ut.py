@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 
+
 def set_python_path():
     cluster_analyse_root = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cluster_analyse")
@@ -71,7 +72,8 @@ def run_ut():
 
     return ut_status
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     set_python_path()
     ut_success = run_ut()
     if ut_success:

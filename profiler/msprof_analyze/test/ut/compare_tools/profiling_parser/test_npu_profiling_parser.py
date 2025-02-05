@@ -1,3 +1,17 @@
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import unittest
 from unittest.mock import patch
 
@@ -26,7 +40,7 @@ class TestNPUProfilingParser(unittest.TestCase):
                       return_value=None):
             res = NPUProfilingParser({}, {})
             res._operator_memory_path = ""
-            res._path_level=''
+            res._path_level = ''
             res._update_memory_list()
 
     def test_update_memory_list_when_valid_data(self):
@@ -41,7 +55,7 @@ class TestNPUProfilingParser(unittest.TestCase):
                       return_value=None), \
                 patch("msprof_analyze.prof_common.file_manager.FileManager.read_csv_file", return_value=memory_data):
             res = NPUProfilingParser({}, {})
-            res._path_level=''
+            res._path_level = ''
             res._operator_memory_path = ""
             res._enqueue_dict = {}
             res._dequeue_data = [TraceEventBean(event) for event in self.dequeue_events]
