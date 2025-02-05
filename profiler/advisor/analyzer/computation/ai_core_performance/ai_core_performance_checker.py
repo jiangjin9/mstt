@@ -423,7 +423,7 @@ class AICorePerformanceChecker:
         cube_desc = dict.fromkeys(suggestion_keys, "")
         fa_desc = dict.fromkeys(suggestion_keys, "")
         vector_desc = dict.fromkeys(suggestion_keys, "")
-        if self.result["cube"]:
+        if any(self.result["cube"]):
             optimization_item = OptimizeItem(self._CUBE_PROBLEM, self.desc, [self.suggestion])
             result.add(OptimizeRecord(optimization_item))
             headers = [
@@ -447,7 +447,7 @@ class AICorePerformanceChecker:
             if cube_desc["affinity"]:
                 result.add_detail(self._CUBE_PROBLEM, detail=[self._AFFINITY_DESC, cube_desc["affinity"]])
 
-        if self.result["fa"]:
+        if any(self.result["fa"]):
             optimization_item = OptimizeItem(self._FA_PROBLEM, self.desc, [self.suggestion])
             result.add(OptimizeRecord(optimization_item))
             headers = [
@@ -471,7 +471,7 @@ class AICorePerformanceChecker:
             if fa_desc["affinity"]:
                 result.add_detail(self._FA_PROBLEM, detail=[self._AFFINITY_DESC, fa_desc["affinity"]])
 
-        if self.result["vector"]:
+        if any(self.result["vector"]):
             optimization_item = OptimizeItem(self._VECTOR_PROBLEM, self.desc, [self.suggestion])
             result.add(OptimizeRecord(optimization_item))
             headers = [
