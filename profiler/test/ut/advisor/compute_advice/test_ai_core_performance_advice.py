@@ -40,7 +40,7 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
                 os.remove(file_path)
 
     @classmethod
-    def copy_kernel_details(cls,path):
+    def copy_kernel_details(cls, path):
         # Define source and destination paths
         source_csv_path = f"./data/{path}"
         destination_csv_path = f"{TestAICorePerformanceAdvice.OUTPUT_DIR}/kernel_details.csv"
@@ -63,5 +63,12 @@ class TestAICorePerformanceAdvice(unittest.TestCase):
         dimension = Interface.COMPUTATION
         scope = SupportedScopes.AICORE_PERFORMANCE_ANALYSIS
         result = interface.get_result(dimension, scope, render_html=1, output_dict=False, profiling_path=self.TMP_DIR)
-        # TODO 测试结果验证
+        self.assertLess(1, len(result.data.get("Cube算子性能分析").get("data")[0]))
+        self.assertLess(1, len(result.data.get("Cube算子性能分析").get("data")[1]))
+        self.assertLess(1, len(result.data.get("Cube算子性能分析").get("data")[2]))
+        self.assertLess(1, len(result.data.get("FA算子性能分析").get("data")[0]))
+        self.assertLess(1, len(result.data.get("FA算子性能分析").get("data")[1]))
+        self.assertLess(1, len(result.data.get("FA算子性能分析").get("data")[2]))
+        self.assertLess(1, len(result.data.get("Vector算子性能分析").get("data")[0]))
+        self.assertLess(1, len(result.data.get("Vector算子性能分析").get("data")[1]))
         result.clear()

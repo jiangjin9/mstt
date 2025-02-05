@@ -75,10 +75,12 @@ class AICorePerformanceChecker:
     def data_filter(self, profiling_dataset: ProfilingDataset):
         if not self.check_task_list(profiling_dataset):
             return
+
         operator_list = profiling_dataset.op_summary.op_list
         total_duration = sum(float(operator.task_duration) for operator in operator_list)
         cube_memory_dict = {}
         vector_type_dict = {}
+
         # filter cube operator and fa operator
         for op in operator_list:
             shapes = op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1]
@@ -139,19 +141,19 @@ class AICorePerformanceChecker:
         try:
             self.result["cube"] = self.check_cube_operator(promoting_dataset)
         except (IndexError, ValueError, AttributeError) as e:
-            logger.error(f"Failed to check ai core performance, {e}.")
+            logger.error(f"Failed to check ai core performance cube operator, {e}.")
             self.result["cube"] = []
 
         try:
             self.result["fa"] = self.check_fa_operator(promoting_dataset)
         except (IndexError, ValueError, AttributeError) as e:
-            logger.error(f"Failed to check ai core performance, {e}.")
+            logger.error(f"Failed to check ai core performance fa operator, {e}.")
             self.result["fa"] = []
 
         try:
             self.result["vector"] = self.check_vector_operator(promoting_dataset)
         except (IndexError, ValueError, AttributeError) as e:
-            logger.error(f"Failed to check ai core performance, {e}.")
+            logger.error(f"Failed to check ai core performance vector operator, {e}.")
             self.result["vector"] = []
 
         if not any([self.result["cube"], self.result["fa"], self.result["vector"]]):
@@ -204,8 +206,19 @@ class AICorePerformanceChecker:
                                  operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape]
                     shape_duration = sum(float(operator.task_duration) for operator in shap_list)
                     dtype = shap_list[0].input_data_types if shap_list else None
-                    aic_mac_ratio = sum(float(operator.aic_mac_ratio) for operator in shap_list) / len(shap_list)
-                    aic_mte2_ratio = sum(float(operator.aic_mte2_ratio) for operator in shap_list) / len(shap_list)
+                    aic_mac_ratio, aic_mte2_ratio = 0., 0.
+                    length = 0
+                    for operator in shap_list:
+                        try:
+                            aic_mac_ratio += float(operator.aic_mac_ratio)
+                            aic_mte2_ratio += float(operator.aic_mte2_ratio)
+                            length += 1
+                        except ValueError:
+                            continue
+                    if length == 0:
+                        continue
+                    aic_mac_ratio = aic_mac_ratio / length
+                    aic_mte2_ratio = aic_mte2_ratio / length
                     if aic_mac_ratio >= 0.8 and aic_mte2_ratio >= 0.95:
                         bound_queue.append({
                             "op_name": op,
@@ -252,7 +265,7 @@ class AICorePerformanceChecker:
                 suggestion = ""
                 if "varlen" in op.lower():
                     # 处理变长算子 如果不亲和则affinity_flag为False
-                    if shape.split("-")[0].split(";")[0].split(",")[2] % 128 != 0:
+                    if int(shape.split("-")[0].split(";")[0].split(",")[2]) % 128 != 0:
                         affinity_flag = True
                         suggestion = self._FA_AFFINITY_DESC_TYPE1
                         for operator in fa_list:
@@ -304,11 +317,16 @@ class AICorePerformanceChecker:
                             if (operator.op_name == op and
                                     operator.input_shapes[1:-1] + "-" +
                                     operator.output_shapes[1:-1] + "-grad" == shape):
-                                aic_fixpipe_ratio += float(operator.aic_fixpipe_ratio)
-                                aic_mte2_ratio += float(operator.aic_mte2_ratio)
-                                shape_duration += float(operator.task_duration)
-                                dtype = operator.input_data_types
-                                length += 1
+                                try:
+                                    aic_fixpipe_ratio += float(operator.aic_fixpipe_ratio)
+                                    aic_mte2_ratio += float(operator.aic_mte2_ratio)
+                                    shape_duration += float(operator.task_duration)
+                                    dtype = operator.input_data_types
+                                    length += 1
+                                except ValueError:
+                                    continue
+                        if length == 0:
+                            continue
                         aic_fixpipe_ratio = aic_fixpipe_ratio / length
                         aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aic_fixpipe_ratio >= 0.75:
@@ -323,10 +341,15 @@ class AICorePerformanceChecker:
                         for operator in fa_list:
                             if (operator.op_name == op and
                                     operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
-                                aiv_vec_ratio += float(operator.aiv_vec_ratio)
-                                aic_mte2_ratio += float(operator.aic_mte2_ratio)
-                                shape_duration += float(operator.task_duration)
-                                length += 1
+                                try:
+                                    aiv_vec_ratio += float(operator.aiv_vec_ratio)
+                                    aic_mte2_ratio += float(operator.aic_mte2_ratio)
+                                    shape_duration += float(operator.task_duration)
+                                    length += 1
+                                except ValueError:
+                                    continue
+                        if length == 0:
+                            continue
                         aiv_vec_ratio = aiv_vec_ratio / length
                         aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
@@ -375,12 +398,17 @@ class AICorePerformanceChecker:
                 for operator in vector_list:
                     if (operator.op_name == op_name and
                             operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
-                        aiv_vec_ratio += float(operator.aiv_vec_ratio)
-                        aiv_mte2_ratio += float(operator.aiv_mte2_ratio)
-                        aiv_mte3_ratio += float(operator.aiv_mte3_ratio)
-                        shape_duration += float(operator.task_duration)
-                        dtype = operator.input_data_types
-                        length += 1
+                        try:
+                            aiv_vec_ratio += float(operator.aiv_vec_ratio)
+                            aiv_mte2_ratio += float(operator.aiv_mte2_ratio)
+                            aiv_mte3_ratio += float(operator.aiv_mte3_ratio)
+                            shape_duration += float(operator.task_duration)
+                            dtype = operator.input_data_types
+                            length += 1
+                        except ValueError:
+                            continue
+                if length == 0:
+                    continue
                 aiv_vec_ratio = aiv_vec_ratio / length
                 aiv_mte2_ratio = aiv_mte2_ratio / length
                 aiv_mte2_ratio = aiv_mte2_ratio / length
@@ -397,14 +425,14 @@ class AICorePerformanceChecker:
                 if bound:
                     bound_queue.append({
                         "op_name": op_name,
-                        "shape": shape,
+                        "shape": shape.split("-")[0],
                         "bound": bound,
                         "dtype": dtype,
                         "duration": shape_duration})
                 else:
                     optimization_queue.append({
                         "op_name": op_name,
-                        "shape": shape,
+                        "shape": shape.split("-")[0],
                         "dtype": dtype,
                         "optimization": round(optimization * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
