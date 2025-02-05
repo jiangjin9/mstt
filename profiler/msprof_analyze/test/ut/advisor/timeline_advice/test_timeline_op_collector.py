@@ -1,7 +1,4 @@
 import unittest
-import os
-import sys
-import yaml
 
 from msprof_analyze.advisor.dataset.timeline_op_collector.timeline_op_collector import (
     OpCompileCollector,

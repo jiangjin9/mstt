@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from compare_backend.comparator.operator_statistic_comparator import OperatorStatisticComparator
+from msprof_analyze.compare_tools.compare_backend.comparator.operator_statistic_comparator import OperatorStatisticComparator
 
 
 class MockBean:

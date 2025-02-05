@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from compare_backend.compare_bean.memory_compare_bean import MemoryCompareBean
+from msprof_analyze.compare_tools.compare_backend.compare_bean.memory_compare_bean import MemoryCompareBean
 
 
 class MockNode:

@@ -19,7 +19,7 @@ import shutil
 import unittest
 from unittest import mock
 
-from cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
+from msprof_analyze.cluster_analyse.cluster_data_preprocess.pytorch_data_preprocessor import PytorchDataPreprocessor
 
 
 class TestPytorchDataPreprocessor(unittest.TestCase):

@@ -18,8 +18,8 @@ from email.utils import parseaddr
 from typing import Dict, List
 from urllib.parse import urlparse
 
-from .logger import get_logger
-from .path_manager import PathManager
+from msprof_analyze.prof_common.logger import get_logger
+from msprof_analyze.prof_common.path_manager import PathManager
 
 logger = get_logger()
 

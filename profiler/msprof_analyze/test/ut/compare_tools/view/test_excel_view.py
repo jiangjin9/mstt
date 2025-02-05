@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from compare_backend.view.excel_view import ExcelView
+from msprof_analyze.compare_tools.compare_backend.view.excel_view import ExcelView
 
 
 class TestExcelView(unittest.TestCase):

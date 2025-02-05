@@ -13,12 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-import os
 import unittest
 from unittest import mock
 
-from communication_group.communication_group_generator import CommunicationGroupGenerator
+from msprof_analyze.cluster_analyse.communication_group.communication_group_generator import CommunicationGroupGenerator
 from msprof_analyze.prof_common.constant import Constant
 
 

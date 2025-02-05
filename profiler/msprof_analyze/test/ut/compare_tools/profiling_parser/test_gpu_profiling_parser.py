@@ -2,9 +2,9 @@ import unittest
 from collections import defaultdict
 from unittest.mock import patch
 
-from compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
-from compare_backend.profiling_parser.base_profiling_parser import ProfilingResult
-from compare_backend.profiling_parser.gpu_profiling_parser import GPUProfilingParser
+from msprof_analyze.compare_tools.compare_backend.compare_bean.origin_data_bean.trace_event_bean import TraceEventBean
+from msprof_analyze.compare_tools.compare_backend.profiling_parser.base_profiling_parser import ProfilingResult
+from msprof_analyze.compare_tools.compare_backend.profiling_parser.gpu_profiling_parser import GPUProfilingParser
 
 
 class TestGpuProfilingParser(unittest.TestCase):
