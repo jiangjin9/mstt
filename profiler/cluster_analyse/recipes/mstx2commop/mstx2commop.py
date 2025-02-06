@@ -20,7 +20,7 @@ from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnal
 from profiler.cluster_analyse.common_func.db_manager import DBManager
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.logger import get_logger
-from profiler.prof_exports.mstx_comm_export import MstxCommExport
+from profiler.prof_exports.mstx2commop_export import Mstx2CommopExport
 from profiler.prof_exports.hccl_datatype_export import HcclDatatypeExport
 from profiler.prof_exports.string_ids_export import StringIdsExport
 
@@ -32,23 +32,23 @@ TABLE_STRING_IDS = "STRING_IDS"
 
 
 def double_hash(data):
-    UINT32_BITS = 32
-    UINT32_MAX = 0xFFFFFFFF  # 32 位无符号整数的最大值
+    uint32_bits = 32
+    uint32_max = 0xFFFFFFFF  # 32 位无符号整数的最大值
     prime = [29, 131]
     hash_values = [0, 0]
 
     for d in data:
-        hash_values[0] = (hash_values[0] * prime[0] + ord(d)) & UINT32_MAX
-        hash_values[1] = (hash_values[1] * prime[1] + ord(d)) & UINT32_MAX
+        hash_values[0] = (hash_values[0] * prime[0] + ord(d)) & uint32_max
+        hash_values[1] = (hash_values[1] * prime[1] + ord(d)) & uint32_max
 
-    return ((hash_values[0] << UINT32_BITS) | hash_values[1])
+    return ((hash_values[0] << uint32_bits) | hash_values[1])
 
 
-class MstxComm(BaseRecipeAnalysis):
+class Mstx2Commop(BaseRecipeAnalysis):
 
     def __init__(self, params):
         super().__init__(params)
-        logger.info("MstxComm init.")
+        logger.info("Mstx2Commop init.")
         self.communication_op = None
         self.string_ids_insert = None
 
@@ -61,7 +61,7 @@ class MstxComm(BaseRecipeAnalysis):
 
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
-        df = MstxCommExport(profiler_db_path, analysis_class).read_export_db()
+        df = Mstx2CommopExport(profiler_db_path, analysis_class).read_export_db()
 
         if df is None or df.empty:
             logger.warning(f"There is no stats data in {profiler_db_path}.")
@@ -81,7 +81,7 @@ class MstxComm(BaseRecipeAnalysis):
 
         df['value_list'] = df['value'].apply(lambda x: x.split(','))
         df['value_list_len'] = df['value_list'].apply(len)
-        df = df[df['value_list_len']==4]
+        df = df[df['value_list_len'] == 4]
         df['opType_primal'] = df['value_list'].apply(lambda x: 'hcom_' + x[0][9:] + '_')
         df['groupName_primal'] = df['value_list'].apply(lambda x: x[1])
         df['dataType'] = df['value_list'].apply(lambda x: x[2])
@@ -91,10 +91,10 @@ class MstxComm(BaseRecipeAnalysis):
 
         df['gN_oT'] = df['groupName_primal'] + df['opType_primal']
 
-        gN_oT_set = set(list(df['gN_oT']))
+        gnot_set = set(list(df['gN_oT']))
 
         df_concat = pd.DataFrame()
-        for g_o in gN_oT_set:
+        for g_o in gnot_set:
             df_split = df[df['gN_oT'] == g_o]
             df_split['queue'] = list(range(len(df_split)))
             df_concat = pd.concat([df_concat, df_split], axis=0)
@@ -125,27 +125,35 @@ class MstxComm(BaseRecipeAnalysis):
             lambda x: 1 if x in string_ids_dict else 0)
         df_concat['string_id_groupName_primal'] = df_concat['groupName_primal'].apply(
             lambda x: 1 if x in string_ids_dict else 0)
-        opType_primal_list = list(set(df_concat[df_concat['string_id_opType_primal'] == 0]['opType_primal']))
-        opName_primal_list = list(set(df_concat[df_concat['string_id_opName_primal'] == 0]['opName_primal']))
-        groupName_primal_list = list(set(df_concat[df_concat['string_id_groupName_primal'] == 0]['groupName_primal']))
+        optype_primal_list = list(set(df_concat[df_concat['string_id_opType_primal'] == 0]['opType_primal']))
+        opname_primal_list = list(set(df_concat[df_concat['string_id_opName_primal'] == 0]['opName_primal']))
+        groupname_primal_list = list(set(df_concat[df_concat['string_id_groupName_primal'] == 0]['groupName_primal']))
 
-        special_primal_list = opType_primal_list + opName_primal_list + groupName_primal_list
-        special_id_list = list(range(string_ids_max+1, string_ids_max+len(special_primal_list)+1))
+        special_primal_list = optype_primal_list + opname_primal_list + groupname_primal_list
+        special_id_list = list(range(string_ids_max + 1, string_ids_max + len(special_primal_list) + 1))
 
         special_id_dict = dict(zip(special_primal_list, special_id_list))
 
-        df_concat['opType'] = df_concat['opType_primal'].apply(lambda x: string_ids_dict[x] if x in string_ids_dict else special_id_dict[x])
-        df_concat['opName'] = df_concat['opName_primal'].apply(lambda x: string_ids_dict[x] if x in string_ids_dict else special_id_dict[x])
-        df_concat['groupName'] = df_concat['groupName_primal'].apply(lambda x: string_ids_dict[x] if x in string_ids_dict else special_id_dict[x])
+        df_concat['opType'] = df_concat['opType_primal'].apply(
+            lambda x: string_ids_dict[x] if x in string_ids_dict else special_id_dict[x]
+        )
+        df_concat['opName'] = df_concat['opName_primal'].apply(
+            lambda x: string_ids_dict[x] if x in string_ids_dict else special_id_dict[x]
+        )
+        df_concat['groupName'] = df_concat['groupName_primal'].apply(
+            lambda x: string_ids_dict[x] if x in string_ids_dict else special_id_dict[x]
+        )
 
         communication_op = df_concat[
             ['opName', 'startNs', 'endNs', 'connectionId', 'groupName', 'opId', 'relay', 'retry', 'dataType', 'algType',
              'count', 'opType']]
         communication_op.sort_values('startNs', ascending=True, inplace=True)
+        communication_op.set_index('opId', inplace=True)
         string_ids_insert = list(map(list, zip(special_id_list, special_primal_list)))
 
         DBManager.insert_data_into_db(data_map.get(Constant.PROFILER_DB_PATH), TABLE_STRING_IDS, string_ids_insert)
 
-        self.dump_data(data=communication_op, file_name=data_map.get(Constant.PROFILER_DB_PATH), table_name=TABLE_COMMUNICATION_OP, custom_db_path=data_map.get(Constant.PROFILER_DB_PATH))
+        self.dump_data(data=communication_op, file_name=data_map.get(Constant.PROFILER_DB_PATH),
+                       table_name=TABLE_COMMUNICATION_OP, custom_db_path=data_map.get(Constant.PROFILER_DB_PATH))
 
         return data_map.get(Constant.RANK_ID)

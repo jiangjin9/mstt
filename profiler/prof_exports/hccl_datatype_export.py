@@ -16,8 +16,12 @@
 from profiler.prof_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
-SELECT id, name from ENUM_HCCL_DATA_TYPE
-"""
+SELECT 
+    id, 
+    name 
+FROM 
+    ENUM_HCCL_DATA_TYPE
+    """
 
 
 class HcclDatatypeExport(BaseStatsExport):

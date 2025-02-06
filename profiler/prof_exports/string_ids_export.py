@@ -16,8 +16,12 @@
 from profiler.prof_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
-SELECT id, value from STRING_IDS
-"""
+SELECT 
+    id, 
+    value 
+FROM 
+    STRING_IDS
+    """
 
 
 class StringIdsExport(BaseStatsExport):
