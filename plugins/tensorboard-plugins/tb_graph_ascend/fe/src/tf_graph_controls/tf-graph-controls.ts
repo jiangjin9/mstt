@@ -33,7 +33,6 @@ import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import '../tf_graph_loader/tf-graph-dashboard-loader';
 import * as tf_graph_parser from '../tf_graph_common/parser';
 import * as tf_graph_node from '../tf_graph_common/node';
-import * as tf_node_info from '../tf_graph_info/tf-node-info';
 
 import type { MactchResult } from '../types/service';
 
@@ -868,7 +867,19 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       <template is="dom-if" if="[[!_colorSetting]]">
         <div class="legend-toolbar" id="colorSetting-toolbar" style="width: auto; cursor: default;">
-          <span class="toggle-legend-text">颜色设置</span>
+          <span class="toggle-legend-text">
+            颜色设置
+            <div class="legend-clarifier">
+              <paper-tooltip animation-delay="0" position="right" offset="0">
+                <div class="custom-tooltip">
+                  <p> 精度区间左闭右开</p>
+                  <p> 精度区间至多5个档位</p>
+                  <p> 区间内输入至多可保留小数点后5位</p>
+                  <p> 不符合输入会被清空</p>
+                </div>
+              </paper-tooltip>
+            </div>
+          </span>
           <div style="display: flex; margin-left: auto;">
             <button on-click="_confirmAction" style="margin-right: 7px;">
               <span>确认</span>
@@ -1803,6 +1814,12 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           '此节点所有输入输出的统计量相对误差，值越大代表测量值与标杆值的偏差越大，相对误差计算方式：|(测量值-标杆值)/标杆值|',
       };
     }
+    // 无匹配节点图例一定存在
+    newColorsList['#C7C7C7'] = {
+      value: [],
+      description:
+        '对比过程中节点未匹配上',
+    };
     // 更新颜色列表
     this.set('colors', newColorsList);
     const params = new URLSearchParams();
@@ -1865,6 +1882,18 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         return;
     }
 
+    const valueStr = value.toString();
+
+    // 检查是否存在小数点
+    const parts = valueStr.split(".");
+    const hasDecimal = parts.indexOf('.') !== -1;
+
+    // 如果存在小数点且小数部分长度超过最大限制
+    if (hasDecimal && parts[1].length > 5) {
+        // 使用 toFixed 保留最多5位小数
+        value = parseFloat(value.toFixed(5));
+    }
+
     const isLeftInput = event.target.id === 'input-left';
     const otherSide = isLeftInput ? values[1] : values[0];
     const [left, right] = isLeftInput ? [value, otherSide] : [otherSide, value];
@@ -1893,7 +1922,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       this._clearInput(event, index);
       return;
     }
-
+    
+    // 0！@#￥ 也可以被float转换为0，阻止这种情况发生
+    event.target.value = value;
     // 更新值
     this.set(`hiddenSelects.${index}.values.${isLeftInput ? 0 : 1}`, value);
   }
