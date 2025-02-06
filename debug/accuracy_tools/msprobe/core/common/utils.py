@@ -165,6 +165,10 @@ def is_starts_with(string, prefix_list):
     return any(string.startswith(prefix) for prefix in prefix_list)
 
 
+def is_int(x):
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
 def _check_json(json_file_handle, file_name):
     tensor_line = json_file_handle.readline()
     if not tensor_line:

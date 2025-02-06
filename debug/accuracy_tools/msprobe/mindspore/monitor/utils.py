@@ -178,3 +178,4 @@ def validate_config(config):
         if xy_distribution:
             config["all_xy"] = True
         config["targets"] = {"": {}}
+        config["is_select"] = False
