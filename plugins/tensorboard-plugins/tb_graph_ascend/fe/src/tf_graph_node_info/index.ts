@@ -112,7 +112,14 @@ class TfGraphNodeInfo extends PolymerElement {
     </style>
     <vaadin-tabsheet>
       <vaadin-tabs slot="tabs">
-        <vaadin-tab id="io-tab" class='vaadin-tab' >比对详情</vaadin-tab>
+        <vaadin-tab id="io-tab" class='vaadin-tab' >
+          <template is="dom-if" if="[[!isSingleGraphNode]]">
+            比对详情
+          </template>
+          <template is="dom-if" if="[[isSingleGraphNode]]">
+            节点详情
+          </template>
+        </vaadin-tab>
         <vaadin-tab id="stack-info-tab" class='vaadin-tab'>节点信息</vaadin-tab>
       </vaadin-tabs>
      
@@ -123,7 +130,7 @@ class TfGraphNodeInfo extends PolymerElement {
               <div class='node-info'>
                 <p class='node-info-item selected-node'>
                   <span class='legend-selected'></span>
-                  NPU节点：[[npuNodeName]]
+                  目标节点：[[npuNodeName]]
                 </p>
                 <template is="dom-if" if="[[benchNodeName]]">
                   <p class='node-info-item match-node' >
