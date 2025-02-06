@@ -76,15 +76,11 @@ def param_is_data_parallel_duplicate(dp_group):
 
 
 def squash_param_name(param_name):
-    name = ''
     for pattern in ['layers?\.(.*)', 'embeddings?\.(.*)', 'final.*', 'output.*', 'norm.*']:
         match = re.findall(pattern, param_name)
         if match:
-            name += match[0]
-            break
-    if name == '':
-        name = param_name
-    return name
+            return match[0]
+    return param_name
 
 
 def get_single_metrics(op_list, tag, tensor, output=None):
@@ -363,7 +359,7 @@ class TrainerMon:
                     get_single_metrics(self.ops, name, param, context.exp_avg_metric)
                 # fetch variance
                 for param in v_list:
-                    name = param.Name
+                    name = param.name
                     if is_select and name not in self.targets:
                         continue
                     get_single_metrics(self.ops, name, param, context.exp_avg_sq_metric)
@@ -503,7 +499,11 @@ class TrainerMon:
             return {}, {}
 
         if self.weight_hooked:
-            get_metrics(self.ops, self.grad_context.acc, self.eps, self.grad_context.acc_metric)
+            try:
+                get_metrics(self.ops, self.grad_context.acc, self.eps, self.grad_context.acc_metric)
+            except Exception as e:
+                logger.warning(f"An error occurred while generating wgrad pre metrics: {e}")
+                return {}, {}
 
         grad_dict = {}
         for param, name in self.param2name.items():
@@ -516,8 +516,11 @@ class TrainerMon:
             tag = self.name2tag.get(name, {}).get(MonitorConst.POST_GRAD)
             self._register_param_call_id("hook_optimizer", tag)
             grad_dict[tag] = grad
-
-        get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
+        try:
+            get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
+        except Exception as e:
+            logger.warning(f"An error occurred while generating wgrad post metrics: {e}")
+            return {}, {}
         return self.grad_context.post, self.grad_context.pre
 
     def _register_param_name(self, model):
@@ -624,8 +627,10 @@ class TrainerMon:
             tbtag_tensor_map.update(
                 self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTV_OUT,
                                             cared_output))
-
-            get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
+            try:
+                get_metrics(self.ops, tbtag_tensor_map, self.eps, context.actv)
+            except Exception as e:
+                logger.warning(f"An error occurred while generating forward activation metrics: {e}")
             return
 
         def bwd_hook_fun(module, input_grad, output_grad):
@@ -668,9 +673,10 @@ class TrainerMon:
                 logger.warning(f"actvgrad context of {context.module_name} is not empty when first micro_step, "
                                f"maybe something wrong happened. Now clear it.")
                 context.actvgrad.clear()
-
-            get_metrics(self.ops, tbtag_tensor_map, self.eps, self.grad_context.actv)
-
+            try:
+                get_metrics(self.ops, tbtag_tensor_map, self.eps, self.grad_context.actv)
+            except Exception as e:
+                logger.warning(f"An error occurred while generating backward activation metrics: {e}")
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
                 context.micro_step = 0
@@ -727,7 +733,10 @@ class TrainerMon:
                     if tag is None:
                         continue
                     grad_dict[tag] = grad
-                get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
+                try:
+                    get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
+                except Exception as e:
+                    logger.warning(f"An error occurred while generating weight grad metrics: {e}")
                 out = sync_grad_func(bucket)
                 return out
 

@@ -92,19 +92,16 @@ def validate_param_distribution(param_distribution):
 def validate_cc_distribution(cc_distribution):
     if not isinstance(cc_distribution, dict):
         raise TypeError('cc_distribution should be a dictionary')
+    expected_keys = {
+        'enable': bool,
+        'cc_codeline': list,
+        'cc_pre_hook': bool,
+        'cc_log_only': bool
+    }
     for key, value in cc_distribution.items():
-        if key == 'enable':
-            if not isinstance(value, bool):
-                raise TypeError('cc_distribution enable should be a bool')
-        elif key == 'cc_codeline':
-            if not isinstance(value, list):
-                raise TypeError('cc_distribution cc_codeline should be a list')
-        elif key == 'cc_pre_hook':
-            if not isinstance(value, bool):
-                raise TypeError('cc_distribution cc_pre_hook should be a bool')
-        elif key == 'cc_log_only':
-            if not isinstance(value, bool):
-                raise TypeError('cc_distribution cc_log_only should be a bool')
+        if key in expected_keys:
+            if not isinstance(value, expected_keys[key]):
+                raise TypeError(f'cc_distribution {key} should be a {expected_keys[key].__name__}')
         else:
             raise TypeError(f'{key} of cc_distribution is not supported.')
 
