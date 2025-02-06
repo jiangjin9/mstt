@@ -21,10 +21,10 @@ enum LineType : int {
 
 inline LineType CastLineType(std::string_view type)
 {
-    static std::unordered_map<std::string_view, LineType> map = {{"normal",    LineType::NORMAL},
-                                                                 {"sample",    LineType::SAMPLE},
-                                                                 {"smoothing", LineType::SMOOTHING},
-                                                                 {"token",     LineType::TOKEN}};
+    static std::unordered_map<std::string_view, LineType> map = {
+        {"normal", LineType::NORMAL}, {"sample", LineType::SAMPLE}, {"smoothing", LineType::SMOOTHING},
+        {"token", LineType::TOKEN}
+    };
     if (map.find(type) == map.end()) {
         return LineType::UNKNOWN;
     }
@@ -33,12 +33,11 @@ inline LineType CastLineType(std::string_view type)
 
 inline std::string_view CastLineTypeStr(LineType type)
 {
-    static std::unordered_map<LineType, std::string_view> map = {{LineType::NORMAL,           "normal"},
-                                                                 {LineType::SAMPLE,           "sample"},
-                                                                 {LineType::SMOOTHING,        "smoothing"},
-                                                                 {LineType::TOKEN,            "token"},
-                                                                 {LineType::NORMAL_SMOOTHING, "normalSmoothing"},
-                                                                 {LineType::TOKEN_SMOOTHING,  "tokenSmoothing"}};
+    static std::unordered_map<LineType, std::string_view> map = {
+        {LineType::NORMAL, "normal"}, {LineType::SAMPLE, "sample"}, {LineType::SMOOTHING, "smoothing"},
+        {LineType::TOKEN, "token"}, {LineType::NORMAL_SMOOTHING, "normalSmoothing"},
+        {LineType::TOKEN_SMOOTHING, "tokenSmoothing"}
+    };
     if (map.find(type) == map.end()) {
         return "unknown";
     }
@@ -76,18 +75,30 @@ public:
     virtual void UpdateToSrc(std::vector<ScalarPoint> &data) = 0;
 
     inline enum LineType GetType()
-    { return type_; }
+    {
+        return type_;
+    }
 
     virtual std::shared_ptr<LineOp> Clone() = 0;
 
     virtual bool Valid()
-    { return true; }
+    {
+        return true;
+    }
 
-public:
+    const std::string &File() const { return file_; }
+    std::string File() { return file_; }
+
+    const std::string &Tag() const { return tag_; }
+
+    std::string Tag() { return file_; }
+
+    uint64_t Offset() { return offset_; }
+
+protected:
     std::string file_;
     std::string tag_;
-    uint64_t offset_;
-protected:
+    uint64_t offset_{0};
     LineType type_{LineType::NORMAL};
     DataIter begin_;
     DataIter end_;

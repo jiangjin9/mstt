@@ -58,10 +58,8 @@ public:
     std::shared_ptr<LineOp> Clone() override
     {
         auto res = std::make_shared<TokenLineOp>();
-        res->file_ = this->file_;
-        res->tag_ = this->tag_;
-        res->offset_ = this->offset_;
-        res->cof_ = this->cof_;
+        res->SetBasicInfo(this->tag_, this->file_, this->offset_);
+        res->SetCof(this->cof_);
         return res;
     }
 
@@ -70,9 +68,13 @@ public:
         return !file_.empty() && cof_ > 0;
     }
 
-public:
-    double cof_{
-            -1};  // token (B) = cof * step, cof = global_batch_size * seqlenth * 0.001, B=billion, 0.001(million->billion)
+    double Cof() const { return cof_; }
+
+    void SetCof(double cof) { cof_ = cof; }
+
+private:
+    double cof_{-1};
+    // token (B) = cof * step, cof = global_batch_size * seqlenth * 0.001, B=billion, 0.001(million->billion)
 };
 }
 #endif //MINDSTUDIO_BOARD_TOKENLINE_H

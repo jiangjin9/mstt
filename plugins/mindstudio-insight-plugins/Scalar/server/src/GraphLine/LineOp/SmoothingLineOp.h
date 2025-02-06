@@ -42,11 +42,8 @@ public:
     std::shared_ptr<LineOp> Clone() override
     {
         auto res = std::make_shared<SmoothingLineOp>();
-        res->file_ = this->file_;
-        res->offset_ = this->offset_;
-        res->tag_ = this->tag_;
-        res->algorithm_ = this->algorithm_;
-        res->weight_ = this->weight_;
+        res->SetBasicInfo(this->tag_, this->file_, this->offset_);
+        res->SetSmoothingParam(this->algorithm_, this->weight_);
         return res;
     }
 
@@ -54,8 +51,12 @@ public:
     {
         return !file_.empty() && !algorithm_.empty();
     }
-
-public:
+    void SetSmoothingParam(std::string algorithm, const double weight)
+    {
+        algorithm_ = std::move(algorithm);
+        weight_ = weight;
+    }
+private:
     std::string algorithm_;
     double weight_;
 };
