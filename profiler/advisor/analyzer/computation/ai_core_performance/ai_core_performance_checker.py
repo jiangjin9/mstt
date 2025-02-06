@@ -13,6 +13,7 @@
 # limitations under the License.
 import logging
 import os
+from functools import reduce
 
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
@@ -80,20 +81,26 @@ class AICorePerformanceChecker:
         cube_memory_dict = {}
         vector_type_dict = {}
 
-        # filter cube operator and fa operator
         for op in operator_list:
             shapes = op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1]
+            # preliminary filter cube operator
             if op.task_type == "AI_CORE" and "matmul" in op.op_type.lower():
                 cube_memory_dict.setdefault(op.op_name, {}).setdefault(shapes, 0)
                 cube_memory_dict[op.op_name][shapes] += self.memory_size(op)
-            elif op.op_type == "FlashAttentionScore":
+                continue
+
+            # preliminary filter vector operator
+            if op.task_type in ["AI_VECTOR_CORE", "MIX_AIV"]:
+                vector_type_dict.setdefault(op.op_type, set()).add(op)
+                continue
+
+            # filter fa operator
+            if op.op_type == "FlashAttentionScore":
                 self.fa_dict.setdefault(op.op_name, set()).add(shapes)
                 self.fa_list.append(op)
             elif op.op_type == "FlashAttentionScoreGrad":
                 self.fa_dict.setdefault(op.op_name, set()).add(shapes + "-grad")
                 self.fa_list.append(op)
-            elif op.task_type in ["AI_VECTOR_CORE", "MIX_AIV"]:
-                vector_type_dict.setdefault(op.op_type, set()).add(op)
 
         # filter cube operator
         for op_name in cube_memory_dict:
@@ -116,21 +123,15 @@ class AICorePerformanceChecker:
     def memory_size(operator):
         memory = 0
         input_shapes = operator.input_shapes[1:-1].split(";")
+        output_shapes = operator.output_shapes[1:-1]
         for shapes in input_shapes:
             if not "," in shapes and shapes != "":
                 # 多的一维是 bias ，预先乘2
                 memory += int(shapes) * 2
                 continue
-            start = 1
-            for shape in shapes.split(","):
-                start *= int(shape)
-            memory += start
+            memory += reduce(lambda x, y: x*y, map(int, shapes.split(",")))
+        memory += reduce(lambda x, y: x * y, map(int, output_shapes.split(",")))
 
-        output_shape = operator.output_shapes[1:-1].split(",")
-        start = 1
-        for shapes in output_shape:
-            start *= int(shapes)
-        memory += int(start)
         return memory * 2 / 1024 / 1024
 
     def check_ai_core_performance(self, promoting_dataset: ProfilingDataset):
