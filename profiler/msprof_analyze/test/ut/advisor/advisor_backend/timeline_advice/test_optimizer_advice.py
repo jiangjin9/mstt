@@ -57,7 +57,8 @@ class TestOptimizerAdvice(unittest.TestCase):
                                os.O_WRONLY | os.O_CREAT, stat.S_IWUSR | stat.S_IRUSR), 'w') as fp:
             fp.write(json_str)
         TestOptimizerAdvice.err_interface = Interface(os.path.join(TestOptimizerAdvice.TMP_DIR, "err_file.json"))
-        TestOptimizerAdvice.interface = Interface(os.path.join(os.path.dirname(os.path.abspath(__file__)), "trace_view.json"))
+        TestOptimizerAdvice.interface = Interface(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                               "trace_view.json"))
 
 
     def test_run(self):
@@ -70,7 +71,8 @@ class TestOptimizerAdvice(unittest.TestCase):
         self.assertEqual(0, len(case_data))
 
         dataset = TestOptimizerAdvice.interface.get_data('timeline', 'optimizer')
-        real_advice = real_bottleneck = "You can choose torch_npu.optim.NpuFusedAdam to replace the current Optimizer: Optimizer.step#Adam.step."
+        real_advice = real_bottleneck = ("You can choose torch_npu.optim.NpuFusedAdam to replace the current "
+                                         "Optimizer: Optimizer.step#Adam.step.")
         real_data = ['Optimizer.step#Adam.step']
         case_advice = dataset.get('advice')
         case_bottleneck = dataset.get('bottleneck')

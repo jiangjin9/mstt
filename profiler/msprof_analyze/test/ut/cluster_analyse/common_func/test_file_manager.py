@@ -77,7 +77,8 @@ class TestFileManager(unittest.TestCase):
                 with pytest.raises(exception) as error:
                     FileManager().read_csv_file(os.path.join(TestFileManager.TMP_DIR, file_name), StepTraceTimeBean)
             else:
-                ret_list = FileManager().read_csv_file(os.path.join(TestFileManager.TMP_DIR, file_name), StepTraceTimeBean)
+                ret_list = FileManager().read_csv_file(os.path.join(TestFileManager.TMP_DIR, file_name),
+                                                       StepTraceTimeBean)
                 self.assertEqual(length, len(ret_list))
 
     def test_read_json_file(self):

@@ -32,7 +32,8 @@ class TestOpScheAdvice(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        TestOpScheAdvice.interface = Interface(os.path.join(os.path.dirname(os.path.abspath(__file__)), "trace_view.json"))
+        TestOpScheAdvice.interface = Interface(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                            "trace_view.json"))
 
     def test_run(self):
         dataset = TestOpScheAdvice.interface.get_data('timeline', 'op_schedule')
