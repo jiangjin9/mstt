@@ -1,3 +1,17 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import os
 import functools
 import torch
@@ -27,7 +41,9 @@ class MstxState:
 
     def add_module_dict(self, module):
         self.module_dict[module] = [
-            sub_module for _, sub_module in module.named_modules() if sub_module != module
+            sub_module
+            for _, sub_module in module.named_modules()
+            if sub_module != module
         ]
 
     def is_child_module(self, module):
@@ -115,7 +131,7 @@ def _step_hook(self, *args, **kwargs):
     if id(self) != mstx_state.last_optimizer_id:
         return
     stream = torch.npu.current_stream()
-    mstx_state.step_id+=1
+    mstx_state.step_id += 1
     if mstx_state.step_range_id is not None:
         torch.npu.mstx.range_end(mstx_state.step_range_id)
     mstx_state.step_range_id = torch.npu.mstx.range_start(f"step {mstx_state.step_id}", stream)
