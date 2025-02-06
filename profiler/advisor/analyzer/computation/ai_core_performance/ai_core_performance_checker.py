@@ -219,33 +219,29 @@ class AICorePerformanceChecker:
                         continue
                     aic_mac_ratio = aic_mac_ratio / length
                     aic_mte2_ratio = aic_mte2_ratio / length
+                    bound = ""
+                    optimization = 0.
                     if aic_mac_ratio >= 0.8 and aic_mte2_ratio >= 0.95:
-                        bound_queue.append({
-                            "op_name": op,
-                            "shape": shape.split("-")[0],
-                            "dtype": dtype,
-                            "bound": "mac_and_mte2_bound",
-                            "duration": shape_duration})
+                        bound = "mac_and_mte2_bound"
                     elif aic_mac_ratio >= 0.8:
-                        bound_queue.append({
-                            "op_name": op,
-                            "shape": shape.split("-")[0],
-                            "dtype": dtype,
-                            "bound": "mac_bound",
-                            "duration": shape_duration})
+                        bound = "mac_bound"
                     elif aic_mte2_ratio >= 0.95:
+                        bound = "mte2_bound"
+                    else:
+                        optimization = round(max(0.8 - aic_mac_ratio, 0.95 - aic_mte2_ratio) * 100, 2)
+                    if bound:
                         bound_queue.append({
                             "op_name": op,
                             "shape": shape.split("-")[0],
                             "dtype": dtype,
-                            "bound": "mte2_bound",
+                            "bound": bound,
                             "duration": shape_duration})
                     else:
                         optimization_queue.append({
                             "op_name": op,
                             "shape": shape.split("-")[0],
                             "dtype": dtype,
-                            "optimization": round(max(0.8 - aic_mac_ratio, 0.95 - aic_mte2_ratio) * 100, 2)})
+                            "optimization": optimization})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
