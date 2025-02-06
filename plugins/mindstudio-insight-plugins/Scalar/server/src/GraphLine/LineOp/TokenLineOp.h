@@ -8,7 +8,6 @@
 #include "ScalarVisuallyServer.h"
 
 namespace Insight::Scalar {
-class ScalarVisuallyServer;
 
 class TokenLineOp : public LineOp {
 public:
@@ -37,7 +36,8 @@ public:
         if (globalBatchSize < 0 || seqLength < 0) {
             cof_ = -1;
         } else {
-            cof_ = globalBatchSize * seqLength * 0.001;
+            constexpr double THOUSANDTH = 0.001; // 单位转换billion->million
+            cof_ = globalBatchSize * seqLength * THOUSANDTH;
         }
     }
 
