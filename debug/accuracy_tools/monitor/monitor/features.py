@@ -1,31 +1,46 @@
+from typing import overload
+
 import torch
 from torch.autograd.functional import jacobian
 from monitor.utils import print_info_log
 
 
 @torch.no_grad()
-def square_sum(x: torch.tensor):
-    return (x * x).sum()
+def square_sum(x: torch.tensor, dim: int = None):
+    return (x * x).sum(dim=dim)
+
 
 @torch.no_grad()
-def get_min(x: torch.tensor):
+def get_min(x: torch.tensor, dim: int = None):
+    if dim is not None:
+        return torch.min(x, dim=dim)[0]
     return torch.min(x)
 
-@torch.no_grad()
-def get_mean(x: torch.tensor):
-    return torch.mean(x)
 
 @torch.no_grad()
-def get_norm(x: torch.tensor):
-    return torch.norm(x, p=2)
+def get_mean(x: torch.tensor, dim: int = None):
+    return torch.mean(x, dim=dim)
+
 
 @torch.no_grad()
-def get_max(x: torch.tensor):
+def get_norm(x: torch.tensor, dim: int = None):
+    return torch.norm(x, p=2, dim=dim)
+
+
+@torch.no_grad()
+def get_max(x: torch.tensor, dim: int = None):
+    if dim is not None:
+        return torch.max(x, dim=dim)[0]
     return torch.max(x)
 
+
 @torch.no_grad()
-def get_zeros(x: torch.tensor, eps: float):
-    return torch.sum(torch.abs(x) < eps) / x.numel()
+def get_zeros(x: torch.tensor, eps: float, dim: int = None):
+    res = torch.sum(torch.abs(x) < eps, dim=dim, dtype=x.dtype)
+    if dim is not None:
+        res *= x.shape[0]
+    return res / x.numel()
+
 
 @torch.no_grad()
 def get_sign_matches(x: torch.tensor, y:torch.tensor):
@@ -81,5 +96,5 @@ def cal_histc(tensor_cal, bins_total, min_val, max_val):
     return torch.histc(tensor_cal, bins=bins_total, min=min_val, max=max_val)
 
 @torch.no_grad()
-def get_nans(t):
-    return torch.isnan(t).sum()
+def get_nans(t, dim: int = None):
+    return torch.isnan(t).sum(dim=dim)
