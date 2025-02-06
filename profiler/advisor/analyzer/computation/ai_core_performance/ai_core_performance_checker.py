@@ -276,7 +276,7 @@ class AICorePerformanceChecker:
                 else:
                     # 处理定长算子 如果不亲和则affinity_flag为False
                     head_dim = 0
-                    seq_len = int(shape.split("-")[1].split(";")[1].split(",")[2])
+                    seq_len = int(shape.split("-")[1].split(";")[0].split(",")[2])
                     input_first_tensor = shape.split("-")[0].split(";")[0].split(",")
                     if len(input_first_tensor) == 3:
                         head_dim = int(input_first_tensor[2]) / int(shape.split("-")[1].split(";")[0].split(",")[1])
