@@ -16,12 +16,23 @@
 from profiler.prof_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
-SELECT ta.startNs, ta.endNs, ta.connectionId, si.value from MSTX_EVENTS ms JOIN TASK ta on ms.connectionId == ta.connectionId
-JOIN STRING_IDS si ON ms.message == si.id
+SELECT 
+    ta.startNs, 
+    ta.endNs, 
+    ta.connectionId, 
+    si.value
+from 
+    MSTX_EVENTS ms 
+JOIN 
+    TASK ta 
+    ON ms.connectionId == ta.connectionId
+JOIN 
+    STRING_IDS si 
+    ON ms.message == si.id
     """
 
 
-class MstxCommExport(BaseStatsExport):
+class Mstx2CommopExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name)

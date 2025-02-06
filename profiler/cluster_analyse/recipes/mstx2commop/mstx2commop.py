@@ -20,7 +20,7 @@ from profiler.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnal
 from profiler.cluster_analyse.common_func.db_manager import DBManager
 from profiler.prof_common.constant import Constant
 from profiler.prof_common.logger import get_logger
-from profiler.prof_exports.mstx_comm_export import MstxCommExport
+from profiler.prof_exports.mstx2commop_export import Mstx2CommopExport
 from profiler.prof_exports.hccl_datatype_export import HcclDatatypeExport
 from profiler.prof_exports.string_ids_export import StringIdsExport
 
@@ -44,11 +44,11 @@ def double_hash(data):
     return ((hash_values[0] << UINT32_BITS) | hash_values[1])
 
 
-class MstxComm(BaseRecipeAnalysis):
+class Mstx2Commop(BaseRecipeAnalysis):
 
     def __init__(self, params):
         super().__init__(params)
-        logger.info("MstxComm init.")
+        logger.info("Mstx2Commop init.")
         self.communication_op = None
         self.string_ids_insert = None
 
@@ -61,7 +61,7 @@ class MstxComm(BaseRecipeAnalysis):
 
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
-        df = MstxCommExport(profiler_db_path, analysis_class).read_export_db()
+        df = Mstx2CommopExport(profiler_db_path, analysis_class).read_export_db()
 
         if df is None or df.empty:
             logger.warning(f"There is no stats data in {profiler_db_path}.")
@@ -142,6 +142,7 @@ class MstxComm(BaseRecipeAnalysis):
             ['opName', 'startNs', 'endNs', 'connectionId', 'groupName', 'opId', 'relay', 'retry', 'dataType', 'algType',
              'count', 'opType']]
         communication_op.sort_values('startNs', ascending=True, inplace=True)
+        communication_op.set_index('opId', inplace=True)
         string_ids_insert = list(map(list, zip(special_id_list, special_primal_list)))
 
         DBManager.insert_data_into_db(data_map.get(Constant.PROFILER_DB_PATH), TABLE_STRING_IDS, string_ids_insert)
