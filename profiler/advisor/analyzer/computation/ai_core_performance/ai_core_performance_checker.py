@@ -1,7 +1,6 @@
 # Copyright (c) 2024, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
-# Licensed under the Apache License, Version 2.0  (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -433,8 +432,6 @@ class AICorePerformanceChecker:
                         "optimization": round(optimization * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5]]
-
-        pass
 
     def make_record(self, result: OptimizeResult):
         """
