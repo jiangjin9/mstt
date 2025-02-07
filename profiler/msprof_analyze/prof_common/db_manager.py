@@ -123,9 +123,9 @@ class DBManager:
                 conn.commit()
                 return True
         except sqlite3.Error as err:
-            PrintUtils.print_error(f"{err}")
+            logger.error(err)
             return False
-        PrintUtils.print_error("conn is invalid param")
+        logger.error("conn is invalid param")
         return False
 
     @staticmethod
@@ -139,9 +139,9 @@ class DBManager:
                 conn.commit()
                 return True
         except sqlite3.Error as err:
-            PrintUtils.print_error(f"{err}")
+            logger.error(err)
             return False
-        PrintUtils.print_error("conn is invalid param")
+        logger.error("conn is invalid param")
         return False
 
     @staticmethod
