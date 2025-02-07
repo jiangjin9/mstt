@@ -26,10 +26,13 @@
         "algorithm": "平滑算法",
         "parseState": "数据解析状态: ",
         "parseFailed": "数据解析失败",
-        "tokenEnable": "开启Token",
+        "tokenEnable": "开启Token开关",
         "tokenConfigChange": "修改Token配置",
         "setBatchLength": "设置GlobalBatch和SeqLength",
         "setLine": "自定义折线",
-        "fileMerge": "文件合并"
+        "fileMerge": "文件合并",
+        "ok": "确认",
+        "cancel": "取消",
+        "tokenTip": "开启Token后，如果配置不正确，图表可能无数据！"
     }
 }

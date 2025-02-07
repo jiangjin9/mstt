@@ -30,6 +30,9 @@
         "tokenConfigChange": "Modify Token Conifg",
         "setBatchLength": "GlobalBatch & SeqLength Setting",
         "setLine": "Custom polyline",
-        "fileMerge": "File Merge"
+        "fileMerge": "File Merge",
+        "ok": "OK",
+        "cancel": "Cancel",
+        "tokenTip": "After the token is enabled, if the configuration is incorrect, no data may be displayed in the chart."
     }
 }

@@ -47,5 +47,5 @@ export const Resizer = ({ beforeRef, range, style, callback }:
     };
 
     return <div ref={resizeRef} onMouseDown={handleMouseDown}
-        style={{ width: 3, backgroundColor: 'var(--text-color-primary)', cursor: 'w-resize', position: 'relative', zIndex: 10, ...style }}></div>;
+        style={{ minWidth: 3, backgroundColor: 'var(--text-color-primary)', cursor: 'w-resize', position: 'relative', zIndex: 10, ...style }}></div>;
 };

@@ -14,6 +14,7 @@ import {
     InputNumber,
     ColorPicker,
     Input,
+    Tooltip,
     type TablePaginationConfig,
     type TableProps,
     type TreeProps,
@@ -64,7 +65,7 @@ interface ChartParam {
     tableDataSourceSmoothing: Array<{ [key: string]: string | number | null }>;
     smoothingColumns: string[];
     dateConfig: { [key: string]: { coord: [string, string], value: string }[] };
-    lineCallback: (name: string) => string;
+    lineCallback: (name: string) => { fullName: string, abbName: string };
     colorCallback: (key: string, blur: string) => string;
 }
 const creatDataChart = (chartParam: ChartParam) => {
@@ -148,7 +149,18 @@ const creatDataChart = (chartParam: ChartParam) => {
                 color: 'rgb(141, 152, 170)',
             },
             data: [...columns],
-            formatter: (name: string) => lineCallback(name)
+            formatter: (name: string) => {
+                const { abbName } = lineCallback(name);
+                return abbName;
+            },
+            ellipsis: true,
+            tooltip: {
+                show: true,
+                formatter: (params: { name: string }) => {
+                    const { fullName } = lineCallback(params.name);
+                    return fullName;
+                }
+            }
         },
     };
 };
@@ -157,24 +169,28 @@ const chartTooltipFormat = (seriesList: any[], dimensions: string[]) => {
     if (seriesList.length < 1) {
         return;
     }
+    const addNum = (seriesList.length === 2 && dimensions.length === 4) ? 1 : 2; //不展示smoothing的图例，只展示原始图例，最多两条曲线
     const div = document.createElement('div');
     div.className = 'tooltip';
     div.append(`Step: ${seriesList[0].data.step}`);
     const tooltipItem = document.createElement('div');
     tooltipItem.className = 'tooltipItem';
-
-    for (let i = 0; i < seriesList.length; i += 2) {
+    for (let i = 0; i < seriesList.length; i += addNum) {
         const seriesItem = seriesList[i];
         const circle = document.createElement('div');
         circle.className = 'circle';
-        circle.setAttribute('style', `background-color:${seriesList[i + 1].color};`);
+        circle.setAttribute('style', `background-color:${seriesList[seriesList.length % 2 ? i : (dimensions.length === 4 ? i : i + 1)].color};`);
         const keyDom = document.createElement('div');
-        keyDom.className = 'value';
-        keyDom.append(`value: ${seriesItem.data[dimensions[i]]}`);
         const valueDom = document.createElement('div');
+        keyDom.className = 'value';
         valueDom.className = 'smoothing';
-        valueDom.append(`smoothing: ${seriesItem.data[dimensions[i + 1]]}`);
-
+        if (seriesList.length === 2 && dimensions.length === 4) {
+            keyDom.append(`value: ${seriesItem.data[dimensions[i === 0 ? i : i + 1]]}`);
+            valueDom.append(`smoothing: ${seriesItem.data[dimensions[i === 0 ? i + 1 : i + 2]]}`);
+        } else {
+            keyDom.append(`value: ${seriesItem.data[dimensions[i]]}`);
+            valueDom.append(`smoothing: ${seriesItem.data[dimensions[i + 1]]}`);
+        }
         tooltipItem.appendChild(circle);
         tooltipItem.appendChild(keyDom);
         tooltipItem.appendChild(valueDom);
@@ -295,7 +311,8 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             batchLengthRecord[item.tag][file.filePath] = { globalBatchSize: -1, seqLength: -1 };
         });
     });
-    const [tokenOption, setTokenOption] = useState(batchLengthRecord);
+    const [tokenOption, setTokenOption] = useState(batchLengthRecord); //token配置
+    const [originToken, setOriginToken] = useState(tokenOption); //每次修改token前做储存，以便取消时恢复原样
     const pagination: TablePaginationConfig = {
         simple: true,
         align: 'center',
@@ -324,7 +341,13 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      */
     const lineCallback = (key: string) => {
         const index = lineConfig.findIndex(item => item.key === key);
-        return lineConfig[index]?.name;
+        const fullName = lineConfig[index]?.name;
+        let abbName = fullName;
+        //判断名称长度，超过限制就隐藏多余部分
+        if (fullName?.length > 28) {
+            abbName = fullName.substring(0, 28) + '...';
+        }
+        return { fullName, abbName };
     };
     /**
      * @description: 修改颜色的回调
@@ -393,6 +416,7 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      * @return {*}
      */
     const handleOk = () => {
+        setOriginToken(JSON.parse(JSON.stringify(tokenOption)));
         lossShowInfo.modifyTokenOption(tag, tokenOption, enableToken);
         setShowModal(false);
         if (enableToken) {
@@ -404,6 +428,7 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      * @return {*}
      */
     const handleCancel = () => {
+        setTokenOption(JSON.parse(JSON.stringify(originToken)));
         setShowModal(false);
     };
     /**
@@ -412,6 +437,9 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      * @return {*}
      */
     const tokenChange = (checked: boolean) => {
+        if (checked) {
+            setOriginToken(JSON.parse(JSON.stringify(tokenOption)));
+        }
         setToken(checked);
         lossShowInfo.modifyTokenOption(tag, tokenOption, checked);
         eventBus.emit('updataChartData');
@@ -522,6 +550,7 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             setShowLineModal(true);
         } else {
             setShowModal(true);
+            setOriginToken(JSON.parse(JSON.stringify(tokenOption)));
         }
     };
     /**
@@ -580,18 +609,24 @@ const DataChart = observer(({ lossShowInfo, tag, isExpand }:
         <div className="chart">
             <div className='item'>
                 <span style={{ margin: '0 15px' }} className='token'>{t('tokenEnable') + ':'}</span>
-                <Switch value={enableToken} onChange={tokenChange} />
+                <Tooltip
+                    title={t('tokenTip')}
+                    color='rgb(141,152,170)'
+                    mouseEnterDelay={0.3}
+                >
+                    <Switch value={enableToken} onChange={tokenChange} />
+                </Tooltip>
             </div>
             {
                 showFileList.length > 0 && <Chart option={chartOption} opts={{ replaceMerge: ['series', 'legend'] }} toolbox={{ show: true, right: '10%', top: '20px' }}
                     style={{ height: isExpand && columns?.length !== 3 ? chartHeight.large : chartHeight.small }} doResize={resizeChartFlag} />
             }
-            <Modal title={t('setBatchLength')} open={showModal} onOk={handleOk} width='800px' className='tokenConfigModal' onCancel={handleCancel} maskClosable={false} key='tokenConfig'>
+            <Modal title={t('setBatchLength')} open={showModal} onOk={handleOk} width='800px' className='tokenConfigModal' onCancel={handleCancel} maskClosable={false} key='tokenConfig' okText={t('ok')} cancelText={t('cancel')}>
                 <div style={{ overflowY: 'auto', maxHeight: '700px' }} className='token'>
                     {generateTokenModal(changeKey)}
                 </div>
             </Modal>
-            <Modal title={t('setLine')} open={showLineModal} onOk={lineHandelOk} width='800px' className='tokenConfigModal' onCancel={lineHandleCancel} maskClosable={false} key='lineConfig'>
+            <Modal title={t('setLine')} open={showLineModal} onOk={lineHandelOk} width='800px' className='tokenConfigModal' onCancel={lineHandleCancel} maskClosable={false} key='lineConfig' okText={t('ok')} cancelText={t('cancel')}>
                 <div style={{ overflowY: 'auto', maxHeight: '700px' }} className='token'>
                     {generateLineModal(changeKey)}
                 </div>
@@ -781,18 +816,22 @@ const FileTreeList = ({ lossShowInfo, tag, setConfigChange }:
     const yPos = useRef(0);
     const onExpand: TreeProps['onExpand'] = (expandedKeysValue) => { setExpandedKeys(expandedKeysValue); };
     const onCheck = (checked: React.Key[] | { checked: React.Key[]; halfChecked: React.Key[] }) => {
-        let checkedKeys: React.Key[] = [];
+        let newCheckedKeys: React.Key[] = [];
         if ('checked' in checked) {
-            checkedKeys = checked.checked;
+            newCheckedKeys = checked.checked;
         } else {
-            checkedKeys = checked;
+            newCheckedKeys = checked;
         }
-        setCheckedKeys(checkedKeys);
         if (typeof tag === 'string') {
-            lossShowInfo.modifyCheck({ tag, fileList: checkedKeys.slice(-2) as string[] });
+            lossShowInfo.modifyCheck({ tag, fileList: newCheckedKeys.slice(-2) as string[] });
         } else {
-            handleAggCheckParam(checkedKeys as string[], -2);
+            handleAggCheckParam(newCheckedKeys as string[], -2);
         }
+        //新增勾选标签后，及时更新数据
+        if (checkedKeys.length < newCheckedKeys.length) {
+            eventBus.emit('updataChartData');
+        }
+        setCheckedKeys(newCheckedKeys);
     };
     /**
      * @description: 处理聚合时传递给lossShowInfo.modifyCheck的参数

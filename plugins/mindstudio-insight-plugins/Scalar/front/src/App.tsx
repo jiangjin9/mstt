@@ -85,7 +85,9 @@ const App = observer(() => {
     return <>
         {
             isProduction && (lossShowInfo !== undefined && hasURL ? (
-                <LossContainer lossShowInfo={lossShowInfo} />
+                <div className='mainContainer'>
+                    <LossContainer lossShowInfo={lossShowInfo} />
+                </div>
             ) : <></>)
         }
         {
