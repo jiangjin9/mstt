@@ -123,5 +123,37 @@ def precheck_start_node(**kwargs):
     runner_main(args)
 
 
+@precheck_cli.command(context_settings=CONTEXT_SETTINGS,
+                      name="env",
+                      short_help='execute environment precheck')
+@click.option('--nproc_per_node', type=int, required=True,
+              help='Number of processes to run per node')
+@click.option('--nnodes', type=int, required=True,
+              help='Total number of nodes in the distributed setup')
+@click.option('--node_rank', type=int, required=True,
+              help='Rank of the current node')
+@click.option('--master_addr', type=str, required=False,
+              help='IP address of the master node', default="localhost")
+@click.option('--master_port', type=int, required=False,
+              help='Port on the master node for communication', default=6000)
+@click.option('--tensor-model-parallel-size', type=int, required=False,
+              help='Degree of tensor parallelism', default=1)
+@click.option('--pipeline-model-parallel-size', type=int, required=False,
+              help='Degree of pipeline parallelism', default=1)
+@click.option('--context-parallel-size', type=int, required=False,
+              help='Degree of context parallelism', default=1)
+@click.option('--expert-model-parallel-size', type=int, required=False,
+              help='Degree of expert parallelism', default=1)
+@click.option('--output', type=str, required=False,
+              help='Output path', default="./output")
+@click.option('--check-type', type=str, required=False,
+              help='Environment precheck type', default="all")
+def environment_precheck(**kwargs):
+    from msprof_analyze.precheck.precheck import Precheck
+
+    click.echo(kwargs)
+    Precheck.env_precheck(**kwargs)
+
+
 if __name__ == '__main__':
     precheck_cli()
