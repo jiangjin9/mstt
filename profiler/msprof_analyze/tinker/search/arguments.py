@@ -87,85 +87,7 @@ def print_args(args):
     LOGGER.info('-------------------- end of arguments ---------------------')
 
 
-def add_model_args(parser):
-    group = parser.add_argument_group(title='model information')
-    group.add_argument('-name', '--model-name', type=str, default=None, help='model name')
-    group.add_argument('-size', '--model-size', type=str, default=None, help='model size')
-    group.add_argument('--num-layers', type=int, default=None, help='number of layers')
-    group.add_argument('-gbs', '--global-batch-size', type=int, default=None, help='global batch size')
-
-    return parser
-
-
-def add_hardware_args(parser):
-    group = parser.add_argument_group(title='hardware information')
-    group.add_argument('-nodes', '--num-nodes', type=int, default=None, help='number of nodes')
-    group.add_argument('-n', '--num-npus-per-node', type=int, default=None, help='number of npus on single node')
-    group.add_argument('-mem', '--memory-limit', type=int, default=28000, help='memory limit')
-
-    return parser
-
-
-def add_path_args(parser):
-    group = parser.add_argument_group(title='path information')
-    group.add_argument('-profiled', '--profiled-data-path', type=str, default=None, help='path of profiled data')
-    group.add_argument('-output', '--output-dir', type=str, default=None,
-                       help='path to save output file, log file etc.')
-    group.add_argument('-pretrain', '--pretrain-script-path', type=str, default=None,
-                       help='the path of pretrain script')
-
-    return parser
-
-
-def add_budget_args(parser):
-    group = parser.add_argument_group(title='budgets for the search algorithm')
-    group.add_argument('-cpus', '--cpus', type=int, default=5,
-                       help='number of cpu, search process will be faster if larger')
-
-    return parser
-
-
-def add_simu_args(parser):
-    group = parser.add_argument_group(title='arguments when simulate')
-    group.add_argument('--tp', type=int, default=1, help='tensor parallel')
-    group.add_argument('--pp', type=int, default=1, help='pipeline parallel')
-    group.add_argument('--ep', type=int, default=1, help='expert parallel')
-    group.add_argument('--sp', type=int, default=0, help='sequence parallel')
-    group.add_argument('--zero', type=int, default=0, help='level of zero')
-    group.add_argument('--mbs', type=int, default=1, help='micro batch size')
-    group.add_argument('--num-layer-list', type=str,
-                       help='a list of number of layers, seperated by comma; e.g., 4,4,4,4')
-    group.add_argument('--recompute', type=int, default=0, help='')
-    group.add_argument('--detail', '-d', action='store_true', help='show detailed memory construct')
-
-    return parser
-
-
-global_args = None
-
-
-def parse_args():
-    global global_args
-    if global_args is not None:
-        return global_args
-
-    description = ('for \'gen_modellink_plan.\', e.g.: `python ./tinker/search/gen_modellink_plan.py '
-                   '-profiled profiled-data-qwen15-7b-241026-165956 -name qwen15 -size 7b '
-                   '-gbs 32 -nodes 1 -n 8 -mem 57000 -cpus 10 -pretrain pretrain_qwen15_7b_ptd.sh`, \n'
-                   'for \'cost_model\', e.g.: `python '
-                   './tinker/search/cost_model.py --num-nodes=1 --num-npus-per-node=8 --model-name=qwen15 '
-                   '--model-size=7b --tp=2 --pp=4 --sp=1 --zero=0 --mbs=4 --num-layer-list=8,8,8,4 --recompute=1 '
-                   '--global-batch-size=64 --profiled-data-path=./profiled_data/profiled-data-qwen15-7b-240830'
-                   '-173155`')
-    parser = argparse.ArgumentParser(description=description)
-    parser = add_model_args(parser)
-    parser = add_hardware_args(parser)
-    parser = add_path_args(parser)
-    parser = add_budget_args(parser)
-    parser = add_simu_args(parser)
-
-    args = parser.parse_args()
-
+def preprocess_args(args: argparse.Namespace):
     args.num_npus = args.num_npus_per_node * args.num_nodes
 
     if args.num_layers is None:
@@ -197,5 +119,4 @@ def parse_args():
         args.config_save_path = os.path.join(args.log_path, 'configs')
         args.log_file = os.path.join(args.log_path, f'{mission_id}.log')
 
-    global_args = args
     return args

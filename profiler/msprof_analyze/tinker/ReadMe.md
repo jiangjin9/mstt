@@ -29,59 +29,96 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
 
 # 具体使用方式
 
-请通过2个Step的命令来使用Tinker的寻优功能， 并在‘tinker’文件夹同层的工具目录下运行命令
+请通过tinker_auto_parallel入口脚本来使用Tinker的寻优功能， 并在‘tinker’文件夹同层的工具目录下运行命令和相关参数
 
-## Step 1 性能测量
+【通用入口】
+
+`python ./tinker/tinker_auto_parallel.py --mode XXX --config XXX.json ...`
+
+【参数】
+
+- 模式(mode)：位置参数，用于选择功能，分性能测量(profile)，策略寻优(search)，模拟仿真(simulate)三种模式
+- 配置文件(config)：位置参数，用于指定配置文件路径，默认配置文件位于tinker/parameter_config.json
+
+【注意】
+
+1. mode、config以外的其它参数均为tinker工具使能的相关运行参数，手动指定后会覆盖config.json中的默认参数
+2. 使能tinker工具时可选择在命令中指定相关参数，也可以选择直接将参数写入config.json中并指定为config参数对应的配置文件
+
+## 性能测量
 
 【入口】
 
-`python tinker/profiler/script/profile_space.py`
+`python ./tinker/tinker_auto_parallel.py --mode profile`
 
 【参数】
+
+- 配置文件：位置参数， 用于加载默认参数
 - 模型名称：位置参数， 用于标识模型名称
 - 模型尺寸：位置参数， 用于标识模型尺寸
 - `-sh`：指定`待优化脚本`
 - `-v`：指定使用的ModelLink框架版本， 可选`1.2` `1.1` `1.0` 分别对应`1.0.RC3` `1.0.RC2` `1.0.RC1`
 
 【命令示例】
+
 ```shell
-python tinker/profiler/script/profile_space.py qwen15 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1
+python ./tinker/tinker_auto_parallel.py --mode profile --config_path ./tinker/parameter_config.json --model_name qwen15 --model_size 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1
 ```
 
 运行后， Tinker会在`./profiled_data`下生成形如`profiled_data_xxx`的测量数据文件夹， 内含若干`.csv`文件以及运行日志
 
-## Step 2 策略寻优
+## 策略寻优
 
 【入口】
-`python tinker/search/gen_modellink_plan.py`
+`python ./tinker/tinker_auto_parallel.py --mode search`
 
 【参数】
+
+- 配置文件：位置参数， 用于加载默认参数
 - `-profiled`指定性能数据路径， 仅传入文件夹名称时， Tinker会在`./profiled_data`路径下寻找该文件
-- `-name` `-size`用于标识输出文件夹
 - `-gbs` `-nodes` `-n` 分别指定数据尺寸、节点数量、单节点计算卡数
 - `-mem`指定内存上限(单位MB,仅算子内存占用， 64G推荐设定57000，性能摸高时可设定60000； 32G内存推荐设定25000， 性能摸高可设定27000)
 - `-cpus`指定多线程加速计算时使用的进程数
 - `-pretrain`可选， 指定原始训练脚本， Tinker会将推荐策略注入该脚本。请保留`torchrun`或`python`关键字，来定位插入命令行参数。若未指定，则只生成推荐策略对应命令行参数。
 
 【命令示例】请修改入参后运行
-```shell
-
-#长命令参数
-python tinker/search/gen_modellink_plan.py -profiled profiled-data-qwen15-7b-241026-165956 -name qwen15 -size 7b -gbs 32 -nodes 1 -nodes 8 -mem 57000 --cpus 10 -pretrain pretrain_qwen15_7b_ptd.sh
-```
 
 ```shell
-
-#长命令参数
-python tinker/search/gen_modellink_plan.py --profiled-data-path /xxx/profiled_data/profiled-data-qwen15-7b-241026-165956 --model-name qwen15 --model-size 7b --global-batch-size 32 --num-nodes 1 --num-npus-per-node 8 --memory-limit 57000 --cpus 10
+python ./tinker/tinker_auto_parallel.py --mode search --config_path ./tinker/parameter_config.json -profiled profiled-data-qwen15-7b-241026-165956 -gbs 32 -nodes 1 -nodes 8 -mem 57000 --cpus 10
 ```
 
 运行完成后， Tinker会在`results`文件中生成`qwen15-7b-gbs32-56000-1nodes8npus-2024-11-18-01-50-38`的文件夹， 其中`.log`为运行日志， `config`文件夹存放命令行参数结果。
 
-# FAQ
+## 一键运行（性能测量&策略寻优）
 
-1.  Step1中Tinker对训练脚本依赖的说明
-    Tinker测量数据时会处理、储存指定的训练脚本并部分运行，。请确保正确填写`TOKENIZER_PATH`、`DATA_PATH`(可参考ModelLink ReadMe填写)。Tinker在处理脚本时， 会删除torchrun逻辑、并行策略、预训练权重存取相关命令行参数，然后将其他模型、训练相关参数存放于`GPT_ARGS`中。具体剔除的参数包括，
+【入口】
+`python ./tinker/tinker_auto_parallel.py --mode all`
+
+【参数】性能测量+策略寻优
+
+【命令示例】请修改入参后运行
+
+```shell
+python ./tinker/tinker_auto_parallel.py --mode all --config_path ./tinker/parameter_config.json --model_name qwen15 --model_size 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1 -gbs 32 -nodes 1 -nodes 8 -mem 57000 --cpus 10
+```
+
+## 仿真
+
+【入口】
+`python ./tinker/tinker_auto_parallel.py --mode simulate`
+
+【命令示例】请修改入参后运行
+
+```shell
+python ./tinker/tinker_auto_parallel.py --mode simulate --config_path ./tinker/parameter_config.json -profiled profiled-data-qwen15-7b-241026-165956 --num_nodes 1 --num_npus_per_node 8 --simu_tp 2 --simu_pp 4 --simu_sp 1 --zero 0 -mbs 4 --num_layer_list 8,8,8,4 --recompute 1 --global_batch_size 64
+```
+
+## FAQ
+
+1. 性能测量中Tinker对训练脚本依赖的说明
+
+    Tinker测量数据时会处理、储存指定的训练脚本并部分运行。请确保正确填写`TOKENIZER_PATH`、`DATA_PATH`(可参考ModelLink ReadMe填写)。Tinker在处理脚本时， 会删除torchrun逻辑、并行策略、预训练权重存取相关命令行参数，然后将其他模型、训练相关参数存放于`GPT_ARGS`中。具体剔除的参数包括，
+    
     ```
     --tensor-model-parallel-size 2
     --pipeline-model-parallel-size 2
@@ -96,5 +133,5 @@ python tinker/search/gen_modellink_plan.py --profiled-data-path /xxx/profiled_da
     --load
     ```
 
-2. Step2中设定内存上限`-mem`推荐值的解：当前推荐值为经验值，。Tinker仅预测torch算子占用内存开销。因此设定`-mem`时需注意预留CANN、HCCL等组件的内存开销， 并避免极端内存使用带来的反复内存搬移带来的性能降低。
-3. Tinker在Step2完成后可能推荐新的并行策略， 此时权重参数可能需要额外转换， 请确保脚本中预训练权重参数（ckpt相关参数）匹配新并行策略， 且文件路径已正确配置。
+2. 策略寻优中设定内存上限`-mem`推荐值的解：当前推荐值为经验值，。Tinker仅预测torch算子占用内存开销。因此设定`-mem`时需注意预留CANN、HCCL等组件的内存开销， 并避免极端内存使用带来的反复内存搬移带来的性能降低。
+3. Tinker在策略寻优完成后可能推荐新的并行策略， 此时权重参数可能需要额外转换， 请确保脚本中预训练权重参数（ckpt相关参数）匹配新并行策略， 且文件路径已正确配置。

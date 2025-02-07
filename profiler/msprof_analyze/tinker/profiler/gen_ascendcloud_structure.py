@@ -22,7 +22,7 @@ import sys
 
 sys.path.append("./")
 from tinker.utils.logger import LOGGER
-from tinker.profiler.script.gen_model_structure import DEL_PARAM_IN_GPT_ARGS
+from tinker.profiler.gen_model_structure import DEL_PARAM_IN_GPT_ARGS
 from tinker.utils.utils import read_file, extract_line, extract_line_ignore_blank, extract_between, del_line, \
     del_content, write_lines
 
@@ -155,7 +155,8 @@ def gen_model_structure_content(source_files, args, model_size):
     if 'Qwen2'.lower() == args.model_name and model_size == '7':
         pretrain_file_content = del_line(['ORIGINAL_HF_WEIGHT='], pretrain_file_content)
         pretrain_reserved = extract_line('export', pretrain_file_content)
-        pretrain_reserved.insert(0, 'export ORIGINAL_HF_WEIGHT=/home/ma-user/work/modellink-resources/model_from_hf/Qwen2-7B')
+        pretrain_reserved.insert(0, 
+                            'export ORIGINAL_HF_WEIGHT=/home/ma-user/work/modellink-resources/model_from_hf/Qwen2-7B')
     else:
         pretrain_reserved = extract_line('export', pretrain_file_content)
 

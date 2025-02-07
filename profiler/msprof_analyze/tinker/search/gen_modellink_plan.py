@@ -19,6 +19,7 @@ import logging
 import os.path
 import sys
 import time
+import argparse
 from collections import OrderedDict
 from datetime import datetime, timezone, timedelta
 from multiprocessing import Pool
@@ -29,7 +30,7 @@ from tinker.search.data import ParallelStrategy, Metrics, TaskParam, SearchInter
 from tinker.utils.utils import read_file, load_infos, print_result
 from tinker.utils.logger import LOGGER, init_log
 from tinker.search.cost_model import TinkerCostModel
-from tinker.search.arguments import parse_args, print_args
+from tinker.search.arguments import print_args, preprocess_args
 from tinker.utils.convert_to_trainsh import convert_to_train_script
 from tinker.utils.profile_args import ProfileArgs
 
@@ -218,7 +219,7 @@ class ModelLinkOptimizer(Optimizer):
         """
         num_all_blocks = len(param.blocks)
         profile_args = param.blocks[0].profile_args
-        micro_batch_num = parse_args().global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
+        micro_batch_num = self.user_args.global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
 
         # 头尾处理不流水线切分约束
         head_min_num = 1
@@ -278,20 +279,6 @@ class ModelLinkOptimizer(Optimizer):
         return dynamic_stage_intervals
 
 
-def main():
-    start_time = time.time()
-    args = parse_args()
-    initialize(args)
-    load_infos(args)
-    print_args(args)
-    # 1. 实例化CostModel
-    cost_model = TinkerCostModel(args.profiled_data_path)
-    optimizer = ModelLinkOptimizer(cost_model=cost_model, user_args=args)
-    optimizer.optimize()
-    end_time = time.time()
-    LOGGER.info(f"[TOTAL TIME] {end_time - start_time} s.")
-
-
 def initialize(args):
     # 使用 exist_ok=True 参数，这样如果目录已经存在，不会抛出 FileExistsError 异常
     os.makedirs(args.config_save_path, exist_ok=True)
@@ -303,5 +290,17 @@ def initialize(args):
         f" nodes * {args.num_npus_per_node} NPUs.")
 
 
-if __name__ == '__main__':
-    main()
+def run(args: argparse.Namespace):
+    if args.mode != 'all' and args.mode != 'search':
+        return
+    start_time = time.time()
+    load_infos(args)
+    preprocess_args(args)
+    initialize(args)
+    print_args(args)
+    # 1. 实例化CostModel
+    cost_model = TinkerCostModel(args)
+    optimizer = ModelLinkOptimizer(cost_model=cost_model, user_args=args)
+    optimizer.optimize()
+    end_time = time.time()
+    LOGGER.info(f"[TOTAL TIME] {end_time - start_time} s.")

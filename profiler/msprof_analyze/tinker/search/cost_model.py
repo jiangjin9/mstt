@@ -20,13 +20,14 @@ import math
 import os
 import sys
 import time
+import argparse
 from collections import defaultdict
 from dataclasses import dataclass, fields
 from typing import Dict, List, Optional, Tuple, Union
 
 sys.path.append("./")
 
-from tinker.search.arguments import parse_args, print_args
+from tinker.search.arguments import print_args, preprocess_args
 from tinker.search.data import TaskParam, ParallelStrategy, Metrics
 from tinker.utils.block_args import BlockArgs, BlockCost, DetailedInfo
 from tinker.utils.profile_args import ProfileArgs
@@ -123,20 +124,20 @@ class BlockNames:
 
 
 class TinkerCostModel:
-    def __init__(self, data_path):
+    def __init__(self, args):
         self._band_data_ready = None
         self._block_data_ready = None
         self.profiled_data = ProfiledData()
         # todo 考虑把读数据的模块单独提一个类，或者相关read逻辑放进 ProfiledData
-        self._read_block_time(data_path)
+        self._read_block_time(args.profiled_data_path)
         self.inter_band = None  # type: Optional[List[float]]
         self.intra_band = None  # type: Optional[List[float]]
-        self._read_band_time(data_path)
+        self._read_band_time(args.profiled_data_path)
         self.block_names = BlockNames(*self.profiled_data.get_block_names())
         # 剔除transformer block块后的其余块个数
         self.num_other_block = len(fields(self.block_names)) - 1
-        args = parse_args()
         self.num_procs_per_node = args.num_npus_per_node
+        self.args = args
 
     @property
     def _data_ready(self):
@@ -256,7 +257,7 @@ class TinkerCostModel:
         if block_name not in data:
             raise KeyError(f"{block_name} is not defined in profiled_data")
         block_data = data[block_name]
-        return BlockArgs(profiled_args, block_data)
+        return BlockArgs(self.args, profiled_args, block_data)
 
     def init_blocks(self, profile_args: ProfileArgs, num_layers: int) -> List[BlockArgs]:
         """当前就是头处理 + 若干个block + 尾处理，调用时机确定 ProfileArgs 之后"""
@@ -268,8 +269,7 @@ class TinkerCostModel:
         block_list.append(self.get_block_args(self.block_names.post1, profile_args))
         block_list.append(self.get_block_args(self.block_names.post2, profile_args))
         # transformer block 注入仅使用一次的 attention_mask 尺寸
-        args = parse_args()
-        attention_mask_mem = args.seq_length * args.seq_length / 1024.0 / 1024.0
+        attention_mask_mem = self.args.seq_length * self.args.seq_length / 1024.0 / 1024.0
         for block in block_list[1:-2]:
             block.attention_mask_mem = attention_mask_mem
         return block_list
@@ -295,7 +295,7 @@ class TinkerCostModel:
         mem_costs = []
         num_npu_before = 0
         profile_args = param.blocks[0].profile_args
-        micro_batch_num = parse_args().global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
+        micro_batch_num = self.args.global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
         # 提前计算各stage因内存碎片而产生的reserved内存峰值
         reserved_mem_costs = TinkerCostModel.calc_reserved_mem_costs(param.pp, param.blocks)
         # 逐 pp stage 计算时空开销
@@ -339,7 +339,7 @@ class TinkerCostModel:
 
         bubble_time = sum(time_costs)
         profile_args = param.blocks[0].profile_args
-        micro_batch_num = parse_args().global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
+        micro_batch_num = self.args.global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
         time_costs = [bubble_time + (micro_batch_num - 1) * stage_time for stage_time in time_costs]
         if detail:
             # 输出时间仿真器细分数据
@@ -389,65 +389,6 @@ class TinkerCostModel:
         self._band_data_ready = True
 
 
-def main():
-    # 这个入口设置成debug
-    init_log(None, logging.DEBUG)
-    start_time = time.time()
-    args = parse_args()
-    load_infos(args)
-    print_args(args)
-    # 1. 实例化CostModel
-    cost_model = TinkerCostModel(args.profiled_data_path)
-    # 2. 从观测数据中用户指定的仿真所需数据 args -> pred_profiled_args
-    pred_profiled_args = ProfileArgs(tp=args.tp, sp=args.sp, ep=args.ep, mbs=args.mbs)
-    # 3. 计算开销
-    # 3.1 生成子图
-    pred_blocks = cost_model.init_blocks(pred_profiled_args, args.num_layers)
-    # 3.2 校验所给策略有效性
-    remainder = args.num_npus % (args.pp * pred_profiled_args.tp)
-    if remainder != 0:
-        raise ValueError(
-            "incorrect num_npus={}, pp={}, tp={}, the former must be divided into the latter two.".format(
-                args.num_npus, args.pp, pred_profiled_args.tp
-            ))
-    # 3.3 计算DP LBS，打包CostModel变量并刷新block
-    npu_used = pred_profiled_args.tp * args.pp
-    if args.num_npus % npu_used:
-        raise ValueError("num_npus cannot be evenly divided by the parallel strategy, check tp pp")
-    dp = args.num_npus // npu_used
-    local_batch_size = dp * pred_profiled_args.mbs
-    if args.global_batch_size % local_batch_size:
-        raise ValueError("incorrect gbs={}, dp={}, mbs={}, the former must be divided into the latter two.".format(
-            args.global_batch_size, dp, args.mbs
-        ))
-    cost_model_args = dict(dp=dp, zero=args.zero, recompute=args.recompute)
-    # 当前所有block统一cost_model_args，尤其是recompute
-    for block in pred_blocks:
-        block.update_cost_model_args(cost_model_args)
-    # 头尾处理不做recompute
-    for block in [pred_blocks[0], pred_blocks[-2], pred_blocks[-1]]:
-        block.recompute = False
-
-    # 3.4 转换pp切分num_layer_list
-    split_way = list(map(int, args.num_layer_list.split(',')))
-    intervals = convert_to_pp_stage_block_idx(split_way, len(pred_blocks))
-    # 3.5 计算开销，传入detail开关
-    task_param = TaskParam(pp=args.pp, cost_model_args=cost_model_args, profiled_args=pred_profiled_args,
-                           blocks=pred_blocks)
-    strategy = ParallelStrategy(task_param.profiled_args.mbs, task_param.cost_model_args.get('dp'),
-                                args.global_batch_size, task_param.pp,
-                                task_param.profiled_args.tp, task_param.profiled_args.sp,
-                                task_param.profiled_args.ep, task_param.cost_model_args['zero'],
-                                task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
-                                args.num_layer_list)
-    time_costs, mem_costs = cost_model.calculate_cost(task_param, intervals, args.detail)
-    metrics = Metrics(time_costs, mem_costs, max(time_costs), max(mem_costs))
-    print_result(args, (strategy, metrics))
-
-    end_time = time.time()
-    LOGGER.info(f"[TOTAL TIME] {end_time - start_time} s.")
-
-
 def convert_to_pp_stage_block_idx(num_layer_list: List[int], num_all_blocks_len: int):
     """
     格式转换
@@ -468,5 +409,62 @@ def convert_to_pp_stage_block_idx(num_layer_list: List[int], num_all_blocks_len:
     return interval_layer_list
 
 
-if __name__ == '__main__':
-    main()
+def run(args: argparse.Namespace):
+    if args.mode != 'simulate':
+        return
+    # 这个入口设置成debug
+    init_log(None, logging.DEBUG)
+    start_time = time.time()
+    preprocess_args(args)
+    load_infos(args)
+    print_args(args)
+    # 1. 实例化CostModel
+    cost_model = TinkerCostModel(args)
+    # 2. 从观测数据中用户指定的仿真所需数据 args -> pred_profiled_args
+    pred_profiled_args = ProfileArgs(tp=args.simu_tp, sp=args.simu_sp, ep=args.simu_ep, mbs=args.micro_batch_size)
+    # 3. 计算开销
+    # 3.1 生成子图
+    pred_blocks = cost_model.init_blocks(pred_profiled_args, args.num_layers)
+    # 3.2 校验所给策略有效性
+    remainder = args.num_npus_per_node % (args.simu_pp * pred_profiled_args.tp)
+    if remainder != 0:
+        raise ValueError(
+            "incorrect num_npus={}, pp={}, tp={}, the former must be divided into the latter two.".format(
+                args.num_npus_per_node, args.simu_pp, pred_profiled_args.tp
+            ))
+    # 3.3 计算DP LBS，打包CostModel变量并刷新block
+    npu_used = pred_profiled_args.tp * args.simu_pp
+    if args.num_npus_per_node % npu_used:
+        raise ValueError("num_npus cannot be evenly divided by the parallel strategy, check tp pp")
+    dp = args.num_npus_per_node // npu_used
+    local_batch_size = dp * pred_profiled_args.mbs
+    if args.global_batch_size % local_batch_size:
+        raise ValueError("incorrect gbs={}, dp={}, mbs={}, the former must be divided into the latter two.".format(
+            args.global_batch_size, dp, args.mbs
+        ))
+    cost_model_args = dict(dp=dp, zero=args.zero, recompute=args.recompute)
+    # 当前所有block统一cost_model_args，尤其是recompute
+    for block in pred_blocks:
+        block.update_cost_model_args(cost_model_args)
+    # 头尾处理不做recompute
+    for block in [pred_blocks[0], pred_blocks[-2], pred_blocks[-1]]:
+        block.recompute = False
+
+    # 3.4 转换pp切分num_layer_list
+    split_way = list(map(int, args.num_layer_list.split(',')))
+    intervals = convert_to_pp_stage_block_idx(split_way, len(pred_blocks))
+    # 3.5 计算开销，传入detail开关
+    task_param = TaskParam(pp=args.simu_pp, cost_model_args=cost_model_args, profiled_args=pred_profiled_args,
+                           blocks=pred_blocks)
+    strategy = ParallelStrategy(task_param.profiled_args.mbs, task_param.cost_model_args.get('dp'),
+                                args.global_batch_size, task_param.pp,
+                                task_param.profiled_args.tp, task_param.profiled_args.sp,
+                                task_param.profiled_args.ep, task_param.cost_model_args['zero'],
+                                task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
+                                args.num_layer_list)
+    time_costs, mem_costs = cost_model.calculate_cost(task_param, intervals, args.detail)
+    metrics = Metrics(time_costs, mem_costs, max(time_costs), max(mem_costs))
+    print_result(args, (strategy, metrics))
+
+    end_time = time.time()
+    LOGGER.info(f"[TOTAL TIME] {end_time - start_time} s.")

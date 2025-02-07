@@ -17,6 +17,7 @@ import glob
 import json
 import os
 import re
+from typing import List
 
 from tinker.utils.logger import LOGGER
 from tinker.version import optimizer_version
@@ -203,6 +204,9 @@ def load_infos(args):
             args.version_profiler = data['version']
         else:
             args.version_profiler = data['version_profiler']
+        args.model_name = data.get('model_name')
+        args.model_size = data.get('model_size')
+        args.pretrain_script_path = data.get('pretrain_script_path')
     args.version_optimizer = optimizer_version()
 
 
@@ -235,3 +239,44 @@ def byte_to_mb(x):
     :return: 内存开销(MB)
     """
     return x / 1024.0 / 1024.0
+
+
+def extract_arg_value_from_json(mode: str, arg_name: str, json_path: str):
+    """提取配置文件parameter_config.json中的参数值"""
+    with open(json_path, 'r', encoding='utf-8') as file:
+        data = json.load(file)
+    
+    if mode == 'all':
+        return {**data.get('profile'), **data.get('search')}.get(arg_name)
+    return data.get(mode).get(arg_name)
+
+
+def extract_arg_names_from_json(mode: str, json_path: str) -> List[str]:
+    """提取配置文件parameter_config.json中的参数列表"""
+    
+    def extract_fields(obj: dict, res: List[str]):
+        if mode == 'profile':
+            res.extend(iterate_args('profile', obj))
+        elif mode == 'search':
+            res.extend(iterate_args('search', obj))
+        elif mode == 'simulate':
+            res.extend(iterate_args('simulate', obj))
+        else:
+            res.extend(iterate_args('profile', obj))
+            res.extend(iterate_args('search', obj))
+        res = list(set(res))
+    
+    def iterate_args(mode: str, obj: dict) -> List[str]:
+        temp_args = []
+        for key, value in obj.items():
+            if key == mode:
+                temp_args = list(value.keys())
+                break
+        return temp_args
+
+    with open(json_path, 'r', encoding='utf-8') as file:
+        data = json.load(file)
+
+    res: List[str] = []
+    extract_fields(data, res)
+    return res

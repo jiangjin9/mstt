@@ -16,7 +16,6 @@
 from dataclasses import dataclass
 from typing import List, Dict
 
-from tinker.search.arguments import parse_args
 from tinker.utils.logger import LOGGER
 from tinker.utils.profile_args import ProfileArgs
 
@@ -124,7 +123,7 @@ class DetailedInfo:
 class BlockArgs:
     """存block这一层级 所关注的训练优化策略，协同 ProfileArgs 参数，以及 BlockCost 数据下 去支撑 CostModel 中的一些计算"""
 
-    def __init__(self, profile_args: ProfileArgs, block_cost: 'BlockCost'):
+    def __init__(self, args, profile_args: ProfileArgs, block_cost: 'BlockCost'):
         # todo dp zero往这里移
         self.profile_args = profile_args
         self.data = block_cost
@@ -134,7 +133,6 @@ class BlockArgs:
         self.zero = None
         self.is_first = False
         self.attention_mask_mem = 0.0
-        args = parse_args()
         # 兼容老版本没存数据类型信息
         if not hasattr(args, 'bf16'):
             args.bf16, args.fp16 = True, False

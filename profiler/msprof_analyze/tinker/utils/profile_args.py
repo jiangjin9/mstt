@@ -16,7 +16,7 @@
 import re
 from dataclasses import dataclass, fields
 
-from tinker.profiler.script.profile_space import ScriptArgs
+from tinker.profiler.profile_space import ScriptArgs
 
 
 @dataclass(frozen=True)

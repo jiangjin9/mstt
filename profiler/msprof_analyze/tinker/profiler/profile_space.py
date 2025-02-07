@@ -28,7 +28,7 @@ from dataclasses import dataclass
 import datetime
 from typing import List, Optional, Tuple
 
-from tinker.profiler.script import gen_model_structure
+from tinker.profiler import gen_model_structure
 from tinker.utils.logger import init_log, LOGGER
 from tinker.utils.utils import extract_and_format_model_size
 from tinker.version import dump_task_info
@@ -206,7 +206,7 @@ class TinkerScripter:
     def __init__(self, model, model_size, suffix, save_path, version, model_args):
         self.model = model
         self.model_size = model_size
-        self.profiler_script = f'./tinker/profiler/script/profile.sh'
+        self.profiler_script = f'./tinker/profiler/profile.sh'
         self.suffix = suffix
         self.save_path = save_path
         self.version = version
@@ -298,38 +298,9 @@ class TinkerScripter:
         return mbs_limit
 
 
-def parse_arguments():
-    # 创建 ArgumentParser 对象
-    parser = argparse.ArgumentParser(description='Process some integers.')
-
-    # 定义位置参数，nargs='+' 表示一个或多个参数
-    parser.add_argument('model_name', type=str, help='模型名称，用于匹配模型结构参数脚本')
-    parser.add_argument('model_size', type=str, help='模型尺寸，用于匹配模型结构参数脚本')
-    parser.add_argument('--pretrain-shell', '-sh', type=str, help='待优化预训练脚本路径')
-    parser.add_argument('--version', '-v', type=str, help='训练时使用的训练框架版本', default='1.1')
-    parser.add_argument('--max-npu', '-n', type=int, default=None, help='指定最多起的NPU卡数，默认8')
-    parser.add_argument('--tp', '-tp', type=str, default=None, help='指定要profile的TP值，逗号分隔，默认全量')
-    parser.add_argument('--sp', '-sp', type=str, default=None, help='指定要profile的SP值，默认全量')
-    parser.add_argument('--max-mbs', '-mbs', type=int, default=65536, help='指定最大profile的mbs值，默认65536')
-    parser.add_argument('--save-path', '-p', type=str, default='./profiled_data',
-                        help='结果保存路径，默认`./profiled_data`')
-    parser.add_argument('--task-id', '-i', type=str, default='', help='specify suffix of profiled data dir')
-
-    # 解析命令行参数
-    args = parser.parse_args()
-    TinkerScripter.MAX_NPU = args.max_npu
-    # todo 将TinkerScripter.MAX_MBS逻辑更换为可取的最大mbs取值（当前取不到）
-    TinkerScripter.MAX_MBS = args.max_mbs + 1
-    if args.tp is not None:
-        TinkerScripter.TP = set(map(int, args.tp.split(',')))
-    if args.sp is not None:
-        TinkerScripter.SP = set(map(int, args.sp.split(',')))
-    return args
-
-
 def get_model_structure(args):
     # 转换训练脚本
-    sys.argv[1:] = ['-p', args.pretrain_shell, '-m', args.model_name, '-s', args.model_size, '-o']
+    sys.argv[1:] = ['-p', args.pretrain_script_path, '-m', args.model_name, '-s', args.model_size, '-o']
     model_cmd = gen_model_structure.main(from_sh=False)
     model_args = argparse.Namespace()
     for key, value in model_cmd:
@@ -356,18 +327,26 @@ def profile_inter_block(save_path):
     if os.path.isfile(csv_path):
         shutil.copy(csv_path, save_path)
     else:
-        profile_cmd = ['bash', './tinker/profiler/script/localhost_profile_intra_node_p2p.sh', save_path]
+        profile_cmd = ['bash', './tinker/profiler/localhost_profile_intra_node_p2p.sh', save_path]
         subprocess.run(profile_cmd)
         csv_path = os.path.join(save_path, file_name)
         shutil.copy(csv_path, parent_dir)
 
 
-def main():
+def run(args: argparse.Namespace):
+    if args.mode != 'all' and args.mode != 'profile':
+        return None
     # 初始化
     start_time = time.time()
-    args = parse_arguments()
     model_name = args.model_name
     model_size = args.model_size
+    TinkerScripter.MAX_NPU = args.max_npu
+    # (待改进)将TinkerScripter.MAX_MBS逻辑更换为可取的最大mbs取值（当前取不到）
+    TinkerScripter.MAX_MBS = args.max_mbs + 1
+    if args.prof_tp is not None:
+        TinkerScripter.TP = set(map(int, args.prof_tp.split(',')))
+    if args.prof_sp is not None:
+        TinkerScripter.SP = set(map(int, args.prof_sp.split(',')))
 
     pre_logging_text = []
     tz = datetime.timezone(datetime.timedelta(hours=8))
@@ -376,13 +355,14 @@ def main():
         suffix += f'-{args.task_id}'
     task_name = f'profiled-data-{model_name}-{model_size}-{suffix}'
     dir_path = os.path.join(args.save_path, task_name)
+    args.profiled_data_path = dir_path
     # 初始化 logger
     abs_dir_path = os.path.abspath(dir_path)
     log_file = os.path.join(abs_dir_path, 'script.log')
     ensure_dir_exists(log_file, pre_logging_text)
     init_log(log_file, logging.DEBUG)
     dump_task_info(dir_path, vars(args))
-    # todo 规划客户使用时的suffix使用逻辑
+    # (待改进)规划客户使用时的suffix使用逻辑
     pre_log(pre_logging_text)
     model_args = get_model_structure(args)
     profiler = TinkerScripter(model_name, model_size, suffix, args.save_path, args.version, model_args)
@@ -403,7 +383,3 @@ def main():
     LOGGER.info(f'Profile Space Total Time: {time.time() - start_time:.2f}')
     LOGGER.info(f'Profile Data Saved at {dir_path}')
     return dir_path
-
-
-if __name__ == '__main__':
-    _ = main()

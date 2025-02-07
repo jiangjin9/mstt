@@ -1,0 +1,39 @@
+{
+    "profile": {
+      "model_name": null,
+      "model_size": null,
+      "pretrain_script_path": null,
+      "version": "1.1",
+      "save_path": "./profiled_data",
+      "prof_tp": null,
+      "prof_sp": null,
+      "max_mbs": 65536,
+      "task_id": "",
+      "max_npu": 8
+    },
+    "simulate": {
+      "profiled_data_path": null,
+      "num_layers": null,
+      "global_batch_size": null,
+      "num_nodes": null,
+      "num_npus_per_node": null,
+      "simu_tp": 1,
+      "simu_pp": 1,
+      "simu_ep": 1,
+      "simu_sp": 0,
+      "zero": 0,
+      "micro_batch_size": 1,
+      "num_layer_list": null,
+      "recompute": 0
+    },
+    "search": {
+      "profiled_data_path": null,
+      "num_layers": null,
+      "global_batch_size": null,
+      "num_nodes": null,
+      "num_npus_per_node": null,
+      "cpus": 5,
+      "memory_limit": 57000,
+      "output_dir": null
+    }
+  }
