@@ -187,6 +187,7 @@ class TrainerMon:
 
         # monitor target in module, such as layer, weight, grad
         self.targets = self.config.get("targets", None)
+        self.is_select = self.config.get("is_select", False)
         self.module_rank_list = self.config.get("module_ranks", [])
         # only csv supported in mindspore
         self.format = self.config.get('format', 'csv')
@@ -238,16 +239,18 @@ class TrainerMon:
             output_append_dirs = get_target_output_dir(output_base_dir, time_tags[0], time_tags[1])
         try:
             rank = get_rank()
-            if time_tags and str(rank) in output_append_dirs:
-                tensorboard_dir = output_append_dirs[str(rank)]
-                logger.info(f"append rank({rank}) result to {tensorboard_dir}")
-            else:
-                tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
-            pp_stage = 0
-            group_mates = [0]
         except Exception as e:
             rank = 0
             tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-{unique_id}")
+            logger.error(f"Failed to get rank, setting tensorboard_dir to {tensorboard_dir}")
+            pp_stage = 0
+            group_mates = [0]
+        else:
+            if time_tags and str(rank) in output_append_dirs:
+                tensorboard_dir = outputappenddirs[str(rank)]
+                logger.info(f"Append rank({rank}) result to {tensorboard_dir}")
+            else:
+                tensorboard_dir = os.path.join(output_base_dir, f"{cur_time}-rank{rank}-{unique_id}")
             pp_stage = 0
             group_mates = [0]
             
@@ -343,7 +346,7 @@ class TrainerMon:
         def optimizer_pre_hook_function(opt, grad_names, gradients):
             context = self.optimizer_context[opt]
             gradient_list = gradients[0] if isinstance(gradients, tuple) else gradients
-            is_select = self.targets is not None and len(self.targets)
+            is_select = self.is_select
             for idx, grad in enumerate(gradient_list):
                 grad_name = grad_names[idx]
                 if is_select and grad_name not in self.targets:
