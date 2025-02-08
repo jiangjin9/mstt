@@ -29,7 +29,7 @@ style.textContent = `
     --tb-secondary-text-color: var(--paper-grey-800);
     --tb-raised-button-shadow-color: rgba(0, 0, 0, 0.2);
     --primary-background-color: #fff;
-    --secondary-background-color: #e9e9e9;
+    --secondary-background-color:rgb(247, 247, 247);
     --tb-layout-background-color: #f5f5f5;
     --tb-link: #1976d2; /* material blue 700. */
     --tb-link-visited: #7b1fa2; /* material purple 700. */

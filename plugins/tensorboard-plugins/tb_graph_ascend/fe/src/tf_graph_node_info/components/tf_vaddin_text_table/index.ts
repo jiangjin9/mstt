@@ -194,7 +194,8 @@ class TfVaadinTable extends PolymerElement {
     button.className = 'copy-button';
     button.textContent = '复制';
     button.addEventListener('click', () => {
-      navigator.clipboard.writeText(textarea.value)
+      navigator.clipboard
+        .writeText(textarea.value)
         .then(() => {
           Notification.show('复制成功', {
             position: 'middle',
@@ -202,7 +203,7 @@ class TfVaadinTable extends PolymerElement {
             theme: 'success',
           });
         })
-        .catch(err => {
+        .catch((err) => {
           Notification.show('复制失败，请重试', {
             position: 'middle',
             duration: 1000,

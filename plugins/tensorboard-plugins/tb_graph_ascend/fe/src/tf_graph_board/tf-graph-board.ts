@@ -20,7 +20,6 @@ import '../tf_graph/tf-graph';
 import * as tf_graph from '../tf_graph_common/graph';
 import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_render from '../tf_graph_common/render';
-import '../tf_graph_info/tf-graph-info';
 import '../tf_graph_node_info/index';
 import * as _ from 'lodash';
 

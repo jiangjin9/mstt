@@ -12,7 +12,8 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
-
+import '@vaadin/icon';
+import '@vaadin/icons';
 import * as d3 from 'd3';
 import { customElement, property, observe } from '@polymer/decorators';
 import { html, PolymerElement } from '@polymer/polymer';
@@ -119,13 +120,27 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       }
 
       .allcontrols {
-        padding: 0 20px 20px;
         flex-grow: 1;
         overflow-y: auto;
       }
 
+      .search-arrow{
+        font-size: 10px;
+        margin-left: 8px;
+        cursor: pointer;
+        background:rgb(238, 238, 238);
+        color:rgb(56, 56, 56);
+      }
+      .search-arrow:hover{
+        background:rgb(201,200,199);
+      }
+      .container-search{
+        display: flex;
+        align-items: center;
+        padding-right: 8px;
+      }
       .holder {
-        background: var(--secondary-background-color);
+        background: rgb(246,246,246);
         box-sizing: border-box;
         color: var(--tb-graph-controls-text-color);
         width: 100%;
@@ -225,13 +240,16 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       .title {
         font-size: var(--tb-graph-controls-title-font-size);
-        margin: 8px 5px 8px 0;
+        margin: 8px 5px 0px 0;
         color: var(--tb-graph-controls-title-color);
       }
       .title small {
         font-weight: normal;
       }
-
+      .container-wrapper{
+        margin: 20px 0;
+        border-top: 1px #bfbfbf dashed;
+      }
       #file {
         padding: 8px 0;
       }
@@ -380,20 +398,20 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       .tab-button {
         flex: 1;
         padding: 10px;
-        background: #f1f1f1;
+        background:rgb(246, 246, 246);
         border: none;
         cursor: pointer;
         border-bottom: 3px solid transparent; /* 初始状态下的底部线条透明 */
       }
 
       .tab-button.active {
-        background: #fff;
+        /* background: #fff; */
         border-bottom: 3px solid orange; /* 聚焦时显示橙色线条 */
       }
 
       .tab-content {
-        background: #fffcf3;
-        padding-left: 20px;
+        background:rgb(255,255,255);
+        padding:0 20px;
         flex-grow: 1;
         overflow-y: auto;
       }
@@ -440,6 +458,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         cursor: pointer;
         background: #fffcf3;
         white-space: nowrap; /* 防止内容换行 */
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding:8px 4px;
+        font-size: 14px;
       }
 
       .no-arrow::before {
@@ -506,8 +528,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     <div class="tabs">
       <button class="tab-button" on-tap="_showNodeControls">设置</button>
       <button class="tab-button" on-tap="_showDirectoryStructure">目录</button>
-      <button class="tab-button" on-tap="_showSearchStructure">搜索</button>
-      <button class="tab-button" on-tap="_showMatch">匹配</button>
     </div>
     <div id="nodes-content" class="tab-content">
       <div class="allcontrols">
@@ -588,70 +608,63 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           </template>
         </div>
       </div>
-    </div>
-    <div id="directory-content" class="tab-content hidden">
-      <div id="menubox" style="padding-top: 10px">
-        <details>
-          <summary id="root" on-click="_getdata">目录</summary>
-        </details>
-      </div>
-    </div>
-    <div id="search-content" class="tab-content hidden">
-      <div class="control-holder" style="display: flex; align-items: center;">
-        <tf-graph-node-search
-          selected-node="{{selectedNode}}"
-          expand-node="{{expandNode}}"
-          render-hierarchy="[[renderHierarchy]]"
-          menu="[[menu]]"
-          selected-side="{{selectedSide}}"
-        ></tf-graph-node-search>
-        <paper-dropdown-menu id="searchOption" label="请选择" style="margin-left: 20px; width: 75px;">
-          <paper-listbox slot="dropdown-content" id="dropdown">
-            <paper-item value="NPU" on-click="_searchNpu">NPU</paper-item>
-            <paper-item value="标杆" on-click="_searchBench">Bench</paper-item>
-          </paper-listbox>
-        </paper-dropdown-menu>
-      </div>
-      <template is="dom-if" if="{{colorSetChanged.length}}">
-        <div class="container" style="display: flex; flex-direction: column;">
-          <div class="title">精度筛选 <span class="counter">([[colorSetChanged.length]])</span></div>
-          <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
-            <template is="dom-repeat" items="[[colorSetChanged]]">
-              <div class="color-option" style="display: flex; align-items: center;">
-                <paper-checkbox id="checkbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
-                <div
-                  style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
-                ></div>
-                [[item.1.value]]
-              </div>
-            </template>
-          </div>
-        </div>
-      </template>
-      <template is="dom-if" if="{{precisionmenu || precisionmenu === ''}}">
-        <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
-          <div class="title">按精度筛选 <span class="counter">([[precisionmenu.length]])</span></div>
-          <paper-dropdown-menu
-            no-label-float
-            no-animations
-            noink
-            horizontal-align="left"
-            class="run-dropdown"
-            data-id="npu-dropdown"
-          >
-            <paper-listbox class="dropdown-content" slot="dropdown-content">
-              <template is="dom-repeat" items="[[precisionmenu]]">
-                <paper-item on-click="_observePrecsionNode">[[item]]</paper-item>
-              </template>
+     <div class="control-holder" style="display: flex; align-items: center;">
+          <tf-graph-node-search
+            selected-node="{{selectedNode}}"
+            expand-node="{{expandNode}}"
+            render-hierarchy="[[renderHierarchy]]"
+            menu="[[menu]]"
+            selected-side="{{selectedSide}}"
+          ></tf-graph-node-search>
+          <paper-dropdown-menu id="searchOption" style="margin-left: 20px; width: 75px;">
+            <paper-listbox slot="dropdown-content" id="dropdown">
+              <paper-item value="NPU" on-click="_searchNpu">NPU</paper-item>
+              <paper-item value="标杆" on-click="_searchBench">Bench</paper-item>
             </paper-listbox>
           </paper-dropdown-menu>
         </div>
-      </template>
-      <div>
-        <button data-action="previous" on-click="_handlePrecisonSearch">搜索上一个</button>
-        <button data-action="next" on-click="_handlePrecisonSearch">搜索下一个</button>
-      </div>
-      <template is="dom-if" if="{{overFlowSet.length}}">
+     <div class='container-wrapper'>
+        <template is="dom-if" if="{{colorSetChanged.length}}">
+          <div class="container" style="display: flex; flex-direction: column;">
+            <div class="title">精度筛选 <span class="counter">([[colorSetChanged.length]])</span></div>
+            <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
+              <template is="dom-repeat" items="[[colorSetChanged]]">
+                <div class="color-option" style="display: flex; align-items: center;">
+                  <paper-checkbox id="checkbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
+                  <div
+                    style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
+                  ></div>
+                  [[item.1.value]]
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+        <template is="dom-if" if="{{precisionmenu || precisionmenu === ''}}">
+          <div class="container-search">
+            <paper-dropdown-menu
+              no-label-float
+              no-animations
+              noink
+              horizontal-align="left"
+              class="run-dropdown"
+              data-id="npu-dropdown"
+              label="Select nodes"
+            >
+              <paper-listbox class="dropdown-content" slot="dropdown-content">
+                <template is="dom-repeat" items="[[precisionmenu]]">
+                  <paper-item on-click="_observePrecsionNode">[[item]]</paper-item>
+                </template>
+              </paper-listbox>
+            </paper-dropdown-menu>
+            <span class="counter">共 [[precisionmenu.length]] 项</span>
+            <vaadin-icon data-action="previous" title='搜索上一项' icon="vaadin:arrow-up" class='search-arrow' on-click="_handlePrecisonSearch"></vaadin-icon>
+            <vaadin-icon data-action="next" title='搜索下一项' icon="vaadin:arrow-down" class='search-arrow' on-click="_handlePrecisonSearch"></vaadin-icon>
+          </div>
+        </template>
+     </div>
+     <div class='container-wrapper'>
+       <template is="dom-if" if="{{overFlowSet.length}}">
         <div class="container" style="display: flex; flex-direction: column;">
           <div class="title">溢出筛选 <span class="counter">([[overFlowSet.length]])</span></div>
           <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
@@ -667,9 +680,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           </div>
         </div>
       </template>
-      <template is="dom-if" if="{{overflowmenu || overflowmenu === ''}}">
-        <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
-          <div class="title">按溢出等级筛选 <span class="counter">([[overflowmenu.length]])</span></div>
+       <template is="dom-if" if="{{overflowmenu || overflowmenu === ''}}">
+        <div class="container-search">
           <paper-dropdown-menu
             no-label-float
             no-animations
@@ -677,6 +689,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
             horizontal-align="left"
             class="run-dropdown"
             data-id="bench-dropdown"
+            label="Select nodes"
           >
             <paper-listbox class="dropdown-content" slot="dropdown-content">
               <template is="dom-repeat" items="[[overflowmenu]]">
@@ -684,15 +697,16 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
               </template>
             </paper-listbox>
           </paper-dropdown-menu>
+          <span class="counter">共 [[overflowmenu.length]] 项</span>
+          <vaadin-icon data-action="previous" title='搜索上一项' icon="vaadin:arrow-up" class='search-arrow' on-click="_handleOverflowSearch"></vaadin-icon>
+          <vaadin-icon data-action="next"  title='搜索下一项' icon="vaadin:arrow-down" class='search-arrow' on-click="_handleOverflowSearch"></vaadin-icon>
         </div>
       </template>
-      <div>
-        <button data-action="previous" on-click="_handleOverflowSearch">搜索上一个</button>
-        <button data-action="next" on-click="_handleOverflowSearch">搜索下一个</button>
-      </div>
+     </div>
+     <div class='container-wrapper'>
       <template is="dom-if" if="{{Bench_unmatched || Bench_unmatched === ''}}">
-        <div class="container" style="display: flex; align-items: center; padding-top: 10px;">
-          <div class="title">标杆侧未匹配节点 <span class="counter">([[Bench_unmatched.length]])</span></div>
+      <div class="title">标杆侧未匹配节点 <span class="counter">([[Bench_unmatched.length]])</span></div>
+        <div class="container-search">
           <paper-dropdown-menu
             no-label-float
             no-animations
@@ -700,6 +714,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
             horizontal-align="left"
             class="run-dropdown"
             data-id="bench-dropdown"
+            label="Select nodes"
           >
             <paper-listbox class="dropdown-content" slot="dropdown-content">
               <template is="dom-repeat" items="[[Bench_unmatched]]">
@@ -707,135 +722,21 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
               </template>
             </paper-listbox>
           </paper-dropdown-menu>
+          <span class="counter">共 [[Bench_unmatched.length]] 项</span>
+          <vaadin-icon data-action="previous" title='搜索上一项' icon="vaadin:arrow-up" class='search-arrow' on-click="_handleUnmatchSearch"></vaadin-icon>
+          <vaadin-icon data-action="next" title='搜索下一项' icon="vaadin:arrow-down" class='search-arrow' on-click="_handleUnmatchSearch"></vaadin-icon>
+    
         </div>
       </template>
-      <div>
-        <button data-action="previous" on-click="_handleUnmatchSearch">搜索上一个</button>
-        <button data-action="next" on-click="_handleUnmatchSearch">搜索下一个</button>
+     </div>
+    </div>
+    </div>
+    <div id="directory-content" class="tab-content hidden">
+      <div id="menubox" style="padding-top: 10px">
+        <details>
+          <summary id="root" on-click="_getdata">目录</summary>
+        </details>
       </div>
-    </div>
-    <div id="match-content" class="tab-content hidden">
-      <div class="title">未匹配节点:</div>
-      <template is="dom-if" if="{{NPU_unmatched || NPU_unmatched === ''}}">
-        <div class="container" style="display: flex; align-items: center;">
-          <div class="title">NPU <span class="counter">([[NPU_unmatched.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
-            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedNpuMatchMenu}}">
-              <template is="dom-repeat" items="[[NPU_unmatched]]">
-                <paper-item on-click="_observeNPUUnMatchedNode">[[item]]</paper-item>
-              </template>
-            </paper-listbox>
-          </paper-dropdown-menu>
-        </div>
-      </template>
-      <template is="dom-if" if="{{Bench_unmatched || Bench_unmatched === ''}}">
-        <div class="container" style="display: flex; align-items: center;">
-          <div class="title">标杆 <span class="counter">([[Bench_unmatched.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
-            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedBenchMatchMenu}}">
-              <template is="dom-repeat" items="[[Bench_unmatched]]">
-                <paper-item on-click="_observeBenchUnMatchedNode">[[item]]</paper-item>
-              </template>
-            </paper-listbox>
-          </paper-dropdown-menu>
-        </div>
-      </template>
-      <div><button on-click="_handleMatchedNodesClick">匹配节点</button></div>
-      <div class="title" style="padding-top: 30px">已匹配节点:</div>
-      <template is="dom-if" if="{{matched || matched === ''}}">
-        <div class="container" style="display: flex; align-items: center;">
-          <div class="title">匹配列表 <span class="counter">([[matched.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
-            <paper-listbox class="dropdown-content" slot="dropdown-content">
-              <template is="dom-repeat" items="[[matched]]">
-                <paper-item>[[item]]</paper-item>
-              </template>
-            </paper-listbox>
-          </paper-dropdown-menu>
-        </div>
-      </template>
-      <template is="dom-if" if="{{NPU_matched || NPU_matched === ''}}">
-        <div class="container" style="display: flex; align-items: center;">
-          <div class="title">NPU <span class="counter">([[NPU_matched.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
-            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedUnMatchMenu}}">
-              <template is="dom-repeat" items="[[NPU_matched]]">
-                <paper-item on-click="_observeNPUMatchedNode">[[item]]</paper-item>
-              </template>
-            </paper-listbox>
-          </paper-dropdown-menu>
-        </div>
-      </template>
-      <template is="dom-if" if="{{Bench_matched || Bench_matched === ''}}">
-        <div class="container" style="display: flex; align-items: center;">
-          <div class="title">标杆 <span class="counter">([[Bench_matched.length]])</span></div>
-          <paper-dropdown-menu no-label-float no-animations noink horizontal-align="left" class="run-dropdown">
-            <paper-listbox class="dropdown-content" slot="dropdown-content" selected="{{_selectedUnMatchMenu}}">
-              <template is="dom-repeat" items="[[Bench_matched]]">
-                <paper-item on-click="_observeBenchMatchedNode">[[item]]</paper-item>
-              </template>
-            </paper-listbox>
-          </paper-dropdown-menu>
-        </div>
-      </template>
-      <div><button on-click="_handleUnMatchedNodesClick">取消匹配</button></div>
-    </div>
-    <div class="holder">
-      <button class="legend-toolbar" on-click="_toggleLegendOpen">
-        <span class="toggle-legend-text">Legend</span>
-        <iron-icon icon="[[_getToggleLegendIcon(_legendOpened)]]" class="toggle-legend-button"> </iron-icon>
-      </button>
-      <iron-collapse opened="[[_legendOpened]]" class="legend-content">
-        <!-- Color-mode-specific legend items -->
-        <div class="color-text">
-          <div class="color-legend-row">
-            <tf-graph-icon type="META" height="16" fill-override="#eee" stroke-override="#a6a6a6"></tf-graph-icon>
-            <span class="color-legend-value">Module or Operators</span>
-          </div>
-        </div>
-
-        <!-- Common legend items -->
-        <div>
-          <table>
-            <tbody>
-              <tr>
-                <td>
-                  <tf-graph-icon type="OP" height="16"></tf-graph-icon>
-                </td>
-                <td>
-                  Unexpanded Module or Operators
-                  <div class="legend-clarifier">
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      <div class="custom-tooltip">
-                        Unexpandable Node: It can be an Api, operator or module. It cannot be expanded because it has no
-                        subnodes
-                      </div>
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <tf-graph-icon type="API_LIST" height="16"></tf-graph-icon>
-                </td>
-                <td>
-                  Api List
-                  <div class="legend-clarifier">
-                    <paper-tooltip animation-delay="0" position="right" offset="0">
-                      <div class="custom-tooltip">Apis between modules</div>
-                    </paper-tooltip>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <svg class="icon"></svg>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </iron-collapse>
     </div>
     <div class="holder">
       <template is="dom-if" if="[[_colorSetting]]">
@@ -934,32 +835,56 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       </template>
     </div>
     <div class="holder">
-      <button class="legend-toolbar" on-click="_toggleOverflowLevelOpen">
-        <span class="toggle-legend-text">Overflow_level</span>
-        <iron-icon icon="[[_getToggleLegendIcon(_overFlowLevel)]]" class="toggle-legend-button"> </iron-icon>
+      <button class="legend-toolbar" on-click="_toggleLegendOpen">
+        <span class="toggle-legend-text">Legend</span>
+        <iron-icon icon="[[_getToggleLegendIcon(_legendOpened)]]" class="toggle-legend-button"> </iron-icon>
       </button>
-      <iron-collapse opened="[[_overFlowLevel]]" class="legend-content">
+      <iron-collapse opened="[[_legendOpened]]" class="legend-content">
+        <!-- Color-mode-specific legend items -->
+        <div class="color-text">
+          <div class="color-legend-row">
+            <tf-graph-icon type="META" height="16" fill-override="#eee" stroke-override="#a6a6a6"></tf-graph-icon>
+            <span class="color-legend-value">Module or Operators</span>
+          </div>
+        </div>
+
         <!-- Common legend items -->
         <div>
-          <table id="coloritems">
+          <table>
             <tbody>
               <tr>
                 <td>
-                  <div class="rectangle" style="background-color: rgb(182,199,252);"></div>
+                  <tf-graph-icon type="OP" height="16"></tf-graph-icon>
                 </td>
-                <td>MEDIUM</td>
+                <td>
+                  Unexpanded Module or Operators
+                  <div class="legend-clarifier">
+                    <paper-tooltip animation-delay="0" position="right" offset="0">
+                      <div class="custom-tooltip">
+                        Unexpandable Node: It can be an Api, operator or module. It cannot be expanded because it has no
+                        subnodes
+                      </div>
+                    </paper-tooltip>
+                  </div>
+                </td>
               </tr>
               <tr>
                 <td>
-                  <div class="rectangle" style="background-color: rgb(126,150,240);"></div>
+                  <tf-graph-icon type="API_LIST" height="16"></tf-graph-icon>
                 </td>
-                <td>HIGH</td>
+                <td>
+                  Api List
+                  <div class="legend-clarifier">
+                    <paper-tooltip animation-delay="0" position="right" offset="0">
+                      <div class="custom-tooltip">Apis between modules</div>
+                    </paper-tooltip>
+                  </div>
+                </td>
               </tr>
               <tr>
                 <td>
-                  <div class="rectangle" style="background-color: rgb(70,104,184);"></div>
+                  <svg class="icon"></svg>
                 </td>
-                <td>CRITICAL</td>
               </tr>
             </tbody>
           </table>
@@ -976,7 +901,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     type: Array,
   })
   standardColorList = ['#FFFCF3', '#FFEDBE', '#FFDC7F', '#FFC62E', '#FF9B3D', '#FF704D', '#FF4118'];
-  colorList = _.cloneDeep(this.standardColorList)
+  colorList = _.cloneDeep(this.standardColorList);
   hiddenSelects = [
     {
       key: 'NaN', // 使用颜色值作为 key
@@ -1132,6 +1057,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   override ready() {
     super.ready();
+    this._showTabContent('设置', 'nodes-content');
     document.addEventListener('contextMenuTag-changed', this._getTagChanged.bind(this));
   }
 
@@ -1179,10 +1105,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   _showSearchStructure() {
     this._showTabContent('搜索', 'search-content');
-  }
-
-  _showMatch() {
-    this._showTabContent('匹配', 'match-content');
   }
 
   _onGraphTypeChangedByUserGesture() {
@@ -1803,7 +1725,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       const leftValue = this.hiddenSelects[i].values[0];
       const rightValue = this.hiddenSelects[i].values[1];
       // 检查每个组中的所有输入框是否都有值
-      if (isNaN(leftValue) || isNaN(rightValue)|| color == 'NaN') {
+      if (isNaN(leftValue) || isNaN(rightValue) || color == 'NaN') {
         this.showDynamicDialog('配置失败，存在未配置项。');
         return;
       }
@@ -1817,8 +1739,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     // 无匹配节点图例一定存在
     newColorsList['#C7C7C7'] = {
       value: [],
-      description:
-        '对比过程中节点未匹配上',
+      description: '对比过程中节点未匹配上',
     };
     // 更新颜色列表
     this.set('colors', newColorsList);
@@ -1867,31 +1788,31 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
     // 显式定义 leftInputSet 和 rightInputSet 的类型为 number[]
     const [leftInputSet, rightInputSet] = this.hiddenSelects.reduce<[number[], number[]]>(
-        (acc, item) => {
-            acc[0].push(item.values[0]);
-            acc[1].push(item.values[1]);
-            return acc;
-        },
-        [[], []] // 初始值为两个空数组
+      (acc, item) => {
+        acc[0].push(item.values[0]);
+        acc[1].push(item.values[1]);
+        return acc;
+      },
+      [[], []], // 初始值为两个空数组
     );
 
     let value = parseFloat(event.target.value);
     // 输入值验证 NaN值防护 限制输入范围
     if (isNaN(value) || value < 0 || value > 1) {
-        this._clearInput(event, index);
-        return;
+      this._clearInput(event, index);
+      return;
     }
 
     const valueStr = value.toString();
 
     // 检查是否存在小数点
-    const parts = valueStr.split(".");
+    const parts = valueStr.split('.');
     const hasDecimal = parts.indexOf('.') !== -1;
 
     // 如果存在小数点且小数部分长度超过最大限制
     if (hasDecimal && parts[1].length > 5) {
-        // 使用 toFixed 保留最多5位小数
-        value = parseFloat(value.toFixed(5));
+      // 使用 toFixed 保留最多5位小数
+      value = parseFloat(value.toFixed(5));
     }
 
     const isLeftInput = event.target.id === 'input-left';
@@ -1900,29 +1821,29 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
     // 检查输入值是否有效
     if ((isLeftInput && left > right) || (!isLeftInput && right < left)) {
-        this._clearInput(event, index);
-        return;
+      this._clearInput(event, index);
+      return;
     }
 
     // 检查输入值是否与其他区间冲突
     const isConflict = this.hiddenSelects.some((item, i) => {
-        // 排除当前输入框
-        if (i === index) return false;
+      // 排除当前输入框
+      if (i === index) return false;
 
-        const [leftInput, rightInput] = item.values;
-        return (
-            (isLeftInput && left !== leftInput && left >= leftInput && left < rightInput) ||
-            (!isLeftInput && right !== rightInput && right > leftInput && right <= rightInput) ||
-            (isLeftInput && leftInputSet.includes(left)) ||
-            (!isLeftInput && rightInputSet.includes(right))
-        );
+      const [leftInput, rightInput] = item.values;
+      return (
+        (isLeftInput && left !== leftInput && left >= leftInput && left < rightInput) ||
+        (!isLeftInput && right !== rightInput && right > leftInput && right <= rightInput) ||
+        (isLeftInput && leftInputSet.includes(left)) ||
+        (!isLeftInput && rightInputSet.includes(right))
+      );
     });
 
     if (isConflict) {
       this._clearInput(event, index);
       return;
     }
-    
+
     // 0！@#￥ 也可以被float转换为0，阻止这种情况发生
     event.target.value = value;
     // 更新值
@@ -1933,7 +1854,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     event.target.value = ''; // 清空输入框
     this.set(`hiddenSelects.${index}.values.${event.target.id === 'input-left' ? 0 : 1}`, NaN); // 更新 hiddenSelects
   }
-  
+
   _addOption() {
     if (this.hiddenSelects.length < 5) {
       const obj = {
@@ -1950,10 +1871,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   _removeOption(event) {
     const index = event.model.index;
-  
+
     // 删除项
     this.splice('hiddenSelects', index, 1);
-  
+
     // 恢复其他输入框的值
     this.hiddenSelects.forEach((item, i) => {
       if (i >= index) {
@@ -1971,7 +1892,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       const backgroundColor = item.key;
       backgroundColors.push(backgroundColor);
     });
-    let newColorList = this.standardColorList.filter((color) => !backgroundColors.includes(color))
+    let newColorList = this.standardColorList.filter((color) => !backgroundColors.includes(color));
     this.set('colorList', newColorList);
     // 清除选中，否则再次选中不同列表的同一顺位的值的时候不会触发on-change
     this.async(() => {
@@ -2195,6 +2116,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       let nodeNameWithoutPrefix;
       detail.id = node.name;
       summary.id = node.name;
+      summary.title = node.name;
       if (!this.shadowRoot?.getElementById(node.name)) {
         if (nodeName == 'root' && node.name.substring(0, 4) == 'N___') {
           nodeNameWithoutPrefix = node.name.substring(4) + '(对比)';

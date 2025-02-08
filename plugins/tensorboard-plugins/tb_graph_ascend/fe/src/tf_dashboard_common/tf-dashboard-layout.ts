@@ -26,7 +26,9 @@ class TfDashboardLayout extends DarkModeMixin(PolymerElement) {
     <div id="sidebar">
       <slot name="sidebar"></slot>
     </div>
-    <div id='sidebar-toggle' class='sidebar-toggle-expand sidebar-toggle-fold' on-click="_toggleSidebar"></div>
+    <div class='sidebar-toggle-container'>
+      <div id='sidebar-toggle' class='sidebar-toggle-expand sidebar-toggle-fold' on-click="_toggleSidebar"></div>
+    </div>
   </div>
   </div>
     <div id="center">
@@ -62,15 +64,25 @@ class TfDashboardLayout extends DarkModeMixin(PolymerElement) {
         display: none;
       }
 
+      .sidebar-toggle-container{
+        width: 16px;
+        height: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background-color: rgb(246, 246, 246);
+        border-right: 1px solid #ddd;
+      }
       #sidebar-toggle{
-        width: 8px;  
-        background-color: rgb(249 249 249); /* 按钮背景浅灰色 */
+        width: 16px;  
+        height: 100px;
+        background-color: rgb(233, 232, 232);
+      
         cursor: pointer;
         display: flex;
         justify-content: center;
         align-items: center;
         transition: background-color 0.3s ease;
-        border-left: 1px solid #ccc;
       }
       /* 切换按钮的箭头 */
       #sidebar-toggle::before {
@@ -78,6 +90,7 @@ class TfDashboardLayout extends DarkModeMixin(PolymerElement) {
         display: block;
         width: 0;
         height: 0;
+        margin:0 12px;
         border-style: solid;
         transition: transform 0.3s ease;
       }
@@ -85,14 +98,21 @@ class TfDashboardLayout extends DarkModeMixin(PolymerElement) {
       #sidebar-toggle:hover {
         background-color:rgb(219, 218, 218); /* 悬停变深灰 */
       }
+      .sidebar-toggle-expand{
+        clip-path: polygon(0% 100%, 100% 90%, 100% 10%, 0% 0%);/* 切换按钮的形状 */
+      }
+      .sidebar-toggle-fold{
+        clip-path: polygon(0% 90%, 100% 100%, 100% 0%, 0% 10%);/* 切换按钮的形状 */
+
+      }
       /* 收起状态箭头（向右） */
       .sidebar-toggle-expand::before {
-        border-width: 6px 0 6px 10px;
+        border-width: 6px 0 6px 8px;
         border-color: transparent transparent transparent #333;
       }
        /* 展开状态箭头（向左） */
       .sidebar-toggle-fold::before {
-        border-width: 6px 10px 6px 0;
+        border-width: 6px 8px 6px 0;
         border-color: transparent #333 transparent transparent;
       }
 

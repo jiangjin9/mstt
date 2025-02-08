@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 import { isEmpty, cloneDeep } from 'lodash';
-import { MactchResult } from '../types/service';
 import useNodeInfoDomain from './domain/useNodeInfoDomain';
 import * as tf_graph_node_common from '../tf_graph_common/node';
-import { MatchNodeInfo } from './type';
-
+import type { MatchNodeInfo } from './type';
+import type { MactchResult } from '../types/service';
 const useNodeInfo = () => {
   const useNodeInfoService = useNodeInfoDomain();
   /**
@@ -146,10 +145,7 @@ const useNodeInfo = () => {
     const benchNodeName = benchNode?.name?.replace(/^(N___|B___)/, '');
     const npuData = cloneDeep(npuNode?.[type]); // 获取当前节点的输入数据
     const benchData = cloneDeep(benchNode?.[type]); // 获取匹配节点的输入数据
-    const matchStorage = converMatchArrayToObject(tf_graph_node_common.getMatched()); // 将匹配数组转换为对象
-    const matchItem: MactchResult['result'] = matchStorage.find(
-      (matchedItem) => matchedItem?.NPU_node_name === npuNode?.name,
-    ); // 获取两个节点数据的不同
+
     const matchedIoDataset: Array<{}> = []; // 初始化输入数据集
     const unMatchedBenchIoDataset: Array<{}> = [];
     const unMatchedNpuIoDataset: Array<{}> = [];
@@ -163,7 +159,6 @@ const useNodeInfo = () => {
         name: npuKey.replace(`${npuNodeName}.`, ''),
         isMatched: true,
         ...npuData[npuKey],
-        ...matchItem?.[type]?.[npuKey],
       });
       matchedIoDataset.push({
         name: benchKey.replace(`${benchNodeName}.`, ''),

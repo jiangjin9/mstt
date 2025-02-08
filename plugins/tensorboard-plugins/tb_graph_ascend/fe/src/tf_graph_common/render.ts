@@ -251,7 +251,9 @@ export class RenderGraphInfo {
   /**
    * Get index.
    */
-  getIndex() { return this.index; }
+  getIndex() {
+    return this.index;
+  }
   /**
    * Get a previously created RenderNodeInfo by its node name.
    */

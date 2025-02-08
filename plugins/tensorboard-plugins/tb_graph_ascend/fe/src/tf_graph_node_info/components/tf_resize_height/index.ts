@@ -63,8 +63,8 @@ class ResizableTabsheet extends PolymerElement {
   })
   height: number = 300;
 
-  _resize: (event: MouseEvent) => void = () => { };
-  _stopResize: (this: Document, ev: MouseEvent) => any = () => { };
+  _resize: (event: MouseEvent) => void = () => {};
+  _stopResize: (this: Document, ev: MouseEvent) => any = () => {};
 
   override ready() {
     super.ready();
