@@ -17,10 +17,6 @@ import os
 import re
 import inspect
 
-<<<<<<<< HEAD:debug/accuracy_tools/monitor/monitor/distributed/wrap_distributed.py
-import yaml
-========
->>>>>>>> refs/heads/master:debug/accuracy_tools/msprobe/pytorch/monitor/distributed/wrap_distributed.py
 import torch
 import torch.nn as nn
 import torch.distributed as dist
@@ -100,41 +96,6 @@ class ApiRegistry:
     def redirect_wait():
         global ORIGIN_WAIT
         global PENDING_ASYNC_CC_BY_HANDLE
-<<<<<<<< HEAD:debug/accuracy_tools/monitor/monitor/distributed/wrap_distributed.py
-
-        def wrapped_wait(work):
-            def wrapped_wait(*args, **kwargs):
-                ORIGIN_WAIT(*args, **kwargs)
-                if args[0] in PENDING_ASYNC_CC_BY_HANDLE:
-                    store_func = PENDING_ASYNC_CC_BY_HANDLE.pop(args[0])
-                    store_func()
-            return wrapped_wait
-
-        dist.Work.wait = wrapped_wait(dist.Work)
-
-    def redirect_api(self):
-        self.set_api_attr(dist, self.distributed_attr_hooked)
-        self.set_api_attr(dist.distributed_c10d, self.distributed_attr_hooked)
-        self.redirect_wait()
-
-    def restore_api(self):
-        self.set_api_attr(dist, self.distributed_attr_origin)
-        self.set_api_attr(dist.distributed_c10d, self.distributed_attr_origin)
-        setattr(dist.Work, 'wait', ORIGIN_WAIT)
-   
-    def initialize_hook(self, pre_hooks, post_hooks):
-        self.store_ori_attr(dist, get_distributed_ops(), self.distributed_attr_origin)
-        for op_name in get_distributed_ops():
-            self.distributed_attr_hooked[op_name] = DistributedOPTemplate(op_name, pre_hooks, post_hooks)
-
-
-def get_process_group(process_group):
-    return (
-        process_group 
-        if isinstance(process_group, dist.ProcessGroup) 
-        else dist.GroupMember.WORLD
-    )
-========
 
         def wrapped_wait(work):
             def wrapped_wait(*args, **kwargs):
@@ -146,7 +107,6 @@ def get_process_group(process_group):
             return wrapped_wait
 
         dist.Work.wait = wrapped_wait(dist.Work)
->>>>>>>> refs/heads/master:debug/accuracy_tools/msprobe/pytorch/monitor/distributed/wrap_distributed.py
 
     def redirect_api(self):
         self.set_api_attr(dist, self.distributed_attr_hooked)
@@ -277,9 +237,12 @@ def create_hooks(context, monitor):
         args = args + tuple(kwargs.values())
         if out:  # async
             if isinstance(out, dist.Work):
-                PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(context[module.op_name_],
-                                                                             module.op_name_,
-                                                                             monitor.ops, args, MonitorConst.PREFIX_POST)
+                PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(
+                    context[module.op_name_],
+                    module.op_name_,
+                    monitor.ops, args,
+                    MonitorConst.PREFIX_POST
+                )
             elif isinstance(out, list): # batch_isend_irecv
                 for out_element in out:
                     PENDING_ASYNC_CC_BY_HANDLE[out_element] = create_async_callback_func(context[module.op_name_],

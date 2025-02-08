@@ -16,11 +16,7 @@
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
-<<<<<<<< HEAD:debug/accuracy_tools/monitor/monitor/visualizer.py
-from monitor.features import cal_histc
-========
 from msprobe.pytorch.monitor.features import cal_histc
->>>>>>>> refs/heads/master:debug/accuracy_tools/msprobe/pytorch/monitor/visualizer.py
 
 
 class HeatmapVisualizer:

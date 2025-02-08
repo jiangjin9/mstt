@@ -11,13 +11,4 @@
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
-<<<<<<<< HEAD:profiler/advisor/display/prompt/en/graph_fusion_prompt.py
 # limitations under the License.
-
-class GraphFusionPrompt(object):
-    PROBLEM = "Fusion Issue"
-    DESCRIPTION = "Found {} fusion issues"
-    SUGGESTION = "Check fusion issues detail in mstt_advisor*.html"
-========
-# limitations under the License.
->>>>>>>> refs/heads/master:debug/accuracy_tools/msprobe/visualization/__init__.py

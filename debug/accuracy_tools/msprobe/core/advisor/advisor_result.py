@@ -15,17 +15,10 @@
 import os
 import time
 
-<<<<<<<< HEAD:debug/accuracy_tools/msprobe/pytorch/advisor/advisor_result.py
-from msprobe.pytorch.advisor.advisor_const import AdvisorConst
-from msprobe.pytorch.common.log import logger
-from msprobe.core.common.const import Const, FileCheckConst
-from msprobe.core.common.file_utils import change_mode
-========
 from msprobe.core.advisor.advisor_const import AdvisorConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import FileCheckConst
 from msprobe.core.common.file_utils import change_mode, FileOpen
->>>>>>>> refs/heads/master:debug/accuracy_tools/msprobe/core/advisor/advisor_result.py
 
 
 class AdvisorResult:
