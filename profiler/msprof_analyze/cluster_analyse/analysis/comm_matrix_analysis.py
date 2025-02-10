@@ -14,16 +14,15 @@
 # limitations under the License.
 
 import os
-import logging
 from collections import defaultdict
 
-from analysis.base_analysis import BaseAnalysis
-from common_func.db_manager import DBManager
-from common_func.utils import increase_shared_value
-
+from msprof_analyze.cluster_analyse.analysis.base_analysis import BaseAnalysis
+from msprof_analyze.prof_common.db_manager import DBManager
+from msprof_analyze.cluster_analyse.common_func.utils import increase_shared_value
 from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.logger import get_logger
 
-logger = logging.getLogger("cluster")
+logger = get_logger()
 
 
 class CommMatrixAnalysis(BaseAnalysis):
@@ -70,7 +69,7 @@ class CommMatrixAnalysis(BaseAnalysis):
         self.combine_link_info(step_dict)
 
     def merge_same_links(self, step_dict: dict):
-        def process_link_key(op_name, rank_id, rank_dict):
+        def process_link_key(rank_id, rank_dict):
             for link_key in rank_dict:
                 if '-' not in link_key:
                     logger.warning("%s has an invalid link key %s!", str(op_name), str(link_key))
@@ -108,9 +107,9 @@ class CommMatrixAnalysis(BaseAnalysis):
             Constant.OP_NAME: ''
         }
         for op_name, op_dict in step_dict.items():
-            link_info = defaultdict(lambda:default_value.copy())
+            link_info = defaultdict(lambda: default_value.copy())
             for rank_id, rank_dict in op_dict.items():
-                process_link_key(op_name, rank_id, rank_dict)
+                process_link_key(rank_id, rank_dict)
             step_dict[op_name] = convert_local_to_global_rank()
 
     def combine_link_info(self, step_dict: dict):
@@ -135,10 +134,10 @@ class CommMatrixAnalysis(BaseAnalysis):
 class CommMatrixAnalysisOptimized(CommMatrixAnalysis):
     SAVED_JSON = "cluster_communication_matrix.json"
     COMMUNICATION_MATRIX_TABLE = "ClusterCommunicationMatrix"
-    
+
     def __init__(self, param: dict):
         super().__init__(param)
-        
+
     def dump_db(self):
         res_comm_matrix = self.adapter.transfer_matrix_from_json_to_db(self.comm_ops_struct)
         output_path = os.path.join(self.cluster_analysis_output_path, Constant.CLUSTER_ANALYSIS_OUTPUT)

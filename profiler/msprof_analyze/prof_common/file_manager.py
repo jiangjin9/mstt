@@ -32,14 +32,15 @@ class FileManager:
         PathManager.check_path_readable(file_path)
         base_name = os.path.basename(file_path)
         file_size = os.path.getsize(file_path)
+        result_data = {}
         if file_size <= 0:
-            return {}
+            return result_data
         if not AdditionalArgsManager().force and file_size > Constant.MAX_FILE_SIZE:
             check_msg = input(
                 f"The file({file_path}) size exceeds the preset max value. Continue reading the file? [y/n]")
             if check_msg.lower() != "y":
                 logger.warning("The user choose not to read the file: %s", file_path)
-                return []
+                return result_data
         try:
             with open(file_path, "r") as json_file:
                 result_data = json.loads(json_file.read())
@@ -155,9 +156,13 @@ class FileManager:
             raise RuntimeError(f"Can't create the file: {base_name}") from e
 
     @classmethod
-    def create_output_dir(cls, collection_path: str) -> None:
+    def create_output_dir(cls, collection_path: str, is_overwrite: bool = False) -> None:
         output_path = os.path.join(
             collection_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
+        if is_overwrite:
+            if not os.path.exists(output_path):
+                PathManager.make_dir_safety(output_path)
+            return
         PathManager.remove_path_safety(output_path)
         PathManager.make_dir_safety(output_path)
 

@@ -12,19 +12,17 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import logging
 import os
-import logging
 
-from common_func.db_manager import DBManager
-from common_func.utils import increase_shared_value
-from cluster_utils.parallel_strategy_calculator import ParallelStrategyCalculator
-from prof_bean.step_trace_time_bean import StepTraceTimeBean
-
+from msprof_analyze.prof_common.db_manager import DBManager
+from msprof_analyze.cluster_analyse.common_func.utils import increase_shared_value
+from msprof_analyze.cluster_analyse.cluster_utils.parallel_strategy_calculator import ParallelStrategyCalculator
+from msprof_analyze.cluster_analyse.prof_bean.step_trace_time_bean import StepTraceTimeBean
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.logger import get_logger
 
-logger = logging.getLogger("cluster")
+logger = get_logger()
 
 
 class StepTraceTimeAnalysis:
@@ -72,7 +70,7 @@ class StepTraceTimeAnalysis:
             calculator = ParallelStrategyCalculator(**self.distributed_args)
             parallelism_map = calculator.run()
         except Exception as err:
-            logging.error(err)
+            logger.error(err)
             self.distributed_args = None
             return
 

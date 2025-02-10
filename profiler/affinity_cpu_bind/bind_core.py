@@ -146,7 +146,7 @@ class BindCoreManager():
                     p = subprocess.run(set_affinity_cpu_cmd.split(), shell=False, capture_output=True)
                     logging.info(p.stdout.decode('utf-8'))
                 except subprocess.CalledProcessError:
-                    logger.error('Failed to bind process %s on NPU %d with cpu cores list %s', pid, npu, affinity_cpu)
+                    logger.error(f'Failed to bind process {pid} on NPU {npu} with cpu cores list {affinity_cpu}')
 
                 logging.info('Succeed to bind process %s on NPU %d with cpu cores list %s', pid, npu, affinity_cpu)
 
@@ -230,8 +230,8 @@ class BindCoreManager():
                         affinity_cpu for affinity_cpu in affinity_cpus)
                     index += 1
                 else:
-                    logger.error('Get affinity_cpu_list for %d npus, '
-                                 'more than real npu num: %d', index + 1, len(self.npu_id_list))
+                    logger.error(f'Get affinity_cpu_list for {index + 1} npus, '
+                                 f'more than real npu num: {len(self.npu_id_list)}')
                     return False
 
         for k in self.npu_affinity_cpu_dict.keys():
@@ -248,4 +248,4 @@ if __name__ == '__main__':
     except Exception as exception:
         logger.error(f"{exception}")
 
-    logger.info('End to run bind-cores script, the log is saved in %s', bind_core_manager.log_file)
+    logger.info(f'End to run bind-cores script, the log is saved in {bind_core_manager.log_file}')

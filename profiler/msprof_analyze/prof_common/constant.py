@@ -19,6 +19,7 @@ import stat
 class Constant(object):
     COLLECTION_PATH = "collection_path"
     ANALYSIS_MODE = "analysis_mode"
+    MODE = "mode"
     CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'])
 
     MAX_FILE_SIZE_5_GB = 1024 * 1024 * 1024 * 5
@@ -124,10 +125,12 @@ class Constant(object):
     TABLE_STEP_TRACE = "StepTraceTime"
     TABLE_HOST_INFO = "HostInfo"
     TABLE_RANK_DEVICE_MAP = "RankDeviceMap"
+    TABLE_CLUSTER_BASE_INFO = "ClusterBaseInfo"
 
     # data config key
     CONFIG = "config"
     EXPER_CONFIG = "experimental_config"
+    EXPER_EXPORT_TYPE = "_export_type"
     EXPORT_TYPE = "_export_type"
 
     # metadata key
@@ -374,7 +377,6 @@ class Constant(object):
 
     MAX_READ_LINE_BYTES = 8196 * 1024
     MAX_READ_FILE_BYTES = 64 * 1024 * 1024 * 1024
-    MAX_READ_DB_FILE_BYTES = 8 * 1024 * 1024 * 1024
 
     # Unit Conversion
     COMMUNICATION_B_TO_GB = 0.001 ** 3
@@ -410,3 +412,21 @@ class Constant(object):
     MC2_COMPUTING = "mc2_p"
     MC2_COMMUNICATION = "mc2_m"
     MC2_NUMBER = "mc2_num"
+
+    # recipe config
+    ANALYSIS = "analysis"
+    RECIPE_NAME = "recipe_name"
+    RECIPE_CLASS = "recipe_class"
+    PARALLEL_MODE = "parallel_mode"
+    MSPROF_ANALYZE_PATH = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+    RECIPES_PATH = os.path.join(MSPROF_ANALYZE_PATH, 'cluster_analyse', 'recipes')
+
+    CONCURRENT_MODE = "concurrent"
+    PROFILER_DB_PATH = "profiler_db_path"
+    RANK_LIST = "rank_list"
+    EXPORT_TYPE = "export_type"
+    EXTRA_ARGS = "args"
+
+    # hccl_sum
+    UINT32_BITS = 32
+    UINT32_MASK = 0xffffffff

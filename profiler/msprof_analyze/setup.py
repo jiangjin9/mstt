@@ -48,10 +48,10 @@ tests_requires.extend(set(requires))
 
 version = FileManager.read_common_file('version.txt').strip()
 
-config_file_path = "config/config.ini"
-PathManager.check_input_file_path(config_file_path)
-PathManager.check_file_size(config_file_path)
-reader = SafeConfigReader(config_file_path)
+CONFIG_FILE_PATH = "config/config.ini"
+PathManager.check_input_file_path(CONFIG_FILE_PATH)
+PathManager.check_file_size(CONFIG_FILE_PATH)
+reader = SafeConfigReader(CONFIG_FILE_PATH)
 reader.validate(sections)
 config = reader.get_config()
 try:
@@ -63,7 +63,7 @@ try:
 except Exception as e:
     raise RuntimeError("The configuration file is incomplete and not configured ms_email information.") from e
 
-root_path = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
+root_path = os.path.dirname(os.path.dirname(os.path.abspath(os.path.dirname(__file__))))
 msprof_analyze_path = os.path.abspath(os.path.dirname(__file__))
 child_packages = find_packages(msprof_analyze_path, exclude=["example"])
 msprof_analyze_packages = [f"msprof_analyze.{package}" for package in child_packages]
