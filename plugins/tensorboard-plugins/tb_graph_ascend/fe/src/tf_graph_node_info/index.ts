@@ -53,6 +53,7 @@ class TfGraphNodeInfo extends PolymerElement {
         width: 100%;
         display: flex;
         flex-direction: column;
+        overflow: hidden;
       }
       .node-info-wrapper{
         display: flex;
@@ -224,6 +225,8 @@ class TfGraphNodeInfo extends PolymerElement {
     if (!this._node) {
       this.set('ioDataset', []);
       this.set('detailData', []);
+      this.set('npuNodeName', '');
+      this.set('benchNodeName', '');
       return;
     }
     const isNodeStartWithN = this._node.name.startsWith('N___');
