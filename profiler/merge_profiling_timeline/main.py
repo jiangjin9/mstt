@@ -40,8 +40,12 @@ def _path_dir_filter_func(sub_path, root_dir):
 
 
 def natural_sort(files):
-    convert = lambda text: int(text) if text.isdigit() else text.lower()
-    alphanum_key = lambda key: [convert(c) for c in re.split('([0-9]+)', key)]
+    def convert(text):
+        return int(text) if text.isdigit() else text.lower()
+
+    def alphanum_key(key):
+        return [convert(c) for c in re.split('([0-9]+)', key)]
+
     return sorted(files, key=alphanum_key)
 
 
@@ -77,12 +81,12 @@ def get_timeline_path(pro_path, type):
             if 'msprof' in file_:
                 timeline_path = os.path.join(root, file_)
                 return timeline_path
-    return
+    return None
 
 def get_rank_id_from_info_json(pro_path):
     info_json = ""
     rank_id = None
-    for root, dirs, files in os.walk(pro_path):
+    for root, _, files in os.walk(pro_path):
         for file in files:
             if "info.json." in file and ".done" not in file:
                 info_json = os.path.join(root, file)
@@ -91,14 +95,14 @@ def get_rank_id_from_info_json(pro_path):
     if info_json:
         if os.path.islink(info_json):
             print(f"The file: \"{info_json}\" is link. Please check the path.")
-            return
+            return None
         try:
             with open(info_json, "r+") as f:
                 info = json.load(f)
             rank_id = info.get("rank_id")
         except Exception as err:
             print("[ERROR] %s" % err)
-            return
+            return None
     return rank_id
 
 
