@@ -49,6 +49,7 @@ class ClusterDataset(Dataset):
     def cluster_analyze(self):
         if self.is_cluster_analysis_output_exist():
             return
+        
         parameter = {
             Constant.COLLECTION_PATH: self.collection_path,
             Constant.ANALYSIS_MODE: "all",
