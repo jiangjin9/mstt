@@ -17,12 +17,11 @@ import os
 import pandas as pd
 
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
-from msprof_analyze.cluster_analyse.common_func.db_manager import DBManager
+from msprof_analyze.prof_common.db_manager import DBManager
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
 from msprof_analyze.prof_exports.mstx2commop_export import Mstx2CommopExport
-from msprof_analyze.prof_exports.hccl_datatype_export import HcclDatatypeExport
-from msprof_analyze.prof_exports.string_ids_export import StringIdsExport
+from msprof_analyze.prof_common.database_service import DatabaseService
 
 logger = get_logger()
 
@@ -60,19 +59,24 @@ class Mstx2Commop(BaseRecipeAnalysis):
 
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        data_service = DatabaseService(profiler_db_path)
+        data_service.add_table_for_query("ENUM_HCCL_DATA_TYPE", ["id", "name"])
+        data_service.add_table_for_query("STRING_IDS", ["id", "value"])
+        df_dict = data_service.query_data()
+
         df = Mstx2CommopExport(profiler_db_path, analysis_class).read_export_db()
 
         if df is None or df.empty:
             logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
 
-        df_hccl_dt = HcclDatatypeExport(profiler_db_path, analysis_class).read_export_db()
+        df_hccl_dt = df_dict.get("ENUM_HCCL_DATA_TYPE")
 
         if df_hccl_dt is None or df_hccl_dt.empty:
             logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
 
-        df_string_ids = StringIdsExport(profiler_db_path, analysis_class).read_export_db()
+        df_string_ids = df_dict.get("STRING_IDS")
 
         if df_string_ids is None or df_string_ids.empty:
             logger.warning(f"There is no stats data in {profiler_db_path}.")
