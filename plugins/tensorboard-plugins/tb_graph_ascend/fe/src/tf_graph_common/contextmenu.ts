@@ -14,7 +14,6 @@ limitations under the License.
 ==============================================================================*/
 import * as d3 from 'd3';
 import { TfGraphScene } from './tf-graph-scene';
-import { getRouter } from '../tf_backend/router';
 import * as tf_graph_parser from '../tf_graph_common/parser';
 import { getColorByPrecisionIndex } from './node';
 import { setRankJump } from '../tf_graph/tf-graph';
@@ -110,7 +109,7 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
     params.set('node', nodeName);
 
     // 获取侧路径并解析
-    const sidePath = getRouter().pluginRouteForSrc('graph_ascend', '/rank', params);
+    const sidePath = 'rank?' + String(params);
     const sideStr = await tf_graph_parser.fetchPbTxt(sidePath);
     const decodedStr = new TextDecoder().decode(sideStr);
     const decodedObj = JSON.parse(decodedStr);

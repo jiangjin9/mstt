@@ -28,7 +28,6 @@ import * as tf_graph_util from '../tf_graph_common/util';
 import * as tf_graph_layout from '../tf_graph_common/layout';
 import './tf-graph-scene';
 import { Selection } from '../tf_graph_controls/tf-graph-controls';
-import { getRouter } from '../tf_backend/router';
 import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import * as tf_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_parser from '../tf_graph_common/parser';
@@ -311,21 +310,21 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       }
       params.set('node', this.selectedNode);
       const nodeMap = this.renderHierarchy.hierarchy.getNodeMap();
-      const expandnodesPath = getRouter().pluginRouteForSrc('graph_ascend', '/expandnodes', params);
+      const expandnodesPath = 'expandnodes?' + String(params);
       let nodeName = '';
       try {
-        const compomentsStr = await tf_graph_parser.fetchPbTxt(expandnodesPath);
-        let compoments;
+        const expandnodeStr = await tf_graph_parser.fetchPbTxt(expandnodesPath);
+        let expandnodes;
         try {
-          compoments = JSON.parse(new TextDecoder().decode(compomentsStr).replace(/'/g, '"')) as object;
+          expandnodes = JSON.parse(new TextDecoder().decode(expandnodeStr).replace(/'/g, '"')) as object;
         } catch (e) {
           console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
         }
-        if (compoments[1].length === 0 && compoments[2].length === 0) {
+        if (expandnodes[1].length === 0 && expandnodes[2].length === 0) {
           return;
         }
-        for (const i of compoments[1]) {
-          nodeName = compoments[0] + i;
+        for (const i of expandnodes[1]) {
+          nodeName = expandnodes[0] + i;
           const renderNode = this.renderHierarchy.getRenderNodeByName(nodeName);
           if (nodeName in nodeMap && !renderNode.expanded) {
             await this._nodeToggleExpand({ detail: { name: nodeName } });
@@ -441,10 +440,10 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       }
       params.set('batch', String(this.selection.batch === -1 ? -1 : this.selection.batch - 1));
       params.set('step', String(this.selection.step === -1 ? -1 : this.selection.step - 1));
-      const graphPath = getRouter().pluginRouteForSrc('graph_ascend', '/parent', params);
-      const compomentsStr = await tf_graph_parser.fetchPbTxt(graphPath);
-      const compoments = new TextDecoder().decode(compomentsStr).replace(/'/g, '"');
-      this.set('selectedNode', compoments);
+      const parentPath = 'parent?' + String(params);
+      const parentStr = await tf_graph_parser.fetchPbTxt(parentPath);
+      const parentNode = new TextDecoder().decode(parentStr).replace(/'/g, '"');
+      this.set('selectedNode', parentNode);
     }
   }
   _handleMenuExpandNodeChanged(event) {
@@ -477,7 +476,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       }
       params.set('batch', String(this.selection.batch === -1 ? -1 : this.selection.batch - 1));
       params.set('step', String(this.selection.step === -1 ? -1 : this.selection.step - 1));
-      const graphPath = getRouter().pluginRouteForSrc('graph_ascend', '/subgraph', params);
+      const graphPath = 'subgraph?' + String(params);
       const arrayBuffer = await fetchPbTxt(graphPath); // 等待 fetchPbTxt 完成
       const graphDef = await parseGraphPbTxt(arrayBuffer); // 等待 parseGraphPbTxt 完成
       const slimGraph = await tf_graph.build(graphDef, tf_graph.DefaultBuildParams, undefined); // 等待 tf_graph.build 完成

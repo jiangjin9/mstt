@@ -29,7 +29,6 @@ import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-graph-icon';
 import * as tf_graph_util from '../tf_graph_common/util';
 import '../tf_graph_node_search/tf-graph-node-search';
-import { getRouter } from '../tf_backend/router';
 import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import '../tf_graph_loader/tf-graph-dashboard-loader';
 import * as tf_graph_parser from '../tf_graph_common/parser';
@@ -1411,7 +1410,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     params.set('NPU', this.selectedNPUNode);
     params.set('Bench', this.selectedBenchNode);
     // 接口请求
-    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/match', params);
+    const precisionPath = 'match?' + String(params);
     const precisionStr = await tf_graph_parser.fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
@@ -1502,7 +1501,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     if (tag) params.set('tag', tag);
     params.set('NPU', this.selectedMatchedNPUNode);
     params.set('Bench', this.selectedMatchedBenchNode);
-    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/unmatch', params);
+    const precisionPath = 'unmatch?' + String(params);
     const precisionStr = await tf_graph_parser.fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
@@ -1562,7 +1561,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         return;
       }
       params.set('precision_index', this.selectColor.join(','));
-      const screenPath = getRouter().pluginRouteForSrc('graph_ascend', '/screen', params);
+      const screenPath = 'screen?' + String(params);
       try {
         const screenStr = tf_graph_parser.fetchPbTxt(screenPath);
         this.precisionmenu = JSON.parse(new TextDecoder().decode(await screenStr).replace(/'/g, '"')) as object;
@@ -1585,7 +1584,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         return;
       }
       params.set('overflow_level', this.overflowLevel.join(','));
-      const screenPath = getRouter().pluginRouteForSrc('graph_ascend', '/screen', params);
+      const screenPath = 'screen?' + String(params);
       try {
         const screenStr = tf_graph_parser.fetchPbTxt(screenPath);
         this.overflowmenu = JSON.parse(new TextDecoder().decode(await screenStr).replace(/'/g, '"')) as object;
@@ -1745,8 +1744,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.set('colors', newColorsList);
     const params = new URLSearchParams();
     params.set('colors', JSON.stringify(newColorsList));
-    const compomentsPath = getRouter().pluginRouteForSrc('graph_ascend', '/setNewColors', params);
-    tf_graph_parser.fetchPbTxt(compomentsPath);
+    const colorsPath = 'setNewColors?' + String(params);
+    tf_graph_parser.fetchPbTxt(colorsPath);
     //  根据颜色列表重绘
     let nodeDataSet = Object.entries(this.renderHierarchy.getIndex());
     tf_graph_node.getColors(this.colors);
@@ -1970,7 +1969,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     params.set('node', nodeName);
     params.set('batch', String(batch === -1 ? -1 : batch - 1));
     params.set('step', String(step === -1 ? -1 : step - 1));
-    const subnode_list = getRouter().pluginRouteForSrc('graph_ascend', '/subgraph', params);
+    const subnode_list = 'subgraph?' + String(params);
     fetchPbTxt(subnode_list).then((arrayBuffer: ArrayBuffer) => {
       parseGraphPbTxt(arrayBuffer).then((graphDef) => {
         this.updateGraphData(graphDef, nodeName);

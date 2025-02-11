@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getRouter } from '../../tf_backend/router';
 import { fetchPbTxt } from '../../tf_graph_common/parser';
 
 const useNodeInfoDomain = () => {
@@ -22,7 +21,7 @@ const useNodeInfoDomain = () => {
     params.set('nodeInfo', JSON.stringify(nodeInfo));
     params.set('metaData', JSON.stringify(metaData));
     // 接口请求
-    const precisionPath = getRouter().pluginRouteForSrc('graph_ascend', '/getNodeInfo', params);
+    const precisionPath = 'getNodeInfo?' + String(params);
     const precisionStr = await fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
