@@ -142,7 +142,7 @@ def run_hccl(rank, distributed_config):
     device_args, device_kwargs = generate_device_params(rank_args, rank_kwargs, False, api_name)
     logger.info("Start to check distributed api {} in rank {}.".format(api_full_name, local_rank))
     distributed_func.get(api_name)(*device_args, **device_kwargs)
-    dist.barrier()
+    # dist.barrier()
     status = 'pass'
     message = ''
     result_rows = []

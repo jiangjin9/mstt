@@ -316,6 +316,8 @@ def gen_kwargs(api_info, api_name, convert_type=None, real_data_path=None):
             kwargs_params[key] = gen_list_kwargs(value, api_name, convert_type, real_data_path)
         elif value is None:
             kwargs_params[key] = None
+        elif key == 'group' and value.get('type') == 'torch.ProcessGroup':
+            kwargs_params[key] = value
         elif key == 'atten_mask' and api_name == 'npu_fusion_attention':
             sparse_mode = kwargs_params.get('sparse_mode', {})
             if isinstance(sparse_mode, dict):
