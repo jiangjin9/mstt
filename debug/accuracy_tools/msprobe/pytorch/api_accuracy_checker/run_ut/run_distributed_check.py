@@ -23,6 +23,7 @@ from msprobe.pytorch.api_accuracy_checker.common.utils import extract_basic_api_
 
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
+RESULT_CSV_HEADER = [['API_NAME', 'RANK', 'COMPARE_RESULT', 'MESSAGE']]
 
 
 def cleanup():
@@ -33,7 +34,7 @@ def distributed_setup(rank, world_size, master_ip, master_port):
     init_method = 'tcp://' + master_ip + ':' + master_port
     dist.init_process_group(backend='hccl', init_method=init_method,
                             world_size=world_size, rank=rank)
-    
+
 
 def parse_distributed_api(forward_content):
     distributed_api = {}
@@ -79,6 +80,7 @@ def run_distributed_command(args):
     out_path_checker = FileChecker(out_path, FileCheckConst.DIR, ability=FileCheckConst.WRITE_ABLE)
     out_path = out_path_checker.common_check()
     result_file_path = os.path.join(out_path, RESULT_FILE_NAME)
+    write_csv(RESULT_CSV_HEADER, result_file_path)
     run_distributed_check(forward_contents, real_data_paths, result_file_path)
 
 
@@ -150,7 +152,7 @@ def run_hccl(rank, distributed_config):
     result_rows.append(df_row)
     write_csv(result_rows, result_file_path)
     cleanup()
-    
+
 
 def get_distributed_args_kwargs(forward_contents, api_full_name, real_data_paths, group_ranks):
     all_args, all_kwargs = [], []
