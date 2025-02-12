@@ -176,7 +176,7 @@ class AICorePerformanceChecker:
             for shape in cube_dict[op]:
                 dtype = None
                 shape_duration = 0.
-                affinity_flag = self.check_affinity(shape)
+                affinity_flag = self._check_cube_inner_axis(shape)
                 if not affinity_flag:
                     for operator in operator_list:
                         if (operator.op_name == op and
@@ -279,7 +279,7 @@ class AICorePerformanceChecker:
         # 不亲和算子筛选
         for op in fa_dict:
             for shape in fa_dict[op]:
-                affinity_flag, dtype, shape_duration, suggestion = self.method_name(fa_list, op, shape)
+                affinity_flag, dtype, shape_duration, suggestion = self._check_fa_inner_axis(fa_list, op, shape)
                 if affinity_flag:
                     # 不亲和算子 计算耗时，加入affinity_queue
                     affinity_queue.append({
