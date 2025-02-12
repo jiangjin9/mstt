@@ -192,8 +192,7 @@ class AICorePerformanceChecker:
                                  operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape]
                     shape_duration = sum(float(operator.task_duration) for operator in shap_list)
                     dtype = shap_list[0].input_data_types if shap_list else None
-                    aic_mac_ratio, aic_mte2_ratio = 0., 0.
-                    length = 0
+                    aic_mac_ratio, aic_mte2_ratio, length = 0., 0., 0
                     for operator in shap_list:
                         try:
                             aic_mac_ratio += float(operator.aic_mac_ratio)
@@ -201,10 +200,10 @@ class AICorePerformanceChecker:
                             length += 1
                         except ValueError:
                             continue
-                    if length == 0:
+                    aic_mac_ratio = self.safe_divide(aic_mac_ratio, length)
+                    aic_mte2_ratio = self.safe_divide(aic_mte2_ratio, length)
+                    if aic_mac_ratio is None or aic_mte2_ratio is None:
                         continue
-                    aic_mac_ratio = aic_mac_ratio / length
-                    aic_mte2_ratio = aic_mte2_ratio / length
                     bound = ""
                     optimization = 0.
                     if aic_mac_ratio >= 0.8 and aic_mte2_ratio >= 0.95:
@@ -296,10 +295,10 @@ class AICorePerformanceChecker:
                                     length += 1
                                 except ValueError:
                                     continue
-                        if length == 0:
+                        aic_fixpipe_ratio = self.safe_divide(aic_fixpipe_ratio, length)
+                        aic_mte2_ratio = self.safe_divide(aic_mte2_ratio, length)
+                        if aic_mte2_ratio is None or aic_fixpipe_ratio is None:
                             continue
-                        aic_fixpipe_ratio = aic_fixpipe_ratio / length
-                        aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aic_fixpipe_ratio >= 0.75:
                             bound = "mte2_and_fixpipe_bound"
                         elif aic_mte2_ratio >= 0.8:
@@ -414,11 +413,11 @@ class AICorePerformanceChecker:
                             length += 1
                         except ValueError:
                             continue
-                if length == 0:
+                aiv_vec_ratio = self.safe_divide(aiv_vec_ratio,length)
+                aiv_mte2_ratio = self.safe_divide(aiv_mte2_ratio,length)
+                aiv_mte3_ratio = self.safe_divide(aiv_mte3_ratio,length)
+                if aiv_vec_ratio is None or aiv_mte2_ratio is None or aiv_mte3_ratio is None:
                     continue
-                aiv_vec_ratio = aiv_vec_ratio / length
-                aiv_mte2_ratio = aiv_mte2_ratio / length
-                aiv_mte2_ratio = aiv_mte2_ratio / length
                 if aiv_vec_ratio + aiv_mte2_ratio + aiv_mte3_ratio >= 0.9:
                     bound = "vec_mte2_mte3_bound"
                 elif aiv_mte2_ratio >= 0.7:
@@ -561,3 +560,10 @@ class AICorePerformanceChecker:
             logger.warning("Skip %s checker because of not containing input datas", self._CHECKER)
             return False
         return True
+
+    @staticmethod
+    def safe_divide(numerator, denominator):
+        if denominator == 0:
+            logger.warning("Warning: Division by zero is not allowed.")
+            return None
+        return numerator / denominator
