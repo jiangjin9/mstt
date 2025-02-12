@@ -164,13 +164,11 @@ class AICorePerformanceChecker:
 
     def check_cube_operator(self, profiling_dataset: ProfilingDataset):
         cube_dict = self.cube_dict
+        suggestion = self._CUBE_AFFINITY_DESC
         optimization_queue = []
         bound_queue = []
         affinity_queue = []
-        operator_list = [op for op in profiling_dataset.op_summary.op_list
-                         if op.op_name in cube_dict
-                         and op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1] in cube_dict[op.op_name]]
-        suggestion = self._CUBE_AFFINITY_DESC
+        operator_list = self._get_operator_list(cube_dict, profiling_dataset)
         for op in cube_dict:
             for shape in cube_dict[op]:
                 dtype = None
@@ -233,6 +231,16 @@ class AICorePerformanceChecker:
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
+
+    @staticmethod
+    def _get_operator_list(cube_dict, profiling_dataset):
+        operator_list = []
+        for op in profiling_dataset.op_summary.op_list:
+            if op.op_name in cube_dict:
+                key = op.input_shapes[1:-1] + "-" + op.output_shapes[1:-1]
+                if key in cube_dict[op.op_name]:
+                    operator_list.append(op)
+        return operator_list
 
     def _check_cube_inner_axis(self, shape):
         # 判断输入shape内轴是否为256的倍数
@@ -386,16 +394,9 @@ class AICorePerformanceChecker:
 
     def check_vector_operator(self, profiling_dataset: ProfilingDataset):
         vector_dict = self.vector_dict
-        vector_list = []
         optimization_queue = []
         bound_queue = []
-        vector_list.extend(
-            operator for op_name in vector_dict
-            for shape in vector_dict[op_name]
-            for operator in profiling_dataset.op_summary.op_list
-            if operator.op_name == op_name
-            and operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape
-        )
+        vector_list = self._get_vector_list(profiling_dataset, vector_dict)
         for op_name in vector_dict:
             for shape in vector_dict[op_name]:
                 aiv_vec_ratio, aiv_mte2_ratio, aiv_mte3_ratio, shape_duration, optimization = 0., 0., 0., 0., 0.
@@ -443,6 +444,17 @@ class AICorePerformanceChecker:
                         "optimization": round(optimization * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5]]
+
+    @staticmethod
+    def _get_vector_list(profiling_dataset, vector_dict):
+        vector_list = []
+        for op_name in vector_dict:
+            for shape in vector_dict[op_name]:
+                for operator in profiling_dataset.op_summary.op_list:
+                    if operator.op_name == op_name and operator.input_shapes[1:-1] + "-" + operator.output_shapes[
+                                                                                           1:-1] == shape:
+                        vector_list.extend([operator])
+        return vector_list
 
     def make_record(self, result: OptimizeResult):
         """
