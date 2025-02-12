@@ -223,7 +223,7 @@ class AICorePerformanceChecker:
                     elif aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"]:
                         bound = aic_mte2_ratio_rule["bound"]
                     else:
-                        optimization = max(aic_mac_ratio["threshold"] - aic_mac_ratio,
+                        optimization = max(aic_mac_ratio_rule["threshold"] - aic_mac_ratio,
                                            aic_mte2_ratio_rule["threshold"] - aic_mte2_ratio)
                     if bound:
                         bound_queue.append({
