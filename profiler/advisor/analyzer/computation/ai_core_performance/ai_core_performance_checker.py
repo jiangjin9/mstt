@@ -494,6 +494,39 @@ class AICorePerformanceChecker:
                         vector_list.extend([operator])
         return vector_list
 
+    def draw_record(self, op_type: str, result: OptimizeResult):
+        suggestion_keys = ['opti', 'bound', 'affinity']
+        desc = dict.fromkeys(suggestion_keys, "")
+        problem_map = {
+            'cube': self._CUBE_PROBLEM,
+            'fa': self._FA_PROBLEM,
+            'vector': self._VECTOR_PROBLEM
+        }
+        optimization_item = OptimizeItem(problem_map[op_type], self.desc, [self.suggestion])
+        result.add(OptimizeRecord(optimization_item))
+        headers = [
+            "Type",
+            "Description and Suggestion",
+        ]
+        result.add_detail(problem_map[op_type], headers=headers)
+        for opti_issue in self.result[op_type][0]:
+            opti_sugg = self._OPTI_SUGGESTION.format(**opti_issue)
+            desc["opti"] += opti_sugg
+        if desc["opti"]:
+            result.add_detail(self._CUBE_PROBLEM, detail=[self._OPTI_DESC, desc["opti"]])
+        for bound_issue in self.result[op_type][1]:
+            bound_sugg = self._BOUND_SUGGESTION.format(**bound_issue)
+            desc["bound"] += bound_sugg
+        if desc["bound"]:
+            result.add_detail(self._CUBE_PROBLEM, detail=[self._BOUND_DESC, desc["bound"]])
+        if op_type == "vector": # vector 类型没有亲和性建议
+            return
+        for affinity_issue in self.result[op_type][2]:
+            affinity_sugg = self._AFFINITY_SUGGESTION.format(**affinity_issue)
+            desc["affinity"] += affinity_sugg
+        if desc["affinity"]:
+            result.add_detail(self._CUBE_PROBLEM, detail=[self._AFFINITY_DESC, desc["affinity"]])
+
     def make_record(self, result: OptimizeResult):
         """
         make record for what and how to optimize
@@ -501,76 +534,15 @@ class AICorePerformanceChecker:
         if not self.ai_core_performance_issues:
             return self.ai_core_performance_issues
 
-        suggestion_keys = ['opti', 'bound', 'affinity']
-        cube_desc = dict.fromkeys(suggestion_keys, "")
-        fa_desc = dict.fromkeys(suggestion_keys, "")
-        vector_desc = dict.fromkeys(suggestion_keys, "")
         if any(self.result["cube"]):
-            optimization_item = OptimizeItem(self._CUBE_PROBLEM, self.desc, [self.suggestion])
-            result.add(OptimizeRecord(optimization_item))
-            headers = [
-                "Type",
-                "Description and Suggestion",
-            ]
-            result.add_detail(self._CUBE_PROBLEM, headers=headers)
-            for cube_opti_issue in self.result["cube"][0]:
-                opti_sugg = self._OPTI_SUGGESTION.format(**cube_opti_issue)
-                cube_desc["opti"] += opti_sugg
-            if cube_desc["opti"]:
-                result.add_detail(self._CUBE_PROBLEM, detail=[self._OPTI_DESC, cube_desc["opti"]])
-            for cube_bound_issue in self.result["cube"][1]:
-                bound_sugg = self._BOUND_SUGGESTION.format(**cube_bound_issue)
-                cube_desc["bound"] += bound_sugg
-            if cube_desc["bound"]:
-                result.add_detail(self._CUBE_PROBLEM, detail=[self._BOUND_DESC, cube_desc["bound"]])
-            for cube_affinity_issue in self.result["cube"][2]:
-                affinity_sugg = self._AFFINITY_SUGGESTION.format(**cube_affinity_issue)
-                cube_desc["affinity"] += affinity_sugg
-            if cube_desc["affinity"]:
-                result.add_detail(self._CUBE_PROBLEM, detail=[self._AFFINITY_DESC, cube_desc["affinity"]])
+            self.draw_record("cube", result)
 
         if any(self.result["fa"]):
-            optimization_item = OptimizeItem(self._FA_PROBLEM, self.desc, [self.suggestion])
-            result.add(OptimizeRecord(optimization_item))
-            headers = [
-                "Type",
-                "Description and Suggestion",
-            ]
-            result.add_detail(self._FA_PROBLEM, headers=headers)
-            for fa_opti_issue in self.result["fa"][0]:
-                opti_sugg = self._OPTI_SUGGESTION.format(**fa_opti_issue)
-                fa_desc["opti"] += opti_sugg
-            if fa_desc["opti"]:
-                result.add_detail(self._FA_PROBLEM, detail=[self._OPTI_DESC, fa_desc["opti"]])
-            for fa_bound_issue in self.result["fa"][1]:
-                bound_sugg = self._BOUND_SUGGESTION.format(**fa_bound_issue)
-                fa_desc["bound"] += bound_sugg
-            if fa_desc["bound"]:
-                result.add_detail(self._FA_PROBLEM, detail=[self._BOUND_DESC, fa_desc["bound"]])
-            for fa_affinity_issue in self.result["fa"][2]:
-                affinity_sugg = self._AFFINITY_SUGGESTION.format(**fa_affinity_issue)
-                fa_desc["affinity"] += affinity_sugg
-            if fa_desc["affinity"]:
-                result.add_detail(self._FA_PROBLEM, detail=[self._AFFINITY_DESC, fa_desc["affinity"]])
+            self.draw_record("fa", result)
 
         if any(self.result["vector"]):
-            optimization_item = OptimizeItem(self._VECTOR_PROBLEM, self.desc, [self.suggestion])
-            result.add(OptimizeRecord(optimization_item))
-            headers = [
-                "Type",
-                "Description and Suggestion",
-            ]
-            result.add_detail(self._VECTOR_PROBLEM, headers=headers)
-            for vector_opti_issue in self.result["vector"][0]:
-                opti_sugg = self._OPTI_SUGGESTION.format(**vector_opti_issue)
-                vector_desc["opti"] += opti_sugg
-            if vector_desc["opti"]:
-                result.add_detail(self._VECTOR_PROBLEM, detail=[self._OPTI_DESC, vector_desc["opti"]])
-            for vector_bound_issue in self.result["vector"][1]:
-                bound_sugg = self._BOUND_SUGGESTION.format(**vector_bound_issue)
-                vector_desc["bound"] += bound_sugg
-            if vector_desc["bound"]:
-                result.add_detail(self._VECTOR_PROBLEM, detail=[self._BOUND_DESC, vector_desc["bound"]])
+            self.draw_record("vector", result)
+
         return True
 
     def make_render(self, html_render, add_render_list=True, **kwargs):
