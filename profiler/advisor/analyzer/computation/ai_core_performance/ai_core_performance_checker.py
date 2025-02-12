@@ -16,7 +16,6 @@ import logging
 import os
 from functools import reduce
 
-from debug.accuracy_tools.msprobe.core.common.utils import convert_tuple
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
@@ -75,6 +74,9 @@ class AICorePerformanceChecker:
         self._AFFINITY_SUGGESTION = self.aicore_rules.get("affinity_suggestion")
         self._BOUND_SUGGESTION = self.aicore_rules.get("bound_suggestion")
         self._OPTI_SUGGESTION = self.aicore_rules.get("optimization_suggestion")
+        self._OPERATOR_RULES = {"cube_operators": self.aicore_rules.get("cube_operators"),
+                                "fa_operators": self.aicore_rules.get("fa_operators"),
+                                "vector_operators": self.aicore_rules.get("vector_operators")}
 
     def data_filter(self, profiling_dataset: ProfilingDataset):
         if not self.check_task_list(profiling_dataset):
@@ -207,14 +209,22 @@ class AICorePerformanceChecker:
                         continue
                     bound = ""
                     optimization = 0.
-                    if aic_mac_ratio >= 0.8 and aic_mte2_ratio >= 0.95:
-                        bound = "mac_and_mte2_bound"
-                    elif aic_mac_ratio >= 0.8:
-                        bound = "mac_bound"
-                    elif aic_mte2_ratio >= 0.95:
-                        bound = "mte2_bound"
+                    aic_mac_ratio_rule, aic_mte2_ratio_rule = None, None
+                    for operator_rule in self._OPERATOR_RULES["cube_operators"]:
+                        if operator_rule["target"] == "aic_mac_ratio":
+                            aic_mac_ratio_rule = operator_rule
+                        elif operator_rule["target"] == "aic_mte2_ratio":
+                            aic_mte2_ratio_rule = operator_rule
+                    if (aic_mac_ratio >= aic_mac_ratio_rule["threshold"]
+                            and aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"]):
+                        bound = aic_mac_ratio_rule["bound"] + "_and_" + aic_mte2_ratio_rule["bound"] + "_bound"
+                    elif aic_mac_ratio >= aic_mte2_ratio_rule["threshold"]:
+                        bound = aic_mac_ratio_rule["bound"]
+                    elif aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"]:
+                        bound = aic_mte2_ratio_rule["bound"]
                     else:
-                        optimization = round(max(0.8 - aic_mac_ratio, 0.95 - aic_mte2_ratio) * 100, 2)
+                        optimization = max(aic_mac_ratio["threshold"] - aic_mac_ratio,
+                                           aic_mte2_ratio_rule["threshold"] - aic_mte2_ratio)
                     if bound:
                         bound_queue.append({
                             "op_name": op,
@@ -227,7 +237,7 @@ class AICorePerformanceChecker:
                             "op_name": op,
                             "shape": shape.split("-")[0],
                             "dtype": dtype,
-                            "optimization": optimization})
+                            "optimization": round(optimization * 100, 2)})
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
@@ -300,14 +310,22 @@ class AICorePerformanceChecker:
                         aic_mte2_ratio = self.safe_divide(aic_mte2_ratio, length)
                         if aic_mte2_ratio is None or aic_fixpipe_ratio is None:
                             continue
-                        if aic_mte2_ratio >= 0.8 and aic_fixpipe_ratio >= 0.75:
-                            bound = "mte2_and_fixpipe_bound"
-                        elif aic_mte2_ratio >= 0.8:
-                            bound = "mte2_bound"
-                        elif aiv_vec_ratio >= 0.75:
-                            bound = "vec_bound"
+                        aic_fixpipe_ratio_rule, aic_mte2_ratio_rule = None, None
+                        for rule in self._OPERATOR_RULES["fa_operators"]:
+                            if rule["target"] == "aic_fixpipe_ratio":
+                                aic_fixpipe_ratio_rule = rule
+                            elif rule["target"] == "aic_mte2_ratio":
+                                aic_mte2_ratio_rule = rule
+                        if (aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"] and
+                                aic_fixpipe_ratio >= aic_fixpipe_ratio_rule["threshold"]):
+                            bound = aic_fixpipe_ratio_rule["bound"] + "_and_" + aic_mte2_ratio_rule["bound"] + "_bound"
+                        elif aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"]:
+                            bound = aic_mte2_ratio_rule["bound"]
+                        elif aic_fixpipe_ratio >= aic_fixpipe_ratio_rule["threshold"]:
+                            bound = aic_fixpipe_ratio_rule["bound"]
                         else:
-                            optimization = max(0.8 - aic_mte2_ratio, 0.75 - aiv_vec_ratio)
+                            optimization = max(aic_fixpipe_ratio_rule["threshold"] - aic_fixpipe_ratio,
+                                               aic_mte2_ratio_rule["threshold"] - aic_mte2_ratio)
                     else:
                         for operator in fa_list:
                             if (operator.op_name == op and
@@ -323,14 +341,22 @@ class AICorePerformanceChecker:
                         aic_mte2_ratio = self.safe_divide(aic_mte2_ratio, length)
                         if aiv_vec_ratio is None or aic_mte2_ratio is None:
                             continue
-                        if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
-                            bound = "mte2_and_vec_bound"
-                        elif aic_mte2_ratio >= 0.8:
-                            bound = "mte2_bound"
-                        elif aiv_vec_ratio >= 0.75:
-                            bound = "vec_bound"
+                        aiv_vec_ratio_rule, aic_mte2_ratio_rule = None, None
+                        for rule in self._OPERATOR_RULES["fa_operators"]:
+                            if rule["target"] == "aiv_vec_ratio":
+                                aiv_vec_ratio_rule = rule
+                            elif rule["target"] == "aic_mte2_ratio":
+                                aic_mte2_ratio_rule = rule
+                        if (aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"]
+                                and aiv_vec_ratio >= aiv_vec_ratio_rule["threshold"]):
+                            bound = aic_mte2_ratio_rule["bound"] + "_and_" + aiv_vec_ratio_rule["bound"] + "_bound"
+                        elif aic_mte2_ratio >= aic_mte2_ratio_rule["threshold"]:
+                            bound = aic_mte2_ratio_rule["bound"]
+                        elif aiv_vec_ratio >= aiv_vec_ratio_rule["threshold"]:
+                            bound = aiv_vec_ratio_rule["bound"]
                         else:
-                            optimization = max(0.8 - aic_mte2_ratio, 0.75 - aiv_vec_ratio)
+                            optimization = max(aiv_vec_ratio_rule["threshold"] - aiv_vec_ratio,
+                                               aic_mte2_ratio_rule["threshold"] - aic_mte2_ratio)
                     if bound:
                         bound_queue.append({
                             "op_name": op,
@@ -419,16 +445,28 @@ class AICorePerformanceChecker:
                 aiv_mte3_ratio = self.safe_divide(aiv_mte3_ratio, length)
                 if aiv_vec_ratio is None or aiv_mte2_ratio is None or aiv_mte3_ratio is None:
                     continue
-                if aiv_vec_ratio + aiv_mte2_ratio + aiv_mte3_ratio >= 0.9:
-                    bound = "vec_mte2_mte3_bound"
-                elif aiv_mte2_ratio >= 0.7:
-                    bound = "mte2_bound"
-                elif aiv_mte3_ratio >= 0.7:
-                    bound = "mte3_bound"
-                elif aiv_vec_ratio >= 0.7:
-                    bound = "vec_bound"
+                aiv_vec_ratio_rule, aiv_mte2_ratio_rule, aiv_mte3_ratio_rule, total_rule = None, None, None, None
+                for operator_rule in self._OPERATOR_RULES["vector_operators"]:
+                    if operator_rule["target"] == "aiv_vec_ratio":
+                        aiv_vec_ratio_rule = operator_rule
+                    elif operator_rule["target"] == "aic_mte2_ratio":
+                        aiv_mte2_ratio_rule = operator_rule
+                    elif operator_rule["target"] == "aic_mte3_ratio":
+                        aiv_mte3_ratio_rule = operator_rule
+                    elif operator_rule["target"] == "total":
+                        total_rule = operator_rule
+                if aiv_vec_ratio + aiv_mte2_ratio + aiv_mte3_ratio >= total_rule["threshold"]:
+                    bound = total_rule["bound"]
+                elif aiv_mte2_ratio >= aiv_mte2_ratio_rule["threshold"]:
+                    bound = aiv_mte2_ratio_rule["bound"]
+                elif aiv_mte3_ratio >= aiv_mte3_ratio_rule["threshold"]:
+                    bound = aiv_mte3_ratio_rule["bound"]
+                elif aiv_vec_ratio >= aiv_vec_ratio_rule["threshold"]:
+                    bound = aiv_vec_ratio_rule["bound"]
                 else:
-                    optimization = max(0.7 - aiv_vec_ratio, 0.7 - aiv_mte2_ratio, 0.7 - aiv_mte3_ratio)
+                    optimization = max(aiv_vec_ratio_rule["threshold"] - aiv_vec_ratio,
+                                       aiv_mte2_ratio_rule["threshold"] - aiv_mte2_ratio,
+                                       aiv_mte3_ratio_rule["threshold"] - aiv_mte3_ratio)
                 if bound:
                     bound_queue.append({
                         "op_name": op_name,
