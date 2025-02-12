@@ -35,6 +35,7 @@ fa_operators:
 
 vector_operators:
   - target: total
+    bound: vec_mte2_mte3
     threshold: 0.9
   - target: aiv_vec_ratio
     bound: vec
