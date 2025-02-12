@@ -31,6 +31,8 @@ class AICorePerformanceChecker:
     """
     _CHECKER = "AICorePerformanceChecker"
     CUBE_OPERATOR_MEMORY_SIZE_MB = 100
+    INNER_AXIS_256 = 256
+    INNER_AXIS_128 = 128
 
     def __init__(self):
 
@@ -130,7 +132,7 @@ class AICorePerformanceChecker:
                 # 多的一维是 bias ，预先乘2
                 memory += int(shapes) * 2
                 continue
-            memory += reduce(lambda x, y: x*y, map(int, shapes.split(",")))
+            memory += reduce(lambda x, y: x * y, map(int, shapes.split(",")))
         memory += reduce(lambda x, y: x * y, map(int, output_shapes.split(",")))
 
         return memory * 2 / 1024 / 1024
@@ -173,22 +175,7 @@ class AICorePerformanceChecker:
             for shape in cube_dict[op]:
                 dtype = None
                 shape_duration = 0.
-                # 判断输入shape内轴是否为256的倍数
-                if (len(shape.split("-")[0].split(";")[0].split(","))) == 4:
-                    # NZ格式
-                    shapes = shape.split("-")[0].split(";")
-                    b = int(shapes[0].split(",")[1])
-                    c = int(shapes[0].split(",")[2])
-
-                    f = int(shapes[1].split(",")[1])
-                    g = int(shapes[1].split(",")[2])
-                    affinity_flag = (b * c % 256 == 0) and (f * g % 256 == 0)
-                else:
-                    # ND格式
-                    shapes = shape.split("-")[0].split(";")
-                    l = int(shapes[0].split(",")[1])
-                    k = int(shapes[1].split(",")[1])
-                    affinity_flag = (l % 256 == 0) and (k % 256 == 0)
+                affinity_flag = self.check_affinity(shape)
                 if not affinity_flag:
                     for operator in operator_list:
                         if (operator.op_name == op and
@@ -247,6 +234,24 @@ class AICorePerformanceChecker:
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
 
+    def _check_cube_inner_axis(self, shape):
+        # 判断输入shape内轴是否为256的倍数
+        if (len(shape.split("-")[0].split(";")[0].split(","))) == 4:
+            # NZ格式
+            shapes = shape.split("-")[0].split(";")
+            b = int(shapes[0].split(",")[1])
+            c = int(shapes[0].split(",")[2])
+
+            f = int(shapes[1].split(",")[1])
+            g = int(shapes[1].split(",")[2])
+            return (b * c % self.INNER_AXIS_256 == 0) and (f * g % self.INNER_AXIS_256 == 0)
+        else:
+            # ND格式
+            shapes = shape.split("-")[0].split(";")
+            l = int(shapes[0].split(",")[1])
+            k = int(shapes[1].split(",")[1])
+            return (l % self.INNER_AXIS_256 == 0) and (k % self.INNER_AXIS_256 == 0)
+
     def check_fa_operator(self, profiling_dataset: ProfilingDataset):
         fa_list = self.fa_list
         fa_dict = self.fa_dict
@@ -256,46 +261,7 @@ class AICorePerformanceChecker:
         # 不亲和算子筛选
         for op in fa_dict:
             for shape in fa_dict[op]:
-                affinity_flag = False
-                shape_duration = 0.
-                dtype = None
-                suggestion = ""
-                if "varlen" in op.lower():
-                    # 处理变长算子 如果不亲和则affinity_flag为False
-                    if int(shape.split("-")[0].split(";")[0].split(",")[2]) % 128 != 0:
-                        affinity_flag = True
-                        suggestion = self._FA_AFFINITY_DESC_TYPE1
-                        for operator in fa_list:
-                            if (operator.op_name == op and
-                                    operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
-                                shape_duration += float(operator.task_duration)
-                                dtype = operator.input_data_types
-                else:
-                    # 处理定长算子 如果不亲和则affinity_flag为False
-                    head_dim = 0
-                    seq_len = int(shape.split("-")[1].split(";")[0].split(",")[2])
-                    input_first_tensor = shape.split("-")[0].split(";")[0].split(",")
-                    if len(input_first_tensor) == 3:
-                        head_dim = int(input_first_tensor[2]) / int(shape.split("-")[1].split(";")[0].split(",")[1])
-                    else:
-                        head_dim = int(input_first_tensor[3])
-                    if head_dim % 128 != 0 and seq_len % 128 != 0:
-                        affinity_flag = True
-                        suggestion = self._FA_AFFINITY_DESC_TYPE3
-                    elif head_dim % 128 != 0:
-                        affinity_flag = True
-                        suggestion = self._FA_AFFINITY_DESC_TYPE1
-                    elif seq_len % 128 != 0:
-                        affinity_flag = True
-                        suggestion = self._FA_AFFINITY_DESC_TYPE2
-                    if affinity_flag:
-                        for operator in fa_list:
-                            if (operator.op_name == op and
-                                    operator.input_shapes[1:-1] + "-" +
-                                    operator.output_shapes[1:-1] == shape):
-                                shape_duration += float(operator.task_duration)
-                                dtype = operator.input_data_types
-
+                affinity_flag, dtype, shape_duration, suggestion = self.method_name(fa_list, op, shape)
                 if affinity_flag:
                     # 不亲和算子 计算耗时，加入affinity_queue
                     affinity_queue.append({
@@ -374,6 +340,49 @@ class AICorePerformanceChecker:
         return [sorted(optimization_queue, key=lambda x: x["optimization"], reverse=True)[:5],
                 sorted(bound_queue, key=lambda x: x["duration"], reverse=True)[:5],
                 sorted(affinity_queue, key=lambda x: x["duration"], reverse=True)[:5]]
+
+    def _check_fa_inner_axis(self, fa_list, op, shape):
+        shape_duration = 0.
+        affinity_flag = False
+        dtype = None
+        suggestion = ""
+        if "varlen" in op.lower():
+            # 处理变长算子 如果不亲和则affinity_flag为False
+            inner_axis = int(shape.split("-")[0].split(";")[0].split(",")[2])
+            if inner_axis % self.INNER_AXIS_128 != 0:
+                affinity_flag = True
+                suggestion = self._FA_AFFINITY_DESC_TYPE1
+                for operator in fa_list:
+                    if (operator.op_name == op and
+                            operator.input_shapes[1:-1] + "-" + operator.output_shapes[1:-1] == shape):
+                        shape_duration += float(operator.task_duration)
+                        dtype = operator.input_data_types
+        else:
+            # 处理定长算子 如果不亲和则affinity_flag为False
+            head_dim = 0
+            seq_len = int(shape.split("-")[1].split(";")[0].split(",")[2])
+            input_first_tensor = shape.split("-")[0].split(";")[0].split(",")
+            if len(input_first_tensor) == 3:
+                head_dim = int(input_first_tensor[2]) / int(shape.split("-")[1].split(";")[0].split(",")[1])
+            else:
+                head_dim = int(input_first_tensor[3])
+            if head_dim % self.INNER_AXIS_128 != 0 and seq_len % self.INNER_AXIS_128 != 0:
+                affinity_flag = True
+                suggestion = self._FA_AFFINITY_DESC_TYPE3
+            elif head_dim % self.INNER_AXIS_128 != 0:
+                affinity_flag = True
+                suggestion = self._FA_AFFINITY_DESC_TYPE1
+            elif seq_len % self.INNER_AXIS_128 != 0:
+                affinity_flag = True
+                suggestion = self._FA_AFFINITY_DESC_TYPE2
+            if affinity_flag:
+                for operator in fa_list:
+                    if (operator.op_name == op and
+                            operator.input_shapes[1:-1] + "-" +
+                            operator.output_shapes[1:-1] == shape):
+                        shape_duration += float(operator.task_duration)
+                        dtype = operator.input_data_types
+        return affinity_flag, dtype, shape_duration, suggestion
 
     def check_vector_operator(self, profiling_dataset: ProfilingDataset):
         vector_dict = self.vector_dict
