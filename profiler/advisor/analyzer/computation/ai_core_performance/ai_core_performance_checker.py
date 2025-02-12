@@ -449,9 +449,9 @@ class AICorePerformanceChecker:
                 for operator_rule in self._OPERATOR_RULES["vector_operators"]:
                     if operator_rule["target"] == "aiv_vec_ratio":
                         aiv_vec_ratio_rule = operator_rule
-                    elif operator_rule["target"] == "aic_mte2_ratio":
+                    elif operator_rule["target"] == "aiv_mte2_ratio":
                         aiv_mte2_ratio_rule = operator_rule
-                    elif operator_rule["target"] == "aic_mte3_ratio":
+                    elif operator_rule["target"] == "aiv_mte3_ratio":
                         aiv_mte3_ratio_rule = operator_rule
                     elif operator_rule["target"] == "total":
                         total_rule = operator_rule
