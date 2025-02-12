@@ -35,6 +35,9 @@ ST_DATA_PATH = os.getenv("MSTT_PROFILER_ST_DATA_PATH",
 
 
 class TestGenModellinkPlan(unittest.TestCase):
+    def __init__(self,*args,**kwargs):
+        super(TestGenModellinkPlan,self).__init__(*args,**kwargs)
+
     @classmethod
     def tearDownClass(cls):
         """
