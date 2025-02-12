@@ -35,17 +35,6 @@ ST_DATA_PATH = os.getenv("MSTT_PROFILER_ST_DATA_PATH",
 
 
 class TestGenModellinkPlan(unittest.TestCase):
-    def __init__(self,*args,**kwargs):
-        super(TestGenModellinkPlan,self).__init__(*args,**kwargs)
-
-    @classmethod
-    def tearDownClass(cls):
-        """
-        关闭作用域
-        :return:
-        """
-        mock.patch.stopall()
-
     @staticmethod
     def _convert_to_obj(data_dict):
         """
@@ -83,6 +72,14 @@ class TestGenModellinkPlan(unittest.TestCase):
         del data_dict[convert_pair[0]]
         data_dict[convert_pair[1]] = org_value
         return data_dict
+
+    @classmethod
+    def tearDownClass(cls):
+        """
+        关闭作用域
+        :return:
+        """
+        mock.patch.stopall()
 
     def test_search_result(self):
         """
