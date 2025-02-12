@@ -13,3 +13,35 @@ suggestion: "请根据亲和性、bound类型或优化空间尝试分析筛选�
 affinity_suggestion: "{op_name}算子 shape: {shape} dtype: {dtype} 有不亲和特征: {suggestion}\n"
 bound_suggestion: "{op_name}算子 shape: {shape} dtype: {dtype} bound类型为: {bound} bound\n"
 optimization_suggestion: "{op_name}算子 shape: {shape} dtype: {dtype} 疑似有性能优化空间,参考性能优化空间: {optimization}%\n"
+
+cube_operators:
+  - target: aic_mac_ratio
+    bound: mac
+    threshold_value: 0.8
+  - target: aic_mte2_ratio
+    bound: mte2
+    threshold_value: 0.95
+
+fa_operators:
+  - target: aic_mte2_ratio
+    bound: mac
+    threshold_value: 0.8
+  - target: aic_fixpipe_ratio
+    bound: fixpipe
+    threshold_value: 0.75
+  - target: aiv_vec_ratio
+    bound: vec
+    threshold_value: 0.75
+
+vector_operators:
+  - target: total
+    threshold_value: 0.9
+  - target: aiv_vec_ratio
+    bound: vec
+    threshold_value: 0.7
+  - target: aiv_mte2_ratio
+    bound: mte2
+    threshold_value: 0.7
+  - target: aiv_mte3_ratio
+    bound: mte3
+    threshold_value: 0.7

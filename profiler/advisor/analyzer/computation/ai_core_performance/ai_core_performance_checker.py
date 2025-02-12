@@ -16,6 +16,7 @@ import logging
 import os
 from functools import reduce
 
+from debug.accuracy_tools.msprobe.core.common.utils import convert_tuple
 from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
 from profiler.advisor.result.item import OptimizeItem, OptimizeRecord
 from profiler.advisor.result.result import OptimizeResult
@@ -318,10 +319,10 @@ class AICorePerformanceChecker:
                                     length += 1
                                 except ValueError:
                                     continue
-                        if length == 0:
+                        aiv_vec_ratio = self.safe_divide(aiv_vec_ratio, length)
+                        aic_mte2_ratio = self.safe_divide(aic_mte2_ratio, length)
+                        if aiv_vec_ratio is None or aic_mte2_ratio is None:
                             continue
-                        aiv_vec_ratio = aiv_vec_ratio / length
-                        aic_mte2_ratio = aic_mte2_ratio / length
                         if aic_mte2_ratio >= 0.8 and aiv_vec_ratio >= 0.75:
                             bound = "mte2_and_vec_bound"
                         elif aic_mte2_ratio >= 0.8:
@@ -413,9 +414,9 @@ class AICorePerformanceChecker:
                             length += 1
                         except ValueError:
                             continue
-                aiv_vec_ratio = self.safe_divide(aiv_vec_ratio,length)
-                aiv_mte2_ratio = self.safe_divide(aiv_mte2_ratio,length)
-                aiv_mte3_ratio = self.safe_divide(aiv_mte3_ratio,length)
+                aiv_vec_ratio = self.safe_divide(aiv_vec_ratio, length)
+                aiv_mte2_ratio = self.safe_divide(aiv_mte2_ratio, length)
+                aiv_mte3_ratio = self.safe_divide(aiv_mte3_ratio, length)
                 if aiv_vec_ratio is None or aiv_mte2_ratio is None or aiv_mte3_ratio is None:
                     continue
                 if aiv_vec_ratio + aiv_mte2_ratio + aiv_mte3_ratio >= 0.9:
