@@ -14,7 +14,7 @@
 # limitations under the License.
 import importlib
 from tinker.megatron_patch import microbatches
-from tinker.megatron_patch.arguments import parse_args_decorator, profile_args_wrapper, partial_build_tokenizer
+from tinker.megatron_patch.arguments import parse_args_decorator, profile_args_wrapper
 from tinker.megatron_patch.distributed import register_grad_ready_wrapper, start_grad_sync_wrapper
 
 IS_WRAPPER = True
@@ -38,8 +38,6 @@ _patch_func_model_config = [
     # patch init function for megatron and modellink
     (IS_WRAPPER, ["megatron.arguments", "megatron.training.arguments"], "parse_args", profile_args_wrapper),
     (IS_WRAPPER, ["megatron.initialize", "megatron.training.initialize"], "parse_args", profile_args_wrapper),
-    (IS_WRAPPER, ["megatron.global_vars", "modellink.initialize"], "set_global_variables",
-     partial_build_tokenizer),
     (IS_WRAPPER, ["megatron.arguments", "megatron.training.arguments"], "parse_args", parse_args_decorator),
     (IS_WRAPPER, ["megatron.initialize", "megatron.training.initialize"], "parse_args", parse_args_decorator),
 

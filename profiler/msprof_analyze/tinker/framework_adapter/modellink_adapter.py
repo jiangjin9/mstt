@@ -85,9 +85,7 @@ class ModelLinkAdapter11(ModelLinkAdapter):
 
     def initialize(self):
         from modellink.initialize import initialize_megatron
-        from megatron.training.global_vars import _build_tokenizer
         initialize_megatron()
-        _build_tokenizer(self.get_args())
 
     def wrap_block(self, block):
         """
@@ -172,7 +170,7 @@ class ModelLinkAdapter10(ModelLinkAdapter11):
         from pretrain_gpt import get_batch, train_valid_test_datasets_provider
         from megatron.training import build_train_valid_test_data_iterators
         train_valid_test_datasets_provider.is_distributed = True
-        data_iterator, _, _  = build_train_valid_test_data_iterators(train_valid_test_datasets_provider)
+        data_iterator, _, _ = build_train_valid_test_data_iterators(train_valid_test_datasets_provider)
         return get_batch(data_iterator)
 
     def pre_profile_block(self):
@@ -187,15 +185,25 @@ class ModelLinkAdapter12(ModelLinkAdapter11):
     pass
 
 
+class ModelLinkAdapter100(ModelLinkAdapter11):
+    """
+    1.0.0相关接口
+    """
+    def initialize(self):
+        from modellink.training.initialize import initialize_megatron
+        initialize_megatron()
+
+
 version_map: Dict[str, Tuple[Type[ModelLinkAdapter], str]] = {
     '1.0': (ModelLinkAdapter10, 'block_adapter_1_0'),
     '1.1': (ModelLinkAdapter11, 'block_adapter_1_1'),
     '1.2': (ModelLinkAdapter12, 'block_adapter_1_2'),
+    '1.0.0': (ModelLinkAdapter100, 'block_adapter_1_2')
 }
 
 
 def get_code(x: int) -> Union[Type[ModelLinkAdapter], str]:
-    toolkit_version = os.getenv('ML_VERSION', '1.1') # 默认用ModelLink 1.1版本
+    toolkit_version = os.getenv('ML_VERSION', '1.1')  # 默认用ModelLink 1.1版本
     if toolkit_version not in version_map:
         raise NotImplementedError(f'{toolkit_version}版本的Adapter暂未支持')
 

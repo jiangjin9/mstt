@@ -26,7 +26,11 @@ def modellink_import():
     try:
         if modellink_version == "1.0":
             from ascendspeed import megatron_adaptor
-        import modellink
+        if modellink_version == "1.0.0":
+            import mindspeed_llm
+            sys.modules['modellink'] = sys.modules['mindspeed_llm']
+        else:
+            import modellink
         import megatron
     except ModuleNotFoundError as e:
         raise RuntimeError("ML_PATH is not available. Please make sure it !") from e

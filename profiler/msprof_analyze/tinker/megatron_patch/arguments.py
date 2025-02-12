@@ -49,15 +49,6 @@ def parse_args_decorator(parse_args):
     return wrapper
 
 
-def partial_build_tokenizer(function):
-    @wraps(function)
-    def wrapper(*args):
-        res = function(*args, build_tokenizer=False)
-        return res
-
-    return wrapper
-
-
 def process_args(parser):
     parser.conflict_handler = 'resolve'
 
