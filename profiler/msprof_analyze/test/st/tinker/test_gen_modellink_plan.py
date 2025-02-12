@@ -23,6 +23,8 @@ import uuid
 from collections import namedtuple
 from unittest import mock
 
+from profiler.msprof_analyze.tinker.utils.config import parse_args
+
 sys.path.append("/")
 
 from profiler.msprof_analyze.tinker.utils.utils import project_root, read_file
@@ -99,7 +101,7 @@ class TestGenModellinkPlan(unittest.TestCase):
                     os.path.join(ST_DATA_PATH, 'standard_profiled_data', 'llama2-7b'), '--output-dir', save_path]
 
         patch = mock.patch('tinker.search.gen_modellink_plan.print_args').start()
-        gen_modellink_plan.main()
+        gen_modellink_plan.run(parse_args())
         log_file_path = patch.call_args[0][0].log_file
         log_output = read_file(log_file_path)
 

@@ -19,6 +19,8 @@ import os
 import csv
 import shutil
 
+from profiler.msprof_analyze.tinker.utils.config import parse_args
+
 sys.path.append("/")
 import profiled_data_comparison
 from profiler.msprof_analyze.tinker.utils.utils import project_root
@@ -79,7 +81,7 @@ class TestSectionProfilerSpace(BaseTestCase):
         gen_model_structure.main()
         sys.argv.clear()
         sys.argv = ['profile_space', model_name, model_size, '--tp', '4', '--save-path', PROFILE_DATA_PATH]
-        profile_path = profile_space.main()
+        profile_path = profile_space.run(parse_args())
         comparison_file = os.path.join(ST_DATA_PATH, 'comparison_value.csv')
         profiled_data_comparison.main(model_name, model_size, profile_path)
         with open(comparison_file, newline='') as csvfile:
@@ -122,7 +124,7 @@ class TestProfilerSpace(BaseTestCase):
                 sys.argv.clear()
                 sys.argv = ['profile_space', model_parameters[0], model_parameters[1], '--save-path',
                             PROFILE_DATA_PATH]
-                profile_path = profile_space.main()
+                profile_path = profile_space.run(parse_args())
                 cls.comparison_paths.append(os.path.join(profile_path, 'comparison_value.csv'))
                 profiled_data_comparison.main(model_parameters[0], model_parameters[1], profile_path)
 
