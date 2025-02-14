@@ -513,19 +513,19 @@ class AICorePerformanceChecker:
             opti_sugg = self._OPTI_SUGGESTION.format(**opti_issue)
             desc["opti"] += opti_sugg
         if desc["opti"]:
-            result.add_detail(self._CUBE_PROBLEM, detail=[self._OPTI_DESC, desc["opti"]])
+            result.add_detail(problem_map[op_type], detail=[self._OPTI_DESC, desc["opti"]])
         for bound_issue in self.result[op_type][1]:
             bound_sugg = self._BOUND_SUGGESTION.format(**bound_issue)
             desc["bound"] += bound_sugg
         if desc["bound"]:
-            result.add_detail(self._FA_PROBLEM, detail=[self._BOUND_DESC, desc["bound"]])
+            result.add_detail(problem_map[op_type], detail=[self._BOUND_DESC, desc["bound"]])
         if op_type == "vector": # vector 类型没有亲和性建议
             return
         for affinity_issue in self.result[op_type][2]:
             affinity_sugg = self._AFFINITY_SUGGESTION.format(**affinity_issue)
             desc["affinity"] += affinity_sugg
         if desc["affinity"]:
-            result.add_detail(self._VECTOR_PROBLEM, detail=[self._AFFINITY_DESC, desc["affinity"]])
+            result.add_detail(problem_map[op_type], detail=[self._AFFINITY_DESC, desc["affinity"]])
 
     def make_record(self, result: OptimizeResult):
         """
