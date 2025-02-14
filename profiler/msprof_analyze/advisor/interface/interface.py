@@ -44,7 +44,7 @@ from msprof_analyze.advisor.analyzer.schedule.gc.gc_analyzer import GcAnalyzer
 from msprof_analyze.advisor.analyzer.schedule.conjectured_gc.conjectured_gc_analyzer import ConjecturedGcAnalyzer
 from msprof_analyze.advisor.analyzer.comparison.comparison_analyzer import ComparisonAnalyzer
 from msprof_analyze.advisor.analyzer.schedule.fusible_ops.fusible_operator_analyzer import FusibleOperatorAnalyzer
-from profiler.advisor.analyzer.computation.ai_core_performance.ai_core_performance_analyzer import \
+from profiler.msprof_analyze.advisor.analyzer.computation.ai_core_performance import \
     AICorePerformanceAnalyzer
 
 logger = logging.getLogger()

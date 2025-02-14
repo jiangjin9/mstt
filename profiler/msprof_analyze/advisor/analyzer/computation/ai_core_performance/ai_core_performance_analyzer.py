@@ -14,13 +14,13 @@
 # limitations under the License.
 import logging
 
-from profiler.advisor.analyzer.base_analyzer import BaseAnalyzer
-from profiler.advisor.analyzer.computation.ai_core_performance.ai_core_performance_checker import \
+from profiler.msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
+from profiler.msprof_analyze.advisor.analyzer.computation.ai_core_performance.ai_core_performance_checker import \
     AICorePerformanceChecker
-from profiler.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
-from profiler.advisor.result.result import OptimizeResult
-from profiler.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from profiler.advisor.display.html.render import HTMLRender
+from profiler.msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from profiler.msprof_analyze.advisor.result.result import OptimizeResult
+from profiler.msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from profiler.msprof_analyze.advisor.display.html.render import HTMLRender
 
 logger = logging.getLogger()
 

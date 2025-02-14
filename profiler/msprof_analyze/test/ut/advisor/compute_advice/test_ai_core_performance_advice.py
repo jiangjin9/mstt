@@ -4,8 +4,8 @@ import shutil
 import stat
 
 import unittest
-from profiler.advisor.interface.interface import Interface
-from profiler.advisor.common.analyzer_scopes import SupportedScopes
+from profiler.msprof_analyze.advisor.interface.interface import Interface
+from profiler.msprof_analyze.advisor.common.analyzer_scopes import SupportedScopes
 
 
 class TestAICorePerformanceAdvice(unittest.TestCase):
