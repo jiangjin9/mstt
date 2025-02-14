@@ -4,13 +4,15 @@ import os
 import shutil
 import threading
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 import torch
 
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
-from msprobe.core.compare.highlight import find_error_rows, find_compare_result_error_rows
+from msprobe.core.common.utils import CompareException
+from msprobe.core.compare.acc_compare import Comparator, ModeConfig, get_bench_data_name
+from msprobe.core.compare.highlight import find_error_rows, find_compare_result_error_rows, ApiBatch
 from msprobe.core.compare.utils import get_accuracy
 from msprobe.pytorch.compare.pt_compare import PTComparator
 
@@ -300,9 +302,13 @@ class TestUtilsMethods(unittest.TestCase):
         self.assertEqual(result, aten_result)
 
     def test_find_error_rows(self):
+        api_batch = ApiBatch("Functional_batch_norm_0_forward", 0)
+        api_batch.input_len = 1
+        api_batch.output_end_index = 4
+        api_batch.params_end_index = 4
         summary_result = [summary_line_input, summary_line_1, summary_line_2, summary_line_3]
         highlight_dict_test = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
-        find_error_rows(summary_result, 0, 1, highlight_dict_test, dump_mode=Const.SUMMARY)
+        find_error_rows(summary_result, api_batch, highlight_dict_test, dump_mode=Const.SUMMARY)
         self.assertEqual(highlight_dict_test,
                          {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []})
 
@@ -319,11 +325,11 @@ class TestUtilsMethods(unittest.TestCase):
                 (3, ["maximum absolute error exceeds 1e+10"])
             ],
             "yellow_lines": [
-                (2, ["The output's one thousandth err ratio decreases by more than 0.1 compared to the input's"]),
+                (2, ["The output's one thousandth err ratio decreases by more than 0.1 compared to the input/parameters's"]),
                 (3, [
-                    "maximum absolute error of both input and output exceed 1, "
+                    "maximum absolute error of both input/parameters and output exceed 1, "
                     "with the output larger by an order of magnitude",
-                    "The output's cosine decreases by more than 0.1 compared to the input's"])
+                    "The output's cosine decreases by more than 0.1 compared to the input/parameters's"])
             ]
         })
 
@@ -447,6 +453,8 @@ class TestUtilsMethods(unittest.TestCase):
             'input_struct': [('torch.float32', [2, 2])],
             'op_name': ['Functional.linear.0.forward.input.0'],
             'output_struct': [],
+            'params_struct': [],
+            'params_grad_struct': [],
             'stack_info': [['File']],
             'summary': [[1, 1, 1, 1]]
         }
@@ -698,3 +706,53 @@ class TestUtilsMethods(unittest.TestCase):
                                               {'Functional.linear.0.forward': {'input_args': [
                                                   {'data_name': 'Functional.linear.0.forward.input.0.pt'}]}})
         self.assertEqual(result, [1.0, 0.0, 0.0, 1.0, 1.0, ''])
+
+    def test_get_bench_data_name_input(self):
+        bench_op_name = "Functional.linear.0.forward.input.0"
+        bench_data = {"Functional.linear.0.forward": {"input_args": [{"data_name": "Functional.linear.0.forward.input.0.pt"}], "input_kwargs": {}, "output": []}}
+        result = get_bench_data_name(bench_op_name, bench_data)
+
+        self.assertEqual(result, "Functional.linear.0.forward.input.0.pt")
+
+    def test_get_bench_data_name_output(self):
+        bench_op_name = "Functional.linear.0.forward.output.0"
+        bench_data = {"Functional.linear.0.forward": {"input_args": [], "input_kwargs": {}, "output": [{"data_name": "Functional.linear.0.forward.output.0.pt"}]}}
+        result = get_bench_data_name(bench_op_name, bench_data)
+
+        self.assertEqual(result, "Functional.linear.0.forward.output.0.pt")
+
+
+class TestComparator(unittest.TestCase):
+    def setUp(self):
+        mode_config = ModeConfig(dump_mode=Const.MD5)
+        self.comparator = Comparator(mode_config=mode_config)
+        self.npu_ops_all = {
+            'op1': {'struct': ['float32', [1, 96, 2], '83dcefb7']},
+        }
+        self.bench_ops_all = {
+            'op1': {'struct': ['float32', [1, 96, 2], '83dcefb7']},
+        }
+
+    def test_normal(self):
+        expected_result = ['op1', 'op1', 'float32', 'float32', [1, 96, 2], [1, 96, 2], '83dcefb7', '83dcefb7',
+                           CompareConst.PASS, CompareConst.NONE]
+        result = self.comparator.get_result_md5_compare('op1', 'op1',
+                                                        self.npu_ops_all, self.bench_ops_all)
+        self.assertEqual(result, expected_result)
+
+    @patch('msprobe.core.compare.acc_compare.logger')
+    def test_length_exception(self, mock_logger):
+        self.npu_ops_all['op1']['struct'] = ['npu_val1', 'npu_val2']
+        with self.assertRaises(CompareException) as context:
+            self.comparator.get_result_md5_compare('op1', 'op1',
+                                                   self.npu_ops_all, self.bench_ops_all)
+        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
+        mock_logger.error.assert_called_once_with("The length of npu_struct and bench_struct must be >= 3, "
+                                                  "but got npu_struct=2 and bench_struct=3. Please check!")
+
+    def test_with_extra_args(self):
+        expected_result = ['op1', 'op1', 'float32', 'float32', [1, 96, 2], [1, 96, 2], '83dcefb7', '83dcefb7',
+                           CompareConst.PASS, 'extra_data']
+        result = self.comparator.get_result_md5_compare('op1', 'op1',
+                                                        self.npu_ops_all, self.bench_ops_all, True, ['extra_data'])
+        self.assertEqual(result, expected_result)

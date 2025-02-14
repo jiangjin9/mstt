@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,7 +14,6 @@
 # limitations under the License.
 
 import unittest
-from collections import defaultdict
 from unittest.mock import patch, MagicMock
 
 from msprobe.core.common_config import CommonConfig, BaseConfig
@@ -44,7 +43,8 @@ class TestPrecisionDebugger(unittest.TestCase):
             "dump_path": "/absolute_path",
             "rank": [],
             "step": [],
-            "level": "L1"
+            "level": "L1",
+            "async_dump": False
         }
 
         common_config = CommonConfig(json_config)
@@ -55,7 +55,8 @@ class TestPrecisionDebugger(unittest.TestCase):
         mock_parse_json_config = MagicMock()
         with patch("msprobe.mindspore.debugger.precision_debugger.parse_json_config", new=mock_parse_json_config), \
              patch.object(PrecisionDebugger, "_get_execution_mode", new=mock_get_mode), \
-             patch("msprobe.mindspore.debugger.precision_debugger.TaskHandlerFactory.create", return_value=handler):
+             patch("msprobe.mindspore.debugger.precision_debugger.TaskHandlerFactory.create", return_value=handler), \
+             patch("msprobe.mindspore.debugger.precision_debugger.set_register_backward_hook_functions"):
             mock_get_mode.return_value = MsConst.GRAPH_GE_MODE
             mock_parse_json_config.return_value = [common_config, task_config]
             debugger = PrecisionDebugger()
@@ -67,7 +68,8 @@ class TestPrecisionDebugger(unittest.TestCase):
             self.assertTrue(Handler.called)
 
             mock_get_mode.return_value = MsConst.PYNATIVE_MODE
-            with patch("msprobe.mindspore.debugger.precision_debugger.Service") as mock_Service:
+            with patch("msprobe.mindspore.debugger.precision_debugger.Service") as mock_Service, \
+                 patch("msprobe.mindspore.debugger.precision_debugger.set_register_backward_hook_functions"):
                 debugger = PrecisionDebugger()
                 debugger.start()
                 service = mock_Service.return_value
@@ -81,7 +83,8 @@ class TestPrecisionDebugger(unittest.TestCase):
 
         with patch("msprobe.mindspore.debugger.precision_debugger.parse_json_config", new=mock_parse_json_config), \
              patch.object(PrecisionDebugger, "_get_execution_mode", new=mock_get_mode), \
-             patch("msprobe.mindspore.debugger.precision_debugger.TaskHandlerFactory.create", return_value=handler):
+             patch("msprobe.mindspore.debugger.precision_debugger.TaskHandlerFactory.create", return_value=handler), \
+             patch("msprobe.mindspore.debugger.precision_debugger.set_register_backward_hook_functions"):
             common_config.task = Const.FREE_BENCHMARK
             mock_get_mode.return_value = MsConst.PYNATIVE_MODE
             mock_parse_json_config.return_value = [common_config, task_config]
@@ -120,8 +123,47 @@ class TestPrecisionDebugger(unittest.TestCase):
         mock_reset_cell.assert_called_once()
 
     def test_forward_backward_dump_end(self):
-        debugger = PrecisionDebugger()
+        with patch("msprobe.mindspore.debugger.precision_debugger.set_register_backward_hook_functions"):
+            debugger = PrecisionDebugger()
         debugger.task = "statistics"
         debugger.service = MagicMock()
         debugger.forward_backward_dump_end()
         debugger.service.stop.assert_called_once()
+
+    def test_is_graph_dump_level_not_kernel(self):
+        config = MagicMock()
+        config.level = "NOT_KERNEL"
+        config.list = ["some_value"]
+        result = PrecisionDebugger._is_graph_dump(config)
+        self.assertFalse(result)
+
+    def test_is_graph_dump_empty_list(self):
+        config = MagicMock()
+        config.level = MsConst.KERNEL
+        config.list = []
+        result = PrecisionDebugger._is_graph_dump(config)
+        self.assertTrue(result)
+
+    def test_is_graph_dump_multiple_items_in_list(self):
+        config = MagicMock()
+        config.level = MsConst.KERNEL
+        config.list = ["item1", "item2"]
+        result = PrecisionDebugger._is_graph_dump(config)
+        self.assertTrue(result)
+
+    def test_is_graph_dump_single_item_with_slash_or_dash(self):
+        config = MagicMock()
+        config.level = MsConst.KERNEL
+        config.list = ["item/with/slash"]
+        result = PrecisionDebugger._is_graph_dump(config)
+        self.assertTrue(result)
+        config.list = ["item-with-dash"]
+        result = PrecisionDebugger._is_graph_dump(config)
+        self.assertTrue(result)
+
+    def test_is_graph_dump_single_item_without_dash_or_slash(self):
+        config = MagicMock()
+        config.level = MsConst.KERNEL
+        config.list = ["Functional.relu.1.forward"]
+        result = PrecisionDebugger._is_graph_dump(config)
+        self.assertFalse(result)
