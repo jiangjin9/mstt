@@ -17,7 +17,7 @@
 
 import torch
 
-from msprobe.core.common.const import Const, CompareConst
+from msprobe.core.common.const import CompareConst
 
 
 def compare_broadcast(device_out, bench_out):

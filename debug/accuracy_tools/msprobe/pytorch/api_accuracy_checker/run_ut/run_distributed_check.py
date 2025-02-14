@@ -18,6 +18,7 @@ from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.parse_json import parse_json_info_forward_backward
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_device_params
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import get_api_info
+from msprobe.pytorch.api_accuracy_checker.run_ut.distributed_function_registry import distributed_func_registry
 from msprobe.pytorch.api_accuracy_checker.common.utils import extract_basic_api_segments
 
 
@@ -120,7 +121,8 @@ def distributed_check(api_full_name, all_args, all_kwargs, group_ranks, result_f
     distributed_config['all_args'] = all_args
     distributed_config['all_kwargs'] = all_kwargs
     distributed_config['result_file_path'] = result_file_path
-    
+    benchmark_function = distributed_func_registry.compare_functions(api_name)
+    distributed_config['benchmark_result'] = benchmark_function(all_args, all_kwargs)
     distributed_config['master_ip'] = '127.0.0.1'
     distributed_config['master_port'] = '2688'
     distributed_config['world_size'] = nprocs
@@ -141,11 +143,13 @@ def run_hccl(rank, distributed_config):
     rank_args = distributed_config['all_args'][rank]
     rank_kwargs = distributed_config['all_kwargs'][rank]
     result_file_path = distributed_config['result_file_path']
+    benchmark_result = distributed_config['benchmark_result']
     device_args, device_kwargs = generate_device_params(rank_args, rank_kwargs, False, api_name)
     logger.info("Start to check distributed api {} in rank {}.".format(api_full_name, local_rank))
     distributed_func.get(api_name)(*device_args, **device_kwargs)
     # dist.barrier()
-    status = 'pass'
+    compare_function = distributed_func_registry.get_compare_function(api_name)
+    status = compare_function(device_args, benchmark_result)
     message = ''
     result_rows = []
     df_row = list([api_full_name, local_rank, status, message])
