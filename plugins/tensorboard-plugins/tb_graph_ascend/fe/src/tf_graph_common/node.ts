@@ -304,18 +304,6 @@ export function getContextMenu(node: Node, sceneElement) {
     // Add these additional context menu items.
     menu = menu.concat(sceneElement.nodeContextMenuItems);
   }
-  if (canBeInSeries(node)) {
-    menu.push({
-      title: (d) => {
-        return getGroupSettingLabel(node);
-      },
-      action: (elm, d, i) => {
-        sceneElement.fire('node-toggle-seriesgroup', {
-          name: getSeriesName(node),
-        });
-      },
-    });
-  }
   return menu;
 }
 /** Returns if a node can be part of a grouped series */
@@ -507,12 +495,6 @@ export function buildShape(nodeGroup, d, nodeClass: string): d3.Selection<any, a
   switch (d.node.type) {
     case NodeType.OP:
       const opNode = d.node as OpNode;
-      if (_.isNumber(opNode.functionInputIndex) || _.isNumber(opNode.functionOutputIndex)) {
-        // This is input or output arg for a TensorFlow function. Use a special
-        // shape (a triangle) for them.
-        tf_graph_common.selectOrCreateChild(shapeGroup, 'polygon', Class.Node.COLOR_TARGET);
-        break;
-      }
       tf_graph_common.selectOrCreateChild(shapeGroup, 'ellipse', Class.Node.COLOR_TARGET);
       break;
     case NodeType.SERIES:
@@ -571,8 +553,9 @@ export function nodeClass(d: render.RenderNodeInfo) {
       return Class.ELLIPSISNODE;
     case NodeType.API_LIST:
       return Class.API_LIST;
+    default:
+      return '';
   }
-  throw Error('Unrecognized node type: ' + d.node.type);
 }
 /** Modify node and its subscene and its label's positional attributes */
 function position(nodeGroup, d: render.RenderNodeInfo) {
@@ -582,16 +565,8 @@ function position(nodeGroup, d: render.RenderNodeInfo) {
   switch (d.node.type) {
     case NodeType.OP: {
       // position shape
-      const opNode = d.node as OpNode;
-      if (_.isNumber(opNode.functionInputIndex) || _.isNumber(opNode.functionOutputIndex)) {
-        // This shape represents the input into or output out of a TensorFlow
-        // function.
-        let shape = tf_graph_scene.selectChild(shapeGroup, 'polygon');
-        tf_graph_scene.positionTriangle(shape, d.x, d.y, d.coreBox.width, d.coreBox.height);
-      } else {
-        let shape = tf_graph_scene.selectChild(shapeGroup, 'ellipse');
-        tf_graph_scene.positionEllipse(shape, cx, d.y, d.coreBox.width, d.coreBox.height);
-      }
+      let shape = tf_graph_scene.selectChild(shapeGroup, 'ellipse');
+      tf_graph_scene.positionEllipse(shape, cx, d.y, d.coreBox.width, d.coreBox.height);
       labelPosition(nodeGroup, cx, d.y, d.labelOffset);
       break;
     }
@@ -779,8 +754,11 @@ export function getFillForNode(renderInfo: render.RenderNodeInfo): string {
       return '#C7C7C7';
     }
     // 以前缀来判断是单图节点还是对比图节点
-    if (renderInfo.node.name.startsWith('B___') || renderInfo.node.name.startsWith('N___')) {
-      if (!matchedNodeLink && !renderInfo.node.name.startsWith('B___')) {
+    if (
+      renderInfo.node.name.startsWith(tf_graph_common.BENCH_PREFIX) ||
+      renderInfo.node.name.startsWith(tf_graph_common.NPU_PREFIX)
+    ) {
+      if (!matchedNodeLink && !renderInfo.node.name.startsWith(tf_graph_common.BENCH_PREFIX)) {
         return '#C7C7C7';
       }
     }

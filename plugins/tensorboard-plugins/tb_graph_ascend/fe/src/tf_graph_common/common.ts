@@ -204,3 +204,7 @@ export const EDGE_WIDTH_SIZE_BASED_SCALE: d3.ScalePower<number, number> = d3
   .clamp(true);
 
 export let globalTooltips: { [key: string]: string } = {};
+// NPU侧模型的节点前缀
+export const NPU_PREFIX = 'N___';
+// 标杆侧模型的节点前缀
+export const BENCH_PREFIX = 'B___';

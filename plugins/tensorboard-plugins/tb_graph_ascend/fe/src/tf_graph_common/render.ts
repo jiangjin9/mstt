@@ -18,7 +18,7 @@ limitations under the License.
 import * as d3 from 'd3';
 import { graphlib } from 'dagre';
 import * as _ from 'lodash';
-import * as tf_graph_common from './common';
+import { NPU_PREFIX, BENCH_PREFIX, EDGE_WIDTH_SIZE_BASED_SCALE } from './common';
 import * as tf_graph from './graph';
 import {
   BridgeNode,
@@ -38,7 +38,6 @@ import {
 } from './graph';
 import { Hierarchy } from './hierarchy';
 import { NodeOpType } from './proto';
-import * as tf_graph_util from './util';
 
 const NODE_LINE_FEED_NUMBER = 5;
 export type EdgeData = {
@@ -201,6 +200,11 @@ const PARAMS = {
 const nodeDisplayNameRegex = new RegExp(
   '^(?:' + tf_graph.FUNCTION_LIBRARY_NODE_PREFIX + ')?(\\w+)_[a-z0-9]{8}(?:_\\d+)?$',
 );
+// 同时包含npu侧和标杆侧的图渲染信息
+export interface MergedRenderGraphInfo {
+  npu: RenderGraphInfo;
+  bench?: RenderGraphInfo;
+}
 /**
  * Stores the rendering information, such as x and y coordinates,
  * for each node in the graph.
@@ -228,10 +232,6 @@ export class RenderGraphInfo {
   };
   root: RenderGroupNodeInfo;
   traceInputs: boolean;
-  edgeLabelFunction: EdgeLabelFunction;
-  // An optional function that computes the thickness of an edge given edge
-  // data. If not provided, defaults to encoding tensor size in thickness.
-  edgeWidthFunction: EdgeThicknessFunction;
   constructor(hierarchy: Hierarchy) {
     this.hierarchy = hierarchy;
     this.index = {};
@@ -246,7 +246,7 @@ export class RenderGraphInfo {
     this.buildSubhierarchy(hierarchy.root.name);
     this.root.expanded = true;
     this.traceInputs = false;
-    this.edgeWidthSizedBasedScale = tf_graph_common.EDGE_WIDTH_SIZE_BASED_SCALE;
+    this.edgeWidthSizedBasedScale = EDGE_WIDTH_SIZE_BASED_SCALE;
   }
   /**
    * Get index.
@@ -400,8 +400,6 @@ export class RenderGraphInfo {
     newOpNode.cardinality = node.cardinality;
     newOpNode.include = node.include;
     newOpNode.outputShapes = _.cloneDeep(node.outputShapes);
-    newOpNode.functionInputIndex = node.functionInputIndex;
-    newOpNode.functionOutputIndex = node.functionOutputIndex;
     // Update the inputs of the new node to reflect the new path.
     newOpNode.inputs = node.inputs.map((normalizedInput) => {
       const newNormalizedInput = _.clone(normalizedInput);
@@ -420,257 +418,6 @@ export class RenderGraphInfo {
     newOpNode.inEmbeddings = node.inEmbeddings.map(updateEmbeddingOpNode);
     newOpNode.outEmbeddings = node.outEmbeddings.map(updateEmbeddingOpNode);
     return newOpNode;
-  }
-  /**
-   * Clones a Metanode that represents a function defined in the graph library.
-   * We dynamically inject a clone of a function into a meta graph when the user
-   * expands a function call. We cannot do this at the beginning because the
-   * functions may recursively call themselves or other functions.
-   * @param metagraph The metagraph we are currently rendering the sub-hierarchy
-   *     for.
-   * @param opNodeToReplace The op node in the graph to replace with a new
-   *     (expandable) metanode that visualizes the innards of a function.
-   * @param libraryMetanode The metanode for a library function to clone.
-   * @param oldPrefix The old prefix to replace (that just reflects how this
-   *     node is for a library function).
-   * @param newPrefix The prefix string to use in lieu of the one that merely
-   *     indicates that the metanode represents a function defined in the
-   *     library. This prefix should reflect graph hierarchy.
-   */
-  private cloneFunctionLibraryMetanode(
-    metagraph: graphlib.Graph,
-    opNodeToReplace: OpNode,
-    libraryMetanode: Metanode,
-    oldPrefix: string,
-    newPrefix: string,
-  ): Metanode {
-    // Make a mapping between function output index and the new node for the
-    // output.
-    const functionOutputIndexToNode = {};
-    const newMetanode = this.cloneFunctionLibraryMetanodeHelper(
-      metagraph,
-      opNodeToReplace,
-      libraryMetanode,
-      oldPrefix,
-      newPrefix,
-      functionOutputIndexToNode,
-    );
-    if (!_.isEmpty(functionOutputIndexToNode)) {
-      // After we have cloned the edges within the metanode, we still must add
-      // edges that emanate out of output ops within the function.
-      this.patchEdgesFromFunctionOutputs(opNodeToReplace, functionOutputIndexToNode);
-    }
-    return newMetanode;
-  }
-  /**
-   * A helper subroutine that performs the bulk of the logic for
-   * `cloneFunctionLibraryMetanode`.
-   * @param metagraph The metagraph we are currently rendering the sub-hierarchy
-   *     for.
-   * @param opNodeToReplace The op node in the graph to replace with a new
-   *     (expandable) metanode that visualizes the innards of a function.
-   * @param libraryMetanode The metanode for a library function to clone.
-   * @param oldPrefix The old prefix to replace (that just reflects how this
-   *     node is for a library function).
-   * @param newPrefix The prefix string to use in lieu of the one that merely
-   *     indicates that the metanode represents a function defined in the
-   *     library. This prefix should reflect graph hierarchy.
-   * @param functionOutputIndexToNode A mapping between function output index
-   *     and the corresponding output node. Used to connect outputs with
-   *     destinations outside of the function metanode.
-   */
-  private cloneFunctionLibraryMetanodeHelper(
-    metagraph: graphlib.Graph,
-    opNodeToReplace: OpNode,
-    libraryMetanode: Metanode,
-    oldPrefix: string,
-    newPrefix: string,
-    functionOutputIndexToNode: { [key: string]: Node },
-  ): Metanode {
-    const newMetanode = tf_graph.createMetanode(libraryMetanode.name.replace(oldPrefix, newPrefix));
-    // Copy over various properties.
-    newMetanode.depth = libraryMetanode.depth;
-    newMetanode.cardinality = libraryMetanode.cardinality;
-    newMetanode.templateId = libraryMetanode.templateId;
-    newMetanode.opHistogram = _.clone(libraryMetanode.opHistogram);
-    newMetanode.hasNonControlEdges = libraryMetanode.hasNonControlEdges;
-    newMetanode.include = libraryMetanode.include;
-    newMetanode.nodeAttributes = _.clone(libraryMetanode.nodeAttributes);
-    newMetanode.associatedFunction = libraryMetanode.associatedFunction;
-    // Recursively duplicate the children nodes.
-    _.each(libraryMetanode.metagraph.nodes(), (nodeName) => {
-      const node = libraryMetanode.metagraph.node(nodeName);
-      switch (node.type) {
-        case NodeType.META:
-          // Recursively duplicate the metanode.
-          const newNode = this.cloneFunctionLibraryMetanodeHelper(
-            metagraph,
-            opNodeToReplace,
-            node as any,
-            oldPrefix,
-            newPrefix,
-            functionOutputIndexToNode,
-          );
-          // Add the new node to the graph.
-          newNode.parentNode = newMetanode;
-          newMetanode.metagraph.setNode(newNode.name, newNode);
-          this.hierarchy.setNode(newNode.name, newNode);
-          break;
-        case NodeType.API_LIST:
-          // Recursively duplicate the metanode.
-          const newApiNodeList = this.cloneFunctionLibraryMetanodeHelper(
-            metagraph,
-            opNodeToReplace,
-            node as any,
-            oldPrefix,
-            newPrefix,
-            functionOutputIndexToNode,
-          );
-          // Add the new node to the graph.
-          newApiNodeList.parentNode = newMetanode;
-          newMetanode.metagraph.setNode(newApiNodeList.name, newApiNodeList);
-          this.hierarchy.setNode(newApiNodeList.name, newApiNodeList);
-          break;
-        case NodeType.OP:
-          // Duplicate the op node.
-          const newOpNode = this.cloneAndAddFunctionOpNode(newMetanode, oldPrefix, node as any, newPrefix);
-          if (_.isNumber(newOpNode.functionInputIndex)) {
-            // This node represents an input_arg of the library function. Give
-            // it edges so that its bridge edges are created correctly.
-            this.patchEdgesIntoFunctionInputs(opNodeToReplace, newOpNode);
-          }
-          if (_.isNumber(newOpNode.functionOutputIndex)) {
-            functionOutputIndexToNode[newOpNode.functionOutputIndex] = newOpNode;
-          }
-          break;
-        default:
-          // This logic should never run because the meta graph should only
-          // contain meta and op nodes.
-          console.warn(node.name + ' is oddly neither a metanode nor an opnode.');
-      }
-    });
-    // Clone the edges within the function library metanode.
-    this.cloneLibraryMetanodeEdges(libraryMetanode, newMetanode, oldPrefix, newPrefix);
-    return newMetanode;
-  }
-  /**
-   * Clones the edges within `libraryMetanode` and adds them to `newMetanode`.
-   * The names of edge sources and destinations have their prefixes replaced
-   * with new prefixes that reflect their hierarchical positions in the graph
-   * instead of within the function library template. This is a subroutine for
-   * dynamically injecting a function metanode into the graph.
-   */
-  private cloneLibraryMetanodeEdges(
-    libraryMetanode: Metanode,
-    newMetanode: Metanode,
-    oldPrefix: string,
-    newPrefix: string,
-  ) {
-    _.each(libraryMetanode.metagraph.edges(), (edgeObject) => {
-      const edge = libraryMetanode.metagraph.edge(edgeObject);
-      const newV = edge.v.replace(oldPrefix, newPrefix);
-      const newW = edge.w.replace(oldPrefix, newPrefix);
-      const newMetaEdge = new MetaedgeImpl(newV, newW);
-      // Duplicate various properties.
-      newMetaEdge.inbound = edge.inbound;
-      newMetaEdge.numRegularEdges = edge.numRegularEdges;
-      newMetaEdge.numRefEdges = edge.numRefEdges;
-      newMetaEdge.totalSize = edge.totalSize;
-      if (edge.baseEdgeList) {
-        newMetaEdge.baseEdgeList = edge.baseEdgeList.map((baseEdge) => {
-          const newBaseEdge = _.clone(baseEdge);
-          newBaseEdge.v = baseEdge.v.replace(oldPrefix, newPrefix);
-          newBaseEdge.w = baseEdge.w.replace(oldPrefix, newPrefix);
-          return newBaseEdge;
-        });
-      }
-      // Set the direction of the edge based on whether it is inbound. The edge
-      // is inbound if its destination is within the metagraph.
-      if (newMetanode.metagraph.node(newW)) {
-        newMetanode.metagraph.setEdge(newV, newW, newMetaEdge);
-      } else {
-        newMetanode.metagraph.setEdge(newW, newV, newMetaEdge);
-      }
-    });
-  }
-  /**
-   * When a metanode representing a function is cloned and placed into the
-   * graph, we must create edges between inputs into the function call and the
-   * input ops within the function. This function performs that patching.
-   */
-  private patchEdgesIntoFunctionInputs(opNodeToReplace: OpNode, newOpNode: OpNode) {
-    // If the last few raw inputs are the same node, previous graph logic
-    // collapses them into a single normalized input.
-    let inputIndex = Math.min(newOpNode.functionInputIndex, opNodeToReplace.inputs.length - 1);
-    let newInput = _.clone(opNodeToReplace.inputs[inputIndex]);
-    // Clone the normalized input object.
-    newOpNode.inputs.push(newInput);
-    // Update values in the corresponding edge in the high-level
-    // metagraph.
-    const originalMetaEdges = this.hierarchy.getPredecessors(opNodeToReplace.name);
-    // Find the metaedge that the input index corresponds to.
-    // A metaedge may correspond to several edges. For instance,
-    // an edge may enter a series node.
-    let originalMetaEdge: Metaedge;
-    let regularEdgeCount = 0;
-    _.each(originalMetaEdges.regular, (metaEdge) => {
-      regularEdgeCount += metaEdge.numRegularEdges;
-      if (regularEdgeCount > inputIndex) {
-        originalMetaEdge = metaEdge;
-        // Terminate the loop.
-        return false;
-      }
-    });
-    // Also change any base edges that point into the original node to
-    // point to the input arg within the function. These are used to
-    // make bridge edges.
-    _.each(originalMetaEdge!.baseEdgeList, (edge) => {
-      if (edge.w === opNodeToReplace.name) {
-        edge.w = newOpNode.name;
-      }
-      if (edge.v === opNodeToReplace.name) {
-        edge.v = newOpNode.name;
-      }
-    });
-  }
-  /**
-   * When a metanode representing a function is cloned and placed into the
-   * graph, we must create edges between output ops within the new function
-   * metanode to its successors. This function does that after scanning the
-   * successors of the function call.
-   */
-  private patchEdgesFromFunctionOutputs(
-    opNodeToReplace: OpNode,
-    functionOutputIndexToDestinationNode: {
-      [key: string]: Node;
-    },
-  ) {
-    // Connect the outputs of the function to other ops.
-    const originalMetaEdges = this.hierarchy.getSuccessors(opNodeToReplace.name);
-    _.each(originalMetaEdges.regular, (metaedge) => {
-      _.each(metaedge.baseEdgeList, (baseEdge) => {
-        // Destination nodes within regular base edges are op nodes.
-        const destinationNode = this.hierarchy.node(baseEdge.w!) as OpNode;
-        _.each(destinationNode.inputs, (normalizedInput) => {
-          // If an output of the function is an input into the op, map it back
-          // to the output within the function so bridge edges are computed.
-          if (normalizedInput.name === opNodeToReplace.name) {
-            // Map the output tensor index (which in this case is for sure
-            // numeric because it is an output of a metanode) to the correct
-            // function output.
-            const outputNode = functionOutputIndexToDestinationNode[normalizedInput.outputTensorKey];
-            normalizedInput.name = outputNode.name;
-            normalizedInput.outputTensorKey = baseEdge.outputTensorKey;
-          }
-        });
-      });
-      // Modify the list of base edges to point from the output so that bridge
-      // edges are correct.
-      _.each(metaedge.baseEdgeList, (baseEdge) => {
-        baseEdge.v = functionOutputIndexToDestinationNode[baseEdge.outputTensorKey].name;
-        baseEdge.outputTensorKey = '0';
-      });
-    });
   }
   buildSubhierarchy(nodeName: string, subGraph: tf_graph.SlimGraph | undefined = undefined): void {
     // Terminate if the rendering hierarchy was already constructed
@@ -1153,9 +900,6 @@ export class RenderGraphInfo {
   checkSubhierarchy(nodeName: string): boolean {
     return nodeName in this.hasSubhierarchy;
   }
-  removeSubhierarchy(nodeName: string): void {
-    console.log(this.index[nodeName]);
-  }
 }
 /**
  * A class for rendering annotation object which contains label
@@ -1421,7 +1165,7 @@ export class RenderNodeInfo {
     // By default, we don't fade nodes out. Default to false for safety.
     this.isFadedOut = false;
     // Only use the portion beyond the prefix as the display name.
-    if (node.name.startsWith('B___') && node.parentNode.name === tf_graph.ROOT_NAME) {
+    if (node.name.startsWith(BENCH_PREFIX) && node.parentNode.name === tf_graph.ROOT_NAME) {
       this.displayName = '标杆';
     } else {
       const nameList = node.name.split('.');
@@ -1430,7 +1174,7 @@ export class RenderNodeInfo {
         nameList.splice(nameList.length - 2, 1);
         nameList.splice(2, 0, secondLastItem);
         this.displayName = nameList.slice(1, nameList.length - 1).join('.');
-      } else if (node.name.startsWith('B___') || node.name.startsWith('N___')) {
+      } else if (node.name.startsWith(BENCH_PREFIX) || node.name.startsWith(NPU_PREFIX)) {
         this.displayName = node.name.slice(4);
       } else {
         this.displayName = node.name;

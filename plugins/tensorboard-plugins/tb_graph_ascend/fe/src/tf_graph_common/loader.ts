@@ -13,19 +13,19 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 import * as tb_debug from '../tb_debug';
-import * as tf_graph_common from './common';
+import { NPU_PREFIX, BENCH_PREFIX, type ProgressTracker } from './common';
 import * as tf_graph from './graph';
 import * as hierarchy from './hierarchy';
-import * as op from './op';
 import * as parser from './parser';
+import { GraphDef } from './proto';
 import * as tf_graph_util from './util';
 
 export type GraphAndHierarchy = {
-  graph: tf_graph.SlimGraph;
-  graphHierarchy: hierarchy.Hierarchy;
+  graph: tf_graph.MergedSlimGraph;
+  graphHierarchy: hierarchy.MergedHierarchy;
 };
 export function fetchAndConstructHierarchicalGraph(
-  tracker: tf_graph_common.ProgressTracker,
+  tracker: ProgressTracker,
   remotePath: string | null,
   pbTxtFile: Blob | null,
   hierarchyParams: hierarchy.HierarchyParams = hierarchy.DefaultHierarchyParams,
@@ -37,16 +37,24 @@ export function fetchAndConstructHierarchicalGraph(
   return parser
     .fetchAndParseGraphData(remotePath!, pbTxtFile!, dataTracker)
     .then(
-      function (graph) {
-        if (!graph.node) {
-          throw new Error(
-            'The graph is empty. This can happen when ' +
-              'TensorFlow could not trace any graph. Please refer to ' +
-              'https://github.com/tensorflow/tensorboard/issues/1961 for more ' +
-              'information.',
-          );
+      (graph): any => {
+        if (graph.node.length !== 2) {
+          return tf_graph.build(graph, tf_graph.DefaultBuildParams, graphTracker);
         }
-        return tf_graph.build(graph, tf_graph.DefaultBuildParams, graphTracker);
+        const npuGraph: GraphDef = { node: [] };
+        const benchGraph: GraphDef = { node: [] };
+        if (graph.node[0].name.startsWith(NPU_PREFIX) && graph.node[1].name.startsWith(BENCH_PREFIX)) {
+          npuGraph.node.push(graph.node[0]);
+          benchGraph.node.push(graph.node[1]);
+        }
+        if (graph.node[0].name.startsWith(BENCH_PREFIX) && graph.node[1].name.startsWith(NPU_PREFIX)) {
+          npuGraph.node.push(graph.node[1]);
+          benchGraph.node.push(graph.node[0]);
+        }
+        return Promise.all([
+          tf_graph.build(npuGraph, tf_graph.DefaultBuildParams, graphTracker),
+          tf_graph.build(benchGraph, tf_graph.DefaultBuildParams, graphTracker),
+        ]);
       },
       () => {
         throw new Error(
@@ -58,12 +66,18 @@ export function fetchAndConstructHierarchicalGraph(
       },
     )
     .then(async (graph) => {
+      if (Array.isArray(graph)) {
+        const mergedGraph: tf_graph.MergedSlimGraph = { npu: graph[0], bench: graph[1] };
+        const npuHierarchy = await hierarchy.build(graph[0], hierarchyParams, hierarchyTracker);
+        const benchHierarchy = await hierarchy.build(graph[1], hierarchyParams, hierarchyTracker);
+        return { graph: mergedGraph, graphHierarchy: { npu: npuHierarchy, bench: benchHierarchy } };
+      }
       const graphHierarchy = await hierarchy.build(graph, hierarchyParams, hierarchyTracker);
       tf_graph_util.notifyDebugEvent({
         timingId: tb_debug.GraphDebugEventId.GRAPH_LOAD_SUCCEEDED,
         eventValue: Date.now() - start,
       });
-      return { graph, graphHierarchy };
+      return { graph: { npu: graph }, graphHierarchy: { npu: graphHierarchy } };
     })
     .catch((e) => {
       // Generic error catch, for errors that happened outside

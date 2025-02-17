@@ -84,6 +84,11 @@ export interface BaseEdge {
   v?: string;
   w?: string;
 }
+// Including both the NPU and benchmark slimgraph.
+export interface MergedSlimGraph {
+  npu: SlimGraph;
+  bench?: SlimGraph;
+}
 /**
  * A SlimGraph is inspired by graphlib.Graph, but having only the functionality
  * that we need.
@@ -199,12 +204,6 @@ export interface OpNode extends Node {
   outputShapes: {
     [key: string]: TensorShape;
   };
-  // This field is only defined if the op node represents an input_arg to a
-  // library function. It is the index of the input_arg.
-  functionInputIndex: number;
-  // This field is only defined if the op node represents an output_arg of a
-  // library function. It is the index of the output_arg.
-  functionOutputIndex: number;
   inputData: {
     [key: string]: any;
   };
@@ -439,12 +438,6 @@ export class OpNodeImpl implements OpNode {
   nodeAttributes: {
     [key: string]: any;
   };
-  // This field is only defined if the op node represents an input_arg to a
-  // library function. It is the index of the input_arg.
-  functionInputIndex: number;
-  // This field is only defined if the op node represents an output_arg of a
-  // library function. It is the index of the output_arg.
-  functionOutputIndex: number;
   /**
    * Constructs a new Op node.
    *

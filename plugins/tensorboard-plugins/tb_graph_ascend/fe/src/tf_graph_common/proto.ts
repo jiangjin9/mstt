@@ -72,17 +72,6 @@ export interface EdgeInfo {
   }[];
 }
 /**
- * Describes a version of TensorFlow.
- */
-export interface VersionDef {
-  // The version of the code that produced this data.
-  producer: number;
-  // Any consumer below this version is not allowed to consume this data.
-  min_consumer: number;
-  // Specific consumer versions which are disallowed (e.g. due to bugs).
-  bad_consumers: number[];
-}
-/**
  * Specifies an argument. An argument is either an input or an output of a
  * function. There are thus 2 types of arguments: input_args and output_args.
  * Nodes outside a function call connect to arguments. The graph explorer
@@ -111,24 +100,13 @@ export interface FunctionDef {
   node_def: NodeDef[];
 }
 /**
- * Describes a library of functions that may be composed throughout the graph.
- */
-export interface FunctionDefLibraryDef {
-  // A list of functions.
-  function: FunctionDef[];
-}
-/**
  * TensorFlow graph definition as defined in the graph.proto file.
  */
 export interface GraphDef {
   // A list of nodes in the graph.
   node: NodeDef[];
-  // Compatibility versions of the graph.
-  versions: VersionDef[];
-  // Contains a library of functions that may composed through the graph.
-  library: FunctionDefLibraryDef;
   // The information of the list of edges.
-  edge: EdgeInfo[];
+  edge?: EdgeInfo[];
 }
 /**
  * Generic graph as defined in the graph_explorer.proto file.

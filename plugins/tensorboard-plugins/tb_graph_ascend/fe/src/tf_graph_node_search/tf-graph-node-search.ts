@@ -20,6 +20,8 @@ import '../polymer/irons_and_papers';
 import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import * as tb_debug from '../tb_debug';
 import '../tf_dashboard_common/tensorboard-color';
+import { BENCH_PREFIX, NPU_PREFIX } from '../tf_graph_common/common';
+import { MergedRenderGraphInfo } from '../tf_graph_common/render';
 import * as tf_graph_util from '../tf_graph_common/util';
 
 @customElement('tf-graph-node-search')
@@ -76,7 +78,7 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
     </style>
   `;
   @property({ type: Object })
-  renderHierarchy: any;
+  renderHierarchy: MergedRenderGraphInfo;
   @property({ type: Object })
   menu: any;
   @property({
@@ -106,7 +108,6 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
   // This is the cleaned input.
   @computed('renderHierarchy', '_rawRegexInput')
   get _regexInput(): string {
-    var renderHierarchy = this.renderHierarchy;
     var rawRegexInput = this._rawRegexInput;
     return rawRegexInput.trim();
   }
@@ -159,14 +160,10 @@ class TfGraphNodeSearch extends LegacyElementMixin(PolymerElement) {
     this.set('_regexMatches', matchedNodes);
   }
   _matchClicked(e) {
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     let prefix = '';
     if (hasBNode) {
-      if (this.selectedSide == 0) {
-        prefix = 'N___';
-      } else {
-        prefix = 'B___';
-      }
+      prefix = this.selectedSide == 0 ? NPU_PREFIX : BENCH_PREFIX;
     }
     const node = prefix + e.model.item;
     this.set('selectedNode', node);

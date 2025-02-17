@@ -145,7 +145,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         return json_data, error_message
 
     # 拿所有nodename的
-    def get_all_nodeName(self, json_data, request):
+    def get_all_node_names(self, json_data, request):
         npu_ids, bench_ids = [], []
         try:
             batch = int(request.args.get("batch"))
@@ -275,20 +275,19 @@ class GraphsPlugin(base_plugin.TBPlugin):
         grouped_precision_set = [precision_set[i : i + 2] for i in range(0, len(precision_set), 2)]
         return grouped_precision_set
 
-    def get_all_unmatchedNodes(self, allNodeName, request):
-        json_data = self.check_jsondata(request)
+    def get_all_unmatched_nodes(self, all_node_names, json_data):
         is_npu_present = 'NPU' in json_data
 
         def collect_unmatched_nodes(node_list, *path):
             return [node for node in node_list if not self.json_get(json_data, *path, node, 'matched_node_link')]
 
-        NPU_Unmatched = (
-            collect_unmatched_nodes(allNodeName[0], 'NPU', 'node')
+        npu_unmatched = (
+            collect_unmatched_nodes(all_node_names[0], 'NPU', 'node')
             if is_npu_present
-            else collect_unmatched_nodes(allNodeName[0], 'node')
+            else collect_unmatched_nodes(all_node_names[0], 'node')
         )
-        Bench_Unmatched = collect_unmatched_nodes(allNodeName[1], 'Bench', 'node') if is_npu_present else []
-        return [NPU_Unmatched, Bench_Unmatched]
+        bench_unmatched = collect_unmatched_nodes(all_node_names[1], 'Bench', 'node') if is_npu_present else []
+        return [npu_unmatched, bench_unmatched]
 
     @wrappers.Request.application
     def get_match(self, request):
@@ -649,9 +648,12 @@ class GraphsPlugin(base_plugin.TBPlugin):
         response_data = {}
         tag = request.args.get('tag')
         json_data = self.check_jsondata(request)
-        allNodeName = self.get_all_nodeName(json_data, request)
-        response_data['Menu'] = allNodeName
-        response_data['UnMatchedNode'] = self.get_all_unmatchedNodes(allNodeName, request)
+        if not json_data:
+            return http_util.Respond(request, f"Failed to check file '{tag}', view the log for detail.", "text/plain",
+                                     400)
+        all_node_names = self.get_all_node_names(json_data, request)
+        response_data['Menu'] = all_node_names
+        response_data['UnMatchedNode'] = self.get_all_unmatched_nodes(all_node_names, json_data)
         self._current_tag = tag
         for field in ['MicroSteps', 'StepList', 'match', 'ToolTip']:
             if json_data.get(field, {}):
@@ -765,7 +767,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
         if self._current_tag is None or self._current_tag != tag:
             json_data, error_message = self.get_jsondata(request)
             if error_message:
-                return http_util.Respond(request, error_message, "text/plain", 400)
+                logger.error(f"Failed to get json data: {error_message}")
+                return None
         else:
             json_data = self._current_file_data
         return json_data
@@ -784,6 +787,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
     def subgraph_route(self, request):
         """Returns a subgraph for a given node id, modified to use run and tag from query parameters."""
         json_data = self.check_jsondata(request)
+        if not json_data:
+            return http_util.Respond(request, "Failed to get subgraph, view the log for details.", "text/plain", 400)
         node_id = request.args.get("node")
         self.batch_id = request.args.get("batch")
         self.step_id = request.args.get("step")

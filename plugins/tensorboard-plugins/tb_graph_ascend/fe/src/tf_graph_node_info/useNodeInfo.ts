@@ -18,6 +18,7 @@ import useNodeInfoDomain from './domain/useNodeInfoDomain';
 import * as tf_graph_node_common from '../tf_graph_common/node';
 import type { MatchNodeInfo } from './type';
 import type { MactchResult } from '../types/service';
+import { BENCH_PREFIX, NPU_PREFIX } from '../tf_graph_common/common';
 const useNodeInfo = () => {
   const useNodeInfoService = useNodeInfoDomain();
   /**
@@ -141,8 +142,8 @@ const useNodeInfo = () => {
         unMatchedBenchIoDataset: [],
       };
     }
-    const npuNodeName = npuNode?.name.replace(/^(N___|B___)/, '');
-    const benchNodeName = benchNode?.name?.replace(/^(N___|B___)/, '');
+    const npuNodeName = npuNode?.name.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+    const benchNodeName = benchNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
     const npuData = cloneDeep(npuNode?.[type]); // 获取当前节点的输入数据
     const benchData = cloneDeep(benchNode?.[type]); // 获取匹配节点的输入数据
 
@@ -189,8 +190,8 @@ const useNodeInfo = () => {
     if (isEmpty(npuNode) && isEmpty(benchNode)) {
       return [];
     }
-    const nodeName = `NPU节点：${npuNode?.name?.replace(/^(N___|B___)/, '')}`;
-    const benchNodeName = `标杆节点：${benchNode?.name?.replace(/^(N___|B___)/, '')}`;
+    const nodeName = `NPU节点：${npuNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '')}`;
+    const benchNodeName = `标杆节点：${benchNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '')}`;
     const detailData: Array<{}> = [];
     // 获取stackInfo
     const stackInfo: {} = {};

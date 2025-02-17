@@ -266,13 +266,7 @@ function parsePbtxtFile(
     let name = line.substring(0, colonIndex).trim();
     let value: any = parseValue(line.substring(colonIndex + 2).trim());
     if (name === 'input_data' || name === 'output_data') {
-      value = JSON.parse(
-        (value as string)
-          .replace(/'{/g, '{')
-          .replace(/}'/g, '}')
-          .replace(/'None'/g, '{"type": "None"}')
-          .replace(/'/g, '"'),
-      ) as object;
+      value = JSON.parse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
     } else if (name === 'matched_node_link') {
       value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
     } else if (name === 'subnodes') {

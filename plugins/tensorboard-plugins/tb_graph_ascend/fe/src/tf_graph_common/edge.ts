@@ -172,10 +172,6 @@ export function getLabelForBaseEdge(baseEdge: BaseEdge, renderInfo: render.Rende
  * shape. Otherwise, the label will say the number of tensors in the metaedge.
  */
 export function getLabelForEdge(metaedge: Metaedge, renderInfo: render.RenderGraphInfo): string {
-  if (renderInfo.edgeLabelFunction) {
-    // The user has specified a means of computing the label.
-    return renderInfo.edgeLabelFunction(metaedge, renderInfo);
-  }
   // Compute the label based on either tensor count or size.
   let isMultiEdge = metaedge.baseEdgeList.length > 1;
   return isMultiEdge
@@ -297,18 +293,13 @@ export function appendEdge(
   // the textPath (edge label) to this path.
   let pathId = 'path_' + getEdgeKey(d);
   let strokeWidth;
-  if (sceneElement.renderHierarchy.edgeWidthFunction) {
-    // Compute edge thickness based on the user-specified method.
-    strokeWidth = sceneElement.renderHierarchy.edgeWidthFunction(d, edgeClass);
-  } else {
-    // Encode tensor size within edge thickness.
-    let size = 1;
-    if (d.label != null && d.label.metaedge != null) {
-      // There is an underlying Metaedge.
-      size = d.label.metaedge.totalSize;
-    }
-    strokeWidth = sceneElement.renderHierarchy.edgeWidthSizedBasedScale(size);
+  // Encode tensor size within edge thickness.
+  let size = 1;
+  if (d.label != null && d.label.metaedge != null) {
+    // There is an underlying Metaedge.
+    size = d.label.metaedge.totalSize;
   }
+  strokeWidth = sceneElement.renderHierarchy.edgeWidthSizedBasedScale(size);
   let path = edgeGroup
     .append('path')
     .attr('id', pathId)

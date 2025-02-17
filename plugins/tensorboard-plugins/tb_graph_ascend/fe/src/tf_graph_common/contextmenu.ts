@@ -17,6 +17,7 @@ import { TfGraphScene } from './tf-graph-scene';
 import * as tf_graph_parser from '../tf_graph_common/parser';
 import { getColorByPrecisionIndex } from './node';
 import { setRankJump } from '../tf_graph/tf-graph';
+import { BENCH_PREFIX, NPU_PREFIX } from './common';
 
 export let selectedNode = '';
 
@@ -93,10 +94,10 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
     let nodePrefix = name.substring(0, 4);
     let side = '',
       nodeName = name;
-    if (nodePrefix === 'N___') {
+    if (nodePrefix === NPU_PREFIX) {
       side = 'NPU';
       nodeName = name.substring(4);
-    } else if (nodePrefix === 'B___') {
+    } else if (nodePrefix === BENCH_PREFIX) {
       side = 'Bench';
       nodeName = name.substring(4);
     } else {

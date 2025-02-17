@@ -53,6 +53,11 @@ export enum HierarchyEvent {
 // A map from the name of a series node to its grouping type.
 type SeriesGroupMap = Map<string, tf_graph.SeriesGroupingType>;
 
+// Including both the NPU and the benchmark hierarchy.
+export interface MergedHierarchy {
+  npu: Hierarchy;
+  bench?: Hierarchy;
+}
 /**
  * Class for the Graph Hierarchy for TensorFlow graph.
  */

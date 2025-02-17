@@ -17,186 +17,186 @@ import { html } from '@polymer/polymer';
 // Please keep node font-size/classnames in sync with tf-graph-common/common.ts
 export const template = html`
   <style>
-        :host(.dark-mode) {
-          filter: invert(1);
-        }
+    :host(.dark-mode) {
+      filter: invert(1);
+    }
 
-        :host {
-          display: flex;
-          font-size: 20px;
-          height: 100%;
-          width: 100%;
-        }
+    :host {
+      display: flex;
+      font-size: 20px;
+      height: 100%;
+      width: 100%;
+    }
 
-        #svg {
-          flex: 1;
-          font-family: Roboto, sans-serif;
-          height: 100%;
-          overflow: hidden;hsl(0, 0%, 70%)
-          width: 100%;
-          outline: none;
-        }
+    #svg {
+      flex: 1;
+      font-family: Roboto, sans-serif;
+      height: 100%;
+      overflow: hidden;
+      width: 100%;
+      outline: none;
+    }
 
-        #hidden {
-          position: fixed;
-          top: 0px;
-          visibility: hidden;
-        }
+    #hidden {
+      position: fixed;
+      top: 0px;
+      visibility: hidden;
+    }
 
-        text {
-          user-select: none;
-        }
+    text {
+      user-select: none;
+    }
 
-        /* --- Node and annotation-node for Metanode --- */
+    /* --- Node and annotation-node for Metanode --- */
 
-        .meta > .nodeshape > rect,
-        .meta > .annotation-node > rect {
-          cursor: pointer;
-          fill: hsl(0, 0%, 70%);
-        }
-        .node.meta.highlighted > .nodeshape > rect,
-        .node.meta.highlighted > .annotation-node > rect {
-          stroke-width: 3;
-        }
-        .annotation.meta.highlighted > .nodeshape > rect,
-        .annotation.meta.highlighted > .annotation-node > rect {
-          stroke-width: 3;
-        }
-        .meta.selected > .nodeshape > rect,
-        .meta.selected > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 3;
-        }
-        .node.meta.selected.expanded > .nodeshape > rect,
-        .node.meta.selected.expanded > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 3;
-        }
-        .annotation.meta.selected > .nodeshape > rect,
-        .annotation.meta.selected > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 3;
-        }
-        .node.meta.selected.expanded.highlighted > .nodeshape > rect,
-        .node.meta.selected.expanded.highlighted > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 4;
-        }
-        .meta.linked > .nodeshape > rect,
-        .meta.linked > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 3;
-        }
-        .node.meta.linked.expanded > .nodeshape > rect,
-        .node.meta.linked.expanded > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 3;
-        }
-        .annotation.meta.linked > .nodeshape > rect,
-        .annotation.meta.linked > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 3;
-        }
-        .node.meta.linked.expanded.highlighted > .nodeshape > rect,
-        .node.meta.linked.expanded.highlighted > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 4;
-        }
-        .api_list > .nodeshape > rect,
-        .api_list > .annotation-node > rect {
-          cursor: pointer;
-          fill: hsl(0, 0%, 70%);
-          stroke-width: 1;
-          stroke-dasharray: 15, 2
-        }
-        .node.api_list.highlighted > .nodeshape > rect,
-        .node.api_list.highlighted > .annotation-node > rect {
-          stroke-width: 2;
-        }
-        .annotation.api_list.highlighted > .nodeshape > rect,
-        .annotation.api_list.highlighted > .annotation-node > rect {
-          stroke-width: 1;
-        }
-        .api_list.selected > .nodeshape > rect,
-        .api_list.selected > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 2;
-        }
-        .node.api_list.selected.expanded > .nodeshape > rect,
-        .node.api_list.selected.expanded > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 3;
-        }
-        .annotation.api_list.selected > .nodeshape > rect,
-        .annotation.api_list.selected > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 2;
-        }
-        .node.api_list.selected.expanded.highlighted > .nodeshape > rect,
-        .node.api_list.selected.expanded.highlighted > .annotation-node > rect {
-          stroke: #4058D1;
-          stroke-width: 4;
-        }
-        .api_list.linked > .nodeshape > rect,
-        .api_list.linked > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 2;
-        }
-        .node.api_list.linked.expanded > .nodeshape > rect,
-        .node.api_list.linked.expanded > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 3;
-        }
-        .annotation.api_list.linked > .nodeshape > rect,
-        .annotation.api_list.linked > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 2;
-        }
-        .node.api_list.linked.expanded.highlighted > .nodeshape > rect,
-        .node.api_list.linked.expanded.highlighted > .annotation-node > rect {
-          stroke: #7D8DDE !important;
-          stroke-width: 4;
-        }
+    .meta > .nodeshape > rect,
+    .meta > .annotation-node > rect {
+      cursor: pointer;
+      fill: hsl(0, 0%, 70%);
+    }
+    .node.meta.highlighted > .nodeshape > rect,
+    .node.meta.highlighted > .annotation-node > rect {
+      stroke-width: 3;
+    }
+    .annotation.meta.highlighted > .nodeshape > rect,
+    .annotation.meta.highlighted > .annotation-node > rect {
+      stroke-width: 3;
+    }
+    .meta.selected > .nodeshape > rect,
+    .meta.selected > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 3;
+    }
+    .node.meta.selected.expanded > .nodeshape > rect,
+    .node.meta.selected.expanded > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 3;
+    }
+    .annotation.meta.selected > .nodeshape > rect,
+    .annotation.meta.selected > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 3;
+    }
+    .node.meta.selected.expanded.highlighted > .nodeshape > rect,
+    .node.meta.selected.expanded.highlighted > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 4;
+    }
+    .meta.linked > .nodeshape > rect,
+    .meta.linked > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 3;
+    }
+    .node.meta.linked.expanded > .nodeshape > rect,
+    .node.meta.linked.expanded > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 3;
+    }
+    .annotation.meta.linked > .nodeshape > rect,
+    .annotation.meta.linked > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 3;
+    }
+    .node.meta.linked.expanded.highlighted > .nodeshape > rect,
+    .node.meta.linked.expanded.highlighted > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 4;
+    }
+    .api_list > .nodeshape > rect,
+    .api_list > .annotation-node > rect {
+      cursor: pointer;
+      fill: hsl(0, 0%, 70%);
+      stroke-width: 1;
+      stroke-dasharray: 15, 2;
+    }
+    .node.api_list.highlighted > .nodeshape > rect,
+    .node.api_list.highlighted > .annotation-node > rect {
+      stroke-width: 2;
+    }
+    .annotation.api_list.highlighted > .nodeshape > rect,
+    .annotation.api_list.highlighted > .annotation-node > rect {
+      stroke-width: 1;
+    }
+    .api_list.selected > .nodeshape > rect,
+    .api_list.selected > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 2;
+    }
+    .node.api_list.selected.expanded > .nodeshape > rect,
+    .node.api_list.selected.expanded > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 3;
+    }
+    .annotation.api_list.selected > .nodeshape > rect,
+    .annotation.api_list.selected > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 2;
+    }
+    .node.api_list.selected.expanded.highlighted > .nodeshape > rect,
+    .node.api_list.selected.expanded.highlighted > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 4;
+    }
+    .api_list.linked > .nodeshape > rect,
+    .api_list.linked > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 2;
+    }
+    .node.api_list.linked.expanded > .nodeshape > rect,
+    .node.api_list.linked.expanded > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 3;
+    }
+    .annotation.api_list.linked > .nodeshape > rect,
+    .annotation.api_list.linked > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 2;
+    }
+    .node.api_list.linked.expanded.highlighted > .nodeshape > rect,
+    .node.api_list.linked.expanded.highlighted > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 4;
+    }
 
-        .faded,
-        .faded rect,
-        .faded ellipse,
-        .faded path,
-        .faded use,
-        #rectHatch line,
-        #ellipseHatch line {
-          color: #e0d4b3 !important;
-          fill: white;
-          stroke: #e0d4b3 !important;
-        }
+    .faded,
+    .faded rect,
+    .faded ellipse,
+    .faded path,
+    .faded use,
+    #rectHatch line,
+    #ellipseHatch line {
+      color: #e0d4b3 !important;
+      fill: white;
+      stroke: #e0d4b3 !important;
+    }
 
-        .faded path {
-          stroke-width: 1px !important;
-        }
+    .faded path {
+      stroke-width: 1px !important;
+    }
 
-        .faded rect {
-          fill: url(#rectHatch) !important;
-        }
+    .faded rect {
+      fill: url(#rectHatch) !important;
+    }
 
-        .faded ellipse,
-        .faded use {
-          fill: url(#ellipseHatch) !important;
-        }
+    .faded ellipse,
+    .faded use {
+      fill: url(#ellipseHatch) !important;
+    }
 
-        .faded text {
-          opacity: 0;
-        }
+    .faded text {
+      opacity: 0;
+    }
 
-        /* Rules used for input-tracing. */
-        .input-highlight > * > rect,
-        .input-highlight > * > ellipse,
-        .input-highlight > * > use {
-          fill: white;
-          stroke: #ff9800 !important;
-        }
+    /* Rules used for input-tracing. */
+    .input-highlight > * > rect,
+    .input-highlight > * > ellipse,
+    .input-highlight > * > use {
+      fill: white;
+      stroke: #ff9800 !important;
+    }
 
-        /*  - Faded non-input styling */
-        .non-input > * > rect,
+    /*  - Faded non-input styling */
+    .non-input > * > rect,
     .non-input > * > ellipse,
     .non-input > * > use,
     /* For Const nodes. */
@@ -204,382 +204,378 @@ export const template = html`
       .annotation-node > ellipse,
     /* For styling of annotation nodes of non-input nodes. */
     .non-input > g > .annotation > .annotation-node > rect {
-          stroke: #e0d4b3 !important;
-          stroke-width: inherit;
-          stroke-dasharray: inherit;
-        }
+      stroke: #e0d4b3 !important;
+      stroke-width: inherit;
+      stroke-dasharray: inherit;
+    }
 
-        .non-input path {
-          visibility: hidden;
-        }
+    .non-input path {
+      visibility: hidden;
+    }
 
-        .non-input > .nodeshape > rect,
+    .non-input > .nodeshape > rect,
     .non-input > .annotation-node > rect,
     /* For styling of annotation nodes of non-input nodes. */
     .non-input > g > .annotation > .annotation-node > rect {
-          fill: url(#rectHatch) !important;
-        }
+      fill: url(#rectHatch) !important;
+    }
 
-        .non-input ellipse,
-        .non-input use {
-          fill: url(#ellipseHatch) !important;
-        }
+    .non-input ellipse,
+    .non-input use {
+      fill: url(#ellipseHatch) !important;
+    }
 
-        .non-input > text {
-          opacity: 0;
-        }
+    .non-input > text {
+      opacity: 0;
+    }
 
-        .non-input .annotation > .annotation-edge {
-          marker-end: url(#annotation-arrowhead-faded);
-        }
+    .non-input .annotation > .annotation-edge {
+      marker-end: url(#annotation-arrowhead-faded);
+    }
 
-        .non-input .annotation > .annotation-edge.refline {
-          marker-start: url(#ref-annotation-arrowhead-faded);
-        }
+    .non-input .annotation > .annotation-edge.refline {
+      marker-start: url(#ref-annotation-arrowhead-faded);
+    }
 
-        /* Input edges. */
-        .input-edge-highlight > text {
-          fill: black !important;
-        }
-        .input-highlight > .in-annotations > .annotation > .annotation-edge,
-        .input-highlight-selected
-          > .in-annotations
-          > .annotation
-          > .annotation-edge {
-          stroke: #999 !important;
-        }
+    /* Input edges. */
+    .input-edge-highlight > text {
+      fill: black !important;
+    }
+    .input-highlight > .in-annotations > .annotation > .annotation-edge,
+    .input-highlight-selected > .in-annotations > .annotation > .annotation-edge {
+      stroke: #999 !important;
+    }
 
-        /* Non-input edges. */
-        .non-input-edge-highlight,
+    /* Non-input edges. */
+    .non-input-edge-highlight,
     .non-input > g > .annotation > path,
     /* Annotation styles (label and edges respectively). */
     .non-input > g >
     .annotation:not(.input-highlight):not(.input-highlight-selected) >
     .annotation-label
     /*.annotation-edge*/ {
-          visibility: hidden;
-        }
+      visibility: hidden;
+    }
 
-        /* --- Op Node --- */
+    /* --- Op Node --- */
 
-        .op > .nodeshape > .nodecolortarget,
-        .op > .annotation-node > .nodecolortarget {
-          cursor: pointer;
-          fill: #fff;
-          stroke: #ccc;
-        }
+    .op > .nodeshape > .nodecolortarget,
+    .op > .annotation-node > .nodecolortarget {
+      cursor: pointer;
+      fill: #fff;
+      stroke: #ccc;
+    }
 
-        .op.selected > .nodeshape > .nodecolortarget,
-        .op.selected > .annotation-node > .nodecolortarget {
-          stroke: #4058D1;
-          stroke-width: 2;
-        }
+    .op.selected > .nodeshape > .nodecolortarget,
+    .op.selected > .annotation-node > .nodecolortarget {
+      stroke: #4058d1;
+      stroke-width: 2;
+    }
 
-        .op.highlighted > .nodeshape > .nodecolortarget,
-        .op.highlighted > .annotation-node > .nodecolortarget {
-          stroke-width: 2;
-        }
+    .op.highlighted > .nodeshape > .nodecolortarget,
+    .op.highlighted > .annotation-node > .nodecolortarget {
+      stroke-width: 2;
+    }
 
-        .op.linked > .nodeshape > .nodecolortarget,
-        .op.linked > .annotation-node > .nodecolortarget {
-          stroke: #7D8DDE !important;
-          stroke-width: 2;
-        }
+    .op.linked > .nodeshape > .nodecolortarget,
+    .op.linked > .annotation-node > .nodecolortarget {
+      stroke: #7d8dde !important;
+      stroke-width: 2;
+    }
 
+    /* --- Node label --- */
 
-        /* --- Node label --- */
-
-        .node {
-          /* Provide a hint to browsers to avoid using their static rasterization
+    .node {
+      /* Provide a hint to browsers to avoid using their static rasterization
           at initial scale, which looks very pixelated on Chromium when zoomed in.
           Note that we intentionally do *not* use 'will-change: transform' and
           'translateZ(0) here, which introduce blurriness on Firefox.
           See https://github.com/tensorflow/tensorboard/issues/4744 */
-          transform: translateZ(1px);
-        }
+      transform: translateZ(1px);
+    }
 
-        .node > text.nodelabel {
-          cursor: pointer;
-          fill: #444;
-          font-size: 9px;
-        }
+    .node > text.nodelabel {
+      cursor: pointer;
+      fill: #444;
+      font-size: 9px;
+    }
 
-        .meta.expanded > text.nodelabel {
-          font-size: 9px;
-        }
+    .meta.expanded > text.nodelabel {
+      font-size: 9px;
+    }
 
-        .series > text.nodelabel {
-          font-size: 8px;
-        }
+    .series > text.nodelabel {
+      font-size: 8px;
+    }
 
-        .op > text.nodelabel {
-          font-size: 6px;
-        }
+    .op > text.nodelabel {
+      font-size: 6px;
+    }
 
-        .bridge > text.nodelabel {
-          display: none;
-        }
+    .bridge > text.nodelabel {
+      display: none;
+    }
 
-        .node.meta.expanded > text.nodelabel {
-          cursor: normal;
-        }
+    .node.meta.expanded > text.nodelabel {
+      cursor: normal;
+    }
 
-        .node.api_list.expanded > text.nodelabel {
-          cursor: normal;
-        }
+    .node.api_list.expanded > text.nodelabel {
+      cursor: normal;
+    }
 
-        .annotation.meta.highlighted > text.annotation-label {
-          fill: #50a3f7;
-        }
+    .annotation.meta.highlighted > text.annotation-label {
+      fill: #50a3f7;
+    }
 
-        .annotation.meta.selected > text.annotation-label {
-          fill: #4285f4;
-        }
+    .annotation.meta.selected > text.annotation-label {
+      fill: #4285f4;
+    }
 
-        /* --- Annotation --- */
+    /* --- Annotation --- */
 
-        /* only applied for annotations that are not summary or constant.
+    /* only applied for annotations that are not summary or constant.
     (.summary, .constant gets overridden below) */
-        .annotation > .annotation-node > * {
-          stroke-width: 0.5;
-          stroke-dasharray: 1, 1;
-        }
+    .annotation > .annotation-node > * {
+      stroke-width: 0.5;
+      stroke-dasharray: 1, 1;
+    }
 
-        .annotation.summary > .annotation-node > *,
-        .annotation.constant > .annotation-node > * {
-          stroke-width: 1;
-          stroke-dasharray: none;
-        }
+    .annotation.summary > .annotation-node > *,
+    .annotation.constant > .annotation-node > * {
+      stroke-width: 1;
+      stroke-dasharray: none;
+    }
 
-        .annotation > .annotation-edge {
-          fill: none;
-          stroke: #aaa;
-          stroke-width: 0.5;
-          marker-end: url(#annotation-arrowhead);
-        }
+    .annotation > .annotation-edge {
+      fill: none;
+      stroke: #aaa;
+      stroke-width: 0.5;
+      marker-end: url(#annotation-arrowhead);
+    }
 
-        .faded .annotation > .annotation-edge {
-          marker-end: url(#annotation-arrowhead-faded);
-        }
+    .faded .annotation > .annotation-edge {
+      marker-end: url(#annotation-arrowhead-faded);
+    }
 
-        .annotation > .annotation-edge.refline {
-          marker-start: url(#ref-annotation-arrowhead);
-        }
+    .annotation > .annotation-edge.refline {
+      marker-start: url(#ref-annotation-arrowhead);
+    }
 
-        .faded .annotation > .annotation-edge.refline {
-          marker-start: url(#ref-annotation-arrowhead-faded);
-        }
+    .faded .annotation > .annotation-edge.refline {
+      marker-start: url(#ref-annotation-arrowhead-faded);
+    }
 
-        .annotation > .annotation-control-edge {
-          stroke-dasharray: 1, 1;
-        }
+    .annotation > .annotation-control-edge {
+      stroke-dasharray: 1, 1;
+    }
 
-        #annotation-arrowhead {
-          fill: #aaa;
-        }
+    #annotation-arrowhead {
+      fill: #aaa;
+    }
 
-        #annotation-arrowhead-faded {
-          fill: #e0d4b3;
-        }
+    #annotation-arrowhead-faded {
+      fill: #e0d4b3;
+    }
 
-        #ref-annotation-arrowhead {
-          fill: #aaa;
-        }
+    #ref-annotation-arrowhead {
+      fill: #aaa;
+    }
 
-        #ref-annotation-arrowhead-faded {
-          fill: #e0d4b3;
-        }
+    #ref-annotation-arrowhead-faded {
+      fill: #e0d4b3;
+    }
 
-        .annotation > .annotation-label {
-          font-size: 5px;
-          cursor: pointer;
-        }
-        .annotation > .annotation-label.annotation-ellipsis {
-          cursor: default;
-        }
+    .annotation > .annotation-label {
+      font-size: 5px;
+      cursor: pointer;
+    }
+    .annotation > .annotation-label.annotation-ellipsis {
+      cursor: default;
+    }
 
-        /* Hide annotations on expanded meta nodes since they're redundant. */
-        .expanded > .in-annotations,
-        .expanded > .out-annotations {
-          display: none;
-        }
+    /* Hide annotations on expanded meta nodes since they're redundant. */
+    .expanded > .in-annotations,
+    .expanded > .out-annotations {
+      display: none;
+    }
 
-        /* --- Annotation: Constant --- */
+    /* --- Annotation: Constant --- */
 
-        .constant > .annotation-node > ellipse {
-          cursor: pointer;
-          fill: white;
-          stroke: #848484;
-        }
+    .constant > .annotation-node > ellipse {
+      cursor: pointer;
+      fill: white;
+      stroke: #848484;
+    }
 
-        .constant.selected > .annotation-node > ellipse {
-          fill: white;
-          stroke: red;
-        }
+    .constant.selected > .annotation-node > ellipse {
+      fill: white;
+      stroke: red;
+    }
 
-        .constant.highlighted > .annotation-node > ellipse {
-          stroke-width: 1.5;
-        }
+    .constant.highlighted > .annotation-node > ellipse {
+      stroke-width: 1.5;
+    }
 
-        /* --- Annotation: Summary --- */
+    /* --- Annotation: Summary --- */
 
-        .summary > .annotation-node > ellipse {
-          cursor: pointer;
-          fill: #db4437;
-          stroke: #db4437;
-        }
+    .summary > .annotation-node > ellipse {
+      cursor: pointer;
+      fill: #db4437;
+      stroke: #db4437;
+    }
 
-        .summary.selected > .annotation-node > ellipse {
-          fill: #a52714;
-          stroke: #a52714;
-        }
+    .summary.selected > .annotation-node > ellipse {
+      fill: #a52714;
+      stroke: #a52714;
+    }
 
-        .summary.highlighted > .annotation-node > ellipse {
-          stroke-width: 1.5;
-        }
+    .summary.highlighted > .annotation-node > ellipse {
+      stroke-width: 1.5;
+    }
 
-        /* --- Edge --- */
+    /* --- Edge --- */
 
-        .edge > path.edgeline {
-          display: none;
-          fill: none;
-          stroke: #bbb;
-          stroke-linecap: round;
-          stroke-width: 0.75;
-        }
+    .edge > path.edgeline {
+      display: none;
+      fill: none;
+      stroke: #bbb;
+      stroke-linecap: round;
+      stroke-width: 0.75;
+    }
 
-        .highlighted > path.edgeline {
-          cursor: pointer;
-          stroke: #5ae;
-        }
+    .highlighted > path.edgeline {
+      cursor: pointer;
+      stroke: #5ae;
+    }
 
-        .edge .selectableedge {
-          cursor: pointer;
-        }
+    .edge .selectableedge {
+      cursor: pointer;
+    }
 
-        .selectededge > path.edgeline {
-          cursor: default;
-          stroke: #f00;
-        }
+    .selectededge > path.edgeline {
+      cursor: default;
+      stroke: #f00;
+    }
 
-        .edge.selectededge text {
-          fill: #000;
-        }
+    .edge.selectededge text {
+      fill: #000;
+    }
 
-        /* Labels showing tensor shapes on edges */
-        .edge > text {
-          font-size: 3.5px;
-          fill: #666;
-        }
+    /* Labels showing tensor shapes on edges */
+    .edge > text {
+      font-size: 3.5px;
+      fill: #666;
+    }
 
-        .dataflow-arrowhead {
-          fill: #bbb;
-        }
+    .dataflow-arrowhead {
+      fill: #bbb;
+    }
 
-        .reference-arrowhead {
-          fill: #ffb74d;
-        }
+    .reference-arrowhead {
+      fill: #ffb74d;
+    }
 
-        .selected-arrowhead {
-          fill: #f00;
-        }
+    .selected-arrowhead {
+      fill: #f00;
+    }
 
-        .highlighted-arrowhead {
-          fill: #5ae;
-        }
+    .highlighted-arrowhead {
+      fill: #5ae;
+    }
 
-        .edge .control-dep {
-          stroke-dasharray: 2, 2;
-        }
+    .edge .control-dep {
+      stroke-dasharray: 2, 2;
+    }
 
-        /* --- Group node expand/collapse button --- */
+    /* --- Group node expand/collapse button --- */
 
-        /* Hides expand/collapse buttons when a node isn't expanded or highlighted. Using
+    /* Hides expand/collapse buttons when a node isn't expanded or highlighted. Using
        incredibly small opacity so that the bounding box of the <g> parent still takes
        this container into account even when it isn't visible */
-        .node:not(.highlighted):not(.expanded) > .nodeshape > .buttoncontainer {
-          opacity: 0.01;
-        }
-        .node.highlighted > .nodeshape > .buttoncontainer {
-          cursor: pointer;
-        }
-        .buttoncircle {
-          fill: #e7811d;
-        }
-        .buttoncircle:hover {
-          fill: #b96717;
-        }
-        .expandbutton,
-        .collapsebutton {
-          stroke: white;
-        }
-        /* Do not let the path elements in the button take pointer focus */
-        .node > .nodeshape > .buttoncontainer > .expandbutton,
-        .node > .nodeshape > .buttoncontainer > .collapsebutton {
-          pointer-events: none;
-        }
-        /* Only show the expand button when a node is collapsed and only show the
+    .node:not(.highlighted):not(.expanded) > .nodeshape > .buttoncontainer {
+      opacity: 0.01;
+    }
+    .node.highlighted > .nodeshape > .buttoncontainer {
+      cursor: pointer;
+    }
+    .buttoncircle {
+      fill: #e7811d;
+    }
+    .buttoncircle:hover {
+      fill: #b96717;
+    }
+    .expandbutton,
+    .collapsebutton {
+      stroke: white;
+    }
+    /* Do not let the path elements in the button take pointer focus */
+    .node > .nodeshape > .buttoncontainer > .expandbutton,
+    .node > .nodeshape > .buttoncontainer > .collapsebutton {
+      pointer-events: none;
+    }
+    /* Only show the expand button when a node is collapsed and only show the
        collapse button when a node is expanded. */
-        .node.expanded > .nodeshape > .buttoncontainer > .expandbutton {
-          display: none;
-        }
-        .node:not(.expanded) > .nodeshape > .buttoncontainer > .collapsebutton {
-          display: none;
-        }
+    .node.expanded > .nodeshape > .buttoncontainer > .expandbutton {
+      display: none;
+    }
+    .node:not(.expanded) > .nodeshape > .buttoncontainer > .collapsebutton {
+      display: none;
+    }
 
-        .health-pill-stats {
-          font-size: 4px;
-          text-anchor: middle;
-        }
+    .health-pill-stats {
+      font-size: 4px;
+      text-anchor: middle;
+    }
 
-        .health-pill rect {
-          filter: url(#health-pill-shadow);
-          rx: 3;
-          ry: 3;
-        }
+    .health-pill rect {
+      filter: url(#health-pill-shadow);
+      rx: 3;
+      ry: 3;
+    }
 
-        .titleContainer {
-          position: relative;
-          top: 20px;
-        }
+    .titleContainer {
+      position: relative;
+      top: 20px;
+    }
 
-        .title,
-        .auxTitle,
-        .functionLibraryTitle {
-          position: absolute;
-        }
+    .title,
+    .auxTitle,
+    .functionLibraryTitle {
+      position: absolute;
+    }
 
-        #minimap {
-          position: absolute;
-          right: 20px;
-          bottom: 28%;
-        }
+    #minimap {
+      position: absolute;
+      right: 20px;
+      top: 20px;
+    }
 
-        .context-menu {
-          position: absolute;
-          display: none;
-          background-color: #e2e2e2;
-          border-radius: 2px;
-          font-size: 14px;
-          min-width: 150px;
-          border: 1px solid #d4d4d4;
-        }
+    .context-menu {
+      position: absolute;
+      display: none;
+      background-color: #e2e2e2;
+      border-radius: 2px;
+      font-size: 14px;
+      min-width: 150px;
+      border: 1px solid #d4d4d4;
+    }
 
-        .context-menu ul {
-          list-style-type: none;
-          margin: 0;
-          padding: 0;
-          cursor: default;
-        }
+    .context-menu ul {
+      list-style-type: none;
+      margin: 0;
+      padding: 0;
+      cursor: default;
+    }
 
-        .context-menu ul li {
-          padding: 4px 16px;
-        }
+    .context-menu ul li {
+      padding: 4px 16px;
+    }
 
-        .context-menu ul li:hover {
-          background-color: #f3913e;
-          color: white;
-        }
+    .context-menu ul li:hover {
+      background-color: #f3913e;
+      color: white;
+    }
   </style>
   <div class="titleContainer">
     <div id="title" class="title">Main Graph</div>

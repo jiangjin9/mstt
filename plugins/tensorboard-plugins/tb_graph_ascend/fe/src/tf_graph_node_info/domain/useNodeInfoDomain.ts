@@ -26,7 +26,7 @@ const useNodeInfoDomain = () => {
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
     // 接口返回
-    const mactchResult = JSON.parse(decodedStr);
+    const mactchResult = JSON.parse(decodedStr.replace(/"None"/g, '{}'));
     return mactchResult;
   };
 

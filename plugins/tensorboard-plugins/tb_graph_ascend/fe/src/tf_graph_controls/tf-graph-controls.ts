@@ -23,7 +23,7 @@ import '../polymer/irons_and_papers';
 import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import * as tb_debug from '../tb_debug';
 import '../tf_dashboard_common/tensorboard-color';
-import * as tf_graph_common from '../tf_graph_common/common';
+import { SelectionType, NPU_PREFIX, BENCH_PREFIX } from '../tf_graph_common/common';
 import * as tf_graph_proto from '../tf_graph_common/proto';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-graph-icon';
@@ -39,7 +39,7 @@ import type { MactchResult } from '../types/service';
 export interface Selection {
   run: string;
   tag: string | null;
-  type: tf_graph_common.SelectionType;
+  type: SelectionType;
   batch: number;
   step: number;
 }
@@ -772,10 +772,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
             <div class="legend-clarifier">
               <paper-tooltip animation-delay="0" position="right" offset="0">
                 <div class="custom-tooltip">
-                  <p> 精度区间左闭右开</p>
-                  <p> 精度区间至多5个档位</p>
-                  <p> 区间内输入至多可保留小数点后5位</p>
-                  <p> 不符合输入会被清空</p>
+                  <p>精度区间左闭右开</p>
+                  <p>精度区间至多5个档位</p>
+                  <p>区间内输入至多可保留小数点后5位</p>
+                  <p>不符合输入会被清空</p>
                 </div>
               </paper-tooltip>
             </div>
@@ -940,12 +940,12 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   })
   overflowLevel: any = [];
   /**
-   * @type {tf_graph_render.RenderGraphInfo}
+   * @type {tf_graph_render.MergedRenderGraphInfo}
    */
   @property({
     type: Object,
   })
-  renderHierarchy: tf_graph_render.RenderGraphInfo;
+  renderHierarchy: tf_graph_render.MergedRenderGraphInfo;
   /**
    * @type {!Selection}
    */
@@ -990,12 +990,12 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   })
   _selectedTagIndex: number = 0;
   /**
-   * @type {tf_graph_common.SelectionType}
+   * @type {SelectionType}
    */
   @property({
     type: String,
   })
-  _selectedGraphType: string = tf_graph_common.SelectionType.OP_GRAPH;
+  _selectedGraphType: string = SelectionType.OP_GRAPH;
   @property({
     type: String,
     notify: true,
@@ -1162,18 +1162,18 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   }
   _observePrecsionNode(event) {
     let prefix = '';
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     if (hasBNode) {
-      prefix = 'N___';
+      prefix = NPU_PREFIX;
     }
     const node = prefix + event.model.item;
     this.set('selectedNode', node);
   }
   _observeNPUUnMatchedNode(event) {
     let prefix = '';
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     if (hasBNode) {
-      prefix = 'N___';
+      prefix = NPU_PREFIX;
     }
     const node = prefix + event.model.item;
     this.set('selectedNPUNode', node);
@@ -1181,9 +1181,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   }
   _observeBenchUnMatchedNode(event) {
     let prefix = '';
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     if (hasBNode) {
-      prefix = 'B___';
+      prefix = BENCH_PREFIX;
     }
     const node = prefix + event.model.item;
     this.set('selectedBenchNode', node);
@@ -1191,29 +1191,29 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   }
   _observeNPUMatchedNode(event) {
     let prefix = '';
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     if (hasBNode) {
-      prefix = 'N___';
+      prefix = NPU_PREFIX;
     }
     const node = prefix + event.model.item;
     this.set('selectedMatchedNPUNode', node);
     const matched_node = this.findNodeInMatched(node.slice(4), 0);
     if (matched_node) {
-      this.set('selectedMatchedBenchNode', `B___${matched_node}`);
+      this.set('selectedMatchedBenchNode', `${BENCH_PREFIX}${matched_node}`);
     }
     this.set('selectedNode', node);
   }
   _observeBenchMatchedNode(event) {
     let prefix = '';
-    const hasBNode = this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     if (hasBNode) {
-      prefix = 'B___';
+      prefix = BENCH_PREFIX;
     }
     const node = prefix + event.model.item;
     this.set('selectedMatchedBenchNode', node);
     const matched_node = this.findNodeInMatched(node.slice(4), 1);
     if (matched_node) {
-      this.set('selectedMatchedNPUNode', `N___${matched_node}`);
+      this.set('selectedMatchedNPUNode', `${NPU_PREFIX}${matched_node}`);
     }
     this.set('selectedNode', node);
   }
@@ -1224,7 +1224,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       const pair = this.matched[i];
       // 确保子数组的长度为 2，防止越界
       if (pair.length >= 2 && pair[side] === node) {
-        if (side == 0) {
+        if (side === 0) {
           return pair[1]; // 返回第二项
         } else {
           return pair[0]; // 返回第一项
@@ -1291,9 +1291,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         colorSet = null;
       }
     }
-    const prefix = isUnmatched ? 'B___' : 'N___';
+    const prefix = isUnmatched ? BENCH_PREFIX : NPU_PREFIX;
     const hasBNode =
-      !isUnmatched && this.renderHierarchy.renderedOpNames.some((name: string) => name.startsWith('B___'));
+      !isUnmatched && this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
     const showDialog = (message: string) => {
       this.showDynamicDialog(message);
     };
@@ -1397,7 +1397,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   async _handleMatchedNodesClick(this) {
     // 打开弹窗
-    if (this.selectedNPUNode == '' || this.selectedBenchNode == '') {
+    if (this.selectedNPUNode === '' || this.selectedBenchNode === '') {
       this.showDynamicDialog('节点不可匹配');
       return;
     }
@@ -1454,7 +1454,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   async _handleUnMatchedNodesClick(this) {
     // 打开弹窗
-    if (this.selectedMatchedNPUNode == '' || this.selectedMatchedBenchNode == '') {
+    if (this.selectedMatchedNPUNode === '' || this.selectedMatchedBenchNode === '') {
       this.showDynamicDialog('取消匹配失败，请核对选择节点');
       return;
     }
@@ -1556,7 +1556,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           this.selectColor.splice(index, 1); // 取消选中的颜色
         }
       }
-      if (this.selectColor.length == 0) {
+      if (this.selectColor.length === 0) {
         this.precisionmenu = [];
         return;
       }
@@ -1579,7 +1579,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           this.overflowLevel.splice(index, 1); // 取消选中的颜色
         }
       }
-      if (this.overflowLevel.length == 0) {
+      if (this.overflowLevel.length === 0) {
         this.overflowmenu = [];
         return;
       }
@@ -1640,7 +1640,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     datasets: Dataset,
     _selectedRunIndex: number,
     _selectedTagIndex: number,
-    _selectedGraphType: tf_graph_common.SelectionType,
+    _selectedGraphType: SelectionType,
     _selectedBatch: number,
     _selectedStep: number,
   ) {
@@ -1666,19 +1666,19 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _selectedTagIndexChanged(): void {
     this._selectedGraphType = this._getDefaultSelectionType();
   }
-  _getDefaultSelectionType(): tf_graph_common.SelectionType {
+  _getDefaultSelectionType(): SelectionType {
     const { datasets, _selectedRunIndex: run, _selectedTagIndex: tag } = this;
     if (!datasets || !datasets[run] || !(datasets[run] as any).tags[tag] || (datasets[run] as any).tags[tag].opGraph) {
-      return tf_graph_common.SelectionType.OP_GRAPH;
+      return SelectionType.OP_GRAPH;
     }
     const datasetForRun = datasets[run] as any;
     if (datasetForRun.tags[tag].profile) {
-      return tf_graph_common.SelectionType.PROFILE;
+      return SelectionType.PROFILE;
     }
     if (datasetForRun.tags[tag].conceptualGraph) {
-      return tf_graph_common.SelectionType.CONCEPTUAL_GRAPH;
+      return SelectionType.CONCEPTUAL_GRAPH;
     }
-    return tf_graph_common.SelectionType.OP_GRAPH;
+    return SelectionType.OP_GRAPH;
   }
   _getFile() {
     (this.$$('#file') as HTMLElement).click();
@@ -1724,7 +1724,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       const leftValue = this.hiddenSelects[i].values[0];
       const rightValue = this.hiddenSelects[i].values[1];
       // 检查每个组中的所有输入框是否都有值
-      if (isNaN(leftValue) || isNaN(rightValue) || color == 'NaN') {
+      if (isNaN(leftValue) || isNaN(rightValue) || color === 'NaN') {
         this.showDynamicDialog('配置失败，存在未配置项。');
         return;
       }
@@ -2103,7 +2103,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.graphDef = graphDef;
     let menubox;
     let detailsElement;
-    if (nodeName == 'root') {
+    if (nodeName === 'root') {
       menubox = this.shadowRoot?.getElementById('menubox');
       detailsElement = menubox?.querySelector('details');
     } else {
@@ -2117,12 +2117,12 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       summary.id = node.name;
       summary.title = node.name;
       if (!this.shadowRoot?.getElementById(node.name)) {
-        if (nodeName == 'root' && node.name.substring(0, 4) == 'N___') {
+        if (nodeName === 'root' && node.name.substring(0, 4) === NPU_PREFIX) {
           nodeNameWithoutPrefix = node.name.substring(4) + '(对比)';
-        } else if (nodeName == 'root' && node.name.substring(0, 4) == 'B___') {
+        } else if (nodeName === 'root' && node.name.substring(0, 4) === BENCH_PREFIX) {
           nodeNameWithoutPrefix = node.name.substring(4) + '(标杆)';
         } else {
-          if (node.name.substring(0, 4) == 'B___' || node.name.substring(0, 4) == 'N___') {
+          if (node.name.substring(0, 4) === BENCH_PREFIX || node.name.substring(0, 4) === NPU_PREFIX) {
             nodeNameWithoutPrefix = node.name.substring(4);
           } else {
             nodeNameWithoutPrefix = node.name;
@@ -2136,7 +2136,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           summary.classList.remove('no-arrow');
         }
         summary.style.backgroundColor = 'white';
-        if (Object.keys(this.colors).length == 0) {
+        if (Object.keys(this.colors).length === 0) {
           this.colors = {
             '#FFFCF3': {
               value: [0.8, 1],
@@ -2174,9 +2174,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           detailsArray = [details];
           const [start, end] = detailsArray[0].value;
           if (
-            (start == end && node.precision_index == start) ||
+            (start === end && node.precision_index === start) ||
             (node.precision_index >= start && node.precision_index < end) ||
-            (node.precision_index == end && end == 1)
+            (node.precision_index === end && end === 1)
           ) {
             summary.style.backgroundColor = color;
             break;

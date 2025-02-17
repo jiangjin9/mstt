@@ -632,36 +632,12 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this._updateNodeState(oldSelectedNode);
     }
     if (!selectedNode) {
-      this.linkedNode = '';
+      this.set('linkedNode', '');
       return;
     }
     var node = this.renderHierarchy.hierarchy.node(selectedNode);
     if (!node) {
       return;
-    }
-    const linkNodes = node.nodeAttributes['_linked_node'];
-    if (Array.isArray(linkNodes)) {
-      let tempNode = '';
-      let lastRenderNode: tf_graph_render.RenderNodeInfo | undefined = undefined;
-      let lastExpandStatus = false;
-      for (let linkNode of linkNodes) {
-        const renderLinkedNode = this.renderHierarchy.getRenderNodeByName(linkNode);
-        // Expand all ancestors of the linked node.
-        if (renderLinkedNode) {
-          lastRenderNode = renderLinkedNode;
-          lastExpandStatus = renderLinkedNode.expanded;
-          renderLinkedNode.expanded = true;
-          tempNode = linkNode;
-        } else {
-          break;
-        }
-      }
-      if (lastRenderNode) {
-        lastRenderNode.expanded = lastExpandStatus;
-      }
-      this.linkedNode = tempNode;
-    } else {
-      this.linkedNode = '';
     }
     // Update the minimap to reflect the highlighted (selected) node.
     (this.minimap as any).update();

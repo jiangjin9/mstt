@@ -189,7 +189,10 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
               match: [],
             };
             try {
-              components = JSON.parse(new TextDecoder().decode(componentsStr).replace(/'/g, '"')) as Components;
+              components = {
+                ...components,
+                ...(JSON.parse(new TextDecoder().decode(componentsStr).replace(/'/g, '"')) as Components),
+              };
             } catch (e) {
               console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
             }
