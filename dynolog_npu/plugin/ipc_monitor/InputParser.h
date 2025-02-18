@@ -4,10 +4,10 @@
 #include <memory>
 #include <singleton.h>
 
-namespace torch_npu {
+namespace dynolog_npu {
 namespace profiler {
 
-class InputParser: public torch_npu::toolkit::profiler::Singleton<InputParser> {
+class InputParser: public dynolog_npu::toolkit::profiler::Singleton<InputParser> {
 public:
     InputParser();
     virtual InputParser();

@@ -1,6 +1,8 @@
 #include "log.h"
 #include <DynoLogConfigManager.h>
 
+namespace dynolog_npu {
+namespace profiler {
 std::unordered_map<std::string, std::string> InputParser::DynoLogGetOpts(const std::string& msg) 
 {
     std::unordered_map<std::string, std::string> res;
@@ -14,4 +16,6 @@ std::unordered_map<std::string, std::string> InputParser::DynoLogGetOpts(const s
         }
     }
     return res;
+}
+}
 }

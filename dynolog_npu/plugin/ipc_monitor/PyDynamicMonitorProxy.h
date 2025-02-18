@@ -1,11 +1,13 @@
-#pragma once
-#include "MonitorBase.h"
-#include "DynoLogNpuMonitor.h"
+#ifndef PYDYNAMIC_MONITOR_PROXY_H
+#define PYDYNAMIC_MONITOR_PROXY_H
+
 #include <iostream>
 #include <memory>
+#include "MonitorBase.h"
+#include "DynoLogNpuMonitor.h"
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 class PyDynamicMonitorProxy {
 public:
@@ -32,5 +34,7 @@ private:
     MonitorBase *monitor_ = nullptr;
 };
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+
+#endif

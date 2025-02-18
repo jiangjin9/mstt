@@ -2,10 +2,10 @@
 
 #include <iostream>
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
-bool torch_npu::profiler::IpcClient::RegisterInstance(int32_t id)
+bool IpcClient::RegisterInstance(int32_t id)
 {
     NpuContext context{
         .npu = id,
@@ -48,7 +48,8 @@ std::string IpcClient::IpcClientNpuConfig()
         std::cout << "[WARNING] Failed to receive on-demand config !" << std::endl;
         return "";
     }
-    std::string res = std::string((char *)message->buf.get(), message->metadata.size);
+    std::string res = std::string(ReinterpretConvert<char *>(message->buf.get()), message->metadata.size);
+
     return res;
 }
 std::unique_ptr<Message> IpcClient::ReceiveMessage()
@@ -75,7 +76,7 @@ bool IpcClient::SyncSendMessage(const Message &message, const std::string &destN
         while (!ep_.TrySendMessage(*ctxt) && i < numRetry) {
             i++;
             usleep(seepTimeUs);
-            seepTimeUs *= 2;
+            seepTimeUs *= 2;  // 2: double sleep time
         }
     } catch (const std::exception &e) {
         std::cout << "[ERROR] Error when SyncSendMessage: " << e.what() << std::endl;
@@ -99,7 +100,7 @@ bool IpcClient::Recv()
         if (successFlag) {
             std::unique_ptr<Message> npuMessage = std::make_unique<Message>(Message());
             npuMessage->metadata = recvMetadata;
-            npuMessage->buf = std::unique_ptr<unsigned char[]>(new unsigned char[recvMetadata.size]);
+            npuMessage->buf = std::make_unique<unsigned char[]>(recvMetadata.size);
             npuMessage->src = std::string(ep_.GetName(*peekCtxt));
             std::vector<NpuPayLoad> npuPayLoad{ NpuPayLoad(sizeof(struct Metadata), (void *)&npuMessage->metadata),
                 NpuPayLoad(recvMetadata.size, npuMessage->buf.get()) };
@@ -133,5 +134,5 @@ std::unique_ptr<Message> IpcClient::PollRecvMessage(int maxRetry, int sleeTimeUs
     return nullptr;
 }
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu

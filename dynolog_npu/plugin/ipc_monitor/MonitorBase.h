@@ -1,8 +1,9 @@
-#pragma once
+#ifndef MONITOR_BASE_H
+#define MONITOR_BASE_H
 #include <string>
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 class MonitorBase {
 public:
@@ -11,5 +12,7 @@ public:
     virtual void SetNpuId(int id) = 0;
 };
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+
+#endif

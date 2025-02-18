@@ -1,12 +1,11 @@
-#pragma once
 #include "DynoLogNpuMonitor.h"
 
 #include <iostream>
 
 #include "utils.h"
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 bool DynoLogNpuMonitor::Init()
 {
@@ -63,5 +62,5 @@ std::string DynoLogNpuMonitor::Poll()
     return res;
 }
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu

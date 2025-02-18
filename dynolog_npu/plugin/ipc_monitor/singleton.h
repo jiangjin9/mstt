@@ -1,10 +1,9 @@
-#pragma once
-
+#ifndef SINGLETON_H
+#define SINGLETON_H
 #include <memory>
 
-namespace torch_npu {
-namespace toolkit {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 template<typename T>
 class Singleton {
@@ -26,6 +25,7 @@ private:
     Singleton& operator=(Singleton &&obj) = delete;
 };
 
-} // profiler
-} // toolkit
-} // torch_npu
+} // ipc_monitor
+} // dynolog_npu
+
+#endif

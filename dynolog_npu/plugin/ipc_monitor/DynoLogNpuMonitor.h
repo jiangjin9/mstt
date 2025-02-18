@@ -1,13 +1,15 @@
-#pragma once
+#ifndef DYNOLOG_NPU_MONITOR_H
+#define DYNOLOG_NPU_MONITOR_H
+
 #include "MonitorBase.h"
 #include "NpuIpcClient.h"
 #include "singleton.h"
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
-class DynoLogNpuMonitor : public MonitorBase, public torch_npu::toolkit::profiler::Singleton<DynoLogNpuMonitor> {
-    friend class torch_npu::toolkit::profiler::Singleton<DynoLogNpuMonitor>;
+class DynoLogNpuMonitor : public MonitorBase, public Singleton<DynoLogNpuMonitor> {
+    friend class Singleton<DynoLogNpuMonitor>;
 
 public:
     DynoLogNpuMonitor() = default;
@@ -25,5 +27,8 @@ private:
     IpcClient ipcClient_;
 };
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+
+#endif
+

@@ -1,22 +1,33 @@
-# setup.py
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import os
-from setuptools import setup, Extension
-import pybind11
+from setuptools import setup
+from pybind11.setup_helpers import Pybind11Extension
 
 BASE_DIR = os.path.dirname(os.path.realpath(__file__))
 
-
 # Define the extension module
 ext_modules = [
-    Extension(
+    Pybind11Extension(
         "IPCMonitor",  # Name of the Python module
         sources=["bindings.cpp",
                  "ipc_monitor/utils.cpp",
                  "ipc_monitor/DynoLogNpuMonitor.cpp",
                  "ipc_monitor/NpuIpcClient.cpp",
                  ],  # Source files
-        include_dirs=[pybind11.get_include(),
-                      os.path.join(BASE_DIR, "ipc_monitor")],  # Include Pybind11 headers
+        include_dirs=[os.path.join(BASE_DIR, "ipc_monitor")],  # Include Pybind11 headers
         language="c++",  # Specify the language
     ),
 ]

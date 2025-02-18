@@ -1,15 +1,9 @@
 #include "utils.h"
-#include <algorithm>
-#include <cctype>
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 std::unordered_map<SubModule, std::string> submoduleMap = {
-    {SubModule::PTA, "PTA"},
-    {SubModule::OPS, "OPS"},
-    {SubModule::DIST, "DIST"},
-    {SubModule::GRAPH, "GRAPH"},
-    {SubModule::PROF, "PROF"}
+    {SubModule::IPC, "IPC"},
 };
 
 std::unordered_map<ErrCode, std::string> errCodeMap = {
@@ -26,12 +20,9 @@ std::unordered_map<ErrCode, std::string> errCodeMap = {
     {ErrCode::SYSCALL, "system call failed"},
     {ErrCode::TIMEOUT, "timeout error"},
     {ErrCode::PERMISSION, "permission error"},
-    {ErrCode::ACL, "call acl api failed"},
-    {ErrCode::HCCL, "call hccl api failed"},
-    {ErrCode::GE, "call ge api failed"}
 };
 
-static std::string getCurrentTimestamp()
+std::string getCurrentTimestamp()
 {
     auto now = std::chrono::system_clock::now();
     auto micros = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch());
@@ -51,8 +42,8 @@ std::string formatErrorCode(SubModule submodule, ErrCode errorCode)
 {
     std::ostringstream oss;
     oss << "\n[ERROR] " << getCurrentTimestamp() << " (PID:" << getpid() << ")";
-    oss << "ERR" << std::setw(2) << std::setfill('0') << static_cast<int>(submodule);
-    oss << std::setw(3) << std::setfill('0') << static_cast<int>(errorCode);
+    oss << "ERR" << std::setw(2) << std::setfill('0') << static_cast<int>(submodule); // 2: 字段宽度
+    oss << std::setw(3) << std::setfill('0') << static_cast<int>(errorCode); // 3: 字段宽度
     oss << " " << submoduleMap[submodule] << " " << errCodeMap[errorCode];
 
     return oss.str();
@@ -76,12 +67,12 @@ std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid)
     std::string line;
     if (std::getline(statFile, line)) {
         int ret = sscanf(line.c_str(), "%*d (%[^)]) %*c %d", command.data(), &parentPid);
-        if (ret == 2) {
-//            ASCEND_LOGI("Success to get parent pid %d", parentPid);
+        if (ret == 2) { // 2: 接收到2个字符
+            std::cout << "[INFO] Success to get parent pid: " << parentPid << std::endl;
             return std::make_pair(parentPid, command);
         }
     }
-//    ASCEND_LOGW("Failed to parse /proc/%d/stat", pid);
+    std::cout << "[WARNING] Failed to parse /proc/" << pid << "/stat" << std::endl;
     return std::make_pair(0, "");
 }
 
@@ -112,29 +103,29 @@ std::string GenerateUuidV4()
 {
     static std::random_device randomDevice;
     static std::mt19937 gen(randomDevice());
-    static std::uniform_int_distribution<> dis(0, 15);
-    static std::uniform_int_distribution<> dis2(8, 11);
+    static std::uniform_int_distribution<> dis(0, 15);  // range (0, 15)
+    static std::uniform_int_distribution<> dis2(8, 11); // range (8, 11)
 
     std::stringstream stringStream;
     stringStream << std::hex;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 8; i++) {  // 8 times
         stringStream << dis(gen);
     }
     stringStream << "-";
-    for (int j = 0; j < 4; j++) {
+    for (int j = 0; j < 4; j++) {  // 4 times
         stringStream << dis(gen);
     }
-    stringStream << "-4";
-    for (int k = 0; k < 3; k++) {
+    stringStream << "-4"; // add -4
+    for (int k = 0; k < 3; k++) { // 3 times
         stringStream << dis(gen);
     }
     stringStream << "-";
     stringStream << dis2(gen);
-    for (int m = 0; m < 3; m++) {
+    for (int m = 0; m < 3; m++) { // 3 times
         stringStream << dis(gen);
     }
     stringStream << "-";
-    for (int n = 0; n < 12; n++) {
+    for (int n = 0; n < 12; n++) { // 12 times
         stringStream << dis(gen);
     }
     return stringStream.str();
@@ -178,4 +169,4 @@ bool Str2Bool(bool& dest, const std::string& str) {
 }
 
 } // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor

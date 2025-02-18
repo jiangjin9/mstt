@@ -1,4 +1,5 @@
-#pragma once
+#ifndef NPU_IPC_CLIENT_H
+#define NPU_IPC_CLIENT_H
 #include <vector>
 #include <string>
 #include <memory>
@@ -10,8 +11,8 @@
 #include "NpuIpcEndPoint.h"
 #include "utils.h"
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 constexpr int TYPE_SIZE = 32;
 constexpr int JOB_ID = 0;
@@ -42,7 +43,7 @@ struct Message {
     {
         std::unique_ptr<Message> ipcNpuMessage = std::make_unique<Message>(Message());
         if (type.size() + 1 > sizeof(ipcNpuMessage->metadata.type)) {
-            throw std::runtime_error("Type string is too long to fit in metadata.type" + PROF_ERROR(ErrCode::PARAM));
+            throw std::runtime_error("Type string is too long to fit in metadata.type" + IPC_ERROR(ErrCode::PARAM));
         }
         memcpy(ipcNpuMessage->metadata.type, type.c_str(), type.size() + 1);
 #if __cplusplus >= 201703L
@@ -65,7 +66,7 @@ struct Message {
     {
         std::unique_ptr<Message> ipcNpuMessage = std::make_unique<Message>(Message());
         if (type.size() + 1 > sizeof(ipcNpuMessage->metadata.type)) {
-            throw std::runtime_error("Type string is too long to fit in metadata.type" + PROF_ERROR(ErrCode::PARAM));
+            throw std::runtime_error("Type string is too long to fit in metadata.type" + IPC_ERROR(ErrCode::PARAM));
         }
         memcpy(ipcNpuMessage->metadata.type, type.c_str(), type.size() + 1);
         static_assert(std::is_trivially_copyable<T>::value);
@@ -96,5 +97,7 @@ private:
     std::unique_ptr<Message> PollRecvMessage(int maxRetry, int sleeTimeUs);
 };
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+
+#endif

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef IPC_MONITOR_UTILS_H
+#define IPC_MONITOR_UTILS_H
 #include <sys/types.h>
 #include <unistd.h>
 #include <cstdint>
@@ -9,11 +10,12 @@
 #include <sstream>
 #include <chrono>
 #include <iomanip>
+#include <iostream>
 #include <unordered_map>
 
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 constexpr int MaxParentPids = 5;
 int32_t GetProcessId();
@@ -27,11 +29,7 @@ static std::uint32_t Str2Uint32(uint32_t& dest, const std::string& str);
 static std::uint32_t Str2Bool(bool& dest, const std::string& str);
 
 enum class SubModule {
-    PTA = 0,
-    OPS = 1,
-    DIST = 2,
-    GRAPH = 3,
-    PROF = 4
+    IPC = 0
 };
 
 enum class ErrCode {
@@ -48,17 +46,21 @@ enum class ErrCode {
     SYSCALL = 10,
     TIMEOUT = 11,
     PERMISSION = 12,
-    ACL = 100,
-    HCCL = 200,
-    GE = 300
 };
 
 
 std::string formatErrorCode(SubModule submodule, ErrCode errorCode);
 
-#define PROF_ERROR(error) formatErrorCode(SubModule::PROF, error)
+#define IPC_ERROR(error) formatErrorCode(SubModule::IPC, error)
+
+template<typename T, typename V>
+inline T ReinterpretConvert(V ptr) {
+    return reinterpret_cast<T>(ptr);
+}
 
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+
+#endif
 

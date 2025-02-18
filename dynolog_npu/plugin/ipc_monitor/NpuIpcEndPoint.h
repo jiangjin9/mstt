@@ -1,4 +1,5 @@
-#pragma once
+#ifndef NPU_IPC_ENDPOINT_H
+#define NPU_IPC_ENDPOINT_H
 #include <cstdlib>
 #include <sys/stat.h>
 #include <sys/socket.h>
@@ -11,8 +12,8 @@
 #include <vector>
 #include "utils.h"
 
-namespace torch_npu {
-namespace profiler {
+namespace dynolog_npu {
+namespace ipc_monitor {
 
 using fileDesT = int;
 constexpr const char STR_END_CHAR = '\0';
@@ -43,16 +44,16 @@ public:
     {
         socketFd = socket(AF_UNIX, SOCK_DGRAM, 0);
         if (socketFd == -1) {
-            throw std::runtime_error(std::strerror(errno) + PROF_ERROR(ErrCode::PARAM));
+            throw std::runtime_error(std::strerror(errno) + IPC_ERROR(ErrCode::PARAM));
         }
         struct sockaddr_un address;
         size_t addressLen = SetSocketAdress(addressName, address);
         if (address.sun_path[0] != STR_END_CHAR) {
             unlink(address.sun_path);
         }
-        int res = bind(socketFd, (const struct sockaddr *)&address, addressLen);
+        int res = bind(socketFd, ReinterpretConvert<const struct sockaddr *>(&address), addressLen);
         if (res == -1) {
-            throw std::runtime_error("Bind socket failed." + PROF_ERROR(ErrCode::PARAM));
+            throw std::runtime_error("Bind socket failed." + IPC_ERROR(ErrCode::PARAM));
         }
         if (address.sun_path[0] != STR_END_CHAR) {
             chmod(address.sun_path, SOCKET_FD_CHMOD);
@@ -66,18 +67,18 @@ public:
         const std::vector<fileDesT> &fileDes)
     {
         if (fileDes.size() > MaxNumFileDes) {
-            throw std::runtime_error("Request to fill more than max connections " + PROF_ERROR(ErrCode::PARAM));
+            throw std::runtime_error("Request to fill more than max connections " + IPC_ERROR(ErrCode::PARAM));
         }
         if (desAddrName.empty()) {
             throw std::runtime_error("Can not send to dest point, because dest socket name is empty " +
-                PROF_ERROR(ErrCode::PARAM));
+                IPC_ERROR(ErrCode::PARAM));
         }
         auto ctxt = BuildNpuCtxt_(npuPayLoad, fileDes.size());
         ctxt->msghdr.msg_namelen = SetSocketAdress(desAddrName, ctxt->messageName);
         if (!fileDes.empty()) {
-            if (sizeof(ctxt->fileDesPtr) < fileDes.size() * sizeof(fileDesT)) {
+            if (fileDes.size() * sizeof(fileDesT) > sizeof(ctxt->fileDesPtr)) {
                 throw std::runtime_error("Memcpy failed when fileDes size large than ctxt fileDesPtr " +
-                    PROF_ERROR(ErrCode::PARAM));
+                    IPC_ERROR(ErrCode::PARAM));
             }
             memcpy(ctxt->fileDesPtr, fileDes.data(), fileDes.size() * sizeof(fileDesT));
         }
@@ -97,7 +98,7 @@ public:
             return false;
         }
         throw std::runtime_error("TrySendMessage occur " + std::string(std::strerror(errno)) + " " +
-            PROF_ERROR(ErrCode::PARAM));
+            IPC_ERROR(ErrCode::PARAM));
     }
 
     [[nodiscard]] auto BuildNpuRcvCtxt(const std::vector<NpuPayLoad> &npuPayLoad)
@@ -118,7 +119,7 @@ public:
             return false;
         }
         throw std::runtime_error("TryRcvMessage occur " + std::string(std::strerror(errno)) + " " +
-            PROF_ERROR(ErrCode::PARAM));
+            IPC_ERROR(ErrCode::PARAM));
     }
 
     [[nodiscard]] bool TryPeekMessage(Ctxt &ctxt)
@@ -166,7 +167,7 @@ protected:
         }
         srcSocket.copy(destSocket.sun_path + 1, srcSocket.size());
         destSocket.sun_path[srcSocket.size() + 1] = STR_END_CHAR;
-        return sizeof(sa_family_t) + srcSocket.size() + 2;
+        return sizeof(sa_family_t) + srcSocket.size() + 2;  // 2
     }
 
     auto BuildNpuCtxt_(const std::vector<NpuPayLoad> &npuPayLoad, unsigned numFileDes)
@@ -192,10 +193,12 @@ protected:
         cmsg->cmsg_level = SOL_SOCKET;
         cmsg->cmsg_type = SCM_RIGHTS;
         cmsg->cmsg_len = CMSG_LEN(fileDesSize);
-        ctxt->fileDesPtr = (fileDesT *)CMSG_DATA(cmsg);
+        ctxt->fileDesPtr = ReinterpretConvert<fileDesT *>(CMSG_DATA(cmsg));
         return ctxt;
     }
 };
 
-} // namespace profiler
-} // namespace torch_npu
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+
+#endif
