@@ -3,6 +3,8 @@
 #include <iostream>
 
 #include "utils.h"
+#include "InputParser.h"
+#include "log.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -21,12 +23,12 @@ bool DynoLogNpuMonitor::Init()
     return res;
 }
 
-std::bool isMonitor(const std::unordered_map<std::string, std::string>& res) 
+bool isMonitor(const std::unordered_map<std::string, std::string>& res) 
 {   
     return true;
 }
 
-bool DynoLogNpuMonitor::DealMonitorReq(const std::unordered_map<std::string, std::string>& cmd) 
+bool DynoLogNpuMonitor::DealMonitorReq(std::unordered_map<std::string, std::string>& cmd) 
 {
     std::string enableActivity = cmd["MSPTI_ACTIVITY_KIND"];
     uint32_t reportTimes = 0;
@@ -40,7 +42,7 @@ bool DynoLogNpuMonitor::DealMonitorReq(const std::unordered_map<std::string, std
     }
 
     if (endSwitch) {
-        PRINF_INFO("End Mpsit Monitor thread");
+        PRINT_INFO("End Mpsit Monitor thread");
     }
     return true;
 }
@@ -48,11 +50,11 @@ bool DynoLogNpuMonitor::DealMonitorReq(const std::unordered_map<std::string, std
 std::string DynoLogNpuMonitor::Poll()
 {
     std::string res = ipcClient_.IpcClientNpuConfig();
-    auto cmd = InputParser.GetInstance()->DynoLogGetOpts(res);
+    auto cmd = dynolog_npu::profiler::InputParser::GetInstance()->DynoLogGetOpts(res);
     // 是个monitor的指令
-    if (isMonitor(cmd) && msptiMonitorThread_) {
+    if (isMonitor(cmd)) {
         DealMonitorReq(cmd);
-        return 
+        return "";
     }
     if (res.empty()) {
         std::cout << "[INFO] Request for dynolog server is empty !" << std::endl;

@@ -23,10 +23,9 @@ std::string GenerateUuidV4();
 std::vector<int32_t> GetPids();
 std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid);
 std::vector<std::pair<int32_t, std::string>> GetPidCommandPairsofAncestors();
-static std::string getCurrentTimestamp();
-
-static std::uint32_t Str2Uint32(uint32_t& dest, const std::string& str);
-static std::uint32_t Str2Bool(bool& dest, const std::string& str);
+std::string getCurrentTimestamp();
+bool Str2Uint32(uint32_t& dest, const std::string& str);
+bool Str2Bool(bool& dest, const std::string& str);
 
 enum class SubModule {
     IPC = 0

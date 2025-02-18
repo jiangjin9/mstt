@@ -1,4 +1,7 @@
 #include "utils.h"
+#include <algorithm>
+#include <cctype>
+#include "log.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -131,15 +134,15 @@ std::string GenerateUuidV4()
     return stringStream.str();
 }
 
-bool std::uint32_t Str2Uint32(uint32_t& dest, const std::string& str) 
+bool Str2Uint32(uint32_t& dest, const std::string& str) 
 {
-    if (numStr.empty()) {
+    if (str.empty()) {
         PRINT_INFO("Str to uint32 fail, input string is null");
         return false;
     }
     size_t pos = 0;
     try {
-        dest = static_cast<uint32_t>(std::stoul(str, &ops));
+        dest = static_cast<uint32_t>(std::stoul(str, &pos));
     } catch(...) {
         PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
         return false;

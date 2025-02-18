@@ -7,13 +7,10 @@
 namespace dynolog_npu {
 namespace profiler {
 
-class InputParser: public dynolog_npu::toolkit::profiler::Singleton<InputParser> {
+class InputParser: public dynolog_npu::ipc_monitor::Singleton<InputParser> {
 public:
-    InputParser();
-    virtual InputParser();
-
     std::unordered_map<std::string, std::string> DynoLogGetOpts(const std::string& msg);
-}
+};
 
 } // namespace profiler
 } // namespace torch_npu
