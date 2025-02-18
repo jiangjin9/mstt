@@ -33,6 +33,7 @@
         "fileMerge": "File Merge",
         "ok": "OK",
         "cancel": "Cancel",
-        "tokenTip": "After the token is enabled, if the configuration is incorrect, no data may be displayed in the chart."
+        "tokenTip": "After the token is enabled, if the configuration is incorrect, no data may be displayed in the chart.",
+        "batchTokenConfigChange":"Batch modify Token Conifg"
     }
 }
