@@ -22,9 +22,39 @@ bool DynoLogNpuMonitor::Init()
     return res;
 }
 
+std::bool isMonitor(const std::unordered_map<std::string, std::string>& res) 
+{   
+    return true;
+}
+
+bool DynoLogNpuMonitor::DealMonitorReq(const std::unordered_map<std::string, std::string>& cmd) 
+{
+    std::string enableActivity = cmd["MSPTI_ACTIVITY_KIND"];
+    uint32_t reportTimes = 0;
+    Str2Uint32(reportTimes, cmd["REPORT_INTERVAL_S"]);
+    bool startSwitch = false;
+    Str2Bool(startSwitch, cmd["NPU_MONITOR_START"]);
+    bool endSwitch = false;
+    Str2Bool(endSwitch, cmd["NPU_MONITOR_START"]);
+    if (startSwitch) {
+        PRINT_INFO("Start Mspti Monitor thread to collect, reportTimes: %s, enableActivity: %s", reportTimes, enableActivity);
+    }
+
+    if (endSwitch) {
+        PRINF_INFO("End Mpsit Monitor thread");
+    }
+    return true;
+}
+
 std::string DynoLogNpuMonitor::Poll()
 {
     std::string res = ipcClient_.IpcClientNpuConfig();
+    auto cmd = InputParser.GetInstance()->DynoLogGetOpts(res);
+    // 是个monitor的指令
+    if (isMonitor(cmd) && msptiMonitorThread_) {
+        DealMonitorReq(cmd);
+        return 
+    }
     if (res.empty()) {
         std::cout << "[INFO] Request for dynolog server is empty !" << std::endl;
         return "";

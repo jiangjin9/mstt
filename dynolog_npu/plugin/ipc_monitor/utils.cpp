@@ -1,4 +1,6 @@
 #include "utils.h"
+#include <algorithm>
+#include <cctype>
 
 namespace torch_npu {
 namespace profiler {
@@ -136,6 +138,43 @@ std::string GenerateUuidV4()
         stringStream << dis(gen);
     }
     return stringStream.str();
+}
+
+bool std::uint32_t Str2Uint32(uint32_t& dest, const std::string& str) 
+{
+    if (numStr.empty()) {
+        PRINT_INFO("Str to uint32 fail, input string is null");
+        return false;
+    }
+    size_t pos = 0;
+    try {
+        dest = static_cast<uint32_t>(std::stoul(str, &ops));
+    } catch(...) {
+        PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
+        return false;
+    }
+    if (pos != str.size()) {
+        PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool Str2Bool(bool& dest, const std::string& str) {
+    std::string lower_str = str;
+    std::transform(lower_str.begin(), lower_str.end(), lower_str.begin(), ::tolower);
+
+    if (lower_str == "true" || lower_str == "1") {
+        dest = true;
+        return true;
+    }
+
+    if (lower_str == "false" || lower_str == "0") {
+        dest = false;
+        return true;
+    }
+    PRINT_ERROR("Invalid boolean string: %s", std.c_str());
+    return false;
 }
 
 } // namespace profiler

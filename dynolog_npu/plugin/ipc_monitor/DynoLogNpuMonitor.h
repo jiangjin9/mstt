@@ -13,6 +13,7 @@ public:
     DynoLogNpuMonitor() = default;
     bool Init() override;
     std::string Poll() override;
+    bool DealMonitorReq(const std::unordered_map<std::string, std::string>& cmd);
     void SetNpuId(int id) override
     {
         npuId_ = id;

@@ -23,6 +23,9 @@ std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid);
 std::vector<std::pair<int32_t, std::string>> GetPidCommandPairsofAncestors();
 static std::string getCurrentTimestamp();
 
+static std::uint32_t Str2Uint32(uint32_t& dest, const std::string& str);
+static std::uint32_t Str2Bool(bool& dest, const std::string& str);
+
 enum class SubModule {
     PTA = 0,
     OPS = 1,
