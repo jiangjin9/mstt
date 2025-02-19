@@ -28,6 +28,7 @@ class BaseStatsExport:
         self._db_path = db_path
         self._analysis_class = analysis_class
         self._query = None
+        self.mode = Constant.ANALYSIS
 
     def get_query(self):
         return self._query
@@ -38,7 +39,7 @@ class BaseStatsExport:
             if query is None:
                 logger.error("query is None.")
                 return None
-            conn, cursor = DBManager.create_connect_db(self._db_path, Constant.ANALYSIS)
+            conn, cursor = DBManager.create_connect_db(self._db_path, self.mode)
             data = pd.read_sql(query, conn)
             DBManager.destroy_db_connect(conn, cursor)
             return data
