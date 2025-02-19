@@ -12,7 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
+import pkg_resources
+import importlib.metadata
+
+from environment_check import SoftwareCheck
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -22,4 +25,53 @@ class PythonLibraryCheck(SoftwareCheck):
         super().__init__(args)
 
     def check(self):
-        pass
+        target_libraries = self.__get_target_libraries()
+        env_libraries = self.__get_env_libraries()
+        missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
+        self.__print_result(missing_or_different)
+
+    def __get_target_libraries(self):
+        requirements_file_path = './target_config/target_requirements.txt'   
+        target_libs = {}
+        with open(requirements_file_path, 'r') as file:
+            for line in file:
+                line = line.strip()
+                if line and not line.startswith('#'):
+                    try:
+                        lib = pkg_resources.Requirement.parse(line)
+                        target_libs[lib.project_name] = lib.specifier
+                    except ValueError:
+                        print(f"Skipping invalid line: {line}")
+        return target_libs
+
+    def __get_env_libraries(self):
+        env_libs = {}
+    
+        for package in importlib.metadata.distributions():
+            env_libs[package.metadata['Name']] = package.version
+        return env_libs
+    
+
+    def __check_env_libraries(self, target_libraries, env_libraries):
+        missing_or_mismatched = []
+
+        for lib_name, specifier in target_libraries.items():
+            if lib_name in env_libraries:
+                installed_version = env_libraries[lib_name]
+                if specifier and not specifier.contains(installed_version):
+                    missing_or_mismatched.append(f"{lib_name} (version mismatch, expected {specifier}, got {installed_version}.)")
+            else:
+                missing_or_mismatched.append(f"{lib_name} (missing, expected '{specifier}'.)")
+        return missing_or_mismatched
+
+    def __print_result(self, missing_or_mismatched):
+        if missing_or_mismatched:
+            print("Missing or version-mismatched Python libraries:")
+            for item in missing_or_mismatched:
+                print(item)
+        else:
+            print("All required Python libraries are present and have the correct versions.")
+
+if __name__ == '__main__':
+    python_library_check = PythonLibraryCheck()
+    python_library_check.check()

@@ -12,7 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
+import os
+import yaml
+
+from environment_check import SoftwareCheck
 
 
 class EnvironmentVariableCheck(SoftwareCheck):
@@ -22,4 +25,44 @@ class EnvironmentVariableCheck(SoftwareCheck):
         super().__init__(args)
 
     def check(self):
-        pass
+        target_variables = self.__get_target_variables()
+        env_variables = self.__get_env_variables()
+        missing_or_mismatched = self.__check_env_variables(
+            target_variables, env_variables
+        )
+        self.__print_result(missing_or_mismatched)
+
+    def __get_target_variables(self):
+        variables_file_path = "./target_config/target_env_variables.yaml"
+        with open(variables_file_path, "r") as file:
+            res = yaml.safe_load(file)
+        return res
+
+    def __get_env_variables(self):
+        res = {key: os.getenv(key) for key in os.environ}
+        return res
+
+    def __check_env_variables(self, target_variables, env_variables):
+        missing_or_mismatched = []
+
+        for key, value in target_variables.items():
+            if key not in env_variables:
+                missing_or_mismatched.append(f"{key} (missing, expected '{value}', or check if it's default value.)")
+            elif env_variables[key] != value:
+                missing_or_mismatched.append(
+                    f"{key} (value mismatch, expected '{value}', got '{env_variables[key]}.')")
+
+        return missing_or_mismatched
+
+    def __print_result(self, missing_or_mismatched):
+        if missing_or_mismatched:
+            print("Missing or different environment variables:")
+            for item in missing_or_mismatched:
+                print(item)
+        else:
+            print("All required environment variables are present and have the correct values.")
+
+
+if __name__ == "__main__":
+    checker = EnvironmentVariableCheck()
+    checker.check()
