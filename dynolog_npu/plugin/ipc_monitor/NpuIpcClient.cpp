@@ -32,7 +32,7 @@ std::string IpcClient::IpcClientNpuConfig()
     req->type = DYNO_IPC_TYPE;
     req->pidSize = size;
     req->jobId = JOB_ID;
-    for (int i = 0; i < size; i++) {
+    for (size_t i = 0; i < size; i++) {
         req->pids[i] = pids_[i];
     }
     std::unique_ptr<Message> message = Message::ConstructMessage<NpuRequest, int32_t>(*req, "req", size);

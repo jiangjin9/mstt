@@ -3,6 +3,7 @@
 
 #include "MonitorBase.h"
 #include "NpuIpcClient.h"
+#include "MsptiMonitor.h"
 #include "singleton.h"
 
 namespace dynolog_npu {
@@ -24,10 +25,10 @@ private:
     bool isInitialized_ = false;
     int32_t npuId_ = 0;
     IpcClient ipcClient_;
+    MsptiMonitor msptiMonitor_;
 };
 
 } // namespace ipc_monitor
 } // namespace dynolog_npu
 
 #endif
-

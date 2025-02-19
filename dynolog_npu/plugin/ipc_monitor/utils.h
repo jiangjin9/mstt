@@ -16,7 +16,6 @@
 
 namespace dynolog_npu {
 namespace ipc_monitor {
-
 constexpr int MaxParentPids = 5;
 int32_t GetProcessId();
 std::string GenerateUuidV4();
@@ -60,4 +59,3 @@ inline T ReinterpretConvert(V ptr) {
 } // namespace dynolog_npu
 
 #endif
-

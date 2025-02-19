@@ -174,7 +174,7 @@ protected:
     {
         auto ctxt = std::make_unique<Ctxt>(npuPayLoad.size());
         std::memset(&ctxt->msghdr, 0, sizeof(ctxt->msghdr));
-        for (auto i = 0; i < npuPayLoad.size(); i++) {
+        for (size_t i = 0; i < npuPayLoad.size(); i++) {
             ctxt->iov[i] = {npuPayLoad[i].data, npuPayLoad[i].size};
         }
         ctxt->msghdr.msg_name = &ctxt->messageName;
