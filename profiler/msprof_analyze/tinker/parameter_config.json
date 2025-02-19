@@ -13,7 +13,6 @@
     },
     "simulate": {
       "profiled_data_path": null,
-      "num_layers": null,
       "global_batch_size": null,
       "num_nodes": null,
       "num_npus_per_node": null,
@@ -28,12 +27,11 @@
     },
     "search": {
       "profiled_data_path": null,
-      "num_layers": null,
       "global_batch_size": null,
       "num_nodes": null,
       "num_npus_per_node": null,
       "cpus": 5,
       "memory_limit": 57000,
-      "output_dir": null
+      "output_dir": "./results"
     }
   }

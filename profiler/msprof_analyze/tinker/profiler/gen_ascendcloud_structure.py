@@ -21,7 +21,7 @@ import sys
 
 
 sys.path.append("./")
-from tinker.utils.logger import LOGGER
+from tinker.utils.logger import logger
 from tinker.profiler.gen_model_structure import DEL_PARAM_IN_GPT_ARGS
 from tinker.utils.utils import read_file, extract_line, extract_line_ignore_blank, extract_between, del_line, \
     del_content, write_lines
@@ -64,7 +64,7 @@ def get_input_files(args):
             read_file(pipeline_file), read_file(pretrain_file),
             read_file(training_file))
     except RuntimeError as exception:
-        LOGGER.error(f'check if files exist: {pipeline_file}, {pretrain_file}, {training_file}')
+        logger.error(f'check if files exist: {pipeline_file}, {pretrain_file}, {training_file}')
         raise RuntimeError from exception
 
     return pipeline_file_content, pretrain_file_content, training_file_content

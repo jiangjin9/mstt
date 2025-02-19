@@ -47,6 +47,8 @@ export HCCL_CONNECT_TIMEOUT=128
 #MAPROF_OUTPATH=$1
 DATE=$(date '+%m%d%H%M%S')
 PROFILING_PATH=$1
+SCRIPT_PATH=$(realpath "$0")
+PARENT_PATH=$(dirname "$SCRIPT_PATH")
 
 #echo "-------------------current MAPROF_OUTPATH=$MAPROF_OUTPATH"
 echo "--------------------current PROFILING_PATH=$PROFILING_PATH"
@@ -62,4 +64,4 @@ NNODES=1 \
 GPUS_PER_NODE=2 \
 NODE_RANK=$NODE_RANK \
 FILE_NAME=$FILE_NAME \
-python3 ./tinker/profiler/p2p_band_profiler.py 2>&1 | tee $LOG_PATH/profiler_$DATE.log
+python3 ${PARENT_PATH}/p2p_band_profiler.py 2>&1 | tee $LOG_PATH/profiler_$DATE.log

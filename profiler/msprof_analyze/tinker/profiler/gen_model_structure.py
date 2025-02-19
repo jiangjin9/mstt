@@ -25,7 +25,7 @@ import sys
 import uuid
 
 sys.path.append("./")
-from tinker.utils.logger import LOGGER, init_log
+from tinker.utils.logger import logger, init_log
 from tinker.utils.utils import project_root, extract_and_format_model_size
 
 from tinker.utils.utils import read_file, extract_line, extract_between, del_line, write_lines
@@ -133,7 +133,7 @@ def gen_model_structure_script(source_file: str, dest_file: str, args):
     if os.path.exists(dest_file) and not args.overwrite:
         raise RuntimeError(f'The file: {dest_file} already exists, if you want to overwrite, add param \'-o\'.')
     write_lines(final_res, dest_file)
-    LOGGER.info(f'successfully write file to {dest_file}')
+    logger.info(f'successfully write file to {dest_file}')
 
 
 def replace_export(match):
@@ -174,7 +174,7 @@ def gen_model_structure_version2(pretrain_script, dest_file, args):
     if os.path.exists(dest_file) and not args.overwrite:
         raise RuntimeError(f'The file: {dest_file} already exists, if you want to overwrite, add param \'-o\'.')
     write_lines(new_script_content.splitlines(), dest_file)
-    LOGGER.info(f'successfully write file to {dest_file}')
+    logger.info(f'successfully write file to {dest_file}')
     return cmd_dict_paris
 
 
@@ -266,7 +266,7 @@ def _hook_pretrain_script(pretrain_script):
     try:
         pretrain_script = read_file(pretrain_script)
     except (FileNotFoundError, RuntimeError):
-        LOGGER.error(f'cannot find pretrain script: {pretrain_script}')
+        logger.error(f'cannot find pretrain script: {pretrain_script}')
         raise
 
     root = project_root()
@@ -282,7 +282,7 @@ def _hook_pretrain_script(pretrain_script):
         if result.returncode != 0:
             raise RuntimeError(f"Failed run with code: {result.returncode}, error message:\n{result.stderr}")
     except Exception as e:
-        LOGGER.error(f"An error occurred while executing the command, message: {e}")
+        logger.error(f"An error occurred while executing the command, message: {e}")
         raise
     # 删除临时存的文件
     os.remove(copy_of_pretrain_file)

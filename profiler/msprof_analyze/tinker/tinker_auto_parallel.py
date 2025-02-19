@@ -13,6 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import sys
+from pathlib import Path
+
+current_dir = Path(__file__).resolve()
+tinker_parent_dir = current_dir.parent.parent
+if tinker_parent_dir not in sys.path:
+    sys.path.append(str(tinker_parent_dir))
 
 from tinker.profiler import profile_space
 from tinker.search import gen_modellink_plan, cost_model

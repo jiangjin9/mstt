@@ -17,11 +17,13 @@
 import os
 import argparse
 from typing import List
-from tinker.utils.utils import extract_arg_value_from_json, extract_arg_names_from_json
 
-script_dir = os.path.dirname(os.path.dirname(__file__))
-config_path = os.path.join(script_dir, 'parameter_config.json')
-test_free_args = ['prof_tp', 'prof_sp', 'num_layers', 'pretrain_script_path', 'output_dir']
+from tinker.utils.utils import extract_arg_value_from_json, extract_arg_names_from_json, \
+    check_path_exist, check_path_before_create, check_files_in_dir, check_file_suffix, project_root
+
+TINKER_DIR = os.path.join(project_root(), 'tinker')
+CONFIG_PATH = os.path.join(TINKER_DIR, 'parameter_config.json')
+test_free_args = ['prof_tp', 'prof_sp']
 
 
 def add_args(parser: argparse.ArgumentParser):
@@ -51,7 +53,6 @@ def add_search_args(parser: argparse.ArgumentParser):
 def add_simulate_args(parser: argparse.ArgumentParser):
     """添加仿真器参数"""
     simulate_group = parser.add_argument_group(title='simulate group')
-    simulate_group.add_argument('--num_layers', type=int, help='number of layers')
     simulate_group.add_argument('-gbs', '--global_batch_size', type=int,
                         help='global batch size, required')
     simulate_group.add_argument('-nodes', '--num_nodes', type=int,
@@ -64,11 +65,11 @@ def add_simulate_args(parser: argparse.ArgumentParser):
     simulate_group.add_argument('--simu_pp', type=int, help='pipeline parallel')
     simulate_group.add_argument('--simu_ep', type=int, help='expert parallel')
     simulate_group.add_argument('--simu_sp', type=int, help='sequence parallel')
-    simulate_group.add_argument('--zero', type=int, help='mode of zero')
+    simulate_group.add_argument('--zero', type=int, help='mode of zero', choices=[0, 1])
     simulate_group.add_argument('-mbs', '--micro_batch_size', type=int, help='micro batch size')
     simulate_group.add_argument('--num_layer_list', type=str,
                         help='a list of number of layers, seperated by comma; e.g., 4,4,4,4, required')
-    simulate_group.add_argument('--recompute', type=int, help='')
+    simulate_group.add_argument('--recompute', type=int, help='', choices=[0, 1])
     simulate_group.add_argument('-d', '--detail', action='store_true',
                         help='show detailed memory construct')
 
@@ -100,7 +101,7 @@ def parse_args() -> argparse.Namespace:
     # 定义位置参数
     parser.add_argument('-m', '--mode', type=str, default='all', choices=['all', 'profile', 'search', 'simulate'],
                         help='tinker mode, default value is all')
-    parser.add_argument('-config', '--config_path', type=str, default=config_path,
+    parser.add_argument('-config', '--config_path', type=str, default=CONFIG_PATH,
                         help='path of parameter_config.json')
     # 接收人工指定的参数
     parser = add_args(parser)
@@ -129,6 +130,8 @@ def check_args(args: argparse.Namespace) -> argparse.Namespace:
         dafault_value = extract_arg_value_from_json(args.mode, arg, args.config_path)
         if args.mode == 'all':
             test_free_args.append('profiled_data_path')
+        if args.mode != 'profile':
+            test_free_args.append('pretrain_script_path')
         if getattr(args, arg) is None and dafault_value is None and \
                 arg not in test_free_args:
             # 既未指定参数, 也未在配置文件中设置有效值
@@ -137,8 +140,29 @@ def check_args(args: argparse.Namespace) -> argparse.Namespace:
             # 未指定参数, 采用配置文件json中的默认值
             setattr(args, arg, dafault_value)
 
+    # 检验路径参数是否有效
+    def check_path_valid(mode: str):
+        """检查路径参数是否有效"""
+        if args.mode == 'profile':
+            check_path_exist(args.pretrain_script_path)
+            check_file_suffix(args.pretrain_script_path, 'sh')
+            check_path_before_create(args.save_path)
+        elif args.mode == 'simulate':
+            check_path_exist(args.profiled_data_path)
+            check_files_in_dir(args.profiled_data_path)
+        elif args.mode == 'search':
+            check_path_exist(args.profiled_data_path)
+            check_files_in_dir(args.profiled_data_path)
+            check_path_before_create(args.output_dir)
+        else:
+            check_path_exist(args.pretrain_script_path)
+            check_file_suffix(args.pretrain_script_path, 'sh')
+            check_path_before_create(args.save_path)
+            check_path_before_create(args.output_dir)
+
     error_args = []
     arg_list = extract_arg_names_from_json(args.mode, args.config_path)
     check_args_none(arg_list)
+    check_path_valid(args.mode)
 
     return args

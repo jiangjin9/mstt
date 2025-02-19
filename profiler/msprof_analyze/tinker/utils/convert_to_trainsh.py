@@ -16,7 +16,7 @@
 # 定义原始脚本内容
 from collections import namedtuple
 
-from tinker.utils.logger import LOGGER
+from tinker.utils.logger import logger
 from tinker.utils.utils import extract_between, del_line, read_file, write_lines
 from tinker.utils.script_template import chatglm3_script, codellama_scripts, qwen15_7b_script, qwen15_32b_script, modelarts_multinodes_scripts
 

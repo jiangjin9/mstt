@@ -80,10 +80,10 @@ class Formatters(Enum):
 
 
 # 建两个，仅避免频繁切换此让日志为默认使用
-LOGGER = logging.getLogger('default')
+logger = logging.getLogger('default')
 
 # 在多进程环境下使用
-PROFILE_LOGGER = logging.getLogger('profile')
+profile_logger = logging.getLogger('profile')
 
 
 def get_default_config():

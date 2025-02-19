@@ -19,7 +19,7 @@ from argparse import Namespace
 from datetime import datetime, timezone, timedelta
 from typing import Union
 
-from tinker.utils.logger import LOGGER
+from tinker.utils.logger import logger
 from tinker.utils.utils import project_root
 
 
@@ -77,21 +77,20 @@ model_infos = {
 
 def print_args(args):
     """Print arguments."""
-    LOGGER.info('------------------------ arguments ------------------------')
+    logger.info('------------------------ arguments ------------------------')
     str_list = []
     for arg in vars(args):
         dots = '.' * (48 - len(arg))
         str_list.append('  {} {} {}'.format(arg, dots, getattr(args, arg)))
     for arg in sorted(str_list, key=lambda x: x.lower()):
-        LOGGER.info(arg)
-    LOGGER.info('-------------------- end of arguments ---------------------')
+        logger.info(arg)
+    logger.info('-------------------- end of arguments ---------------------')
 
 
 def preprocess_args(args: argparse.Namespace):
     args.num_npus = args.num_npus_per_node * args.num_nodes
 
-    if args.num_layers is None:
-        args.num_layers = model_infos.get(args.model_name, {}).get(args.model_size, [1])[0]
+    args.num_layers = model_infos.get(args.model_name, {}).get(args.model_size, [1])[0]
 
     # 当前固定值
     args.memory_main_params = 2
@@ -107,15 +106,9 @@ def preprocess_args(args: argparse.Namespace):
         project_dir = project_root()
         args.profiled_data_path = os.path.join(project_dir, 'profiled_data', args.profiled_data_path)
 
-    if args.output_dir is None:
-        # 没有输入 output_dir，就用在项目路径下进行
-        project_dir = project_root()
-        args.log_path = os.path.join(project_dir, 'results', mission_id)
-        args.config_save_path = os.path.join(args.log_path, 'configs')
-        args.log_file = os.path.join(args.log_path, f'{mission_id}.log')
-    else:
-        # 输入就在 output_dir 下新建results文件夹
-        args.log_path = os.path.join(args.output_dir, 'results', mission_id)
+    if args.mode != 'simulate':
+        # 结果就落盘在 output_dir
+        args.log_path = os.path.join(args.output_dir, mission_id)
         args.config_save_path = os.path.join(args.log_path, 'configs')
         args.log_file = os.path.join(args.log_path, f'{mission_id}.log')
 

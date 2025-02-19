@@ -29,7 +29,8 @@ import datetime
 from typing import List, Optional, Tuple
 
 from tinker.profiler import gen_model_structure
-from tinker.utils.logger import init_log, LOGGER
+from tinker.utils.config import TINKER_DIR
+from tinker.utils.logger import init_log, logger
 from tinker.utils.utils import extract_and_format_model_size
 from tinker.version import dump_task_info
 
@@ -193,7 +194,7 @@ class ArgSpace:
 def pre_log(pre_logging_text):
     # 打印生成logger阶段待输出的内容
     for text in pre_logging_text:
-        LOGGER.info(text)
+        logger.info(text)
 
 
 class TinkerScripter:
@@ -206,7 +207,7 @@ class TinkerScripter:
     def __init__(self, model, model_size, suffix, save_path, version, model_args):
         self.model = model
         self.model_size = model_size
-        self.profiler_script = f'./tinker/profiler/profile.sh'
+        self.profiler_script = f"{TINKER_DIR}/profiler/profile.sh"
         self.suffix = suffix
         self.save_path = save_path
         self.version = version
@@ -255,9 +256,9 @@ class TinkerScripter:
                     output_stack += output
                     continue
                 if output_stack:
-                    LOGGER.info(output_stack)
+                    logger.info(output_stack)
                     output_stack = ''
-                LOGGER.info(output)
+                logger.info(output)
 
                 # 随地记录mbs
                 if "mbs = " in output:
@@ -268,14 +269,14 @@ class TinkerScripter:
                     mbs_limit = mbs_now
                     os.killpg(os.getpgid(process.pid), signal.SIGTERM)
                     already_killed = True
-                    LOGGER.info(f'OOM when mbs is {mbs_now}')
+                    logger.info(f'OOM when mbs is {mbs_now}')
                     oom = True
 
                 if "[Tinker-Profiler] OOM when mbs" in output:
                     mbs_limit = int(re.search(r'\[Tinker-Profiler] OOM when mbs=(\d+)', output)[1])
 
             if '.py FAILED' in output and not already_killed:
-                LOGGER.info(f'COMMAND {command} FAILED')
+                logger.info(f'COMMAND {command} FAILED')
                 os.killpg(os.getpgid(process.pid), signal.SIGTERM)
                 torchrun_failed = True
 
@@ -286,14 +287,14 @@ class TinkerScripter:
             process.kill()
             stderr = None
         if stderr:
-            LOGGER.info(f"stderr: {stderr}")
+            logger.info(f"stderr: {stderr}")
         if process.returncode:
             if oom:
-                LOGGER.info(f"profile内存溢出于{mbs_limit}，将裁剪剩余并行策略探索空间")
+                logger.info(f"profile内存溢出于{mbs_limit}，将裁剪剩余并行策略探索空间")
             elif torchrun_failed:
-                LOGGER.warning(f"torchrun执行错误")
+                logger.warning(f"torchrun执行错误")
             else:
-                LOGGER.warning(f"脚本执行错误")
+                logger.warning(f"脚本执行错误")
 
         return mbs_limit
 
@@ -327,7 +328,7 @@ def profile_inter_block(save_path):
     if os.path.isfile(csv_path):
         shutil.copy(csv_path, save_path)
     else:
-        profile_cmd = ['bash', './tinker/profiler/localhost_profile_intra_node_p2p.sh', save_path]
+        profile_cmd = ['bash', f"{TINKER_DIR}/profiler/localhost_profile_intra_node_p2p.sh", save_path]
         subprocess.run(profile_cmd)
         csv_path = os.path.join(save_path, file_name)
         shutil.copy(csv_path, parent_dir)
@@ -375,11 +376,11 @@ def run(args: argparse.Namespace):
         mbs_limit = profiler.run_config(config, max_mbs)
         arg_space.fresh_config(index, mbs_limit)
         mbs_hint = 'DONE' if mbs_limit == profiler.MAX_MBS else f'mbs < {mbs_limit}'
-        LOGGER.info(f'{index} {config} -> {mbs_hint}')
+        logger.info(f'{index} {config} -> {mbs_hint}')
         # 再拿一个
         index, config, max_mbs = arg_space.get_config()
     profile_inter_block(dir_path)
     # 输出profile情况
-    LOGGER.info(f'Profile Space Total Time: {time.time() - start_time:.2f}')
-    LOGGER.info(f'Profile Data Saved at {dir_path}')
+    logger.info(f'Profile Space Total Time: {time.time() - start_time:.2f}')
+    logger.info(f'Profile Data Saved at {dir_path}')
     return dir_path

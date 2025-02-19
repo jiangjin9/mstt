@@ -32,7 +32,7 @@ from tinker.search.data import TaskParam, ParallelStrategy, Metrics
 from tinker.utils.block_args import BlockArgs, BlockCost, DetailedInfo
 from tinker.utils.profile_args import ProfileArgs
 from tinker.utils.utils import load_infos, print_result
-from tinker.utils.logger import LOGGER, init_log
+from tinker.utils.logger import logger, init_log
 
 FeaturesType = ProfileArgs
 ProfileDataType = Dict[FeaturesType, Dict[str, float]]
@@ -70,7 +70,7 @@ class ProfiledData:
     def _get_data(datas: ProfileDataType, features: FeaturesType, block_name="") -> Union[Dict, FixedValueDict, float]:
         if features not in datas:
             # 报错中断raise KeyError(f"feature {features} not in profiled data")
-            LOGGER.info(f"feature {features} not in profiled data, using 10000000.0")
+            logger.info(f"feature {features} not in profiled data, using 10000000.0")
             if block_name:
                 return 20000000.0
             return FixedValueDict(20000000.0)
@@ -301,7 +301,7 @@ class TinkerCostModel:
         # 逐 pp stage 计算时空开销
         for p in range(param.pp):
             if detail:
-                LOGGER.debug(f'stage {p}'.center(80, '='))
+                logger.debug(f'stage {p}'.center(80, '='))
                 detailed_info = DetailedInfo()
                 detail_infos.append(detailed_info)
             time_cost, mem_cost = 0, 0
@@ -335,7 +335,7 @@ class TinkerCostModel:
                     _ = block.block_time(detail=detail, detail_info=detailed_info)
                     _ = block.block_mem(detail=detail, detail_info=detailed_info)
                 detailed_info.set_and_print(input_comm, output_comm, recompute_mem, reserved_mem_costs[p], mem_cost)
-                LOGGER.debug(f'stage {p} total Memory: {mem_cost:.3f} MB')
+                logger.debug('stage %d total Memory: %.3f MB', p, mem_cost)
 
         bubble_time = sum(time_costs)
         profile_args = param.blocks[0].profile_args
@@ -343,8 +343,8 @@ class TinkerCostModel:
         time_costs = [bubble_time + (micro_batch_num - 1) * stage_time for stage_time in time_costs]
         if detail:
             # 输出时间仿真器细分数据
-            LOGGER.debug(f'Time Cost with Bubble'.center(80, '='))
-            LOGGER.debug(f'Sum(unit time): {bubble_time / 1000:.3f} ms')
+            logger.debug(f'Time Cost with Bubble'.center(80, '='))
+            logger.debug('Sum(unit time): %.3f ms', bubble_time / 1000)
             for time_cost, detail_info in zip(time_costs, detail_infos):
                 detail_info.print_time(bubble_time, micro_batch_num, time_cost)
         # 参数还原，避免后续影响
@@ -368,20 +368,20 @@ class TinkerCostModel:
         # todo 当前p2p.csv的表头在读取数据时无用，且囿于2的幂次，考虑优化
         intra_band_file = os.path.join(data_path, "p2p_intra_node.csv")
         inter_band_file = os.path.join(data_path, "p2p_inter_node.csv")
-        LOGGER.info(intra_band_file)
-        LOGGER.info(inter_band_file)
+        logger.info(intra_band_file)
+        logger.info(inter_band_file)
 
         # 读取`节点内`带宽数据
         try:
             self.intra_band = self._read_band_file(intra_band_file)
         except FileNotFoundError:
-            LOGGER.error(f"intra-node bandwidth file is not found.")
+            logger.error(f"intra-node bandwidth file is not found.")
 
         # 读取`节点间`带宽数据
         try:
             self.inter_band = self._read_band_file(inter_band_file)
         except FileNotFoundError:
-            LOGGER.error(f"inter-node bandwidth file is not found, using intra-node bandwidth instead.")
+            logger.error(f"inter-node bandwidth file is not found, using intra-node bandwidth instead.")
             self.inter_band = self.intra_band
 
         if self.inter_band is None and self.intra_band is None:
@@ -467,4 +467,4 @@ def run(args: argparse.Namespace):
     print_result(args, (strategy, metrics))
 
     end_time = time.time()
-    LOGGER.info(f"[TOTAL TIME] {end_time - start_time} s.")
+    logger.info(f"[TOTAL TIME] {end_time - start_time} s.")

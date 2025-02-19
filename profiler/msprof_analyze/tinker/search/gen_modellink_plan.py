@@ -28,7 +28,7 @@ from typing import Dict, Iterator, List
 sys.path.append("./")
 from tinker.search.data import ParallelStrategy, Metrics, TaskParam, SearchIntervalResult, StageData
 from tinker.utils.utils import read_file, load_infos, print_result
-from tinker.utils.logger import LOGGER, init_log
+from tinker.utils.logger import logger, init_log
 from tinker.search.cost_model import TinkerCostModel
 from tinker.search.arguments import print_args, preprocess_args
 from tinker.utils.convert_to_trainsh import convert_to_train_script
@@ -80,22 +80,22 @@ class ModelLinkOptimizer(Optimizer):
         # 若用户输入了 pretrain 的脚本路径，但该文件不存在，则报错
         if self.user_args.pretrain_script_path is not None:
             # 读文件
-            LOGGER.info('find pretrain script, will write top strategies into it')
+            logger.info('find pretrain script, will write top strategies into it')
             try:
                 script = read_file(self.user_args.pretrain_script_path)
             except (FileNotFoundError, RuntimeError):
-                LOGGER.error(f'an error occurred when read file \'{self.user_args.pretrain_script_path}\'')
+                logger.error(f'an error occurred when read file \'{self.user_args.pretrain_script_path}\'')
                 raise
         else:
             script = ''
-            LOGGER.info('the pretrain script path is empty in user input, will write top strategies into a blank file')
-        LOGGER.info('result will store in %s', self.user_args.config_save_path)
+            logger.info('the pretrain script path is empty in user input, will write top strategies into a blank file')
+        logger.info('result will store in %s', self.user_args.config_save_path)
         return script
 
     def process(self, strategy_to_metrics: Dict[ParallelStrategy, Metrics]):
         # step1 相同 time_cost, 不同 mem_cost, 取最小的mem_cost；
         if not strategy_to_metrics:
-            LOGGER.info("no feasible config, exit")
+            logger.info("no feasible config, exit")
             return
 
         sorted_by_time = sorted(strategy_to_metrics.items(), key=lambda item: (item[1].time_cost, item[1].mem_cost))
@@ -118,7 +118,7 @@ class ModelLinkOptimizer(Optimizer):
         # step3 打印最优结果
         best_strategy = next(iter(result.items()))
 
-        LOGGER.info('Best: ')
+        logger.info('Best: ')
         # 其他打印 print_result(sorted(config_result_pairs, key=lambda x: x[3] if x[3] is not None else 1e9)[0])
         print_result(self.user_args, best_strategy)
 
@@ -285,7 +285,7 @@ def initialize(args):
     # 准备logger
     formatted_time = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d-%H-%M-%S')
     init_log(args.log_file, log_level=logging.INFO)
-    LOGGER.info(
+    logger.info(
         f"[LOG][SEARCH]({formatted_time}) start searching for {args.model_name}, {args.model_size}, {args.num_nodes}"
         f" nodes * {args.num_npus_per_node} NPUs.")
 
@@ -303,4 +303,4 @@ def run(args: argparse.Namespace):
     optimizer = ModelLinkOptimizer(cost_model=cost_model, user_args=args)
     optimizer.optimize()
     end_time = time.time()
-    LOGGER.info(f"[TOTAL TIME] {end_time - start_time} s.")
+    logger.info(f"[TOTAL TIME] {end_time - start_time} s.")

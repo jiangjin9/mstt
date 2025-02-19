@@ -16,7 +16,7 @@
 import os
 import sys
 
-from tinker.utils.logger import LOGGER
+from tinker.utils.logger import logger
 
 
 def modellink_import():
@@ -37,5 +37,5 @@ def modellink_import():
     from tinker.megatron_patch.patch import patch
     if modellink_path is None or not os.path.exists(modellink_path):
         raise RuntimeError("ML_PATH is not set")
-    LOGGER.info(f'modellink path {modellink_path}')
+    logger.info(f'modellink path {modellink_path}')
     patch()

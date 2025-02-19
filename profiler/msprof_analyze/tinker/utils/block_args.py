@@ -16,7 +16,7 @@
 from dataclasses import dataclass
 from typing import List, Dict
 
-from tinker.utils.logger import LOGGER
+from tinker.utils.logger import logger
 from tinker.utils.profile_args import ProfileArgs
 
 
@@ -60,40 +60,40 @@ class DetailedInfo:
     def print_info(self):
         self._round_3()
         # 各个成分
-        LOGGER.debug('Time Cost'.center(60, '-'))
-        LOGGER.debug(f'block forward time(us): {self.block_fwd}')
-        LOGGER.debug(f'block backward time with recompute(us): {self.block_bwd}')
-        LOGGER.debug(f'forward time = {self.fwd / 1000:.3f} ms')
-        LOGGER.debug(f'backward time = {self.bwd / 1000:.3f} ms')
+        logger.debug('Time Cost'.center(60, '-'))
+        logger.debug(f'block forward time(us): {self.block_fwd}')
+        logger.debug(f'block backward time with recompute(us): {self.block_bwd}')
+        logger.debug(f'forward time = {self.fwd / 1000:.3f} ms')
+        logger.debug(f'backward time = {self.bwd / 1000:.3f} ms')
 
-        LOGGER.debug('Memory Cost'.center(60, '-'))
+        logger.debug('Memory Cost'.center(60, '-'))
         model_optimizer_mem = self.weight + self.grad + self.weight_bf16 + self.full_precision_weight / self.dp_zero
-        LOGGER.debug(
+        logger.debug(
             f'model & optimizer({model_optimizer_mem:.3f})'
             f' = {self._v("weight")} + {self._v("grad")} + {self._v("weight_bf16")}'
             f' + {self._v("full_precision_weight")} / {self._v("dp_zero")}'
         )
-        LOGGER.debug(f'block weights({self.block_weight})')
-        LOGGER.debug(f'block activations({self.block_act})')
-        LOGGER.debug(f'first time block activations({self.first_time_block_act})')
+        logger.debug(f'block weights({self.block_weight})')
+        logger.debug(f'block activations({self.block_act})')
+        logger.debug(f'first time block activations({self.first_time_block_act})')
 
     def print_time(self, bubble_time, micro_batch_num, time_cost):
         unit_time = (self.fwd + self.bwd + self.input_comm + self.output_comm) / 1000
         bubble_time = bubble_time / 1000 - unit_time
-        LOGGER.debug(f'Unit Time({unit_time:.3f} ms)'
+        logger.debug(f'Unit Time({unit_time:.3f} ms)'
                      f' = {self._v("fwd")} + {self._v("bwd")} + {self._v("input_comm")} + {self._v("output_comm")}')
-        LOGGER.debug(f'Time({time_cost / 1000:.3f})'
+        logger.debug(f'Time({time_cost / 1000:.3f})'
                      f' = bubble({bubble_time:.3f}) + mbn({micro_batch_num}) * unit_time({unit_time:.3f})')
 
     def print_mem_calc(self, mem_cost):
         self._round_3()
         # pipeline_fwd_act计算
-        LOGGER.debug(
+        logger.debug(
             f'{self._v("pipeline_fwd_act")} = '
             f'{self._v("num_fwd_act")}'
             f' * [{self._v("inputs")} + {self._v("activation")}]'
         )
-        LOGGER.debug(
+        logger.debug(
             f'Memory({mem_cost:.3f})'
             f' = {self._v("weight")} + {self._v("grad")} + {self._v("weight_bf16")}'
             f' + [{self._v("full_precision_weight")} + {self._v("optimizer_state")}]'
