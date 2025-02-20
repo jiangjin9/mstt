@@ -17,7 +17,7 @@ import { TfGraphScene } from './tf-graph-scene';
 import * as tf_graph_parser from '../tf_graph_common/parser';
 import { getColorByPrecisionIndex } from './node';
 import { setRankJump } from '../tf_graph/tf-graph';
-import { BENCH_PREFIX, NPU_PREFIX } from './common';
+import { BENCH_PREFIX, NPU_PREFIX, EXPAND_NODE, DATA_SEND, DATA_RECEIVE, DATA_SEND_RECEIVE } from './common';
 
 export let selectedNode = '';
 
@@ -116,18 +116,28 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
     const decodedObj = JSON.parse(decodedStr);
 
     // 构建菜单选项
-    const communicationsType = decodedObj.communications_type;
-    const menuOptions = [{ text: '展开对应侧节点', action: 'expand' }];
-    if (communicationsType) {
-      let titleText = '';
-      if (communicationsType === 'send') {
-        titleText = '数据发送';
-      } else if (communicationsType === 'receive') {
-        titleText = '数据接收';
-      } else {
-        titleText = '数据发送接收';
+    let communicationsType = decodedObj.communications_type;
+    const menuOptions = [{ text: EXPAND_NODE, action: 'expand' }];
+    if (communicationsType || decodedObj[0]?.communications_type) {
+      // 定义一个函数来生成 titleText
+      const getTitleText = (type: string) => {
+        if (type === 'send') return DATA_SEND;
+        if (type === 'receive') return DATA_RECEIVE;
+        return DATA_SEND_RECEIVE;
+      };
+
+      // 如果 communicationsType 存在，直接处理
+      if (communicationsType) {
+        const titleText = getTitleText(communicationsType);
+        menuOptions.push({ text: titleText, action: 'rank' });
       }
-      menuOptions.push({ text: titleText, action: 'rank' });
+      // 如果 decodedObj 中存在 communications_type，遍历处理
+      else if (decodedObj[0].communications_type) {
+        decodedObj.forEach((item) => {
+          const titleText = getTitleText(item.communications_type);
+          menuOptions.push({ text: titleText, action: 'rank' });
+        });
+      }
     }
     let list = menuSelection.append('ul');
     list
@@ -148,12 +158,18 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
       .on('mouseover', (d, i, nodes) => {
         if (d.action === 'rank') {
           const parentLi = d3.select(nodes[i]);
+          // 第一项是expand，rank一定从第二项开始，所以是i-1
+          const id = decodedObj[i - 1]?.communications_type || decodedObj.communications_type;
           // 检查是否已经有子菜单，防止重复添加
-          if (!parentLi.select('.submenu').empty()) return;
+          if (!parentLi.select(`#submenu-${id}`).empty()) return;
           // 动态生成子菜单
-          const nodeInfo: Record<string, [number, string]> = decodedObj.nodes_info;
+          let nodeInfo: Record<string, [number, string]>;
+          if (decodedObj[0]?.communications_type) {
+            nodeInfo = decodedObj[i - 1]?.nodes_info ?? {}; // 如果是 undefined，使用空对象
+          } else {
+            nodeInfo = decodedObj.nodes_info ?? {}; // 如果是 undefined，使用空对象
+          }
           const subMenuOptions: { text: string; action: string; color: string }[] = []; // 定义 subMenuOptions 数组的类型
-
           for (const [key, value] of Object.entries(nodeInfo)) {
             const rank = `rank${key}`;
             const screen = getColorByPrecisionIndex(String(value[0]));
@@ -168,12 +184,23 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
           };
 
           // 常用样式
-          const submenuStyles = {
+          const submenuStyles1 = {
             position: 'absolute',
             left: '100%',
-            top: '26px',
+            top: '27px',
             background: '#e2e2e2',
             color: 'black',
+          };
+
+          const submenuStyles2 = {
+            ...submenuStyles1,
+            top: '54px', // 第二个项
+          };
+
+          // 创建第三个样式对象，只修改 top 属性
+          const submenuStyles3 = {
+            ...submenuStyles1,
+            top: '81px', // 第三个项
           };
 
           // 鼠标悬停时的样式
@@ -187,8 +214,14 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
             border: '1px solid rgb(199, 199, 199)',
           };
 
+          const submenuStyles = [submenuStyles1, submenuStyles2, submenuStyles3];
+
           // 创建子菜单
-          const submenu = parentLi.append('ul').attr('class', 'submenu').call(setStyle, submenuStyles);
+          const submenu = parentLi
+            .append('ul')
+            .attr('class', 'submenu')
+            .attr('id', `submenu-${id}`) // 动态生成唯一的 id
+            .call(setStyle, submenuStyles[i - 1]);
 
           // 创建子菜单项
           submenu

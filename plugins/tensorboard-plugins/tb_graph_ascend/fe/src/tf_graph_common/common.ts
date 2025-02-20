@@ -208,3 +208,14 @@ export let globalTooltips: { [key: string]: string } = {};
 export const NPU_PREFIX = 'N___';
 // 标杆侧模型的节点前缀
 export const BENCH_PREFIX = 'B___';
+// 未匹配节点颜色
+export const UNMATCHED_COLOR = '#C7C7C7';
+// 展开对应侧节点
+export const EXPAND_NODE = '展开对应侧节点';
+// 数据发送 
+export const DATA_SEND = '数据发送';
+// 数据接收
+export const DATA_RECEIVE = '数据接收';
+// 数据发送接收
+export const DATA_SEND_RECEIVE = '数据发送接收';
+
