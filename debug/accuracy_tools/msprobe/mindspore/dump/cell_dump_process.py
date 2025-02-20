@@ -133,7 +133,7 @@ def cell_construct_wrapper(func, self):
                 out = self.input_clips[0](out)
             if self.data_mode == "forward" or self.data_mode == "all":
                 if ops.is_tensor(out):
-                    temp = td(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.OUTPUT, index), out)
+                    temp = td(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.OUTPUT, 0), out)
                     out = ops.depend(out, temp)
             return out
 
@@ -302,6 +302,21 @@ def process_file(file_path):
         ms_dtype = np_ms_dtype_dict.get(data_dtype)
         if ms_dtype is None:
             logger.warning(f"Get dtype None from file {file_path}")
+
+        #修改落盘文件名字，去掉TensorDump自带的数据类型和自增id字段
+        data_file_name = os.path.basename(file_path)
+        data_file_dir = os.path.dirname(file_path)
+        parts = data_file_name.split(CoreConst.SEP)
+        if len(parts) >= 2:
+            param_index = parts[-2].split(CoreConst.REPLACEMENT_CHARACTER)[0]
+            pre_parts = CoreConst.SEP.join(parts[:-2])
+            new_file_name = pre_parts + CoreConst.SEP + param_index + CoreConst.NUMPY_SUFFIX
+            os.rename(os.path.join(data_file_dir, data_file_name), os.path.join(data_file_dir, new_file_name))
+            logger.info(f"{data_file_name} is renamed to {new_file_name}")
+        else:
+            logger.warning(f"Failed to rename {data_file_name}.")
+            new_file_name = data_file_name
+
         tensor_json = {
             CoreConst.TYPE: 'mindspore.Tensor',
             CoreConst.DTYPE: str(ms_dtype),
@@ -310,7 +325,7 @@ def process_file(file_path):
             CoreConst.MIN: npy_content.min().item(),
             CoreConst.MEAN: npy_content.mean().item(),
             CoreConst.NORM: np.linalg.norm(npy_content).item(),
-            CoreConst.DATA_NAME: os.path.basename(file_path)
+            CoreConst.DATA_NAME: new_file_name
         }
 
         # 根据文件名的最后一个部分（输入或输出）确定是添加到input_args还是output
@@ -398,8 +413,28 @@ def generate_stack_info(path):
     logger.info(f"Stack data saved to {json_path}")
 
 
+def is_download_finished(directory, interval=3):
+    """
+    判断指定目录在一段时间后是否有数据被下载完成
+    :param directory: 指定目录的路径
+    :param interval: 检查的时间间隔（秒），默认为 3 秒
+    :return: 如有数据被下载完成返回 True，否则返回 False
+    """
+    # 检查目录是否存在
+    if not os.path.exists(directory):
+        logger.warning(f"The specified directory {directory} does not exist.")
+        return False
+    initial_modification_time = os.path.getmtime(directory)
+    time.sleep(interval)
+    current_modification_time = os.path.getmtime(directory)
+    # 比较初始和当前修改时间
+    if current_modification_time > initial_modification_time:
+        return False
+    else:
+        return True
+
+
 def process(dump_path):
-    logger.info(f"==========Start processing data that has already been stored on the disk!==========")
     rank_id = os.environ.get('RANK_ID')
     rank_dir = DEFAULT_RANK_DIR
     if rank_id is not None:
@@ -410,10 +445,19 @@ def process(dump_path):
         step_path = os.path.join(dump_path, step_dir)
         rank_path = os.path.join(step_path, rank_dir)
         npy_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
+        while True:
+            is_finished = is_download_finished(npy_path)
+            if not is_finished:
+                logger.info(f"There is data being downloaded in the specified directory, continue checking...")
+            else:
+                logger.info(f"There is no data being downloaded in the specified directory, Stop checking.")
+                break
+        logger.info(f"==========Start processing data that has already been stored on the disk!==========")
         rename_filename(npy_path)
         generate_construct(npy_path)
         generate_dump_info(npy_path)
         generate_stack_info(npy_path)
+        logger.info(f"==========JSON file generation completed!==========")
 
 
 def start(net=None, dump_path="./", data_mode=CoreConst.ALL):
