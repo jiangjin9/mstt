@@ -21,7 +21,7 @@ from msprof_analyze.cluster_analyse.common_func.context import ConcurrentContext
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
-from msprof_analyze.prof_exports.cluster_time_summary_export import TransmitAndWaitTimeExport
+from msprof_analyze.prof_exports.cluster_time_summary_export import CommunicationTimeExport
 from msprof_analyze.prof_exports.cluster_time_summary_export import MemoryAndDispatchTimeExport
 from msprof_analyze.prof_common.database_service import DatabaseService
 
@@ -40,7 +40,7 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
     COMMUNICATION_TYPE = 1
     MEMORY_TYPE = 4
     STEP_TRACE = "step_trace"
-    TRANSMIT_AND_WAIT = "transmit_and_wait"
+    COMMUNICATION = "communication"
     MEMORY_AND_DISPATCH = "memory_and_dispatch"
 
     def __init__(self, params):
@@ -55,17 +55,23 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
     @staticmethod
     def aggregate_stats(context: ConcurrentContext):
         step_trace_df_list = [future.result() for future in context.future_dict[ClusterTimeSummary.STEP_TRACE]]
-        transmit_and_wait_df_list = [
+        communication_df_list = [
             future.result()
-            for future in context.future_dict[ClusterTimeSummary.TRANSMIT_AND_WAIT]
+            for future in context.future_dict[ClusterTimeSummary.COMMUNICATION]
         ]
         memory_and_dispatch_df_list = [
             future.result()
             for future in context.future_dict[ClusterTimeSummary.MEMORY_AND_DISPATCH]
         ]
         step_trace_df = pd.concat(step_trace_df_list, ignore_index=True)
-        transmit_and_wait_df = pd.concat(transmit_and_wait_df_list, ignore_index=True)
+        communication_df = pd.concat(communication_df_list, ignore_index=True)
         memory_and_dispatch_df = pd.concat(memory_and_dispatch_df_list, ignore_index=True)
+        communication_df["communicationTransmitStageTime"] = \
+            communication_df.groupby(["groupName", "opName", "step"])["communication_time"].transform("min")
+        communication_df["communicationWaitStageTime"] = \
+            communication_df["communication_time"] - communication_df["communicationTransmitStageTime"]
+        transmit_and_wait_df = communication_df.groupby(["rank", "step"])[
+            ["communicationWaitStageTime", "communicationTransmitStageTime"]].sum().reset_index()
         all_dfs = [step_trace_df, transmit_and_wait_df, memory_and_dispatch_df]
         merged_df = all_dfs[0]
         for df in all_dfs[1:]:
@@ -73,8 +79,10 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
         # 根据 step 和 rank 列对合并后的 DataFrame 进行排序
         merged_df = merged_df.sort_values(by=['rank', 'step'])
         merged_df["free"] = merged_df["free"] - merged_df["memoryNotOverlapComputeCommunication"]
-        merged_df.rename(columns={'computing': 'computation', 'overlapped': 'communicationOverlappingComputation',
-                                  'communication_not_overlapped': 'communicationNotOverlappingComputation'})
+        merged_df = merged_df.rename(columns={
+            'computing': 'computation', 
+            'overlapped': 'communicationOverlappingComputation',
+            'communication_not_overlapped': 'communicationNotOverlappingComputation'})
         return merged_df.sort_values(by=['rank', 'step'])
 
     @classmethod
@@ -98,7 +106,7 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
         # 此处为了添加最后一块数据
         if cur_block.type == cls.MEMORY_TYPE:
             memory_not_overlap_time += cur_block.end - cur_block.start
-        return memory_not_overlap_time / 1000
+        return memory_not_overlap_time / Constant.TIME_UNIT_SCALE
 
     @classmethod
     def calculate_dispatch_time(cls, df: pd.DataFrame) -> pd.DataFrame:
@@ -109,9 +117,10 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
 
     @classmethod
     def calculate_memory_time(cls, df: pd.DataFrame) -> pd.DataFrame:
-        filtered_df = df[df['type'].isin([cls.MEMORY_TYPE])]
+        filtered_df = df[df['type'].isin([cls.MEMORY_TYPE])].copy()
         filtered_df['memory'] = filtered_df['end'] - filtered_df['start']
-        result = filtered_df.groupby(['step'])['memory'].mean().reset_index()
+        result = filtered_df.groupby(['step'])['memory'].sum().reset_index()
+        result['memory'] = result['memory'] / Constant.TIME_UNIT_SCALE
         return result
 
     def calculate_step_trace_time(self, data_map, analysis_class):
@@ -129,8 +138,10 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
         df["step"] = df["step"].astype(int)
         return df
 
-    def calculate_transmit_and_wait_time(self, data_map, analysis_class):
-        pass
+    def calculate_communication_time(self, data_map, analysis_class):
+        analysis_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        df = CommunicationTimeExport(analysis_db_path, analysis_class).read_export_db()
+        return df
 
     def calculate_memory_and_dispatch_time(self, data_map, analysis_class):
         """
@@ -156,7 +167,7 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
     def mapper_func(self, context: ConcurrentContext):
         for db_map in self.db_paths:
             context.submit(self.STEP_TRACE, self.calculate_step_trace_time, db_map, self._recipe_name)
-            context.submit(self.TRANSMIT_AND_WAIT, self.calculate_transmit_and_wait_time,
+            context.submit(self.COMMUNICATION, self.calculate_communication_time,
                            db_map, self._recipe_name)
             context.submit(self.MEMORY_AND_DISPATCH, self.calculate_memory_and_dispatch_time,
                            db_map, self._recipe_name)

@@ -381,6 +381,7 @@ class Constant(object):
     # Unit Conversion
     COMMUNICATION_B_TO_GB = 0.001 ** 3
     US_TO_S = 0.001 ** 2
+    TIME_UNIT_SCALE = 1000
 
     WRITE_MODES = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP
     WRITE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_TRUNC

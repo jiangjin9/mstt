@@ -17,8 +17,26 @@ from msprof_analyze.prof_common.db_manager import DBManager
 from msprof_analyze.prof_exports.base_stats_export import BaseStatsExport
 
 
-class TransmitAndWaitTimeExport(BaseStatsExport):
-    QUERY = ""
+class CommunicationTimeExport(BaseStatsExport):
+    QUERY = """
+        SELECT 
+        rdm.rankid AS rank,
+        si.value AS groupName,
+        (co.endNs - co.startNs) / 1000.0 AS communication_time,
+        sii.value AS opName,
+        step_time.id AS step
+        FROM 
+        COMMUNICATION_OP co 
+        CROSS JOIN 
+        RANK_DEVICE_MAP rdm 
+        JOIN 
+        STRING_IDS si ON co.groupName = si.id
+        JOIN
+        STRING_IDS sii ON co.opName = sii.id
+        LEFT JOIN STEP_TIME step_time
+        ON co.startNs >= step_time.startNs
+        AND co.endNs <= step_time.endNs
+        """
 
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name)
