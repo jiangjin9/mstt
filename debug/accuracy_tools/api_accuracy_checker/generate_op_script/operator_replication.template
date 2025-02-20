@@ -7,13 +7,16 @@ try:
     import torch_npu
 except ImportError:
     pass
-
+from tabulate import tabulate
+from msprobe.core.common.utils import check_file_or_directory_path
+from msprobe.core.common.log import logger
+from msprobe.core.common.const import Const
 
 TENSOR_DATA_LIST = ["torch.Tensor", "torch.nn.parameter.Parameter"]
 TORCH_BOOL_TYPE = ["torch.bool"]
 TORCH_INT_TYPE = ["torch.uint8", "torch.int8", "torch.int16", "torch.short", "torch.int32", "torch.int",
                   "torch.int64", "torch.long"]
-TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.float32", "torch.float", 
+TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.float32", "torch.float",
                     "torch.float64", "torch.double"]
 TORCH_COMPLEX_TYPE = ["torch.complex32", "torch.chalf", "torch.complex64", "torch.cfloat", "torch.complex128", "torch.cdouble"]
 RAISE_PRECISION = {{
@@ -23,14 +26,26 @@ RAISE_PRECISION = {{
     "torch.float32": torch.float64,
     "torch.float": torch.float64
 }}
-
+THOUSANDTH_THRESHOLDING = 0.001
 
 class CompareStandard(Enum):
     BINARY_EQUALITY_STANDARD = auto()
     ABSOLUTE_THRESHOLD_STANDARD = auto()
     ULP_ERROR_STANDARD = auto()
     BENCHMARK_STANDARD = auto()
+    THOUSANDTH_STANDARD = auto()
 
+def load_pt(pt_path, to_cpu=False):
+    pt_path = os.path.realpath(pt_path)
+    check_file_or_directory_path(pt_path)
+    try:
+        if to_cpu:
+            pt = torch.load(pt_path, map_location=torch.device("cpu"))
+        else:
+            pt = torch.load(pt_path)
+    except Exception as e:
+        raise RuntimeError(f"load pt file {{pt_path}} failed") from e
+    return pt
 
 def get_device():
     if torch.cuda.is_available():
@@ -80,14 +95,16 @@ def generate_random_tensor(info):
 
 
 def generate_real_tensor(data_path):
+    check_file_or_directory_path(data_path)
     data_path = os.path.realpath(data_path)
-    data = torch.load(data_path)    
+    data = load_pt(data_path, to_cpu = True)
     return data
 
 
 def generate_data(info):
     data_type = info.get("type")
-    data_path = info.get("datapath")
+    data_path = info.get("data_name")
+    data_grad = info.get("requires_grad")
     if data_type in TENSOR_DATA_LIST:
         if data_path:
             data = generate_real_tensor(data_path)
@@ -95,26 +112,44 @@ def generate_data(info):
             data = generate_random_tensor(info)
     else:
         data = info.get("value")
+    if data_grad == True:
+        data.requires_grad_(True)
     return data
 
 
-def get_input():
+def get_input(propagation):
 {args_element_assignment}
     args_device = [{args_list_generator_device}]
     args_bench = [{args_list_generator_bench}]
 {kwargs_value_assignment}
     kwargs_device = {{{kwargs_dict_generator_device}}}
     kwargs_bench = {{{kwargs_dict_generator_bench}}}
+{args_element_assignment_backward}
+    args_device_backward = [{args_list_generator_device_backward}]
+    args_bench_backward = [{args_list_generator_bench_backward}]
+    if propagation == Const.BACKWARD:
+        return args_device, kwargs_device, args_bench, kwargs_bench, args_device_backward, args_bench_backward
     return args_device, kwargs_device, args_bench, kwargs_bench
 
-
-def exec_api_device(args, kwargs):
+def exec_api_device(args, kwargs, args_grad_input, propagation):
     output_device = {api_type}.{api_name}(*args, **kwargs)
+    if propagation == Const.BACKWARD:
+        args_input_tensor = [tensor for tensor in args if isinstance(tensor, torch.Tensor) and tensor.requires_grad]
+        args_input_tensor.extend(
+            [value for value in kwargs.values() if isinstance(value, torch.Tensor) and value.requires_grad])
+        output_device_new = torch.autograd.grad(outputs=output_device, inputs=args_input_tensor, grad_outputs=args_grad_input)
+        return output_device_new
     return output_device
 
 
-def exec_api_bench(args, kwargs):
+def exec_api_bench(args, kwargs, args_grad_input, propagation):
     output_bench = {api_type}.{api_name}(*args, **kwargs)
+    if propagation == Const.BACKWARD:
+        args_input_tensor = [tensor for tensor in args if isinstance(tensor, torch.Tensor) and tensor.requires_grad]
+        args_input_tensor.extend(
+            [value for value in kwargs.values() if isinstance(value, torch.Tensor) and value.requires_grad])
+        output_bench_new = torch.autograd.grad(outputs=output_bench, inputs=args_input_tensor, grad_outputs=args_grad_input)
+        return output_bench_new
     return output_bench
 
 
@@ -148,32 +183,38 @@ def compute_rmse(abs_err, normal_value_mask):
 def compute_error_balance(out_device, out_bench):
     larger_count = torch.sum(torch.greater(out_device - out_bench.to(out_device.dtype), 0))
     smaller_count = torch.sum(torch.less(out_device - out_bench.to(out_device.dtype), 0))
-    total_count = torch.numel(out_bench)
-    error_balance = abs(larger_count - smaller_count) / total_count
+    if torch.numel(out_bench) == 0:
+        raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
+    error_balance = abs(larger_count - smaller_count) / torch.numel(out_bench)
     return error_balance
 
 
 def compare_tensor(out_device, out_bench, api_name):
     if out_device.shape != out_bench.shape:
-        print("ERROR: shape of out_device and out_bench is not equal!")
+        logger.error("ERROR: shape of out_device and out_bench is not equal!")
         return None
     if torch.numel(out_bench) == 0:
-        print("Both out_device and out_bench have zero elements.")
+        logger.error("Both out_device and out_bench have zero elements.")
         return None
-    print(f"shape is {{out_bench.shape}}")
-    print(f"dtype of out_device is {{out_device.dtype}}")
-    print(f"dtype of out_bench is {{out_bench.dtype}}")
     dtype_device = out_device.dtype
     dtype_bench = out_bench.dtype
+    headers = ["Metric", "Value"]
+    table = [
+        ["Shape", out_bench.shape],
+        ["Dtype of out_device", out_device.dtype],
+        ["Dtype of out_bench", out_bench.dtype]
+    ]
     if str(dtype_device) in TORCH_FLOAT_TYPE and str(dtype_bench) in TORCH_FLOAT_TYPE \
     or str(dtype_device) in TORCH_INT_TYPE and str(dtype_bench) in TORCH_INT_TYPE \
     or str(dtype_device) in TORCH_BOOL_TYPE and str(dtype_bench) in TORCH_BOOL_TYPE:
         out_device = out_device.to(torch.device("cpu"))
         if str(dtype_device) in TORCH_BOOL_TYPE or str(dtype_device) in TORCH_INT_TYPE or compare_standard == CompareStandard.BINARY_EQUALITY_STANDARD:
-            print("compare standard: binary equality standard:")
             error_number = torch.sum(out_device != out_bench).item()
+            if torch.numel(out_bench) == 0:
+                raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
             error_rate = error_number / torch.numel(out_bench)
-            print(f"error rate is {{error_rate}}.")
+            table.append(["Compare Standard", "Binary Equality Standard"])
+            table.append(["Error Rate", error_rate])
         else:
             abs_err = torch.abs(out_device - out_bench)
             abs_bench = torch.abs(out_bench)
@@ -210,9 +251,9 @@ def compare_tensor(out_device, out_bench, api_name):
                     abs_err_proportion = 0
                 else:
                     abs_err_proportion = torch.sum(abs_err_mask) / torch.sum(small_value_mask)
-                print("compare standard: absolute threshold standard")
-                print(f"relative error ratio is {{rel_err_proportion}}")
-                print(f"absolute error ratio is {{abs_err_proportion}}")
+                table.append(["Compare Standard", "Absolute Threshold Standard"])
+                table.append(["Relative Error Ratio", rel_err_proportion])
+                table.append(["Absolute Error Ratio", abs_err_proportion])
             elif compare_standard == CompareStandard.ULP_ERROR_STANDARD:
                 if dtype_device == torch.float16:
                     min_eb, exponent_num = -14, 10
@@ -229,14 +270,25 @@ def compare_tensor(out_device, out_bench, api_name):
                 ulp_err = torch.abs(ulp_err)
                 max_ulp_err = torch.max(ulp_err)
                 mean_ulp_err = torch.mean(ulp_err)
+                if torch.numel(out_bench) == 0:
+                    raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
                 if dtype_device == torch.float32:
                     ulp_err_proportion = torch.sum(ulp_err > 32) / torch.numel(out_bench)
                 else:
                     ulp_err_proportion = torch.sum(ulp_err > 1) / torch.numel(out_bench)
-                print("compare standard: ulp error standard")
-                print(f"maximum ulp error is {{max_ulp_err}}")
-                print(f"mean ulp error is {{mean_ulp_err}}")
-                print(f"ulp error proportion is {{ulp_err_proportion}}")
+                table.append(["Compare Standard", "ULP error Standard"])
+                table.append(["Maximum ULP Error", max_ulp_err])
+                table.append(["Mean ULP Error", mean_ulp_err])
+                table.append(["ULP Error Proportion", ulp_err_proportion])
+            elif compare_standard == CompareStandard.THOUSANDTH_STANDARD:
+                rel_err_origin = torch.abs(abs_err / abs_bench_with_eps)
+                if torch.numel(rel_err_origin) == 0:
+                    thousand_res = 1
+                else:
+                    thousand_res = torch.divide(torch.sum(rel_err < THOUSANDTH_THRESHOLDING), torch.numel(rel_err_origin))
+                thousand_status = thousand_res > (1 - THOUSANDTH_THRESHOLDING)
+                table.append(["Compare Standard", "Thousandth Standard"])
+                table.append(["Thousandth ratio", thousand_res])
             else:
                 if dtype_device == torch.float16:
                     small_value, small_value_atol = 1.0e-3, 1.0e-5
@@ -264,62 +316,68 @@ def compare_tensor(out_device, out_bench, api_name):
                     mean_rel_err = torch.sum(torch.clamp(rel_err, min=0)) / torch.sum(normal_value_mask)
                 rmse = compute_rmse(abs_err, normal_value_mask)
                 error_balance = compute_error_balance(out_device, out_bench)
-                print("compare standard: benchmark standard")
-                print(f"small value error proportion is {{small_value_err_proportion}}")
-                print(f"maximum relative error is {{max_rel_err}}")
-                print(f"mean relative error is {{mean_rel_err}}")
-                print(f"root mean squared error is {{rmse}}")
-                print(f"error balance is {{error_balance}}")
+                table.append(["Compare Standard", "Benchmark Standard"])
+                table.append(["Small Value Error Proportion", small_value_err_proportion])
+                table.append(["Maximum Relative Error", max_rel_err])
+                table.append(["Mean Relative Error", mean_rel_err])
+                table.append(["Root Mean Squared Error", rmse])
+                table.append(["Error Balance", error_balance])
     else:
-        print(f"ERROR: out_device dtype is {{dtype_device}}, out_bench dtype is {{dtype_bench}}, not comparable.")
+        logger.error(f"ERROR: out_device dtype is {{dtype_device}}, out_bench dtype is {{dtype_bench}}, not comparable.")
+        return None
+    print(tabulate(table, headers, tablefmt='grid'))
     return None
 
 
 def compare_element(out_device, out_bench, api_name):
     if type(out_device) != type(out_bench):
-        print("ERROR: out_device and out_bench is not the same type!")
+        logger.error("ERROR: out_device and out_bench is not the same type!")
         return None
     if isinstance(out_bench, torch.Tensor):
-        print(f"data type: {{type(out_bench)}}")
         compare_tensor(out_device, out_bench, api_name)
     elif isinstance(out_bench, (bool, int, float, str)):
-        print(f"data type: {{type(out_bench)}}")
         if out_device == out_bench:
-            print("PASS: out_device and out_bench equals.")
+            logger.info("PASS: out_device and out_bench equals.")
         else:
-            print("ERROR: out_device and out_bench is not equal!")
+            logger.error("ERROR: out_device and out_bench is not equal!")
     else:
-        print(f"ERROR: comparison of type {{type(out_bench)}} is not supported.")
+        logger.error(f"ERROR: comparison of type {{type(out_bench)}} is not supported.")
     return None
 
 
 def compare(out_device, out_bench, api_name):
-    print("Compare result:")
+    logger.info("Compare result:")
     if type(out_device) != type(out_bench):
-        print("ERROR: out_device and out_bench is not the same type!")
-        print("Compare finished.")
+        logger.error("ERROR: out_device and out_bench is not the same type!")
+        logger.info("Compare finished.")
         return None
     if isinstance(out_bench, (list, tuple)):
-        print(f"data type: {{type(out_bench)}}")
         if len(out_device) != len(out_bench):
-            print("ERROR: len of out_device and out_bench is different!")
-            print("Compare finished.")
+            logger.error("ERROR: len of out_device and out_bench is different!")
+            logger.info("Compare finished.")
             return None
         for index, _ in enumerate(out_bench):
-            print(f"index {{index}}:")
+            logger.info(f"index {{index}}:")
             compare_element(out_device[index], out_bench[index], api_name)
     else:
         compare_element(out_device, out_bench, api_name)
-    print("Compare finished.")
+    logger.info("Compare finished.")
 
 
 device = get_device()
 api_name = "{api_name}"
+propagation = "{propagation}"
 compare_standard = {compare_standard}
 torch.manual_seed({random_seed})
 for i in range({iter_times}):
-    print(f"iter: {{i}}:")
-    args_device, kwargs_device, args_bench, kwargs_bench = get_input()
-    output_device = exec_api_device(args_device, kwargs_device)
-    output_bench = exec_api_bench(args_bench, kwargs_bench)
-    compare(output_device, output_bench, api_name)
+    logger.info(f"iter: {{i}}:")
+    if propagation == Const.BACKWARD:
+        args_device, kwargs_device, args_bench, kwargs_bench, args_device_backward, args_bench_backward = get_input(propagation)
+        output_device = exec_api_device(args_device, kwargs_device, args_device_backward, propagation)
+        output_bench = exec_api_bench(args_bench, kwargs_bench, args_bench_backward, propagation)
+        compare(output_device, output_bench, api_name)
+    else:
+        args_device, kwargs_device, args_bench, kwargs_bench = get_input(propagation)
+        output_device = exec_api_device(args_device, kwargs_device, None, propagation)
+        output_bench = exec_api_bench(args_bench, kwargs_bench, None, propagation)
+        compare(output_device, output_bench, api_name)
