@@ -18,7 +18,7 @@ from msprobe.pytorch.hook_module.wrap_distributed import distributed_func
 from msprobe.pytorch.pt_config import parse_json_config
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.parse_json import parse_json_info_forward_backward
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_device_params
+from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_device_params, get_group_info
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import get_api_info
 from msprobe.pytorch.api_accuracy_checker.run_ut.distributed_function_registry import distributed_func_registry
 from msprobe.pytorch.api_accuracy_checker.common.utils import extract_basic_api_segments
@@ -68,8 +68,8 @@ def _run_distributed(parser=None):
     _run_distributed_parser(parser)
     args = parser.parse_args(sys.argv[1:])
     run_distributed_command(args)
-    
-    
+
+
 def run_distributed_command(args):
     input_checker = FileChecker(args.api_info_dir, FileCheckConst.DIR, ability=FileCheckConst.READ_ABLE)
     api_info_dir = input_checker.common_check()
@@ -112,7 +112,7 @@ def run_distributed_check(forward_contents, real_data_paths, result_file_path, c
             if api_info_dict.get('used'):
                 continue
             
-            group_ranks, group_id = get_group_info(api_full_name, api_info_dict)
+            group_ranks, group_id = get_group_info(api_full_name, api_name, api_info_dict)
             if not group_ranks or not group_id:
                 logger.warning("The api {} doesn't support distributed check.".format(api_full_name))
                 continue
@@ -122,8 +122,8 @@ def run_distributed_check(forward_contents, real_data_paths, result_file_path, c
                 distributed_check_params = Distributed_Check_Params(api_full_name, all_args, all_kwargs,  group_ranks, 
                                                                     result_file_path, checker_config)
                 distributed_check(distributed_check_params)
-                import traceback; traceback.print_exc()
             except Exception as e:
+                import traceback; traceback.print_exc()
                 logger.error("The api {} in rank {} distributed check failed.".format(api_full_name, rank))
                 logger.error(e)
 
@@ -145,7 +145,7 @@ def distributed_check(distributed_check_params):
     distributed_config[DistributedCheckConst.ALL_ARGS] = all_args
     distributed_config[DistributedCheckConst.ALL_KWARGS] = all_kwargs
     distributed_config[DistributedCheckConst.RESULT_FILE_PATH] = result_file_path
-    benchmark_function = distributed_func_registry.compare_functions(api_name)
+    benchmark_function = distributed_func_registry.get_bench_function(api_name)
     distributed_config[DistributedCheckConst.BENCHMARK_RESULT] = benchmark_function(all_args, all_kwargs)
     distributed_config[DistributedCheckConst.MASTER_IP] = checker_config.master_ip
     distributed_config[DistributedCheckConst.MASTER_PORT] = checker_config.master_port
@@ -168,10 +168,10 @@ def run_hccl(rank, distributed_config):
     rank_kwargs = distributed_config[DistributedCheckConst.ALL_KWARGS][rank]
     result_file_path = distributed_config[DistributedCheckConst.RESULT_FILE_PATH]
     benchmark_result = distributed_config[DistributedCheckConst.BENCHMARK_RESULT]
-    device_args, device_kwargs = generate_device_params(rank_args, rank_kwargs, False, api_name)
+    device_args, _ = generate_device_params(rank_args, rank_kwargs, False, api_name)
     logger.info("Start to check distributed api {} in rank {}.".format(api_full_name, local_rank))
-    distributed_func.get(api_name)(*device_args, **device_kwargs)
-    # dist.barrier()
+    distributed_func.get(api_name)(*device_args)
+
     compare_function = distributed_func_registry.get_compare_function(api_name)
     status = compare_function(device_args, benchmark_result)
     message = ''
@@ -197,22 +197,6 @@ def get_distributed_args_kwargs(forward_contents, api_full_name, real_data_paths
         all_args.append(args)
         all_kwargs.append(kwargs)
     return all_args, all_kwargs
-
-
-def get_group_info(api_full_name, api_info_dict):
-    group = api_info_dict.get('input_kwargs', {}).get('group')
-    if not group:
-        logger.warning("The api {} doesn't have group info.".format(api_full_name))
-        return None, None
-    group_ranks = group.get('group_ranks')
-    if not group_ranks:
-        logger.warning("The group of api {} doesn't have group_ranks info.".format(api_full_name))
-        return None, None
-    group_id = group.get('group_id')
-    if not group_id:
-        logger.warning("The group of api {} doesn't have group_id info.".format(api_full_name))
-        return None, None
-    return group_ranks, group_id
 
 
 if __name__ == '__main__':

@@ -15,13 +15,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import torch
+from msprobe.core.common.const import DistributedCheckConst
 
 
 def mock_broadcast(input_args, input_kwargs):
+    
     src = input_args[0][1]
-    group = input_kwargs[0].get('group', None)
-    group_ranks = group.get('group_ranks')
+    group = input_kwargs[0].get(DistributedCheckConst.GROUP)
+    group_ranks = group.get(DistributedCheckConst.GROUP_RANKS)
     real_src = src - min(group_ranks)
     
     return input_args[real_src][0]
+
+

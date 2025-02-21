@@ -606,6 +606,7 @@ class MonitorConst:
 class DistributedCheckConst:
     API_FULL_NAME = "api_full_name"
     API_NAME = "api_name"
+    GROUP = "group"
     GROUP_RANKS = "group_ranks"
     ALL_ARGS = "all_args"
     ALL_KWARGS = "all_kwargs"
@@ -616,3 +617,9 @@ class DistributedCheckConst:
     WORLD_SIZE = "world_size"
     HCCL = "hccl"
     TCP = "tcp"
+    BROADCAST = "broadcast"
+    BROADCAST_SRC_INDEX = 1
+    FIRST_TENSOR_INDEX = 0
+    GROUP_POSITION = {
+        "broadcast": 2
+    }

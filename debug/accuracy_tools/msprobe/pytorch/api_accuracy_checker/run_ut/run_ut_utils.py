@@ -29,7 +29,7 @@ else:
     current_device = "npu"
     from torch_npu.npu.amp import autocast
 
-from msprobe.core.common.const import FileCheckConst, Const, CompareConst
+from msprobe.core.common.const import FileCheckConst, Const, CompareConst, DistributedCheckConst
 from msprobe.core.common.file_utils import FileChecker
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException
@@ -252,3 +252,40 @@ def is_unsupported_api(api_name, is_overflow_check=False):
     if flag:
         logger.info(f"{split_name} api is not supported for run ut. SKIP.")
     return flag
+
+
+def get_group_position(api_name):
+    return DistributedCheckConst.GROUP_POSITION.get(api_name, None)
+
+
+def get_group(api_name, input_args, input_kwargs):
+    group = None
+    group = input_kwargs.get(DistributedCheckConst.GROUP)
+    if group:
+        return group
+    group_position = get_group_position(api_name)
+    if not group_position or len(input_args) <= group_position:
+        return None
+    group = input_args[group_position]
+    if not isinstance(group, dict):
+        return None
+    return group
+
+
+def get_group_info(api_full_name, api_name, api_info_dict):
+    input_args = api_info_dict.get('input_args', {})
+    input_kwargs = api_info_dict.get('input_kwargs', {})
+    group = get_group(api_name, input_args, input_kwargs)
+
+    if not group:
+        logger.warning("The api {} doesn't have group info.".format(api_full_name))
+        return None, None
+    group_ranks = group.get('group_ranks')
+    if not group_ranks:
+        logger.warning("The group of api {} doesn't have group_ranks info.".format(api_full_name))
+        return None, None
+    group_id = group.get('group_id')
+    if not group_id:
+        logger.warning("The group of api {} doesn't have group_id info.".format(api_full_name))
+        return None, None
+    return group_ranks, group_id

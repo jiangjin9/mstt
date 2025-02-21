@@ -21,7 +21,7 @@ from debug.accuracy_tools.msprobe.pytorch.api_accuracy_checker.run_ut.distribute
     mock_broadcast
 from debug.accuracy_tools.msprobe.pytorch.api_accuracy_checker.run_ut.distributed_compare_function import \
     compare_broadcast
-from msprobe.core.common.const import CompareConst
+from msprobe.core.common.const import DistributedCheckConst
 
 
 class DistributedFunctionRegistry:
@@ -49,5 +49,6 @@ class DistributedFunctionRegistry:
 
 
 distributed_func_registry = DistributedFunctionRegistry()
-distributed_func_registry.register_bench_function('broadcast', mock_broadcast)
-distributed_func_registry.register_compare_function('broadcast', compare_broadcast)
+distributed_func_registry.register_bench_function(DistributedCheckConst.BROADCAST, mock_broadcast)
+distributed_func_registry.register_compare_function(DistributedCheckConst.BROADCAST, compare_broadcast)
+
