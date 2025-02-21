@@ -78,7 +78,7 @@ class TestGraphsPlugin(unittest.TestCase):
         }
 
         # 调用 get_all_nodeName 方法
-        npu_ids, bench_ids = self.plugin.get_all_nodeName(json_data, mock_request)
+        npu_ids, bench_ids = self.plugin.get_all_node_names(json_data, mock_request)
 
         # 验证返回的 npu_ids 和 bench_ids
         self.assertEqual(npu_ids, ['subnode1', 'subnode2'])
