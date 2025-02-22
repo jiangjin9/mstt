@@ -291,8 +291,11 @@ class RunUTConfig(BaseConfig):
     
     @classmethod
     def check_master_port_config(cls, master_port):
-        if not is_int(master_port) or not (0 < int(master_port) <= 65535):
-            raise Exception("master_port: %s is invalid, port range 0-65535" % master_port)
+        if not isinstance(master_port, str) or not master_port.isdigit():
+            raise Exception(f"port: {master_port} is invalid. Port must be a numeric string.")
+        port_number = int(master_port)
+        if not (0 < port_number <= 65535):
+            raise Exception(f"port: {master_port} is invalid. Port range must be between 1 and 65535.")
 
     def check_run_ut_config(self):
         RunUTConfig.check_filter_list_config(Const.WHITE_LIST, self.white_list)
