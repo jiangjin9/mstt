@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,6 +20,7 @@ import mindspore as ms
 
 from mindspore import ops
 from mindspore.mint import nn
+
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy
 from msprobe.core.common.log import logger
@@ -54,7 +55,7 @@ def convert_to_int(value):
         return int(value)
     except Exception:
         return -1
-    
+
 
 def clean_input_kwargs(cell):
     if hasattr(cell, 'input_kwargs'):
@@ -107,8 +108,8 @@ class MsprobeStep(ms.train.Callback):
 
 
 class Dropout(ops.Dropout):
-    def __init__(self, keep_prob=0.5, Seed0=0, Seed1=1):
-        super().__init__(1., Seed0, Seed1)
+    def __init__(self, keep_prob=0.5, seed0=0, seed1=1):
+        super().__init__(1., seed0, seed1)
 
 
 class Dropout2D(ops.Dropout2D):
@@ -139,3 +140,60 @@ def remove_dropout():
     ops.operations.Dropout3D = Dropout3D
     nn.Dropout = DropoutExt
     nn.functional.dropout = dropout_ext
+
+
+mindtorch_check_result = None
+
+
+def is_mindtorch():
+    global mindtorch_check_result
+    if mindtorch_check_result is None:
+        mindtorch_check_result = False
+        try:
+            import torch
+        except ImportError:
+            return mindtorch_check_result
+        tensor = torch.tensor(0.0)
+        if isinstance(tensor, ms.Tensor):
+            mindtorch_check_result = True
+    return mindtorch_check_result
+
+
+register_backward_hook_functions = {}
+
+
+def set_register_backward_hook_functions():
+    global register_backward_hook_functions
+    if is_mindtorch():
+        import torch
+        from msprobe.mindspore.mindtorch import (_call_impl,
+                                                 register_full_backward_pre_hook,
+                                                 register_full_backward_hook)
+        if not hasattr(torch, "register_full_backward_hook"):
+            setattr(torch.nn.Module, "_call_impl", _call_impl)
+            setattr(torch.nn.Module, "register_full_backward_pre_hook", register_full_backward_pre_hook)
+            setattr(torch.nn.Module, "register_full_backward_hook", register_full_backward_hook)
+        register_backward_hook_functions["pre"] = torch.nn.Module.register_full_backward_pre_hook
+        register_backward_hook_functions["full"] = torch.nn.Module.register_full_backward_hook
+    else:
+        register_backward_hook_functions["pre"] = ms.nn.Cell.register_backward_pre_hook
+        register_backward_hook_functions["full"] = ms.nn.Cell.register_backward_hook
+
+
+def check_save_param(variable, name, save_backward):
+    # try catch this api to skip invalid call
+    if not isinstance(variable, (list, dict, ms.Tensor, int, float, str)):
+        logger.warning("PrecisionDebugger.save variable type not valid, "
+                       "should be one of list, dict, ms.Tensor, int, float or string. "
+                       "Skip current save process.")
+        raise ValueError
+    if not isinstance(name, str):
+        logger.warning("PrecisionDebugger.save name not valid, "
+                       "should be string. "
+                       "skip current save process.")
+        raise ValueError
+    if not isinstance(save_backward, bool):
+        logger.warning("PrecisionDebugger.save_backward name not valid, "
+                       "should be bool. "
+                       "Skip current save process.")
+        raise ValueError
