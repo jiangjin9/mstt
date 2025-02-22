@@ -37,7 +37,7 @@ def cleanup():
 
 
 def distributed_setup(rank, world_size, master_ip, master_port):
-    init_method = DistributedCheckConst.TCP + MonitorConst.VPP_SEP + Const.DOUBLE_SLASH + master_ip + MonitorConst.VPP_SEP + master_port
+    init_method = DistributedCheckConst.TCP + Const.COLON + Const.DOUBLE_SLASH + master_ip + Const.COLON + master_port
     dist.init_process_group(backend=DistributedCheckConst.HCCL, init_method=init_method,
                             world_size=world_size, rank=rank)
 
