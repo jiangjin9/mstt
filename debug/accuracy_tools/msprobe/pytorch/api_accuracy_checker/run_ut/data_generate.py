@@ -291,7 +291,6 @@ def gen_args(args_info, api_name, func_options):
     for arg in args_info:
         if isinstance(arg, (list, tuple)):
             func_options['depth'] = depth + 1
-            #zhelilyouwenti 
             data = gen_args(arg, api_name, func_options)
         elif isinstance(arg, dict):
             if arg.get('type') == DistributedCheckConst.TORCH_PROCESS_GROUP:

@@ -119,14 +119,12 @@ def run_distributed_command(args):
 
 
 def run_distributed_check(forward_contents, real_data_paths, result_file_path, checker_config):
-    white_list = []
     for rank, forward_content in enumerate(forward_contents):
         logger.info("Start to check distributed api in rank {}.".format(rank))
         
         for api_full_name, api_info_dict in forward_content.items():
             _, api_name = extract_basic_api_segments(api_full_name)
-            if api_name not in white_list:
-                continue
+
             if api_info_dict.get('used'):
                 continue
             

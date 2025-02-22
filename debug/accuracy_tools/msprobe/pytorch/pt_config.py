@@ -70,12 +70,6 @@ class TensorConfig(BaseConfig):
         if not isinstance(self.host, str) or not re.match(Const.ipv4_pattern, self.host):
             raise Exception(f"host: {self.host} is invalid.")
 
-        if not isinstance(self.port, str) or not self.port.isdigit():
-            raise Exception(f"port: {self.port} is invalid. Port must be a numeric string.")
-        port_number = int(self.port)
-        if not (0 < port_number <= 65535):
-            raise Exception(f"port: {self.port} is invalid. Port range must be between 1 and 65535.")
-
 
 class StatisticsConfig(BaseConfig):
     def __init__(self, json_config):
