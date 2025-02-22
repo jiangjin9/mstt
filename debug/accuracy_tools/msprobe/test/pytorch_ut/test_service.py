@@ -73,30 +73,31 @@ class TestService(unittest.TestCase):
         self.service.should_stop_service = True
         self.assertIsNone(self.service.step())
 
-    def test_register_hook_new_with_level0(self):
+    def test_register_module_hook_with_level0(self):
         self.service.model = MagicMock()
         self.service.build_hook = MagicMock()
         self.config.level = "L0"
         with patch("msprobe.pytorch.service.logger.info_on_rank_0") as mock_logger, \
-                patch("msprobe.pytorch.service.ModuleProcesser.hook_modules") as mock_hook_modules:
-            self.service.register_hook_new()
+                patch("msprobe.pytorch.service.ModuleProcesser.register_module_hook") as mock_register_module_hook:
+            self.service.register_module_hook()
             self.assertEqual(mock_logger.call_count, 1)
-            mock_hook_modules.assert_called_once()
+            mock_register_module_hook.assert_called_once()
 
-    def test_register_hook_new_with_level1(self):
+    def test_register_api_hook_with_level1(self):
         self.service.build_hook = MagicMock()
         self.config.level = "L1"
         with patch("msprobe.pytorch.service.logger.info_on_rank_0") as mock_logger, \
                 patch("msprobe.pytorch.service.api_register.initialize_hook") as mock_init_hook, \
                 patch("msprobe.pytorch.service.api_register.api_modularity") as mock_api_modularity:
-            self.service.register_hook_new()
+            self.service.register_api_hook()
             self.assertEqual(mock_logger.call_count, 1)
             mock_init_hook.assert_called_once()
             mock_api_modularity.assert_called_once()
 
     def test_create_dirs(self):
         with patch("msprobe.pytorch.service.create_directory"), \
-                patch("msprobe.core.data_dump.data_collector.DataCollector.update_dump_paths"):
+                patch("msprobe.core.data_dump.data_collector.DataCollector.update_dump_paths"), \
+                patch("msprobe.core.data_dump.data_collector.DataCollector.initialize_json_file"):
             self.service.create_dirs()
         self.assertEqual(self.service.dump_iter_dir, "./ut_dump/step0")
 
@@ -119,22 +120,31 @@ class TestService(unittest.TestCase):
         self.assertFalse(self.service.switch)
         self.assertTrue(self.service.should_stop_service)
 
-    def test_should_execute_hook(self):
-        self.service.switch = True
-        self.service.data_collector = None
-        self.assertTrue(self.service.should_execute_hook())
-
+    def test_should_execute_hook_return_false(self):
+        module = MagicMock()
         self.service.switch = False
-        self.assertFalse(self.service.should_execute_hook())
-
-        class DataProcessor:
-            def __init__(self):
-                self.is_terminated = True
-
-        class DataCollector:
-            def __init__(self):
-                self.data_processor = DataProcessor()
+        self.assertFalse(self.service.should_execute_hook("Module", module, True))
+        self.assertFalse(self.service.should_execute_hook("api", module, True))
 
         self.service.switch = True
-        self.service.data_collector = DataCollector()
-        self.assertFalse(self.service.should_execute_hook())
+        module.forward_data_collected = False
+        self.assertFalse(self.service.should_execute_hook("api", module, False))
+
+        self.service.inner_switch = True
+        self.assertFalse(self.service.should_execute_hook("Module", module, True))
+
+        self.service.inner_switch = False
+        self.service.data_collector = None
+        self.assertFalse(self.service.should_execute_hook("Module", module, True))
+
+    def test_should_execute_hook_return_true(self):
+        module = MagicMock()
+        self.service.switch = True
+        self.service.inner_switch = False
+        self.service.data_collector = MagicMock()
+        self.service.data_collector.data_processor = MagicMock()
+        self.service.data_collector.data_processor.is_terminated = False
+        self.assertTrue(self.service.should_execute_hook("Module", module, True))
+
+        module.forward_data_collected = True
+        self.assertTrue(self.service.should_execute_hook("api", module, False))

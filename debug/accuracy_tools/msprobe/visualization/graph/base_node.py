@@ -15,7 +15,7 @@
 from msprobe.core.overflow_check.level import OverflowLevel
 from msprobe.visualization.graph.node_op import NodeOp
 from msprobe.visualization.utils import GraphConst
-from msprobe.visualization.builder.msprobe_adapter import format_node_data, compare_data
+from msprobe.visualization.builder.msprobe_adapter import format_node_data, compare_data, compare_data_fuzzy
 
 
 class BaseNode:
@@ -34,6 +34,7 @@ class BaseNode:
         self.micro_step_id = None
         self.overflow_level = None
         self.matched_distributed = {}
+        self.batch_p2p_info = []
 
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -46,6 +47,13 @@ class BaseNode:
         if not compare_data(self.input_data, other.input_data):
             return False
         if not compare_data(self.output_data, other.output_data):
+            return False
+        return True
+
+    def fuzzy_eq(self, other):
+        if not compare_data_fuzzy(self.input_data, other.input_data):
+            return False
+        if not compare_data_fuzzy(self.output_data, other.output_data):
             return False
         return True
 
@@ -85,8 +93,8 @@ class BaseNode:
         result = {
             'id': self.id,
             'node_type': self.op.value,
-            'output_data': format_node_data(self.output_data),
-            'input_data': format_node_data(self.input_data),
+            'output_data': format_node_data(self.output_data, self.id),
+            'input_data': format_node_data(self.input_data, self.id),
             'upnode': self.upnode.id if self.upnode else 'None',
             'subnodes': [node.id for node in self.subnodes],
             'matched_node_link': self.matched_node_link,
