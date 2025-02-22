@@ -17,9 +17,9 @@
 
 from typing import Callable
 
-from debug.accuracy_tools.msprobe.pytorch.api_accuracy_checker.run_ut.distributed_bench_function import \
+from msprobe.pytorch.api_accuracy_checker.run_ut.distributed_bench_function import \
     mock_broadcast
-from debug.accuracy_tools.msprobe.pytorch.api_accuracy_checker.run_ut.distributed_compare_function import \
+from msprobe.pytorch.api_accuracy_checker.run_ut.distributed_compare_function import \
     compare_broadcast
 from msprobe.core.common.const import DistributedCheckConst
 

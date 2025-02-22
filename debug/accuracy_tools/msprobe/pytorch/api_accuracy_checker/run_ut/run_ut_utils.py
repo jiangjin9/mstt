@@ -16,6 +16,7 @@
 # limitations under the License.
 
 import os
+import socket
 from collections import namedtuple
 import re
 import torch
@@ -254,8 +255,17 @@ def is_unsupported_api(api_name, is_overflow_check=False):
     return flag
 
 
-def get_group_position(api_name):
-    return DistributedCheckConst.GROUP_POSITION.get(api_name, None)
+def get_args_index(api_name, args_name):
+    """
+    根据 API 名字和参数名获取参数索引。获取 group_index 或者 src_index。
+    :param api_name: API 名字，如 "broadcast" 或 "all_reduce"
+    :param args_name: 参数名，如 "group" 或 "src"
+    :return: 参数索引 或 None（如果 API 名字或参数名不存在）
+    """
+    api_info = DistributedCheckConst.API_ARGS_INDEX.get(api_name)
+    if api_info:
+        return api_info.get(args_name)
+    return None
 
 
 def get_group(api_name, input_args, input_kwargs):
@@ -263,10 +273,10 @@ def get_group(api_name, input_args, input_kwargs):
     group = input_kwargs.get(DistributedCheckConst.GROUP)
     if group:
         return group
-    group_position = get_group_position(api_name)
-    if not group_position or len(input_args) <= group_position:
+    group_index = get_args_index(api_name, DistributedCheckConst.GROUP_INDEX)
+    if not group_index or len(input_args) <= group_index:
         return None
-    group = input_args[group_position]
+    group = input_args[group_index]
     if not isinstance(group, dict):
         return None
     return group
@@ -289,3 +299,35 @@ def get_group_info(api_full_name, api_name, api_info_dict):
         logger.warning("The group of api {} doesn't have group_id info.".format(api_full_name))
         return None, None
     return group_ranks, group_id
+
+
+def get_src(api_name, input_args, input_kwargs):
+    src = None
+    src = input_kwargs.get(DistributedCheckConst.SRC)
+    if isinstance(src, int):
+        return src
+    src_index = get_args_index(api_name, DistributedCheckConst.SRC_INDEX)
+    if not src_index or len(input_args) <= src_index:
+        return None
+    src = input_args[src_index]
+    if not isinstance(src, int):
+        return None
+    return src
+
+
+def is_port_in_use(port, host):
+    """
+    检测指定端口是否被占用。
+    :param port: 要检测的端口号
+    :param host: 主机地址
+    :return: 如果端口被占用返回 True，否则返回 False
+    """
+    if not isinstance(port, str) or not port.isdigit():
+        raise Exception(f"port: {port} is invalid. Port must be a numeric string.")
+    port = int(port)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((host, port))
+            return False  # 端口未被占用
+        except socket.error:
+            return True  # 端口已被占用

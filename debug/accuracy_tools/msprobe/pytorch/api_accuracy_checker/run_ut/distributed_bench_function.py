@@ -16,13 +16,22 @@
 # limitations under the License.
 
 from msprobe.core.common.const import DistributedCheckConst
+from msprobe.pytorch.api_accuracy_checker.common.utils import check_object_type
+from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import get_group, get_src
 
 
-def mock_broadcast(input_args, input_kwargs):
+def mock_broadcast(api_name, input_args, input_kwargs):
+    check_object_type(input_args, list)
+    check_object_type(input_kwargs, list)
+    if len(input_args) < 1 or len(input_kwargs) < 1:
+        raise ValueError("input_args and input_kwargs should have at least 1 element")
     
-    src = input_args[0][1]
-    group = input_kwargs[0].get(DistributedCheckConst.GROUP)
-    group_ranks = group.get(DistributedCheckConst.GROUP_RANKS)
+    src = get_src(api_name, input_args[0], input_kwargs[0])
+    
+    group = get_group(api_name, input_args[0], input_kwargs[0])
+    group_ranks = group.get(DistributedCheckConst.GROUP_RANKS, [])
+    if not group_ranks:
+        raise ValueError("group_ranks should not be empty")
     real_src = src - min(group_ranks)
     
     return input_args[real_src][0]

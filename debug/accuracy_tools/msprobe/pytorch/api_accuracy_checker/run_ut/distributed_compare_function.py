@@ -21,6 +21,8 @@ from msprobe.core.common.const import CompareConst
 
 
 def compare_broadcast(device_out, bench_out):
+    if len(device_out) < 1:
+        raise ValueError("device_out should not be empty")
     compare_result = torch.equal(device_out[0].cpu(), bench_out)
     if not compare_result:
         return CompareConst.ERROR

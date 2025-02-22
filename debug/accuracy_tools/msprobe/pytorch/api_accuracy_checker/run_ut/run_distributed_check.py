@@ -1,3 +1,20 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import os
 import sys
 import time
@@ -12,13 +29,14 @@ import torch.multiprocessing as mp
 
 
 from msprobe.core.common.file_utils import FileChecker, write_csv, create_directory
-from msprobe.core.common.const import Const, FileCheckConst, DistributedCheckConst, MonitorConst
+from msprobe.core.common.const import Const, FileCheckConst, DistributedCheckConst, CompareConst
 from msprobe.core.compare.utils import check_and_return_dir_contents
 from msprobe.pytorch.hook_module.wrap_distributed import distributed_func
 from msprobe.pytorch.pt_config import parse_json_config
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.parse_json import parse_json_info_forward_backward
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_device_params, get_group_info
+from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_device_params, get_group_info, \
+    is_port_in_use
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import get_api_info
 from msprobe.pytorch.api_accuracy_checker.run_ut.distributed_function_registry import distributed_func_registry
 from msprobe.pytorch.api_accuracy_checker.common.utils import extract_basic_api_segments
@@ -28,7 +46,7 @@ from msprobe.pytorch.api_accuracy_checker.common.config import CheckerConfig
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
 RESULT_CSV_HEADER = [['API_NAME', 'RANK', 'COMPARE_RESULT', 'MESSAGE']]
-Distributed_Check_Params = namedtuple("Distributed_Check_Params", ["api_full_name", "all_args", "all_kwargs", 
+DistributedCheckParams = namedtuple("DistributedCheckParams", ["api_full_name", "all_args", "all_kwargs", 
                                        "group_ranks", "result_file_path", "checker_config"])
 
 
@@ -119,13 +137,17 @@ def run_distributed_check(forward_contents, real_data_paths, result_file_path, c
             all_args, all_kwargs = get_distributed_args_kwargs(forward_contents, api_full_name, 
                                                                real_data_paths, group_ranks)
             try:
-                distributed_check_params = Distributed_Check_Params(api_full_name, all_args, all_kwargs,  group_ranks, 
+                distributed_check_params = DistributedCheckParams(api_full_name, all_args, all_kwargs, group_ranks, 
                                                                     result_file_path, checker_config)
                 distributed_check(distributed_check_params)
             except Exception as e:
-                import traceback; traceback.print_exc()
+                import traceback
+                traceback.print_exc()
                 logger.error("The api {} in rank {} distributed check failed.".format(api_full_name, rank))
-                logger.error(e)
+                result_rows = []
+                df_row = list([api_full_name, rank, CompareConst.ERROR, str(e)])
+                result_rows.append(df_row)
+                write_csv(result_rows, result_file_path)
 
 
 def distributed_check(distributed_check_params):
@@ -135,7 +157,7 @@ def distributed_check(distributed_check_params):
     group_ranks = distributed_check_params.group_ranks
     result_file_path = distributed_check_params.result_file_path
     checker_config = distributed_check_params.checker_config
-    
+
     _, api_name = extract_basic_api_segments(api_full_name)
     nprocs = len(group_ranks)
     distributed_config = {}
@@ -146,15 +168,23 @@ def distributed_check(distributed_check_params):
     distributed_config[DistributedCheckConst.ALL_KWARGS] = all_kwargs
     distributed_config[DistributedCheckConst.RESULT_FILE_PATH] = result_file_path
     benchmark_function = distributed_func_registry.get_bench_function(api_name)
-    distributed_config[DistributedCheckConst.BENCHMARK_RESULT] = benchmark_function(all_args, all_kwargs)
+    distributed_config[DistributedCheckConst.BENCHMARK_RESULT] = benchmark_function(api_name, all_args, all_kwargs)
     distributed_config[DistributedCheckConst.MASTER_IP] = checker_config.master_ip
     distributed_config[DistributedCheckConst.MASTER_PORT] = checker_config.master_port
     distributed_config[DistributedCheckConst.WORLD_SIZE] = nprocs
     
+    if is_port_in_use(checker_config.master_port, checker_config.master_ip):
+        raise ValueError(
+            f"Warning: Port {checker_config.master_port} on host "
+            f"{checker_config.master_ip} is already in use."
+        )
+    logger.info(f"Port {checker_config.master_port} on host {checker_config.master_ip} is available.")
+
     mp.spawn(run_hccl,
              args=(distributed_config,),
              nprocs=nprocs)
-    
+
+
 def run_hccl(rank, distributed_config):
     local_rank = distributed_config[DistributedCheckConst.GROUP_RANKS][rank]
     torch_npu.npu.set_device(local_rank)
