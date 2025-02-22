@@ -20,6 +20,7 @@ import re
 import torch
 import torch.distributed as dist
 import torch.nn as nn
+from torch._C._distributed_c10d import Work
 
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import load_yaml
@@ -42,7 +43,7 @@ distributed_func = {}
 for f in dir(dist):
     distributed_func[f] = getattr(dist, f)
 
-ORIGIN_WAIT = getattr(dist.Work, 'wait')
+ORIGIN_WAIT = getattr(Work, 'wait')
 PENDING_ASYNC_CC_BY_HANDLE = {}
 
 
