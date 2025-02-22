@@ -608,6 +608,7 @@ class DistributedCheckConst:
     API_NAME = "api_name"
     GROUP = "group"
     GROUP_RANKS = "group_ranks"
+    TORCH_PROCESS_GROUP = "torch.ProcessGroup"
     ALL_ARGS = "all_args"
     ALL_KWARGS = "all_kwargs"
     RESULT_FILE_PATH = "result_file_path"

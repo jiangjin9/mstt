@@ -26,7 +26,7 @@ from msprobe.pytorch.api_accuracy_checker.common.utils import check_object_type,
 from msprobe.core.common.file_utils import FileChecker, load_npy
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import load_pt
-from msprobe.core.common.const import Const, FileCheckConst, CompareConst
+from msprobe.core.common.const import Const, FileCheckConst, CompareConst, DistributedCheckConst
 from msprobe.pytorch.hook_module.wrap_distributed import get_distributed_ops
 
 
@@ -261,17 +261,19 @@ def gen_bool_tensor(low, high, shape):
     return data
 
 
-def gen_args(args_info, api_name, func_options):
+def gen_args(api_info, api_name, func_options):
     """
     Function Description:
         Based on API basic information, generate input parameters: args, for API forward running
     Parameter:
-        api_info: API basic information. List
+        api_info: API basic information. DICT
         api_name: API name
         need_grad: set Tensor grad for backward
         convert_type: convert ori_type to dist_type flag.
         real_data_path: the root directory for storing real data.
     """
+    check_object_type(api_info, dict)
+    args_info = api_info.get("input_args")
     check_object_type(args_info, list)
     args_result = []
     
@@ -289,7 +291,12 @@ def gen_args(args_info, api_name, func_options):
             func_options['depth'] = depth + 1
             data = gen_args(arg, api_name, func_options)
         elif isinstance(arg, dict):
-            data = gen_data(arg, api_name, need_grad, convert_type, real_data_path)
+            if arg.get('type') == DistributedCheckConst.TORCH_PROCESS_GROUP:
+                data = None
+                kwargs_params = api_info.get(Const.INPUT_KWARGS)
+                kwargs_params[DistributedCheckConst.GROUP] = arg
+            else:
+                data = gen_data(arg, api_name, need_grad, convert_type, real_data_path)
         elif arg is None:
             data = None
         else:
@@ -316,7 +323,7 @@ def gen_kwargs(api_info, api_name, convert_type=None, real_data_path=None):
             kwargs_params[key] = gen_list_kwargs(value, api_name, convert_type, real_data_path)
         elif value is None:
             kwargs_params[key] = None
-        elif key == 'group' and value.get('type') == 'torch.ProcessGroup':
+        elif key == DistributedCheckConst.GROUP and value.get('type') == DistributedCheckConst.TORCH_PROCESS_GROUP:
             kwargs_params[key] = value
         elif key == 'atten_mask' and api_name == 'npu_fusion_attention':
             sparse_mode = kwargs_params.get('sparse_mode', {})
@@ -421,7 +428,7 @@ def gen_api_params(api_info, api_name, need_grad=True, convert_type=None, real_d
     if convert_type and convert_type not in Const.CONVERT:
         error_info = f"convert_type params not support {convert_type}."
         raise CompareException(CompareException.INVALID_PARAM_ERROR, error_info)
-    kwargs_params = gen_kwargs(api_info, api_name, convert_type, real_data_path)
+    
     func_options = {
         'need_grad': need_grad,
         'convert_type': convert_type,
@@ -429,9 +436,10 @@ def gen_api_params(api_info, api_name, need_grad=True, convert_type=None, real_d
         'depth': 0
     }
     if api_info.get("input_args"):
-        args_params = gen_args(api_info.get("input_args"), api_name, func_options)
+        args_params = gen_args(api_info, api_name, func_options)
     else:
         logger.warning(f'Warning: No args in {api_info} ')
         args_params = []
+    kwargs_params = gen_kwargs(api_info, api_name, convert_type, real_data_path)
     output_dtype = get_output_dtype(api_info)
     return args_params, kwargs_params, output_dtype
