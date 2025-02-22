@@ -36,16 +36,14 @@ class DistributedFunctionRegistry:
         self.bench_functions[api_name] = function
         
     def get_compare_function(self, api_name: str) -> Callable:
-        if api_name in self.compare_functions:
-            return self.compare_functions[api_name]
-        else:
-            return compare_broadcast
+        if not self.compare_functions.get(api_name):
+            raise Exception("No compare function registered for api: {}".format(api_name))
+        return self.compare_functions.get(api_name)
         
     def get_bench_function(self, api_name: str) -> Callable:
-        if api_name in self.bench_functions:
-            return self.bench_functions[api_name]
-        else:
-            return mock_broadcast
+        if not self.bench_functions.get(api_name):
+            raise Exception("No benchmark function registered for api: {}".format(api_name))
+        return self.bench_functions.get(api_name)
 
 
 distributed_func_registry = DistributedFunctionRegistry()
