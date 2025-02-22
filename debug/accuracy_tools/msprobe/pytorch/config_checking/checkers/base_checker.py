@@ -24,6 +24,7 @@ class PackInput:
         self.ckpt_path = config_dict.get("ckpt path", None)
         self.need_env_args = config_dict.get("env args", None)
         self.need_pip_data = config_dict.get("pip data", None)
+        self.shell_path = config_dict.get("shell path", None)
         self.output_zip_path = config_dict.get("output zip path", "./config_check_pack.zip")
         self.model = model
 
