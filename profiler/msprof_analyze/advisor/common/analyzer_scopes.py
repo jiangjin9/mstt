@@ -41,3 +41,4 @@ class SupportedScopes:
     FUSIBLE_OPERATOR_ANALYSIS = "fusible_operator_analysis"
     CONJECTURED_GC_ANALYSIS = "conjectured_analysis"
     COMPARISON = "comparison"
+    AICORE_PERFORMANCE_ANALYSIS = "ai_core_performance_analysis"
