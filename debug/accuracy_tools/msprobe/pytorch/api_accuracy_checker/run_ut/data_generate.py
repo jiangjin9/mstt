@@ -261,19 +261,20 @@ def gen_bool_tensor(low, high, shape):
     return data
 
 
-def gen_args(api_info, api_name, func_options):
+def gen_args(args_info, api_name, func_options):
     """
     Function Description:
         Based on API basic information, generate input parameters: args, for API forward running
     Parameter:
-        api_info: API basic information. DICT
+        args_info: API basic information. DICT
         api_name: API name
-        need_grad: set Tensor grad for backward
-        convert_type: convert ori_type to dist_type flag.
-        real_data_path: the root directory for storing real data.
+        func_options: the options for generating args. Dict
+            need_grad: set Tensor grad for backward
+            convert_type: convert ori_type to dist_type flag.
+            real_data_path: the root directory for storing real data.
+            depth: the depth of recursion.
+            kwargs_params: the input kwargs parameters.
     """
-    check_object_type(api_info, dict)
-    args_info = api_info.get("input_args")
     check_object_type(args_info, list)
     args_result = []
     
@@ -281,6 +282,7 @@ def gen_args(api_info, api_name, func_options):
     convert_type = func_options.get('convert_type', None)
     real_data_path = func_options.get('real_data_path', None)
     depth = func_options.get('depth', 0)
+    kwargs_params = func_options.get('input_kwargs', {})
 
     if depth > Const.MAX_DEPTH:
         logger.error("The depth of args is too large, please check the input args.")
@@ -289,11 +291,11 @@ def gen_args(api_info, api_name, func_options):
     for arg in args_info:
         if isinstance(arg, (list, tuple)):
             func_options['depth'] = depth + 1
+            #zhelilyouwenti 
             data = gen_args(arg, api_name, func_options)
         elif isinstance(arg, dict):
             if arg.get('type') == DistributedCheckConst.TORCH_PROCESS_GROUP:
                 data = None
-                kwargs_params = api_info.get(Const.INPUT_KWARGS)
                 kwargs_params[DistributedCheckConst.GROUP] = arg
             else:
                 data = gen_data(arg, api_name, need_grad, convert_type, real_data_path)
@@ -434,10 +436,11 @@ def gen_api_params(api_info, api_name, need_grad=True, convert_type=None, real_d
         'need_grad': need_grad,
         'convert_type': convert_type,
         'real_data_path': real_data_path,
-        'depth': 0
+        'depth': 0,
+        'input_kwargs': api_info.get("input_kwargs", {})
     }
     if api_info.get("input_args"):
-        args_params = gen_args(api_info, api_name, func_options)
+        args_params = gen_args(api_info.get("input_args"), api_name, func_options)
     else:
         logger.warning(f'Warning: No args in {api_info} ')
         args_params = []
