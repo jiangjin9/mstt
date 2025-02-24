@@ -699,15 +699,9 @@ class DistributedCheckConst:
     BROADCAST = "broadcast"
     BROADCAST_SRC_INDEX = 1
     FIRST_TENSOR_INDEX = 0
-    GROUP_POSITION = {
-        "broadcast": 2
-    }
-    SRC_POSITION = {
-        "broadcast": 1
-    }
     API_ARGS_INDEX = {
         "broadcast": {
             "group_index": 2,
             "src_index": 1
         }
-}
+    }
