@@ -14,6 +14,7 @@
 # limitations under the License.
 
 import functools
+import inspect
 import os
 from collections import namedtuple, defaultdict
 
@@ -143,6 +144,19 @@ class Service:
                 self.attl_send(api_data)
                 self.inner_switch = False
                 return None
+
+            if module_type == BaseScope.Module_Type_Module:
+                func_params = inspect.signature(module.forward).parameters
+                defined_args = []
+                for param in func_params.values():
+                    if param.default == inspect.Parameter.empty:
+                        defined_args.append(param.name)
+                if len(args) < len(defined_args):
+                    args = list(args)
+                    for arg_name in defined_args:
+                        if arg_name in kwargs.keys():
+                            args.append(kwargs.pop(arg_name))
+                    args = tuple(args)
 
             module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
             if module_type == BaseScope.Module_Type_Module:
