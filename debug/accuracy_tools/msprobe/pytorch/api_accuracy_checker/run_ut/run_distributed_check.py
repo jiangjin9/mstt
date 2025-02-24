@@ -97,6 +97,9 @@ def run_distributed_command(args):
     real_data_paths = []
     for file_path in file_paths:
         forward_content, _, real_data_path = parse_json_info_forward_backward(file_path)
+        if real_data_path:
+            dump_path = os.path.dirname(file_path)
+            real_data_path = os.path.join(dump_path, Const.DUMP_TENSOR_DATA)
         distributed_api = parse_distributed_api(forward_content)
         forward_contents.append(distributed_api)
         real_data_paths.append(real_data_path)
