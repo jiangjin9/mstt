@@ -29,8 +29,7 @@ public:
             globalBatchSize = fileInfo->globalBatchSize_;
         }
         double seqLength = param["seqLength"].GetDouble();
-        if (seqLength < 0) {
-        } else {
+        if (seqLength > 0) {
             fileInfo->seqLength_ = seqLength;
         }
         if (globalBatchSize < 0 || seqLength < 0) {
