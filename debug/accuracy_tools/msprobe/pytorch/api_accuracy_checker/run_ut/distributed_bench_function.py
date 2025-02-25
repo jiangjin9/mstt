@@ -33,6 +33,8 @@ def mock_broadcast(api_name, input_args, input_kwargs):
     if not group_ranks:
         raise ValueError("group_ranks should not be empty")
     real_src = src - min(group_ranks)
+    if len(input_args) <= real_src:
+        raise ValueError("input_args should have at least {} element".format(real_src + 1))
     
     return input_args[real_src][0]
 
