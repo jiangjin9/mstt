@@ -12,10 +12,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import logging
+import os
 import pkg_resources
 import importlib.metadata
 
 from environment_check import SoftwareCheck
+from constant import Constant
+from utils import SafeOpen, create_file
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -23,6 +27,14 @@ class PythonLibraryCheck(SoftwareCheck):
 
     def __init__(self, args):
         super().__init__(args)
+        self.output_path = args.get("output", "./")
+        self.rank = args.get("rank", 0)
+        log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.rank}.log")
+
+        create_file(log_file_path)
+        file_handler = logging.FileHandler(log_file_path)
+        self.logger = logging.getLogger()
+        self.logger.addHandler(file_handler)
 
     def check(self):
         target_libraries = self.__get_target_libraries()
@@ -31,9 +43,11 @@ class PythonLibraryCheck(SoftwareCheck):
         self.__print_result(missing_or_different)
 
     def __get_target_libraries(self):
-        requirements_file_path = './target_config/target_requirements.txt'   
+        requirements_file_path = os.path.abspath(Constant.TARGET_LIBRARY_FILE_PATH)
         target_libs = {}
-        with open(requirements_file_path, 'r') as file:
+        with SafeOpen(requirements_file_path, 'r') as file:
+            if not file:
+                return {}
             for line in file:
                 line = line.strip()
                 if line and not line.startswith('#'):
@@ -41,7 +55,7 @@ class PythonLibraryCheck(SoftwareCheck):
                         lib = pkg_resources.Requirement.parse(line)
                         target_libs[lib.project_name] = lib.specifier
                     except ValueError:
-                        print(f"Skipping invalid line: {line}")
+                        self.logger.warning(f"Skipping invalid line: {line}")
         return target_libs
 
     def __get_env_libraries(self):
@@ -59,18 +73,18 @@ class PythonLibraryCheck(SoftwareCheck):
             if lib_name in env_libraries:
                 installed_version = env_libraries[lib_name]
                 if specifier and not specifier.contains(installed_version):
-                    missing_or_mismatched.append(f"{lib_name} (version mismatch, expected {specifier}, got {installed_version}.)")
+                    missing_or_mismatched.append(f"Third-party libraries '{lib_name}' version mismatch, expected '{specifier}', got '{installed_version}'.")
             else:
-                missing_or_mismatched.append(f"{lib_name} (missing, expected '{specifier}'.)")
+                missing_or_mismatched.append(f"Third-party libraries '{lib_name}' missing, expected version: '{specifier}'.")
         return missing_or_mismatched
 
     def __print_result(self, missing_or_mismatched):
         if missing_or_mismatched:
-            print("Missing or version-mismatched Python libraries:")
+            self.logger.warning("Missing or version-mismatched Python libraries:")
             for item in missing_or_mismatched:
-                print(item)
+                self.logger.warning(item)
         else:
-            print("All required Python libraries are present and have the correct versions.")
+            self.logger.info("All required Python libraries are present and have the correct versions.")
 
 if __name__ == '__main__':
     python_library_check = PythonLibraryCheck()
