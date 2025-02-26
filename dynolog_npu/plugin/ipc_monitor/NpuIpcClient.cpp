@@ -12,9 +12,9 @@ bool IpcClient::RegisterInstance(int32_t id)
         .pid = getpid(),
         .jobId = JOB_ID,
     };
-    std::unique_ptr<Message> message = Message::ConstructMessage<decltype(context)>(context, "ctxt");
+    std::unique_ptr<Message> message = Message::ConstructMessage<decltype(context)>(context, MSG_TYPE_CONTEXT);
     try {
-        if (!SyncSendMessage(*message, std::string(DYNO_IPC_NAME))) {
+        if (!SyncSendMessage(*message, DYNO_IPC_NAME)) {
             std::cout << "[WARNING]Failed to send register ctxt for pid " << context.pid << " with dyno" << std::endl;
             return false;
         }
@@ -35,8 +35,8 @@ std::string IpcClient::IpcClientNpuConfig()
     for (size_t i = 0; i < size; i++) {
         req->pids[i] = pids_[i];
     }
-    std::unique_ptr<Message> message = Message::ConstructMessage<NpuRequest, int32_t>(*req, "req", size);
-    if (!SyncSendMessage(*message, std::string(DYNO_IPC_NAME))) {
+    std::unique_ptr<Message> message = Message::ConstructMessage<NpuRequest, int32_t>(*req, MSG_TYPE_REQUEST, size);
+    if (!SyncSendMessage(*message, DYNO_IPC_NAME)) {
         std::cout << "[WARNING] Failed to send config  to dyno server fail !" << std::endl;
         free(req);
         req = nullptr;

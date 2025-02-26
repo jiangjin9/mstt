@@ -2,7 +2,8 @@
 
 #include <unistd.h>
 #include <unordered_map>
-
+#include <nlohmann/json.hpp>
+#include "DynoLogNpuMonitor.h"
 
 namespace {
 constexpr size_t ALIGN_SIZE = 8;
@@ -35,53 +36,84 @@ void MsptiFree(uint8_t *ptr)
 
 std::string ConstructMarkerMessage(const msptiActivityMarker& marker)
 {
-    std::ostringstream oss;
-    oss << "[Marker]name: " << marker.name << ", flag: " << marker.flag << ", sourceKind: " << marker.sourceKind
-        << ", timestamp: " << marker.timestamp << ", id: " << marker.id << ", objectId: " << marker.objectId.pt.processId
-        << ", " << marker.objectId.pt.threadId;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Marker";
+    jsonMsg["name"] = marker.name;
+    jsonMsg["flag"] = marker.flag;
+    jsonMsg["sourceKind"] = marker.sourceKind;
+    jsonMsg["timestamp"] = marker.timestamp;
+    jsonMsg["id"] = marker.id;
+    jsonMsg["objectId"]["processId"] = marker.objectId.pt.processId;
+    jsonMsg["objectId"]["threadId"] = marker.objectId.pt.threadId;
+    return jsonMsg.dump();
 }
 
 std::string ConstructKernelMessage(const msptiActivityKernel& kernel)
 {
-    std::ostringstream oss;
-    oss << "[Kernel]name: " << kernel.name << ", type: " << kernel.type << ", start: " << kernel.start << ", end: "
-        << kernel.end << ", deviceId: " << kernel.ds.deviceId << ", streamId " << kernel.ds.streamId;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Kernel";
+    jsonMsg["name"] = kernel.name;
+    jsonMsg["start"] = kernel.start;
+    jsonMsg["end"] = kernel.end;
+    jsonMsg["deviceId"] = kernel.ds.deviceId;
+    jsonMsg["streamId"] = kernel.ds.streamId;
+    return jsonMsg.dump();
 }
 
 std::string ConstructHcclMessage(const msptiActivityHccl& hccl)
 {
-    std::ostringstream oss;
-    oss << "[Hccl]name: " << hccl.name << ", commName: " << hccl.commName << ", start: " << hccl.start << ", end: "
-        << hccl.end << ", bandWidth: " << hccl.bandWidth << ", deviceId: " << hccl.ds.deviceId << ", streamId " << hccl.ds.streamId;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Hccl";
+    jsonMsg["name"] = hccl.name;
+    jsonMsg["commName"] = hccl.commName;
+    jsonMsg["start"] = hccl.start;
+    jsonMsg["end"] = hccl.end;
+    jsonMsg["bandWidth"] = hccl.bandWidth;
+    jsonMsg["deviceId"] = hccl.ds.deviceId;
+    jsonMsg["streamId"] = hccl.ds.streamId;
+    return jsonMsg.dump();
 }
 
 std::string ConstructApiMessage(const msptiActivityApi& api)
 {
-    std::ostringstream oss;
-    oss << "[Api]name: " << api.name << ", start: " << api.start << ", end: " << api.end << ", processId: "
-        << api.pt.processId << ", threadId: " << api.pt.threadId;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Api";
+    jsonMsg["name"] = api.name;
+    jsonMsg["start"] = api.start;
+    jsonMsg["end"] = api.end;
+    jsonMsg["processId"] = api.pt.processId;
+    jsonMsg["threadId"] = api.pt.threadId;
+    return jsonMsg.dump();
 }
 
 std::string ConstructMemoryMessage(const msptiActivityMemory& memory)
 {
-    std::ostringstream oss;
-    oss << "[Memory]optype: " << (memory.memoryOperationType == MSPTI_ACTIVITY_MEMORY_OPERATION_TYPE_ALLOCATATION ? "alloc" : "free")
-        << ", kind: " << static_cast<int32_t>(memory.memoryKind) << ", start: " << memory.start << ", end: " << memory.end
-        << ", address: " << memory.address << ", bytes: " << memory.bytes << ", processId: " << memory.processId
-        << ", deviceId: " << memory.deviceId << ", streamId " << memory.streamId;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Memory";
+    jsonMsg["optype"] = (memory.memoryOperationType == MSPTI_ACTIVITY_MEMORY_OPERATION_TYPE_ALLOCATATION? "alloc" : "free");
+    jsonMsg["memoryKind"] = static_cast<int32_t>(memory.memoryKind);
+    jsonMsg["start"] = memory.start;
+    jsonMsg["end"] = memory.end;
+    jsonMsg["address"] = memory.address;
+    jsonMsg["bytes"] = memory.bytes;
+    jsonMsg["processId"] = memory.processId;
+    jsonMsg["deviceId"] = memory.deviceId;
+    jsonMsg["streamId"] = memory.streamId;
+    return jsonMsg.dump();
 }
 
 std::string ConstructMemsetMessage(const msptiActivityMemset& memset)
 {
-    std::ostringstream oss;
-    oss << "[Memset]value: " << memset.value << ", bytes: " << memset.bytes << ", start: " << memset.start << ", end: " << memset.end
-        << ", deviceId: " << memset.deviceId << ", streamId " << memset.streamId << ", isAsync: " << memset.isAsync;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Memset";
+    jsonMsg["value"] = memset.value;
+    jsonMsg["bytes"] = memset.bytes;
+    jsonMsg["start"] = memset.start;
+    jsonMsg["end"] = memset.end;
+    jsonMsg["deviceId"] = memset.deviceId;
+    jsonMsg["streamId"] = memset.streamId;
+    jsonMsg["isAsync"] = static_cast<int32_t>(memset.isAsync);
+    return jsonMsg.dump();
 }
 
 std::string ConstructMemcpyMessage(const msptiActivityMemcpy& memcpy)
@@ -97,10 +129,16 @@ std::string ConstructMemcpyMessage(const msptiActivityMemcpy& memcpy)
 
     auto memcpyKindIter = memcpyKindMap.find(memcpy.copyKind);
     auto memcpyKind = (memcpyKindIter != memcpyKindMap.end() ? memcpyKindIter->second : "INVALID");
-    std::ostringstream oss;
-    oss << "[Memcpy]kind: " << memcpyKind << ", bytes: " << memcpy.bytes << ", start: " << memcpy.start << ", end: " << memcpy.end
-        << ", deviceId: " << memcpy.deviceId << ", streamId " << memcpy.streamId << ", isAsync: " << memcpy.isAsync;
-    return oss.str();
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "Memcpy";
+    jsonMsg["memcpyKind"] = memcpyKind;
+    jsonMsg["bytes"] = memcpy.bytes;
+    jsonMsg["start"] = memcpy.start;
+    jsonMsg["end"] = memcpy.end;
+    jsonMsg["deviceId"] = memcpy.deviceId;
+    jsonMsg["streamId"] = memcpy.streamId;
+    jsonMsg["isAsync"] = static_cast<int32_t>(memcpy.isAsync);
+    return jsonMsg.dump();
 }
 }
 
@@ -236,7 +274,6 @@ void MsptiMonitor::Run()
 }
 
 std::atomic<uint32_t> MsptiMonitor::allocCnt{0};
-NpuIpcEndPoint<0> MsptiMonitor::ipcEndPoint{"DynoMsptiMonitor" + GenerateUuidV4()};
 
 void MsptiMonitor::BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumRecords)
 {
@@ -316,23 +353,22 @@ void MsptiMonitor::BufferConsume(msptiActivity *record)
 void MsptiMonitor::SendMessage(const std::string &message)
 {
     if (message.empty()) {
+        std::cout << "MsptiMonitor::SendMessage message is empty" << std::endl;
         return;
     }
-    static const std::string destName = "DynoMsptiData";
-    static const int maxRetry = 5;
-    int i = 0, retryWaitTimeUs = 1000;
-    std::vector<NpuPayLoad> payloads{NpuPayLoad(message.size() + 1, const_cast<char*>(message.c_str()))};
-    try {
-        auto ctxt = ipcEndPoint.BuildSendNpuCtxt(destName, payloads, std::vector<int>());
-        while (!ipcEndPoint.TrySendMessage(*ctxt) && i < maxRetry) {
-            i++;
-            usleep(retryWaitTimeUs);
-            retryWaitTimeUs <<= 1;
-        }
-    } catch (const std::exception &e) {
-        std::cout << "send mspti message failed: " << e.what() << std::endl;
+    static const std::string destName = DYNO_IPC_NAME + "_data";
+    static const int maxRetry = 5, retryWaitTimeUs = 1000;
+    auto msg = Message::ConstructStrMessage(message, MSG_TYPE_DATA);
+    if (!msg) {
+        std::cout << "MsptiMonitor::ConstructStrMessage failed, message: " << message << std::endl;
+        return;
     }
-    if (i >= maxRetry) {
+    auto ipcClient = DynoLogNpuMonitor::GetInstance()->GetIpcClient();
+    if (!ipcClient) {
+        std::cout << "DynoLogNpuMonitor ipcClient is nullptr" << std::endl;
+        return;
+    }
+    if (!ipcClient->SyncSendMessage(*msg, destName, maxRetry, retryWaitTimeUs)) {
         std::cout << "send mspti message failed: " << message << std::endl;
         perror("send mspti message failed");
     }
