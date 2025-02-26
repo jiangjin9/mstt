@@ -19,7 +19,7 @@ import importlib.metadata
 
 from environment_check import SoftwareCheck
 from constant import Constant
-from file import FileReader, create_file
+from file import File, FileReader
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -31,7 +31,7 @@ class PythonLibraryCheck(SoftwareCheck):
         self.rank = args.get("rank", 0)
         log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.rank}.log")
 
-        create_file(log_file_path)
+        File.create_file(log_file_path)
         file_handler = logging.FileHandler(log_file_path)
         self.logger = logging.getLogger()
         self.logger.addHandler(file_handler)

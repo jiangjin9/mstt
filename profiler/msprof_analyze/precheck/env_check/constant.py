@@ -14,6 +14,9 @@
 # limitations under the License.
 
 class Constant(object):
+    # Max path size
+    MAX_PATH_SIZE = 255
+    
     # Input file size limit 64 KB
     MAX_READ_FILE_BYTES = 64 * 1024
     MAX_WRITE_FILE_BYTES = 64 * 1024
