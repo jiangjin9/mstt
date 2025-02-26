@@ -23,6 +23,10 @@ std::vector<int32_t> GetPids();
 std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid);
 std::vector<std::pair<int32_t, std::string>> GetPidCommandPairsofAncestors();
 std::string getCurrentTimestamp();
+bool Str2Uint32(uint32_t& dest, const std::string& str);
+bool Str2Bool(bool& dest, const std::string& str);
+std::string& trim(std::string& str);
+std::vector<std::string> split(const std::string& str, char delimiter);
 
 enum class SubModule {
     IPC = 0

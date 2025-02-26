@@ -1,5 +1,12 @@
 #include "utils.h"
 
+#include <algorithm>
+#include <cctype>
+#include <string>
+#include <sstream>
+
+#include "log.h"
+
 namespace dynolog_npu {
 namespace ipc_monitor {
 std::unordered_map<SubModule, std::string> submoduleMap = {
@@ -129,6 +136,67 @@ std::string GenerateUuidV4()
         stringStream << dis(gen);
     }
     return stringStream.str();
+}
+
+bool Str2Uint32(uint32_t& dest, const std::string& str) 
+{
+    if (str.empty()) {
+        PRINT_INFO("Str to uint32 fail, input string is null");
+        return false;
+    }
+    size_t pos = 0;
+    try {
+        dest = static_cast<uint32_t>(std::stoul(str, &pos));
+    } catch(...) {
+        PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
+        return false;
+    }
+    if (pos != str.size()) {
+        PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool Str2Bool(bool& dest, const std::string& str) {
+    std::string lower_str = str;
+    std::transform(lower_str.begin(), lower_str.end(), lower_str.begin(), ::tolower);
+
+    if (lower_str == "true" || lower_str == "1") {
+        dest = true;
+        return true;
+    }
+
+    if (lower_str == "false" || lower_str == "0") {
+        dest = false;
+        return true;
+    }
+    PRINT_ERROR("Invalid boolean string: %s", std.c_str());
+    return false;
+}
+
+std::string& trim(std::string& str)
+{
+    if (str.empty()) {
+        return str;
+    }
+    str.erase(0, str.find_first_not_of(" "));
+    str.erase(str.find_last_not_of(" ") + 1);
+    return str;
+}
+
+// split函数
+std::vector<std::string> split(const std::string& str, char delimiter)
+{
+    std::vector<std::string> tokens;
+    std::string token;
+    std::istringstream tokenStream(str);
+
+    while (std::getline(tokenStream, token, delimiter)) {
+        tokens.push_back(token);
+    }
+
+    return tokens;
 }
 
 } // namespace ipc_monitor

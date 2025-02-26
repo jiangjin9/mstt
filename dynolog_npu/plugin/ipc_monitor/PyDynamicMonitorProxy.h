@@ -30,6 +30,10 @@ public:
          return monitor_->Poll();
     };
 
+    void EnableMsptiMonitor(std::unordered_map<std::string, std::string>& config_map) {
+        DynoLogNpuMonitor::GetInstance()->EnableMsptiMonitor(config_map);
+    }
+
 private:
     MonitorBase *monitor_ = nullptr;
 };
