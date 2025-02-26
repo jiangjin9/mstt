@@ -19,7 +19,7 @@ import importlib.metadata
 
 from environment_check import SoftwareCheck
 from constant import Constant
-from utils import SafeOpen, create_file
+from file import FileReader, create_file
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -45,7 +45,7 @@ class PythonLibraryCheck(SoftwareCheck):
     def __get_target_libraries(self):
         requirements_file_path = os.path.abspath(Constant.TARGET_LIBRARY_FILE_PATH)
         target_libs = {}
-        with SafeOpen(requirements_file_path, 'r') as file:
+        with FileReader(requirements_file_path) as file:
             if not file:
                 return {}
             for line in file:

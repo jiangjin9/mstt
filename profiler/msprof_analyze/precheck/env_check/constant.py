@@ -16,6 +16,11 @@
 class Constant(object):
     # Input file size limit 64 KB
     MAX_READ_FILE_BYTES = 64 * 1024
+    MAX_WRITE_FILE_BYTES = 64 * 1024
+
+    # Athority of directory and file
+    DIR_AUTHORITY = 0o750
+    File_AUTHORITY = 0o640
 
     # Target config file path
     TARGET_VARIABLE_FILE_PATH = "./target_config/target_env_variables.yaml"

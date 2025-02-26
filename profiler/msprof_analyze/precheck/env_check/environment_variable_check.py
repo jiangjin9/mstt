@@ -18,7 +18,7 @@ import logging
 
 from environment_check import SoftwareCheck
 from constant import Constant
-from utils import SafeOpen, create_file
+from file import FileReader, create_file
 
 
 class EnvironmentVariableCheck(SoftwareCheck):
@@ -38,12 +38,12 @@ class EnvironmentVariableCheck(SoftwareCheck):
     def check(self):
         target_variables = self.__get_target_variables()
         env_variables = self.__get_env_variables()
-        missing_or_mismatched = self.__check_env_variables(target_variables, env_variables)
-        self.__print_result(missing_or_mismatched)
+        mismatched = self.__check_env_variables(target_variables, env_variables)
+        self.__print_result(mismatched)
 
     def __get_target_variables(self):
         variables_file_path = os.path.abspath(Constant.TARGET_VARIABLE_FILE_PATH)
-        with SafeOpen(variables_file_path, "r") as file:
+        with FileReader(variables_file_path) as file:
             if not file:
                 return {}
             try:
@@ -57,22 +57,20 @@ class EnvironmentVariableCheck(SoftwareCheck):
         return res
 
     def __check_env_variables(self, target_variables, env_variables):
-        missing_or_mismatched = []
+        mismatched = []
 
-        for key, value in target_variables.items():
-            if key not in env_variables:
-                missing_or_mismatched.append(f"Environment variables '{key}' missing, expected '{value}'," 
-                                             f"or check if it's default value.")
-            elif env_variables[key] != value:
-                missing_or_mismatched.append(
-                    f"Environment variables '{key}' value mismatch, expected value: '{value}', got value: '{env_variables[key]}'.")
+        for target_key, target_value in target_variables.items():
+            env_value = env_variables.get(target_key, "")
+            if env_value != target_value:
+                mismatched.append(f"Environment variables '{target_key}' value mismatch, "
+                                  f"expected value: '{target_value}', got value: '{env_value}'.")
 
-        return missing_or_mismatched
+        return mismatched
 
-    def __print_result(self, missing_or_mismatched):
-        if missing_or_mismatched:
+    def __print_result(self, mismatched):
+        if mismatched:
             self.logger.warning("Missing or different environment variables:")
-            for item in missing_or_mismatched:
+            for item in mismatched:
                 self.logger.warning(item)
         else:
             self.logger.info("All required environment variables are present and have the correct values.")
