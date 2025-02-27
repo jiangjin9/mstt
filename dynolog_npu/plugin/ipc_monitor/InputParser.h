@@ -3,7 +3,7 @@
 
 #include <unordered_map>
 #include <singleton.h>
-#include <vector>
+#include <set>
 #include <mspti.h>
 
 namespace dynolog_npu {
@@ -11,7 +11,7 @@ namespace ipc_monitor {
 
 struct MsptiMonitorCfg
 {
-    std::vector<msptiActivityKind> enableActivities;
+    std::set<msptiActivityKind> enableActivities;
     uint32_t reportIntervals;
     bool monitorStart;
     bool monitorStop;

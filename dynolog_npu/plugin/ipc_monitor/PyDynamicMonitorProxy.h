@@ -1,8 +1,7 @@
 #ifndef PYDYNAMIC_MONITOR_PROXY_H
 #define PYDYNAMIC_MONITOR_PROXY_H
 
-#include <iostream>
-#include <memory>
+#include <glog/logging.h>
 #include "MonitorBase.h"
 #include "DynoLogNpuMonitor.h"
 
@@ -14,23 +13,29 @@ public:
     PyDynamicMonitorProxy() = default;
     bool InitDyno(int npuId)
     {
-         try {
-             monitor_ = DynoLogNpuMonitor::GetInstance();
-             monitor_->SetNpuId(npuId);
-             bool res = monitor_->Init();
-             return res;
-         } catch (const std::exception &e) {
-             std::cout << "[ERROR] Error when init dyno " << e.what() << std::endl;
-             return false;
-         }
+        try {
+            if (!google::IsGoogleLoggingInitialized()) {
+                google::InitGoogleLogging("DynoLogNpuMonitor");
+                google::SetLogDestination(google::GLOG_INFO, "/var/log/dynolog_npu_");
+                google::SetLogFileNameExtension(".log");
+            }
+            monitor_ = DynoLogNpuMonitor::GetInstance();
+            monitor_->SetNpuId(npuId);
+            bool res = monitor_->Init();
+            return res;
+        } catch (const std::exception &e) {
+            LOG(ERROR) << "Error when init dyno " << e.what();
+            return false;
+        }
     }
 
     std::string PollDyno()
     {
-         return monitor_->Poll();
-    };
+        return monitor_->Poll();
+    }
 
-    void EnableMsptiMonitor(std::unordered_map<std::string, std::string>& config_map) {
+    void EnableMsptiMonitor(std::unordered_map<std::string, std::string>& config_map)
+    {
         DynoLogNpuMonitor::GetInstance()->EnableMsptiMonitor(config_map);
     }
 
@@ -40,5 +45,4 @@ private:
 
 } // namespace ipc_monitor
 } // namespace dynolog_npu
-
-#endif
+#endif // PYDYNAMIC_MONITOR_PROXY_H

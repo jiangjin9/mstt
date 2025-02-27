@@ -21,6 +21,7 @@ public:
     void DisableActivity(msptiActivityKind kind);
     void SetFlushInterval(uint32_t interval);
     bool IsStarted();
+    std::set<msptiActivityKind> GetEnabledActivities();
 
 private:
     static void BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumRecords);
