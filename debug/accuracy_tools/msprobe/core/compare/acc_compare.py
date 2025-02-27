@@ -24,7 +24,7 @@ from tqdm import tqdm
 from msprobe.core.advisor.advisor import Advisor
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_utils import load_json, remove_path
+from msprobe.core.common.file_utils import load_json, remove_path, read_real_data
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException, add_time_with_xlsx, check_op_str_pattern_valid, safe_get_value
 from msprobe.core.compare.check import check_dump_json_str, check_graph_mode, check_stack_json_str, \
@@ -363,27 +363,28 @@ class Comparator:
         npu_bench_name_list = op_name_mapping_dict[npu_op_name]
         data_name = safe_get_value(npu_bench_name_list, 1, "npu_bench_name_list")
         error_file, relative_err, error_flag = None, None, False
-        bench_data_name = get_bench_data_name(bench_op_name, bench_data)
-        if data_name == '-1' or data_name == -1:  # 没有真实数据路径
+        bench_file_name = get_bench_data_name(bench_op_name, bench_data)
+        if str(data_name) == '-1':  # 没有真实数据路径
             n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
             error_flag = True
-        elif not bench_data_name:
+        elif not bench_file_name:
             n_value, b_value, error_flag = CompareConst.READ_NONE, CompareConst.READ_NONE, True
             error_file = 'no_bench_data'
         else:
+            npu_dir = input_param.get("npu_dump_data_dir")
+            bench_dir = input_param.get("bench_dump_data_dir")
+            npu_file_name = npu_op_name + Const.NUMPY_SUFFIX
             try:
-                read_npy_data = getattr(self, "read_npy_data")
                 frame_name = getattr(self, "frame_name")
-                if frame_name == "MSComparator":
-                    n_value = read_npy_data(input_param.get("npu_dump_data_dir"), npu_op_name + Const.NUMPY_SUFFIX)
+                if frame_name == CompareConst.CMP_MS_FRAMENAME:
+                    n_value = read_real_data(npu_dir, npu_file_name, CompareConst.CMP_MS_FRAMENAME)
                     if self.cross_frame:
-                        b_value = read_npy_data(input_param.get("bench_dump_data_dir"), bench_data_name,
-                                                load_pt_file=True)
+                        b_value = read_real_data(bench_dir, bench_file_name, CompareConst.CMP_PT_FRAMENAME)
                     else:
-                        b_value = read_npy_data(input_param.get("bench_dump_data_dir"), bench_data_name)
+                        b_value = read_real_data(bench_dir, bench_file_name, CompareConst.CMP_MS_FRAMENAME)
                 else:
-                    n_value = read_npy_data(input_param.get("npu_dump_data_dir"), npu_op_name + Const.PT_SUFFIX)
-                    b_value = read_npy_data(input_param.get("bench_dump_data_dir"), bench_data_name)
+                    n_value = read_real_data(npu_dir, npu_op_name + Const.PT_SUFFIX, CompareConst.CMP_PT_FRAMENAME)
+                    b_value = read_real_data(bench_dir, bench_file_name, CompareConst.CMP_PT_FRAMENAME)
             except IOError as error:
                 error_file = error.filename
                 n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE

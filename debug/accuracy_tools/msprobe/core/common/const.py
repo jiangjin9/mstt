@@ -484,6 +484,9 @@ class CompareConst:
     INTERNAL_API_MAPPING_FILE = 'ms_to_pt_api.yaml'
     UNREADABLE = 'unreadable data'
 
+    CMP_PT_FRAMENAME = 'PTComparator'
+    CMP_MS_FRAMENAME = 'MSComparator'
+
 
 class FileCheckConst:
     """

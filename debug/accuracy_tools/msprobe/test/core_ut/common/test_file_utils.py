@@ -1,7 +1,6 @@
+import unittest
 from unittest.mock import patch, mock_open, MagicMock
 
-import numpy as np
-import pandas as pd
 import pytest
 
 from msprobe.core.common.file_utils import *
@@ -534,3 +533,70 @@ class TestDirectoryChecks:
             check_file_or_directory_path(self.test_file, isdir=False)
             # Test directory path
             check_file_or_directory_path(self.test_dir, isdir=True)
+
+
+class TestReadRealData(unittest.TestCase):
+
+    @patch('load_pt')
+    @patch('FileChecker')
+    @patch('os.path.join', return_value='/fake/path/to/file.pt')
+    def test_read_real_data_pt(self, mock_os, mock_file_checker, mock_load_pt):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.pt'
+
+        mock_tensor = MagicMock()
+        mock_tensor.detach.return_value = mock_tensor
+        mock_tensor.to.return_value = mock_tensor
+        mock_tensor.dtype = torch.bfloat16
+        mock_tensor.numpy.return_value = np.array([1.0, 2.0, 3.0])
+        mock_load_pt.return_value = mock_tensor
+
+        result = read_real_data('/fake/dir', 'file_name.pt', 'PTComparator')
+
+        mock_file_checker.assert_called_once_with('/fake/dir', 'file_name.pt', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.PT_SUFFIX, False)
+        mock_load_pt.assert_called_once_with('/fake/path/to/file.pt', to_cpu=True)
+        mock_tensor.to.assert_called_once_with(torch.float32)
+        self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
+
+    @patch('load_npy')
+    @patch('FileChecker')
+    @patch('os.path.join', return_value='/fake/path/to/file.npy')
+    def test_read_real_data_ms(self, mock_os, mock_file_checker, mock_load_npy):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
+
+        mock_load_npy.return_value = np.array([1.0, 2.0, 3.0])
+
+        result = read_real_data('/fake/dir', 'file_name.npy', 'MSComparator')
+
+        mock_file_checker.assert_called_once_with('/fake/dir', 'file_name.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX, False)
+        mock_load_npy.assert_called_once_with('/fake/path/to/file.npy')
+        self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
+
+    @patch('os.path.join', return_value='/fake/path/to/file.txt')
+    @patch('FileChecker')
+    def test_read_real_data_invalid_framework(self, mock_file_checker, mock_os):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.txt'
+
+        with self.assertRaises(CompareException):
+            read_real_data('/fake/dir', 'file_name.txt', 'InvalidComparator')
+
+    @patch('os.path.join', return_value='/fake/path/to/file.pt')
+    @patch('FileChecker')
+    @patch('load_pt')
+    def test_read_real_data_pt_exception(self, mock_load_pt, mock_file_checker, mock_os):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.pt'
+
+        mock_load_pt.side_effect = RuntimeError("Test Error")
+
+        with self.assertRaises(CompareException):
+            read_real_data('/fake/dir', 'file_name.pt', 'PTComparator')
+
+    @patch('os.path.join', return_value='/fake/path/to/file.npy')
+    @patch('FileChecker')
+    @patch('load_npy')
+    def test_read_real_data_npy_exception(self, mock_load_npy, mock_file_checker, mock_os):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
+
+        mock_load_npy.side_effect = IOError("Test Error")
+
+        with self.assertRaises(CompareException):
+            read_real_data('/fake/dir', 'file_name.npy', 'MSComparator')
