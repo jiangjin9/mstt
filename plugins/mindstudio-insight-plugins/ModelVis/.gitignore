@@ -1,0 +1,14 @@
+.idea
+*.iml
+target
+out
+node_modules
+
+gen
+
+*.exe
+*.pdf
+
+dist
+*.mindir
+*.onnx
