@@ -233,6 +233,36 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         border: 1px solid #555;
       }
 
+      .custom-select {
+        position: relative;
+        display: inline-block;
+      }
+
+      .select-box {
+        width: 40px;
+        height: 10px;
+        margin-right: 13px;
+        background-color: white;
+        padding: 5px;
+        border: 1px solid black;
+        cursor: pointer;
+      }
+
+      .dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 50px;
+        border: 1px solid #ccc;
+        background-color: white;
+        z-index: 10;
+      }
+
+      .option {
+        padding: 10px;
+        cursor: pointer;
+      }
+
       svg.icon,
       tf-graph-icon {
         width: 50px;
@@ -645,6 +675,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           on-change="_observeMenuNode"
         ></vaadin-combo-box>
         <vaadin-select
+          readonly
           label="数据侧"
           items="[[menuSideItem]]"
           value="{{selectedSide}}"
@@ -794,18 +825,24 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           </div>
           <!-- 动态生成的隐藏选项 -->
           <template is="dom-repeat" items="[[hiddenSelects]]" as="item">
-            <div style="display: flex; align-items: center;">
-              <!-- 颜色选择框 -->
-              <select
-                id="color-select"
-                class="color-box"
-                on-change="_changeColor"
-                style="margin-right: 10px; background-color: [[item.key]];"
-              >
-                <template is="dom-repeat" items="[[colorList]]" as="color">
-                  <option style="background-color: [[color]]" value="[[color]]"></option>
-                </template>
-              </select>
+            <div style="display: flex; align-items: center; margin-top: 2px;">
+              <!-- 自定义颜色选择框 -->
+              <div class="custom-select">
+                <div class="select-box" style="background-color: [[item.key]];" on-click="_toggleDropdown">
+                  <span></span>
+                </div>
+                <div class="dropdown" hidden>
+                  <template is="dom-repeat" items="[[colorList]]" as="color">
+                    <div class="option" 
+                        style="background-color: [[color]]" 
+                        on-mouseover="_onOptionHover"
+                        on-mouseout="_outOptionHover" 
+                        on-click="_changeColor" 
+                        value="[[color]]">
+                    </div>
+                  </template>
+                </div>
+              </div>
               <div style="display: flex; margin-right: 10px;">
                 <!-- 输入框 左 -->
                 <input
@@ -963,6 +1000,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   standardColorList = ['#FFFCF3', '#FFEDBE', '#FFDC7F', '#FFC62E', '#FF9B3D', '#FF704D', '#FF4118'];
   colorList = _.cloneDeep(this.standardColorList);
   hiddenSelects = [{ key: 'NaN', values: [NaN, NaN] }];
+  @property({ type: Number, notify: true })
+  dropdownIndex;
 
   // 精度筛选
   @property({ type: Array })
@@ -1239,6 +1278,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _getMenuItem() {
     if (this.menu) {
       this.set('menuItem', this.menu[Number(this.selectedSide)]);
+      const vaadinSelect = this.shadowRoot?.querySelector('vaadin-select');
+      if (vaadinSelect && this.menu[1].length > 0) {
+        vaadinSelect.readonly = false;
+      }
     }
   }
   showDynamicDialog(message) {
@@ -1736,7 +1779,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     // 无匹配节点图例一定存在
     newColorsList[UNMATCHED_COLOR] = {
-      value: [],
+      value: '无匹配节点',
       description: '对比过程中节点未匹配上',
     };
     // 更新颜色列表
@@ -1744,9 +1787,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     let newColorSetChanged: any[] = [];
     Object.entries(newColorsList).forEach(([color, details]) => {
       let detailsTyped = details as { value: string };
-      if (color === UNMATCHED_COLOR) {
-        detailsTyped.value = '无匹配节点';
-      }
       const colorset: any[] = [color, detailsTyped];
       newColorSetChanged.push(colorset);
     });
@@ -1777,10 +1817,42 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.toggleVisibility();
   }
 
+  _toggleDropdown(event) {
+    const selectBox = event.target.closest('.select-box'); // 获取最近的父元素 .select-box
+    const dropdown = selectBox.nextElementSibling; // 获取下一个兄弟元素，即 .dropdown
+    dropdown.hidden = !dropdown.hidden;
+    this.dropdownIndex = event.model.index;
+    function maybeCloseMenu(event?: any) {
+      if (event && event.composedPath().includes(selectBox)) {
+        return;
+      }
+      dropdown.hidden = true;
+      document.body.removeEventListener('click', maybeCloseMenu, {
+        capture: true,
+      });
+    }
+    if (!dropdown.hidden) {
+      document.body.addEventListener('click', maybeCloseMenu, {
+        capture: true,
+      });
+    }
+  }
+
+  _onOptionHover(event) {
+    event.target.style.border = 'solid 1px black';
+  }
+
+  _outOptionHover(event) {
+    event.target.style.border = '';
+  }
+
   _changeColor(event) {
+    const dropdown = event.target.closest('.dropdown');
+    const select = dropdown.previousElementSibling;
+    dropdown.hidden = true;
     const selectedColor = event.target.value;
-    const index = event.model.index;
-    this.set(`hiddenSelects.${index}.key`, selectedColor);
+    select.style.backgroundColor = selectedColor;
+    this.set(`hiddenSelects.${this.dropdownIndex}.key`, selectedColor);
     this.notifyPath('hiddenSelects');
     this._setColorList();
   }
