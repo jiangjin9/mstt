@@ -23,15 +23,12 @@ import shutil
 from datetime import datetime, timezone
 from dateutil import parser
 import yaml
-import torch
 import numpy as np
 import pandas as pd
 
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.const import FileCheckConst, CompareConst
-from msprobe.core.common.utils import CompareException
-from msprobe.pytorch.common.utils import load_pt
+from msprobe.core.common.const import FileCheckConst
 
 
 class FileChecker:
@@ -672,47 +669,3 @@ def read_xlsx(file_path):
         logger.error(f"The xlsx file failed to load. Please check the path: {file_path}.")
         raise RuntimeError(f"Read xlsx file {file_path} failed.") from e
     return result_df
-
-
-def read_real_data(dir_path, file_name, frame_name):
-    """
-    用于比对。
-    根据比对的类名读取真实数据，比对类名为PTComparator，MSComparator。
-    输出均为ndarray。
-    PTComparator时读取.pt文件，MSComparator时读取.npy文件。
-    """
-    if not file_name:
-        return None
-
-    data_path = os.path.join(dir_path, file_name)
-
-    if frame_name == CompareConst.CMP_PT_FRAMENAME:
-        path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                   FileCheckConst.PT_SUFFIX, False)
-        data_path = path_checker.common_check()
-        try:
-            # detach because numpy can not process gradient information
-            data_value = load_pt(data_path, to_cpu=True).detach()
-        except RuntimeError as e:
-            # 这里捕获 load_pt 中抛出的异常
-            logger.error(f"Failed to load the .pt file at {data_path}.")
-            raise CompareException(CompareException.INVALID_FILE_ERROR) from e
-        except AttributeError as e:
-            # 这里捕获 detach 方法抛出的异常
-            logger.error(f"Failed to detach the loaded tensor.")
-            raise CompareException(CompareException.DETACH_ERROR) from e
-        if data_value.dtype == torch.bfloat16:
-            data_value = data_value.to(torch.float32)
-        data_value = data_value.numpy()
-        return data_value
-
-    elif frame_name == CompareConst.CMP_MS_FRAMENAME:
-        path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                   FileCheckConst.NUMPY_SUFFIX, False)
-        data_path = path_checker.common_check()
-        data_value = load_npy(data_path)
-        return data_value
-
-    else:
-        logger.error(f"Wrong frame_name:{frame_name} when read real data in compare, please check!")
-        raise CompareException(CompareException.INVALID_FILE_ERROR)
