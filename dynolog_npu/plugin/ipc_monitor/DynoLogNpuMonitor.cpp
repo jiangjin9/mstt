@@ -25,7 +25,7 @@ bool DynoLogNpuMonitor::Init()
 ErrCode DynoLogNpuMonitor::DealMonitorReq(const MsptiMonitorCfg& cmd) 
 {
     if (cmd.monitorStart && !msptiMonitor_.IsStarted()) {
-        PRINT_INFO("Start Mspti Monitor thread to collect, reportTimes: %s, enableActivity: %s", reportTimes, enableActivity);
+        PRINT_INFO("Start Mspti Monitor thread to collect, reportTimes: %s, enableActivity: %s");
         msptiMonitor_.Start();
     }
 
@@ -40,7 +40,7 @@ ErrCode DynoLogNpuMonitor::DealMonitorReq(const MsptiMonitorCfg& cmd)
         }
     }
     msptiMonitor_.SetFlushInterval(cmd.reportIntervals);
-    return ErrCode.SUC;
+    return ErrCode::SUC;
 }
 
 std::string DynoLogNpuMonitor::Poll()
@@ -63,7 +63,7 @@ void DynoLogNpuMonitor::EnableMsptiMonitor(std::unordered_map<std::string, std::
     auto cmd = InputParser::GetInstance()->DynoLogGetOpts(cfg_map);
     if (cmd.isMonitor) {
         auto ans = DealMonitorReq(cmd);
-        if (ans != ErrCode.SUC) {
+        if (ans != ErrCode::SUC) {
             PRINT_ERROR("deal monitor request fail, because" + IPC_ERROR(ans));
         }
     }

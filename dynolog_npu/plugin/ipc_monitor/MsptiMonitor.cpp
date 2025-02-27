@@ -1,5 +1,6 @@
 #include "MsptiMonitor.h"
 
+#include "metric/MetricManager.h"
 #include <unistd.h>
 #include <unordered_map>
 
@@ -287,30 +288,7 @@ void MsptiMonitor::BufferConsume(msptiActivity *record)
     if (record == nullptr) {
         return;
     }
-    std::string message;
-    if (record->kind == MSPTI_ACTIVITY_KIND_MARKER) {
-        msptiActivityMarker *marker = ReinterpretConvert<msptiActivityMarker*>(record);
-        message = ConstructMarkerMessage(*marker);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_KERNEL) {
-        msptiActivityKernel *kernel = ReinterpretConvert<msptiActivityKernel*>(record);
-        message = ConstructKernelMessage(*kernel);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_HCCL) {
-        msptiActivityHccl *hccl = ReinterpretConvert<msptiActivityHccl*>(record);
-        message = ConstructHcclMessage(*hccl);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_API) {
-        msptiActivityApi *api = ReinterpretConvert<msptiActivityApi*>(record);
-        message = ConstructApiMessage(*api);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_MEMORY) {
-        msptiActivityMemory *memory = ReinterpretConvert<msptiActivityMemory*>(record);
-        message = ConstructMemoryMessage(*memory);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_MEMSET) {
-        msptiActivityMemset *memset = ReinterpretConvert<msptiActivityMemset*>(record);
-        message = ConstructMemsetMessage(*memset);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_MEMCPY) {
-        msptiActivityMemcpy *memcpy = ReinterpretConvert<msptiActivityMemcpy*>(record);
-        message = ConstructMemcpyMessage(*memcpy);
-    }
-    SendMessage(message);
+    MetricManger::GetInstance().consumeMsptiData(record);
 }
 
 void MsptiMonitor::SendMessage(const std::string &message)

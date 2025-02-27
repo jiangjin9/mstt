@@ -42,7 +42,7 @@ std::vector<msptiActivityKind> str2Kinds(const std::string& kindStrs)
         if (kind == kindStrMap.end()) {
             return {MSPTI_ACTIVITY_KIND_INVALID};
         }
-        ans.push_back(kind);
+        ans.push_back(kind->second);
     }
     return ans;
 }
