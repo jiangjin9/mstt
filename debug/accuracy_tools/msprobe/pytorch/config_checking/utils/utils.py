@@ -22,21 +22,22 @@ import torch
 import torch.distributed as dist
 
 from msprobe.pytorch.config_checking.utils.hash import bytes_hash
+from msprobe.core.common.file_utils import FileOpen
 
 
 def load_txt(file_path):
-    with open(file_path, 'r', encoding='utf-8') as file:
+    with FileOpen(file_path, 'r', encoding='utf-8') as file:
         return file.read()
 
 
 def load_yaml(file_path):
-    with open(file_path, 'r', encoding='utf-8') as file:
+    with FileOpen(file_path, 'r', encoding='utf-8') as file:
         output = yaml.safe_load(file)
     return output
 
 
 def load_json(file_path):
-    with open(file_path, 'r', encoding='utf-8') as file:
+    with FileOpen(file_path, 'r', encoding='utf-8') as file:
         output = json.load(file)
     return output
 
@@ -61,13 +62,13 @@ def compare_dict(bench_dict, cmp_dict):
 
 
 def write_list_to_file(result_list, filepath):
-    with open(filepath, 'w', encoding='utf-8') as file:
+    with FileOpen(filepath, 'w', encoding='utf-8') as file:
         for item in result_list:
             file.write(item + '\n')
 
 
 def write_content_to_file(data, filepath):
-    with open(filepath, 'w', encoding='utf-8') as file:
+    with FileOpen(filepath, 'w', encoding='utf-8') as file:
         file.write(data)
 
 

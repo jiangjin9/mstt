@@ -155,8 +155,8 @@ class TfVaadinTable extends PolymerElement {
       root.innerHTML = `<span class='${className}'>${rowData.item[column.path]}</span>`;
       return;
     }
-    root.title = rowData.item[column.path] || 'null';
-    root.textContent = rowData.item[column.path] || 'null';
+    root.title = rowData.item[column.path] || '-';
+    root.textContent = rowData.item[column.path] || '-';
   }
 
   handleGridClick(e: MouseEvent) {

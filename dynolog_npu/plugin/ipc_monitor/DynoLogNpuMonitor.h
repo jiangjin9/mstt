@@ -24,6 +24,11 @@ public:
         npuId_ = id;
     }
 
+    IpcClient *GetIpcClient()
+    {
+        return &ipcClient_;
+    }
+
 private:
     bool isInitialized_ = false;
     int32_t npuId_ = 0;
@@ -34,4 +39,4 @@ private:
 } // namespace ipc_monitor
 } // namespace dynolog_npu
 
-#endif
+#endif // DYNOLOG_NPU_MONITOR_H

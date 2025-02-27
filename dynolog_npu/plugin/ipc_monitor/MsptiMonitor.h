@@ -6,7 +6,6 @@
 #include <mutex>
 #include <set>
 #include "mspti.h"
-#include "NpuIpcEndPoint.h"
 #include "thread.h"
 
 
@@ -29,7 +28,6 @@ private:
     static void BufferConsume(msptiActivity *record);
     static void SendMessage(const std::string &message);
     static std::atomic<uint32_t> allocCnt;
-    static NpuIpcEndPoint<0> ipcEndPoint;
 
 private:
     void Run() override;
