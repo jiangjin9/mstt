@@ -24,7 +24,8 @@ import numpy as np
 
 from msprobe.core.common.const import Const, CompareConst, FileCheckConst
 from msprobe.core.common.utils import CompareException, check_regex_prefix_format_valid, logger, safe_get_value
-from msprobe.core.common.file_utils import check_file_or_directory_path, load_pt, load_npy, FileChecker
+from msprobe.core.common.file_utils import check_file_or_directory_path, load_npy, FileChecker
+from msprobe.pytorch.common.utils import load_pt
 
 
 def extract_json(dirname, stack_json=False):
