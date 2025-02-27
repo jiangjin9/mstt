@@ -868,7 +868,7 @@ class TestReadRealData(unittest.TestCase):
 
         result = read_real_data('/fake/dir', 'file_name.pt', 'PTComparator')
 
-        mock_file_checker.assert_called_once_with('/fake/dir', 'file_name.pt', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.PT_SUFFIX, False)
+        mock_file_checker.assert_called_once_with('/fake/path/to/file.pt', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.PT_SUFFIX, False)
         mock_load_pt.assert_called_once_with('/fake/path/to/file.pt', to_cpu=True)
         mock_tensor.to.assert_called_once_with(torch.float32)
         self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
@@ -883,7 +883,7 @@ class TestReadRealData(unittest.TestCase):
 
         result = read_real_data('/fake/dir', 'file_name.npy', 'MSComparator')
 
-        mock_file_checker.assert_called_once_with('/fake/dir', 'file_name.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX, False)
+        mock_file_checker.assert_called_once_with('/fake/path/to/file.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX, False)
         mock_load_npy.assert_called_once_with('/fake/path/to/file.npy')
         self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
 
