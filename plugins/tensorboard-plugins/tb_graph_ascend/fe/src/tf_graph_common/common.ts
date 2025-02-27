@@ -218,4 +218,7 @@ export const DATA_SEND = '数据发送';
 export const DATA_RECEIVE = '数据接收';
 // 数据发送接收
 export const DATA_SEND_RECEIVE = '数据发送接收';
-
+// 数据读取时间
+export const DATA_LOAD_TIME = 3000;
+// 数据过大提示时间
+export const DATA_NOTICE_TIME = 600;
