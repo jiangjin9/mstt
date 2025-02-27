@@ -18,18 +18,11 @@ import unittest
 from unittest.mock import MagicMock, patch, call
 import numpy as np
 import mindspore as ms
-import os
-import random
 
-from msprobe.core.common.exceptions import DistributedNotInitializedError
-from msprobe.mindspore.common.utils import (get_rank_if_initialized,
-    convert_bf16_to_fp32,
-    save_tensor_as_npy,
-    convert_to_int,
-    list_lowest_level_directories,
-    seed_all,
-    remove_dropout,
-    MsprobeStep)
+from msprobe.core.common.const import FileCheckConst
+from msprobe.mindspore.common.utils import get_rank_if_initialized, convert_bf16_to_fp32, convert_to_int, \
+    list_lowest_level_directories, seed_all, remove_dropout, MsprobeStep, read_npy_data
+
 
 class MockCell:
     def __init__(self):
@@ -138,6 +131,17 @@ class TestMsprobeFunctions(unittest.TestCase):
         self.assertTrue((dropout(x1d, p=0.5).numpy() == x1d.numpy()).all())
 
 
+class TestReadPtData(unittest.TestCase):
+    @patch('msprobe.core.compare.utils.load_npy')
+    @patch('msprobe.core.compare.utils.FileChecker')
+    @patch('os.path.join', return_value='/fake/path/to/file.npy')
+    def test_read_real_data_ms(self, mock_os, mock_file_checker, mock_load_npy):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
 
-if __name__ == "__main__":
-    unittest.main()
+        mock_load_npy.return_value = np.array([1.0, 2.0, 3.0])
+
+        result = read_npy_data('/fake/dir', 'file_name.npy')
+
+        mock_file_checker.assert_called_once_with('/fake/path/to/file.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX, False)
+        mock_load_npy.assert_called_once_with('/fake/path/to/file.npy')
+        self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
