@@ -49,7 +49,7 @@ class TestATTL(unittest.TestCase):
         self.assertIsNone(result)
 
     @patch('glob.glob')
-    @patch('msprobe.core.common.file_utils.load_pt')
+    @patch('msprobe.pytorch.common.utils.load_pt')
     def test_download_with_exception(self, mock_load_pt, mock_glob):
         mock_glob.return_value = ['/tmp/start_file.pt']
         mock_load_pt.side_effect = Exception('Load error')
