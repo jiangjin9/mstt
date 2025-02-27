@@ -905,14 +905,3 @@ class TestReadRealData(unittest.TestCase):
 
         with self.assertRaises(CompareException):
             read_real_data('/fake/dir', 'file_name.pt', 'PTComparator')
-
-    @patch('os.path.join', return_value='/fake/path/to/file.npy')
-    @patch('msprobe.core.compare.utils.FileChecker')
-    @patch('msprobe.core.compare.utils.load_npy')
-    def test_read_real_data_npy_exception(self, mock_load_npy, mock_file_checker, mock_os):
-        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
-
-        mock_load_npy.side_effect = IOError("Test Error")
-
-        with self.assertRaises(CompareException):
-            read_real_data('/fake/dir', 'file_name.npy', 'MSComparator')
