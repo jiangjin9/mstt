@@ -186,6 +186,7 @@ void MsptiMonitor::Uninit()
     if (!start_.load()) {
         return;
     }
+    metric::MetricManager::GetInstance()->Stop();
     start_.store(false);
     cv_.notify_one();
     Thread::Stop();
@@ -200,6 +201,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
         } else {
             std::cout << "MsptiMonitor::EnableActivity failed, kind: " << static_cast<int32_t>(kind) << std::endl;
         }
+        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind);
     }
 }
 
@@ -222,6 +224,7 @@ void MsptiMonitor::SetFlushInterval(uint32_t interval)
     if (start_.load()) {
         cv_.notify_one();
     }
+    metric::MetricManager::GetInstance()->SetReportInterval(interval);
 }
 
 bool MsptiMonitor::IsStarted()
@@ -325,7 +328,7 @@ void MsptiMonitor::BufferConsume(msptiActivity *record)
     if (record == nullptr) {
         return;
     }
-    MetricManger::GetInstance().consumeMsptiData(record);
+    metric::MetricManager::GetInstance()->ConsumeMsptiData(record);
 }
 
 void MsptiMonitor::SendMessage(const std::string &message)

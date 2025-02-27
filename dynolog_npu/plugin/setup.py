@@ -23,8 +23,9 @@ BASE_DIR = os.path.dirname(os.path.realpath(__file__))
 ext_modules = [
     Pybind11Extension(
         "IPCMonitor",  # Name of the Python module
-        sources=["bindings.cpp"] + list(glob("ipc_monitor/*.cpp")), # Source files
+        sources=["bindings.cpp"] + list(glob("ipc_monitor/*.cpp")) + list(glob("ipc_monitor/metric/*.cpp")), # Source files
         include_dirs=[os.path.join(BASE_DIR, "ipc_monitor"),        # Include directories
+                      os.path.join(BASE_DIR, "ipc_monitor/metric"),
                       os.path.join(os.path.dirname(BASE_DIR),
                                    "third_party", "dynolog", "third_party", "json", "single_include")],
         extra_compile_args=["-std=c++14", "-fPIC", "-fstack-protector-all", "-fno-strict-aliasing", "-fno-common",

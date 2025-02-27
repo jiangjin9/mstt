@@ -58,7 +58,26 @@ inline T ReinterpretConvert(V ptr) {
     return reinterpret_cast<T>(ptr);
 }
 
+template <typename T, typename KeyType, typename KeyFunc>
+std::unordered_map<KeyType, std::vector<T>> groupby(const std::vector<T>& vec, KeyFunc keyFunc) {
+    std::unordered_map<KeyType, std::vector<T>> grouped;
+    for (const auto& item : vec) {
+        grouped[keyFunc(item)].push_back(item);
+    }
+    return grouped;
+}
 
+template <typename Container, typename Predicate>
+auto filter(const Container& container, Predicate predicate) {
+    Container result;
+    result.reserve(container.size());
+    for (const auto& item : container) {
+        if (predicate(item)) {
+            result.push_back(item);
+        }
+    }
+    return result;
+}
 } // namespace ipc_monitor
 } // namespace dynolog_npu
 
