@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -25,8 +25,8 @@ import numpy as np
 import torch
 import torch.distributed as dist
 from msprobe.core.common.exceptions import DistributedNotInitializedError
-from msprobe.core.common.file_utils import (FileCheckConst, change_mode,
-                                            check_file_or_directory_path, check_path_before_create, FileOpen)
+from msprobe.core.common.file_utils import FileCheckConst, change_mode, check_file_or_directory_path, \
+    check_path_before_create, FileOpen
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import check_seed_all
 from packaging import version
@@ -307,19 +307,6 @@ def print_rank_0(message):
             logger.info(message)
     else:
         logger.info(message)
-
-
-def load_pt(pt_path, to_cpu=False):
-    pt_path = os.path.realpath(pt_path)
-    check_file_or_directory_path(pt_path)
-    try:
-        if to_cpu:
-            pt = torch.load(pt_path, map_location=torch.device("cpu"), weights_only=True)
-        else:
-            pt = torch.load(pt_path, weights_only=True)
-    except Exception as e:
-        raise RuntimeError(f"load pt file {pt_path} failed") from e
-    return pt
 
 
 def save_pt(tensor, filepath):

@@ -6,6 +6,7 @@ from multiprocessing import Queue
 from msprobe.pytorch.api_accuracy_checker.tensor_transport_layer.attl import *
 from msprobe.core.common.file_utils import create_directory
 
+
 class TestATTL(unittest.TestCase):
     
     def setUp(self):
