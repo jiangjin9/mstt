@@ -24,7 +24,7 @@ import numpy as np
 
 from msprobe.core.common.const import Const, CompareConst, FileCheckConst
 from msprobe.core.common.utils import CompareException, check_regex_prefix_format_valid, logger, safe_get_value
-from msprobe.core.common.file_utils import check_file_or_directory_path, load_npy, FileChecker
+from msprobe.core.common.file_utils import check_file_or_directory_path, load_npy, FileChecker, load_pt
 
 
 def extract_json(dirname, stack_json=False):
@@ -596,19 +596,6 @@ def reorder_op_x_list(op_name_list, summary_list, data_name_list):
         data_name_reorder = data_name_list
 
     return op_name_reorder, summary_reorder, data_name_reorder
-
-
-def load_pt(pt_path, to_cpu=False):
-    pt_path = os.path.realpath(pt_path)
-    check_file_or_directory_path(pt_path)
-    try:
-        if to_cpu:
-            pt = torch.load(pt_path, map_location=torch.device("cpu"), weights_only=True)
-        else:
-            pt = torch.load(pt_path, weights_only=True)
-    except Exception as e:
-        raise RuntimeError(f"load pt file {pt_path} failed") from e
-    return pt
 
 
 def read_real_data(dir_path, file_name, frame_name):
