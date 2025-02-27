@@ -22,7 +22,8 @@ from mindspore import ops
 from mindspore.mint import nn
 
 from msprobe.core.common.exceptions import DistributedNotInitializedError
-from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy
+from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, load_npy, save_npy, \
+    FileChecker, FileCheckConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const
 from msprobe.core.common.utils import CompareException, check_seed_all
@@ -197,3 +198,15 @@ def check_save_param(variable, name, save_backward):
                        "should be bool. "
                        "Skip current save process.")
         raise ValueError
+
+
+def read_npy_data(dir_path, file_name):
+    if not file_name:
+        return None
+
+    data_path = os.path.join(dir_path, file_name)
+    path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
+                               FileCheckConst.NUMPY_SUFFIX, False)
+    data_path = path_checker.common_check()
+    data_value = load_npy(data_path)
+    return data_value

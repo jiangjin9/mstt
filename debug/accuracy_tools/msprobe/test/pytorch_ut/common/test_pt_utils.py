@@ -2,6 +2,7 @@ import os
 import io
 import unittest
 from unittest.mock import MagicMock, patch
+import tempfile
 
 import torch
 import torch.distributed as dist
@@ -10,7 +11,7 @@ from msprobe.core.common.file_utils import FileCheckConst
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.pytorch.api_accuracy_checker.common.utils import ApiData
 from msprobe.pytorch.common.utils import parameter_adapter, get_rank_if_initialized, \
-    get_tensor_rank, get_rank_id, print_rank_0, save_pt, save_api_data, load_api_data, save_pkl, load_pkl
+    get_tensor_rank, get_rank_id, print_rank_0, load_pt, save_pt, save_api_data, load_api_data, save_pkl, load_pkl
 
 
 class TestParameterAdapter(unittest.TestCase):
@@ -161,6 +162,40 @@ class TestSavePT(unittest.TestCase):
         mock_torch_save(self.tensor, self.filepath)
         mock_torch_save.assert_called_once_with(self.tensor, self.filepath)
         mock_change_mode.assert_called_once_with(self.filepath, FileCheckConst.DATA_FILE_AUTHORITY)
+
+
+class TestLoadPt(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pt')
+        tensor = torch.tensor([1, 2, 3])
+        torch.save(tensor, self.temp_file.name)
+
+    @patch('torch.load')
+    def test_load_pt_cpu(self, mock_load):
+        mock_load.return_value = torch.tensor([1, 2, 3])
+        result = load_pt(self.temp_file.name, to_cpu=True)
+        self.assertTrue(torch.equal(result, torch.tensor([1, 2, 3])))
+        mock_load.assert_called_once_with(self.temp_file.name, map_location=torch.device("cpu"), weights_only=True)
+
+    @patch('torch.load')
+    def test_load_pt_nogpu(self, mock_load):
+        mock_load.return_value = torch.tensor([1, 2, 3])
+        result = load_pt(self.temp_file.name, to_cpu=False)
+        self.assertTrue(torch.equal(result, torch.tensor([1, 2, 3])))
+        mock_load.assert_called_once_with(self.temp_file.name, weights_only=True)
+
+    @patch('torch.load')
+    def test_load_pt_failure(self, mock_load):
+        mock_load.side_effect = RuntimeError("Load failed")
+        with self.assertRaises(RuntimeError) as context:
+            load_pt(self.temp_file.name)
+        self.assertIn("load pt file", str(context.exception))
+
+    def tearDown(self):
+        if os.path.isfile(self.temp_file.name):
+            os.remove(self.temp_file.name)
+
 
 class TestSavePT(unittest.TestCase):
 
