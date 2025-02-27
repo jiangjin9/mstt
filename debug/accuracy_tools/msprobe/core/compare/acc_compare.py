@@ -33,7 +33,9 @@ from msprobe.core.compare.highlight import find_compare_result_error_rows, highl
 from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _handle_multi_process, _save_cmp_result
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_flag_and_msg
 from msprobe.core.compare.utils import get_accuracy, get_rela_diff_summary_mode, get_un_match_accuracy, merge_tensor, \
-    print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list, read_real_data
+    print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list
+from msprobe.pytorch.common.utils import read_pt_data
+from msprobe.mindspore.common.utils import read_npy_data
 
 
 class ModeConfig:
@@ -376,15 +378,15 @@ class Comparator:
             npu_file_name = npu_op_name + Const.NUMPY_SUFFIX
             try:
                 frame_name = getattr(self, "frame_name")
-                if frame_name == CompareConst.CMP_MS_FRAMENAME:
-                    n_value = read_real_data(npu_dir, npu_file_name, CompareConst.CMP_MS_FRAMENAME)
+                if frame_name == 'MSComparator':
+                    n_value = read_npy_data(npu_dir, npu_file_name)
                     if self.cross_frame:
-                        b_value = read_real_data(bench_dir, bench_file_name, CompareConst.CMP_PT_FRAMENAME)
+                        b_value = read_pt_data(bench_dir, bench_file_name)
                     else:
-                        b_value = read_real_data(bench_dir, bench_file_name, CompareConst.CMP_MS_FRAMENAME)
+                        b_value = read_npy_data(bench_dir, bench_file_name)
                 else:
-                    n_value = read_real_data(npu_dir, npu_op_name + Const.PT_SUFFIX, CompareConst.CMP_PT_FRAMENAME)
-                    b_value = read_real_data(bench_dir, bench_file_name, CompareConst.CMP_PT_FRAMENAME)
+                    n_value = read_pt_data(npu_dir, npu_op_name + Const.PT_SUFFIX)
+                    b_value = read_pt_data(bench_dir, bench_file_name)
             except IOError as error:
                 error_file = error.filename
                 n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
