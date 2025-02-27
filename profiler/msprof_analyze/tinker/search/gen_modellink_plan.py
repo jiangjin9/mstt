@@ -13,294 +13,432 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import abc
-import itertools
+import csv
+import glob
 import logging
-import os.path
+import math
+import os
 import sys
 import time
 import argparse
-from collections import OrderedDict
-from datetime import datetime, timezone, timedelta
-from multiprocessing import Pool
-from typing import Dict, Iterator, List
+from collections import defaultdict
+from dataclasses import dataclass, fields
+from typing import Dict, List, Optional, Tuple, Union
 
 sys.path.append("./")
-from tinker.search.data import ParallelStrategy, Metrics, TaskParam, SearchIntervalResult, StageData
-from tinker.utils.utils import read_file, load_infos, print_result
-from tinker.utils.logger import logger, init_log
-from tinker.search.cost_model import TinkerCostModel
+
 from tinker.search.arguments import print_args, preprocess_args
-from tinker.utils.convert_to_trainsh import convert_to_train_script
+from tinker.search.data import TaskParam, ParallelStrategy, Metrics
+from tinker.utils.block_args import BlockArgs, BlockCost, DetailedInfo
 from tinker.utils.profile_args import ProfileArgs
+from tinker.utils.utils import load_infos, print_result
+from tinker.utils.logger import logger, init_log
 
-MAX_FLOAT = 1.0e9
-PRECISION_REDUNDANCY = 1.0e-7
-
-
-class Optimizer(abc.ABC):
-
-    def __init__(self, cost_model: TinkerCostModel, user_args, ):
-        self.cost_model = cost_model
-        self.user_args = user_args
-
-    @abc.abstractmethod
-    def search_parallel_strategies(self) -> Dict[ParallelStrategy, Metrics]:
-        pass
-
-    @abc.abstractmethod
-    def process(self, strategy_to_metrics: Dict[ParallelStrategy, Metrics]):
-        pass
-
-    def optimize(self):
-        strategies_to_metrics = self.search_parallel_strategies()
-        self.process(strategies_to_metrics)
+FeaturesType = ProfileArgs
+ProfileDataType = Dict[FeaturesType, Dict[str, float]]
 
 
-class ModelLinkOptimizer(Optimizer):
+class FixedValueDict:
+    def __init__(self, fixed_value):
+        self.fixed_value = fixed_value
 
-    def __init__(self, cost_model: TinkerCostModel, user_args):
-        super().__init__(cost_model, user_args)
-        self.script = self.read_pretrain_file()
+    def __getitem__(self, key):
+        return self.fixed_value
+
+    def get(self, key, default=None):
+        return self.fixed_value
+
+
+class ProfiledData:
+    def __init__(self):
+        # 现在主要就用这玩意儿
+        self._block_data = defaultdict(dict)  # type: Dict[FeaturesType, Dict[str, BlockCost]]
 
     @staticmethod
-    def _convert_to_num_layers(interval_layer_list):
-        num_layer_list = [interval[1] - interval[0] + 1 for interval in interval_layer_list]
-        num_layer_list[0] -= 1
-        num_layer_list[-1] -= 2
-        num_layers = ','.join(map(str, num_layer_list))
-        return num_layers
+    def _get_data(datas: ProfileDataType, features: FeaturesType, block_name="") -> Union[Dict, FixedValueDict, float]:
+        if features not in datas:
+            logger.info(f"feature {features} not in profiled data, using 10000000.0")
+            if block_name:
+                return 20000000.0
+            return FixedValueDict(20000000.0)
+        if block_name:
+            return datas[features][block_name]
+        return datas[features]
 
-    def search_parallel_strategies(self):
-        task_params = self._gen_task_params()
-        search_interval_results = self._parallel_task(task_params)
-        return self._convert_to_dict(task_params, search_interval_results)
+    def add_data(self, data: Tuple[float, ...], features: FeaturesType, block_name: str):
+        self._block_data[features][block_name] = BlockCost(*data)
 
-    def read_pretrain_file(self):
-        # 若用户输入了 pretrain 的脚本路径，但该文件不存在，则报错
-        if self.user_args.pretrain_script_path is not None:
-            # 读文件
-            logger.info('find pretrain script, will write top strategies into it')
-            try:
-                script = read_file(self.user_args.pretrain_script_path)
-            except (FileNotFoundError, RuntimeError):
-                logger.error(f'an error occurred when read file \'{self.user_args.pretrain_script_path}\'')
-                raise
-        else:
-            script = ''
-            logger.info('the pretrain script path is empty in user input, will write top strategies into a blank file')
-        logger.info('result will store in %s', self.user_args.config_save_path)
-        return script
+    def add_data_from_csv(self, file_path: str, profile_args: ProfileArgs):
+        with open(file_path, 'r') as f:
+            src_data = csv.reader(f)
+            _ = next(src_data)  # 跳过表头
+            for row in src_data:
+                block_name = row[0]
+                data = tuple(float(data) for data in row[1:])
+                self.add_data(data, profile_args, block_name)
 
-    def process(self, strategy_to_metrics: Dict[ParallelStrategy, Metrics]):
-        # step1 相同 time_cost, 不同 mem_cost, 取最小的mem_cost；
-        if not strategy_to_metrics:
-            logger.info("no feasible config, exit")
-            return
+    def get_data_by_args(self, profiled_args: ProfileArgs):
+        return self._block_data[profiled_args]
 
-        sorted_by_time = sorted(strategy_to_metrics.items(), key=lambda item: (item[1].time_cost, item[1].mem_cost))
-        result = OrderedDict()
-        # 相同 time_cost, 不同 mem_cost, 取最小的mem_cost
-        time_cost_set = set()
-        for strategy, metric in sorted_by_time:
-            if metric.time_cost not in time_cost_set:
-                result[strategy] = metric
+    def get_profiled_args_list(self) -> List[FeaturesType]:
+        return list(self._block_data.keys())
 
-        # step2 转换脚本,取top10
-        for config_rank, config_key in enumerate(result.keys()):
-            config_result_pair = config_key, result.get(config_key)
-            print_result(self.user_args, config_result_pair)
-            # 1 相同 time_cost，不同 mem_cost，取最小的mem_cost；2 只存 top 10的pretrain脚本
-            if config_rank + 1 <= 10:
-                convert_to_train_script(self.user_args, config_result_pair, config_rank + 1, self.script)
-                pass
+    def get_block_names(self):
+        """返回"""
+        for block_data in self._block_data.values():
+            if isinstance(block_data, dict):
+                return list(block_data.keys())
 
-        # step3 打印最优结果
-        best_strategy = next(iter(result.items()))
+        return []
 
-        logger.info('Best: ')
-        # 其他打印 print_result(sorted(config_result_pairs, key=lambda x: x[3] if x[3] is not None else 1e9)[0])
-        print_result(self.user_args, best_strategy)
 
-    def _convert_to_dict(self, task_params, search_interval_results):
-        result = dict()
-        for task_param, search_interval_result in zip(task_params, search_interval_results):
-            if not search_interval_result:
-                continue
-            for single_result in search_interval_result:
-                num_layers = self._convert_to_num_layers(single_result.interval_layer_list)
-                strategy = ParallelStrategy(task_param.profiled_args.mbs, task_param.cost_model_args.get('dp'),
-                                            self.user_args.global_batch_size, task_param.pp,
-                                            task_param.profiled_args.tp, task_param.profiled_args.sp,
-                                            task_param.profiled_args.ep, task_param.cost_model_args['zero'],
-                                            task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
-                                            num_layers)
-                metrics = Metrics(single_result.time_costs, single_result.mem_costs, max(single_result.time_costs),
-                                  max(single_result.mem_costs))
-                result[strategy] = metrics
-        return result
+@dataclass
+class BlockNames:
+    """需要与block_profiler打配合，有点不好"""
+    pre: str
+    block: str
+    post1: str
+    post2: str
 
-    def _gen_task_params(self):
-        # task 是什么定义？ task的目的是为了生成 num_intervals_list，共同组成最终的并行策略
-        args = self.user_args
-        cost_model = self.cost_model
-        profiled_args_list = cost_model.get_profile_arg_list()  # type: List[ProfileArgs]
-        # 3. 通过观测数据，搜索相关策略
-        task_params = []
-        # 这里的逻辑应该是除 num_layer_list 之外的所有参数
-        for profiled_args in profiled_args_list:
-            profiled_args: ProfileArgs
-            # 计算当前profiled_args下的 pp zero dp 取值范围
-            num_npus = args.num_npus
-            # todo 该类约束统一处理
-            if num_npus % profiled_args.tp:
-                continue
-            # stage变量的搜索空间生成
-            pp_space = TinkerCostModel.get_pp_range(num_npus, args.num_layers, profiled_args)  # type: Iterator
-            zero_space = [0] if isinstance(profiled_args.ep, int) and profiled_args.ep > 1 else [0, 1]
-            recompute_space = [0, 1]  # todo 支持逐block重计算，当前使用统一full recompute
 
-            # 生成任务队列
-            for pp, zero, recompute in itertools.product(pp_space, zero_space, recompute_space):
-                dp = num_npus // pp // profiled_args.tp
-                local_batch_size = dp * profiled_args.mbs
-                if args.global_batch_size % local_batch_size or dp == 1 and zero:
-                    continue
-                cost_model_args = dict(dp=dp, zero=zero, recompute=recompute)
-                blocks = self.cost_model.init_blocks(profiled_args, self.user_args.num_layers)
-                for block in blocks:
-                    block.update_cost_model_args(cost_model_args)
-                # 头尾处理不做recompute
-                for block in [blocks[0], blocks[-2], blocks[-1]]:
-                    block.recompute = False
-                task_param = TaskParam(pp, cost_model_args, profiled_args, blocks)
-                task_params.append(task_param)
-        return task_params
+class TinkerCostModel:
+    def __init__(self, args):
+        self._band_data_ready = None
+        self._block_data_ready = None
+        self.profiled_data = ProfiledData()
+        # todo 考虑把读数据的模块单独提一个类，或者相关read逻辑放进 ProfiledData
+        self._read_block_time(args.profiled_data_path)
+        self.inter_band = None  # type: Optional[List[float]]
+        self.intra_band = None  # type: Optional[List[float]]
+        self._read_band_time(args.profiled_data_path)
+        self.block_names = BlockNames(*self.profiled_data.get_block_names())
+        # 剔除transformer block块后的其余块个数
+        self.num_other_block = len(fields(self.block_names)) - 1
+        self.num_procs_per_node = args.num_npus_per_node
+        self.args = args
 
-    def _parallel_task(self, task_params: List[TaskParam]) -> List[ParallelStrategy]:
-        # 寻找最优的几种划分方式
-        if self.user_args.cpus <= 1:
-            results = [self._memory_and_rounds_search(task_param) for task_param in task_params]
-        else:
-            with Pool(self.user_args.cpus) as pool:
-                results = pool.map(self._memory_and_rounds_search, task_params)
-        return results
+    @property
+    def _data_ready(self):
+        return self._band_data_ready and self._block_data_ready
 
-    def _memory_and_rounds_search(self, task_param: TaskParam):
-        search_round = 5
-        # 用于存储一些 memory_limit 较小但 time_cost 稍大的组合
-        best_results = []
-        next_memory_limit = self.user_args.memory_limit
-        # 计算保留内存
-        reserved_mems = TinkerCostModel.calc_reserved_mem_costs(task_param.pp, task_param.blocks)
-        # 动态计算memory_limits
-        while search_round > 0:
-            memory_limits = [next_memory_limit - reserved_mem for reserved_mem in reserved_mems]
-            interval_layer_list = self._dynamic_programming(task_param, memory_limits)
-            if not interval_layer_list:
-                break
-
-            time_costs, mem_costs = self.cost_model.calculate_cost(task_param, interval_layer_list)
-            search_interval_result = SearchIntervalResult(interval_layer_list, time_costs, mem_costs)
-            best_results.append(search_interval_result)
-            search_round -= 1
-            next_memory_limit = max(search_interval_result.mem_costs)
-            # float 精度原因，输出的next_memory_limit可能会和输入相同，导致并行策略重复，此处减一微小值
-            next_memory_limit -= PRECISION_REDUNDANCY
-
-        return best_results
-
-    def _dynamic_programming(self, param: TaskParam, memory_limits: List[float]):
+    @staticmethod
+    def calc_reserved_mem_costs(pp: int, blocks: List[BlockArgs]) -> List[float]:
         """
-        指定 memory_limit 下的最优结果
-        @param param: 入参
-        @param memory_limits: 各stages的reserved内存开销，刻画内存碎片
-        @return: 最优结果
+        为每个stage内存加上额外的reserved部分(内存碎片导致)，当前策略为
+        1. 含头处理的stage: blocks[0].bwd_reserved
+        2. 含尾处理的stage: 尾处理峰值工作内存，`blocks[-1].data.act + blocks[-1].fwd_reserved`
+        3. 其他stage: blocks[1].bwd_reserved * 2
+        4. 若含头又含尾，则: max(blocks[0].bwd_reserved, blocks[-1].fwd_reserved)
         """
-        num_all_blocks = len(param.blocks)
+        reserved_mem_costs = []
+        first_stage_mem_reserved = blocks[0].max_reserved_mem
+        last_stage_mem_reserved = blocks[-1].max_reserved_mem
+        other_stage_mem_reserved = blocks[1].max_reserved_mem
+        if pp == 1:
+            reserved_mem_costs.append(max(first_stage_mem_reserved, last_stage_mem_reserved, other_stage_mem_reserved))
+            return reserved_mem_costs
+
+        reserved_mem_costs.append(max(first_stage_mem_reserved, other_stage_mem_reserved))
+        for _ in range(1, pp - 1):
+            reserved_mem_costs.append(other_stage_mem_reserved)
+        reserved_mem_costs.append(max(last_stage_mem_reserved, other_stage_mem_reserved))
+        return reserved_mem_costs
+
+    @staticmethod
+    def get_num_fwd_act(pp: int, stage: int, micro_batch_num: int) -> int:
+        """
+        给出指定stage做1F1B调度时需保存的峰值前向激活值份数
+
+        :param pp: 本次训练流水线并行度，也即总流水线stage数量
+        :param stage: 当前stage序号，首stage序号为0
+        :param micro_batch_num: 在流水线上的微批个数，即gbs // dp // mbs
+        :return: 该stage需爆粗你的峰值前向激活值份数
+        """
+        return min(pp - stage, micro_batch_num)
+
+    @staticmethod
+    def get_stage_mem_cost(current_blocks, num_fwd_act):
+        """
+        计算stage的内存开销
+        """
+        mem_cost = 0
+        head_block = current_blocks[0]
+        head_block.is_first = True
+        for block in current_blocks:
+            block.num_fwd_act = num_fwd_act
+            mem_cost += block.block_mem()
+
+        # 重计算开销
+        mem_cost += TinkerCostModel.calc_recompute_mem(current_blocks)
+        head_block.is_first = False
+        return mem_cost
+
+    @staticmethod
+    def calc_recompute_mem(blocks: List[BlockArgs]):
+        recompute_work_block = max(blocks, key=lambda x: x.data.act if x.recompute else 0)
+        recompute_work_mem = recompute_work_block.data.act if recompute_work_block.recompute else 0
+
+        return recompute_work_mem
+
+    @staticmethod
+    def get_pp_range(num_npus, num_layers, p_args: ProfileArgs):
+        for pp in range(1, min(num_layers, num_npus) + 1):
+            if num_npus % (p_args.npu_used * pp) == 0 and num_npus // p_args.tp // pp >= p_args.ep:
+                yield pp
+
+    @staticmethod
+    def _read_band_file(file_path: str):
+        with open(file_path) as f:
+            src_data = csv.reader(f)
+            _ = next(src_data)
+            row = next(src_data)
+            return [float(band) for band in row]
+
+    @staticmethod
+    def _refresh_blocks(param):
+        for block in param.blocks:
+            block.num_fwd_act = None
+            block.is_first = False
+
+    def node_comm_time(self, data_size, inter_node=True):
+        """返回用于计算p2p通信时间的通信时间 inter_node用于指定是否节点间通信 向下取整到2的幂次"""
+        if not self._band_data_ready:
+            raise RuntimeError("band data not ready yet, run `_read_band_time` first.")
+        if data_size < 0:
+            raise ValueError(f'communicate data size invalid: {data_size} <= 0')
+        if data_size == 0:
+            # todo 这个情况，得区分：是不存在通信，还是有一个空通信。前者取0，后者取传包最小时间
+            return 0
+        bands = self.inter_band if inter_node else self.intra_band
+        index = int(math.log(data_size, 2))
+        if index >= 1:
+            index -= 1
+        if index >= len(bands):
+            band = bands[-1] * 0.001
+        else:
+            band = bands[index] * 0.001
+        return data_size / band
+
+    def p2p_comm_time(self, block_args: BlockArgs, num_npu_before: int, head=False, tail=False):
+        if not head and not tail:
+            raise ValueError("When calculate p2p communicate time, either head or tail should be set to True")
+        comm_size = block_args.data.in_size if head else block_args.data.out_size
+        is_cross_nodes = num_npu_before % self.num_procs_per_node == 0 and num_npu_before
+        comm_time = self.node_comm_time(comm_size, is_cross_nodes)
+        return comm_time
+
+    def get_profile_arg_list(self) -> List[ProfileArgs]:
+        return self.profiled_data.get_profiled_args_list()
+
+    def get_block_args(self, block_name: str, profiled_args: ProfileArgs) -> BlockArgs:
+        data = self.profiled_data.get_data_by_args(profiled_args)
+        if block_name not in data:
+            raise KeyError(f"{block_name} is not defined in profiled_data")
+        block_data = data[block_name]
+        return BlockArgs(self.args, profiled_args, block_data)
+
+    def init_blocks(self, profile_args: ProfileArgs, num_layers: int) -> List[BlockArgs]:
+        """当前就是头处理 + 若干个block + 尾处理，调用时机确定 ProfileArgs 之后"""
+        # 头处理块
+        block_list = [self.get_block_args(self.block_names.pre, profile_args)]  # type: List[BlockArgs]
+        # transformer block
+        block_list.extend([self.get_block_args(self.block_names.block, profile_args) for _ in range(num_layers)])
+        # 尾处理块
+        block_list.append(self.get_block_args(self.block_names.post1, profile_args))
+        block_list.append(self.get_block_args(self.block_names.post2, profile_args))
+        # transformer block 注入仅使用一次的 attention_mask 尺寸
+        attention_mask_mem = self.args.seq_length * self.args.seq_length / 1024.0 / 1024.0
+        for block in block_list[1:-2]:
+            block.attention_mask_mem = attention_mask_mem
+        return block_list
+
+    def get_stage_status(self, current_blocks, num_npu_before, is_first_stage, is_last_stage):
+        """
+        此处计算与stage有关的time_cost
+        """
+        time_cost = 0
+        head_block = current_blocks[0]
+        tail_block = current_blocks[-1]
+        for block in current_blocks:
+            time_cost += block.block_time()
+
+        # 头尾通信开销
+        input_comm = 0 if is_first_stage else self.p2p_comm_time(head_block, num_npu_before, head=True)
+        num_npu_before += head_block.num_npu_block
+        output_comm = 0 if is_last_stage else self.p2p_comm_time(tail_block, num_npu_before, tail=True)
+        time_cost += input_comm + output_comm
+        return num_npu_before, time_cost, input_comm, output_comm
+
+    def calculate_cost(self, param: TaskParam, pp_stage_block_intervals: list, detail=False):
+        if detail:
+            detail_infos = []
+        time_costs = []
+        mem_costs = []
+        num_npu_before = 0
         profile_args = param.blocks[0].profile_args
-        micro_batch_num = self.user_args.global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
+        micro_batch_num = self.args.global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
+        # 提前计算各stage因内存碎片而产生的reserved内存峰值
+        reserved_mem_costs = TinkerCostModel.calc_reserved_mem_costs(param.pp, param.blocks)
+        # 逐 pp stage 计算时空开销
+        for p in range(param.pp):
+            if detail:
+                logger.debug(f'stage {p}'.center(80, '='))
+                detailed_info = DetailedInfo()
+                detail_infos.append(detailed_info)
+            time_cost, mem_cost = 0, 0
+            head_idx, tail_idx = pp_stage_block_intervals[p]
+            head_block, tail_block = param.blocks[head_idx], param.blocks[tail_idx]
+            # 首block属性更改
+            head_block.is_first = True
+            # 逐block计算性能
+            for block_idx in range(head_idx, tail_idx + 1):
+                block = param.blocks[block_idx]
+                block.num_fwd_act = TinkerCostModel.get_num_fwd_act(param.pp, p, micro_batch_num)
+                mem_cost += block.block_mem()
+            num_npu_before, time_cost, input_comm, output_comm = self.get_stage_status(
+                param.blocks[head_idx: tail_idx + 1], num_npu_before, p == 0, p == param.pp - 1)
 
-        # 头尾处理不流水线切分约束
-        head_min_num = 1
-        end_min_num = 2
-        # dp[i][j] i：block_num，j: stage_idx
-        dp = [[StageData(num_npu_before=0, stage_time_max_min=float('inf'), num_layer_list=list(), stage_mem_max=0)]
-              * (param.pp + 1) for _ in range(num_all_blocks + 1)]
-        # 动规方程定义：前i个block划分为j个stage的所有方式中，最大time_cost的最小值
-        dp[0][0] = StageData(num_npu_before=0, stage_time_max_min=0, num_layer_list=list(), stage_mem_max=0)
+            # stage 重计算内存、内存碎片
+            recompute_mem = TinkerCostModel.calc_recompute_mem(param.blocks[head_idx:tail_idx + 1])
+            mem_cost += recompute_mem
+            mem_cost += reserved_mem_costs[p]
+            time_costs.append(time_cost)
+            mem_costs.append(mem_cost)
+            if detail:
+                for block_idx in range(head_idx, tail_idx + 1):
+                    block = param.blocks[block_idx]
+                    _ = block.block_time(detail=detail, detail_info=detailed_info)
+                    _ = block.block_mem(detail=detail, detail_info=detailed_info)
+                detailed_info.set_and_print(input_comm, output_comm, recompute_mem, reserved_mem_costs[p], mem_cost)
+                logger.debug('stage %d total Memory: %.3f MB', p, mem_cost)
 
-        for j in range(1, param.pp + 1):
+        bubble_time = sum(time_costs)
+        profile_args = param.blocks[0].profile_args
+        micro_batch_num = self.args.global_batch_size // param.cost_model_args['dp'] // profile_args.mbs
+        time_costs = [bubble_time + (micro_batch_num - 1) * stage_time for stage_time in time_costs]
+        if detail:
+            # 输出时间仿真器细分数据
+            logger.debug(f'Time Cost with Bubble'.center(80, '='))
+            logger.debug('Sum(unit time): %.3f ms', bubble_time / 1000)
+            for time_cost, detail_info in zip(time_costs, detail_infos):
+                detail_info.print_time(bubble_time, micro_batch_num, time_cost)
+        # 参数还原，避免后续影响
+        self._refresh_blocks(param)
+        return Metrics(time_costs, mem_costs, max(time_costs), max(mem_costs))
 
-            for i in range(1, num_all_blocks + 1):
-                if i <= head_min_num:
-                    # 约束一
-                    continue
+    def _read_block_time(self, data_path: str):
+        """基于profiler，生成searcher参数范围；或者直接基于每个tp sp mbs [ep]，去衍化dp pp zero"""
+        for file_path in glob.glob(os.path.join(data_path, '*.csv')):
+            # 获取文件名（不包括后缀）
+            filename_without_suffix = os.path.splitext(os.path.basename(file_path))[0]
+            # todo 尝试优化此处`p2p`硬编码
+            if "p2p" in filename_without_suffix:
+                continue
+            # 通过文件名获取对应并行策略
+            profile_args = ProfileArgs.new_from_file_name(filename_without_suffix)
+            self.profiled_data.add_data_from_csv(file_path, profile_args)
+        self._block_data_ready = True
 
-                for k in range(i - 1, -1, -1):
-                    current_blocks = param.blocks[k: i]
-                    # 约束二：
-                    if j == param.pp and len(current_blocks) <= end_min_num:
-                        continue
+    def _read_band_time(self, data_path):
+        # todo 当前p2p.csv的表头在读取数据时无用，且囿于2的幂次，考虑优化
+        intra_band_file = os.path.join(data_path, "p2p_intra_node.csv")
+        inter_band_file = os.path.join(data_path, "p2p_inter_node.csv")
+        logger.info(intra_band_file)
+        logger.info(inter_band_file)
 
-                    # 使用j-1，提前固定乘数
-                    num_fwd_act = TinkerCostModel.get_num_fwd_act(param.pp, j - 1, micro_batch_num)
-                    current_stage_mem = TinkerCostModel.get_stage_mem_cost(current_blocks, num_fwd_act)
-                    # 使用stage对应内存上限判断当前是否可以提前退出
-                    if current_stage_mem >= memory_limits[j - 1]:
-                        # 倒序，可以break
-                        break
-                    # 计算第j个stage的时间
-                    current_max_status = dp[k][j - 1]
-                    num_npu_before, time_cost, _, _ = self.cost_model.get_stage_status(
-                        current_blocks, current_max_status.num_npu_before, j == 1, j == param.pp
-                    )
-                    # 当前最佳的切分方式
-                    current_max_time_cost = max(dp[k][j - 1].stage_time_max_min, time_cost)
-                    current_max_mem_cost = max(dp[k][j - 1].stage_mem_max, current_stage_mem)
-                    if current_max_time_cost < dp[i][j].stage_time_max_min:
-                        idx_list = dp[k][j - 1].num_layer_list
-                        current_list = idx_list.copy()
-                        current_list.append(k)
-                        dp[i][j] = StageData(num_npu_before=num_npu_before, stage_time_max_min=current_max_time_cost,
-                                             num_layer_list=current_list, stage_mem_max=current_max_mem_cost)
+        # 读取`节点内`带宽数据
+        try:
+            self.intra_band = self._read_band_file(intra_band_file)
+        except FileNotFoundError:
+            logger.error(f"intra-node bandwidth file is not found.")
 
-        best_result = dp[num_all_blocks][param.pp]
-        if not best_result.num_layer_list:
-            return None
-        # 根据分割点，计算划分区间
-        points = best_result.num_layer_list
-        points.append(num_all_blocks)
-        dynamic_stage_intervals = list()
-        for i in range(param.pp):
-            start_idx = points[i]
-            end_idx = points[i + 1]
-            dynamic_stage_intervals.append((start_idx, end_idx - 1))
-        return dynamic_stage_intervals
+        # 读取`节点间`带宽数据
+        try:
+            self.inter_band = self._read_band_file(inter_band_file)
+        except FileNotFoundError:
+            logger.error(f"inter-node bandwidth file is not found, using intra-node bandwidth instead.")
+            self.inter_band = self.intra_band
+
+        if self.inter_band is None and self.intra_band is None:
+            raise RuntimeError("Intra bandwidth and intra bandwidth file are required.")
+        self._band_data_ready = True
 
 
-def initialize(args):
-    # 使用 exist_ok=True 参数，这样如果目录已经存在，不会抛出 FileExistsError 异常
-    os.makedirs(args.config_save_path, exist_ok=True)
-    # 准备logger
-    formatted_time = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d-%H-%M-%S')
-    init_log(args.log_file, log_level=logging.INFO)
-    logger.info(
-        f"[LOG][SEARCH]({formatted_time}) start searching for {args.model_name}, {args.model_size}, {args.num_nodes}"
-        f" nodes * {args.num_npus_per_node} NPUs.")
+def convert_to_pp_stage_block_idx(num_layer_list: List[int], num_all_blocks_len: int):
+    """
+    格式转换
+    :param num_layer_list: 一种可能的划分方式, num_layer_list中的元素为每个stage的长度
+    :param num_all_blocks_len: 加上头尾blocks的长度
+    :return:
+    """
+    interval_layer_list = list()
+    start_num = 1
+    for stage_length in num_layer_list:
+        interval_layer_list.append((start_num, start_num + stage_length - 1))
+        start_num += stage_length
+    # 处理首尾
+    first_tuple = interval_layer_list[0]
+    interval_layer_list[0] = (0, first_tuple[1])
+    last_tuple = interval_layer_list[-1]
+    interval_layer_list[-1] = (last_tuple[0], num_all_blocks_len - 1)
+    return interval_layer_list
 
 
 def run(args: argparse.Namespace):
-    if args.mode != 'all' and args.mode != 'search':
+    if args.mode != 'simulate':
         return
+    # 这个入口设置成debug
+    init_log(None, logging.DEBUG)
     start_time = time.time()
-    load_infos(args)
     preprocess_args(args)
-    initialize(args)
+    load_infos(args)
     print_args(args)
     # 1. 实例化CostModel
     cost_model = TinkerCostModel(args)
-    optimizer = ModelLinkOptimizer(cost_model=cost_model, user_args=args)
-    optimizer.optimize()
+    # 2. 从观测数据中用户指定的仿真所需数据 args -> pred_profiled_args
+    pred_profiled_args = ProfileArgs(tp=args.simu_tp, sp=args.simu_sp, ep=args.simu_ep, mbs=args.micro_batch_size)
+    # 3. 计算开销
+    # 3.1 生成子图
+    pred_blocks = cost_model.init_blocks(pred_profiled_args, args.num_layers)
+    # 3.2 校验所给策略有效性
+    remainder = args.num_npus % (args.simu_pp * pred_profiled_args.tp)
+    if remainder != 0:
+        raise ValueError(
+            "incorrect num_npus={}, pp={}, tp={}, the former must be divided into the latter two.".format(
+                args.num_npus, args.simu_pp, pred_profiled_args.tp
+            ))
+    # 3.3 计算DP LBS，打包CostModel变量并刷新block
+    npu_used = pred_profiled_args.tp * args.simu_pp
+    if args.num_npus % npu_used:
+        raise ValueError("num_npus cannot be evenly divided by the parallel strategy, check tp pp")
+    dp = args.num_npus // npu_used
+    local_batch_size = dp * pred_profiled_args.mbs
+    if args.global_batch_size % local_batch_size:
+        raise ValueError("incorrect gbs={}, dp={}, mbs={}, the former must be divided into the latter two.".format(
+            args.global_batch_size, dp, args.mbs
+        ))
+    cost_model_args = dict(dp=dp, zero=args.zero, recompute=args.recompute)
+    # 当前所有block统一cost_model_args，尤其是recompute
+    for block in pred_blocks:
+        block.update_cost_model_args(cost_model_args)
+    # 头尾处理不做recompute
+    for block in [pred_blocks[0], pred_blocks[-2], pred_blocks[-1]]:
+        block.recompute = False
+
+    # 3.4 转换pp切分num_layer_list
+    split_way = list(map(int, args.num_layer_list.split(',')))
+    intervals = convert_to_pp_stage_block_idx(split_way, len(pred_blocks))
+    # 3.5 计算开销，传入detail开关
+    task_param = TaskParam(pp=args.simu_pp, cost_model_args=cost_model_args, profiled_args=pred_profiled_args,
+                           blocks=pred_blocks)
+    strategy = ParallelStrategy(task_param.profiled_args.mbs, task_param.cost_model_args.get('dp'),
+                                args.global_batch_size, task_param.pp,
+                                task_param.profiled_args.tp, task_param.profiled_args.sp,
+                                task_param.profiled_args.ep, task_param.cost_model_args['zero'],
+                                task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
+                                args.num_layer_list)
+    metrics = cost_model.calculate_cost(task_param, intervals, args.detail)
+    print_result(args, (strategy, metrics))
+
     end_time = time.time()
     logger.info(f"[TOTAL TIME] {end_time - start_time} s.")

@@ -22,24 +22,24 @@ try:
 except ImportError:
     from megatron.microbatches import build_num_microbatches_calculator, NumMicroBatchesCalculator
 
-_MICROBATCHES_NMU_CALCULATOR = None  # type: Optional[NumMicroBatchesCalculator]
+_GLOBAL_NUM_MICROBATCHES_CALCULATOR = None  # type: Optional[NumMicroBatchesCalculator]
 
 
 def get_num_microbatches():
-    return _MICROBATCHES_NMU_CALCULATOR.get()
+    return _GLOBAL_NUM_MICROBATCHES_CALCULATOR.get()
 
 
 def get_current_global_batch_size():
-    return _MICROBATCHES_NMU_CALCULATOR.get_current_global_batch_size()
+    return _GLOBAL_NUM_MICROBATCHES_CALCULATOR.get_current_global_batch_size()
 
 
 def update_num_microbatches(consumed_samples, consistency_check=True):
-    _MICROBATCHES_NMU_CALCULATOR.update(consumed_samples, consistency_check)
+    _GLOBAL_NUM_MICROBATCHES_CALCULATOR.update(consumed_samples, consistency_check)
 
 
 def _build_num_microbatches_calculator(args):
-    global _MICROBATCHES_NMU_CALCULATOR
-    _MICROBATCHES_NMU_CALCULATOR = build_num_microbatches_calculator(args)
+    global _GLOBAL_NUM_MICROBATCHES_CALCULATOR
+    _GLOBAL_NUM_MICROBATCHES_CALCULATOR = build_num_microbatches_calculator(args)
 
 
 def rebuild_num_microbatches_calculator():

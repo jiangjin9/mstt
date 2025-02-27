@@ -63,7 +63,7 @@ def _add_tinker_args(parser):
 
 
 def _add_profiler_args(parser):
-    profiler_group = parser.add_argument_group(title='flexpipe_profiler')
+    profiler_group = parser.add_argument_group(title='block_profiler')
 
     profiler_group.add_argument('--prof-path', type=str, default=None, help='')
     profiler_group.add_argument('--prof-cache-file', type=str, default=None, help='')
@@ -98,7 +98,7 @@ def profile_args_wrapper(fn: Callable):
 def override_profile_args(args):
     args.data_parallel_size = args.world_size // (args.pipeline_model_parallel_size *
                                                   args.tensor_model_parallel_size * args.context_parallel_size)
-    args.global_batch_size = args.data_parallel_size  # 此次仅用于通过validation
+    args.global_batch_size = args.data_parallel_size  # 此处仅用于通过validation
     args.micro_batch_size = 1
     args.num_ops_in_each_stage = [1]
     args.virtual_pipeline_model_parallel_size = 1
