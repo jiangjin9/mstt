@@ -19,7 +19,7 @@ import importlib.metadata
 
 from environment_check import SoftwareCheck
 from utils.constant import Constant
-from utils.file import File, FileReader
+from utils.file import File, FileOpen
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -49,10 +49,10 @@ class PythonLibraryCheck(SoftwareCheck):
     def __get_target_libraries(self):
         requirements_file_path = os.path.abspath(Constant.TARGET_LIBRARY_FILE_PATH)
         target_libs = {}
-        with FileReader(requirements_file_path) as file:
-            if not file:
+        with FileOpen(requirements_file_path) as file:
+            if not file.file_reader:
                 return {}
-            for line in file:
+            for line in file.file_reader:
                 line = line.strip()
                 if line and not line.startswith('#'):
                     try:

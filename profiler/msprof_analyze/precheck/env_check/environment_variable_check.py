@@ -18,7 +18,7 @@ import logging
 
 from environment_check import SoftwareCheck
 from utils.constant import Constant
-from utils.file import File, FileReader
+from utils.file import File, FileOpen
 
 
 class EnvironmentVariableCheck(SoftwareCheck):
@@ -47,11 +47,11 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
     def __get_target_variables(self):
         variables_file_path = os.path.abspath(Constant.TARGET_VARIABLE_FILE_PATH)
-        with FileReader(variables_file_path) as file:
-            if not file:
+        with FileOpen(variables_file_path) as file:
+            if not file.file_reader:
                 return {}
             try:
-                res = yaml.safe_load(file)
+                res = yaml.safe_load(file.file_reader)
             except yaml.YAMLError as e:
                 self.logger.error(f"Error when loading target variables: {e}")
         return res if res is not None else {}

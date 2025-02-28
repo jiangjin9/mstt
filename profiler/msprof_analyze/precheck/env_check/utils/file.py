@@ -20,17 +20,10 @@ from utils.constant import Constant
 logger = logging.getLogger()
 
 
-class File(object):
+class File:
     """
     open的安全文件操作类，使用with语句进行上下文管理
     """
-    def __init__(self, file_path: str, mode: str = "r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        self.file_path = file_path
-        self.mode = mode
-        self.max_size = max_size
-        self.encoding = encoding
-        self.file_handler = None
-
     @staticmethod
     def check(path: str, max_size: int = Constant.MAX_FILE_BYTES) -> bool:
         """
@@ -44,9 +37,6 @@ class File(object):
             return False
         if os.path.getsize(path) > max_size:
             logger.error(f"The path \"{path}\" is too large to read. Please check the path.")
-            return False
-        if not os.path.isfile(path):
-            logger.error(f"The path \"{path}\" is not a file. Please check the path.")
             return False
         if os.path.islink(path):
             logger.error(f"The path \"{path}\" is link. Please check the path.")
@@ -67,77 +57,36 @@ class File(object):
         except Exception as e:
             logger.error(f"Failed to create file: {e}")
 
-class FileReader(File):
+class FileOpen:
     """
     读取文件内容的类，使用with语句进行上下文管理
     """
-    def __init__(self, file_path: str, mode="r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        super().__init__(file_path, mode=mode, max_size=max_size, encoding=encoding)
+    def __init__(self, path: str, mode: str = "r", max_size: int = Constant.MAX_FILE_BYTES):
+        self.path = path
+        self.mode = mode
+        self.max_size = max_size
+        self.file_reader = None
 
     def __enter__(self):
-        if not self.check(self.file_path):
-            logger.error("Cannot access the file: {self.file_path}")  
+        if not self.check(self.path):
+            logger.error(f"Cannot access the file: {self.path}")  
             return None
-        self.file_handler = open(self.file_path, self.mode, encoding='utf-8')
-        return self.file_handler
+        self.file_reader = open(self.path, self.mode)
+        return self
     
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if self.file_handler:
-            self.file_handler.close()
+        if self.file_reader:
+            self.file_reader.close()
 
     @staticmethod
-    def check(file_path):
-        if not File.check(file_path):
+    def check(file_path, max_size: int = Constant.MAX_FILE_BYTES):
+        if not File.check(file_path, max_size):
+            logger.error(f"FileReader check failed: {file_path}")
+            return False
+        if not os.path.isfile(file_path):
+            logger.error(f"The read path \"{file_path}\" is not a file.")
             return False
         if not os.access(file_path, os.R_OK):
             logger.error(f"The path \"{file_path}\" does not have permission to read. ")
             return False
         return True
-    
-    def open(self, file_path: str, mode="r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        if not self.check(file_path):
-            logger.error("Cannot access the file: {file_path}")
-        self.file_handler = open(self.file_path, self.mode, encoding=encoding)
-        return self.file_handler
-    
-    def close(self):
-        if self.file_handler:
-            self.file_handler.close()
-
-class FileWriter(File):
-    """
-    写入文件内容的类，使用with语句进行上下文管理
-    """
-    def __init__(self, file_path: str, mode="w", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        super().__init__(file_path, mode=mode, max_size=max_size, encoding=encoding)
-
-    def __enter__(self):
-        if not self.check(self.file_path):
-            logger.info("File does not exist, create new file: {self.file_path}")  
-            self.create_file(self.file_path)
-        self.file_handler = open(self.file_path, self.mode, encoding='utf-8')
-        return self.file_handler
-    
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        if self.file_handler:
-            self.file_handler.close()
-    
-    @staticmethod
-    def check(file_path):
-        if not File.check(file_path):
-            return False
-        if not os.access(file_path, os.W_OK):
-            logger.error(f"The path \"{file_path}\" does not have permission to write. ")
-            return False
-        return True
-    
-    def open(self, file_path: str, mode="w", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        if not self.check(file_path):
-            logger.info("File does not exist, create new file: {self.file_path}")
-            self.create_file(self.file_path)
-        self.file_handler = open(self.file_path, self.mode, encoding=encoding)
-        return self.file_handler
-    
-    def close(self):
-        if self.file_handler:
-            self.file_handler.close()
