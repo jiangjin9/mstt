@@ -17,7 +17,7 @@ public:
             if (!google::IsGoogleLoggingInitialized()) {
                 google::InitGoogleLogging("DynoLogNpuMonitor");
                 google::SetLogDestination(google::GLOG_INFO, "/var/log/dynolog_npu_");
-                google::SetLogFileNameExtension(".log");
+                google::SetLogFilenameExtension(".log");
             }
             monitor_ = DynoLogNpuMonitor::GetInstance();
             monitor_->SetNpuId(npuId);
