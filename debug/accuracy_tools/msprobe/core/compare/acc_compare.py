@@ -34,8 +34,6 @@ from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _hand
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_flag_and_msg
 from msprobe.core.compare.utils import get_accuracy, get_rela_diff_summary_mode, get_un_match_accuracy, merge_tensor, \
     print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list, read_pt_data, read_npy_data
-from msprobe.pytorch.common.utils import read_pt_data
-from msprobe.mindspore.common.utils import read_npy_data
 
 
 class ModeConfig:
@@ -366,19 +364,19 @@ class Comparator:
         data_name = safe_get_value(npu_bench_name_list, 1, "npu_bench_name_list")
         error_file, relative_err, error_flag = None, None, False
         bench_file_name = get_bench_data_name(bench_op_name, bench_data)
-        if str(data_name) == '-1':  # 没有真实数据路径
+        if str(data_name) == "-1":  # 没有真实数据路径
             n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
             error_flag = True
         elif not bench_file_name:
             n_value, b_value, error_flag = CompareConst.READ_NONE, CompareConst.READ_NONE, True
-            error_file = 'no_bench_data'
+            error_file = "no_bench_data"
         else:
             npu_dir = input_param.get("npu_dump_data_dir")
             bench_dir = input_param.get("bench_dump_data_dir")
             npu_file_name = npu_op_name + Const.NUMPY_SUFFIX
             try:
                 frame_name = getattr(self, "frame_name")
-                if frame_name == 'MSComparator':
+                if frame_name == "MSComparator":
                     n_value = read_npy_data(npu_dir, npu_file_name)
                     if self.cross_frame:
                         b_value = read_pt_data(bench_dir, bench_file_name)
