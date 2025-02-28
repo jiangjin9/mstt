@@ -13,7 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from abc import ABC, abstractmethod
 from typing import List, Dict, Union, Any
 
 import numpy as np
@@ -23,7 +22,7 @@ from msprobe.core.overflow_check.level import OverflowLevel
 from msprobe.core.overflow_check.utils import has_nan_inf
 
 
-class AnomalyScene(ABC):
+class AnomalyScene:
     """异常场景的基类"""
 
     def __init__(self, api_info: APIInfo):
@@ -31,7 +30,6 @@ class AnomalyScene(ABC):
         self.api_data = api_info
 
     @property
-    @abstractmethod
     def rank(self) -> OverflowLevel:
         """获取异常等级"""
         raise NotImplementedError
@@ -56,7 +54,6 @@ class AnomalyScene(ABC):
             'output_anomaly_indices': self._get_anomaly_indices_from_list(self.api_data.output_data)
         }
 
-    @abstractmethod
     def matches(self) -> bool:
         """
             待子类实现对应匹配逻辑

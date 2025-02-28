@@ -16,6 +16,7 @@ import os.path
 from dataclasses import dataclass, field
 from typing import Set
 
+from msprobe.core.common.file_utils import load_yaml
 from msprobe.core.overflow_check.api_info import APIInfo
 from msprobe.core.overflow_check.utils import has_nan_inf
 
