@@ -309,7 +309,7 @@ class TestSavePkl(unittest.TestCase):
 class TestReadPtData(unittest.TestCase):
 
     @patch('msprobe.pytorch.common.utils.load_pt')
-    @patch('msprobe.core.compare.utils.FileChecker')
+    @patch('msprobe.pytorch.common.utils.FileChecker')
     @patch('os.path.join', return_value='/fake/path/to/file.pt')
     def test_read_pt_data(self, mock_os, mock_file_checker, mock_load_pt):
         mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.pt'
@@ -329,7 +329,7 @@ class TestReadPtData(unittest.TestCase):
         self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
 
     @patch('os.path.join', return_value='/fake/path/to/file.pt')
-    @patch('msprobe.core.compare.utils.FileChecker')
+    @patch('msprobe.pytorch.common.utils.FileChecker')
     @patch('msprobe.pytorch.common.utils.load_pt')
     def test_read_real_data_pt_exception(self, mock_load_pt, mock_file_checker, mock_os):
         mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.pt'

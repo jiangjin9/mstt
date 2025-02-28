@@ -15,7 +15,7 @@
 # limitations under the License.
 """
 import unittest
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import patch
 import numpy as np
 import mindspore as ms
 
@@ -131,9 +131,9 @@ class TestMsprobeFunctions(unittest.TestCase):
         self.assertTrue((dropout(x1d, p=0.5).numpy() == x1d.numpy()).all())
 
 
-class TestReadPtData(unittest.TestCase):
-    @patch('msprobe.core.compare.utils.load_npy')
-    @patch('msprobe.core.compare.utils.FileChecker')
+class TestReadNpyData(unittest.TestCase):
+    @patch('msprobe.mindspore.common.utils.load_npy')
+    @patch('msprobe.mindspore.common.utils.FileChecker')
     @patch('os.path.join', return_value='/fake/path/to/file.npy')
     def test_read_real_data_ms(self, mock_os, mock_file_checker, mock_load_npy):
         mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
