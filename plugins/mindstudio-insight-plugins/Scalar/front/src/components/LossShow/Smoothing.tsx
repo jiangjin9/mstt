@@ -54,7 +54,7 @@ export const Smoothing = ({ lossShowInfo, tag }: { lossShowInfo: LossShowInfo; t
 
     return <div className="smoothingConfig">
         <div className="item">
-            <div className="label">{t('algorithm')}：</div>
+            <div className="label">{t('algorithm')}: </div>
             <div className="select">
                 <Select style={{ width: '100%' }} placeholder={t('algorithmPlaceholder')} value={algorithmValue}
                     onChange={algorithmChange} options={algorithmOptions} maxTagCount={'responsive'} size="small" />
