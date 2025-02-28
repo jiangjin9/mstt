@@ -27,20 +27,24 @@ class PythonLibraryCheck(SoftwareCheck):
 
     def __init__(self, args):
         super().__init__(args)
-        self.output_path = args.get("output", "./")
-        self.rank = args.get("rank", 0)
-        log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.rank}.log")
+        self.output_path = args.output
+        self.rank = args.rank
+        self.node_rank = args.node_rank
+        self.local_rank = args.local_rank
 
-        File.create_file(log_file_path)
-        file_handler = logging.FileHandler(log_file_path)
-        self.logger = logging.getLogger()
-        self.logger.addHandler(file_handler)
+        if self.local_rank == 0:
+            log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.log")
+            File.create_file(log_file_path)
+            file_handler = logging.FileHandler(log_file_path)
+            self.logger = logging.getLogger()
+            self.logger.addHandler(file_handler)
 
     def check(self):
-        target_libraries = self.__get_target_libraries()
-        env_libraries = self.__get_env_libraries()
-        missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
-        self.__print_result(missing_or_different)
+        if self.local_rank == 0:
+            target_libraries = self.__get_target_libraries()
+            env_libraries = self.__get_env_libraries()
+            missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
+            self.__print_result(missing_or_different)
 
     def __get_target_libraries(self):
         requirements_file_path = os.path.abspath(Constant.TARGET_LIBRARY_FILE_PATH)

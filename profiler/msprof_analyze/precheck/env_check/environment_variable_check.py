@@ -26,20 +26,24 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
     def __init__(self, args):
         super().__init__(args)
-        self.output_path = args.get("output", "./")
-        self.rank = args.get("rank", 0)
-        log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.rank}.log")
+        self.output_path = args.output
+        self.rank = args.rank
+        self.node_rank = args.node_rank
+        self.local_rank = args.local_rank
 
-        File.create_file(log_file_path)
-        file_handler = logging.FileHandler(log_file_path)
-        self.logger = logging.getLogger()
-        self.logger.addHandler(file_handler)
+        if self.local_rank == 0:
+            log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.log")
+            File.create_file(log_file_path)
+            file_handler = logging.FileHandler(log_file_path)
+            self.logger = logging.getLogger()
+            self.logger.addHandler(file_handler)
         
     def check(self):
-        target_variables = self.__get_target_variables()
-        env_variables = self.__get_env_variables()
-        mismatched = self.__check_env_variables(target_variables, env_variables)
-        self.__print_result(mismatched)
+        if self.local_rank == 0:
+            target_variables = self.__get_target_variables()
+            env_variables = self.__get_env_variables()
+            mismatched = self.__check_env_variables(target_variables, env_variables)
+            self.__print_result(mismatched)
 
     def __get_target_variables(self):
         variables_file_path = os.path.abspath(Constant.TARGET_VARIABLE_FILE_PATH)
