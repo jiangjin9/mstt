@@ -20,18 +20,19 @@ from constant import Constant
 logger = logging.getLogger()
 
 
-class File:
+class File(object):
     """
     open的安全文件操作类，使用with语句进行上下文管理
     """
-    def __init__(self, file_path: str, mode: str = "r", max_size: int = Constant.MAX_READ_FILE_BYTES):
+    def __init__(self, file_path: str, mode: str = "r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
         self.file_path = file_path
         self.mode = mode
         self.max_size = max_size
+        self.encoding = encoding
         self.file_handler = None
 
     @staticmethod
-    def check_path_valid(path: str, max_size: int = Constant.MAX_READ_FILE_BYTES) -> bool:
+    def check(path: str, max_size: int = Constant.MAX_FILE_BYTES) -> bool:
         """
         检查给定的文件路径是否有效。
         """
@@ -70,11 +71,11 @@ class FileReader(File):
     """
     读取文件内容的类，使用with语句进行上下文管理
     """
-    def __init__(self, file_path: str, mode="r", max_size: int = Constant.MAX_READ_FILE_BYTES):
-        super().__init__(file_path, mode=mode, max_size=max_size)
+    def __init__(self, file_path: str, mode="r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
+        super().__init__(file_path, mode=mode, max_size=max_size, encoding=encoding)
 
     def __enter__(self):
-        if not self.check_path_valid(self.file_path) or not self.check_read_permission(self.file_path):
+        if not self.check(self.file_path):
             logger.error("Cannot access the file: {self.file_path}")  
             return None
         self.file_handler = open(self.file_path, self.mode, encoding='utf-8')
@@ -85,21 +86,34 @@ class FileReader(File):
             self.file_handler.close()
 
     @staticmethod
-    def check_read_permission(file_path):
+    def check(file_path):
+        if not File.check(file_path):
+            return False
         if not os.access(file_path, os.R_OK):
             logger.error(f"The path \"{file_path}\" does not have permission to read. ")
             return False
         return True
+    
+    def open(self, file_path: str, mode="r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
+        super().__init__(file_path, mode=mode, max_size=max_size)
+        if not self.check(file_path):
+            logger.error("Cannot access the file: {file_path}")
+        self.file_handler = open(self.file_path, self.mode, encoding=encoding)
+        return self.file_handler
+    
+    def close(self):
+        if self.file_handler:
+            self.file_handler.close()
 
 class FileWriter(File):
     """
     写入文件内容的类，使用with语句进行上下文管理
     """
-    def __init__(self, file_path: str, mode="w", max_size: int = Constant.MAX_WRITE_FILE_BYTES):
-        super().__init__(file_path, mode=mode, max_size=max_size)
+    def __init__(self, file_path: str, mode="w", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
+        super().__init__(file_path, mode=mode, max_size=max_size, encoding=encoding)
 
     def __enter__(self):
-        if not self.check_path_valid(self.file_path) or not self.check_write_permission(self.file_path):
+        if not self.check(self.file_path):
             logger.info("File does not exist, create new file: {self.file_path}")  
             self.create_file(self.file_path)
         self.file_handler = open(self.file_path, self.mode, encoding='utf-8')
@@ -110,8 +124,22 @@ class FileWriter(File):
             self.file_handler.close()
     
     @staticmethod
-    def check_write_permission(file_path):
+    def check(file_path):
+        if not File.check(file_path):
+            return False
         if not os.access(file_path, os.W_OK):
             logger.error(f"The path \"{file_path}\" does not have permission to write. ")
             return False
         return True
+    
+    def open(self, file_path: str, mode="w", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
+        super().__init__(file_path, mode=mode, max_size=max_size)
+        if not self.check(file_path):
+            logger.info("File does not exist, create new file: {self.file_path}")
+            self.create_file(self.file_path)
+        self.file_handler = open(self.file_path, self.mode, encoding=encoding)
+        return self.file_handler
+    
+    def close(self):
+        if self.file_handler:
+            self.file_handler.close()

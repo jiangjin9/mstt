@@ -18,7 +18,7 @@ import logging
 
 from environment_check import SoftwareCheck
 from constant import Constant
-from file import File, FileReader
+from utils.file import File, FileReader
 
 
 class EnvironmentVariableCheck(SoftwareCheck):
@@ -43,7 +43,7 @@ class EnvironmentVariableCheck(SoftwareCheck):
             target_variables = self.__get_target_variables()
             env_variables = self.__get_env_variables()
             mismatched = self.__check_env_variables(target_variables, env_variables)
-            self.__print_result(mismatched)
+            self.__log_result(mismatched)
 
     def __get_target_variables(self):
         variables_file_path = os.path.abspath(Constant.TARGET_VARIABLE_FILE_PATH)
@@ -71,7 +71,7 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
         return mismatched
 
-    def __print_result(self, mismatched):
+    def __log_result(self, mismatched):
         if mismatched:
             self.logger.warning("Missing or different environment variables:")
             for item in mismatched:

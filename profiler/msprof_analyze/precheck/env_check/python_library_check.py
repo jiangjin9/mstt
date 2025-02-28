@@ -19,7 +19,7 @@ import importlib.metadata
 
 from environment_check import SoftwareCheck
 from constant import Constant
-from file import File, FileReader
+from utils.file import File, FileReader
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -44,7 +44,7 @@ class PythonLibraryCheck(SoftwareCheck):
             target_libraries = self.__get_target_libraries()
             env_libraries = self.__get_env_libraries()
             missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
-            self.__print_result(missing_or_different)
+            self.__log_result(missing_or_different)
 
     def __get_target_libraries(self):
         requirements_file_path = os.path.abspath(Constant.TARGET_LIBRARY_FILE_PATH)
@@ -82,7 +82,7 @@ class PythonLibraryCheck(SoftwareCheck):
                 missing_or_mismatched.append(f"Third-party libraries '{lib_name}' missing, expected version: '{specifier}'.")
         return missing_or_mismatched
 
-    def __print_result(self, missing_or_mismatched):
+    def __log_result(self, missing_or_mismatched):
         if missing_or_mismatched:
             self.logger.warning("Missing or version-mismatched Python libraries:")
             for item in missing_or_mismatched:
