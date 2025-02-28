@@ -1,4 +1,4 @@
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -15,7 +15,7 @@
 import os
 import logging
 
-from constant import Constant
+from utils.constant import Constant
 
 logger = logging.getLogger()
 
@@ -95,7 +95,6 @@ class FileReader(File):
         return True
     
     def open(self, file_path: str, mode="r", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        super().__init__(file_path, mode=mode, max_size=max_size)
         if not self.check(file_path):
             logger.error("Cannot access the file: {file_path}")
         self.file_handler = open(self.file_path, self.mode, encoding=encoding)
@@ -133,7 +132,6 @@ class FileWriter(File):
         return True
     
     def open(self, file_path: str, mode="w", max_size: int = Constant.MAX_FILE_BYTES, encoding='utf-8'):
-        super().__init__(file_path, mode=mode, max_size=max_size)
         if not self.check(file_path):
             logger.info("File does not exist, create new file: {self.file_path}")
             self.create_file(self.file_path)

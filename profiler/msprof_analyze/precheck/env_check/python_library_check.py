@@ -18,7 +18,7 @@ import pkg_resources
 import importlib.metadata
 
 from environment_check import SoftwareCheck
-from constant import Constant
+from utils.constant import Constant
 from utils.file import File, FileReader
 
 

@@ -17,7 +17,7 @@ import yaml
 import logging
 
 from environment_check import SoftwareCheck
-from constant import Constant
+from utils.constant import Constant
 from utils.file import File, FileReader
 
 
