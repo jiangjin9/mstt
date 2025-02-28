@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -15,15 +15,20 @@
 
 import os
 import json
+import re
+import tempfile
+from difflib import SequenceMatcher
+
+from typing import Union, List, Dict, Any
+
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item
 from msprobe.pytorch.config_checking.utils.packing import add_file_to_zip
 from msprobe.pytorch.config_checking.utils.utils import load_json, compare_dict, write_list_to_file
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
-from typing import Union, List, Dict, Any
-from difflib import SequenceMatcher
-import tempfile
-import re
+from msprobe.core.common.file_utils import os_walk_for_files
+from msprobe.pytorch.parse_tool.lib.config import Const
+from msprobe.core.common.const import FileCheckConst
 
 @register_checker_item("hyperparameter")
 class HyperparameterChecker(BaseChecker):
@@ -51,7 +56,8 @@ class HyperparameterChecker(BaseChecker):
             if os.path.isfile(script_path):
                 hyperparameters = HyperparameterChecker._extract_hyperparameters_from_script(script_path)
                 if hyperparameters:
-                    dest_path_in_zip = os.path.join(HyperparameterChecker.target_name_in_zip, os.path.splitext(os.path.basename(script_path))[0] + ".json")
+                    dest_path_in_zip = FileChecker(os.path.join(HyperparameterChecker.target_name_in_zip, os.path.splitext(os.path.basename(script_path))[0] + ".json"), FileCheckConst.FILE,
+                              FileCheckConst.READ_ABLE).common_check()
                     with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as tmp_file:
                         json.dump(hyperparameters, tmp_file, indent=4)
                         tmp_file_path = tmp_file.name
@@ -130,33 +136,30 @@ class HyperparameterChecker(BaseChecker):
 
         return None
 
+    def load_hyperparameters(model_dir):
+        hyperparameters = {}
+        if os.path.exists(model_dir):
+            subfiles = os_walk_for_files(model_dir, Const.MAX_TRAVERSAL_DEPTH)
+            for root, _, files in subfiles:
+                for file in files:
+                    if file.endswith('.json'):
+                        filepath = FileChecker(os.path.join(root, file), FileCheckConst.FILE,
+                              FileCheckConst.READ_ABLE).common_check()
+                        relative_filepath = os.path.relpath(filepath, model_dir)
+                        params = load_json(filepath)
+                        if params:
+                            hyperparameters[relative_filepath] = params
+        return hyperparameters
+
     def compare(bench_dir, cmp_dir, output_path):
-        bench_model_dir = os.path.join(bench_dir, HyperparameterChecker.target_name_in_zip)
-        cmp_model_dir = os.path.join(cmp_dir, HyperparameterChecker.target_name_in_zip)
-        output_filepath = os.path.join(output_path, HyperparameterChecker.result_filename)
-
-        bench_hyperparameters = {}
-        cmp_hyperparameters = {}
-
-        if os.path.exists(bench_model_dir):
-            for root, _, files in os.walk(bench_model_dir):
-                for file in files:
-                    if file.endswith('.json'):
-                        filepath = os.path.join(root, file)
-                        relative_filepath = os.path.relpath(filepath, bench_model_dir)
-                        params = load_json(filepath)
-                        if params:
-                            bench_hyperparameters[relative_filepath] = params
-
-        if os.path.exists(cmp_model_dir):
-            for root, _, files in os.walk(cmp_model_dir):
-                for file in files:
-                    if file.endswith('.json'):
-                        filepath = os.path.join(root, file)
-                        relative_filepath = os.path.relpath(filepath, cmp_model_dir)
-                        params = load_json(filepath)
-                        if params:
-                            cmp_hyperparameters[relative_filepath] = params
+        bench_model_dir = FileChecker(os.path.join(bench_dir, HyperparameterChecker.target_name_in_zip), FileCheckConst.FILE,
+                              FileCheckConst.READ_ABLE).common_check()
+        cmp_model_dir = FileChecker(os.path.join(cmp_dir, HyperparameterChecker.target_name_in_zip), FileCheckConst.FILE,
+                              FileCheckConst.READ_ABLE).common_check()
+        output_filepath = FileChecker(os.path.join(output_path, HyperparameterChecker.result_filename), FileCheckConst.FILE,
+                              FileCheckConst.READ_ABLE).common_check()
+        bench_hyperparameters = load_hyperparameters(bench_model_dir)
+        cmp_hyperparameters = load_hyperparameters(cmp_model_dir)
 
         all_diffs = []
         all_files = set(bench_hyperparameters.keys()) | set(cmp_hyperparameters.keys())
