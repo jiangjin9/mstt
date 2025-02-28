@@ -1,4 +1,6 @@
+import unittest
 from unittest.mock import patch, mock_open, MagicMock
+import tempfile
 
 import pytest
 
@@ -532,3 +534,36 @@ class TestDirectoryChecks:
             check_file_or_directory_path(self.test_file, isdir=False)
             # Test directory path
             check_file_or_directory_path(self.test_dir, isdir=True)
+
+
+class TestLoadPt(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pt')
+        tensor = torch.tensor([1, 2, 3])
+        torch.save(tensor, self.temp_file.name)
+
+    @patch('torch.load')
+    def test_load_pt_cpu(self, mock_load):
+        mock_load.return_value = torch.tensor([1, 2, 3])
+        result = load_pt(self.temp_file.name, to_cpu=True)
+        self.assertTrue(torch.equal(result, torch.tensor([1, 2, 3])))
+        mock_load.assert_called_once_with(self.temp_file.name, map_location=torch.device("cpu"), weights_only=True)
+
+    @patch('torch.load')
+    def test_load_pt_nogpu(self, mock_load):
+        mock_load.return_value = torch.tensor([1, 2, 3])
+        result = load_pt(self.temp_file.name, to_cpu=False)
+        self.assertTrue(torch.equal(result, torch.tensor([1, 2, 3])))
+        mock_load.assert_called_once_with(self.temp_file.name, weights_only=True)
+
+    @patch('torch.load')
+    def test_load_pt_failure(self, mock_load):
+        mock_load.side_effect = RuntimeError("Load failed")
+        with self.assertRaises(RuntimeError) as context:
+            load_pt(self.temp_file.name)
+        self.assertIn("load pt file", str(context.exception))
+
+    def tearDown(self):
+        if os.path.isfile(self.temp_file.name):
+            os.remove(self.temp_file.name)

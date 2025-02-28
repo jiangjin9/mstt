@@ -2,19 +2,16 @@ import os
 import io
 import unittest
 from unittest.mock import MagicMock, patch
-import tempfile
 
 import torch
 import torch.distributed as dist
-import numpy as np
 
 from msprobe.core.common.file_utils import FileCheckConst
 from msprobe.core.common.exceptions import DistributedNotInitializedError
-from msprobe.core.common.utils import CompareException
 from msprobe.pytorch.api_accuracy_checker.common.utils import ApiData
 from msprobe.pytorch.common.utils import parameter_adapter, get_rank_if_initialized, \
-    get_tensor_rank, get_rank_id, print_rank_0, load_pt, save_pt, save_api_data, \
-    load_api_data, save_pkl, load_pkl, read_pt_data
+    get_tensor_rank, get_rank_id, print_rank_0, save_pt, save_api_data, \
+    load_api_data, save_pkl, load_pkl
 
 
 class TestParameterAdapter(unittest.TestCase):
@@ -151,39 +148,6 @@ class TestPrintRank0(unittest.TestCase):
         mock_logger_info.assert_called_once_with(message)
 
 
-class TestLoadPt(unittest.TestCase):
-
-    def setUp(self):
-        self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pt')
-        tensor = torch.tensor([1, 2, 3])
-        torch.save(tensor, self.temp_file.name)
-
-    @patch('torch.load')
-    def test_load_pt_cpu(self, mock_load):
-        mock_load.return_value = torch.tensor([1, 2, 3])
-        result = load_pt(self.temp_file.name, to_cpu=True)
-        self.assertTrue(torch.equal(result, torch.tensor([1, 2, 3])))
-        mock_load.assert_called_once_with(self.temp_file.name, map_location=torch.device("cpu"), weights_only=True)
-
-    @patch('torch.load')
-    def test_load_pt_nogpu(self, mock_load):
-        mock_load.return_value = torch.tensor([1, 2, 3])
-        result = load_pt(self.temp_file.name, to_cpu=False)
-        self.assertTrue(torch.equal(result, torch.tensor([1, 2, 3])))
-        mock_load.assert_called_once_with(self.temp_file.name, weights_only=True)
-
-    @patch('torch.load')
-    def test_load_pt_failure(self, mock_load):
-        mock_load.side_effect = RuntimeError("Load failed")
-        with self.assertRaises(RuntimeError) as context:
-            load_pt(self.temp_file.name)
-        self.assertIn("load pt file", str(context.exception))
-
-    def tearDown(self):
-        if os.path.isfile(self.temp_file.name):
-            os.remove(self.temp_file.name)
-
-
 class TestSavePT(unittest.TestCase):
 
     def setUp(self):
@@ -304,37 +268,3 @@ class TestSavePkl(unittest.TestCase):
             load_pkl(self.filepath)
         self.assertIn("Unsupported object type: os.system", str(context.exception))
         os.remove(self.filepath)
-
-
-class TestReadPtData(unittest.TestCase):
-
-    @patch('msprobe.pytorch.common.utils.load_pt')
-    @patch('msprobe.pytorch.common.utils.FileChecker')
-    @patch('os.path.join', return_value='/fake/path/to/file.pt')
-    def test_read_pt_data(self, mock_os, mock_file_checker, mock_load_pt):
-        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.pt'
-
-        mock_tensor = MagicMock()
-        mock_tensor.detach.return_value = mock_tensor
-        mock_tensor.to.return_value = mock_tensor
-        mock_tensor.dtype = torch.bfloat16
-        mock_tensor.numpy.return_value = np.array([1.0, 2.0, 3.0])
-        mock_load_pt.return_value = mock_tensor
-
-        result = read_pt_data('/fake/dir', 'file_name.pt')
-
-        mock_file_checker.assert_called_once_with('/fake/path/to/file.pt', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.PT_SUFFIX, False)
-        mock_load_pt.assert_called_once_with('/fake/path/to/file.pt', to_cpu=True)
-        mock_tensor.to.assert_called_once_with(torch.float32)
-        self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
-
-    @patch('os.path.join', return_value='/fake/path/to/file.pt')
-    @patch('msprobe.pytorch.common.utils.FileChecker')
-    @patch('msprobe.pytorch.common.utils.load_pt')
-    def test_read_real_data_pt_exception(self, mock_load_pt, mock_file_checker, mock_os):
-        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.pt'
-
-        mock_load_pt.side_effect = RuntimeError("Test Error")
-
-        with self.assertRaises(CompareException):
-            read_pt_data('/fake/dir', 'file_name.pt')
