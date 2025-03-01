@@ -643,41 +643,6 @@ function position(nodeGroup, d: render.RenderNodeInfo) {
   }
 }
 
-function getGradient(
-  id: string,
-  colors: Array<{
-    color: string;
-    proportion: number;
-  }>,
-  svgRoot?: SVGElement,
-): string {
-  let escapedId = tf_graph_util.escapeQuerySelector(id);
-  if (!svgRoot) return `url(#${escapedId})`;
-  let $svgRoot = d3.select(svgRoot);
-  let gradientDefs = $svgRoot.select('defs#_graph-gradients');
-  if (gradientDefs.empty()) {
-    gradientDefs = $svgRoot.append('defs').attr('id', '_graph-gradients');
-  }
-  let linearGradient = gradientDefs.select('linearGradient#' + escapedId);
-  // If the linear gradient is not there yet, create it.
-  if (linearGradient.empty()) {
-    linearGradient = gradientDefs.append('linearGradient').attr('id', id);
-    // Re-create the stops of the linear gradient.
-    linearGradient.selectAll('*').remove();
-    let cumulativeProportion = 0;
-    // For each color, create a stop using the proportion of that device.
-    _.each(colors, (d) => {
-      let color = d.color;
-      linearGradient.append('stop').attr('offset', cumulativeProportion).attr('stop-color', color);
-      linearGradient
-        .append('stop')
-        .attr('offset', cumulativeProportion + d.proportion)
-        .attr('stop-color', color);
-      cumulativeProportion += d.proportion;
-    });
-  }
-  return `url(#${escapedId})`;
-}
 export function removeGradientDefinitions(svgRoot: SVGElement) {
   d3.select(svgRoot).select('defs#_graph-gradients').remove();
 }
@@ -706,11 +671,6 @@ export function getColorByPrecisionIndex(precisionStr: string): string {
         if (precision === start) {
           return color;
         }
-      }
-      //对对比匹配成功的节点进行校验，如果precision大于1，按照最高等级处理，及颜色列表倒数第二个，倒数第一是未匹配节点的灰色
-      else if (precision >= 1) {
-        const lastColor = Object.entries(colorStorage)[Object.entries(colorStorage).length - 2][0];
-        return lastColor;
       }
       //其他区间模式, 最后一个区间的右侧一定为1，所以特化precision == 1的情况
       else if ((precision >= start && precision < end) || (precision === end && end === 1)) {
