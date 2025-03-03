@@ -359,10 +359,9 @@ class Comparator:
         用于读取excel中的NPU_Name和Bench_Name，根据映射关系找到npy或pt文件，然后读取文件中的数据进行比较，计算余弦相似度、
         最大绝对误差、最大相对误差、千分之一误差率、千分之五误差率并生成错误信息
         """
-        frame_name = getattr(self, "frame_name")
         error_file, relative_err, error_flag = None, None, False
 
-        data_name_pair = op_name_mapping_dict(npu_op_name)
+        data_name_pair = op_name_mapping_dict.get(npu_op_name)
         npu_data_name = data_name_pair[0]
         bench_data_name = data_name_pair[1]
 
@@ -375,6 +374,7 @@ class Comparator:
             npu_dir = input_param.get("npu_dump_data_dir")
             bench_dir = input_param.get("bench_dump_data_dir")
             try:
+                frame_name = getattr(self, "frame_name")
                 read_npy_data = getattr(self, "read_npy_data")
                 if frame_name == "MSComparator":
                     n_value = read_npy_data(npu_dir, npu_data_name)
