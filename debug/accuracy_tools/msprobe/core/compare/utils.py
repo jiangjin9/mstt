@@ -471,7 +471,7 @@ def get_un_match_accuracy(result, n_dict, dump_mode):
         result_item.append(err_msg)
         append_stack_info(result_item, npu_stack_info, index)
         if dump_mode == Const.ALL and result_item[1] == CompareConst.N_A:
-            result_item.extend(["-1", "-1"])
+            result_item.extend([["-1", "-1"]])
         result.append(result_item)
 
 
