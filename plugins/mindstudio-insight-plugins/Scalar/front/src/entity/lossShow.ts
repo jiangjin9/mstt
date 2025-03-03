@@ -13,7 +13,8 @@ import type {
     LineItem,
     tokenParam,
     QueryParamItem,
-    FileMergeResponseBody
+    FileMergeResponseBody,
+    SmoothingChart
 } from '@/api/lossApi';
 import { makeAutoObservable } from 'mobx';
 import { getRandomRGBColor, getChartColor } from '@/utils/common';
@@ -59,6 +60,8 @@ interface SmoothingConfig {
     [key: string]: {
         sampleAlgorithm: string;
         sampleWeight: number;
+        sampleWindowsize: number;
+        sampleTop: number;
     };
 };
 interface TokenOptions {
@@ -89,7 +92,7 @@ export class LossShowInfo {
     showTagList: string[] = [];
     chartInit: boolean = false;
     tokenOptions: TokenOptions = {}; //token相关配置
-    mergeFileList: { [key: string]: { file: string, mergeName: string }[] } = {}; //虚拟文件列表
+    mergeFileList: { [key: string]: { file: string, mergeName: string, fileList: string[] }[] } = {}; //虚拟文件列表
     constructor() {
         makeAutoObservable(this);
     };
@@ -111,7 +114,7 @@ export class LossShowInfo {
             if (!Object.keys(this.fileList).includes(item.tag)) {
                 this.fileList[item.tag] = {};
                 this.showList[item.tag] = [];
-                this.smoothingConfigList[item.tag] = { sampleAlgorithm: '', sampleWeight: 0 };
+                this.smoothingConfigList[item.tag] = { sampleAlgorithm: '', sampleWeight: 0, sampleWindowsize: 20, sampleTop: 0.25 };
                 this.tokenOptions[item.tag] = { files: {}, enable: false };
                 this.mergeFileList[item.tag] = [];
             }
@@ -171,7 +174,7 @@ export class LossShowInfo {
                 return {
                     name: this.fileList[tag][filePath].lineConfig.name,
                     color: this.fileList[tag][filePath].lineConfig.color,
-                    key: `${tag}:${filePath}`
+                    key: `${tag}:${filePath}`,
                 };
             });
             return res;
@@ -295,13 +298,16 @@ export class LossShowInfo {
         });
     };
 
-    modifySmoothingConfig(tag: string | string[], value: { sampleAlgorithm: string, sampleWeight: number }) {
+    modifySmoothingConfig(tag: string | string[], value: SmoothingConfig['SmoothingConfig']) {
         const tagList = typeof tag === 'string' ? [tag] : tag;
         tagList.forEach(tag => {
             this.smoothingConfigList[tag].sampleAlgorithm = value.sampleAlgorithm;
             this.smoothingConfigList[tag].sampleWeight = value.sampleWeight;
+            this.smoothingConfigList[tag].sampleWindowsize = value.sampleWindowsize;
+            this.smoothingConfigList[tag].sampleTop = value.sampleTop;
             Object.keys(this.fileList[tag]).forEach(filePath => {
                 const file = this.fileList[tag][filePath];
+                file.queryParam = { start: 0, end: -1 };
                 if (this.tokenOptions[tag].enable) {
                     file.tokenSmoothingData = {};
                 } else {
@@ -433,9 +439,23 @@ export class LossShowInfo {
         const graphList: ChartsDataRequestParams['graphList'] = [];
         Object.keys(this.fileList).forEach((tag: string) => {
             if (this.showTagList.includes(tag)) {
-                const { sampleAlgorithm: algorithm, sampleWeight: weight } = this.smoothingConfigList[tag];
+                const { sampleAlgorithm: algorithm, sampleWeight: weight, sampleWindowsize: windowSize, sampleTop: top } = this.smoothingConfigList[tag];
                 Object.keys(this.fileList[tag]).forEach((file: string) => {
                     const tokenOption: TokenChart = { type: 'token', enable: false };
+                    const smoothingOption: SmoothingChart = { type: 'smoothing', enable: algorithm.length > 0, algorithm };
+                    if (algorithm === 'smoothing') {
+                        smoothingOption.weight = weight;
+                    } else if (algorithm === 'windowMedian') {
+                        smoothingOption.windowSize = windowSize;
+                    } else if (algorithm === 'windowTopx') {
+                        smoothingOption.windowSize = windowSize;
+                        smoothingOption.top = top;
+                    } else {
+                        //不选择平滑算法
+                        smoothingOption.enable = false;
+                        smoothingOption.algorithm = '';
+                        smoothingOption.weight = 0;
+                    }
                     const oneFile = this.fileList[tag][file];
                     const tokenEnable = this.tokenOptions[tag].enable;
                     const start = oneFile.queryParam.start;
@@ -447,7 +467,7 @@ export class LossShowInfo {
                             file,
                             start,
                             end,
-                            graphConfig: [{ type: 'normal', enable: !tokenEnable }, tokenOption, { type: 'smoothing', enable: algorithm.length > 0, algorithm, weight }]
+                            graphConfig: [{ type: 'normal', enable: !tokenEnable }, tokenOption, smoothingOption]
                         });
                     }
                 });
@@ -504,7 +524,7 @@ export class LossShowInfo {
         }
     };
     handleMergeFile(mergeName: string, body: FileMergeResponseBody) {
-        const { action, tags, file } = body.data;
+        const { action, tags, file, fileList } = body.data;
         if (action === 'merge') {
             tags.forEach(t => {
                 this.fileList[t][file] = {
@@ -520,7 +540,7 @@ export class LossShowInfo {
                     isMerge: true,
                     queryParam: { start: 0, end: -1 }
                 };
-                this.mergeFileList[t].push({ file, mergeName });
+                this.mergeFileList[t].push({ file, mergeName, fileList });
                 this.tokenOptions[t].files[file] = { globalBatchSize: -1, seqLength: -1 };
             });
             this.fileListChange += 1;

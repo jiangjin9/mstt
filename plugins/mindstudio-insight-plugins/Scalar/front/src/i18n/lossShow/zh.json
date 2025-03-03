@@ -42,6 +42,8 @@
         "mergeFileName": "虚拟文件名称",
         "mergeTip": "虚拟文件不能被再次合并，请取消选中虚拟文件",
         "mergeNameTip": "虚拟文件名不能为空",
-        "batchTokenTip": "虚拟文件不能被设置Token参数，请取消选中虚拟文件"
+        "batchTokenTip": "虚拟文件不能被设置Token参数，请取消选中虚拟文件",
+        "selectedFiles": "已选择的文件",
+        "subfile": "子文件"
     }
 }

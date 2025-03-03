@@ -8,7 +8,7 @@ import fs from 'fs';
 const distPath = './dist/index.html';
 const htmlText = fs.readFileSync(distPath, 'utf-8');
 let resultText = '';
-const htmlArr = htmlText.match(/.*\n/g) || [];
+const htmlArr = htmlText.match(/<.*>/g) || [];
 htmlArr.forEach(str => {
     str = str.replace(/\s?nomodule\s?/g, ' ');
     str = str.replace(/\s?crossorigin\s?/g, ' ');

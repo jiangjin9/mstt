@@ -42,6 +42,8 @@
         "mergeFileName": "Virtual File Name",
         "mergeTip": "The virtual file cannot be merged again. Please deselect the virtual file.",
         "mergeNameTip": "The virtual file name cannot be empty.",
-        "batchTokenTip": "The token parameter cannot be set for the virtual file. Please deselect the virtual file."
+        "batchTokenTip": "The token parameter cannot be set for the virtual file. Please deselect the virtual file.",
+        "selectedFiles": "Selected files",
+        "subfile": "Subfiles"
     }
 }
