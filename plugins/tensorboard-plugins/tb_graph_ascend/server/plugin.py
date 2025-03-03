@@ -27,6 +27,7 @@ from tensorboard.util import tb_logging
 
 from . import constants
 from .app.views.graph_views import GraphView
+from .app.utils.graph_utils import GraphUtils
 from .app.utils.global_state import set_global_value
 
 logger = tb_logging.get_logger()
@@ -67,12 +68,14 @@ class GraphsPlugin(base_plugin.TBPlugin):
             "/components": self.get_all_data,
             "/expandnodes": self.get_all_upnodes,
             "/screen": self.get_all_screenNodes,
-            "/unmatch": self.get_unmatch,
-            "/match": self.get_match,
             "/parent": self.get_parent_node,
             "/rank": self.get_rank,
             "/subgraph": self.subgraph_route,
             '/getNodeInfo': GraphView.get_node_info,
+            '/addMatchNodes': GraphView.add_match_nodes,
+            '/deleteMatchNodes': GraphView.delete_match_nodes,
+            '/getMatchedStateList': GraphView.get_matched_state_list,
+            '/saveData': GraphView.save_data,
             '/setNewColors': self.set_new_colors,
         }
 
@@ -130,18 +133,20 @@ class GraphsPlugin(base_plugin.TBPlugin):
         tag = request.args.get("tag")
         json_data = None
         error_message = None
-
         if run is None or tag is None:
             error_message = 'The query parameters "run" and "tag" are required'
             return json_data, error_message
-
         run_dir = os.path.join(self.logdir, run)
+        # 读取json文件
         file_path = self._load_json_file(run_dir, tag)
+        # 将json数据保存到当前文件数据中
         json_data = self._read_json_file(file_path)
+        # 如果json数据为空，则返回错误信息
         self._current_file_data = json_data
         if json_data is None:
             error_message = f'vis file for tag "{tag}" not found in run "{run}"'
 
+        # 返回json数据和错误信息
         return json_data, error_message
 
     # 拿所有nodename的
@@ -293,313 +298,6 @@ class GraphsPlugin(base_plugin.TBPlugin):
         return [npu_unmatched, bench_unmatched]
 
     @wrappers.Request.application
-    def get_match(self, request):
-        NPU_node = request.args.get("NPU")[4:]
-        Bench_node = request.args.get("Bench")[4:]
-        run = request.args.get('run')
-        tag = request.args.get('tag')
-        file_path = os.path.join(run, f"{tag}.vis")
-        json_data = self.check_jsondata(request)
-        NPU_node_data = self.json_get(json_data, 'NPU', 'node', NPU_node)
-        Bench_node_data = self.json_get(json_data, 'Bench', 'node', Bench_node)
-        # 获取输入输出数据
-        NPU_input_data, Bench_input_data, NPU_output_data, Bench_output_data = self.get_input_output_data(
-            NPU_node_data, Bench_node_data
-        )
-        # 计算输入输出的最小长度
-        input_min_length, output_min_length = self.calculate_min_length(
-            NPU_input_data, Bench_input_data, NPU_output_data, Bench_output_data
-        )
-        max_precision_index = -1
-        input, output = [], []
-        if input_min_length > 0:
-            npu_input_keys, bench_input_keys = self.get_keys(NPU_input_data, Bench_input_data)
-            # 处理输入数据
-            data_type = 'input_data'
-            data_set = {
-                'input_data': NPU_input_data,
-                'output_data': Bench_input_data,
-                'npu_keys': npu_input_keys,
-                'bench_keys': bench_input_keys,
-                'data_type': data_type,
-                'precision_index': -1,  # 初始值
-                'file_path': file_path,
-            }
-            max_input_precision_index = self.process_input_data(input, data_set, NPU_node)
-            max_precision_index = max(max_precision_index, max_input_precision_index)
-
-        if output_min_length > 0:
-            npu_output_keys, bench_output_keys = self.get_keys(NPU_output_data, Bench_output_data)
-            # 处理输出数据
-            data_type = 'output_data'
-            data_set = {
-                'input_data': NPU_output_data,
-                'output_data': Bench_output_data,
-                'npu_keys': npu_output_keys,
-                'bench_keys': bench_output_keys,
-                'data_type': data_type,
-                'precision_index': -1,  # 初始值
-                'file_path': file_path,
-            }
-            max_output_precision_index = self.process_output_data(output, data_set, NPU_node)
-            max_precision_index = max(max_precision_index, max_output_precision_index)
-
-        if not input and not output and max_precision_index == -1:
-            result = {"success": False, "error": "input and output are empty"}
-            return http_util.Respond(request, result, "application/json")
-
-        if not self.add_matched_node_link(NPU_node, Bench_node):
-            result = {
-                "success": False,
-                "error": f"Unable to link matched nodes for NPU_node: {NPU_node} and Bench_node: {Bench_node}",
-            }
-            return http_util.Respond(request, result, "application/json")
-
-        if not self.add_precision_index(NPU_node, max_precision_index):
-            result = {
-                "success": False,
-                "error": f"Unable to add precision index for NPU_node: {NPU_node} with precision_index: {max_precision_index}",
-            }
-            return http_util.Respond(request, result, "application/json")
-
-        # 保存修改后的内容
-        self.save_results(file_path)
-
-        result = {
-            "success": True,
-            "data": [request.args.get("NPU"), max_precision_index, input, output],
-        }
-
-        return http_util.Respond(request, result, "application/json")
-
-    def get_input_output_data(self, NPU_node_data, Bench_node_data):
-        """提取输入输出数据"""
-        NPU_input_data = self.json_get(NPU_node_data, 'input_data')
-        Bench_input_data = self.json_get(Bench_node_data, 'input_data')
-        NPU_output_data = self.json_get(NPU_node_data, 'output_data')
-        Bench_output_data = self.json_get(Bench_node_data, 'output_data')
-        return NPU_input_data, Bench_input_data, NPU_output_data, Bench_output_data
-
-    def calculate_min_length(self, NPU_input_data, Bench_input_data, NPU_output_data, Bench_output_data):
-        """计算输入输出数据的最小长度"""
-        input_min_length, output_min_length = 0, 0
-        if NPU_input_data and Bench_input_data:
-            input_min_length = min(len(NPU_input_data), len(Bench_input_data))
-        if NPU_output_data and Bench_output_data:
-            output_min_length = min(len(NPU_output_data), len(Bench_output_data))
-        return input_min_length, output_min_length
-
-    def get_keys(self, NPU_data, Bench_data):
-        """提取数据的keys"""
-        npu_keys = list(NPU_data.keys())
-        bench_keys = list(Bench_data.keys())
-        return npu_keys, bench_keys
-
-    def safe_float_conversion(self, value, default=None):
-        """安全地转换为float"""
-        try:
-            return float(value)
-        except ValueError:
-            return None
-
-    def calculate_diff_and_relative_error(self, npu_data, bench_data):
-        """计算最大值、最小值、均值和L2范数的差异以及相对误差"""
-        results = {}
-
-        for key in ['Max', 'Min', 'Mean', 'Norm']:
-            NPU_value = self.safe_float_conversion(npu_data.get(key, 0))
-            Bench_value = self.safe_float_conversion(bench_data.get(key, 0))
-
-            # 计算差异
-            if NPU_value is not None:
-                results[f'NPU_{key}'] = NPU_value
-            else:
-                results[f'NPU_{key}'] = 'N/A'
-            if Bench_value is not None:
-                results[f'Bench_{key}'] = Bench_value
-            else:
-                results[f'Bench_{key}'] = 'N/A'
-
-            # 计算相对误差
-            if NPU_value is not None and Bench_value is not None and Bench_value != 0:
-                results[f'{key}_relative_err'] = f"{abs(NPU_value - Bench_value) / float(Bench_value) * 100:.6f}%"
-            else:
-                results[f'{key}_relative_err'] = "N/A"
-
-        return results
-
-    def process_data(self, data, data_set, NPU_node):
-        """处理数据的公共逻辑"""
-        for npu_key, bench_key in zip(data_set['npu_keys'], data_set['bench_keys']):
-            if data_set['input_data'].get(npu_key) not in ['None', None] and data_set['output_data'].get(
-                bench_key
-            ) not in [
-                'None',
-                None,
-            ]:
-                npu_value = data_set['input_data'][npu_key]
-                bench_value = data_set['output_data'][bench_key]
-
-                if self._current_file_data.get('task') == 'md5':
-                    if data_set['input_data'].get('md5') != data_set['output_data'].get('md5'):
-                        data_set['precision_index'] = 0
-                        break
-                    data_set['precision_index'] = 1
-
-                # 计算差异和相对误差
-                results = self.calculate_diff_and_relative_error(npu_value, bench_value)
-
-                # 提取计算的结果
-                NPU_max, Bench_max = results['NPU_Max'], results['Bench_Max']
-                NPU_min, Bench_min = results['NPU_Min'], results['Bench_Min']
-                NPU_mean, Bench_mean = results['NPU_Mean'], results['Bench_Mean']
-                NPU_norm, Bench_norm = results['NPU_Norm'], results['Bench_Norm']
-
-                max_relative_err = results['Max_relative_err']
-                min_relative_err = results['Min_relative_err']
-                mean_relative_err = results['Mean_relative_err']
-                norm_relative_err = results['Norm_relative_err']
-
-                # 创建数据条目
-                data_entry = [
-                    ['Max diff', NPU_max - Bench_max],
-                    ['Min diff', NPU_min - Bench_min],
-                    ['Mean diff', NPU_mean - Bench_mean],
-                    ['L2norm diff', NPU_norm - Bench_norm],
-                    ['MaxRelativeErr', max_relative_err],
-                    ['MinRelativeErr', min_relative_err],
-                    ['MeanRelativeErr', mean_relative_err],
-                    ['NormRelativeErr', norm_relative_err],
-                ]
-
-                # 更新最大差异
-                Max_value = max(
-                    abs(NPU_max - Bench_max),
-                    abs(NPU_min - Bench_min),
-                    abs(NPU_mean - Bench_mean),
-                    abs(NPU_norm - Bench_norm),
-                )
-                if Max_value > data_set['precision_index']:
-                    data_set['precision_index'] = Max_value
-
-                # 将数据添加到列表中
-                data.append([npu_key, *data_entry])
-
-                # 保存数据到文件
-                self.save_data(data_set['file_path'], NPU_node, npu_key, data_entry, data_set['data_type'])
-
-        return data_set['precision_index']
-
-    def process_input_data(self, input, data_set, NPU_node):
-        """处理输入数据"""
-        return self.process_data(input, data_set, NPU_node)
-
-    def process_output_data(self, output, data_set, NPU_node):
-        """处理输出数据"""
-        return self.process_data(output, data_set, NPU_node)
-
-    def save_data(self, file_path, NPU_node, npu_key, data, data_type):
-        """保存数据到文件"""
-        for key, value in data:
-            self.json_get(self._current_file_data, "NPU", "node", NPU_node, data_type, npu_key)[key] = value
-        with open(file_path, "w", encoding="utf-8") as file:
-            json.dump(self._current_file_data, file, ensure_ascii=False, indent=4)
-
-    def add_matched_node_link(self, NPU_node, Bench_node):
-        """添加匹配的节点链接"""
-        # 获取匹配的节点链接
-        NPU_matched_node_link = self.json_get(self._current_file_data, "NPU", "node", NPU_node, "matched_node_link")
-        Bench_matched_node_link = self.json_get(
-            self._current_file_data, "Bench", "node", Bench_node, "matched_node_link"
-        )
-
-        # 检查是否为可变列表类型
-        if isinstance(NPU_matched_node_link, list) and isinstance(Bench_matched_node_link, list):
-            NPU_matched_node_link.append(Bench_node)
-            Bench_matched_node_link.append(NPU_node)
-        else:
-            logger.error(f'Error: add matched_node_link failed.')
-            return False
-
-        # 更新 match 列表
-        if self._current_file_data.get('match') is None:
-            self._current_file_data["match"] = []
-
-        self._current_file_data.get('match').append([NPU_node, Bench_node])
-        return True
-
-    def add_precision_index(self, NPU_node, precision_index):
-        """添加精度误差"""
-        # 获取 NPU 数据
-        NPU_precison_index = self.json_get(self._current_file_data, "NPU", "node", NPU_node, "data")
-
-        # 检查 NPU_precison_index 是否为字典类型
-        if isinstance(NPU_precison_index, dict):
-            NPU_precison_index["precision_index"] = precision_index
-        else:
-            logger.error(f'Error: add precision_index failed.')
-            return False
-        return True
-
-    def save_results(self, file_path):
-        """保存修改后的结果"""
-        with open(file_path, "w", encoding="utf-8") as file:
-            json.dump(self._current_file_data, file, ensure_ascii=False, indent=4)
-
-    @wrappers.Request.application
-    def get_unmatch(self, request):
-        # 需要处理的项目为input, output, matched_node_link data里面的precision_index 和 来判断的
-        NPU_node = request.args.get("NPU", "")[4:]  # 防止获取为空字符串
-        Bench_node = request.args.get("Bench", "")[4:]
-        run = request.args.get('run', "")
-        tag = request.args.get('tag', "")
-        file_path = os.path.join(run, f"{tag}.vis")
-
-        # precision_index
-        try:
-            npu_node_data = self._current_file_data.get("NPU", {}).get("node", {}).get(NPU_node, {}).get('data', {})
-            if "precision_index" in npu_node_data:
-                del npu_node_data["precision_index"]
-        except Exception as e:
-            error = {"error": f"Error removing precision_index: {str(e)}"}
-            return http_util.Respond(request, error, "application/json", status_code=500)
-
-        # matched_node_link
-        try:
-            self._current_file_data["NPU"]["node"][NPU_node]["matched_node_link"] = []
-            self._current_file_data["Bench"]["node"][Bench_node]["matched_node_link"] = []
-        except Exception as e:
-            error = {"error": f"Error resetting matched_node_link: {str(e)}"}
-            return http_util.Respond(request, error, "application/json", status_code=500)
-
-        # input
-        input_data = self.json_get(self._current_file_data, "NPU", "node", NPU_node, "input_data")
-        if input_data is None:
-            error = {"error": f"Error resetting input_data: {str(e)}"}
-            return http_util.Respond(request, error, "application/json", status_code=500)
-        for item in input_data:
-            keys_to_remove = [key for key, value in input_data[item].items() if key in constants.UNMATCH_NAME_SET]
-            for key in keys_to_remove:
-                del input_data[item][key]
-
-        # output
-        output_data = self.json_get(self._current_file_data, "NPU", "node", NPU_node, "output_data")
-        if output_data is None:
-            error = {"error": f"Error resetting output_data: {str(e)}"}
-            return http_util.Respond(request, error, "application/json", status_code=500)
-        for item in output_data:
-            keys_to_remove = [key for key, value in output_data[item].items() if key in constants.UNMATCH_NAME_SET]
-            for key in keys_to_remove:
-                del output_data[item][key]
-        # match
-        self._current_file_data.get('match').remove([NPU_node, Bench_node])
-
-        with open(file_path, "w", encoding="utf-8") as file:
-            json.dump(self._current_file_data, file, ensure_ascii=False, indent=4)
-        result = 'unmatched!!!'
-        return http_util.Respond(request, result, "application/json")
-
-    @wrappers.Request.application
     def get_parent_node(self, request):
         node = request.args.get("node")[4:]  # 获取节点信息
         prefix = request.args.get("node")[:4]  # 获取前缀
@@ -652,8 +350,9 @@ class GraphsPlugin(base_plugin.TBPlugin):
         tag = request.args.get('tag')
         json_data = self.check_jsondata(request)
         if not json_data:
-            return http_util.Respond(request, f"Failed to check file '{tag}', view the log for detail.", "text/plain",
-                                     400)
+            return http_util.Respond(
+                request, f"Failed to check file '{tag}', view the log for detail.", "text/plain", 400
+            )
         all_node_names = self.get_all_node_names(json_data, request)
         response_data['Menu'] = all_node_names
         response_data['UnMatchedNode'] = self.get_all_unmatched_nodes(all_node_names, json_data)
@@ -670,7 +369,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         if json_data.get('Colors', {}):
             response_data['Colors'] = json_data.get('Colors', {})
         return http_util.Respond(request, response_data, "application/json")
-    
+
     # 设置新的精度误差颜色
     @wrappers.Request.application
     def set_new_colors(self, request):
@@ -683,23 +382,15 @@ class GraphsPlugin(base_plugin.TBPlugin):
             with open(file_path, "w", encoding="utf-8") as file:
                 json.dump(json_data, file, ensure_ascii=False, indent=4)
             self._current_file_data = json_data
-            #返回成功响应
-            response = {
-                'success': True,
-                'error': None,
-                'data': {}
-            }
+            # 返回成功响应
+            response = {'success': True, 'error': None, 'data': {}}
             return http_util.Respond(request, response, "application/json")
-        
+
         except Exception as e:
-            #返回错误响应
-            response = {
-                'success': False,
-                'error': str(e),
-                'data': None
-            }
+            # 返回错误响应
+            response = {'success': False, 'error': str(e), 'data': None}
             return http_util.Respond(request, response, "application/json")
-    
+
     @wrappers.Request.application
     def static_file_route(self, request):
         filename = os.path.basename(request.path)
@@ -767,14 +458,15 @@ class GraphsPlugin(base_plugin.TBPlugin):
     # 检查到底是读一般还是用之前存的
     def check_jsondata(self, request):
         tag = request.args.get("tag")
-        if self._current_tag is None or self._current_tag != tag:
-            json_data, error_message = self.get_jsondata(request)
-            if error_message:
+        run = request.args.get('run')
+        graph_data = GraphUtils.check_jsondata(tag)
+        if graph_data is None:
+            graph_data, error_message = GraphUtils.get_jsondata(run, tag)
+            self._current_file_data = graph_data
+            if error_message is not None:
                 logger.error(f"Failed to get json data: {error_message}")
                 return None
-        else:
-            json_data = self._current_file_data
-        return json_data
+        return graph_data
 
     # 处理xx.get
     def json_get(self, data, *args):
@@ -960,7 +652,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         else:
             logger.error(f'Error: the vis file "{file_path}" is not a legal JSON file!')
         return None
-    
+
     def _get_first_visFilePath(self):
         for _, _, files in os.walk(self.logdir):
             for file in files:

@@ -130,10 +130,12 @@ class TfGraphNodeInfo extends PolymerElement {
           <div class='table-wrapper'>
             <div class='node-info-wrapper'>
               <div class='node-info'>
+              <template is="dom-if" if="[[npuNodeName]]">
                 <p class='node-info-item selected-node'>
                   <span class='legend-selected'></span>
                   目标节点：[[npuNodeName]]
                 </p>
+                </template>
                 <template is="dom-if" if="[[benchNodeName]]">
                   <p class='node-info-item match-node' >
                     <span class='legend-matched'></span>
@@ -159,6 +161,7 @@ class TfGraphNodeInfo extends PolymerElement {
                 id='main-table' 
                 class='io-vaadin-table' 
                 io-dataset="[[ioDataset]]"
+                tooltips="[[tooltips]]"
                 handle-cell-click="[[handleGridCellClick]]"
                 is-single-graph-node="[[isSingleGraphNode]]"
               >
@@ -166,7 +169,6 @@ class TfGraphNodeInfo extends PolymerElement {
           </div>
         </tf-resize-height>
       </div>
-    
       <div tab="stack-info-tab" class='vaadin-tab-content'>
         <tf-resize-height height="{{height}}">   
           <div class='table-wrapper'>
@@ -196,7 +198,7 @@ class TfGraphNodeInfo extends PolymerElement {
   _matchedNode: any;
 
   @property({ type: String })
-  selectedNode: string;
+  selectedNode: string = '';
 
   @property({ type: Object })
   selection: any;

@@ -17,6 +17,17 @@
 # 模块级全局变量
 _state = {'logdir': '', "current_tag": '', "current_file_path": '', 'current_file_data': {}}
 
+ADD_MATCH_KEYS = [
+    'MaxAbsErr',
+    'MinAbsErr',
+    'MeanAbsErr',
+    'NormAbsErr',
+    'MaxRelativeErr',
+    'MinRelativeErr',
+    'MeanRelativeErr',
+    'NormRelativeErr',
+]
+
 
 def init_defaults():
     """

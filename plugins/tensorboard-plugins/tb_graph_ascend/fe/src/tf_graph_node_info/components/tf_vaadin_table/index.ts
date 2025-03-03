@@ -39,6 +39,10 @@ class TfVaadinTable extends PolymerElement {
           align-items: center;
         }
 
+        vaadin-grid::part(header-cell) {
+          border-bottom: 1px solid rgb(66, 66, 66);
+        }
+
         .highlight-cell {
           border: 1px solid #005fdb;
           border-radius: 4px;
@@ -67,6 +71,9 @@ class TfVaadinTable extends PolymerElement {
           margin-right: 10px;
           border-radius: 50%;
         }
+        .splitter {
+          border-bottom: 1px solid rgb(66, 66, 66);
+        }
       </style>
       <template is="dom-if" if="[[!isEmptyGrid]]">
         <vaadin-grid
@@ -78,9 +85,12 @@ class TfVaadinTable extends PolymerElement {
         >
           <!-- 动态生成列 -->
           <template is="dom-repeat" items="[[headers]]" as="header">
-            <vaadin-grid-column path="[[header]]" header="[[header]]" resizable renderer="[[renderDefaultValue]]">
-              <template> [[item[header]]] </template>
-            </vaadin-grid-column>
+            <vaadin-grid-column
+              path="[[header]]"
+              header="[[header]]"
+              resizable
+              renderer="[[renderDefaultValue]]"
+            ></vaadin-grid-column>
           </template>
         </vaadin-grid>
       </template>
@@ -97,6 +107,9 @@ class TfVaadinTable extends PolymerElement {
 
   @property({ type: Boolean })
   isSingleGraphNode = false; // 是否是单节点图
+
+  @property({ type: Object })
+  tooltips: any;
 
   @property({ type: Object })
   handleCellClick!: (e: MouseEvent, syncGrid: HTMLElement) => void;
@@ -128,11 +141,11 @@ class TfVaadinTable extends PolymerElement {
     }
     const ignoreDataIndex = ['data_name', 'isBench', 'isMatched', 'value'];
     const headers = Array.from(
-      data.slice(0, 5).reduce((keys, item) => {
+      data.reduce((keys, item) => {
         // 只取前5个数据项，避免性能问题
         Object.keys(item).forEach((key) => {
           if (!ignoreDataIndex.includes(key)) {
-            keys.add(key);
+            keys.add(key + '');
           }
         });
         return keys;
@@ -148,15 +161,22 @@ class TfVaadinTable extends PolymerElement {
   _renderDefaultValue(root: HTMLElement, column: any, rowData: any) {
     const selectedColor = this._getCssVariable('--selected-color');
     const matchedColor = this._getCssVariable('--matched-color');
-    if (rowData.item['isBench']) root.style.backgroundColor = matchedColor;
-    else root.style.backgroundColor = selectedColor;
+    root.classList.remove('splitter');
+    if (rowData.item['isBench']) {
+      root.style.backgroundColor = matchedColor;
+      if (rowData.item['isMatched']) root.classList.add('splitter');
+    } else root.style.backgroundColor = selectedColor;
     if (column.path === 'name' && !this.isSingleGraphNode) {
       const className = rowData.item['isMatched'] ? 'avater-matched' : 'avater-unmatched';
       root.innerHTML = `<span class='${className}'>${rowData.item[column.path]}</span>`;
       return;
     }
-    root.title = rowData.item[column.path] || '-';
-    root.textContent = rowData.item[column.path] || '-';
+    let tooltip = rowData.item[column.path] ?? '-';
+    if (this.tooltips && this.tooltips[column.path]) {
+      tooltip = this.tooltips[column.path] + ':\n' + tooltip;
+    }
+    root.title = tooltip;
+    root.textContent = rowData.item[column.path] ?? '-';
   }
 
   handleGridClick(e: MouseEvent) {
