@@ -34,6 +34,8 @@ from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _hand
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_flag_and_msg
 from msprobe.core.compare.utils import get_accuracy, get_rela_diff_summary_mode, get_un_match_accuracy, merge_tensor, \
     print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list
+from msprobe.pytorch.compare.pt_compare import read_pt_data
+from msprobe.mindspore.compare.ms_compare import read_npy_data
 
 
 class ModeConfig:
@@ -377,16 +379,16 @@ class Comparator:
             bench_dir = input_param.get("bench_dump_data_dir")
             try:
                 frame_name = getattr(self, "frame_name")
-                read_npy_data = getattr(self, "read_npy_data")
+
                 if frame_name == "MSComparator":
                     n_value = read_npy_data(npu_dir, npu_data_name)
                     if self.cross_frame:
-                        b_value = read_npy_data(bench_dir, bench_data_name, load_pt_file=True)
+                        b_value = read_pt_data(bench_dir, bench_data_name)
                     else:
                         b_value = read_npy_data(bench_dir, bench_data_name)
                 else:
-                    n_value = read_npy_data(npu_dir, npu_data_name)
-                    b_value = read_npy_data(bench_dir, bench_data_name)
+                    n_value = read_pt_data(npu_dir, npu_data_name)
+                    b_value = read_pt_data(bench_dir, bench_data_name)
             except IOError as error:
                 error_file = error.filename
                 n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
