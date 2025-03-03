@@ -1,11 +1,14 @@
 #include "utils.h"
-
+#include <glog/logging.h>
+#include <glog/stl_logging.h>
 #include <algorithm>
 #include <cctype>
-#include <string>
+#include <chrono>
+#include <fstream>
 #include <sstream>
-
-#include "log.h"
+#include <iomanip>
+#include <random>
+#include <unordered_map>
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -52,10 +55,8 @@ std::string formatErrorCode(SubModule submodule, ErrCode errorCode)
     oss << "ERR" << std::setw(2) << std::setfill('0') << static_cast<int>(submodule); // 2: 字段宽度
     oss << std::setw(3) << std::setfill('0') << static_cast<int>(errorCode); // 3: 字段宽度
     oss << " " << submoduleMap[submodule] << " " << errCodeMap[errorCode];
-
     return oss.str();
 };
-
 
 int32_t GetProcessId()
 {
@@ -75,11 +76,10 @@ std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid)
     if (std::getline(statFile, line)) {
         int ret = sscanf(line.c_str(), "%*d (%[^)]) %*c %d", command.data(), &parentPid);
         if (ret == 2) { // 2: 接收到2个字符
-            std::cout << "[INFO] Success to get parent pid: " << parentPid << std::endl;
             return std::make_pair(parentPid, command);
         }
     }
-    std::cout << "[WARNING] Failed to parse /proc/" << pid << "/stat" << std::endl;
+    LOG(WARNING) << "Failed to parse /proc/" << pid << "/stat";
     return std::make_pair(0, "");
 }
 
@@ -104,8 +104,10 @@ std::vector<int32_t> GetPids()
     for (const auto &pidPair : pids) {
         res.push_back(pidPair.first);
     }
+    LOG(INFO) << "Success to get parent pid: " << res;
     return res;
 }
+
 std::string GenerateUuidV4()
 {
     static std::random_device randomDevice;
@@ -138,27 +140,28 @@ std::string GenerateUuidV4()
     return stringStream.str();
 }
 
-bool Str2Uint32(uint32_t& dest, const std::string& str) 
+bool Str2Uint32(uint32_t& dest, const std::string& str)
 {
     if (str.empty()) {
-        PRINT_INFO("Str to uint32 fail, input string is null");
+        LOG(ERROR) << "Str to uint32 failed, input string is null";
         return false;
     }
     size_t pos = 0;
     try {
         dest = static_cast<uint32_t>(std::stoul(str, &pos));
     } catch(...) {
-        PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
+        LOG(ERROR) << "Str to uint32 failed, input string is " << str;
         return false;
     }
     if (pos != str.size()) {
-        PRINT_INFO("Str to uint32 fail, input string is %s", numStr.c_str());
+        LOG(ERROR) << "Str to uint32 failed, input string is " << str;
         return false;
     }
     return true;
 }
 
-bool Str2Bool(bool& dest, const std::string& str) {
+bool Str2Bool(bool& dest, const std::string& str)
+{
     std::string lower_str = str;
     std::transform(lower_str.begin(), lower_str.end(), lower_str.begin(), ::tolower);
 
@@ -171,7 +174,7 @@ bool Str2Bool(bool& dest, const std::string& str) {
         dest = false;
         return true;
     }
-    PRINT_ERROR("Invalid boolean string: %s", std.c_str());
+    LOG(ERROR) << "Str to bool failed, input string is " << str;
     return false;
 }
 

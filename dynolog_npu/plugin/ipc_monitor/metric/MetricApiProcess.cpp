@@ -1,4 +1,4 @@
-#include "metric/MetricAPIProcess.h"
+#include "MetricApiProcess.h"
 #include "utils.h"
 #include "numeric"
 #include <nlohmann/json.hpp>
@@ -19,23 +19,41 @@ std::string ApiMetric::seriesToJson()
 
 void MetricApiProcess::ConsumeMsptiData(msptiActivity *record) 
 {
-    msptiActivityApi* apiData = ReinterpretConvert<msptiActivityApi>(record);
-    msptiActivityApi* tmp = ReinterpretConvert<msptiActivityApi>(MsptiMalloc(sizeof(msptiActivityApi)), 8);
-    memcpy(ptr, apiData, sizeof(msptiActivityApi));
-    records.emplace_back(ptr);
+    msptiActivityApi* apiData = ReinterpretConvert<msptiActivityApi*>(record);
+    msptiActivityApi* tmp = ReinterpretConvert<msptiActivityApi*>(MsptiMalloc(sizeof(msptiActivityApi), 8));
+    memcpy(tmp, apiData, sizeof(msptiActivityApi));
+    {
+        std::unique_locak<std::mutex> lock(dataMutex);
+        records.emplace_back(tmp);
+    }
+    
 }
 
-std::string MetricApiProcess::AggregatedData()
-{
+std::vector<ApiMetric> MetricApiProcess::AggregatedData()
+{   
+    std::vector<std::shared_ptr<msptiActivityApi>> copyRecords;
+    {
+        std::unique_lock<std::mutex> lock(dataMutex);
+        copyRecords = records;
+        records.clear();
+    }
     ApiMetric apiMetric{};
-    auto ans = std::accumulate(records.begin(), records.end(), 0,
+    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
                 [](int acc, std::shared_ptr<msptiActivityApi> api) {
                     return acc + api->end - api->start;
                 });
     apiMetric.duration = ans;
     apiMetric.deviceId = -1;
-    apiMetric.timesatmp = getCurrentTimestamp();
-    return apiMetric.seriesToJson();
+    apiMetric.timestamp = getCurrentTimestamp64();
+    return {apiMetric};
+}
+
+void MetricApiProcess::SendProcessMessage()
+{
+    auto afterAggregated = AggregatedData();
+    for (auto& metric: afterAggregated) {
+        SendMessage(metric.seriesToJson());
+    }
 }
 
 void MetricApiProcess::Clear()

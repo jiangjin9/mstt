@@ -1,17 +1,10 @@
 #ifndef IPC_MONITOR_UTILS_H
 #define IPC_MONITOR_UTILS_H
-#include <sys/types.h>
-#include <unistd.h>
+
 #include <cstdint>
 #include <vector>
 #include <string>
-#include <random>
-#include <fstream>
-#include <sstream>
-#include <chrono>
-#include <iomanip>
-#include <iostream>
-#include <unordered_map>
+#include <utility>
 
 
 namespace dynolog_npu {
@@ -48,7 +41,6 @@ enum class ErrCode {
     PERMISSION = 12,
 };
 
-
 std::string formatErrorCode(SubModule submodule, ErrCode errorCode);
 
 #define IPC_ERROR(error) formatErrorCode(SubModule::IPC, error)
@@ -57,10 +49,11 @@ template<typename T, typename V>
 inline T ReinterpretConvert(V ptr) {
     return reinterpret_cast<T>(ptr);
 }
-
-template <typename T, typename KeyType, typename KeyFunc>
-std::unordered_map<KeyType, std::vector<T>> groupby(const std::vector<T>& vec, KeyFunc keyFunc) {
-    std::unordered_map<KeyType, std::vector<T>> grouped;
+template <typename Container, typename KeyFunc>
+auto groupby(const Container& vec, KeyFunc keyFunc) {
+    using KeyType = decltype(keyFunc(*vec.begin()));
+    using ValueType = typename Container::value_type;
+    std::unordered_map<KeyType, std::vector<ValueType>> grouped;
     for (const auto& item : vec) {
         grouped[keyFunc(item)].push_back(item);
     }
@@ -80,5 +73,4 @@ auto filter(const Container& container, Predicate predicate) {
 }
 } // namespace ipc_monitor
 } // namespace dynolog_npu
-
-#endif
+#endif // IPC_MONITOR_UTILS_H

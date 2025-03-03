@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 import mindspore
 from msprobe.mindspore.common.log import logger
-from msprobe.core.common.const import Const, CompareConst, MsCompareConst
+from msprobe.core.common.const import Const, CompareConst
+from msprobe.mindspore.common.const import MsCompareConst
 import torch as mindtorch
 from torch import Tensor as mindtorch_tensor
 import torch.nn.functional as mindtorch_func
@@ -33,7 +34,7 @@ def is_mindtorch():
     mindtorch_check_result = False
     try:
         import torch as test_torch
-        from mindspore._c_expression import Tensor as MindsporeTensor
+        from mindspore import Tensor as MindsporeTensor
     except ImportError:
         return mindtorch_check_result
     tensor = test_torch.tensor(0.0)

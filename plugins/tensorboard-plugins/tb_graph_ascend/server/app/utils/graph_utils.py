@@ -15,12 +15,13 @@
 # ==============================================================================
 
 import json
+import math
 import os
 from tensorboard.util import tb_logging
 from .global_state import get_global_value, set_global_value
 
 logger = tb_logging.get_logger()
-MAX_FILE_SIZE = 1000 * 1024 * 1024  # 最大文件大小限制为1000MB
+MAX_FILE_SIZE = 1024 * 1024 * 1024  # 最大文件大小限制为1GB
 
 
 class GraphUtils:
@@ -91,3 +92,39 @@ class GraphUtils:
         else:
             logger.error(f'Error: File "{file_path}" is not accessible.')
         return None
+
+    @staticmethod
+    def save_data(data, run, tag):
+        file_path = os.path.join(run, f"{tag}.vis")
+        file_path = os.path.normpath(file_path)  # 标准化路径
+        with open(file_path, "w", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False, indent=4)
+
+    @staticmethod
+    def remove_prefix(node_data, prefix):
+        if node_data is None:
+            return {}
+        return {k[len(prefix) :] if k.startswith(prefix) else k: v for k, v in node_data.items()}
+
+    # 字符串转float
+    @staticmethod
+    def convert_to_float(value):
+        try:
+            # 尝试将值转换为float
+            return float(value)
+        except ValueError:
+            # 如果转换失败，返回默认值0.0
+            return float('nan')
+
+    @staticmethod
+    def format_relative_err(value):
+        """格式化相对误差为百分比，保留四位小数"""
+        if value is None or math.isnan(value):
+            return "NaN"
+        else:
+            return "{:.4%}".format(value)
+
+    @staticmethod
+    def nan_to_str(value):
+        """将 NaN 转换为 'NaN' 字符串"""
+        return "NaN" if math.isnan(value) else value
