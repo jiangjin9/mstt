@@ -1,11 +1,6 @@
 #include "InputParser.h"
-
-#include <sstream>
-#include <iostream>
 #include <unordered_set>
 #include <unordered_map>
-
-#include "log.h"
 #include "utils.h"
 
 namespace dynolog_npu {
@@ -18,8 +13,8 @@ const std::string NPU_MONITOR_STOP_KEY = "NPU_MONITOR_STOP";
 
 const std::unordered_set<std::string> cfgMap {
     "MSPTI_ACTIVITY_KIND",
-    "REPORT_INTERVAL_S", 
-    "NPU_MONITOR_START", 
+    "REPORT_INTERVAL_S",
+    "NPU_MONITOR_START",
     "NPU_MONITOR_STOP",
     "REQUEST_TRACE_ID"
 };
@@ -33,18 +28,18 @@ const std::unordered_map<std::string, msptiActivityKind> kindStrMap {
     {"MemCpy", MSPTI_ACTIVITY_KIND_MEMCPY}
 };
 
-std::vector<msptiActivityKind> str2Kinds(const std::string& kindStrs)
+std::set<msptiActivityKind> str2Kinds(const std::string& kindStrs)
 {
-    std::vector<msptiActivityKind> ans;
+    std::set<msptiActivityKind> res;
     auto kindStrList = split(kindStrs, ',');
     for (auto& kindStr : kindStrList) {
         auto kind = kindStrMap.find(kindStr);
         if (kind == kindStrMap.end()) {
             return {MSPTI_ACTIVITY_KIND_INVALID};
         }
-        ans.push_back(kind);
+        res.insert(kind->second);
     }
-    return ans;
+    return res;
 }
 
 MsptiMonitorCfg InputParser::DynoLogGetOpts(std::unordered_map<std::string, std::string>& cmd)
@@ -52,7 +47,7 @@ MsptiMonitorCfg InputParser::DynoLogGetOpts(std::unordered_map<std::string, std:
     if (cmd.count("NPU_MONITOR_SRART")) {
         return {{MSPTI_ACTIVITY_KIND_INVALID}, 0, false, false, false};
     }
-    std::vector<msptiActivityKind> activityKinds = str2Kinds(cmd[MSPTI_ACTIVITY_KIND_KEY]);
+    auto activityKinds = str2Kinds(cmd[MSPTI_ACTIVITY_KIND_KEY]);
     uint32_t reportTimes = 0;
     Str2Uint32(reportTimes, cmd[REPORT_INTERVAL_S_KEY]);
     bool startSwitch = false;

@@ -17,7 +17,7 @@
 import json
 from werkzeug import wrappers, Response, exceptions
 from tensorboard.backend import http_util
-from ..controllers.graph_controller import GraphController
+from ..service.graph_service import GraphService
 
 
 class GraphView:
@@ -27,5 +27,36 @@ class GraphView:
     def get_node_info(request):
         node_info = json.loads(request.args.get("nodeInfo"))
         meta_data = json.loads(request.args.get("metaData"))
-        node_detail = GraphController.get_node_info(node_info, meta_data)
+        node_detail = GraphService.get_node_info(node_info, meta_data)
         return http_util.Respond(request, node_detail, "application/json")
+
+    # 添加匹配节点
+    @wrappers.Request.application
+    def add_match_nodes(request):
+        npu_node_name = json.loads(request.args.get("npuNodeName"))
+        beach_node_name = json.loads(request.args.get("beachNodeName"))
+        meta_data = json.loads(request.args.get("metaData"))
+        match_result = GraphService.add_match_nodes(npu_node_name, beach_node_name, meta_data)
+        return http_util.Respond(request, match_result, "application/json")
+
+    @wrappers.Request.application
+    def delete_match_nodes(request):
+        npu_node_name = json.loads(request.args.get("npuNodeName"))
+        beach_node_name = json.loads(request.args.get("beachNodeName"))
+        meta_data = json.loads(request.args.get("metaData"))
+        match_result = GraphService.delete_match_nodes(npu_node_name, beach_node_name, meta_data)
+        return http_util.Respond(request, match_result, "application/json")
+
+    # 获取匹配节点列表
+    @wrappers.Request.application
+    def get_matched_state_list(request):
+        meta_data = json.loads(request.args.get("metaData"))
+        matched_state_list = GraphService.get_matched_state_list(meta_data)
+        return http_util.Respond(request, matched_state_list, "application/json")
+
+    # 获取匹配节点列表
+    @wrappers.Request.application
+    def save_data(request):
+        meta_data = json.loads(request.args.get("metaData"))
+        save_result = GraphService.save_data(meta_data)
+        return http_util.Respond(request, save_result, "application/json")

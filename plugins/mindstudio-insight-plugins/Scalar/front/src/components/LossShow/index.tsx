@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { observer } from 'mobx-react';
 import { PollGetNewFile, UpLoadFile } from './Upload';
-import { ChartsContainer, ChartsContainerTagAggregation } from './Chart';
+import { ChartsContainer, ChartsContainerTagAggregation } from './ChartsContainer';
 import './index.scss';
 import { getChartsData, type ChartsDataResponseBody } from '@/api/lossApi';
 import type { FileListResult, LossShowInfo } from '@/entity/lossShow';
@@ -99,27 +99,27 @@ const HeaderOptions = observer(({ lossShowInfo }: { lossShowInfo: LossShowInfo }
     return <>
         <div className='tagSelect'>
             <div className="item">
-                <div className="label">{t('tagList')}：</div>
+                <div className="label">{t('tagList')}: </div>
                 <div className="select">
                     <Select mode="tags" allowClear style={{ width: '100%' }} placeholder={t('tagListplaceholder')} value={lossShowInfo.showTagList}
                         onChange={handleChange} options={options} maxTagCount={'responsive'} />
                 </div>
             </div>
             <div className="item">
-                <div className="label">{t('tagAggregation')}：</div>
+                <div className="label">{t('tagAggregation')}: </div>
                 <div className="checkBox">
                     <Checkbox onChange={(e: CheckboxChangeEvent) => lossShowInfo.modifyIsTagPolymerize(e.target.checked)}
                         checked={lossShowInfo.isTagPolymerize} />
                 </div>
             </div>
             <div className="item">
-                <div className="label">{t('updateFrequency')}：</div>
+                <div className="label">{t('updateFrequency')}: </div>
                 <div className="numInput">
                     <InputNumber min={1} max={10} step={1} precision={0} onChange={onChange} value={lossShowInfo.stepGetData} style={{ width: '100%' }} />
                 </div>
             </div>
             <div className='item'>
-                <div className='label'>{t('parseState')}</div>
+                <div className='label'>{t('parseState')}: </div>
                 <div className='parseState'>
                     <Flex vertical gap="small" style={{ width: 180, marginLeft: 6, marginTop: 6 }}>
                         <Progress percent={perCent} size="small" />

@@ -27,10 +27,12 @@ import * as tf_graph_scene from '../tf_graph_common/scene';
 import * as tf_graph_util from '../tf_graph_common/util';
 import * as tf_graph_layout from '../tf_graph_common/layout';
 import './tf-graph-scene';
+import './components/legend/index';
 import { Selection } from '../tf_graph_controls/tf-graph-controls';
 import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import * as tf_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_parser from '../tf_graph_common/parser';
+
 import { BENCH_PREFIX } from '../tf_graph_common/common';
 
 let _isRankJump = '';
@@ -47,7 +49,6 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         width: 100%;
         height: 100%;
         background: white;
-        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2);
         display: flex;
       }
 
@@ -77,6 +78,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         text-transform: none;
       }
     </style>
+    <scene-legend></scene-legend>
     <div class="container">
       <div class="vertical">
         <template is="dom-if" if="[[title]]">
