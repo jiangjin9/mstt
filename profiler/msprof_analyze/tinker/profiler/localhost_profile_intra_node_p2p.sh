@@ -38,6 +38,7 @@ export HCCL_WHITELIST_DISABLE=1
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 export NPU_ASD_ENABLE=0
 export ASCEND_LAUNCH_BLOCKING=1
+export PYTHONPATH=$(dirname $(dirname "$PARENT_PATH")):$PYTHONPATH
 
 # set hccl timeout time in seconds 不能小于120
 export HCCL_CONNECT_TIMEOUT=128
@@ -47,8 +48,6 @@ export HCCL_CONNECT_TIMEOUT=128
 #MAPROF_OUTPATH=$1
 DATE=$(date '+%m%d%H%M%S')
 PROFILING_PATH=$1
-SCRIPT_PATH=$(realpath "$0")
-PARENT_PATH=$(dirname "$SCRIPT_PATH")
 
 #echo "-------------------current MAPROF_OUTPATH=$MAPROF_OUTPATH"
 echo "--------------------current PROFILING_PATH=$PROFILING_PATH"
@@ -64,4 +63,4 @@ NNODES=1 \
 GPUS_PER_NODE=2 \
 NODE_RANK=$NODE_RANK \
 FILE_NAME=$FILE_NAME \
-python3 ${PARENT_PATH}/p2p_band_profiler.py 2>&1 | tee $LOG_PATH/profiler_$DATE.log
+python3 ./tinker/profiler/p2p_band_profiler.py 2>&1 | tee $LOG_PATH/profiler_$DATE.log

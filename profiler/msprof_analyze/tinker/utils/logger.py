@@ -20,6 +20,7 @@
 import logging.config
 from datetime import datetime, timezone, timedelta
 from enum import Enum
+from typing import Optional
 
 
 class CustomFormatter(logging.Formatter):
@@ -123,7 +124,7 @@ def get_default_config():
     return log_config
 
 
-def init_log(log_path: str, log_level):
+def init_log(log_path: Optional[str], log_level):
     """
     此方法用于初始化&更新默认的log
     :param log_path: 日志存的地址

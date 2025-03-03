@@ -1,14 +1,14 @@
 {
     "profile": {
-      "model_name": null,
-      "model_size": null,
-      "pretrain_script_path": null,
-      "version": "1.1",
+      "model_name": "example",
+      "model_size": "7b",
+      "pretrain_script_path": "./pretrain_qwen15_7b_ptd.sh",
+      "version": "1.2",
       "save_path": "./profiled_data",
       "prof_tp": null,
       "prof_sp": null,
       "max_mbs": 65536,
-      "task_id": "",
+      "task_id": "test",
       "max_npu": 8
     },
     "simulate": {
@@ -27,11 +27,12 @@
     },
     "search": {
       "profiled_data_path": null,
-      "global_batch_size": null,
-      "num_nodes": null,
-      "num_npus_per_node": null,
-      "cpus": 5,
+      "global_batch_size": 64,
+      "num_nodes": 4,
+      "num_npus_per_node": 8,
+      "cpus": 20,
       "memory_limit": 57000,
-      "output_dir": "./results"
+      "output_dir": "./results",
+      "pretrain_script_path_search": null
     }
   }

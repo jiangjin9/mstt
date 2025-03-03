@@ -15,75 +15,13 @@
 
 # 定义原始脚本内容
 from collections import namedtuple
+from typing import Tuple
 
-from tinker.utils.logger import logger
-from tinker.utils.utils import extract_between, del_line, read_file, write_lines
-from tinker.utils.script_template import chatglm3_script, codellama_scripts, qwen15_7b_script, qwen15_32b_script, modelarts_multinodes_scripts
-
-modelnamesize_to_scripts = {
-    "chatglm3-6B": chatglm3_script,
-    "chatglm3-6b": chatglm3_script,
-    "codellama-34B": codellama_scripts,
-    "codellama-34b": codellama_scripts,
-    "qwen15-7b": qwen15_7b_script,
-    "qwen15-7B": qwen15_7b_script,
-    "qwen15-32b": qwen15_32b_script,
-    "qwen15-32B": qwen15_32b_script
-}
+from tinker.search.data import Metrics, ParallelStrategy
+from tinker.utils.utils import extract_between, del_line, write_lines
 
 
-def can_convert_to_trainsh(args):
-    return f'{args.model_name}-{args.model_size}' in modelnamesize_to_scripts
-
-
-def convert_batch_plans_to_trainshs(args, config: tuple, trace_flag: bool, config_rank: int):
-    global modelarts_multinodes_scripts
-
-    pa, cma, pp, tc, mc, num_layer_list, _, _ = config
-    split = ",".join(map(str, num_layer_list))
-    info_text = f'time{tc / 1000:.3f}_mem{mc:.2f}'
-    tp = pa.tp
-    mbs = pa.mbs
-    gbs = args.global_batch_size
-    seq = args.seq_length
-    sp = pa.sp
-    zero1 = cma['zero']
-    rc = cma['recompute']
-
-    model_name_model_size = "{}-{}".format(args.model_name, args.model_size)
-    original_script = modelnamesize_to_scripts[model_name_model_size]
-
-    if args.model_name == "codellama" or model_name_model_size in ["qwen15-32b", "qwen15-32B"]:
-        pass
-    else:
-        modelarts_multinodes_scripts = "\n".join(
-            ["        " + line for line in modelarts_multinodes_scripts.splitlines()])
-
-    modified_script = original_script.format(modelarts_multinodes_scripts, tp, pp, mbs, gbs, seq, split,
-                                             seq, tp, pp, sp, zero1, mbs, gbs, split.replace(",", "_"), rc, info_text,
-                                             seq, tp, pp, sp, zero1, mbs, gbs, split.replace(",", "_"), rc, info_text)
-
-    if sp:
-        modified_script = modified_script.replace(
-            "--use-flash-attn \\", "--use-flash-attn \\\n    --sequence-parallel \\")
-    if zero1:
-        modified_script = modified_script.replace(
-            "--use-flash-attn \\", "--use-flash-attn \\\n    --use-distributed-optimizer \\")
-    if rc:
-        modified_script = modified_script.replace("$OUTPUT_ARGS \\", "$OUTPUT_ARGS \\\n    $RECfull_ARGS \\")
-    if trace_flag:
-        modified_script = modified_script.replace("$OUTPUT_ARGS \\", "$OUTPUT_ARGS \\\n    $PROFILE_ARGS \\")
-
-    # 将修改后的内容写入一个新的.sh文件
-    trainsh_path = "{}/{}-{}-rank{}_seq{}_tp{}pp{}_sp{}zero1{}_mbs{}gbs{}_{}_rc{}_{}.sh".format(
-        args.config_save_path, args.model_name, args.model_size, config_rank,
-        seq, tp, pp, sp, zero1, mbs, gbs, split.replace(",", "_"), rc, info_text,
-    )
-    with open(trainsh_path, "w") as file:
-        file.write(modified_script)
-
-
-def convert_to_train_script(args, config: tuple, config_rank: int, pretrain_script):
+def convert_to_train_script(args, config: Tuple[ParallelStrategy, Metrics], config_rank: int, pretrain_script):
     """
     将tinker并行策略嵌入用户预训练脚本，若没有，则仅生成一个
     :param args: 用户参数
@@ -97,10 +35,10 @@ def convert_to_train_script(args, config: tuple, config_rank: int, pretrain_scri
     # 格式化输出文件名
     info_text = f'time{metric.time_cost / 1000:.3f}_mem{metric.mem_cost:.2f}'
     split_params = strategy.num_layers.replace(',', '_')
-    trainsh_path = (f"{args.config_save_path}/{args.model_name}-{args.model_size}-rank{config_rank}_seq{args.seq_length}_tp"
-                    f"{strategy.tp}pp{strategy.pp}_sp{strategy.sp}zero1{strategy.zero}_mbs"
-                    f"{strategy.mbs}gbs{strategy.gbs}_{split_params}_rc{strategy.rc}_{info_text}"
-                    f".sh")
+    trainsh_path = (f"{args.config_save_path}/{args.model_name}-{args.model_size}-rank{config_rank}"
+                    f"_seq{args.seq_length}_tp{strategy.tp}_pp{strategy.pp}_sp{strategy.sp}"
+                    f"_distopt{strategy.zero}_mbs{strategy.mbs}_gbs{strategy.gbs}_L{split_params}_rc{strategy.rc}"
+                    f"_{info_text}.sh")
 
     script_content = write_strategy_to_file(pretrain_script, strategy)
 
@@ -123,11 +61,12 @@ def write_strategy_to_file(script: str, strategy_param):
                               '--num-layer-list', '--context-parallel-size ', '--context-parallel-algo ',
                               '--ulysses-degree-in-cp ', '--cp-attention-mask-type ', '--use-cp-send-recv-overlap ',
                               '--kv-head-repeat-before-uly-alltoall ', '--num-layers-per-virtual-pipeline-stage ',
-                              '--overlap-param-gather ']
+                              '--overlap-grad-reduce ', '--overlap-param-gather ']
 
     params_need_to_append = [f'--tensor-model-parallel-size {strategy_param.tp} \\',
                              f'--micro-batch-size {strategy_param.mbs} \\',
                              f'--global-batch-size {strategy_param.gbs} \\',
+                             f'--overlap-grad-reduce \\',
                              f'--pipeline-model-parallel-size {strategy_param.pp} \\']
 
     if strategy_param.pp > 1:
@@ -185,18 +124,3 @@ def write_strategy_to_file(script: str, strategy_param):
     tinker_args_in_cmd = ''.join(['      ${', tinker_search_args_str, '} \\'])
     res_lines.insert(insert_idx, tinker_args_in_cmd)
     return res_lines
-
-
-def _pre_process(args, config: tuple):
-    AllParams = namedtuple('AllParams', ['split', 'tp', 'mbs', 'gbs', 'seq', 'sp', 'zero1', 'rc', 'pp'])
-    pa, cma, pp, tc, mc, num_layer_list, _, _ = config
-    split = ",".join(map(str, num_layer_list))
-    tp = pa.tp
-    mbs = pa.mbs
-    gbs = args.global_batch_size
-    seq = args.seq_length
-    sp = pa.sp
-    zero1 = cma['zero']
-    rc = cma['recompute']
-    params = AllParams(split, tp, mbs, gbs, seq, sp, zero1, rc, pp)
-    return params

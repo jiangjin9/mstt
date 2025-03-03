@@ -51,25 +51,12 @@ class FixedValueDict:
 
 class ProfiledData:
     def __init__(self):
-        self._fwd = defaultdict(dict)  # type: ProfileDataType
-        self._bwd = defaultdict(dict)  # type: ProfileDataType
-        self._in = defaultdict(dict)  # type: ProfileDataType
-        self._out = defaultdict(dict)  # type: ProfileDataType
-        self._w = defaultdict(dict)  # type: ProfileDataType
-        self._act = defaultdict(dict)  # type: ProfileDataType
-        self._reserved_fwd = defaultdict(dict)  # type: ProfileDataType
-        self._reserved_bwd = defaultdict(dict)  # type: ProfileDataType
         # 现在主要就用这玩意儿
         self._block_data = defaultdict(dict)  # type: Dict[FeaturesType, Dict[str, BlockCost]]
-
-    def __repr__(self):
-        return (f"ProfiledData(fwd={self._fwd}, bwd={self._bwd}, in={self._in}, out={self._out}, "
-                f"w={self._w}, act={self._act}, reserved_fwd={self._reserved_fwd}, reserved_bwd={self._reserved_bwd})")
 
     @staticmethod
     def _get_data(datas: ProfileDataType, features: FeaturesType, block_name="") -> Union[Dict, FixedValueDict, float]:
         if features not in datas:
-            # 报错中断raise KeyError(f"feature {features} not in profiled data")
             logger.info(f"feature {features} not in profiled data, using 10000000.0")
             if block_name:
                 return 20000000.0
@@ -80,15 +67,6 @@ class ProfiledData:
 
     def add_data(self, data: Tuple[float, ...], features: FeaturesType, block_name: str):
         self._block_data[features][block_name] = BlockCost(*data)
-
-        (self._fwd[features][block_name],
-         self._bwd[features][block_name],
-         self._in[features][block_name],
-         self._out[features][block_name],
-         self._w[features][block_name],
-         self._act[features][block_name],
-         self._reserved_fwd[features][block_name],
-         self._reserved_bwd[features][block_name]) = data
 
     def add_data_from_csv(self, file_path: str, profile_args: ProfileArgs):
         with open(file_path, 'r') as f:
@@ -153,17 +131,17 @@ class TinkerCostModel:
         4. 若含头又含尾，则: max(blocks[0].bwd_reserved, blocks[-1].fwd_reserved)
         """
         reserved_mem_costs = []
-        first_stage_mem_reserved = blocks[0].data.bwd_reserved
-        last_stage_mem_reserved = blocks[-1].data.fwd_reserved + blocks[-1].data.act
-        other_stage_mem_reserved = blocks[1].data.bwd_reserved * 2
+        first_stage_mem_reserved = blocks[0].max_reserved_mem
+        last_stage_mem_reserved = blocks[-1].max_reserved_mem
+        other_stage_mem_reserved = blocks[1].max_reserved_mem
         if pp == 1:
-            reserved_mem_costs.append(max(first_stage_mem_reserved, last_stage_mem_reserved))
+            reserved_mem_costs.append(max(first_stage_mem_reserved, last_stage_mem_reserved, other_stage_mem_reserved))
             return reserved_mem_costs
 
-        reserved_mem_costs.append(first_stage_mem_reserved)
+        reserved_mem_costs.append(max(first_stage_mem_reserved, other_stage_mem_reserved))
         for _ in range(1, pp - 1):
             reserved_mem_costs.append(other_stage_mem_reserved)
-        reserved_mem_costs.append(last_stage_mem_reserved)
+        reserved_mem_costs.append(max(last_stage_mem_reserved, other_stage_mem_reserved))
         return reserved_mem_costs
 
     @staticmethod
@@ -275,6 +253,9 @@ class TinkerCostModel:
         return block_list
 
     def get_stage_status(self, current_blocks, num_npu_before, is_first_stage, is_last_stage):
+        """
+        此处计算与stage有关的time_cost
+        """
         time_cost = 0
         head_block = current_blocks[0]
         tail_block = current_blocks[-1]
@@ -284,9 +265,9 @@ class TinkerCostModel:
         # 头尾通信开销
         input_comm = 0 if is_first_stage else self.p2p_comm_time(head_block, num_npu_before, head=True)
         num_npu_before += head_block.num_npu_block
-        outpout_comm = 0 if is_last_stage else self.p2p_comm_time(tail_block, num_npu_before, tail=True)
-        time_cost += input_comm + outpout_comm
-        return num_npu_before, time_cost, input_comm, outpout_comm
+        output_comm = 0 if is_last_stage else self.p2p_comm_time(tail_block, num_npu_before, tail=True)
+        time_cost += input_comm + output_comm
+        return num_npu_before, time_cost, input_comm, output_comm
 
     def calculate_cost(self, param: TaskParam, pp_stage_block_intervals: list, detail=False):
         if detail:
@@ -310,18 +291,12 @@ class TinkerCostModel:
             # 首block属性更改
             head_block.is_first = True
             # 逐block计算性能
-            # TODO 这里看看能否调用 get_stage_status，主要是函数过大
             for block_idx in range(head_idx, tail_idx + 1):
                 block = param.blocks[block_idx]
                 block.num_fwd_act = TinkerCostModel.get_num_fwd_act(param.pp, p, micro_batch_num)
                 mem_cost += block.block_mem()
             num_npu_before, time_cost, input_comm, output_comm = self.get_stage_status(
                 param.blocks[head_idx: tail_idx + 1], num_npu_before, p == 0, p == param.pp - 1)
-            # 头尾通信开销
-            input_comm = self.p2p_comm_time(head_block, num_npu_before, head=True)
-            num_npu_before += head_block.num_npu_block
-            output_comm = self.p2p_comm_time(tail_block, num_npu_before, tail=True)
-            time_cost += input_comm + output_comm
 
             # stage 重计算内存、内存碎片
             recompute_mem = TinkerCostModel.calc_recompute_mem(param.blocks[head_idx:tail_idx + 1])
@@ -349,7 +324,7 @@ class TinkerCostModel:
                 detail_info.print_time(bubble_time, micro_batch_num, time_cost)
         # 参数还原，避免后续影响
         self._refresh_blocks(param)
-        return time_costs, mem_costs
+        return Metrics(time_costs, mem_costs, max(time_costs), max(mem_costs))
 
     def _read_block_time(self, data_path: str):
         """基于profiler，生成searcher参数范围；或者直接基于每个tp sp mbs [ep]，去衍化dp pp zero"""
@@ -426,17 +401,17 @@ def run(args: argparse.Namespace):
     # 3.1 生成子图
     pred_blocks = cost_model.init_blocks(pred_profiled_args, args.num_layers)
     # 3.2 校验所给策略有效性
-    remainder = args.num_npus_per_node % (args.simu_pp * pred_profiled_args.tp)
+    remainder = args.num_npus % (args.simu_pp * pred_profiled_args.tp)
     if remainder != 0:
         raise ValueError(
             "incorrect num_npus={}, pp={}, tp={}, the former must be divided into the latter two.".format(
-                args.num_npus_per_node, args.simu_pp, pred_profiled_args.tp
+                args.num_npus, args.simu_pp, pred_profiled_args.tp
             ))
     # 3.3 计算DP LBS，打包CostModel变量并刷新block
     npu_used = pred_profiled_args.tp * args.simu_pp
-    if args.num_npus_per_node % npu_used:
+    if args.num_npus % npu_used:
         raise ValueError("num_npus cannot be evenly divided by the parallel strategy, check tp pp")
-    dp = args.num_npus_per_node // npu_used
+    dp = args.num_npus // npu_used
     local_batch_size = dp * pred_profiled_args.mbs
     if args.global_batch_size % local_batch_size:
         raise ValueError("incorrect gbs={}, dp={}, mbs={}, the former must be divided into the latter two.".format(
@@ -462,8 +437,7 @@ def run(args: argparse.Namespace):
                                 task_param.profiled_args.ep, task_param.cost_model_args['zero'],
                                 task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
                                 args.num_layer_list)
-    time_costs, mem_costs = cost_model.calculate_cost(task_param, intervals, args.detail)
-    metrics = Metrics(time_costs, mem_costs, max(time_costs), max(mem_costs))
+    metrics = cost_model.calculate_cost(task_param, intervals, args.detail)
     print_result(args, (strategy, metrics))
 
     end_time = time.time()
