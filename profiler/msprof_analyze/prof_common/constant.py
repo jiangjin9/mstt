@@ -61,6 +61,7 @@ class Constant(object):
     # communication
     P2P = "p2p"
     COLLECTIVE = "collective"
+    TOTAL = "total"
     STEP_ID = "step_id"
     RANK_ID = "rank_id"
     GROUP_NAME = "group_name"
@@ -97,6 +98,7 @@ class Constant(object):
     TRANSPORT_TYPE = "Transport Type"
     COMM_DATA_DICT = "comm_data_dict"
     DATA_TYPE = "data_type"
+    IS_MSPROF = "is_prof"
 
     # step time
     RANK = "rank"
@@ -398,9 +400,9 @@ class Constant(object):
     OPERATOR_TYPE = 1
     VIRTUAL_TYPE = 9
 
-    # trace bar
+    # json trace bar
     NPU_BAR = "Ascend Hardware"
-    HCCL_BAR = "HCCL"
+    COMM_BAR = "Communication"
     OVERLAP_BAR = "Overlap Analysis"
 
     # overlap_analysis event
@@ -423,9 +425,13 @@ class Constant(object):
 
     CONCURRENT_MODE = "concurrent"
     PROFILER_DB_PATH = "profiler_db_path"
+    ANALYSIS_DB_PATH = "analysis_db_path"
     RANK_LIST = "rank_list"
     EXPORT_TYPE = "export_type"
     EXTRA_ARGS = "args"
+    STEP_RANGE = "step_range"
+    START_NS = "startNs"
+    END_NS = "endNs"
 
     # hccl_sum
     UINT32_BITS = 32
