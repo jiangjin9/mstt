@@ -699,7 +699,7 @@ class TestUtilsMethods(unittest.TestCase):
         input_param = {'npu_dump_data_dir': base_dir, 'bench_dump_data_dir': base_dir}
         result = pt_comparator.compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
         self.assertEqual(result, ['unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported',
-                                  'unsupported', 'Dump file: Functional.linear.0.forward.input.0.pt not found'])
+                                  'unsupported', 'Dump file: Functional.linear.0.forward.input.0.pt not found.'])
 
         generate_pt(base_dir)
         result = pt_comparator.compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
