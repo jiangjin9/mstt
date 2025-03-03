@@ -212,7 +212,7 @@ def error_free_import():
     module_names = ['modellink', 'mindspeed_llm', 'ascendspeed.megatron_adaptor']
     for module_name in module_names:
         try:
-            __import__(module_name)
+            importlib.import_module(module_name)
         except ImportError:
             pass
 
