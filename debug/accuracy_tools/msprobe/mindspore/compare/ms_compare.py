@@ -22,7 +22,8 @@ import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_utils import FileOpen, create_directory, load_json, load_yaml
+from msprobe.core.common.file_utils import FileOpen, create_directory, load_json, load_yaml, load_npy, FileChecker, \
+    FileCheckConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException, check_compare_param, check_configuration_param, \
     check_op_str_pattern_valid, get_dump_mode, set_dump_path
@@ -383,6 +384,18 @@ def check_cross_framework(bench_json_path):
             if re.search(pattern, line):
                 return True
     return False
+
+
+def read_npy_data(dir_path, file_name):
+    if not file_name:
+        return None
+
+    data_path = os.path.join(dir_path, file_name)
+    path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
+                               FileCheckConst.NUMPY_SUFFIX, False)
+    data_path = path_checker.common_check()
+    data_value = load_npy(data_path)
+    return data_value
 
 
 def ms_compare(input_param, output_path, **kwargs):

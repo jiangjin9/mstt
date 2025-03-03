@@ -33,7 +33,9 @@ from msprobe.core.compare.highlight import find_compare_result_error_rows, highl
 from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _handle_multi_process, _save_cmp_result
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_flag_and_msg
 from msprobe.core.compare.utils import get_accuracy, get_rela_diff_summary_mode, get_un_match_accuracy, merge_tensor, \
-    print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list, read_pt_data, read_npy_data
+    print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list
+from msprobe.pytorch.compare.pt_compare import read_pt_data
+from msprobe.mindspore.compare.ms_compare import read_npy_data
 
 
 class ModeConfig:
