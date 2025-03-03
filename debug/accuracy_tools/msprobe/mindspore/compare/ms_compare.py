@@ -79,9 +79,9 @@ class MSComparator(Comparator):
                             f"{type(self.data_mapping)}")
 
     @staticmethod
-    def process_data_name(match_result):
-        match_result['data_name_x'] = match_result.apply(lambda row: [row['data_name_x'], row['data_name_y']], axis=1)
-        return match_result
+    def process_data_name(result):
+        result['data_name_x'] = result.apply(lambda row: [row['data_name_x'], row['data_name_y']], axis=1)
+        return result
 
     def calc_accuracy(self, result_df, header):
         condition_no_bench = result_df[CompareConst.BENCH_NAME] == CompareConst.N_A
@@ -175,6 +175,10 @@ class MSComparator(Comparator):
 
         result[npu_summary] = result['summary_x'].apply(set_summary).tolist()
         result[bench_summary] = result['summary_y'].apply(set_summary).tolist()
+
+        if self.dump_mode == Const.ALL:
+            result = self.process_data_name(result)
+
         result_df = pd.DataFrame(columns=header)
         for h in header:
             if h in result.columns:
@@ -286,7 +290,6 @@ class MSComparator(Comparator):
                     ((npu_dtype == Const.TORCH_BFLOAT16) & (bench_dtype == Const.TORCH_FLOAT16)))
 
         match_result.loc[~gen_dtype_condition(), [i + '_y' for i in bench_df.columns]] = CompareConst.N_A
-        match_result = self.process_data_name(match_result)
         return self.make_result_df(match_result)
 
     def modify_compare_data_with_user_mapping(self, npu_df, bench_df):
