@@ -18,6 +18,10 @@ from setuptools import setup
 from pybind11.setup_helpers import Pybind11Extension
 
 BASE_DIR = os.path.dirname(os.path.realpath(__file__))
+DYNOLOG_PATH = os.path.join(os.path.dirname(BASE_DIR), "third_party", "dynolog")
+JSON_INC_PATH = os.path.join(DYNOLOG_PATH, "third_party", "json", "single_include")
+GLOG_INC_PATH = os.path.join(DYNOLOG_PATH, "third_party", "glog", "src")
+GLOG_LIB_PATH = os.path.join(DYNOLOG_PATH, "build", "third_party", "glog")
 
 # Define the extension module
 ext_modules = [
@@ -26,12 +30,11 @@ ext_modules = [
         sources=["bindings.cpp"] + list(glob("ipc_monitor/*.cpp")) + list(glob("ipc_monitor/metric/*.cpp")), # Source files
         include_dirs=[os.path.join(BASE_DIR, "ipc_monitor"),        # Include directories
                       os.path.join(BASE_DIR, "ipc_monitor/metric"),
-                      os.path.join(os.path.dirname(BASE_DIR),
-                                   "third_party", "dynolog", "third_party", "json", "single_include")],
+                      JSON_INC_PATH, GLOG_INC_PATH, GLOG_LIB_PATH],
         extra_compile_args=["-std=c++14", "-fPIC", "-fstack-protector-all", "-fno-strict-aliasing", "-fno-common",
                             "-fvisibility=hidden", "-fvisibility-inlines-hidden", "-Wfloat-equal", "-Wextra", "-O2"],
-        library_dirs=[os.path.join(BASE_DIR, "stub")],
-        libraries=["mspti", "pthread"],
+        library_dirs=[os.path.join(BASE_DIR, "stub"), GLOG_LIB_PATH],
+        libraries=["mspti", "pthread", "glog"],
         language="c++",  # Specify the language
     ),
 ]

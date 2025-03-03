@@ -3,7 +3,7 @@
 
 #include <vector>
 #include <memory>
-#include "metric/MetricProcessBase.h"
+#include "MetricProcessBase.h"
 
 
 namespace dynolog_npu {
@@ -13,7 +13,7 @@ namespace metric {
 struct ApiMetric {
     std::string kindName;
     double duration;
-    uint32_t timestamp;
+    uint64_t timestamp;
     uint32_t deviceId;
 public:
     std::string seriesToJson();
@@ -22,10 +22,13 @@ public:
 class MetricApiProcess: public MetricProcessBase
 {
 private:
+    std::mutex dataMutex;
     std::vector<std::shared_ptr<msptiActivityApi>> records;
 public:
+    MetricApiProcess() = default;
     void ConsumeMsptiData(msptiActivity *record) override;
-    std::string AggregatedData() override;
+    std::vector<ApiMetric> AggregatedData() override;
+    void SendprocessMessage() override;
     void Clear() override;
 };
 }

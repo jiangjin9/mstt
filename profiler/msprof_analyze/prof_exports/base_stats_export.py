@@ -24,9 +24,10 @@ logger = get_logger()
 
 class BaseStatsExport:
 
-    def __init__(self, db_path, analysis_class):
+    def __init__(self, db_path, analysis_class, step_range):
         self._db_path = db_path
         self._analysis_class = analysis_class
+        self._step_range = step_range
         self._query = None
 
     def get_query(self):
@@ -34,6 +35,9 @@ class BaseStatsExport:
 
     def read_export_db(self):
         try:
+            if not self._db_path:
+                logger.error("db path is None.")
+                return None
             query = self.get_query()
             if query is None:
                 logger.error("query is None.")

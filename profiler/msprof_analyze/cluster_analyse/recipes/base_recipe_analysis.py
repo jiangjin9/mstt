@@ -14,6 +14,7 @@
 # limitations under the License.
 import argparse
 import os
+import re
 import shutil
 import sys
 import traceback
@@ -42,6 +43,7 @@ class BaseRecipeAnalysis(ABC):
         self._recipe_name = params.get(Constant.RECIPE_NAME, "")
         self._parallel_mode = params.get(Constant.PARALLEL_MODE, "")
         self._export_type = params.get(Constant.EXPORT_TYPE, "")
+        self._is_msprof = params.get(Constant.IS_MSPROF)
         self._cluster_analysis_output_path = os.path.join(
             params.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH, self._collection_dir), Constant.CLUSTER_ANALYSIS_OUTPUT)
         self._output_path = self._cluster_analysis_output_path if self._export_type == "db" else os.path.join(
@@ -49,6 +51,7 @@ class BaseRecipeAnalysis(ABC):
         rank_list = params.get(Constant.RANK_LIST, 'all')
         self._rank_list = rank_list if rank_list == "all" else [int(rank) for rank in rank_list.split(",") if
                                                                 rank.isdigit()]
+        self._step_id = params.get(Constant.STEP_ID, Constant.VOID_STEP)
         self._extra_args = self.get_extra_argument(params.get(Constant.EXTRA_ARGS))
         PathManager.make_dir_safety(self._output_path)
 
@@ -157,21 +160,84 @@ class BaseRecipeAnalysis(ABC):
         db_paths = []
         for rank_id in rank_ids:
             rank_path = self._data_map[rank_id]
-            db_path = os.path.join(rank_path, Constant.SINGLE_OUTPUT, f"ascend_pytorch_profiler_{rank_id}.db")
-            if os.path.exists(db_path):
-                db_paths.append({Constant.RANK_ID: rank_id, Constant.PROFILER_DB_PATH: db_path})
+            db_path_dict = {Constant.RANK_ID: rank_id, Constant.PROFILER_DB_PATH: "", Constant.ANALYSIS_DB_PATH: "",
+                            Constant.STEP_RANGE: {}}
+            profiler_db_path = self._get_profiler_db_path(rank_id, rank_path)
+            analysis_db_path = os.path.join(rank_path, "analyze", "communication_analyzer.db") if self._is_msprof \
+                else os.path.join(rank_path, Constant.SINGLE_OUTPUT, f"analysis.db")
+            if os.path.exists(profiler_db_path):
+                db_path_dict[Constant.PROFILER_DB_PATH] = profiler_db_path
+                db_path_dict[Constant.STEP_RANGE] = self._get_step_range(profiler_db_path)
             else:
-                logger.warning(f"DB file not found, rank id: {rank_id}, db path: {db_path}.")
+                logger.warning(f"Profiler DB file not found, rank id: {rank_id}, db path: {profiler_db_path}.")
+
+            if os.path.exists(analysis_db_path):
+                db_path_dict[Constant.ANALYSIS_DB_PATH] = analysis_db_path
+            else:
+                logger.warning(f"Analysis DB file not found, rank id: {rank_id}, db path: {analysis_db_path}.")
+            if db_path_dict.get(Constant.PROFILER_DB_PATH):
+                db_paths.append(db_path_dict)
         if invalid_rank_id:
-            logger.warning(f"Invalid Rank id : [{','.join(invalid_rank_id)}].")
+            logger.warning(f"Invalid Rank id: [{','.join(invalid_rank_id)}].")
         return db_paths
+
+    def _get_profiler_db_path(self, rank_id, data_path):
+        if self._is_msprof:
+            msprof_db_pattern = r"^msprof_\d{14}\.db$"
+            msprof_db_list = []
+            for file_name in os.listdir(data_path):
+                if re.match(msprof_db_pattern, file_name):
+                    msprof_db_list.append(file_name)
+            if msprof_db_list:
+                msprof_db_list.sort(key=lambda x: x.split(".")[0].split("_")[-1])
+                return os.path.join(data_path, msprof_db_list[-1])
+            return os.path.join(data_path, "msprof_xx.db")
+        return os.path.join(data_path, Constant.SINGLE_OUTPUT, f"ascend_pytorch_profiler_{rank_id}.db")
+
+    def _get_step_range(self, db_path):
+        step_range = {}
+        if self._step_id == Constant.VOID_STEP:
+            return step_range
+        conn, cursor = DBManager.create_connect_db(db_path)
+        if not DBManager.judge_table_exists(cursor, "STEP_TIME"):
+            logger.error(f"The STEP_TIME table does not exist in the database: {db_path}, "
+                         f"the parameter step_id will not take effect.")
+            DBManager.destroy_db_connect(conn, cursor)
+            return step_range
+
+        step_time = []
+        sql = f"select id, startNs, endNs from STEP_TIME"
+        try:
+            step_time = DBManager.fetch_all_data(cursor, sql)
+        except Exception as err:
+            logger.error(err)
+        finally:
+            DBManager.destroy_db_connect(conn, cursor)
+
+        for step_data in step_time:
+            if step_data.get("id") == self._step_id:
+                step_range = step_data
+                break
+        if not step_range:
+            step_list = ", ".join([str(step.get("id", "")) for step in step_time])
+            logger.error(f"Invalid step_id {self._step_id} in the database: {db_path}, "
+                         f"step_id must be an element of the set ({step_list}), "
+                         f"the parameter step_id will not take effect.")
+        return step_range
 
     def _mapper_func(self, data_map, analysis_class):
         """
         Extract the profiling data required for cluster analysis from each device, and then aggregate the
         results from each device to be processed by a reduce function.
         Params:
-            data_map: eg. {"RANK_ID": 1, "profiler_db_path": "xxxx/ascend_pytorch_profiler_1.db"}
+            data_map: eg1. {"RANK_ID": 1,
+                            "profiler_db_path": "xxx/ASCEND_PROFILER_OUTPUT/ascend_pytorch_profiler_1.db",
+                            "analysis_db_path": "xxx/ASCEND_PROFILER_OUTPUT/analysis.db",
+                            "step_range": {"id": 2, "startNs": 12345, "endNs": 12443]}
+                      eg2. {"RANK_ID": 1,
+                            "profiler_db_path": "xxx/msprof_20250227145123.db",
+                            "analysis_db_path": "xxx/analyze/communication_analyzer.db",
+                            "step_range": {"id": 2, "startNs": 12345, "endNs": 12443]}
             analysis_class: hccl_sum, compute_op_sum, cann_api_sum, mstx_sum……
         """
         pass

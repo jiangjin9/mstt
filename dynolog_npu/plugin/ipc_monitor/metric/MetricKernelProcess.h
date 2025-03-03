@@ -9,10 +9,10 @@ namespace dynolog_npu {
 namespace ipc_monitor{
 namespace metric {
 
-class KernelMetric {
+struct KernelMetric {
     std::string name;
     double duration;
-    double timestamp;
+    uint64_t timestamp;
     uint32_t deviceId;
 public: 
     std::string seriesToJson();
@@ -21,10 +21,13 @@ public:
 class MetricKernelProcess: public MetricProcessBase
 {
 private:
+    std::mutex dataMutex;
     std::vector<std::shared_ptr<msptiActivityKernel>> records;
 public:
+    MetricKernelProcess() = default;
     void ConsumeMsptiData(msptiActivity *record) override;
-    std::string AggregatedData() override;
+    std::vector<KernelMetric> AggregatedData() override;
+    void SendProcessMessage() override;
     void Clear() override;
 };
 }

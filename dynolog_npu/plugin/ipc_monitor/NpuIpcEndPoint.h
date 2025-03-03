@@ -1,15 +1,12 @@
 #ifndef NPU_IPC_ENDPOINT_H
 #define NPU_IPC_ENDPOINT_H
-#include <cstdlib>
+
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
 #include <cstring>
 #include <stdexcept>
-#include <string>
-#include <memory>
-#include <vector>
 #include "utils.h"
 
 namespace dynolog_npu {
@@ -59,10 +56,12 @@ public:
             chmod(address.sun_path, SOCKET_FD_CHMOD);
         }
     }
+
     ~NpuIpcEndPoint()
     {
         close(socketFd);
     }
+
     [[nodiscard]] auto BuildSendNpuCtxt(const std::string &desAddrName, const std::vector<NpuPayLoad> &npuPayLoad,
         const std::vector<fileDesT> &fileDes)
     {
@@ -197,8 +196,7 @@ protected:
         return ctxt;
     }
 };
-
 } // namespace ipc_monitor
 } // namespace dynolog_npu
 
-#endif
+#endif // NPU_IPC_ENDPOINT_H

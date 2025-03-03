@@ -1,37 +1,61 @@
 #include "MetricKernelProcess.h"
 
+#include <numeric>
 
 namespace dynolog_npu {
 namespace ipc_monitor{
 namespace metric {
+
+std::string KernelMetric::seriesToJson()
+{
+    nlohmann::json jsonMsg;
+    jsonMsg["kind"] = "msptiActivityKernel";
+    jsonMsg["deviceId"] = deviceId;
+    jsonMsg["duration"] = duration;
+    jsonMsg["timestamp"] = timestamp;
+    return jsonMsg.dump();
+}
 
 void MetricKernelProcess::ConsumeMsptiData(msptiActivity *record) 
 {
     msptiActivityKernel* kernel = ReinterpretConvert<msptiActivityKernel*>(record);
     msptiActivityKernel* ptr = ReinterpretConvert<msptiActivityKernel*>(MsptiMalloc(sizeof(msptiActivityKernel), 8));
     memcpy(ptr, kernel, sizeof(msptiActivityKernel));
-    records.emplace_back(ptr);
+    {
+        std::unique_lock<std::mutex> lock(dataMutex);
+        records.emplace_back(ptr);
+    }
 }
 
-std::string MetricKernelProcess::AggregatedData()
+std::vector<KernelMetric> MetricKernelProcess::AggregatedData()
 {
-    auto deviceId2KernelData = groupby(records, [](std::shared_ptr<msptiActivityKernel> kernel) {
-        return kernel->ds.deviceId;
-    });
-    for (auto& pair : deviceId2KernelData) {
-        auto deviceId = pair->first;
-        auto kernelData = pair->second;
-        KernelMetric kernelMetric{};
-        auto ans = std::accumulate(kernelData.begin(), kernelData.end(), 0,
-                [](int acc, std::shared_ptr<msptiActivityKernel> kernel) {
-                    return acc + kernel->end - kernel->start;
-                });
-        kernelMetric.duration = ans;
-        kernelMetric.name = "msptiActivityKernel";
-        kernelMetric.deviceId = deviceId;
-        kernelMetric.timestamp = getCurrentTimestamp();
+    std::vector<std::shared_ptr<msptiActivityKernel>> copyRecords;
+    {
+        std::unique_lock<std::mutex> lock(dataMutex);
+        copyRecords = records;
+        records.clear();
     }
-    return kernelMetric.seriesToJson();
+    if (copyRecords.empty()) {
+        return {};
+    }
+    auto deviceId = copyRecords[0]->ds.deviceId;
+    KernelMetric kernelMetric{};
+    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
+            [](int acc, std::shared_ptr<msptiActivityKernel> kernel) {
+                return acc + kernel->end - kernel->start;
+            });
+    kernelMetric.duration = ans;
+    kernelMetric.deviceId = deviceId;
+    kernelMetric.timestamp = getCurrentTimestamp64();
+    return {kernelMetric};
+}
+
+void MetricKernelProcess::SendProcessMessage()
+{
+    auto afterAggregated = AggregatedData();
+    for (auto& metric: afterAggregated) {
+        SendMessage(metric.seriesToJson());
+    }
 }
 
 void MetricKernelProcess::Clear()

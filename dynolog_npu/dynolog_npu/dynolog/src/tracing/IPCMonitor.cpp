@@ -86,13 +86,14 @@ void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
 
 void LogData(nlohmann::json result)
 {
-  if (result["kind"] == "API") {
+  if (result["kind"] == "msptiActivityApi") {
     auto timestamp = result["timestamp"].get<int64_t>();
     logger_->logInt("timestamp", timestamp);
     auto duration = result["duration"].get<float>();
     logger_->logFloat("duration", duration);
     auto deviceId = result["deviceId"].get<int64_t>();
     logger_->logInt("deviceId", deviceId);
+    log->finalize();
   }
 }
 
@@ -109,8 +110,8 @@ void IPCMonitor::processDataMsg(std::unique_ptr<ipcfabric::Message> msg)
     std::string message = std::string((char*)msg->buf.get(), msg->metadata.size);
     try {
       nlohmann::json result = nlohmann::json::parse(message);
-      LogData(result);
       LOG(INFO) << "Received data message : " << result;
+      LogData(result);
     } catch (nlohmann::json::parse_error&) {
       LOG(ERROR) << "Error parsing message = " << message;
       return;

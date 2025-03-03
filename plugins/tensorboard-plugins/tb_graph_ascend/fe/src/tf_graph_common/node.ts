@@ -707,11 +707,6 @@ export function getColorByPrecisionIndex(precisionStr: string): string {
           return color;
         }
       }
-      //对对比匹配成功的节点进行校验，如果precision大于1，按照最高等级处理，及颜色列表倒数第二个，倒数第一是未匹配节点的灰色
-      else if (precision >= 1) {
-        const lastColor = Object.entries(colorStorage)[Object.entries(colorStorage).length - 2][0];
-        return lastColor;
-      }
       //其他区间模式, 最后一个区间的右侧一定为1，所以特化precision == 1的情况
       else if ((precision >= start && precision < end) || (precision === end && end === 1)) {
         return color;
@@ -745,20 +740,12 @@ export function getFillForNode(renderInfo: render.RenderNodeInfo): string {
     const precisionItem = renderInfo.node.attr.find((item) => item.key === tf_graph.PRECISION_INDEX);
     const overflowLevelItem = renderInfo.node.attr.find((item) => item.key === tf_graph.OVERFLOW_LEVEL);
     const matchedNodeLink = renderInfo.node.matchedNodeLink; //标杆侧没有任何颜色
-    const result = matchStorage.find((item) => Array.isArray(item) && item[0] === renderInfo.node.name);
-    const unmatch = unMatchStorage.find((item) => item === renderInfo.node.name);
-    if (result) {
-      return getColorByPrecisionIndex(result[1]);
-    }
-    if (unmatch) {
-      return '#C7C7C7';
-    }
     // 以前缀来判断是单图节点还是对比图节点
     if (
       renderInfo.node.name.startsWith(tf_graph_common.BENCH_PREFIX) ||
       renderInfo.node.name.startsWith(tf_graph_common.NPU_PREFIX)
     ) {
-      if (!matchedNodeLink && !renderInfo.node.name.startsWith(tf_graph_common.BENCH_PREFIX)) {
+      if (_.isEmpty(matchedNodeLink)) {
         return '#C7C7C7';
       }
     }
