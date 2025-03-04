@@ -124,6 +124,22 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         font-size: smaller;
       }
 
+      vaadin-tabs {
+        min-height: 20px;
+      }
+
+      vaadin-tab {
+        font-size: 15px;
+        padding-top: 0.5rem;
+        padding-right: 0.75rem;
+        padding-bottom: 0.5rem;
+        padding-left: 0.75rem
+      }
+
+      vaadin-tabs::part(tabs) {
+        margin: auto;
+      }
+
       paper-button[raised].keyboard-focus {
         font-weight: normal;
       }
@@ -180,6 +196,44 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         width: 100%;
       }
 
+      vaadin-icon {
+        cursor: pointer;
+        height: 19px;
+      }
+
+      .color-setting-toolbar {
+        appearance: none;
+        background-color: inherit;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px #bfbfbf dashed;
+        border-right: none;
+        border-left: none;
+        color: var(--tb-graph-controls-legend-text-color);
+        font: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        outline: none;
+      }
+
+      .accuracy-toolbar {
+        appearance: none;
+        background-color: inherit;
+        padding-bottom: 10px;
+        border-bottom: 1px #bfbfbf dashed;
+        border-right: none;
+        border-left: none;
+        color: var(--tb-graph-controls-legend-text-color);
+        font: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        outline: none;
+      }
+
       .legend-toolbar {
         appearance: none;
         background-color: inherit;
@@ -199,7 +253,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       .legend-toolbar,
       .legend-content {
-        padding: 8px 20px;
       }
 
       .toggle-legend-button {
@@ -236,6 +289,36 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         width: 55px;
         height: 25px;
         border: 1px solid #555;
+      }
+
+      .custom-select {
+        position: relative;
+        display: inline-block;
+      }
+
+      .select-box {
+        width: 40px;
+        height: 10px;
+        margin-right: 13px;
+        background-color: white;
+        padding: 5px;
+        border: 1px solid black;
+        cursor: pointer;
+      }
+
+      .dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 50px;
+        border: 1px solid #ccc;
+        background-color: white;
+        z-index: 10;
+      }
+
+      .option {
+        padding: 10px;
+        cursor: pointer;
       }
 
       svg.icon,
@@ -656,29 +739,165 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           on-change="_observeMenuNode"
         ></vaadin-combo-box>
         <vaadin-select
+          readonly
           label="数据侧"
           items="[[menuSideItem]]"
           value="{{selectedSide}}"
           on-change="_observeMenuSideItem"
         ></vaadin-select>
       </div>
-      <div class="container-wrapper">
-        <template is="dom-if" if="{{colorSetChanged.length}}">
-          <div class="container" style="display: flex; flex-direction: column;">
-            <div class="title">精度筛选 <span class="counter">([[colorSetChanged.length]])</span></div>
-            <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
-              <template is="dom-repeat" items="[[colorSetChanged]]">
-                <div class="color-option" style="display: flex; align-items: center;">
-                  <paper-checkbox id="checkbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
-                  <div
-                    style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
-                  ></div>
-                  [[item.1.value]]
+    <div class='container-wrapper'>
+      <template is="dom-if" if="{{colorSetChanged.length}}">
+        <div class="container" style="display: flex; flex-direction: column;">
+          <template is="dom-if" if="[[_colorSetting]]">
+            <div class="title">
+              <template is="dom-if" if="[[!_filterSetting]]">
+                <div class="accuracy-toolbar">
+                  <div>精度误差</div>
+                  <div style="margin-left: auto; display: flex; gap: 8px;">
+                    <vaadin-icon icon="vaadin:cog-o" on-click="_clickSetting"></vaadin-icon>
+                    <vaadin-icon icon="vaadin:exchange" on-click="_selectedTabChanged"></vaadin-icon>
+                  </div>
+                </div>
+              </template>
+              <template is="dom-if" if="[[_filterSetting]]">
+                <div class="accuracy-toolbar">
+                  <div>精度溢出</div>
+                  <vaadin-icon icon="vaadin:exchange" on-click="_selectedTabChanged"></vaadin-icon>
+                </div>
+              </template>
+              <template is="dom-if" if="[[!_filterSetting]]">
+                <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
+                  <template is="dom-repeat" items="[[colorSetChanged]]">
+                    <div class="color-option" style="display: flex; align-items: center;">
+                      <paper-checkbox id="checkbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
+                      <div
+                        style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
+                      ></div>
+                      [[item.1.value]]
+                    </div>
+                  </template>
+                </div>
+                <div class="container-search">
+                  <vaadin-combo-box
+                    label="符合精度误差节点([[precisionmenu.length]])"
+                    items="[[precisionmenu]]"
+                    value="{{selectedPrecisionNode}}"
+                    on-change="_observePrecsionNode"
+                  ></vaadin-combo-box>
+                  <span class="counter" style="padding-top: 25px;"></span>
+                  <vaadin-icon data-action="previous" title='搜索上一项' icon="vaadin:arrow-up" class='search-arrow' on-click="_handlePrecisonSearch"></vaadin-icon>
+                  <vaadin-icon data-action="next" title='搜索下一项' icon="vaadin:arrow-down" class='search-arrow' on-click="_handlePrecisonSearch"></vaadin-icon>
+                </div>
+              </template>
+              <template is="dom-if" if="[[_filterSetting]]">
+                <template is="dom-if" if="{{overFlowSet.length}}">
+                  <div class="container" style="display: flex; flex-direction: column;">
+                    <div class="run-dropdown" style="margin-top: 8px; display: flex; flex-direction: column;">
+                      <template is="dom-repeat" items="[[overFlowSet]]">
+                        <div class="color-option" style="display: flex; align-items: center;">
+                          <paper-checkbox id="overflowCheckbox-[[index]]" on-click="_toggleCheckbox"></paper-checkbox>
+                          <div
+                            style="width: 12px; height: 12px; background-color: [[item.0]]; margin-right: 8px; border: 1px solid gray;"
+                          ></div>
+                          [[item.1]]
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+                <div class="container-search">
+                  <vaadin-combo-box
+                    label="溢出筛选节点([[overflowmenu.length]])"
+                    items="[[overflowmenu]]"
+                    value="{{selectedOverflowNode}}"
+                    on-change="_observePrecsionNode"
+                  ></vaadin-combo-box>
+                  <span class="counter" style="padding-top: 25px;"></span>
+                  <vaadin-icon data-action="previous" title='搜索上一项' icon="vaadin:arrow-up" class='search-arrow' on-click="_handleOverflowSearch"></vaadin-icon>
+                  <vaadin-icon data-action="next"  title='搜索下一项' icon="vaadin:arrow-down" class='search-arrow' on-click="_handleOverflowSearch"></vaadin-icon>
                 </div>
               </template>
             </div>
-          </div>
-        </template>
+          </template>
+          <template is="dom-if" if="[[!_colorSetting]]">
+            <div class="color-setting-toolbar" id="colorSetting-toolbar" style="width: auto; cursor: default;">
+              <span class="toggle-legend-text">
+                颜色设置
+                <div class="legend-clarifier">
+                  <paper-tooltip animation-delay="0" position="right" offset="0">
+                    <div class="custom-tooltip">
+                      <p>精度区间左闭右开</p>
+                      <p>精度区间至多5个档位</p>
+                      <p>区间内输入至多可保留小数点后5位</p>
+                      <p>不符合输入会被清空</p>
+                    </div>
+                  </paper-tooltip>
+                </div>
+              </span>
+              <div style="display: flex; margin-left: auto;">
+                <button on-click="_confirmAction" style="margin-right: 7px;">
+                  <span>确认</span>
+                </button>
+                <button on-click="_cancelAction">
+                  <span>取消</span>
+                </button>
+              </div>
+            </div>
+            <iron-collapse opened="[[_colors]]" class="legend-content" id="colorSetting-content" style="height: 150px; padding-top: 10px;">
+              <div style="display: flex; align-items: center">
+                <div>颜色选择</div>
+                <div style="margin-left: 17px">左区间</div>
+                <div style="margin-left: 42px">右区间</div>
+                <button style="margin-left: 40px" on-click="_addOption">添加区间</button>
+              </div>
+              <!-- 动态生成的隐藏选项 -->
+              <template is="dom-repeat" items="[[hiddenSelects]]" as="item">
+                <div style="display: flex; align-items: center; margin-top: 2px;">
+                  <!-- 自定义颜色选择框 -->
+                  <div class="custom-select">
+                    <div class="select-box" style="background-color: [[item.key]];" on-click="_toggleDropdown">
+                      <span></span>
+                    </div>
+                    <div class="dropdown" hidden>
+                      <template is="dom-repeat" items="[[colorList]]" as="color">
+                        <div class="option" 
+                            style="background-color: [[color]]" 
+                            on-mouseover="_onOptionHover"
+                            on-mouseout="_outOptionHover" 
+                            on-click="_changeColor" 
+                            value="[[color]]">
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                  <div style="display: flex; margin-right: 10px;">
+                    <!-- 输入框 左 -->
+                    <input
+                      id="input-left"
+                      on-change="_validateInputs"
+                      style="display: inline-block; width: 60px; margin-right: 10px;"
+                      value="[[_formatValue(item.values.0)]]"
+                    />
+                    <!-- 输入框 右 -->
+                    <input
+                      id="input-right"
+                      on-change="_validateInputs"
+                      style="display: inline-block; width: 60px;"
+                      value="[[_formatValue(item.values.1)]]"
+                    />
+                  </div>
+                  <!-- 删除按钮 -->
+                  <button on-click="_removeOption">-</button>
+                </div>
+              </template>
+            </iron-collapse>
+          </template>
+        </div>
+      </template>
+    </div>
+     <div class='container-wrapper'>
+      <template is="dom-if" if="{{Bench_unmatched || Bench_unmatched === ''}}">
         <div class="container-search">
           <vaadin-combo-box
             label="符合精度误差节点([[precisionmenu.length]])"
@@ -759,102 +978,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         </div>
       </vaadin-details>
     </div>
-    <div class="holder">
-      <template is="dom-if" if="[[_colorSetting]]">
-        <button class="legend-toolbar" on-click="_toggleColorsOpen" id="colors-toolbar">
-          <iron-icon icon="[[_getToggleLegendIcon(_colors)]]" class="toggle-legend-button"> </iron-icon>
-          <span class="toggle-legend-text">Colors</span>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="6%"
-            height="6%"
-            viewBox="0 0 24 24"
-            style="margin-left: auto"
-            on-click="_clickSetting"
-          >
-            <path
-              d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"
-            ></path>
-          </svg>
-        </button>
-        <iron-collapse opened="[[_colors]]" class="legend-content" id="colors-content">
-          <!-- Common legend items -->
-          <div>
-            <table id="coloritems">
-              <tbody></tbody>
-            </table>
-          </div>
-        </iron-collapse>
-      </template>
-
-      <template is="dom-if" if="[[!_colorSetting]]">
-        <div class="legend-toolbar" id="colorSetting-toolbar" style="width: auto; cursor: default;">
-          <span class="toggle-legend-text">
-            颜色设置
-            <div class="legend-clarifier">
-              <paper-tooltip animation-delay="0" position="right" offset="0">
-                <div class="custom-tooltip">
-                  <p>精度区间左闭右开</p>
-                  <p>精度区间至多5个档位</p>
-                  <p>区间内输入至多可保留小数点后5位</p>
-                  <p>不符合输入会被清空</p>
-                </div>
-              </paper-tooltip>
-            </div>
-          </span>
-          <div style="display: flex; margin-left: auto;">
-            <button on-click="_confirmAction" style="margin-right: 7px;">
-              <span>确认</span>
-            </button>
-            <button on-click="_cancelAction">
-              <span>取消</span>
-            </button>
-          </div>
-        </div>
-        <iron-collapse opened="[[_colors]]" class="legend-content" id="colorSetting-content" style="height: 150px; ">
-          <div style="display: flex; align-items: center">
-            <div>颜色选择</div>
-            <div style="margin-left: 17px">左区间</div>
-            <div style="margin-left: 42px">右区间</div>
-            <button style="margin-left: 40px" on-click="_addOption">添加区间</button>
-          </div>
-          <!-- 动态生成的隐藏选项 -->
-          <template is="dom-repeat" items="[[hiddenSelects]]" as="item">
-            <div style="display: flex; align-items: center;">
-              <!-- 颜色选择框 -->
-              <select
-                id="color-select"
-                class="color-box"
-                on-change="_changeColor"
-                style="margin-right: 10px; background-color: [[item.key]];"
-              >
-                <template is="dom-repeat" items="[[colorList]]" as="color">
-                  <option style="background-color: [[color]]" value="[[color]]"></option>
-                </template>
-              </select>
-              <div style="display: flex; margin-right: 10px;">
-                <!-- 输入框 左 -->
-                <input
-                  id="input-left"
-                  on-change="_validateInputs"
-                  style="display: inline-block; width: 60px; margin-right: 10px;"
-                  value="[[_formatValue(item.values.0)]]"
-                />
-                <!-- 输入框 右 -->
-                <input
-                  id="input-right"
-                  on-change="_validateInputs"
-                  style="display: inline-block; width: 60px;"
-                  value="[[_formatValue(item.values.1)]]"
-                />
-              </div>
-              <!-- 删除按钮 -->
-              <button on-click="_removeOption">-</button>
-            </div>
-          </template>
-        </iron-collapse>
-      </template>
-    </div>
   `;
   // 核心part
   @property({ type: Array, observer: '_datasetsChanged' })
@@ -932,6 +1055,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   standardColorList = ['#FFFCF3', '#FFEDBE', '#FFDC7F', '#FFC62E', '#FF9B3D', '#FF704D', '#FF4118'];
   colorList = _.cloneDeep(this.standardColorList);
   hiddenSelects = [{ key: 'NaN', values: [NaN, NaN] }];
+  @property({ type: Number, notify: true })
+  dropdownIndex;
 
   // 精度筛选
   @property({ type: Array })
@@ -1002,6 +1127,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _colors: boolean = true; // 颜色图例
   _overFlowLevel: boolean = true; // 溢出筛选图例
   _colorSetting: boolean = true; // 颜色设置按钮
+  _filterSetting: boolean = false;
 
   // 上传文件
   @property({ type: Object, notify: true })
@@ -1019,6 +1145,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     super.ready();
     this._showTabContent('设置', 'nodes-content');
     document.addEventListener('contextMenuTag-changed', this._getTagChanged.bind(this));
+  }
+
+  _selectedTabChanged() {
+    this.set('_filterSetting', !this._filterSetting);
   }
 
   _getTagChanged(contextMenuTag) {
@@ -1211,6 +1341,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   _getMenuItem() {
     if (this.menu) {
       this.set('menuItem', this.menu[Number(this.selectedSide)]);
+      const vaadinSelect = this.shadowRoot?.querySelector('vaadin-select');
+      if (vaadinSelect && this.menu[1].length > 0) {
+        vaadinSelect.readonly = false;
+      }
     }
   }
   showDynamicDialog(message) {
@@ -1593,7 +1727,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     // 无匹配节点图例一定存在
     newColorsList[UNMATCHED_COLOR] = {
-      value: [],
+      value: '无匹配节点',
       description: '对比过程中节点未匹配上',
     };
     // 更新颜色列表
@@ -1601,9 +1735,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     let newColorSetChanged: any[] = [];
     Object.entries(newColorsList).forEach(([color, details]) => {
       let detailsTyped = details as { value: string };
-      if (color === UNMATCHED_COLOR) {
-        detailsTyped.value = '无匹配节点';
-      }
       const colorset: any[] = [color, detailsTyped];
       newColorSetChanged.push(colorset);
     });
@@ -1625,10 +1756,42 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.toggleVisibility();
   }
 
+  _toggleDropdown(event) {
+    const selectBox = event.target.closest('.select-box'); // 获取最近的父元素 .select-box
+    const dropdown = selectBox.nextElementSibling; // 获取下一个兄弟元素，即 .dropdown
+    dropdown.hidden = !dropdown.hidden;
+    this.dropdownIndex = event.model.index;
+    function maybeCloseMenu(event?: any) {
+      if (event && event.composedPath().includes(selectBox)) {
+        return;
+      }
+      dropdown.hidden = true;
+      document.body.removeEventListener('click', maybeCloseMenu, {
+        capture: true,
+      });
+    }
+    if (!dropdown.hidden) {
+      document.body.addEventListener('click', maybeCloseMenu, {
+        capture: true,
+      });
+    }
+  }
+
+  _onOptionHover(event) {
+    event.target.style.border = 'solid 1px black';
+  }
+
+  _outOptionHover(event) {
+    event.target.style.border = '';
+  }
+
   _changeColor(event) {
+    const dropdown = event.target.closest('.dropdown');
+    const select = dropdown.previousElementSibling;
+    dropdown.hidden = true;
     const selectedColor = event.target.value;
-    const index = event.model.index;
-    this.set(`hiddenSelects.${index}.key`, selectedColor);
+    select.style.backgroundColor = selectedColor;
+    this.set(`hiddenSelects.${this.dropdownIndex}.key`, selectedColor);
     this.notifyPath('hiddenSelects');
     this._setColorList();
   }

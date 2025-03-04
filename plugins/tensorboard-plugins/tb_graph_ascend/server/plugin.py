@@ -184,7 +184,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
             traverse_npu(root_subnodes)
 
         # 提取 Bench 节点 ID
-        extract_ids(bench_data or json_data, bench_ids)
+        if bench_data:
+            extract_ids(bench_data, bench_ids)
         # 返回格式为 [[NPU节点ID列表], [Bench节点ID列表]]
         return [npu_ids, bench_ids]
 
