@@ -122,14 +122,14 @@ export const LossDisplayPanel: React.FC<IProps> = (props) => {
     return dataSource;
   };
 
-  const onShowSizeChange = (current: number, size: number) => {
+  const onShowSizeChange = (current: number, size: number): void => {
     setPageSize(size);
   };
 
   useLayoutEffect(() => {
     const element = chartRef.current;
     if (!element) {
-      return;
+      return undefined;
     }
     const echart = echarts.init(element);
     const dataset: echarts.DatasetComponentOption[] = [];
@@ -170,7 +170,7 @@ export const LossDisplayPanel: React.FC<IProps> = (props) => {
         },
         formatter: (name) => {
           // Show ellipsis and set tooltip for legends with too long name
-          return name.length > 50 ? name.slice(0, 48) + '...' : name;
+          return name.length > 50 ? `${name.slice(0, 48)}...` : name;
         },
       },
       xAxis: {
@@ -191,7 +191,9 @@ export const LossDisplayPanel: React.FC<IProps> = (props) => {
       series,
     };
 
-    option && echart.setOption(option, true);
+    if (option) {
+      echart.setOption(option, true);
+    }
 
     return () => {
       echart.dispose();
@@ -209,11 +211,8 @@ export const LossDisplayPanel: React.FC<IProps> = (props) => {
           dataSource={getTableData()}
           size='small'
           scroll={{
-            x: 150 * fileList.length + 100,
-            y:
-              fileList.length < 2
-                ? 'calc(100vh - 240px)'
-                : 'calc(50vh - 185px)',
+            x: (150 * fileList.length) + 100,
+            y: fileList.length < 2 ? 'calc(100vh - 240px)' : 'calc(50vh - 185px)',
           }}
           pagination={{
             pageSize,

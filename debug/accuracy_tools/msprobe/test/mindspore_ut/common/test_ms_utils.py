@@ -28,6 +28,7 @@ from msprobe.mindspore.common.utils import (get_rank_if_initialized,
     convert_to_int,
     list_lowest_level_directories,
     seed_all,
+    remove_dropout,
     MsprobeStep)
 
 class MockCell:
@@ -81,18 +82,12 @@ class TestMsprobeFunctions(unittest.TestCase):
         self.assertEqual(rank, 0)
         mock_get_rank.assert_called_once()
 
-    @patch('mindspore.Tensor')
-    def test_convert_bf16_to_fp32(self, mock_tensor):
-        mock_tensor.dtype = ms.bfloat16
-        mock_tensor.to.return_value = mock_tensor
-        result = convert_bf16_to_fp32(mock_tensor)
-        self.assertEqual(result, mock_tensor)
-        mock_tensor.to.assert_called_once_with(ms.float32)
-
-        # Test when tensor is not bfloat16
-        mock_tensor.dtype = ms.float32
-        result = convert_bf16_to_fp32(mock_tensor)
-        self.assertEqual(result, mock_tensor)
+    def test_convert_bf16_to_fp32(self):
+        original_tensor = ms.Tensor(np.array([1.5, 2.5, 3.5]), dtype=ms.bfloat16)
+        converted_tensor = convert_bf16_to_fp32(original_tensor)
+        self.assertEqual(converted_tensor.dtype, ms.float32)
+        np.testing.assert_array_almost_equal(
+            converted_tensor.asnumpy(), np.array([1.5, 2.5, 3.5], dtype=np.float32))
 
     def test_convert_to_int(self):
         self.assertEqual(convert_to_int("123"), 123)
@@ -118,13 +113,29 @@ class TestMsprobeFunctions(unittest.TestCase):
         seed_all(42, True)
 
         # 验证 check_seed_all 的调用
-        mock_check_seed_all.assert_called_once_with(42, True)
+        mock_check_seed_all.assert_called_once_with(42, True, True)
         # 验证环境变量是否设置正确
         self.assertEqual(mock_environ.get('PYTHONHASHSEED'), '42')
         # 验证其他函数是否正确调用
         mock_set_seed.assert_called_once_with(42)
         mock_random_seed.assert_called_once_with(42)
         mock_set_context.assert_called_once_with(deterministic="ON")
+
+    def test_remove_dropout(self):
+        remove_dropout()
+        from mindspore import Tensor
+        x1d = Tensor(np.ones([5, 5]), ms.float32)
+        x2d = Tensor(np.ones([5, 5, 5, 5]), ms.float32)
+        x3d = Tensor(np.ones([5, 5, 5, 5, 5]), ms.float32)
+        from mindspore.ops import Dropout, Dropout2D, Dropout3D
+        self.assertTrue((Dropout(0.5)(x1d)[0].numpy() == x1d.numpy()).all())
+        self.assertTrue((Dropout2D(0.5)(x2d)[0].numpy() == x2d.numpy()).all())
+        self.assertTrue((Dropout3D(0.5)(x3d)[0].numpy() == x3d.numpy()).all())
+
+        from mindspore.mint.nn import Dropout
+        from mindspore.mint.nn.functional import dropout
+        self.assertTrue((Dropout(0.5)(x1d).numpy() == x1d.numpy()).all())
+        self.assertTrue((dropout(x1d, p=0.5).numpy() == x1d.numpy()).all())
 
 
 

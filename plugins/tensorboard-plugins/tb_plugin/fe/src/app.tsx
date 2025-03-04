@@ -39,6 +39,7 @@ import Tabs from '@material-ui/core/Tabs';
 import Typography from '@material-ui/core/Typography';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import { message } from 'antd';
 import 'antd/es/button/style/css';
 import 'antd/es/list/style/css';
 import 'antd/es/table/style/css';
@@ -51,11 +52,11 @@ import { LossComparison } from './components/Accuracy/LossComparison';
 import { DiffOverview } from './components/DiffOverview';
 import { DistributedView } from './components/DistributedView';
 import { FullCircularProgress } from './components/FullCircularProgress';
-import { Kernel } from './components/Kernel';
+import { Kernel as KernelView } from './components/Kernel';
 import { MemoryView } from './components/MemoryView';
 import { ModuleView } from './components/ModuleView';
-import { Operator } from './components/Operator';
-import { Overview } from './components/Overview';
+import { Operator as OperatorView } from './components/Operator';
+import { Overview as OverviewPage } from './components/Overview';
 import { TraceView } from './components/TraceView';
 import { setup } from './setup';
 import './styles.css';
@@ -72,7 +73,7 @@ export enum Views {
   Lightning = 'Lightning',
 }
 
-const ViewNames = {
+const viewNames = {
   [Views.Overview]: Views.Overview,
   [Views.Operator]: Views.Operator,
   [Views.Kernel]: 'Kernel',
@@ -82,8 +83,6 @@ const ViewNames = {
   [Views.Module]: Views.Module,
   [Views.Lightning]: Views.Lightning,
 };
-
-const accViews = ['Loss Comparison'];
 
 const drawerWidth = 340;
 const useStyles = makeStyles((theme) => ({
@@ -163,11 +162,10 @@ const useStyles = makeStyles((theme) => ({
   },
 }));
 
-export const App = () => {
+export const App = (): JSX.Element => {
   const classes = useStyles();
 
   // #region - State
-
   const [selectedTab, setSelectedTab] = React.useState(0);
 
   const [run, setRun] = React.useState<string>('');
@@ -186,22 +184,14 @@ export const App = () => {
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const [deviceTarget, setDeviceTarget] = React.useState<string>('GPU');
 
-  const [diffLeftWorkerOptions, setDiffLeftWorkerOptions] = React.useState<
-    string[]
-  >([]);
-  const [diffLeftSpansOptions, setDiffLeftSpansOptions] = React.useState<
-    string[]
-  >([]);
+  const [diffLeftWorkerOptions, setDiffLeftWorkerOptions] = React.useState<string[]>([]);
+  const [diffLeftSpansOptions, setDiffLeftSpansOptions] = React.useState<string[]>([]);
   const [diffLeftRun, setDiffLeftRun] = React.useState<string>('');
   const [diffLeftWorker, setDiffLeftWorker] = React.useState<string>('');
   const [diffLeftSpan, setDiffLeftSpan] = React.useState<string | ''>('');
 
-  const [diffRightWorkerOptions, setDiffRightWorkerOptions] = React.useState<
-    string[]
-  >([]);
-  const [diffRightSpansOptions, setDiffRightSpansOptions] = React.useState<
-    string[]
-  >([]);
+  const [diffRightWorkerOptions, setDiffRightWorkerOptions] = React.useState<string[]>([]);
+  const [diffRightSpansOptions, setDiffRightSpansOptions] = React.useState<string[]>([]);
   const [diffRightRun, setDiffRightRun] = React.useState<string>('');
   const [diffRightWorker, setDiffRightWorker] = React.useState<string>('');
   const [diffRightSpan, setDiffRightSpan] = React.useState<string | ''>('');
@@ -210,28 +200,26 @@ export const App = () => {
 
   const [topTab, setTopTab] = React.useState<number>(0);
   const [fileList, setFileList] = React.useState<FileInfo[]>([]);
-  const [uploadedCount, setUploadedCount] = React.useState<number>(0);
-
-  // #endregion
+  const [uploadedCount, setUploadedCount] = React.useState<number>(0); // #endregion
 
   React.useEffect(() => {
     setup()
       .catch(() => {
-        console.log('google chart is not supported offline');
+        message.warning('google chart is not supported offline');
       })
       .finally(() => {
         setLoaded(true);
       });
   }, []);
 
-  const continuouslyFetchRuns = async () => {
+  const continuouslyFetchRuns = async (): Promise<never> => {
     while (true) {
       try {
-        const runs = await api.defaultApi.runsGet();
-        setRuns(runs.runs);
-        setRunsLoading(runs.loading);
+        const result = await api.defaultApi.runsGet();
+        setRuns(result.runs);
+        setRunsLoading(result.loading);
       } catch (e) {
-        console.info('Cannot fetch runs: ', e);
+        message.warning(`Cannot fetch runs: ${e}`);
       }
       await sleep(5000);
     }
@@ -245,60 +233,50 @@ export const App = () => {
     if (!run || !runs.includes(run)) {
       setRun(firstOrUndefined(runs) ?? '');
     }
-  }, [runs]);
-
-  // #region - Diff Left
+  }, [runs]); // #region - Diff Left
 
   React.useEffect(() => {
     if (diffLeftRun) {
-      api.defaultApi.workersGet(diffLeftRun, Views.Overview).then((workers) => {
-        setDiffLeftWorkerOptions(workers);
+      api.defaultApi.workersGet(diffLeftRun, Views.Overview).then((data) => {
+        setDiffLeftWorkerOptions(data);
       });
     }
   }, [diffLeftRun]);
 
   React.useEffect(() => {
     if (diffLeftRun && diffLeftWorker) {
-      api.defaultApi.spansGet(diffLeftRun, diffLeftWorker).then((spans) => {
-        setDiffLeftSpansOptions(spans);
+      api.defaultApi.spansGet(diffLeftRun, diffLeftWorker).then((data) => {
+        setDiffLeftSpansOptions(data);
       });
     }
   }, [diffLeftRun, diffLeftWorker]);
 
   // #endregion
-
   // #region - Diff Right
-
   React.useEffect(() => {
     if (diffRightRun) {
-      api.defaultApi
-        .workersGet(diffRightRun, Views.Overview)
-        .then((workers) => {
-          setDiffRightWorkerOptions(workers);
-        });
+      api.defaultApi.workersGet(diffRightRun, Views.Overview).then((data) => {
+        setDiffRightWorkerOptions(data);
+      });
     }
   }, [diffRightRun]);
 
   React.useEffect(() => {
     if (diffRightRun && diffRightWorker) {
-      api.defaultApi.spansGet(diffRightRun, diffRightWorker).then((spans) => {
-        setDiffRightSpansOptions(spans);
+      api.defaultApi.spansGet(diffRightRun, diffRightWorker).then((data) => {
+        setDiffRightSpansOptions(data);
       });
     }
   }, [diffRightRun, diffRightWorker]);
 
   // #endregion
-
   // #region - normal
-
   React.useEffect(() => {
     if (run) {
       api.defaultApi.viewsGet(run).then((rawViews) => {
-        const views = rawViews.views
-          .map((v) => Views[Views[v as Views]])
-          .filter(Boolean);
+        const result = rawViews.views.map((v) => Views[Views[v as Views]]).filter(Boolean);
         setDeviceTarget(rawViews.device_target);
-        setViews(views);
+        setViews(result);
       });
     }
   }, [run]);
@@ -309,8 +287,8 @@ export const App = () => {
 
   React.useEffect(() => {
     if (run && view) {
-      api.defaultApi.workersGet(run, view).then((workers) => {
-        setWorkers(workers);
+      api.defaultApi.workersGet(run, view).then((data) => {
+        setWorkers(data);
       });
     }
   }, [run, view]);
@@ -321,8 +299,8 @@ export const App = () => {
 
   React.useEffect(() => {
     if (run && worker) {
-      api.defaultApi.spansGet(run, worker).then((spans) => {
-        setSpans(spans);
+      api.defaultApi.spansGet(run, worker).then((data) => {
+        setSpans(data);
       });
     }
   }, [run, worker]);
@@ -334,11 +312,11 @@ export const App = () => {
   // #endregion
 
   // #region - Event Handler
-  const handleTabChange = (event: React.ChangeEvent<{}>, value: any) => {
+  const handleTabChange = (event: React.ChangeEvent<Record<string, unknown>>, value: any): void => {
     setSelectedTab(value as number);
   };
 
-  const handleTopTabChange = (event: React.ChangeEvent<{}>, value: any) => {
+  const handleTopTabChange = (event: React.ChangeEvent<Record<string, unknown>>, value: any): void => {
     setTopTab(value as number);
   };
 
@@ -394,34 +372,40 @@ export const App = () => {
     setDiffRightSpan(event.target.value as string);
   };
 
-  const handleDrawerOpen = () => {
+  const handleDrawerOpen = (): void => {
     setOpen(true);
-    SetIframeActive();
+    setIframeActive();
   };
 
-  const handleDrawerClose = () => {
+  const handleDrawerClose = (): void => {
     setOpen(false);
-    SetIframeActive();
+    setIframeActive();
   };
 
-  const SetIframeActive = () => {
+  const setIframeActive = (): void => {
     iframeRef.current?.focus();
   };
 
-  const _changeFileList = (files: FileInfo[]) => {
+  const _changeFileList = (files: FileInfo[]): void => {
     if (JSON.stringify(files) !== JSON.stringify(fileList)) {
       setFileList(files);
     }
   };
 
-  const _changeUploadCount = (count: number) => {
-    setUploadedCount(count);
+  const _getViews = (viewName: Views): string => {
+    if (viewName === Views.Kernel) {
+      return deviceTarget === 'Ascend' ? `NPU ${viewNames[viewName]}` : `GPU ${viewNames[viewName]}`;
+    } else {
+      return viewNames[viewName];
+    }
   };
 
-  // #endregion
+  const _changeUploadCount = (count: number): void => {
+    setUploadedCount(count);
+  }; // #endregion
 
-  const renderContent = () => {
-    if (!runsLoading && runs.length == 0) {
+  const renderContent = (): JSX.Element => {
+    if (!runsLoading && runs.length === 0) {
       return (
         <Card variant='outlined'>
           <CardHeader title='No Runs Found'></CardHeader>
@@ -431,56 +415,30 @@ export const App = () => {
         </Card>
       );
     }
-
-    if (!loaded || !run || !worker || !view || !span) {
+    const notReady = !loaded || !run || !worker || !view || !span;
+    if (notReady) {
       return <FullCircularProgress />;
     }
 
     if (selectedTab === 0) {
       switch (view) {
         case Views.Overview:
-          return <Overview run={run} worker={worker} span={span} />;
+          return <OverviewPage run={run} worker={worker} span={span} />;
         case Views.Operator:
-          return (
-            <Operator
-              run={run}
-              worker={worker}
-              span={span}
-              deviceTarget={deviceTarget}
-            />
-          );
+          return <OperatorView run={run} worker={worker} span={span} deviceTarget={deviceTarget} />;
         case Views.Kernel:
-          return (
-            <Kernel
-              run={run}
-              worker={worker}
-              span={span}
-              deviceTarget={deviceTarget}
-            />
-          );
+          return <KernelView run={run} worker={worker} span={span} deviceTarget={deviceTarget} />;
         case Views.Trace:
-          return (
-            <TraceView
-              run={run}
-              worker={worker}
-              span={span}
-              iframeRef={iframeRef}
-            />
-          );
+          return <TraceView run={run} worker={worker} span={span} iframeRef={iframeRef} />;
         case Views.Distributed:
           return <DistributedView run={run} worker={worker} span={span} />;
         case Views.Memory:
-          return (
-            <MemoryView
-              run={run}
-              worker={worker}
-              span={span}
-              deviceTarget={deviceTarget}
-            />
-          );
+          return <MemoryView run={run} worker={worker} span={span} deviceTarget={deviceTarget} />;
         case Views.Module:
         case Views.Lightning:
           return <ModuleView run={run} worker={worker} span={span} />;
+        default:
+          return <></>;
       }
     } else {
       return (
@@ -496,15 +454,15 @@ export const App = () => {
     }
   };
 
-  const spanComponent = () => {
+  const spanComponent = (): JSX.Element => {
     const spanFragment = (
       <React.Fragment>
         <ListSubheader>Spans</ListSubheader>
-        <ClickAwayListener onClickAway={SetIframeActive}>
+        <ClickAwayListener onClickAway={setIframeActive}>
           <FormControl variant='outlined' className={classes.formControl}>
             <Select value={span} onChange={handleSpanChange}>
-              {spans.map((span) => (
-                <MenuItem value={span}>{span}</MenuItem>
+              {spans.map((item) => (
+                <MenuItem value={item}>{item}</MenuItem>
               ))}
             </Select>
           </FormControl>
@@ -535,23 +493,16 @@ export const App = () => {
             [classes.drawerClose]: !open,
           }),
         }}
-        onClick={SetIframeActive}
+        onClick={setIframeActive}
       >
         <div className={classes.toolbar}>
-          <IconButton
-            className={classes.iconButton}
-            onClick={handleDrawerClose}
-          >
+          <IconButton className={classes.iconButton} onClick={handleDrawerClose}>
             <ChevronLeftIcon />
           </IconButton>
         </div>
         <Divider />
         <Box>
-          <Tabs
-            value={topTab}
-            onChange={handleTopTabChange}
-            aria-label='top tabs example'
-          >
+          <Tabs value={topTab} onChange={handleTopTabChange} aria-label='top tabs example'>
             <Tab label='Profiling' />
             <Tab label='Accuracy' />
           </Tabs>
@@ -559,58 +510,39 @@ export const App = () => {
         {topTab === 0 ? (
           <>
             <Box>
-              <Tabs
-                value={selectedTab}
-                onChange={handleTabChange}
-                aria-label='basic tabs example'
-              >
+              <Tabs value={selectedTab} onChange={handleTabChange} aria-label='basic tabs example'>
                 <Tab label='Normal' />
                 <Tab label='Diff' />
               </Tabs>
             </Box>
-            {selectedTab == 0 ? (
+            {selectedTab === 0 ? (
               <>
                 <ListSubheader>Runs</ListSubheader>
-                <ClickAwayListener onClickAway={SetIframeActive}>
-                  <FormControl
-                    variant='outlined'
-                    className={classes.formControl}
-                  >
+                <ClickAwayListener onClickAway={setIframeActive}>
+                  <FormControl variant='outlined' className={classes.formControl}>
                     <Select value={run} onChange={handleRunChange}>
-                      {runs.map((run) => (
-                        <MenuItem value={run}>{run}</MenuItem>
+                      {runs.map((item) => (
+                        <MenuItem value={item}>{item}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
                 </ClickAwayListener>
                 <ListSubheader>Views</ListSubheader>
-                <ClickAwayListener onClickAway={SetIframeActive}>
-                  <FormControl
-                    variant='outlined'
-                    className={classes.formControl}
-                  >
+                <ClickAwayListener onClickAway={setIframeActive}>
+                  <FormControl variant='outlined' className={classes.formControl}>
                     <Select value={view} onChange={handleViewChange}>
-                      {views.map((view) => (
-                        <MenuItem value={view}>
-                          {view === Views.Kernel
-                            ? deviceTarget === 'Ascend'
-                              ? `NPU ${ViewNames[view]}`
-                              : `GPU ${ViewNames[view]}`
-                            : ViewNames[view]}
-                        </MenuItem>
+                      {views.map((item) => (
+                        <MenuItem value={item}>{_getViews(item)}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
                 </ClickAwayListener>
                 <ListSubheader>Workers</ListSubheader>
-                <ClickAwayListener onClickAway={SetIframeActive}>
-                  <FormControl
-                    variant='outlined'
-                    className={classes.formControl}
-                  >
+                <ClickAwayListener onClickAway={setIframeActive}>
+                  <FormControl variant='outlined' className={classes.formControl}>
                     <Select value={worker} onChange={handleWorkerChange}>
-                      {workers.map((worker) => (
-                        <MenuItem value={worker}>{worker}</MenuItem>
+                      {workers.map((worker1) => (
+                        <MenuItem value={worker1}>{worker1}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
@@ -622,35 +554,26 @@ export const App = () => {
                 <Typography variant='h6'>&nbsp;&nbsp;Baseline</Typography>
                 <ListSubheader>Runs</ListSubheader>
                 <FormControl variant='outlined' className={classes.formControl}>
-                  <Select
-                    value={diffLeftRun}
-                    onChange={handleDiffLeftRunChange}
-                  >
-                    {runs.map((run) => (
-                      <MenuItem value={run}>{run}</MenuItem>
+                  <Select value={diffLeftRun} onChange={handleDiffLeftRunChange}>
+                    {runs.map((item) => (
+                      <MenuItem value={item}>{item}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
                 <ListSubheader>Workers</ListSubheader>
 
                 <FormControl variant='outlined' className={classes.formControl}>
-                  <Select
-                    value={diffLeftWorker}
-                    onChange={handleDiffLeftWorkerChange}
-                  >
-                    {diffLeftWorkerOptions.map((worker) => (
-                      <MenuItem value={worker}>{worker}</MenuItem>
+                  <Select value={diffLeftWorker} onChange={handleDiffLeftWorkerChange}>
+                    {diffLeftWorkerOptions.map((worker2) => (
+                      <MenuItem value={worker2}>{worker2}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
                 <ListSubheader>Spans</ListSubheader>
                 <FormControl variant='outlined' className={classes.formControl}>
-                  <Select
-                    value={diffLeftSpan}
-                    onChange={handleDiffLeftSpanChange}
-                  >
-                    {diffLeftSpansOptions.map((span) => (
-                      <MenuItem value={span}>{span}</MenuItem>
+                  <Select value={diffLeftSpan} onChange={handleDiffLeftSpanChange}>
+                    {diffLeftSpansOptions.map((span1) => (
+                      <MenuItem value={span1}>{span1}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
@@ -660,34 +583,25 @@ export const App = () => {
                 <Typography variant='h6'>&nbsp;&nbsp;Experimental</Typography>
                 <ListSubheader>Runs</ListSubheader>
                 <FormControl variant='outlined' className={classes.formControl}>
-                  <Select
-                    value={diffRightRun}
-                    onChange={handleDiffRightRunChange}
-                  >
-                    {runs.map((run) => (
-                      <MenuItem value={run}>{run}</MenuItem>
+                  <Select value={diffRightRun} onChange={handleDiffRightRunChange}>
+                    {runs.map((item) => (
+                      <MenuItem value={item}>{item}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
                 <ListSubheader>Workers</ListSubheader>
                 <FormControl variant='outlined' className={classes.formControl}>
-                  <Select
-                    value={diffRightWorker}
-                    onChange={handleDiffRightWorkerChange}
-                  >
-                    {diffRightWorkerOptions.map((worker) => (
-                      <MenuItem value={worker}>{worker}</MenuItem>
+                  <Select value={diffRightWorker} onChange={handleDiffRightWorkerChange}>
+                    {diffRightWorkerOptions.map((worker3) => (
+                      <MenuItem value={worker3}>{worker3}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
                 <ListSubheader>Spans</ListSubheader>
                 <FormControl variant='outlined' className={classes.formControl}>
-                  <Select
-                    value={diffRightSpan}
-                    onChange={handleDiffRightSpanChange}
-                  >
-                    {diffRightSpansOptions.map((span) => (
-                      <MenuItem value={span}>{span}</MenuItem>
+                  <Select value={diffRightSpan} onChange={handleDiffRightSpanChange}>
+                    {diffRightSpansOptions.map((span2) => (
+                      <MenuItem value={span2}>{span2}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
@@ -695,29 +609,16 @@ export const App = () => {
             )}
           </>
         ) : (
-          <AccuracyLeftPanel
-            onChangeCheckedFileList={_changeFileList}
-            onChangeUploadedCount={_changeUploadCount}
-          />
+          <AccuracyLeftPanel onChangeCheckedFileList={_changeFileList} onChangeUploadedCount={_changeUploadCount} />
         )}
       </Drawer>
       {!open && (
-        <Fab
-          className={classes.fab}
-          size='small'
-          color='primary'
-          aria-label='show menu'
-          onClick={handleDrawerOpen}
-        >
+        <Fab className={classes.fab} size='small' color='primary' aria-label='show menu' onClick={handleDrawerOpen}>
           <ChevronRightIcon />
         </Fab>
       )}
       <main className={classes.content}>
-        {topTab === 0 ? (
-          renderContent()
-        ) : (
-          <LossComparison fileList={fileList} fileCount={uploadedCount} />
-        )}
+        {topTab === 0 ? renderContent() : <LossComparison fileList={fileList} fileCount={uploadedCount} />}
       </main>
     </div>
   );

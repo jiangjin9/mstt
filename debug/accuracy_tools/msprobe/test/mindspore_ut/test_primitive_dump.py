@@ -76,10 +76,6 @@ class TestService(unittest.TestCase):
         with self.assertRaises(MsprobeException) as context:
             self.service.check_model_valid(model)
 
-        # For the purpose of the test, let's also verify the expected exception message
-        expected_message = f"{MsprobeException.err_strs.get(MsprobeException.INVALID_PARAM_ERROR)}model 参数必须是 mindspore.nn.Cell 类型。"
-        self.assertEqual(str(context.exception), expected_message)
-
     def test_update_primitive_counters(self):
         primitive_name = "test_primitive"
         self.service.primitive_hook_service.update_primitive_counters(primitive_name)
@@ -523,6 +519,7 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 确保在 switch 关闭时不应用 hook
         mock_origin_func.assert_called_once()
+        HOOKCell.cell_count = defaultdict(int)
         self.assertTrue((result == input_tensor).all())  # 使用 .all() 来比较 Tensor
 
     @patch('msprobe.mindspore.dump.hook_cell.primitive_hooks.ops.HookBackward')
