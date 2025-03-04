@@ -34,7 +34,6 @@ from msprobe.mindspore.ms_config import parse_json_config
 from msprobe.mindspore.runtime import Runtime
 from msprobe.mindspore.service import Service
 from msprobe.mindspore.task_handler_factory import TaskHandlerFactory
-from msprobe.mindspore.dump.graph_mode_cell_dump import GraphModeCellDump
 
 try:
     from msprobe.lib import _msprobe_c
