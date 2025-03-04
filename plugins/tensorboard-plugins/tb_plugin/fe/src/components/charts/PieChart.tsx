@@ -19,7 +19,6 @@
  * Modifications: Offer offline supporting.
  *--------------------------------------------------------------------------------------------*/
 
-import { makeStyles } from '@material-ui/core/styles';
 import * as React from 'react';
 import { Graph } from '../../api';
 import { value } from '../../utils';
@@ -33,30 +32,41 @@ interface IProps {
   noLegend?: boolean;
   title?: string;
   colors?: Array<string>;
-  tooltip_mode?: string;
+  tooltipMode?: string;
 }
 
-const noLegendArea = { left: '5%', width: '90%', top: '5%', height: '90%' };
-const normalArea = { left: '5%', width: '95%' };
-const noTitleArea = { left: '5%', width: '95%', top: '10%', height: '80%' };
+interface IAreaPosition {
+  left: string;
+  width: string;
+  top?: string;
+  height?: string;
+}
+
+const noLegendArea: IAreaPosition = {
+  left: '5%',
+  width: '90%',
+  top: '5%',
+  height: '90%',
+};
+const normalArea: IAreaPosition = { left: '5%', width: '95%' };
+const noTitleArea: IAreaPosition = {
+  left: '5%',
+  width: '95%',
+  top: '10%',
+  height: '80%',
+};
 
 export const PieChart: React.FC<IProps> = (props) => {
-  const {
-    graph,
-    height = 300,
-    top,
-    noLegend,
-    title,
-    colors,
-    tooltip_mode = 'both',
-  } = props;
+  const { graph, height = 300, top, noLegend, title, colors, tooltipMode = 'both' } = props;
   const graphRef = React.useRef<HTMLDivElement>(null);
 
   const [resizeEventDependency] = useResizeEventDependency();
 
   React.useLayoutEffect(() => {
     const element = graphRef.current;
-    if (!element) return;
+    if (!element) {
+      return undefined;
+    }
 
     const chart = echarts.init(element);
 
@@ -86,14 +96,10 @@ export const PieChart: React.FC<IProps> = (props) => {
         formatter: (data) => {
           const typedData = data as echarts.DefaultLabelFormatterCallbackParams;
           const index = typedData.name.indexOf('_');
-          const safeName = typedData.name
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
-          return `${
-            index > -1 ? safeName.slice(index + 1) : safeName
-          }<br /><b>${tooltip_mode === 'both' ? typedData.value : ''}(${
-            typedData.percent
-          }%)<b />`;
+          const safeName = typedData.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `${index > -1 ? safeName.slice(index + 1) : safeName}<br /><b>${
+            tooltipMode === 'both' ? typedData.value : ''
+          }(${typedData.percent}%)<b />`;
         },
         confine: true,
         extraCssText: `max-width: 300px;
@@ -101,7 +107,16 @@ export const PieChart: React.FC<IProps> = (props) => {
           white-space:pre-wrap;
           padding-right: 10px`,
       },
-      chartArea: noLegend ? noLegendArea : !title ? noTitleArea : normalArea,
+      chartArea: ((): IAreaPosition => {
+        if (noLegend) {
+          return noLegendArea;
+        }
+        if (!title) {
+          return noTitleArea;
+        } else {
+          return normalArea;
+        }
+      })(),
       legend: {
         type: noLegend ? 'plain' : 'scroll',
         orient: 'vertical',
@@ -111,30 +126,19 @@ export const PieChart: React.FC<IProps> = (props) => {
         formatter: (name) => {
           // Show legends for datas with the same name.
           const index = name.indexOf('_');
-          if (index > -1) {
-            name = name.slice(index + 1);
-          }
-          return name.length > 36 ? name.slice(0, 34) + '...' : name;
+          const processedName = index > -1 ? name.slice(index + 1) : name; // 使用新变量处理
+          return processedName.length > 36 ? `${processedName.slice(0, 34)}...` : processedName;
         },
         tooltip: {
           show: true,
           triggerOn: 'mousemove',
           formatter: (data) => {
-            const currentItem = rowsWithUniqueName.find(
-              (item) => item.name === data.name
-            );
+            const currentItem = rowsWithUniqueName.find((item) => item.name === data.name);
             const index = data.name.indexOf('_');
-            const percent = (
-              ((currentItem?.value || 0) * 100) /
-              totalValue
-            ).toFixed(2);
-            const safeName = data.name
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;');
-            return `${
-              index > -1 ? safeName.slice(index + 1) : safeName
-            }<br /><b>${
-              tooltip_mode === 'both' ? currentItem?.value || 0 : ''
+            const percent = (((currentItem?.value || 0) * 100) / totalValue).toFixed(2);
+            const safeName = data.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return `${index > -1 ? safeName.slice(index + 1) : safeName}<br /><b>${
+              tooltipMode === 'both' ? currentItem?.value || 0 : ''
             }(${percent}%)<b />`;
           },
         },
@@ -156,7 +160,9 @@ export const PieChart: React.FC<IProps> = (props) => {
       ],
     };
 
-    option && chart.setOption(option, true);
+    if (option) {
+      chart.setOption(option, true);
+    }
 
     return () => {
       chart.dispose();

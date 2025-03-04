@@ -1,11 +1,15 @@
 import unittest
 from unittest.mock import patch, MagicMock
 import os
+from collections import namedtuple
+from dataclasses import dataclass
+from typing import Optional, Tuple
 
 import numpy as np
 from msprobe.core.common.log import logger
 from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutputs, ModuleBackwardInputsOutputs, \
     TensorStatInfo, BaseDataProcessor
+from msprobe.core.data_dump.data_processor.mindspore_processor import MindsporeDataProcessor
 
 
 class TestModuleForwardInputsOutputs(unittest.TestCase):
@@ -22,9 +26,10 @@ class TestModuleForwardInputsOutputs(unittest.TestCase):
         module = ModuleForwardInputsOutputs(args=None, kwargs=None, output=(4, 5, 6))
         self.assertEqual(module.output_tuple, (4, 5, 6))
 
-    def test_concat_args_and_kwargs(self):
+    def test_update_output_with_args_and_kwargs(self):
         module = ModuleForwardInputsOutputs(args=(1, 2), kwargs={'a': 3, 'b': 4}, output=None)
-        self.assertEqual(module.concat_args_and_kwargs(), (1, 2, 3, 4))
+        module.update_output_with_args_and_kwargs()
+        self.assertEqual(module.output, (1, 2, 3, 4))
 
 
 class TestModuleBackwardInputsOutputs(unittest.TestCase):
@@ -61,7 +66,7 @@ class TestBaseDataProcessor(unittest.TestCase):
         self.data_writer.dump_tensor_data_dir = "./dump_data"
         self.processor.current_api_or_module_name = "test_api"
         self.processor.api_data_category = "input"
-    
+
     @patch('inspect.stack')
     def test_analyze_api_call_stack(self, mock_stack):
         mock_stack.return_value = [
@@ -77,8 +82,8 @@ class TestBaseDataProcessor(unittest.TestCase):
         result = BaseDataProcessor.analyze_api_call_stack('test_stack')
         expected_output = {
             'test_stack': [
-                'File file5.py, line 50, in function5, \n code line 5', 
-                'File file6.py, line 60, in function6, \n code line 6', 
+                'File file5.py, line 50, in function5, \n code line 5',
+                'File file6.py, line 60, in function6, \n code line 6',
                 'File file7.py, line 70, in function7, \n code line 7',
             ]
         }
@@ -108,21 +113,47 @@ class TestBaseDataProcessor(unittest.TestCase):
         expected = {'type': 'int', 'value': 1}
         self.assertEqual(result, expected)
 
-    def test_analyze_numpy(self):
-        result = BaseDataProcessor._analyze_numpy(5, 'int32')
-        self.assertEqual(result, {'type': 'int32', 'value': 5})
-
     def test_get_special_types(self):
         self.assertIn(int, BaseDataProcessor.get_special_types())
 
+    def test_analyze_numpy(self):
+        ndarray = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.int32)
+        result = BaseDataProcessor._analyze_numpy(ndarray, 'numpy.ndarray')
+        expected_result = {
+            'type': 'numpy.ndarray',
+            'dtype': 'int32',
+            'shape': (2, 3),
+            'Max': 6,
+            'Min': 1,
+            'Mean': 3.5,
+            'Norm':9.539392014169456
+        }
+        self.assertEqual(result, expected_result)
+
     def test_recursive_apply_transform(self):
         transform = lambda x, _: x * 2
+        Test = namedtuple("Test", ['a'])
+        myNamedTuple = Test(1)
+        @dataclass
+        class MyDataClass:
+            last_hidden_state: int = None
+            hidden_states: Optional[Tuple[int, ...]] = None
+            attentions: Optional[Tuple[int, ...]] = None
+
+        myData = MyDataClass(
+            last_hidden_state=1,
+            hidden_states=(2, 3),
+            attentions=(4, 5)
+        )
+        expected_dataclass_res = {'last_hidden_state': 2, 'hidden_states': [4, 6], 'attentions': [8,10]}
         self.assertEqual(BaseDataProcessor.recursive_apply_transform(2, transform), 4)
+        self.assertEqual(BaseDataProcessor.recursive_apply_transform(myData, transform), expected_dataclass_res)
+        self.assertEqual(BaseDataProcessor.recursive_apply_transform(myNamedTuple, transform), {'a': 2})
         self.assertEqual(BaseDataProcessor.recursive_apply_transform([1, 2], transform), [2, 4])
-        self.assertEqual(BaseDataProcessor.recursive_apply_transform((1, 2), transform), (2, 4))
+        self.assertEqual(BaseDataProcessor.recursive_apply_transform((1, 2), transform), [2, 4])
         self.assertEqual(BaseDataProcessor.recursive_apply_transform({'a': 1}, transform), {'a': 2})
 
-    @patch.object(logger, 'warning')
+    @patch.object(logger, 'debug')
     def test_recursive_apply_transform_with_warning(self, mock_logger):
         transform = lambda x, _: x * 2
         BaseDataProcessor.recursive_apply_transform({1, 2, 3}, transform)
@@ -148,13 +179,55 @@ class TestBaseDataProcessor(unittest.TestCase):
 
     def test_is_dump_for_data_mode(self):
         self.config.data_mode = ["all"]
+        self.processor.allowed_data_mode = self.processor._get_allowed_data_mode(self.config.data_mode)
         self.assertTrue(self.processor.is_dump_for_data_mode("forward", "input"))
+
         self.config.data_mode = ["forward"]
+        self.processor.allowed_data_mode = self.processor._get_allowed_data_mode(self.config.data_mode)
         self.assertTrue(self.processor.is_dump_for_data_mode("forward", "input"))
+
         self.config.data_mode = ["input"]
+        self.processor.allowed_data_mode = self.processor._get_allowed_data_mode(self.config.data_mode)
         self.assertTrue(self.processor.is_dump_for_data_mode("forward", "input"))
+
         self.config.data_mode = ["backward"]
+        self.processor.allowed_data_mode = self.processor._get_allowed_data_mode(self.config.data_mode)
         self.assertFalse(self.processor.is_dump_for_data_mode("forward", "input"))
+
+        self.config.data_mode = ["forward", "input"]
+        self.processor.allowed_data_mode = self.processor._get_allowed_data_mode(self.config.data_mode)
+        self.assertFalse(self.processor.is_dump_for_data_mode("forward", "output"))
+
+        self.config.data_mode = ["forward", "input"]
+        self.processor.allowed_data_mode = self.processor._get_allowed_data_mode(self.config.data_mode)
+        self.assertFalse(self.processor.is_dump_for_data_mode("backward", "input"))
+
+    @patch.object(BaseDataProcessor, 'analyze_element')
+    def test_analyze_forward_input(self, mock_analyze_element):
+        mock_analyze_element.side_effect = lambda args: args
+        module_io = ModuleForwardInputsOutputs(args=(1, 2), kwargs={'a': 3}, output=None)
+        self.config.data_mode = ["all"]
+        result = self.processor.analyze_forward_input("test_forward_input", None, module_io)
+        expected = {
+            "test_forward_input": {
+                "input_args": (1, 2),
+                "input_kwargs": {'a': 3}
+            }
+        }
+        self.assertEqual(result, expected)
+
+    @patch.object(BaseDataProcessor, 'analyze_element')
+    def test_analyze_forward_output(self, mock_analyze_element):
+        mock_analyze_element.side_effect = lambda args: args
+        module_io = ModuleForwardInputsOutputs(args=(1, 2), kwargs={'a': 3}, output=(4, 5))
+        self.config.data_mode = ["all"]
+        result = self.processor.analyze_forward_output("test_forward_output", None, module_io)
+        expected = {
+            "test_forward_output": {
+                "output": (4, 5)
+            }
+        }
+        self.assertEqual(result, expected)
 
     @patch.object(BaseDataProcessor, 'analyze_element')
     def test_analyze_forward(self, mock_analyze_element):
@@ -167,33 +240,6 @@ class TestBaseDataProcessor(unittest.TestCase):
                 "input_args": (1, 2),
                 "input_kwargs": {'a': 3},
                 "output": (4, 5)
-            }
-        }
-        self.assertEqual(result, expected)
-
-    @patch.object(BaseDataProcessor, 'analyze_element')
-    def test_analyze_pre_forward_inplace(self, mock_analyze_element):
-        mock_analyze_element.side_effect = lambda args: args
-        module_io = ModuleForwardInputsOutputs(args=(1, 2), kwargs={'a': 3}, output=None)
-        self.config.data_mode = ["all"]
-        result = self.processor.analyze_pre_forward_inplace("test_pre_forward", module_io)
-        expected = {
-            "test_pre_forward": {
-                "input_args": (1, 2),
-                "input_kwargs": {'a': 3}
-            }
-        }
-        self.assertEqual(result, expected)
-
-    @patch.object(BaseDataProcessor, 'analyze_element')
-    def test_analyze_forward_inplace(self, mock_analyze_element):
-        mock_analyze_element.side_effect = lambda args: args
-        module_io = ModuleForwardInputsOutputs(args=(1, 2), kwargs={'a': 3}, output=None)
-        self.config.data_mode = ["all"]
-        result = self.processor.analyze_forward_inplace("test_forward_inplace", module_io)
-        expected = {
-            "test_forward_inplace": {
-                "output": (1, 2, 3)
             }
         }
         self.assertEqual(result, expected)
@@ -218,3 +264,67 @@ class TestBaseDataProcessor(unittest.TestCase):
         expected_file_name = "test_api.input.suffix.pt"
         expected_file_path = os.path.join(self.data_writer.dump_tensor_data_dir, expected_file_name)
         self.assertEqual(result, (expected_file_name, expected_file_path))
+
+    def test_get_save_file_path_with_save_name(self):
+        self.config.framework = "pytorch"
+        self.processor.save_name = "custom_name"
+        result = self.processor.get_save_file_path("suffix")
+        expected_file_name = "custom_name.pt"
+        expected_file_path = os.path.join(self.data_writer.dump_tensor_data_dir, expected_file_name)
+        self.assertEqual(result, (expected_file_name, expected_file_path))
+
+    def test_set_value_into_nested_structure(self):
+        dst_data_structure = {"key1": [None, None]}
+        self.processor.set_value_into_nested_structure(dst_data_structure, ["key1", 0], 12)
+        excepted_result = {"key1": [12, None]}
+        self.assertEqual(dst_data_structure, excepted_result)
+
+    def test_analyze_element_to_all_none(self):
+        element = {"key1": [12, 3, {"key2": 10, "key3":["12"]}]}
+        result = self.processor.analyze_element_to_all_none(element)
+        excepted_result = {"key1": [None, None, {"key2": None, "key3":[None]}]}
+        self.assertEqual(result, excepted_result)
+
+    @patch.object(MindsporeDataProcessor, "is_hookable_element", return_value=True)
+    def test_register_hook_single_element(self, _):
+        element = MagicMock()
+        element.hasattr = MagicMock(side_effect=lambda attr: attr == "register_hook")
+        element.requires_grad = True
+        hook_fn = MagicMock()
+        MindsporeDataProcessor.register_hook_single_element(element, [1, 2], hook_fn)
+        element.register_hook.assert_called_once()
+
+    @patch("msprobe.core.data_dump.data_processor.base.partial")
+    def test_analyze_debug_backward(self, mock_partial):
+        variable = MagicMock()  # 模拟输入变量
+        grad_name_with_count = "grad_name_1"
+        nested_data_structure = {"key": "value"}  # 模拟嵌套数据结构
+
+        self.processor.recursive_apply_transform = MagicMock()
+        self.processor.set_value_into_nested_structure = MagicMock()
+        self.processor.analyze_element = MagicMock(return_value="grad_data_info")
+        self.processor.register_hook_single_element = MagicMock()
+
+        # call
+        self.processor.analyze_debug_backward(variable, grad_name_with_count, nested_data_structure)
+
+        # check partial
+        args, kwargs = mock_partial.call_args
+        self.assertIn("hook_fn", kwargs)
+        self.assertEqual(args[0], self.processor.register_hook_single_element)
+        self.assertEqual(kwargs["hook_fn"].__name__, "hook_fn")
+
+        wrap_func = mock_partial.return_value
+        self.processor.recursive_apply_transform.assert_called_once_with(variable, wrap_func)
+
+        grad = MagicMock()
+        index = ["layer1", "layer2"]
+        result = kwargs["hook_fn"](grad, index)
+
+        # 验证 hook_fn 内部逻辑
+        self.processor.analyze_element.assert_called_once_with(grad)
+        self.processor.set_value_into_nested_structure.assert_called_once_with(
+            nested_data_structure, ["grad_name_1", "layer1", "layer2"], "grad_data_info"
+        )
+        self.assertIsNone(self.processor.save_name)
+        self.assertEqual(result, grad)

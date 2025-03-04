@@ -26,25 +26,21 @@
 
    脚本迁移工具通过后端命令行，将 GPU 上训练的 PyTorch 脚本迁移至 NPU 上，得到新的训练脚本用于训练。
 
-4. [训推一体权重转换工具](https://gitee.com/Ascend/mstt/wikis/%E5%B7%A5%E5%85%B7%E4%BB%8B%E7%BB%8D/%E5%88%86%E6%9E%90%E8%BF%81%E7%A7%BB%E5%B7%A5%E5%85%B7/%E8%AE%AD%E6%8E%A8%E4%B8%80%E4%BD%93%E6%9D%83%E9%87%8D%E8%BD%AC%E6%8D%A2%E5%B7%A5%E5%85%B7%E4%BD%BF%E7%94%A8%E6%8C%87%E5%AF%BC)
-
-   训推一体权重转换工具，支持在 GPU 和 NPU 上训练好的模型转成加速推理支持的格式。
-
 ## [精度工具](./debug/accuracy_tools/)
 
 [MindStudio Probe（msprobe，MindStudio 精度调试工具）](./debug/accuracy_tools/msprobe)。
 
-## [性能工具](./profiler)
+## [性能工具](./profiler/msprof_analyze)
 
-1. [compare_tools（性能比对工具）](./profiler/compare_tools)
+1. [compare_tools（性能比对工具）](./profiler/msprof_analyze/compare_tools)
 
    提供 NPU 与 GPU 性能拆解功能以及算子、通信、内存性能的比对功能。
 
-2. [cluster_analyse（集群分析工具）](./profiler/cluster_analyse)
+2. [cluster_analyse（集群分析工具）](./profiler/msprof_analyze/cluster_analyse)
 
    提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合 MindStudio Insight 的集群分析功能使用。
 
-3. [advisor](./profiler/advisor)
+3. [advisor](./profiler/msprof_analyze/advisor)
 
    将 Ascend PyTorch Profiler 或者 msprof 采集的 PyTorch 场景性能数据进行分析，并输出性能调优建议。
 

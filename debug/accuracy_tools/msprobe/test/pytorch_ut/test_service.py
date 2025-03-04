@@ -1,7 +1,6 @@
 import unittest
-from unittest.mock import patch, mock_open
+from unittest.mock import patch, mock_open, MagicMock
 
-import torch.nn as nn
 from msprobe.core.common.utils import Const
 from msprobe.pytorch.debugger.debugger_config import DebuggerConfig
 from msprobe.pytorch.pt_config import parse_json_config
@@ -19,40 +18,86 @@ class TestService(unittest.TestCase):
         self.config = DebuggerConfig(common_config, task_config, Const.STATISTICS, "./ut_dump", "L1")
         self.service = Service(self.config)
 
-    def test_start(self):
+    def test_start_success(self):
         with patch("msprobe.pytorch.service.get_rank_if_initialized", return_value=0), \
                 patch("msprobe.pytorch.service.Service.create_dirs", return_value=None):
             self.service.start(None)
         self.assertEqual(self.service.current_rank, 0)
 
-    def test_stop_and_step(self):
-        with patch("msprobe.core.data_dump.data_collector.DataCollector.write_json", return_value=None):
-            self.service.stop()
+    def test_start_fail(self):
+        self.service.config.rank = [1, 2]
+        self.service.current_rank = 3
+        self.assertIsNone(self.service.start(None))
+
+        self.service.config.step = [1, 2]
+        self.service.current_iter = 3
+        self.assertIsNone(self.service.start(None))
+
+    @patch("msprobe.core.data_dump.data_collector.DataCollector.write_json")
+    def test_stop_success(self, mock_write_json):
+        mock_write_json.return_value = None
+        self.service.stop()
+
         self.assertFalse(self.service.switch)
 
+    def test_stop_fail(self):
+        self.service.switch = True
+
+        self.service.config.rank = [1, 2]
+        self.service.current_rank = 3
+        res = self.service.stop()
+        self.assertIsNone(res)
+        self.assertTrue(self.service.switch)
+
+        self.service.config.step = [1, 2]
+        self.service.current_iter = 3
+        res = self.service.stop()
+        self.assertIsNone(res)
+        self.assertTrue(self.service.switch)
+
+        self.service.config.level = "L2"
+        res = self.service.stop()
+        self.assertIsNone(res)
+        self.assertTrue(self.service.switch)
+
+        self.service.should_stop_service = True
+        res = self.service.stop()
+        self.assertIsNone(res)
+        self.assertTrue(self.service.switch)
+
+    def test_step_success(self):
         self.service.step()
         self.assertEqual(self.service.current_iter, 1)
 
-    def test_register_hook_new(self):
-        class TestModule(nn.Module):
-            def __init__(self) -> None:
-                super().__init__()
-                self.linear = nn.Linear(in_features=8, out_features=4)
+    def test_step_fail(self):
+        self.service.should_stop_service = True
+        self.assertIsNone(self.service.step())
 
-            def forward(self, x):
-                x = self.linear(x)
-                return x
-
-        self.service.model = TestModule()
+    def test_register_module_hook_with_level0(self):
+        self.service.model = MagicMock()
+        self.service.build_hook = MagicMock()
         self.config.level = "L0"
         with patch("msprobe.pytorch.service.logger.info_on_rank_0") as mock_logger, \
-                patch("msprobe.pytorch.service.remove_dropout", return_value=None):
-            self.service.register_hook_new()
-            self.assertEqual(mock_logger.call_count, 2)
+                patch("msprobe.pytorch.service.ModuleProcesser.register_module_hook") as mock_register_module_hook:
+            self.service.register_module_hook()
+            self.assertEqual(mock_logger.call_count, 1)
+            mock_register_module_hook.assert_called_once()
+
+    def test_register_api_hook_with_level1(self):
+        self.service.build_hook = MagicMock()
+        self.config.level = "L1"
+        with patch("msprobe.pytorch.service.logger.info_on_rank_0") as mock_logger, \
+                patch("msprobe.pytorch.service.api_register.initialize_hook") as mock_init_hook, \
+                patch("msprobe.pytorch.service.api_register.api_modularity") as mock_api_modularity:
+            self.service.register_api_hook()
+            self.assertEqual(mock_logger.call_count, 1)
+            mock_init_hook.assert_called_once()
+            mock_api_modularity.assert_called_once()
 
     def test_create_dirs(self):
         with patch("msprobe.pytorch.service.create_directory"), \
-                patch("msprobe.core.data_dump.data_collector.DataCollector.update_dump_paths"):
+                patch("msprobe.core.data_dump.data_collector.DataCollector.update_dump_paths"), \
+                patch("msprobe.core.data_dump.data_collector.DataCollector.initialize_json_file"):
             self.service.create_dirs()
         self.assertEqual(self.service.dump_iter_dir, "./ut_dump/step0")
 
@@ -75,22 +120,31 @@ class TestService(unittest.TestCase):
         self.assertFalse(self.service.switch)
         self.assertTrue(self.service.should_stop_service)
 
-    def test_should_execute_hook(self):
-        self.service.switch = True
-        self.service.data_collector = None
-        self.assertTrue(self.service.should_execute_hook())
-
+    def test_should_execute_hook_return_false(self):
+        module = MagicMock()
         self.service.switch = False
-        self.assertFalse(self.service.should_execute_hook())
-
-        class DataProcessor:
-            def __init__(self):
-                self.is_terminated = True
-
-        class DataCollector:
-            def __init__(self):
-                self.data_processor = DataProcessor()
+        self.assertFalse(self.service.should_execute_hook("Module", module, True))
+        self.assertFalse(self.service.should_execute_hook("api", module, True))
 
         self.service.switch = True
-        self.service.data_collector = DataCollector()
-        self.assertFalse(self.service.should_execute_hook())
+        module.forward_data_collected = False
+        self.assertFalse(self.service.should_execute_hook("api", module, False))
+
+        self.service.inner_switch = True
+        self.assertFalse(self.service.should_execute_hook("Module", module, True))
+
+        self.service.inner_switch = False
+        self.service.data_collector = None
+        self.assertFalse(self.service.should_execute_hook("Module", module, True))
+
+    def test_should_execute_hook_return_true(self):
+        module = MagicMock()
+        self.service.switch = True
+        self.service.inner_switch = False
+        self.service.data_collector = MagicMock()
+        self.service.data_collector.data_processor = MagicMock()
+        self.service.data_collector.data_processor.is_terminated = False
+        self.assertTrue(self.service.should_execute_hook("Module", module, True))
+
+        module.forward_data_collected = True
+        self.assertTrue(self.service.should_execute_hook("api", module, False))

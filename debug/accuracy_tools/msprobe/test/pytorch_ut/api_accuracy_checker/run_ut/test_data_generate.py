@@ -5,6 +5,7 @@ from unittest.mock import patch
 import copy
 import math
 import numpy as np
+import torch
 
 from msprobe.pytorch.api_accuracy_checker.run_ut.data_generate import *
 from msprobe.core.common.file_utils import get_json_contents, create_directory
@@ -43,7 +44,7 @@ class TestDataGenerateMethods(unittest.TestCase):
     
     def test_gen_api_params(self):
         api_info = copy.deepcopy(api_info_dict)
-        args_params, kwargs_params = gen_api_params(api_info, "conv2d", True, None, None)
+        args_params, kwargs_params, output_dtype = gen_api_params(api_info, "conv2d", True, None, None)
         max_diff = abs(args_params[0].max() - max_value)
         min_diff = abs(args_params[0].min() - min_value)
         self.assertEqual(len(args_params), 2)
@@ -53,6 +54,7 @@ class TestDataGenerateMethods(unittest.TestCase):
         self.assertLessEqual(min_diff, 0.001)
         self.assertEqual(args_params[0].shape, torch.Size([2048, 2, 1, 256]))
         self.assertEqual(kwargs_params, {'dim': -1})
+        self.assertEqual(output_dtype, torch.float16)
 
     def test_gen_args(self):
         func_options = {}
@@ -149,6 +151,12 @@ class TestDataGenerateMethods(unittest.TestCase):
         info = {'Min': 0, 'Max': 1, 'dtype': "torch.bool", 'shape': (1, 2)}
         data = gen_random_tensor(info, convert_type=None)
         self.assertEqual(data.dtype, torch.bool)
+    
+    def test_gen_random_tensor_gen_cat(self):
+        info = {'Min': None, 'Max': None, 'dtype': "torch.float32", 'shape': (1, 0, 256)}
+        data = gen_random_tensor(info, None)
+        self.assertEqual(data.dtype, torch.float32)
+        self.assertEqual(data.shape, torch.Size([1, 0, 256]))
 
     def test_gen_random_tensor(self):
         data = gen_random_tensor(api_info_dict.get('input_args')[0], None)
@@ -174,6 +182,23 @@ class TestDataGenerateMethods(unittest.TestCase):
         api_info = copy.deepcopy(api_info_dict)
         kwargs_params = gen_kwargs(api_info, None)
         self.assertEqual(kwargs_params, {'dim': -1})
+    
+    def test_gen_kwargs_fa_special_sparse_mode(self):
+        api_info = {"input_kwargs": {"atten_mask": {"type": "torch.Tensor", "shape": [2048, 2048]}, 
+                                     "sparse_mode": {"type": "int", "value": 3}}}
+        api_name = "npu_fusion_attention"
+        kwargs_params = gen_kwargs(api_info, api_name, None, None)
+        
+        # 分别验证 kwargs_params 的每个键值
+        self.assertIn('atten_mask', kwargs_params)
+        self.assertIn('sparse_mode', kwargs_params)
+        
+        # 验证 atten_mask 的属性
+        expected_mask = torch.triu(torch.ones([2048, 2048]), diagonal=1).to(torch.bool)
+        self.assertTrue(torch.equal(kwargs_params['atten_mask'], expected_mask))
+        
+        # 验证 sparse_mode 的值
+        self.assertEqual(kwargs_params['sparse_mode'], 3)
 
     def test_gen_kwargs_2(self):
         k_dict = {"dtype": {"type": "torch.dtype", "value": "torch.float16"}}
@@ -187,7 +212,6 @@ class TestDataGenerateMethods(unittest.TestCase):
         convert_type = None
         real_data_path = None
         kwargs = gen_kwargs(api_info, api_name, convert_type, real_data_path)
-        print(kwargs['key'])
         self.assertEqual(kwargs["key"], [1.0])
         
     def test_gen_kwargs_none_kwargs(self):
@@ -348,6 +372,6 @@ class TestDataGenerateMethods(unittest.TestCase):
         convert_type = None
         api_info = {"input_args": None, "input_kwargs": {}}
         with patch('msprobe.pytorch.common.log.logger.warning') as mock_logger:
-            result_args, result_kwargs = gen_api_params(api_info, api_name, need_grad, convert_type, real_data_path)
+            result_args, result_kwargs, _ = gen_api_params(api_info, api_name, need_grad, convert_type, real_data_path)
             self.assertEqual(result_args, [])
             mock_logger.assert_called_once_with(f'Warning: No args in {api_info} ')

@@ -52,12 +52,12 @@ const useStyles = makeStyles((theme) => ({
   },
 }));
 
-const getAngleByDataLength = (data: number) => {
+const getAngleByDataLength = (data: number): number => {
   if (data < 10) {
     return 0;
   } else {
     // 数量越大越趋近于旋转90度
-    return 90 * (1 - 10 / data);
+    return 90 * (1 - (10 / data));
   }
 };
 
@@ -70,45 +70,16 @@ export interface DiffStepChartIProps {
   rawData: any[];
 }
 
-const DiffColumnChart: React.FC<DiffColumnChartIProps> = (
-  props: DiffColumnChartIProps
-) => {
+const DiffColumnChart: React.FC<DiffColumnChartIProps> = (props: DiffColumnChartIProps) => {
   const { rawData, selectCallback } = props;
   const graphRef = React.useRef<HTMLDivElement>(null);
   const [resizeEventDependency] = useResizeEventDependency();
 
   React.useLayoutEffect(() => {
     const element = graphRef.current;
-    if (!element) return;
-
-    let left_duration_data: number[] = [];
-    let left_accumulated_duration_data: number[] = [];
-
-    let right_duration_data: number[] = [];
-    let right_accumulated_duration_data: number[] = [];
-
-    for (let i = 0; i < rawData.length; i++) {
-      let curr = rawData[i];
-      left_duration_data.push(curr[1]);
-      right_duration_data.push(curr[2]);
-      left_accumulated_duration_data.push(curr[3]);
-      right_accumulated_duration_data.push(curr[4]);
+    if (!element) {
+      return undefined;
     }
-
-    let left_duration_max = Math.max(...left_duration_data);
-    let right_duration_max = Math.max(...right_duration_data);
-    let duration_max = Math.max(left_duration_max, right_duration_max);
-
-    let left_accumulated_duration_max = Math.max(
-      ...left_accumulated_duration_data
-    );
-    let right_accumulated_duration_max = Math.max(
-      ...right_accumulated_duration_data
-    );
-    let accumulated_max = Math.max(
-      left_accumulated_duration_max,
-      right_accumulated_duration_max
-    );
 
     const chart = echarts.init(element);
 
@@ -124,12 +95,8 @@ const DiffColumnChart: React.FC<DiffColumnChartIProps> = (
         trigger: 'axis',
         formatter: function (params: any) {
           const index = params[0].name.indexOf('@');
-          const safeName = params[0].name
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
-          var res = `<b>${
-            index > -1 ? safeName.slice(index + 1) : safeName
-          }<b/> <br/>`;
+          const safeName = params[0].name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          let res = `<b>${index > -1 ? safeName.slice(index + 1) : safeName}<b/> <br/>`;
           for (const item of params) {
             if (typeof item.value[item.encode.y[0]] === 'number') {
               res += `<span style="background: ${item.color};
@@ -182,10 +149,8 @@ const DiffColumnChart: React.FC<DiffColumnChartIProps> = (
           rotate: getAngleByDataLength(rawData.length),
           formatter: (name: string) => {
             const index = name.indexOf('@');
-            if (index > -1) {
-              name = name.slice(index + 1);
-            }
-            return name.length > 16 ? name.slice(0, 14) + '...' : name;
+            const displayName = index > -1 ? name.slice(index + 1) : name; // 创建新变量
+            return displayName.length > 16 ? `${displayName.slice(0, 14)}...` : displayName;
           },
         },
       },
@@ -211,7 +176,9 @@ const DiffColumnChart: React.FC<DiffColumnChartIProps> = (
       },
     };
 
-    options && chart.setOption(options, true);
+    if (options) {
+      chart.setOption(options, true);
+    }
     chart.on('click', (param) => {
       if (param.seriesIndex !== undefined) {
         selectCallback(param.dataIndex, param.seriesIndex + 1);
@@ -230,16 +197,16 @@ const DiffColumnChart: React.FC<DiffColumnChartIProps> = (
   );
 };
 
-const DiffStepChart: React.FC<DiffStepChartIProps> = (
-  props: DiffStepChartIProps
-) => {
+const DiffStepChart: React.FC<DiffStepChartIProps> = (props: DiffStepChartIProps) => {
   const { rawData } = props;
   const graphRef = React.useRef<HTMLDivElement>(null);
   const [resizeEventDependency] = useResizeEventDependency();
 
   React.useLayoutEffect(() => {
     const element = graphRef.current;
-    if (!element) return;
+    if (!element) {
+      return undefined;
+    }
     const chart = echarts.init(element);
     const options: echarts.EChartsOption = {
       title: {
@@ -264,10 +231,8 @@ const DiffStepChart: React.FC<DiffStepChartIProps> = (
           rotate: getAngleByDataLength(rawData.length),
           formatter: (name: string) => {
             const index = name.indexOf('@');
-            if (index > -1) {
-              name = name.slice(index + 1);
-            }
-            return name.length > 16 ? name.slice(0, 14) + '...' : name;
+            const displayName = index > -1 ? name.slice(index + 1) : name; // 创建新变量
+            return displayName.length > 16 ? `${displayName.slice(0, 14)}...` : displayName;
           },
         },
       },
@@ -279,12 +244,8 @@ const DiffStepChart: React.FC<DiffStepChartIProps> = (
         trigger: 'axis',
         formatter: function (params: any) {
           const index = params[0].name.indexOf('@');
-          const safeName = params[0].name
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
-          var res = `<b>${
-            index > -1 ? safeName.slice(index + 1) : safeName
-          }<b/> <br/>`;
+          const safeName = params[0].name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          let res = `<b>${index > -1 ? safeName.slice(index + 1) : safeName}<b/> <br/>`;
           for (const item of params) {
             if (typeof item.value[item.encode.y[0]] === 'number') {
               res += `<span style="background: ${item.color};
@@ -324,7 +285,9 @@ const DiffStepChart: React.FC<DiffStepChartIProps> = (
       ],
     };
 
-    options && chart.setOption(options, true);
+    if (options) {
+      chart.setOption(options, true);
+    }
     return () => {
       chart.dispose();
     };
@@ -395,7 +358,6 @@ let columnTableDataSourceStack: TableRow[][] = [];
 
 export const DiffOverview: React.FC<IProps> = (props: IProps) => {
   // #region - Constant
-
   const COMPOSITE_NODES_NAME = 'CompositeNodes';
 
   const hostDurationColumns = [
@@ -403,29 +365,41 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       title: 'Baseline Host Duration (us)',
       dataIndex: 'baselineHostDuration',
       key: 'baselineHostDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.baselineHostDuration - b.baselineHostDuration,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aBaselineHost = a.baselineHostDuration ?? 0;
+        const bBaselineHost = b.baselineHostDuration ?? 0;
+        return aBaselineHost - bBaselineHost;
+      },
     },
     {
       title: 'Exp Host Duration (us)',
       dataIndex: 'expHostDuration',
       key: 'expHostDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.expHostDuration - b.expHostDuration,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aExpHost = a.expHostDuration ?? 0;
+        const bExpHost = b.expHostDuration ?? 0;
+        return aExpHost - bExpHost;
+      },
     },
     {
       title: 'Delta Host Duration (us)',
       dataIndex: 'deltaHostDuration',
       key: 'deltaHostDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaHostDuration! - b.deltaHostDuration!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aDeltaHost = a.deltaHostDuration ?? 0;
+        const bDeltaHost = b.deltaHostDuration ?? 0;
+        return aDeltaHost - bDeltaHost;
+      },
     },
     {
       title: 'Delta Host Duration%',
       dataIndex: 'deltaHostDurationPercent',
       key: 'deltaHostDurationPercent',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaHostDurationPercentNumber! - b.deltaHostDurationPercentNumber!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aPercent = a.deltaHostDurationPercentNumber ?? 0;
+        const bPercent = b.deltaHostDurationPercentNumber ?? 0;
+        return aPercent - bPercent;
+      },
     },
   ];
 
@@ -434,30 +408,33 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       title: 'Baseline Self Host Duration (us)',
       dataIndex: 'baselineSelfHostDuration',
       key: 'baselineSelfHostDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.baselineSelfHostDuration - b.baselineSelfHostDuration,
+      sorter: (a: TableRow, b: TableRow): number => a.baselineSelfHostDuration - b.baselineSelfHostDuration,
     },
     {
       title: 'Exp Self Host Duration (us)',
       dataIndex: 'expSelfHostDuration',
       key: 'expSelfHostDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.expSelfHostDuration - b.expSelfHostDuration,
+      sorter: (a: TableRow, b: TableRow): number => a.expSelfHostDuration - b.expSelfHostDuration,
     },
     {
       title: 'Delta Self Host Duration (us)',
       dataIndex: 'deltaSelfHostDuration',
       key: 'deltaSelfHostDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaSelfHostDuration! - b.deltaSelfHostDuration!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aDeltaSelfHost = a.deltaSelfHostDuration ?? 0;
+        const bDeltaSelfHost = b.deltaSelfHostDuration ?? 0;
+        return aDeltaSelfHost - bDeltaSelfHost;
+      },
     },
     {
       title: 'Delta Self Host Duration%',
       dataIndex: 'deltaSelfHostDurationPercent',
       key: 'deltaSelfHostDurationPercent',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaSelfHostDurationPercentNumber! -
-        b.deltaSelfHostDurationPercentNumber!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aSelfPercent = a.deltaSelfHostDurationPercentNumber ?? 0;
+        const bSelfPercent = b.deltaSelfHostDurationPercentNumber ?? 0;
+        return aSelfPercent - bSelfPercent;
+      },
     },
   ];
 
@@ -466,30 +443,33 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       title: 'Baseline Device Duration (us)',
       dataIndex: 'baselineDeviceDuration',
       key: 'baselineDeviceDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.baselineDeviceDuration - b.baselineDeviceDuration,
+      sorter: (a: TableRow, b: TableRow): number => a.baselineDeviceDuration - b.baselineDeviceDuration,
     },
     {
       title: 'Exp Device Duration (us)',
       dataIndex: 'expDeviceDuration',
       key: 'expDeviceDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.expDeviceDuration - b.expDeviceDuration,
+      sorter: (a: TableRow, b: TableRow): number => a.expDeviceDuration - b.expDeviceDuration,
     },
     {
       title: 'Delta Device Duration (us)',
       dataIndex: 'deltaDeviceDuration',
       key: 'deltaDeviceDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaDeviceDuration! - b.deltaDeviceDuration!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aDeltaDeviceDuration = a.deltaDeviceDuration ?? 0;
+        const bdeltaDeviceDuration = b.deltaDeviceDuration ?? 0;
+        return aDeltaDeviceDuration - bdeltaDeviceDuration;
+      },
     },
     {
       title: 'Delta Device Duration%',
       dataIndex: 'deltaDeviceDurationPercent',
       key: 'deltaDeviceDurationPercent',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaDeviceDurationPercentNumber! -
-        b.deltaDeviceDurationPercentNumber!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aDeltaDeviceDurationPercentNumber = a.deltaDeviceDurationPercentNumber ?? 0;
+        const bDeltaDeviceDurationPercentNumber = b.deltaDeviceDurationPercentNumber ?? 0;
+        return aDeltaDeviceDurationPercentNumber - bDeltaDeviceDurationPercentNumber;
+      },
     },
   ];
 
@@ -498,34 +478,40 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       title: 'Baseline Self Device Duration (us)',
       dataIndex: 'baselineSelfDeviceDuration',
       key: 'baselineSelfDeviceDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.baselineSelfDeviceDuration - b.baselineSelfDeviceDuration,
+      sorter: (a: TableRow, b: TableRow): number => a.baselineSelfDeviceDuration - b.baselineSelfDeviceDuration,
     },
     {
       title: 'Exp Self Device Duration (us)',
       dataIndex: 'expSelfDeviceDuration',
       key: 'expSelfDeviceDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.expSelfDeviceDuration - b.expSelfDeviceDuration,
+      sorter: (a: TableRow, b: TableRow): number => a.expSelfDeviceDuration - b.expSelfDeviceDuration,
     },
     {
       title: 'Delta Self Device Duration (us)',
       dataIndex: 'deltaSelfDeviceDuration',
       key: 'deltaSelfDeviceDuration',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaSelfDeviceDuration! - b.deltaSelfDeviceDuration!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aDeltaSelfDeviceDuration = a.deltaSelfDeviceDuration ?? 0;
+        const bDeltaSelfDeviceDuration = b.deltaSelfDeviceDuration ?? 0;
+        return aDeltaSelfDeviceDuration - bDeltaSelfDeviceDuration;
+      },
     },
     {
       title: 'Delta Self Device Duration%',
       dataIndex: 'deltaSelfDeviceDurationPercent',
       key: 'deltaSelfDeviceDurationPercent',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaSelfDeviceDurationPercentNumber! -
-        b.deltaSelfDeviceDurationPercentNumber!,
+      sorter: (a: TableRow, b: TableRow): number => {
+        const aDeltaSelfDeviceDurationPercentNumber = a.deltaSelfDeviceDurationPercentNumber ?? 0;
+        const bDeltaSelfDeviceDurationPercentNumber = b.deltaSelfDeviceDurationPercentNumber ?? 0;
+        return aDeltaSelfDeviceDurationPercentNumber - bDeltaSelfDeviceDurationPercentNumber;
+      },
     },
   ];
 
-  type IColumnMapType = { [key: string]: any };
+  interface IColumnMap {
+    [key: string]: any;
+  }
+  type IColumnMapType = IColumnMap;
 
   const tableSourceColumnMap: IColumnMapType = {
     selfHostDuration: selfHostDurationColumns,
@@ -539,33 +525,31 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       title: 'Operator',
       dataIndex: 'operator',
       key: 'operator',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.operator.localeCompare(b.operator),
+      sorter: (a: TableRow, b: TableRow) => a.operator.localeCompare(b.operator),
     },
     {
       title: 'Baseline Calls',
       dataIndex: 'baselineCalls',
       key: 'baselineCalls',
-      sorter: (a: TableRow, b: TableRow) => a.baselineCalls! - b.baselineCalls!,
+      sorter: (a: TableRow, b: TableRow) => a.baselineCalls ?? 0 - (b.baselineCalls ?? 0),
     },
     {
       title: 'Exp Calls',
       dataIndex: 'expCalls',
       key: 'expCalls',
-      sorter: (a: TableRow, b: TableRow) => a.expCalls! - b.expCalls!,
+      sorter: (a: TableRow, b: TableRow) => a.expCalls ?? 0 - (b.expCalls ?? 0),
     },
     {
       title: 'Delta Calls',
       dataIndex: 'deltaCalls',
       key: 'deltaCalls',
-      sorter: (a: TableRow, b: TableRow) => a.deltaCalls! - b.deltaCalls!,
+      sorter: (a: TableRow, b: TableRow) => a.deltaCalls ?? 0 - (b.deltaCalls ?? 0),
     },
     {
       title: 'Delta Calls%',
       dataIndex: 'deltaCallsPercent',
       key: 'deltaCallsPercent',
-      sorter: (a: TableRow, b: TableRow) =>
-        a.deltaCallsPercentNumber! - b.deltaCallsPercentNumber!,
+      sorter: (a: TableRow, b: TableRow) => a.deltaCallsPercentNumber ?? 0 - (b.deltaCallsPercentNumber ?? 0),
     },
   ];
 
@@ -575,21 +559,18 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
   const [tableDataSource, setTableDataSource] = React.useState<TableRow[]>([]);
   const { run, worker, span, expRun, expWorker, expSpan } = props;
 
-  const [columnUnderlyingData, setColumnUnderlyingData] = React.useState<
-    ColumnUnderlyingData[]
-  >([]);
+  const [columnUnderlyingData, setColumnUnderlyingData] = React.useState<ColumnUnderlyingData[]>([]);
 
-  const [rootUnderlyingData, setRootUnderlyingData] =
-    React.useState<ColumnUnderlyingData>();
+  const [rootUnderlyingData, setRootUnderlyingData] = React.useState<ColumnUnderlyingData>();
 
   const [columnChartData, setColumnChartData] = React.useState<any[]>([]);
   const [stepChartData, setStepChartData] = React.useState<any[]>([]);
 
-  const [selectedTableColumnsOptions, setSelectedTableColumnsOptions] =
-    React.useState<[key: string]>(['hostDuration']);
-  const [selectedTableColumns, setSelectedTableColumns] = React.useState<any[]>(
-    [...baseTableColumns, ...hostDurationColumns]
-  );
+  const [selectedTableColumnsOptions, setSelectedTableColumnsOptions] = React.useState<[key: string]>(['hostDuration']);
+  const [selectedTableColumns, setSelectedTableColumns] = React.useState<any[]>([
+    ...baseTableColumns,
+    ...hostDurationColumns,
+  ]);
 
   const [dataStackLevel, setDataStackLevel] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
@@ -598,7 +579,7 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
   const classes = useStyles();
 
   // #region - Event Handler
-  const handleChartColumnSelect = (row: number, column: number) => {
+  const handleChartColumnSelect = (row: number, column: number): void => {
     if (columnUnderlyingData.length === 0) {
       return;
     }
@@ -608,29 +589,19 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       return;
     }
 
-    let tableDataSource = generateDataSourceFromUnderlyingData(
-      selectedUnderlyingData
-    );
-    setTableDataSource(tableDataSource);
-    columnTableDataSourceStack.push(tableDataSource);
+    let tableDataSource1 = generateDataSourceFromUnderlyingData(selectedUnderlyingData);
+    setTableDataSource(tableDataSource1);
+    columnTableDataSourceStack.push(tableDataSource1);
 
     setLoading(true);
 
     api.defaultApi
-      .diffnodeGet(
-        run,
-        worker,
-        span,
-        expRun,
-        expWorker,
-        expSpan,
-        selectedUnderlyingData.path
-      )
+      .diffnodeGet(run, worker, span, expRun, expWorker, expSpan, selectedUnderlyingData.path)
       .then((resp) => handleDiffNodeResp(resp))
       .finally(() => setLoading(false));
   };
 
-  const handleGoBack = () => {
+  const handleGoBack = (): void => {
     if (columnChartDataStack.length > 1) {
       columnChartDataStack.pop();
       let top = columnChartDataStack[columnChartDataStack.length - 1];
@@ -651,23 +622,20 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
 
     if (columnTableDataSourceStack.length > 0) {
       columnTableDataSourceStack.pop();
-      let top =
-        columnTableDataSourceStack[columnTableDataSourceStack.length - 1];
+      let top = columnTableDataSourceStack[columnTableDataSourceStack.length - 1];
 
       if (top) {
         setTableDataSource(top);
       } else {
-        let tableDataSource = generateDataSourceFromUnderlyingData(
-          rootUnderlyingData!
-        );
-        setTableDataSource(tableDataSource);
+        let tableDataSource2 = generateDataSourceFromUnderlyingData(rootUnderlyingData);
+        setTableDataSource(tableDataSource2);
       }
     }
 
     setDataStackLevel(dataStackLevel - 1);
   };
 
-  const toPercentString = (percentNumber: number) => {
+  const toPercentString = (percentNumber: number): string => {
     if (isNaN(percentNumber)) {
       return 'N/A';
     }
@@ -675,44 +643,37 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
     return `${percentNumber.toFixed(2)}%`;
   };
 
-  const handleColumnSelectionChange = (value: [key: string]) => {
+  const handleColumnSelectionChange = (value: [key: string]): void => {
     let columns = value.map((x) => tableSourceColumnMap[x]).flat();
     let r = [...baseTableColumns, ...columns];
     setSelectedTableColumnsOptions(value);
     setSelectedTableColumns(r);
   };
 
-  const generateDataSourceFromUnderlyingData = (
-    selectedUnderlyingData: ColumnUnderlyingData
-  ) => {
-    let tableDataSource: TableRow[] = [];
+  const generateDataSourceFromUnderlyingData = (selectedUnderlyingData?: ColumnUnderlyingData): TableRow[] => {
+    if (!selectedUnderlyingData) {
+      return [];
+    }
+    let newTableDataSource: TableRow[] = [];
 
     for (let i = 0; i < selectedUnderlyingData.leftAggs.length; i++) {
       let left = selectedUnderlyingData.leftAggs[i];
       let right = selectedUnderlyingData.rightAggs[i];
 
-      let deltaCallsPercentNumber =
-        ((right.calls - left.calls) / left.calls) * 100;
+      let deltaCallsPercentNumber = ((right.calls - left.calls) / left.calls) * 100;
 
-      let deltaHostDurationPercentNumber =
-        ((right.host_duration - left.host_duration) / left.host_duration) * 100;
+      let deltaHostDurationPercentNumber = ((right.host_duration - left.host_duration) / left.host_duration) * 100;
 
       let deltaSelfHostDurationPercentNumber =
-        ((right.self_host_duration - left.self_host_duration) /
-          left.self_host_duration) *
-        100;
+        ((right.self_host_duration - left.self_host_duration) / left.self_host_duration) * 100;
 
       let deltaDeviceDurationPercentNumber =
-        ((right.device_duration - left.device_duration) /
-          left.device_duration) *
-        100;
+        ((right.device_duration - left.device_duration) / left.device_duration) * 100;
 
       let deltaSelfDeviceDurationPercentNumber =
-        ((right.self_device_duration - left.self_device_duration) /
-          left.self_device_duration) *
-        100;
+        ((right.self_device_duration - left.self_device_duration) / left.self_device_duration) * 100;
 
-      tableDataSource.push({
+      newTableDataSource.push({
         key: i,
         operator: left.name,
         baselineCalls: left.calls,
@@ -723,59 +684,42 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
 
         baselineHostDuration: left.host_duration,
         expHostDuration: right.host_duration,
-        deltaHostDuration: parseFloat(
-          (right.host_duration - left.host_duration).toFixed(3)
-        ),
+        deltaHostDuration: parseFloat((right.host_duration - left.host_duration).toFixed(3)),
         deltaHostDurationPercentNumber: deltaHostDurationPercentNumber,
-        deltaHostDurationPercent: toPercentString(
-          deltaHostDurationPercentNumber
-        ),
+        deltaHostDurationPercent: toPercentString(deltaHostDurationPercentNumber),
 
         baselineSelfHostDuration: left.self_host_duration,
         expSelfHostDuration: right.self_host_duration,
-        deltaSelfHostDuration: parseFloat(
-          (right.self_host_duration - left.self_host_duration).toFixed(3)
-        ),
+        deltaSelfHostDuration: parseFloat((right.self_host_duration - left.self_host_duration).toFixed(3)),
         deltaSelfHostDurationPercentNumber: deltaSelfHostDurationPercentNumber,
-        deltaSelfHostDurationPercent: toPercentString(
-          deltaSelfHostDurationPercentNumber
-        ),
+        deltaSelfHostDurationPercent: toPercentString(deltaSelfHostDurationPercentNumber),
 
         baselineDeviceDuration: left.device_duration,
         expDeviceDuration: right.device_duration,
-        deltaDeviceDuration: parseFloat(
-          (right.device_duration - left.device_duration).toFixed(3)
-        ),
+        deltaDeviceDuration: parseFloat((right.device_duration - left.device_duration).toFixed(3)),
         deltaDeviceDurationPercentNumber: deltaDeviceDurationPercentNumber,
-        deltaDeviceDurationPercent: toPercentString(
-          deltaDeviceDurationPercentNumber
-        ),
+        deltaDeviceDurationPercent: toPercentString(deltaDeviceDurationPercentNumber),
 
         baselineSelfDeviceDuration: left.self_device_duration,
         expSelfDeviceDuration: right.self_device_duration,
-        deltaSelfDeviceDuration: parseFloat(
-          (right.self_device_duration - left.self_device_duration).toFixed(3)
-        ),
-        deltaSelfDeviceDurationPercentNumber:
-          deltaSelfDeviceDurationPercentNumber,
-        deltaSelfDeviceDurationPercent: toPercentString(
-          deltaSelfDeviceDurationPercentNumber
-        ),
+        deltaSelfDeviceDuration: parseFloat((right.self_device_duration - left.self_device_duration).toFixed(3)),
+        deltaSelfDeviceDurationPercentNumber: deltaSelfDeviceDurationPercentNumber,
+        deltaSelfDeviceDurationPercent: toPercentString(deltaSelfDeviceDurationPercentNumber),
       });
     }
 
-    return tableDataSource;
+    return newTableDataSource;
   };
 
   React.useEffect(() => {
-    if (
+    const hasData =
       run.length > 0 &&
       worker.length > 0 &&
       span.length > 0 &&
       expRun.length > 0 &&
       expWorker.length > 0 &&
-      expSpan.length > 0
-    ) {
+      expSpan.length > 0;
+    if (hasData) {
       setLoading(true);
 
       columnChartDataStack = [];
@@ -787,18 +731,16 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
         .diffnodeGet(run, worker, span, expRun, expWorker, expSpan)
         .then((resp) => {
           handleDiffNodeResp(resp);
-          let rootUnderlyingData = {
+          let newRootUnderlyingData = {
             name: 'rootNode',
             path: resp.path,
             leftAggs: resp.left.aggs,
             rightAggs: resp.right.aggs,
           };
 
-          setRootUnderlyingData(rootUnderlyingData);
-          let tableDataSource = generateDataSourceFromUnderlyingData(
-            rootUnderlyingData!
-          );
-          setTableDataSource(tableDataSource);
+          setRootUnderlyingData(newRootUnderlyingData);
+          let tableDataSource3 = generateDataSourceFromUnderlyingData(newRootUnderlyingData);
+          setTableDataSource(tableDataSource3);
         })
         .finally(() => setLoading(false));
 
@@ -806,24 +748,18 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
     }
   }, [run, worker, span, expRun, expWorker, expSpan]);
 
-  const handleDiffNodeResp = (resp: any) => {
-    let columnChartData: any[] = [];
-    let stepChartData: any[] = [];
+  const handleDiffNodeResp = (resp: any): void => {
+    let newColumnChartData: any[] = [];
+    let newStepChartData: any[] = [];
     let underlyingData: ColumnUnderlyingData[] = [];
 
-    columnChartData.push([
-      'Call',
-      'Baseline',
-      'Experiment',
-      'Baseline Trend',
-      'Exp Trend',
-    ]);
-    stepChartData.push(['Call', 'Diff', 'Accumulated Diff']);
+    newColumnChartData.push(['Call', 'Baseline', 'Experiment', 'Baseline Trend', 'Exp Trend']);
+    newStepChartData.push(['Call', 'Diff', 'Accumulated Diff']);
 
     if (resp.children.length > 0) {
-      let accumulated_left_duration = 0;
-      let accumulated_right_duration = 0;
-      let accumulated_step_diff = 0;
+      let accumulatedLeftDuration = 0;
+      let accumulatedRightDuration = 0;
+      let accumulatedStepDiff = 0;
       for (let i = 0; i < resp.children.length; i++) {
         let left = resp.children[i].left;
         let right = resp.children[i].right;
@@ -864,12 +800,12 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
         currColumn.push(left.total_duration);
         currColumn.push(right.total_duration);
 
-        accumulated_left_duration += left.total_duration;
-        currColumn.push(accumulated_left_duration);
+        accumulatedLeftDuration += left.total_duration;
+        currColumn.push(accumulatedLeftDuration);
 
-        accumulated_right_duration += right.total_duration;
-        currColumn.push(accumulated_right_duration);
-        columnChartData.push(currColumn);
+        accumulatedRightDuration += right.total_duration;
+        currColumn.push(accumulatedRightDuration);
+        newColumnChartData.push(currColumn);
 
         underlyingData.push({
           name: name,
@@ -882,10 +818,10 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
         let stepDiff = right.total_duration - left.total_duration;
         currStep.push(stepDiff);
 
-        accumulated_step_diff += stepDiff;
-        currStep.push(accumulated_step_diff);
+        accumulatedStepDiff += stepDiff;
+        currStep.push(accumulatedStepDiff);
 
-        stepChartData.push(currStep);
+        newStepChartData.push(currStep);
       }
     } else {
       let left = resp.left;
@@ -904,28 +840,26 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
       currColumn.push(left.total_duration);
       currColumn.push(right.total_duration);
 
-      columnChartData.push(currColumn);
+      newColumnChartData.push(currColumn);
 
       currStep.push(name);
       let stepDiff = right.total_duration - left.total_duration;
       currStep.push(stepDiff);
       currStep.push(stepDiff);
-      stepChartData.push(currStep);
+      newStepChartData.push(currStep);
     }
 
-    setColumnChartData(columnChartData);
-    columnChartDataStack.push(columnChartData);
+    setColumnChartData(newColumnChartData);
+    columnChartDataStack.push(newColumnChartData);
 
-    setStepChartData(stepChartData);
-    stepChartDataStack.push(stepChartData);
+    setStepChartData(newStepChartData);
+    stepChartDataStack.push(newStepChartData);
 
     setColumnUnderlyingData(underlyingData);
     columnUnderlyingDataStack.push(underlyingData);
 
     setDataStackLevel(columnChartDataStack.length);
-  };
-
-  // #endregion
+  }; // #endregion
 
   if (!loading && columnUnderlyingDataStack.length === 0) {
     return (
@@ -961,16 +895,11 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
                 </Button>
                 {columnChartData.length > 1 && (
                   <>
-                    <DiffColumnChart
-                      rawData={columnChartData}
-                      selectCallback={handleChartColumnSelect}
-                    />
+                    <DiffColumnChart rawData={columnChartData} selectCallback={handleChartColumnSelect} />
                     <DiffStepChart rawData={stepChartData} />
                   </>
                 )}
-                {columnChartData.length === 1 && (
-                  <Typography>No more level to show.</Typography>
-                )}
+                {columnChartData.length === 1 && <Typography>No more level to show.</Typography>}
               </CardContent>
             </Card>
           </Grid>
@@ -997,18 +926,12 @@ export const DiffOverview: React.FC<IProps> = (props: IProps) => {
                   <Option value='deviceDuration' label='Device Duration'>
                     <div>Device Duration</div>
                   </Option>
-                  <Option
-                    value='selfDeviceDuration'
-                    label='Self Device Duration'
-                  >
+                  <Option value='selfDeviceDuration' label='Self Device Duration'>
                     <div>Self Device Duration</div>
                   </Option>
                 </Select>
                 &nbsp;
-                <Table
-                  dataSource={tableDataSource}
-                  columns={selectedTableColumns}
-                />
+                <Table dataSource={tableDataSource} columns={selectedTableColumns} />
               </CardContent>
             </Card>
           </Grid>
