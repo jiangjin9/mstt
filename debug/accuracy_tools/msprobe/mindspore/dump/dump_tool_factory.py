@@ -40,7 +40,7 @@ class DumpToolFactory:
     }
 
     @staticmethod
-    def create(config: DebuggerConfig, model):
+    def create(config: DebuggerConfig, model=None):
         if config.level == Const.CELL:
             if len(config.data_mode) != 1 or config.data_mode[0] not in Const.GRAPH_CELL_DUMP_DATA_MODE_LIST:
                 raise Exception("data_mode must be one of all, forward, backward.")
