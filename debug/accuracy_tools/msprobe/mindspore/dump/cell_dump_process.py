@@ -25,7 +25,7 @@ from mindspore import nn, ops
 
 from msprobe.mindspore.common.log import logger
 from msprobe.core.common.const import Const as CoreConst
-from msprobe.core.common.file_utils import load_npy, save_json, remove_path
+from msprobe.core.common.file_utils import load_npy, save_json, remove_path, load_yaml
 from msprobe.core.common.const import FileCheckConst
 
 
@@ -35,6 +35,11 @@ KEY_LAYERS = "layers"
 construct = {}
 cell_list = []
 KEY_SIDE_EFFECT = "side_effect_io"
+KEY_TOPLAYER = "TopLayer"
+KEY_FORWARD = CoreConst.FORWARD
+KEY_BACKWARD = CoreConst.BACKWARD
+KEY_INPUT = CoreConst.INPUT
+KEY_OUTPUT = CoreConst.OUTPUT
 td = ops.TensorDump()
 td_in = ops.TensorDump("in")
 td.add_prim_attr(KEY_SIDE_EFFECT, False)
@@ -69,7 +74,7 @@ np_ms_dtype_dict = {
 }
 
 
-def generate_file_path(dump_path, cell_prefix, suffix, io_type, index):
+def gen_file_path(dump_path, cell_prefix, suffix, io_type, index):
     step_path = os.path.join(dump_path, "{step}")
     rank_path = os.path.join(step_path, "{rank}")
     data_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
@@ -84,13 +89,17 @@ def partial_func(func, dump_path, cell_prefix, index, io_type):
 
 
 def clip_gradient(dump_path, cell_prefix, index, io_type, dx):
-    if io_type == CoreConst.OUTPUT:
-        temp = td(generate_file_path(dump_path, cell_prefix, CoreConst.BACKWARD, io_type, index), dx)
+    if io_type == KEY_OUTPUT:
+        temp = td(gen_file_path(dump_path, cell_prefix, KEY_BACKWARD, io_type, index), dx)
         dx = ops.depend(dx, temp)
-    if io_type == CoreConst.INPUT:
-        temp = td_in(generate_file_path(dump_path, cell_prefix, CoreConst.BACKWARD, io_type, index), dx)
+    if io_type == KEY_INPUT:
+        temp = td_in(gen_file_path(dump_path, cell_prefix, KEY_BACKWARD, io_type, index), dx)
         dx = ops.depend(dx, temp)
     return dx
+
+
+def need_tensordump_in(cell_obj, attr):
+    return hasattr(cell_obj, attr) and getattr(cell_obj, attr) == "in"
 
 
 def cell_construct_wrapper(func, self):
@@ -107,7 +116,16 @@ def cell_construct_wrapper(func, self):
                     item = self.output_clips[index](item)
             if self.data_mode == "forward" or self.data_mode == "all":
                 if ops.is_tensor(item):
-                    temp = td_in(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.INPUT, index), item)
+                    if need_tensordump_in(self, 'input_dump_mode'):
+                        temp = td_in(
+                            gen_file_path(self.dump_path, self.cell_prefix, KEY_FORWARD, KEY_INPUT, index),
+                            item
+                        )
+                    else:
+                        temp = td(
+                            gen_file_path(self.dump_path, self.cell_prefix, KEY_FORWARD, KEY_INPUT, index),
+                            item
+                        )
                     item = ops.depend(item, temp)
             new_args.append(item)
 
@@ -121,7 +139,16 @@ def cell_construct_wrapper(func, self):
                         item = self.input_clips[index](item)
                 if self.data_mode == "forward" or self.data_mode == "all":
                     if ops.is_tensor(item):
-                        temp = td(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.OUTPUT, index), item)
+                        if need_tensordump_in(self, 'output_dump_mode'):
+                            temp = td_in(
+                                gen_file_path(self.dump_path, self.cell_prefix, KEY_FORWARD, KEY_OUTPUT, index),
+                                item
+                            )
+                        else:
+                            temp = td(
+                                gen_file_path(self.dump_path, self.cell_prefix, KEY_FORWARD, KEY_OUTPUT, index),
+                                item
+                            )
                         item = ops.depend(item, temp)
                         out_list.append(item)
                     else:
@@ -133,7 +160,16 @@ def cell_construct_wrapper(func, self):
                 out = self.input_clips[0](out)
             if self.data_mode == "forward" or self.data_mode == "all":
                 if ops.is_tensor(out):
-                    temp = td(generate_file_path(self.dump_path, self.cell_prefix, CoreConst.FORWARD, CoreConst.OUTPUT, 0), out)
+                    if need_tensordump_in(self, 'output_dump_mode'):
+                        temp = td_in(
+                            gen_file_path(self.dump_path, self.cell_prefix, KEY_FORWARD, KEY_OUTPUT, 0),
+                            out
+                        )
+                    else:
+                        temp = td(
+                            gen_file_path(self.dump_path, self.cell_prefix, KEY_FORWARD, KEY_OUTPUT, 0),
+                            out
+                        )
                     out = ops.depend(out, temp)
             return out
 
@@ -257,14 +293,14 @@ def generate_construct(path):
     for filename in filenames:
         point_position = 3
         mid_field = filename.rsplit(CoreConst.SEP, point_position)[0]
-        if CoreConst.INPUT in filename:
+        if KEY_INPUT in filename:
             if mid_field in cell_list:
                 cell_list.remove(mid_field)
             cell_list.append(mid_field)
         else:
             if mid_field not in cell_list:
                 index = filenames.index(filename)
-                output_field = mid_field + CoreConst.OUTPUT
+                output_field = mid_field + KEY_OUTPUT
                 find_flag = False
                 for filename_other in cell_list[index + 1:]:
                     if output_field in filename_other:
@@ -329,10 +365,10 @@ def process_file(file_path):
         }
 
         # 根据文件名的最后一个部分（输入或输出）确定是添加到input_args还是output
-        if parts[-3] == CoreConst.INPUT:
+        if parts[-3] == KEY_INPUT:
             return op_name, CoreConst.INPUT_ARGS, tensor_json
-        elif parts[-3] == CoreConst.OUTPUT:
-            return op_name, CoreConst.OUTPUT, tensor_json
+        elif parts[-3] == KEY_OUTPUT:
+            return op_name, KEY_OUTPUT, tensor_json
         else:
             return None, None, None
 
@@ -368,7 +404,7 @@ def generate_dump_info(path):
             if op_name not in dump_data.get(CoreConst.DATA, {}):
                 dump_data.get(CoreConst.DATA, {})[op_name] = {CoreConst.INPUT_ARGS: [],
                                                               CoreConst.INPUT_KWARGS: {},
-                                                              CoreConst.OUTPUT: []}
+                                                              KEY_OUTPUT: []}
             if key not in dump_data.get(CoreConst.DATA, {}).get(op_name, {}):
                 dump_data.get(CoreConst.DATA, {}).get(op_name, {})[key] = []
             dump_data.get(CoreConst.DATA, {}).get(op_name, {}).get(key, []).append(tensor_json)
@@ -460,9 +496,46 @@ def process(dump_path):
         logger.info(f"==========JSON file generation completed!==========")
 
 
-def start(net=None, dump_path="./", data_mode=CoreConst.ALL):
+def get_yaml_keys(yaml_data):
+    keys = []
+    for key, _ in yaml_data.items():
+        keys.append(key)
+    return keys
+
+
+def get_tensordump_mode(input_str):
+    left_index = input_str.find('(')
+    right_index = input_str.find(')')
+
+    # 提取括号内的字符串
+    if left_index != -1 and right_index != -1:
+        inner_str = input_str[left_index + 1:right_index]
+        # 分割字符串得到元素列表
+        elements = inner_str.split(',')
+        if len(elements) >= 2:
+            # 去除元素前后的空格
+            first_element = elements[0].strip()
+            second_element = elements[1].strip()
+            return first_element, second_element
+    return None, None
+
+
+def set_tensordump_mode(cell, input_str):
+    first_str, second_str = get_tensordump_mode(input_str)
+    if first_str and second_str:
+        cell.input_dump_mode = first_str
+        cell.output_dump_mode = second_str
+
+
+def start(net=None, dump_path="./", data_mode=CoreConst.ALL, td_config_path=''):
     if net is None:
         return
+
+    if td_config_path == "":
+        yaml_data = {}
+    else:
+        yaml_data = load_yaml(td_config_path)
+    first_layer_key = get_yaml_keys(yaml_data)
 
     black_list = ["grad_reducer", ""]
     for name, cell in net.cells_and_names():
@@ -479,6 +552,18 @@ def start(net=None, dump_path="./", data_mode=CoreConst.ALL):
             #Format: Cell.{cell_name}.{class_name}
             cell.cell_prefix = CoreConst.SEP.join([CoreConst.CELL, name, cell.__class__.__name__])
 
+        # 根据yaml配置文件设置cell的TensorDump模式
+        if class_name in first_layer_key:
+            layer_data = yaml_data.get(class_name)
+            if layer_data:
+                for child_name, child_cell in cell.cells_and_names():
+                    if child_name in layer_data:
+                        set_tensordump_mode(child_cell, layer_data[child_name])
+        top_layer_data = yaml_data.get(KEY_TOPLAYER)
+        if top_layer_data and name in top_layer_data:
+            set_tensordump_mode(cell, top_layer_data[name])
+
+        # 替换construct函数
         cell.construct = cell_construct_wrapper(cell.construct, cell)
         logger.info(f"Cell {name}: construct function is wrapped!")
         cell.dump_path = dump_path
@@ -487,8 +572,12 @@ def start(net=None, dump_path="./", data_mode=CoreConst.ALL):
         cell.output_clips = []
         # It is assumed that each cell has a maximum of 50 outputs and 50 inputs.
         for i in range(50):
-            cell.input_clips.append(ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, CoreConst.INPUT)))
-            cell.output_clips.append(ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, CoreConst.OUTPUT)))
+            cell.input_clips.append(
+                ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_INPUT))
+            )
+            cell.output_clips.append(
+                ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_OUTPUT))
+            )
 
     logger.info(f"==========The cell_dump_process_start phase is Finished!==========")
     atexit.register(process, dump_path=dump_path)
