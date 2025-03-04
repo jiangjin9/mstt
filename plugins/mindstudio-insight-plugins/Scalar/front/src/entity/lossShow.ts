@@ -154,10 +154,6 @@ export class LossShowInfo {
             const file = this.fileList[item.tag][item.file];
             dataMapArr.forEach(type => {
                 file[dataMap[type]] = item[type] || {};
-                if (item[type] && Object.keys(item[type]).length) {
-                    const keys = Object.keys(item[type]).map(Number);
-                    file.queryParam = { start: keys[0], end: keys[keys.length - 1] };
-                }
             });
             file.dateConfig.push(...(item.dateConfig ?? []));
         });
@@ -396,13 +392,13 @@ export class LossShowInfo {
         }
         const tokenEnable: boolean = this.tokenOptions[tag].enable;
         Object.keys(this.fileList[tag]).forEach((file: string) => {
-            const { sampleAlgorithm, sampleWeight } = this.smoothingConfigList[tag];
+            const { sampleAlgorithm, sampleWeight, sampleWindowsize } = this.smoothingConfigList[tag];
             const oneFile = this.fileList[tag][file];
             if (oneFile.isChecked) {
                 data[`${tag}:${file}`] = tokenEnable ? oneFile.tokenData : oneFile.data;
-                smoothingData[`${tag}:${file}_smoothing`] =
-                    (sampleAlgorithm === '' || sampleWeight === 0)
-                        ? (tokenEnable ? oneFile.tokenData : oneFile.data) : (tokenEnable ? oneFile.tokenSmoothingData : oneFile.smoothingData);
+                const judgeAlg = sampleAlgorithm === '' || (sampleAlgorithm === 'smoothing' && sampleWeight === 0) || ((sampleAlgorithm === 'windowMedian' || sampleAlgorithm === 'windowTopx') && sampleWindowsize === 0);
+                smoothingData[`${tag}:${file}_smoothing`] = judgeAlg ?
+                    (tokenEnable ? oneFile.tokenData : oneFile.data) : (tokenEnable ? oneFile.tokenSmoothingData : oneFile.smoothingData);
                 dateConfig[`${tag}:${file}`] = oneFile.dateConfig.map(item => ({ coord: [String(item.step), String(item.value)], value: item.date }));
             }
         });

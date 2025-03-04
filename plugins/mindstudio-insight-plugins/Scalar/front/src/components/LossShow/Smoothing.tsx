@@ -62,7 +62,7 @@ export const Smoothing = ({ lossShowInfo, tag }: { lossShowInfo: LossShowInfo; t
     const debounceUpdataSmoothingConfig = useDebounce(() => {
         lossShowInfo.modifySmoothingConfig(tag, { sampleAlgorithm: algorithmValue, sampleWeight: rateValue, sampleWindowsize: windowSize, sampleTop: top });
         eventBus.emit('updataChartData');
-    }, 500);
+    }, 200);
 
     const init = () => {
         const { sampleAlgorithm, sampleWeight, sampleWindowsize, sampleTop } = lossShowInfo.getSmothingConfig(tag);
@@ -94,12 +94,12 @@ export const Smoothing = ({ lossShowInfo, tag }: { lossShowInfo: LossShowInfo; t
             </div> : <></>}
             {algorithmValue === 'windowMedian' ? <div className="item">
                 <span style={{ marginRight: 20, color: 'var(--text-color-primary)' }}>WindowSize:</span>
-                <InputNumber value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
+                <InputNumber min={0} value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
             </div> : <></>}
             {algorithmValue === 'windowTopx' ? <div>
                 <div className="item">
                     <span style={{ marginRight: 20, color: 'var(--text-color-primary)' }}>WindowSize:</span>
-                    <InputNumber value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
+                    <InputNumber min={0} value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
                 </div>
                 <div className="item">
                     <span style={{ marginRight: 20, color: 'var(--text-color-primary)' }}>Topx:</span>
