@@ -138,7 +138,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
             if (!exist) {
                 const obj: TreeItem = { title: '', selectable: false, key: '' };
                 if (index === len - 1) {
-                    obj.title = isMerge ? (<span style={{ backgroundColor: 'rgb(141,152,170)' }}>{name}</span>) : name;
+                    obj.title = isMerge ? (<span style={{ color:'rgb(31,60,209)',fontWeight:'700' }}>{name}</span>) : name;
                     obj.key = path;
                     if (isMerge) {
                         cur.unshift(obj);
@@ -331,7 +331,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
                 fileList.find(item => item.tag === oneTag)?.file.forEach(file => {
                     const isMerge = file.isMerge;
                     if (isMerge) {
-                        tree.unshift({ title: (<span style={{ backgroundColor: 'rgb(141,152,170)' }}>{`${oneTag}:${file.fileName}`}</span>), key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
+                        tree.unshift({ title: (<span style={{ color:'rgb(31,60,209)',fontWeight:'700' }}>{`${oneTag}:${file.fileName}`}</span>), key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
                     } else {
                         tree.push({ title: `${oneTag}:${file.fileName}`, key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
                     }

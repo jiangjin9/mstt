@@ -470,16 +470,18 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             const tagIndex = line.key.indexOf(':');
             const tag = line.key.slice(0, tagIndex);
             const filePath = line.key.slice(tagIndex + 1);
+            const keys = lossShowInfo.mergeFileList[tag].find(item => item.file === filePath)?.fileList || [];
             return ((
                 <div className='token' style={{ marginBottom: '17px' }}>
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '12px' }}>Tag:</span>
-                        <span>{tag}</span>
+                        <span >{tag}</span>
                     </div>
                     <div style={{ display: 'flex', margin: '10px 0' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '12px' }}>{t('filePath')}: </span>
                         <span>{filePath}</span>
                     </div>
+                    {keys.length ? generateMergeFileList(keys, 'subfile') : <></>}
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>{t('legendName')}: </span>
                         <Input style={{ margin: '5px 10px', width: '600px' }} value={line.name} onChange={(e) => {
@@ -496,6 +498,30 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             ));
         }
         return <></>;
+    };
+    /**
+     * @description: 合并文件时，展示原始文件
+     * @param {string[]} checkedKeys 已勾选的文件
+     * @param {string} fileTip 提示语
+     * @return {*}
+     */
+    const generateMergeFileList = (checkedKeys: string[], fileTip: string) => {
+        if (lossShowInfo.isTagPolymerize) {
+            return checkedKeys.map(fileKey => {
+                const index = fileKey.lastIndexOf(':');
+                const filePath = fileKey.slice(index + 1);
+                return (<div key={filePath}>
+                    <span style={{ margin: '5px 12px', lineHeight: '12px' }}>{t(fileTip)}: </span>
+                    <span>{filePath}</span>
+                </div>);
+            });
+        } else {
+            return checkedKeys.map(item => (<div key={item}>
+                <span style={{ margin: '5px 12px', lineHeight: '12px' }}>{t(fileTip)}: </span>
+                <span>{item}</span>
+            </div>));
+        }
+
     };
     useEffect(() => {
         init();
@@ -543,6 +569,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             </Modal>
             <Modal title={t('fileMerge')} open={showMergeModal} onOk={() => { mergeOrUnset('merge'); }} width='800px' style={{ top: 280 }} className='tokenConfigModal' onCancel={mergeHandleCancel} maskClosable={false} key='mergeConfig' okText={t('ok')} cancelText={t('cancel')}>
                 <div style={{ overflowY: 'auto', maxHeight: '700px' }} className='token'>
+                    {generateMergeFileList(checkedKeys, 'selectedFiles')}
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>{t('mergeFileName')}: </span>
                         <Input style={{ margin: '5px 10px', width: '600px' }} value={mergeName} onChange={(e) => {

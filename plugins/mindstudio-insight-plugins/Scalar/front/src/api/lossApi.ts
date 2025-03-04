@@ -62,7 +62,9 @@ export interface SmoothingChart {
     type: 'smoothing';
     enable: boolean;
     algorithm: string;
-    weight: number;
+    weight?: number;
+    windowSize?:number;
+    top?:number
 }
 export interface DateItem {
     step: number;
