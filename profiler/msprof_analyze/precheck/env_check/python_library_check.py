@@ -19,7 +19,7 @@ import importlib.metadata
 
 from environment_check import SoftwareCheck
 from utils.constant import Constant
-from utils.file import File, FileOpen
+from utils.file import File, FileOpen, FdOpen
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -33,9 +33,12 @@ class PythonLibraryCheck(SoftwareCheck):
         self.local_rank = args.local_rank
 
         if self.local_rank == 0:
-            log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.log")
-            File.create_file(log_file_path)
-            file_handler = logging.FileHandler(log_file_path)
+            self.data_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.txt")
+            self.log_file_path = os.path.join(self.output_path, f"log/{self.CHECK_TYPE}_{self.node_rank}.log")
+            File.create_file(self.data_file_path)
+            File.create_file(self.log_file_path)
+
+            file_handler = logging.FileHandler(self.log_file_path)
             self.logger = logging.getLogger()
             self.logger.addHandler(file_handler)
 
@@ -84,11 +87,13 @@ class PythonLibraryCheck(SoftwareCheck):
 
     def __log_result(self, missing_or_mismatched):
         if missing_or_mismatched:
-            self.logger.warning("Missing or version-mismatched Python libraries:")
-            for item in missing_or_mismatched:
-                self.logger.warning(item)
+            with FdOpen(self.data_file_path) as file:
+                file.write(f"NODE_RANK {self.node_rank} Missing or version-mismatched Python libraries:\n")
+                for item in missing_or_mismatched:
+                    file.write(item + "\n")
         else:
-            self.logger.info("All required Python libraries are present and have the correct versions.")
+            with FdOpen(self.data_file_path) as file:
+                file.write(f"NODE_RANK {self.node_rank} All required Python libraries are present and have the correct versions.\n")
 
 if __name__ == '__main__':
     python_library_check = PythonLibraryCheck()

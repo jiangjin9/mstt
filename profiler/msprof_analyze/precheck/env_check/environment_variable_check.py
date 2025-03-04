@@ -18,8 +18,7 @@ import logging
 
 from environment_check import SoftwareCheck
 from utils.constant import Constant
-from utils.file import File, FileOpen
-
+from utils.file import File, FileOpen, FdOpen
 
 class EnvironmentVariableCheck(SoftwareCheck):
     CHECK_TYPE = "env_variable"
@@ -32,9 +31,12 @@ class EnvironmentVariableCheck(SoftwareCheck):
         self.local_rank = args.local_rank
 
         if self.local_rank == 0:
-            log_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.log")
-            File.create_file(log_file_path)
-            file_handler = logging.FileHandler(log_file_path)
+            self.data_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.txt")
+            self.log_file_path = os.path.join(self.output_path, f"log/{self.CHECK_TYPE}_{self.node_rank}.log")
+            File.create_file(self.data_file_path)
+            File.create_file(self.log_file_path)
+
+            file_handler = logging.FileHandler(self.log_file_path)
             self.logger = logging.getLogger()
             self.logger.addHandler(file_handler)
         
@@ -73,11 +75,13 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
     def __log_result(self, mismatched):
         if mismatched:
-            self.logger.warning("Missing or different environment variables:")
-            for item in mismatched:
-                self.logger.warning(item)
+            with FdOpen(self.data_file_path) as file:
+                file.write(f"NODE_RANK {self.node_rank} Missing or different environment variables:\n")
+                for item in mismatched:
+                    file.write(item + "\n")
         else:
-            self.logger.info("All required environment variables are present and have the correct values.")
+            with FdOpen(self.data_file_path) as file:
+                file.write(f"NODE_RANK {self.node_rank} All required environment variables are present and have the correct values.\n")
 
 
 if __name__ == "__main__":
