@@ -1,73 +1,81 @@
 #include "DynoLogNpuMonitor.h"
-
-#include <iostream>
-
+#include <glog/logging.h>
+#include <algorithm>
+#include <iterator>
 #include "utils.h"
-#include "log.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
 
 bool DynoLogNpuMonitor::Init()
 {
+
     if (isInitialized_) {
-        std::cout << "[WRARNING] DynoLog npu monitor already initialized" << std::endl;
+        LOG(WARNING) << "DynoLog npu monitor already initialized";
         return true;
     }
     bool res = ipcClient_.RegisterInstance(npuId_);
     if (res) {
         isInitialized_ = true;
-        std::cout << "[INFO] DynoLog npu monitor initialized success !" << std::endl;
+        LOG(INFO) << "DynoLog npu monitor initialized successfully";
     }
     return res;
 }
 
-ErrCode DynoLogNpuMonitor::DealMonitorReq(const MsptiMonitorCfg& cmd) 
+ErrCode DynoLogNpuMonitor::DealMonitorReq(const MsptiMonitorCfg& cmd)
 {
     if (cmd.monitorStart && !msptiMonitor_.IsStarted()) {
-        PRINT_INFO("Start Mspti Monitor thread to collect, reportTimes: %s, enableActivity: %s", reportTimes, enableActivity);
+        LOG(INFO) << "Start mspti monitor thread successfully";
         msptiMonitor_.Start();
     }
 
     if (cmd.monitorStop && msptiMonitor_.IsStarted()) {
-        PRINT_INFO("End Mpsit Monitor thread");
+        LOG(INFO) << "Stop mspti monitor thread successfully";
         msptiMonitor_.Stop();
     }
 
-    for (auto activity : cmd.enableActivities) {
-        if (activity > MSPTI_ACTIVITY_KIND_INVALID) {
+    if (!cmd.enableActivities.empty()) {
+        auto curActivities = msptiMonitor_.GetEnabledActivities();
+        std::vector<msptiActivityKind> enableKinds, disableKinds;
+        std::set_difference(cmd.enableActivities.begin(), cmd.enableActivities.end(), curActivities.begin(), curActivities.end(),
+                            std::back_inserter(enableKinds));
+        std::set_difference(curActivities.begin(), curActivities.end(), cmd.enableActivities.begin(), cmd.enableActivities.end(),
+                            std::back_inserter(disableKinds));
+        for (auto activity : enableKinds) {
             msptiMonitor_.EnableActivity(activity);
+        }
+        for (auto activity : disableKinds) {
+            msptiMonitor_.DisableActivity(activity);
         }
     }
     msptiMonitor_.SetFlushInterval(cmd.reportIntervals);
-    return ErrCode.SUC;
+    return ErrCode::SUC;
 }
 
 std::string DynoLogNpuMonitor::Poll()
 {
     std::string res = ipcClient_.IpcClientNpuConfig();
     if (res.size() == 4) {  // res为4，表示dynolog注册进程成功
-        PRINT_INFO("Regist dynolog success");
+        LOG(INFO) << "Regist to dynolog daemon successfully";
         return "";
     }
     if (res.empty()) {
-        std::cout << "[INFO] Request for dynolog server is empty !" << std::endl;
+        LOG(INFO) << "Request from dynolog daemon is empty";
         return "";
     }
-    std::cout << "[INFO] Received NPU configuration successfully" << std::endl;
+    LOG(INFO) << "Received NPU configuration successfully";
     return res;
 }
 
-void DynoLogNpuMonitor::EnableMsptiMonitor(std::unordered_map<std::string, std::string>& cfg_map) 
+void DynoLogNpuMonitor::EnableMsptiMonitor(std::unordered_map<std::string, std::string>& cfg_map)
 {
     auto cmd = InputParser::GetInstance()->DynoLogGetOpts(cfg_map);
     if (cmd.isMonitor) {
         auto ans = DealMonitorReq(cmd);
-        if (ans != ErrCode.SUC) {
-            PRINT_ERROR("deal monitor request fail, because" + IPC_ERROR(ans));
+        if (ans != ErrCode::SUC) {
+            LOG(ERROR) << "Deal monitor request failed, because" << IPC_ERROR(ans);
         }
     }
 }
-
 } // namespace ipc_monitor
 } // namespace dynolog_npu

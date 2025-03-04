@@ -212,7 +212,7 @@ export const BENCH_PREFIX = 'B___';
 export const UNMATCHED_COLOR = '#C7C7C7';
 // 展开对应侧节点
 export const EXPAND_NODE = '展开对应侧节点';
-// 数据发送 
+// 数据发送
 export const DATA_SEND = '数据发送';
 // 数据接收
 export const DATA_RECEIVE = '数据接收';

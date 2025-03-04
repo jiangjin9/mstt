@@ -24,16 +24,24 @@
         "zoomReset": "区域缩放还原",
         "restore": "还原",
         "algorithm": "平滑算法",
-        "parseState": "数据解析状态: ",
+        "parseState": "数据解析状态",
         "parseFailed": "数据解析失败",
         "tokenEnable": "开启Token开关",
         "tokenConfigChange": "修改Token配置",
         "setBatchLength": "设置GlobalBatch和SeqLength",
         "setLine": "自定义折线",
         "fileMerge": "文件合并",
+        "fileUnset": "取消文件合并",
         "ok": "确认",
         "cancel": "取消",
         "tokenTip": "开启Token后，如果配置不正确，图表可能无数据！",
-        "batchTokenConfigChange":"批量修改Token配置"
+        "batchTokenConfigChange": "批量修改Token配置",
+        "filePath": "文件路径",
+        "legendName": "图例名称",
+        "legendColor": "图例颜色",
+        "mergeFileName": "虚拟文件名称",
+        "mergeTip": "虚拟文件不能被再次合并，请取消选中虚拟文件",
+        "mergeNameTip": "虚拟文件名不能为空",
+        "batchTokenTip": "虚拟文件不能被设置Token参数，请取消选中虚拟文件"
     }
 }

@@ -29,6 +29,7 @@ from msprobe.core.common.const import Const, CompareConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import MsprobeException
 
+
 device = collections.namedtuple('device', ['type', 'index'])
 prefixes = ['api_stack', 'list', 'range', 'acl']
 
@@ -238,6 +239,8 @@ def md5_find(data):
                 for data_detail in data[key_op][api_info]:
                     if data_detail and 'md5' in data_detail:
                         return True
+            if isinstance(data[key_op][api_info], bool):
+                continue
             elif data[key_op][api_info] and 'md5' in data[key_op][api_info]:
                 return True
     return False
@@ -301,6 +304,9 @@ def get_dump_mode(input_param):
 
     if npu_task == Const.TENSOR:
         return Const.ALL
+
+    if npu_task == Const.STRUCTURE:
+        return Const.STRUCTURE
 
     if npu_task == Const.STATISTICS:
         npu_md5_compare = md5_find(npu_json_data['data'])
@@ -406,8 +412,8 @@ def get_real_step_or_rank(step_or_rank_input, obj):
             if not Const.STEP_RANK_MINIMUM_VALUE <= element <= Const.STEP_RANK_MAXIMUM_VALUE:
                 raise MsprobeException(
                     MsprobeException.INVALID_PARAM_ERROR,
-                    f"Each element of {obj} must be between {Const.STEP_RANK_MINIMUM_VALUE} and {Const.STEP_RANK_MAXIMUM_VALUE}, "
-                    f"currently it is {element}."
+                    f"Each element of {obj} must be between {Const.STEP_RANK_MINIMUM_VALUE} and "
+                    f"{Const.STEP_RANK_MAXIMUM_VALUE}, currently it is {element}."
                 )
             real_step_or_rank.append(element)
             continue

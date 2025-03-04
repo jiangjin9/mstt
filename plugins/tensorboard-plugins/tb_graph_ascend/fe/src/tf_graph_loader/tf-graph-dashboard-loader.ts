@@ -34,7 +34,7 @@ interface GraphRunTag {
 
 interface Components {
   Menu: object;
-  ToolTip: object;
+  ToolTip: '';
   Colors: object;
   MicroSteps: number;
   StepList: [];
@@ -167,18 +167,18 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         value: 0,
         msg: '',
       });
-  
+
       const tracker = tf_graph_util.getTracker(this);
       const dataTracker = tf_graph_util.getSubtaskTracker(tracker, 100, 'Data');
       dataTracker.setMessage('Initialization in progress');
-  
+
       let timer = 0;
       let shouldBreak = false; // 标志位，用于控制循环退出
-  
+
       // 启动定时器任务
-      const timerTask = async function() {
-        let previousProgress = 0;  // 记录上一次更新的进度
-  
+      const timerTask = async function () {
+        let previousProgress = 0; // 记录上一次更新的进度
+
         while (timer <= DATA_LOAD_TIME && !shouldBreak) {
           if (timer < DATA_NOTICE_TIME) {
             const progress = Math.log(timer + 1) / Math.log(DATA_NOTICE_TIME);
@@ -188,33 +188,33 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
           } else {
             dataTracker.setMessage('File data too large, still reading');
           }
-          await new Promise(resolve => setTimeout(resolve, 100));
+          await new Promise((resolve) => setTimeout(resolve, 100));
           timer++;
         }
       }.bind(this);
-  
-      const fetchTask = async function() {
+
+      const fetchTask = async function () {
         let componentsStr;
         try {
           componentsStr = await tf_graph_parser.fetchPbTxt(componentsPath);
         } catch (e) {
-          shouldBreak = true;  // 捕获 fetchPbTxt 错误并停止定时器
-          dataTracker.reportError('Fetch error, please check first file in file path', e as Error)
+          shouldBreak = true; // 捕获 fetchPbTxt 错误并停止定时器
+          dataTracker.reportError('Fetch error, please check first file in file path', e as Error);
           return;
         }
-  
-        shouldBreak = true;  // 正常流程也停止定时器
-  
+
+        shouldBreak = true; // 正常流程也停止定时器
+
         let components: Components = {
           Menu: [],
-          ToolTip: {},
+          ToolTip: '',
           Colors: {},
           MicroSteps: 0,
           StepList: [],
           UnMatchedNode: [],
           match: [],
         };
-  
+
         try {
           if (componentsStr) {
             components = {
@@ -223,11 +223,14 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
             };
           }
         } catch (e) {
-          shouldBreak = true;  // 解析错误时停止定时器
-          dataTracker.reportError('Parse components failed, please check the format of config data in the input vis file', e as Error)
+          shouldBreak = true; // 解析错误时停止定时器
+          dataTracker.reportError(
+            'Parse components failed, please check the format of config data in the input vis file',
+            e as Error,
+          );
           return;
         }
-  
+
         // 后续处理逻辑...
         const entries = Object.entries(components.ToolTip);
         const toolTipObject = Object.fromEntries(entries);
@@ -251,14 +254,13 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         const steplistCount = Number(components.MicroSteps);
         this._setSteplist(steplistCount ? components.StepList : []);
         resolve();
-        
       }.bind(this);
-  
+
       // 同时启动定时器和 fetch 任务
       await Promise.all([timerTask(), fetchTask()]);
     });
   }
-  
+
   _load(selection: tf_graph_controls.Selection) {
     const { run, tag, type: selectionType, batch, step } = selection;
     switch (selectionType) {

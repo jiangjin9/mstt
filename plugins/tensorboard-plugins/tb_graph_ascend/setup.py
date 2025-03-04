@@ -16,11 +16,8 @@
 # --------------------------------------------------------------------------------------------#
 import setuptools
 
-VERSION = '0.3.0'
-INSTALL_REQUIRED = [
-    "tensorboard >= 2.11.2"
-]
-
+VERSION = '1.0.0'
+INSTALL_REQUIRED = ["tensorboard >= 2.11.2"]
 
 setuptools.setup(
     name="tb-graph-ascend",

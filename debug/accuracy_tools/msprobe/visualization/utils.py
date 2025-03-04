@@ -97,6 +97,10 @@ def check_directory_content(input_path):
     if all(os.path.isfile(os.path.join(input_path, item)) for item in contents):
         return GraphConst.FILES
 
+    # 单卡只有一个rank文件夹
+    if contents == [Const.RANK]:
+        return GraphConst.RANKS
+
     rank_pattern = re.compile(r'^rank\d+$')
     step_pattern = re.compile(r'^step\d+$')
 
@@ -151,6 +155,7 @@ class GraphConst:
     SUMMARY_COMPARE = 0
     MD5_COMPARE = 1
     REAL_DATA_COMPARE = 2
+    STRUCTURE_COMPARE = 3
     JSON_NPU_KEY = 'NPU'
     JSON_BENCH_KEY = 'Bench'
     JSON_TIP_KEY = 'ToolTip'
@@ -196,13 +201,15 @@ class GraphConst:
     DUMP_MODE_TO_GRAPHCOMPARE_MODE_MAPPING = {
         Const.ALL: REAL_DATA_COMPARE,
         Const.SUMMARY: SUMMARY_COMPARE,
-        Const.MD5: MD5_COMPARE
+        Const.MD5: MD5_COMPARE,
+        Const.STRUCTURE: STRUCTURE_COMPARE
     }
 
     GRAPHCOMPARE_MODE_TO_DUMP_MODE_TO_MAPPING = {
         REAL_DATA_COMPARE: Const.ALL,
         SUMMARY_COMPARE: Const.SUMMARY,
-        MD5_COMPARE: Const.MD5
+        MD5_COMPARE: Const.MD5,
+        STRUCTURE_COMPARE: Const.STRUCTURE
     }
 
     RANKS = 'ranks'
@@ -211,3 +218,8 @@ class GraphConst:
 
     SRC = 'src'
     DST = 'dst'
+
+    BATCH_P2P = 'batch_isend_irecv'
+    OP = 'op'
+    PEER = 'peer'
+    GROUP_ID = 'group_id'

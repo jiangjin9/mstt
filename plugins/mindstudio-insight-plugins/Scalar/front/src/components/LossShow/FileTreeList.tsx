@@ -1,7 +1,6 @@
 /*
- * Copyright (c) Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-
 import React, { useEffect, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import {
@@ -12,15 +11,17 @@ import type { CheckListItem, LossShowInfo } from '@/entity/lossShow';
 import { useTranslation } from 'react-i18next';
 import eventBus from '@/eventBus';
 import { DataNode } from 'antd/es/tree';
+import { type fileMergeParam } from '@/api/lossApi';
 interface Position {
     left: string;
     top: string;
 }
 interface TreeItem {
-    title: string;
+    title: string | JSX.Element;
     key: string;
     checkable?: boolean;
     selectable?: boolean;
+    isMerge?: boolean;
     children?: TreeItem[];
 
 }
@@ -32,8 +33,20 @@ interface MenuItemModel {
     visible: boolean;
     title?: string;
 }
-export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateModalConfig }:
-    { lossShowInfo: LossShowInfo; tag: string | string[], setConfigChange: (type: string, key: string, checkedKeys: React.Key[]) => void, updateModalConfig: () => void }): JSX.Element => {
+interface UpdateConfig {
+    updateModalConfig: () => void;
+    updateCheckedKeys: React.Dispatch<React.SetStateAction<string[]>>
+    showMergeModal: React.Dispatch<React.SetStateAction<boolean>>;
+    mergeOrUnset: (action: fileMergeParam['action'], filePath?: string) => void;
+}
+interface FileTreeList {
+    lossShowInfo: LossShowInfo;
+    tag: string | string[];
+    setConfigChange: (type: string, key: string, checkedKeys: React.Key[]) => void;
+    updateConfig: UpdateConfig;
+}
+export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig }: FileTreeList): JSX.Element => {
+    const { updateModalConfig, updateCheckedKeys, showMergeModal, mergeOrUnset } = updateConfig;
     const { t } = useTranslation('lossShow');
     const [line, setLine] = useState(''); //记录文件key值
     const MenuContainer = styled.div`
@@ -77,25 +90,25 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateModalCo
         } else {
             newCheckedKeys = checked;
         }
+        updateModalConfig();//及时更新lineConfig和tokenOption
         if (typeof tag === 'string') {
-            lossShowInfo.modifyCheck({ tag, fileList: newCheckedKeys.slice(-2) as string[] });
+            lossShowInfo.modifyCheck({ tag, fileList: newCheckedKeys as string[] });
         } else {
-            handleAggCheckParam(newCheckedKeys as string[], -2);
+            handleAggCheckParam(newCheckedKeys as string[]);
         }
         //新增勾选标签后，及时更新数据
         if (checkedKeys.length < newCheckedKeys.length) {
             eventBus.emit('updataChartData');
         }
         setCheckedKeys(newCheckedKeys as string[]);
+        updateCheckedKeys(newCheckedKeys as string[]);
     };
     /**
      * @description: 处理聚合时传递给lossShowInfo.modifyCheck的参数
      * @param {string} keys 路径相关信息的字符串数组
-     * @param {number} start 起始索引
-     * @param {number} end 结束索引
      * @return {*}
      */
-    const handleAggCheckParam = (keys: string[], start: number, end?: number) => {
+    const handleAggCheckParam = (keys: string[]) => {
         const param: CheckListItem[] = keys.map(item => {
             const index = item.lastIndexOf(':');
             const tag = item.slice(0, index).split('&&')[0];
@@ -103,11 +116,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateModalCo
             const filePath = `${tag}:${item.slice(index + 1)}`;
             return { tag, filePath, fileName };
         });
-        if (end) {
-            lossShowInfo.modifyCheck(param.slice(start, end));
-        } else {
-            lossShowInfo.modifyCheck(param.slice(start));
-        }
+        lossShowInfo.modifyCheck(param);
     };
     /**
      * @description: 生成树状列表的数据源
@@ -122,15 +131,20 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateModalCo
         const name = file.fileName;
         const path = file.filePath;
         const len = file.dirs.length;
+        const isMerge = file.isMerge;
         let cur = tree;
         file.dirs.forEach((item: string, index: number) => {
             const exist: false | TreeItem = cur.find(i => i.title === item) || false;
             if (!exist) {
                 const obj: TreeItem = { title: '', selectable: false, key: '' };
                 if (index === len - 1) {
-                    obj.title = name;
+                    obj.title = isMerge ? (<span style={{ backgroundColor: 'rgb(141,152,170)' }}>{name}</span>) : name;
                     obj.key = path;
-                    cur.push(obj);
+                    if (isMerge) {
+                        cur.unshift(obj);
+                    } else {
+                        cur.push(obj);
+                    }
                 } else {
                     obj.title = item;
                     obj.checkable = false;
@@ -182,14 +196,43 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateModalCo
         }
     };
     /**
+     * @description: 处理文件合并或取消合并
+     * @param {string} type
+     * @return {*}
+     */
+    const handelMergeOrUnset = async (type: string) => {
+        setContextMenuVisible(false);
+        if (type === 'merge') {
+            showMergeModal(true);
+        } else {
+            mergeOrUnset('unset', line);
+        }
+    };
+    /**
+     * @description: 判断是否是虚拟文件
+     * @return {*}
+     */
+    const judgeIsMerge = () => {
+        if (typeof tag === 'string') {
+            return lossShowInfo.mergeFileList[tag].some(i => i.file === line);
+        } else {
+            const index = line.lastIndexOf(':');
+            const key = line.slice(index + 1);
+            return tag.some(t => lossShowInfo.mergeFileList[t].some(i => i.file === key));
+        }
+    };
+    /**
      * @description: 获取右键菜单选项
      * @return {*}
      */
     const getMenuItems = (): JSX.Element => {
+        const isMerge = judgeIsMerge();
         const menuItems: MenuItemModel[] = [
             { name: t('setLine'), key: 'setLine', event: () => { handleConfig('line'); }, visible: true }, //更改图例和颜色
-            { name: t('tokenConfigChange'), key: 'tokenConfigChange', event: () => { handleConfig('token'); }, visible: true }, //更改单个文件token配置
-            { name: t('batchTokenConfigChange'), key: 'batchTokenConfigChange', event: () => { handleConfig('tokenBatch'); }, visible: checkedKeys.length >= 2, disabled: !checkedKeys.includes(line) } //批量修改token配置
+            { name: t('tokenConfigChange'), key: 'tokenConfigChange', event: () => { handleConfig('token'); }, visible: true, disabled: isMerge }, //更改单个文件token配置
+            { name: t('batchTokenConfigChange'), key: 'batchTokenConfigChange', event: () => { handleConfig('tokenBatch'); }, visible: checkedKeys.length >= 2, disabled: !checkedKeys.includes(line) || isMerge }, //批量修改token配置
+            { name: t('fileMerge'), key: 'fileMerge', event: () => { handelMergeOrUnset('merge'); }, visible: checkedKeys.length >= 2, disabled: !checkedKeys.includes(line) || isMerge }, //文件合并
+            { name: t('fileUnset'), key: 'fileUnset', event: () => { handelMergeOrUnset('unset'); }, visible: isMerge } //取消文件合并
         ];
         return <>
             {menuItems.filter(menuItem => menuItem.visible).map(item => (
@@ -286,15 +329,21 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateModalCo
             }
             tag.forEach(oneTag => {
                 fileList.find(item => item.tag === oneTag)?.file.forEach(file => {
-                    tree.push({ title: `${oneTag}:${file.fileName}`, key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
+                    const isMerge = file.isMerge;
+                    if (isMerge) {
+                        tree.unshift({ title: (<span style={{ backgroundColor: 'rgb(141,152,170)' }}>{`${oneTag}:${file.fileName}`}</span>), key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
+                    } else {
+                        tree.push({ title: `${oneTag}:${file.fileName}`, key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
+                    }
                     if (file.value) {
                         res.push(`${oneTag}&&${file.fileName}:${file.filePath}`);
                     }
                 });
             });
-            handleAggCheckParam(res, 0, 2);
+            handleAggCheckParam(res);
         }
         setCheckedKeys(res);
+        updateCheckedKeys(res);
         setTree(tree);
     };
     useEffect(() => {

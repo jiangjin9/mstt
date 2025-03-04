@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <unordered_map>
 #include <nlohmann/json.hpp>
+#include <glog/logging.h>
 #include "DynoLogNpuMonitor.h"
 
 namespace {
@@ -163,21 +164,24 @@ void MsptiMonitor::Start()
     }
     SetThreadName("MsptiMonitor");
     if (Thread::Start() != 0) {
-        std::cout << "MsptiMonitor::Start failed" << std::endl;
+        LOG(ERROR) << "MsptiMonitor start failed";
         return;
     }
     start_.store(true);
+    LOG(INFO) << "MsptiMonitor start successfully";
 }
 
 void MsptiMonitor::Stop()
 {
     if (!start_.load()) {
+        LOG(WARNING) << "MsptiMonitor is not running";
         return;
     }
     Uninit();
     if (msptiActivityFlushAll(1) != MSPTI_SUCCESS) {
-        std::cout << "MsptiMonitor::Stop msptiActivityFlushAll failed" << std::endl;
+        LOG(WARNING) << "MsptiMonitor stop msptiActivityFlushAll failed";
     }
+    LOG(INFO) << "MsptiMonitor stop successfully";
 }
 
 void MsptiMonitor::Uninit()
@@ -197,7 +201,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
         if (msptiActivityEnable(kind) == MSPTI_SUCCESS) {
             enabledActivities_.insert(kind);
         } else {
-            std::cout << "MsptiMonitor::EnableActivity failed, kind: " << static_cast<int32_t>(kind) << std::endl;
+            LOG(ERROR) << "MsptiMonitor enableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
     }
 }
@@ -209,7 +213,7 @@ void MsptiMonitor::DisableActivity(msptiActivityKind kind)
         if (msptiActivityDisable(kind) == MSPTI_SUCCESS) {
             enabledActivities_.erase(kind);
         } else {
-            std::cout << "MsptiMonitor::DisableActivity failed, kind: " << static_cast<int32_t>(kind) << std::endl;
+            LOG(ERROR) << "MsptiMonitor disableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
     }
 }
@@ -228,14 +232,20 @@ bool MsptiMonitor::IsStarted()
     return start_.load();
 }
 
+std::set<msptiActivityKind> MsptiMonitor::GetEnabledActivities()
+{
+    std::lock_guard<std::mutex> lock(activityMtx_);
+    return enabledActivities_;
+}
+
 void MsptiMonitor::Run()
 {
     if (msptiSubscribe(&subscriber_, nullptr, nullptr) != MSPTI_SUCCESS) {
-        std::cout << "MsptiMonitor::Run failed, msptiSubscribe failed" << std::endl;
+        LOG(ERROR) << "MsptiMonitor run failed, msptiSubscribe failed";
         return;
     }
     if (msptiActivityRegisterCallbacks(BufferRequest, BufferComplete) != MSPTI_SUCCESS) {
-        std::cout << "MsptiMonitor::Run failed, msptiActivityRegisterCallbacks failed" << std::endl;
+        LOG(ERROR) << "MsptiMonitor run failed, msptiActivityRegisterCallbacks failed";
         return;
     }
     while (true)
@@ -255,12 +265,12 @@ void MsptiMonitor::Run()
         }
         if (flushInterval_.load() > 0) {
             if (msptiActivityFlushAll(1) != MSPTI_SUCCESS) {
-                std::cout << "MsptiMonitor::Run msptiActivityFlushAll failed" << std::endl;
+                LOG(ERROR) << "MsptiMonitor run msptiActivityFlushAll failed";
             }
         }
     }
     if (msptiUnsubscribe(subscriber_) != MSPTI_SUCCESS) {
-        std::cout << "MsptiMonitor::Run failed, msptiUnsubscribe failed" << std::endl;
+        LOG(ERROR) << "MsptiMonitor run failed, msptiUnsubscribe failed";
     }
     {
         std::lock_guard<std::mutex> lock(activityMtx_);
@@ -284,7 +294,7 @@ void MsptiMonitor::BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumR
     if (allocCnt.load() >= MAX_ALLOC_CNT) {
         *buffer = nullptr;
         *size = 0;
-        std::cout << "MsptiMonitor::BufferRequest failed, allocCnt: " << allocCnt.load() << std::endl;
+        LOG(ERROR) << "MsptiMonitor BufferRequest failed, allocCnt: " << allocCnt.load();
         return;
     }
     uint8_t *pBuffer = ReinterpretConvert<uint8_t*>(MsptiMalloc(DEFAULT_BUFFER_SIZE, ALIGN_SIZE));
@@ -295,12 +305,14 @@ void MsptiMonitor::BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumR
         *buffer = pBuffer;
         *size = DEFAULT_BUFFER_SIZE;
         allocCnt++;
+        LOG(INFO) << "MsptiMonitor BufferRequest, size: " << *size;
     }
 }
 
 void MsptiMonitor::BufferComplete(uint8_t *buffer, size_t size, size_t validSize)
 {
     if (validSize > 0 && buffer != nullptr) {
+        LOG(INFO) << "MsptiMonitor BufferComplete, size: " << size << ", validSize: " << validSize;
         msptiActivity *record = nullptr;
         msptiResult status = MSPTI_SUCCESS;
         do {
@@ -310,7 +322,7 @@ void MsptiMonitor::BufferComplete(uint8_t *buffer, size_t size, size_t validSize
             } else if (status == MSPTI_ERROR_MAX_LIMIT_REACHED) {
                 break;
             } else {
-                std::cout << "MsptiMonitor::BufferComplete failed, status: " << static_cast<int32_t>(status) << std::endl;
+                LOG(ERROR) << "MsptiMonitor BufferComplete failed, status: " << static_cast<int32_t>(status);
                 break;
             }
         } while (true);
@@ -353,24 +365,23 @@ void MsptiMonitor::BufferConsume(msptiActivity *record)
 void MsptiMonitor::SendMessage(const std::string &message)
 {
     if (message.empty()) {
-        std::cout << "MsptiMonitor::SendMessage message is empty" << std::endl;
+        LOG(WARNING) << "MsptiMonitor SendMessage message is empty";
         return;
     }
     static const std::string destName = DYNO_IPC_NAME + "_data";
     static const int maxRetry = 5, retryWaitTimeUs = 1000;
     auto msg = Message::ConstructStrMessage(message, MSG_TYPE_DATA);
     if (!msg) {
-        std::cout << "MsptiMonitor::ConstructStrMessage failed, message: " << message << std::endl;
+        LOG(ERROR) << "MsptiMonitor ConstructStrMessage failed, message: " << message;
         return;
     }
     auto ipcClient = DynoLogNpuMonitor::GetInstance()->GetIpcClient();
     if (!ipcClient) {
-        std::cout << "DynoLogNpuMonitor ipcClient is nullptr" << std::endl;
+        LOG(ERROR) << "DynoLogNpuMonitor ipcClient is null";
         return;
     }
     if (!ipcClient->SyncSendMessage(*msg, destName, maxRetry, retryWaitTimeUs)) {
-        std::cout << "send mspti message failed: " << message << std::endl;
-        perror("send mspti message failed");
+        PLOG(ERROR) << "send mspti message failed" << message;
     }
 }
 } // namespace ipc_monitor
