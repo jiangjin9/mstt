@@ -34,7 +34,7 @@
         "fileUnset": "取消文件合并",
         "ok": "确认",
         "cancel": "取消",
-        "tokenTip": "开启Token后，如果配置不正确，图表可能无数据！",
+        "tokenTip": "开启Token后，如果配置不正确，图表将展示Step维度的数据",
         "batchTokenConfigChange": "批量修改Token配置",
         "filePath": "文件路径",
         "legendName": "图例名称",

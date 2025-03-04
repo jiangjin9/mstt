@@ -510,11 +510,11 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             return checkedKeys.map(fileKey => {
                 const index = fileKey.lastIndexOf(':');
                 const filePath = fileKey.slice(index + 1);
-                return filePath;
-            }).map(item => (<div key={item}>
-                <span style={{ margin: '5px 12px', lineHeight: '12px' }}>{t(fileTip)}: </span>
-                <span>{item}</span>
-            </div>));
+                return (<div key={filePath}>
+                    <span style={{ margin: '5px 12px', lineHeight: '12px' }}>{t(fileTip)}: </span>
+                    <span>{filePath}</span>
+                </div>);
+            });
         } else {
             return checkedKeys.map(item => (<div key={item}>
                 <span style={{ margin: '5px 12px', lineHeight: '12px' }}>{t(fileTip)}: </span>
