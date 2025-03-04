@@ -114,6 +114,9 @@ class Constant(object):
     DB = "db"
     INVALID = "invalid"
 
+    # export_type
+    NOTEBOOK = "notebook"
+
     # db name
     DB_COMMUNICATION_ANALYZER = "analysis.db"
     DB_CLUSTER_COMMUNICATION_ANALYZER = "cluster_analysis.db"
@@ -126,6 +129,7 @@ class Constant(object):
     TABLE_HOST_INFO = "HostInfo"
     TABLE_RANK_DEVICE_MAP = "RankDeviceMap"
     TABLE_CLUSTER_BASE_INFO = "ClusterBaseInfo"
+    TABLE_CLUSTER_TIME_SUMMARY = "ClusterTimeSummary"
 
     # data config key
     CONFIG = "config"

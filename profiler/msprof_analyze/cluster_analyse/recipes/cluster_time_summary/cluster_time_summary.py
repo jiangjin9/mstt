@@ -14,7 +14,6 @@
 # limitations under the License.
 
 import os
-from collections import namedtuple
 import pandas as pd
 
 from msprof_analyze.cluster_analyse.common_func.context import ConcurrentContext
@@ -78,11 +77,11 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
             merged_df = pd.merge(merged_df, df, on=['rank', 'step'], how='outer')
         # 根据 step 和 rank 列对合并后的 DataFrame 进行排序
         merged_df = merged_df.sort_values(by=['rank', 'step'])
-        merged_df["free"] = merged_df["free"] - merged_df["memoryNotOverlapComputeCommunication"]
+        merged_df["free"] = merged_df["free"] - merged_df["memoryNotOverlapComputationCommunication"]
         merged_df = merged_df.rename(columns={
             'computing': 'computation', 
-            'overlapped': 'communicationOverlappingComputation',
-            'communication_not_overlapped': 'communicationNotOverlappingComputation'})
+            'overlapped': 'communicationOverlapComputation',
+            'communication_not_overlapped': 'communicationNotOverlapComputation'})
         return merged_df.sort_values(by=['rank', 'step'])
 
     @classmethod
@@ -157,7 +156,7 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
             return None
         memory_df = ClusterTimeSummary.calculate_memory_time(df)
         memory_not_overlap_df = (df.groupby(["step"]).apply(ClusterTimeSummary.get_memory_not_overlap).
-                     reset_index(name="memoryNotOverlapComputeCommunication"))
+                     reset_index(name="memoryNotOverlapComputationCommunication"))
         dispatch_df = ClusterTimeSummary.calculate_dispatch_time(df)
         result_df = pd.merge(memory_df, memory_not_overlap_df, on='step', how='inner')
         result_df = pd.merge(result_df, dispatch_df, on='step', how='inner')
@@ -177,7 +176,11 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
         self.mapper_func(context)
         context.wait_all_futures()
         self.stats_data = self.aggregate_stats(context)
-        self.save_db()
+        if self._export_type == Constant.DB:
+            self.save_db()
+        else:
+            logger.warning("cluster_time_summary only supports export db.")
 
     def save_db(self):
-        self.dump_data(self.stats_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "ClusterTimeSummary", index=False)
+        self.dump_data(self.stats_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
+                       Constant.TABLE_CLUSTER_TIME_SUMMARY, index=False)
