@@ -32,13 +32,13 @@ std::vector<MemCpyMetric> MetricMemCpyProcess::AggregatedData()
     std::vector<std::shared_ptr<msptiActivityMemcpy>> copyRecords;
     {
         std::unique_lock<std::mutex> lock(dataMutex);
-        copyRecords = records;
+        copyRecords = std::move(records);
         records.clear();
     }
     if (copyRecords.empty()) {
         return {};
     }
-    auto deviceId = copyRecords[0]->ds.deviceId;
+    auto deviceId = copyRecords[0]->deviceId;
     MemCpyMetric memCpyMetric{};
     auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
             [](int acc, std::shared_ptr<msptiActivityMemcpy> memcpy) {

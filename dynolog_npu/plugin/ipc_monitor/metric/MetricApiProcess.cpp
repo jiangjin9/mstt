@@ -1,7 +1,9 @@
 #include "MetricApiProcess.h"
-#include "utils.h"
-#include "numeric"
+
+#include <numeric>
 #include <nlohmann/json.hpp>
+
+#include "utils.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor{
@@ -23,7 +25,7 @@ void MetricApiProcess::ConsumeMsptiData(msptiActivity *record)
     msptiActivityApi* tmp = ReinterpretConvert<msptiActivityApi*>(MsptiMalloc(sizeof(msptiActivityApi), 8));
     memcpy(tmp, apiData, sizeof(msptiActivityApi));
     {
-        std::unique_locak<std::mutex> lock(dataMutex);
+        std::unique_lock<std::mutex> lock(dataMutex);
         records.emplace_back(tmp);
     }
     
@@ -34,7 +36,7 @@ std::vector<ApiMetric> MetricApiProcess::AggregatedData()
     std::vector<std::shared_ptr<msptiActivityApi>> copyRecords;
     {
         std::unique_lock<std::mutex> lock(dataMutex);
-        copyRecords = records;
+        copyRecords = std::move(records);
         records.clear();
     }
     ApiMetric apiMetric{};

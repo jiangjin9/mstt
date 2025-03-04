@@ -34,7 +34,6 @@ public:
         }
         if (!ipcClient->SyncSendMessage(*msg, destName, maxRetry, retryWaitTimeUs)) {
             LOG(ERROR) << "send mspti message failed: " << message;
-            perror("send mspti message failed");
         }
     }
     virtual void ConsumeMsptiData(msptiActivity *record) = 0;

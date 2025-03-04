@@ -2,7 +2,7 @@
 #define METRIC_MEMCPY_PROCESS_H 
 
 #include <vector>
-#include "metric/MetricProcessBase.h"
+#include "MetricProcessBase.h"
 
 
 namespace dynolog_npu {
@@ -10,7 +10,6 @@ namespace ipc_monitor{
 namespace metric {
 
 struct MemCpyMetric {
-    std::string name;
     double duration;
     uint64_t timestamp;
     uint32_t deviceId;
@@ -20,15 +19,14 @@ public:
 
 class MetricMemCpyProcess: public MetricProcessBase
 {
-private:
-    std::mutex dataMutex;
-    std::vector<std::shared_ptr<msptiActivityKernel>> records;
 public:
-    MetricKernelProcess() = default;
     void ConsumeMsptiData(msptiActivity *record) override;
-    std::vector<MemCpyMetric> AggregatedData() override;
+    std::vector<MemCpyMetric> AggregatedData();
     void SendProcessMessage() override;
     void Clear() override;
+private:
+    std::mutex dataMutex;
+    std::vector<std::shared_ptr<msptiActivityMemcpy>> records;
 };
 }
 }

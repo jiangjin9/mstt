@@ -32,7 +32,7 @@ std::vector<KernelMetric> MetricKernelProcess::AggregatedData()
     std::vector<std::shared_ptr<msptiActivityKernel>> copyRecords;
     {
         std::unique_lock<std::mutex> lock(dataMutex);
-        copyRecords = records;
+        copyRecords = std::move(records);
         records.clear();
     }
     if (copyRecords.empty()) {

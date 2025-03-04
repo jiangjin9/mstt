@@ -14,30 +14,33 @@ namespace ipc_monitor {
 class TimerTask {
 public:
     TimerTask(const std::string& name, int interval)
-        : name(name), interval(interval), running(false), manual_trigger(false) {}
+        : interval(interval), name(name), manual_trigger(false),running(false) {}
 
     ~TimerTask()
     {
         Stop();
     }
 
-    void Run() {
+    void Run()
+    {
         if (running) {
             LOG(ERROR) << name << " Timer task is already running.";
             return;
         }
         running = true;
-        taskThread = std::thread(&TimerTask::timerTask, this);
+        taskThread = std::thread(&TimerTask::TaskRun, this);
     }
 
-    void Trigger() {
+    void Trigger()
+    {
         std::unique_lock<std::mutex> lock(cv_mutex);
         manual_trigger = true;
         cv.notify_one();
     }
 
     // 停止定时任务
-    void Stop() {
+    void Stop()
+    {
         if (!running) {
             LOG(ERROR) << name << "Timer task is not running.";
             return;
@@ -48,13 +51,20 @@ public:
         taskThread.join();
     }
 
+    void SetInterval(int intervalTimes)
+    {
+        interval.store(intervalTimes);
+    }
+
+    virtual void ExecuteTask() = 0;
 private:
     // 定时任务线程函数
-    void TaskRun() {
+    void TaskRun()
+    {
         LOG(INFO) << name << " Timer task started.";
         while (running) {
             std::unique_lock<std::mutex> lock(cv_mutex);
-            cv_.wait_for(lock. std::chrono::seconds(3), [&] {return manual_trigger || !running;});
+            cv.wait_for(lock, std::chrono::seconds(interval.load()), [&] {return manual_trigger || !running;});
             if (!running) {
                 break;
             }

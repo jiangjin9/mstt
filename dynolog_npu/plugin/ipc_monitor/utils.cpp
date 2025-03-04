@@ -48,6 +48,14 @@ std::string getCurrentTimestamp()
     return oss.str();
 }
 
+uint64_t getCurrentTimestamp64()
+{
+    auto now = std::chrono::system_clock::now();
+    auto micros = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch());
+    auto milli_time = std::chrono::duration_cast<std::chrono::milliseconds>(micros).count();
+    return milli_time;
+}
+
 std::string formatErrorCode(SubModule submodule, ErrCode errorCode)
 {
     std::ostringstream oss;

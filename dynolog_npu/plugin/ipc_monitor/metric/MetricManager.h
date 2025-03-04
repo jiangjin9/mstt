@@ -8,7 +8,7 @@
 #include "singleton.h"
 #include "mspti.h"
 #include "TimerTask.h"
-#include "metric/MetricProcessBase.h"
+#include "MetricProcessBase.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -18,7 +18,7 @@ class MetricManager: public ipc_monitor::Singleton<MetricManager>, public TimerT
 private:
     std::vector<std::atomic<bool>> kindSwitchs_;
     std::vector<std::atomic<bool>> consumeStatus_;
-    std::atomic<uint32_t> ReportInterval_;
+    std::atomic<uint32_t> reportInterval_;
     std::vector<std::shared_ptr<MetricProcessBase>> metrics;
 public:
     MetricManager();

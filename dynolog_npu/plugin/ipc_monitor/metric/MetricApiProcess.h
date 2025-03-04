@@ -11,7 +11,6 @@ namespace ipc_monitor{
 namespace metric {
 
 struct ApiMetric {
-    std::string kindName;
     double duration;
     uint64_t timestamp;
     uint32_t deviceId;
@@ -21,15 +20,15 @@ public:
 
 class MetricApiProcess: public MetricProcessBase
 {
-private:
-    std::mutex dataMutex;
-    std::vector<std::shared_ptr<msptiActivityApi>> records;
 public:
     MetricApiProcess() = default;
     void ConsumeMsptiData(msptiActivity *record) override;
-    std::vector<ApiMetric> AggregatedData() override;
-    void SendprocessMessage() override;
+    std::vector<ApiMetric> AggregatedData();
+    void SendProcessMessage() override;
     void Clear() override;
+private:
+    std::mutex dataMutex;
+    std::vector<std::shared_ptr<msptiActivityApi>> records;
 };
 }
 }

@@ -1,11 +1,12 @@
 #include "MsptiMonitor.h"
 
-#include "metric/MetricManager.h"
 #include <unistd.h>
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 #include <glog/logging.h>
+
 #include "DynoLogNpuMonitor.h"
+#include "MetricManager.h"
 
 namespace {
 constexpr size_t ALIGN_SIZE = 8;

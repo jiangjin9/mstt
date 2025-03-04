@@ -5,7 +5,7 @@
 #include <vector>
 #include <string>
 #include <utility>
-
+#include <unordered_map>
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -16,6 +16,7 @@ std::vector<int32_t> GetPids();
 std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid);
 std::vector<std::pair<int32_t, std::string>> GetPidCommandPairsofAncestors();
 std::string getCurrentTimestamp();
+uint64_t getCurrentTimestamp64();
 bool Str2Uint32(uint32_t& dest, const std::string& str);
 bool Str2Bool(bool& dest, const std::string& str);
 std::string& trim(std::string& str);

@@ -84,17 +84,15 @@ void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
   logger_ = std::move(logger);
 }
 
-void LogData(nlohmann::json result)
+void IPCMonitor::LogData(const nlohmann::json& result)
 {
-  if (result["kind"] == "msptiActivityApi") {
-    auto timestamp = result["timestamp"].get<int64_t>();
-    logger_->logInt("timestamp", timestamp);
-    auto duration = result["duration"].get<float>();
-    logger_->logFloat("duration", duration);
-    auto deviceId = result["deviceId"].get<int64_t>();
-    logger_->logInt("deviceId", deviceId);
-    log->finalize();
-  }
+  auto timestamp = result["timestamp"].get<int64_t>();
+  logger_->logInt("timestamp", timestamp);
+  auto duration = result["duration"].get<float>();
+  logger_->logFloat("duration", duration);
+  auto deviceId = result["deviceId"].get<int64_t>();
+  logger_->logInt("deviceId", deviceId);
+  logger_->finalize();
 }
 
 void IPCMonitor::processDataMsg(std::unique_ptr<ipcfabric::Message> msg)
