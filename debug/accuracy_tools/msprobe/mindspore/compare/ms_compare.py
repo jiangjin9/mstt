@@ -22,8 +22,7 @@ import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_utils import create_directory, load_json, load_yaml, load_npy, FileChecker, \
-    FileCheckConst
+from msprobe.core.common.file_utils import create_directory, load_json, load_yaml
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException, check_compare_param, check_configuration_param, \
     check_op_str_pattern_valid, get_dump_mode, set_dump_path, detect_framework_by_dump_json
@@ -31,6 +30,8 @@ from msprobe.core.compare.acc_compare import Comparator, ModeConfig
 from msprobe.core.compare.check import dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
 from msprobe.core.compare.utils import set_stack_json_path, reorder_op_x_list
+from msprobe.pytorch.compare.utils import read_pt_data
+from msprobe.mindspore.compare.utils import read_npy_data
 
 
 class MappingConfig:
@@ -376,6 +377,14 @@ class MSComparator(Comparator):
                     result['data_name'].append(data_name_reorder.pop(0))
         return pd.DataFrame(result)
 
+    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
+        n_value = read_npy_data(npu_dir, npu_data_name)
+        if self.cross_frame:
+            b_value = read_pt_data(bench_dir, bench_data_name)
+        else:
+            b_value = read_npy_data(bench_dir, bench_data_name)
+        return n_value, b_value
+
 
 def check_cross_framework(bench_json_path):
     framework = detect_framework_by_dump_json(bench_json_path)
@@ -383,18 +392,6 @@ def check_cross_framework(bench_json_path):
         return True
     else:
         return False
-
-
-def read_npy_data(dir_path, file_name):
-    if not file_name:
-        return None
-
-    data_path = os.path.join(dir_path, file_name)
-    path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                               FileCheckConst.NUMPY_SUFFIX, False)
-    data_path = path_checker.common_check()
-    data_value = load_npy(data_path)
-    return data_value
 
 
 def ms_compare(input_param, output_path, **kwargs):

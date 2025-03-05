@@ -33,8 +33,6 @@ from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _hand
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_flag_and_msg
 from msprobe.core.compare.utils import get_accuracy, get_rela_diff_summary_mode, get_un_match_accuracy, merge_tensor, \
     print_compare_ends_info, read_op, get_name_and_state, reorder_op_x_list
-from msprobe.pytorch.compare.pt_compare import read_pt_data
-from msprobe.mindspore.compare.ms_compare import read_npy_data
 
 
 class ModeConfig:
@@ -352,6 +350,9 @@ class Comparator:
         result_df = self.make_result_table(result)
         return result_df
 
+    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
+        pass
+
     def compare_by_op(self, npu_op_name, bench_op_name, op_name_mapping_dict, input_param):
         """
         :param npu_op_name: excel中的NPU_Name，例如：MintFunctional.conv2d.0.forward.input.3.0
@@ -377,16 +378,7 @@ class Comparator:
             npu_dir = input_param.get("npu_dump_data_dir")
             bench_dir = input_param.get("bench_dump_data_dir")
             try:
-                frame_name = getattr(self, "frame_name")
-                if frame_name == "MSComparator":
-                    n_value = read_npy_data(npu_dir, npu_data_name)
-                    if self.cross_frame:
-                        b_value = read_pt_data(bench_dir, bench_data_name)
-                    else:
-                        b_value = read_npy_data(bench_dir, bench_data_name)
-                else:
-                    n_value = read_pt_data(npu_dir, npu_data_name)
-                    b_value = read_pt_data(bench_dir, bench_data_name)
+                n_value, b_value = self.read_real_data(npu_dir, npu_data_name, bench_dir, bench_data_name)
             except IOError as error:
                 error_file = error.filename
                 n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
