@@ -18,8 +18,8 @@ from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
 class CPUCheck(HardwareCheck):
     CHECK_TYPE = "cpu"
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, args):
+        super().__init__(args)
 
     def check(self):
         pass

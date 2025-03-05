@@ -18,8 +18,8 @@ from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
 class PythonLibraryCheck(SoftwareCheck):
     CHECK_TYPE = "python_lib"
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, args):
+        super().__init__(args)
 
     def check(self):
         pass

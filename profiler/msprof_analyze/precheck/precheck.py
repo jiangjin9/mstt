@@ -12,22 +12,68 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import os
+import logging
+import multiprocessing
+import subprocess
+
+from msprof_analyze.precheck.runner.__main__ import get_conda_envs_info
+from msprof_analyze.precheck.arguments import parse_args
 from msprof_analyze.precheck.env_check.check_item_factory import CheckItemFactory
 
 
 class Precheck:
 
     @staticmethod
-    def env_precheck(**kwargs):
-        check_type = kwargs.get("check_type")
+    def start_env_precheck(**kwargs):
+        master_addr = kwargs.get("master_addr", "localhost")
+        master_port = kwargs.get("master_port", 6000)
+        nproc_per_node = kwargs.get("nproc_per_node", 8)
+        nnodes = kwargs.get("nnodes", 0)
+        node_rank = kwargs.get("node_rank", 0)
+        tensor_model_parallel_size = kwargs.get("tensor_model_parallel_size", 1)
+        pipeline_model_parallel_size = kwargs.get("pipeline_model_parallel_size", 1)
+        context_parallel_size = kwargs.get("context_parallel_size", 1)
+        expert_model_parallel_size = kwargs.get("expert_model_parallel_size", 1)
+        output = kwargs.get("output", "./output")
+        check_type = kwargs.get("check_type", "all")
+        _, conda_activate_cmd = get_conda_envs_info()
+        precheck_cmd = [
+            "/bin/bash", "-ic",
+            f"{conda_activate_cmd} && cd {os.getcwd()} && "
+            f"torchrun "
+            f"--master_addr={master_addr} "
+            f"--master_port={master_port} "
+            f"--nproc_per_node={nproc_per_node} "
+            f"--nnodes={nnodes} "
+            f"--node_rank={node_rank} "
+            f"{__file__} "
+            f"--tensor-model-parallel-size {tensor_model_parallel_size} "
+            f"--pipeline-model-parallel-size {pipeline_model_parallel_size} "
+            f"--context-parallel-size {context_parallel_size} "
+            f"--expert-model-parallel-size {expert_model_parallel_size} "
+            f"--output {output} "
+            f"--check-type {check_type} "
+            + ("--no-shared-storage " if kwargs.get("no_shared_storage", False) else "")
+        ]
+        try:
+            subprocess.run(precheck_cmd, check=True, capture_output=False, text=True)
+        except subprocess.CalledProcessError as e:
+            logging.error("Env precheck cmd failed with error: %s", e)
+        return
+
+    @staticmethod
+    def env_precheck():
+        args = parse_args()
+        check_type = args.check_type
         if not check_type:
             return
         check_items = CheckItemFactory.get_check_item(check_type)
         for check_item in check_items:
-            check_obj = check_item(**kwargs)
+            check_obj = check_item(args)
             check_obj.check()
         return
 
 
 if __name__ == '__main__':
-    Precheck.env_precheck(check_type="env_variable")
+    Precheck.env_precheck()

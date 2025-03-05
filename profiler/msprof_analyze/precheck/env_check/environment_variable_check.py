@@ -18,8 +18,8 @@ from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
 class EnvironmentVariableCheck(SoftwareCheck):
     CHECK_TYPE = "env_variable"
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, args):
+        super().__init__(args)
 
     def check(self):
         pass

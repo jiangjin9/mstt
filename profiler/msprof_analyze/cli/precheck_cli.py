@@ -148,11 +148,13 @@ def precheck_start_node(**kwargs):
               help='Output path', default="./output")
 @click.option('--check-type', type=str, required=False,
               help='Environment precheck type', default="all")
+@click.option('--no-shared-storage', is_flag=True, required=False,
+              help='shared storage')
 def environment_precheck(**kwargs):
     from msprof_analyze.precheck.precheck import Precheck
 
     click.echo(kwargs)
-    Precheck.env_precheck(**kwargs)
+    Precheck.start_env_precheck(**kwargs)
 
 
 if __name__ == '__main__':

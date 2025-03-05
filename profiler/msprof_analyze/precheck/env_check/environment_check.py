@@ -18,8 +18,8 @@ from abc import ABC, abstractmethod
 class EnvironmentCheck(ABC):
     CHECK_TYPE = ""
 
-    def __init__(self, **kwargs):
-        self.output = kwargs.get("output", "./output")
+    def __init__(self, args):
+        self.output = args.output
 
     def init(self):
         pass
@@ -33,8 +33,8 @@ class EnvironmentCheck(ABC):
 
 
 class HardwareCheck(EnvironmentCheck):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, args):
+        super().__init__(args)
 
     @abstractmethod
     def check(self):
@@ -42,8 +42,8 @@ class HardwareCheck(EnvironmentCheck):
 
 
 class SoftwareCheck(EnvironmentCheck):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, args):
+        super().__init__(args)
 
     @abstractmethod
     def check(self):
