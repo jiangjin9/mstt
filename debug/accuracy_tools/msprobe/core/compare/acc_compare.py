@@ -351,7 +351,7 @@ class Comparator:
         return result_df
 
     def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
-        pass
+        return None, None
 
     def compare_by_op(self, npu_op_name, bench_op_name, op_name_mapping_dict, input_param):
         """
