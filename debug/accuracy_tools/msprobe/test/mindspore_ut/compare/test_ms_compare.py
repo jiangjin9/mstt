@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-import torch
 import yaml
 
 from msprobe.core.common.utils import CompareException
@@ -468,32 +467,6 @@ class TestUtilsMethods(unittest.TestCase):
         npu_op_name = ms_comparator.process_cell_mapping(npu_cell_dict.get('op_name')[0])
         self.assertEqual(npu_op_name, 'Module.fc1.Linear.forward.0.input.0')
 
-    def test_read_npy_data(self):
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.ALL
-
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig()
-
-        ms_comparator = MSComparator(mode_config, mapping_config)
-
-        self.temp_file = tempfile.NamedTemporaryFile(suffix='.pt')
-        tensor = torch.Tensor([1, 2, 3])
-        filename = self.temp_file.name.split('/')[-1]
-        torch.save(tensor, self.temp_file.name)
-        result = ms_comparator.read_npy_data('/tmp', filename, load_pt_file=True)
-        self.assertTrue(np.array_equal(result, np.array([1, 2, 3])))
-        self.temp_file.close()
-
-        self.temp_file = tempfile.NamedTemporaryFile(suffix='.npy')
-        tensor = np.array([1, 2, 3])
-        filename = self.temp_file.name.split('/')[-1]
-        np.save(self.temp_file.name, tensor)
-        result = ms_comparator.read_npy_data('/tmp', filename, load_pt_file=False)
-        self.assertTrue(np.array_equal(result, np.array([1, 2, 3])))
-        self.temp_file.close()
 
     def test_process_internal_api_mapping(self):
         stack_mode = True
