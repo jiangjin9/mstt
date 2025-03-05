@@ -15,7 +15,6 @@
 
 import multiprocessing
 import os
-import re
 from copy import deepcopy
 
 import pandas as pd
@@ -379,18 +378,13 @@ class Comparator:
             bench_dir = input_param.get("bench_dump_data_dir")
             try:
                 frame_name = getattr(self, "frame_name")
-                read_npy_data = getattr(self, "read_npy_data")
-
                 if frame_name == "MSComparator":
                     n_value = read_npy_data(npu_dir, npu_data_name)
                     if self.cross_frame:
-                        b_value = read_npy_data(bench_dir, bench_data_name, load_pt_file=True)
                         b_value = read_pt_data(bench_dir, bench_data_name)
                     else:
                         b_value = read_npy_data(bench_dir, bench_data_name)
                 else:
-                    n_value = read_npy_data(npu_dir, npu_data_name)
-                    b_value = read_npy_data(bench_dir, bench_data_name)
                     n_value = read_pt_data(npu_dir, npu_data_name)
                     b_value = read_pt_data(bench_dir, bench_data_name)
             except IOError as error:

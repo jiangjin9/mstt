@@ -22,8 +22,7 @@ import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_utils import create_directory, load_json, load_npy, load_yaml
-from msprobe.core.common.file_utils import FileOpen, create_directory, load_json, load_yaml, load_npy, FileChecker, \
+from msprobe.core.common.file_utils import create_directory, load_json, load_yaml, load_npy, FileChecker, \
     FileCheckConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException, check_compare_param, check_configuration_param, \

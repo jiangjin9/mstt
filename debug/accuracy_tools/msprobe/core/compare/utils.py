@@ -19,12 +19,11 @@ import math
 import zlib
 from dataclasses import dataclass
 
-import torch
 import numpy as np
 
 from msprobe.core.common.const import Const, CompareConst, FileCheckConst
 from msprobe.core.common.utils import CompareException, check_regex_prefix_format_valid, logger, safe_get_value
-from msprobe.core.common.file_utils import check_file_or_directory_path, FileChecker, load_npy
+from msprobe.core.common.file_utils import check_file_or_directory_path
 
 
 def extract_json(dirname, stack_json=False):

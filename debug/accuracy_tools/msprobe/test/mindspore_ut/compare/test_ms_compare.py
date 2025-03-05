@@ -9,12 +9,12 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-import torch
 import yaml
 
 from msprobe.core.common.utils import CompareException
+from msprobe.core.common.file_utils import FileCheckConst
 from msprobe.core.compare.acc_compare import ModeConfig
-from msprobe.mindspore.compare.ms_compare import MappingConfig, MSComparator, check_cross_framework
+from msprobe.mindspore.compare.ms_compare import MappingConfig, MSComparator, check_cross_framework, read_npy_data
 from msprobe.core.common.const import Const
 
 npu_dict = {'op_name': ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
@@ -534,3 +534,20 @@ class TestUtilsMethods(unittest.TestCase):
         })
 
         pd.testing.assert_frame_equal(result, expected)
+
+
+class TestReadNpyData(unittest.TestCase):
+
+    @patch('msprobe.core.compare.utils.load_npy')
+    @patch('msprobe.core.compare.utils.FileChecker')
+    @patch('os.path.join', return_value='/fake/path/to/file.npy')
+    def test_read_real_data_ms(self, mock_os, mock_file_checker, mock_load_npy):
+        mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
+
+        mock_load_npy.return_value = np.array([1.0, 2.0, 3.0])
+
+        result = read_npy_data('/fake/dir', 'file_name.npy')
+
+        mock_file_checker.assert_called_once_with('/fake/path/to/file.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX, False)
+        mock_load_npy.assert_called_once_with('/fake/path/to/file.npy')
+        self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
