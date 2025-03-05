@@ -9,8 +9,8 @@ from msprobe.mindspore.compare.utils import read_npy_data
 
 class TestReadNpyData(unittest.TestCase):
 
-    @patch('msprobe.core.compare.utils.load_npy')
-    @patch('msprobe.core.compare.utils.FileChecker')
+    @patch('msprobe.mindspore.compare.utils.load_npy')
+    @patch('msprobe.mindspore.compare.utils.FileChecker')
     @patch('os.path.join', return_value='/fake/path/to/file.npy')
     def test_read_real_data_ms(self, mock_os, mock_file_checker, mock_load_npy):
         mock_file_checker.return_value.common_check.return_value = '/fake/path/to/file.npy'
