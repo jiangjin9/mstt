@@ -14,6 +14,8 @@
 # limitations under the License.
 import logging
 
+import math
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -238,3 +240,74 @@ def display_stats_optional_combobox(options, display_func, args, description="Op
         dropdown.value = options[0]
     elif len(options) == 1:
         display_func(options[0], args)
+
+
+def compute_quantile_intervals(lst, num_intervals):
+    lst.sort(reverse=False)
+    if len(lst) > num_intervals:
+        min_value = min(lst)
+        max_value = max(lst)
+        interval_size = len(lst) / num_intervals
+        result = [min_value]
+        for i in range(1, num_intervals):
+            index = int(math.ceil(i * interval_size)) - 1
+            result.append(lst[index])
+        result.append(max_value)
+    else:
+        result = lst
+    return result[::-1]
+
+
+def calculate_zscore(x, mean, std):
+    if std != 0:
+        zscore = (x - mean) / std
+    elif x > mean:
+        zscore = 100
+    else:
+        zscore = -100
+    return zscore
+
+
+def process_data(df, group_cols, value_col, num_intervals):
+    grouped = df.groupby(group_cols)[value_col].apply(list).to_dict()
+    data = {k: compute_quantile_intervals(v, num_intervals) for k, v in grouped.items()}
+    max_len = max(len(v) for v in data.values())
+    data_dict = {
+        k: v + [np.nan] * (max_len - len(v))
+        for k, v in data.items()
+    }
+    # 使用sorted()函数和lambda表达式对字典的键进行排序，reverse=True表示降序排列
+    sorted_items = sorted(data_dict.items(), key=lambda item: item[0], reverse=True)
+    # 将排序后的列表转换为字典
+    data_dict = dict(sorted_items)
+    data_dealed = pd.DataFrame(data_dict)
+    return data_dealed
+
+
+def plot_data(df, title, ylabel):
+    ax = df.plot(kind='bar', figsize=(12, 6))
+    ax.set_title(title, fontsize=14)
+    ax.set_xlabel('opTypeRelatedRanksDataSize', fontsize=12)
+    ax.set_ylabel(ylabel, fontsize=12)
+    ax.legend(title='Percentiles', bbox_to_anchor=(1.05, 1))
+    plt.tight_layout()
+    plt.show()
+
+
+def display_transmittime_bar(slowlinkops_df, ratio_set=0.05, optype='hcom_allGather_',
+                            relatedranks=5, datasize=1024):
+    slowlinkops_df_f = slowlinkops_df[(slowlinkops_df['opType'] == optype) &
+                        (slowlinkops_df['relatedRanks'] == relatedranks) & (slowlinkops_df['dataSize'] == datasize)]
+    slowlinkops_df_f['relatedRanks'] = slowlinkops_df_f['relatedRanks'].apply(str)
+    slowlinkops_df_f['dataSize'] = slowlinkops_df_f['dataSize'].apply(str)
+    slowlinkops_df_f['opTypeRelatedRanksDataSize'] = slowlinkops_df_f['opType'] + \
+                                slowlinkops_df_f['relatedRanks'] + '_' + slowlinkops_df_f['dataSize']
+    slowlinkops_df_f['transmitTime_Zscore'] = slowlinkops_df_f['transmitTime'].apply(
+    lambda x: calculate_zscore(x, slowlinkops_df_f['transmitTime'].mean(), slowlinkops_df_f['transmitTime'].std()))
+    num_intervals = int(1 / ratio_set)
+
+    data_tt = process_data(slowlinkops_df_f, 'opTypeRelatedRanksDataSize', 'transmitTime', num_intervals)
+    data_ttzscore = process_data(slowlinkops_df_f, 'opTypeRelatedRanksDataSize', 'transmitTime_Zscore', num_intervals)
+
+    plot_data(data_tt, 'Transmit Time Distribution', 'Time (ns)')
+    plot_data(data_ttzscore, 'Z-Score of Transmit Time Distribution', 'Z-Score')
