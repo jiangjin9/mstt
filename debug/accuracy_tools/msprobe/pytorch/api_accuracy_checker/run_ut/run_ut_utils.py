@@ -16,6 +16,7 @@
 # limitations under the License.
 
 import os
+import socket
 from collections import namedtuple
 import re
 import torch
@@ -29,7 +30,7 @@ else:
     current_device = "npu"
     from torch_npu.npu.amp import autocast
 
-from msprobe.core.common.const import FileCheckConst, Const, CompareConst
+from msprobe.core.common.const import FileCheckConst, Const, CompareConst, DistributedCheckConst
 from msprobe.core.common.file_utils import FileChecker
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException
@@ -252,3 +253,65 @@ def is_unsupported_api(api_name, is_overflow_check=False):
     if flag:
         logger.info(f"{split_name} api is not supported for run ut. SKIP.")
     return flag
+
+
+def get_args_index(api_name, args_name):
+    """
+    根据 API 名字和参数名获取参数索引。获取 group_index 或者 src_index。
+    :param api_name: API 名字，如 "broadcast" 或 "all_reduce"
+    :param args_name: 参数名，如 "group" 或 "src"
+    :return: 参数索引 或 None（如果 API 名字或参数名不存在）
+    """
+    api_info = DistributedCheckConst.API_ARGS_INDEX.get(api_name)
+    if api_info:
+        return api_info.get(args_name)
+    return None
+
+
+def get_distributed_args(api_name, input_args, input_kwargs, args_name):
+    res = None
+    res = input_kwargs.get(args_name)
+    if res:
+        return res
+    res_index = get_args_index(api_name, args_name)
+    if not res_index or len(input_args) <= res_index:
+        return None
+    res = input_args[res_index]
+    return res
+
+
+def get_group_info(api_full_name, api_name, api_info_dict):
+    input_args = api_info_dict.get('input_args', [])
+    input_kwargs = api_info_dict.get('input_kwargs', {})
+    group = get_distributed_args(api_name, input_args, input_kwargs, DistributedCheckConst.GROUP)
+
+    if not group:
+        logger.warning("The api {} doesn't have group info.".format(api_full_name))
+        return None, None
+    group_ranks = group.get('group_ranks')
+    if not group_ranks:
+        logger.warning("The group of api {} doesn't have group_ranks info.".format(api_full_name))
+        return None, None
+    group_id = group.get('group_id')
+    if not group_id:
+        logger.warning("The group of api {} doesn't have group_id info.".format(api_full_name))
+        return None, None
+    return group_ranks, group_id
+
+
+def is_port_in_use(port, host):
+    """
+    检测指定端口是否被占用。
+    :param port: 要检测的端口号
+    :param host: 主机地址
+    :return: 如果端口被占用返回 True，否则返回 False
+    """
+    if not isinstance(port, str) or not port.isdigit():
+        raise Exception(f"port: {port} is invalid. Port must be a numeric string.")
+    port = int(port)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((host, port))
+            return False  # 端口未被占用
+        except socket.error:
+            return True  # 端口已被占用

@@ -16,6 +16,8 @@ class TestUtConfig():
         self.port = 8080
         self.rank_list = [0, 1, 2]
         self.tls_path = '/path/to/tls'
+        self.master_ip = '127.0.0.1'
+        self.master_port = 8888
 
 
 class TestConfig(unittest.TestCase):

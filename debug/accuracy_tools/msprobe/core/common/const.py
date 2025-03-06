@@ -27,6 +27,8 @@ class Const:
 
     ipv4_pattern = "([1-9]?\d|1\d{2}|2[0-4]\d|25[0-5])(\.([1-9]?\d|1\d{2}|2[0-4]\d|25[0-5])){3}$"
     SEP = "."
+    COLON = ":"
+    DOUBLE_SLASH = "//"
     REGEX_PREFIX_MAX_LENGTH = 20
     REGEX_PREFIX_PATTERN = r"^[a-zA-Z0-9_-]+$"
     REGEX_FORWARD_BACKWARD = r'\.(forward|backward)\.'
@@ -626,3 +628,32 @@ class MonitorConst:
     CSV = "csv"
     API = "api"
     HEADER_NAME = 'name'
+
+
+class DistributedCheckConst:
+    API_FULL_NAME = "api_full_name"
+    API_NAME = "api_name"
+    GROUP = "group"
+    GROUP_RANKS = "group_ranks"
+    GROUP_INDEX = "group_index"
+    SRC = "src"
+    SRC_INDEX = "src_index"
+    TORCH_PROCESS_GROUP = "torch.ProcessGroup"
+    ALL_ARGS = "all_args"
+    ALL_KWARGS = "all_kwargs"
+    RESULT_FILE_PATH = "result_file_path"
+    BENCHMARK_RESULT = "benchmark_result"
+    MASTER_IP = "master_ip"
+    MASTER_PORT = "master_port"
+    WORLD_SIZE = "world_size"
+    HCCL = "hccl"
+    TCP = "tcp"
+    BROADCAST = "broadcast"
+    BROADCAST_SRC_INDEX = 1
+    FIRST_TENSOR_INDEX = 0
+    API_ARGS_INDEX = {
+        "broadcast": {
+            "group": 2,
+            "src": 1
+        }
+    }

@@ -8,3 +8,5 @@ host: ""
 port: -1
 rank_list: [0]
 tls_path: "./"
+master_ip: '127.0.0.1'
+master_port: '2688'
