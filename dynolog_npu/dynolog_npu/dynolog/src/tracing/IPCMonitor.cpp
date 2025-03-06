@@ -73,6 +73,7 @@ void IPCMonitor::processMsg(std::unique_ptr<ipcfabric::Message> msg) {
           msg->metadata.type,
           kLibkinetoRequest.data(),
           kLibkinetoRequest.size()) == 0) {
+    getLibkinetoOnDemandRequest(std::move(msg));
   } else {
     LOG(ERROR) << "TYPE UNKOWN: " << msg->metadata.type;
   }
@@ -81,6 +82,17 @@ void IPCMonitor::processMsg(std::unique_ptr<ipcfabric::Message> msg) {
 void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
 {
   logger_ = std::move(logger);
+}
+
+void IPCMonitor::LogData(const nlohmann::json& result)
+{
+  auto timestamp = result["timestamp"].get<int64_t>();
+  logger_->logInt("timestamp", timestamp);
+  auto duration = result["duration"].get<float>();
+  logger_->logFloat("duration", duration);
+  auto deviceId = result["deviceId"].get<int64_t>();
+  logger_->logInt("deviceId", deviceId);
+  logger_->finalize();
 }
 
 void IPCMonitor::processDataMsg(std::unique_ptr<ipcfabric::Message> msg)
@@ -97,6 +109,7 @@ void IPCMonitor::processDataMsg(std::unique_ptr<ipcfabric::Message> msg)
     try {
       nlohmann::json result = nlohmann::json::parse(message);
       LOG(INFO) << "Received data message : " << result;
+      LogData(result);
     } catch (nlohmann::json::parse_error&) {
       LOG(ERROR) << "Error parsing message = " << message;
       return;

@@ -4,7 +4,9 @@
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 #include <glog/logging.h>
+
 #include "DynoLogNpuMonitor.h"
+#include "MetricManager.h"
 
 namespace {
 constexpr size_t ALIGN_SIZE = 8;
@@ -34,113 +36,6 @@ void MsptiFree(uint8_t *ptr)
         free(ptr);
     }
 }
-
-std::string ConstructMarkerMessage(const msptiActivityMarker& marker)
-{
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Marker";
-    jsonMsg["name"] = marker.name;
-    jsonMsg["flag"] = marker.flag;
-    jsonMsg["sourceKind"] = marker.sourceKind;
-    jsonMsg["timestamp"] = marker.timestamp;
-    jsonMsg["id"] = marker.id;
-    jsonMsg["objectId"]["processId"] = marker.objectId.pt.processId;
-    jsonMsg["objectId"]["threadId"] = marker.objectId.pt.threadId;
-    return jsonMsg.dump();
-}
-
-std::string ConstructKernelMessage(const msptiActivityKernel& kernel)
-{
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Kernel";
-    jsonMsg["name"] = kernel.name;
-    jsonMsg["start"] = kernel.start;
-    jsonMsg["end"] = kernel.end;
-    jsonMsg["deviceId"] = kernel.ds.deviceId;
-    jsonMsg["streamId"] = kernel.ds.streamId;
-    return jsonMsg.dump();
-}
-
-std::string ConstructHcclMessage(const msptiActivityHccl& hccl)
-{
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Hccl";
-    jsonMsg["name"] = hccl.name;
-    jsonMsg["commName"] = hccl.commName;
-    jsonMsg["start"] = hccl.start;
-    jsonMsg["end"] = hccl.end;
-    jsonMsg["bandWidth"] = hccl.bandWidth;
-    jsonMsg["deviceId"] = hccl.ds.deviceId;
-    jsonMsg["streamId"] = hccl.ds.streamId;
-    return jsonMsg.dump();
-}
-
-std::string ConstructApiMessage(const msptiActivityApi& api)
-{
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Api";
-    jsonMsg["name"] = api.name;
-    jsonMsg["start"] = api.start;
-    jsonMsg["end"] = api.end;
-    jsonMsg["processId"] = api.pt.processId;
-    jsonMsg["threadId"] = api.pt.threadId;
-    return jsonMsg.dump();
-}
-
-std::string ConstructMemoryMessage(const msptiActivityMemory& memory)
-{
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Memory";
-    jsonMsg["optype"] = (memory.memoryOperationType == MSPTI_ACTIVITY_MEMORY_OPERATION_TYPE_ALLOCATATION? "alloc" : "free");
-    jsonMsg["memoryKind"] = static_cast<int32_t>(memory.memoryKind);
-    jsonMsg["start"] = memory.start;
-    jsonMsg["end"] = memory.end;
-    jsonMsg["address"] = memory.address;
-    jsonMsg["bytes"] = memory.bytes;
-    jsonMsg["processId"] = memory.processId;
-    jsonMsg["deviceId"] = memory.deviceId;
-    jsonMsg["streamId"] = memory.streamId;
-    return jsonMsg.dump();
-}
-
-std::string ConstructMemsetMessage(const msptiActivityMemset& memset)
-{
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Memset";
-    jsonMsg["value"] = memset.value;
-    jsonMsg["bytes"] = memset.bytes;
-    jsonMsg["start"] = memset.start;
-    jsonMsg["end"] = memset.end;
-    jsonMsg["deviceId"] = memset.deviceId;
-    jsonMsg["streamId"] = memset.streamId;
-    jsonMsg["isAsync"] = static_cast<int32_t>(memset.isAsync);
-    return jsonMsg.dump();
-}
-
-std::string ConstructMemcpyMessage(const msptiActivityMemcpy& memcpy)
-{
-    static const std::unordered_map<msptiActivityMemcpyKind, const char*> memcpyKindMap = {
-        {MSPTI_ACTIVITY_MEMCPY_KIND_UNKNOWN, "UNKNOWN"},
-        {MSPTI_ACTIVITY_MEMCPY_KIND_HTOH, "HTOH"},
-        {MSPTI_ACTIVITY_MEMCPY_KIND_HTOD, "HTOD"},
-        {MSPTI_ACTIVITY_MEMCPY_KIND_DTOH, "DTOH"},
-        {MSPTI_ACTIVITY_MEMCPY_KIND_DTOD, "DTOD"},
-        {MSPTI_ACTIVITY_MEMCPY_KIND_DEFAULT, "DEFAULT"}
-    };
-
-    auto memcpyKindIter = memcpyKindMap.find(memcpy.copyKind);
-    auto memcpyKind = (memcpyKindIter != memcpyKindMap.end() ? memcpyKindIter->second : "INVALID");
-    nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Memcpy";
-    jsonMsg["memcpyKind"] = memcpyKind;
-    jsonMsg["bytes"] = memcpy.bytes;
-    jsonMsg["start"] = memcpy.start;
-    jsonMsg["end"] = memcpy.end;
-    jsonMsg["deviceId"] = memcpy.deviceId;
-    jsonMsg["streamId"] = memcpy.streamId;
-    jsonMsg["isAsync"] = static_cast<int32_t>(memcpy.isAsync);
-    return jsonMsg.dump();
-}
 }
 
 namespace dynolog_npu {
@@ -168,6 +63,7 @@ void MsptiMonitor::Start()
         return;
     }
     start_.store(true);
+    metric::MetricManager::GetInstance()->Run();
     LOG(INFO) << "MsptiMonitor start successfully";
 }
 
@@ -189,6 +85,7 @@ void MsptiMonitor::Uninit()
     if (!start_.load()) {
         return;
     }
+    metric::MetricManager::GetInstance()->Stop();
     start_.store(false);
     cv_.notify_one();
     Thread::Stop();
@@ -203,6 +100,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
         } else {
             LOG(ERROR) << "MsptiMonitor enableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
+        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind);
     }
 }
 
@@ -225,6 +123,7 @@ void MsptiMonitor::SetFlushInterval(uint32_t interval)
     if (start_.load()) {
         cv_.notify_one();
     }
+    metric::MetricManager::GetInstance()->SetReportInterval(interval);
 }
 
 bool MsptiMonitor::IsStarted()
@@ -336,30 +235,7 @@ void MsptiMonitor::BufferConsume(msptiActivity *record)
     if (record == nullptr) {
         return;
     }
-    std::string message;
-    if (record->kind == MSPTI_ACTIVITY_KIND_MARKER) {
-        msptiActivityMarker *marker = ReinterpretConvert<msptiActivityMarker*>(record);
-        message = ConstructMarkerMessage(*marker);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_KERNEL) {
-        msptiActivityKernel *kernel = ReinterpretConvert<msptiActivityKernel*>(record);
-        message = ConstructKernelMessage(*kernel);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_HCCL) {
-        msptiActivityHccl *hccl = ReinterpretConvert<msptiActivityHccl*>(record);
-        message = ConstructHcclMessage(*hccl);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_API) {
-        msptiActivityApi *api = ReinterpretConvert<msptiActivityApi*>(record);
-        message = ConstructApiMessage(*api);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_MEMORY) {
-        msptiActivityMemory *memory = ReinterpretConvert<msptiActivityMemory*>(record);
-        message = ConstructMemoryMessage(*memory);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_MEMSET) {
-        msptiActivityMemset *memset = ReinterpretConvert<msptiActivityMemset*>(record);
-        message = ConstructMemsetMessage(*memset);
-    } else if (record->kind == MSPTI_ACTIVITY_KIND_MEMCPY) {
-        msptiActivityMemcpy *memcpy = ReinterpretConvert<msptiActivityMemcpy*>(record);
-        message = ConstructMemcpyMessage(*memcpy);
-    }
-    SendMessage(message);
+    metric::MetricManager::GetInstance()->ConsumeMsptiData(record);
 }
 
 void MsptiMonitor::SendMessage(const std::string &message)

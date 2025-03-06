@@ -5,7 +5,7 @@
 #include <vector>
 #include <string>
 #include <utility>
-
+#include <unordered_map>
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -16,6 +16,7 @@ std::vector<int32_t> GetPids();
 std::pair<int32_t, std::string> GetParentPidAndCommand(int32_t pid);
 std::vector<std::pair<int32_t, std::string>> GetPidCommandPairsofAncestors();
 std::string getCurrentTimestamp();
+uint64_t getCurrentTimestamp64();
 bool Str2Uint32(uint32_t& dest, const std::string& str);
 bool Str2Bool(bool& dest, const std::string& str);
 std::string& trim(std::string& str);
@@ -49,7 +50,28 @@ template<typename T, typename V>
 inline T ReinterpretConvert(V ptr) {
     return reinterpret_cast<T>(ptr);
 }
+template <typename Container, typename KeyFunc>
+auto groupby(const Container& vec, KeyFunc keyFunc) {
+    using KeyType = decltype(keyFunc(*vec.begin()));
+    using ValueType = typename Container::value_type;
+    std::unordered_map<KeyType, std::vector<ValueType>> grouped;
+    for (const auto& item : vec) {
+        grouped[keyFunc(item)].push_back(item);
+    }
+    return grouped;
+}
 
+template <typename Container, typename Predicate>
+auto filter(const Container& container, Predicate predicate) {
+    Container result;
+    result.reserve(container.size());
+    for (const auto& item : container) {
+        if (predicate(item)) {
+            result.push_back(item);
+        }
+    }
+    return result;
+}
 } // namespace ipc_monitor
 } // namespace dynolog_npu
 #endif // IPC_MONITOR_UTILS_H
