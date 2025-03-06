@@ -69,6 +69,7 @@ class File:
         except Exception as e:
             logger.error(f"Failed to create file: {e}")
 
+
 class FileOpen:
     """
     读取文件内容的类，使用with语句进行上下文管理
@@ -103,11 +104,12 @@ class FileOpen:
             return False
         return True
 
+
 class FdOpen:
     """
     新建和写入文件内容的类，使用with语句进行上下文管理
     """
-    def __init__(self, path: str, mode: str="w", permission: int = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP,
+    def __init__(self, path: str, mode: str = "w", permission: int = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP, 
                  flags: int = os.O_WRONLY | os.O_CREAT | os.O_TRUNC, newline: str = None) -> None:
         self.path = path
         self.mode = mode

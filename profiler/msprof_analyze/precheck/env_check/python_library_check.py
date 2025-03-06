@@ -12,10 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import logging
 import os
-import pkg_resources
+import logging
 import importlib.metadata
+import pkg_resources
 
 from environment_check import SoftwareCheck
 from utils.constant import Constant
@@ -80,9 +80,11 @@ class PythonLibraryCheck(SoftwareCheck):
             if lib_name in env_libraries:
                 installed_version = env_libraries[lib_name]
                 if specifier and not specifier.contains(installed_version):
-                    missing_or_mismatched.append(f"Third-party libraries '{lib_name}' version mismatch, expected '{specifier}', got '{installed_version}'.")
+                    missing_or_mismatched.append(f"Third-party libraries '{lib_name}' version mismatch, "
+                                                 f"expected '{specifier}', got '{installed_version}'.")
             else:
-                missing_or_mismatched.append(f"Third-party libraries '{lib_name}' missing, expected version: '{specifier}'.")
+                missing_or_mismatched.append(f"Third-party libraries '{lib_name}' missing, "
+                                             f"expected version: '{specifier}'.")
         return missing_or_mismatched
 
     def __log_result(self, missing_or_mismatched):
@@ -93,7 +95,8 @@ class PythonLibraryCheck(SoftwareCheck):
                     file.write(item + "\n")
         else:
             with FdOpen(self.data_file_path) as file:
-                file.write(f"NODE_RANK {self.node_rank} All required Python libraries are present and have the correct versions.\n")
+                file.write(f"NODE_RANK {self.node_rank} All required Python libraries "
+                           f"are present and have the correct versions.\n")
 
 if __name__ == '__main__':
     python_library_check = PythonLibraryCheck()

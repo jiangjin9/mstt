@@ -13,12 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
-import yaml
 import logging
+
+import yaml
 
 from environment_check import SoftwareCheck
 from utils.constant import Constant
 from utils.file import File, FileOpen, FdOpen
+
 
 class EnvironmentVariableCheck(SoftwareCheck):
     CHECK_TYPE = "env_variable"
@@ -81,7 +83,8 @@ class EnvironmentVariableCheck(SoftwareCheck):
                     file.write(item + "\n")
         else:
             with FdOpen(self.data_file_path) as file:
-                file.write(f"NODE_RANK {self.node_rank} All required environment variables are present and have the correct values.\n")
+                file.write(f"NODE_RANK {self.node_rank} All required environment variables "
+                           f"are present and have the correct values.\n")
 
 
 if __name__ == "__main__":
