@@ -63,7 +63,7 @@ class TestDumpToolFactory(TestCase):
         config.level = Const.CELL
         with self.assertRaises(Exception) as context:
             DumpToolFactory.create(config)
-        self.assertEqual(str(context.exception), "Data dump is not supported in graph_ge mode when dump level is cell.")
+        self.assertEqual(str(context.exception), "The model is empty and cell dump is not enabled.")
 
         config.execution_mode = Const.GRAPH_KBYK_MODE
         config.level = Const.KERNEL
