@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn test_load_single_graph() {
-        let filename = r#"json\single-graph.json"#;
+        let filename = r#"tests\json\single-graph.json"#;
 
         match Graph::graph_from_file(&filename, true) {
             Ok(graph) => {
@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn test_load_graph() {
-        let filename = r#"json\single-graph.json"#;
+        let filename = r#"tests\json\single-graph.json"#;
 
         match Graph::graph_from_file(&filename, true) {
             Ok(graph) => {

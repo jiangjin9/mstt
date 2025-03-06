@@ -2,13 +2,77 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use rustc_hash::FxHashSet;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::gspan::models::edge::Edge;
 use crate::gspan::models::graph::Graph;
 use crate::gspan::models::history::History;
 use crate::gspan::models::projected::Projected;
 use crate::gspan::models::vertex::Vertex;
+
+use super::models::dfs_code::DFSCode;
+
+pub fn generate_next_root<'a>(trans: &'a Vec<Graph>, projected: &'a Projected<'a>, dfs_code: &DFSCode,
+    min_rm_path: &Vec<usize>, min_label: &str, max_to_code: usize,
+) -> (BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected<'a>>>>,
+    BTreeMap<usize, BTreeMap<String, Projected<'a>>>) {
+    
+    // [from][e_label][to_label] -> Projected
+    let mut new_fwd_root: BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected>>> = BTreeMap::new();
+    // [to][e_label] -> Projected
+    let mut new_bck_root: BTreeMap<usize, BTreeMap<String, Projected>> = BTreeMap::new();
+
+    // Enumerate all possible one edge extensions of the current substructure.
+    for a_projected in projected.projections.iter() {
+        let gid = a_projected.gid;
+        let history = History::build(a_projected);
+
+        // backward
+        for i in (0..min_rm_path.len()).rev() {
+            let e = get_backward(trans.get(gid).unwrap(),
+                history.histories.get(*min_rm_path.get(i).unwrap()).unwrap(),
+                history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(), &history);
+            if let Some(e) = e {
+                let key_1 = dfs_code.get_dfs(*min_rm_path.get(i).unwrap()).from;
+                let root_1 = new_bck_root.entry(key_1).or_default();
+                let key_2: &String = &e.e_label;
+                let root_2 = root_1.entry(key_2.to_string()).or_insert(Projected::new());
+                root_2.push(gid, e, Some(&a_projected));
+            }
+        }
+        // pure forward
+        let edges: Vec<&Edge> = get_forward_pure(trans.get(gid).unwrap(),
+            history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(), &min_label, &history);
+        if !edges.is_empty() {
+            for it in &edges {
+                let root_1 = new_fwd_root.entry(max_to_code).or_default();
+                let key_2: &String = &it.e_label;
+                let root_2 = root_1.entry(key_2.to_string()).or_default();
+                let key_3: &String = &trans.get(gid).unwrap().find_vertex(&it.to).unwrap().label;
+                let root_3 = root_2.entry(key_3.to_string()).or_insert(Projected::new());
+                root_3.push(gid, it, Some(&a_projected));
+            }
+        }
+        // backtracked forward
+        for a_rm_path in min_rm_path {
+            let edges: Vec<&Edge> = get_forward_rm_path(trans.get(gid).unwrap(),
+            history.histories.get(*a_rm_path).unwrap(), &min_label, &history);
+            if edges.is_empty() {
+                continue;
+            }
+            for it in &edges {
+                let key_1 = dfs_code.get_dfs(*a_rm_path).from;
+                let root_1 = new_fwd_root.entry(key_1).or_default();
+                let key_2: &String = &it.e_label;
+                let root_2 = root_1.entry(key_2.to_string()).or_default();
+                let key_3: &String = &trans.get(gid).unwrap().find_vertex(&it.to).unwrap().label;
+                let root_3 = root_2.entry(key_3.to_string()).or_insert(Projected::new());
+                root_3.push(gid, it, Some(&a_projected));
+            }
+        }
+    }
+    (new_fwd_root, new_bck_root)
+}
 
 // 计算某个子图模式在图集合中的支持度
 // 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的不同的图的数量
