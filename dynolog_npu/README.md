@@ -97,6 +97,7 @@ nputrace子命令支持的参数选项
 | profile-start-time | u64 | 用于同步采集的Unix时间戳，单位毫秒，默认值0，dynolog原生参数 |
 | duration-ms | u64 | 采集的周期，单位毫秒，默认值500，dynolog原生参数 |
 | iterations | i64 | 采集总迭代数，默认值-1，dynolog原生参数 |
+| warmup | u64 | 采集前预热的迭代数，默认值0，默认不预热 |
 | log-file | String | 采集落盘的路径，必选值 |
 | start-step | u64 | 开始采集的迭代数，默认值0 |
 | record-shapes | action | 是否采集算子的InputShapes和InputTypes，设置参数采集，默认不采集 |
@@ -154,6 +155,9 @@ dyno nputrace --start-step 10 --iterations 2 --activities NPU --analyse --data-s
 
 # 示例3：从第10个step开始采集，采集2个step，只采集CANN和device数据，只采集不解析，落盘路径为/tmp/profile_data
 dyno nputrace --start-step 10 --iterations 2 --activities NPU --log-file /tmp/profile_data
+
+# 示例4：从第10个step开始预热1个step，采集2个step，只采集CANN和device数据，只采集不解析，落盘路径为/tmp/profile_data
+dyno nputrace --start-step 10 --iterations 2 --warmup 1 --activities NPU --log-file /tmp/profile_data
 ```
 
 ### NPU Monitor功能
