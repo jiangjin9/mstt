@@ -100,6 +100,8 @@ export const creatDataChart = (chartParam: ChartParam) => {
                     itemStyle: {
                         color: colorCallback(_item, '1'),
                     },
+                    connectNulls: true,
+
                 };
             } else {
                 return {
@@ -126,7 +128,8 @@ export const creatDataChart = (chartParam: ChartParam) => {
                             borderType: 'solid',
                             heigth: 50
                         }
-                    }
+                    },
+                    connectNulls: true,
                 };
             }
         }),
@@ -218,7 +221,7 @@ export const getTableData = (data: { [key: string]: DataItem }) => {
         len = steps.length;
     } else {
         keys1 = Object.keys(data[keys[keysLen - 1]]);
-        steps = [...new Set([...keys0, ...keys1])];
+        steps = [...new Set([...keys0, ...keys1])].sort((a: string, b: string) => Number(a) - Number(b));
         len = steps.length;
     }
     for (let i = 0; i < len; i++) {

@@ -34,7 +34,7 @@
         "fileUnset": "取消文件合并",
         "ok": "确认",
         "cancel": "取消",
-        "tokenTip": "开启Token后，如果配置不正确，图表可能无数据！",
+        "tokenTip": "开启Token后，如果配置不正确，图表将展示Step维度的数据",
         "batchTokenConfigChange": "批量修改Token配置",
         "filePath": "文件路径",
         "legendName": "图例名称",
@@ -42,6 +42,8 @@
         "mergeFileName": "虚拟文件名称",
         "mergeTip": "虚拟文件不能被再次合并，请取消选中虚拟文件",
         "mergeNameTip": "虚拟文件名不能为空",
-        "batchTokenTip": "虚拟文件不能被设置Token参数，请取消选中虚拟文件"
+        "batchTokenTip": "虚拟文件不能被设置Token参数，请取消选中虚拟文件",
+        "selectedFiles": "已选择的文件",
+        "subfile": "子文件"
     }
 }
