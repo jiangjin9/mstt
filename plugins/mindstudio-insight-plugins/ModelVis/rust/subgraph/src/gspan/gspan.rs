@@ -17,7 +17,6 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::usize;
 
-use super::misc::generate_next_root;
 use super::result::{OutSource, OutType};
 
 pub struct GSpan {
@@ -208,7 +207,7 @@ impl GSpan {
         let min_label = dfs_code.get_dfs(0).from_label.clone();
         let max_to_code = dfs_code.get_dfs(*min_rm_path.get(0).unwrap()).to.clone();
 
-        let (new_fwd_root, new_bck_root) = generate_next_root(&self.trans, projected, dfs_code,
+        let (new_fwd_root, new_bck_root) = self.generate_next_root(projected, dfs_code,
             &min_rm_path, &min_label, max_to_code);
 
         // Test all extended substructures..
@@ -233,6 +232,69 @@ impl GSpan {
             }
         }
     }
+
+    pub fn generate_next_root<'a>(&'a self, projected: &'a Projected<'a>, dfs_code: &DFSCode,
+        min_rm_path: &Vec<usize>, min_label: &str, max_to_code: usize,
+        ) -> (BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected<'a>>>>,
+        BTreeMap<usize, BTreeMap<String, Projected<'a>>>) {
+
+        // [from][e_label][to_label] -> Projected
+        let mut new_fwd_root: BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected>>> = BTreeMap::new();
+        // [to][e_label] -> Projected
+        let mut new_bck_root: BTreeMap<usize, BTreeMap<String, Projected>> = BTreeMap::new();
+
+        // Enumerate all possible one edge extensions of the current substructure.
+        for a_projected in projected.projections.iter() {
+            let gid = a_projected.gid;
+            let history = History::build(a_projected);
+
+            // backward
+            for i in (0..min_rm_path.len()).rev() {
+                let e = get_backward(self.trans.get(gid).unwrap(),
+                    history.histories.get(*min_rm_path.get(i).unwrap()).unwrap(),
+                    history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(), &history);
+                if let Some(e) = e {
+                    let key_1 = dfs_code.get_dfs(*min_rm_path.get(i).unwrap()).from;
+                    let root_1 = new_bck_root.entry(key_1).or_default();
+                    let key_2: &String = &e.e_label;
+                    let root_2 = root_1.entry(key_2.to_string()).or_insert(Projected::new());
+                    root_2.push(gid, e, Some(&a_projected));
+                }
+            }
+            // pure forward
+            let edges: Vec<&Edge> = get_forward_pure(self.trans.get(gid).unwrap(),
+                history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(), &min_label, &history);
+            if !edges.is_empty() {
+                for it in &edges {
+                    let root_1 = new_fwd_root.entry(max_to_code).or_default();
+                    let key_2: &String = &it.e_label;
+                    let root_2 = root_1.entry(key_2.to_string()).or_default();
+                    let key_3: &String = &self.trans.get(gid).unwrap().find_vertex(&it.to).unwrap().label;
+                    let root_3 = root_2.entry(key_3.to_string()).or_insert(Projected::new());
+                    root_3.push(gid, it, Some(&a_projected));
+                }
+            }
+            // backtracked forward
+            for a_rm_path in min_rm_path {
+                let edges: Vec<&Edge> = get_forward_rm_path(self.trans.get(gid).unwrap(),
+                history.histories.get(*a_rm_path).unwrap(), &min_label, &history);
+                if edges.is_empty() {
+                    continue;
+                }
+                for it in &edges {
+                    let key_1 = dfs_code.get_dfs(*a_rm_path).from;
+                    let root_1 = new_fwd_root.entry(key_1).or_default();
+                    let key_2: &String = &it.e_label;
+                    let root_2 = root_1.entry(key_2.to_string()).or_default();
+                    let key_3: &String = &self.trans.get(gid).unwrap().find_vertex(&it.to).unwrap().label;
+                    let root_3 = root_2.entry(key_3.to_string()).or_insert(Projected::new());
+                    root_3.push(gid, it, Some(&a_projected));
+                }
+            }
+        }
+        (new_fwd_root, new_bck_root)
+    }
+
 
     fn should_stop_mining<W: Write + Send + Sync + 'static>(&self, projected: &Projected, dfs_code: &mut DFSCode,
         next_gid: &mut usize, process: &mut Option<W>,
