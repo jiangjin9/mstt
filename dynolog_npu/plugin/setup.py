@@ -27,8 +27,11 @@ GLOG_LIB_PATH = os.path.join(DYNOLOG_PATH, "build", "third_party", "glog")
 ext_modules = [
     Pybind11Extension(
         "IPCMonitor",  # Name of the Python module
-        sources=["bindings.cpp"] + list(glob("ipc_monitor/*.cpp")), # Source files
+        sources=["bindings.cpp"] 
+                + list(glob("ipc_monitor/*.cpp")) 
+                + list(glob("ipc_monitor/metric/*.cpp")), # Source files
         include_dirs=[os.path.join(BASE_DIR, "ipc_monitor"),        # Include directories
+                      os.path.join(BASE_DIR, "ipc_monitor/metric"),
                       JSON_INC_PATH, GLOG_INC_PATH, GLOG_LIB_PATH],
         extra_compile_args=["-std=c++14", "-fPIC", "-fstack-protector-all", "-fno-strict-aliasing", "-fno-common",
                             "-fvisibility=hidden", "-fvisibility-inlines-hidden", "-Wfloat-equal", "-Wextra", "-O2"],

@@ -21,6 +21,7 @@ const std::unordered_set<std::string> cfgMap {
 
 const std::unordered_map<std::string, msptiActivityKind> kindStrMap {
     {"Marker", MSPTI_ACTIVITY_KIND_MARKER},
+    {"Kernel", MSPTI_ACTIVITY_KIND_KERNEL},
     {"API", MSPTI_ACTIVITY_KIND_API},
     {"Hccl", MSPTI_ACTIVITY_KIND_HCCL},
     {"Memory", MSPTI_ACTIVITY_KIND_MEMORY},

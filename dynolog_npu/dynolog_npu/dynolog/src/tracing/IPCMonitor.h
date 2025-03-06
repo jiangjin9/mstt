@@ -31,6 +31,7 @@ class IPCMonitor {
   void getLibkinetoOnDemandRequest(std::unique_ptr<ipcfabric::Message> msg);
   void registerLibkinetoContext(std::unique_ptr<ipcfabric::Message> msg);
   void setLogger(std::unique_ptr<Logger> logger);
+  void LogData(const nlohmann::json& result);
 
   std::unique_ptr<ipcfabric::FabricManager> ipc_manager_;
   std::unique_ptr<ipcfabric::FabricManager> data_ipc_manager_;
