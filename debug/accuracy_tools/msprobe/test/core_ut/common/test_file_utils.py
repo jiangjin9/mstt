@@ -1,7 +1,5 @@
 from unittest.mock import patch, mock_open, MagicMock
 
-import numpy as np
-import pandas as pd
 import pytest
 
 from msprobe.core.common.file_utils import *

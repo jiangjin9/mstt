@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -23,6 +23,7 @@ import shutil
 from datetime import datetime, timezone
 from dateutil import parser
 import yaml
+
 import numpy as np
 import pandas as pd
 
@@ -444,8 +445,6 @@ def save_excel(path, data):
         logger.error(f'Save excel file "{os.path.basename(path)}" failed.')
         raise RuntimeError(f"Save excel file {path} failed.") from e
     change_mode(path, FileCheckConst.DATA_FILE_AUTHORITY)
-
-
 
 
 def move_file(src_path, dst_path):

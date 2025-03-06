@@ -15,21 +15,13 @@
 # limitations under the License.
 """
 import unittest
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import patch
 import numpy as np
 import mindspore as ms
-import os
-import random
 
-from msprobe.core.common.exceptions import DistributedNotInitializedError
-from msprobe.mindspore.common.utils import (get_rank_if_initialized,
-    convert_bf16_to_fp32,
-    save_tensor_as_npy,
-    convert_to_int,
-    list_lowest_level_directories,
-    seed_all,
-    remove_dropout,
-    MsprobeStep)
+from msprobe.mindspore.common.utils import get_rank_if_initialized, convert_bf16_to_fp32, convert_to_int, \
+    list_lowest_level_directories, seed_all, remove_dropout, MsprobeStep
+
 
 class MockCell:
     def __init__(self):
@@ -136,8 +128,3 @@ class TestMsprobeFunctions(unittest.TestCase):
         from mindspore.mint.nn.functional import dropout
         self.assertTrue((Dropout(0.5)(x1d).numpy() == x1d.numpy()).all())
         self.assertTrue((dropout(x1d, p=0.5).numpy() == x1d.numpy()).all())
-
-
-
-if __name__ == "__main__":
-    unittest.main()
