@@ -48,6 +48,14 @@ std::string getCurrentTimestamp()
     return oss.str();
 }
 
+uint64_t getCurrentTimestamp64()
+{
+    auto now = std::chrono::system_clock::now();
+    auto micros = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch());
+    auto milli_time = std::chrono::duration_cast<std::chrono::milliseconds>(micros).count();
+    return milli_time;
+}
+
 std::string formatErrorCode(SubModule submodule, ErrCode errorCode)
 {
     std::ostringstream oss;
@@ -200,6 +208,22 @@ std::vector<std::string> split(const std::string& str, char delimiter)
     }
 
     return tokens;
+}
+
+void *MsptiMalloc(size_t size, size_t alignment)
+{
+    if (alignment > 0) {
+        size = (size + alignment - 1) / alignment * alignment;
+    }
+#if defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200112L
+    void *ptr = nullptr;
+    if (posix_memalign(&ptr, alignment, size) != 0) {
+        ptr = nullptr;
+    }
+    return ptr;
+#else
+    return malloc(size);
+#endif
 }
 
 } // namespace ipc_monitor
