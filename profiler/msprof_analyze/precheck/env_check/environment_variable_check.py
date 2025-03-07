@@ -12,12 +12,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import glob
 import os
 import logging
 
 import yaml
 
 from environment_check import SoftwareCheck
+from profiler.msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 from utils.constant import Constant
 from utils.file import File, FileOpen, FdOpen
 
@@ -31,16 +33,12 @@ class EnvironmentVariableCheck(SoftwareCheck):
         self.rank = args.rank
         self.node_rank = args.node_rank
         self.local_rank = args.local_rank
+        self.no_shared_storage = args.no_shared_storage
 
         if self.local_rank == 0:
             self.data_file_path = os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_{self.node_rank}.txt")
-            self.log_file_path = os.path.join(self.output_path, f"log/{self.CHECK_TYPE}_{self.node_rank}.log")
             File.create_file(self.data_file_path)
-            File.create_file(self.log_file_path)
-
-            file_handler = logging.FileHandler(self.log_file_path)
-            self.logger = logging.getLogger()
-            self.logger.addHandler(file_handler)
+            self.logger = logging.getLogger(f"{self.CHECK_TYPE}_{self.node_rank}")
         
     def check(self):
         if self.local_rank == 0:
@@ -85,6 +83,17 @@ class EnvironmentVariableCheck(SoftwareCheck):
             with FdOpen(self.data_file_path) as file:
                 file.write(f"NODE_RANK {self.node_rank} All required environment variables "
                            f"are present and have the correct values.\n")
+        self.logger.info(f"NODE_RANK {self.node_rank} finished checking environment variables.")
+        
+        # 收集全局信息
+        env = DistributedClusterBase()
+        if self.no_shared_storage:
+            env.collect_global_info(self.data_file_path, self.data_file_path)
+        # 打印全局结果
+        if self.rank == 0:
+            for file in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
+                with FileOpen(file, "r") as f:
+                    print(f.read() + "\n\n")
 
 
 if __name__ == "__main__":
