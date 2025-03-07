@@ -30,6 +30,7 @@ from msprobe.core.compare.acc_compare import Comparator, ModeConfig
 from msprobe.core.compare.check import dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
 from msprobe.core.compare.utils import set_stack_json_path, reorder_op_x_list
+from msprobe.core.compare.acc_compare import setup_comparison
 
 
 class MappingConfig:
@@ -399,32 +400,13 @@ def check_cross_framework(bench_json_path):
 
 
 def ms_compare(input_param, output_path, **kwargs):
-    try:
-        auto_analyze = kwargs.get('auto_analyze', True)
-        fuzzy_match = kwargs.get('fuzzy_match', False)
-        cell_mapping = kwargs.get('cell_mapping', None)
-        api_mapping = kwargs.get('api_mapping', None)
-        data_mapping = kwargs.get('data_mapping', None)
-        layer_mapping = kwargs.get('layer_mapping', None)
-        suffix = kwargs.get('suffix', '')
+    config = setup_comparison(input_param, output_path, **kwargs)
 
-        set_dump_path(input_param)
-        dump_mode = get_dump_mode(input_param)
-        if 'stack_json_path' in input_param:
-            stack_mode = kwargs.get('stack_mode', False)
-        else:
-            stack_mode = set_stack_json_path(input_param)  # set stack_mode and set "stack_json_path" in input_param
-        check_configuration_param(stack_mode, auto_analyze, fuzzy_match, input_param.get('is_print_compare_log', True))
-        create_directory(output_path)
-        check_compare_param(input_param, output_path, dump_mode, stack_mode)
-    except (CompareException, FileCheckException) as error:
-        logger.error('Compare failed. Please check the arguments and do it again!')
-        raise CompareException(error.code) from error
-    if layer_mapping:
-        data_mapping = generate_data_mapping_by_layer_mapping(input_param, layer_mapping, output_path)
+    if config.layer_mapping:
+        config.data_mapping = generate_data_mapping_by_layer_mapping(input_param, config.layer_mapping, output_path)
 
-    mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-    mapping_config = MappingConfig(cell_mapping, api_mapping, data_mapping)
     is_cross_framework = check_cross_framework(input_param.get('bench_json_path'))
+    mode_config = ModeConfig(config.stack_mode, config.auto_analyze, config.fuzzy_match, config.dump_mode)
+    mapping_config = MappingConfig(config.cell_mapping, config.api_mapping, config.data_mapping)
     ms_comparator = MSComparator(mode_config, mapping_config, is_cross_framework)
-    ms_comparator.compare_core(input_param, output_path, suffix=suffix)
+    ms_comparator.compare_core(input_param, output_path, suffix=config.suffix)

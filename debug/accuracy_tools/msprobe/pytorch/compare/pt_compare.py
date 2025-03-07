@@ -26,6 +26,7 @@ from msprobe.core.compare.acc_compare import Comparator, ModeConfig
 from msprobe.core.compare.utils import set_stack_json_path
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import load_pt
+from msprobe.core.compare.acc_compare import setup_comparison
 
 
 class PTComparator(Comparator):
@@ -80,25 +81,8 @@ class PTComparator(Comparator):
 
 
 def compare(input_param, output_path, **kwargs):
-    try:
-        auto_analyze = kwargs.get('auto_analyze', True)
-        fuzzy_match = kwargs.get('fuzzy_match', False)
-        data_mapping = kwargs.get('data_mapping', None)
-        suffix = kwargs.get('suffix', '')
+    config = setup_comparison(input_param, output_path, **kwargs)
 
-        set_dump_path(input_param)
-        dump_mode = get_dump_mode(input_param)
-        if "stack_json_path" in input_param:
-            stack_mode = kwargs.get('stack_mode', False)
-        else:
-            stack_mode = set_stack_json_path(input_param)  # set stack_mode and set "stack_json_path" in input_param
-        check_configuration_param(stack_mode, auto_analyze, fuzzy_match, input_param.get('is_print_compare_log', True))
-        create_directory(output_path)
-        check_compare_param(input_param, output_path, dump_mode, stack_mode)
-    except (CompareException, FileCheckException) as error:
-        logger.error('Compare failed. Please check the arguments and do it again!')
-        raise CompareException(error.code) from error
-
-    mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-    pt_comparator = PTComparator(mode_config, data_mapping)
-    pt_comparator.compare_core(input_param, output_path, suffix=suffix)
+    mode_config = ModeConfig(config.stack_mode, config.auto_analyze, config.fuzzy_match, config.dump_mode)
+    pt_comparator = PTComparator(mode_config, config.data_mapping)
+    pt_comparator.compare_core(input_param, output_path, suffix=config.suffix)
