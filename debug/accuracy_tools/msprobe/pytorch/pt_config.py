@@ -252,6 +252,8 @@ class RunUTConfig(BaseConfig):
         self.port = json_config.get("port", -1)
         self.rank_list = json_config.get("rank_list", Const.DEFAULT_LIST)
         self.tls_path = json_config.get("tls_path", "./")
+        self.master_ip = json_config.get("master_ip", "127.0.0.1")
+        self.master_port = json_config.get("master_port", "8888")
         self.check_run_ut_config()
 
     @classmethod
@@ -278,6 +280,19 @@ class RunUTConfig(BaseConfig):
     def check_tls_path_config(cls, tls_path):
         if tls_path and not os.path.exists(tls_path):
             raise Exception("tls_path: %s does not exist" % tls_path)
+    
+    @classmethod
+    def check_master_ip_config(cls, master_ip):
+        if not re.match(Const.ipv4_pattern, master_ip):
+            raise Exception("master_ip: %s is invalid" % master_ip)
+    
+    @classmethod
+    def check_master_port_config(cls, master_port):
+        if not isinstance(master_port, str) or not master_port.isdigit():
+            raise Exception(f"port: {master_port} is invalid. Port must be a numeric string.")
+        port_number = int(master_port)
+        if not (0 < port_number <= 65535):
+            raise Exception(f"port: {master_port} is invalid. Port range must be between 1 and 65535.")
 
     def check_run_ut_config(self):
         RunUTConfig.check_filter_list_config(Const.WHITE_LIST, self.white_list)
@@ -285,6 +300,8 @@ class RunUTConfig(BaseConfig):
         RunUTConfig.check_error_data_path_config(self.error_data_path)
         RunUTConfig.check_nfs_path_config(self.nfs_path)
         RunUTConfig.check_tls_path_config(self.tls_path)
+        RunUTConfig.check_master_ip_config(self.master_ip)
+        RunUTConfig.check_master_port_config(self.master_port)
 
 
 class GradToolConfig(BaseConfig):
