@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
-# Licensed under the Apache License, Version 2.0  (the "License");
+# Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -15,23 +13,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import math
-import torch
-import numpy
+import os
 
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import hf_32_standard_api
+import numpy
+import torch
+
+from msprobe.core.common.const import Const, FileCheckConst, CompareConst, DistributedCheckConst
+from msprobe.core.common.file_utils import FileChecker, load_npy
 from msprobe.pytorch.api_accuracy_checker.common.utils import check_object_type, get_full_data_path, \
     CompareException, get_module_and_atttribute_name, get_attribute
-from msprobe.core.common.file_utils import FileChecker, load_npy
+from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import hf_32_standard_api
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import load_pt
-from msprobe.core.common.const import Const, FileCheckConst, CompareConst, DistributedCheckConst
-from msprobe.pytorch.hook_module.wrap_distributed import get_distributed_ops
+from msprobe.pytorch.hook_module.api_register import get_api_register
 
 
-distribute_api_list = list(get_distributed_ops())
-
+api_register = get_api_register(return_new=True)
+api_register.initialize_hook(None)
+distribute_api_key = Const.PT_FRAMEWORK + Const.SEP + Const.PT_API_TYPE_DIST
+distribute_api_list = list(api_register.ori_api_attr.get(distribute_api_key, {}).keys())
 
 TORCH_TYPE = ["torch.device", "torch.dtype"]
 TENSOR_DATA_LIST = ["torch.Tensor", "torch.nn.parameter.Parameter"]
