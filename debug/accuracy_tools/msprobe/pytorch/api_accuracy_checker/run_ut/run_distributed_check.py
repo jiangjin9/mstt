@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
-# Licensed under the Apache License, Version 2.0  (the "License");
+# Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -15,39 +13,42 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
 import os
 import sys
 import time
-import argparse
 from collections import namedtuple
 
-import torch
 import torch_npu
 import torch.distributed as dist
 import torch.multiprocessing as mp
 
-
-from msprobe.core.common.file_utils import FileChecker, write_csv, create_directory
 from msprobe.core.common.const import Const, FileCheckConst, DistributedCheckConst, CompareConst
+from msprobe.core.common.file_utils import FileChecker, write_csv, create_directory
 from msprobe.core.compare.utils import check_and_return_dir_contents
-from msprobe.pytorch.hook_module.wrap_distributed import distributed_func
-from msprobe.pytorch.pt_config import parse_json_config
-from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.common.parse_json import parse_json_info_forward_backward
+from msprobe.pytorch.api_accuracy_checker.common.config import CheckerConfig
+from msprobe.pytorch.api_accuracy_checker.common.utils import extract_basic_api_segments
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_device_params, get_group_info, \
     is_port_in_use
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import get_api_info
 from msprobe.pytorch.api_accuracy_checker.run_ut.distributed_function_registry import distributed_func_registry
-from msprobe.pytorch.api_accuracy_checker.common.utils import extract_basic_api_segments
-from msprobe.pytorch.api_accuracy_checker.common.config import CheckerConfig
+from msprobe.pytorch.common.log import logger
+from msprobe.pytorch.common.parse_json import parse_json_info_forward_backward
+from msprobe.pytorch.hook_module.api_register import get_api_register
+from msprobe.pytorch.pt_config import parse_json_config
 
+
+api_register = get_api_register(return_new=True)
+api_register.initialize_hook(None)
+distribute_api_key = Const.PT_FRAMEWORK + Const.SEP + Const.PT_API_TYPE_DIST
+distributed_func = api_register.ori_api_attr.get(distribute_api_key, {})
 
 os.environ['HCCL_DETERMINISTIC'] = str(True)
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
 RESULT_CSV_HEADER = [['API_NAME', 'RANK', 'COMPARE_RESULT', 'MESSAGE']]
-DistributedCheckParams = namedtuple("DistributedCheckParams", ["api_full_name", "all_args", "all_kwargs", 
-                                       "group_ranks", "result_file_path", "checker_config"])
+DistributedCheckParams = namedtuple("DistributedCheckParams", ["api_full_name", "all_args", "all_kwargs",
+                                                               "group_ranks", "result_file_path", "checker_config"])
 
 
 def cleanup():
@@ -138,8 +139,8 @@ def run_distributed_check(forward_contents, real_data_paths, result_file_path, c
             all_args, all_kwargs = get_distributed_args_kwargs(forward_contents, api_full_name, 
                                                                real_data_paths, group_ranks)
             try:
-                distributed_check_params = DistributedCheckParams(api_full_name, all_args, all_kwargs, group_ranks, 
-                                                                    result_file_path, checker_config)
+                distributed_check_params = DistributedCheckParams(api_full_name, all_args, all_kwargs, group_ranks,
+                                                                  result_file_path, checker_config)
                 distributed_check(distributed_check_params)
             except Exception as e:
                 logger.error("The api {} in rank {} distributed check failed.".format(api_full_name, rank))
