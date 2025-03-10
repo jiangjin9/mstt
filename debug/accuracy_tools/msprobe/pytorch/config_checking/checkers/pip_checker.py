@@ -20,15 +20,15 @@ try:
 except ImportError:
     import importlib_metadata as metadata
 
+from msprobe.core.common.file_utils import load_yaml, create_file_with_content, create_file_in_zip
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.utils.packing import create_file_in_zip
-from msprobe.pytorch.config_checking.utils.utils import load_yaml, merge_keys, write_content_to_file
+from msprobe.pytorch.config_checking.utils.utils import merge_keys
 from msprobe.pytorch.config_checking.config_checker import register_checker_item
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 from msprobe.core.common.file_utils import FileOpen
 
 dirpath = os.path.dirname(__file__)
-dependpath = os.path.join(dirpath, "../resource/dependency.yaml")
+depend_path = os.path.join(dirpath, "../resource/dependency.yaml")
 
 
 def load_pip_txt(file_path):
@@ -52,7 +52,7 @@ def collect_pip_data():
 def compare_pip_data(npu_path, bench_path):
     error_message = ""
     warning_message = ""
-    necessary_dependency = load_yaml(dependpath)["dependency"]
+    necessary_dependency = load_yaml(depend_path)["dependency"]
     npu_data = load_pip_txt(npu_path)
     bench_data = load_pip_txt(bench_path)
     key_list = merge_keys(npu_data, bench_data)
@@ -91,4 +91,4 @@ class PipPackageChecker(BaseChecker):
         pip_error_message, pip_warning_message = compare_pip_data(bench_pip_data, cmp_pip_data)
         output_filepath = os.path.join(output_path, PipPackageChecker.result_filename)
         result = f"-pip_error_message:\n {pip_error_message}\n-pip_warning_message:\n {pip_warning_message}"
-        write_content_to_file(result, output_filepath)
+        create_file_with_content(result, output_filepath)

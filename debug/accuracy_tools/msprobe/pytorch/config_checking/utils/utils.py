@@ -15,31 +15,12 @@
 
 import os
 import re
-import json
+import hashlib
 
-import yaml
 import torch
-import torch.distributed as dist
 
-from msprobe.pytorch.config_checking.utils.hash import bytes_hash
-from msprobe.core.common.file_utils import FileOpen
-
-
-def load_txt(file_path):
-    with FileOpen(file_path, 'r', encoding='utf-8') as file:
-        return file.read()
-
-
-def load_yaml(file_path):
-    with FileOpen(file_path, 'r', encoding='utf-8') as file:
-        output = yaml.safe_load(file)
-    return output
-
-
-def load_json(file_path):
-    with FileOpen(file_path, 'r', encoding='utf-8') as file:
-        output = json.load(file)
-    return output
+from msprobe.core.common.file_utils import load_json
+from msprobe.pytorch.common.log import logger
 
 
 def merge_keys(dir_0, dir_1):
@@ -61,19 +42,8 @@ def compare_dict(bench_dict, cmp_dict):
     return result
 
 
-def write_list_to_file(result_list, filepath):
-    with FileOpen(filepath, 'w', encoding='utf-8') as file:
-        for item in result_list:
-            file.write(item + '\n')
-
-
-def write_content_to_file(data, filepath):
-    with FileOpen(filepath, 'w', encoding='utf-8') as file:
-        file.write(data)
-
-
 def config_checking_print(msg):
-    print(f"[config checking log] {msg}")
+    logger.info(f"[config checking log] {msg}")
 
 
 def tensor_to_hash(tensor):
@@ -82,25 +52,18 @@ def tensor_to_hash(tensor):
     return bytes_hash(tensor_bytes)
 
 
-features = {
-    "hash": tensor_to_hash,
-    "max": lambda x: torch.max(x).item(),
-    "min": lambda x: torch.min(x).item(),
-    "mean": lambda x: torch.mean(x).item(),
-    "norm": lambda x: torch.norm(x).item(),
-}
-
-
 def get_tensor_features(tensor):
+    features = {
+        "hash": tensor_to_hash,
+        "max": lambda x: torch.max(x).item(),
+        "min": lambda x: torch.min(x).item(),
+        "mean": lambda x: torch.mean(x).item(),
+        "norm": lambda x: torch.norm(x).item(),
+    }
+
     if not tensor.is_floating_point() or tensor.dtype == torch.float64:
         tensor = tensor.float()
-    return {key: features[key](tensor) for key in features}
-
-
-def get_rank():
-    if dist.is_initialized():
-        return dist.get_rank()
-    return 0
+    return {key: features.get(key)(tensor) for key in features}
 
 
 def read_rank_result_to_dict(dirpath):
@@ -140,3 +103,9 @@ def compare_dicts(dict1, dict2, path=''):
             added.append(f"[Added]: {path + key}")
             result[key] = "[added]"
     return deleted, added, changed, result
+
+
+def bytes_hash(obj: bytes):
+    hex_dig = hashlib.sha256(obj).hexdigest()
+    short_hash = int(hex_dig, 16) % (2 ** 16)
+    return short_hash

@@ -16,6 +16,8 @@
 import os
 from abc import ABC, abstractmethod
 
+from msprobe.core.common.const import FileCheckConst
+
 
 class PackInput:
 
@@ -26,6 +28,17 @@ class PackInput:
         self.need_pip_data = config_dict.get("pip data", None)
         self.output_zip_path = config_dict.get("output zip path", "./config_check_pack.zip")
         self.model = model
+        self.check_input_params()
+
+    def check_input_params(self):
+        if self.code_path is not None:
+            if not isinstance(self.output_zip_path, str):
+                raise Exception(f"code_path must be a string")
+        if self.ckpt_path is not None:
+            if not isinstance(self.ckpt_path, str):
+                raise Exception(f"ckpt_path must be a string")
+        if not isinstance(self.output_zip_path, str) or not self.output_zip_path.endswith(FileCheckConst.ZIP_SUFFIX):
+            raise Exception(f"output zip path must be a string and ends with '.zip'")
 
 
 class BaseChecker(ABC):

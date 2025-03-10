@@ -17,11 +17,12 @@ import os
 import json
 import torch
 
+from msprobe.core.common.file_utils import create_file_with_list, create_file_with_content, create_file_in_zip
+from msprobe.pytorch.common.utils import get_rank_id
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item, register_pre_forward_fun_list
-from msprobe.pytorch.config_checking.utils.packing import create_file_in_zip
-from msprobe.pytorch.config_checking.utils.utils import write_list_to_file, config_checking_print, get_rank, \
-    get_tensor_features, read_rank_result_to_dict, compare_dicts, write_content_to_file
+from msprobe.pytorch.config_checking.utils.utils import config_checking_print, \
+    get_tensor_features, read_rank_result_to_dict, compare_dicts
 
 
 def get_tuple_input_features(tup):
@@ -54,8 +55,8 @@ class DatasetChecker(BaseChecker):
                 features = get_tuple_input_features(data_input)
             else:
                 raise ValueError("Unsupported input type when pack dataset")
-            
-            dataset_filepath = os.path.join(DatasetChecker.target_name_in_zip, f"rank{get_rank()}.json")
+
+            dataset_filepath = os.path.join(DatasetChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
             create_file_in_zip(output_zip_path, dataset_filepath, json.dumps(features, indent=4))
             config_checking_print(f"add first dataset input features to zip")
             
@@ -69,4 +70,4 @@ class DatasetChecker(BaseChecker):
         cmp_dataset = read_rank_result_to_dict(cmp_dataset_pack_path)
         deleted, added, changed, result = compare_dicts(bench_dataset, cmp_dataset)
         output_filepath = os.path.join(output_path, DatasetChecker.result_filename)
-        write_content_to_file(json.dumps(result, indent=4), output_filepath)        
+        create_file_with_content(json.dumps(result, indent=4), output_filepath)        

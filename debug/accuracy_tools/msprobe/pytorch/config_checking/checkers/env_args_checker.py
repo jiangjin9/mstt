@@ -16,9 +16,8 @@
 import os
 import json
 
+from msprobe.core.common.file_utils import load_json, load_yaml, create_file_with_content, create_file_in_zip
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.utils.packing import create_file_in_zip
-from msprobe.pytorch.config_checking.utils.utils import load_json, load_yaml, merge_keys, write_content_to_file
 from msprobe.pytorch.config_checking.config_checker import register_checker_item
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 
@@ -75,4 +74,4 @@ class EnvArgsChecker(BaseChecker):
         env_error_message, env_warning_message = compare_env_data(bench_env_data, cmp_env_data)
         output_filepath = os.path.join(output_path, EnvArgsChecker.result_filename)
         result = f"-env_error_message:\n{env_error_message}\n-env_warning_message:\n{env_warning_message}"
-        write_content_to_file(result, output_filepath)
+        create_file_with_content(result, output_filepath)

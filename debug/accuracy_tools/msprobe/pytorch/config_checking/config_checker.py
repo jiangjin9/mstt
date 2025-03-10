@@ -19,8 +19,7 @@ import shutil
 import torch
 import torch.distributed as dist
 
-from msprobe.pytorch.config_checking.utils.utils import load_json
-from msprobe.pytorch.config_checking.utils.packing import extract_zip
+from msprobe.core.common.file_utils import load_json, split_zip_file_path, create_directory, extract_zip
 from msprobe.pytorch.config_checking.checkers.base_checker import PackInput
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 
@@ -35,7 +34,14 @@ class ConfigChecker:
             raise Exception(f"{model} is not a torch.nn.Module")
         config_dict = load_json(config_filepath)
         self.pack_input = PackInput(config_dict, model)
-        self.pack()
+        file_path, file_name = split_zip_file_path(self.pack_input.output_zip_path)
+        if not os.path.exists(file_path):
+            create_directory(file_path)
+            self.pack()
+        else:
+            if os.path.exists(self.pack_input.output_zip_path):
+                raise Exception("The output file path already exist!")
+            self.pack()
 
 
     @staticmethod

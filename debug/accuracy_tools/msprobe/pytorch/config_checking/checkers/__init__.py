@@ -15,7 +15,6 @@
 
 __all__ = ['BaseChecker', ]
 
-import msprobe.pytorch.config_checking.checkers.code_checker
 import msprobe.pytorch.config_checking.checkers.env_args_checker
 import msprobe.pytorch.config_checking.checkers.pip_checker
 import msprobe.pytorch.config_checking.checkers.checkpoint_checker

@@ -14,19 +14,17 @@
 # limitations under the License.
 
 import os
-import subprocess
-import re
-import zlib
 import json
 import torch
 
+from msprobe.core.common.file_utils import create_file_with_list, create_file_with_content, load_yaml, load_json, \
+    create_file_in_zip
+from msprobe.pytorch.common.utils import get_rank_id
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.utils.packing import create_file_in_zip
-from msprobe.pytorch.config_checking.utils.utils import load_yaml, merge_keys, write_content_to_file, load_json
 from msprobe.pytorch.config_checking.config_checker import register_checker_item, register_pre_forward_fun_list
-from msprobe.pytorch.config_checking.utils.utils import (config_checking_print, get_rank, get_tensor_features,
-                                         read_rank_result_to_dict, compare_dicts, write_list_to_file,
-                                         write_content_to_file)
+from msprobe.pytorch.config_checking.utils.utils import (merge_keys, config_checking_print,
+                                                         get_tensor_features,
+                                                         read_rank_result_to_dict, compare_dicts)
 
 
 def collect_weights_data(model):
@@ -34,8 +32,6 @@ def collect_weights_data(model):
     for name, param in model.named_parameters():
         if param.dtype == torch.bfloat16:
             param = param.float()
-        data_bytes = param.cpu().detach().numpy().tobytes()
-        hash_value = zlib.crc32(data_bytes)
         weights_data[name] = get_tensor_features(param)
     return weights_data
 
@@ -65,7 +61,7 @@ class WeightsChecker(BaseChecker):
 
         def collect_weights(model, data_input):
             weights_data_dict = collect_weights_data(model)
-            weights_data_filepath = os.path.join(WeightsChecker.target_name_in_zip, f"rank{get_rank()}.json")
+            weights_data_filepath = os.path.join(WeightsChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
             create_file_in_zip(output_zip_path, weights_data_filepath, json.dumps(weights_data_dict, indent=4))
             config_checking_print(f"add weights info to zip")
         register_pre_forward_fun_list(collect_weights)
@@ -78,4 +74,4 @@ class WeightsChecker(BaseChecker):
         cmp_weight = read_rank_result_to_dict(cmp_weight_pack_path)
         deleted, added, changed, result = compare_dicts(bench_weight, cmp_weight)
         output_filepath = os.path.join(output_path, WeightsChecker.result_filename)
-        write_content_to_file(json.dumps(result, indent=4), output_filepath)    
+        create_file_with_content(json.dumps(result, indent=4), output_filepath)    

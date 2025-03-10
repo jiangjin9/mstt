@@ -18,12 +18,10 @@ import os
 
 import torch
 
+from msprobe.core.common.file_utils import load_json, create_file_with_list, create_file_in_zip
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item
-from msprobe.pytorch.config_checking.utils.hash import bytes_hash
-from msprobe.pytorch.config_checking.utils.packing import create_file_in_zip
-from msprobe.pytorch.config_checking.utils.utils import config_checking_print
-from msprobe.pytorch.config_checking.utils.utils import load_json, compare_dict, write_list_to_file
+from msprobe.pytorch.config_checking.utils.utils import config_checking_print, compare_dict, bytes_hash
 
 
 def tensor_to_hash(tensor):
@@ -67,5 +65,5 @@ class CheckpointChecker(BaseChecker):
         cmp_ckpt_data = load_ckpt_file_in_zip(cmp_dir)
         result = compare_dict(bench_ckpt_data, cmp_ckpt_data)
         output_filepath = os.path.join(output_path, CheckpointChecker.result_filename)
-        write_list_to_file(result, output_filepath)
+        create_file_with_list(result, output_filepath)
         

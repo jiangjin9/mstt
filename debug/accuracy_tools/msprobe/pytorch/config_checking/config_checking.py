@@ -13,13 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import json
-import argparse
 from msprobe.pytorch.config_checking.config_checker import ConfigChecker
-from msprobe.pytorch.config_checking.utils.packing import extract_zip
-from msprobe.pytorch.config_checking.utils.utils import load_json
-from msprobe.pytorch.config_checking.checkers.base_checker import PackInput
+from msprobe.pytorch.common.log import logger
 
 
 def pack(config_filepath):
@@ -30,16 +25,18 @@ def compare(bench_zip_path, cmp_zip_path, outpath):
     ConfigChecker.compare(bench_zip_path, cmp_zip_path, outpath)
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Configuration Checker!')
+def _config_checking_parser(parser):
     parser.add_argument('-p', '--pack', help='Pack a directory into a zip file')
     parser.add_argument('-c', '--compare', nargs=2, help='Compare two zip files')
     parser.add_argument('-o', '--output', help='output path, default is current directory')
-    args = parser.parse_args()
+
+
+def _run_config_checking_command(args):
     if args.pack:
         pack(args.pack)
     elif args.compare:
         output_dirpath = args.output if args.output else "./config_check_result"
         compare(args.compare[0], args.compare[1], output_dirpath)
     else:
-        parser.print_help()
+        logger.error("The param is not correct, you need to give '-p' for pack or '-c' for compare.")
+        raise Exception("The param is not correct, you need to give '-p' for pack or '-c' for compare.")
