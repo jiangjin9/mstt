@@ -18,10 +18,10 @@ import logging
 import importlib.metadata
 import pkg_resources
 
-from environment_check import SoftwareCheck
-from profiler.msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
-from utils.constant import Constant
-from utils.file import File, FileOpen, FdOpen
+from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
+from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
+from msprof_analyze.precheck.env_check.utils.constant import Constant
+from msprof_analyze.precheck.env_check.utils.file import File, FileOpen, FdOpen
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -48,7 +48,8 @@ class PythonLibraryCheck(SoftwareCheck):
             self.__log_result(missing_or_different)
 
     def __get_target_libraries(self):
-        requirements_file_path = os.path.abspath(Constant.TARGET_LIBRARY_FILE_PATH)
+        current_directory = os.path.dirname(os.path.abspath(__file__))
+        requirements_file_path = os.path.join(current_directory, Constant.TARGET_LIBRARY_FILE_PATH)
         target_libs = {}
         with FileOpen(requirements_file_path) as file:
             if not file.file_reader:
@@ -88,24 +89,23 @@ class PythonLibraryCheck(SoftwareCheck):
     def __log_result(self, missing_or_mismatched):
         if missing_or_mismatched:
             with FdOpen(self.data_file_path) as file:
-                file.write(f"NODE_RANK {self.node_rank} Missing or version-mismatched Python libraries:\n")
+                file.write(f"Missing or version-mismatched Python libraries:\n")
                 for item in missing_or_mismatched:
                     file.write(item + "\n")
         else:
             with FdOpen(self.data_file_path) as file:
-                file.write(f"NODE_RANK {self.node_rank} All required Python libraries "
-                           f"are present and have the correct versions.\n")
+                file.write(f"All required Python libraries are present and have the correct versions.\n")
         self.logger.info(f"NODE_RANK {self.node_rank} finished checking Python libraries.")
                 
-        # 收集全局信息
+        # collect and print global info
         env = DistributedClusterBase()
         if self.no_shared_storage:
             env.collect_global_info(self.data_file_path, self.data_file_path)
-        # 打印全局结果
+
         if self.rank == 0:
-            for file in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
-                with FileOpen(file, "r") as f:
-                    print(f.read() + "\n\n")
+            for file_path in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
+                with FileOpen(file_path, "r") as file:
+                    self.logger.warning(file.file_reader.read())
 
 if __name__ == '__main__':
     python_library_check = PythonLibraryCheck()

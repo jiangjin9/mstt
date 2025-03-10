@@ -18,10 +18,10 @@ import logging
 
 import yaml
 
-from environment_check import SoftwareCheck
-from profiler.msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
-from utils.constant import Constant
-from utils.file import File, FileOpen, FdOpen
+from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
+from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
+from msprof_analyze.precheck.env_check.utils.constant import Constant
+from msprof_analyze.precheck.env_check.utils.file import File, FileOpen, FdOpen
 
 
 class EnvironmentVariableCheck(SoftwareCheck):
@@ -48,7 +48,9 @@ class EnvironmentVariableCheck(SoftwareCheck):
             self.__log_result(mismatched)
 
     def __get_target_variables(self):
-        variables_file_path = os.path.abspath(Constant.TARGET_VARIABLE_FILE_PATH)
+        current_directory = os.path.dirname(os.path.abspath(__file__))
+        variables_file_path = os.path.join(current_directory, Constant.TARGET_VARIABLE_FILE_PATH)
+        res = {}
         with FileOpen(variables_file_path) as file:
             if not file.file_reader:
                 return {}
@@ -56,7 +58,7 @@ class EnvironmentVariableCheck(SoftwareCheck):
                 res = yaml.safe_load(file.file_reader)
             except yaml.YAMLError as e:
                 self.logger.error(f"Error when loading target variables: {e}")
-        return res if res is not None else {}
+        return res
 
     def __get_env_variables(self):
         res = {key: os.getenv(key) for key in os.environ}
@@ -76,24 +78,23 @@ class EnvironmentVariableCheck(SoftwareCheck):
     def __log_result(self, mismatched):
         if mismatched:
             with FdOpen(self.data_file_path) as file:
-                file.write(f"NODE_RANK {self.node_rank} Missing or different environment variables:\n")
+                file.write(f"Missing or different environment variables:\n")
                 for item in mismatched:
                     file.write(item + "\n")
         else:
             with FdOpen(self.data_file_path) as file:
-                file.write(f"NODE_RANK {self.node_rank} All required environment variables "
-                           f"are present and have the correct values.\n")
+                file.write(f"All required environment variables are present and have the correct values.\n")
         self.logger.info(f"NODE_RANK {self.node_rank} finished checking environment variables.")
         
-        # 收集全局信息
+        # collect and print global info
         env = DistributedClusterBase()
         if self.no_shared_storage:
             env.collect_global_info(self.data_file_path, self.data_file_path)
-        # 打印全局结果
+
         if self.rank == 0:
-            for file in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
-                with FileOpen(file, "r") as f:
-                    print(f.read() + "\n\n")
+            for file_path in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
+                with FileOpen(file_path, "r") as file:
+                    self.logger.warning(file.file_reader.read())
 
 
 if __name__ == "__main__":
