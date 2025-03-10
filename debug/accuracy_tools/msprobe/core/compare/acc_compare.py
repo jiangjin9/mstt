@@ -457,6 +457,13 @@ class Comparator:
         result_list.append(err_msg)
         return result_list
 
+    @staticmethod
+    def process_output_file(output_path, suffix):
+        file_name = add_time_with_xlsx("compare_result" + suffix)
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        remove_path(file_path)
+        return file_path
+
     def compare_core(self, input_param, output_path, **kwargs):
         """
         Compares data from multiple JSON files and generates a comparison report.
@@ -479,12 +486,10 @@ class Comparator:
         # get kwargs or set default value
         suffix = kwargs.get('suffix', '')
 
-        # process output file path
-        file_name = add_time_with_xlsx("compare_result" + suffix)
-        file_path = os.path.join(os.path.realpath(output_path), file_name)
-        remove_path(file_path)
+        # process output file
+        file_path = self.process_output_file(output_path, suffix)
 
-        # compare general data(name, dtype, shape, statistics, etc.) and initialize the comparsion result table
+        # initialize the comparsion result table and compare general data(name, dtype, shape, statistics/md5, etc.)
         npu_json = input_param.get("npu_json_path")
         bench_json = input_param.get("bench_json_path")
         stack_json = input_param.get("stack_json_path")
@@ -492,7 +497,6 @@ class Comparator:
             result_df = self.compare_process_custom([npu_json, bench_json, stack_json])
         else:
             result_df = self.compare_process([npu_json, bench_json, stack_json])
-
         if not result_df.values.tolist():
             logger.warning("Can`t match any op.")
             return
