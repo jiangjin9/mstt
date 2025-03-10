@@ -474,15 +474,17 @@ class Comparator:
 
         Returns:
         """
+        logger.info("Please check whether the input data belongs to you. If not, there may be security risks.")
+
         # get kwargs or set default value
         suffix = kwargs.get('suffix', '')
 
-        logger.info("Please check whether the input data belongs to you. If not, there may be security risks.")
+        # process output file path
         file_name = add_time_with_xlsx("compare_result" + suffix)
         file_path = os.path.join(os.path.realpath(output_path), file_name)
         remove_path(file_path)
-        highlight_dict = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
 
+        # compare general data(name, dtype, shape, statistics, etc.) and initialize the comparsion result table
         npu_json = input_param.get("npu_json_path")
         bench_json = input_param.get("bench_json_path")
         stack_json = input_param.get("stack_json_path")
@@ -495,12 +497,16 @@ class Comparator:
             logger.warning("Can`t match any op.")
             return
 
+        # compare real data
         if self.dump_mode == Const.ALL:
             result_df = self.do_multi_process(input_param, result_df)
 
+        # highlight suspicious API
+        highlight_dict = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
         find_compare_result_error_rows(result_df, highlight_dict, self.dump_mode)
         highlight_rows_xlsx(result_df, highlight_dict, file_path)
 
+        # output comparsion analysis suggestions
         if self.auto_analyze:
             advisor = Advisor(result_df, output_path, suffix)
             advisor.analysis()
