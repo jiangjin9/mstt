@@ -48,6 +48,7 @@ class MSComparator(Comparator):
     data_mapping: mindspore的cell或api的入参/出参和pytorch之间的映射关系；
     is_cross_framework: 是否跨框架。
     """
+
     def __init__(self, mode_config, mapping_config=None, is_cross_framework=False):
         super().__init__(mode_config)
         self.frame_name = MSComparator.__name__
@@ -84,48 +85,64 @@ class MSComparator(Comparator):
         result['data_name_x'] = result.apply(lambda row: [row['data_name_x'], row['data_name_y']], axis=1)
         return result
 
+    @staticmethod
+    def type_check(val):
+        """
+        检查是否为数值或字符串形式的nan
+        """
+        check_series = pd.Series(False, index=val.index)
+        val_str = val.astype(str)
+        check_series[pd.to_numeric(val_str, errors='coerce').notna() | val_str.str.lower().eq('nan')] = True
+        return check_series
+
+    @staticmethod
+    def get_number(val):
+        return pd.to_numeric(val.astype(str), errors='coerce')
+
+    def calc_summary_diff(self, result_df, cond_no_bench, stats_index: str):
+        npu_val = result_df['NPU ' + stats_index]
+        bench_val = result_df['Bench ' + stats_index]
+        diff_name = stats_index.capitalize() + ' diff'
+        rel_err_name = ('norm' if stats_index == 'l2norm' else stats_index).capitalize() + 'RelativeErr'
+
+        # 只要npu、bench有一个不是数字或nan, 该行记为N/A
+        cond_na = ~self.type_check(npu_val) | ~self.type_check(bench_val)
+
+        # 如果不是数字或nan，就赋值统计量差异为N/A
+        result_df.loc[cond_na, [diff_name, rel_err_name]] = CompareConst.N_A
+        result_df.loc[~(cond_no_bench | cond_na), diff_name] = self.get_number(npu_val) - self.get_number(bench_val)
+
+        cond_diff_nan = result_df[diff_name].isna()
+        cond_nan_diff = ~cond_no_bench & ~cond_na & cond_diff_nan
+        cond_diff_not_nan = result_df[diff_name].notna()
+        cond_not_nan_diff = ~cond_no_bench & ~cond_na & cond_diff_not_nan
+
+        result_df.loc[cond_nan_diff, [diff_name, rel_err_name]] = CompareConst.NAN
+        condition_pt_zero = bench_val == 0
+        result_df.loc[cond_not_nan_diff & condition_pt_zero, rel_err_name] = CompareConst.NAN
+        cond_ref_err = cond_not_nan_diff & ~condition_pt_zero
+        # 计算相对误差转成百分比字符串
+        result_df.loc[cond_ref_err, rel_err_name] = (
+                    result_df.loc[cond_ref_err, diff_name] / bench_val[cond_ref_err] * 100)
+        result_df.loc[cond_ref_err, rel_err_name] = (result_df.loc[cond_ref_err, rel_err_name].abs().astype(str) + '%')
+
+        magnitude = self.get_number(result_df[diff_name]).abs() / (pd.Series(
+            np.maximum(self.get_number(npu_val), self.get_number(bench_val))).abs() + CompareConst.EPSILON)
+        return magnitude > CompareConst.MAGNITUDE
+
     def calc_accuracy(self, result_df, header):
+        # bench name N/A represents no bench data, err_msg adds "No bench data matched."
         condition_no_bench = result_df[CompareConst.BENCH_NAME] == CompareConst.N_A
         result_df[condition_no_bench] = result_df[condition_no_bench].fillna(CompareConst.N_A)
         result_df.loc[condition_no_bench, CompareConst.ERROR_MESSAGE] = CompareConst.NO_BENCH
-
-        def calc_summary_diff(data_type: str):
-            def type_check(val):
-                check_series = pd.Series(False, index=val.index)
-                val_str = val.astype(str)
-                check_series[pd.to_numeric(val_str, errors='coerce').notna() | val_str.str.lower().eq('nan')] = True
-                return check_series
-
-            def get_number(val):
-                return pd.to_numeric(val.astype(str), errors='coerce')
-
-            ms_val = result_df['NPU ' + data_type]
-            pt_val = result_df['Bench ' + data_type]
-            diff_name = data_type.capitalize() + ' diff'
-            rel_err_name = ('norm' if data_type == 'l2norm' else data_type).capitalize() + 'RelativeErr'
-            condition_na = ~type_check(ms_val) | ~type_check(pt_val)
-            result_df.loc[condition_na, [diff_name, rel_err_name]] = CompareConst.N_A
-            result_df.loc[~(condition_no_bench | condition_na), diff_name] = get_number(ms_val) - get_number(pt_val)
-            condition_nan_diff = ~condition_no_bench & ~condition_na & result_df[diff_name].isna()
-            condition_not_nan_diff = ~condition_no_bench & ~condition_na & result_df[diff_name].notna()
-            result_df.loc[condition_nan_diff, [diff_name, rel_err_name]] = CompareConst.NAN
-            condition_pt_zero = pt_val == 0
-            result_df.loc[condition_not_nan_diff & condition_pt_zero, rel_err_name] = CompareConst.NAN
-            condition_ref_err = condition_not_nan_diff & ~condition_pt_zero
-            result_df.loc[condition_ref_err, rel_err_name] = (result_df.loc[condition_ref_err, diff_name] /
-                                                              pt_val[condition_ref_err] * 100)
-            result_df.loc[condition_ref_err, rel_err_name] = (result_df.loc[condition_ref_err, rel_err_name]
-                                                              .abs().astype(str) + '%')
-            magnitude = get_number(result_df[diff_name]).abs() / (
-                    pd.Series(np.maximum(get_number(ms_val), get_number(pt_val))).abs() + CompareConst.EPSILON)
-            return magnitude > CompareConst.MAGNITUDE
 
         if self.dump_mode == Const.MD5:
             condition_md5_equal = result_df[CompareConst.NPU_MD5] == result_df[CompareConst.BENCH_MD5]
             result_df.loc[condition_md5_equal, CompareConst.RESULT] = CompareConst.PASS
             result_df.loc[~condition_md5_equal & ~condition_no_bench, CompareConst.RESULT] = CompareConst.DIFF
         elif self.dump_mode == Const.SUMMARY:
-            warning_list = [calc_summary_diff(data_type) for data_type in ['max', 'min', 'mean', 'l2norm']]
+            warning_list = [self.calc_summary_diff(result_df, condition_no_bench, stats_index) for stats_index in
+                            ['max', 'min', 'mean', 'l2norm']]
             warning_flag = pd.DataFrame(warning_list).all()
             result_df.loc[~condition_no_bench, [CompareConst.RESULT, CompareConst.ERROR_MESSAGE]] = ''
             result_df.loc[warning_flag, CompareConst.RESULT] = CompareConst.WARNING
@@ -137,17 +154,33 @@ class MSComparator(Comparator):
                          CompareConst.ERROR_MESSAGE]
             result_df.loc[~condition_no_bench, fill_cols] = ''
             result_df.loc[~condition_no_bench, CompareConst.ACCURACY] = CompareConst.ACCURACY_CHECK_YES
+
         return result_df[header]
 
-    def make_result_df(self, result):
-        header = CompareConst.HEAD_OF_COMPARE_MODE[self.dump_mode][:]
+    @staticmethod
+    def set_summary(summary):
+        if summary == CompareConst.N_A:
+            return [CompareConst.N_A] * 4
+        summary_list = []
+        for i in summary:
+            if i is None:
+                summary_list.append(CompareConst.N_A)
+            elif str(i).lower() == 'nan':
+                summary_list.append(CompareConst.NAN)
+            else:
+                summary_list.append(i)
+        return summary_list
 
+    def make_result_df(self, result):
+        # get header
+        header = CompareConst.HEAD_OF_COMPARE_MODE[self.dump_mode][:]
         if self.stack_mode:
             header.append(CompareConst.STACK)
         if self.dump_mode == Const.ALL:
             header.append(CompareConst.DATA_NAME)
             result = self.process_data_name(result)
 
+        # rename match_result columns
         result.rename(columns={'op_name_x': CompareConst.NPU_NAME,
                                'op_name_y': CompareConst.BENCH_NAME,
                                'dtype_x': CompareConst.NPU_DTYPE,
@@ -159,31 +192,18 @@ class MSComparator(Comparator):
                                'data_name_x': CompareConst.DATA_NAME,
                                'stack_info_x': CompareConst.STACK}, inplace=True)
 
+        # process summary data
         npu_summary = [CompareConst.NPU_MAX, CompareConst.NPU_MIN, CompareConst.NPU_MEAN, CompareConst.NPU_NORM]
         bench_summary = [CompareConst.BENCH_MAX, CompareConst.BENCH_MIN, CompareConst.BENCH_MEAN,
                          CompareConst.BENCH_NORM]
-
-        def set_summary(summary):
-            if summary == CompareConst.N_A:
-                return [CompareConst.N_A] * 4
-            summary_list = []
-            for i in summary:
-                if i is None:
-                    summary_list.append(CompareConst.N_A)
-                elif str(i).lower() == 'nan':
-                    summary_list.append(CompareConst.NAN)
-                else:
-                    summary_list.append(i)
-            return summary_list
-
-        result[npu_summary] = result['summary_x'].apply(set_summary).tolist()
-        result[bench_summary] = result['summary_y'].apply(set_summary).tolist()
+        result[npu_summary] = result['summary_x'].apply(self.set_summary).tolist()
+        result[bench_summary] = result['summary_y'].apply(self.set_summary).tolist()
 
         result_df = pd.DataFrame(columns=header)
         for h in header:
             if h in result.columns:
                 result_df[h] = result[h]
-        return self.calc_accuracy(result_df, header)
+        return result_df, header
 
     def load_internal_api(self):
         cur_path = os.path.dirname(os.path.realpath(__file__))
@@ -258,53 +278,66 @@ class MSComparator(Comparator):
         :return: 处理后的 npu_df
         """
         if self.cell_mapping:
-            npu_df[CompareConst.COMPARE_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_cell_mapping)
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_cell_mapping)
         elif self.api_mapping:
-            npu_df[CompareConst.COMPARE_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_internal_api_mapping)
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_internal_api_mapping)
             if isinstance(self.api_mapping, str):
                 self.modify_compare_data_with_user_mapping(npu_df, bench_df)
         else:
-            npu_df[CompareConst.COMPARE_KEY] = npu_df[CompareConst.OP_NAME]
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME]
 
         return npu_df
 
+    def gen_dtype_condition(self, match_result):
+        """
+        dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
+        """
+        npu_dtype = match_result['dtype_x']
+        bench_dtype = match_result['dtype_y']
+        if self.cross_frame:
+            npu_dtype = npu_dtype.map(dtype_mapping).fillna(npu_dtype)
+
+        equal_condition = npu_dtype == bench_dtype
+        match_condition = (
+                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[0]) & bench_dtype.isin(
+                    CompareConst.DTYPE_MATCH_GROUPS[0])) |
+                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(
+                    CompareConst.DTYPE_MATCH_GROUPS[1]))
+        )
+        return equal_condition | match_condition
+
     def compare_process(self, file_lists):
+        # load json data
         npu_json_path, bench_json_path, stack_json_path = file_lists
         npu_json_data = load_json(npu_json_path)
         bench_json_data = load_json(bench_json_path)
         stack_json_data = load_json(stack_json_path) if self.stack_mode else None
 
+        # parse json data and generate df
         npu_df = self.gen_data_df(npu_json_data, stack_json_data)
         bench_df = self.gen_data_df(bench_json_data, stack_json_data)
 
-        npu_df = self.assign_npu_df_compare_key(npu_df, bench_df)
         npu_df[[Const.DTYPE, Const.SHAPE]] = npu_df[[Const.DTYPE, Const.SHAPE]].astype(str)
         bench_df[[Const.DTYPE, Const.SHAPE]] = bench_df[[Const.DTYPE, Const.SHAPE]].astype(str)
-        npu_df[CompareConst.COMPARE_SHAPE] = npu_df[Const.SHAPE]
-        bench_df[CompareConst.COMPARE_KEY] = bench_df[CompareConst.OP_NAME]
-        bench_df[CompareConst.COMPARE_SHAPE] = bench_df[Const.SHAPE]
 
-        match_result = pd.merge(npu_df, bench_df, on=[CompareConst.COMPARE_KEY, CompareConst.COMPARE_SHAPE],
-                                how='outer')
+        # create new columns for compare op_name and shape
+        # process npu_df's COMPARE_KEY whether same or different framework
+        npu_df = self.assign_npu_df_compare_key(npu_df, bench_df)
+        npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
+        bench_df[CompareConst.CMP_KEY] = bench_df[CompareConst.OP_NAME]
+        bench_df[CompareConst.CMP_SHAPE] = bench_df[Const.SHAPE]
+
+        # match npu and bench
+        match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY, CompareConst.CMP_SHAPE], how='outer')
         match_result = match_result[match_result['op_name_x'].notna()].fillna(CompareConst.N_A)
+        bench_columns = [i + '_y' for i in bench_df.columns]
+        match_result.loc[~self.gen_dtype_condition(match_result), bench_columns] = CompareConst.N_A
 
-        def gen_dtype_condition():
-            npu_dtype = match_result['dtype_x']
-            bench_dtype = match_result['dtype_y']
-            if self.cross_frame:
-                npu_dtype = npu_dtype.map(dtype_mapping).fillna(npu_dtype)
+        # organize comparsion result table
+        result_df, header = self.make_result_df(match_result)
 
-            equal_condition = npu_dtype == bench_dtype
-            match_condition = (
-                    (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[0]) & bench_dtype.isin(
-                        CompareConst.DTYPE_MATCH_GROUPS[0])) |
-                    (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(
-                        CompareConst.DTYPE_MATCH_GROUPS[1]))
-            )
-            return equal_condition | match_condition
-
-        match_result.loc[~gen_dtype_condition(), [i + '_y' for i in bench_df.columns]] = CompareConst.N_A
-        return self.make_result_df(match_result)
+        # calculate statistics diff
+        return self.calc_accuracy(result_df, header)
 
     def modify_compare_data_with_user_mapping(self, npu_df, bench_df):
         def get_api_indices_dict(op_name_df):
