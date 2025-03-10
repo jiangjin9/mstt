@@ -124,8 +124,8 @@ void FileWatcherLinuxImpl::OnFileCreated(std::string &&dir, std::string &&fileNa
     auto &server = ScalarVisuallyServer::Instance();
     LOG(LogRank::Info) << "Find new file in dir:" << dir << ", filename:" << fileName;
     auto fileInfo = server.AddFile(dir + "/" + fileName);
-    fileInfo->empty_ = true;
-    fileInfo->imported_ = false;
+    fileInfo->SetEmpty(true);
+    fileInfo->SetImported(false);
     server.OnFileCreate(std::move(dir), std::move(fileName));
 }
 

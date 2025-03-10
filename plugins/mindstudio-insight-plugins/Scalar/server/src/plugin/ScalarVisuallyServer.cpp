@@ -32,7 +32,7 @@ void ScalarVisuallyServer::OnFileDataUpdate(std::string &&dir, std::string &&fil
     if (!parser) {
         return;
     }
-    bool empty = parser->ParserData(filePath, file->offSet_);
+    bool empty = parser->ParserData(filePath, file->offset_);
 
     if (!empty && file->empty_) {
         ScalarVisuallyServer::Instance().OnFileCreate(std::move(dir), std::move(fileName));
@@ -142,7 +142,7 @@ bool ScalarVisuallyServer::AddParseTask(const std::string &projectName, std::vec
                       }
                       ParseState &state = parseStateMap_[projectName];
                       auto future = threadPool_->Submit([this, parser, fileInfo]() {
-                          return parser->ParserData(fileInfo->filePath_, fileInfo->offSet_);
+                          return parser->ParserData(fileInfo->filePath_, fileInfo->offset_);
                       });
                       state.parsedResults_.emplace(fileInfo->filePath_, std::move(future));
                       state.fileInfos_.push_back(fileInfo);
@@ -175,7 +175,7 @@ bool ScalarVisuallyServer::ParseWatcher()
                 uint64_t parsedDataSize = 0;
                 std::for_each(state.fileInfos_.begin(), state.fileInfos_.end(),
                               [&parsedDataSize](const auto &fileInfo) {
-                                  parsedDataSize += fileInfo->offSet_;
+                                  parsedDataSize += fileInfo->offset_;
                               });
                 long double percent =
                         static_cast<long double>(parsedDataSize) / static_cast<long double>(state.dataSize_) * 100.0;

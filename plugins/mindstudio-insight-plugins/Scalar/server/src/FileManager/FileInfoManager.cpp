@@ -48,6 +48,3 @@ std::unordered_map<std::string, std::set<std::string>> FileInfoManager::GetCreat
     createFileGroupByDir_ = std::unordered_map<std::string, std::set<std::string>>();
     return res;
 }
-
-
-
