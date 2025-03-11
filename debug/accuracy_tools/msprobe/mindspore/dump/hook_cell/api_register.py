@@ -27,6 +27,8 @@ from msprobe.mindspore.common.const import Const as MsConst
 from msprobe.mindspore.common.utils import is_mindtorch
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 
+
+cur_path = os.path.dirname(os.path.realpath(__file__))
 if not is_mindtorch():
     _api_types = {
         Const.MS_FRAMEWORK: {
@@ -38,6 +40,7 @@ if not is_mindtorch():
             Const.MS_API_TYPE_COM: (comm_func, (comm_func,))
         }
     }
+    _supported_api_list_path = (os.path.join(cur_path, MsConst.SUPPORTED_API_LIST_FILE),)
 else:
     import torch
     import torch_npu
@@ -50,7 +53,8 @@ else:
             Const.PT_API_TYPE_DIST: (torch.distributed, (torch.distributed, torch.distributed.distributed_c10d))
         }
     }
-
+    _supported_api_list_path = (os.path.join(cur_path, '../../../pytorch/hook_module',
+                                             MsConst.SUPPORTED_API_LIST_FILE),)
 
 _inner_used_api = {
     Const.MS_FRAMEWORK + Const.SEP + Const.MS_API_TYPE_OPS: (
@@ -63,8 +67,6 @@ _inner_used_api = {
         mint, "max", "min", "mean", "norm"
     )
 }
-
-_supported_api_list_path = (os.path.join(os.path.dirname(os.path.realpath(__file__)), MsConst.SUPPORTED_API_LIST_FILE),)
 
 
 class ApiTemplate(HOOKCell):
