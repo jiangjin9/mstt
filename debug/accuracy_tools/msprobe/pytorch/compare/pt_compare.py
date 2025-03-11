@@ -54,29 +54,6 @@ class PTComparator(Comparator):
             mapping_dict = {}
         return mapping_dict
 
-    def read_npy_data(self, dir_path, file_name):
-        if not file_name:
-            return None
-        data_path = os.path.join(dir_path, file_name)
-        path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
-                                   FileCheckConst.PT_SUFFIX, False)
-        data_path = path_checker.common_check()
-        try:
-            # detach because numpy can not process gradient information
-            data_value = load_pt(data_path, to_cpu=True).detach()
-        except RuntimeError as e:
-            # 这里捕获 load_pt 中抛出的异常
-            logger.error(f"Failed to load the .pt file at {data_path}.")
-            raise CompareException(CompareException.INVALID_FILE_ERROR) from e
-        except AttributeError as e:
-            # 这里捕获 detach 方法抛出的异常
-            logger.error(f"Failed to detach the loaded tensor.")
-            raise CompareException(CompareException.DETACH_ERROR) from e
-        if data_value.dtype == torch.bfloat16:
-            data_value = data_value.to(torch.float32)
-        data_value = data_value.numpy()
-        return data_value
-
     @staticmethod
     def process_fuzzy_match(op_name):
         if not op_name:
@@ -101,6 +78,48 @@ class PTComparator(Comparator):
         else:
             df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME]
         return df
+
+    def process_compare_key_and_shape(self, npu_df, bench_df):
+        npu_df = self.assign_df_compare_key(npu_df)
+        npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
+        bench_df = self.assign_df_compare_key(bench_df)
+        bench_df[CompareConst.CMP_SHAPE] = bench_df[Const.SHAPE]
+        return npu_df, bench_df
+
+    def gen_dtype_condition(self, match_result):
+        """
+        dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
+        """
+        npu_dtype = match_result['dtype_x']
+        bench_dtype = match_result['dtype_y']
+
+        equal_condition = npu_dtype == bench_dtype
+        match_condition = (
+            (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1])))
+        return equal_condition | match_condition
+
+    def read_npy_data(self, dir_path, file_name):
+        if not file_name:
+            return None
+        data_path = os.path.join(dir_path, file_name)
+        path_checker = FileChecker(data_path, FileCheckConst.FILE, FileCheckConst.READ_ABLE,
+                                   FileCheckConst.PT_SUFFIX, False)
+        data_path = path_checker.common_check()
+        try:
+            # detach because numpy can not process gradient information
+            data_value = load_pt(data_path, to_cpu=True).detach()
+        except RuntimeError as e:
+            # 这里捕获 load_pt 中抛出的异常
+            logger.error(f"Failed to load the .pt file at {data_path}.")
+            raise CompareException(CompareException.INVALID_FILE_ERROR) from e
+        except AttributeError as e:
+            # 这里捕获 detach 方法抛出的异常
+            logger.error(f"Failed to detach the loaded tensor.")
+            raise CompareException(CompareException.DETACH_ERROR) from e
+        if data_value.dtype == torch.bfloat16:
+            data_value = data_value.to(torch.float32)
+        data_value = data_value.numpy()
+        return data_value
 
 
 def compare(input_param, output_path, **kwargs):
