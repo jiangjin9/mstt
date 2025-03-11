@@ -16,6 +16,7 @@ import glob
 import os
 import logging
 import importlib.metadata
+import time
 import pkg_resources
 
 from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
@@ -30,6 +31,7 @@ class PythonLibraryCheck(SoftwareCheck):
     def __init__(self, args):
         super().__init__(args)
         self.output_path = args.output
+        self.world_size = args.world_size
         self.rank = args.rank
         self.node_rank = args.node_rank
         self.local_rank = args.local_rank
@@ -87,13 +89,13 @@ class PythonLibraryCheck(SoftwareCheck):
         return missing_or_mismatched
 
     def __log_result(self, missing_or_mismatched):
-        if missing_or_mismatched:
-            with FdOpen(self.data_file_path) as file:
+        with FdOpen(self.data_file_path) as file:
+            file.write(f"NODE_RANK {self.node_rank} checking Python libraries result:\n")
+            if missing_or_mismatched:
                 file.write(f"Missing or version-mismatched Python libraries:\n")
                 for item in missing_or_mismatched:
                     file.write(item + "\n")
-        else:
-            with FdOpen(self.data_file_path) as file:
+            else:
                 file.write(f"All required Python libraries are present and have the correct versions.\n")
         self.logger.info(f"NODE_RANK {self.node_rank} finished checking Python libraries.")
                 
@@ -103,7 +105,13 @@ class PythonLibraryCheck(SoftwareCheck):
             env.collect_global_info(self.data_file_path, self.data_file_path)
 
         if self.rank == 0:
-            for file_path in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
+            file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
+            while len(file_path_list) < self.world_size:
+                time.sleep(10)
+                self.logger.info(f"Waiting for other nodes to finish checking Python libraries.")
+                file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
+            
+            for file_path in file_path_list:
                 with FileOpen(file_path, "r") as file:
                     self.logger.warning(file.file_reader.read())
 

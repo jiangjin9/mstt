@@ -15,6 +15,7 @@
 import glob
 import os
 import logging
+import time
 
 import yaml
 
@@ -30,6 +31,7 @@ class EnvironmentVariableCheck(SoftwareCheck):
     def __init__(self, args):
         super().__init__(args)
         self.output_path = args.output
+        self.world_size = args.world_size
         self.rank = args.rank
         self.node_rank = args.node_rank
         self.local_rank = args.local_rank
@@ -76,13 +78,13 @@ class EnvironmentVariableCheck(SoftwareCheck):
         return mismatched
 
     def __log_result(self, mismatched):
-        if mismatched:
-            with FdOpen(self.data_file_path) as file:
+        with FdOpen(self.data_file_path) as file:
+            file.write(f"NODE_RANK {self.node_rank} checking environment variables result:\n")
+            if mismatched:
                 file.write(f"Missing or different environment variables:\n")
                 for item in mismatched:
                     file.write(item + "\n")
-        else:
-            with FdOpen(self.data_file_path) as file:
+            else:
                 file.write(f"All required environment variables are present and have the correct values.\n")
         self.logger.info(f"NODE_RANK {self.node_rank} finished checking environment variables.")
         
@@ -92,7 +94,13 @@ class EnvironmentVariableCheck(SoftwareCheck):
             env.collect_global_info(self.data_file_path, self.data_file_path)
 
         if self.rank == 0:
-            for file_path in glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt")):
+            file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
+            while len(file_path_list) < self.world_size:
+                time.sleep(10)
+                self.logger.info(f"Waiting for other nodes to finish checking Python libraries.")
+                file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
+            
+            for file_path in file_path_list:
                 with FileOpen(file_path, "r") as file:
                     self.logger.warning(file.file_reader.read())
 
