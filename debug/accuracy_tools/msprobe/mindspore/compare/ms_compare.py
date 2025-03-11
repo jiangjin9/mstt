@@ -21,15 +21,13 @@ import numpy as np
 import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_utils import create_directory, load_json, load_npy, load_yaml
+from msprobe.core.common.file_utils import load_json, load_npy, load_yaml
 from msprobe.core.common.log import logger
-from msprobe.core.common.utils import CompareException, check_compare_param, check_configuration_param, \
-    check_op_str_pattern_valid, get_dump_mode, set_dump_path, detect_framework_by_dump_json
+from msprobe.core.common.utils import CompareException, check_op_str_pattern_valid, detect_framework_by_dump_json
 from msprobe.core.compare.acc_compare import Comparator, ModeConfig
 from msprobe.core.compare.check import dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
-from msprobe.core.compare.utils import set_stack_json_path, reorder_op_x_list
+from msprobe.core.compare.utils import reorder_op_x_list
 from msprobe.core.compare.acc_compare import setup_comparison
 
 
@@ -269,6 +267,9 @@ class MSComparator(Comparator):
             raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from error
         return api_name
 
+    def process_data_mapping(self, npu_op_name):
+        return self.data_mapping_dict.get(npu_op_name, npu_op_name)
+
     def assign_npu_df_compare_key(self, npu_df, bench_df):
         """
         处理 npu_df 的 COMPARE_KEY 赋值逻辑
@@ -277,12 +278,17 @@ class MSComparator(Comparator):
         :param bench_df: DataFrame，Bench 对比数据
         :return: compare_key(name)处理后的 npu_df
         """
-        if self.cell_mapping:
-            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_cell_mapping)
-        elif self.api_mapping:
+        # 处理api_mapping映射
+        if self.api_mapping:
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_internal_api_mapping)
             if isinstance(self.api_mapping, str):
                 self.modify_compare_data_with_user_mapping(npu_df, bench_df)
+        # 处理cell_mapping映射
+        elif self.cell_mapping:
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_cell_mapping)
+        # 处理data_mapping映射
+        elif self.data_mapping:
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_data_mapping)
         else:
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME]
         return npu_df
@@ -291,6 +297,10 @@ class MSComparator(Comparator):
         """
         dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
         """
+        # 如果ms使用了fuzzy_match或data_mapping，不校验dtype，返回全True的DataFrame
+        if self.fuzzy_match or self.data_mapping:
+            return pd.Series(True, index=match_result.index)
+
         npu_dtype = match_result['dtype_x']
         bench_dtype = match_result['dtype_y']
         if self.cross_frame:
