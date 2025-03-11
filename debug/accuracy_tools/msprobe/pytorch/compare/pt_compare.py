@@ -17,13 +17,11 @@ import os.path
 
 import torch
 
-from msprobe.core.common.const import FileCheckConst
-from msprobe.core.common.exceptions import FileCheckException
-from msprobe.core.common.file_utils import FileChecker, create_directory, load_yaml
-from msprobe.core.common.utils import CompareException, check_compare_param, check_configuration_param, get_dump_mode, \
-    set_dump_path
+from msprobe.core.common.const import FileCheckConst, CompareConst, Const
+from msprobe.core.common.file_utils import FileChecker, load_yaml
+from msprobe.core.common.utils import CompareException
 from msprobe.core.compare.acc_compare import Comparator, ModeConfig
-from msprobe.core.compare.utils import set_stack_json_path
+from msprobe.core.compare.utils import rename_api
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import load_pt
 from msprobe.core.compare.acc_compare import setup_comparison
@@ -78,6 +76,31 @@ class PTComparator(Comparator):
             data_value = data_value.to(torch.float32)
         data_value = data_value.numpy()
         return data_value
+
+    @staticmethod
+    def process_fuzzy_match(op_name):
+        if not op_name:
+            return CompareConst.N_A
+        if Const.FORWARD in op_name:
+            renamed_op_name = rename_api(op_name, Const.FORWARD)
+        elif Const.BACKWARD in op_name:
+            renamed_op_name = rename_api(op_name, Const.BACKWARD)
+        else:
+            renamed_op_name = op_name
+        return renamed_op_name
+
+    def assign_df_compare_key(self, df):
+        """
+        处理 npu_df 或 bench_df 的 COMPARE_KEY 赋值逻辑
+
+        :param df: DataFrame，NPU or Bench 对比数据
+        :return: compare_key(name)处理后的 npu_df 或 bench_df
+        """
+        if self.fuzzy_match:
+            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME].apply(self.process_fuzzy_match)
+        else:
+            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME]
+        return df
 
 
 def compare(input_param, output_path, **kwargs):

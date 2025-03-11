@@ -152,7 +152,7 @@ class MSComparator(Comparator):
                          CompareConst.MAX_ABS_ERR, CompareConst.MAX_RELATIVE_ERR,
                          CompareConst.ONE_THOUSANDTH_ERR_RATIO, CompareConst.FIVE_THOUSANDTHS_ERR_RATIO,
                          CompareConst.ERROR_MESSAGE]
-            result_df.loc[~condition_no_bench, fill_cols] = ''
+            result_df.loc[~condition_no_bench, fill_cols] = ''  # TODO 注意和pt对齐
             result_df.loc[~condition_no_bench, CompareConst.ACCURACY] = CompareConst.ACCURACY_CHECK_YES
 
         return result_df[header]
@@ -271,11 +271,11 @@ class MSComparator(Comparator):
 
     def assign_npu_df_compare_key(self, npu_df, bench_df):
         """
-        处理 npu_df 的 COMPARE_KEY 赋值逻辑。
+        处理 npu_df 的 COMPARE_KEY 赋值逻辑
 
-        :param npu_df: DataFrame，NPU 计算数据
-        :param bench_df: DataFrame，对比数据
-        :return: 处理后的 npu_df
+        :param npu_df: DataFrame，NPU 对比数据
+        :param bench_df: DataFrame，Bench 对比数据
+        :return: compare_key(name)处理后的 npu_df
         """
         if self.cell_mapping:
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_cell_mapping)
@@ -285,7 +285,6 @@ class MSComparator(Comparator):
                 self.modify_compare_data_with_user_mapping(npu_df, bench_df)
         else:
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME]
-
         return npu_df
 
     def gen_dtype_condition(self, match_result):
