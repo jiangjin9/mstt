@@ -79,9 +79,7 @@ class legend extends PolymerElement {
         }
         .match-button vaadin-button {
           width: 100%;
-          color: rgb(31, 31, 31);
           font-weight: 600;
-          background-color: rgb(237 237 235);
         }
         .warning {
           border: 1px dashed #000000;

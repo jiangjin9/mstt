@@ -578,9 +578,9 @@ export const template = html`
     }
   </style>
   <div class="titleContainer">
-    <div id="title" class="title">Main Graph</div>
-    <div id="auxTitle" class="auxTitle">Auxiliary Nodes</div>
-    <div id="functionLibraryTitle" class="functionLibraryTitle">Functions</div>
+    <div id="title" class="title"></div>
+    <div id="auxTitle" class="auxTitle"></div>
+    <div id="functionLibraryTitle" class="functionLibraryTitle"></div>
   </div>
   <svg id="svg">
     <defs>

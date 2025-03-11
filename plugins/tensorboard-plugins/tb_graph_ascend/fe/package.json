@@ -72,6 +72,7 @@
     "@vaadin/progress-bar": "^23.5.11",
     "@vaadin/tabs": "^23.5.11",
     "@vaadin/tabsheet": "^23.5.11",
+    "@vaadin/text-field": "^24.6.6",
     "@vaadin/tooltip": "^23.5.11",
     "@vaadin/vaadin-combo-box": "^23.5.12",
     "@vaadin/vaadin-grid": "^23.5.11",

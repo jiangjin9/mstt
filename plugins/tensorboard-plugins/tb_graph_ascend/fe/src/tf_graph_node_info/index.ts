@@ -35,7 +35,7 @@ class TfGraphNodeInfo extends PolymerElement {
     <style>
       :host {
         --selected-color: rgb(255, 255, 255); 
-        --matched-color: rgb(255, 198, 46);
+        --matched-color: rgb(201, 201, 201);
       }
       .tab-content-wrapper{
         height: 100%;

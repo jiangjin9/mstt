@@ -207,7 +207,7 @@ const useMatched = () => {
       const fildObj = graphNpuNodeData[key];
       keysToRemove.forEach((keyToRemove) => {
         delete fildObj[keyToRemove];
-      })
+      });
     }
   };
 

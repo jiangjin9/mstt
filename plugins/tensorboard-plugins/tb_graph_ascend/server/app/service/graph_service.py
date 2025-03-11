@@ -22,27 +22,20 @@ class GraphService:
 
     @staticmethod
     def get_node_info(node_info, meta_data):
-        run = meta_data.get('run')
-        tag = meta_data.get('tag')
+        graph_data, error_message = GraphUtils.get_graph_data(meta_data)
+        if error_message:
+            return {'success': False, 'error': error_message}
+
         node_type = node_info.get('nodeType')
         node_name = node_info.get('nodeName')
-        graph_data = GraphUtils.check_jsondata(tag)
-        if graph_data is None:
-            graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            if error_message is not None:
-                return {'success': False, 'error': error_message}
         node_details = graph_data.get(node_type, {}).get('node', {}).get(node_name)
         return {'success': True, 'data': node_details}
 
     @staticmethod
     def add_match_nodes(npu_node_name, bench_node_name, meta_data):
-        run = meta_data.get('run')
-        tag = meta_data.get('tag')
-        graph_data = GraphUtils.check_jsondata(tag)
-        if graph_data is None:
-            graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            if error_message is not None:
-                return {'success': False, 'error': error_message}
+        graph_data, error_message = GraphUtils.get_graph_data(meta_data)
+        if error_message:
+            return {'success': False, 'error': error_message}
 
         task = graph_data.get('task')
         # 根据任务类型计算误差
@@ -57,13 +50,9 @@ class GraphService:
 
     @staticmethod
     def delete_match_nodes(npu_node_name, bench_node_name, meta_data):
-        run = meta_data.get('run')
-        tag = meta_data.get('tag')
-        graph_data = GraphUtils.check_jsondata(tag)
-        if graph_data is None:
-            graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            if error_message is not None:
-                return {'success': False, 'error': error_message}
+        graph_data, error_message = GraphUtils.get_graph_data(meta_data)
+        if error_message:
+            return {'success': False, 'error': error_message}
 
         task = graph_data.get('task')
         # 根据任务类型计算误差
@@ -78,13 +67,10 @@ class GraphService:
 
     @staticmethod
     def get_matched_state_list(meta_data):
-        run = meta_data.get('run')
-        tag = meta_data.get('tag')
-        graph_data = GraphUtils.check_jsondata(tag)
-        if graph_data is None:
-            graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            if error_message is not None:
-                return {'success': False, 'error': error_message}
+        graph_data, error_message = GraphUtils.get_graph_data(meta_data)
+        if error_message:
+            return {'success': False, 'error': error_message}
+
         npu_match_nodes_list = graph_data.get('npu_match_nodes', {})
         bench_match_nodes_list = graph_data.get('bench_match_nodes', {})
         return {
@@ -97,12 +83,14 @@ class GraphService:
 
     @staticmethod
     def save_data(meta_data):
+        graph_data, error_message = GraphUtils.get_graph_data(meta_data)
+        if error_message:
+            return {'success': False, 'error': error_message}
+
         run = meta_data.get('run')
         tag = meta_data.get('tag')
-        graph_data = GraphUtils.check_jsondata(tag)
-        if graph_data is None:
-            graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            if error_message is not None:
-                return {'success': False, 'error': error_message}
-        GraphUtils.save_data(graph_data, run, tag)
+        try:
+            GraphUtils.save_data(graph_data, run, tag)
+        except (ValueError, IOError, PermissionError) as e:
+            return {'success': False, 'error': f"Error: {e}"}
         return {'success': True}

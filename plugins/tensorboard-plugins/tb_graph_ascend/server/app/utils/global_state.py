@@ -13,9 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import re
 
 # 模块级全局变量
-_state = {'logdir': '', "current_tag": '', "current_file_path": '', 'current_file_data': {}}
 
 ADD_MATCH_KEYS = [
     'MaxAbsErr',
@@ -27,6 +27,9 @@ ADD_MATCH_KEYS = [
     'MeanRelativeErr',
     'NormRelativeErr',
 ]
+FILE_NAME_REGEX = r'^[a-zA-Z0-9_\-\.]+$'  # 文件名正则表达式
+
+_state = {'logdir': '', "current_tag": '', "current_file_path": '', 'current_file_data': {}}
 
 
 def init_defaults():

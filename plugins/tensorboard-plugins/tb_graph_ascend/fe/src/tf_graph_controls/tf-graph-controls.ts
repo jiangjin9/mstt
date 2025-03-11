@@ -17,6 +17,7 @@ import '@vaadin/icons';
 import '@vaadin/details';
 import '@vaadin/vaadin-combo-box';
 import '@vaadin/vaadin-select';
+import './components/ts_linkage_search_combox/index';
 import * as d3 from 'd3';
 import { customElement, property, observe } from '@polymer/decorators';
 import { html, PolymerElement } from '@polymer/polymer';
@@ -648,19 +649,13 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           </template>
         </div>
       </div>
-      <div class="control-holder" style="display: flex; align-items: center;">
-        <vaadin-combo-box
-          label="节点搜索([[menuItem.length]])"
-          items="[[menuItem]]"
-          value="{{selectedMenuNode}}"
-          on-change="_observeMenuNode"
-        ></vaadin-combo-box>
-        <vaadin-select
-          label="数据侧"
-          items="[[menuSideItem]]"
-          value="{{selectedSide}}"
-          on-change="_observeMenuSideItem"
-        ></vaadin-select>
+      <div class="container-wrapper">
+        <tf-linkage-search-combox
+          menu="[[menu]]"
+          render-hierarchy="[[renderHierarchy]]"
+          selected-node="{{selectedNode}}"
+        >
+        </tf-linkage-search-combox>
       </div>
       <div class="container-wrapper">
         <template is="dom-if" if="{{colorSetChanged.length}}">
@@ -909,20 +904,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   @property({ type: Object })
   menu: any;
 
-  // 节点搜索
-  @property({ type: Object })
-  menuItem: any;
-  menuSideItem = [
-    { label: '调试侧', value: '0' },
-    { label: '标杆侧', value: '1' },
-  ];
-  @property({ type: String, notify: true })
-  selectedMenuNode: string = '';
-
-  // 节点搜索-数据侧选择
-  @property({ type: String })
-  selectedSide: string = '0';
-
   // 颜色数据
   @property({ type: Object, observer: '_updateColorItems' })
   colors: any;
@@ -1121,18 +1102,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       this.set('matched', this.matched);
     }
   }
-  _observeMenuNode() {
-    let prefix = '';
-    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
-    if (hasBNode) {
-      prefix = this.selectedSide === '0' ? NPU_PREFIX : BENCH_PREFIX;
-    }
-    const node = prefix + this.selectedMenuNode;
-    this.set('selectedNode', node);
-  }
-  _observeMenuSideItem() {
-    this.set('selectedMenuNode', '');
-  }
   _observePrecsionNode() {
     let prefix = '';
     const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
@@ -1206,12 +1175,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     // 如果没找到 node
     return null; // 返回 null 或其他指示未找到的值
-  }
-  @observe('menu', 'selectedSide')
-  _getMenuItem() {
-    if (this.menu) {
-      this.set('menuItem', this.menu[Number(this.selectedSide)]);
-    }
   }
   showDynamicDialog(message) {
     // 检查是否已经有显示的对话框，避免重复添加
@@ -1370,7 +1333,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   // 写一个如果切换数据清除所有checkbox和所有this.selectColor
   @observe('selection')
   _clearAllToggleCheckbox() {
-    this.set('selectedSide', '0');
     const allCheckboxes = this.shadowRoot?.querySelectorAll('paper-checkbox');
     if (allCheckboxes) {
       allCheckboxes.forEach((checkbox) => {
@@ -1380,7 +1342,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.selectColor = [];
     this.precisionmenu = [];
     this.overflowLevel = [];
-    this.set('selectedNode', '');
   }
 
   async _toggleCheckbox(this, event) {
