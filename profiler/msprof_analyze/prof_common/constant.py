@@ -114,6 +114,34 @@ class Constant(object):
     DB = "db"
     INVALID = "invalid"
 
+    # profiler db tables
+    TABLE_AICORE_FREQ = "AICORE_FREQ"
+    TABLE_CANN_API = "CANN_API"
+    TABLE_COMMUNICATION_OP = "COMMUNICATION_OP"
+    TABLE_COMMUNICATION_TASK_INFO = "COMMUNICATION_TASK_INFO"
+    TABLE_COMPUTE_TASK_INFO = "COMPUTE_TASK_INFO"
+    TABLE_CONNECTION_IDS = "CONNECTION_IDS"
+    TABLE_CONNECTION_CATS = "connectionCats"
+    TABLE_ENUM_API_TYPE = "ENUM_API_TYPE"
+    TABLE_ENUM_HCCL_DATA_TYPE = "ENUM_HCCL_DATA_TYPE"
+    TABLE_ENUM_HCCL_LINK_TYPE = "ENUM_HCCL_LINK_TYPE"
+    TABLE_ENUM_HCCL_RDMA_TYPE = "ENUM_HCCL_RDMA_TYPE"
+    TABLE_ENUM_TRANSPORT_TYPE = "ENUM_TRANSPORT_TYPE"
+    TABLE_ENUM_MODULE = "ENUM_MODULE"
+    TABLE_MSTX_EVENT_TYPE = "MSTX_EVENT_TYPE"
+    TABLE_HOST_INFO = "HOST_INFO"
+    TABLE_META_DATA = "META_DATA"
+    TABLE_NPU_INFO = "NPU_INFO"
+    TABLE_OVERLAP_ANALYSIS = "OVERLAP_ANALYSIS"
+    TABLE_PYTORCH_API = "PYTORCH_API"
+    TABLE_RANK_DEVICE_MAP = "RANK_DEVICE_MAP"
+    TABLE_SESSION_TIME_INFO = "SESSION_TIME_INFO"
+    TABLE_STATUS_INFO = "status_info"
+    TABLE_STEP_TIME = "STEP_TIME"
+    TABLE_STRING_IDS = "STRING_IDS"
+    TABLE_TASK = "TASK"
+    TABLE_TASK_MPU_INFO = "TASK_MPU_INFO"
+
     # export_type
     NOTEBOOK = "notebook"
 
@@ -139,6 +167,14 @@ class Constant(object):
 
     # metadata key
     DISTRIBUTED_ARGS = "distributed_args"
+    PARALLEL_GROUP_INFO = "parallel_group_info"
+
+    # parallel_info_key
+    GROUP_NAME = "group_name"
+    GLOBAL_RANKS = "global_ranks"
+
+    # group name value
+    PP = "pp"
 
     # mode
     ALL = "all"
@@ -251,6 +287,10 @@ class Constant(object):
     OPS = "ops"
 
     VOID_STEP = -1
+
+    # communication task type
+    NOTIFY_RECORD = "Notify_Record"
+    NOTIFY_WAIT = "Notify_Wait"
 
     # advisor
 
@@ -436,3 +476,5 @@ class Constant(object):
     # hccl_sum
     UINT32_BITS = 32
     UINT32_MASK = 0xffffffff
+
+    INVALID_RANK_NUM = 4294967295

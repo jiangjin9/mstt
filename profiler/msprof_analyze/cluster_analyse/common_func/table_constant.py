@@ -39,3 +39,21 @@ class TableConstant:
     DST_RANK = "dst_rank"
     TRANSPORT_TYPE = "transport_type"
     OPNAME = "op_name"
+
+
+class ProfilerTableConstant:
+
+    # COMMUNICATION OP
+    OP_ID = "opId"
+    OP_NAME = "opName"
+    START_NS = "startNS"
+    END_NS = "endNS"
+    CONNECTION_ID = "connectionId"
+    GROUP_NAME = "groupName"
+    RELAY = "relay"
+    RETRY = "retry"
+    DATA_TYPE = "dataType"
+    ALG_TYPE = "algType"
+    COUNT = "count"
+    OP_TYPE = "opType"
+    WAIT_NS = "waitNS"
