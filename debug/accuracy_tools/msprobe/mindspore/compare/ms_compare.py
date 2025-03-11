@@ -17,18 +17,17 @@ import os
 import re
 from collections import defaultdict
 
-import numpy as np
 import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.common.file_utils import load_json, load_npy, load_yaml
+from msprobe.core.common.file_utils import load_yaml
 from msprobe.core.common.log import logger
-from msprobe.core.common.utils import CompareException, check_op_str_pattern_valid, detect_framework_by_dump_json
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
+from msprobe.core.common.utils import CompareException, detect_framework_by_dump_json
+from msprobe.core.compare.acc_compare import Comparator, ModeConfig, setup_comparison
 from msprobe.core.compare.check import dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
-from msprobe.core.compare.utils import reorder_op_x_list
-from msprobe.core.compare.acc_compare import setup_comparison
+from msprobe.mindspore.compare.utils import read_npy_data
+from msprobe.pytorch.compare.utils import read_pt_data
 
 
 class MappingConfig:
@@ -239,20 +238,14 @@ class MSComparator(Comparator):
         )
         return equal_condition | match_condition
 
-    def read_npy_data(self, dir_path, file_name, load_pt_file=False):
-        if not file_name:
-            return None
-        data_path = os.path.join(dir_path, file_name)
-        if load_pt_file:
-            import torch
-            from msprobe.pytorch.common.utils import load_pt
-            data_value = load_pt(data_path, True).detach()
-            if data_value.dtype == torch.bfloat16:
-                data_value = data_value.to(torch.float32)
-            data_value = data_value.numpy()
+    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
+        n_value = read_npy_data(npu_dir, npu_data_name)
+        if self.cross_frame:
+            b_value = read_pt_data(bench_dir, bench_data_name)
         else:
-            data_value = load_npy(data_path)
-        return data_value
+            b_value = read_npy_data(bench_dir, bench_data_name)
+        return n_value, b_value
+
 
 def check_cross_framework(bench_json_path):
     framework = detect_framework_by_dump_json(bench_json_path)

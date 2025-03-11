@@ -20,11 +20,11 @@ import torch
 from msprobe.core.common.const import FileCheckConst, CompareConst, Const
 from msprobe.core.common.file_utils import FileChecker, load_yaml
 from msprobe.core.common.utils import CompareException
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
+from msprobe.core.compare.acc_compare import Comparator, ModeConfig, setup_comparison
 from msprobe.core.compare.utils import rename_api
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import load_pt
-from msprobe.core.compare.acc_compare import setup_comparison
+from msprobe.pytorch.compare.utils import read_pt_data
 
 
 class PTComparator(Comparator):
@@ -97,6 +97,11 @@ class PTComparator(Comparator):
         match_condition = (
             (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1])))
         return equal_condition | match_condition
+
+    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
+        n_value = read_pt_data(npu_dir, npu_data_name)
+        b_value = read_pt_data(bench_dir, bench_data_name)
+        return n_value, b_value
 
     def read_npy_data(self, dir_path, file_name):
         if not file_name:
