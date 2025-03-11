@@ -53,6 +53,7 @@ export enum NodeType {
   SERIES,
   BRIDGE,
   ELLIPSIS,
+  MULTI_COLLECTION = 8,
   API_LIST = 9,
 }
 /** Indicates if a node is to be included in the main graph when rendered. */

@@ -643,7 +643,7 @@ function groupSeries(
   let metagraph = metanode.metagraph;
   _.each(metagraph.nodes(), (n) => {
     let child = metagraph.node(n);
-    if (child.type === (tf_graph.NodeType.META || tf_graph.NodeType.API_LIST)) {
+    if (child.type === (tf_graph.NodeType.META || tf_graph.NodeType.MULTI_COLLECTION || tf_graph.NodeType.API_LIST)) {
       groupSeries(
         child as unknown as Metanode,
         hierarchy,
@@ -715,7 +715,7 @@ function clusterNodes(metagraph: graphlib.Graph): {
       n: string,
     ) => {
       let child = metagraph.node(n);
-      if (child.type === (NodeType.META || NodeType.API_LIST)) {
+      if (child.type === (NodeType.META || NodeType.MULTI_COLLECTION || NodeType.API_LIST)) {
         // skip metanodes
         return clusters;
       }

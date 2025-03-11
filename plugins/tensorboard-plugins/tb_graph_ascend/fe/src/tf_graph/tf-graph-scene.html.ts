@@ -158,6 +158,62 @@ export const template = html`
       stroke-width: 4;
     }
 
+    .multi_collection > .nodeshape > rect,
+    .multi_collection > .annotation-node > rect {
+      cursor: pointer;
+      fill: hsl(0, 0%, 70%);
+      stroke-width: 1;
+      stroke-dasharray: 1, 1;
+    }
+    .node.multi_collection.highlighted > .nodeshape > rect,
+    .node.multi_collection.highlighted > .annotation-node > rect {
+      stroke-width: 2;
+    }
+    .annotation.multi_collection.highlighted > .nodeshape > rect,
+    .annotation.multi_collection.highlighted > .annotation-node > rect {
+      stroke-width: 1;
+    }
+    .multi_collection.selected > .nodeshape > rect,
+    .multi_collection.selected > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 2;
+    }
+    .node.multi_collection.selected.expanded > .nodeshape > rect,
+    .node.multi_collection.selected.expanded > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 3;
+    }
+    .annotation.multi_collection.selected > .nodeshape > rect,
+    .annotation.multi_collection.selected > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 2;
+    }
+    .node.multi_collection.selected.expanded.highlighted > .nodeshape > rect,
+    .node.multi_collection.selected.expanded.highlighted > .annotation-node > rect {
+      stroke: #4058d1;
+      stroke-width: 4;
+    }
+    .multi_collection.linked > .nodeshape > rect,
+    .multi_collection.linked > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 2;
+    }
+    .node.multi_collection.linked.expanded > .nodeshape > rect,
+    .node.multi_collection.linked.expanded > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 3;
+    }
+    .annotation.multi_collection.linked > .nodeshape > rect,
+    .annotation.multi_collection.linked > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 2;
+    }
+    .node.multi_collection.linked.expanded.highlighted > .nodeshape > rect,
+    .node.multi_collection.linked.expanded.highlighted > .annotation-node > rect {
+      stroke: #7d8dde !important;
+      stroke-width: 4;
+    }
+
     .faded,
     .faded rect,
     .faded ellipse,
@@ -317,6 +373,10 @@ export const template = html`
     }
 
     .node.meta.expanded > text.nodelabel {
+      cursor: normal;
+    }
+
+    .node.multi_collection.expanded > text.nodelabel {
       cursor: normal;
     }
 

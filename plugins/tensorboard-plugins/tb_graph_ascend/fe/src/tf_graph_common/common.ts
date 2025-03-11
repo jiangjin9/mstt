@@ -89,6 +89,7 @@ export let Class = {
   BRIDGENODE: 'bridge',
   ELLIPSISNODE: 'ellipsis',
   API_LIST: 'api_list',
+  MULTI_COLLECTION: 'multi_collection',
 };
 
 // Please keep this in sync with tf-graph-scene.html.ts.

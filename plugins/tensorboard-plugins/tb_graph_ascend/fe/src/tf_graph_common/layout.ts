@@ -106,6 +106,17 @@ export const PARAMS = {
       /** The radius of the circle denoting the expand button. */
       expandButtonRadius: 3,
     },
+    multi_collection: {
+      radius: 5,
+      width: 60,
+      maxLabelWidth: 200,
+      /** A scale for the node's height based on number of nodes inside */
+      // Hack - set this as an any type to avoid issues in exporting a type
+      // from an external module.
+      height: (d3 as any).scaleLinear().domain([1, 200]).range([15, 60]).clamp(true),
+      /** The radius of the circle denoting the expand button. */
+      expandButtonRadius: 3,
+    },
     api_list: {
       radius: 5,
       width: 60,
@@ -168,10 +179,8 @@ export const PARAMS = {
     /** Size of shortcuts for meta nodes */
     meta: { width: 12, height: 4, radius: 1 },
     /** Size of shortcuts for series nodes */
-    series: {
-      width: 14,
-      height: 4,
-    },
+    series: { width: 14, height: 4 },
+    multi_collection: { width: 12, height: 4, radius: 1 },
     api_list: { width: 12, height: 4, radius: 1 },
   },
   annotations: {
@@ -235,6 +244,8 @@ export function layoutScene(renderNodeInfo: render.RenderGroupNodeInfo): void {
     layoutMetanode(renderNodeInfo, 10);
   } else if (renderNodeInfo.node.type === NodeType.SERIES) {
     layoutSeriesNode(renderNodeInfo);
+  } else if (renderNodeInfo.node.type === NodeType.MULTI_COLLECTION) {
+    layoutMetanode(renderNodeInfo, 10);
   } else if (renderNodeInfo.node.type === NodeType.API_LIST) {
     layoutMetanode(renderNodeInfo, 32);
   }
@@ -285,6 +296,8 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
         _.extend(childNodeInfo, PARAMS.nodeSize.bridge);
         break;
       case NodeType.META:
+      case NodeType.MULTI_COLLECTION:
+      case NodeType.API_LIST:
         if (!childNodeInfo.expanded) {
           // Set fixed width and scalable height based on cardinality
           _.extend(childNodeInfo, PARAMS.nodeSize.meta);
@@ -309,20 +322,6 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
             ? PARAMS.nodeSize.series.vertical
             : PARAMS.nodeSize.series.horizontal;
           _.extend(childNodeInfo, seriesParams);
-        }
-        break;
-      case NodeType.API_LIST:
-        if (!childNodeInfo.expanded) {
-          // Set fixed width and scalable height based on cardinality
-          _.extend(childNodeInfo, PARAMS.nodeSize.meta);
-          childNodeInfo.height = PARAMS.nodeSize.meta.height(childNodeInfo.node.cardinality);
-          childNodeInfo.width = Math.max(
-            childNodeInfo.width,
-            Math.min(childNodeInfo.displayName.length, MAX_TEXT_LENGTH) * CHARACTER_WIDTH,
-          );
-        } else {
-          let childGroupNodeInfo = <render.RenderGroupNodeInfo>childNodeInfo;
-          layoutScene(childGroupNodeInfo); // Recursively layout its subscene.
         }
         break;
       default:
@@ -644,6 +643,8 @@ function sizeAnnotation(a: render.Annotation): void {
         _.extend(a, PARAMS.shortcutSize.meta);
       } else if (a.node.type === NodeType.SERIES) {
         _.extend(a, PARAMS.shortcutSize.series);
+      } else if (a.node.type === NodeType.MULTI_COLLECTION) {
+        _.extend(a, PARAMS.shortcutSize.multi_collection);
       } else if (a.node.type === NodeType.API_LIST) {
         _.extend(a, PARAMS.shortcutSize.api_list);
       } else {
