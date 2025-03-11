@@ -269,13 +269,19 @@ class MSComparator(Comparator):
         npu_df[CompareConst.COMPARE_SHAPE] = npu_df[Const.SHAPE]
         bench_df[CompareConst.COMPARE_KEY] = bench_df[CompareConst.OP_NAME]
         bench_df[CompareConst.COMPARE_SHAPE] = bench_df[Const.SHAPE]
-        match_result = pd.merge(npu_df, bench_df, on=[CompareConst.COMPARE_KEY, CompareConst.COMPARE_SHAPE],
-                                how='outer')
+        if self.fuzzy_match:
+            match_result = pd.merge(npu_df, bench_df, on=[CompareConst.COMPARE_KEY], how='outer')
+        else:
+            match_result = pd.merge(npu_df, bench_df, on=[CompareConst.COMPARE_KEY, CompareConst.COMPARE_SHAPE],
+                                    how='outer')
         match_result = match_result[match_result['op_name_x'].notna()].fillna(CompareConst.N_A)
 
         def gen_dtype_condition():
             npu_dtype = match_result['dtype_x']
             bench_dtype = match_result['dtype_y']
+            if self.fuzzy_match:
+                true_condition = pd.Series(True, index=npu_dtype.index)
+                return true_condition
             if self.cross_frame:
                 npu_dtype = npu_dtype.map(dtype_mapping).fillna(npu_dtype)
 
