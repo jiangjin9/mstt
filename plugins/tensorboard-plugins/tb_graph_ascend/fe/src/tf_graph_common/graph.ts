@@ -12,7 +12,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
-import { graphlib } from 'dagre';
+import { graphlib } from '@dagrejs/dagre';
 import * as _ from 'lodash';
 import * as tb_debug from '../tb_debug';
 import { ProgressTracker } from './common';

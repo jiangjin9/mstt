@@ -16,7 +16,7 @@ limitations under the License.
  * Package for the Render Hierarchy for TensorFlow graph.
  */
 import * as d3 from 'd3';
-import { graphlib } from 'dagre';
+import { graphlib } from '@dagrejs/dagre';
 import * as _ from 'lodash';
 import { NPU_PREFIX, BENCH_PREFIX, EDGE_WIDTH_SIZE_BASED_SCALE } from './common';
 import * as tf_graph from './graph';
@@ -560,19 +560,19 @@ export class RenderGraphInfo {
         {
           [nodeName: string]: number;
         }
-      >{},
+        >{},
       // Counts of edges going OUT from other nodes by name (coming into self).
       out: <
         {
           [nodeName: string]: number;
         }
-      >{},
+        >{},
       // Counts of all control edges involving other nodes by name.
       control: <
         {
           [nodeName: string]: number;
         }
-      >{},
+        >{},
     };
     _.each(bridgegraph.edges(), (e) => {
       // An edge is inbound if its destination node is in the metagraph.

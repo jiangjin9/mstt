@@ -16,7 +16,7 @@ limitations under the License.
  * Package for the Graph Hierarchy for TensorFlow graph.
  */
 import * as d3 from 'd3';
-import { graphlib } from 'dagre';
+import { graphlib } from '@dagrejs/dagre';
 import * as _ from 'lodash';
 import * as tb_debug from '../tb_debug';
 import { ProgressTracker } from './common';

@@ -13,8 +13,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 import * as d3 from 'd3';
-import * as dagre from 'dagre';
-import { graphlib } from 'dagre';
+import * as dagre from '@dagrejs/dagre';
+import { graphlib } from '@dagrejs/dagre';
 import * as _ from 'lodash';
 import { NodeType } from './graph';
 import * as render from './render';
