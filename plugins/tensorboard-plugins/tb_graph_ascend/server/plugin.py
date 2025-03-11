@@ -153,8 +153,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
     def get_all_node_names(self, json_data, request):
         npu_ids, bench_ids = [], []
         try:
-            batch = int(request.args.get("batch"))
-            step = int(request.args.get("step"))
+            batch = request.args.get("batch")
+            step = request.args.get("step")
         except ValueError:
             logger.error('The param "batch" or "step" does not exist or not a valid value')
         # 获取 NPU 和 Bench 数据
@@ -176,7 +176,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     traverse_npu(node_data.get('subnodes', []))
 
         # 提取 NPU 节点 ID
-        if batch == -1 and step == -1:
+        if batch == '-1' and step == '-1':
             extract_ids(npu_data or json_data, npu_ids)
         else:
             root = (npu_data or json_data).get('root')
@@ -184,21 +184,22 @@ class GraphsPlugin(base_plugin.TBPlugin):
             traverse_npu(root_subnodes)
 
         # 提取 Bench 节点 ID
-        extract_ids(bench_data or json_data, bench_ids)
+        if bench_data:
+            extract_ids(bench_data, bench_ids)
         # 返回格式为 [[NPU节点ID列表], [Bench节点ID列表]]
         return [npu_ids, bench_ids]
 
     def dfs_collect_nodes(self, json_data, request):
         all_node_names = []
         try:
-            batch = int(request.args.get("batch"))
-            step = int(request.args.get("step"))
+            batch = request.args.get("batch")
+            step = request.args.get("step")
         except ValueError:
             logger.error('The param "batch" or "step" does not exist or not a valid value')
 
         def should_include_node(micro_step_id, step_id):
-            return (micro_step_id is batch or batch == -1 or micro_step_id is None) and (
-                step_id is step or step == -1 or step_id is None
+            return (micro_step_id == batch or batch == '-1' or micro_step_id is None) and (
+                step_id == step or step == '-1' or step_id is None
             )
 
         nodes_data = self.json_get(json_data, 'NPU', 'node') or self.json_get(json_data, 'node')
@@ -258,8 +259,10 @@ class GraphsPlugin(base_plugin.TBPlugin):
             )
             inaccuracy = node_data.get(screen) if node_data is not None else None
             # 如果 inaccuracy 为 None，直接检查是否符合条件
+            if inaccuracy is None and precision_none == 0: 
+                continue  # 跳过后续的处理，进入下一个 node
             if inaccuracy is None and precision_none == 1:
-                if (node_data is None or not node_data.get('overflow_level', True)) and not matched:
+                if (node_data is None or node_data.get('overflow_level', False)) and not matched:
                     inaccuracy_node_ids.append(node)
                 continue  # 跳过后续的处理，进入下一个 node
 
@@ -366,8 +369,10 @@ class GraphsPlugin(base_plugin.TBPlugin):
             response_data[key] = json_data.get(key, {})
         file_path = self._get_first_visFilePath()
         json_data = self._read_json_file(file_path)
-        if json_data.get('Colors', {}):
+        if 'Colors' in json_data:
             response_data['Colors'] = json_data.get('Colors', {})
+        if 'OverflowCheck' in json_data:
+            response_data['OverflowCheck'] = json_data.get('OverflowCheck', {})
         return http_util.Respond(request, response_data, "application/json")
 
     # 设置新的精度误差颜色

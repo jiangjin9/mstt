@@ -36,6 +36,7 @@ interface Components {
   Menu: object;
   ToolTip: '';
   Colors: object;
+  OverflowCheck: boolean;
   MicroSteps: number;
   StepList: [];
   UnMatchedNode: [];
@@ -123,6 +124,11 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     notify: true,
   })
   colors: any;
+  @property({ 
+    type: Array,
+    notify: true,
+   })
+  overflowcheck;
   @property({
     type: Object,
     readOnly: true, //readonly so outsider can't change this via binding
@@ -209,6 +215,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
           Menu: [],
           ToolTip: '',
           Colors: {},
+          OverflowCheck: false,
           MicroSteps: 0,
           StepList: [],
           UnMatchedNode: [],
@@ -238,6 +245,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         this._setMenu(components.Menu);
         this._setTooltips(toolTipObject);
         this._setColors(components.Colors);
+        this.set('overflowcheck', components.OverflowCheck)
         this._setColorset(Object.entries(components.Colors));
         this._setUnmatched(components.UnMatchedNode);
         this._setMatchedlist(components.match);
