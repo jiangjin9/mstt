@@ -14,12 +14,175 @@
 # limitations under the License.
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
 
+import os
+import time
+import logging
+import numpy as np
+import shutil
+import json
+
 
 class IOCheck(HardwareCheck):
-    CHECK_TYPE = "io"
+    def __init__(self, args=None):
+        self.base_dir = './data_file' 
+        self.global_worker_id = os.getenv("GROUP_RANK")
+        self.local_rank = os.getenv("LOCAL_RANK")
+        self._ensure_base_dir_exists()
+        self.output=args.output if args is not None else './results.json'
+        self.results = {'local_rank': self.local_rank, 
+                        'global_rank':self.global_worker_id, 
+                        'read_cost': {
+                            'ckpt_read': 0,
+                            'log_read': 0,
+                        },
+                        'write_cost': {
+                            'ckpt_write': 0,
+                            'log_write': 0,
+                        }}
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def _ensure_base_dir_exists(self):
+        """确保数据目录存在"""
+        if not os.path.exists(self.base_dir):
+            os.makedirs(self.base_dir)
 
-    def check(self):
-        pass
+    def _generate_log_message(self, index):
+        """生成日志消息"""
+        return (f"this is the create txt file for IO check in cluster, you can ignore this information "
+                f"and check the result in another file [{time.strftime('%Y-%m-%d %H:%M:%S')}] "
+                f"这是第 {index + 1} 条日志信息。\n")
+
+    def generate_random_weights(self, shape=(4, 2048, 4096)):
+        """生成随机权重"""
+        return np.random.randn(*shape).astype(np.float32)
+
+    def _get_file_path(self, index, file_type):
+        """生成文件路径"""
+        if file_type == "txt":
+            return os.path.join(self.base_dir, f'worker_{self.global_worker_id}_data_{index}.txt')
+        elif file_type == "npy":
+            return os.path.join(self.base_dir, f'worker_{self.global_worker_id}_data_{index}.npy')
+        else:
+            raise ValueError(f"file type {file_type} is not included in the list [txt, npy]")
+
+    def _is_local_rank_zero(self):
+        """检查本地排名是否为 0"""
+        return self.local_rank is not None and int(self.local_rank) == 0
+
+    def _calculate_speed(self, start_time, end_time, data_size):
+        """计算读写速度"""
+        elapsed_time = end_time - start_time
+        return data_size / elapsed_time / (1024 ** 2)
+
+    def generate_file_like_log(self):
+        """生成数据文件并计算写入速度"""
+        index = self.local_rank
+        file_path = self._get_file_path(index, file_type='txt')
+        start_time = time.time()
+        total_data_size = 0
+
+        with open(file_path, 'w', encoding='utf-8') as file:
+            for i in range(10000):
+                log_message = self._generate_log_message(i) * 100
+                file.write(log_message)
+                file.flush()
+                total_data_size += len(log_message)
+        end_time = time.time()
+        write_speed = self._calculate_speed(start_time, end_time, total_data_size)
+        self.results['write_cost']['log_write'] = write_speed
+        return file_path
+
+    def read_file_like_log(self, file_path=None):
+        """读取单个文件并计算读取速度"""
+        if file_path is None:
+            file_path = self._get_file_path(self.local_rank, file_type='txt')
+        try:
+            start_time = time.time()
+            data = ""
+            with open(file_path, 'r', encoding='utf-8') as file:
+                for line in file:
+                    data += line
+            end_time = time.time()
+            data_size = len(data.encode('utf-8'))
+            read_speed = self._calculate_speed(start_time, end_time, data_size)
+            self.results['read_cost']['log_read'] = read_speed
+            return data
+        except FileNotFoundError:
+            logging.error(f"File {file_path} not found.")
+        except UnicodeDecodeError:
+            logging.error(f"Error decoding {file_path} as UTF-8.")
+        except Exception as e:
+            logging.error(f"Unexpected error reading {file_path}: {e}")
+        return None
+
+    def generate_file_like_ckpt(self):
+        """生成大数据文件并计算写入速度"""
+        index = self.local_rank
+        file_path = self._get_file_path(index, file_type='npy')
+        weight = self.generate_random_weights()
+        total_data_size = weight.size * weight.itemsize
+        start_time = time.time()
+        np.save(file_path, weight)
+        end_time = time.time()
+        write_speed = self._calculate_speed(start_time, end_time, total_data_size)
+        self.results['write_cost']['ckpt_write'] = write_speed
+        return file_path
+
+    def read_file_like_ckpt(self, file_path=None):
+        """读取大的单个文件并计算读取速度"""
+        if file_path is None:
+            file_path = self._get_file_path(self.local_rank, file_type='npy')
+        try:
+            start_time = time.time()
+            data = np.load(file_path)
+            end_time = time.time()
+            data_size = data.nbytes
+            read_speed = self._calculate_speed(start_time, end_time, data_size)
+            self.results['read_cost']['ckpt_read'] = read_speed
+            return data
+        except FileNotFoundError:
+            logging.error(f"File {file_path} not found.")
+        except UnicodeDecodeError:
+            logging.error(f"Error decoding {file_path} as UTF-8.")
+        except Exception as e:
+            logging.error(f"Unexpected error reading {file_path}: {e}")
+        return None
+
+    def clean_cache_file(self, file_type=None):
+        """执行完删除缓存文件，避免磁盘空间不足"""
+        if file_type == 'txt':
+            file_path = self._get_file_path(self.local_rank, file_type='txt')
+        elif file_type == 'npy':
+            file_path = self._get_file_path(self.local_rank, file_type='npy')
+        else:
+            raise ValueError(f"no such file type {file_type} could be clean as cache file loaded temperaly")
+        try:
+            os.remove(file_path)
+        except FileNotFoundError:
+            logging.error(f"File {file_path} not found, cannot remove.")
+        except PermissionError:
+            logging.error(f"Permission denied when trying to remove {file_path}.")
+        except Exception as e:
+            logging.error(f"Unexpected error removing {file_path}: {e}")
+    
+    def dump_results(self):
+        """生成临时结果用于分析"""
+        try:
+            with open(self.output, 'w') as f:
+                json.dump(self.results, f, indent=4)
+            logging.info(f"Results have been saved to {self.output}")
+        except Exception as e:
+            logging.error(f"Error saving results to {self.output}: {e}")
+    
+            
+        
+
+
+if __name__ == "__main__":
+    io = IOCheck()
+    io.generate_file_like_log()
+    io.read_file_like_log()
+    io.generate_file_like_ckpt()
+    io.read_file_like_ckpt()
+    io.clean_cache_file('txt')
+    io.clean_cache_file('npy')
+    print(io.results)

@@ -1,4 +1,4 @@
-# Copyright (c) 2025, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025, Huawei Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -12,176 +12,208 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
+
 import os
+from typing import List, Optional
 import torch
 from torch import distributed as dist
 import torch_npu
-import time
+from distributed_cluster_base import DistributedClusterBase
+import argparse
+import json
+from analyze import Timer
+import logging
 
-class CommunicationCheck(HardwareCheck):
+
+class CommunicationCheck:
     CHECK_TYPE = "communication"
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, args):
+        self.world_size = args.world_size
+        self.output = args.output if args is not None else "./env_check.json"
+        self.tmp_path = '/tmp/p2p_test'
+        self.tp = args.tensor_model_parallel_size
+        self.pp = args.pipeline_model_parallel_size
+        self.cp = args.context_model_parallel_size
+        self.ep = args.expert_model_parallel_size
+        self._validate_parallel_strategy()
+        self._initialize()
+        self.rank = dist.get_rank()
+        self.no_share_storage = False or args.no_shared_storage 
 
-    def check(self):
-        pass
 
-class Timer:
-    def __init__(self):
-        self._time = {}
-        self.started = False
+    def _validate_parallel_strategy(self):
+        if self.tp * self.pp * self.cp * self.ep == 0:
+            raise ValueError(f"The value of parallel strategy is not correct, tp:{self.tp}, pp:{self.pp}, cp:{self.cp}, ep:{self.ep}")
 
-    def __call__(self, name):
-        if name in ['delta', 'start', 'stop']:
-            return self._time.get(name)
+    def _initialize(self):
+        self.dcb = DistributedClusterBase()
+        if not dist.is_initialized():
+            self.dcb.initialize_cluster_distributed()
+        self.dcb.initialize_communication_group(self.tp, self.pp, self.cp, self.ep)
+
+    # 获取dp大小
+    def get_dp_size(self):
+        # 返回world_size除以tp、pp、cp、ep的乘积
+        return self.world_size // (self.tp * self.pp * self.cp * self.ep)
+
+    def comm_group_destroy(self):
+        """destroy the communication groups"""
+        self.dcb.destroy_comm()
+
+    def get_rank_to_next(self, ranks):
+        cur_index = ranks.index(dist.get_rank())
+        return ranks[(cur_index + 1) % len(ranks)]
+
+    def get_rank_to_prev(self, ranks):
+        cur_index = ranks.index(dist.get_rank())
+        return ranks[(cur_index - 1) % len(ranks)]
+
+    def get_comm_group(self, group_ranks):
+        if group_ranks is None:
+            raise ValueError("The group is None, please check again")
+        for sub in group_ranks:
+            if dist.get_rank() in sub:
+                return sub
+        raise ValueError("Failed to find the current group")
+
+    def is_pipeline_first_rank(self, group):
+        return dist.get_rank() == group[0]
+
+    def is_pipeline_last_rank(self, group):
+        return dist.get_rank() == group[-1]
+
+    def comm_group_create(self):
+        group_names = []
+        if self.get_dp_size() > 1:
+            group_names.append("dp")
+        if self.tp > 1:
+            group_names.append("tp")
+        if self.pp > 1:
+            group_names.append("pp")
+        if self.ep > 1:
+            group_names.append("ep")
+        if self.cp > 1:
+            group_names.append("cp")
+        return group_names
+
+    def get_specified_group(self, group_name):
+        if group_name == "dp":
+            return self.dcb.get_data_parallel_group_ranks(), self.dcb.get_data_parallel_group()
+        elif group_name == "tp":
+            return self.dcb.get_tensor_parallel_group_ranks(), self.dcb.get_tensor_parallel_group()
+        elif group_name == "pp":
+            return self.dcb.get_pipeline_parallel_group_ranks(), self.dcb.get_pipeline_parallel_group()
+        elif group_name == "ep":
+            return self.dcb.get_expert_parallel_group_ranks(), self.dcb.get_expert_parallel_group()
+        elif group_name == "cp":
+            return self.dcb.get_context_parallel_group_ranks(), self.dcb.get_context_parallel_group()
         else:
-            raise ValueError(f"the input name {name} is not correct. Valid names are ['delta', 'start', 'stop'].")
+            raise ValueError(f"Invalid group name: {group_name}")
 
-    def start(self):
-        if not self.started:
-            self.started = True
-            self._time['start'] = time.time()
+    def _perform_p2p_communication_async(self, comm_ranks, tensor_send, tensor_recv, proc_group):
+        """
+        Perform point-to-point communication asynchronously.
+        """
+        send_ops = []
+        recv_ops = []
+        if not self.is_pipeline_last_rank(comm_ranks):
+            send_ops.append(dist.isend(tensor=tensor_send, dst=self.get_rank_to_next(ranks=comm_ranks), group=proc_group))
 
-    def stop(self):
-        if self.started:
-            self._time['stop'] = time.time()
-            self.delta()
-            self.started = False
+        if not self.is_pipeline_first_rank(comm_ranks):
+            tensor_recv_next = torch.empty(tensor_send.size(), dtype=torch.float32).npu()
+            recv_ops.append(dist.irecv(tensor=tensor_recv_next, src=self.get_rank_to_prev(ranks=comm_ranks), group=proc_group))
 
-    def delta(self):
-        start_time = self._time.get('start')
-        stop_time = self._time.get('stop')
-        if start_time and stop_time:
-            self._time['delta'] = stop_time - start_time
-        else:
-            print("Cannot calculate delta time as start or stop time is missing.")
+        # 等待接收操作完成
+        for op in recv_ops:
+            op.wait()
 
+        if not self.is_pipeline_first_rank(comm_ranks):
+            send_ops.append(dist.isend(tensor=tensor_recv_next, dst=self.get_rank_to_prev(ranks=comm_ranks), group=proc_group))
 
-class comm_state:
-    @staticmethod
-    def init_communication():
-        required_env_vars = ["RANK", "WORLD_SIZE", "LOCAL_RANK"]
-        for var in required_env_vars:
-            if var not in os.environ:
-                raise ValueError(f"Environment variable {var} is not set.")
-        rank = int(os.environ["RANK"])
-        world_size = int(os.environ["WORLD_SIZE"])
-        local_rank = int(os.environ["LOCAL_RANK"])
-        torch.npu.set_device(local_rank)
-        init_method = 'tcp://'
-        master_ip = os.getenv('MASTER_ADDR', 'localhost')
-        master_port = os.getenv('MASTER_PORT', '6000')
-        init_method += master_ip + ':' + master_port
-        dist.init_process_group(
-            backend='hccl',
-            world_size=world_size,
-            rank=rank,
-            init_method=init_method,
-        )
-        print(
-            f'Initializing dist with rank: {dist.get_rank()}, world size: {dist.get_world_size()}'
-        )
-        dist.barrier()
+        if not self.is_pipeline_last_rank(comm_ranks):
+            recv_ops.append(dist.irecv(tensor=tensor_recv, src=self.get_rank_to_next(ranks=comm_ranks), group=proc_group))
 
-    @staticmethod
-    def is_pipeline_first_stage(group):
-        if group is None:
-            raise ValueError(f"no group is insert for check pp first stage")
-        return dist.get_rank(group) == 0
+        # 等待所有发送和接收操作完成
+        for op in send_ops + recv_ops:
+            op.wait()
 
-    @staticmethod
-    def is_pipeline_last_stage(group):
-        if group is None:
-            raise ValueError(f"no group is insert for check pp last stage")
-        return dist.get_rank(group) == dist.get_world_size(group) - 1
+    def p2p_comm(self, iteration: int = 5, batch_size=(32, 4096, 8192)):
+        """Perform point-to-point communication between ranks in the group"""
+        group_names = self.comm_group_create()
+        local_cost = {"rank": dist.get_rank()}
+        if not group_names:
+            raise ValueError("The tensor-parallel, pipeline-parallel, data-parallel, \
+                             expert-parallel, context-parallel is set less than 2, no peer communication can be created")
+        for group_name in group_names:
+            ranks, proc_group = self.get_specified_group(group_name=group_name)
+            local_cost[group_name] = []
+            if len(ranks) <= 1:
+                raise ValueError(f"Failed to start communication group {group_name}, since the group is {ranks}.")
+            for i in range(iteration):
+                if dist.get_rank() == 0:
+                    logging.info(f">>Start communication: {group_name}, iteration: {i}")
+                tensor_send = torch.randn(batch_size, dtype=torch.float32).npu()
+                tensor_recv = torch.empty(batch_size, dtype=torch.float32).npu()
+                dist.barrier()
+                timer = Timer()
+                timer.start()
+                self._perform_p2p_communication_async(ranks, tensor_send, tensor_recv, proc_group)
+                timer.stop()
+                local_cost[group_name].append(timer.delta)
+            local_cost[f"{group_name}avg_cost"] = sum(local_cost[group_name]) / iteration
+        self.dump_file(local_cost, self.output)
+        self.comm_group_destroy()
+        if self.no_share_storage:
+            self.collect_data()
 
-    @staticmethod
-    def destroy_comm(to_destroy: bool):
-        if dist.is_initialized() and to_destroy:
-            dist.destroy_process_group()
-            print(f"p2p test is finished. please check the collected data")
+    def get_file_path(self, file_path, file_name):
+        """get the file path of the given file name"""
+        if not os.path.exists(file_path):
+            logging.info(f"path is not exist, creating output dir: {file_path}")
+            os.makedirs(file_path)
+        return os.path.join(file_path, file_name)
 
+    def dump_file(self, data, save_dir):
+        """save data to file as worker_x_rank_y.json"""
+        cur_rank = dist.get_rank()
+        worker_id = os.getenv("GROUP_RANK")
+        if worker_id is None:
+            raise ValueError("GROUP_ID environment variable is not set.")
+        if data is None:
+            raise ValueError(f"data is not created by rank {cur_rank}, please check this")
+        dump_path = self.get_file_path(self.tmp_path, f"worker_{worker_id}_rank_{cur_rank}.json")
+        try:
+            with open(dump_path, 'w') as f:
+                json.dump(data, f, indent=4)
+        except Exception as e:
+            print(f"An error occurred while rank {cur_rank} saving data to {dump_path}: {e}")
 
-def get_rank_to_next():
-    pipeline_group = get_pipeline_group()
-    cur_rank = dist.get_rank(pipeline_group)
-    world_size = dist.get_world_size(pipeline_group)
-    return (cur_rank + 1) % world_size
-
-
-def get_rank_to_prev():
-    pipeline_group = get_pipeline_group()
-    cur_rank = dist.get_rank(pipeline_group)
-    world_size = dist.get_world_size(pipeline_group)
-    return (cur_rank - 1) % world_size
-
-def get_pipeline_group():
-    return dist.group.WORLD
-
-def get_cur_rank():
-    return dist.get_rank(dist.group.WORLD)
-
-
-def get_word_size():
-    pipeline_group = get_pipeline_group()
-
-
-def forward_comm(
-    timer: Timer
-):
-    tensor_shape = (8192, 1, 5120)
-    tensor_send = torch.randn(tensor_shape, dtype=torch.float32).npu()
-    comm_state.init_communication()
-
-    try:
-        pipeline_group = get_pipeline_group()
-        cur_rank = get_cur_rank()
-        group_size = get_word_size()
-        timer.start()
-        if comm_state.is_pipeline_first_stage(pipeline_group):
-            work_send = dist.isend(tensor=tensor_send, dst=get_rank_to_next(), group=pipeline_group)
-            work_send.wait()
-            timer.stop()
-            delta_time = timer('delta')
-            #print(f"this is rank 0, i am going to send data to next_rank, cost time {delta_time}")
-        elif comm_state.is_pipeline_last_stage(pipeline_group):
-            recv_tensor = torch.empty(tensor_shape, dtype=torch.float32).npu()
-            work_recv = dist.irecv(tensor=recv_tensor, src=get_rank_to_prev(), group=pipeline_group)
-            work_recv.wait()
-            timer.stop()
-            delta_time = timer('delta')
-            #print(f"this is last rank, i received data, cost time {delta_time} and stopped the forward propagation.")
-        else:
-            recv_tensor = torch.empty(tensor_shape, dtype=torch.float32).npu()
-            work_recv = dist.irecv(tensor=recv_tensor, src=get_rank_to_prev(), group=pipeline_group)
-            work_recv.wait()
-            timer.stop()
-            delta_time = timer('delta')
-            #print(f"i am rank {cur_rank}, i got the tensor, cost time is {delta_time} and am going to send to {get_rank_to_next()}")
-            timer.start()
-            
-            #print(f'>>>>>> start to collect send time after recv')
-            timer.start()
-            work_send = dist.isend(tensor=recv_tensor, dst=get_rank_to_next(), group=pipeline_group)
-            work_send.wait()
-            timer.stop()
-            delta_time = timer('delta')
-            print(f"i am rank {cur_rank}, i sent the tensor, cost time is {delta_time} and am going to send to {get_rank_to_prev()}")
-        dist.barrier()
-
-    except ValueError as e:
-        print(f"ValueError: {e}")
-    except RuntimeError as e:
-        cur_rank = dist.get_rank(dist.group.WORLD)
-        print(f"Rank {cur_rank} encountered a runtime error: {e}")
-
-    finally:
-        comm_state.destroy_comm(True)
+    def collect_data(self):
+        """
+        将全部节点搜集的日志汇聚到master节点，共享存储不需要该操作
+        """
+        worker_id = os.getenv("GROUP_RANK")
+        if worker_id is None:
+            raise ValueError("GROUP_ID environment variable is not set.")
+        send_file_dir = self.get_file_path(self.tmp_path, f'worker_{worker_id}_rank_{self.rank}.json')
+        receive_file_dir = os.path.join(self.output, 'collected_data')
+        if self.rank == 0:
+            print(f"master node {self.rank} is collecting data from other nodes")
+        self.dcb.collect_global_info(send_file_dir, receive_file_dir, time_out=1800, log_file="./comm_test.log")
 
 
 if __name__ == "__main__":
-    timer = Timer()
-    forward_comm(timer=timer)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--world_size", type=int, default=16, required=True)
+    parser.add_argument("--output", type=str, default="./env_check.json")
+    parser.add_argument("--tensor_model_parallel_size", type=int, default=4, required=True)
+    parser.add_argument("--pipeline_model_parallel_size", type=int, default=4, required=True)
+    parser.add_argument("--context_model_parallel_size", type=int, default=1, required=True)
+    parser.add_argument("--expert_model_parallel_size", type=int, default=1, required=True)
+    args = parser.parse_args()
 
+    comm_check = CommunicationCheck(args=args)
+    comm_check.p2p_comm()
+    comm_check.collect_data()
+    comm_check.comm_group_destroy()
