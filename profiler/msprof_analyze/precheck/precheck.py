@@ -52,8 +52,8 @@ class Precheck:
             f"--pipeline-model-parallel-size {pipeline_model_parallel_size} "
             f"--context-parallel-size {context_parallel_size} "
             f"--expert-model-parallel-size {expert_model_parallel_size} "
-            f"--output {output} "
-            f"--check-type {check_type} "
+            f"--output '{output}' "
+            f"--check-type '{check_type}' "
             + ("--no-shared-storage " if kwargs.get("no_shared_storage", False) else "")
         ]
         try:
