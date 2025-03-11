@@ -115,10 +115,17 @@ class MSComparator(Comparator):
             return npu_op_name
 
     def get_api_indices_dict(self, op_name_df):
+        """
+        生成一个api对应的所有的input、output等的index的键值对字典
+        示例：
+        {'Functional.conv2d': [0, 1, 2, 3],
+        'Functional.batch_norm': [4, 5, 6, 7, 8]
+        }
+        """
         api_indices_dict = defaultdict(list)
         for op_index, name in enumerate(op_name_df[CompareConst.OP_NAME]):
-            api = self.get_api_name(name.split(Const.SEP))
-            api_indices_dict[api].append(op_index)
+            api_name = self.get_api_name(name.split(Const.SEP))
+            api_indices_dict[api_name].append(op_index)
         return api_indices_dict
 
     def modify_compare_data_with_user_mapping(self, npu_df, bench_df):
@@ -196,7 +203,9 @@ class MSComparator(Comparator):
         """
         # 处理api_mapping映射
         if self.api_mapping:
+            # 如果用户不传api_mapping.yaml，先使用内置api_mapping.yaml替换npu_op_name
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_internal_api_mapping)
+            # 如果用户传入api_mapping.yaml，再使用传入api_mapping.yaml进一步替换npu_op_name
             if isinstance(self.api_mapping, str):
                 self.modify_compare_data_with_user_mapping(npu_df, bench_df)
         # 处理cell_mapping映射
