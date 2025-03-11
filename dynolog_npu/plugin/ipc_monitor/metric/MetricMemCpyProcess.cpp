@@ -19,7 +19,7 @@ std::string MemCpyMetric::seriesToJson()
 void MetricMemCpyProcess::ConsumeMsptiData(msptiActivity *record) 
 {
     msptiActivityMemcpy* kernel = ReinterpretConvert<msptiActivityMemcpy*>(record);
-    msptiActivityMemcpy* ptr = ReinterpretConvert<msptiActivityMemcpy*>(MsptiMalloc(sizeof(msptiActivityMemcpy), 8));
+    msptiActivityMemcpy* ptr = ReinterpretConvert<msptiActivityMemcpy*>(MsptiMalloc(sizeof(msptiActivityMemcpy), ALIGN_SIZE));
     memcpy(ptr, kernel, sizeof(msptiActivityMemcpy));
     {
         std::unique_lock<std::mutex> lock(dataMutex);

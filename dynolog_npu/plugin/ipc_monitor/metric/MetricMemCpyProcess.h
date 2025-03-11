@@ -20,6 +20,7 @@ public:
 class MetricMemCpyProcess: public MetricProcessBase
 {
 public:
+    MetricMemCpyProcess() = default;
     void ConsumeMsptiData(msptiActivity *record) override;
     std::vector<MemCpyMetric> AggregatedData();
     void SendProcessMessage() override;

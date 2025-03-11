@@ -65,7 +65,11 @@ private:
         LOG(INFO) << name << " Timer task started.";
         while (running) {
             std::unique_lock<std::mutex> lock(cv_mutex);
-            cv.wait_for(lock, std::chrono::seconds(interval.load()), [&] {return manual_trigger || !running;});
+            if (interval.load()) {
+                cv.wait_for(lock, std::chrono::seconds(interval.load()), [&] {return manual_trigger || !running;});
+            } else {
+                cv.wait(lock, [&] {return manual_trigger || !running;});
+            }
             if (!running) {
                 break;
             }

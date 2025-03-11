@@ -2,19 +2,25 @@
 #include "MetricKernelProcess.h"
 #include "MetricApiProcess.h"
 #include "MetricMemCpyProcess.h"
+#include "MetricHcclProcess.h"
+#include "MetricMarkProcess.h"
+#include "MetricMemSetProcess.h"
+#include "MetricMemProcess.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor{
 namespace metric {
 
-constexpr int DEFALUT_REPORT_INTERVAL = 60;
-
-MetricManager::MetricManager(): TimerTask("MetricManager", DEFALUT_REPORT_INTERVAL),
+MetricManager::MetricManager(): TimerTask("MetricManager", 0),
 kindSwitchs_(MSPTI_ACTIVITY_KIND_COUNT), consumeStatus_(MSPTI_ACTIVITY_KIND_COUNT){
     metrics.resize(MSPTI_ACTIVITY_KIND_COUNT);
     metrics[MSPTI_ACTIVITY_KIND_KERNEL] = std::make_shared<MetricKernelProcess>();
     metrics[MSPTI_ACTIVITY_KIND_API] = std::make_shared<MetricApiProcess>();
     metrics[MSPTI_ACTIVITY_KIND_MEMCPY] = std::make_shared<MetricMemCpyProcess>();
+    metrics[MSPTI_ACTIVITY_KIND_MARKER] = std::make_shared<MetricMarkProcess>();
+    metrics[MSPTI_ACTIVITY_KIND_MEMSET] = std::make_shared<MetricMemSetProcess>();
+    metrics[MSPTI_ACTIVITY_KIND_HCCL] = std::make_shared<MetricHcclProcess>();
+    metrics[MSPTI_ACTIVITY_KIND_MEMORY] = std::make_shared<MetricMemProcess>();
 }
 
 ErrCode MetricManager::ConsumeMsptiData(msptiActivity *record) 
