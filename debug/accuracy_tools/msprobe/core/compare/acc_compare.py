@@ -49,42 +49,6 @@ class ComparisonConfig:
     layer_mapping: dict
 
 
-def setup_comparison(input_param, output_path, **kwargs) -> ComparisonConfig:
-    """公共的前置处理逻辑，返回封装后的 ComparisonConfig 对象"""
-    try:
-        config = ComparisonConfig(
-            dump_mode='',
-            stack_mode=False,
-            auto_analyze=kwargs.get('auto_analyze', True),
-            fuzzy_match=kwargs.get('fuzzy_match', False),
-            data_mapping=kwargs.get('data_mapping', {}),
-            suffix=kwargs.get('suffix', ''),
-            cell_mapping=kwargs.get('cell_mapping', {}),
-            api_mapping=kwargs.get('api_mapping', {}),
-            layer_mapping=kwargs.get('layer_mapping', {}),
-        )
-
-        set_dump_path(input_param)
-        config.dump_mode = get_dump_mode(input_param)
-
-        # set stack_mode and set "stack_json_path" in input_param
-        if 'stack_json_path' in input_param:
-            config.stack_mode = kwargs.get('stack_mode', False)
-        else:
-            config.stack_mode = set_stack_json_path(input_param)
-
-        check_configuration_param(config.stack_mode, config.auto_analyze, config.fuzzy_match,
-                                  input_param.get('is_print_compare_log', True))
-        create_directory(output_path)
-        check_compare_param(input_param, output_path, config.dump_mode, config.stack_mode)
-
-        return config
-
-    except (CompareException, FileCheckException) as error:
-        logger.error('Compare failed. Please check the arguments and do it again!')
-        raise CompareException(error.code) from error
-
-
 class ModeConfig:
     def __init__(self, stack_mode=False, auto_analyze=True, fuzzy_match=False, dump_mode=None):
         self.stack_mode = stack_mode
@@ -99,6 +63,13 @@ class Comparator(ABC):
         self.auto_analyze = mode_config.auto_analyze
         self.fuzzy_match = mode_config.fuzzy_match
         self.dump_mode = mode_config.dump_mode
+
+    @staticmethod
+    def process_output_file(output_path, suffix):
+        file_name = add_time_with_xlsx("compare_result" + suffix)
+        file_path = os.path.join(os.path.realpath(output_path), file_name)
+        remove_path(file_path)
+        return file_path
 
     def gen_merge_list(self, json_data, op_name, stack_json_data):
         op_data = json_data['data'][op_name]
@@ -117,13 +88,6 @@ class Comparator(ABC):
 
         merge_list = merge_tensor(op_parsed_list, self.dump_mode)
         return merge_list
-
-    @staticmethod
-    def process_output_file(output_path, suffix):
-        file_name = add_time_with_xlsx("compare_result" + suffix)
-        file_path = os.path.join(os.path.realpath(output_path), file_name)
-        remove_path(file_path)
-        return file_path
 
     def gen_data_df(self, data_json, stack_json_data):
         result = {
@@ -407,17 +371,7 @@ class Comparator(ABC):
             npu_dir = input_param.get("npu_dump_data_dir")
             bench_dir = input_param.get("bench_dump_data_dir")
             try:
-                frame_name = getattr(self, "frame_name")
-                read_npy_data = getattr(self, "read_npy_data")
-                if frame_name == "MSComparator":
-                    n_value = read_npy_data(npu_dir, npu_data_name)
-                    if self.cross_frame:
-                        b_value = read_npy_data(bench_dir, bench_data_name, load_pt_file=True)
-                    else:
-                        b_value = read_npy_data(bench_dir, bench_data_name)
-                else:
-                    n_value = read_npy_data(npu_dir, npu_data_name)
-                    b_value = read_npy_data(bench_dir, bench_data_name)
+                n_value, b_value = self.read_real_data(npu_dir, npu_data_name, bench_dir, bench_data_name)
             except IOError as error:
                 error_file = error.filename
                 n_value, b_value = CompareConst.READ_NONE, CompareConst.READ_NONE
@@ -496,3 +450,39 @@ class Comparator(ABC):
     @abstractmethod
     def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
         pass
+
+
+def setup_comparison(input_param, output_path, **kwargs) -> ComparisonConfig:
+    """公共的前置处理逻辑，返回封装后的 ComparisonConfig 对象"""
+    try:
+        config = ComparisonConfig(
+            dump_mode='',
+            stack_mode=False,
+            auto_analyze=kwargs.get('auto_analyze', True),
+            fuzzy_match=kwargs.get('fuzzy_match', False),
+            data_mapping=kwargs.get('data_mapping', {}),
+            suffix=kwargs.get('suffix', ''),
+            cell_mapping=kwargs.get('cell_mapping', {}),
+            api_mapping=kwargs.get('api_mapping', {}),
+            layer_mapping=kwargs.get('layer_mapping', {}),
+        )
+
+        set_dump_path(input_param)
+        config.dump_mode = get_dump_mode(input_param)
+
+        # set stack_mode and set "stack_json_path" in input_param
+        if 'stack_json_path' in input_param:
+            config.stack_mode = kwargs.get('stack_mode', False)
+        else:
+            config.stack_mode = set_stack_json_path(input_param)
+
+        check_configuration_param(config.stack_mode, config.auto_analyze, config.fuzzy_match,
+                                  input_param.get('is_print_compare_log', True))
+        create_directory(output_path)
+        check_compare_param(input_param, output_path, config.dump_mode, config.stack_mode)
+
+        return config
+
+    except (CompareException, FileCheckException) as error:
+        logger.error('Compare failed. Please check the arguments and do it again!')
+        raise CompareException(error.code) from error

@@ -15,7 +15,9 @@
 
 import os
 
+from msprobe.core.common.const import Const
 from msprobe.core.common.file_utils import load_npy, FileChecker, FileCheckConst
+from msprobe.core.common.utils import detect_framework_by_dump_json
 
 
 def read_npy_data(dir_path, file_name):
@@ -28,3 +30,11 @@ def read_npy_data(dir_path, file_name):
     data_path = path_checker.common_check()
     data_value = load_npy(data_path)
     return data_value
+
+
+def check_cross_framework(bench_json_path):
+    framework = detect_framework_by_dump_json(bench_json_path)
+    if framework == Const.PT_FRAMEWORK:
+        return True
+    else:
+        return False

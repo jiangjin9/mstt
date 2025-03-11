@@ -22,11 +22,11 @@ import pandas as pd
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.file_utils import load_yaml
 from msprobe.core.common.log import logger
-from msprobe.core.common.utils import CompareException, detect_framework_by_dump_json
+from msprobe.core.common.utils import CompareException
 from msprobe.core.compare.acc_compare import Comparator, ModeConfig, setup_comparison
 from msprobe.core.compare.check import dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
-from msprobe.mindspore.compare.utils import read_npy_data
+from msprobe.mindspore.compare.utils import read_npy_data, check_cross_framework
 from msprobe.pytorch.compare.utils import read_pt_data
 
 
@@ -114,17 +114,14 @@ class MSComparator(Comparator):
         else:
             return npu_op_name
 
+    def get_api_indices_dict(self, op_name_df):
+        api_indices_dict = defaultdict(list)
+        for op_index, name in enumerate(op_name_df[CompareConst.OP_NAME]):
+            api = self.get_api_name(name.split(Const.SEP))
+            api_indices_dict[api].append(op_index)
+        return api_indices_dict
+
     def modify_compare_data_with_user_mapping(self, npu_df, bench_df):
-        def get_api_indices_dict(op_name_df):
-            api_indices_dict = defaultdict(list)
-            for op_index, name in enumerate(op_name_df[CompareConst.OP_NAME]):
-                api = self.get_api_name(name.split(Const.SEP))
-                api_indices_dict[api].append(op_index)
-            return api_indices_dict
-
-        ms_api_indices_dict = get_api_indices_dict(npu_df)
-        pt_api_indices_dict = get_api_indices_dict(bench_df)
-
         def gen_input_compare_key(pattern, term):
             flag = True
             for i, prefix in enumerate(mapping_dict.get(f'ms_{term}')):
@@ -134,6 +131,9 @@ class MSComparator(Comparator):
                                         pattern + str(mapping_dict.get(f'pt_{term}')[i])))
                     flag = False
             return flag
+
+        ms_api_indices_dict = self.get_api_indices_dict(npu_df)
+        pt_api_indices_dict = self.get_api_indices_dict(bench_df)
 
         for mapping_dict in self.api_mapping_dict:
             keys_to_compare = [
@@ -245,14 +245,6 @@ class MSComparator(Comparator):
         else:
             b_value = read_npy_data(bench_dir, bench_data_name)
         return n_value, b_value
-
-
-def check_cross_framework(bench_json_path):
-    framework = detect_framework_by_dump_json(bench_json_path)
-    if framework == Const.PT_FRAMEWORK:
-        return True
-    else:
-        return False
 
 
 def ms_compare(input_param, output_path, **kwargs):
