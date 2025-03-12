@@ -396,7 +396,7 @@ class DistributedClusterBase:
             "node_rank": self.node_rank,
             "master_addr": self.master_addr,
             "master_port": self.master_port,
-            "master_rank_num": self.master_rank_num,
+            "master_rank_num": self.local_world_size,
             "split_file_size": split_file_size,
             "time_out": time_out,
             "log_file": log_file
