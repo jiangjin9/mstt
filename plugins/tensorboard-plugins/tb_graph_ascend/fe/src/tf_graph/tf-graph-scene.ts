@@ -593,7 +593,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       tf_graph_scene_node.stylize(nodeGroup, node, this as any);
     }
     if (
-      node.node.type === (tf_graph.NodeType.META || tf_graph.NodeType.API_LIST) &&
+      node.node.type === (tf_graph.NodeType.META || tf_graph.NodeType.API_LIST || tf_graph.NodeType.MULTI_COLLECTION) &&
       (node.node as any).associatedFunction &&
       !node.isLibraryFunction
     ) {

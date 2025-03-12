@@ -361,7 +361,7 @@ export function getGroupSettingLabel(node: Node) {
 function labelBuild(nodeGroup, renderNodeInfo: render.RenderNodeInfo, sceneElement) {
   let text = renderNodeInfo.displayName;
   // Truncate long labels for unexpanded Metanodes.
-  let useFontScale = renderNodeInfo.node.type === (NodeType.META || NodeType.API_LIST) && !renderNodeInfo.expanded;
+  let useFontScale = renderNodeInfo.node.type === (NodeType.META || NodeType.MULTI_COLLECTION || NodeType.API_LIST) && !renderNodeInfo.expanded;
   let label = tf_graph_common.selectOrCreateChild(nodeGroup, 'text', Class.Node.LABEL);
   // Make sure the label is visually on top among its siblings.
   let labelNode = <HTMLElement>label.node();
@@ -376,13 +376,12 @@ function labelBuild(nodeGroup, renderNodeInfo: render.RenderNodeInfo, sceneEleme
 
   switch (renderNodeInfo.node.type) {
     case NodeType.META:
+    case NodeType.MULTI_COLLECTION:
+    case NodeType.API_LIST:
       fontSize = renderNodeInfo.expanded ? FontSizeInPx.Node.EXPANDED_LABEL : FontSizeInPx.Node.SERIES_LABEL;
       break;
     case NodeType.OP:
       fontSize = FontSizeInPx.Node.OP_LABEL;
-      break;
-    case NodeType.API_LIST:
-      fontSize = renderNodeInfo.expanded ? FontSizeInPx.Node.EXPANDED_LABEL : FontSizeInPx.Node.SERIES_LABEL;
       break;
   }
 
@@ -426,17 +425,12 @@ export function enforceLabelWidth(
   let maxLength: number | null = null;
   switch (nodeType) {
     case NodeType.META:
-      if (renderNodeInfo && !renderNodeInfo.expanded) {
-        // Only trim text if
-        // node expanded.
-        maxLength = layout.PARAMS.nodeSize.meta.maxLabelWidth;
-      }
-      break;
+    case NodeType.MULTI_COLLECTION:
     case NodeType.API_LIST:
       if (renderNodeInfo && !renderNodeInfo.expanded) {
         // Only trim text if
         // node expanded.
-        maxLength = layout.PARAMS.nodeSize.api_list.maxLabelWidth;
+        maxLength = layout.PARAMS.nodeSize.meta.maxLabelWidth;
       }
       break;
     case NodeType.OP:
@@ -516,18 +510,8 @@ export function buildShape(nodeGroup, d, nodeClass: string): d3.Selection<any, a
         .attr('rx', d.radius)
         .attr('ry', d.radius);
       break;
-    case NodeType.BRIDGE:
-      tf_graph_common
-        .selectOrCreateChild(shapeGroup, 'rect', Class.Node.COLOR_TARGET)
-        .attr('rx', d.radius)
-        .attr('ry', d.radius);
-      break;
     case NodeType.META:
-      tf_graph_common
-        .selectOrCreateChild(shapeGroup, 'rect', Class.Node.COLOR_TARGET)
-        .attr('rx', d.radius)
-        .attr('ry', d.radius);
-      break;
+    case NodeType.MULTI_COLLECTION:
     case NodeType.API_LIST:
       tf_graph_common
         .selectOrCreateChild(shapeGroup, 'rect', Class.Node.COLOR_TARGET)
@@ -551,6 +535,8 @@ export function nodeClass(d: render.RenderNodeInfo) {
       return Class.BRIDGENODE;
     case NodeType.ELLIPSIS:
       return Class.ELLIPSISNODE;
+    case NodeType.MULTI_COLLECTION:
+      return Class.MULTI_COLLECTION;
     case NodeType.API_LIST:
       return Class.API_LIST;
     default:
@@ -622,7 +608,9 @@ function position(nodeGroup, d: render.RenderNodeInfo) {
       tf_graph_scene.positionRect(shape, d.x, d.y, d.width, d.height);
       break;
     }
-    case NodeType.API_LIST: {
+    case NodeType.MULTI_COLLECTION:
+    case NodeType.API_LIST: 
+    {
       // position shape
       let shapes = shapeGroup.selectAll('rect');
       if (d.expanded) {
@@ -796,7 +784,9 @@ export function stylize(nodeGroup, renderInfo: render.RenderNodeInfo, sceneEleme
   const outerNode = nodeGroup.select(`.${Class.Node.OUTER} .${Class.Node.COLOR_TARGET}`);
   const text = nodeGroup.select(`.${nodeClass}`);
   const fillColor = getFillForNode(renderInfo);
-  if (renderInfo.node.type === tf_graph.NodeType.META || renderInfo.node.type === tf_graph.NodeType.API_LIST) {
+  if (renderInfo.node.type === tf_graph.NodeType.META 
+    || renderInfo.node.type === tf_graph.NodeType.MULTI_COLLECTION
+    || renderInfo.node.type === tf_graph.NodeType.API_LIST) {
     node.style('fill', 'white');
     outerNode.style('fill', fillColor);
   } else {

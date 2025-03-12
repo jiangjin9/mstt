@@ -432,6 +432,7 @@ export class RenderGraphInfo {
     // If it is not a meta node or a series node, don't do anything.
     if (
       renderNodeInfo.node.type !== NodeType.META &&
+      renderNodeInfo.node.type !== NodeType.MULTI_COLLECTION &&
       renderNodeInfo.node.type !== NodeType.API_LIST &&
       renderNodeInfo.node.type !== NodeType.SERIES
     ) {
@@ -1181,7 +1182,7 @@ export class RenderNodeInfo {
       }
     }
 
-    if (node.type === (NodeType.META || NodeType.API_LIST) && (node as Metanode).associatedFunction) {
+    if (node.type === (NodeType.META || NodeType.MULTI_COLLECTION || NodeType.API_LIST) && (node as Metanode).associatedFunction) {
       // Function names are suffixed with a length-8 hexadecimal string
       // followed by an optional number. We remove that suffix because
       // the user did not generate that suffix. That suffix merely
@@ -1294,6 +1295,7 @@ function setGraphDepth(graph: graphlib.Graph, depth: number) {
     if (depth > 0) {
       switch (child.node.type) {
         case NodeType.META:
+        case NodeType.MULTI_COLLECTION:
         case NodeType.API_LIST:
         case NodeType.SERIES:
           setGroupNodeDepth(<RenderGroupNodeInfo>child, depth - 1);

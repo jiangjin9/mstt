@@ -92,6 +92,15 @@ class legend extends PolymerElement {
             </paper-tooltip>
           </div>
         </div>
+        <div class="legend-item">
+          <tf-graph-icon type="MULTI_COLLECTION" height="16"></tf-graph-icon>
+          <span class="legend-item-value">Multi Collection</span>
+          <div class="legend-item-value legend-clarifier">
+            <paper-tooltip animation-delay="0" position="right" offset="0">
+              <div class="custom-tooltip">Fusion node Collection</div>
+            </paper-tooltip>
+          </div>
+        </div>
       </div>
     `;
   }

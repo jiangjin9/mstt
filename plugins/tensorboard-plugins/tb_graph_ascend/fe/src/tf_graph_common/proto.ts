@@ -29,6 +29,7 @@ limitations under the License.
 export enum NodeOpType {
   MODULE = 0,
   DEFAULT = 1,
+  MULTI_COLLECTION = 8,
   API_LIST = 9,
 }
 /** Name of the node */
