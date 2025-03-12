@@ -28,7 +28,11 @@ class EnvironmentCheck(ABC):
         pass
 
     @abstractmethod
-    def check(self):
+    def collect(self):
+        pass
+
+    @abstractmethod
+    def analyze(self):
         pass
 
 
@@ -37,7 +41,11 @@ class HardwareCheck(EnvironmentCheck):
         super().__init__(args)
 
     @abstractmethod
-    def check(self):
+    def collect(self):
+        pass
+
+    @abstractmethod
+    def analyze(self):
         pass
 
 
@@ -46,5 +54,9 @@ class SoftwareCheck(EnvironmentCheck):
         super().__init__(args)
 
     @abstractmethod
-    def check(self):
+    def collect(self):
+        pass
+
+    @abstractmethod
+    def analyze(self):
         pass

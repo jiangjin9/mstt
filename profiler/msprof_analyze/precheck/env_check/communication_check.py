@@ -241,6 +241,14 @@ if __name__ == "__main__":
     parser.add_argument("--expert_model_parallel_size", type=int, default=1, required=True)
     args = parser.parse_args()
 
+<<<<<<< HEAD
     comm_check = CommunicationCheck(args=args)
     comm_check.p2p_comm()
     comm_check.comm_group_destroy()
+=======
+    def collect(self):
+        pass
+
+    def analyze(self):
+        pass
+>>>>>>> cd8a3cee398c52a3c0931a592fe47920c74ed884
