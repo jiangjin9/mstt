@@ -24,7 +24,6 @@ from msprof_analyze.cluster_analyse.recipes.ep_load_balance.ep_load_balance impo
 class TestEPLoadBalance(unittest.TestCase):
 
     def setUp(self):
-        # Initialize test environment and mock data
         self.params = {}
         self.ep_load_balance = EPLoadBalance(self.params)
         self.mock_db_path = "mock_db_path"
@@ -76,7 +75,6 @@ class TestEPLoadBalance(unittest.TestCase):
         Test reducer_func method to ensure it processes multiple DataFrames and generates
         ep_tokens_summary and top_ep_tokens_map correctly.
         """
-        # Mock mapper_res with some data
         mock_mapper_res = [
             pd.DataFrame(
                 {"Rank": [0, 1], "epRanks": [[0, 1], [0, 1]], "InputShapes": ["1,3;4,6;;;;;4", "7,8;10,12;;;;4"]}
