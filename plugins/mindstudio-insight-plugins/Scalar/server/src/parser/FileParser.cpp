@@ -10,7 +10,8 @@ using namespace Insight::Scalar::Parser;
 using namespace Insight::Scalar;
 using namespace Insight;
 
-bool FileParser::CheckFilePathVaild(const std::string &filePath) {
+bool FileParser::CheckFilePathVaild(const std::string& filePath)
+{
     if (filePath.empty()) {
         LOG(LogRank::Error) << "File path is empty";
         return false;
@@ -27,7 +28,8 @@ bool FileParser::CheckFilePathVaild(const std::string &filePath) {
     return true;
 }
 
-std::ifstream FileParser::OpenFileSafe(const std::string &filePath) {
+std::ifstream FileParser::OpenFileSafe(const std::string& filePath)
+{
     std::ifstream file;
     fileName_ = filePath;
     file.setstate(std::ios::badbit);
@@ -39,7 +41,7 @@ std::ifstream FileParser::OpenFileSafe(const std::string &filePath) {
     return file;
 }
 
-bool FileParser::ParserData(const std::string &filePath, uint64_t &offset)
+bool FileParser::ParserData(const std::string& filePath, uint64_t& offset)
 {
     std::ifstream file = OpenFileSafe(filePath);
     if (!file.is_open()) {
@@ -52,7 +54,7 @@ bool FileParser::ParserData(const std::string &filePath, uint64_t &offset)
     // 解析数据是否发生异常,默认为true：无异常
     bool flag = true;
     while (file && ReadRecord(recordStr, file)) {
-        std::map<std::string, std::vector<ScalarPoint> > data;
+        std::map<std::string, std::vector<ScalarPoint>> data;
         if (!ParseRecordToScalar(std::move(recordStr), data)) {
             break;
         }
@@ -63,17 +65,18 @@ bool FileParser::ParserData(const std::string &filePath, uint64_t &offset)
         if (data.empty()) {
             continue;
         }
-        for (auto &[tag, points]: data) {
+        for (auto& [tag, points] : data) {
             if (!UpdateData(filePath, tag, std::move(points))) {
                 return false;
             }
         }
     }
-    flag = UpdateData(filePath, "", {}, true);  // parsed end ,update all data to graph
+    flag = UpdateData(filePath, "", {}, true); // parsed end ,update all data to graph
     return flag;
 }
 
-bool FileParser::ReadCheckSumRecord(std::ifstream &input, std::vector<char> &buffer, size_t size) {
+bool FileParser::ReadCheckSumRecord(std::ifstream& input, std::vector<char>& buffer, size_t size)
+{
     if (!input) {
         return false;
     }
@@ -89,14 +92,14 @@ bool FileParser::ReadCheckSumRecord(std::ifstream &input, std::vector<char> &buf
         return false;
     }
     uint32_t ccrc = 0;
-    input.read(reinterpret_cast<char *>(&ccrc), sizeof(uint32_t));
+    input.read(reinterpret_cast<char*>(&ccrc), sizeof(uint32_t));
     if (input.gcount() != sizeof(uint32_t)) {
         return false;
     }
     return true;
 }
 
-bool FileParser::UpdateData(const std::string &filePath, const std::string &tag, std::vector<ScalarPoint> &&points,
+bool FileParser::UpdateData(const std::string& filePath, const std::string& tag, std::vector<ScalarPoint>&& points,
                             bool force)
 {
     if (!tag.empty()) {
@@ -114,7 +117,7 @@ bool FileParser::ReachLimit()
 {
     constexpr uint32_t maxTagCount = 100;
     constexpr uint32_t maxDataCount = 10000;
-    if (tagSet_.size() > maxTagCount || maxDataCount > dataCount_) {
+    if (tagSet_.size() > maxTagCount || dataCount_ > maxDataCount) {
         return true;
     }
     return false;
@@ -123,7 +126,7 @@ bool FileParser::ReachLimit()
 bool FileParser::UpdateDataToGraph()
 {
     while (!dataCache_.empty()) {
-        auto &[filePath, tag, points] = dataCache_.front();
+        auto& [filePath, tag, points] = dataCache_.front();
         if (!ScalarVisuallyServer::Instance().IsFileImported(filePath)) {
             return false;
         }

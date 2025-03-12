@@ -76,7 +76,7 @@ void LogTextParser::BeforeParse()
         static std::regex globalBatchSizeRegex(R"(\d+$)");
         if (std::smatch match;std::regex_search(line, match, globalBatchSizeRegex)) {
             if (match.size() > 0 && match[0].matched) {
-                fileInfo->globalBatchSize_ = std::stod(match[0].str());
+                fileInfo->SetGlobalBatchSize(std::stod(match[0].str()));
                 break;
             }
         }

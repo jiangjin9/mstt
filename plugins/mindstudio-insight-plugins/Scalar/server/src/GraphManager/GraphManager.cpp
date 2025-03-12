@@ -1,99 +1,94 @@
 /*
 * Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
  */
+#include "GraphManager.h"
 #include <algorithm>
 #include <optional>
 #include "Logger.h"
-#include "SamplerFactory.h"
+#include "Smoother/SmootherFactory.h"
 #include "Util/ScalaryProtocolUtil.h"
-#include "GraphManager.h"
+#include "ScalarVisuallyServer.h"
 
 using namespace Insight::Scalar::GraphOp;
 using namespace Insight;
+using namespace Insight::Scalar;
 using namespace Protocol;
 
-std::optional<GraphData>
-Graph::GetFileData(const std::string &file, uint64_t offset, uint64_t sampleOffset,
-                   std::unique_ptr<Sample::SampleParam> sampleParam) {
-    GraphData data;
-    data.tag_ = tag_;
-    data.filePath_ = file;
+constexpr uint64_t MAX_POINT_PER_REQUEST = 50000; // avoid frontend performance problem, not pull data in one request
+std::vector<DataView> Graph::GetFileData(const std::string& file, uint64_t left, uint64_t right, DataMode mode)
+{
     if (!InnerFile(file)) {
-        return data;
+        return {};
     }
-    auto &dataSrc = dataMap_[file];
-    offset = offset > dataSrc.size() ? dataSrc.size() : offset;
-    std::copy(dataSrc.begin() + static_cast<int64_t>(offset), dataSrc.end(), std::back_inserter(data.graphData_));
-    if (!sampleParam->algorithm_.empty()) {
-        UpdateSample(file, std::move(sampleParam));
-        GetSampledData(file, sampleOffset, data);
+    auto fileInfo = ScalarVisuallyServer::Instance().GetFileInfo(file);
+    if (fileInfo == nullptr) {
+        return {};
     }
-    return data;
+    return fileInfo->GetData(tag_, left, right, mode);
 }
 
-void Graph::UpdateData(const std::string &file, std::vector<ScalarPoint> &&data) {
+void Graph::UpdateData(const std::string& file, std::vector<ScalarPoint>&& data)
+{
     if (!InnerFile(file)) {
         dataFiles_.insert(file);
-        dataMap_[file].clear();
     }
-    auto &dst = dataMap_[file];
-    std::move(data.begin(), data.end(), std::back_inserter(dst));
+    if (data.empty()) {
+        return;
+    }
+    auto fileInfo = ScalarVisuallyServer::Instance().GetFileInfo(file);
+    if (fileInfo == nullptr || fileInfo->Type() != FileInfo::FileType::NORMAL) {
+        return;
+    }
+    fileInfo->UpdateData(tag_, std::move(data));
 }
 
-bool Graph::InnerFile(const std::string &file) {
+bool Graph::InnerFile(const std::string& file)
+{
     return dataFiles_.count(file) != 0;
 }
 
-std::vector<std::string> Graph::GetDataFiles() {
+std::vector<std::string> Graph::GetDataFiles()
+{
     std::vector<std::string> res;
     std::copy(dataFiles_.begin(), dataFiles_.end(), std::back_inserter(res));
     return res;
 }
 
-void Graph::UpdateSample(const std::string &file, std::unique_ptr<Sample::SampleParam> sampleParam) {
+void Graph::UpdateSmoothingParam(const std::string& file, std::unique_ptr<Smoothing::SmoothingParamBase> sampleParam)
+{
     if (sampleParam == nullptr || sampleParam->algorithm_.empty()) {
         return;
     }
-    // init or different sampler
-    if (samplers_.find(file) == samplers_.end() || samplers_.at(file)->GetAlgorithm() != sampleParam->algorithm_) {
-        auto sampler = SampleFactory::Instance().GetSampler(sampleParam->algorithm_);
-        sampler->SetSampleParam(std::move(sampleParam));
-        samplers_[file] = std::move(sampler);
+    auto fileInfo = ScalarVisuallyServer::Instance().GetFileInfo(file);
+    if (fileInfo == nullptr) {
         return;
     }
-    // replace, here no data race
-    if (!samplers_.at(file)->IsSameParam(sampleParam.get())) {
-        samplers_.at(file)->SetSampleParam(std::move(sampleParam));
-    }
+    fileInfo->UpdateSmoothingParam(tag_, std::move(sampleParam));
 }
 
-void Graph::GetSampledData(const std::string &file, uint64_t sampleOffset, GraphData &data) {
-    auto &dataSrc = dataMap_[file];
-    auto samplerPtr = GetSampler(file);
-    if (samplerPtr == nullptr) {
-        return;
-    }
-    data.graphSampledData_ = std::move(samplerPtr->Sample(dataSrc, sampleOffset, -1));
+void Graph::AddFile(const std::string& file)
+{
+    dataFiles_.insert(file);
 }
 
-Sample::SamplerBase *Graph::GetSampler(const std::string &file) {
-    if (samplers_.find(file) != samplers_.end()) {
-        return samplers_[file].get();
-    }
-    return nullptr;
+void Graph::DelFile(const std::string& file)
+{
+    dataFiles_.erase(file);
 }
 
-std::optional<GraphData> GraphManager::GetGraphData(const SingleGraphReqInfo &reqInfo) {
-    if (!GraphExits(reqInfo.tag_)) {
-        LOG(LogRank::Error) << "Get data failed, no such graph, tag:" << reqInfo.tag_;
-        return std::nullopt;
+std::vector<DataView> GraphManager::GetGraphData(const std::string& tag, const std::string& file, uint64_t left,
+                                                 uint64_t right, DataMode mode)
+{
+    if (!GraphExits(tag)) {
+        LOG(LogRank::Error) << "Get data failed, no such graph, tag:" << tag;
+        return {};
     }
-    auto graph = GetGraph(reqInfo.tag_);
-    return graph->GetFileData(reqInfo.file_, reqInfo.offset_, reqInfo.sampleOffset_,
-                              std::make_unique<SampleParam>(reqInfo.sampleAlgorithm_, reqInfo.sampleWeight_));
+    auto graph = GetGraph(tag);
+    return graph->GetFileData(file, left, right, mode);
 }
 
-void GraphManager::UpdateGraphData(const std::string &tag, const std::string &file, std::vector<ScalarPoint> &&data) {
+void GraphManager::UpdateGraphData(const std::string& tag, const std::string& file, std::vector<ScalarPoint>&& data)
+{
     if (!GraphExits(tag)) {
         auto graph = std::make_shared<Graph>(tag);
         graphs_.emplace(tag, graph);
@@ -104,33 +99,48 @@ void GraphManager::UpdateGraphData(const std::string &tag, const std::string &fi
     }
 }
 
-std::shared_ptr<Graph> GraphManager::GetGraph(const std::string &tag) {
+std::shared_ptr<Graph> GraphManager::GetGraph(const std::string& tag)
+{
     if (!GraphExits(tag)) {
         return nullptr;
     }
     return graphs_.at(tag);
 }
 
-bool GraphManager::GraphExits(const std::string &tag) {
+bool GraphManager::GraphExits(const std::string& tag)
+{
     return graphs_.find(tag) != graphs_.end();
 }
 
-void GraphManager::Reset() {
+void GraphManager::Reset()
+{
     graphs_.clear();
 }
 
-std::unordered_map<std::string, std::vector<std::string>> GraphManager::GetAllGraphInfo() {
+std::unordered_map<std::string, std::vector<std::string>> GraphManager::GetAllGraphInfo()
+{
     std::unordered_map<std::string, std::vector<std::string>> res;
-    for (const auto &[tag, graph]: graphs_) {
+    for (const auto& [tag, graph] : graphs_) {
         res[tag] = graph->GetDataFiles();
     }
     return res;
 }
 
-void GraphManager::GetFileTags(std::string &path, std::set<std::string> &tags) {
-    for (auto &[tag, graph]: graphs_) {
+void GraphManager::GetFileTags(std::string& path, std::set<std::string>& tags)
+{
+    for (auto& [tag, graph] : graphs_) {
         if (graph->InnerFile(path)) {
             tags.insert(tag);
         }
     }
+}
+
+void GraphManager::UpdateGraphSmoothingParam(const std::string& tag, const std::string& file,
+                                             std::unique_ptr<SmoothingParamBase> param)
+{
+    if (!GraphExits(tag)) {
+        return;
+    }
+    auto graph = GetGraph(tag);
+    graph->UpdateSmoothingParam(file, std::move(param));
 }
