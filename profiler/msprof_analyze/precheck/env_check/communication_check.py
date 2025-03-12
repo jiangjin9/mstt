@@ -227,7 +227,8 @@ class CommunicationCheck(HardwareCheck):
             logging.error(f"An error occurred while rank {cur_rank} saving data to {dump_path}: {e}")
 
 
-    def analyze(self, save_dir):
+    def collect(self):
+
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value
         :param path: 指定的路径
@@ -252,6 +253,29 @@ class CommunicationCheck(HardwareCheck):
                 print(f"An error occurred while processing {file_path}: {e}")
         with open(self.output + "/communication_check.json", "w") as f:
             json.dump(result, f, indent=4)
+
+    def analyze(self, save_dir):
+        """
+        遍历指定路径下的所有JSON文件，并获取指定键对应的value
+        :param path: 指定的路径
+        :param target_key: 要查找的键
+        :return: 包含文件路径和对应值的字典
+        """
+        result = {}
+        # 生成所有JSON文件的路径
+        json_files = (os.path.join(root, file) for root, _, files in os.walk(save_dir) for file in files if file.endswith('.json'))
+        for file_path in json_files:
+            try:
+                # 打开并加载JSON文件
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    for key in data:
+                        result.setdefault(key, []).append(data[key])
+            except json.JSONDecodeError:
+                print(f"Error decoding JSON in {file_path}")
+            except Exception as e:
+                print(f"An error occurred while processing {file_path}: {e}")
+        return result
 
 
 if __name__ == "__main__":

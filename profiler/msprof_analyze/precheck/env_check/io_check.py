@@ -186,7 +186,6 @@ class IOCheck(HardwareCheck):
                 data[key] = sum(value) / len(value)
         return data
 
-
     def analyze_and_save(self, file_dir):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value，并将结果保存到指定的文件中
@@ -233,3 +232,5 @@ if __name__ == "__main__":
     io.clean_cache_file('npy')
     io.collect()
     io.analyze('./tmp_result/')
+    io.clean_cache_file('npy')
+
