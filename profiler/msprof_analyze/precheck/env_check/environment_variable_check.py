@@ -31,7 +31,9 @@ class EnvironmentVariableCheck(SoftwareCheck):
     def __init__(self, args):
         super().__init__(args)
         self.output_path = args.output
+        self.nproc_per_node = args.nproc_per_node
         self.world_size = args.world_size
+        self.nnodes = args.world_size / self.nproc_per_node
         self.rank = args.rank
         self.node_rank = args.node_rank
         self.local_rank = args.local_rank
@@ -95,10 +97,10 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
         if self.rank == 0:
             file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
-            while len(file_path_list) < self.world_size:
-                time.sleep(10)
+            while len(file_path_list) < self.nnodes:
                 self.logger.info(f"Waiting for other nodes to finish checking Python libraries.")
                 file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
+                time.sleep(10)
             
             for file_path in file_path_list:
                 with FileOpen(file_path, "r") as file:
