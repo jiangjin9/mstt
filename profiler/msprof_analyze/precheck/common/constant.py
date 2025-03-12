@@ -36,9 +36,16 @@ class Constant:
     ENABLE_STACKTRACE_LOGGING = False
     LOGGING_LEVEL = logging.INFO
 
+    # Target config file path
+    TARGET_VARIABLE_FILE_PATH = "./target_config/target_env_variables.yaml"
+    TARGET_LIBRARY_FILE_PATH = './target_config/target_requirements.txt'
+
     # env precheck
     DATA_DIR = "data"
+    MAX_PATH_SIZE = 255  # Max path size    
+    MAX_FILE_BYTES = 64 * 1024  # Input file size limit 64 KB
     DIR_AUTHORITY = 0o750
+    File_AUTHORITY = 0o640
 
 
 class TimeConstant:

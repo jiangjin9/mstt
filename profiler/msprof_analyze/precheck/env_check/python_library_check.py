@@ -12,7 +12,17 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import glob
+import os
+import logging
+import importlib.metadata
+import time
+import pkg_resources
+
+from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
+from msprof_analyze.precheck.common.constant import Constant
+from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
 
 
 class PythonLibraryCheck(SoftwareCheck):
@@ -20,9 +30,93 @@ class PythonLibraryCheck(SoftwareCheck):
 
     def __init__(self, args):
         super().__init__(args)
+        self.output_path = args.output
+        self.nproc_per_node = args.nproc_per_node
+        self.world_size = args.world_size
+        self.nnodes = args.nnodes
+        self.rank = args.rank
+        self.node_rank = args.node_rank
+        self.local_rank = args.local_rank
+        self.no_shared_storage = args.no_shared_storage
+
+        if self.local_rank != 0:
+            return
+        self.data_file_path = os.path.join(self.output_path, Constant.DATA_DIR,
+                                           f"{self.CHECK_TYPE}_{self.node_rank}.txt")
+        File.create_file(self.data_file_path)
+        self.logger = logging.getLogger(f"{self.CHECK_TYPE}_node_{self.rank}")
 
     def collect(self):
-        pass
+        if self.local_rank != 0:
+            return
+        target_libraries = self.__get_target_libraries()
+        env_libraries = self.__get_env_libraries()
+        missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
+        self.__log_result(missing_or_different)
 
     def analyze(self):
-        pass
+        if self.rank == 0:
+            file_path_list = glob.glob(os.path.join(self.output_path, Constant.DATA_DIR, f"{self.CHECK_TYPE}_*.txt"))
+            while len(file_path_list) < self.nnodes:
+                self.logger.info(f"Waiting for other nodes to finish checking Python libraries.")
+                file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
+                time.sleep(10)
+            
+            for file_path in file_path_list:
+                with FileOpen(file_path, "r") as file:
+                    self.logger.warning(file.file_reader.read())
+
+    def __get_target_libraries(self):
+        current_directory = os.path.dirname(os.path.abspath(__file__))
+        requirements_file_path = os.path.join(current_directory, Constant.TARGET_LIBRARY_FILE_PATH)
+        target_libs = {}
+        with FileOpen(requirements_file_path) as file:
+            if not file.file_reader:
+                return {}
+            for line in file.file_reader:
+                line = line.strip()
+                if line and not line.startswith('#'):
+                    try:
+                        lib = pkg_resources.Requirement.parse(line)
+                        target_libs[lib.project_name] = lib.specifier
+                    except ValueError:
+                        self.logger.warning(f"Skipping invalid line: {line}")
+        return target_libs
+
+    def __get_env_libraries(self):
+        env_libs = {}
+    
+        for package in importlib.metadata.distributions():
+            env_libs[package.metadata['Name']] = package.version
+        return env_libs
+    
+
+    def __check_env_libraries(self, target_libraries, env_libraries):
+        missing_or_mismatched = []
+
+        for lib_name, specifier in target_libraries.items():
+            if lib_name in env_libraries:
+                installed_version = env_libraries[lib_name]
+                if specifier and not specifier.contains(installed_version):
+                    missing_or_mismatched.append(f"Third-party libraries '{lib_name}' version mismatch, "
+                                                 f"expected '{specifier}', got '{installed_version}'.")
+            else:
+                missing_or_mismatched.append(f"Third-party libraries '{lib_name}' missing, "
+                                             f"expected version: '{specifier}'.")
+        return missing_or_mismatched
+
+    def __log_result(self, missing_or_mismatched):
+        with FdOpen(self.data_file_path) as file:
+            file.write(f"NODE_RANK {self.node_rank} checking Python libraries result:\n")
+            if missing_or_mismatched:
+                file.write(f"Missing or version-mismatched Python libraries:\n")
+                for item in missing_or_mismatched:
+                    file.write(item + "\n")
+            else:
+                file.write(f"All required Python libraries are present and have the correct versions.\n")
+        self.logger.info(f"NODE_RANK {self.node_rank} finished checking Python libraries.")
+
+
+if __name__ == '__main__':
+    python_library_check = PythonLibraryCheck()
+    python_library_check.check()
