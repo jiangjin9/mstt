@@ -12,8 +12,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import logging
 
+
+import time
+import torch_npu
+import logging
 from msprof_analyze.precheck.common.constant import Constant
 
 
@@ -54,3 +57,20 @@ class TimeAnalyze():
             isproblem = False
 
         return slow_rank, slow_time, max_ratio, isproblem
+
+class Timer:
+    def __init__(self):
+        self.start_time = None
+        self.end_time = None
+        self.delta = 0
+
+    def start(self):
+        self.start_time = torch_npu.npu.Event(enable_timing=True)
+        self.end_time = torch_npu.npu.Event(enable_timing=True)
+        self.start_time.record()
+
+    def stop(self):
+        self.end_time.record()
+        torch_npu.npu.synchronize()
+        self.delta = self.start_time.elapsed_time(self.end_time) / 1000
+
