@@ -98,6 +98,7 @@ class MatchNodesController:
                 'success': False,
                 'error': '输入或输出统计误差值为空(Input and output statistical error calculation failed)',
             }
+
         if precision_error == -1:
             return {
                 'success': False,
@@ -233,11 +234,11 @@ class MatchNodesController:
         for key, diff_values in statistical_diff.items():
             # 格式化相对误差字段
             for field in ['MaxRelativeErr', 'MinRelativeErr', 'NormRelativeErr', 'MeanRelativeErr']:
-                diff_values[field] = GraphUtils.format_relative_err(diff_values.get(field, 0))
+                diff_values[field] = GraphUtils.format_relative_err(diff_values.get(field, float('nan')))
 
             # 转换 absErr 为 NaN 字符串
             for field in ['MaxAbsErr', 'MinAbsErr', 'MeanAbsErr', 'NormAbsErr']:
-                diff_values[field] = GraphUtils.nan_to_str(diff_values.get(field, 0))
+                diff_values[field] = GraphUtils.nan_to_str(diff_values.get(field, float('nan')))
             if key in graph_npu_node_data:
                 graph_npu_node_data[key].update(diff_values)
             else:
