@@ -368,7 +368,7 @@ class DistributedClusterBase:
         torch.distributed.destroy_process_group()
         if not torch.distributed.is_initialized():
             self.print_rank0("All communication group have been destroyed!")
-    
+
     def collect_global_info(
         self,
         send_file_dir,
@@ -396,7 +396,7 @@ class DistributedClusterBase:
             "node_rank": self.node_rank,
             "master_addr": self.master_addr,
             "master_port": self.master_port,
-            "master_rank_num": self.master_rank_num,
+            "master_rank_num": self.local_world_size,
             "split_file_size": split_file_size,
             "time_out": time_out,
             "log_file": log_file

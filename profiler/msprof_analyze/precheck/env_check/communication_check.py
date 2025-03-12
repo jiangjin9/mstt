@@ -21,5 +21,8 @@ class CommunicationCheck(HardwareCheck):
     def __init__(self, args):
         super().__init__(args)
 
-    def check(self):
+    def collect(self):
+        pass
+
+    def analyze(self):
         pass

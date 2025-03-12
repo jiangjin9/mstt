@@ -36,6 +36,10 @@ class Constant:
     ENABLE_STACKTRACE_LOGGING = False
     LOGGING_LEVEL = logging.INFO
 
+    # env precheck
+    DATA_DIR = "data"
+    DIR_AUTHORITY = 0o750
+
 
 class TimeConstant:
     """Time related constants"""

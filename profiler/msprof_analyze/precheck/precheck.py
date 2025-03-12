@@ -14,12 +14,14 @@
 # limitations under the License.
 import os
 import logging
-import multiprocessing
+import tarfile
 import subprocess
 
 from msprof_analyze.precheck.runner.__main__ import get_conda_envs_info
 from msprof_analyze.precheck.arguments import parse_args
 from msprof_analyze.precheck.env_check.check_item_factory import CheckItemFactory
+from msprof_analyze.precheck.common.constant import Constant
+from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 
 
 class Precheck:
@@ -42,7 +44,7 @@ class Precheck:
             "/bin/bash", "-ic",
             f"{conda_activate_cmd} && cd {os.getcwd()} && "
             f"torchrun "
-            f"--master_addr={master_addr} "
+            f"--master_addr='{master_addr}' "
             f"--master_port={master_port} "
             f"--nproc_per_node={nproc_per_node} "
             f"--nnodes={nnodes} "
@@ -52,8 +54,8 @@ class Precheck:
             f"--pipeline-model-parallel-size {pipeline_model_parallel_size} "
             f"--context-parallel-size {context_parallel_size} "
             f"--expert-model-parallel-size {expert_model_parallel_size} "
-            f"--output {output} "
-            f"--check-type {check_type} "
+            f"--output '{output}' "
+            f"--check-type '{check_type}' "
             + ("--no-shared-storage " if kwargs.get("no_shared_storage", False) else "")
         ]
         try:
@@ -69,10 +71,33 @@ class Precheck:
         if not check_type:
             return
         check_items = CheckItemFactory.get_check_item(check_type)
+        for i, check_item in enumerate(check_items):
+            check_items[i] = check_item(args)
+            check_items[i].collect()
+        data_path = os.path.join(args.output, Constant.DATA_DIR)
+        if not os.path.exists(data_path):
+            os.makedirs(data_path, mode=Constant.DIR_AUTHORITY)
+        if args.no_shared_storage and args.nnodes > 1:
+            DistributedClusterBase().collect_global_info(data_path, data_path)
+            Precheck.extract_data(data_path)
         for check_item in check_items:
-            check_obj = check_item(args)
-            check_obj.check()
+            check_item.analyze()
         return
+
+    @staticmethod
+    def extract_data(data_path):
+        rank_dir_path = os.listdir(data_path)
+        for rank_dir_name in rank_dir_path:
+            rank_path = os.path.join(data_path, rank_dir_name)
+            if not rank_dir_name.startswith("rank") or not os.path.isdir(rank_path):
+                continue
+            node_dir_path = os.listdir(rank_path)
+            for node_dir_name in node_dir_path:
+                if not node_dir_name.startswith("node"):
+                    continue
+                merge_data_path = os.path.join(rank_path, node_dir_name, "merge.zip")
+                with tarfile.open(merge_data_path, "r") as tar:
+                    tar.extractall(path=data_path)
 
 
 if __name__ == '__main__':

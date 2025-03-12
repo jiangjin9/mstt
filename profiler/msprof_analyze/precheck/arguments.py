@@ -24,6 +24,7 @@ def parse_args(ignore_unknow_args=True):
         args, _ = parser.parse_known_args()
     else:
         args = parser.parse_args()
+    args.output = os.path.abspath(args.output)
     args.rank = int(os.getenv("RANK", "0"))
     args.node_rank = int(os.getenv('GROUP_RANK', '0'))
     args.local_rank = int(os.getenv("LOCAL_RANK", '0'))
@@ -31,6 +32,7 @@ def parse_args(ignore_unknow_args=True):
     args.nproc_per_node = int(os.getenv("LOCAL_WORLD_SIZE", '8'))
     args.master_addr = os.getenv("MASTER_ADDR", 'localhost')
     args.master_port = int(os.getenv("MASTER_PORT", '6000'))
+    args.nnodes = args.world_size / args.nproc_per_node
     return args
 
 
