@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from msprobe.core.common.log import logger
 
@@ -19,6 +20,23 @@ def run_ut():
     if os.path.exists(report_dir):
         shutil.rmtree(report_dir)
     os.makedirs(report_dir)
+
+    tmpdir = tempfile.mkdtemp()
+    sitecustomize_path = os.path.join(tmpdir, "sitecustomize.py")
+
+    with open(sitecustomize_path, "w") as f:
+        f.write("""
+import mindspore
+
+class Distributed:
+    P2POp = None
+
+if not hasattr(mindspore.mint, 'distributed'):
+    setattr(mindspore.mint, 'distributed', Distributed())
+        """)
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = f"{tmpdir}:{env.get('PYTHONPATH', '')}"
 
     pytest_cmd = [
                      "python3", "-m", "pytest",
