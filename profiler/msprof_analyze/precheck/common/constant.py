@@ -46,6 +46,7 @@ class Constant:
     MAX_FILE_BYTES = 64 * 1024  # Input file size limit 64 KB
     DIR_AUTHORITY = 0o750
     File_AUTHORITY = 0o640
+    RATIO_THRESHOLD = 0.05
 
 
 class TimeConstant:
