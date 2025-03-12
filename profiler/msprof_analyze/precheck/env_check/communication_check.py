@@ -22,7 +22,7 @@ from analyze import Timer
 import torch
 import torch_npu
 from torch import distributed as dist
-from distributed_cluster_base import DistributedClusterBase
+from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
 
 
@@ -32,8 +32,7 @@ class CommunicationCheck(HardwareCheck):
     def __init__(self, args):
         super().__init__(args)
         self.world_size = args.world_size
-        self.output = args.output if args is not None else "./env_check.json"
-        self.tmp_path = '/tmp/p2p_test'
+        self.output = args.output if args is not None else "./"
         self.tp = args.tensor_model_parallel_size
         self.pp = args.pipeline_model_parallel_size
         self.cp = args.context_model_parallel_size
@@ -42,6 +41,7 @@ class CommunicationCheck(HardwareCheck):
         self.initialize()
         self.rank = dist.get_rank()
         self.no_share_storage = False or args.no_shared_storage 
+        self.tmp_path = '/tmp/p2p_test' 
 
     def validate_parallel_strategy(self):
         if self.tp * self.pp * self.cp * self.ep == 0:
@@ -196,10 +196,14 @@ class CommunicationCheck(HardwareCheck):
                 timer.stop()
                 local_cost[group_name].append(timer.delta)
             local_cost[f"{group_name}_avg_cost"] = sum(local_cost[group_name]) / iteration
-        self.dump_file(local_cost, self.output)
         if self.no_share_storage:
-            self.collect_data()
-
+            self.collect(local_cost, self.tmp_path)
+        else:
+            tmp_dir = os.path.join(self.output, 'tmp')
+            if not os.path.exists(tmp_dir):
+                os.makedirs(tmp_dir)
+            self.collect(local_cost, tmp_dir)
+            
     def get_file_path(self, file_path, file_name):
         """get the file path of the given file name"""
         if not os.path.exists(file_path):
@@ -207,7 +211,7 @@ class CommunicationCheck(HardwareCheck):
             os.makedirs(file_path)
         return os.path.join(file_path, file_name)
 
-    def dump_file(self, data, save_dir):
+    def collect(self, data, save_dir):
         """save data to file as worker_x_rank_y.json"""
         cur_rank = dist.get_rank()
         worker_id = os.getenv("GROUP_RANK")
@@ -215,25 +219,13 @@ class CommunicationCheck(HardwareCheck):
             raise ValueError("GROUP_ID environment variable is not set.")
         if data is None:
             raise ValueError(f"data is not created by rank {cur_rank}, please check this")
-        dump_path = self.get_file_path(self.tmp_path, f"worker_{worker_id}_rank_{cur_rank}.json")
+        dump_path = self.get_file_path(save_dir, f"worker_{worker_id}_rank_{cur_rank}.json")
         try:
             with open(dump_path, 'w') as f:
                 json.dump(data, f, indent=4)
         except Exception as e:
             logging.error(f"An error occurred while rank {cur_rank} saving data to {dump_path}: {e}")
 
-    def collect(self):
-        """
-        将全部节点搜集的日志汇聚到master节点，共享存储不需要该操作
-        """
-        worker_id = os.getenv("GROUP_RANK")
-        if worker_id is None:
-            raise ValueError("GROUP_ID environment variable is not set.")
-        send_file_dir = self.get_file_path(self.tmp_path, f'worker_{worker_id}_rank_{self.rank}.json')
-        receive_file_dir = os.path.join(self.output, 'collected_data')
-        if self.rank == 0:
-            logging.info(f"master node {self.rank} is collecting data from other nodes")
-        self.dcb.collect_global_info(send_file_dir, receive_file_dir, time_out=1800, log_file="./comm_test.log")
 
     def analyze(self, save_dir):
         """
@@ -243,6 +235,8 @@ class CommunicationCheck(HardwareCheck):
         :return: 包含文件路径和对应值的字典
         """
         result = {}
+        if self.rank != 0:
+            return
         # 生成所有JSON文件的路径
         json_files = (os.path.join(root, file) for root, _, files in os.walk(save_dir) for file in files if file.endswith('.json'))
         for file_path in json_files:
@@ -256,7 +250,8 @@ class CommunicationCheck(HardwareCheck):
                 print(f"Error decoding JSON in {file_path}")
             except Exception as e:
                 print(f"An error occurred while processing {file_path}: {e}")
-        return result
+        with open(self.output + "/communication_check.json", "w") as f:
+            json.dump(result, f, indent=4)
 
 
 if __name__ == "__main__":
