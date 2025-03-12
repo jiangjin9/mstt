@@ -162,6 +162,11 @@ class CommunicationCheck(HardwareCheck):
             group_info_dict["cp"] = [self.dcb.get_context_parallel_group_ranks(), 
                                      self.dcb.get_context_parallel_group()]
         return group_names_list, group_info_dict
+    
+    def get_group_name(self):
+        if len(self.group_names_list) ==0:
+            return self.group_names_list
+        
 
     def p2p_comm(self, iteration: int = 5, batch_size=(32, 4096, 8192)):
         """Perform point-to-point communication between ranks in the group"""
@@ -217,7 +222,7 @@ class CommunicationCheck(HardwareCheck):
         except Exception as e:
             logging.error(f"An error occurred while rank {cur_rank} saving data to {dump_path}: {e}")
 
-    def collect_data(self):
+    def collect(self):
         """
         将全部节点搜集的日志汇聚到master节点，共享存储不需要该操作
         """
@@ -230,6 +235,29 @@ class CommunicationCheck(HardwareCheck):
             logging.info(f"master node {self.rank} is collecting data from other nodes")
         self.dcb.collect_global_info(send_file_dir, receive_file_dir, time_out=1800, log_file="./comm_test.log")
 
+    def analyze(self, save_dir):
+        """
+        遍历指定路径下的所有JSON文件，并获取指定键对应的value
+        :param path: 指定的路径
+        :param target_key: 要查找的键
+        :return: 包含文件路径和对应值的字典
+        """
+        result = {}
+        # 生成所有JSON文件的路径
+        json_files = (os.path.join(root, file) for root, _, files in os.walk(save_dir) for file in files if file.endswith('.json'))
+        for file_path in json_files:
+            try:
+                # 打开并加载JSON文件
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    for key in data:
+                        result.setdefault(key, []).append(data[key])
+            except json.JSONDecodeError:
+                print(f"Error decoding JSON in {file_path}")
+            except Exception as e:
+                print(f"An error occurred while processing {file_path}: {e}")
+        return result
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -241,14 +269,6 @@ if __name__ == "__main__":
     parser.add_argument("--expert_model_parallel_size", type=int, default=1, required=True)
     args = parser.parse_args()
 
-<<<<<<< HEAD
     comm_check = CommunicationCheck(args=args)
     comm_check.p2p_comm()
     comm_check.comm_group_destroy()
-=======
-    def collect(self):
-        pass
-
-    def analyze(self):
-        pass
->>>>>>> cd8a3cee398c52a3c0931a592fe47920c74ed884

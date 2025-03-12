@@ -176,11 +176,19 @@ class IOCheck(HardwareCheck):
         except Exception as e:
             logging.error(f"Error saving results to {self.output}: {e}")
     
-            
-        
+    
+    def collect(self):
+        pass
+    
+    def analyze(self, save_dir, target_keys: list):
+        pass
 
 
-<<<<<<< HEAD
+
+
+
+
+
 if __name__ == "__main__":
     io = IOCheck()
     io.generate_file_like_log()
@@ -189,10 +197,3 @@ if __name__ == "__main__":
     io.read_file_like_ckpt()
     io.clean_cache_file('txt')
     io.clean_cache_file('npy')
-=======
-    def collect(self):
-        pass
-
-    def analyze(self):
-        pass
->>>>>>> cd8a3cee398c52a3c0931a592fe47920c74ed884
