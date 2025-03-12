@@ -214,9 +214,9 @@ class IOCheck(HardwareCheck):
                         return dict1
                     data_to_merge = merge_dicts(data_to_merge, file_data)
             except FileNotFoundError:
-                print(f"文件 {file_path} 未找到。")
+                logging.error(f"文件 {file_path} 未找到。")
             except json.JSONDecodeError:
-                print(f"文件 {file_path} 不是有效的 JSON 文件。")
+                logging.error(f"文件 {file_path} 不是有效的 JSON 文件。")
         data_to_merge = self.process_dict(data_to_merge)
         with open('./final_result.json', 'w') as f:
             json.dump(data_to_merge, f, indent=4)
