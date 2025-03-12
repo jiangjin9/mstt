@@ -364,7 +364,6 @@ class CompareConst:
                              MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR]
 
     # dtype match
-
     DTYPE_MATCH_GROUPS = [
         {Const.FLOAT16, Const.FLOAT32, Const.BFLOAT16},
         {Const.TORCH_FLOAT16, Const.TORCH_FLOAT32, Const.TORCH_BFLOAT16}
@@ -387,13 +386,6 @@ class CompareConst:
         Const.PARAMS: PARAMS_STRUCT,
         Const.PARAMS_GRAD: PARAMS_GRAD_STRUCT
     }
-
-    STRUCT_COMPARE_KEY = [
-        INPUT_STRUCT,
-        OUTPUT_STRUCT,
-        PARAMS_STRUCT,
-        PARAMS_GRAD_STRUCT
-    ]
 
     # compare standard
     HUNDRED_RATIO_THRESHOLD = 0.01
@@ -473,6 +465,14 @@ class CompareConst:
         MAX_DIFF: None, MIN_DIFF: None, MEAN_DIFF: None, NORM_DIFF: None, MAX_RELATIVE_ERR: None,
         MIN_RELATIVE_ERR: None, MEAN_RELATIVE_ERR: None, NORM_RELATIVE_ERR: None
     }
+
+    API_MAPPING_KEYS_TO_COMPARE = [
+                ('ms_args', 'pt_args'),
+                ('ms_output', 'pt_output'),
+                ('ms_parameters', 'pt_parameters'),
+                ('ms_parameters_grad', 'pt_parameters_grad'),
+            ]
+
     INPUT_PATTERN = Const.SEP + Const.INPUT + Const.SEP
     KWARGS_PATTERN = Const.SEP + Const.KWARGS + Const.SEP
     OUTPUT_PATTERN = Const.SEP + Const.OUTPUT + Const.SEP

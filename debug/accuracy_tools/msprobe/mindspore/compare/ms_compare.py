@@ -116,7 +116,7 @@ class MSComparator(Comparator):
 
     def get_api_indices_dict(self, op_name_df):
         """
-        生成一个api对应的所有的input、output等的index的键值对字典
+        生成多个api对应的各自的所有的input、output等的index的键值对字典
         示例：
         {'Functional.conv2d': [0, 1, 2, 3],
         'Functional.batch_norm': [4, 5, 6, 7, 8]
@@ -143,13 +143,8 @@ class MSComparator(Comparator):
         pt_api_indices_dict = self.get_api_indices_dict(bench_df)
 
         for mapping_dict in self.api_mapping_dict:
-            keys_to_compare = [
-                ('ms_args', 'pt_args'),
-                ('ms_output', 'pt_output'),
-                ('ms_parameters', 'pt_parameters'),
-                ('ms_parameters_grad', 'pt_parameters_grad'),
-            ]
-            if not all(len(mapping_dict.get(k1, [])) == len(mapping_dict.get(k2, [])) for k1, k2 in keys_to_compare):
+            if not all(len(mapping_dict.get(k1, [])) == len(mapping_dict.get(k2, [])) for k1, k2 in
+                       CompareConst.API_MAPPING_KEYS_TO_COMPARE):
                 logger.warning('The user-defined mapping table is incorrect,\
                                 make sure that the number of parameters is equal')
                 continue
