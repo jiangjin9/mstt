@@ -102,7 +102,7 @@ class JitDump(_MindsporeFunctionExecutor):
             return False
         return True
 
-    def grad(self, obj, grad, weights, grad_position, *args, **kwargs):
+    def grad(self, obj, grad, weights, grad_position, False, *args, **kwargs):
         if JitDump.jit_dump_switch and JitDump.jit_enable:
             _api_register.restore_all_api()
         output = self._executor.grad(grad, obj, weights, grad_position, *args, *(kwargs.values()))
