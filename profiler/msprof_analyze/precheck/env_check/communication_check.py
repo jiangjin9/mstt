@@ -18,7 +18,7 @@ from typing import List, Optional
 import argparse
 import json
 import logging
-from analyze import Timer
+from msprof_analyze.precheck.env_check.analyze import Timer
 import torch
 import torch_npu
 from torch import distributed as dist
@@ -168,7 +168,7 @@ class CommunicationCheck(HardwareCheck):
             return []
         return self.group_names_list
         
-    def p2p_comm(self, iteration: int = 5, batch_size=(32, 4096, 8192)):
+    def collect(self, iteration: int = 5, batch_size=(32, 4096, 8192)):
         """Perform point-to-point communication between ranks in the group"""
         group_names_list, group_info_dict = self.comm_group_create()
         local_cost = {"rank": dist.get_rank()}
@@ -197,12 +197,13 @@ class CommunicationCheck(HardwareCheck):
                 local_cost[group_name].append(timer.delta)
             local_cost[f"{group_name}_avg_cost"] = sum(local_cost[group_name]) / iteration
         if self.no_share_storage:
-            self.collect(local_cost, self.tmp_path)
+            self.dump_tmp_file(local_cost, self.tmp_path)
         else:
             tmp_dir = os.path.join(self.output, 'tmp')
             if not os.path.exists(tmp_dir):
                 os.makedirs(tmp_dir)
-            self.collect(local_cost, tmp_dir)
+            self.dump_tmp_file(local_cost, tmp_dir)
+        self.dcb.destroy_comm()
             
     def get_file_path(self, file_path, file_name):
         """get the file path of the given file name"""
@@ -211,7 +212,7 @@ class CommunicationCheck(HardwareCheck):
             os.makedirs(file_path)
         return os.path.join(file_path, file_name)
 
-    def collect(self, data, save_dir):
+    def dump_tmp_file(self, data, save_dir):
         """save data to file as worker_x_rank_y.json"""
         cur_rank = dist.get_rank()
         worker_id = os.getenv("GROUP_RANK")
@@ -232,7 +233,7 @@ class CommunicationCheck(HardwareCheck):
                 if file.endswith('.json'):
                     yield os.path.join(root, file)
     
-    def analyze(self, save_dir, file_name: str = '/communication_check.json'):
+    def analyze(self, save_dir, file_name: str = 'communication_check.json'):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value
         """

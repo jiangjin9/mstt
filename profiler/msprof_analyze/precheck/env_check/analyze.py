@@ -21,15 +21,15 @@ from msprof_analyze.precheck.common.constant import Constant
 
 
 class TimeAnalyze():
-    def __init__(self, input_time):
-        self.time = input_time
+    def __init__(self, time_data):
+        self.time_data = time_data
 
     def time_analyze(self):
-        if not self.time:
-            logging.ERROR("self.time is undefined.")
-            return None
+        if not self.time_data:
+            logging.ERROR("Running time is empty.")
+            return None, None, None, None
         
-        time_list = list(self.time.values())
+        time_list = list(self.time_data.values())
         slow_rank = None
         slow_time = None
         mean_time = 0
@@ -37,7 +37,7 @@ class TimeAnalyze():
         
         # 耗时极值编号和数据
         slow_time = max(time_list)
-        slow_rank = max(self.time, key=self.time.get)
+        slow_rank = max(self.time_data, key=self.time_data.get)
 
         # 计算快慢差异
         try:
@@ -78,4 +78,3 @@ class Timer:
         self.end_time.record()
         torch_npu.npu.synchronize()
         self.delta = self.start_time.elapsed_time(self.end_time) / 1000
-
