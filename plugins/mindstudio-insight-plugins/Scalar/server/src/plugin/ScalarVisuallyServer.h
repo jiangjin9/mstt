@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <future>
 #include <unordered_map>
+#include <string_view>
 #include "defs/ConceptDefs.h"
 #include "FileManager/FileInfoManager.h"
 #include "GraphManager/GraphManager.h"
@@ -47,14 +48,15 @@ public:
     std::vector<std::string> GetFileHierarchy(const std::string &path);
     // 文件增删改查
     std::shared_ptr<FileInfo::File> AddFile(const std::string &file);
+    void AddVirtualFile(std::shared_ptr<FileInfo::File> fileInfo);
     bool IsFileImported(std::string_view path);
     void AddFileWatch(const std::vector<std::string> &fileList);
     bool IsFileWatched(std::string &&path);
     static bool IsFileSupported(std::string_view path);
     void GetFileTags(std::set<std::string> &tags, std::string &path);
     std::unordered_map<std::string, std::set<std::string> > GetCreatedFileGroupByDir();
-
     std::shared_ptr<FileInfo::File> GetFileInfo(const std::string &file);
+    void DelVirtualFile(std::shared_ptr<FileInfo::File> file);
 
     // Parse file func
     bool AddParseTask(const std::string &projectName, std::vector<std::string> fileList);
@@ -75,14 +77,15 @@ public:
     std::shared_ptr<Parser::FileParser> GetFileParser(ParseDataType type);
 
     // 表格数据
-    std::vector<std::string> GetGraphInfo(const std::string &tag);
+    std::shared_ptr<Graph> GetGraph(const std::string& tag);
+    std::vector<std::string> GetGraphContainsFile(const std::string &tag);
 
-    std::vector<ScalarPoint> GetGraphData(const std::string &tag, const std::string &file, uint64_t offset);
+    std::vector<DataView> GetGraphData(const std::string &tag, const std::string &file, uint64_t left, uint64_t right,
+                                       DataMode mode);
 
     void UpdateSmoothingParam(const std::string &tag, const std::string &file,
-                              std::unique_ptr<Smoothing::SmoothingParam> param);
+                              std::unique_ptr<Smoothing::SmoothingParamBase> param);
 
-    std::vector<ScalarPoint> GetGraphSmoothingData(const std::string &tag, const std::string &file, uint64_t offset);
     std::unordered_map<std::string, std::vector<std::string> > GetAllGraphInfo();
     void UpdateGraph(const std::string &tag, const std::string &path, std::vector<ScalarPoint> &&data);
 
