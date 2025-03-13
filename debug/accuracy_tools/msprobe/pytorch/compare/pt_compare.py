@@ -29,7 +29,6 @@ class PTComparator(Comparator):
         self.fuzzy_match = mode_config.fuzzy_match
         self.dump_mode = mode_config.dump_mode
 
-        self.frame_name = PTComparator.__name__
         self.data_mapping = data_mapping
         if isinstance(self.data_mapping, str) or self.data_mapping is None:
             self.data_mapping_dict = self.load_mapping_file(self.data_mapping)

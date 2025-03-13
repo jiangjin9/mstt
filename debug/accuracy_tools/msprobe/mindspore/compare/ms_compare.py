@@ -48,7 +48,6 @@ class MSComparator(Comparator):
 
     def __init__(self, mode_config, mapping_config=None, is_cross_framework=False):
         super().__init__(mode_config)
-        self.frame_name = MSComparator.__name__
 
         self.stack_mode = mode_config.stack_mode
         self.auto_analyze = mode_config.auto_analyze
@@ -64,11 +63,11 @@ class MSComparator(Comparator):
             self.cross_frame = is_cross_framework
         else:
             self.cross_frame = self.cell_mapping is not None or self.api_mapping is not None
+
         self.cell_mapping_dict = self.load_mapping_file(self.cell_mapping)
         self.api_mapping_dict = self.load_mapping_file(self.api_mapping)
         if self.api_mapping is not None:
             self.ms_to_pt_mapping = self.load_internal_api()
-
         if isinstance(self.data_mapping, str) or self.data_mapping is None:
             self.data_mapping_dict = self.load_mapping_file(self.data_mapping)
         elif isinstance(self.data_mapping, dict):
