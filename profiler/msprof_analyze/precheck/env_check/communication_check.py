@@ -164,8 +164,9 @@ class CommunicationCheck(HardwareCheck):
         return group_names_list, group_info_dict
     
     def get_group_name(self):
-        if len(self.group_names_list) ==0:
-            return self.group_names_list
+        if len(self.group_names_list) == 0:
+            return []
+        return self.group_names_list
         
     def p2p_comm(self, iteration: int = 5, batch_size=(32, 4096, 8192)):
         """Perform point-to-point communication between ranks in the group"""
@@ -225,7 +226,13 @@ class CommunicationCheck(HardwareCheck):
         except Exception as e:
             logging.error(f"An error occurred while rank {cur_rank} saving data to {dump_path}: {e}")
 
-    def analyze(self, save_dir):
+    def get_json_files(self, file_dir):
+        for root, _, files in os.walk(file_dir):
+            for file in files:
+                if file.endswith('.json'):
+                    yield os.path.join(root, file)
+    
+    def analyze(self, save_dir, file_name: str = '/communication_check.json'):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value
         """
@@ -233,7 +240,7 @@ class CommunicationCheck(HardwareCheck):
         if int(os.getenv('GROUP_RANK')) != 0:
             return
         # 生成所有JSON文件的路径
-        json_files = (os.path.join(root, file) for root, _, files in os.walk(save_dir) for file in files if file.endswith('.json'))
+        json_files = self.get_json_files(save_dir)
         for file_path in json_files:
             try:
                 # 打开并加载JSON文件
@@ -244,8 +251,8 @@ class CommunicationCheck(HardwareCheck):
             except json.JSONDecodeError:
                 logging.error(f"Error decoding JSON in {file_path}")
             except Exception as e:
-                print(f"An error occurred while processing {file_path}: {e}")
-        with open(self.output + '/communication_check.json', 'w', encoding='utf-8') as f:
+                logging.error(f"An error occurred while processing {file_path}: {e}")
+        with open(os.path.join(self.output, file_name), 'w', encoding='utf-8') as f:
             json.dump(result, f, indent=4)
 
 

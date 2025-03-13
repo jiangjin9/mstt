@@ -15,14 +15,14 @@
 
 
 import time
-import torch_npu
 import logging
+import torch_npu
 from msprof_analyze.precheck.common.constant import Constant
 
 
 class TimeAnalyze():
-    def __init__(self, time):
-        self.time = time
+    def __init__(self, input_time):
+        self.time = input_time
 
     def time_analyze(self):
         if not self.time:
@@ -58,7 +58,12 @@ class TimeAnalyze():
 
         return slow_rank, slow_time, max_ratio, isproblem
 
+
+
+
 class Timer:
+    """计时器"""
+
     def __init__(self):
         self.start_time = None
         self.end_time = None

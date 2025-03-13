@@ -29,9 +29,9 @@ class IOCheck(HardwareCheck):
         super().__init__(args)
         self.global_worker_id = os.getenv("GROUP_RANK")
         self.local_rank = os.getenv("LOCAL_RANK")
-        self.ensure_tmp_work_dir_exists()
         self.output = args.output if args is not None else './results.json'
         self.tmp_work_dir = './data_file' if args and args.no_shared_storage else '/tmp/data_file'
+        self.ensure_tmp_work_dir_exists()
         self.results = {self.global_worker_id: {
                             'ckpt_read': [],
                             'log_read': [],
@@ -178,14 +178,26 @@ class IOCheck(HardwareCheck):
     def process_dict(self, data):
         """处理字典数据"""
         if data is None:
-            return
+            return None
         for key, value in data.items():
             if isinstance(value, dict):
-                self.process_dict(value)
+                data[key] = self.process_dict(value)
             else:
-                data[key] = sum(value) / len(value)
+                try:
+                    if len(value) > 0:
+                        data[key] = sum(value) / len(value)
+                    else:
+                        data[key] = None
+                except TypeError:
+                    data[key] = value
         return data
-
+    
+    def get_json_files(self, file_dir):
+        for root, _, files in os.walk(file_dir):
+            for file in files:
+                if file.endswith('.json'):
+                    yield os.path.join(root, file)
+    
     def analyze(self, file_dir):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value，并将结果保存到指定的文件中
@@ -193,26 +205,17 @@ class IOCheck(HardwareCheck):
         if int(os.getenv("RANK")) != 0:
             return
         data_to_merge = self.results
-
-        files_dir = (os.path.join(root, file) for root, _, files in 
-                     os.walk(file_dir) for file in files if file.endswith('.json'))
+        files_dir = self.get_json_files(file_dir)
         for file_path in files_dir:
             try:
                 with open(file_path, 'r') as file:
                     file_data = json.load(file)
-                    def merge_dicts(dict1, dict2):
-                        for key, value in dict2.items():
-                            if key in dict1:
-                                if isinstance(dict1[key], dict) and isinstance(value, dict):
-                                    merge_dicts(dict1[key], value)
-                                elif isinstance(dict1[key], list) and isinstance(value, list):
-                                    dict1[key].extend(value)
-                                else:
-                                    dict1[key] = value
-                            else:
-                                dict1[key] = value
-                        return dict1
-                    data_to_merge = merge_dicts(data_to_merge, file_data)
+                    for key, value in file_data.items():
+                        if key in data_to_merge and isinstance(value, dict):
+                            for k, v in value.items():
+                                data_to_merge[key][k].extend(v)
+                        else:
+                            data_to_merge[key] = value
             except FileNotFoundError:
                 logging.error(f"文件 {file_path} 未找到。")
             except json.JSONDecodeError:
