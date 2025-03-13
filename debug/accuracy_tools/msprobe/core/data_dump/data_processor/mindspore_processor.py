@@ -43,6 +43,7 @@ class MindsporeDataProcessor(BaseDataProcessor):
         self.mindspore_object_key = {
             "dtype": self.analyze_dtype_in_kwargs
         }
+        self.stat_stack_list = []
         self._async_dump_cache = {}
         self.api_register = get_api_register()
 
@@ -61,11 +62,10 @@ class MindsporeDataProcessor(BaseDataProcessor):
     def get_stat_info_sync(data):
         tensor_stat = TensorStatInfo()
         if data.dtype == ms.bool_:
-            data_np = data.asnumpy()
-            tensor_stat.max = np.max(data_np).item()
-            tensor_stat.min = np.min(data_np).item()
+            tensor_stat.max = mint.any(data)
+            tensor_stat.min = mint.all(data)
         elif not data.shape:
-            tensor_stat.max = tensor_stat.min = tensor_stat.mean = tensor_stat.norm = data.item()
+            tensor_stat.max = tensor_stat.min = tensor_stat.mean = tensor_stat.norm = data
         elif data.dtype == ms.complex64 or data.dtype == ms.complex128:
             data_abs = np.abs(data.asnumpy())
             tensor_stat.max = np.max(data_abs).item()
@@ -76,10 +76,10 @@ class MindsporeDataProcessor(BaseDataProcessor):
             if not ops.is_floating_point(data) or data.dtype == ms.float64:
                 data = data.to(ms.float32)
             get_norm_value = mint.norm if hasattr(mint, "norm") else ops.norm
-            tensor_stat.max = mint.max(data).item()
-            tensor_stat.min = mint.min(data).item()
-            tensor_stat.mean = mint.mean(data).item()
-            tensor_stat.norm = get_norm_value(data).item()
+            tensor_stat.max = mint.max(data)
+            tensor_stat.min = mint.min(data)
+            tensor_stat.mean = mint.mean(data)
+            tensor_stat.norm = get_norm_value(data)
         return tensor_stat
 
     @staticmethod
@@ -147,10 +147,16 @@ class MindsporeDataProcessor(BaseDataProcessor):
         }
 
         if tensor_stat.stack_tensor_stat is None:
-            tensor_json.update({'Max': self.transfer_type(tensor_stat.max)})
-            tensor_json.update({'Min': self.transfer_type(tensor_stat.min)})
-            tensor_json.update({'Mean': self.transfer_type(tensor_stat.mean)})
-            tensor_json.update({'Norm': self.transfer_type(tensor_stat.norm)})
+            stat_values = [
+                tensor_stat.max,
+                tensor_stat.min,
+                tensor_stat.mean,
+                tensor_stat.norm
+            ]
+
+            placeholder_index = self.data_writer.append_stat_to_buffer(stat_values)
+
+            tensor_json.update({"tensor_stat_index": placeholder_index})
         else:
             tensor_json.update({'tensor_stat': tensor_stat.stack_tensor_stat})
         if self.config.summary_mode == Const.MD5 and not self.config.async_dump:
@@ -231,7 +237,7 @@ class OverflowCheckDataProcessor(MindsporeDataProcessor):
         api_info_struct = super().analyze_backward(name, module, module_input_output)
         self.maybe_save_overflow_data()
         return api_info_struct if self.has_overflow else None
-    
+
     def analyze_params(self, name, param_name, grad):
         self.has_overflow = False
         api_info_struct = super().analyze_params(name, param_name, grad)
@@ -249,11 +255,13 @@ class OverflowCheckDataProcessor(MindsporeDataProcessor):
         self.cached_tensors_and_file_paths = {}
 
     def _analyze_maybe_overflow_tensor(self, tensor_json):
-        if tensor_json['Max'] is None:
+        max_tensor = self.data_writer.get_buffer_values_max(tensor_json['tensor_stat_index'])
+        min_tensor = self.data_writer.get_buffer_values_min(tensor_json['tensor_stat_index'])
+        if max_tensor is None or min_tensor is None:
             return
-        if np.isinf(tensor_json['Max']) or np.isnan(tensor_json['Max']):
+        if mint.isinf(max_tensor) or mint.isnan(max_tensor):
             self.has_overflow = True
-        if np.isinf(tensor_json['Min']) or np.isnan(tensor_json['Min']):
+        if mint.isinf(min_tensor) or mint.isnan(min_tensor):
             self.has_overflow = True
 
     def _analyze_tensor(self, tensor, suffix):
