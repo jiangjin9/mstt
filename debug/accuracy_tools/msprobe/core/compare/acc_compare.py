@@ -71,6 +71,51 @@ class Comparator(ABC):
         remove_path(file_path)
         return file_path
 
+    @staticmethod
+    def process_data_name(result):
+        result['data_name_x'] = result.apply(lambda row: [row['data_name_x'], row['data_name_y']], axis=1)
+        return result
+
+    @staticmethod
+    def set_summary(summary):
+        if summary == CompareConst.N_A:
+            return [CompareConst.N_A] * 4
+        summary_list = []
+        for i in summary:
+            if i is None:
+                summary_list.append(CompareConst.N_A)
+            elif str(i).lower() == 'nan':
+                summary_list.append(CompareConst.NAN)
+            else:
+                summary_list.append(i)
+        return summary_list
+
+    @staticmethod
+    def type_check(val):
+        """
+        检查是否为数值或字符串形式的nan
+        """
+        check_series = pd.Series(False, index=val.index)
+        val_str = val.astype(str)
+        check_series[pd.to_numeric(val_str, errors='coerce').notna() | val_str.str.lower().eq('nan')] = True
+        return check_series
+
+    @staticmethod
+    def get_number(val):
+        return pd.to_numeric(val.astype(str), errors='coerce')
+
+    @abstractmethod
+    def process_compare_key_and_shape(self, npu_df, bench_df):
+        pass
+
+    @abstractmethod
+    def gen_dtype_condition(self, match_result):
+        pass
+
+    @abstractmethod
+    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
+        pass
+
     def gen_merge_list(self, json_data, op_name, stack_json_data):
         op_data = json_data['data'][op_name]
         check_dump_json_str(op_data, op_name)
@@ -133,33 +178,6 @@ class Comparator(ABC):
                     result['data_name'].append(data_name_reorder.pop(0))
         return pd.DataFrame(result)
 
-    @abstractmethod
-    def process_compare_key_and_shape(self, npu_df, bench_df):
-        pass
-
-    @abstractmethod
-    def gen_dtype_condition(self, match_result):
-        pass
-
-    @staticmethod
-    def process_data_name(result):
-        result['data_name_x'] = result.apply(lambda row: [row['data_name_x'], row['data_name_y']], axis=1)
-        return result
-
-    @staticmethod
-    def set_summary(summary):
-        if summary == CompareConst.N_A:
-            return [CompareConst.N_A] * 4
-        summary_list = []
-        for i in summary:
-            if i is None:
-                summary_list.append(CompareConst.N_A)
-            elif str(i).lower() == 'nan':
-                summary_list.append(CompareConst.NAN)
-            else:
-                summary_list.append(i)
-        return summary_list
-
     def make_result_df(self, result):
         # get header
         header = CompareConst.HEAD_OF_COMPARE_MODE[self.dump_mode][:]
@@ -193,20 +211,6 @@ class Comparator(ABC):
             if h in result.columns:
                 result_df[h] = result[h]
         return result_df, header
-
-    @staticmethod
-    def type_check(val):
-        """
-        检查是否为数值或字符串形式的nan
-        """
-        check_series = pd.Series(False, index=val.index)
-        val_str = val.astype(str)
-        check_series[pd.to_numeric(val_str, errors='coerce').notna() | val_str.str.lower().eq('nan')] = True
-        return check_series
-
-    @staticmethod
-    def get_number(val):
-        return pd.to_numeric(val.astype(str), errors='coerce')
 
     def calc_summary_diff(self, result_df, cond_no_bench, stats_index: str):
         npu_val = result_df['NPU ' + stats_index]
@@ -446,10 +450,6 @@ class Comparator(ABC):
         except ValueError as e:
             logger.error('result dataframe is not found.')
             raise CompareException(CompareException.INVALID_DATA_ERROR) from e
-
-    @abstractmethod
-    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
-        pass
 
 
 def setup_comparison(input_param, output_path, **kwargs) -> ComparisonConfig:

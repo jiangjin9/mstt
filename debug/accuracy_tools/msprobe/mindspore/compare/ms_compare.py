@@ -100,6 +100,43 @@ class MSComparator(Comparator):
             raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from error
         return api_name
 
+    def process_compare_key_and_shape(self, npu_df, bench_df):
+        npu_df = self.assign_npu_df_compare_key(npu_df, bench_df)
+        npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
+        bench_df[CompareConst.CMP_KEY] = bench_df[CompareConst.OP_NAME]
+        bench_df[CompareConst.CMP_SHAPE] = bench_df[Const.SHAPE]
+        return npu_df, bench_df
+
+    def gen_dtype_condition(self, match_result):
+        """
+        dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
+        """
+        # 如果ms使用了fuzzy_match或data_mapping，不校验dtype，返回全True的DataFrame
+        if self.fuzzy_match or self.data_mapping:
+            return pd.Series(True, index=match_result.index)
+
+        npu_dtype = match_result['dtype_x']
+        bench_dtype = match_result['dtype_y']
+        if self.cross_frame:
+            npu_dtype = npu_dtype.map(dtype_mapping).fillna(npu_dtype)
+
+        equal_condition = npu_dtype == bench_dtype
+        match_condition = (
+                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[0]) & bench_dtype.isin(
+                    CompareConst.DTYPE_MATCH_GROUPS[0])) |
+                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(
+                    CompareConst.DTYPE_MATCH_GROUPS[1]))
+        )
+        return equal_condition | match_condition
+
+    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
+        n_value = read_npy_data(npu_dir, npu_data_name)
+        if self.cross_frame:
+            b_value = read_pt_data(bench_dir, bench_data_name)
+        else:
+            b_value = read_npy_data(bench_dir, bench_data_name)
+        return n_value, b_value
+
     def process_internal_api_mapping(self, npu_op_name):
         # get api name & class name from op_name
         # Functional.addcmul.0.forward.input.0
@@ -212,43 +249,6 @@ class MSComparator(Comparator):
         else:
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME]
         return npu_df
-
-    def process_compare_key_and_shape(self, npu_df, bench_df):
-        npu_df = self.assign_npu_df_compare_key(npu_df, bench_df)
-        npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
-        bench_df[CompareConst.CMP_KEY] = bench_df[CompareConst.OP_NAME]
-        bench_df[CompareConst.CMP_SHAPE] = bench_df[Const.SHAPE]
-        return npu_df, bench_df
-
-    def gen_dtype_condition(self, match_result):
-        """
-        dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
-        """
-        # 如果ms使用了fuzzy_match或data_mapping，不校验dtype，返回全True的DataFrame
-        if self.fuzzy_match or self.data_mapping:
-            return pd.Series(True, index=match_result.index)
-
-        npu_dtype = match_result['dtype_x']
-        bench_dtype = match_result['dtype_y']
-        if self.cross_frame:
-            npu_dtype = npu_dtype.map(dtype_mapping).fillna(npu_dtype)
-
-        equal_condition = npu_dtype == bench_dtype
-        match_condition = (
-                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[0]) & bench_dtype.isin(
-                    CompareConst.DTYPE_MATCH_GROUPS[0])) |
-                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(
-                    CompareConst.DTYPE_MATCH_GROUPS[1]))
-        )
-        return equal_condition | match_condition
-
-    def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
-        n_value = read_npy_data(npu_dir, npu_data_name)
-        if self.cross_frame:
-            b_value = read_pt_data(bench_dir, bench_data_name)
-        else:
-            b_value = read_npy_data(bench_dir, bench_data_name)
-        return n_value, b_value
 
 
 def ms_compare(input_param, output_path, **kwargs):

@@ -59,19 +59,6 @@ class PTComparator(Comparator):
             renamed_op_name = op_name
         return renamed_op_name
 
-    def assign_df_compare_key(self, df):
-        """
-        处理 npu_df 或 bench_df 的 COMPARE_KEY 赋值逻辑
-
-        :param df: DataFrame，NPU or Bench 对比数据
-        :return: compare_key(name)处理后的 npu_df 或 bench_df
-        """
-        if self.fuzzy_match:
-            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME].apply(self.process_fuzzy_match)
-        else:
-            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME]
-        return df
-
     def process_compare_key_and_shape(self, npu_df, bench_df):
         npu_df = self.assign_df_compare_key(npu_df)
         npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
@@ -95,6 +82,19 @@ class PTComparator(Comparator):
         n_value = read_pt_data(npu_dir, npu_data_name)
         b_value = read_pt_data(bench_dir, bench_data_name)
         return n_value, b_value
+
+    def assign_df_compare_key(self, df):
+        """
+        处理 npu_df 或 bench_df 的 COMPARE_KEY 赋值逻辑
+
+        :param df: DataFrame，NPU or Bench 对比数据
+        :return: compare_key(name)处理后的 npu_df 或 bench_df
+        """
+        if self.fuzzy_match:
+            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME].apply(self.process_fuzzy_match)
+        else:
+            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME]
+        return df
 
 
 def compare(input_param, output_path, **kwargs):
