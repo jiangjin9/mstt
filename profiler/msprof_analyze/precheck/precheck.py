@@ -40,8 +40,10 @@ class Precheck:
         output = kwargs.get("output", "./output")
         check_type = kwargs.get("check_type", "all")
         conda_env, conda_activate_cmd = get_conda_envs_info()
-        precheck_cmd = [
-            "conda", "run", "-n", conda_env,
+        conda_cmd = []
+        if conda_env:
+            conda_cmd = ["conda", "run", "-n", conda_env]
+        precheck_cmd = conda_cmd + [
             "torchrun",
             "--master_addr", master_addr,
             "--master_port", str(master_port),

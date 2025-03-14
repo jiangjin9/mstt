@@ -15,11 +15,9 @@
 import glob
 import os
 import logging
-import time
 
 import yaml
 
-from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 from msprof_analyze.precheck.common.constant import Constant
 from msprof_analyze.precheck.env_check.environment_check import SoftwareCheck
 from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
@@ -41,23 +39,15 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
         if self.local_rank != 0:
             return
-        self.data_file_path = os.path.join(self.output_path, Constant.DATA_DIR,
-                                           f"{self.CHECK_TYPE}_{self.node_rank}.txt")
-        File.create_file(self.data_file_path)
         self.logger = logging.getLogger(f"{self.CHECK_TYPE}_node_{self.node_rank}")
 
     @staticmethod
     def analyze(data_path: str, **kwargs):
-        if self.rank == 0:
-            file_path_list = glob.glob(os.path.join(self.output_path, Constant.DATA_DIR, f"{self.CHECK_TYPE}_*.txt"))
-            while len(file_path_list) < self.nnodes:
-                self.logger.info(f"Waiting for other nodes to finish checking Python libraries.")
-                file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
-                time.sleep(10)
-
-            for file_path in file_path_list:
-                with FileOpen(file_path, "r") as file:
-                    self.logger.warning(file.file_reader.read())
+        logger = logging.getLogger(f"{EnvironmentVariableCheck.CHECK_TYPE}")
+        file_path_list = glob.glob(os.path.join(data_path, f"{EnvironmentVariableCheck.CHECK_TYPE}_*.txt"))
+        for file_path in file_path_list:
+            with FileOpen(file_path, "r") as file:
+                logger.warning(file.file_reader.read())
 
     def collect(self, data_path: str):
         if self.local_rank != 0:
@@ -65,7 +55,7 @@ class EnvironmentVariableCheck(SoftwareCheck):
         target_variables = self.__get_target_variables()
         env_variables = self.__get_env_variables()
         mismatched = self.__check_env_variables(target_variables, env_variables)
-        self.__log_result(mismatched)
+        self.__log_result(mismatched, data_path)
 
     def __get_target_variables(self):
         current_directory = os.path.dirname(os.path.abspath(__file__))
@@ -95,8 +85,10 @@ class EnvironmentVariableCheck(SoftwareCheck):
 
         return mismatched
 
-    def __log_result(self, mismatched):
-        with FdOpen(self.data_file_path) as file:
+    def __log_result(self, mismatched, data_path):
+        data_file_path = os.path.join(data_path, f"{self.CHECK_TYPE}_{self.node_rank}.txt")
+        File.create_file(data_file_path)
+        with FdOpen(data_file_path) as file:
             file.write(f"NODE_RANK {self.node_rank} checking environment variables result:\n")
             if mismatched:
                 file.write(f"Missing or different environment variables:\n")
