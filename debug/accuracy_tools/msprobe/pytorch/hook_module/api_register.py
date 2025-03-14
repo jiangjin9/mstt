@@ -26,6 +26,14 @@ from msprobe.pytorch.common.utils import (
 )
 from msprobe.pytorch.function_factory import npu_custom_functions
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
+from msprobe.pytorch.hook_module.utils import dynamic_import_op
+
+try:
+    import mindspeed.ops
+except ImportError:
+    mindspeed_enable = False
+else:
+    mindspeed_enable = True
 
 
 torch_version_above_2 = torch.__version__.split('+')[0] > '2.0'
@@ -57,6 +65,9 @@ if not is_gpu:
                                                                      torch_npu.distributed.distributed_c10d))
             }
         )
+    if mindspeed_enable:
+        _api_types.get(Const.PT_FRAMEWORK).update({Const.PT_API_TYPE_MINDSPEED: (mindspeed.ops, (mindspeed.ops,))})
+        dynamic_import_op(mindspeed.ops)
 
 _inner_used_api = {}
 _supported_api_list_path = (os.path.join(os.path.dirname(os.path.realpath(__file__)), Const.SUPPORT_API_FILE_NAME),)
