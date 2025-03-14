@@ -22,6 +22,7 @@ public:
     void SetFlushInterval(uint32_t interval);
     bool IsStarted();
     std::set<msptiActivityKind> GetEnabledActivities();
+    void Uninit();
 
 private:
     static void BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumRecords);
@@ -31,7 +32,6 @@ private:
 
 private:
     void Run() override;
-    void Uninit();
 
 private:
     std::atomic<bool> start_;

@@ -77,5 +77,10 @@ void DynoLogNpuMonitor::EnableMsptiMonitor(std::unordered_map<std::string, std::
         }
     }
 }
+
+void DynoLogNpuMonitor::Finalize()
+{
+    msptiMonitor_.Uninit();
+}
 } // namespace ipc_monitor
 } // namespace dynolog_npu

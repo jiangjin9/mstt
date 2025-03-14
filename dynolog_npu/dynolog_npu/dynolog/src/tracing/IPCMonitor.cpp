@@ -86,12 +86,12 @@ void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
 
 void IPCMonitor::LogData(const nlohmann::json& result)
 {
-  auto timestamp = result["timestamp"].get<int64_t>();
-  logger_->logInt("timestamp", timestamp);
-  auto duration = result["duration"].get<float>();
-  logger_->logFloat("duration", duration);
-  auto deviceId = result["deviceId"].get<int64_t>();
-  logger_->logInt("deviceId", deviceId);
+  auto timestamp = result["timestamp"].get<uint64_t>();
+  logger_->logUint("timestamp", timestamp);
+  auto duration = result["duration"].get<uint64_t>();
+  logger_->logUint("duration", duration);
+  auto deviceId = result["deviceId"].get<uint64_t>();
+  logger_->logUint("deviceId", deviceId);
   logger_->finalize();
 }
 

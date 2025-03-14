@@ -10,7 +10,7 @@ namespace ipc_monitor{
 namespace metric {
 
 struct MemCpyMetric {
-    double duration;
+    uint64_t duration;
     uint64_t timestamp;
     uint32_t deviceId;
 public: 

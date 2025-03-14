@@ -95,10 +95,6 @@ std::vector<MarkMetric> MetricMarkProcess::AggregatedData()
         markMetric.timestamp = getCurrentTimestamp64();
         markMetric.duration = std::accumulate(rangeDatas.begin(), rangeDatas.end(), 0,
                             [](uint64_t acc, const RangeMarkData& rangeData) {
-                                if (rangeData.deviceEnd && rangeData.deviceStart) {
-                                    LOG(INFO) << "rangeData fail, domain name is" << rangeData.domain;
-                                    return acc;
-                                }
                                 return acc + rangeData.deviceEnd - rangeData.deviceStart;
                             });
         ans.emplace_back(markMetric);

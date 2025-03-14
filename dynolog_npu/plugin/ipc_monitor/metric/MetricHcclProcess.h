@@ -12,7 +12,7 @@ namespace metric {
 
 struct HcclMetric {
     std::string kindName;
-    double duration;
+    uint64_t duration;
     uint64_t timestamp;
     uint32_t deviceId;
 public:

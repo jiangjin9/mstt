@@ -62,6 +62,8 @@ void MsptiMonitor::Stop()
         LOG(WARNING) << "MsptiMonitor stop msptiActivityFlushAll failed";
     }
     LOG(INFO) << "MsptiMonitor stop successfully";
+    std::lock_guard<std::mutex> lock(activityMtx_);
+    enabledActivities_.clear();
 }
 
 void MsptiMonitor::Uninit()

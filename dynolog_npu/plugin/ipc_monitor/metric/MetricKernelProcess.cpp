@@ -41,7 +41,7 @@ std::vector<KernelMetric> MetricKernelProcess::AggregatedData()
     auto deviceId = copyRecords[0]->ds.deviceId;
     KernelMetric kernelMetric{};
     auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
-            [](int acc, std::shared_ptr<msptiActivityKernel> kernel) {
+            [](uint64_t acc, std::shared_ptr<msptiActivityKernel> kernel) {
                 return acc + kernel->end - kernel->start;
             });
     kernelMetric.duration = ans;

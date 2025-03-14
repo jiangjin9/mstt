@@ -19,6 +19,7 @@ public:
     ErrCode DealMonitorReq(const MsptiMonitorCfg& cmd);
     std::string Poll() override;
     void EnableMsptiMonitor(std::unordered_map<std::string, std::string>& cfg_map);
+    void Finalize();
     void SetNpuId(int id) override
     {
         npuId_ = id;

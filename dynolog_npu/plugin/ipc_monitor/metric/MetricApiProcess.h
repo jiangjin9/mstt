@@ -11,7 +11,7 @@ namespace ipc_monitor{
 namespace metric {
 
 struct ApiMetric {
-    double duration;
+    uint64_t duration;
     uint64_t timestamp;
     uint32_t deviceId;
 public:

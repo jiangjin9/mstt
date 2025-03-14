@@ -39,6 +39,10 @@ public:
         DynoLogNpuMonitor::GetInstance()->EnableMsptiMonitor(config_map);
     }
 
+    void FinalizeDyno()
+    {
+        DynoLogNpuMonitor::GetInstance()->Finalize();
+    }
 private:
     MonitorBase *monitor_ = nullptr;
 };

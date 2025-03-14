@@ -42,7 +42,7 @@ std::vector<HcclMetric> MetricHcclProcess::AggregatedData()
     }
     HcclMetric hcclMetric{};
     auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
-                [](int acc, std::shared_ptr<msptiActivityHccl> hccl) {
+                [](uint64_t acc, std::shared_ptr<msptiActivityHccl> hccl) {
                     return acc + hccl->end - hccl->start;
                 });
     hcclMetric.duration = ans;
