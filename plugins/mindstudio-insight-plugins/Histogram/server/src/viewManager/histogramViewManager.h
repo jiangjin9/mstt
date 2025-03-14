@@ -109,13 +109,13 @@ public:
     }
 
 
-    uint64_t GetReaderOffsetByFilePath(std::string filePath) {
+    uint64_t GetReaderOffsetByFilePath(const std::string &filePath) {
         if (ViewFileList.find(filePath) != ViewFileList.end()) {
             return ViewFileList[filePath].offset_;
         }
         return 0;
     }
-    std::map<std::string, HistogramGraph> GetHistoInfoByFilePath(std::string filePath) {
+    std::map<std::string, HistogramGraph> GetHistoInfoByFilePath(const std::string &filePath) {
         std::map<std::string, HistogramGraph> info;
         if (ViewFileList.find(filePath) != ViewFileList.end()) {
             return ViewFileList[filePath].tagTohistoGraph_;

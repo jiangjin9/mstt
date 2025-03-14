@@ -8,6 +8,7 @@
 #include <thread>
 #include <chrono>
 #include <string>
+#include <iostream>
 #ifdef _WIN32
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -72,12 +73,22 @@ namespace Insight::Histogram {
             }
         }
 
-        std::unordered_set<std::string> GetAllFiles(const std::string& path) {
+        std::unordered_set<std::string> GetAllFiles(const std::string& path,int depth, int maxDepth) {
+            if (depth > maxDepth) {
+                return;
+            }
             std::unordered_set<std::string> files;
-            for (const auto& entry : fs::recursive_directory_iterator(path)) {
-                if (fs::is_regular_file(entry.path())) {
-                    files.insert(entry.path().string());
+            try {
+                for (const auto& entry : fs::directory_iterator(path)) {
+                    if (fs::is_regular_file(entry.path())) {
+                        files.insert(entry.path().string());
+                    } else if (fs::is_directory(entry.path())) {
+                        auto subFiles = GetAllFiles(entry.path().string(), depth + 1, maxDepth);
+                        files.insert(subFiles.begin(), subFiles.end());
+                    }
                 }
+            } catch (const fs::filesystem_error &e){
+                std::cerr << "Error: " << e.what() << '\n';
             }
             return files;
         }
