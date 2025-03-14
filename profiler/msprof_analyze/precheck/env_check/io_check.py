@@ -21,8 +21,9 @@ class IOCheck(HardwareCheck):
     def __init__(self, args):
         super().__init__(args)
 
-    def collect(self):
+    @staticmethod
+    def analyze(data_path: str, **kwargs):
         pass
 
-    def analyze(self):
+    def collect(self, data_path: str):
         pass

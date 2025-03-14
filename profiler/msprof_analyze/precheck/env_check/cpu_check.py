@@ -41,55 +41,14 @@ class CPUCheck(HardwareCheck):
         self.data_path = os.path.join(args.output, f"{Constant.DATA_DIR}/cpucheck")
         self.output = dict()
 
-    def cpu_matmul(self, cpu_id):
-        # 读取矩阵参数
-        with open('msprof_analyze/precheck/env_check/matmul_shape.yaml', 'r', encoding='utf-8') as f:
-            shape_dict = yaml.safe_load(f.read())
-        batch_size = shape_dict['batch_size']
-        seq_len = shape_dict['seq_len']
-        hidden_size = shape_dict['hidden_size']
-        intermediate_size = shape_dict['intermediate_size']
-
-        # 执行多次矩阵运算：mat_c + mat_a × mat_b
-        for _ in range(10):
-            mat_a = torch.randn(batch_size, seq_len, hidden_size).to(f'cpu:{cpu_id}')
-            mat_b = torch.randn(batch_size, hidden_size, intermediate_size).to(f'cpu:{cpu_id}')
-            mat_c = torch.randn(seq_len, intermediate_size).to(f'cpu:{cpu_id}')
-            torch.addbmm(mat_c, mat_a, mat_b)
-
-    def collect(self):
-        cpu_ids = os.cpu_count()
-        torch.set_num_threads(cpu_ids)
-
-        for cpu_id in range(cpu_ids):
-            # 创建事件对象，用于记录运算的开始和结束时间
-            start_event = torch_npu.npu.Event(enable_timing=True)
-            end_event = torch_npu.npu.Event(enable_timing=True)
-
-            start_event.record()
-            self.cpu_matmul(cpu_id) 
-            end_event.record()
-
-            # 同步当前流，确保全部运算均已完成
-            torch_npu.npu.current_stream().synchronize()
-            cpu_time = start_event.elapsed_time(end_event)
-            self.output[cpu_id] = cpu_time
-
-        # 数据落盘
-        json_path = os.path.join(self.data_path, f"cpucheck_{self.node_rank}.json")
-        os.makedirs(os.path.dirname(json_path), exist_ok=True)
-        with FdOpen(json_path, 'w') as json_file:
-            json.dump(self.output, json_file, ensure_ascii=False, indent=4)
-
-    def analyze(self):
-        if self.rank != 0:
-            return
-        
+    @staticmethod
+    def analyze(data_path: str, **kwargs):
+        data_path = os.path.join(data_path, f"cpucheck")
         # 数据处理
         time_all = {}
-        for filename in os.listdir(self.data_path):
+        for filename in os.listdir(data_path):
             if filename.endswith(".json"):
-                filepath = os.path.join(self.data_path, filename)
+                filepath = os.path.join(data_path, filename)
                 with FileOpen(filepath, 'r') as f:
                     data = json.load(f)
                     time_all.update(data)
@@ -111,11 +70,53 @@ class CPUCheck(HardwareCheck):
                         f"its calculation time is {slow_time}ms," \
                         f"the relative difference from the average calculation time is {round(max_ratio * 100)}%." \
                         f"It is recommended to check and optimize the CPU performance on the server.")
-                        
+
         else:
             logger.info(f"CPUs are working well, no performance issues found.")
 
         logger.removeHandler(handler)
+
+    def cpu_matmul(self, cpu_id):
+        # 读取矩阵参数
+        with open('msprof_analyze/precheck/env_check/matmul_shape.yaml', 'r', encoding='utf-8') as f:
+            shape_dict = yaml.safe_load(f.read())
+        batch_size = shape_dict['batch_size']
+        seq_len = shape_dict['seq_len']
+        hidden_size = shape_dict['hidden_size']
+        intermediate_size = shape_dict['intermediate_size']
+
+        # 执行多次矩阵运算：mat_c + mat_a × mat_b
+        for _ in range(10):
+            mat_a = torch.randn(batch_size, seq_len, hidden_size).to(f'cpu:{cpu_id}')
+            mat_b = torch.randn(batch_size, hidden_size, intermediate_size).to(f'cpu:{cpu_id}')
+            mat_c = torch.randn(seq_len, intermediate_size).to(f'cpu:{cpu_id}')
+            torch.addbmm(mat_c, mat_a, mat_b)
+
+    def collect(self, data_path: str):
+        data_path = os.path.join(data_path, f"cpucheck")
+        cpu_ids = os.cpu_count()
+        torch.set_num_threads(cpu_ids)
+
+        for cpu_id in range(cpu_ids):
+            # 创建事件对象，用于记录运算的开始和结束时间
+            start_event = torch_npu.npu.Event(enable_timing=True)
+            end_event = torch_npu.npu.Event(enable_timing=True)
+
+            start_event.record()
+            self.cpu_matmul(cpu_id) 
+            end_event.record()
+
+            # 同步当前流，确保全部运算均已完成
+            torch_npu.npu.current_stream().synchronize()
+            cpu_time = start_event.elapsed_time(end_event)
+            self.output[cpu_id] = cpu_time
+
+        # 数据落盘
+        json_path = os.path.join(data_path, f"cpucheck_{self.node_rank}.json")
+        os.makedirs(os.path.dirname(json_path), exist_ok=True)
+        with FdOpen(json_path, 'w') as json_file:
+            json.dump(self.output, json_file, ensure_ascii=False, indent=4)
+
 
 if __name__ == "__main__":
     cpu_check = CPUCheck()

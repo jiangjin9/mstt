@@ -46,25 +46,26 @@ class PythonLibraryCheck(SoftwareCheck):
         File.create_file(self.data_file_path)
         self.logger = logging.getLogger(f"{self.CHECK_TYPE}_node_{self.rank}")
 
-    def collect(self):
-        if self.local_rank != 0:
-            return
-        target_libraries = self.__get_target_libraries()
-        env_libraries = self.__get_env_libraries()
-        missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
-        self.__log_result(missing_or_different)
-
-    def analyze(self):
+    @staticmethod
+    def analyze(data_path: str, **kwargs):
         if self.rank == 0:
             file_path_list = glob.glob(os.path.join(self.output_path, Constant.DATA_DIR, f"{self.CHECK_TYPE}_*.txt"))
             while len(file_path_list) < self.nnodes:
                 self.logger.info(f"Waiting for other nodes to finish checking Python libraries.")
                 file_path_list = glob.glob(os.path.join(self.output_path, f"data/{self.CHECK_TYPE}_*.txt"))
                 time.sleep(10)
-            
+
             for file_path in file_path_list:
                 with FileOpen(file_path, "r") as file:
                     self.logger.warning(file.file_reader.read())
+
+    def collect(self, data_path: str):
+        if self.local_rank != 0:
+            return
+        target_libraries = self.__get_target_libraries()
+        env_libraries = self.__get_env_libraries()
+        missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
+        self.__log_result(missing_or_different)
 
     def __get_target_libraries(self):
         current_directory = os.path.dirname(os.path.abspath(__file__))

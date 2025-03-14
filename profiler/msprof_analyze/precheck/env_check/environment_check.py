@@ -21,6 +21,10 @@ class EnvironmentCheck(ABC):
     def __init__(self, args):
         self.output = args.output
 
+    @staticmethod
+    def analyze(data_path: str, **kwargs):
+        pass
+
     def init(self):
         pass
 
@@ -28,11 +32,7 @@ class EnvironmentCheck(ABC):
         pass
 
     @abstractmethod
-    def collect(self):
-        pass
-
-    @abstractmethod
-    def analyze(self):
+    def collect(self, data_path: str):
         pass
 
 
@@ -40,12 +40,12 @@ class HardwareCheck(EnvironmentCheck):
     def __init__(self, args):
         super().__init__(args)
 
-    @abstractmethod
-    def collect(self):
+    @staticmethod
+    def analyze(data_path: str, **kwargs):
         pass
 
     @abstractmethod
-    def analyze(self):
+    def collect(self, data_path: str):
         pass
 
 
@@ -53,10 +53,10 @@ class SoftwareCheck(EnvironmentCheck):
     def __init__(self, args):
         super().__init__(args)
 
-    @abstractmethod
-    def collect(self):
+    @staticmethod
+    def analyze(data_path: str, **kwargs):
         pass
 
     @abstractmethod
-    def analyze(self):
+    def collect(self, data_path: str):
         pass

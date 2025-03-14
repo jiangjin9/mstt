@@ -99,6 +99,39 @@ class DistributedClusterBase:
 
         logging.basicConfig(level=logging.DEBUG)
 
+    @staticmethod
+    def collect_global_info(
+        send_file_dir,
+        receive_file_dir,
+        split_file_size=None,
+        time_out=1800,
+        log_file=None,
+        **kwargs
+    ):
+        """将全部节点搜集的日志汇聚到master节点，共享存储不需要该操作
+
+        Args:
+            send_file_dir: 各节点待传输文件路径
+            receive_file_dir: 文件传输至master节点的目的路径
+            split_file_size: 每节点每次传输文件切片大小，默认为（片上可用内存 / 子通信域rank数）
+            time_out: 整个数据汇聚模块的超时时间，单位秒，默认1800s
+            log_file: 日志文件落盘路径，默认打屏输出
+        """
+        collector = Collector()
+        args_dict = {
+            "input_file_dir": send_file_dir,
+            "output_file_dir": receive_file_dir,
+            "nnodes": kwargs.get("nnodes", 0),
+            "node_rank": kwargs.get("node_rank", 0),
+            "master_addr": kwargs.get("master_addr", "localhost"),
+            "master_port": kwargs.get("master_port", 6000),
+            "master_rank_num": kwargs.get("nproc_per_node", 8),
+            "split_file_size": split_file_size,
+            "time_out": time_out,
+            "log_file": log_file
+        }
+        collector.run(args_dict)
+
     def print_rank0(self, msg):
         if self.rank == 0:
             logging.info(str(msg))
@@ -368,38 +401,3 @@ class DistributedClusterBase:
         torch.distributed.destroy_process_group()
         if not torch.distributed.is_initialized():
             self.print_rank0("All communication group have been destroyed!")
-
-    def collect_global_info(
-        self,
-        send_file_dir,
-        receive_file_dir,
-        split_file_size=None, 
-        time_out=1800, 
-        log_file=None
-    ):
-        """将全部节点搜集的日志汇聚到master节点，共享存储不需要该操作
-        
-        Args: 
-            send_file_dir: 各节点待传输文件路径
-            receive_file_dir: 文件传输至master节点的目的路径
-            split_file_size: 每节点每次传输文件切片大小，默认为（片上可用内存 / 子通信域rank数）
-            time_out: 整个数据汇聚模块的超时时间，单位秒，默认1800s
-            log_file: 日志文件落盘路径，默认打屏输出
-        """
-        if self.local_rank != 0:
-            return
-        collector = Collector()
-        args_dict = {
-            "input_file_dir": send_file_dir,
-            "output_file_dir": receive_file_dir,
-            "nnodes": self.nnodes,
-            "node_rank": self.node_rank,
-            "master_addr": self.master_addr,
-            "master_port": self.master_port,
-            "master_rank_num": self.local_world_size,
-            "split_file_size": split_file_size,
-            "time_out": time_out,
-            "log_file": log_file
-            }
-        
-        collector.run(args_dict)
