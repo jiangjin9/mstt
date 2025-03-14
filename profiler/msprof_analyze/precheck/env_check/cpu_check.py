@@ -22,9 +22,7 @@ import torch
 import torch_npu
 
 from msprof_analyze.precheck.env_check.analyze import TimeAnalyze
-from msprof_analyze.precheck.common.constant import Constant
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
-from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
 from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 
 
@@ -38,7 +36,6 @@ class CPUCheck(HardwareCheck):
         self.node_rank = self.dist.node_rank
         self.local_rank = self.dist.local_rank
         self.no_shared_storage = args.no_shared_storage
-        self.data_path = os.path.join(args.output, f"{Constant.DATA_DIR}/cpucheck")
         self.output = dict()
 
     @staticmethod
@@ -49,7 +46,7 @@ class CPUCheck(HardwareCheck):
         for filename in os.listdir(data_path):
             if filename.endswith(".json"):
                 filepath = os.path.join(data_path, filename)
-                with FileOpen(filepath, 'r') as f:
+                with open(filepath, 'r') as f:
                     data = json.load(f)
                     time_all.update(data)
 
@@ -78,8 +75,10 @@ class CPUCheck(HardwareCheck):
 
     def cpu_matmul(self, cpu_id):
         # 读取矩阵参数
-        with open('msprof_analyze/precheck/env_check/matmul_shape.yaml', 'r', encoding='utf-8') as f:
-            shape_dict = yaml.safe_load(f.read())
+        env_check_dir = os.path.dirname(__file__)
+        yaml_file = os.path.join(env_check_dir, 'matmul_shape.yaml')
+        with open(yaml_file, 'r') as f:
+            shape_dict = yaml.safe_load(f)
         batch_size = shape_dict['batch_size']
         seq_len = shape_dict['seq_len']
         hidden_size = shape_dict['hidden_size']
@@ -114,7 +113,7 @@ class CPUCheck(HardwareCheck):
         # 数据落盘
         json_path = os.path.join(data_path, f"cpucheck_{self.node_rank}.json")
         os.makedirs(os.path.dirname(json_path), exist_ok=True)
-        with FdOpen(json_path, 'w') as json_file:
+        with open(json_path, 'w') as json_file:
             json.dump(self.output, json_file, ensure_ascii=False, indent=4)
 
 
