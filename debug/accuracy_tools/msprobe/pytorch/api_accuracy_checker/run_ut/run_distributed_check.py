@@ -18,6 +18,7 @@ import os
 import sys
 import time
 from collections import namedtuple
+import copy
 
 import torch_npu
 import torch.distributed as dist
@@ -47,8 +48,11 @@ os.environ['HCCL_DETERMINISTIC'] = str(True)
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
 RESULT_CSV_HEADER = [['API_NAME', 'RANK', 'COMPARE_RESULT', 'MESSAGE']]
-DistributedCheckParams = namedtuple("DistributedCheckParams", ["api_full_name", "all_args", "all_kwargs",
-                                                               "group_ranks", "result_file_path", "checker_config"])
+DistributedCheckParams = namedtuple("DistributedCheckParams", ["api_full_name", "all_args", "all_kwargs", 
+                                                                "group_ranks", "result_file_path", "checker_config"])
+special_rank_api_list = [DistributedCheckConst.SCATTER, 
+                         DistributedCheckConst.ALL_TO_ALL, 
+                         DistributedCheckConst.ALL_TO_ALL_SINGLE]
 
 
 def cleanup():
@@ -128,6 +132,15 @@ def run_distributed_check(forward_contents, real_data_paths, result_file_path, c
         
         for api_full_name, api_info_dict in forward_content.items():
             _, api_name = extract_basic_api_segments(api_full_name)
+            
+            if api_name not in distributed_func_registry.support_api_list:
+                message = "The api {} doesn't support distributed check.".format(api_full_name)
+                logger.warning(message)
+                result_rows = []
+                df_row = list([api_full_name, rank, CompareConst.SKIP, message])
+                result_rows.append(df_row)
+                write_csv(result_rows, result_file_path)
+                continue
 
             if api_info_dict.get('used'):
                 continue
@@ -199,11 +212,18 @@ def run_hccl(rank, distributed_config):
     result_file_path = distributed_config[DistributedCheckConst.RESULT_FILE_PATH]
     benchmark_result = distributed_config[DistributedCheckConst.BENCHMARK_RESULT]
     device_args, _ = generate_device_params(rank_args, rank_kwargs, False, api_name)
+    origin_args = copy.copy(device_args)
     logger.info("Start to check distributed api {} in rank {}.".format(api_full_name, local_rank))
     distributed_func.get(api_name)(*device_args)
-
+    dist.barrier()
+    if api_name in special_rank_api_list:
+        local_rank = rank
+    kwargs = {
+        "local_rank": local_rank,
+        "origin_args": origin_args
+    }
     compare_function = distributed_func_registry.get_compare_function(api_name)
-    status = compare_function(device_args, benchmark_result)
+    status = compare_function(device_args, benchmark_result, **kwargs)
     message = ''
     result_rows = []
     df_row = list([api_full_name, local_rank, status, message])
