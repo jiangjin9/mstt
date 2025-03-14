@@ -20,11 +20,56 @@ import torch
 from msprobe.core.common.const import CompareConst
 
 
-def compare_broadcast(device_out, bench_out):
+def compare_broadcast(device_out, bench_out, **kwargs):
     if len(device_out) < 1:
         raise ValueError("device_out should not be empty")
     compare_result = torch.equal(device_out[0].cpu(), bench_out)
-    if not compare_result:
-        return CompareConst.ERROR
-    return CompareConst.PASS
-    
+
+    return CompareConst.PASS if compare_result else CompareConst.ERROR
+
+
+def compare_all_reduce(device_out, bench_out, **kwargs):
+    if len(device_out) < 1:
+        raise ValueError("device_out should not be empty")
+    compare_result = torch.equal(device_out[0].cpu(), bench_out)
+
+    return CompareConst.PASS if compare_result else CompareConst.ERROR
+
+
+def compare_scatter(device_out, bench_out, **kwargs):
+    rank = kwargs.get("local_rank", 0)
+    if len(device_out) < 1:
+        raise ValueError("device_out should not be empty")
+    if len(bench_out) <= rank:
+        raise ValueError("bench_out should have at least rank+1 outputs")
+    compare_result = torch.equal(device_out[0].cpu(), bench_out[rank])
+
+    return CompareConst.PASS if compare_result else CompareConst.ERROR
+
+
+def compare_all_gather(device_out, bench_out, **kwargs):
+    if len(device_out) < 1:
+        raise ValueError("device_out should not be empty")
+    device_out_cpu = [tensor.cpu() for tensor in device_out[0]]
+    compare_result = all(torch.equal(a, b) for a, b in zip(device_out_cpu, bench_out))
+
+    return CompareConst.PASS if compare_result else CompareConst.ERROR
+
+
+def compare_all_to_all(device_out, bench_out, **kwargs):
+    rank = kwargs.get("local_rank", 0)
+    if len(device_out) < 1:
+        raise ValueError("device_out should not be empty")
+    device_out_cpu = [tensor.cpu() for tensor in device_out[0]]
+    compare_result = all(torch.equal(a, b) for a, b in zip(device_out_cpu, bench_out[rank]))
+
+    return CompareConst.PASS if compare_result else CompareConst.ERROR
+
+
+def compare_all_to_all_single(device_out, bench_out, **kwargs):
+    rank = kwargs.get("local_rank", 0)
+    if len(device_out) < 1:
+        raise ValueError("device_out should not be empty")
+    compare_result = torch.equal(device_out[0].cpu(), bench_out[rank])
+
+    return CompareConst.PASS if compare_result else CompareConst.ERROR
