@@ -31,7 +31,7 @@ export enum SelectionType {
 }
 
 /** Enums element class of objects in the scene */
-export let Class = {
+export const Class = {
   Node: {
     // <g> element that contains nodes.
     CONTAINER: 'nodes',
@@ -204,7 +204,7 @@ export const EDGE_WIDTH_SIZE_BASED_SCALE: d3.ScalePower<number, number> = d3
   .range([MIN_EDGE_WIDTH, MAX_EDGE_WIDTH])
   .clamp(true);
 
-export let globalTooltips: { [key: string]: string } = {};
+export const globalTooltips: { [key: string]: string } = {};
 // NPU侧模型的节点前缀
 export const NPU_PREFIX = 'N___';
 // 标杆侧模型的节点前缀

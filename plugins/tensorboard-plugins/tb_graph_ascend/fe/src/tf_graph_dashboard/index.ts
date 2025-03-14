@@ -300,7 +300,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   }
   @observe('_isAttached')
   _maybeInitializeDashboard() {
-    var isAttached = this._isAttached;
+    let isAttached = this._isAttached;
     if (this._initialized || !isAttached) {
       // Either this dashboard is already initialized ... or we are not yet ready to initialize.
       return;
@@ -329,9 +329,9 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   }
   @observe('_datasetsFetched', '_datasets', 'run')
   _determineSelectedDataset() {
-    var datasetsFetched = this._datasetsFetched;
-    var datasets = this._datasets;
-    var run = this.run;
+    let datasetsFetched = this._datasetsFetched;
+    let datasets = this._datasets;
+    let run = this.run;
     // By default, load the first dataset.
     if (!run) {
       // By default, load the first dataset.
@@ -354,9 +354,9 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   }
   @observe('_datasetsFetched', '_datasets', '_selectedDataset')
   _updateSelectedDatasetName() {
-    var datasetsFetched = this._datasetsFetched;
-    var datasets = this._datasets;
-    var selectedDataset = this._selectedDataset;
+    let datasetsFetched = this._datasetsFetched;
+    let datasets = this._datasets;
+    let selectedDataset = this._selectedDataset;
     if (!datasetsFetched) return;
     // Cannot update `run` to update the hash in case datasets for graph is empty.
     if (datasets.length <= selectedDataset) return;

@@ -124,10 +124,10 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     notify: true,
   })
   colors: any;
-  @property({ 
+  @property({
     type: Array,
     notify: true,
-   })
+  })
   overflowcheck;
   @property({
     type: Object,
@@ -188,13 +188,13 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         while (timer <= DATA_LOAD_TIME && !shouldBreak) {
           if (timer < DATA_NOTICE_TIME) {
             const progress = Math.log(timer + 1) / Math.log(DATA_NOTICE_TIME);
-            const progressIncrement = progress * 100 - previousProgress;
+            const progressIncrement = (progress * 100) - previousProgress;
             dataTracker.updateProgress(progressIncrement);
             previousProgress = progress * 100;
           } else {
             dataTracker.setMessage('File data too large, still reading');
           }
-          await new Promise((resolve) => setTimeout(resolve, 100));
+          await new Promise((resolveTimer) => setTimeout(resolveTimer, 100));
           timer++;
         }
       }.bind(this);
@@ -284,16 +284,16 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         if (tag) params.set('tag', tag);
         params.set('batch', String(batch === -1 ? -1 : batch - 1));
         params.set('step', String(step === -1 ? -1 : step - 1));
-        const componentsPath = 'components?' + String(params);
+        const componentsPath = `components?${String(params)}`;
         params.set('node', 'root');
-        const graphPath = 'subgraph?' + String(params);
+        const graphPath = `subgraph?${String(params)}`;
         this._setCompoments(componentsPath).then(() => {
           // _setCompoments 完成后执行此行
           this._fetchAndConstructHierarchicalGraph(graphPath).then(() => {
             this._graphRunTag = { run, tag }; // 图形构建完成后执行
           });
         });
-        return;
+        return null;
       }
       default:
         return Promise.reject(new Error(`Unknown selection type: ${selectionType}`));
@@ -305,7 +305,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
       value: 0,
       msg: '',
     });
-    var tracker = tf_graph_util.getTracker(this);
+    let tracker = tf_graph_util.getTracker(this);
     tf_graph_parser.fetchAndParseMetadata(path, tracker).then(
       function (stats) {
         this._setOutStats(stats);
@@ -335,7 +335,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   }
   @observe('selectedFile')
   _selectedFileChanged() {
-    var e = this.selectedFile;
+    let e = this.selectedFile;
     if (!e) {
       return;
     }

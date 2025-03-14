@@ -91,7 +91,7 @@ export function fetchAndParseGraphData(
       async () => {
         const start = Date.now();
         if (pbTxtFile) {
-          const result = await new Promise<ArrayBuffer>(function (resolve, reject) {
+          const result = await new Promise<ArrayBuffer>((resolve, reject) => {
             let fileReader = new FileReader();
             fileReader.onload = () => resolve(fileReader.result as ArrayBuffer);
             fileReader.onerror = () => reject(fileReader.error);
@@ -141,7 +141,7 @@ export function streamParse(
   chunkSize: number = 1000000,
   delim: string = '\n',
 ): Promise<boolean> {
-  return new Promise<boolean>(function (resolve, reject) {
+  return new Promise<boolean>((resolve, reject) => {
     function readChunk(oldData: string, newData: string, offset: number) {
       const doneReading = offset >= arrayBuffer.byteLength;
       const parts = newData.split(delim);
@@ -237,7 +237,7 @@ export function parseGraphPbTxt(input: ArrayBuffer): Promise<tf_graph_proto.Grap
  * Parses an ArrayBuffer of a proto txt file into a StepStats object.
  */
 export function parseStatsPbTxt(input: ArrayBuffer): Promise<tf_graph_proto.StepStats> {
-  return parsePbtxtFile(input, METADATA_REPEATED_FIELDS).then((obj) => obj['step_stats']);
+  return parsePbtxtFile(input, METADATA_REPEATED_FIELDS).then((obj) => obj.step_stats);
 }
 /**
  * Parses a ArrayBuffer of a proto txt file into javascript object.
@@ -273,7 +273,7 @@ function parsePbtxtFile(
       value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
     } else if (name === 'suggestions') {
       value = JSON.parse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
-    }
+    } else { }
     if (name === 'attr') {
       const valueObj = JSON.parse((value as string).replace(/'/g, '"')) as object;
       value = Object.keys(valueObj).map((key) => {
@@ -296,14 +296,14 @@ function parsePbtxtFile(
    * @param obj The host object that holds the attribute.
    * @param name The attribute name (key).
    * @param value The attribute value.
-   * @param path A path that identifies the attribute. Used to check if
+   * @param pathAtt A path that identifies the attribute. Used to check if
    *     an attribute is an array or not.
    */
-  function addAttribute(obj: Object, name: string, value: Object | string | number | boolean, path: string[]): void {
+  function addAttribute(obj: Object, name: string, value: Object | string | number | boolean, pathAtt: string[]): void {
     // We treat 'node' specially since it is done so often.
     let existingValue = obj[name];
     if (existingValue == null) {
-      obj[name] = path.join('.') in repeatedFields ? [value] : value;
+      obj[name] = pathAtt.join('.') in repeatedFields ? [value] : value;
     } else if (Array.isArray(existingValue)) {
       existingValue.push(value);
     } else {
@@ -311,14 +311,14 @@ function parsePbtxtFile(
     }
   }
   // Run through the file a line at a time.
-  return streamParse(input, function (line: string) {
-    line = line.trim();
-    if (!line) {
+  return streamParse(input, (line: string) => {
+    let lineNew = line.trim();
+    if (!lineNew) {
       return;
     }
-    switch (line[line.length - 1]) {
-      case '{': // create new object
-        let name = line.substring(0, line.length - 2).trim();
+    switch (lineNew[lineNew.length - 1]) {
+      case '{': {// create new object
+        let name = lineNew.substring(0, lineNew.length - 2).trim();
         let newValue: {
           [name: string]: any;
         } = {};
@@ -327,16 +327,17 @@ function parsePbtxtFile(
         addAttribute(current, name, newValue, path);
         current = newValue;
         break;
+      }
       case '}':
         current = stack.pop()!;
         path.pop();
         break;
       default:
-        let x = splitNameAndValueInAttribute(line);
+        let x = splitNameAndValueInAttribute(lineNew);
         addAttribute(current, x.name, x.value, path.concat(x.name));
         break;
     }
-  }).then(function () {
+  }).then(() => {
     return output;
   });
 }

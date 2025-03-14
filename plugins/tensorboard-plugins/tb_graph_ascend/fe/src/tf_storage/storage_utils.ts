@@ -105,10 +105,10 @@ export function dictToComponent(items: StringDict): string {
     .map((key) => [key, items[key]])
     .filter((pair) => pair[0] !== TAB_KEY)
     .map((pair) => {
-      return encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]);
+      return `${encodeURIComponent(pair[0])}=${encodeURIComponent(pair[1])}`;
     })
     .join('&');
-  return nonTab.length > 0 ? component + '&' + nonTab : component;
+  return nonTab.length > 0 ? `${component}&${nonTab}` : component;
 }
 
 /**

@@ -195,8 +195,8 @@ class legend extends PolymerElement {
 
   useMatched: useMatchedType = useMatched();
 
-  npuMatchedNodeList = {}; // {npuNode: benchNode}
-  benchMatchedNodeList = {}; // {benchNode: npuNode}
+  npuMatchedNodeList = {};
+  benchMatchedNodeList = {};
 
   @observe('unmatched')
   _observeUnmatchedNode() {

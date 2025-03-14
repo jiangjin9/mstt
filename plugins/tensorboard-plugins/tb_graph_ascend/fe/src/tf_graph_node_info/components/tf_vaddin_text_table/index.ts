@@ -118,7 +118,6 @@ class TfVaadinTable extends PolymerElement {
   override connectedCallback() {
     super.connectedCallback();
     this.renderDefaultValue = this._renderDefaultValue.bind(this);
-    // this.tooltipGenerator = this._tooltipGenerator.bind(this);
   }
   /**
    * 计算表头（所有唯一的键）
@@ -149,45 +148,45 @@ class TfVaadinTable extends PolymerElement {
   }
 
   _renderDefaultValue(root: HTMLElement, column: any, rowData: any) {
-    const property = column.path;
-    const titleName = rowData.item['title'];
-    //  root.textContent = rowData.item[column.path] || 'null';
+    const propertyName = column.path;
+    const titleName = rowData.item.title;
     if (!root.firstElementChild) {
       switch (titleName) {
         case 'stackInfo':
         case 'suggestions':
-          this._createCopyableTextarea(root, property, rowData);
+          this._createCopyableTextarea(root, propertyName, rowData);
           break;
         default:
           root.style.fontWeight = 'bold';
-          root.textContent = titleName + '：' + (rowData.item[property] || 'null');
+          root.textContent = `${titleName}：${rowData.item[propertyName] || 'null'}`;
           break;
       }
     } else {
       switch (titleName) {
         case 'stackInfo':
         case 'suggestions':
-          this._updateCopyableTextarea(root, property, rowData);
+          this._updateCopyableTextarea(root, propertyName, rowData);
           break;
         default:
-          root.textContent = titleName + '：' + (rowData.item[property] || 'null');
+          root.textContent = `${titleName}：${rowData.item[propertyName] || 'null'}`;
+
       }
     }
   }
 
-  _createCopyableTextarea(root: HTMLElement, property: any, rowData: any) {
+  _createCopyableTextarea(root: HTMLElement, propertyName: any, rowData: any) {
     const container = document.createElement('div');
     container.className = 'copyable-input';
 
     const title = document.createElement('div');
     title.className = 'copyable-input-title';
     title.style.fontWeight = 'bold';
-    title.textContent = rowData.item['title'] + ':';
+    title.textContent = `${rowData.item['title']}:`;
     container.appendChild(title);
 
     const textarea = document.createElement('textarea');
     textarea.readOnly = true;
-    textarea.value = rowData.item[property];
+    textarea.value = rowData.item[propertyName];
     container.appendChild(textarea);
 
     const button = document.createElement('button');
@@ -217,11 +216,11 @@ class TfVaadinTable extends PolymerElement {
     root.appendChild(container);
   }
 
-  _updateCopyableTextarea(root: HTMLElement, property: any, rowData: any) {
+  _updateCopyableTextarea(root: HTMLElement, propertyName: any, rowData: any) {
     const title = root.querySelector('.copyable-input-title');
-    if (title) title.textContent = rowData.item['title'] + ':';
+    if (title) title.textContent = `${rowData.item['title']}:`;
     const textarea = root.querySelector('textarea');
-    if (textarea) textarea.value = rowData.item[property];
+    if (textarea) textarea.value = rowData.item[propertyName];
   }
 
   _tooltipGenerator = (context: GridEventContext<{}>): string => {

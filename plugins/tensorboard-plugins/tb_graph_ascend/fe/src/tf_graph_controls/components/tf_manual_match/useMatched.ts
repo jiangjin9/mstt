@@ -28,7 +28,7 @@ const useMatched = () => {
     params.set('beachNodeName', JSON.stringify(beachNodeName));
     params.set('metaData', JSON.stringify(metaData));
     // 接口请求
-    const precisionPath = 'addMatchNodes?' + String(params);
+    const precisionPath = `addMatchNodes?${String(params)}`;
     const precisionStr = await fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
@@ -43,7 +43,7 @@ const useMatched = () => {
     params.set('beachNodeName', JSON.stringify(beachNodeName));
     params.set('metaData', JSON.stringify(metaData));
     // 接口请求
-    const precisionPath = 'deleteMatchNodes?' + String(params);
+    const precisionPath = `deleteMatchNodes?${String(params)}`;
     const precisionStr = await fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
@@ -56,7 +56,7 @@ const useMatched = () => {
     const params = new URLSearchParams();
     params.set('metaData', JSON.stringify(metaData));
     // 接口请求
-    const precisionPath = 'getMatchedStateList?' + String(params);
+    const precisionPath = `getMatchedStateList?${String(params)}`;
     const precisionStr = await fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
@@ -82,7 +82,7 @@ const useMatched = () => {
     const params = new URLSearchParams();
     params.set('metaData', JSON.stringify(metaData));
     // 接口请求
-    const precisionPath = 'saveData?' + String(params);
+    const precisionPath = `saveData?${String(params)}`;
     const precisionStr = await fetchPbTxt(precisionPath); // 获取异步的 ArrayBuffer
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
@@ -152,7 +152,7 @@ const useMatched = () => {
         duration: 2000,
         theme: 'error',
       });
-      return;
+      return null;
     }
     const metaData = {
       run: selection.run,
@@ -185,11 +185,13 @@ const useMatched = () => {
       return;
     }
     for (const key in statisticalDiff) {
-      const value = statisticalDiff[key];
-      graphNpuNodeData[key] = {
-        ...graphNpuNodeData[key],
-        ...value,
-      };
+      if (Object.prototype.hasOwnProperty.call(statisticalDiff, key)) {
+        const value = statisticalDiff[key];
+        graphNpuNodeData[key] = {
+          ...graphNpuNodeData[key], // 如果 graphNpuNodeData[key] 可能为 undefined，则需要额外处理以避免错误
+          ...value,
+        };
+      }
     }
   };
   const deleteMatchedNodeData = (graphNpuNodeData) => {
@@ -204,10 +206,13 @@ const useMatched = () => {
       'MeanRelativeErr',
     ];
     for (const key in graphNpuNodeData) {
-      const fildObj = graphNpuNodeData[key];
-      keysToRemove.forEach((keyToRemove) => {
-        delete fildObj[keyToRemove];
-      });
+      if (Object.prototype.hasOwnProperty.call(graphNpuNodeData, key)) {
+        const fildObj = graphNpuNodeData[key];
+        keysToRemove.forEach((keyToRemove) => {
+          // 确保要删除的键存在于当前对象中
+          delete fildObj[keyToRemove];
+        });
+      }
     }
   };
 

@@ -208,8 +208,8 @@ export class RequestManager {
    * pain to users, they can see it and file issues.
    */
   private promiseWithRetries(url: string, maxRetries: number, requestOptions: RequestOptions) {
-    var success = (x) => x;
-    var failure = (x) => {
+    let success = (x) => x;
+    let failure = (x) => {
       if (maxRetries > 0) {
         return this.promiseWithRetries(url, maxRetries - 1, requestOptions);
       } else {

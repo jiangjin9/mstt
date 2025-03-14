@@ -57,7 +57,7 @@ export function compareTagNames(a, b: string): number {
       return -1;
     } else if (a[ai] > b[bi]) {
       return 1;
-    }
+    } else { }
     ai++;
     bi++;
   }
@@ -79,13 +79,13 @@ function consumeNumber(s: string, i: number): number {
         state = State.EXPONENT_SIGN;
       } else if (!isDigit(s[i])) {
         break;
-      }
+      } else { }
     } else if (state === State.REAL) {
       if (s[i] === 'e' || s[i] === 'E') {
         state = State.EXPONENT_SIGN;
       } else if (!isDigit(s[i])) {
         break;
-      }
+      } else { }
     } else if (state === State.EXPONENT_SIGN) {
       if (isDigit(s[i]) || s[i] === '+' || s[i] === '-') {
         state = State.EXPONENT;
@@ -96,13 +96,13 @@ function consumeNumber(s: string, i: number): number {
       if (!isDigit(s[i])) {
         break;
       }
-    }
+    } else { }
   }
   return i;
 }
 
 function isDigit(c: string): boolean {
-  return '0' <= c && c <= '9';
+  return c >= '0' && c <= '9';
 }
 
 function isBreak(c: string): boolean {

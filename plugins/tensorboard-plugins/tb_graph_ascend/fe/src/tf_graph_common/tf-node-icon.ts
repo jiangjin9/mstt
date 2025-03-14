@@ -146,6 +146,7 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
           return GraphIconType.META;
         case tf_graph.NodeType.SERIES:
           return GraphIconType.SERIES;
+        default:
       }
     }
     return inputType;

@@ -86,7 +86,7 @@ export function buildGroup(sceneGroup, nodeData: render.RenderNodeInfo[], sceneE
     })
     .data(nodeData, (d) => {
       // make sure that we don't have to swap shape type
-      return d.node.name + ':' + d.node.type;
+      return `${d.node.name}:${d.node.type}`;
     });
   // ENTER
   nodeGroups
@@ -103,7 +103,7 @@ export function buildGroup(sceneGroup, nodeData: render.RenderNodeInfo[], sceneE
     .merge(nodeGroups)
     // ENTER + UPDATE
     .attr('class', (d: render.RenderNodeInfo) => {
-      return Class.Node.GROUP + ' ' + nodeClass(d);
+      return `${Class.Node.GROUP} ${nodeClass(d)}`;
     })
     .each(function (d: render.RenderNodeInfo) {
       let nodeGroup = d3.select(this);
@@ -145,8 +145,8 @@ export function buildGroup(sceneGroup, nodeData: render.RenderNodeInfo[], sceneE
       let nodeGroup = d3.select(this);
       if (d.inAnnotations.list.length > 0) {
         nodeGroup
-          .select('.' + Class.Annotation.INBOX)
-          .selectAll('.' + Class.Annotation.GROUP)
+          .select(`.${Class.Annotation.OUTBOX}`)
+          .selectAll(`.${Class.Annotation.GROUP}`)
           .each((a) => {
             sceneElement.removeAnnotationGroup(a, d);
           });
@@ -190,8 +190,8 @@ function subsceneBuild(nodeGroup, renderNodeInfo: render.RenderGroupNodeInfo, sc
  */
 function subscenePosition(nodeGroup, d: render.RenderNodeInfo) {
   // Translate the subscene to the middle of the parent node in vertical direction.
-  let x0 = d.x - d.coreBox.width / 2;
-  let y0 = d.y - d.height / 2 + d.paddingTop;
+  let x0 = d.x - (d.coreBox.width / 2);
+  let y0 = d.y - (d.height / 2) + d.paddingTop;
   let subscene = tf_graph_scene.selectChild(nodeGroup, 'g', Class.Subscene.GROUP);
   tf_graph_scene.translate(subscene, x0, y0);
 }
@@ -207,11 +207,11 @@ function addButton(selection, d: render.RenderNodeInfo, sceneElement) {
   tf_graph_common.selectOrCreateChild(group, 'circle', Class.Node.BUTTON_CIRCLE);
   tf_graph_common.selectOrCreateChild(group, 'path', Class.Node.EXPAND_BUTTON).attr('d', 'M0,-2.2 V2.2 M-2.2,0 H2.2');
   tf_graph_common.selectOrCreateChild(group, 'path', Class.Node.COLLAPSE_BUTTON).attr('d', 'M-2.2,0 H2.2');
-  (group as any).on('click', (d: any) => {
+  (group as any).on('click', (dGroup: any) => {
     // Stop this event's propagation so that it isn't also considered a
     // node-select.
     (<Event>d3.event).stopPropagation();
-    sceneElement.fire('node-toggle-expand', { name: d.node.name });
+    sceneElement.fire('node-toggle-expand', { name: dGroup.node.name });
   });
   tf_graph_scene.positionButton(group, d);
 }
@@ -232,28 +232,29 @@ function addInteraction(selection, d: render.RenderNodeInfo, sceneElement: TfGra
   let time = 0;
   let timeOut;
   let mouseMoved = false;
-  let startX, startY;
+  let startX;
+  let startY;
   const movementThreshold = 5;
   selection
-    .on('dblclick', (d) => {
+    .on('dblclick', (dDbClick) => {
       clearTimeout(timeOut);
-      sceneElement.fire('node-toggle-expand', { name: d.node.name });
+      sceneElement.fire('node-toggle-expand', { name: dDbClick.node.name });
     })
-    .on('mouseover', (d) => {
+    .on('mouseover', (dMouseover) => {
       // don't send mouseover over expanded group,
       // otherwise it is causing too much glitches
-      if (sceneElement.isNodeExpanded(d)) {
+      if (sceneElement.isNodeExpanded(dMouseover)) {
         return;
       }
-      sceneElement.fire('node-highlight', { name: d.node.name });
+      sceneElement.fire('node-highlight', { name: dMouseover.node.name });
     })
-    .on('mouseout', (d) => {
+    .on('mouseout', (dMouseOut) => {
       // don't send mouseover over expanded group,
       // otherwise it is causing too much glitches
-      if (sceneElement.isNodeExpanded(d)) {
+      if (sceneElement.isNodeExpanded(dMouseOut)) {
         return;
       }
-      sceneElement.fire('node-unhighlight', { name: d.node.name });
+      sceneElement.fire('node-unhighlight', { name: dMouseOut.node.name });
     })
     .on('mousedown', () => {
       startX = d3.event.clientX;
@@ -270,20 +271,20 @@ function addInteraction(selection, d: render.RenderNodeInfo, sceneElement: TfGra
       }
     })
 
-    .on('click', (d) => {
+    .on('click', (dClick) => {
       clearTimeout(timeOut); // 清除第一个单击事件
       if (mouseMoved) {
         mouseMoved = false; // 重置标志变量
         return;
       }
-      timeOut = setTimeout(function () {
-        sceneElement.fire('node-select', { name: d.node.name });
+      timeOut = setTimeout(() => {
+        sceneElement.fire('node-select', { name: dClick.node.name });
       }, time);
     })
 
-    .on('contextmenu', (d, i) => {
-      sceneElement.fire('node-select', { name: d.node.name });
-      contextMenuFunction.call(d, i);
+    .on('contextmenu', (dCtx, i) => {
+      sceneElement.fire('node-select', { name: dCtx.node.name });
+      contextMenuFunction.call(dCtx, i);
     });
 }
 /**
@@ -340,7 +341,7 @@ function getContainingSeries(node: Node) {
     s = <SeriesNode>node;
   } else if (node.parentNode && node.parentNode.type === NodeType.SERIES) {
     s = <SeriesNode>node.parentNode;
-  }
+  } else { }
   return s;
 }
 /**
@@ -383,14 +384,16 @@ function labelBuild(nodeGroup, renderNodeInfo: render.RenderNodeInfo, sceneEleme
     case NodeType.OP:
       fontSize = FontSizeInPx.Node.OP_LABEL;
       break;
+    default:
+      break;
   }
 
   if (useFontScale) {
     if (text.length > sceneElement.maxMetanodeLabelLength) {
-      text = text.substr(0, sceneElement.maxMetanodeLabelLength - 2) + '…';
+      text = `${text.substr(0, sceneElement.maxMetanodeLabelLength - 2)}…`;
     }
     let scale = getLabelFontScale(sceneElement);
-    label.attr('font-size', scale(text.length) + 'px');
+    label.attr('font-size', `${scale(text.length)}px`);
     fontSize = scale(text.length);
   }
   let txtElement = <d3.Selection<any, any, any, any>>label.text(text);
@@ -442,7 +445,7 @@ export function enforceLabelWidth(
     default:
       break;
   }
-  if (maxLength === null) return;
+  if (maxLength === null) return null;
 
   txtNode.textContent = tf_graph_util.maybeTruncateString(txtNode.textContent!, fontSize, maxLength);
   // Add tooltip with full name and return.
@@ -482,16 +485,17 @@ function labelPosition(nodeGroup, cx: number, cy: number, yOffset: number) {
  * @param nodeClass class for the element.
  * @return Selection of the shape.
  */
-export function buildShape(nodeGroup, d, nodeClass: string): d3.Selection<any, any, any, any> {
+export function buildShape(nodeGroup, d, nodeClassName: string): d3.Selection<any, any, any, any> {
   // Create a group to house the underlying visual elements.
-  let shapeGroup = tf_graph_common.selectOrCreateChild(nodeGroup, 'g', nodeClass);
+  let shapeGroup = tf_graph_common.selectOrCreateChild(nodeGroup, 'g', nodeClassName);
   // TODO: DOM structure should be templated in HTML somewhere, not JS.
   switch (d.node.type) {
-    case NodeType.OP:
+    case NodeType.OP: {
       const opNode = d.node as OpNode;
       tf_graph_common.selectOrCreateChild(shapeGroup, 'ellipse', Class.Node.COLOR_TARGET);
       break;
-    case NodeType.SERIES:
+    }
+    case NodeType.SERIES: {
       // Choose the correct stamp to use to represent this series.
       let stampType = 'annotation';
       let groupNodeInfo = <render.RenderGroupNodeInfo>d;
@@ -504,12 +508,13 @@ export function buildShape(nodeGroup, d, nodeClass: string): d3.Selection<any, a
       }
       tf_graph_common
         .selectOrCreateChild(shapeGroup, 'use', classList)
-        .attr('xlink:href', '#op-series-' + stampType + '-stamp');
+        .attr('xlink:href', `#op-series-${stampType}-stamp`);
       tf_graph_common
         .selectOrCreateChild(shapeGroup, 'rect', Class.Node.COLOR_TARGET)
         .attr('rx', d.radius)
         .attr('ry', d.radius);
       break;
+    }
     case NodeType.META:
     case NodeType.MULTI_COLLECTION:
     case NodeType.API_LIST:
@@ -519,7 +524,7 @@ export function buildShape(nodeGroup, d, nodeClass: string): d3.Selection<any, a
         .attr('ry', d.radius);
       break;
     default:
-      throw Error('Unrecognized node type : ' + d.node.type);
+      throw Error(`Unrecognized node type: ${d.node.type}`);
   }
   return shapeGroup;
 }
@@ -565,10 +570,11 @@ function position(nodeGroup, d: render.RenderNodeInfo) {
       let OFFSET_VALUE = 8.1;
       if (d.expanded) {
         tf_graph_scene.positionRect(shapes, d.x, d.y, d.width, d.height);
-        INSIDE_RECT_OFFSET = d.y - d.height / 2 + OFFSET_VALUE;
+        INSIDE_RECT_OFFSET = (d.y - d.height / 2) + OFFSET_VALUE;
         subscenePosition(nodeGroup, d);
         // Put the label on top.
-        labelPosition(nodeGroup, cx, d.y, -d.height / 2 + d.labelHeight / 2);
+        labelPosition(nodeGroup, cx, d.y, (-d.height / 2) + (d.labelHeight / 2));
+
       } else {
         tf_graph_scene.positionRect(shapes, cx, d.y, d.coreBox.width, d.coreBox.height);
         // Place the label in the middle.
@@ -609,24 +615,24 @@ function position(nodeGroup, d: render.RenderNodeInfo) {
       break;
     }
     case NodeType.MULTI_COLLECTION:
-    case NodeType.API_LIST: 
-    {
-      // position shape
-      let shapes = shapeGroup.selectAll('rect');
-      if (d.expanded) {
-        tf_graph_scene.positionRect(shapes, d.x, d.y, d.width, d.height);
-        subscenePosition(nodeGroup, d);
-        // Put the label on top.
-        labelPosition(nodeGroup, cx, d.y, -d.height / 2 + d.labelHeight / 2);
-      } else {
-        tf_graph_scene.positionRect(shapes, cx, d.y, d.coreBox.width, d.coreBox.height);
-        // Place the label in the middle.
-        labelPosition(nodeGroup, cx, d.y, 0);
+    case NodeType.API_LIST:
+      {
+        // position shape
+        let shapes = shapeGroup.selectAll('rect');
+        if (d.expanded) {
+          tf_graph_scene.positionRect(shapes, d.x, d.y, d.width, d.height);
+          subscenePosition(nodeGroup, d);
+          // Put the label on top.
+          labelPosition(nodeGroup, cx, d.y, -d.height / 2 + d.labelHeight / 2);
+        } else {
+          tf_graph_scene.positionRect(shapes, cx, d.y, d.coreBox.width, d.coreBox.height);
+          // Place the label in the middle.
+          labelPosition(nodeGroup, cx, d.y, 0);
+        }
+        break;
       }
-      break;
-    }
     default: {
-      throw Error('Unrecognized node type: ' + d.node.type);
+      throw Error(`Unrecognized node type: ${d.node.type}`);
     }
   }
 }
@@ -646,7 +652,7 @@ function getGradient(
   if (gradientDefs.empty()) {
     gradientDefs = $svgRoot.append('defs').attr('id', '_graph-gradients');
   }
-  let linearGradient = gradientDefs.select('linearGradient#' + escapedId);
+  let linearGradient = gradientDefs.select(`linearGradient#${escapedId}`);
   // If the linear gradient is not there yet, create it.
   if (linearGradient.empty()) {
     linearGradient = gradientDefs.append('linearGradient').attr('id', id);
@@ -679,7 +685,10 @@ export function getColorByPrecisionIndex(precisionStr: string): string {
         return '#7E96F0';
       case 'critical':
         return '#4668B8';
+      default:
+        break;
     }
+
   }
   const precision = Number(precisionStr);
   if (isNaN(precision)) {
@@ -690,13 +699,15 @@ export function getColorByPrecisionIndex(precisionStr: string): string {
       const detailsArray: any[] = [details];
       const [start, end] = detailsArray[0].value;
       //进入md5模式
+      const isPrecisionInRange = precision >= start && precision < end;
+      const isPrecisionAtEnd = precision === end && end === 1;
       if (start === end) {
         if (precision === start) {
           return color;
         }
       }
       //其他区间模式, 最后一个区间的右侧一定为1，所以特化precision == 1的情况
-      else if ((precision >= start && precision < end) || (precision === end && end === 1)) {
+      else if (isPrecisionInRange || isPrecisionAtEnd) {
         return color;
       }
     }
@@ -764,12 +775,12 @@ export function getFillForNode(renderInfo: render.RenderNodeInfo): string {
  * Modify node style by toggling class and assign attributes (only for things
  * that can't be done in css).
  */
-export function stylize(nodeGroup, renderInfo: render.RenderNodeInfo, sceneElement: TfGraphScene, nodeClass?) {
-  nodeClass = nodeClass || Class.Node.SHAPE || Class.Node.OUTER;
+export function stylize(nodeGroup, renderInfo: render.RenderNodeInfo, sceneElement: TfGraphScene, nodeClassName?) {
+  nodeClassName = nodeClassName || Class.Node.SHAPE || Class.Node.OUTER;
   const isHighlighted = sceneElement.isNodeHighlighted(renderInfo.node.name);
   const isSelected = sceneElement.isNodeSelected(renderInfo.node.name);
   const isExtract = renderInfo.isInExtract || renderInfo.isOutExtract || renderInfo.isLibraryFunction;
-  const isExpanded = renderInfo.expanded && nodeClass !== Class.Annotation.NODE;
+  const isExpanded = renderInfo.expanded && nodeClassName !== Class.Annotation.NODE;
   const isFadedOut = renderInfo.isFadedOut;
   const isLinked = sceneElement.isNodeLinked(renderInfo.node.name);
   nodeGroup.classed('highlighted', isHighlighted);
@@ -780,11 +791,11 @@ export function stylize(nodeGroup, renderInfo: render.RenderNodeInfo, sceneEleme
   nodeGroup.classed('linked', isLinked);
   // Main node always exists here and it will be reached before subscene,
   // so d3 selection is fine here.OLOR_TARGET)
-  const node = nodeGroup.select(`.${nodeClass} .${Class.Node.COLOR_TARGET}`);
+  const node = nodeGroup.select(`.${nodeClassName} .${Class.Node.COLOR_TARGET}`);
   const outerNode = nodeGroup.select(`.${Class.Node.OUTER} .${Class.Node.COLOR_TARGET}`);
-  const text = nodeGroup.select(`.${nodeClass}`);
+  const text = nodeGroup.select(`.${nodeClassName}`);
   const fillColor = getFillForNode(renderInfo);
-  if (renderInfo.node.type === tf_graph.NodeType.META 
+  if (renderInfo.node.type === tf_graph.NodeType.META
     || renderInfo.node.type === tf_graph.NodeType.MULTI_COLLECTION
     || renderInfo.node.type === tf_graph.NodeType.API_LIST) {
     node.style('fill', 'white');
@@ -1086,18 +1097,19 @@ function _markParentsOfNodes(
   _.forOwn(visibleNodes, function (nodeInstance: Node) {
     // Mark all parents of the node as input-parents.
     let currentNode = nodeInstance;
+    function shouldSkip(renderedElementSelection: any): boolean {
+      return (
+        !renderedElementSelection.nodes().length ||
+        renderedElementSelection.classed('input-highlight') ||
+        renderedElementSelection.classed('selected') ||
+        renderedElementSelection.classed('op')
+      );
+    }
     while (currentNode.name !== tf_graph.ROOT_NAME) {
       const renderedElementSelection = d3.select(svgRoot).select(`.node[data-name="${currentNode.name}"]`);
       // Only mark the element as a parent node to an input if it is not
       // marked as input node itself.
-      if (
-        renderedElementSelection.nodes().length &&
-        !renderedElementSelection.classed('input-highlight') &&
-        !renderedElementSelection.classed('selected') &&
-        // OpNode only parent if start node is embedded node, in which case
-        // the OpNode should be faded as well.
-        !renderedElementSelection.classed('op')
-      ) {
+      if (shouldSkip(renderedElementSelection)) {
         renderedElementSelection.classed('input-parent', true);
       }
       currentNode = currentNode.parentNode;
@@ -1154,8 +1166,8 @@ export function buildGroupForAnnotation(
       // (It's not listed in the d3 wiki.)
       return this.childNodes;
     })
-    .data(annotationData.list, (d) => {
-      return d.node.name;
+    .data(annotationData.list, (dNode) => {
+      return dNode.node.name;
     });
   annotationGroups
     .enter()
@@ -1171,11 +1183,11 @@ export function buildGroupForAnnotation(
       let edgeType = Class.Annotation.EDGE;
       let metaedge = a.renderMetaedgeInfo && a.renderMetaedgeInfo.metaedge;
       if (metaedge && !metaedge.numRegularEdges) {
-        edgeType += ' ' + Class.Annotation.CONTROL_EDGE;
+        edgeType += ` ${Class.Annotation.CONTROL_EDGE}`;
       }
       // If any edges are reference edges, add the reference edge class.
       if (metaedge && metaedge.numRefEdges) {
-        edgeType += ' ' + Class.Edge.REF_LINE;
+        edgeType += ` ${Class.Edge.REF_LINE}`;
       }
       edge.appendEdge(aGroup, a, sceneElement, edgeType);
       if (a.annotationType !== render.AnnotationType.ELLIPSIS) {
@@ -1187,7 +1199,7 @@ export function buildGroupForAnnotation(
     })
     .merge(annotationGroups)
     .attr('class', (a) => {
-      return Class.Annotation.GROUP + ' ' + annotationToClassName(a.annotationType) + ' ' + nodeClass(a);
+      return `${Class.Annotation.GROUP} ${annotationToClassName(a.annotationType)} ${nodeClass(a)}`;
     })
     .each(function (a) {
       let aGroup = d3.select(this);
@@ -1229,7 +1241,7 @@ function addAnnotationLabelFromNode(aGroup, a: render.Annotation) {
 function addAnnotationLabel(aGroup, label: string, a: render.Annotation, additionalClassNames) {
   let classNames = Class.Annotation.LABEL;
   if (additionalClassNames) {
-    classNames += ' ' + additionalClassNames;
+    classNames += ` ${additionalClassNames}`;
   }
   let txtElement = aGroup
     .append('text')
@@ -1291,9 +1303,9 @@ function update(aGroup, d: render.RenderNodeInfo, a: render.Annotation, sceneEle
   }
   // label position
   aGroup
-    .select('text.' + Class.Annotation.LABEL)
+    .select(`text.${Class.Annotation.LABEL}`)
     .transition()
-    .attr('x', cx + a.dx + (a.isIn ? -1 : 1) * (a.width / 2 + a.labelOffset))
+    .attr('x', cx + a.dx + ((a.isIn ? -1 : 1) * ((a.width / 2) + a.labelOffset)))
     .attr('y', d.y + a.dy);
   // Some annotations (such as summary) are represented using a 12x12 image tag.
   // Purposely omitted units (e.g. pixels) since the images are vector graphics.
@@ -1306,16 +1318,16 @@ function update(aGroup, d: render.RenderNodeInfo, a: render.Annotation, sceneEle
     .attr('x', cx + a.dx - 3)
     .attr('y', d.y + a.dy - 6);
   // Node position (only one of the shape selection will be non-empty.)
-  positionEllipse(aGroup.select('.' + Class.Annotation.NODE + ' ellipse'), cx + a.dx, d.y + a.dy, a.width, a.height);
-  positionRect(aGroup.select('.' + Class.Annotation.NODE + ' rect'), cx + a.dx, d.y + a.dy, a.width, a.height);
-  positionRect(aGroup.select('.' + Class.Annotation.NODE + ' use'), cx + a.dx, d.y + a.dy, a.width, a.height);
+  positionEllipse(aGroup.select(`.${Class.Annotation.NODE} ellipse`), cx + a.dx, d.y + a.dy, a.width, a.height);
+  positionRect(aGroup.select(`.${Class.Annotation.NODE} rect`), cx + a.dx, d.y + a.dy, a.width, a.height);
+  positionRect(aGroup.select(`.${Class.Annotation.NODE} use`), cx + a.dx, d.y + a.dy, a.width, a.height);
   // Edge position
   aGroup
-    .select('path.' + Class.Annotation.EDGE)
+    .select(`path.${Class.Annotation.EDGE}`)
     .transition()
-    .attr('d', (a) => {
+    .attr('d', (aItem) => {
       // map relative position to absolute position
-      let points = a.points.map((p) => {
+      let points = aItem.points.map((p) => {
         return { x: p.dx + cx, y: p.dy + d.y };
       });
       return edge.interpolate(points);

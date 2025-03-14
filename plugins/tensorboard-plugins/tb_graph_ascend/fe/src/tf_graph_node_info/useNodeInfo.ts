@@ -94,7 +94,7 @@ const useNodeInfo = () => {
    * }]
    */
   const converMatchArrayToObject = (resArray: Array<any>): Array<MactchResult['result']> => {
-    if (resArray.length == 0) return [];
+    if (resArray.length === 0) return [];
     //内部函数，将二维数组转换为对象
     const _covertIo = (arrayData: Array<any>) => {
       if (isEmpty(arrayData)) return undefined;
@@ -171,7 +171,7 @@ const useNodeInfo = () => {
       delete benchData[benchKey];
     }
     Object.keys(npuData || {}).forEach((key) => {
-      if (npuData[key] != 'None') {
+      if (npuData[key] !== 'None') {
         unMatchedNpuIoDataset.push({
           name: key.replace(`${npuNodeName}.`, ''),
           ...npuData[key],
@@ -179,7 +179,7 @@ const useNodeInfo = () => {
       }
     });
     Object.keys(benchData || {}).forEach((key) => {
-      if (benchData[key] != 'None') {
+      if (benchData[key] !== 'None') {
         unMatchedBenchIoDataset.push({
           name: key.replace(`${benchNodeName}.`, ''),
           isBench: true,

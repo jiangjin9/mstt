@@ -6,7 +6,11 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "inlineSourceMap": true,
-    "lib": ["dom", "ES2022", "dom.iterable"],
+    "lib": [
+      "dom",
+      "ES2022",
+      "dom.iterable"
+    ],
     "noImplicitAny": false,
     "moduleResolution": "node",
     "module": "ES2022",
@@ -15,6 +19,6 @@
     "noImplicitOverride": true,
     "skipLibCheck": true,
     "strict": true,
-    "target": "ES6"
+    "target": "es2018"
   }
 }

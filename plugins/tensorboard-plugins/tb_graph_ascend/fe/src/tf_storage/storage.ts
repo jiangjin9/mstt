@@ -68,7 +68,15 @@ export const {
   getObserver: getBooleanObserver,
   disposeBinding: disposeBooleanBinding,
 } = makeBindings(
-  (s) => (s === 'true' ? true : s === 'false' ? false : undefined),
+  (s) => {
+    if (s === 'true') {
+      return true;
+    } else if (s === 'false') {
+      return false;
+    } else {
+      return undefined;
+    }
+  },
   (b) => b.toString(),
 );
 export const {
@@ -78,7 +86,7 @@ export const {
   getObserver: getNumberObserver,
   disposeBinding: disposeNumberBinding,
 } = makeBindings(
-  (s) => +s,
+  (s) => Number(s),
   (n) => n.toString(),
 );
 export const {
@@ -118,7 +126,7 @@ export function makeBindings<T>(
   function get(key: string, options: StorageOptions<T> = {}): T {
     const { defaultValue, useLocalStorage = false } = options;
     const value = useLocalStorage ? window.localStorage.getItem(key) : componentToDict(readComponent())[key];
-    return value == undefined ? _.cloneDeep(defaultValue)! : fromString(value)!;
+    return value === undefined ? _.cloneDeep(defaultValue)! : fromString(value)!;
   }
   function set(key: string, value: T, options: SetterOptions<T> = {}): void {
     const { defaultValue, useLocalStorage = false, useLocationReplace = false } = options;

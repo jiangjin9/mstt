@@ -41,7 +41,7 @@ interface DebugActionEvent {
 export type DebugEvent = DebugTimingEvent | DebugActionEvent;
 
 function isDebugTimingEvent(debugEvent: DebugEvent): debugEvent is DebugTimingEvent {
-  return debugEvent.hasOwnProperty('timingId');
+  return Object.prototype.hasOwnProperty.call(debugEvent, 'timingId');
 }
 
 export function notifyDebugEvent(debugEvent: DebugEvent) {
@@ -124,7 +124,7 @@ export function getSubtaskTracker(
     setMessage: function (progressMsg) {
       // The parent should show a concatenation of its message along with
       // its subtask tracker message.
-      parentTracker.setMessage(subtaskMsg + ': ' + progressMsg);
+      parentTracker.setMessage(`${subtaskMsg}: ${progressMsg}`);
     },
     updateProgress: function (incrementValue) {
       // Update the parent progress relative to the child progress.
@@ -135,7 +135,7 @@ export function getSubtaskTracker(
     reportError: function (msg: string, err: Error) {
       // The parent should show a concatenation of its message along with
       // its subtask error message.
-      parentTracker.reportError(subtaskMsg + ': ' + msg, err);
+      parentTracker.reportError(`${subtaskMsg}: ${msg}`, err);
     },
   };
 }
@@ -163,7 +163,7 @@ export function runTask<T>(
   } catch (e: any) {
     // Errors that happen inside asynchronous tasks are
     // reported to the tracker using a user-friendly message.
-    tracker.reportError('Failed ' + msg, e);
+    tracker.reportError(`Failed${msg}`, e);
     return null!;
   }
 }
@@ -179,20 +179,20 @@ export function runAsyncTask<T>(
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     // Update the progress message to say the current running task.
-    tracker && tracker.setMessage(msg);
+    if (tracker) { tracker.setMessage(msg); }
     // Run the expensive task with a delay that gives enough time for the
     // UI to update.
     setTimeout(function () {
       try {
         let result = time(msg, task, debugEventId);
         // Update the progress value.
-        tracker && tracker.updateProgress(incProgressValue);
+        if (tracker) { tracker.updateProgress(incProgressValue); }
         // Return the result to be used by other tasks.
         resolve(result);
       } catch (e: any) {
         // Errors that happen inside asynchronous tasks are
         // reported to the tracker using a user-friendly message.
-        tracker && tracker.reportError('Failed ' + msg, e);
+        if (tracker) { tracker.reportError(`Failed${msg}`, e); }
       }
     }, ASYNC_TASK_DELAY);
   });
@@ -213,7 +213,7 @@ export function runAsyncPromiseTask<T>(
     let handleError = function (e) {
       // Errors that happen inside asynchronous tasks are
       // reported to the tracker using a user-friendly message.
-      tracker.reportError('Failed ' + msg, e);
+      tracker.reportError(`Failed${msg}`, e);
       reject(e);
     };
     // Update the progress message to say the current running task.
@@ -226,8 +226,6 @@ export function runAsyncPromiseTask<T>(
         task()
           .then(function (value) {
             const durationInMs = Date.now() - start;
-            /* tslint:disable */
-            console.log(msg, ':', durationInMs, 'ms');
             // Update the progress value.
             tracker.updateProgress(incProgressValue);
             notifyDebugEvent({
@@ -249,7 +247,7 @@ export function runAsyncPromiseTask<T>(
  * allowed in a query selector.
  */
 export function escapeQuerySelector(querySelector: string): string {
-  return querySelector.replace(/([:.\[\],/\\\(\)])/g, '\\$1');
+  return querySelector.replace(/(?<specialChar>[:.\[\],/\\\(\)])/g, '\\$<specialChar>');
 }
 interface Unit {
   symbol: string;
@@ -292,7 +290,7 @@ export function convertUnitsToHumanReadable(value: number, units: Units, unitInd
   //   < "2e+2"
   //   > Number(value.toPrecision(1))
   //   < 200
-  return Number(value.toPrecision(3)) + ' ' + units[unitIndex].symbol;
+  return `${Number(value.toPrecision(3))} ${units[unitIndex].symbol}`;
 }
 /**
  * Given a list of strings, it returns a new list of strings with the longest
@@ -331,23 +329,24 @@ export function removeCommonPrefix(strings: string[]) {
  * how long ago the timestamp was.
  */
 export function computeHumanFriendlyTime(timeInMicroseconds: number) {
-  var timeDifferenceInMs = +new Date() - +new Date(timeInMicroseconds / 1000);
+  let timeDifferenceInMs = Number(new Date()) - Number(new Date(timeInMicroseconds / 1000));
   if (timeDifferenceInMs < 30000) {
     return 'just now';
   } else if (timeDifferenceInMs < 60000) {
-    return Math.floor(timeDifferenceInMs / 1000) + ' seconds ago';
+    return `${Math.floor(timeDifferenceInMs / 1000)} seconds ago`;
   } else if (timeDifferenceInMs < 120000) {
     return 'a minute ago';
   } else if (timeDifferenceInMs < 3600000) {
-    return Math.floor(timeDifferenceInMs / 60000) + ' minutes ago';
-  } else if (Math.floor(timeDifferenceInMs / 3600000) == 1) {
+    return `${Math.floor(timeDifferenceInMs / 60000)} minutes ago`;
+  } else if (Math.floor(timeDifferenceInMs / 3600000) === 1) {
     return 'an hour ago';
   } else if (timeDifferenceInMs < 86400000) {
-    return Math.floor(timeDifferenceInMs / 3600000) + ' hours ago';
+    return `${Math.floor(timeDifferenceInMs / 3600000)} hours ago`;
   } else if (timeDifferenceInMs < 172800000) {
     return 'yesterday';
+  } else {
+    return `${Math.floor(timeDifferenceInMs / 86400000)} days ago`;
   }
-  return Math.floor(timeDifferenceInMs / 86400000) + ' days ago';
 }
 
 const canvas = document.createElement('canvas');
@@ -373,15 +372,14 @@ export function maybeTruncateString(text: string, fontSize: number, maxWidth: nu
   let end = text.length;
   while (start < end) {
     const middle = start + Math.round((end - start) / 2);
-    const substring = text.slice(0, middle) + '…';
+    const substring = `${text.slice(0, middle)}…`;
     if (measureTextWidth(substring, fontSize) <= maxWidth) {
       start = middle;
     } else {
       end = middle - 1;
     }
   }
-
-  return start === 0 ? text[0] : text.slice(0, start) + '…';
+  return start === 0 ? text[0] : `${text.slice(0, start)}…`;
 }
 
 /**

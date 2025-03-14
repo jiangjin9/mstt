@@ -252,26 +252,26 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     }
     tf_graph_util.time(
       'tf-graph-scene (layout):',
-      function () {
+      () => {
         // layout the scene for this meta / series node
         tf_graph_layout.layoutScene(renderHierarchy.root);
-      }.bind(this),
+      },
       tb_debug.GraphDebugEventId.RENDER_SCENE_LAYOUT,
     );
     tf_graph_util.time(
       'tf-graph-scene (build scene):',
-      function () {
+      () => {
         tf_graph_scene_node.buildGroupForScene(d3.select(this.$.root), renderHierarchy.root, this);
         tf_graph_scene.addGraphClickListener(this.$.svg, this);
         this._updateInputTrace();
-      }.bind(this),
+      },
       tb_debug.GraphDebugEventId.RENDER_SCENE_BUILD_SCENE,
     );
     // Update the minimap again when the graph is done animating.
     setTimeout(
-      function () {
+      () => {
         this.minimap.update();
-      }.bind(this),
+      },
       tf_graph_layout.PARAMS.animation.duration,
     );
   }
@@ -289,9 +289,9 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
             // event, so that a mouse click registered as part of this zooming
             // is ignored (as this mouse click was part of a zooming, and should
             // not be used to indicate an actual click on the graph).
-            var dragDistance = Math.sqrt(
+            let dragDistance = Math.sqrt(
               Math.pow(this._zoomStartCoords.x - this._zoomTransform.x, 2) +
-                Math.pow(this._zoomStartCoords.y - this._zoomTransform.y, 2),
+              Math.pow(this._zoomStartCoords.y - this._zoomTransform.y, 2),
             );
             if (dragDistance < this._maxZoomDistanceForClick) {
               this._fireEnableClick();
@@ -345,7 +345,8 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
 
   _addEventListener() {
     let isDragging = false;
-    let startX, startY;
+    let startX;
+    let startY;
     let lastTime = 0;
     const smoothFactor = 0.2; // 控制平滑的因子
     const maxDelta = 800; // 限制滚动速度
@@ -429,8 +430,8 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       const translateX = (mouseX - currentTransform.x) / k;
       const translateY = (mouseY - currentTransform.y) / k;
       const newScale = currentTransform.k * scaleFactor;
-      this.x = mouseX - translateX * newScale;
-      this.y = mouseY - translateY * newScale;
+      this.x = (mouseX - translateX) * newScale;
+      this.y = (mouseY - translateY) * newScale;
       const newTransform = d3.zoomIdentity.translate(this.x, this.y).scale(newScale);
       d3.select(this.$.svg).call(d3.zoom().transform, newTransform);
       d3.select(this.$.root).attr('transform', newTransform.toString());
@@ -465,7 +466,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   }
   @observe('renderHierarchy')
   _renderHierarchyChanged() {
-    var renderHierarchy = this.renderHierarchy;
+    let renderHierarchy = this.renderHierarchy;
     this._hasRenderHierarchyBeenFitOnce = false;
     this._resetState();
     this._build(renderHierarchy);
@@ -475,7 +476,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   // first build the render hierarchy.
   @observe('_isAttached', 'renderHierarchy')
   _animateAndFit() {
-    var isAttached = this._isAttached;
+    const isAttached = this._isAttached;
     if (this._hasRenderHierarchyBeenFitOnce || !isAttached) {
       // Do not animate and fit if the scene has already fitted this render hierarchy once. Or if
       // the graph dashboard is not attached (in which case the scene lacks DOM info for fitting).
@@ -485,33 +486,33 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     setTimeout(this.fit.bind(this), tf_graph_layout.PARAMS.animation.duration);
   }
   _updateLabels(showLabels) {
-    var mainGraphTitleElement = this.$$('.title') as HTMLElement;
-    var titleStyle = mainGraphTitleElement.style;
-    var auxTitleElement = this.$$('.auxTitle') as HTMLElement;
-    var auxTitleStyle = auxTitleElement.style;
-    var functionLibraryTitleStyle = (this.$$('.functionLibraryTitle') as HTMLElement).style;
+    let mainGraphTitleElement = this.$$('.title') as HTMLElement;
+    let titleStyle = mainGraphTitleElement.style;
+    let auxTitleElement = this.$$('.auxTitle') as HTMLElement;
+    let auxTitleStyle = auxTitleElement.style;
+    let functionLibraryTitleStyle = (this.$$('.functionLibraryTitle') as HTMLElement).style;
     const root = d3.select(this.$.svg);
-    var core = root.select('.' + tf_graph_scene.Class.Scene.GROUP + '>.' + tf_graph_scene.Class.Scene.CORE).node();
-    // Only show labels if the graph is fully loaded.
-    if (showLabels && core && this.progress && this.progress.value === 100) {
-      var aux =
-        root.select('.' + tf_graph_scene.Class.Scene.GROUP + '>.' + tf_graph_scene.Class.Scene.INEXTRACT).node() ||
-        root.select('.' + tf_graph_scene.Class.Scene.GROUP + '>.' + tf_graph_scene.Class.Scene.OUTEXTRACT).node();
-      var coreX = (core as any).getCTM().e;
-      var auxX = aux ? (aux as any).getCTM().e : null;
+    let core = root.select(`.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.CORE}`).node();
+    const isProgressComplete = showLabels && this.progress && this.progress.value === 100 && core;
+    if (isProgressComplete) {
+      let aux =
+        root.select(`.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.INEXTRACT}`).node() ||
+        root.select(`.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.OUTEXTRACT}`).node();
+      let coreX = (core as any).getCTM().e;
+      let auxX = aux ? (aux as any).getCTM().e : null;
       titleStyle.display = 'inline';
-      titleStyle.left = coreX + 'px';
+      titleStyle.left = `${coreX}px`;
       if (auxX !== null && auxX !== coreX) {
         auxTitleStyle.display = 'inline';
         // Make sure that the aux title is positioned rightwards enough so as to
         // prevent overlap with the main graph title.
         auxX = Math.max(coreX + mainGraphTitleElement.getBoundingClientRect().width, auxX);
-        auxTitleStyle.left = auxX + 'px';
+        auxTitleStyle.left = `${auxX}px`;
       } else {
         auxTitleStyle.display = 'none';
       }
       let functionLibrary = root
-        .select('.' + tf_graph_scene.Class.Scene.GROUP + '>.' + tf_graph_scene.Class.Scene.FUNCTION_LIBRARY)
+        .select(`.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.FUNCTION_LIBRARY}`)
         .node();
       let functionLibraryX = functionLibrary ? (functionLibrary as any).getCTM().e : null;
       if (functionLibraryX !== null && functionLibraryX !== auxX) {
@@ -519,7 +520,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
         // Make sure that the function library title is positioned rightwards
         // enough so as to prevent overlap with other content.
         functionLibraryX = Math.max(auxX + auxTitleElement.getBoundingClientRect().width, functionLibraryX);
-        functionLibraryTitleStyle.left = functionLibraryX + 'px';
+        functionLibraryTitleStyle.left = `${functionLibraryX}px`;
       } else {
         functionLibraryTitleStyle.display = 'none';
       }
@@ -554,7 +555,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     return n === this.linkedNode;
   }
   addAnnotationGroup(a, d, selection) {
-    var an = a.node.name;
+    let an = a.node.name;
     this._annotationGroupIndex[an] = this._annotationGroupIndex[an] || {};
     this._annotationGroupIndex[an][d.node.name] = selection;
   }
@@ -584,11 +585,11 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
    * @param  {String} n node name
    */
   _updateNodeState(n) {
-    var node = this.getNode(n);
+    let node = this.getNode(n);
     if (!node) {
       return;
     }
-    var nodeGroup = this.getNodeGroup(n);
+    let nodeGroup = this.getNodeGroup(n);
     if (nodeGroup) {
       tf_graph_scene_node.stylize(nodeGroup, node, this as any);
     }
@@ -600,19 +601,13 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       // The node is that of a function call. Also link the node within the
       // function library. This clarifies to the user that the library function
       // is being used.
-      var libraryFunctionNodeName = tf_graph.FUNCTION_LIBRARY_NODE_PREFIX + (node.node as any).associatedFunction;
-      var functionGroup = d3.select(
-        '.' +
-          tf_graph_scene.Class.Scene.GROUP +
-          '>.' +
-          tf_graph_scene.Class.Scene.FUNCTION_LIBRARY +
-          ' g[data-name="' +
-          libraryFunctionNodeName +
-          '"]',
+      let libraryFunctionNodeName = tf_graph.FUNCTION_LIBRARY_NODE_PREFIX + (node.node as any).associatedFunction;
+      let functionGroup = d3.select(
+        `.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.FUNCTION_LIBRARY} g[data-name="${libraryFunctionNodeName}"]`
       );
       tf_graph_scene_node.stylize(functionGroup, node, this as any);
     }
-    var annotationGroupIndex = this.getAnnotationGroupsIndex(n);
+    let annotationGroupIndex = this.getAnnotationGroupsIndex(n);
     _.each(annotationGroupIndex, (aGroup, hostName) => {
       tf_graph_scene_node.stylize(aGroup, node, this as any, tf_graph_scene.Class.Annotation.NODE);
     });
@@ -635,23 +630,23 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this.set('linkedNode', '');
       return;
     }
-    var node = this.renderHierarchy.hierarchy.node(selectedNode);
+    let node = this.renderHierarchy.hierarchy.node(selectedNode);
     if (!node) {
       return;
     }
     // Update the minimap to reflect the highlighted (selected) node.
     (this.minimap as any).update();
-    var nodeParents: string[] = [];
+    let nodeParents: string[] = [];
     // Create list of all metanode parents of the selected node.
-    while (node.parentNode != null && node.parentNode.name != tf_graph.ROOT_NAME) {
+    while (node.parentNode !== null && node.parentNode.name !== tf_graph.ROOT_NAME) {
       node = (node as any).parentNode;
       nodeParents.push(node.name);
     }
     // Ensure each parent metanode is built and expanded.
-    var topParentNodeToBeExpanded;
+    let topParentNodeToBeExpanded;
     _.forEachRight(nodeParents, (parentName) => {
       this.renderHierarchy.buildSubhierarchy(parentName);
-      var renderNode = this.renderHierarchy.getRenderNodeByName(parentName);
+      let renderNode = this.renderHierarchy.getRenderNodeByName(parentName);
       if (renderNode.node.isGroupNode && !renderNode.expanded) {
         renderNode.expanded = true;
         if (!topParentNodeToBeExpanded) {

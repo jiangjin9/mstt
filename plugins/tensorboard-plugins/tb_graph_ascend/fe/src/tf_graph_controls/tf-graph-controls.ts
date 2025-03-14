@@ -796,7 +796,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     _selectedMicroStep: number,
     _selectedStep: number,
   ) {
-    // _selectedStep = this.steplist[_selectedStep]
     if (!datasets[_selectedRunIndex] || !datasets[_selectedRunIndex].tags[_selectedTagIndex]) {
       return null;
     }
@@ -820,7 +819,15 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   }
   _getDefaultSelectionType(): SelectionType {
     const { datasets, _selectedRunIndex: run, _selectedTagIndex: tag } = this;
-    if (!datasets || !datasets[run] || !(datasets[run] as any).tags[tag] || (datasets[run] as any).tags[tag].opGraph) {
+    function shouldSkip(datasets: any, run: any, tag: any): boolean {
+      return (
+        !datasets ||
+        !datasets[run] ||
+        !(datasets[run] as any).tags[tag] ||
+        (datasets[run] as any).tags[tag].opGraph
+      );
+    }
+    if (shouldSkip(datasets, run, tag)) {
       return SelectionType.OP_GRAPH;
     }
     const datasetForRun = datasets[run] as any;
@@ -836,7 +843,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     (this.$$('#file') as HTMLElement).click();
   }
   _setDownloadFilename(name?: string) {
-    this._downloadFilename = (name || 'graph') + '.png';
+    this._downloadFilename = `${name || 'graph'}.png`;
   }
   _statsNotNull(stats: tf_graph_proto.StepStats) {
     return stats !== null;

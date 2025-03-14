@@ -105,8 +105,8 @@ export class Minimap {
       let width = Number($viewpoint.attr('width'));
       let height = Number($viewpoint.attr('height'));
       let clickCoords = d3.mouse($minimapSvg.node() as any);
-      this.viewpointCoord.x = clickCoords[0] - width / 2;
-      this.viewpointCoord.y = clickCoords[1] - height / 2;
+      this.viewpointCoord.x = clickCoords[0] - (width / 2);
+      this.viewpointCoord.y = clickCoords[1] - (height / 2);
       this.updateViewpoint();
     });
     this.viewpoint = <SVGRectElement>$viewpoint.node();
@@ -178,7 +178,7 @@ export class Minimap {
         }
         for (let i = 0; i < cssRules.length; i++) {
           // Remove tf-* selectors from the styles.
-          stylesText += cssRules[i].cssText.replace(/ ?tf-[\w-]+ ?/g, '') + '\n';
+          stylesText += `${cssRules[i].cssText.replace(/ ?tf-[\w-]+ ?/g, '')}\n`;
         }
       } catch (e: any) {
         if (e.name !== 'SecurityError') {
@@ -266,7 +266,7 @@ export class Minimap {
       let blob = new Blob([svgXml], { type: 'image/svg+xml;charset=utf-8' });
       image.src = (URL as any).createObjectURL(blob);
     };
-    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgXml);
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgXml)}`;
   }
   /**
    * Handles changes in zooming/panning. Should be called from the main svg

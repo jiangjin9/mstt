@@ -54,7 +54,7 @@ export type Point = {
 /**
  * Color parameters for op nodes.
  */
-export let OpNodeColors = {
+export const OpNodeColors = {
   DEFAULT_FILL: '#ffffff',
   DEFAULT_STROKE: '#b2b2b2',
 };
@@ -86,7 +86,7 @@ export let MetanodeColors = {
     let n = hues.length;
     let hue = hues[id % n];
     let m = Math.sin((hue * Math.PI) / 360);
-    let sat = lightened ? 30 : 90 - 60 * m;
+    let sat = lightened ? 30 : (90 - (60 * m));
     let light = lightened ? 95 : 80;
     return d3.hsl(hue, 0.01 * sat, 0.01 * light).toString();
   },
@@ -102,7 +102,7 @@ export let MetanodeColors = {
 /**
  * Color parameters for op nodes.
  */
-export let SeriesNodeColors = {
+export const SeriesNodeColors = {
   DEFAULT_FILL: 'white',
   DEFAULT_STROKE: '#b2b2b2',
 };
@@ -198,7 +198,7 @@ const PARAMS = {
  * __function_library__foo_deadb00f_42.
  */
 const nodeDisplayNameRegex = new RegExp(
-  '^(?:' + tf_graph.FUNCTION_LIBRARY_NODE_PREFIX + ')?(\\w+)_[a-z0-9]{8}(?:_\\d+)?$',
+  `^(?:'${tf_graph.FUNCTION_LIBRARY_NODE_PREFIX}')?(\\w+)_[a-z0-9]{8}(?:_\\d+)?$`,
 );
 // 同时包含npu侧和标杆侧的图渲染信息
 export interface MergedRenderGraphInfo {
@@ -319,7 +319,7 @@ export class RenderGraphInfo {
     // is also its hierarchical parent. In this case, we want to return the
     // embedded node name, as it is also displayed if its parent has been
     // displayed.
-    if (i == path.length - 2) {
+    if (i === path.length - 2) {
       let nextName = path[i + 1];
       if (renderNode?.inAnnotations.nodeNames[nextName]) {
         return nextName;
@@ -332,7 +332,7 @@ export class RenderGraphInfo {
   }
   // TODO: Delete this an any code it touches (all deprecated).
   setDepth(depth: number): void {
-    setGroupNodeDepth(this.root, +depth);
+    setGroupNodeDepth(this.root, Number(depth));
   }
   /**
    * Returns true if the renderNode is an isolated node within its parent node.
@@ -430,12 +430,13 @@ export class RenderGraphInfo {
     this.hasSubhierarchy[nodeName] = true;
     let renderNodeInfo = this.index[nodeName];
     // If it is not a meta node or a series node, don't do anything.
-    if (
-      renderNodeInfo.node.type !== NodeType.META &&
-      renderNodeInfo.node.type !== NodeType.MULTI_COLLECTION &&
-      renderNodeInfo.node.type !== NodeType.API_LIST &&
-      renderNodeInfo.node.type !== NodeType.SERIES
-    ) {
+    const excludedTypes = [
+      NodeType.META,
+      NodeType.MULTI_COLLECTION,
+      NodeType.API_LIST,
+      NodeType.SERIES
+    ];
+    if (!excludedTypes.includes(renderNodeInfo.node.type)) {
       return;
     }
     // At this point we know the rendering information is about a group node.
@@ -462,15 +463,15 @@ export class RenderGraphInfo {
       if (!childNode.isGroupNode) {
         _.each((<OpNode>childNode).inEmbeddings, (embedding) => {
           let renderMetaedgeInfo = new RenderMetaedgeInfo(null!);
-          let renderNodeInfo = new RenderNodeInfo(embedding);
-          addInAnnotation(childRenderInfo, embedding, renderNodeInfo, renderMetaedgeInfo, AnnotationType.CONSTANT);
-          this.index[embedding.name] = renderNodeInfo;
+          let renderNodeData = new RenderNodeInfo(embedding);
+          addInAnnotation(childRenderInfo, embedding, renderNodeData, renderMetaedgeInfo, AnnotationType.CONSTANT);
+          this.index[embedding.name] = renderNodeData;
         });
         _.each((<OpNode>childNode).outEmbeddings, (embedding) => {
           let renderMetaedgeInfo = new RenderMetaedgeInfo(null!);
-          let renderNodeInfo = new RenderNodeInfo(embedding);
-          addOutAnnotation(childRenderInfo, embedding, renderNodeInfo, renderMetaedgeInfo, AnnotationType.SUMMARY);
-          this.index[embedding.name] = renderNodeInfo;
+          let renderNodeData = new RenderNodeInfo(embedding);
+          addOutAnnotation(childRenderInfo, embedding, renderNodeData, renderMetaedgeInfo, AnnotationType.SUMMARY);
+          this.index[embedding.name] = renderNodeData;
         });
       }
     });
@@ -534,7 +535,7 @@ export class RenderGraphInfo {
             _.each(edgeObj.baseEdgeList, (baseEdge) => {
               let name = inbound ? baseEdge.v : baseEdge.w;
               if (baseEdge.attr) {
-                baseEdge.attr['_path'] = name;
+                baseEdge.attr._path = name;
               } else {
                 baseEdge.attr = { _path: name };
               }
@@ -590,253 +591,6 @@ export class RenderGraphInfo {
     });
     // Add annotations and edges for bridgegraph relationships.
     let hierarchyNodeMap = this.hierarchy.getNodeMap();
-    // _.each(bridgegraph.edges(), (bridgeEdgeObj) => {
-    //   let bridgeMetaedge = bridgegraph.edge(bridgeEdgeObj);
-    //   // Determine whether this bridge edge is incoming by checking the
-    //   // metagraph for a node that matches the destination end.
-    //   let inbound = !!metagraph.node(bridgeEdgeObj.w);
-    //   // Based on the direction of the edge, one endpoint will be an immediate
-    //   // child of this renderNodeInfo, and the other endpoint will be a sibling
-    //   // of the parent (or an ancestor further up).
-    //   let [childName, otherName] = inbound
-    //     ? [bridgeEdgeObj.w, bridgeEdgeObj.v]
-    //     : [bridgeEdgeObj.v, bridgeEdgeObj.w];
-    //   let childRenderInfo = this.index[childName];
-    //   let otherRenderInfo = this.index[otherName];
-    //   let otherNode = otherRenderInfo
-    //     ? otherRenderInfo.node
-    //     : hierarchyNodeMap[otherName];
-    //   // Determine whether this edge is a control edge between nodes where
-    //   // either node is high-degree with respect to control edges. This will
-    //   // be a signal to show it as an annotation instead of a bridge edge.
-    //   let isHighDegreeControlEdge =
-    //     !bridgeMetaedge.numRegularEdges &&
-    //     otherCounts.control[otherName] > PARAMS.maxControlDegree;
-    //   let [, childAnnotations] = inbound
-    //     ? [renderNodeInfo.inAnnotations, childRenderInfo.inAnnotations]
-    //     : [renderNodeInfo.outAnnotations, childRenderInfo.outAnnotations];
-    //   // Don't render a bridge path if the other node has in or out degree above
-    //   // a threshold, lest bridge paths emanating out of a metagraph crowd up,
-    //   // as was the case for the Fatcat LSTM lstm_1 > lstm_1 metagraph.
-    //   let otherDegreeCount = (inbound ? otherCounts.out : otherCounts.in)[
-    //     otherName
-    //   ];
-    //   let isOtherHighDegree = otherDegreeCount > PARAMS.maxBridgePathDegree;
-    //   // The adjoining render metaedge info from the parent's coreGraph, if any.
-    //   // It will either be a Metaedge involving this node directly, if it
-    //   // previously came from a metagraph, or it'll be a Metaedge involving
-    //   // a previously created bridge node standing in for the other node.
-    //   let adjoiningMetaedge: RenderMetaedgeInfo | null = null;
-    //   // We can only hope to render a bridge path if:
-    //   //  - bridgegraph paths are enabled,
-    //   //  - the other node is not too high-degree,
-    //   //  - the child is in the core (not extracted for being high-degree), and
-    //   //  - there's a path (in the traversal sense) between child and other.
-    //   let canDrawBridgePath = false;
-    //   if (
-    //     PARAMS.enableBridgegraph &&
-    //     !isOtherHighDegree &&
-    //     !isHighDegreeControlEdge &&
-    //     childRenderInfo.isInCore()
-    //   ) {
-    //     // Utility function for finding an adjoining metaedge.
-    //     let findAdjoiningMetaedge = (targetName) => {
-    //       let adjoiningEdgeObj = inbound
-    //         ? { v: targetName, w: nodeName, name: bridgeEdgeObj.name }
-    //         : { v: nodeName, w: targetName, name: bridgeEdgeObj.name };
-    //       return <RenderMetaedgeInfo>(
-    //         parentNodeInfo.coreGraph.edge(adjoiningEdgeObj)
-    //       );
-    //     };
-    //     adjoiningMetaedge = findAdjoiningMetaedge(otherName);
-    //     if (!adjoiningMetaedge) {
-    //       adjoiningMetaedge = findAdjoiningMetaedge(
-    //         getBridgeNodeName(inbound, otherName, parentNode.name)
-    //       );
-    //     }
-    //     canDrawBridgePath = !!adjoiningMetaedge;
-    //   }
-    //   // Although dataflow edges are acyclic, control dependency edges may
-    //   // actually point 'backwards' in the graph. If this bridgeMetaedge is
-    //   // a control dependency, we need to determine whether it's backwards
-    //   // pointing so that we render it appropriately.
-    //   //
-    //   // For instance, say we're rendering a graph with nodes named A/B and Z/Y,
-    //   // and we're currently rendering the bridgegraph for A. Further, let's say
-    //   // that there was an original BaseEdge from A/B->Z/Y and a CONTROL EDGE
-    //   // from Z/Y=>A/B.
-    //   //
-    //   //     +----------------+
-    //   //     | A              |
-    //   //     |  +-----+       |         +------+
-    //   //     |  | B   |>----->|>------->| Z    |
-    //   //     |  |     |       |         |      |
-    //   //     |  |     |   *   |         |      |
-    //   //     |  |     |<=====<|<=======<|      |
-    //   //     |  +-----+       |         +------+
-    //   //     +----------------+
-    //   //
-    //   // When we render the subhierarchy for Metanode A, we'll come across a
-    //   // control-only Metaedge in the bridgegraph from Z=>A/B (*). The question
-    //   // is whether this edge is backwards.
-    //   //
-    //   // To answer that question, we follow the chain of adjoining metaedges
-    //   // until we reach the topmost one. In this case, that's the control-only
-    //   // Metaedge Z=>A in the ROOT's metagraph. We determine that this edge
-    //   // is backwards by looking at the topological ordering of ROOT's metagraph
-    //   // (which ignores control edges) and seeing that Z comes AFTER A.
-    //   //
-    //   // The property of being backwards is independent of whether the edge
-    //   // is inbound or outbound. In the preceding example, if we were building
-    //   // the subhierarchy for Z, we'd find bridge edge Z/Y=>A, walk to its
-    //   // topmost adjoining metaedge Z=>A and discover that it's backwards.
-    //   let backwards = false;
-    //   if (adjoiningMetaedge && !bridgeMetaedge.numRegularEdges) {
-    //     // Find the top-most adjoining render metaedge information, and the
-    //     // GroupNode whose metagraph must contain the associated metaedge.
-    //     let topAdjoiningMetaedge = adjoiningMetaedge;
-    //     let topGroupNode = parentNodeInfo.node;
-    //     while (topAdjoiningMetaedge.adjoiningMetaedge) {
-    //       topAdjoiningMetaedge = topAdjoiningMetaedge.adjoiningMetaedge;
-    //       topGroupNode = <GroupNode>topGroupNode.parentNode;
-    //     }
-    //     // Check against the topological ordering for the top node. The current
-    //     // bridge metaedge we're evaluating is backwards if its source comes
-    //     // after its destination.
-    //     let ordering = this.hierarchy.getTopologicalOrdering(topGroupNode.name);
-    //     let e = topAdjoiningMetaedge.metaedge;
-    //     backwards = ordering[e.v!] > ordering[e.w!];
-    //   }
-    //   // Render backwards control edges as annotations.
-    //   canDrawBridgePath = canDrawBridgePath && !backwards;
-    //   // If we can't make a bridge path for any reason, then we add an
-    //   // annotation instead.
-    //   if (!canDrawBridgePath) {
-    //     childAnnotations.push(
-    //       new Annotation(
-    //         otherNode,
-    //         otherRenderInfo,
-    //         new RenderMetaedgeInfo(bridgeMetaedge as any),
-    //         AnnotationType.SHORTCUT,
-    //         inbound
-    //       )
-    //     );
-    //     return;
-    //   }
-    //   // At this point, all conditions have been met for drawing a bridge path.
-    //   // Find or create the IN/OUT node representing otherNode.
-    //   let bridgeContainerName = getBridgeNodeName(inbound, nodeName);
-    //   let bridgeNodeName = getBridgeNodeName(inbound, otherName, nodeName);
-    //   let bridgeNodeRenderInfo = coreGraph.node(bridgeNodeName);
-    //   if (!bridgeNodeRenderInfo) {
-    //     // Find or create the directional container for the bridge node.
-    //     let bridgeContainerInfo = coreGraph.node(bridgeContainerName);
-    //     if (!bridgeContainerInfo) {
-    //       let bridgeContainerNode: BridgeNode = {
-    //         // Important node properties.
-    //         name: bridgeContainerName,
-    //         type: NodeType.BRIDGE,
-    //         // Unused node properties.
-    //         isGroupNode: false,
-    //         cardinality: 0,
-    //         parentNode: null!,
-    //         stats: null!,
-    //         include: InclusionType.UNSPECIFIED,
-    //         // BridgeNode properties.
-    //         inbound: inbound,
-    //         nodeAttributes: {},
-    //       };
-    //       bridgeContainerInfo = new RenderNodeInfo(bridgeContainerNode);
-    //       this.index[bridgeContainerName] = bridgeContainerInfo as any;
-    //       coreGraph.setNode(bridgeContainerName, bridgeContainerInfo);
-    //     }
-    //     let bridgeNode: BridgeNode = {
-    //       // Important node properties.
-    //       name: bridgeNodeName,
-    //       type: NodeType.BRIDGE,
-    //       // Unimportant node properties.
-    //       isGroupNode: false,
-    //       cardinality: 1,
-    //       parentNode: null!,
-    //       stats: null!,
-    //       include: InclusionType.UNSPECIFIED,
-    //       // BridgeNode properties.
-    //       inbound: inbound,
-    //       nodeAttributes: {},
-    //     };
-    //     bridgeNodeRenderInfo = new RenderNodeInfo(bridgeNode);
-    //     this.index[bridgeNodeName] = bridgeNodeRenderInfo as any;
-    //     coreGraph.setNode(bridgeNodeName, bridgeNodeRenderInfo);
-    //     // Set bridgeNode to be a graphlib child of the container node.
-    //     coreGraph.setParent(bridgeNodeName, bridgeContainerName);
-    //     bridgeContainerInfo.node.cardinality++;
-    //   }
-    //   // Create and add a bridge render metaedge.
-    //   let bridgeRenderMetaedge = new RenderMetaedgeInfo(bridgeMetaedge as any);
-    //   bridgeRenderMetaedge.adjoiningMetaedge = adjoiningMetaedge!;
-    //   inbound
-    //     ? coreGraph.setEdge(bridgeNodeName, childName, bridgeRenderMetaedge, bridgeEdgeObj.name)
-    //     : coreGraph.setEdge(childName, bridgeNodeName, bridgeRenderMetaedge, bridgeEdgeObj.name);
-    // }); // End _.each(bridgegraph.edges).
-    // For each bridge container (IN and/or OUT), add structural edges between
-    // terminal nodes and that container. A terminal node is one which has no
-    // non-bridge edges in the direction of the container.
-    //
-    // For example, consider a Metanode A which contains two child nodes A/B
-    // and A/C. Let's say it has one edge in the metagraph from A/B->A/C, and
-    // one edge in the bridgegraph from Z->A/C.
-    //
-    // At this point, we've added a container bridge node IN to house all
-    // incoming bridge nodes. We've also added a bridge node Z' (with parent IN)
-    // to A, and a bridge edge from Z'->C.
-    //
-    //     +----------------------+
-    //     | A          +---+     |
-    //     |    +------>| C |     |
-    //     |    |       +---+     |
-    //     |    |         ^       |
-    //     |    |         |       |
-    //     |    |    +----|----+  |
-    //     |    |    | IN |    |  |
-    //     |  +---+  |  +---+  |  |
-    //     |  | B |  |  | Z'|  |  |
-    //     |  +---+  |  +---+  |  |
-    //     |         +---------+  |
-    //     +----------------------+
-    //
-    // With no other help, dagre would lay out B and Z' on the same level,
-    // because both of them have no incoming edges. In other words, B is a
-    // terminal node in the INCOMING direction.
-    //
-    // But we want to force dagre to lay out Z' (and everything in IN) lower
-    // than all non-bridge nodes, so that there's enough room for the bridge
-    // edges after they've been adjusted to meet up with paths coming in from
-    // outside.
-    //
-    // To force Z' (and all other bridge nodes) to be lowest in the graph, we
-    // identify terminal nodes like B and give them structural edges to
-    // a new structural bridge node S which we add to IN.
-    //
-    //     +----------------------+
-    //     | A          +---+     |
-    //     |       +--->| C |     |
-    //     |       |    +---+     |
-    //     |     +---+    ^       |
-    //     |     | B |    |       |
-    //     |     +---+    |       |
-    //     |       ^      |       |
-    //     |       |      |       |
-    //     |  +----|------|----+  |
-    //     |  |IN  |      |    |  |
-    //     |  |  +---+  +---+  |  |
-    //     |  |  | S |  | Z'|  |  |
-    //     |  |  +---+  +---+  |  |
-    //     |  +----------------+  |
-    //     +----------------------+
-    //
-    // This ensures that dagre will lay out the bridge containers strictly at
-    // the ends of the graph. The structural edges will never be seen in the
-    // visualization except as a debugging aid.
     _.each([true, false], (inbound) => {
       let bridgeContainerName = getBridgeNodeName(inbound, nodeName);
       let bridgeContainerInfo = coreGraph.node(bridgeContainerName);
@@ -1300,6 +1054,7 @@ function setGraphDepth(graph: graphlib.Graph, depth: number) {
         case NodeType.SERIES:
           setGroupNodeDepth(<RenderGroupNodeInfo>child, depth - 1);
           break;
+        default:
         // Do nothing for leaf
       }
     }
@@ -1367,13 +1122,12 @@ function createShortcut(graph: graphlib.Graph, v: string, w: string) {
   // If either of the nodes is explicitly included in the main graph and
   // both nodes are in the main graph then do not create the shortcut
   // and instead keep the real edge.
-  if (
-    (src.node.include === InclusionType.INCLUDE || sink.node.include === InclusionType.INCLUDE) &&
-    src.node.include !== InclusionType.EXCLUDE &&
-    sink.node.include !== InclusionType.EXCLUDE
-  ) {
+  const isInclude = src.node.include === InclusionType.INCLUDE || sink.node.include === InclusionType.INCLUDE;
+  const isExclude = src.node.include === InclusionType.EXCLUDE || sink.node.include === InclusionType.EXCLUDE;
+  if (isInclude && !isExclude) {
     return;
   }
+
   // Add each annotation.
   addOutAnnotation(src, sink.node, sink, edge, AnnotationType.SHORTCUT);
   addInAnnotation(sink, src.node, src, edge, AnnotationType.SHORTCUT);
@@ -1519,10 +1273,10 @@ function extractHighInOrOutDegree(renderNode: RenderGroupNodeInfo) {
     // from the core graph, unless the node is only used for control.
     let inDegree = _.reduce(
       graph.predecessors(currentNode),
-      (inDegree, pred) => {
+      (inDegreeAcc, pred) => {
         let edgeObj = _.find(graph.edges(), (item) => item.v === pred && item.w === currentNode);
         let metaedge = edgeObj ? graph.edge(edgeObj).metaedge : {};
-        return inDegree + (metaedge.numRegularEdges ? 1 : 0);
+        return inDegreeAcc + (metaedge.numRegularEdges ? 1 : 0);
       },
       0,
     );
@@ -1531,10 +1285,10 @@ function extractHighInOrOutDegree(renderNode: RenderGroupNodeInfo) {
     }
     let outDegree = _.reduce(
       graph.successors(currentNode),
-      (outDegree, succ) => {
+      (outDegreeAcc, succ) => {
         let edgeObj = _.find(graph.edges(), (item) => item.v === currentNode && item.w === succ);
         let metaedge = edgeObj ? graph.edge(edgeObj).metaedge : {};
-        return outDegree + (metaedge.numRegularEdges ? 1 : 0);
+        return outDegreeAcc + (metaedge.numRegularEdges ? 1 : 0);
       },
       0,
     );
@@ -1577,7 +1331,7 @@ function extractHighInOrOutDegree(renderNode: RenderGroupNodeInfo) {
   // extracting in-degree ones (Note the "* 4") because, in practice, some
   // graphs look worse with a smaller out-degree bound. For instance, a smaller
   // out-degree bound removes the convolution nodes from cifar 10 train's graph.
-  let outDegreeUpperBound = outDegreeQ3 + (outDegreeQ3 - outDegreeQ1) * 4;
+  let outDegreeUpperBound = outDegreeQ3 + ((outDegreeQ3 - outDegreeQ1) * 4);
   // Only extract if the upper bound is high enough.
   outDegreeUpperBound = Math.max(outDegreeUpperBound, minUpperBound);
   for (let i = validNodeCount - 1; nodeToOutDegree[sortedByOutDegree[i]] > outDegreeUpperBound; i--) {
@@ -1650,7 +1404,7 @@ export function mapIndexToHue(id: number): number {
 export function expandUntilNodeIsShown(scene, renderHierarchy, tensorName: string) {
   const splitTensorName = tensorName.split('/');
   // Graph names do not take into account the output slot. Strip it.
-  const lastNodeNameMatch = splitTensorName[splitTensorName.length - 1].match(/(.*):\w+/);
+  const lastNodeNameMatch = splitTensorName[splitTensorName.length - 1].match(/(?<name>.*)\w+/);
   if (lastNodeNameMatch?.length === 2) {
     splitTensorName[splitTensorName.length - 1] = lastNodeNameMatch?.[1];
   }
@@ -1664,7 +1418,7 @@ export function expandUntilNodeIsShown(scene, renderHierarchy, tensorName: strin
     renderHierarchy.buildSubhierarchy(nodeName);
     renderNode.expanded = true;
     scene.setNodeExpanded(renderNode);
-    nodeName += '/' + splitTensorName[i];
+    nodeName += `/${splitTensorName[i]}`;
     renderNode = renderHierarchy.getRenderNodeByName(nodeName);
   }
   return renderNode.node.name;
