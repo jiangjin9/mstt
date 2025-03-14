@@ -42,9 +42,11 @@ void File::UpdateSmoothingParam(const std::string_view tag, std::unique_ptr<Smoo
     const auto it = smoother_.find(tag.data());
     if (it == smoother_.end()) {
         smoother_[tag.data()] = std::move(smoother);
+        smoothingData_[tag.data()].clear();
         UpdateSmoothingData(tag);
     } else if (!it->second->Equal(smoother)) {
         it->second = std::move(smoother);
+        smoothingData_[tag.data()].clear();
         UpdateSmoothingData(tag);
     }
 }
@@ -75,8 +77,12 @@ std::vector<DataView> File::GetData(std::string_view tag, uint64_t left, uint64_
         return {};
     }
     if (mode == DataMode::TOKEN_NORMAL || mode == DataMode::TOKEN_SMOOTHING) {
-        left = std::floor(static_cast<long double>(left) / GetTokenCof());
-        right = std::ceil(static_cast<long double>(right) / GetTokenCof());
+        double tokenCof = GetTokenCof();
+        if (tokenCof < 1.0 || tokenCof == 0) {
+            tokenCof = 1.0;
+        }
+        left = std::floor(static_cast<long double>(left) / tokenCof);
+        right = std::ceil(static_cast<long double>(right) / tokenCof);
     }
     const auto interRange = GetIntersectionRange(tag, left, right);
     if (interRange == std::nullopt) {

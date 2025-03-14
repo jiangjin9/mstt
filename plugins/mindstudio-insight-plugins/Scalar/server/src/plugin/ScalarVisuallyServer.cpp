@@ -36,9 +36,9 @@ void ScalarVisuallyServer::OnFileDataUpdate(std::string&& dir, std::string&& fil
     if (!parser) {
         return;
     }
-    uint64_t offset = file->OffSet();
+    uint64_t offset = file->Offset();
     bool empty = parser->ParserData(filePath, offset);
-    file->SetOffSet(offset);
+    file->SetOffset(offset);
 
     if (!empty && file->Empty()) {
         ScalarVisuallyServer::Instance().OnFileCreate(std::move(dir), std::move(fileName));
@@ -72,12 +72,15 @@ void ScalarVisuallyServer::Reset()
     fileManager_.Reset();
     graphManager_.Reset();
     fileWatcher_->Reset();
-    incrementalTag_.clear();
+    {
+        std::unique_lock lock(incrementalMutex_);
+        incrementalTag_.clear();
+        importedPaths_.clear();
+    }
     {
         std::unique_lock lock(parseMutex_);
         parseStateMap_.clear();
     }
-    importedPaths_.clear();
 }
 
 void
@@ -157,11 +160,12 @@ bool ScalarVisuallyServer::AddParseTask(const std::string& projectName, std::vec
                       if (parser == nullptr) {
                           return;
                       }
-                      ParseState& state = parseStateMap_[projectName];
+                      fileInfo->SetImported(true);
+                      ParseState &state = parseStateMap_[projectName];
                       auto future = threadPool_->Submit([this, parser, fileInfo]() {
-                          uint64_t offset = fileInfo->OffSet();
+                          uint64_t offset = fileInfo->Offset();
                           bool flag = parser->ParserData(fileInfo->FilePath(), offset);
-                          fileInfo->SetOffSet(offset);
+                          fileInfo->SetOffset(offset);
                           return flag;
                       });
                       state.parsedResults_.emplace(fileInfo->FilePath(), std::move(future));
@@ -195,7 +199,7 @@ bool ScalarVisuallyServer::ParseWatcher()
                 uint64_t parsedDataSize = 0;
                 std::for_each(state.fileInfos_.begin(), state.fileInfos_.end(),
                               [&parsedDataSize](const auto& fileInfo) {
-                                  parsedDataSize += fileInfo->OffSet();
+                                  parsedDataSize += fileInfo->Offset();
                               });
                 long double percent =
                     static_cast<long double>(parsedDataSize) / static_cast<long double>(state.dataSize_) * 100.0;
@@ -251,8 +255,14 @@ std::unordered_map<std::string, std::set<std::string>> ScalarVisuallyServer::Get
     std::unordered_map<std::string, std::set<std::string>> res;
     for (auto it = incrementalTag_.begin(); it != incrementalTag_.end();) {
         std::string tag = it->first;
-        count += it->second.size();
-        res.emplace(tag, std::move(it->second));
+        std::set<std::string> files;
+        for (auto& file : it->second) {
+            if (ScalarVisuallyServer::Instance().IsImportedDir(file)) {
+                files.insert(file);
+            }
+        }
+        count += files.size();
+        res.emplace(tag, std::move(files));
         it = incrementalTag_.erase(it);
         if (count > limits) {
             break;
@@ -272,7 +282,7 @@ std::shared_ptr<FileInfo::File> ScalarVisuallyServer::GetFileInfo(const std::str
     return fileManager_.GetFileInfo(file);
 }
 
-void ScalarVisuallyServer::AddImportedPath(const std::string& path)
+void ScalarVisuallyServer::AddImportedDir(const std::string &path)
 {
     importedPaths_.insert(path);
 }
@@ -280,13 +290,26 @@ void ScalarVisuallyServer::AddImportedPath(const std::string& path)
 std::vector<std::string> ScalarVisuallyServer::GetFileHierarchy(const std::string& path)
 {
     std::vector<std::string> res;
-    for (auto& prefix : importedPaths_) {
+    for (auto &prefix: importedPaths_) {
         if (path.find(prefix) == 0) {
             res = FileUtil::GetFileHierarchy(prefix, path);
             return res;
         }
     }
     return {};
+}
+
+bool ScalarVisuallyServer::IsImportedDir(const std::string& path)
+{
+    if (path.empty()) {
+        return false;
+    }
+    if (fs::is_directory(path)) {
+        return importedPaths_.count(path) != 0;
+    }
+    return std::any_of(importedPaths_.begin(), importedPaths_.end(), [&path] (const std::string& importDir) {
+        return path.find(importDir) != std::string::npos;
+    });
 }
 
 void ScalarVisuallyServer::AddVirtualFile(std::shared_ptr<FileInfo::File> fileInfo)

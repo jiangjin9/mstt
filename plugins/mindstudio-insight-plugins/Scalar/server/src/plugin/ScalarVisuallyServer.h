@@ -24,7 +24,6 @@ using namespace Insight;
 namespace Insight::Scalar {
 using namespace GraphOp;
 using namespace Protocol;
-using namespace Dic::Core;
 
 struct ParseState {
     std::unordered_map<std::string, std::future<bool>> parsedResults_;
@@ -43,12 +42,11 @@ public:
 
     ~ScalarVisuallyServer() = default;
 
-    void AddImportedPath(const std::string &path);
-
+    void AddImportedDir(const std::string &path);
+    bool IsImportedDir(const std::string& path);
     std::vector<std::string> GetFileHierarchy(const std::string &path);
     // 文件增删改查
     std::shared_ptr<FileInfo::File> AddFile(const std::string &file);
-    void AddVirtualFile(std::shared_ptr<FileInfo::File> fileInfo);
     bool IsFileImported(std::string_view path);
     void AddFileWatch(const std::vector<std::string> &fileList);
     bool IsFileWatched(std::string &&path);
@@ -56,6 +54,7 @@ public:
     void GetFileTags(std::set<std::string> &tags, std::string &path);
     std::unordered_map<std::string, std::set<std::string> > GetCreatedFileGroupByDir();
     std::shared_ptr<FileInfo::File> GetFileInfo(const std::string &file);
+    void AddVirtualFile(std::shared_ptr<FileInfo::File> fileInfo);
     void DelVirtualFile(std::shared_ptr<FileInfo::File> file);
 
     // Parse file func

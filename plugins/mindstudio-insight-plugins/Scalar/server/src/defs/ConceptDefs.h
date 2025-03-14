@@ -18,6 +18,7 @@ namespace fs = std::experimental::filesystem;
 #include <iomanip>      // std::get_time
 #include <ctime>        // struct std::tm
 #include <algorithm>
+#include <mutex>
 #include "rapidjson.h"
 #include "document.h"
 
@@ -83,12 +84,17 @@ struct ScalarPoint
         if (wallTime == -1) {
             return "";
         }
-        constexpr int precision = 3;
+        static std::mutex m;
+
         auto seconds = static_cast<time_t>(wallTime);
-        int milliseconds = static_cast<int>((wallTime - seconds) * 1000);
-        std::tm* tm_info = std::gmtime(&seconds);
+        int millseconds = static_cast<int>((wallTime - seconds) * 1000); // 将秒转化为毫秒
+        std::tm tmInfo{};
+        std::unique_lock lock(m);
+        gmtime_r(&seconds, &tmInfo);
         std::ostringstream oss;
-        oss << std::put_time(tm_info, "%Y-%m-%d %H:%M:%S") << "," << std::setfill('0') << std::setw(precision) << milliseconds;
+        constexpr int precision = 3;
+        oss << std::put_time(&tmInfo, "%Y-%m-%d %H:%M:%S") << "," << std::setfill('0') << std::setw(precision)
+            << millseconds;
         return oss.str();
     }
 

@@ -9,9 +9,7 @@
 #include <unordered_map>
 #include <queue>
 #include <tuple>
-#include "Util/ScalaryProtocolUtil.h"
-#include "LineOp/LineOp.h"
-
+#include <Util/ScalaryProtocolUtil.h>
 
 namespace Insight::Scalar {
 /**
@@ -77,11 +75,9 @@ struct LineBasicInfo
 /**
  * @brief abstract factory
  */
-
 class GraphLine
 {
 public:
-    friend LineOp;
     GraphLine() = default;
 
     explicit GraphLine(LineType type) : type_(type)
@@ -115,8 +111,6 @@ public:
     void AddLineData(std::vector<ScalarPoint>&& points);
 
     std::vector<DataView>& GetDataView();
-
-    static std::vector<GraphLine> BuildLine(const std::unordered_map<LineType, std::shared_ptr<LineOp>>& lineOpMap);
 
 private:
     LineType type_{LineType::UNKNOWN};

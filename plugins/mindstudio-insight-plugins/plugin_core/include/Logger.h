@@ -6,7 +6,7 @@
 
 #include <unordered_map>
 #include <iostream>
-
+#include <string_view>
 namespace Insight {
 enum class LogRank:int {
     Error= 0,

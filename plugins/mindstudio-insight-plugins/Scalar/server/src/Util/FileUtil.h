@@ -144,6 +144,20 @@ public:
             }
         }
     }
+
+    inline static std::vector<std::string> GetFileHierarchy(const std::string &pathPrefix, const std::string &path)
+    {
+        std::vector<std::string> result;
+        if (path.find(pathPrefix) != 0) {
+            return result;
+        }
+        std::string relativePath = path.substr(pathPrefix.size() + 1);
+        // 将相对路径按/分割
+        for (const auto &part: fs::path(relativePath)) {
+            result.push_back(part.string());
+        }
+        return result;
+    }
 };
 }
 #endif //BOARD_PLUGINS_SCALARVISUALLY_SRC_PROTOCOLUTIL_FILEUTIL_H_

@@ -42,7 +42,7 @@ public:
                 return;
             }
             double tokenCof = fileInfo->GetTokenCof();
-            if (tokenCof <= 0) {
+            if (tokenCof < 1.0) {
                 tokenCof = 1.0;
             }
             std::vector<ScalarPoint> data = view.GetElements();

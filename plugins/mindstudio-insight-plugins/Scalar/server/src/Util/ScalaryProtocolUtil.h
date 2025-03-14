@@ -189,6 +189,7 @@ static inline std::string GetReadableFileName(std::string_view path)
     if (!parentDir.empty()) {
         return parentDir.string() + kPathSeparator + fileName.string();
     }
+    return "";
 }
 }
 #endif //BOARD_PLUGINS_SCALARVISUALLY_SRC_PROTOCOLUTIL_PROTOCOLUTIL_H_

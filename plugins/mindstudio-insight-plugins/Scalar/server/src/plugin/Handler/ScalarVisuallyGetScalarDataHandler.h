@@ -4,15 +4,13 @@
 #ifndef BOARD_PLUGINS_SCALARVISUALLY_SRC_PLUGIN_HANDLER_SCALARVISUALLYGETSCALARDATAHANDLER_H_
 #define BOARD_PLUGINS_SCALARVISUALLY_SRC_PLUGIN_HANDLER_SCALARVISUALLYGETSCALARDATAHANDLER_H_
 
-#include <iosfwd>
-#include <iosfwd>
-#include <vector>
 #include <vector>
 
 #include "ApiHandler.h"
 #include "ScalarVisuallyServer.h"
 #include "Util/ScalaryProtocolUtil.h"
 #include "GraphManager/GraphManager.h"
+#include "LineOp.h"
 
 namespace Insight::Scalar {
 using namespace Dic::Core;

@@ -1,11 +1,11 @@
-set(REQ_URL "https://github.com/uNetworking/uSockets/archive/refs/tags/v0.8.6.tar.gz")
+set(REQ_URL "https://gitee.com/wangyunkai1/usockets.git")
 set(SHA256 "16eba133dd33eade2f5f8dd87612c04b5dd711066e0471c60d641a2f6a988f16")
-set(VER "0.8.6")
+set(TAG "v0.8.6_no_submodule")
 
 insight_add_pkg(uSockets
-        VER ${VER}
+        GIT_TAG ${TAG}
         HEAD_ONLY src
-        URL ${REQ_URL}
+        GIT_REPOSITORY ${REQ_URL}
         SHA256 ${SHA256})
 
 list(APPEND MAIN_INCLUDE ${usockets_INC})

@@ -36,13 +36,14 @@ bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string &re
     std::string projectName = ScalarVisuallyServer::GetProjectName();
     std::for_each(pathList.begin(), pathList.end(), [](const std::string &filePath) {
         if (fs::is_directory(filePath)) {
-            ScalarVisuallyServer::Instance().AddImportedPath(filePath);
+            ScalarVisuallyServer::Instance().AddImportedDir(filePath);
         } else {
-            ScalarVisuallyServer::Instance().AddImportedPath(fs::path(filePath).parent_path().string());
+            ScalarVisuallyServer::Instance().AddImportedDir(fs::path(filePath).parent_path().string());
         }
     });
     // get all file which need to be import
     std::vector<std::string> importFiles = GetImportFiles(pathList);
+    ScalarVisuallyServer::Instance().AddFileWatch(importFiles);
     ScalarVisuallyServer::Instance().AddParseTask(projectName, importFiles);
     SetResponse(projectName, resultStr);
     return true;

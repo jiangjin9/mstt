@@ -191,9 +191,29 @@ ScalarResponse ScalarVisuallyGetScalarDataHandler::ProcessSingleGraphReq(const S
 
 
 std::vector<GraphLine> ScalarVisuallyGetScalarDataHandler::BuildLines(
-    const std::unordered_map<LineType, std::shared_ptr<LineOp>>& opMap)
+    const std::unordered_map<LineType, std::shared_ptr<LineOp>>& lineOpMap)
 {
-    return GraphLine::BuildLine(opMap);
+    std::vector<GraphLine> res;
+    bool tokenEnable = false;
+    bool smoothingEnable = false;
+    if (lineOpMap.find(LineType::TOKEN) != lineOpMap.end()) {
+        tokenEnable = true;
+    }
+    if (lineOpMap.find(LineType::SMOOTHING) != lineOpMap.end()) {
+        smoothingEnable = true;
+    }
+    if (tokenEnable) {
+        res.emplace_back(LineType::TOKEN);
+        if (smoothingEnable) {
+            res.emplace_back(LineType::TOKEN_SMOOTHING);
+        }
+    } else {
+        res.emplace_back(LineType::NORMAL);
+        if (smoothingEnable) {
+            res.emplace_back(LineType::NORMAL_SMOOTHING);
+        }
+    }
+    return res;
 }
 
 std::vector<std::shared_ptr<LineOp>> ScalarVisuallyGetScalarDataHandler::GetLineOps(

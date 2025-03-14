@@ -15,7 +15,7 @@
 using namespace Insight;
 
 namespace Insight::Scalar {
-ScalarVisualPlugin::ScalarVisualPlugin() : Scalar::Core::BasePlugin("ScalarVisually")
+ScalarVisualPlugin::ScalarVisualPlugin() : BasePlugin("ScalarVisually")
 {
     handlers_.emplace("ImportFile", std::make_shared<ScalarVisuallyImportFileHandler>());
     handlers_.emplace("GetAllGraph", std::make_shared<ScalarVisuallyGetAllGraphHandler>());

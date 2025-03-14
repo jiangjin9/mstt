@@ -17,15 +17,11 @@ set(ENABLE_GITEE ON)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/options.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/utils.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/gtest.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/protobuf.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/json.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/libuv.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/uSockets.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/uWebSockets.cmake)
-
-
-if(ENABLE_TESTCASES OR ENABLE_CPP_ST)
-    include(${CMAKE_CURRENT_SOURCE_DIR}/plugin_core/cmake/external_libs/gtest.cmake)
-endif()
 
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS_F})

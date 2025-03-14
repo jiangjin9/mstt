@@ -14,7 +14,7 @@
 #include <functional>
 #include <stdexcept>
 
-namespace Scalar::Core {
+namespace Insight::Scalar {
 class ThreadExecutor {
 public:
     inline explicit ThreadExecutor(size_t size) : workerCount_(size), stop_(false)
