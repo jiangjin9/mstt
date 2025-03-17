@@ -281,13 +281,6 @@ class PytorchDataProcessor(BaseDataProcessor):
 
             tensor_json.update({"tensor_stat_index": placeholder_index})
             tensor_json.update({"requires_grad": tensor.requires_grad})
-            if tensor_stat.max is not None:
-                if torch.isinf(tensor_stat.max) or torch.isnan(tensor_stat.max):
-                    tensor_json['Max_except_inf_nan'] = self.handle_tensor_extremum_nan_inf(tensor, "max")
-            if tensor_stat.min is not None:
-                if torch.isinf(tensor_stat.min) or torch.isnan(tensor_stat.min):
-                    tensor_json['Min_except_inf_nan'] = self.handle_tensor_extremum_nan_inf(tensor, "min")
-
         else:
             tensor_json.update({"requires_grad": tensor.requires_grad})
             tensor_json.update({"tensor_stat": tensor_stat.stack_tensor_stat})

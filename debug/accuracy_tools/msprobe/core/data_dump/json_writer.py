@@ -151,8 +151,7 @@ class DataWriter:
             return []
         result = [
             [
-                x.cpu().detach().numpy().tolist() if hasattr(x, "cpu") else
-                x.asnumpy().tolist() if hasattr(x, "asnumpy") else x
+                x.item() if hasattr(x, "item") else x
                 for x in stat_values
             ]
             for stat_values in self.stat_stack_list
