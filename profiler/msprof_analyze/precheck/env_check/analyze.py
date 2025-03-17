@@ -13,20 +13,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import logging
-
+import time
+import torch_npu
 from msprof_analyze.precheck.common.constant import Constant
 
 
 class TimeAnalyze():
-    def __init__(self, time):
-        self.time = time
+    def __init__(self, run_time):
+        self.run_time = run_time
 
     def time_analyze(self):
-        if not self.time:
-            logging.ERROR("self.time is undefined.")
+        if not self.run_time:
+            logging.ERROR("Running time is undefined.")
             return None
         
-        time_list = list(self.time.values())
+        time_list = list(self.run_time.values())
         slow_rank = None
         slow_time = None
         mean_time = 0
@@ -34,7 +35,7 @@ class TimeAnalyze():
         
         # 耗时极值编号和数据
         slow_time = max(time_list)
-        slow_rank = max(self.time, key=self.time.get)
+        slow_rank = max(self.run_time, key=self.run_time.get)
 
         # 计算快慢差异
         try:
@@ -54,3 +55,21 @@ class TimeAnalyze():
             isproblem = False
 
         return slow_rank, slow_time, max_ratio, isproblem
+    
+
+
+class Timer:
+    def __init__(self):
+        self.start_time = None
+        self.end_time = None
+        self.delta = 0
+
+    def start(self):
+        self.start_time = torch_npu.npu.Event(enable_timing=True)
+        self.end_time = torch_npu.npu.Event(enable_timing=True)
+        self.start_time.record()
+
+    def stop(self):
+        self.end_time.record()
+        torch_npu.npu.synchronize()
+        self.delta = self.start_time.elapsed_time(self.end_time) / 1000
