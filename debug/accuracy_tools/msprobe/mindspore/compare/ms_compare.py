@@ -68,21 +68,7 @@ class MSComparator(Comparator):
         self.api_mapping_dict = self.load_mapping_file(self.api_mapping)
         if self.api_mapping is not None:
             self.ms_to_pt_mapping = self.load_internal_api()
-        if isinstance(self.data_mapping, str) or self.data_mapping is None:
-            self.data_mapping_dict = self.load_mapping_file(self.data_mapping)
-        elif isinstance(self.data_mapping, dict):
-            self.data_mapping_dict = self.data_mapping
-        else:
-            raise TypeError(f"The type of parameter `data_mapping` must be dict, str or None, but got "
-                            f"{type(self.data_mapping)}")
-
-    @staticmethod
-    def load_mapping_file(mapping_file):
-        if isinstance(mapping_file, str):
-            mapping_dict = load_yaml(mapping_file)
-        else:
-            mapping_dict = {}
-        return mapping_dict
+        self.data_mapping_dict = self._init_data_mapping(self.data_mapping)
 
     @staticmethod
     def load_internal_api():
@@ -220,9 +206,6 @@ class MSComparator(Comparator):
             if cell_name in self.cell_mapping_dict:
                 npu_op_name = npu_op_name.replace(cell_name, self.cell_mapping_dict[cell_name], 1)
         return npu_op_name
-
-    def process_data_mapping(self, npu_op_name):
-        return self.data_mapping_dict.get(npu_op_name, npu_op_name)
 
     def assign_npu_df_compare_key(self, npu_df, bench_df):
         """

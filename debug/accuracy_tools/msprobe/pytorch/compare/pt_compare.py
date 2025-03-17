@@ -16,7 +16,6 @@
 import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.common.file_utils import load_yaml
 from msprobe.core.compare.acc_compare import Comparator, ModeConfig, setup_comparison
 from msprobe.core.compare.utils import rename_api
 from msprobe.pytorch.compare.utils import read_pt_data
@@ -32,21 +31,7 @@ class PTComparator(Comparator):
         self.dump_mode = mode_config.dump_mode
 
         self.data_mapping = data_mapping
-        if isinstance(self.data_mapping, str) or self.data_mapping is None:
-            self.data_mapping_dict = self.load_mapping_file(self.data_mapping)
-        elif isinstance(self.data_mapping, dict):
-            self.data_mapping_dict = self.data_mapping
-        else:
-            raise TypeError(f"The type of parameter `data_mapping` must be dict, str or None, but got "
-                            f"{type(self.data_mapping)}")
-
-    @staticmethod
-    def load_mapping_file(mapping_file):
-        if isinstance(mapping_file, str):
-            mapping_dict = load_yaml(mapping_file)
-        else:
-            mapping_dict = {}
-        return mapping_dict
+        self.data_mapping_dict = self._init_data_mapping(self.data_mapping)
 
     @staticmethod
     def process_fuzzy_match(op_name):
@@ -59,9 +44,6 @@ class PTComparator(Comparator):
         else:
             renamed_op_name = op_name
         return renamed_op_name
-
-    def process_data_mapping(self, npu_op_name):
-        return self.data_mapping_dict.get(npu_op_name, npu_op_name)
 
     def assign_df_compare_key(self, df, is_npu=True):
         """
