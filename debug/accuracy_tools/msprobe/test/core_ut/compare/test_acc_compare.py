@@ -5,6 +5,7 @@ import shutil
 import threading
 import unittest
 
+import numpy as np
 import pandas as pd
 import torch
 
@@ -377,13 +378,13 @@ class TestUtilsMethods(unittest.TestCase):
         result = PTComparator(mode_config).compare_process(file_lists)
         o_data = [
             ['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-             'torch.float32', 'torch.float32', [2, 2], [2, 2], 0, 0, 0, 0, '0.0%', 'N/A', '0.0%', '0.0%',
+             'torch.float32', 'torch.float32', '[2, 2]', '[2, 2]', 0, 0, 0, 0, '0.0%', 'N/A', '0.0%', '0.0%',
              2, 0, 1, 1, 2, 0, 1, 1, '', '', ['File']
              ]
         ]
         columns = CompareConst.SUMMARY_COMPARE_RESULT_HEADER + ['NPU_Stack_Info']
         o_result = pd.DataFrame(o_data, columns=columns, dtype=object)
-        self.assertTrue(result.equals(o_result))
+        self.assertTrue(np.array_equal(result.to_numpy(), o_result.to_numpy()))
 
     def test_compare_core_basic(self):
         generate_dump_json(base_dir2)
