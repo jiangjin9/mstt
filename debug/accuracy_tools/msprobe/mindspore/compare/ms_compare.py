@@ -169,7 +169,7 @@ class MSComparator(Comparator):
             flag = True
             for i, prefix in enumerate(mapping_dict.get(f'ms_{term}')):
                 if op_name.split(pattern)[1].startswith(str(prefix)):
-                    npu_df.loc[index, CompareConst.COMPARE_KEY] = (
+                    npu_df.loc[index, CompareConst.CMP_KEY] = (
                         op_name.replace(pattern + str(prefix),
                                         pattern + str(mapping_dict.get(f'pt_{term}')[i])))
                     flag = False
@@ -204,7 +204,7 @@ class MSComparator(Comparator):
                     logger.error(f'Excepted op_name: {op_name}')
                     raise CompareException(CompareException.INVALID_DATA_ERROR)
                 if is_abandoned:
-                    npu_df.loc[index, CompareConst.COMPARE_KEY] = op_name + 'abandoned'
+                    npu_df.loc[index, CompareConst.CMP_KEY] = op_name + 'abandoned'
 
     def process_cell_mapping(self, npu_op_name):
         if not npu_op_name:

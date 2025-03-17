@@ -4,16 +4,13 @@ import os
 import shutil
 import threading
 import unittest
-from unittest.mock import patch
 
 import pandas as pd
 import torch
 
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.common.utils import CompareException
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
+from msprobe.core.compare.acc_compare import ModeConfig
 from msprobe.core.compare.highlight import find_error_rows, find_compare_result_error_rows, ApiBatch
-from msprobe.core.compare.utils import get_accuracy
 from msprobe.pytorch.compare.pt_compare import PTComparator
 
 npu_dict = {'op_name': ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
@@ -362,7 +359,7 @@ class TestUtilsMethods(unittest.TestCase):
         dump_mode = Const.SUMMARY
         mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
 
-        result = Comparator(mode_config).gen_merge_list(json_data, op_name, stack_json_data)
+        result = PTComparator(mode_config).gen_merge_list(json_data, op_name, stack_json_data)
         self.assertEqual(result, merge_list)
 
     def test_compare_process(self):
@@ -457,7 +454,7 @@ class TestUtilsMethods(unittest.TestCase):
         dump_mode = Const.ALL
         mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
 
-        comparator = Comparator(mode_config)
+        comparator = PTComparator(mode_config)
         result = comparator.do_multi_process(input_param, result_df)
         self.assertTrue(result.equals(o_result))
 

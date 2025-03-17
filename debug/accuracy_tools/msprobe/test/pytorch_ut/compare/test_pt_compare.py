@@ -3,13 +3,10 @@ import os
 import shutil
 import unittest
 
-import numpy as np
 import torch
 
-from msprobe.core.common.const import Const
 from msprobe.core.common.utils import CompareException
-from msprobe.core.compare.acc_compare import ModeConfig
-from msprobe.pytorch.compare.pt_compare import PTComparator, compare
+from msprobe.pytorch.compare.pt_compare import compare
 from msprobe.test.core_ut.compare.test_acc_compare import generate_dump_json, generate_stack_json
 
 

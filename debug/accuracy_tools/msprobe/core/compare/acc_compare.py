@@ -93,7 +93,7 @@ class Comparator(ABC):
     @staticmethod
     def type_check(val):
         """
-        检查是否为数值或字符串形式的nan
+        检查是否为数值或字符串形式的nan, 如果是返回True
         """
         check_series = pd.Series(False, index=val.index)
         val_str = val.astype(str)
@@ -218,23 +218,24 @@ class Comparator(ABC):
         diff_name = stats_index.capitalize() + ' diff'
         rel_err_name = ('norm' if stats_index == 'l2norm' else stats_index).capitalize() + 'RelativeErr'
 
-        # 只要npu、bench有一个不是数字或nan, 该行记为N/A
-        cond_na = ~self.type_check(npu_val) | ~self.type_check(bench_val)
+        # npu、bench中统计量均为数字或nan
+        cond_num_nan = self.type_check(npu_val) & self.type_check(bench_val)
 
-        # 如果不是数字或nan，就赋值统计量差异为N/A
-        result_df.loc[cond_na, [diff_name, rel_err_name]] = CompareConst.N_A
-        result_df.loc[~(cond_no_bench | cond_na), diff_name] = self.get_number(npu_val) - self.get_number(bench_val)
+        # 如果统计量不是数字或nan，就赋值统计量差异为N/A
+        result_df.loc[~cond_num_nan, [diff_name, rel_err_name]] = CompareConst.N_A
+        cond_valid_stat = ~cond_no_bench & cond_num_nan  # 有效统计条件：bench_name不是N/A，并且NPU和bench的统计量都是数字或nan
+        result_df.loc[cond_valid_stat, diff_name] = self.get_number(npu_val) - self.get_number(bench_val)
 
-        cond_diff_nan = result_df[diff_name].isna()
-        cond_nan_diff = ~cond_no_bench & ~cond_na & cond_diff_nan
-        cond_diff_not_nan = result_df[diff_name].notna()
-        cond_not_nan_diff = ~cond_no_bench & ~cond_na & cond_diff_not_nan
-
+        cond_diff_nan = result_df[diff_name].isna()  # 统计量差异是nan
+        cond_nan_diff = cond_valid_stat & cond_diff_nan
         result_df.loc[cond_nan_diff, [diff_name, rel_err_name]] = CompareConst.NAN
+
+        cond_not_nan_diff = cond_valid_stat & ~cond_diff_nan
         condition_pt_zero = bench_val == 0
-        result_df.loc[cond_not_nan_diff & condition_pt_zero, rel_err_name] = CompareConst.NAN
+        result_df.loc[cond_not_nan_diff & condition_pt_zero, rel_err_name] = CompareConst.N_A
+
+        # 相对误差转成百分比字符串
         cond_ref_err = cond_not_nan_diff & ~condition_pt_zero
-        # 计算相对误差转成百分比字符串
         result_df.loc[cond_ref_err, rel_err_name] = (
                     result_df.loc[cond_ref_err, diff_name] / bench_val[cond_ref_err] * 100)
         result_df.loc[cond_ref_err, rel_err_name] = (result_df.loc[cond_ref_err, rel_err_name].abs().astype(str) + '%')
