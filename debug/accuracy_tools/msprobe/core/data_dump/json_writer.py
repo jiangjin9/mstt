@@ -162,11 +162,9 @@ class DataWriter:
     def write_json(self):
         # 在写 JSON 前，统一获取统计值
         stat_result = self.flush_stat_stack()
-        print(f"before:{self.cache_data}")
         # 遍历 cache_data，将占位符替换为最终统计值
         if stat_result:
             self._replace_stat_placeholders(self.cache_data, stat_result)
-        print(f"after:{self.cache_data}")
         if self.cache_data:
             self.write_data_json(self.dump_file_path)
         if self.cache_stack:
