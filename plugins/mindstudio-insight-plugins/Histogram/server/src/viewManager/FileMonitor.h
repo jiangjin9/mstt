@@ -54,21 +54,25 @@ namespace Insight::Histogram {
     private:
         void MonitorDirectory() {
             std::unordered_set<std::string> existingFiles = GetAllFiles(directoryPath);
-            while (true) {
+            bool keepMonitoring = true;
+            while (keepMonitoring) {
+                // 10000 表示等待10s
                 std::this_thread::sleep_for(std::chrono::milliseconds(10000));
                 std::unordered_set<std::string> currentFiles = GetAllFiles(directoryPath);
+            
                 {
                     std::lock_guard<std::mutex> lock(mtx);
                     if (!monitoring) {
-                        break;
-                    }
-                    for (const auto& file : currentFiles) {
-                        if (existingFiles.find(file) == existingFiles.end()) {
-                            newFiles.push_back(file);
+                        keepMonitoring = false;  // Set the flag to exit the loop
+                    } else {
+                        for (const auto& file : currentFiles) {
+                            if (existingFiles.find(file) == existingFiles.end()) {
+                                newFiles.push_back(file);
+                            }
                         }
                     }
                 }
-
+            
                 existingFiles = std::move(currentFiles);
             }
         }
