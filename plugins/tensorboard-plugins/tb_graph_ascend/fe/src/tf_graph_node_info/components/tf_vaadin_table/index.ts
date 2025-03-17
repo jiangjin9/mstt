@@ -130,6 +130,7 @@ class TfVaadinTable extends PolymerElement {
     super.connectedCallback();
     this.renderDefaultValue = this._renderDefaultValue.bind(this);
   }
+
   /**
    * 计算表头（所有唯一的键）
    * @param {Array<Object>} data 数据源
@@ -182,6 +183,7 @@ class TfVaadinTable extends PolymerElement {
   handleGridClick(e: MouseEvent) {
     this.handleCellClick(e, this.syncGrid as HTMLElement); // 调用后方法的this会指向当前组件，无法拿到同级别的表格组件，所以需要回传
   }
+  
   _getCssVariable(variableName) {
     const computedStyle = getComputedStyle(this);
     return computedStyle.getPropertyValue(variableName).trim(); // 去掉多余的空格

@@ -112,6 +112,7 @@ export class RequestManager {
     this._nSimultaneousRequests = nSimultaneousRequests;
     this._maxRetries = maxRetries;
   }
+
   /**
    * Gives a promise that loads assets from given url (respects queuing). If
    * postData is provided, this request will use POST, not GET. This is an
@@ -121,6 +122,7 @@ export class RequestManager {
     const requestOptions = requestOptionsFromPostData(postData);
     return this.requestWithOptions(url, requestOptions);
   }
+
   public requestWithOptions(url: string, requestOptions: RequestOptions): Promise<any> {
     requestOptions.validate();
     const promise = new Promise((resolve, reject) => {
@@ -153,6 +155,7 @@ export class RequestManager {
       );
     return promise;
   }
+
   public fetch(url: string, fetchOptions?: RequestInit): Promise<Response> {
     return new Promise((resolve, reject) => {
       const resolver = { resolve: resolve, reject: reject };
@@ -177,6 +180,7 @@ export class RequestManager {
       });
     });
   }
+
   public clearQueue() {
     while (this._queue.length > 0) {
       this._queue.pop()?.reject(new RequestCancellationError('Request cancelled by clearQueue'));
@@ -187,16 +191,19 @@ export class RequestManager {
   public activeRequests(): number {
     return this._nActiveRequests;
   }
+
   /* Return total number of outstanding requests (includes queue) */
   public outstandingRequests(): number {
     return this._nActiveRequests + this._queue.length;
   }
+
   private launchRequests() {
     while (this._nActiveRequests < this._nSimultaneousRequests && this._queue.length > 0) {
       this._nActiveRequests++;
       this._queue.pop()!.resolve(undefined);
     }
   }
+
   /**
    * Try to request a given URL using overwritable _promiseFromUrl method.
    * If the request fails for any reason, we will retry up to maxRetries
@@ -218,6 +225,7 @@ export class RequestManager {
     };
     return this._promiseFromUrl(url, requestOptions).then(success, failure);
   }
+  
   /* Actually get promise from url using XMLHttpRequest */
   protected _promiseFromUrl(url: string, requestOptions: RequestOptions) {
     return new Promise((resolve, reject) => {

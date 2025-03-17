@@ -193,14 +193,16 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
       </div>
     </div>
   `;
+
   @property({ type: Object })
   graphHierarchy: tf_graph_hierarchy.MergedHierarchy;
+
   @property({ type: Object })
   graph: tf_graph.MergedSlimGraph;
-  // TODO(psybuzz): ideally, this would be a required property and the component
-  // that owns <tf-graph-board> and the graph loader should create these params.
+
   @property({ type: Object })
   hierarchyParams: tf_graph_hierarchy.HierarchyParams = tf_graph_hierarchy.DefaultHierarchyParams;
+
   /**
    * A number between 0 and 100 denoting the % of progress
    * for the progress bar and the displayed message.
@@ -208,69 +210,67 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
    */
   @property({ type: Object })
   progress: object;
+  
   @property({ type: Boolean })
   traceInputs: boolean;
+
   @property({ type: Boolean })
   autoExtractNodes: boolean;
-  @property({
-    type: Object,
-    notify: true,
-  })
+
+  @property({ type: Object, notify: true })
   renderHierarchy: tf_graph_render.MergedRenderGraphInfo;
+
   // Whether debugger data is enabled for this instance of Tensorboard.
   @property({ type: Boolean })
   debuggerDataEnabled: boolean;
-  @property({
-    type: Array,
-    notify: true,
-  })
+
+  @property({ type: Array, notify: true })
   // An array of alerts (in chronological order) provided by debugging libraries on when bad
   // values (NaN, +/- Inf) appear.
   debuggerNumericAlerts: unknown[];
-  @property({
-    type: Boolean,
-    notify: true,
-  })
+
+  @property({ type: Boolean, notify: true })
   allStepsModeEnabled: boolean = false;
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   menu: any;
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   colorset: any;
-  @property({
-    type: String,
-    notify: true,
-  })
+
+  @property({ type: String, notify: true })
   selectedNode: string;
-  @property({
-    type: Object,
-    notify: true,
-  })
+
+  @property({ type: Object, notify: true })
   selectedEdge: tf_graph_render.EdgeData;
+
   // A function with signature EdgeThicknessFunction that computes the
   // thickness of a given edge.
   @property({ type: Object })
   edgeWidthFunction: object;
+
   @property({ type: String })
   _highlightedNode: string;
+
   // An optional function that takes a node selected event (whose `detail`
   // property is the selected node ... which could be null if a node is
   // deselected). Called whenever a node is selected or deselected.
   @property({ type: Object })
   handleNodeSelected: object;
+
   // An optional function that computes the label for an edge. Should
   // implement the EdgeLabelFunction signature.
   @property({ type: Object })
   edgeLabelFunction: object;
+
   // An optional callback that implements the tf.graph.edge.EdgeSelectionCallback signature. If
   // provided, edges are selectable, and this callback is run when an edge is selected.
   @property({ type: Object })
   handleEdgeSelected: object;
+
   @property({ type: Object })
   selection: object;
+
   @property({ type: Object })
   tooltips: object;
   selectNodeCopy: string = '';
@@ -278,9 +278,11 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   ready() {
     super.ready();
   }
+
   fit() {
     (this.$.graph as any).fit();
   }
+
   async downloadAsImage(filename: string) {
     const blob = await (this.$.graph as any).getImageBlob();
     const element = document.createElement('a');
@@ -289,10 +291,12 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
     element.click();
     URL.revokeObjectURL(element.href);
   }
+
   /** True if the progress is not complete yet (< 100 %). */
   _isNotComplete(progress) {
     return progress.value < 100;
   }
+
   _getContainerClass(progress) {
     let result = 'container';
     if (progress.error) {
@@ -303,6 +307,7 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
     }
     return result;
   }
+  
   _onNodeInclusionToggled(event) {
     (this.$.graph as any).nodeToggleExtract(event.detail.name);
   }

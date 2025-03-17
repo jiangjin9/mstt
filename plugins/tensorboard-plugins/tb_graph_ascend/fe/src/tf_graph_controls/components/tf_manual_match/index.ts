@@ -29,7 +29,7 @@ import type { useMatchedType } from './useMatched';
 import '@vaadin/progress-bar';
 import '../tf_search_combox/index';
 @customElement('tf-manual-match')
-class legend extends PolymerElement {
+class Legend extends PolymerElement {
   // 定义模板
   static get template() {
     return html`
@@ -241,6 +241,7 @@ class legend extends PolymerElement {
       this.set('selectedBenchUnMatchedNode', this.selectedNode.replace(BENCH_PREFIX, ''));
     }
   }
+
   // 一定要写箭头函数，不然父子组件传值this指向有问题
   _changeNpuUnMatchedNode = () => {
     if (this.isCompareGraph) {
@@ -254,6 +255,7 @@ class legend extends PolymerElement {
       });
     }
   };
+
   _changeBenchUnMatchedNode = () => {
     if (this.isCompareGraph) {
       const node = BENCH_PREFIX + this.selectedBenchUnMatchedNode;
@@ -266,6 +268,7 @@ class legend extends PolymerElement {
       });
     }
   };
+
   _changeNpuMatchedNode = () => {
     if (this.isCompareGraph) {
       const node = NPU_PREFIX + this.selectedNpuMatchedNode;
@@ -280,6 +283,7 @@ class legend extends PolymerElement {
       });
     }
   };
+
   _changeBenchMatchedNode = () => {
     if (this.isCompareGraph) {
       const node = BENCH_PREFIX + this.selectedBenchMatchedNode;
@@ -294,6 +298,7 @@ class legend extends PolymerElement {
       });
     }
   };
+
   // 取消匹配
   async _deletelMatchedNodesLink() {
     const result = await this.useMatched.deleteMatchedNodesLink(
@@ -382,7 +387,8 @@ class legend extends PolymerElement {
       });
     }
   }
-  //保存
+  
+  // 保存
   async _saveMatchedNodesLink() {
     this.set('saveLoading', true);
     const result = await this.useMatched.saveMatchedNodesLink(this.selection);

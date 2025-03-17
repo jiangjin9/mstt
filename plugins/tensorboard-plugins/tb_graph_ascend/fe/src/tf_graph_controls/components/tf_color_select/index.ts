@@ -28,7 +28,7 @@ import { DarkModeMixin } from '../../../polymer/dark_mode_mixin';
 import { LegacyElementMixin } from '../../../polymer/legacy_element_mixin';
 
 @customElement('tf-color-select')
-class legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
+class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   // 定义模板
   static get template() {
     return html`
@@ -363,6 +363,7 @@ class legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   standardColorList = ['#FFFCF3', '#FFEDBE', '#FFDC7F', '#FFC62E', '#FF9B3D', '#FF704D', '#FF4118'];
   colorList = _.cloneDeep(this.standardColorList);
   hiddenSelects = [{ key: 'NaN', values: [NaN, NaN] }];
+
   @property({ type: Number, notify: true })
   dropdownIndex;
 
@@ -387,8 +388,10 @@ class legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   // 溢出筛选
   @property({ type: Array })
   overflowLevel: any = [];
+
   @property({ type: Object })
   overflowmenu: any = [];
+  
   @property({ type: Boolean })
   overflowcheck;
 
@@ -686,6 +689,7 @@ class legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   _toggleOverflowLevelOpen(): void {
     this.set('_overFlowLevel', !this._overFlowLevel);
   }
+
   showDynamicDialog(message) {
     // 检查是否已经有显示的对话框，避免重复添加
     let existingDialog = this.shadowRoot?.querySelector('#dynamicDialog');

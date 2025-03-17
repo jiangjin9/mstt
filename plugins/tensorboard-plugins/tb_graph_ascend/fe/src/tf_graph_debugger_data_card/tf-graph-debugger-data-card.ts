@@ -259,59 +259,48 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
       </template>
     </paper-material>
   `;
+
   @property({ type: Object })
   renderHierarchy: tf_graph_render.RenderGraphInfo;
-  @property({
-    type: Array,
-    notify: true,
-  })
+
+  @property({ type: Array, notify: true })
   debuggerNumericAlerts: any;
+
   @property({ type: Object })
   nodeNamesToHealthPills: any;
-  @property({
-    type: Number,
-    notify: true,
-  })
+
+  @property({ type: Number, notify: true })
   healthPillStepIndex: any;
+
   // Only relevant if we are in all steps mode, in which case the user may want to view health
   // pills for a specific step.
-  @property({
-    type: Number,
-    notify: true,
-  })
+  @property({ type: Number, notify: true })
   specificHealthPillStep: number = 0;
+
   // Two-ways
-  @property({
-    type: String,
-    notify: true,
-  })
+  @property({ type: String, notify: true })
   selectedNode: any;
-  @property({
-    type: String,
-    notify: true,
-  })
+
+  @property({ type: String, notify: true })
   highlightedNode: any;
+
   // The enum value of the include property of the selected node.
-  @property({
-    type: Number,
-    notify: true,
-  })
+  @property({ type: Number, notify: true })
   selectedNodeInclude: any;
+
   // Whether health pills are currently being loaded, in which case we show a spinner (and the
   // current health pills shown might be out of date).
   @property({ type: Boolean })
   areHealthPillsLoading: any;
-  @property({
-    type: Array,
-  })
+
+  @property({ type: Array })
   healthPillEntries: unknown[] = tf_graph_scene.healthPillEntries;
+
   // When all-steps mode is enabled, the user can request health pills for any step. In this
   // mode, Tensorboard makes a request every time the user drags the slider to a different step.
-  @property({
-    type: Boolean,
-    notify: true,
-  })
+  @property({ type: Boolean, notify: true })
   allStepsModeEnabled: any;
+
   ready() {
     super.ready();
     let mainContainer = document.getElementById('mainContainer');
@@ -325,12 +314,14 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
       scrollbarContainer.style.overflow = 'hidden';
     }
   }
+
   _healthPillsAvailable(debuggerDataEnabled: any, nodeNamesToHealthPills: any) {
     // So long as there is a mapping (even if empty) from node name to health pills, show the
     // legend and slider. We do that because, even if no health pills exist at the current step,
     // the user may desire to change steps, and the slider must show for the user to do that.
     return debuggerDataEnabled && nodeNamesToHealthPills;
   }
+
   _computeTensorCountString(healthPillValuesForSelectedNode: any, valueIndex: any) {
     if (!healthPillValuesForSelectedNode) {
       // No health pill data is available.
@@ -338,6 +329,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     }
     return healthPillValuesForSelectedNode[valueIndex].toFixed(0);
   }
+
   @computed(
     'nodeNamesToHealthPills',
     'healthPillStepIndex',
@@ -374,6 +366,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     // The health pill count values start at 2. Each health pill contains 6 values.
     return healthPill.value.slice(2, 8);
   }
+
   @computed(
     'nodeNamesToHealthPills',
     'healthPillStepIndex',
@@ -406,6 +399,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     // The current step could not be computed.
     return 0;
   }
+
   // The biggest step value ever seen. Used to determine what steps of health pills to let the
   // user fetch in all steps mode.
   @computed('nodeNamesToHealthPills')
@@ -423,6 +417,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     // No steps seen so far. Default to 0.
     return this._biggestStepEverSeen || 0;
   }
+
   @computed('nodeNamesToHealthPills')
   get _maxStepIndex(): number {
     let nodeNamesToHealthPills = this.nodeNamesToHealthPills;
@@ -437,9 +432,11 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     // Return a falsy value. The slider should be hidden.
     return 0;
   }
+
   _hasDebuggerNumericAlerts(debuggerNumericAlerts: any) {
     return debuggerNumericAlerts && debuggerNumericAlerts.length;
   }
+  
   @observe('debuggerNumericAlerts')
   _updateAlertsList() {
     let debuggerNumericAlerts = this.debuggerNumericAlerts;
@@ -497,6 +494,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
       (PolymerDom.dom(alertBody) as any).appendChild(tableRow);
     }
   }
+
   // Adds a listener to an element, so that when that element is clicked, the tensor with
   // tensorName expands.
   _addOpExpansionListener(clickableElement: any, tensorName: any) {

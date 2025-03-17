@@ -118,6 +118,7 @@ export class Minimap {
     d3.select(this.downloadCanvas).style('display', 'none');
     this.update();
   }
+
   /**
    * Updates the position and the size of the viewpoint rectangle.
    * It also notifies the main svg about the new panned position.
@@ -131,6 +132,7 @@ export class Minimap {
     let mainY = (-this.viewpointCoord.y * this.scaleMain) / this.scaleMinimap;
     d3.select(this.svg).call(this.mainZoom.transform, d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain));
   }
+
   /**
    * Takes a snapshot of the graph's image as a Blob.
    */
@@ -141,6 +143,7 @@ export class Minimap {
       }, 'image/png');
     });
   }
+  
   /**
    * Redraws the minimap. Should be called whenever the main svg
    * was updated (e.g. when a node was expanded).
@@ -234,10 +237,6 @@ export class Minimap {
       // map has changed.
       requestAnimationFrame(() => this.zoom());
     }
-    // TODO(stephanwlee): Consider not mutating the original DOM then read it --
-    // this may cause reflow.
-    // Serialize the main svg to a string which will be used as the rendering
-    // content for the canvas.
     let svgXml = new XMLSerializer().serializeToString(this.svg);
     // Now that the svg is serialized for rendering, remove the temporarily
     // assigned styles, explicit width and height and bring back the pan/zoom

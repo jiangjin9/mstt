@@ -383,6 +383,7 @@ export class EllipsisNodeImpl implements EllipsisNode {
   nodeAttributes: {
     [key: string]: any;
   };
+
   /**
    * Constructs a new ellipsis annotation node.
    *
@@ -397,6 +398,7 @@ export class EllipsisNodeImpl implements EllipsisNode {
     this.setNumMoreNodes(numNodes);
     this.include = InclusionType.UNSPECIFIED;
   }
+
   setNumMoreNodes(numNodes: number) {
     this.numMoreNodes = numNodes;
     this.name = `... ${numNodes} more`;
@@ -439,6 +441,7 @@ export class OpNodeImpl implements OpNode {
   nodeAttributes: {
     [key: string]: any;
   };
+
   /**
    * Constructs a new Op node.
    *
@@ -471,6 +474,7 @@ export class OpNodeImpl implements OpNode {
     this.nodeAttributes = {};
   }
 }
+
 export function createMetanode(name: string, opt = {}): Metanode {
   return new MetanodeImpl(name, opt);
 }
@@ -509,6 +513,7 @@ export class MetanodeImpl implements Metanode {
     key: string;
     value: any;
   }[];
+
   /** A label object for meta-nodes in the graph hierarchy */
   constructor(name: string, opt = {}) {
     this.name = name;
@@ -544,9 +549,11 @@ export class MetanodeImpl implements Metanode {
     this.suggestions = {};
     this.nodeAttributes = {};
   }
+
   getFirstChild(): GroupNode | OpNode {
     return this.metagraph.node(this.metagraph.nodes()[0]) as any;
   }
+
   /**
    * Returns the op node associated with the metanode.
    * For example, if the metanode is 'sgd', the associated
@@ -557,6 +564,7 @@ export class MetanodeImpl implements Metanode {
     let rootOpName = `${this.name}/(${nameSplit[nameSplit.length - 1]})`;
     return this.metagraph.node(rootOpName) as any;
   }
+
   /**
    * Return an array of the names of all the leaves (non-GroupNodes) inside
    * this metanode. This performs a breadth-first search of the tree, so
@@ -579,6 +587,7 @@ export class MetanodeImpl implements Metanode {
     return leaves;
   }
 }
+
 export interface Metaedge {
   /**
    * Stores the original BaseEdges represented by this Metaedge.
@@ -615,9 +624,11 @@ export interface Metaedge {
   v?: string;
   w?: string;
 }
+
 export function createMetaedge(v: string, w: string): Metaedge {
   return new MetaedgeImpl(v, w);
 }
+
 /**
  * A label object for edges between metanodes of subgraphs in the render graph.
  */
@@ -638,6 +649,7 @@ export class MetaedgeImpl implements Metaedge {
     this.numRefEdges = 0;
     this.totalSize = 0;
   }
+  
   addBaseEdge(edge: BaseEdge, h: Hierarchy): void {
     this.baseEdgeList.push(edge);
     this.numRegularEdges += 1;
@@ -655,40 +667,8 @@ export class MetaedgeImpl implements Metaedge {
     }, 1);
     h.maxMetaEdgeSize = Math.max(h.maxMetaEdgeSize, this.totalSize);
   }
-  private static computeSizeOfEdge(edge: BaseEdge, h: Hierarchy): number {
-    let opNode = <OpNode>h.node(edge.v!);
-    if (!opNode.outputShapes) {
-      // No shape information. Asssume a single number. This gives
-      // a lower bound for the total size.
-      return 1;
-    }
-    h.hasShapeInfo = true;
-    // Sum the sizes of all output tensors.
-    // TODO(stephanwlee): Use Object.values after es2017.
-    const values = Object.keys(opNode.outputShapes)
-      .map((k) => opNode.outputShapes[k])
-      .map((shape: number[]) => {
-        // If the shape is unknown, treat it as 1 when computing
-        // total size. This gives a lower bound for the total size.
-        if (shape == null) {
-          return 1;
-        }
-        // Multiply all shapes to get the total size of the tensor.
-        // E.g. The total size of [4, 2, 1] is 4 * 2 * 1.
-        return shape.reduce((accumulated, currSize) => {
-          // If this particular dimension is unknown, treat
-          // it as 1 when computing total size. This gives a lower bound
-          // for the total size.
-          let currSizeNew = currSize;
-          if (currSize === -1) {
-            currSizeNew = 1;
-          }
-          return accumulated * currSizeNew;
-        }, 1);
-      });
-    return _.sum(values);
-  }
 }
+
 export function createSeriesNode(
   prefix: string,
   suffix: string,
@@ -699,6 +679,7 @@ export function createSeriesNode(
 ): SeriesNode {
   return new SeriesNodeImpl(prefix, suffix, parent, clusterId, name, graphOptions);
 }
+
 export function getSeriesNodeName(
   prefix: string,
   suffix: string,
@@ -713,6 +694,7 @@ export function getSeriesNodeName(
 
 
 }
+
 class SeriesNodeImpl implements SeriesNode {
   name: string;
   type: NodeType;
@@ -743,6 +725,7 @@ class SeriesNodeImpl implements SeriesNode {
   nodeAttributes: {
     [key: string]: any;
   };
+
   constructor(
     prefix: string,
     suffix: string,
@@ -769,6 +752,7 @@ class SeriesNodeImpl implements SeriesNode {
     this.include = InclusionType.UNSPECIFIED;
   }
 }
+
 /**
  * Extracts the shapes of the output tensors from the attr property in the
  * node proto.
@@ -865,28 +849,7 @@ function normalizeInputs(inputs: string[] | undefined): NormalizedInput[] {
   }
   return normalizedInputs;
 }
-function addEdgeToGraph(
-  graph: SlimGraph,
-  inputName: string,
-  outputNode: OpNode,
-  input: NormalizedInput,
-  params: BuildParams,
-  index: number,
-) {
-  // Don't allow loops in the graph.
-  if (inputName === outputNode.name) {
-    return;
-  }
-  // Check if this op type and input number corresponds to a
-  // reference edge using the refEdges dictionary in the params.
-  let isRefEdge = params.refEdges[`${outputNode.op} ${index}`] === true;
-  graph.edges.push({
-    v: inputName,
-    w: outputNode.name,
-    outputTensorKey: input.outputTensorKey,
-    isReferenceEdge: isRefEdge,
-  });
-}
+
 function addEdgeToGraphByAttr(graph: SlimGraph, node: OpNode | Metanode, edgeInfo: any) {
   const { shape, source, target, ...attr } = edgeInfo;
   // Don't allow loops in the graph.
@@ -910,6 +873,7 @@ function addEdgeToGraphByAttr(graph: SlimGraph, node: OpNode | Metanode, edgeInf
     graph.edges.push(edge);
   }
 }
+
 export const DefaultBuildParams: BuildParams = {
   enableEmbedding: true,
   inEmbeddingTypes: ['Const'],
@@ -933,6 +897,7 @@ export const DefaultBuildParams: BuildParams = {
     'scatter_update 0': true,
   },
 };
+
 export function build(
   graphDef: tf_graph_proto.GraphDef,
   params: BuildParams,
@@ -1091,6 +1056,7 @@ export function build(
       );
     });
 }
+
 /**
  * Create a new graphlib.Graph() instance with default parameters
  */
@@ -1103,6 +1069,7 @@ export function createGraph<N, E>(name: string, type, graphOptions: LabeledGraph
   } as any);
   return graph;
 }
+
 /**
  * Create a predicate for checking whether a node should be embedded based on
  * the specified types.
@@ -1119,6 +1086,7 @@ function getEmbedPredicate(types: string[]) {
     return false;
   };
 }
+
 /**
  * Returns a strict node name (name => name/(name)) to avoid conflicts
  * where the node name is also a namespace.
@@ -1127,6 +1095,7 @@ export function getStrictName(name: string): string {
   let parts = name.split(NAMESPACE_DELIM);
   return `${name}${NAMESPACE_DELIM}(${parts[parts.length - 1]})`;
 }
+
 /**
  * For each op node (embedding or non-embedding), rename it if there is a
  * non-embedding node under its namespace. For example, assume node name 'A'.
@@ -1186,6 +1155,7 @@ function mapStrictHierarchy(
   });
   return newNameDictionary;
 }
+
 /**
  * Returns a list of the degrees of each node in the graph.
  */
@@ -1196,6 +1166,7 @@ function degreeSequence(graph: graphlib.Graph): number[] {
   degrees.sort();
   return degrees;
 }
+
 /**
  * Returns if the degree sequence of the two graphs is the same.
  */
@@ -1209,6 +1180,7 @@ export function hasSimilarDegreeSequence(graph1: graphlib.Graph, graph2: graphli
   }
   return true;
 }
+
 /**
  * Returns the hierarchical path of the current node, based on the node's name.
  * For example, if the name is 'a/b/c', the returned path is
@@ -1239,6 +1211,7 @@ export function getHierarchicalPath(
   path.push(name);
   return path;
 }
+
 /**
  * Returns the string for the node inclusion toggle button, dependant
  * on the provided current InclusionType.
@@ -1250,6 +1223,7 @@ export function getIncludeNodeButtonString(include: InclusionType) {
     return 'Remove from main graph';
   }
 }
+
 /**
  * Returns the string for the series node grouping toggle button, dependant
  * on the provided current SeriesGroupingType.
@@ -1266,6 +1240,7 @@ export interface Edges {
   control: Metaedge[];
   regular: Metaedge[];
 }
+
 /**
  * Class used to store data on library functions. This specifically stores data
  * on the library function, not individual calls to those functions.

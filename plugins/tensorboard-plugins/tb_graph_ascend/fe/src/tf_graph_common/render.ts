@@ -248,24 +248,28 @@ export class RenderGraphInfo {
     this.traceInputs = false;
     this.edgeWidthSizedBasedScale = EDGE_WIDTH_SIZE_BASED_SCALE;
   }
+
   /**
    * Get index.
    */
   getIndex() {
     return this.index;
   }
+
   /**
    * Get a previously created RenderNodeInfo by its node name.
    */
   getRenderNodeByName(nodeName: string): RenderNodeInfo {
     return this.index[nodeName];
   }
+
   /**
    * Get the underlying node in the hierarchical graph by its name.
    */
   getNodeByName(nodeName: string): Node {
     return this.hierarchy.node(nodeName);
   }
+
   /**
    * Get a previously created RenderNodeInfo for the specified node name,
    * or create one if it hasn't been created yet.
@@ -292,6 +296,7 @@ export class RenderGraphInfo {
     this.renderedOpNames.push(nodeName);
     return this.index[nodeName];
   }
+
   /**
    * Return the nearest ancestor node, including itself, that is visible
    * in the visualization. This method is used so that we can select
@@ -330,10 +335,11 @@ export class RenderGraphInfo {
     }
     return nodeName;
   }
-  // TODO: Delete this an any code it touches (all deprecated).
+
   setDepth(depth: number): void {
     setGroupNodeDepth(this.root, Number(depth));
   }
+
   /**
    * Returns true if the renderNode is an isolated node within its parent node.
    */
@@ -350,6 +356,7 @@ export class RenderGraphInfo {
     });
     return !!found;
   }
+
   /**
    * Returns a list of ops that have been rendered so far for this graph. More
    * ops may later be rendered if the user expands nodes for instance. The list
@@ -358,6 +365,7 @@ export class RenderGraphInfo {
   getNamesOfRenderedOps(): string[] {
     return this.renderedOpNames;
   }
+
   /**
    * Clones an op node and adds it to a metagraph. Does nothing if an op node
    * with the same new name has already been created within the metagraph. This
@@ -419,6 +427,7 @@ export class RenderGraphInfo {
     newOpNode.outEmbeddings = node.outEmbeddings.map(updateEmbeddingOpNode);
     return newOpNode;
   }
+
   buildSubhierarchy(nodeName: string, subGraph: tf_graph.SlimGraph | undefined = undefined): void {
     // Terminate if the rendering hierarchy was already constructed
     // for this node.
@@ -652,6 +661,7 @@ export class RenderGraphInfo {
       });
     });
   }
+
   checkSubhierarchy(nodeName: string): boolean {
     return nodeName in this.hasSubhierarchy;
   }
@@ -769,6 +779,7 @@ export class AnnotationList {
     this.list = [];
     this.nodeNames = {};
   }
+
   /**
    * Append an annotation to the list, or a stand-in ellipsis annotation instead
    * if this would make it too many.
@@ -843,8 +854,6 @@ export class RenderNodeInfo {
    * This is only used when there are too many items in a series so we only
    * want to include top N ones.
    */
-  // TODO: Now that series rendering is non-recursive, remove this and
-  // all its uses from the code base.
   excluded: boolean;
   // --- Params used in drawing the bridge paths --- //
   /**
@@ -959,6 +968,7 @@ export class RenderNodeInfo {
       }
     }
   }
+  
   isInCore(): boolean {
     return !this.isInExtract && !this.isOutExtract && !this.isLibraryFunction;
   }

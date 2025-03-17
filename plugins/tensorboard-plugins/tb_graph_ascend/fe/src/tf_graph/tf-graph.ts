@@ -126,81 +126,69 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     observer: '_graphChanged',
   })
   graphHierarchy: tf_graph_hierarchy.MergedHierarchy;
+
   @property({ type: Object })
   hierarchyParams: tf_graph_hierarchy.HierarchyParams;
-  @property({
-    type: Object,
-    notify: true,
-  })
+
+  @property({ type: Object, notify: true })
   progress: object;
+
   @property({ type: String })
   override title: string;
-  @property({
-    type: String,
-    notify: true,
-  })
+
+  @property({ type: String, notify: true })
   selectedNode: string;
-  @property({
-    type: String,
-    notify: true,
-  })
+
+  @property({ type: String, notify: true })
   linkedNode: string;
-  @property({
-    type: Object,
-    notify: true,
-  })
+
+  @property({ type: Object, notify: true })
   selectedEdge: object;
+
   @property({ type: Object })
   _lastSelectedEdgeGroup: any;
+
   @property({ type: Object })
   _lastHighlightedEdgeGroup: any;
-  @property({
-    type: String,
-    notify: true,
-  })
+
+  @property({ type: String, notify: true })
   highlightedNode: string;
-  @property({
-    type: Object,
-    notify: true,
-  })
+
+  @property({ type: Object, notify: true })
   highlightedEdge: tf_graph_render.EdgeData;
+
   @property({
     type: Object,
     readOnly: true,
     notify: true,
   })
   renderHierarchy: tf_graph_render.MergedRenderGraphInfo;
+
   @property({ type: Boolean })
   traceInputs: boolean;
+
   @property({ type: Array })
   nodeContextMenuItems: unknown[];
-  @property({
-    type: Number,
-  })
+
+  @property({ type: Number })
   _renderDepth: number = 1;
-  @property({
-    type: Boolean,
-  })
+
+  @property({ type: Boolean })
   _allowGraphSelect: boolean = true;
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   edgeWidthFunction: any = '';
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   handleNodeSelected: any = '';
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   edgeLabelFunction: any = '';
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   handleEdgeSelected: any = '';
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   selection: Selection;
   /**
    * Pans to a node. Assumes that the node exists.
@@ -209,12 +197,14 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   panToNode(nodeName) {
     (this.$$('tf-graph-scene') as any).panToNode(nodeName);
   }
+
   @observe('graphHierarchy', 'edgeWidthFunction', 'handleNodeSelected', 'edgeLabelFunction', 'handleEdgeSelected')
   _buildNewRenderHierarchy() {
     let graphHierarchy = this.graphHierarchy;
     if (!graphHierarchy) return;
     this._buildRenderHierarchy(graphHierarchy);
   }
+
   ready() {
     super.ready();
 
@@ -245,6 +235,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     this.addEventListener('annotation-highlight', this._nodeHighlighted.bind(this));
     this.addEventListener('annotation-unhighlight', this._nodeUnhighlighted.bind(this));
   }
+
   _buildRenderHierarchy(graphHierarchy: tf_graph_hierarchy.MergedHierarchy) {
     if (
       graphHierarchy.npu.root.type !== tf_graph.NodeType.META &&
@@ -281,6 +272,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     }, tf_graph_layout.PARAMS.animation.duration);
     anyThis._setRenderHierarchy(renderGraph);
   }
+
   _getVisible(name: string, isNpu: boolean) {
     if (!name) {
       return name;
@@ -290,13 +282,16 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     ) as tf_graph_render.RenderGraphInfo;
     return tempHierarchy.getNearestVisibleAncestor(name);
   }
+
   fit() {
     (this.$.scene as any).fit();
     (this.$$('#bench') as any).fit();
   }
+
   getImageBlob(): Promise<Blob> {
     return (this.$.scene as any).getImageBlob();
   }
+
   _graphChanged() {
     if (!this.graphHierarchy) {
       return;
@@ -306,6 +301,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     // info-card being displayed for the previously-loaded graph.
     this.fire('graph-select');
   }
+
   _graphSelected(event) {
     // Graph selection is not allowed during an active zoom event, as the
     // click seen during a zoom/pan is part of the zooming and does not
@@ -317,12 +313,15 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     // callback not to be called if a right-click happens during a zoom event.
     this._allowGraphSelect = true;
   }
+
   _disableClick(event) {
     this._allowGraphSelect = false;
   }
+
   _enableClick(event) {
     this._allowGraphSelect = true;
   }
+
   @observe('selectedNode')
   // Called when the selected node changes, ie there is a new selected node or
   // the current one is unselected.
@@ -369,6 +368,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       this.set('linkedNode', '');
     }
   }
+
   @observe('selectedNode')
   async _menuSelectedNodeExpand() {
     function shouldSkip(renderHierarchy: any, selectedNode: any): boolean {
@@ -422,7 +422,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
           } catch (e) {
             console.error('Error during async set operation:', e);
           }
-        }, 175); //代码会在延迟 175 毫秒后执行, 给浏览器足够的时间来处理多层展开带来的渲染和状态变化
+        }, 175); // 代码会在延迟 175 毫秒后执行, 给浏览器足够的时间来处理多层展开带来的渲染和状态变化
       } catch (error) {
         console.error('Error fetching expandnodesPath:', error);
       }
@@ -446,6 +446,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       this.handleEdgeSelected(selectedEdge);
     }
   }
+
   @observe('highlightedEdge')
   // Called when the highlighted edge changes.
   _highlightedEdgeChange() {
@@ -474,11 +475,13 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         });
     }
   }
+
   // Called only when a new (non-null) node is selected.
   _nodeSelected(event) {
     this.set('selectedNode', event.detail.name);
     this.set('selectedEdge', null);
   }
+
   _edgeSelected(event) {
     if (this._allowGraphSelect) {
       this.set('_lastSelectedEdgeGroup', event.detail.edgeGroup);
@@ -489,9 +492,11 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     // callback not to be called if a right-click happens during a zoom event.
     this._allowGraphSelect = true;
   }
+
   _nodeHighlighted(event) {
     this.set('highlightedNode', event.detail.name);
   }
+
   _edgeHighlighted(event) {
     if (
       event.detail.edgeData?.v === (this.selectedEdge as any)?.v &&
@@ -503,12 +508,15 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     this.set('_lastHighlightedEdgeGroup', event.detail.edgeGroup);
     this.set('highlightedEdge', event.detail.edgeData);
   }
+
   _nodeUnhighlighted(event) {
     this.set('highlightedNode', null);
   }
+
   _edgeUnhighlighted(event) {
     this.set('highlightedEdge', null);
   }
+
   async _parentNodeToggleExpand(event) {
     const nodeName = event.detail.nodeData.node.name;
     const matched_node_link = event.detail.nodeData.node.matchedNodeLink;
@@ -530,6 +538,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       this.set('selectedNode', parentNode);
     }
   }
+  
   _handleMenuExpandNodeChanged(event) {
     const nodeName = event.detail.name;
     const isBench = nodeName.startsWith(BENCH_PREFIX);
@@ -546,6 +555,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     }
     this._nodeSelected({ detail: { name: nodeName } });
   }
+
   async _nodeToggleExpand(event) {
     // Immediately select the node that is about to be expanded.
     // Compute the sub-hierarchy scene.
@@ -591,6 +601,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     const nodeName = event.detail.name;
     this.nodeToggleExtract(nodeName);
   }
+
   nodeToggleExtract(nodeName: string) {
     const tempHierarchy = (
       nodeName.startsWith(BENCH_PREFIX) ? this.renderHierarchy.bench : this.renderHierarchy.npu
@@ -614,6 +625,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         renderNode.node.include === tf_graph.InclusionType.INCLUDE ? 'Auxiliary to Main' : 'Main to Auxiliary',
     });
   }
+
   _deselectPreviousEdge() {
     const selectedSelector = `.${tf_graph_scene.Class.Edge.SELECTED}`;
     const selectedEdge = this.$.scene.shadowRoot?.querySelector(selectedSelector);
@@ -637,6 +649,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         });
     }
   }
+  
   _updateMarkerOfSelectedEdge(selectedEdge, isSelected) {
     if (selectedEdge.label) {
       const statsName = isSelected ? 'selected-' : 'highlighted-';
@@ -664,6 +677,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
       }
     }
   }
+
   not(x) {
     return !x;
   }

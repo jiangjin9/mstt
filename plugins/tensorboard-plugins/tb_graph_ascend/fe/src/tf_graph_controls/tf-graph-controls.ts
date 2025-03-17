@@ -33,10 +33,8 @@ import * as tf_graph_proto from '../tf_graph_common/proto';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-graph-icon';
 import * as tf_graph_util from '../tf_graph_common/util';
-import '../tf_graph_node_search/tf-graph-node-search';
 import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import '../tf_graph_loader/tf-graph-dashboard-loader';
-
 
 export interface Selection {
   run: string;
@@ -45,7 +43,6 @@ export interface Selection {
   batch: number;
   step: number;
 }
-// TODO(stephanwlee): Move this to tf-graph-dashboard
 export interface TagItem {
   tag: string | null;
   displayName: string;
@@ -53,12 +50,10 @@ export interface TagItem {
   opGraph: boolean;
   profile: boolean;
 }
-// TODO(stephanwlee): Move this to tf-graph-dashboard
 export interface RunItem {
   name: string;
   tags: TagItem[];
 }
-// TODO(stephanwlee): Move this to tf-graph-dashboard
 export type Dataset = Array<RunItem>;
 @customElement('tf-graph-controls')
 class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
@@ -337,12 +332,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         pointer-events: auto !important;
       }
 
-      /** Otherwise, polymer UI controls appear atop node search. */
-      tf-graph-node-search {
-        z-index: 1;
-        width: 100%;
-      }
-
       paper-dropdown-menu {
         flex-grow: 1;
       }
@@ -596,14 +585,17 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       ></tf-manual-match>
     </div>
   `;
+
   // 核心part
   @property({ type: Array, observer: '_datasetsChanged' })
   datasets: any = [];
+
   /**
    * @type {tf_graph_render.MergedRenderGraphInfo}
    */
   @property({ type: Object })
   renderHierarchy: tf_graph_render.MergedRenderGraphInfo;
+
   /**
    * @type {!Selection}
    */
@@ -615,11 +607,13 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       '_computeSelection(datasets, _selectedRunIndex, _selectedTagIndex, _selectedGraphType, _selectedMicroStep, _selectedStep)',
   })
   selection: object;
+
   /**
    * @type {SelectionType}
    */
   @property({ type: String })
   _selectedGraphType: string = SelectionType.OP_GRAPH;
+
   @property({ type: Object })
   graphDef: any;
 
@@ -634,6 +628,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   // Tag选择
   @property({ type: Number, observer: '_selectedTagIndexChanged' })
   _selectedTagIndex: number = 0;
+
   @property({ type: Boolean })
   showSessionRunsDropdown: boolean = true;
 
@@ -669,8 +664,10 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   // 上传文件
   @property({ type: Object, notify: true })
   selectedFile: object;
+
   @property({ type: Boolean })
   showUploadButton: boolean = false;
+  
   // trace input to off-state
   @property({ type: Boolean, notify: true })
   traceInputs: boolean = false;
@@ -683,9 +680,11 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this._showTabContent('设置', 'nodes-content');
     document.addEventListener('contextMenuTag-changed', this._getTagChanged.bind(this));
   }
+
   _getTagChanged(contextMenuTag) {
     this.set('_selectedTagIndex', contextMenuTag.detail);
   }
+
   _showTabContent(buttonText, contentId) {
     // Remove 'active' class from all buttons
     this.shadowRoot?.querySelectorAll('.tab-button').forEach((button) => {
@@ -711,25 +710,31 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       selectedContent.classList.remove('hidden');
     }
   }
+
   // 使用示例
   _showNodeControls() {
     this._showTabContent('设置', 'nodes-content');
   }
+
   _showMatch() {
     this._showTabContent('匹配', 'match-content');
   }
+
   _numTags(datasets: Dataset, _selectedRunIndex: number) {
     return this._getTags(datasets, _selectedRunIndex).length;
   }
+
   _getTags(datasets: Dataset, _selectedRunIndex: number) {
     if (!datasets || !datasets[_selectedRunIndex]) {
       return [];
     }
     return datasets[_selectedRunIndex].tags;
   }
+
   _fit() {
     this.fire('fit-tap');
   }
+
   _observeMenuNode() {
     let prefix = '';
     const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
@@ -739,27 +744,33 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     const node = prefix + this.selectedMenuNode;
     this.set('selectedNode', node);
   }
+
   _observeMenuSideItem() {
     this.set('selectedMenuNode', '');
   }
+
   @observe('menu', 'selectedSide')
   _getMenuItem() {
     if (this.menu) {
       this.set('menuItem', this.menu[Number(this.selectedSide)]);
     }
   }
+
   download() {
     this.fire('download-image-requested', this._downloadFilename);
   }
+
   _clearMicroStep() {
     // 也清除一下MicroStep和Step
     this.set('_selectedMicroStep', -1);
     this.set('_selectedStep', -1);
     this.set('selectedNode', null);
   }
+
   computedLength(microsteps) {
     return microsteps.length > 0 ? microsteps.length - 1 : 0;
   }
+
   _updateFileInput(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -781,6 +792,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       actionId: tb_debug.GraphDebugEventId.UPLOADED_GRAPH_FROM_FILESYSTEM,
     });
   }
+
   _datasetsChanged(newDatasets: Dataset, oldDatasets: Dataset) {
     if (oldDatasets !== null) {
       // Select the first dataset by default.
@@ -788,6 +800,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     this._setDownloadFilename(this.datasets[this._selectedRunIndex]?.name);
   }
+
   _computeSelection(
     datasets: Dataset,
     _selectedRunIndex: number,
@@ -807,6 +820,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       step: _selectedStep,
     };
   }
+
   _selectedRunIndexChanged(runIndex: number) {
     if (!this.datasets) return;
     this._selectedTagIndex = 0;
@@ -814,9 +828,11 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.traceInputs = false; // Set trace input to off-state.
     this._setDownloadFilename(this.datasets[runIndex]?.name);
   }
+
   _selectedTagIndexChanged(): void {
     this._selectedGraphType = this._getDefaultSelectionType();
   }
+
   _getDefaultSelectionType(): SelectionType {
     const { datasets, _selectedRunIndex: run, _selectedTagIndex: tag } = this;
     function shouldSkip(datasets: any, run: any, tag: any): boolean {
@@ -839,15 +855,19 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     return SelectionType.OP_GRAPH;
   }
+
   _getFile() {
     (this.$$('#file') as HTMLElement).click();
   }
+
   _setDownloadFilename(name?: string) {
     this._downloadFilename = `${name || 'graph'}.png`;
   }
+
   _statsNotNull(stats: tf_graph_proto.StepStats) {
     return stats !== null;
   }
+
   triggerMenuExpandEvent(newName) {
     const detailsElement = this.shadowRoot?.getElementById(newName) as HTMLDetailsElement;
     if (detailsElement?.open) {

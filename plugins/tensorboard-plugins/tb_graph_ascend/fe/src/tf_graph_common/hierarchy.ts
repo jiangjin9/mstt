@@ -101,13 +101,16 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     this.index[ROOT_NAME] = this.root;
     this.orderings = {};
   }
+
   getSeriesGroupType(nodeName: string): tf_graph.SeriesGroupingType {
     // If grouping was not specified, assume it should be grouped by default.
     return this.seriesGroupMap.get(nodeName) ?? tf_graph.SeriesGroupingType.GROUP;
   }
+
   setSeriesGroupType(nodeName: string, groupType: tf_graph.SeriesGroupingType) {
     return this.seriesGroupMap.set(nodeName, groupType);
   }
+
   buildSeriesGroupMapToggled(nodeName: string): Map<string, tf_graph.SeriesGroupingType> {
     const newGroupType =
       this.getSeriesGroupType(nodeName) === tf_graph.SeriesGroupingType.GROUP
@@ -115,17 +118,21 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
         : tf_graph.SeriesGroupingType.GROUP;
     return new Map([...this.seriesGroupMap, [nodeName, newGroupType]]);
   }
+
   getNodeMap(): {
     [nodeName: string]: GroupNode | OpNode;
   } {
     return this.index;
   }
+
   node(name: string): GroupNode | OpNode {
     return this.index[name];
   }
+
   setNode(name: string, node: GroupNode | OpNode): void {
     this.index[name] = node;
   }
+
   /**
    * Given the name of a node in this hierarchy, get its bridgegraph, creating
    * it on the fly if necessary. If the node is not a GroupNode, then this
@@ -200,6 +207,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     });
     return bridgegraph;
   }
+
   /**
    * Utility function for determining the name of the immediate child under a
    * node for a given descendant path. If the descendant corresponds to no
@@ -220,6 +228,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     throw Error(`Could not find immediate child for descendant: ${descendantName}`);
 
   }
+
   /** Given the name of a node, return its incoming metaedges. */
   getPredecessors(nodeName: string): Edges {
     let node = this.index[nodeName];
@@ -252,6 +261,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     }
     return predecessors;
   }
+
   /**
    * Given the name of a node, return its outgoing metaedges.
    *
@@ -288,6 +298,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     }
     return successors;
   }
+
   /** Helper method for getPredecessors and getSuccessors */
   private getOneWayEdges(node: GroupNode | OpNode, inEdges: boolean) {
     let edges: Edges = { control: [], regular: [] };
@@ -302,6 +313,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     findEdgeTargetsInGraph(bridgegraph, node, inEdges, edges);
     return edges;
   }
+
   /**
    * For a given GroupNode, get or calculate an object which describes a
    * topological ordering of child nodes within that GroupNode's metagraph.
@@ -376,6 +388,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     return ordering;
   }
 }
+
 /**
  * Internal utility function - given a graph (should be either a metagraph or a
  * bridgegraph) and a node which is known to be in that graph, determine
@@ -396,6 +409,7 @@ function findEdgeTargetsInGraph(graph: graphlib.Graph, node: Node, inbound: bool
     targetList.push(metaedge as any);
   });
 }
+
 export interface HierarchyParams {
   verifyTemplate: boolean;
   seriesNodeMinSize: number;
@@ -409,6 +423,7 @@ export interface HierarchyParams {
   // into series nodes.
   useGeneralizedSeriesPatterns: boolean;
 }
+
 export const DefaultHierarchyParams: HierarchyParams = {
   verifyTemplate: true,
   seriesNodeMinSize: 5,
@@ -416,6 +431,7 @@ export const DefaultHierarchyParams: HierarchyParams = {
   rankDirection: 'TB',
   useGeneralizedSeriesPatterns: false,
 };
+
 /**
  * @param graph The raw graph.
  * @param params Parameters used when building a hierarchy.
@@ -474,6 +490,7 @@ export function build(
       return h;
     });
 }
+
 /**
  * Updates hierarchy when the subgraph of a node is built.
  * @param oldGraph
@@ -486,6 +503,7 @@ export function update(oldGraph: Hierarchy, slimGraph: tf_graph.SlimGraph, nodeN
     addEdgesInVis(oldGraph, slimGraph, nodeName);
   }
 }
+
 /**
  * Creates the metanodes in the hierarchical graph and assigns parent-child
  * relationship between them in vis mode.
@@ -584,6 +602,7 @@ function addEdges(
     metaedge.addBaseEdge(baseEdge, h);
   });
 }
+
 /**
  * Create edges in the metanode.
  * @param h
@@ -616,6 +635,7 @@ function addEdgesInVis(h: Hierarchy, graph: SlimGraph, nodeName: string) {
     metaedge.addBaseEdge(baseEdge, h, true);
   });
 }
+
 /**
  * Using the hierarchy template information, detect series in the provided
  * metanode.  For each detected series, create a new SeriesNode
@@ -701,6 +721,7 @@ function groupSeries(
     });
   });
 }
+
 /**
  * Cluster op-nodes with similar op. This examines only the direct children of
  * the metagraph, does not recursively check descendants.
@@ -735,6 +756,7 @@ function clusterNodes(metagraph: graphlib.Graph): {
     result,
   );
 }
+
 /**
  * For each cluster of op-nodes based op type, try to detect groupings.
  * Infer series name using by trying to find pattern '<number>' towards the end
@@ -821,6 +843,7 @@ function detectSeriesUsingNumericSuffixes(
   });
   return seriesDict;
 }
+
 /**
  * For each cluster of op-nodes based op type, try to detect groupings.
  * Infer series name using by trying to find a pattern of numbers
@@ -961,6 +984,7 @@ function detectSeriesAnywhereInNodeName(
   });
   return seriesDict;
 }
+
 /**
  * Add a series to the provided dictionary mapping series names to series.
  *

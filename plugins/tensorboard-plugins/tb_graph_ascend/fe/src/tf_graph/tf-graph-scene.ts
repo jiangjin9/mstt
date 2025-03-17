@@ -37,20 +37,28 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   static readonly template = template;
   @property({ type: Number })
   _step: number = 20;
+
   @property({ type: Number })
   _scaleStep: number = 1;
+
   @property({ type: Number })
   mouseX: number = 0;
+
   @property({ type: Number })
   mouseY: number = 0;
+
   @property({ type: Number })
   x: number = 0;
+
   @property({ type: Number })
   y: number = 0;
+
   @property({ type: Object })
   renderHierarchy: tf_graph_render.RenderGraphInfo;
+
   @property({ type: String })
   name: string;
+
   @property({ type: Boolean })
   traceInputs: boolean;
 
@@ -81,11 +89,13 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     observer: '_highlightedNodeChanged',
   })
   highlightedNode: string;
+
   @property({
     type: String,
     observer: '_selectedNodeChanged',
   })
   selectedNode: string;
+
   @property({
     type: String,
     observer: '_linkedNodeChanged',
@@ -174,26 +184,21 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   /**
    * Min font size for metanode label strings.
    */
-  @property({
-    type: Number,
-  })
+  @property({type: Number })
   minMetanodeLabelLengthFontSize: number = 6;
 
   /**
    * Metanode label strings longer than this are given smaller fonts.
    */
-  @property({
-    type: Number,
-  })
+  @property({ type: Number })
   maxMetanodeLabelLengthLargeFont: number = 11;
 
   /**
    * Metanode label strings longer than this are truncated with ellipses.
    */
-  @property({
-    type: Number,
-  })
+  @property({ type: Number })
   maxMetanodeLabelLength: number = 50;
+
   @property({ type: Object })
   progress: any;
 
@@ -201,16 +206,20 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   // menu for a node.
   @property({ type: Array })
   nodeContextMenuItems: unknown[];
+
   getNode(nodeName) {
     return this.renderHierarchy.getRenderNodeByName(nodeName);
   }
+
   isNodeExpanded(node) {
     return node.expanded;
   }
+
   setNodeExpanded(renderNode) {
     this._build(this.renderHierarchy);
     this._updateLabels(!this._zoomed);
   }
+
   /**
    * Pans to a node. Assumes that the node exists.
    * @param nodeName {string} The name of the node to pan to.
@@ -221,15 +230,18 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this._zoomed = true;
     }
   }
+
   /**
    * Returns the outer-most SVG that renders the graph.
    */
   getGraphSvgRoot(): SVGElement {
     return this.$.svg as SVGElement;
   }
+
   getContextMenu(): HTMLElement {
     return this.$.contextMenu as HTMLElement;
   }
+
   /**
    * Resets the state of the component. Called whenever the whole graph
    * (dataset) changes.
@@ -245,6 +257,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     // And the defs.
     tf_graph_scene_node.removeGradientDefinitions(this.$.svg as SVGElement);
   }
+
   /** Main method for building the scene */
   _build(renderHierarchy: tf_graph_render.RenderGraphInfo) {
     if (!renderHierarchy) {
@@ -275,6 +288,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       tf_graph_layout.PARAMS.animation.duration,
     );
   }
+
   ready() {
     super.ready();
     this._zoom = d3
@@ -461,9 +475,11 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   override attached() {
     this.set('_isAttached', true);
   }
+  
   override detached() {
     this.set('_isAttached', false);
   }
+
   @observe('renderHierarchy')
   _renderHierarchyChanged() {
     let renderHierarchy = this.renderHierarchy;
@@ -485,6 +501,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     // Fit to screen after the graph is done animating.
     setTimeout(this.fit.bind(this), tf_graph_layout.PARAMS.animation.duration);
   }
+
   _updateLabels(showLabels) {
     let mainGraphTitleElement = this.$$('.title') as HTMLElement;
     let titleStyle = mainGraphTitleElement.style;
@@ -530,6 +547,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       functionLibraryTitleStyle.display = 'none';
     }
   }
+
   fit() {
     this._hasRenderHierarchyBeenFitOnce = true;
     this._scaleStep = 1;
@@ -542,44 +560,57 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       }.bind(this),
     );
   }
+
   getImageBlob(): Promise<Blob> {
     return this.minimap.getImageBlob();
   }
+
   isNodeSelected(n) {
     return n === this.selectedNode;
   }
+
   isNodeHighlighted(n) {
     return n === this.highlightedNode;
   }
+
   isNodeLinked(n) {
     return n === this.linkedNode;
   }
+
   addAnnotationGroup(a, d, selection) {
     let an = a.node.name;
     this._annotationGroupIndex[an] = this._annotationGroupIndex[an] || {};
     this._annotationGroupIndex[an][d.node.name] = selection;
   }
+
   getAnnotationGroupsIndex(a) {
     return this._annotationGroupIndex[a];
   }
+
   removeAnnotationGroup(a, d) {
     delete this._annotationGroupIndex[a.node.name][d.node.name];
   }
+
   addNodeGroup(n, selection) {
     this._nodeGroupIndex[n] = selection;
   }
+
   getNodeGroup(n) {
     return this._nodeGroupIndex[n];
   }
+
   removeNodeGroup(n) {
     delete this._nodeGroupIndex[n];
   }
+
   addEdgeGroup(n, selection) {
     this._edgeGroupIndex[n] = selection;
   }
+
   getEdgeGroup(e) {
     return this._edgeGroupIndex[e];
   }
+
   /**
    * Update node and annotation node of the given name.
    * @param  {String} n node name
@@ -612,6 +643,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       tf_graph_scene_node.stylize(aGroup, node, this as any, tf_graph_scene.Class.Annotation.NODE);
     });
   }
+
   /**
    * Handles new node selection. 1) Updates the selected-state of each node,
    * 2) triggers input tracing.
@@ -669,6 +701,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this.panToNode(selectedNode);
     }, tf_graph_layout.PARAMS.animation.duration);
   }
+
   _highlightedNodeChanged(highlightedNode, oldHighlightedNode) {
     if (highlightedNode === oldHighlightedNode) {
       return;
@@ -680,6 +713,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this._updateNodeState(oldHighlightedNode);
     }
   }
+
   _linkedNodeChanged(linkedNode, oldLinkedNode) {
     if (linkedNode === oldLinkedNode) {
       return;
@@ -692,9 +726,11 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     }
     this._build(this.renderHierarchy);
   }
+
   _onZoomChanged() {
     this._updateLabels(!this._zoomed);
   }
+
   _fireEnableClick() {
     this.fire('enable-click');
   }

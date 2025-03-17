@@ -260,7 +260,6 @@ function updateTotalWidthOfNode(renderInfo: render.RenderNodeInfo): void {
   // Assign the width of the core box (the main shape of the node).
   renderInfo.coreBox.width = renderInfo.width;
   renderInfo.coreBox.height = renderInfo.height;
-  // TODO: Account for font width rather than using a magic number.
   let labelLength = renderInfo.displayName.length;
   // Compute the total width of the node.
   if (renderInfo.node.type === NodeType.OP) {
@@ -384,7 +383,6 @@ function dagreLayout(graph: graphlib.Graph, params): { height: number; width: nu
     let x2 = nodeInfo.x + w;
     minX = x1 < minX ? x1 : minX;
     maxX = x2 > maxX ? x2 : maxX;
-    // TODO: Account for the height of labels above op nodes here.
     let h = 0.5 * nodeInfo.height;
     let y1 = nodeInfo.y - h;
     let y2 = nodeInfo.y + h;

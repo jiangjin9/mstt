@@ -738,7 +738,7 @@ export function getFillForNode(renderInfo: render.RenderNodeInfo): string {
   if (renderInfo.node instanceof OpNodeImpl || renderInfo.node instanceof MetanodeImpl) {
     const precisionItem = renderInfo.node.attr.find((item) => item.key === tf_graph.PRECISION_INDEX);
     const overflowLevelItem = renderInfo.node.attr.find((item) => item.key === tf_graph.OVERFLOW_LEVEL);
-    const matchedNodeLink = renderInfo.node.matchedNodeLink; //标杆侧没有任何颜色
+    const matchedNodeLink = renderInfo.node.matchedNodeLink; // 标杆侧没有任何颜色
     // 以前缀来判断是单图节点还是对比图节点
     if (
       renderInfo.node.name.startsWith(tf_graph_common.BENCH_PREFIX) ||
@@ -795,9 +795,9 @@ export function stylize(nodeGroup, renderInfo: render.RenderNodeInfo, sceneEleme
   const outerNode = nodeGroup.select(`.${Class.Node.OUTER} .${Class.Node.COLOR_TARGET}`);
   const text = nodeGroup.select(`.${nodeClassName}`);
   const fillColor = getFillForNode(renderInfo);
-  if (renderInfo.node.type === tf_graph.NodeType.META
-    || renderInfo.node.type === tf_graph.NodeType.MULTI_COLLECTION
-    || renderInfo.node.type === tf_graph.NodeType.API_LIST) {
+  if (renderInfo.node.type === tf_graph.NodeType.META || 
+    renderInfo.node.type === tf_graph.NodeType.MULTI_COLLECTION || 
+    renderInfo.node.type === tf_graph.NodeType.API_LIST) {
     node.style('fill', 'white');
     outerNode.style('fill', fillColor);
   } else {
@@ -1151,7 +1151,6 @@ export function getVisibleParent(renderGraphInfo: render.RenderGraphInfo, curren
 /**
  * Annotations.
  */
-
 export function buildGroupForAnnotation(
   container,
   annotationData: render.AnnotationList,

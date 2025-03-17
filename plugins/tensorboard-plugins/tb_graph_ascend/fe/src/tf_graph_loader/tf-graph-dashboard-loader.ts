@@ -55,107 +55,119 @@ interface Components {
 class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   @property({ type: Array })
   datasets: any[];
+
   /**
    * @type {{value: number, msg: string}}
    *
    * A number between 0 and 100 denoting the % of progress
    * for the progress bar and the displayed message.
    */
-  @property({
-    type: Object,
-    notify: true,
-  })
+  @property({ type: Object, notify: true })
   progress: object;
+
   @property({ type: Object })
   selection: any;
+
   /**
-   * TODO(stephanwlee): This should be changed to take in FileList or
-   * the prop should be changed to `fileInput`.
    * @type {?Event}
    */
   @property({ type: Object })
   selectedFile: object;
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   hierarchyParams = tf_graph_hierarchy.DefaultHierarchyParams;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   outGraphHierarchy: tf_graph_hierarchy.Hierarchy;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   outGraph: tf_graph.SlimGraph;
+
   @property({
     type: Object,
     readOnly: true, // This property produces data.
     notify: true,
   })
   outStats: object;
+  
   @property({ type: Object })
   _graphRunTag: GraphRunTag;
   override _template = null;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   menu: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   colorset: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   tooltips: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   colors: any;
-  @property({
+
+  @property({ 
     type: Array,
     notify: true,
   })
   overflowcheck;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   microsteps: any;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   steplist: any;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   unmatched: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   matchedlist: object;
+
   getColors() {
     return this.colors;
   }
+
   @observe('selection')
   _selectionChanged(): void {
     if (!this.selection) {
@@ -167,6 +179,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
       this._load(this.selection);
     });
   }
+
   _setCompoments(componentsPath) {
     return new Promise<void>(async (resolve, reject) => {
       this.set('progress', {
@@ -299,6 +312,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         return Promise.reject(new Error(`Unknown selection type: ${selectionType}`));
     }
   }
+
   _readAndParseMetadata(path: string) {
     // Reset the progress bar to 0.
     this.set('progress', {
@@ -312,6 +326,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
       }.bind(this),
     );
   }
+  
   _fetchAndConstructHierarchicalGraph(path: string | null, pbTxtFile?: Blob) {
     // Reset the progress bar to 0.
     this.set('progress', {
@@ -333,6 +348,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         }.bind(this),
       );
   }
+  
   @observe('selectedFile')
   _selectedFileChanged() {
     let e = this.selectedFile;

@@ -151,7 +151,7 @@ class GraphUtils:
     def remove_prefix(node_data, prefix):
         if node_data is None:
             return {}
-        return {k[len(prefix) :] if k.startswith(prefix) else k: v for k, v in node_data.items()}
+        return {k[len(prefix):] if k.startswith(prefix) else k: v for k, v in node_data.items()}
 
     # 字符串转float
     @staticmethod
