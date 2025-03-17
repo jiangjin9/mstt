@@ -1095,12 +1095,12 @@ export function buildGroupForAnnotation(
       sceneElement.addAnnotationGroup(a, d, aGroup);
       // Append annotation edge
       let edgeType = Class.Annotation.EDGE;
-      let metaedge = a.renderMetaedgeInfo && a.renderMetaedgeInfo.metaedge;
+      let metaedge = a.renderMetaedgeInfo?.metaedge;
       if (metaedge && !metaedge.numRegularEdges) {
         edgeType += ` ${Class.Annotation.CONTROL_EDGE}`;
       }
       // If any edges are reference edges, add the reference edge class.
-      if (metaedge && metaedge.numRefEdges) {
+      if (metaedge?.numRefEdges) {
         edgeType += ` ${Class.Edge.REF_LINE}`;
       }
       edge.appendEdge(aGroup, a, sceneElement, edgeType);
@@ -1293,7 +1293,7 @@ export function buildGroupForScene(
   sceneElement: TfGraphScene,
   sceneClass?: string,
 ): void {
-  sceneClass = sceneClass || Class.Scene.GROUP;
+  sceneClass = sceneClass ?? Class.Scene.GROUP;
   let isNewSceneGroup = selectChild(container, 'g', sceneClass).empty();
   let sceneGroup = selectOrCreateChild(container, 'g', sceneClass);
   // core

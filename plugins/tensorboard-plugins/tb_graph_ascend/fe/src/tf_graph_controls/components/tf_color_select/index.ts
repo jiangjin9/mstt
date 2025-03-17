@@ -521,7 +521,7 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
     dropdown.hidden = !dropdown.hidden;
     this.dropdownIndex = event.model.index;
     function maybeCloseMenu(eventCloseMenu?: any) {
-      if (eventCloseMenu && eventCloseMenu.composedPath().includes(selectBox)) {
+      if (eventCloseMenu?.composedPath().includes(selectBox)) {
         return;
       }
       dropdown.hidden = true;

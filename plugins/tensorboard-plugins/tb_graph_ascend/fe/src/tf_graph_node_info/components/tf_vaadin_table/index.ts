@@ -173,7 +173,7 @@ class TfVaadinTable extends PolymerElement {
       return;
     }
     let tooltip = rowData.item[column.path] ?? '-';
-    if (this.tooltips && this.tooltips[column.path]) {
+    if (this.tooltips?.[column.path]) {
       tooltip = `${this.tooltips[column.path]}:\n${tooltip}`;
     }
     root.title = tooltip;

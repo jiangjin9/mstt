@@ -807,7 +807,7 @@ export class Annotation {
     this.height = 0;
     // Properties needed for generating an ID for the edge's path element if
     // this annotation is associated with a metaedge.
-    if (renderMetaedgeInfo && renderMetaedgeInfo.metaedge) {
+    if (renderMetaedgeInfo?.metaedge) {
       this.v = renderMetaedgeInfo.metaedge.v ?? '';
       this.w = renderMetaedgeInfo.metaedge.w ?? '';
     }

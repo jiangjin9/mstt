@@ -434,7 +434,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
   }
 
   _hasDebuggerNumericAlerts(debuggerNumericAlerts: any): any {
-    return debuggerNumericAlerts && debuggerNumericAlerts.length;
+    return debuggerNumericAlerts?.length;
   }
 
   @observe('debuggerNumericAlerts')

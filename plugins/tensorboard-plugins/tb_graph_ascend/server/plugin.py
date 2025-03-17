@@ -131,28 +131,6 @@ class GraphsPlugin(base_plugin.TBPlugin):
               
         return result
 
-    # 拿jsondata的
-    def get_jsondata(self, request):
-        run = request.args.get("run")
-        tag = request.args.get("tag")
-        json_data = None
-        error_message = None
-        if run is None or tag is None:
-            error_message = 'The query parameters "run" and "tag" are required'
-            return json_data, error_message
-        run_dir = os.path.join(self.logdir, run)
-        # 读取json文件
-        file_path = self._load_json_file(run_dir, tag)
-        # 将json数据保存到当前文件数据中
-        json_data = self._read_json_file(file_path)
-        # 如果json数据为空，则返回错误信息
-        self._current_file_data = json_data
-        if json_data is None:
-            error_message = f'vis file for tag "{tag}" not found in run "{run}"'
-
-        # 返回json数据和错误信息
-        return json_data, error_message
-
     # 拿所有nodename的
     def get_all_node_names(self, json_data, request):
         npu_ids, bench_ids = [], []
@@ -361,10 +339,10 @@ class GraphsPlugin(base_plugin.TBPlugin):
             return http_util.Respond(
                 request, f"Failed to check file '{tag}', view the log for detail.", "text/plain", 400
             )
+        self._current_file_data = json_data
         all_node_names = self.get_all_node_names(json_data, request)
         response_data['Menu'] = all_node_names
         response_data['UnMatchedNode'] = self.get_all_unmatched_nodes(all_node_names, json_data)
-        self._current_tag = tag
         for field in ['MicroSteps', 'StepList', 'match', 'ToolTip']:
             if json_data.get(field, {}):
                 keys.append(field)
@@ -391,7 +369,6 @@ class GraphsPlugin(base_plugin.TBPlugin):
             json_data['Colors'] = colors
             with open(file_path, "w", encoding="utf-8") as file:
                 json.dump(json_data, file, ensure_ascii=False, indent=4)
-            self._current_file_data = json_data
             # 返回成功响应
             response = {'success': True, 'error': None, 'data': {}}
             return http_util.Respond(request, response, "application/json")
@@ -472,7 +449,6 @@ class GraphsPlugin(base_plugin.TBPlugin):
         graph_data = GraphUtils.check_jsondata(tag)
         if graph_data is None:
             graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            self._current_file_data = graph_data
             if error_message is not None:
                 logger.error(f"Failed to get json data: {error_message}")
                 return None

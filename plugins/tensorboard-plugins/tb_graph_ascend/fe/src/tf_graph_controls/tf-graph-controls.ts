@@ -830,7 +830,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   }
 
   _setDownloadFilename(name?: string): void {
-    this._downloadFilename = `${name || 'graph'}.png`;
+    this._downloadFilename = `${name ?? 'graph'}.png`;
   }
 
   _statsNotNull(stats: tf_graph_proto.StepStats): boolean {

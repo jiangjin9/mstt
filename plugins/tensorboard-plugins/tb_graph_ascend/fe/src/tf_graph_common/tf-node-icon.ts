@@ -165,7 +165,7 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
   }
 
   _getFaded(itemRenderInfo): any {
-    return itemRenderInfo && itemRenderInfo.isFadedOut;
+    return itemRenderInfo?.isFadedOut;
   }
 
   _onFillOverrideChanged(newFill, oldFill): void {

@@ -19,8 +19,6 @@ import { getColorByPrecisionIndex } from './node';
 import { setRankJump } from '../tf_graph/tf-graph';
 import { BENCH_PREFIX, NPU_PREFIX, EXPAND_NODE, DATA_SEND, DATA_RECEIVE, DATA_SEND_RECEIVE } from './common';
 
-export const selectedNode = '';
-
 export interface TitleFunction {
   (data: any): string;
 }
@@ -59,6 +57,7 @@ function getOffset(sceneElement): { left: number; top: number } {
  * in response to the event.
  */
 export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<void> {
+  let selectedNode = '';
   const menuNode = sceneElement.getContextMenu();
   const menuSelection = d3.select(sceneElement.getContextMenu());
   // Function called to populate the context menu.
@@ -74,7 +73,7 @@ export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<voi
     event.preventDefault();
     event.stopPropagation();
     function maybeCloseMenu(closeEvent?: any): void {
-      if (closeEvent && closeEvent.composedPath().includes(menuNode)) {
+      if (closeEvent?.composedPath().includes(menuNode)) {
         return;
       }
       menuSelection.style('display', 'none');
@@ -114,7 +113,6 @@ export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<voi
     const sideStr = await tf_graph_parser.fetchPbTxt(sidePath);
     const decodedStr = new TextDecoder().decode(sideStr);
     const decodedObj = JSON.parse(decodedStr);
-
     // 构建菜单选项
     let communicationsType = decodedObj.communications_type;
     const menuOptions = [{ text: EXPAND_NODE, action: 'expand' }];

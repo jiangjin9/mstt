@@ -145,7 +145,7 @@ export function buildGroup(sceneGroup, graph: graphlib.Graph, sceneElement: TfGr
 export function getLabelForBaseEdge(baseEdge: BaseEdge, renderInfo: render.RenderGraphInfo): string {
   const outTensorKey = baseEdge.outputTensorKey;
   let shape: TensorShape = [];
-  if (outTensorKey && outTensorKey.startsWith('[')) {
+  if (outTensorKey?.startsWith('[')) {
     shape = JSON.parse(outTensorKey) as TensorShape;
   } else {
     let node = <OpNode>renderInfo.getNodeByName(baseEdge.v ?? '');
@@ -278,11 +278,11 @@ export function appendEdge(
   },
   edgeClass?: string,
 ): void {
-  let edgeClassNew = edgeClass || Class.Edge.LINE; // set default type
-  if (d.label && d.label.structural) {
+  let edgeClassNew = edgeClass ?? Class.Edge.LINE; // set default type
+  if (d.label?.structural) {
     edgeClassNew += ` ${Class.Edge.STRUCTURAL}`;
   }
-  if (d.label && d.label.metaedge && d.label.metaedge.numRefEdges) {
+  if (d.label?.metaedge?.numRefEdges) {
     edgeClassNew += ` ${Class.Edge.REFERENCE_EDGE}`;
   }
   if (sceneElement.handleEdgeSelected) {
@@ -295,7 +295,7 @@ export function appendEdge(
   let strokeWidth;
   // Encode tensor size within edge thickness.
   let size = 1;
-  if (d.label != null && d.label.metaedge != null) {
+  if (d.label?.metaedge != null) {
     // There is an underlying Metaedge.
     size = d.label.metaedge.totalSize;
   }
@@ -306,7 +306,7 @@ export function appendEdge(
     .attr('class', edgeClassNew)
     .style('stroke-width', `${strokeWidth}px`);
   // Check if there is a reference edge and add an arrowhead of the right size.
-  if (d.label && d.label.metaedge) {
+  if (d.label?.metaedge) {
     if (d.label.metaedge.numRefEdges) {
       // We have a reference edge.
       const markerId = `reference-arrowhead-${arrowheadMap(strokeWidth)}`;
