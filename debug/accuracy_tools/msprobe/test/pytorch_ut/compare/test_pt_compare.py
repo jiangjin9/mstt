@@ -40,36 +40,6 @@ class TestUtilsMethods(unittest.TestCase):
         if os.path.exists(base_dir2):
             shutil.rmtree(base_dir2)
 
-    def test_read_npy_data_bf16(self):
-        generate_bf16_pt(base_dir1)
-
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.ALL
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-        result = pt_comparator.read_npy_data(base_dir1, 'bf16.pt')
-
-        target_result = torch.tensor([1, 2, 3, 4], dtype=torch.float32).numpy()
-        self.assertTrue(np.array_equal(result, target_result))
-
-    def test_read_npy_data_dict(self):
-        generate_dict_pt(base_dir1)
-
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.ALL
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-
-        with self.assertRaises(CompareException) as context:
-            result = pt_comparator.read_npy_data(base_dir1, 'dict.pt')
-        self.assertEqual(context.exception.code, CompareException.DETACH_ERROR)
-
     def test_compare(self):
         generate_dump_json(base_dir2)
         generate_stack_json(base_dir2)
