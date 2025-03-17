@@ -15,11 +15,32 @@
  */
 import { isEmpty, cloneDeep } from 'lodash';
 import useNodeInfoDomain from './domain/useNodeInfoDomain';
-import * as tf_graph_node_common from '../tf_graph_common/node';
 import type { MatchNodeInfo } from './type';
 import type { MactchResult } from '../types/service';
 import { BENCH_PREFIX, NPU_PREFIX } from '../tf_graph_common/common';
-const useNodeInfo = () => {
+
+export interface UseNodeInfoType {
+  getNodeInfo: (
+    nodeInfo: {
+      nodeName: string;
+      nodeType: string;
+    },
+    metaData: any,
+  ) => Promise<MatchNodeInfo>;
+  getIoDataSet: (
+    npuNode: any,
+    benchNode: any,
+    type: 'inputData' | 'outputData',
+  ) => {
+    matchedIoDataset: Array<{}>;
+    unMatchedNpuIoDataset: Array<{}>;
+    unMatchedBenchIoDataset: Array<{}>;
+  };
+  getDetailDataSet: (npuNode: any, benchNode: any) => {};
+  converMatchArrayToObject: (resArray: Array<any>) => Array<MactchResult['result']>;
+}
+
+const useNodeInfo = (): UseNodeInfoType => {
   const useNodeInfoService = useNodeInfoDomain();
   /**
    * 获取节点信息
@@ -96,7 +117,7 @@ const useNodeInfo = () => {
   const converMatchArrayToObject = (resArray: Array<any>): Array<MactchResult['result']> => {
     if (resArray.length === 0) return [];
     //内部函数，将二维数组转换为对象
-    const _covertIo = (arrayData: Array<any>) => {
+    const _covertIo = (arrayData: Array<any>): Object | undefined => {
       if (isEmpty(arrayData)) return undefined;
       const inputItems = {};
       arrayData.forEach((inputArray: any) => {
@@ -220,7 +241,7 @@ const useNodeInfo = () => {
     return detailData;
   };
 
-  const converObjectToString = (obj: any) => {
+  const converObjectToString = (obj: any): string => {
     return Object.entries(obj)
       .map(([key, value]) => `${key}: ${value}`)
       .join('\n');
@@ -235,5 +256,3 @@ const useNodeInfo = () => {
 };
 
 export default useNodeInfo;
-
-export type useNodeInfoType = ReturnType<typeof useNodeInfo>;

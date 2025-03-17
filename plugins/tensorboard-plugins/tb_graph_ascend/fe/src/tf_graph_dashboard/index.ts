@@ -73,7 +73,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         menu="[[_menu]]"
         colors="[[_colors]]"
         colorset="[[_colorset]]"
-        overflowcheck ="[[_overflowcheck]]"
+        overflowcheck="[[_overflowcheck]]"
         microsteps="[[_microsteps]]"
         steplist="[[_steplist]]"
         unmatched="[[_unmatched]]"
@@ -101,7 +101,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
           menu="{{_menu}}"
           colorset="{{_colorset}}"
           colors="{{_colors}}"
-          overflowcheck ="{{_overflowcheck}}"
+          overflowcheck="{{_overflowcheck}}"
           microsteps="{{_microsteps}}"
           steplist="{{_steplist}}"
           unmatched="{{_unmatched}}"
@@ -280,19 +280,19 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     this.set('_isAttached', false);
   }
 
-  ready() {
+  ready(): void {
     super.ready();
   }
 
-  _fit() {
+  _fit(): void {
     (this.$$('#graphboard') as any).fit();
   }
 
-  _onDownloadImageRequested(event: CustomEvent) {
+  _onDownloadImageRequested(event: CustomEvent): void {
     (this.$$('#graphboard') as any).downloadAsImage(event.detail as string);
   }
 
-  _getGraphDisplayClassName(_selectedFile: any, _datasets: any[]) {
+  _getGraphDisplayClassName(_selectedFile: any, _datasets: any[]): string {
     const isDataValid = _selectedFile || _datasets.length;
     return isDataValid ? '' : 'no-graph';
   }
@@ -303,12 +303,12 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     useLocalStorage: false,
   });
 
-  _fetchDataset() {
+  _fetchDataset(): Promise<any> {
     return this._requestManager.request('info');
   }
 
   @observe('_isAttached')
-  _maybeInitializeDashboard() {
+  _maybeInitializeDashboard(): void {
     let isAttached = this._isAttached;
     if (this._initialized || !isAttached) {
       // Either this dashboard is already initialized ... or we are not yet ready to initialize.
@@ -338,7 +338,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
   }
 
   @observe('_datasetsFetched', '_datasets', 'run')
-  _determineSelectedDataset() {
+  _determineSelectedDataset(): void {
     let datasetsFetched = this._datasetsFetched;
     let datasets = this._datasets;
     let run = this.run;
@@ -362,9 +362,9 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     }
     this.set('_selectedDataset', dataset);
   }
-  
+
   @observe('_datasetsFetched', '_datasets', '_selectedDataset')
-  _updateSelectedDatasetName() {
+  _updateSelectedDatasetName(): void {
     let datasetsFetched = this._datasetsFetched;
     let datasets = this._datasets;
     let selectedDataset = this._selectedDataset;
@@ -373,8 +373,8 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     if (datasets.length <= selectedDataset) return;
     this.set('run', datasets[selectedDataset].name);
   }
-  
-  _datasetsState(datasetsFetched, datasets, state) {
+
+  _datasetsState(datasetsFetched, datasets, state): boolean {
     if (!datasetsFetched) return state === 'NOT_LOADED';
     if (!datasets || !datasets.length) return state === 'EMPTY';
     return state === 'PRESENT';

@@ -38,12 +38,12 @@ export function addStorageListener(fn: Function): ListenKey {
   storageListeners.add(key);
   return key;
 }
-export function fireStorageChanged() {
+export function fireStorageChanged(): void {
   storageListeners.forEach((listenKey) => listenKey.listener());
 }
-export function removeHashListenerByKey(key: ListenKey) {
+export function removeHashListenerByKey(key: ListenKey): void {
   hashListeners.delete(key);
 }
-export function removeStorageListenerByKey(key: ListenKey) {
+export function removeStorageListenerByKey(key: ListenKey): void {
   storageListeners.delete(key);
 }

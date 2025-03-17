@@ -18,7 +18,7 @@ import { PolymerElement, html } from '@polymer/polymer';
 import { customElement } from '@polymer/decorators';
 @customElement('scene-legend')
 class Legend extends PolymerElement {
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
       <style>
         .legend {

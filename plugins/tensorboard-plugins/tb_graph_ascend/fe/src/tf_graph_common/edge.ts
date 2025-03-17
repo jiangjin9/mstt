@@ -38,7 +38,7 @@ const CENTER_EDGE_LABEL_MIN_STROKE_WIDTH = 2.5;
 export interface EdgeSelectionCallback {
   (edgeData: EdgeData): void;
 }
-export function getEdgeKey(edgeObj: EdgeData) {
+export function getEdgeKey(edgeObj: EdgeData): string {
   return `${edgeObj.v}${EDGE_KEY_DELIM}${edgeObj.w}${EDGE_KEY_DELIM}${edgeObj.id}`;
 }
 /**
@@ -60,7 +60,7 @@ export function getEdgeKey(edgeObj: EdgeData) {
  * @param sceneElement <tf-graph-scene> polymer element.
  * @return selection of the created nodeGroups
  */
-export function buildGroup(sceneGroup, graph: graphlib.Graph, sceneElement: TfGraphScene) {
+export function buildGroup(sceneGroup, graph: graphlib.Graph, sceneElement: TfGraphScene): any {
   const sceneComponent = sceneElement as any;
   let edges: EdgeData[] = [];
   edges = _.reduce(
@@ -148,14 +148,14 @@ export function getLabelForBaseEdge(baseEdge: BaseEdge, renderInfo: render.Rende
   if (outTensorKey && outTensorKey.startsWith('[')) {
     shape = JSON.parse(outTensorKey) as TensorShape;
   } else {
-    let node = <OpNode>renderInfo.getNodeByName(baseEdge.v!);
+    let node = <OpNode>renderInfo.getNodeByName(baseEdge.v ?? '');
     if (node.outputShapes == null || _.isEmpty(node.outputShapes)) {
-      return null!;
+      return '';
     }
     shape = node.outputShapes[baseEdge.outputTensorKey];
   }
   if (shape == null) {
-    return null!;
+    return '';
   }
   if (shape.length === 0) {
     return 'scalar';
@@ -225,7 +225,7 @@ function adjustPathPointsForMarker(
     .line<render.Point>()
     .x((d) => d.x)
     .y((d) => d.y);
-  let path = d3.select(document.createElementNS('http://www.w3.org/2000/svg', 'path')).attr('d', lineFunc(points)!);
+  let path = d3.select(document.createElementNS('http://www.w3.org/2000/svg', 'path')).attr('d', lineFunc(points));
   let markerWidth = Number(marker.attr('markerWidth'));
   let viewBox = marker.attr('viewBox').split(' ').map(Number);
   let viewBoxWidth = viewBox[2] - viewBox[0];
@@ -234,12 +234,12 @@ function adjustPathPointsForMarker(
   if (isStart) {
     // The edge flows downwards. Do not make the edge go the whole way, lest we
     // clobber the arrowhead.
-    const fractionStickingOut = 1 - (refX / viewBoxWidth);
+    const fractionStickingOut = 1 - refX / viewBoxWidth;
     const length = markerWidth * fractionStickingOut;
     const point = pathNode.getPointAtLength(length);
     // Figure out how many segments of the path we need to remove in order
     // to shorten the path.
-    // @ts-ignore TS2345: Argument of type 'Line<Point>' is not assignable to parameter of type '(points: Point[]) => string'.
+    // @ts-expect-error TS2345: Argument of type 'Line<Point>' is not assignable to parameter of type '(points: Point[]) => string'.
     const segIndex = getPathSegmentIndexAtLength(points, length, lineFunc);
     // Update the very first segment.
     points[segIndex - 1] = { x: point.x, y: point.y };
@@ -248,12 +248,12 @@ function adjustPathPointsForMarker(
   } else {
     // The edge flows upwards. Do not make the edge go the whole way, lest we
     // clobber the arrowhead.
-    const fractionStickingOut = 1 - (refX / viewBoxWidth);
-    const length = pathNode.getTotalLength() - (markerWidth * fractionStickingOut);
+    const fractionStickingOut = 1 - refX / viewBoxWidth;
+    const length = pathNode.getTotalLength() - markerWidth * fractionStickingOut;
     const point = pathNode.getPointAtLength(length);
     // Figure out how many segments of the path we need to remove in order
     // to shorten the path.
-    // @ts-ignore TS2345: Argument of type 'Line<Point>' is not assignable to parameter of type '(points: Point[]) => string'.
+    // @ts-expect-error TS2345: Argument of type 'Line<Point>' is not assignable to parameter of type '(points: Point[]) => string'.
     const segIndex = getPathSegmentIndexAtLength(points, length, lineFunc);
     // Update the very last segment.
     points[segIndex] = { x: point.x, y: point.y };
@@ -277,11 +277,10 @@ export function appendEdge(
     handleEdgeSelected: Function;
   },
   edgeClass?: string,
-) {
+): void {
   let edgeClassNew = edgeClass || Class.Edge.LINE; // set default type
   if (d.label && d.label.structural) {
     edgeClassNew += ` ${Class.Edge.STRUCTURAL}`;
-
   }
   if (d.label && d.label.metaedge && d.label.metaedge.numRefEdges) {
     edgeClassNew += ` ${Class.Edge.REFERENCE_EDGE}`;
@@ -365,7 +364,7 @@ function getEdgePathInterpolator(
   d: EdgeData,
   i: number,
   a: SVGPathElement[],
-) {
+): ((t: number) => string) | ((t: any) => string | null) {
   let renderMetaedgeInfo = <render.RenderMetaedgeInfo>d.label;
   let adjoiningMetaedge = renderMetaedgeInfo.adjoiningMetaedge;
   let points = renderMetaedgeInfo.points;
@@ -375,27 +374,31 @@ function getEdgePathInterpolator(
   if (d.label.startMarkerId) {
     points = adjustPathPointsForMarker(
       points,
-      d3.select(shadowRoot?.querySelector(`#${d.label.startMarkerId}`)!),
+      d3.select(shadowRoot?.querySelector(`#${d.label.startMarkerId}`) as Element),
       true,
     );
   }
   if (d.label.endMarkerId) {
-    points = adjustPathPointsForMarker(points, d3.select(shadowRoot?.querySelector(`#${d.label.endMarkerId}`)!), false);
+    points = adjustPathPointsForMarker(
+      points,
+      d3.select(shadowRoot?.querySelector(`#${d.label.endMarkerId}`) as Element),
+      false,
+    );
   }
   if (!adjoiningMetaedge) {
-    return d3.interpolate(a, interpolate(points)!);
+    return d3.interpolate(a, interpolate(points) ?? '');
   }
   // Get the adjoining path that matches the adjoining metaedge.
   let adjoiningPath = <SVGPathElement>(<HTMLElement>adjoiningMetaedge.edgeGroup.node()).firstChild;
   // Find the desired SVGPoint along the adjoining path, then convert those
   // coordinates into the space of the renderPath using its Current
   // Transformation Matrix (CTM).
-  let inbound = renderMetaedgeInfo.metaedge.inbound;
-  return function (t) {
+  let inbound = renderMetaedgeInfo.metaedge?.inbound;
+  return function (t): string | null {
     let adjoiningPoint = adjoiningPath
       .getPointAtLength(inbound ? adjoiningPath.getTotalLength() : 0)
-      .matrixTransform(adjoiningPath.getCTM()!)
-      .matrixTransform(renderPath.getCTM()?.inverse()!);
+      .matrixTransform(adjoiningPath.getCTM() as DOMMatrixInit)
+      .matrixTransform(renderPath.getCTM()?.inverse());
     // Update the relevant point in the renderMetaedgeInfo's points list, then
     // re-interpolate the path.
     let index = inbound ? 0 : points.length - 1;
@@ -405,11 +408,11 @@ function getEdgePathInterpolator(
     return dPath;
   };
 }
-function position(component: HTMLElement, edgeGroup: HTMLElement) {
+function position(component: HTMLElement, edgeGroup: HTMLElement): void {
   d3.select(edgeGroup)
     .select(`path.${Class.Edge.LINE}`)
     .transition()
-    // @ts-ignore TS2769: No overload matches this call. complicated return type mismatch issue
+    // @ts-expect-error TS2769: No overload matches this call. complicated return type mismatch issue
     .attrTween('d', function (d: EdgeData, i: number, a: SVGPathElement[]) {
       return getEdgePathInterpolator(component, this as SVGPathElement, d, i, a);
     });
@@ -420,9 +423,8 @@ function position(component: HTMLElement, edgeGroup: HTMLElement) {
  *
  * d's label property will be a RenderMetaedgeInfo object.
  */
-export function stylize(edgeGroup, d: EdgeData, sceneElement: TfGraphScene) {
+export function stylize(edgeGroup, d: EdgeData, sceneElement: TfGraphScene): void {
   edgeGroup.classed('faded', d.label.isFadedOut);
   let metaedge = d.label.metaedge;
   edgeGroup.select(`path.${Class.Edge.LINE}`).classed('control-dep', metaedge && !metaedge.numRegularEdges);
-
 }

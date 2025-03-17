@@ -24,16 +24,13 @@ import * as _ from 'lodash';
 import { DarkModeMixin } from '../polymer/dark_mode_mixin';
 import '../polymer/irons_and_papers';
 import './components/tf_manual_match/index';
-import './components/tf_color_select/index'
+import './components/tf_color_select/index';
 import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
-import * as tb_debug from '../tb_debug';
 import '../tf_dashboard_common/tensorboard-color';
 import { SelectionType, NPU_PREFIX, BENCH_PREFIX } from '../tf_graph_common/common';
 import * as tf_graph_proto from '../tf_graph_common/proto';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-graph-icon';
-import * as tf_graph_util from '../tf_graph_common/util';
-import { fetchPbTxt, parseGraphPbTxt } from '../tf_graph_common/parser';
 import '../tf_graph_loader/tf-graph-dashboard-loader';
 
 export interface Selection {
@@ -667,7 +664,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   @property({ type: Boolean })
   showUploadButton: boolean = false;
-  
+
   // trace input to off-state
   @property({ type: Boolean, notify: true })
   traceInputs: boolean = false;
@@ -675,17 +672,17 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   @property({ type: String, notify: true })
   selectedNode: string | null = null;
 
-  override ready() {
+  override ready(): void {
     super.ready();
     this._showTabContent('设置', 'nodes-content');
     document.addEventListener('contextMenuTag-changed', this._getTagChanged.bind(this));
   }
 
-  _getTagChanged(contextMenuTag) {
+  _getTagChanged(contextMenuTag): void {
     this.set('_selectedTagIndex', contextMenuTag.detail);
   }
 
-  _showTabContent(buttonText, contentId) {
+  _showTabContent(buttonText, contentId): void {
     // Remove 'active' class from all buttons
     this.shadowRoot?.querySelectorAll('.tab-button').forEach((button) => {
       button.classList.remove('active');
@@ -712,19 +709,19 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   }
 
   // 使用示例
-  _showNodeControls() {
+  _showNodeControls(): void {
     this._showTabContent('设置', 'nodes-content');
   }
 
-  _showMatch() {
+  _showMatch(): void {
     this._showTabContent('匹配', 'match-content');
   }
 
-  _numTags(datasets: Dataset, _selectedRunIndex: number) {
+  _numTags(datasets: Dataset, _selectedRunIndex: number): number {
     return this._getTags(datasets, _selectedRunIndex).length;
   }
 
-  _getTags(datasets: Dataset, _selectedRunIndex: number) {
+  _getTags(datasets: Dataset, _selectedRunIndex: number): TagItem[] {
     if (!datasets || !datasets[_selectedRunIndex]) {
       return [];
     }
@@ -735,43 +732,22 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this.fire('fit-tap');
   }
 
-  _observeMenuNode() {
-    let prefix = '';
-    const hasBNode = this.renderHierarchy.bench?.renderedOpNames.some((name: string) => name.startsWith(BENCH_PREFIX));
-    if (hasBNode) {
-      prefix = this.selectedSide === '0' ? NPU_PREFIX : BENCH_PREFIX;
-    }
-    const node = prefix + this.selectedMenuNode;
-    this.set('selectedNode', node);
-  }
-
-  _observeMenuSideItem() {
-    this.set('selectedMenuNode', '');
-  }
-
-  @observe('menu', 'selectedSide')
-  _getMenuItem() {
-    if (this.menu) {
-      this.set('menuItem', this.menu[Number(this.selectedSide)]);
-    }
-  }
-
-  download() {
+  download(): void {
     this.fire('download-image-requested', this._downloadFilename);
   }
 
-  _clearMicroStep() {
+  _clearMicroStep(): void {
     // 也清除一下MicroStep和Step
     this.set('_selectedMicroStep', -1);
     this.set('_selectedStep', -1);
     this.set('selectedNode', null);
   }
 
-  computedLength(microsteps) {
+  computedLength(microsteps): number {
     return microsteps.length > 0 ? microsteps.length - 1 : 0;
   }
 
-  _updateFileInput(e: Event) {
+  _updateFileInput(e: Event): void {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
     // Strip off everything before the last "/" and strip off the file
@@ -787,13 +763,9 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     }
     this._setDownloadFilename(filePath);
     this.set('selectedFile', e);
-
-    tf_graph_util.notifyDebugEvent({
-      actionId: tb_debug.GraphDebugEventId.UPLOADED_GRAPH_FROM_FILESYSTEM,
-    });
   }
 
-  _datasetsChanged(newDatasets: Dataset, oldDatasets: Dataset) {
+  _datasetsChanged(newDatasets: Dataset, oldDatasets: Dataset): void {
     if (oldDatasets !== null) {
       // Select the first dataset by default.
       this._selectedRunIndex = 0;
@@ -808,7 +780,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     _selectedGraphType: SelectionType,
     _selectedMicroStep: number,
     _selectedStep: number,
-  ) {
+  ): { run: string; tag: string | null; type: SelectionType; batch: number; step: number } | null {
     if (!datasets[_selectedRunIndex] || !datasets[_selectedRunIndex].tags[_selectedTagIndex]) {
       return null;
     }
@@ -821,7 +793,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     };
   }
 
-  _selectedRunIndexChanged(runIndex: number) {
+  _selectedRunIndexChanged(runIndex: number): void {
     if (!this.datasets) return;
     this._selectedTagIndex = 0;
     this._selectedGraphType = this._getDefaultSelectionType();
@@ -837,10 +809,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     const { datasets, _selectedRunIndex: run, _selectedTagIndex: tag } = this;
     function shouldSkip(datasets: any, run: any, tag: any): boolean {
       return (
-        !datasets ||
-        !datasets[run] ||
-        !(datasets[run] as any).tags[tag] ||
-        (datasets[run] as any).tags[tag].opGraph
+        !datasets || !datasets[run] || !(datasets[run] as any).tags[tag] || (datasets[run] as any).tags[tag].opGraph
       );
     }
     if (shouldSkip(datasets, run, tag)) {
@@ -856,15 +825,15 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     return SelectionType.OP_GRAPH;
   }
 
-  _getFile() {
+  _getFile(): void {
     (this.$$('#file') as HTMLElement).click();
   }
 
-  _setDownloadFilename(name?: string) {
+  _setDownloadFilename(name?: string): void {
     this._downloadFilename = `${name || 'graph'}.png`;
   }
 
-  _statsNotNull(stats: tf_graph_proto.StepStats) {
+  _statsNotNull(stats: tf_graph_proto.StepStats): boolean {
     return stats !== null;
   }
 

@@ -12,7 +12,6 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
-import * as tb_debug from '../tb_debug';
 import { NPU_PREFIX, BENCH_PREFIX, type ProgressTracker } from './common';
 import * as tf_graph from './graph';
 import * as hierarchy from './hierarchy';
@@ -33,9 +32,8 @@ export function fetchAndConstructHierarchicalGraph(
   const dataTracker = tf_graph_util.getSubtaskTracker(tracker, 30, 'Data');
   const graphTracker = tf_graph_util.getSubtaskTracker(tracker, 20, 'Graph');
   const hierarchyTracker = tf_graph_util.getSubtaskTracker(tracker, 50, 'Namespace hierarchy');
-  const start = Date.now();
   return parser
-    .fetchAndParseGraphData(remotePath!, pbTxtFile!, dataTracker)
+    .fetchAndParseGraphData(remotePath as string, pbTxtFile, dataTracker)
     .then(
       (graph): any => {
         if (graph.node.length !== 2) {
@@ -73,10 +71,6 @@ export function fetchAndConstructHierarchicalGraph(
         return { graph: mergedGraph, graphHierarchy: { npu: npuHierarchy, bench: benchHierarchy } };
       }
       const graphHierarchy = await hierarchy.build(graph, hierarchyParams, hierarchyTracker);
-      tf_graph_util.notifyDebugEvent({
-        timingId: tb_debug.GraphDebugEventId.GRAPH_LOAD_SUCCEEDED,
-        eventValue: Date.now() - start,
-      });
       return { graph: { npu: graph }, graphHierarchy: { npu: graphHierarchy } };
     })
     .catch((e) => {
@@ -84,10 +78,6 @@ export function fetchAndConstructHierarchicalGraph(
       // asynchronous tasks.
       const msg = `Graph visualization failed.\n\n${e}`;
       tracker.reportError(msg, e);
-      tf_graph_util.notifyDebugEvent({
-        timingId: tb_debug.GraphDebugEventId.GRAPH_LOAD_FAILED,
-        eventValue: Date.now() - start,
-      });
       // Don't swallow the error.
       throw e;
     });

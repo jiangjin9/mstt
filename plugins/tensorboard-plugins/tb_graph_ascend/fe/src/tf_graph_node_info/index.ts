@@ -24,13 +24,13 @@ import './components/tf_vaadin_table/index';
 import './components/tf_vaddin_text_table/index';
 import './components/tf_resize_height/index';
 import * as tf_graph_hierarchy from '../tf_graph_common/hierarchy';
-import type { useNodeInfoType } from './useNodeInfo';
-import { Metanode, OpNode } from '../tf_graph_common/graph';
+import type { UseNodeInfoType } from './useNodeInfo';
+import { GroupNode, Metanode, OpNode } from '../tf_graph_common/graph';
 import { BENCH_PREFIX, NPU_PREFIX } from '../tf_graph_common/common';
 
 @customElement('tf-graph-vaadin-tab')
 class TfGraphNodeInfo extends PolymerElement {
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
     <style>
       :host {
@@ -190,7 +190,7 @@ class TfGraphNodeInfo extends PolymerElement {
     type: Object,
     computed: '_getNode(selectedNode)',
   })
-  _node: any;
+  _node: GroupNode | OpNode | undefined | null;
 
   @property({
     type: Object,
@@ -212,7 +212,7 @@ class TfGraphNodeInfo extends PolymerElement {
   @property({ type: Array })
   detailData: any[] = [];
 
-  useNodeInfo: useNodeInfoType = useNodeInfo();
+  useNodeInfo: UseNodeInfoType = useNodeInfo();
 
   @property({ type: String })
   npuNodeName?: string;
@@ -224,7 +224,7 @@ class TfGraphNodeInfo extends PolymerElement {
   isSingleGraphNode: boolean = false;
 
   @observe('_node')
-  async _updateTableData() {
+  async _updateTableData(): Promise<void> {
     if (!this._node) {
       this.set('ioDataset', []);
       this.set('detailData', []);
@@ -261,7 +261,7 @@ class TfGraphNodeInfo extends PolymerElement {
     this.set('detailData', detailData);
   }
 
-  _getNode(selectedNode) {
+  _getNode(selectedNode): GroupNode | OpNode | undefined | null {
     if (!selectedNode) {
       return null;
     }
@@ -269,7 +269,7 @@ class TfGraphNodeInfo extends PolymerElement {
     return isBench ? this.graphHierarchy?.bench?.node(selectedNode) : this.graphHierarchy?.npu.node(selectedNode);
   }
 
-  async _updateMatchedNodeLink(selectedNode: string) {
+  async _updateMatchedNodeLink(selectedNode: string): Promise<void> {
     const isBench = selectedNode.startsWith(BENCH_PREFIX);
     const [selectedHierarchy, matchedHierarchy] = isBench
       ? [this.graphHierarchy?.bench, this.graphHierarchy?.npu]
@@ -285,7 +285,7 @@ class TfGraphNodeInfo extends PolymerElement {
     if (isEmpty(matchNode)) {
       const nodeInfo = {
         nodeName: matchNodeName?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''), // 去掉前缀
-        nodeType: this._node.name.startsWith(NPU_PREFIX) ? 'Bench' : 'NPU',
+        nodeType: this._node?.name?.startsWith(NPU_PREFIX) ? 'Bench' : 'NPU',
       };
       const { success, data, error } = await this.useNodeInfo.getNodeInfo(nodeInfo, this.selection);
       if (success) {
@@ -303,7 +303,7 @@ class TfGraphNodeInfo extends PolymerElement {
   }
 
   // 点击单元格高亮
-  handleGridCellClick(e: MouseEvent, syncGrid: HTMLElement) {
+  handleGridCellClick(e: MouseEvent, syncGrid: HTMLElement): void {
     const target = e.composedPath()[0] as HTMLElement; // 获取点击的目标元素
     const slotValue = target.getAttribute('slot'); // 提取 slot 属性
     if (!slotValue || !slotValue.startsWith('vaadin-grid-cell-content-')) return;

@@ -49,7 +49,10 @@ export function fetchPbTxt(filepath: string): Promise<ArrayBuffer> {
 /**
  * Fetches the metadata file, parses it and returns a promise of the result.
  */
-export function fetchAndParseMetadata(path: string, tracker: ProgressTracker) {
+export function fetchAndParseMetadata(
+  path: string,
+  tracker: ProgressTracker,
+): Promise<tf_graph_proto.StepStats | null> {
   return tf_graph_util
     .runTask(
       'Reading metadata pbtxt',
@@ -81,7 +84,7 @@ export function fetchAndParseMetadata(path: string, tracker: ProgressTracker) {
  */
 export function fetchAndParseGraphData(
   path: string,
-  pbTxtFile: Blob,
+  pbTxtFile: Blob | null,
   tracker: ProgressTracker,
 ): Promise<tf_graph_proto.GraphDef> {
   return tf_graph_util
@@ -89,26 +92,17 @@ export function fetchAndParseGraphData(
       'Reading graph pbtxt',
       40,
       async () => {
-        const start = Date.now();
         if (pbTxtFile) {
           const result = await new Promise<ArrayBuffer>((resolve, reject) => {
             let fileReader = new FileReader();
-            fileReader.onload = () => resolve(fileReader.result as ArrayBuffer);
-            fileReader.onerror = () => reject(fileReader.error);
+            fileReader.onload = (): void => resolve(fileReader.result as ArrayBuffer);
+            fileReader.onerror = (): void => reject(fileReader.error);
             fileReader.readAsArrayBuffer(pbTxtFile);
-          });
-          tf_graph_util.notifyDebugEvent({
-            timingId: tb_debug.GraphDebugEventId.FETCH_PBTXT_BYTES_FROM_FILESYSTEM,
-            eventValue: Date.now() - start,
           });
           return result;
         }
 
         const result = await fetchPbTxt(path);
-        tf_graph_util.notifyDebugEvent({
-          timingId: tb_debug.GraphDebugEventId.FETCH_PBTXT_BYTES_FROM_SERVER,
-          eventValue: Date.now() - start,
-        });
         return result;
       },
       tracker,
@@ -142,7 +136,7 @@ export function streamParse(
   delim: string = '\n',
 ): Promise<boolean> {
   return new Promise<boolean>((resolve, reject) => {
-    function readChunk(oldData: string, newData: string, offset: number) {
+    function readChunk(oldData: string, newData: string, offset: number): void {
       const doneReading = offset >= arrayBuffer.byteLength;
       const parts = newData.split(delim);
       parts[0] = oldData + parts[0];
@@ -163,8 +157,8 @@ export function streamParse(
       }
       const nextChunk = new Blob([arrayBuffer.slice(offset, offset + chunkSize)]);
       const file = new FileReader();
-      file.onload = function (e: any) {
-        readChunk(remainder!, e.target.result, offset + chunkSize);
+      file.onload = function (e: any): void {
+        readChunk(remainder ?? '', e.target.result, offset + chunkSize);
       };
       file.readAsText(nextChunk);
     }
@@ -261,7 +255,7 @@ function parsePbtxtFile(
   let current: {
     [name: string]: any;
   } = output;
-  function splitNameAndValueInAttribute(line: string) {
+  function splitNameAndValueInAttribute(line: string): { name: string; value: any } {
     let colonIndex = line.indexOf(':');
     let name = line.substring(0, colonIndex).trim();
     let value: any = parseValue(line.substring(colonIndex + 2).trim());
@@ -273,7 +267,8 @@ function parsePbtxtFile(
       value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
     } else if (name === 'suggestions') {
       value = JSON.parse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
-    } else { }
+    } else {
+    }
     if (name === 'attr') {
       const valueObj = JSON.parse((value as string).replace(/'/g, '"')) as object;
       value = Object.keys(valueObj).map((key) => {
@@ -317,7 +312,8 @@ function parsePbtxtFile(
       return;
     }
     switch (lineNew[lineNew.length - 1]) {
-      case '{': {// create new object
+      case '{': {
+        // create new object
         let name = lineNew.substring(0, lineNew.length - 2).trim();
         let newValue: {
           [name: string]: any;
@@ -329,7 +325,7 @@ function parsePbtxtFile(
         break;
       }
       case '}':
-        current = stack.pop()!;
+        current = stack.pop() ?? {};
         path.pop();
         break;
       default:

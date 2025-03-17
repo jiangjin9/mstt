@@ -32,7 +32,7 @@ export function DarkModeMixin<T extends PolymerElement>(Base: new () => PolymerE
   return class Foo extends Base {
     private observer?: MutationObserver;
 
-    override connectedCallback() {
+    override connectedCallback(): void {
       super.connectedCallback();
       this._maybeSetDarkMode();
 
@@ -45,12 +45,12 @@ export function DarkModeMixin<T extends PolymerElement>(Base: new () => PolymerE
       this.observer.observe(document.body, { attributes: true });
     }
 
-    override disconnectedCallback() {
+    override disconnectedCallback(): void {
       super.disconnectedCallback();
       this.observer?.disconnect();
     }
 
-    private _maybeSetDarkMode() {
+    private _maybeSetDarkMode(): void {
       this.classList.toggle('dark-mode', document.body.classList.contains('dark-mode'));
     }
   } as unknown as new () => T;

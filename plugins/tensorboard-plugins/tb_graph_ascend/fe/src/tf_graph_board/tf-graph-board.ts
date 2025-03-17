@@ -210,7 +210,7 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
    */
   @property({ type: Object })
   progress: object;
-  
+
   @property({ type: Boolean })
   traceInputs: boolean;
 
@@ -275,15 +275,15 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   tooltips: object;
   selectNodeCopy: string = '';
 
-  ready() {
+  ready(): void {
     super.ready();
   }
 
-  fit() {
+  fit(): void {
     (this.$.graph as any).fit();
   }
 
-  async downloadAsImage(filename: string) {
+  async downloadAsImage(filename: string): Promise<void> {
     const blob = await (this.$.graph as any).getImageBlob();
     const element = document.createElement('a');
     (element as any).href = (URL as any).createObjectURL(blob);
@@ -293,11 +293,11 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
   }
 
   /** True if the progress is not complete yet (< 100 %). */
-  _isNotComplete(progress) {
+  _isNotComplete(progress): boolean {
     return progress.value < 100;
   }
 
-  _getContainerClass(progress) {
+  _getContainerClass(progress): string {
     let result = 'container';
     if (progress.error) {
       result += ' error';
@@ -307,8 +307,8 @@ class TfGraphBoard extends LegacyElementMixin(PolymerElement) {
     }
     return result;
   }
-  
-  _onNodeInclusionToggled(event) {
+
+  _onNodeInclusionToggled(event): void {
     (this.$.graph as any).nodeToggleExtract(event.detail.name);
   }
 }

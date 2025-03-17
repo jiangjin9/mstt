@@ -95,12 +95,12 @@ export const healthPillEntries: HealthPillEntry[] = [
  * @param d3zoom The zoom behavior.
  * @param callback Called when the fitting is done.
  */
-export function fit(svg, zoomG, d3zoom, callback) {
+export function fit(svg, zoomG, d3zoom, callback): void {
   let svgRect = svg.getBoundingClientRect();
   let sceneSize: DOMRect | null = null;
   try {
     sceneSize = zoomG.getBBox();
-    if (sceneSize?.width! === 0) {
+    if (sceneSize?.width === 0) {
       // There is no scene anymore. We have been detached from the dom.
       return;
     }
@@ -153,7 +153,7 @@ export function panToNode(nodeName: String, svg, zoomG, d3zoom): boolean {
   pointBR.y = nodeBox.y + nodeBox.height;
   pointTL = pointTL.matrixTransform(nodeCtm);
   pointBR = pointBR.matrixTransform(nodeCtm);
-  let isOutsideOfBounds = (start, end, lowerBound, upperBound) => {
+  let isOutsideOfBounds = (start, end, lowerBound, upperBound): boolean => {
     // Return if even a part of the interval is out of bounds.
     return !(start > lowerBound && end < upperBound);
   };
@@ -172,8 +172,8 @@ export function panToNode(nodeName: String, svg, zoomG, d3zoom): boolean {
     // by this logic.
     let centerX = (pointTL.x + pointBR.x) / 2;
     let centerY = (pointTL.y + pointBR.y) / 2;
-    let dx = (svgRect.left + svgRect.width / 2) - centerX;
-    let dy = (svgRect.top + svgRect.height / 2) - centerY;
+    let dx = svgRect.left + svgRect.width / 2 - centerX;
+    let dy = svgRect.top + svgRect.height / 2 - centerY;
 
     // We translate by this amount. We divide the X and Y translations by the
     // scale to undo how translateBy scales the translations (in d3 v4).
@@ -193,7 +193,7 @@ export function panToNode(nodeName: String, svg, zoomG, d3zoom): boolean {
  * @param sceneGroup
  * @param renderNode render node of a metanode or series node.
  */
-export function position(sceneGroup, renderNode: render.RenderGroupNodeInfo) {
+export function position(sceneGroup, renderNode: render.RenderGroupNodeInfo): void {
   // Translate scenes down by the label height so that when showing graphs in
   // expanded metanodes, the graphs are below the labels.  Do not shift them
   // down for series nodes as series nodes don't have labels inside of their
@@ -216,9 +216,10 @@ export function position(sceneGroup, renderNode: render.RenderGroupNodeInfo) {
   if (hasInExtract) {
     let inExtractX = renderNode.coreBox.width;
     if (auxWidth < layout.MIN_AUX_WIDTH) {
-      inExtractX = (inExtractX - layout.MIN_AUX_WIDTH) + (renderNode.inExtractBox.width / 2);
+      inExtractX = inExtractX - layout.MIN_AUX_WIDTH + renderNode.inExtractBox.width / 2;
     } else {
-      inExtractX = inExtractX - (renderNode.inExtractBox.width / 2) - renderNode.outExtractBox.width - (hasOutExtract ? offset : 0);
+      inExtractX =
+        inExtractX - renderNode.inExtractBox.width / 2 - renderNode.outExtractBox.width - (hasOutExtract ? offset : 0);
     }
     inExtractX = inExtractX - renderNode.libraryFunctionsBox.width - (hasLibraryFunctions ? offset : 0);
     translate(selectChild(sceneGroup, 'g', Class.Scene.INEXTRACT), inExtractX, yTranslate);
@@ -227,26 +228,26 @@ export function position(sceneGroup, renderNode: render.RenderGroupNodeInfo) {
   if (hasOutExtract) {
     let outExtractX = renderNode.coreBox.width;
     if (auxWidth < layout.MIN_AUX_WIDTH) {
-      outExtractX = (outExtractX - layout.MIN_AUX_WIDTH) + (renderNode.outExtractBox.width / 2);
+      outExtractX = outExtractX - layout.MIN_AUX_WIDTH + renderNode.outExtractBox.width / 2;
     } else {
-      outExtractX -= (renderNode.outExtractBox.width / 2);
+      outExtractX -= renderNode.outExtractBox.width / 2;
     }
     outExtractX = outExtractX - renderNode.libraryFunctionsBox.width - (hasLibraryFunctions ? offset : 0);
     translate(selectChild(sceneGroup, 'g', Class.Scene.OUTEXTRACT), outExtractX, yTranslate);
   }
   if (hasLibraryFunctions) {
-    let libraryFunctionsExtractX = renderNode.coreBox.width - (renderNode.libraryFunctionsBox.width / 2);
+    let libraryFunctionsExtractX = renderNode.coreBox.width - renderNode.libraryFunctionsBox.width / 2;
     translate(selectChild(sceneGroup, 'g', Class.Scene.FUNCTION_LIBRARY), libraryFunctionsExtractX, yTranslate);
   }
 }
 /** Adds a click listener to a group that fires a graph-select event */
-export function addGraphClickListener(graphGroup, sceneElement) {
+export function addGraphClickListener(graphGroup, sceneElement): void {
   d3.select(graphGroup).on('click', () => {
     sceneElement.fire('graph-select');
   });
 }
 /** Helper for adding transform: translate(x0, y0) */
-export function translate(selection, x0: number, y0: number) {
+export function translate(selection, x0: number, y0: number): void {
   // If it is already placed on the screen, make it a transition.
   let selectionTemp = selection;
   if (selection.attr('transform') != null) {
@@ -262,11 +263,11 @@ export function translate(selection, x0: number, y0: number) {
  * @param width Width to set.
  * @param height Height to set.
  */
-export function positionRect(rect, cx: number, cy: number, width: number, height: number) {
+export function positionRect(rect, cx: number, cy: number, width: number, height: number): void {
   rect
     .transition()
-    .attr('x', cx - (width / 2))
-    .attr('y', cy - (height / 2))
+    .attr('x', cx - width / 2)
+    .attr('y', cy - height / 2)
     .attr('width', width)
     .attr('height', height);
 }
@@ -278,7 +279,7 @@ export function positionRect(rect, cx: number, cy: number, width: number, height
  * @param width Width of bounding box for triangle.
  * @param height Height of bounding box for triangle.
  */
-export function positionTriangle(polygon, cx, cy, width, height) {
+export function positionTriangle(polygon, cx, cy, width, height): void {
   const halfHeight = height / 2;
   const halfWidth = width / 2;
   const points = [
@@ -294,14 +295,14 @@ export function positionTriangle(polygon, cx, cy, width, height) {
  * @param renderNode the render node of the group node to position
  *        the button on.
  */
-export function positionButton(button, renderNode: render.RenderNodeInfo) {
+export function positionButton(button, renderNode: render.RenderNodeInfo): void {
   let cx = layout.computeCXPositionOfNodeShape(renderNode);
   // Position the button in the top-right corner of the group node,
   // with space given the draw the button inside of the corner.
   let width = renderNode.expanded ? renderNode.width : renderNode.coreBox.width;
   let height = renderNode.expanded ? renderNode.height : renderNode.coreBox.height;
-  let x = cx + (width / 2) - 6;
-  let y = renderNode.y - (height / 2) + 6;
+  let x = cx + width / 2 - 6;
+  let y = renderNode.y - height / 2 + 6;
 
   // For unexpanded series nodes, the button has special placement due
   // to the unique visuals of this group node.
@@ -321,7 +322,7 @@ export function positionButton(button, renderNode: render.RenderNodeInfo) {
  * @param width Width to set.
  * @param height Height to set.
  */
-export function positionEllipse(ellipse, cx: number, cy: number, width: number, height: number) {
+export function positionEllipse(ellipse, cx: number, cy: number, width: number, height: number): void {
   ellipse
     .transition()
     .attr('cx', cx)
@@ -335,7 +336,7 @@ export function positionEllipse(ellipse, cx: number, cy: number, width: number, 
  *     ones digit. Useful for say int, uint, and bool output types.
  * @return {string} A human-friendly string representation of that stat.
  */
-export function humanizeHealthPillStat(stat, shouldRoundOnesDigit) {
+export function humanizeHealthPillStat(stat: number, shouldRoundOnesDigit: boolean): string {
   if (shouldRoundOnesDigit) {
     return stat.toFixed(0);
   }
@@ -352,7 +353,7 @@ function _getHealthPillTextContent(
   totalCount: number,
   elementsBreakdown: number[],
   numericStats: HealthPillNumericStats,
-) {
+): string {
   let text = `Device: ${healthPill.device_name}\n`;
   text += `dtype: ${healthPill.dtype}\n`;
   let shapeStr = '(scalar)';
@@ -393,14 +394,14 @@ function _getHealthPillTextContent(
  */
 export function addHealthPill(
   nodeGroupElement: SVGElement,
-  healthPill: HealthPill,
+  healthPill: HealthPill | null,
   nodeInfo: render.RenderNodeInfo,
   healthPillId: number,
   healthPillWidth = 60,
   healthPillHeight = 10,
   healthPillYOffset = 0,
   textXOffset?: number,
-) {
+): void {
   let healthPillWidthTemp = healthPillWidth;
   let healthPillHeightTemp = healthPillHeight;
   // Check if text already exists at location.
@@ -489,8 +490,8 @@ export function addHealthPill(
   let shouldRoundOnesDigit = false;
 
   function calculateHealthPillPosition(nodeInfo, healthPillWidth, healthPillHeight) {
-    let healthPillX = nodeInfo.x - (healthPillWidth / 2);
-    let healthPillY = nodeInfo.y - healthPillHeight - (nodeInfo.height / 2) - 2;
+    let healthPillX = nodeInfo.x - healthPillWidth / 2;
+    let healthPillY = nodeInfo.y - healthPillHeight - nodeInfo.height / 2 - 2;
 
     if (nodeInfo.labelOffset < 0) {
       healthPillY += nodeInfo.labelOffset;
@@ -500,9 +501,9 @@ export function addHealthPill(
   }
 
   function hasNonInfOrNaNValue(lastHealthPillElementsBreakdown) {
-    return lastHealthPillElementsBreakdown[2] ||
-      lastHealthPillElementsBreakdown[3] ||
-      lastHealthPillElementsBreakdown[4];
+    return (
+      lastHealthPillElementsBreakdown[2] || lastHealthPillElementsBreakdown[3] || lastHealthPillElementsBreakdown[4]
+    );
   }
 
   function isIntegerOutputType(attributes) {
@@ -566,7 +567,6 @@ export function addHealthPill(
   (PolymerDom.dom(nodeGroupElement.parentNode) as any).appendChild(healthPillGroup);
 }
 
-
 /**
  * Adds health pills (which visualize tensor summaries) to a graph group.
  * @param svgRoot The root SVG element of the graph to add heath pills to.
@@ -579,7 +579,7 @@ export function addHealthPills(
     [key: string]: HealthPill[];
   },
   healthPillStepIndex: number,
-) {
+): void {
   if (!nodeNamesToHealthPills) {
     // No health pill information available.
     return;
@@ -593,6 +593,6 @@ export function addHealthPills(
     // Only show health pill data for this node if it is available.
     const healthPills = nodeNamesToHealthPills[nodeInfo.node.name];
     const healthPill = healthPills ? healthPills[healthPillStepIndex] : null;
-    addHealthPill(this as SVGElement, healthPill!, nodeInfo, healthPillId++);
+    addHealthPill(this as SVGElement, healthPill, nodeInfo, healthPillId++);
   });
 }

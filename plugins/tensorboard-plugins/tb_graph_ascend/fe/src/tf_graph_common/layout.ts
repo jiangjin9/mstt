@@ -248,7 +248,8 @@ export function layoutScene(renderNodeInfo: render.RenderGroupNodeInfo): void {
     layoutMetanode(renderNodeInfo, 10);
   } else if (renderNodeInfo.node.type === NodeType.API_LIST) {
     layoutMetanode(renderNodeInfo, 32);
-  } else { }
+  } else {
+  }
 }
 /**
  * Updates the total width of an unexpanded node which includes the size of its
@@ -325,7 +326,6 @@ function layoutChildren(renderNodeInfo: render.RenderGroupNodeInfo): void {
         break;
       default:
         throw Error(`Unrecognized node type: ${childNodeInfo.node.type}`);
-
     }
     // Compute total width of un-expanded nodes. Width of expanded nodes
     // has already been computed.
@@ -412,7 +412,7 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo, rankSep: num
   // top-left corner of inExtractBox (the bounding box for all inExtract nodes)
   // and calculate the size of the inExtractBox.
   let maxInExtractWidth = renderNodeInfo.isolatedInExtract.length
-    ? _.maxBy(renderNodeInfo.isolatedInExtract, (renderNode) => renderNode.width)!.width
+    ? _.maxBy(renderNodeInfo.isolatedInExtract, (renderNode) => renderNode.width)?.width
     : null;
   renderNodeInfo.inExtractBox.width = maxInExtractWidth != null ? maxInExtractWidth : 0;
   renderNodeInfo.inExtractBox.height = _.reduce(
@@ -421,7 +421,7 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo, rankSep: num
       let yOffset = i > 0 ? params.extractYOffset : 0;
       // use width/height here to avoid overlaps between extracts
       child.x = 0;
-      child.y = height + yOffset + (child.height / 2);
+      child.y = height + yOffset + child.height / 2;
       return height + yOffset + child.height;
     },
     0,
@@ -430,7 +430,7 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo, rankSep: num
   // top-left corner of outExtractBox (the bounding box for all outExtract
   // nodes) and calculate the size of the outExtractBox.
   let maxOutExtractWidth = renderNodeInfo.isolatedOutExtract.length
-    ? _.maxBy(renderNodeInfo.isolatedOutExtract, (renderNode) => renderNode.width)!.width
+    ? _.maxBy(renderNodeInfo.isolatedOutExtract, (renderNode) => renderNode.width)?.width
     : null;
   renderNodeInfo.outExtractBox.width = maxOutExtractWidth != null ? maxOutExtractWidth : 0;
   renderNodeInfo.outExtractBox.height = _.reduce(
@@ -448,7 +448,7 @@ function layoutMetanode(renderNodeInfo: render.RenderGroupNodeInfo, rankSep: num
   // top-left corner of libraryFunctionsBox (the bounding box for all library
   // function nodes) and calculate the size of the libraryFunctionsBox.
   let maxLibraryFunctionsWidth = renderNodeInfo.libraryFunctionsExtract.length
-    ? _.maxBy(renderNodeInfo.libraryFunctionsExtract, (renderNode) => renderNode.width)!.width
+    ? _.maxBy(renderNodeInfo.libraryFunctionsExtract, (renderNode) => renderNode.width)?.width
     : null;
   renderNodeInfo.libraryFunctionsBox.width = maxLibraryFunctionsWidth != null ? maxLibraryFunctionsWidth : 0;
   renderNodeInfo.libraryFunctionsBox.height = _.reduce(
@@ -545,7 +545,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
     (height, a, i) => {
       let yOffset = i > 0 ? params.yOffset : 0;
       a.dx = -((renderNodeInfo.coreBox.width + a.width) / 2) - params.xOffset;
-      a.dy = height + yOffset + (a.height / 2);
+      a.dy = height + yOffset + a.height / 2;
       return height + yOffset + a.height;
     },
     0,
@@ -563,8 +563,8 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
     outAnnotations,
     (height, a, i) => {
       let yOffset = i > 0 ? params.yOffset : 0;
-      a.dx = ((renderNodeInfo.coreBox.width + a.width) / 2) + params.xOffset;
-      a.dy = height + yOffset + (a.height / 2);
+      a.dx = (renderNodeInfo.coreBox.width + a.width) / 2 + params.xOffset;
+      a.dy = height + yOffset + a.height / 2;
       return height + yOffset + a.height;
     },
     0,
@@ -577,7 +577,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
   });
   // Creating scales for touch point between the in-annotation edges
   // and their hosts.
-  let inTouchHeight = Math.min((renderNodeInfo.height / 2) - renderNodeInfo.radius, (inboxHeight / 2));
+  let inTouchHeight = Math.min(renderNodeInfo.height / 2 - renderNodeInfo.radius, inboxHeight / 2);
 
   inTouchHeight = inTouchHeight < 0 ? 0 : inTouchHeight;
   let inY = d3
@@ -589,7 +589,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
     a.points = [
       // The annotation node end
       {
-        dx: a.dx + (a.width / 2),
+        dx: a.dx + a.width / 2,
         dy: a.dy,
       },
       // The host node end
@@ -603,7 +603,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
   });
   // Creating scales for touch point between the out-annotation edges
   // and their hosts.
-  let outTouchHeight = Math.min((renderNodeInfo.height / 2) - renderNodeInfo.radius, outboxHeight / 2);
+  let outTouchHeight = Math.min(renderNodeInfo.height / 2 - renderNodeInfo.radius, outboxHeight / 2);
   outTouchHeight = outTouchHeight < 0 ? 0 : outTouchHeight;
   let outY = d3
     .scaleLinear()
@@ -621,7 +621,7 @@ function layoutAnnotation(renderNodeInfo: render.RenderNodeInfo): void {
       },
       // The annotation node end
       {
-        dx: a.dx - (a.width / 2),
+        dx: a.dx - a.width / 2,
         dy: a.dy,
       },
     ];
@@ -667,58 +667,5 @@ export function computeCXPositionOfNodeShape(renderInfo: render.RenderNodeInfo):
     return renderInfo.x;
   }
   let dx = renderInfo.inAnnotations.list.length ? renderInfo.inboxWidth : 0;
-  return (renderInfo.x - renderInfo.width / 2) + dx + (renderInfo.coreBox.width / 2);
-}
-/** Returns the angle (in degrees) between two points. */
-function angleBetweenTwoPoints(a: render.Point, b: render.Point): number {
-  let dx = b.x - a.x;
-  let dy = b.y - a.y;
-  return (180 * Math.atan(dy / dx)) / Math.PI;
-}
-/**
- * Returns if a line going through the specified points is a straight line.
- */
-function isStraightLine(points: render.Point[]) {
-  let angle = angleBetweenTwoPoints(points[0], points[1]);
-  for (let i = 1; i < points.length - 1; i++) {
-    let newAngle = angleBetweenTwoPoints(points[i], points[i + 1]);
-    // Have a tolerance of 1 degree.
-    if (Math.abs(newAngle - angle) > 1) {
-      return false;
-    }
-    angle = newAngle;
-  }
-  return true;
-}
-/**
- * Returns the intersection of a line between the provided point
- * and the provided rectangle.
- */
-function intersectPointAndNode(point: render.Point, node: render.RenderNodeInfo): render.Point {
-  // cx and cy are the center of the rectangle.
-  let cx = node.expanded ? node.x : computeCXPositionOfNodeShape(node);
-  let cy = node.y;
-  // Calculate the slope
-  let dx = point.x - cx;
-  let dy = point.y - cy;
-  let w = node.expanded ? node.width : node.coreBox.width;
-  let h = node.expanded ? node.height : node.coreBox.height;
-  let deltaX;
-  let deltaY;
-  if ((Math.abs(dy) * w) / 2 > (Math.abs(dx) * h) / 2) {
-    // The intersection is above or below the rectangle.
-    if (dy < 0) {
-      h = -h;
-    }
-    deltaX = dy === 0 ? 0 : ((h / 2) * dx) / dy;
-    deltaY = h / 2;
-  } else {
-    // The intersection is left or right of the rectangle.
-    if (dx < 0) {
-      w = -w;
-    }
-    deltaX = w / 2;
-    deltaY = dx === 0 ? 0 : ((w / 2) * dy) / dx;
-  }
-  return { x: cx + deltaX, y: cy + deltaY };
+  return renderInfo.x - renderInfo.width / 2 + dx + renderInfo.coreBox.width / 2;
 }

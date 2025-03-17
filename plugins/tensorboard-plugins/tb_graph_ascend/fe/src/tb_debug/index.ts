@@ -12,15 +12,5 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
-import { ActionEvent } from './types';
 
 export * from './types';
-
-/**
- * A method used only by Polymer code for notifying TensorBoard developers
- * locally about events for debugging purposes. Do not use these events as
- * lifecycle hooks in production.
- *
- * It is intentionally a no-op. There is no usage tracking in TensorBoard.
- */
-export function notifyActionEventFromPolymer(actionEvent: ActionEvent) {}

@@ -80,7 +80,7 @@ export class RequestOptions {
    */
   public withCredentials?: boolean;
   // Validates this object. Throws InvalidRequestOptionsError on error.
-  public validate() {
+  public validate(): void {
     if (this.methodType === HttpMethodType.GET) {
       // We don't allow a body for a GET.
       if (this.body) {
@@ -164,7 +164,7 @@ export class RequestManager {
     }).then(() => {
       let numTries = 1;
       return new Promise<Response>((resolve) => {
-        const retryFetch = () => {
+        const retryFetch = (): void => {
           fetch(url, fetchOptions).then((response) => {
             if (!response.ok && this._maxRetries > numTries) {
               numTries++;
@@ -181,7 +181,7 @@ export class RequestManager {
     });
   }
 
-  public clearQueue() {
+  public clearQueue(): void {
     while (this._queue.length > 0) {
       this._queue.pop()?.reject(new RequestCancellationError('Request cancelled by clearQueue'));
     }
@@ -197,10 +197,10 @@ export class RequestManager {
     return this._nActiveRequests + this._queue.length;
   }
 
-  private launchRequests() {
+  private launchRequests(): void {
     while (this._nActiveRequests < this._nSimultaneousRequests && this._queue.length > 0) {
       this._nActiveRequests++;
-      this._queue.pop()!.resolve(undefined);
+      this._queue.pop()?.resolve(undefined);
     }
   }
 
@@ -214,9 +214,9 @@ export class RequestManager {
    * is a feature, if the request failures and retries are causing any
    * pain to users, they can see it and file issues.
    */
-  private promiseWithRetries(url: string, maxRetries: number, requestOptions: RequestOptions) {
-    let success = (x) => x;
-    let failure = (x) => {
+  private promiseWithRetries(url: string, maxRetries: number, requestOptions: RequestOptions): any {
+    let success = (x): any => x;
+    let failure = (x): any => {
       if (maxRetries > 0) {
         return this.promiseWithRetries(url, maxRetries - 1, requestOptions);
       } else {
@@ -225,9 +225,9 @@ export class RequestManager {
     };
     return this._promiseFromUrl(url, requestOptions).then(success, failure);
   }
-  
+
   /* Actually get promise from url using XMLHttpRequest */
-  protected _promiseFromUrl(url: string, requestOptions: RequestOptions) {
+  protected _promiseFromUrl(url: string, requestOptions: RequestOptions): Promise<unknown> {
     return new Promise((resolve, reject) => {
       const req = buildXMLHttpRequest(
         requestOptions.methodType,
@@ -236,14 +236,14 @@ export class RequestManager {
         requestOptions.contentType,
       );
       req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
-      req.onload = function () {
+      req.onload = function (): void {
         if (req.status === 200) {
           resolve(JSON.parse(req.responseText) as any);
         } else {
           reject(new RequestNetworkError(req, url));
         }
       };
-      req.onerror = function () {
+      req.onerror = function (): void {
         reject(new RequestNetworkError(req, url));
       };
       if (requestOptions.body) {
@@ -283,7 +283,7 @@ function requestOptionsFromPostData(postData?: PostData): RequestOptions {
   return result;
 }
 
-function formDataFromDictionary(postData: PostData) {
+function formDataFromDictionary(postData: PostData): FormData {
   const formData = new FormData();
   for (const [key, maybeValues] of Object.entries(postData)) {
     const values = Array.isArray(maybeValues) ? maybeValues : [maybeValues];

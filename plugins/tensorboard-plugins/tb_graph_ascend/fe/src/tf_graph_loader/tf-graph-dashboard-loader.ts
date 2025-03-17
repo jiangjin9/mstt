@@ -97,7 +97,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     notify: true,
   })
   outStats: object;
-  
+
   @property({ type: Object })
   _graphRunTag: GraphRunTag;
   override _template = null;
@@ -130,7 +130,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   })
   colors: any;
 
-  @property({ 
+  @property({
     type: Array,
     notify: true,
   })
@@ -164,7 +164,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   })
   matchedlist: object;
 
-  getColors() {
+  getColors(): any {
     return this.colors;
   }
 
@@ -180,7 +180,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     });
   }
 
-  _setCompoments(componentsPath) {
+  _setCompoments(componentsPath): Promise<void> {
     return new Promise<void>(async (resolve, reject) => {
       this.set('progress', {
         value: 0,
@@ -201,7 +201,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         while (timer <= DATA_LOAD_TIME && !shouldBreak) {
           if (timer < DATA_NOTICE_TIME) {
             const progress = Math.log(timer + 1) / Math.log(DATA_NOTICE_TIME);
-            const progressIncrement = (progress * 100) - previousProgress;
+            const progressIncrement = progress * 100 - previousProgress;
             dataTracker.updateProgress(progressIncrement);
             previousProgress = progress * 100;
           } else {
@@ -212,7 +212,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         }
       }.bind(this);
 
-      const fetchTask = async function () {
+      const fetchTask = async function (): Promise<void> {
         let componentsStr;
         try {
           componentsStr = await tf_graph_parser.fetchPbTxt(componentsPath);
@@ -258,7 +258,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         this._setMenu(components.Menu);
         this._setTooltips(toolTipObject);
         this._setColors(components.Colors);
-        this.set('overflowcheck', components.OverflowCheck)
+        this.set('overflowcheck', components.OverflowCheck);
         this._setColorset(Object.entries(components.Colors));
         this._setUnmatched(components.UnMatchedNode);
         this._setMatchedlist(components.match);
@@ -282,13 +282,13 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     });
   }
 
-  _load(selection: tf_graph_controls.Selection) {
+  _load(selection: tf_graph_controls.Selection): void {
     const { run, tag, type: selectionType, batch, step } = selection;
     switch (selectionType) {
       case tf_graph_common.SelectionType.OP_GRAPH:
       case tf_graph_common.SelectionType.CONCEPTUAL_GRAPH: {
         // Clear stats about the previous graph.
-        (function () {
+        (function (): void {
           this._setOutStats(null);
         }).bind(this)();
         const params = new URLSearchParams();
@@ -309,11 +309,11 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         return null;
       }
       default:
-        return Promise.reject(new Error(`Unknown selection type: ${selectionType}`));
+        console.error(`Unknown selection type: ${selectionType}`);
     }
   }
 
-  _readAndParseMetadata(path: string) {
+  _readAndParseMetadata(path: string): void {
     // Reset the progress bar to 0.
     this.set('progress', {
       value: 0,
@@ -321,13 +321,13 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     });
     let tracker = tf_graph_util.getTracker(this);
     tf_graph_parser.fetchAndParseMetadata(path, tracker).then(
-      function (stats) {
+      function (stats): void {
         this._setOutStats(stats);
       }.bind(this),
     );
   }
-  
-  _fetchAndConstructHierarchicalGraph(path: string | null, pbTxtFile?: Blob) {
+
+  _fetchAndConstructHierarchicalGraph(path: string | null, pbTxtFile?: Blob): Promise<void> {
     // Reset the progress bar to 0.
     this.set('progress', {
       value: 0,
@@ -342,15 +342,15 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         this.hierarchyParams,
       )
       .then(
-        function ({ graph, graphHierarchy }) {
+        function ({ graph, graphHierarchy }): void {
           this._setOutGraph(graph);
           this._setOutGraphHierarchy(graphHierarchy);
         }.bind(this),
       );
   }
-  
+
   @observe('selectedFile')
-  _selectedFileChanged() {
+  _selectedFileChanged(): void {
     let e = this.selectedFile;
     if (!e) {
       return;

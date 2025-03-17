@@ -126,7 +126,7 @@ export function makeBindings<T>(
   function get(key: string, options: StorageOptions<T> = {}): T {
     const { defaultValue, useLocalStorage = false } = options;
     const value = useLocalStorage ? window.localStorage.getItem(key) : componentToDict(readComponent())[key];
-    return value === undefined ? _.cloneDeep(defaultValue)! : fromString(value)!;
+    return (value === undefined ? _.cloneDeep(defaultValue) : fromString(value)) as T;
   }
   function set(key: string, value: T, options: SetterOptions<T> = {}): void {
     const { defaultValue, useLocalStorage = false, useLocationReplace = false } = options;
@@ -166,7 +166,7 @@ export function makeBindings<T>(
       // to the component with specified property. It is important that this
       // function does not re-assign needlessly, to avoid Polymer observer
       // churn.
-      const setComponentValue = () => {
+      const setComponentValue = (): void => {
         const storedValue = get(uriStorageName, fullOptions);
         const currentValue = this[fullOptions.polymerProperty];
         if (!_.isEqual(storedValue, currentValue)) {
@@ -185,7 +185,7 @@ export function makeBindings<T>(
       return this[fullOptions.polymerProperty];
     };
   }
-  function disposeBinding() {
+  function disposeBinding(): void {
     hashListeners.forEach((key) => removeHashListenerByKey(key));
     storageListeners.forEach((key) => removeStorageListenerByKey(key));
   }

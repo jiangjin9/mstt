@@ -234,7 +234,7 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
         return OpNodeColors.DEFAULT_FILL;
     }
   }
-  
+
   @computed('type', 'strokeOverride')
   get _stroke(): string {
     let type = this.type;
@@ -256,7 +256,7 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   _isType(type: GraphIconType, targetType: GraphIconType): boolean {
     return type === targetType;
   }
-  _fadedClass(faded: boolean, shape: string) {
+  _fadedClass(faded: boolean, shape: string): string {
     return `${faded ? 'faded-' + shape : ''}`;
   }
 }

@@ -19,7 +19,7 @@ import { customElement, property, observe } from '@polymer/decorators';
 
 @customElement('tf-resize-height')
 class ResizableTabsheet extends PolymerElement {
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
       <style>
         :host {
@@ -66,12 +66,12 @@ class ResizableTabsheet extends PolymerElement {
   _resize: (event: MouseEvent) => void = () => {};
   _stopResize: (this: Document, ev: MouseEvent) => any = () => {};
 
-  override ready() {
+  override ready(): void {
     super.ready();
     this._initResizeHandle();
   }
 
-  _initResizeHandle() {
+  _initResizeHandle(): void {
     const tabsheet = this.$.tabsheet as HTMLElement;
     const resizeHandle = this.$.resizeHandle as HTMLElement;
 
@@ -90,14 +90,14 @@ class ResizableTabsheet extends PolymerElement {
     });
 
     // 拖拽过程
-    this._resize = (event) => {
+    this._resize = (event): void => {
       if (!isResizing) return;
       const deltaY = startY - event.clientY; // 向上拖拽为正
       this.set('height', Math.max(10, startHeight + deltaY)); // 更新高度
     };
 
     // 停止拖拽
-    this._stopResize = () => {
+    this._stopResize = (): void => {
       isResizing = false;
       document.body.style.cursor = '';
       document.removeEventListener('mousemove', this._resize);
@@ -106,7 +106,7 @@ class ResizableTabsheet extends PolymerElement {
   }
 
   @observe('height')
-  _updateHeight(newHeight) {
+  _updateHeight(newHeight): void {
     this.updateStyles({ '--tabsheet-height': `${newHeight}px` });
   }
 }

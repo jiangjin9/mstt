@@ -39,7 +39,7 @@ export interface ContextMenuItem {
  * Returns the top and left distance of the scene element from the top left
  * corner of the screen.
  */
-function getOffset(sceneElement) {
+function getOffset(sceneElement): { left: number; top: number } {
   let leftDistance = 0;
   let topDistance = 0;
   let currentElement = sceneElement;
@@ -58,11 +58,11 @@ function getOffset(sceneElement) {
  * selection.on function. Renders the context menu that is to be displayed
  * in response to the event.
  */
-export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nodeData) {
+export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<void> {
   const menuNode = sceneElement.getContextMenu();
   const menuSelection = d3.select(sceneElement.getContextMenu());
   // Function called to populate the context menu.
-  return async function (data, index: number): Promise<void> {
+  return async function (): Promise<void> {
     // Position and display the menu.
     let event = <MouseEvent>d3.event;
     const sceneOffset = getOffset(sceneElement);
@@ -73,7 +73,7 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
     // Stop the event from propagating further.
     event.preventDefault();
     event.stopPropagation();
-    function maybeCloseMenu(closeEvent?: any) {
+    function maybeCloseMenu(closeEvent?: any): void {
       if (closeEvent && closeEvent.composedPath().includes(menuNode)) {
         return;
       }
@@ -120,7 +120,7 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
     const menuOptions = [{ text: EXPAND_NODE, action: 'expand' }];
     if (communicationsType || decodedObj[0]?.communications_type) {
       // 定义一个函数来生成 titleText
-      const getTitleText = (type: string) => {
+      const getTitleText = (type: string): string => {
         if (type === 'send') return DATA_SEND;
         if (type === 'receive') return DATA_RECEIVE;
         return DATA_SEND_RECEIVE;
@@ -177,7 +177,7 @@ export function getMenu(sceneElement: TfGraphScene, menu: ContextMenuItem[], nod
             subMenuOptions.push({ text: rank, action: menuName, color: screen });
           }
           // 定义一个函数来设置样式，减少重复代码
-          const setStyle = (element, styles) => {
+          const setStyle = (element, styles): void => {
             Object.keys(styles).forEach((key) => {
               element.style(key, styles[key]);
             });

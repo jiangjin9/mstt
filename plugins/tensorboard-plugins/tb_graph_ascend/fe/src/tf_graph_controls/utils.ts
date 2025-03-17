@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-export const getElementBySelectors = (selectors) => {
+export const getElementBySelectors = (selectors): Element | null => {
   let currentElement = document.querySelector('graph-app');
   for (const selector of selectors) {
     currentElement = currentElement?.shadowRoot?.querySelector(selector);

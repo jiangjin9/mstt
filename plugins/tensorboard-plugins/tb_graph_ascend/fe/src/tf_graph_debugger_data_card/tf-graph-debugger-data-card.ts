@@ -301,7 +301,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
   @property({ type: Boolean, notify: true })
   allStepsModeEnabled: any;
 
-  ready() {
+  ready(): void {
     super.ready();
     let mainContainer = document.getElementById('mainContainer');
     let scrollbarContainer = document.querySelector('tf-dashboard-layout .scrollbar') as HTMLElement | null;
@@ -315,14 +315,14 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     }
   }
 
-  _healthPillsAvailable(debuggerDataEnabled: any, nodeNamesToHealthPills: any) {
+  _healthPillsAvailable(debuggerDataEnabled: any, nodeNamesToHealthPills: any): any {
     // So long as there is a mapping (even if empty) from node name to health pills, show the
     // legend and slider. We do that because, even if no health pills exist at the current step,
     // the user may desire to change steps, and the slider must show for the user to do that.
     return debuggerDataEnabled && nodeNamesToHealthPills;
   }
 
-  _computeTensorCountString(healthPillValuesForSelectedNode: any, valueIndex: any) {
+  _computeTensorCountString(healthPillValuesForSelectedNode: any, valueIndex: any): any {
     if (!healthPillValuesForSelectedNode) {
       // No health pill data is available.
       return '';
@@ -390,7 +390,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     }
     for (let nodeName in nodeNamesToHealthPills) {
       if (Object.prototype.hasOwnProperty.call(nodeNamesToHealthPills, nodeName)) {
-        // All nodes have the same number of steps stored, so only examine 1 node. 
+        // All nodes have the same number of steps stored, so only examine 1 node.
         // We do not directly index into the nodeNamesToHealthPills object because we do not have a key.
         // If all steps mode is enabled, we only have 1 step to show.
         return nodeNamesToHealthPills[nodeName][healthPillStepIndex].step.toFixed(0);
@@ -433,12 +433,12 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
     return 0;
   }
 
-  _hasDebuggerNumericAlerts(debuggerNumericAlerts: any) {
+  _hasDebuggerNumericAlerts(debuggerNumericAlerts: any): any {
     return debuggerNumericAlerts && debuggerNumericAlerts.length;
   }
-  
+
   @observe('debuggerNumericAlerts')
-  _updateAlertsList() {
+  _updateAlertsList(): void {
     let debuggerNumericAlerts = this.debuggerNumericAlerts;
     let alertBody = this.$$('#numeric-alerts-body');
     if (!alertBody) {
@@ -497,7 +497,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
 
   // Adds a listener to an element, so that when that element is clicked, the tensor with
   // tensorName expands.
-  _addOpExpansionListener(clickableElement: any, tensorName: any) {
+  _addOpExpansionListener(clickableElement: any, tensorName: any): void {
     clickableElement.addEventListener('click', () => {
       // When the user clicks on a tensor name, expand all nodes until the user can see the
       // associated node.
@@ -519,7 +519,7 @@ class TfGraphDebuggerDataCard extends LegacyElementMixin(PolymerElement) {
       // Scroll the graph info card back down if necessary so that user can see the alerts section
       // again. Selecting the node causes the info card to scroll to the top, which may mean the
       // user no longer sees the list of alerts.
-      let scrollToOriginalLocation = () => {
+      let scrollToOriginalLocation = (): void => {
         graphInfoCard.scrollTop = graphInfoCard.scrollHeight - previousScrollFromBottom;
       };
       if (graphInfoCard) {

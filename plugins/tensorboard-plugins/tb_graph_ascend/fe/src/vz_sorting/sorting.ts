@@ -65,10 +65,10 @@ export function compareTagNames(a, b: string): number {
 
 function consumeNumber(s: string, i: number): number {
   enum State {
-    NATURAL,
-    REAL,
-    EXPONENT_SIGN,
-    EXPONENT,
+    NATURAL = 0,
+    REAL = 1,
+    EXPONENT_SIGN = 2,
+    EXPONENT = 3,
   }
   let state = State.NATURAL;
   for (; i < s.length; i++) {

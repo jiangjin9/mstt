@@ -27,11 +27,11 @@ import * as tf_graph_render from '../../../tf_graph_common/render';
 import '../tf_search_combox/index';
 @customElement('tf-linkage-search-combox')
 class legend extends PolymerElement {
-  static get shadowRootOptions() {
+  static get shadowRootOptions(): { mode: string } {
     return { mode: 'open' }; // 确保启用了 Shadow DOM
   }
   // 定义模板
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
       <style>
         :host {
@@ -171,18 +171,17 @@ class legend extends PolymerElement {
     this.set('isCompareGraph', isCompareGraphTemp);
   }
 
-
   _onSelectedMenuNode = () => {
     const prefix = this.isCompareGraph ? (this.selectedSide === '0' ? NPU_PREFIX : BENCH_PREFIX) : '';
     const node = prefix + this.selectedMenuNode;
     this.set('selectedNode', node);
-  }
+  };
 
   _onChangeSearchText() {
     const allNodeItems = this.menu[Number(this.selectedSide)] as Array<string>;
     if (!this.searchText) {
       this.set('menuItem', allNodeItems);
-      return
+      return;
     }
     const searchTextLower = this.searchText.trim().toLowerCase(); // 将搜索文本转换为小写
     const filterItem = allNodeItems?.filter((item: string) => {

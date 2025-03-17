@@ -18,20 +18,20 @@ import '@vaadin/button';
 import '@vaadin/details';
 import '@vaadin/combo-box';
 
-import { isEmpty, keys } from 'lodash';
+import { isEmpty } from 'lodash';
 import { Notification } from '@vaadin/notification';
 import { PolymerElement, html } from '@polymer/polymer';
 import * as tf_graph_render from '../../../tf_graph_common/render';
 import { customElement, property, observe } from '@polymer/decorators';
 import { NPU_PREFIX, BENCH_PREFIX } from '../../../tf_graph_common/common';
 import useMatched from './useMatched';
-import type { useMatchedType } from './useMatched';
+import type { UseMatchedType } from './useMatched';
 import '@vaadin/progress-bar';
 import '../tf_search_combox/index';
 @customElement('tf-manual-match')
 class Legend extends PolymerElement {
   // 定义模板
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
       <style>
         .matched-button {
@@ -193,19 +193,19 @@ class Legend extends PolymerElement {
   @property({ type: Boolean })
   saveLoading: boolean = false;
 
-  useMatched: useMatchedType = useMatched();
+  useMatched: UseMatchedType = useMatched();
 
   npuMatchedNodeList = {};
   benchMatchedNodeList = {};
 
   @observe('unmatched')
-  _observeUnmatchedNode() {
+  _observeUnmatchedNode(): void {
     this.set('npuUnMatchedNodes', this.unmatched[0]);
     this.set('benchUnMatchedNodes', this.unmatched[1]);
   }
 
   @observe('renderHierarchy')
-  _observeRenderHierarchy() {
+  _observeRenderHierarchy(): void {
     const isCompareGraphTemp = this.renderHierarchy.bench?.renderedOpNames.some((name: string) =>
       name.startsWith(BENCH_PREFIX),
     );
@@ -213,7 +213,7 @@ class Legend extends PolymerElement {
   }
 
   @observe('selection')
-  async _observeSelection() {
+  async _observeSelection(): Promise<void> {
     if (isEmpty(this.selection)) return;
     const result = await this.useMatched.queryMatchedStateList(this.selection);
     if (result.success) {
@@ -233,7 +233,7 @@ class Legend extends PolymerElement {
   }
 
   @observe('selectedNode')
-  _observeSelectedNode() {
+  _observeSelectedNode(): void {
     if (isEmpty(this.selectedNode)) return;
     if (this.selectedNode.startsWith(NPU_PREFIX)) {
       this.set('selectedNpuUnMatchedNode', this.selectedNode.replace(NPU_PREFIX, ''));
@@ -256,7 +256,7 @@ class Legend extends PolymerElement {
     }
   };
 
-  _changeBenchUnMatchedNode = () => {
+  _changeBenchUnMatchedNode = (): void => {
     if (this.isCompareGraph) {
       const node = BENCH_PREFIX + this.selectedBenchUnMatchedNode;
       this.set('selectedNode', node);
@@ -269,7 +269,7 @@ class Legend extends PolymerElement {
     }
   };
 
-  _changeNpuMatchedNode = () => {
+  _changeNpuMatchedNode = (): void => {
     if (this.isCompareGraph) {
       const node = NPU_PREFIX + this.selectedNpuMatchedNode;
       this.set('selectedBenchMatchedNode', this.npuMatchedNodeList[this.selectedNpuMatchedNode]);
@@ -284,7 +284,7 @@ class Legend extends PolymerElement {
     }
   };
 
-  _changeBenchMatchedNode = () => {
+  _changeBenchMatchedNode = (): void => {
     if (this.isCompareGraph) {
       const node = BENCH_PREFIX + this.selectedBenchMatchedNode;
       this.set('selectedNpuMatchedNode', this.benchMatchedNodeList[this.selectedBenchMatchedNode]);
@@ -300,7 +300,7 @@ class Legend extends PolymerElement {
   };
 
   // 取消匹配
-  async _deletelMatchedNodesLink() {
+  async _deletelMatchedNodesLink(): Promise<void> {
     const result = await this.useMatched.deleteMatchedNodesLink(
       this.selectedNpuMatchedNode,
       this.selectedBenchMatchedNode,
@@ -341,7 +341,7 @@ class Legend extends PolymerElement {
   }
 
   // 匹配节点
-  async _addMatchedNodesLink() {
+  async _addMatchedNodesLink(): Promise<void> {
     const result = await this.useMatched.addMatchedNodesLink(
       this.selectedNpuUnMatchedNode,
       this.selectedBenchUnMatchedNode,
@@ -387,9 +387,9 @@ class Legend extends PolymerElement {
       });
     }
   }
-  
+
   // 保存
-  async _saveMatchedNodesLink() {
+  async _saveMatchedNodesLink(): Promise<void> {
     this.set('saveLoading', true);
     const result = await this.useMatched.saveMatchedNodesLink(this.selection);
     this.set('saveLoading', false);
