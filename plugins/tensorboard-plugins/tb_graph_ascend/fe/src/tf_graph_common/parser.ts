@@ -329,14 +329,16 @@ function parsePbtxtFile(
         current = newValue;
         break;
       }
-      case '}':
+      case '}': {
         current = stack.pop() ?? {};
         path.pop();
         break;
-      default:
+      }
+      default: {
         let x = splitNameAndValueInAttribute(lineNew);
         addAttribute(current, x.name, x.value, path.concat(x.name));
         break;
+      }
     }
   }).then(() => {
     return output;

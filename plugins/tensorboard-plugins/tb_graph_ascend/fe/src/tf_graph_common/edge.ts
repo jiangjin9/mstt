@@ -235,7 +235,7 @@ function adjustPathPointsForMarker(
   if (isStart) {
     // The edge flows downwards. Do not make the edge go the whole way, lest we
     // clobber the arrowhead.
-    const fractionStickingOut = 1 - refX / viewBoxWidth;
+    const fractionStickingOut = 1 - (refX / viewBoxWidth);
     const length = markerWidth * fractionStickingOut;
     const point = pathNode.getPointAtLength(length);
     // Figure out how many segments of the path we need to remove in order
@@ -250,7 +250,7 @@ function adjustPathPointsForMarker(
     // The edge flows upwards. Do not make the edge go the whole way, lest we
     // clobber the arrowhead.
     const fractionStickingOut = 1 - refX / viewBoxWidth;
-    const length = pathNode.getTotalLength() - markerWidth * fractionStickingOut;
+    const length = pathNode.getTotalLength() - (markerWidth * fractionStickingOut);
     const point = pathNode.getPointAtLength(length);
     // Figure out how many segments of the path we need to remove in order
     // to shorten the path.

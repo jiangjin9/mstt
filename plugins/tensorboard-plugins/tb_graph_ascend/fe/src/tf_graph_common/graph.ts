@@ -572,7 +572,7 @@ export class MetanodeImpl implements Metanode {
    */
   leaves(): string[] {
     let leaves: string[] = [];
-    let queue = [<Node>this];
+    let queue = [this as Node];
     let metagraph; // Defined here due to a limitation of ES6->5 compilation.
     while (queue.length) {
       let node = queue.shift();
@@ -685,9 +685,9 @@ export function getSeriesNodeName(
   startId?: number,
   endId?: number,
 ): string {
-  let numRepresentation = `${typeof startId !== 'undefined' && typeof endId !== 'undefined' ? '[' + startId + '-' + endId + ']' : '#'}`;
+  let numRepresentation = `${typeof startId !== 'undefined' && typeof endId !== 'undefined' ? `[${startId}-${endId}]` : '#'}`;
   let pattern = prefix + numRepresentation + suffix;
-  return `${parent ? parent + '/' : ''}${pattern}`;
+  return `${parent ? `${parent}/` : ''}${pattern}`;
 }
 
 class SeriesNodeImpl implements SeriesNode {
@@ -810,7 +810,7 @@ function extractOutputShapes(
  * - <node_name>:<tensor_index>
  * - <node_name>:<tensor_name>:<tensor_index>
  */
-const INPUT_NAME_PART_MATCHER = /^(?<name>[^:]+):((?<type>\w+:|)\d+)$/;
+const INPUT_NAME_PART_MATCHER = /^(?<name>[^:]+):(?<type>\w+:)?(?<id>\d+)$/;
 /**
  * Normalizes the inputs and extracts associated metadata:
  * 1) Inputs can contain a colon followed by a suffix of characters.

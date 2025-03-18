@@ -119,8 +119,12 @@ export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<voi
     if (communicationsType || decodedObj[0]?.communications_type) {
       // 定义一个函数来生成 titleText
       const getTitleText = (type: string): string => {
-        if (type === 'send') return DATA_SEND;
-        if (type === 'receive') return DATA_RECEIVE;
+        if (type === 'send') {
+          return DATA_SEND;
+        }
+        if (type === 'receive') {
+          return DATA_RECEIVE;
+        }
         return DATA_SEND_RECEIVE;
       };
 
@@ -159,7 +163,9 @@ export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<voi
           // 第一项是expand，rank一定从第二项开始，所以是i-1
           const id = decodedObj[i - 1]?.communications_type || decodedObj.communications_type;
           // 检查是否已经有子菜单，防止重复添加
-          if (!parentLi.select(`#submenu-${id}`).empty()) return;
+          if (!parentLi.select(`#submenu-${id}`).empty()) {
+            return;
+          }
           // 动态生成子菜单
           let nodeInfo: Record<string, [number, string]>;
           if (decodedObj[0]?.communications_type) {

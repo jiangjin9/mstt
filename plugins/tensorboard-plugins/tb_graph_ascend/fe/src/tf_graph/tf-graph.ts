@@ -194,7 +194,9 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
   @observe('graphHierarchy', 'edgeWidthFunction', 'handleNodeSelected', 'edgeLabelFunction', 'handleEdgeSelected')
   _buildNewRenderHierarchy(): void {
     let graphHierarchy = this.graphHierarchy;
-    if (!graphHierarchy) return;
+    if (!graphHierarchy) {
+      return;
+    }
     this._buildRenderHierarchy(graphHierarchy);
   }
 
@@ -250,8 +252,8 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     function shouldSkip(renderHierarchy: any, selectedNode: any): boolean {
       const hasRenderHierarchy = !!renderHierarchy;
       const isNodeRendered =
-        renderHierarchy.npu.renderedOpNames.includes(selectedNode) ||
-        renderHierarchy.bench?.renderedOpNames.includes(selectedNode);
+        renderHierarchy?.npu?.renderedOpNames?.includes(selectedNode) ||
+        renderHierarchy?.bench?.renderedOpNames?.includes(selectedNode);
       const hasSelectedNode = !!selectedNode;
 
       return !hasRenderHierarchy || isNodeRendered || !hasSelectedNode;
@@ -281,7 +283,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         try {
           expandnodes = JSON.parse(new TextDecoder().decode(expandnodeStr).replace(/'/g, '"')) as object;
         } catch (e) {
-          console.error('Parse tooltips failed, please check the format of tooltips in the input vis file');
+          console.error('Get expandnodes failed, please check expanded function and the nodedata in vis file');
         }
         if (expandnodes[1].length === 0 && expandnodes[2].length === 0) {
           return;

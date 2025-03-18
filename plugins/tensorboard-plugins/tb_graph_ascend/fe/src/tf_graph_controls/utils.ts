@@ -18,7 +18,9 @@ export const getElementBySelectors = (selectors): Element | null => {
   let currentElement = document.querySelector('graph-app');
   for (const selector of selectors) {
     currentElement = currentElement?.shadowRoot?.querySelector(selector);
-    if (!currentElement) return null;
+    if (!currentElement) {
+      return null;
+    }
   }
   return currentElement;
 };

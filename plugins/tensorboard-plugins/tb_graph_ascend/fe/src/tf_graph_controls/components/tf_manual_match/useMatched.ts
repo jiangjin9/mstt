@@ -118,7 +118,7 @@ const useMatched = (): UseMatchedType => {
         duration: 2000,
         theme: 'error',
       });
-      return;
+      return {};
     }
     const metaData = {
       run: selection.run,
