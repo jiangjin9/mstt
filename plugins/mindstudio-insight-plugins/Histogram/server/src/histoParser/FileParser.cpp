@@ -1,5 +1,5 @@
 /*
-* Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
+* Copyright (c), Huawei Technologies Co., Ltd. 2025-2025.All rights reserved.
  */
 #include "FileParser.h"
 #include "Logger.h"
@@ -10,12 +10,18 @@ using namespace Insight::Histogram;
 using namespace Insight;
 
 bool FileParser::CheckFilePathVaild(const std::string &filePath) {
+    std::uintmax_t sizeLimit = 1 * 1024 * 1024 * 1024;
     if (filePath.empty()) {
         LOG(LogRank::Error) << "File path is empty";
         return false;
     }
     if (!fs::exists(filePath)) {
         LOG(LogRank::Error) << "File path  does not exist";
+        return false;
+    }
+
+    if (fs::file_size(filePath) >= sizeLimit) {
+        LOG(LogRank::Error) << "File exceeds size limit";
         return false;
     }
     auto readPermission = fs::status(filePath).permissions() & fs::perms::owner_read;

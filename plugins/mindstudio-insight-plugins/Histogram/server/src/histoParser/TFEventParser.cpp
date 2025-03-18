@@ -1,9 +1,10 @@
 /*
-* Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
+* Copyright (c), Huawei Technologies Co., Ltd. 2025-2025.All rights reserved.
  */
+
+ #include "TFEventParser.h"
 #include <algorithm>
 
-#include "TFEventParser.h"
 #include "proto/event.pb.h"
 #include "Logger.h"
 
@@ -22,7 +23,7 @@ bool TFEventParser::ReadRecord(std::string &eventStr, std::ifstream &input) {
         return false;
     }
     uint64_t length = 0;
-    memcpy(&length, record.data(), sizeof(uint64_t));
+    std::copy(record.begin(), record.begin() + sizeof(uint64_t), reinterpret_cast<char*>(&length))
     if (!ReadCheckSumRecord(input, record, length)) {
         return false;
     }

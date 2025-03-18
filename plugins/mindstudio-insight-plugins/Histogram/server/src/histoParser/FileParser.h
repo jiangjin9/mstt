@@ -1,5 +1,5 @@
 /*
-* Copyright (c), Huawei Technologies Co., Ltd. 2024-2024.All rights reserved.
+* Copyright (c), Huawei Technologies Co., Ltd. 2025-2025.All rights reserved.
  */
 #ifndef FILEPARSER_H
 #define FILEPARSER_H
@@ -44,12 +44,10 @@ public:
 protected:
     std::set<std::string> tags;
     std::map<std::string, HistogramGraph> tagTohistoGraph;
+    ParseDataType type_;
 
 private:
     bool CheckFilePathVaild(const std::string &filePath);
-
-public:
-    ParseDataType type_;
 };
 }
 
