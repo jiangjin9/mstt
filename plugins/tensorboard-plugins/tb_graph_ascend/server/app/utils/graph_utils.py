@@ -70,42 +70,6 @@ class GraphUtils:
         return json_data, error_message
 
     @staticmethod
-    def _load_json_file(run_dir, tag):
-        """Load a single .vis file from a given directory based on the tag."""
-        file_path = os.path.join(run_dir, f"{tag}.vis")
-        file_path = os.path.normpath(file_path)  # 标准化路径
-        if os.path.exists(file_path):
-            # 校验文件的读权限
-            if not os.access(file_path, os.R_OK):
-                logger.error(f'Error: No read permission for file "{file_path}"')
-                return None
-            # 校验文件大小
-            if os.path.getsize(file_path) > MAX_FILE_SIZE:
-                logger.error(f'Error: File "{file_path}" exceeds the size limit of {MAX_FILE_SIZE // (1024 * 1024)}MB')
-                return None
-            set_global_value('current_file_path', file_path)
-            return file_path
-        else:
-            logger.error(f'Error: File "{file_path}" does not exist.')
-        return None
-
-    @staticmethod
-    def _read_json_file(file_path):
-        """Read and parse a JSON file from disk."""
-        if file_path and os.path.exists(file_path):
-            try:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    # 尝试解析 JSON 文件
-                    return json.load(f)
-            except json.JSONDecodeError:
-                logger.error(f'Error: File "{file_path}" is not a valid JSON file!')
-            except Exception as e:
-                logger.error(f'Unexpected error while reading file "{file_path}": {e}')
-        else:
-            logger.error(f'Error: File "{file_path}" is not accessible.')
-        return None
-
-    @staticmethod
     def save_data(data, run, tag):
 
         # 检查 tag 是否为合法文件名
@@ -175,3 +139,39 @@ class GraphUtils:
     def nan_to_str(value):
         """将 NaN 转换为 'NaN' 字符串"""
         return "NaN" if math.isnan(value) else value
+    
+    @staticmethod
+    def _load_json_file(run_dir, tag):
+        """Load a single .vis file from a given directory based on the tag."""
+        file_path = os.path.join(run_dir, f"{tag}.vis")
+        file_path = os.path.normpath(file_path)  # 标准化路径
+        if os.path.exists(file_path):
+            # 校验文件的读权限
+            if not os.access(file_path, os.R_OK):
+                logger.error(f'Error: No read permission for file "{file_path}"')
+                return None
+            # 校验文件大小
+            if os.path.getsize(file_path) > MAX_FILE_SIZE:
+                logger.error(f'Error: File "{file_path}" exceeds the size limit of {MAX_FILE_SIZE // (1024 * 1024)}MB')
+                return None
+            set_global_value('current_file_path', file_path)
+            return file_path
+        else:
+            logger.error(f'Error: File "{file_path}" does not exist.')
+        return None
+
+    @staticmethod
+    def _read_json_file(file_path):
+        """Read and parse a JSON file from disk."""
+        if file_path and os.path.exists(file_path):
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    # 尝试解析 JSON 文件
+                    return json.load(f)
+            except json.JSONDecodeError:
+                logger.error(f'Error: File "{file_path}" is not a valid JSON file!')
+            except Exception as e:
+                logger.error(f'Unexpected error while reading file "{file_path}": {e}')
+        else:
+            logger.error(f'Error: File "{file_path}" is not accessible.')
+        return None

@@ -195,7 +195,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
       let shouldBreak = false; // 标志位，用于控制循环退出
 
       // 启动定时器任务
-      const timerTask = async function () {
+      const timerTask = async function (): Promise<void> {
         let previousProgress = 0; // 记录上一次更新的进度
 
         while (timer <= DATA_LOAD_TIME && !shouldBreak) {

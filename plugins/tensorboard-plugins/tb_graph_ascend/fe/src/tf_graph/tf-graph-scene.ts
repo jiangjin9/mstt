@@ -140,11 +140,6 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   })
   _maxZoomDistanceForClick: number = 20;
 
-  /**
-   * A minimap object to notify for zoom events.
-   */
-  private minimap: tf_graph_minimap.Minimap;
-
   /*
    * Dictionary for easily stylizing nodes when state changes.
    * _nodeGroupIndex[nodeName] = d3_selection of the nodeGroup
@@ -206,6 +201,46 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   // menu for a node.
   @property({ type: Array })
   nodeContextMenuItems: unknown[];
+
+  /**
+   * A minimap object to notify for zoom events.
+   */
+  private minimap: tf_graph_minimap.Minimap;
+
+  @observe('renderHierarchy')
+  _renderHierarchyChanged(): void {
+    let renderHierarchy = this.renderHierarchy;
+    this._hasRenderHierarchyBeenFitOnce = false;
+    this._resetState();
+    this._build(renderHierarchy);
+  }
+
+  // Animation and fitting must come after the observer for the hierarchy changing because we must
+  // first build the render hierarchy.
+  @observe('_isAttached', 'renderHierarchy')
+  _animateAndFit(): void {
+    const isAttached = this._isAttached;
+    if (this._hasRenderHierarchyBeenFitOnce || !isAttached) {
+      // Do not animate and fit if the scene has already fitted this render hierarchy once. Or if
+      // the graph dashboard is not attached (in which case the scene lacks DOM info for fitting).
+      return;
+    }
+    // Fit to screen after the graph is done animating.
+    setTimeout(this.fit.bind(this), tf_graph_layout.PARAMS.animation.duration);
+  }
+
+  // When renderHierarchy changes, we need to first build the new SVG based
+  // on the new hierarchy (and it is asynchronous). We will let that observer
+  // update the input trace.
+  @observe('traceInputs', 'selectedNode')
+  _updateInputTrace(): void {
+    tf_graph_scene_node.updateInputTrace(
+      this.getGraphSvgRoot(),
+      this.renderHierarchy,
+      this.selectedNode,
+      this.traceInputs,
+    );
+  }
 
   getNode(nodeName): tf_graph_render.RenderNodeInfo {
     return this.renderHierarchy.getRenderNodeByName(nodeName);
@@ -292,7 +327,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       .zoom()
       .on(
         'end',
-        function () {
+        function (): void {
           if (this._zoomStartCoords) {
             // Calculate the total distance dragged during the zoom event.
             // If it is sufficiently small, then fire an event indicating
@@ -315,7 +350,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       )
       .on(
         'zoom',
-        function () {
+        function (): void {
           this._zoomTransform = d3.event.transform;
           if (!this._zoomStartCoords) {
             this._zoomStartCoords = this._zoomTransform;
@@ -334,7 +369,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     d3.select(this.$.svg).call(this._addEventListener.bind(this)).on('dblclick.zoom', null);
     d3.select(window).on(
       'resize',
-      function () {
+      function (): void {
         // Notify the minimap that the user's window was resized.
         // The minimap will figure out the new dimensions of the main svg
         // and will use the existing translate and scale params.
@@ -477,28 +512,6 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     this.set('_isAttached', false);
   }
 
-  @observe('renderHierarchy')
-  _renderHierarchyChanged(): void {
-    let renderHierarchy = this.renderHierarchy;
-    this._hasRenderHierarchyBeenFitOnce = false;
-    this._resetState();
-    this._build(renderHierarchy);
-  }
-
-  // Animation and fitting must come after the observer for the hierarchy changing because we must
-  // first build the render hierarchy.
-  @observe('_isAttached', 'renderHierarchy')
-  _animateAndFit(): void {
-    const isAttached = this._isAttached;
-    if (this._hasRenderHierarchyBeenFitOnce || !isAttached) {
-      // Do not animate and fit if the scene has already fitted this render hierarchy once. Or if
-      // the graph dashboard is not attached (in which case the scene lacks DOM info for fitting).
-      return;
-    }
-    // Fit to screen after the graph is done animating.
-    setTimeout(this.fit.bind(this), tf_graph_layout.PARAMS.animation.duration);
-  }
-
   _updateLabels(showLabels): void {
     let mainGraphTitleElement = this.$$('.title') as HTMLElement;
     let titleStyle = mainGraphTitleElement.style;
@@ -552,7 +565,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this.$.svg,
       this.$.root,
       this._zoom,
-      function () {
+      function (): void {
         this._zoomed = false;
       }.bind(this),
     );
@@ -730,18 +743,5 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
 
   _fireEnableClick(): void {
     this.fire('enable-click');
-  }
-
-  // When renderHierarchy changes, we need to first build the new SVG based
-  // on the new hierarchy (and it is asynchronous). We will let that observer
-  // update the input trace.
-  @observe('traceInputs', 'selectedNode')
-  _updateInputTrace(): void {
-    tf_graph_scene_node.updateInputTrace(
-      this.getGraphSvgRoot(),
-      this.renderHierarchy,
-      this.selectedNode,
-      this.traceInputs,
-    );
   }
 }

@@ -13,8 +13,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 export class ListenKey {
-  public readonly listener: Function;
-  constructor(listener: Function) {
+  public readonly listener: () => void;
+  constructor(listener: () => void) {
     this.listener = listener;
   }
 }
@@ -28,12 +28,12 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('storage', () => {
   storageListeners.forEach((listenKey) => listenKey.listener());
 });
-export function addHashListener(fn: Function): ListenKey {
+export function addHashListener(fn: () => void): ListenKey {
   const key = new ListenKey(fn);
   hashListeners.add(key);
   return key;
 }
-export function addStorageListener(fn: Function): ListenKey {
+export function addStorageListener(fn: () => void): ListenKey {
   const key = new ListenKey(fn);
   storageListeners.add(key);
   return key;

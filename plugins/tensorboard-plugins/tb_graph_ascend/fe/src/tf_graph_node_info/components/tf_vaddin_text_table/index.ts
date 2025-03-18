@@ -94,9 +94,6 @@ class TfVaadinTable extends PolymerElement {
     `;
   }
 
-  renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
-  tooltipGenerator!: (context: GridEventContext<{}>) => string;
-
   @property({ type: Object })
   syncGrid!: HTMLElement; // 点击高亮需要同步的表格元素
 
@@ -114,6 +111,9 @@ class TfVaadinTable extends PolymerElement {
     computed: '_isEmptyGrid(dataset)',
   })
   isEmptyGrid!: false;
+
+  renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
+  tooltipGenerator!: (context: GridEventContext<Record<string, string>>) => string;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -223,7 +223,7 @@ class TfVaadinTable extends PolymerElement {
     if (textarea) textarea.value = rowData.item[propertyName];
   }
 
-  _tooltipGenerator = (context: GridEventContext<{}>): string => {
+  _tooltipGenerator = (context: GridEventContext<Record<string, string>>): string => {
     const { column, item } = context;
     return item?.[column?.path || ''] || '';
   };

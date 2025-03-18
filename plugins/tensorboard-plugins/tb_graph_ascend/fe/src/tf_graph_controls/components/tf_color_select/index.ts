@@ -335,11 +335,17 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
 
   @property({ type: Boolean })
   _colorSetting: boolean = true; // 颜色设置按钮
+
+  @property({ type: Boolean })
   _filterSetting: boolean = false;
+
+  @property({ type: Boolean })
   _overFlowLevel: boolean = true; // 溢出筛选图例
 
   @property({ type: Array })
   selectColor: any = [];
+
+  @property({ type: String })
   selectedPrecisionNode: string = '';
 
   @property({ type: Object })
@@ -348,6 +354,8 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   // 颜色图例
   @property({ type: Object })
   colorset;
+
+  @property({ type: Object })
   colorSetChanged;
 
   // 溢出图例默认数据
@@ -361,7 +369,11 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   // 自定义颜色设置
   @property({ type: Array })
   standardColorList = ['#FFFCF3', '#FFEDBE', '#FFDC7F', '#FFC62E', '#FF9B3D', '#FF704D', '#FF4118'];
+
+  @property({ type: Array })
   colorList = _.cloneDeep(this.standardColorList);
+
+  @property({ type: Array })
   hiddenSelects = [{ key: 'NaN', values: [NaN, NaN] }];
 
   @property({ type: Number, notify: true })
@@ -382,7 +394,11 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
 
   @property({ type: Object })
   unmatched: any = [];
+
+  @property({ type: Object })
   NPU_unmatched: any = [];
+
+  @property({ type: Object })
   Bench_unmatched: any = [];
 
   // 溢出筛选
@@ -397,6 +413,8 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
 
   @property({ type: Boolean })
   hiddenAll = true;
+
+  @property({ type: Boolean })
   hiddenTabChanged = true;
 
   @property({ type: Object })
@@ -443,6 +461,22 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
         this.set('hiddenAll', false);
       }
     }
+  }
+
+  // 写一个如果切换数据清除所有checkbox和所有this.selectColor
+  @observe('selection')
+  _clearAllToggleCheckbox(): void {
+    this.set('selectedSide', '0');
+    const allCheckboxes = this.shadowRoot?.querySelectorAll('paper-checkbox');
+    if (allCheckboxes) {
+      allCheckboxes.forEach((checkbox) => {
+        checkbox.checked = false; // 清空每个 checkbox 的选中状态
+      });
+    }
+    this.selectColor = [];
+    this.precisionmenu = [];
+    this.overflowLevel = [];
+    this.set('selectedNode', '');
   }
 
   toggleVisibility(): void {
@@ -520,7 +554,7 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
     const dropdown = selectBox.nextElementSibling; // 获取下一个兄弟元素，即 .dropdown
     dropdown.hidden = !dropdown.hidden;
     this.dropdownIndex = event.model.index;
-    function maybeCloseMenu(eventCloseMenu?: any) {
+    function maybeCloseMenu(eventCloseMenu?: any): void {
       if (eventCloseMenu?.composedPath().includes(selectBox)) {
         return;
       }
@@ -809,22 +843,6 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
 
   _handleOverflowSearch(event): void {
     this._handleNodeSearch(event, 'overflow');
-  }
-
-  // 写一个如果切换数据清除所有checkbox和所有this.selectColor
-  @observe('selection')
-  _clearAllToggleCheckbox(): void {
-    this.set('selectedSide', '0');
-    const allCheckboxes = this.shadowRoot?.querySelectorAll('paper-checkbox');
-    if (allCheckboxes) {
-      allCheckboxes.forEach((checkbox) => {
-        checkbox.checked = false; // 清空每个 checkbox 的选中状态
-      });
-    }
-    this.selectColor = [];
-    this.precisionmenu = [];
-    this.overflowLevel = [];
-    this.set('selectedNode', '');
   }
 
   _handleNodeSearch(event, type: 'precision' | 'overflow'): void {

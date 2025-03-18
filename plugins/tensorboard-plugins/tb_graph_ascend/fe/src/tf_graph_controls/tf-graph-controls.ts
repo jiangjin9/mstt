@@ -728,7 +728,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     return datasets[_selectedRunIndex].tags;
   }
 
-  _fit() {
+  _fit(): void {
     this.fire('fit-tap');
   }
 
@@ -837,7 +837,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     return stats !== null;
   }
 
-  triggerMenuExpandEvent(newName) {
+  triggerMenuExpandEvent(newName): void {
     const detailsElement = this.shadowRoot?.getElementById(newName) as HTMLDetailsElement;
     if (detailsElement?.open) {
       const event = new CustomEvent('menu-expand-node-changed', {

@@ -21,7 +21,7 @@
  * @property {string} error 错误信息
  * @property {Object} data 匹配成功的数据
  */
-export type MactchResult = {
+export interface MactchResult {
   success: boolean;
   error?: string;
   data?: [];
@@ -54,4 +54,4 @@ export type MactchResult = {
     };
     result_array: [];
   };
-};
+}

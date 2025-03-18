@@ -19,10 +19,10 @@ import * as parser from './parser';
 import { GraphDef } from './proto';
 import * as tf_graph_util from './util';
 
-export type GraphAndHierarchy = {
+export interface GraphAndHierarchy {
   graph: tf_graph.MergedSlimGraph;
   graphHierarchy: hierarchy.MergedHierarchy;
-};
+}
 export function fetchAndConstructHierarchicalGraph(
   tracker: ProgressTracker,
   remotePath: string | null,

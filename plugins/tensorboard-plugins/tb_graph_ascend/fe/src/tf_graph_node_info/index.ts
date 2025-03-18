@@ -212,8 +212,6 @@ class TfGraphNodeInfo extends PolymerElement {
   @property({ type: Array })
   detailData: any[] = [];
 
-  useNodeInfo: UseNodeInfoType = useNodeInfo();
-
   @property({ type: String })
   npuNodeName?: string;
 
@@ -222,6 +220,8 @@ class TfGraphNodeInfo extends PolymerElement {
 
   @property({ type: Number })
   isSingleGraphNode: boolean = false;
+
+  useNodeInfo: UseNodeInfoType = useNodeInfo();
 
   @observe('_node')
   async _updateTableData(): Promise<void> {

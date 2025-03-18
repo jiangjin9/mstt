@@ -243,7 +243,7 @@ class Legend extends PolymerElement {
   }
 
   // 一定要写箭头函数，不然父子组件传值this指向有问题
-  _changeNpuUnMatchedNode = () => {
+  _changeNpuUnMatchedNode = (): void => {
     if (this.isCompareGraph) {
       const node = NPU_PREFIX + this.selectedNpuUnMatchedNode;
       this.set('selectedNode', node);

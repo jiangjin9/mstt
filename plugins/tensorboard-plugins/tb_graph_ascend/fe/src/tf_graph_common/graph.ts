@@ -821,7 +821,7 @@ const INPUT_NAME_PART_MATCHER = /^(?<name>[^:]+):((?<type>\w+:|)\d+)$/;
  *    remove this and annotate the edge as a control dependency.
  * @param inputs Array of unnormalized names of input nodes.
  */
-function normalizeInputs(inputs: string[] | undefined): NormalizedInput[] {
+function normalizeInputs(inputs?: string[]): NormalizedInput[] {
   const normalizedInputs: NormalizedInput[] = [];
   let lastName: string | null = null;
   for (let inputName of inputs ?? []) {
@@ -1237,8 +1237,8 @@ export interface LibraryFunctionData {
  * properties from both `GraphCtorOptions` (compound) and `LabelOptions`
  * (rankdir).
  */
-export type LabeledGraphOptions = {
+export interface LabeledGraphOptions {
   compound?: boolean;
   rankdir?: string;
   multigraph?: boolean;
-};
+}

@@ -738,7 +738,7 @@ export function updateInputTrace(
   svgRoot: SVGElement,
   renderGraphInfo: render.RenderGraphInfo,
   selectedNodeName: string,
-  traceInputs: Boolean,
+  traceInputs: boolean,
 ): void {
   // Reset all styling.
   const svg = d3.select(svgRoot);
@@ -815,7 +815,7 @@ function traceAllInputsOfOpNode(
   svgRoot: SVGElement,
   renderGraphInfo: render.RenderGraphInfo,
   startNode: OpNode,
-  allTracedNodes: Object,
+  allTracedNodes: Record<string, unknown>,
 ): any {
   // To prevent infinite loops due to cyclical relationships and improving
   // performance by tracing OpNode which is input to 2+ nodes only once.

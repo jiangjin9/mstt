@@ -250,7 +250,7 @@ function parsePbtxtFile(
   let output: {
     [name: string]: any;
   } = {};
-  let stack: {}[] = [];
+  let stack: Array<{ [name: string]: any }> = [];
   let path: string[] = [];
   let current: {
     [name: string]: any;
@@ -294,7 +294,12 @@ function parsePbtxtFile(
    * @param pathAtt A path that identifies the attribute. Used to check if
    *     an attribute is an array or not.
    */
-  function addAttribute(obj: Object, name: string, value: Object | string | number | boolean, pathAtt: string[]): void {
+  function addAttribute(
+    obj: { [name: string]: any },
+    name: string,
+    value: { [name: string]: any } | string | number | boolean,
+    pathAtt: string[],
+  ): void {
     // We treat 'node' specially since it is done so often.
     let existingValue = obj[name];
     if (existingValue == null) {

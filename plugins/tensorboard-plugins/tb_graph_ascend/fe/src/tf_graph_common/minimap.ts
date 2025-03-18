@@ -105,8 +105,8 @@ export class Minimap {
       let width = Number($viewpoint.attr('width'));
       let height = Number($viewpoint.attr('height'));
       let clickCoords = d3.mouse($minimapSvg.node() as any);
-      this.viewpointCoord.x = clickCoords[0] - (width / 2);
-      this.viewpointCoord.y = clickCoords[1] - (height / 2);
+      this.viewpointCoord.x = clickCoords[0] - width / 2;
+      this.viewpointCoord.y = clickCoords[1] - height / 2;
       this.updateViewpoint();
     });
     this.viewpoint = <SVGRectElement>$viewpoint.node();
@@ -120,20 +120,6 @@ export class Minimap {
   }
 
   /**
-   * Updates the position and the size of the viewpoint rectangle.
-   * It also notifies the main svg about the new panned position.
-   */
-  private updateViewpoint(): void {
-    // Update the coordinates of the viewpoint rectangle.
-    d3.select(this.viewpoint).attr('x', this.viewpointCoord.x).attr('y', this.viewpointCoord.y);
-    // Update the translation vector of the main svg to reflect the
-    // new viewpoint.
-    let mainX = (-this.viewpointCoord.x * this.scaleMain) / this.scaleMinimap;
-    let mainY = (-this.viewpointCoord.y * this.scaleMain) / this.scaleMinimap;
-    d3.select(this.svg).call(this.mainZoom.transform, d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain));
-  }
-
-  /**
    * Takes a snapshot of the graph's image as a Blob.
    */
   getImageBlob(): Promise<Blob> {
@@ -143,7 +129,7 @@ export class Minimap {
       }, 'image/png');
     });
   }
-  
+
   /**
    * Redraws the minimap. Should be called whenever the main svg
    * was updated (e.g. when a node was expanded).
@@ -245,7 +231,7 @@ export class Minimap {
     $svg.attr('width', null).attr('height', null);
     $zoomG.attr('transform', zoomTransform);
     let image = new Image();
-    image.onload = () => {
+    image.onload = (): void => {
       // Draw the svg content onto the buffer canvas.
       let context = this.canvasBuffer.getContext('2d');
       context?.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
@@ -311,5 +297,19 @@ export class Minimap {
     } else {
       this.minimap.classList.add('hidden');
     }
+  }
+
+  /**
+   * Updates the position and the size of the viewpoint rectangle.
+   * It also notifies the main svg about the new panned position.
+   */
+  private updateViewpoint(): void {
+    // Update the coordinates of the viewpoint rectangle.
+    d3.select(this.viewpoint).attr('x', this.viewpointCoord.x).attr('y', this.viewpointCoord.y);
+    // Update the translation vector of the main svg to reflect the
+    // new viewpoint.
+    let mainX = (-this.viewpointCoord.x * this.scaleMain) / this.scaleMinimap;
+    let mainY = (-this.viewpointCoord.y * this.scaleMain) / this.scaleMinimap;
+    d3.select(this.svg).call(this.mainZoom.transform, d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain));
   }
 }

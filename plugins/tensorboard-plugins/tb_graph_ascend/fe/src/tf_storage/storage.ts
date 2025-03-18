@@ -117,8 +117,8 @@ export function makeBindings<T>(
 ): {
   get: (key: string, option?: StorageOptions<T>) => T;
   set: (key: string, value: T, option?: SetterOptions<T>) => void;
-  getInitializer: (key: string, options: AutoStorageOptions<T>) => Function;
-  getObserver: (key: string, options: AutoStorageOptions<T>) => Function;
+  getInitializer: (key: string, options: AutoStorageOptions<T>) => () => T;
+  getObserver: (key: string, options: AutoStorageOptions<T>) => () => void;
   disposeBinding: () => void;
 } {
   const hashListeners: ListenKey[] = [];
@@ -152,7 +152,7 @@ export function makeBindings<T>(
    * when `useLocalStorage`, it listens to storage change from another tab and
    * when `useLocalStorage=false`, it listens to hashchange.
    */
-  function getInitializer(key: string, options: StorageOptions<T>): Function {
+  function getInitializer(key: string, options: StorageOptions<T>): () => T {
     const fullOptions = {
       defaultValue: options.defaultValue,
       polymerProperty: key,
@@ -189,7 +189,7 @@ export function makeBindings<T>(
     hashListeners.forEach((key) => removeHashListenerByKey(key));
     storageListeners.forEach((key) => removeStorageListenerByKey(key));
   }
-  function getObserver(key: string, options: StorageOptions<T>): Function {
+  function getObserver(key: string, options: StorageOptions<T>): () => void {
     const fullOptions = {
       defaultValue: options.defaultValue,
       polymerProperty: key,
@@ -210,7 +210,7 @@ export function makeBindings<T>(
  * DISAMBIGUATOR must be set on the component, if other components use the
  * same propertyName.
  */
-function getURIStorageName(component: {}, propertyName: string): string {
+function getURIStorageName(component: Record<string, unknown>, propertyName: string): string {
   const d = component[DISAMBIGUATOR];
   const components = d == null ? [propertyName] : [d, propertyName];
   return components.join('.');

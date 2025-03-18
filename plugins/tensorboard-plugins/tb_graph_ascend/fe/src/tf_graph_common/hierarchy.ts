@@ -203,26 +203,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     return bridgegraph;
   }
 
-  /**
-   * Utility function for determining the name of the immediate child under a
-   * node for a given descendant path. If the descendant corresponds to no
-   * immediate child, an error is thrown.
-   */
-  private getChildName(nodeName: string, descendantName: string): string {
-    // Walk up the hierarchy from the descendant to find the child.
-    let currentNode: Node | null = this.index[descendantName];
-    if (!currentNode) {
-      return '';
-    }
-    while (currentNode) {
-      if (currentNode.parentNode && currentNode.parentNode.name === nodeName) {
-        return currentNode.name;
-      }
-      currentNode = currentNode.parentNode;
-    }
-    throw Error(`Could not find immediate child for descendant: ${descendantName}`);
-  }
-
   /** Given the name of a node, return its incoming metaedges. */
   getPredecessors(nodeName: string): Edges {
     let node = this.index[nodeName];
@@ -290,21 +270,6 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
       });
     }
     return successors;
-  }
-
-  /** Helper method for getPredecessors and getSuccessors */
-  private getOneWayEdges(node: GroupNode | OpNode, inEdges: boolean): tf_graph.Edges {
-    let edges: Edges = { control: [], regular: [] };
-    // A node with no parent cannot have any edges.
-    if (!node.parentNode || !node.parentNode.isGroupNode) {
-      return edges;
-    }
-    let parentNode = <GroupNode>node.parentNode;
-    let metagraph = parentNode.metagraph;
-    let bridgegraph = this.getBridgegraph(parentNode.name);
-    findEdgeTargetsInGraph(metagraph, node, inEdges, edges);
-    findEdgeTargetsInGraph(bridgegraph, node, inEdges, edges);
-    return edges;
   }
 
   /**
@@ -382,6 +347,41 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     }
     return ordering;
   }
+
+  /**
+   * Utility function for determining the name of the immediate child under a
+   * node for a given descendant path. If the descendant corresponds to no
+   * immediate child, an error is thrown.
+   */
+  private getChildName(nodeName: string, descendantName: string): string {
+    // Walk up the hierarchy from the descendant to find the child.
+    let currentNode: Node | null = this.index[descendantName];
+    if (!currentNode) {
+      return '';
+    }
+    while (currentNode) {
+      if (currentNode.parentNode && currentNode.parentNode.name === nodeName) {
+        return currentNode.name;
+      }
+      currentNode = currentNode.parentNode;
+    }
+    throw Error(`Could not find immediate child for descendant: ${descendantName}`);
+  }
+
+  /** Helper method for getPredecessors and getSuccessors */
+  private getOneWayEdges(node: GroupNode | OpNode, inEdges: boolean): tf_graph.Edges {
+    let edges: Edges = { control: [], regular: [] };
+    // A node with no parent cannot have any edges.
+    if (!node.parentNode || !node.parentNode.isGroupNode) {
+      return edges;
+    }
+    let parentNode = <GroupNode>node.parentNode;
+    let metagraph = parentNode.metagraph;
+    let bridgegraph = this.getBridgegraph(parentNode.name);
+    findEdgeTargetsInGraph(metagraph, node, inEdges, edges);
+    findEdgeTargetsInGraph(bridgegraph, node, inEdges, edges);
+    return edges;
+  }
 }
 
 /**
@@ -434,7 +434,7 @@ export const DefaultHierarchyParams: HierarchyParams = {
 export function build(
   graph: tf_graph.SlimGraph,
   params: HierarchyParams,
-  tracker: ProgressTracker | undefined,
+  tracker?: ProgressTracker,
 ): Promise<Hierarchy> {
   const h = new Hierarchy(params);
   const seriesNames: {

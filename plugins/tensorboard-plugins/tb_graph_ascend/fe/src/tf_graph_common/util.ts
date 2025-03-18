@@ -149,7 +149,7 @@ export function runAsyncTask<T>(
   msg: string,
   incProgressValue: number,
   task: () => T,
-  tracker: ProgressTracker | undefined,
+  tracker?: ProgressTracker,
   debugEventId?: GraphDebugTimingEventId,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -342,29 +342,29 @@ export function maybeTruncateString(text: string, fontSize: number, maxWidth: nu
  * ```
  */
 export class Dispatcher<EventType = any> {
-  private eventTypeToListeners = new Map<EventType, Function[]>();
+  private eventTypeToListeners = new Map<EventType, Array<() => void>>();
 
-  private getListeners(eventType): any {
-    if (!this.eventTypeToListeners.has(eventType)) {
-      this.eventTypeToListeners.set(eventType, []);
-    }
-    return this.eventTypeToListeners.get(eventType);
-  }
-
-  addListener(eventType: EventType, listener: Function): void {
+  addListener(eventType: EventType, listener: () => void): void {
     this.getListeners(eventType)?.push(listener);
   }
 
-  removeListener(eventType: EventType, listener: Function): void {
+  removeListener(eventType: EventType, listener: () => void): void {
     const newListeners = this.getListeners(eventType)?.filter((x) => {
       return x !== listener;
     });
-    this.eventTypeToListeners.set(eventType, newListeners!);
+    this.eventTypeToListeners.set(eventType, newListeners);
   }
 
   dispatchEvent(eventType: EventType, payload?: any): void {
     for (const listener of this.getListeners(eventType)) {
       listener(payload);
     }
+  }
+
+  private getListeners(eventType): any {
+    if (!this.eventTypeToListeners.has(eventType)) {
+      this.eventTypeToListeners.set(eventType, []);
+    }
+    return this.eventTypeToListeners.get(eventType);
   }
 }

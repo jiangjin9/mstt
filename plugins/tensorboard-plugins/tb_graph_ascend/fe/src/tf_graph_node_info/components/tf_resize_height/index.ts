@@ -66,6 +66,11 @@ class ResizableTabsheet extends PolymerElement {
   _resize: (event: MouseEvent) => void = () => {};
   _stopResize: (this: Document, ev: MouseEvent) => any = () => {};
 
+  @observe('height')
+  _updateHeight(newHeight): void {
+    this.updateStyles({ '--tabsheet-height': `${newHeight}px` });
+  }
+
   override ready(): void {
     super.ready();
     this._initResizeHandle();
@@ -103,10 +108,5 @@ class ResizableTabsheet extends PolymerElement {
       document.removeEventListener('mousemove', this._resize);
       document.removeEventListener('mouseup', this._stopResize);
     };
-  }
-
-  @observe('height')
-  _updateHeight(newHeight): void {
-    this.updateStyles({ '--tabsheet-height': `${newHeight}px` });
   }
 }

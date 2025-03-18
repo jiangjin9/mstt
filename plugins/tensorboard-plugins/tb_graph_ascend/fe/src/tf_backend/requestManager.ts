@@ -197,6 +197,34 @@ export class RequestManager {
     return this._nActiveRequests + this._queue.length;
   }
 
+  /* Actually get promise from url using XMLHttpRequest */
+  protected _promiseFromUrl(url: string, requestOptions: RequestOptions): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      const req = buildXMLHttpRequest(
+        requestOptions.methodType,
+        url,
+        requestOptions.withCredentials,
+        requestOptions.contentType,
+      );
+      req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
+      req.onload = function (): void {
+        if (req.status === 200) {
+          resolve(JSON.parse(req.responseText) as any);
+        } else {
+          reject(new RequestNetworkError(req, url));
+        }
+      };
+      req.onerror = function (): void {
+        reject(new RequestNetworkError(req, url));
+      };
+      if (requestOptions.body) {
+        req.send(requestOptions.body);
+      } else {
+        req.send();
+      }
+    });
+  }
+
   private launchRequests(): void {
     while (this._nActiveRequests < this._nSimultaneousRequests && this._queue.length > 0) {
       this._nActiveRequests++;
@@ -224,34 +252,6 @@ export class RequestManager {
       }
     };
     return this._promiseFromUrl(url, requestOptions).then(success, failure);
-  }
-
-  /* Actually get promise from url using XMLHttpRequest */
-  protected _promiseFromUrl(url: string, requestOptions: RequestOptions): Promise<unknown> {
-    return new Promise((resolve, reject) => {
-      const req = buildXMLHttpRequest(
-        requestOptions.methodType,
-        url,
-        requestOptions.withCredentials,
-        requestOptions.contentType,
-      );
-      req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
-      req.onload = function (): void {
-        if (req.status === 200) {
-          resolve(JSON.parse(req.responseText) as any);
-        } else {
-          reject(new RequestNetworkError(req, url));
-        }
-      };
-      req.onerror = function (): void {
-        reject(new RequestNetworkError(req, url));
-      };
-      if (requestOptions.body) {
-        req.send(requestOptions.body);
-      } else {
-        req.send();
-      }
-    });
   }
 }
 

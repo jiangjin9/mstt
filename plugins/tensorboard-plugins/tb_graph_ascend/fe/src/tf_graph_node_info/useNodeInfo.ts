@@ -32,11 +32,11 @@ export interface UseNodeInfoType {
     benchNode: any,
     type: 'inputData' | 'outputData',
   ) => {
-    matchedIoDataset: Array<{}>;
-    unMatchedNpuIoDataset: Array<{}>;
-    unMatchedBenchIoDataset: Array<{}>;
+    matchedIoDataset: Array<Record<string, unknown>>;
+    unMatchedNpuIoDataset: Array<Record<string, unknown>>;
+    unMatchedBenchIoDataset: Array<Record<string, unknown>>;
   };
-  getDetailDataSet: (npuNode: any, benchNode: any) => {};
+  getDetailDataSet: (npuNode: any, benchNode: any) => Array<Record<string, unknown>>;
   converMatchArrayToObject: (resArray: Array<any>) => Array<MactchResult['result']>;
 }
 
@@ -117,7 +117,7 @@ const useNodeInfo = (): UseNodeInfoType => {
   const converMatchArrayToObject = (resArray: Array<any>): Array<MactchResult['result']> => {
     if (resArray.length === 0) return [];
     //内部函数，将二维数组转换为对象
-    const _covertIo = (arrayData: Array<any>): Object | undefined => {
+    const _covertIo = (arrayData: Array<any>): Record<string, unknown> | undefined => {
       if (isEmpty(arrayData)) return undefined;
       const inputItems = {};
       arrayData.forEach((inputArray: any) => {
@@ -155,7 +155,11 @@ const useNodeInfo = (): UseNodeInfoType => {
     npuNode: any,
     benchNode: any,
     type: 'inputData' | 'outputData',
-  ): { matchedIoDataset: Array<{}>; unMatchedNpuIoDataset: Array<{}>; unMatchedBenchIoDataset: Array<{}> } => {
+  ): {
+    matchedIoDataset: Array<Record<string, unknown>>;
+    unMatchedNpuIoDataset: Array<Record<string, unknown>>;
+    unMatchedBenchIoDataset: Array<Record<string, unknown>>;
+  } => {
     if (isEmpty(npuNode?.[type]) && isEmpty(benchNode?.[type])) {
       return {
         matchedIoDataset: [],
@@ -168,9 +172,9 @@ const useNodeInfo = (): UseNodeInfoType => {
     const npuData = cloneDeep(npuNode?.[type]); // 获取当前节点的输入数据
     const benchData = cloneDeep(benchNode?.[type]); // 获取匹配节点的输入数据
 
-    const matchedIoDataset: Array<{}> = []; // 初始化输入数据集
-    const unMatchedBenchIoDataset: Array<{}> = [];
-    const unMatchedNpuIoDataset: Array<{}> = [];
+    const matchedIoDataset: Array<Record<string, unknown>> = []; // 初始化输入数据集
+    const unMatchedBenchIoDataset: Array<Record<string, unknown>> = [];
+    const unMatchedNpuIoDataset: Array<Record<string, unknown>> = [];
     const npuKeys = Object.keys(npuData || {});
     const benchKeys = Object.keys(benchData || {});
     const minLength = Math.min(npuKeys.length, benchKeys.length);
@@ -211,15 +215,15 @@ const useNodeInfo = (): UseNodeInfoType => {
     return { matchedIoDataset, unMatchedNpuIoDataset, unMatchedBenchIoDataset };
   };
 
-  const getDetailDataSet = (npuNode: any, benchNode: any): {} => {
+  const getDetailDataSet = (npuNode: any, benchNode: any): Array<Record<string, unknown>> => {
     if (isEmpty(npuNode) && isEmpty(benchNode)) {
       return [];
     }
     const nodeName = `NPU节点：${npuNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '')}`;
     const benchNodeName = `标杆节点：${benchNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '')}`;
-    const detailData: Array<{}> = [];
+    const detailData: Array<Record<string, unknown>> = [];
     // 获取stackInfo
-    const stackInfo: {} = {};
+    const stackInfo: Record<string, unknown> = {};
     const npustackInfo = npuNode?.stackData;
     const benchstackInfo = benchNode?.stackData;
     if (!isEmpty(npustackInfo)) stackInfo[nodeName] = JSON.parse(npustackInfo.replace(/'/g, '"')).join('\n');
@@ -229,7 +233,7 @@ const useNodeInfo = (): UseNodeInfoType => {
       detailData.push(stackInfo);
     }
     // 获取suggestions
-    const suggestion: {} = {};
+    const suggestion: Record<string, unknown> = {};
     const npusuggestion = npuNode?.suggestions;
     const benchsuggestion = benchNode?.suggestions;
     if (!isEmpty(npusuggestion)) suggestion[nodeName] = converObjectToString(npusuggestion);

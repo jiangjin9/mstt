@@ -26,7 +26,7 @@ import { TfGraphScene } from './tf-graph-scene';
 const TENSOR_SHAPE_DELIM = '\u00D7';
 
 let arrowheadMap = d3
-  .scaleQuantize<String>()
+  .scaleQuantize<string>()
   .domain([MIN_EDGE_WIDTH, MAX_EDGE_WIDTH])
   .range(['small', 'medium', 'large', 'xlarge']);
 /** Minimum stroke width to put edge labels in the middle of edges */
@@ -145,6 +145,7 @@ export function buildGroup(sceneGroup, graph: graphlib.Graph, sceneElement: TfGr
 export function getLabelForBaseEdge(baseEdge: BaseEdge, renderInfo: render.RenderGraphInfo): string {
   const outTensorKey = baseEdge.outputTensorKey;
   let shape: TensorShape = [];
+  if (outTensorKey?.startsWith('[')) {
   if (outTensorKey?.startsWith('[')) {
     shape = JSON.parse(outTensorKey) as TensorShape;
   } else {
@@ -274,7 +275,7 @@ export function appendEdge(
   d: EdgeData,
   sceneElement: {
     renderHierarchy: render.RenderGraphInfo;
-    handleEdgeSelected: Function;
+    handleEdgeSelected?: () => void;
   },
   edgeClass?: string,
 ): void {
@@ -295,7 +296,7 @@ export function appendEdge(
   let strokeWidth;
   // Encode tensor size within edge thickness.
   let size = 1;
-  if (d.label?.metaedge != null) {
+  if (d.label?.metaedge) {
     // There is an underlying Metaedge.
     size = d.label.metaedge.totalSize;
   }

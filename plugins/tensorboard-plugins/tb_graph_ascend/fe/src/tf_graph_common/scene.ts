@@ -135,7 +135,7 @@ export function fit(svg, zoomG, d3zoom, callback): void {
  * @return True if the graph had to be panned to display the
  *            provided node.
  */
-export function panToNode(nodeName: String, svg, zoomG, d3zoom): boolean {
+export function panToNode(nodeName: string, svg, zoomG, d3zoom): boolean {
   const node = <SVGAElement>d3.select(svg).select(`[data-name="${nodeName}"]`).node();
   if (!node) {
     console.warn(`panToNode() failed for node name "${nodeName}"`);
@@ -489,7 +489,11 @@ export function addHealthPill(
   // Center this health pill just right above the node for the op.
   let shouldRoundOnesDigit = false;
 
-  function calculateHealthPillPosition(nodeInfo, healthPillWidth, healthPillHeight) {
+  function calculateHealthPillPosition(
+    nodeInfo,
+    healthPillWidth,
+    healthPillHeight,
+  ): { healthPillX: number; healthPillY: number } {
     let healthPillX = nodeInfo.x - healthPillWidth / 2;
     let healthPillY = nodeInfo.y - healthPillHeight - nodeInfo.height / 2 - 2;
 
@@ -500,14 +504,14 @@ export function addHealthPill(
     return { healthPillX, healthPillY };
   }
 
-  function hasNonInfOrNaNValue(lastHealthPillElementsBreakdown) {
+  function hasNonInfOrNaNValue(lastHealthPillElementsBreakdown): any {
     return (
       lastHealthPillElementsBreakdown[2] || lastHealthPillElementsBreakdown[3] || lastHealthPillElementsBreakdown[4]
     );
   }
 
-  function isIntegerOutputType(attributes) {
-    if (!attributes || !attributes?.length) {
+  function isIntegerOutputType(attributes): boolean {
+    if (!attributes?.length) {
       return false;
     }
 

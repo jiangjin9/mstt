@@ -13,16 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-export type MatchNodeInfo = {
+export interface MatchNodeInfo {
   success: boolean;
   data?: {
     name?: string;
-    inputData?: {};
-    outputData?: {};
+    inputData?: Record<string, unknown>;
+    outputData?: Record<string, unknown>;
     stackData?: string;
-    suggestions?: {};
+    suggestions?: Record<string, unknown>;
     include?: number;
     subnodes?: Array<string>;
   };
   error?: string;
-};
+}

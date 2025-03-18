@@ -190,136 +190,12 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
 
   @property({ type: Object })
   selection: Selection;
-  /**
-   * Pans to a node. Assumes that the node exists.
-   * @param nodeName {string} The name of the node to pan to.
-   */
-  panToNode(nodeName): void {
-    (this.$$('tf-graph-scene') as any).panToNode(nodeName);
-  }
 
   @observe('graphHierarchy', 'edgeWidthFunction', 'handleNodeSelected', 'edgeLabelFunction', 'handleEdgeSelected')
   _buildNewRenderHierarchy(): void {
     let graphHierarchy = this.graphHierarchy;
     if (!graphHierarchy) return;
     this._buildRenderHierarchy(graphHierarchy);
-  }
-
-  ready(): void {
-    super.ready();
-
-    this.addEventListener('graph-select', this._graphSelected.bind(this));
-    this.addEventListener('disable-click', this._disableClick.bind(this));
-    this.addEventListener('enable-click', this._enableClick.bind(this));
-    // Nodes
-    this.addEventListener('node-toggle-expand', this._nodeToggleExpand.bind(this));
-    document.addEventListener('menu-expand-node-changed', this._handleMenuExpandNodeChanged.bind(this));
-    document.addEventListener('parent-node-toggle-expand', this._parentNodeToggleExpand.bind(this));
-    this.addEventListener('node-select', this._nodeSelected.bind(this));
-    this.addEventListener('node-highlight', this._nodeHighlighted.bind(this));
-    this.addEventListener('node-unhighlight', this._nodeUnhighlighted.bind(this));
-    this.addEventListener('node-toggle-extract', this._nodeToggleExtract.bind(this));
-    // Edges
-    this.addEventListener('edge-select', this._edgeSelected.bind(this));
-    this.addEventListener('edge-highlight', this._edgeHighlighted.bind(this));
-    this.addEventListener('edge-unhighlight', this._edgeUnhighlighted.bind(this));
-
-    // Annotations
-
-    /* Note: currently highlighting/selecting annotation node has the same
-     * behavior as highlighting/selecting actual node so we point to the same
-     * set of event listeners.  However, we might redesign this to be a bit
-     * different.
-     */
-    this.addEventListener('annotation-select', this._nodeSelected.bind(this));
-    this.addEventListener('annotation-highlight', this._nodeHighlighted.bind(this));
-    this.addEventListener('annotation-unhighlight', this._nodeUnhighlighted.bind(this));
-  }
-
-  _buildRenderHierarchy(graphHierarchy: tf_graph_hierarchy.MergedHierarchy): void {
-    if (
-      graphHierarchy.npu.root.type !== tf_graph.NodeType.META &&
-      graphHierarchy.bench?.root.type !== tf_graph.NodeType.META
-    ) {
-      // root must be metanode but sometimes Polymer's dom-if has not
-      // remove tf-graph element yet in <tf-node-info>
-      // and thus mistakenly pass non-metanode to this module.
-      return;
-    }
-
-    // Certain Polymer property setter are dynamically generated and is not properly
-    // typed.
-    const anyThis = this as any;
-
-    const renderGraph = tf_graph_util.time(
-      'new tf_graph_render.Hierarchy',
-      () => {
-        const npuRenderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy.npu);
-        const mergedRenderGraph: tf_graph_render.MergedRenderGraphInfo = { npu: npuRenderGraph };
-        if (graphHierarchy.bench) {
-          const benchRenderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy.bench);
-          mergedRenderGraph.bench = benchRenderGraph;
-        }
-        return mergedRenderGraph;
-      },
-      tb_debug.GraphDebugEventId.RENDER_BUILD_HIERARCHY,
-    );
-    setTimeout(() => {
-      if (_isRankJump) {
-        this.fire('node-select', { name: _isRankJump });
-        _isRankJump = '';
-      }
-    }, tf_graph_layout.PARAMS.animation.duration);
-    anyThis._setRenderHierarchy(renderGraph);
-  }
-
-  _getVisible(name: string): string {
-    if (!name) {
-      return name;
-    }
-    const tempHierarchy = (
-      name.startsWith(BENCH_PREFIX) ? this.renderHierarchy.bench : this.renderHierarchy.npu
-    ) as tf_graph_render.RenderGraphInfo;
-    return tempHierarchy.getNearestVisibleAncestor(name);
-  }
-
-  fit(): void {
-    (this.$.scene as any).fit();
-    (this.$$('#bench') as any).fit();
-  }
-
-  getImageBlob(): Promise<Blob> {
-    return (this.$.scene as any).getImageBlob();
-  }
-
-  _graphChanged(): void {
-    if (!this.graphHierarchy) {
-      return;
-    }
-
-    // When a new graph is loaded, fire this event so that there is no
-    // info-card being displayed for the previously-loaded graph.
-    this.fire('graph-select');
-  }
-
-  _graphSelected(event): void {
-    // Graph selection is not allowed during an active zoom event, as the
-    // click seen during a zoom/pan is part of the zooming and does not
-    // indicate a user desire to click on a specific section of the graph.
-    if (this._allowGraphSelect) {
-      this.set('selectedEdge', null);
-    }
-    // Reset this variable as a bug in d3 zoom behavior can cause zoomend
-    // callback not to be called if a right-click happens during a zoom event.
-    this._allowGraphSelect = true;
-  }
-
-  _disableClick(event): void {
-    this._allowGraphSelect = false;
-  }
-
-  _enableClick(event): void {
-    this._allowGraphSelect = true;
   }
 
   @observe('selectedNode')
@@ -476,6 +352,131 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
           }
         });
     }
+  }
+
+  /**
+   * Pans to a node. Assumes that the node exists.
+   * @param nodeName {string} The name of the node to pan to.
+   */
+  panToNode(nodeName): void {
+    (this.$$('tf-graph-scene') as any).panToNode(nodeName);
+  }
+
+  ready(): void {
+    super.ready();
+
+    this.addEventListener('graph-select', this._graphSelected.bind(this));
+    this.addEventListener('disable-click', this._disableClick.bind(this));
+    this.addEventListener('enable-click', this._enableClick.bind(this));
+    // Nodes
+    this.addEventListener('node-toggle-expand', this._nodeToggleExpand.bind(this));
+    document.addEventListener('menu-expand-node-changed', this._handleMenuExpandNodeChanged.bind(this));
+    document.addEventListener('parent-node-toggle-expand', this._parentNodeToggleExpand.bind(this));
+    this.addEventListener('node-select', this._nodeSelected.bind(this));
+    this.addEventListener('node-highlight', this._nodeHighlighted.bind(this));
+    this.addEventListener('node-unhighlight', this._nodeUnhighlighted.bind(this));
+    this.addEventListener('node-toggle-extract', this._nodeToggleExtract.bind(this));
+    // Edges
+    this.addEventListener('edge-select', this._edgeSelected.bind(this));
+    this.addEventListener('edge-highlight', this._edgeHighlighted.bind(this));
+    this.addEventListener('edge-unhighlight', this._edgeUnhighlighted.bind(this));
+
+    // Annotations
+
+    /* Note: currently highlighting/selecting annotation node has the same
+     * behavior as highlighting/selecting actual node so we point to the same
+     * set of event listeners.  However, we might redesign this to be a bit
+     * different.
+     */
+    this.addEventListener('annotation-select', this._nodeSelected.bind(this));
+    this.addEventListener('annotation-highlight', this._nodeHighlighted.bind(this));
+    this.addEventListener('annotation-unhighlight', this._nodeUnhighlighted.bind(this));
+  }
+
+  _buildRenderHierarchy(graphHierarchy: tf_graph_hierarchy.MergedHierarchy): void {
+    if (
+      graphHierarchy.npu.root.type !== tf_graph.NodeType.META &&
+      graphHierarchy.bench?.root.type !== tf_graph.NodeType.META
+    ) {
+      // root must be metanode but sometimes Polymer's dom-if has not
+      // remove tf-graph element yet in <tf-node-info>
+      // and thus mistakenly pass non-metanode to this module.
+      return;
+    }
+
+    // Certain Polymer property setter are dynamically generated and is not properly
+    // typed.
+    const anyThis = this as any;
+
+    const renderGraph = tf_graph_util.time(
+      'new tf_graph_render.Hierarchy',
+      () => {
+        const npuRenderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy.npu);
+        const mergedRenderGraph: tf_graph_render.MergedRenderGraphInfo = { npu: npuRenderGraph };
+        if (graphHierarchy.bench) {
+          const benchRenderGraph = new tf_graph_render.RenderGraphInfo(graphHierarchy.bench);
+          mergedRenderGraph.bench = benchRenderGraph;
+        }
+        return mergedRenderGraph;
+      },
+      tb_debug.GraphDebugEventId.RENDER_BUILD_HIERARCHY,
+    );
+    setTimeout(() => {
+      if (_isRankJump) {
+        this.fire('node-select', { name: _isRankJump });
+        _isRankJump = '';
+      }
+    }, tf_graph_layout.PARAMS.animation.duration);
+    anyThis._setRenderHierarchy(renderGraph);
+  }
+
+  _getVisible(name: string): string {
+    if (!name) {
+      return name;
+    }
+    const tempHierarchy = (
+      name.startsWith(BENCH_PREFIX) ? this.renderHierarchy.bench : this.renderHierarchy.npu
+    ) as tf_graph_render.RenderGraphInfo;
+    return tempHierarchy.getNearestVisibleAncestor(name);
+  }
+
+  fit(): void {
+    (this.$.scene as any).fit();
+    (this.$$('#bench') as any).fit();
+  }
+
+  getImageBlob(): Promise<Blob> {
+    return (this.$.scene as any).getImageBlob();
+  }
+
+  _graphChanged(): void {
+    if (!this.graphHierarchy) {
+      return;
+    }
+
+    // When a new graph is loaded, fire this event so that there is no
+    // info-card being displayed for the previously-loaded graph.
+    this.fire('graph-select');
+  }
+
+  _graphSelected(event): void {
+    // Graph selection is not allowed during an active zoom event, as the
+    // click seen during a zoom/pan is part of the zooming and does not
+    // indicate a user desire to click on a specific section of the graph.
+    if (this._allowGraphSelect) {
+      this.set('selectedEdge', null);
+    }
+    // Reset this variable as a bug in d3 zoom behavior can cause zoomend
+    // callback not to be called if a right-click happens during a zoom event.
+    this._allowGraphSelect = true;
+  }
+
+  _disableClick(event): void {
+    this._allowGraphSelect = false;
+  }
+
+  _enableClick(event): void {
+    this._allowGraphSelect = true;
   }
 
   // Called only when a new (non-null) node is selected.
@@ -645,7 +646,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
     }
   }
 
-  _updateMarkerOfSelectedEdge(selectedEdge, isSelected) {
+  _updateMarkerOfSelectedEdge(selectedEdge, isSelected): void {
     if (selectedEdge.label) {
       const statsName = isSelected ? 'selected-' : 'highlighted-';
       // The marker will vary based on the direction of the edge.

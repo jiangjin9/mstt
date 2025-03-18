@@ -40,17 +40,17 @@ import { Hierarchy } from './hierarchy';
 import { NodeOpType } from './proto';
 
 const NODE_LINE_FEED_NUMBER = 5;
-export type EdgeData = {
+export interface EdgeData {
   v: string;
   w: string;
   id: number;
   label: RenderMetaedgeInfo;
-};
+}
 
-export type Point = {
+export interface Point {
   x: number;
   y: number;
-};
+}
 /**
  * Color parameters for op nodes.
  */
@@ -211,18 +211,20 @@ export interface MergedRenderGraphInfo {
  */
 export class RenderGraphInfo {
   hierarchy: Hierarchy;
+  renderedOpNames: string[];
+  /** Scale for the thickness of edges when there is no shape information. */
+  edgeWidthSizedBasedScale: d3.ScaleLinear<number, number> | d3.ScalePower<number, number>;
+  root: RenderGroupNodeInfo;
+  traceInputs: boolean;
   private index: {
     [nodeName: string]: RenderNodeInfo;
   };
-  renderedOpNames: string[];
   private toRenderEdgeObjs: {
     v: string;
     w: string;
     id: number;
     edge: tf_graph.Metaedge;
   }[];
-  /** Scale for the thickness of edges when there is no shape information. */
-  edgeWidthSizedBasedScale: d3.ScaleLinear<number, number> | d3.ScalePower<number, number>;
   // Since the rendering information for each node is constructed lazily,
   // upon node's expansion by the user, we keep a map between the node's name
   // and whether the rendering information was already constructed for that
@@ -230,8 +232,6 @@ export class RenderGraphInfo {
   private hasSubhierarchy: {
     [nodeName: string]: boolean;
   };
-  root: RenderGroupNodeInfo;
-  traceInputs: boolean;
   constructor(hierarchy: Hierarchy) {
     this.hierarchy = hierarchy;
     this.index = {};
@@ -364,68 +364,6 @@ export class RenderGraphInfo {
    */
   getNamesOfRenderedOps(): string[] {
     return this.renderedOpNames;
-  }
-
-  /**
-   * Clones an op node and adds it to a metagraph. Does nothing if an op node
-   * with the same new name has already been created within the metagraph. This
-   * method is used when duplicating a library function to be injected within a
-   * metanode representing a function call.
-   * @param parentMetanode The parent metanode on which to add the new node.
-   * @param node The op node to clone.
-   * @param newPrefix The prefix string to use in lieu of the one that merely
-   *     indicates that the metanode represents a function defined in the
-   *     library. This prefix should reflect graph hierarchy.
-   * @return The newly created op node (the clone of the original).
-   */
-  private cloneAndAddFunctionOpNode(
-    parentMetanode: Metanode,
-    libraryFunctionNodeName: string,
-    node: OpNode,
-    newPrefix: string,
-  ): OpNode {
-    const newName = node.name.replace(libraryFunctionNodeName, newPrefix);
-    let newOpNode = parentMetanode.metagraph.node(newName) as any;
-    if (newOpNode) {
-      // This node had already been created and added to the graph.
-      return newOpNode;
-    }
-    // Create a new op node.
-    newOpNode = new OpNodeImpl({
-      name: newName,
-      input: [],
-      op: node.op,
-      input_data: _.cloneDeep(node.inputData),
-      output_data: _.cloneDeep(node.outputData),
-      stack_info: _.cloneDeep(node.stackData),
-      suggestions: _.cloneDeep(node.suggestions),
-      isLeaf: false,
-      attr: _.cloneDeep(node.attr),
-      node_type: NodeOpType.DEFAULT,
-      matched_node_link: _.cloneDeep(node.matchedNodeLink),
-    });
-    // Update various properties.
-    newOpNode.cardinality = node.cardinality;
-    newOpNode.include = node.include;
-    newOpNode.outputShapes = _.cloneDeep(node.outputShapes);
-    // Update the inputs of the new node to reflect the new path.
-    newOpNode.inputs = node.inputs.map((normalizedInput) => {
-      const newNormalizedInput = _.clone(normalizedInput);
-      newNormalizedInput.name = normalizedInput.name.replace(libraryFunctionNodeName, newPrefix);
-      return newNormalizedInput;
-    });
-    // Add the new op node to the hierarchy and metagraph. Also add it to its
-    // parent metanode.
-    newOpNode.parentNode = parentMetanode;
-    parentMetanode.metagraph.setNode(newOpNode.name, newOpNode);
-    this.hierarchy.setNode(newOpNode.name, newOpNode);
-    // Update embeddings.
-    const updateEmbeddingOpNode = (embeddingNode): OpNode => {
-      return this.cloneAndAddFunctionOpNode(parentMetanode, libraryFunctionNodeName, embeddingNode, newPrefix);
-    };
-    newOpNode.inEmbeddings = node.inEmbeddings.map(updateEmbeddingOpNode);
-    newOpNode.outEmbeddings = node.outEmbeddings.map(updateEmbeddingOpNode);
-    return newOpNode;
   }
 
   buildSubhierarchy(nodeName: string, subGraph: tf_graph.SlimGraph | undefined = undefined): void {
@@ -727,6 +665,68 @@ export class RenderGraphInfo {
 
   checkSubhierarchy(nodeName: string): boolean {
     return nodeName in this.hasSubhierarchy;
+  }
+
+  /**
+   * Clones an op node and adds it to a metagraph. Does nothing if an op node
+   * with the same new name has already been created within the metagraph. This
+   * method is used when duplicating a library function to be injected within a
+   * metanode representing a function call.
+   * @param parentMetanode The parent metanode on which to add the new node.
+   * @param node The op node to clone.
+   * @param newPrefix The prefix string to use in lieu of the one that merely
+   *     indicates that the metanode represents a function defined in the
+   *     library. This prefix should reflect graph hierarchy.
+   * @return The newly created op node (the clone of the original).
+   */
+  private cloneAndAddFunctionOpNode(
+    parentMetanode: Metanode,
+    libraryFunctionNodeName: string,
+    node: OpNode,
+    newPrefix: string,
+  ): OpNode {
+    const newName = node.name.replace(libraryFunctionNodeName, newPrefix);
+    let newOpNode = parentMetanode.metagraph.node(newName) as any;
+    if (newOpNode) {
+      // This node had already been created and added to the graph.
+      return newOpNode;
+    }
+    // Create a new op node.
+    newOpNode = new OpNodeImpl({
+      name: newName,
+      input: [],
+      op: node.op,
+      input_data: _.cloneDeep(node.inputData),
+      output_data: _.cloneDeep(node.outputData),
+      stack_info: _.cloneDeep(node.stackData),
+      suggestions: _.cloneDeep(node.suggestions),
+      isLeaf: false,
+      attr: _.cloneDeep(node.attr),
+      node_type: NodeOpType.DEFAULT,
+      matched_node_link: _.cloneDeep(node.matchedNodeLink),
+    });
+    // Update various properties.
+    newOpNode.cardinality = node.cardinality;
+    newOpNode.include = node.include;
+    newOpNode.outputShapes = _.cloneDeep(node.outputShapes);
+    // Update the inputs of the new node to reflect the new path.
+    newOpNode.inputs = node.inputs.map((normalizedInput) => {
+      const newNormalizedInput = _.clone(normalizedInput);
+      newNormalizedInput.name = normalizedInput.name.replace(libraryFunctionNodeName, newPrefix);
+      return newNormalizedInput;
+    });
+    // Add the new op node to the hierarchy and metagraph. Also add it to its
+    // parent metanode.
+    newOpNode.parentNode = parentMetanode;
+    parentMetanode.metagraph.setNode(newOpNode.name, newOpNode);
+    this.hierarchy.setNode(newOpNode.name, newOpNode);
+    // Update embeddings.
+    const updateEmbeddingOpNode = (embeddingNode): OpNode => {
+      return this.cloneAndAddFunctionOpNode(parentMetanode, libraryFunctionNodeName, embeddingNode, newPrefix);
+    };
+    newOpNode.inEmbeddings = node.inEmbeddings.map(updateEmbeddingOpNode);
+    newOpNode.outEmbeddings = node.outEmbeddings.map(updateEmbeddingOpNode);
+    return newOpNode;
   }
 }
 /**

@@ -100,8 +100,6 @@ class TfVaadinTable extends PolymerElement {
     `;
   }
 
-  renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
-
   @property({ type: Object })
   syncGrid?: HTMLElement; // 点击高亮需要同步的表格元素
 
@@ -125,6 +123,8 @@ class TfVaadinTable extends PolymerElement {
     computed: '_isEmptyGrid(ioDataset)',
   })
   isEmptyGrid!: false;
+
+  renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
 
   override connectedCallback(): void {
     super.connectedCallback();
