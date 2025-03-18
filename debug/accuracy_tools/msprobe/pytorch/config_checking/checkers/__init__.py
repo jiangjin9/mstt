@@ -20,6 +20,7 @@ import msprobe.pytorch.config_checking.checkers.pip_checker
 import msprobe.pytorch.config_checking.checkers.checkpoint_checker
 import msprobe.pytorch.config_checking.checkers.dataset_checker
 import msprobe.pytorch.config_checking.checkers.weights_checker
+import msprobe.pytorch.config_checking.checkers.hyperparameter_checker
 
 
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
