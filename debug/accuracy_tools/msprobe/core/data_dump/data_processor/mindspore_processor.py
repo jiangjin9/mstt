@@ -43,7 +43,6 @@ class MindsporeDataProcessor(BaseDataProcessor):
         self.mindspore_object_key = {
             "dtype": self.analyze_dtype_in_kwargs
         }
-        self.stat_stack_list = []
         self._async_dump_cache = {}
         self.api_register = get_api_register()
 
