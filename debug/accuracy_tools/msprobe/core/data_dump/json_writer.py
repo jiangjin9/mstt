@@ -139,7 +139,6 @@ class DataWriter:
         return self.stat_stack_list[index][0]
 
     def get_buffer_values_min(self, index):
-        print(f"self.stat_stack_list[index]:{self.stat_stack_list[index]}")
         return self.stat_stack_list[index][1]
 
     def flush_stat_stack(self):
