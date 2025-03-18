@@ -19,7 +19,7 @@ import shutil
 import torch
 import torch.distributed as dist
 
-from msprobe.core.common.file_utils import load_json, split_zip_file_path, create_directory, extract_zip
+from msprobe.core.common.file_utils import load_json, split_zip_file_path, create_directory, extract_zip, make_dir
 from msprobe.pytorch.config_checking.checkers.base_checker import PackInput
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 
@@ -56,13 +56,14 @@ class ConfigChecker:
         config_checking_print(f"extract zip file {cmp_zip_path} to {cmp_dir}")
 
         output_dir = os.path.join(outpath, "output")
-        os.mkdir(output_dir)
+        make_dir(output_dir)
         for checker in ConfigChecker.checkers.values():
             checker.compare_ex(bench_dir, cmp_dir, output_dir)
-        config_checking_print(f"config checking result save to {output_dir}")
+        config_checking_print(f"config checking result save to {os.path.realpath(output_dir)}")
 
 
     def pack(self):
+        config_checking_print(f"pack result zip path {os.path.realpath(self.pack_input.output_zip_path)}")
         if dist.is_initialized() and dist.get_rank() == 0:
             config_checking_print(f"pack result zip path {self.pack_input.output_zip_path}")
             if os.path.exists(self.pack_input.output_zip_path):
