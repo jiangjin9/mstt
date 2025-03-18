@@ -15,17 +15,17 @@ bool FileParser::CheckFilePathVaild(const std::string &filePath) {
         LOG(LogRank::Error) << "File path is empty";
         return false;
     }
-    if (!fs::exists(filePath)) {
+    if (!filesystem::exists(filePath)) {
         LOG(LogRank::Error) << "File path  does not exist";
         return false;
     }
 
-    if (fs::file_size(filePath) >= sizeLimit) {
+    if (filesystem::file_size(filePath) >= sizeLimit) {
         LOG(LogRank::Error) << "File exceeds size limit";
         return false;
     }
-    auto readPermission = fs::status(filePath).permissions() & fs::perms::owner_read;
-    if (readPermission == fs::perms::none) {
+    auto readPermission = filesystem::status(filePath).permissions() & filesystem::perms::owner_read;
+    if (readPermission == filesystem::perms::none) {
         LOG(LogRank::Error) << "File not permit to read";
         return false;
     }

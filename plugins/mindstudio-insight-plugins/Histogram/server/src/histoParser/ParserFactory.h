@@ -9,12 +9,10 @@
 #include "defs/HistoConceptDefs.h"
 #ifdef _WIN32
 #include <filesystem>
-namespace fs = std::filesystem;
+namespace filesystem = std::filesystem;
 #else
-
 #include <experimental/filesystem>
-
-namespace fs = std::experimental::filesystem;
+namespace filesystem = std::experimental::filesystem;
 #endif
 #include "TFEventParser.h"
 #include "MindsporeParser.h"
@@ -36,7 +34,7 @@ private:
         for (const auto &[k, v]: fileTypeMap_) {
             std::regex regex(k);
             std::smatch match;
-            std::string fileName = fs::path(filePath).filename().string();
+            std::string fileName = filesystem::path(filePath).filename().string();
             if (std::regex_search(fileName, match, regex)) {
                 return v;
             }
