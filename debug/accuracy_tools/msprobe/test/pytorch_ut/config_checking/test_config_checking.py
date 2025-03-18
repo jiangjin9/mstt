@@ -6,8 +6,6 @@ import torch
 import json
 import numpy as np
 import torch.nn as nn
-from multiprocessing import Process
-from time import sleep
 from msprobe.pytorch.config_checking.config_checker import ConfigChecker
 
 testdir = os.path.dirname(__file__)
@@ -67,18 +65,15 @@ def train_test(config_dict, seed, mock_env, mock_pip):
     json.dump(config_dict, open(config_path, 'w', encoding='utf-8'))
     ConfigChecker(config_path, test_module)
 
-    for input_data, label in get_test_dataset():
-        output = test_module(input_data)
-        loss = loss_fun(output, label)
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-
-
-def process_train_test(config_dict, seed=1234):
-    p = Process(target=train_test, args=(config_dict, seed))
-    p.start()
-    sleep(3)
+    try:
+        for input_data, label in get_test_dataset():
+            output = test_module(input_data)
+            loss = loss_fun(output, label)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+    except Exception:
+        pass
 
 
 class TestConfigChecker(unittest.TestCase):
@@ -89,16 +84,18 @@ class TestConfigChecker(unittest.TestCase):
         config_dict1 = {
             "env args": True,
             "pip data": True,
+            "shell path": [os.path.join(testdir, "cmp.sh")],
             "output zip path": os.path.join(temp_dir, "config_check_pack1.zip")
         }
-        process_train_test(config_dict1, 1234)
+        train_test(config_dict1, 1234)
 
         config_dict2 = {
             "env args": True,
             "pip data": True,
+            "shell path": [os.path.join(testdir, "bench.sh")],
             "output zip path": os.path.join(temp_dir, "config_check_pack2.zip")
         }
-        process_train_test(config_dict2, 1233)
+        train_test(config_dict2, 1233)
 
         ConfigChecker.compare(config_dict1["output zip path"],
                               config_dict2["output zip path"],
@@ -107,4 +104,9 @@ class TestConfigChecker(unittest.TestCase):
         compare_output_dir = os.path.join(temp_dir, "compare_output", "output")
         with open(os.path.join(compare_output_dir, "pip_data_check_result.txt"), 'r', encoding='utf-8') as file:
             lines = file.readlines()
+        with open(os.path.join(compare_output_dir, "hyperparameter_diff.txt"), 'r', encoding='utf-8') as file:
+            hyperparameter_diff = file.readlines()
         self.assertEqual(lines[1], " package_name:transformers, npu_version:0.0.1, bench_version:0.0.2\n")
+        self.assertEqual(len(hyperparameter_diff), 6)
+        self.assertEqual(hyperparameter_diff[1],
+                         '  Parameter \'load\' (matched with \'load\'): load: "./aaa" -> "your model ckpt path"\n')
