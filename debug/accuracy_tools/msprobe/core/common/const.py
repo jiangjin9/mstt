@@ -754,6 +754,7 @@ class DistributedCheckConst:
     ALL_TO_ALL_SINGLE = "all_to_all_single"
     BROADCAST_SRC_INDEX = 1
     FIRST_TENSOR_INDEX = 0
+    MAX_CUMSUM_CHECK_NUM = 1000
     
     REDOPTYPE_SUM = "RedOpType.SUM"
     REDOPTYPE_PRODUCT = "RedOpType.PRODUCT"

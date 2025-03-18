@@ -15,10 +15,40 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import itertools
 import torch
+import tqdm
 
-from msprobe.core.common.const import CompareConst
+from msprobe.core.common.const import CompareConst, DistributedCheckConst
 
+
+def cumulative_check(rank, inputs, output, min_bound, max_bound):
+    # 检查每个元素是否在最小值和最大值之间
+    res = CompareConst.PASS
+    out_of_bounds = torch.nonzero((output < min_bound) | (output > max_bound))
+    if out_of_bounds.shape[0] == 0:
+        return res
+    # 对超出范围的值进行累加序遍历检查
+    perms = list(itertools.permutations(list(range(len(inputs)))))
+    if len(out_of_bounds) > DistributedCheckConst.MAX_CUMSUM_CHECK_NUM:
+        res = CompareConst.WARNING
+        out_of_bounds = out_of_bounds[: DistributedCheckConst.MAX_CUMSUM_CHECK_NUM]
+    pbar = tqdm.tqdm(
+        out_of_bounds,
+        position=rank + 1,
+        desc=f"Suspicious cumulative result check for rank{rank}",
+    )
+    for indice in pbar:
+        indice_tuple = tuple(indice)
+        input_values = torch.stack([input_[indice_tuple] for input_ in inputs])[perms]
+        for i in range(1, len(inputs)):
+            input_values[:, 0] += input_values[:, i]
+        if output[indice_tuple] not in input_values[:, 0]:
+            res = CompareConst.ERROR
+            break
+    pbar.close()
+    return res
+    
 
 def compare_broadcast(device_out, bench_out, **kwargs):
     if len(device_out) < 1:
@@ -31,9 +61,20 @@ def compare_broadcast(device_out, bench_out, **kwargs):
 def compare_all_reduce(device_out, bench_out, **kwargs):
     if len(device_out) < 1:
         raise ValueError("device_out should not be empty")
-    compare_result = torch.equal(device_out[0].cpu(), bench_out)
-
-    return CompareConst.PASS if compare_result else CompareConst.ERROR
+    if isinstance(bench_out, tuple):
+        rank = kwargs.get("local_rank", 0)
+        input_args = kwargs.get("input_args", [])
+        tensors = []
+        for arg in input_args:
+            if len(arg) > 0:
+                tensors.append(arg[0])
+        if len(tensors) < 1:
+            raise ValueError("input_args should have at least 1 element")
+        result = cumulative_check(rank, tensors, device_out[0].cpu(), *bench_out)
+    else:
+        compare_result = torch.equal(device_out[0].cpu(), bench_out)
+        result = CompareConst.PASS if compare_result else CompareConst.ERROR
+    return result
 
 
 def compare_scatter(device_out, bench_out, **kwargs):

@@ -261,3 +261,54 @@ def compare_bool_tensor(bench_output, device_output):
     error_rate = float(error_nums / bench_output.size)
     result = CompareConst.PASS if error_rate == 0 else CompareConst.ERROR
     return error_rate, result, ""
+
+
+def maximize_kahan_loss(cumsum, addend, negative=False):
+    """
+    Calculate the precision loss in Kahan summation and select the maximum or minimum loss.
+
+    Parameters:
+        cumsum (torch.Tensor): The current cumulative sum.
+        addend (torch.Tensor): The value to be added in the current step.
+        negative (bool): Whether to select the negative direction of loss.
+            Default is False (select positive direction which minimizes the sum).
+
+    Returns:
+        loss_res (torch.Tensor): The selected maximum or minimum loss value.
+        mask (torch.Tensor):
+            A boolean mask indicating whether the loss value should be compensated.
+    """
+    loss_all = (cumsum + addend) - cumsum - addend
+    if negative:
+        loss_res = torch.min(loss_all, dim=0)[0]
+        mask = loss_res <= 0
+    else:
+        loss_res = torch.max(loss_all, dim=0)[0]
+        mask = loss_res >= 0
+    return loss_res, mask
+
+
+def kahan_range(tensors, negative=False):
+    """
+    Perform Kahan summation on a list of tensors and track precision loss.
+
+    Parameters:
+        tensors (list of torch.Tensor): The list of tensors to be summed.
+        negative (bool): Whether to select the negative direction of loss.
+            Default is False (select positive direction which minimizes the sum).
+    Returns:
+        sum_max: The summation results.
+    """
+    if len(tensors) < 1:
+        raise ValueError("tensors should have at least 1 element")
+    cumsum_temp = torch.clone(tensors[0]).unsqueeze(dim=0)
+    sum_max = torch.clone(tensors[0])
+    loss_max = torch.tensor(0)
+
+    for tensor in tensors[1:]:
+        addend = tensor - loss_max
+        loss_max, mask = maximize_kahan_loss(cumsum_temp, addend, negative)
+        sum_max = sum_max + (addend - torch.where(mask, loss_max, 0))
+        loss_max = torch.where(mask, 0, loss_max)
+        cumsum_temp = torch.cat((cumsum_temp, sum_max.unsqueeze(dim=0)))
+    return sum_max
