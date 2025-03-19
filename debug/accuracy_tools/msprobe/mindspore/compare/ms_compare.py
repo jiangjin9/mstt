@@ -165,8 +165,11 @@ class MSComparator(Comparator):
         pt_api_indices_dict = self.get_api_indices_dict(bench_df)
 
         for mapping_dict in self.api_mapping_dict:
-            if not all(len(mapping_dict.get(k1, [])) == len(mapping_dict.get(k2, [])) for k1, k2 in
-                       CompareConst.API_MAPPING_KEYS_TO_COMPARE):
+            all_length_equal = True
+            for k1, k2 in CompareConst.API_MAPPING_KEYS_TO_COMPARE:
+                if len(mapping_dict.get(k1, [])) != len(mapping_dict.get(k2, [])):
+                    all_length_equal = False
+            if not all_length_equal:
                 logger.warning('The user-defined mapping table is incorrect,\
                                 make sure that the number of parameters is equal')
                 continue

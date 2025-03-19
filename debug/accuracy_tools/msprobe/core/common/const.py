@@ -554,7 +554,7 @@ class CompareConst:
 
     API_MAPPING_KEYS_TO_COMPARE = [
                 ('ms_args', 'pt_args'),
-                ('ms_output', 'pt_output'),
+                ('ms_outputs', 'pt_outputs'),
                 ('ms_parameters', 'pt_parameters'),
                 ('ms_parameters_grad', 'pt_parameters_grad'),
             ]

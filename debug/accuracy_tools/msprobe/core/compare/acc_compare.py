@@ -64,18 +64,6 @@ class Comparator(ABC):
         self.fuzzy_match = mode_config.fuzzy_match
         self.dump_mode = mode_config.dump_mode
 
-    def _init_data_mapping(self, data_mapping):
-        """
-        初始化data_mapping_dict
-        """
-        if isinstance(data_mapping, str) or data_mapping is None:
-            self.data_mapping_dict = self.load_mapping_file(data_mapping)
-        elif isinstance(data_mapping, dict):
-            self.data_mapping_dict = data_mapping
-        else:
-            raise TypeError(f"The type of parameter `data_mapping` must be dict, str or None, but got "
-                            f"{type(data_mapping)}")
-
     @staticmethod
     def load_mapping_file(mapping_file):
         if isinstance(mapping_file, str):
@@ -278,8 +266,10 @@ class Comparator(ABC):
             result_df.loc[condition_md5_equal, CompareConst.RESULT] = CompareConst.PASS
             result_df.loc[~condition_md5_equal & ~condition_no_bench, CompareConst.RESULT] = CompareConst.DIFF
         elif self.dump_mode == Const.SUMMARY:
-            warning_list = [self.calc_summary_diff(result_df, condition_no_bench, stats_index) for stats_index in
-                            ['max', 'min', 'mean', 'l2norm']]
+            warning_list = [
+                self.calc_summary_diff(result_df, condition_no_bench, stats_index)
+                for stats_index in ['max', 'min', 'mean', 'l2norm']
+            ]
             warning_flag = pd.DataFrame(warning_list).all()
             result_df.loc[~condition_no_bench, [CompareConst.RESULT, CompareConst.ERROR_MESSAGE]] = ''
             result_df.loc[warning_flag, CompareConst.RESULT] = CompareConst.WARNING
@@ -289,7 +279,7 @@ class Comparator(ABC):
                          CompareConst.MAX_ABS_ERR, CompareConst.MAX_RELATIVE_ERR,
                          CompareConst.ONE_THOUSANDTH_ERR_RATIO, CompareConst.FIVE_THOUSANDTHS_ERR_RATIO,
                          CompareConst.ERROR_MESSAGE]
-            result_df.loc[~condition_no_bench, fill_cols] = ''  # TODO 注意和pt对齐
+            result_df.loc[~condition_no_bench, fill_cols] = ''
             result_df.loc[~condition_no_bench, CompareConst.ACCURACY] = CompareConst.ACCURACY_CHECK_YES
 
         return result_df[header]
@@ -474,6 +464,18 @@ class Comparator(ABC):
         except ValueError as e:
             logger.error('result dataframe is not found.')
             raise CompareException(CompareException.INVALID_DATA_ERROR) from e
+
+    def _init_data_mapping(self, data_mapping):
+        """
+        初始化data_mapping_dict
+        """
+        if isinstance(data_mapping, str) or data_mapping is None:
+            self.data_mapping_dict = self.load_mapping_file(data_mapping)
+        elif isinstance(data_mapping, dict):
+            self.data_mapping_dict = data_mapping
+        else:
+            raise TypeError(f"The type of parameter `data_mapping` must be dict, str or None, but got "
+                            f"{type(data_mapping)}")
 
 
 def setup_comparison(input_param, output_path, **kwargs) -> ComparisonConfig:
