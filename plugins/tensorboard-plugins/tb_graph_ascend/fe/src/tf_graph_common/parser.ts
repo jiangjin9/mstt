@@ -13,6 +13,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ==============================================================================*/
 import * as tb_debug from '../tb_debug';
+import { safeJSONParse } from '../utils';
 import { ProgressTracker } from './common';
 import * as tf_graph_proto from './proto';
 import * as tf_graph_util from './util';
@@ -259,17 +260,17 @@ function parsePbtxtFile(
     let name = line.substring(0, colonIndex).trim();
     let value: any = parseValue(line.substring(colonIndex + 2).trim());
     if (name === 'input_data' || name === 'output_data') {
-      value = JSON.parse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
+      value = safeJSONParse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
     } else if (name === 'matched_node_link') {
-      value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
+      value = safeJSONParse((value as string).replace(/'/g, '"')) as string[];
     } else if (name === 'subnodes') {
-      value = JSON.parse((value as string).replace(/'/g, '"')) as string[];
+      value = safeJSONParse((value as string).replace(/'/g, '"')) as string[];
     } else if (name === 'suggestions') {
-      value = JSON.parse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
+      value = safeJSONParse((value as string).replace(/'{/g, '{').replace(/}'/g, '}').replace(/'/g, '"')) as object;
     } else {
     }
     if (name === 'attr') {
-      const valueObj = JSON.parse((value as string).replace(/'/g, '"')) as object;
+      const valueObj = safeJSONParse((value as string).replace(/'/g, '"')) as object;
       value = Object.keys(valueObj).map((key) => {
         return {
           key,

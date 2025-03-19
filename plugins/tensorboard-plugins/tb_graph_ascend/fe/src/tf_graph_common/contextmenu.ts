@@ -18,6 +18,7 @@ import * as tf_graph_parser from '../tf_graph_common/parser';
 import { getColorByPrecisionIndex } from './node';
 import { setRankJump } from '../tf_graph/tf-graph';
 import { BENCH_PREFIX, NPU_PREFIX, EXPAND_NODE, DATA_SEND, DATA_RECEIVE, DATA_SEND_RECEIVE } from './common';
+import { safeJSONParse } from '../utils';
 
 export interface TitleFunction {
   (data: any): string;
@@ -112,7 +113,11 @@ export function getMenu(sceneElement: TfGraphScene, nodeData): () => Promise<voi
     const sidePath = `rank?${String(params)}`;
     const sideStr = await tf_graph_parser.fetchPbTxt(sidePath);
     const decodedStr = new TextDecoder().decode(sideStr);
-    const decodedObj = JSON.parse(decodedStr);
+    const decodedObj = safeJSONParse(decodedStr);
+    if (decodedObj === null) {
+      console.error("Error: loading contextmenu failed please check data or getMenu function.");
+      return;
+    }
     // 构建菜单选项
     let communicationsType = decodedObj.communications_type;
     const menuOptions = [{ text: EXPAND_NODE, action: 'expand' }];

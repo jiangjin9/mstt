@@ -1,3 +1,5 @@
+import { safeJSONParse } from "../utils";
+
 /* Copyright 2015 The TensorFlow Authors. All Rights Reserved.
 
 Licensed under the Apache License, Version 2.0 (the 'License');
@@ -208,7 +210,7 @@ export class RequestManager {
       req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
       req.onload = function (): void {
         if (req.status === 200) {
-          resolve(JSON.parse(req.responseText) as any);
+          resolve(safeJSONParse(req.responseText) as any);
         } else {
           reject(new RequestNetworkError(req, url));
         }

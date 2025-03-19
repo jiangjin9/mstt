@@ -25,6 +25,7 @@ import * as tf_graph_util from '../tf_graph_common/util';
 import * as tf_graph_node from '../tf_graph_common/node';
 import { DATA_LOAD_TIME, DATA_NOTICE_TIME } from '../tf_graph_common/common';
 import * as tf_graph_controls from '../tf_graph_controls/tf-graph-controls';
+import { safeJSONParse } from '../utils';
 
 interface GraphRunTag {
   run: string;
@@ -238,7 +239,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
           if (componentsStr) {
             components = {
               ...components,
-              ...(JSON.parse(new TextDecoder().decode(componentsStr).replace(/'/g, '"')) as Components),
+              ...(safeJSONParse(new TextDecoder().decode(componentsStr).replace(/'/g, '"')) as Components),
             };
           }
         } catch (e) {

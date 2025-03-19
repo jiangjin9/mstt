@@ -34,6 +34,7 @@ import * as tf_hierarchy from '../tf_graph_common/hierarchy';
 import * as tf_graph_parser from '../tf_graph_common/parser';
 
 import { BENCH_PREFIX } from '../tf_graph_common/common';
+import { safeJSONParse } from '../utils';
 
 let _isRankJump = '';
 
@@ -281,7 +282,7 @@ class TfGraph extends LegacyElementMixin(PolymerElement) {
         const expandnodeStr = await tf_graph_parser.fetchPbTxt(expandnodesPath);
         let expandnodes;
         try {
-          expandnodes = JSON.parse(new TextDecoder().decode(expandnodeStr).replace(/'/g, '"')) as object;
+          expandnodes = safeJSONParse(new TextDecoder().decode(expandnodeStr).replace(/'/g, '"')) as object;
         } catch (e) {
           console.error('Get expandnodes failed, please check expanded function and the nodedata in vis file');
         }

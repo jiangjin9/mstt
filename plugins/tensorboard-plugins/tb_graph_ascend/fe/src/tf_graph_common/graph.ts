@@ -19,6 +19,7 @@ import { ProgressTracker } from './common';
 import { Hierarchy } from './hierarchy';
 import * as tf_graph_proto from './proto';
 import * as tf_graph_util from './util';
+import { safeJSONParse } from '../utils';
 
 export const NAMESPACE_DELIM = '/';
 export const ROOT_NAME = '__root__';
@@ -657,7 +658,7 @@ export class MetaedgeImpl implements Metaedge {
     }
     // Compute the size of the tensor flowing through this
     // base edge.
-    this.totalSize += (JSON.parse(edge.outputTensorKey) as number[]).reduce((accumulated, currSize) => {
+    this.totalSize += (safeJSONParse(edge.outputTensorKey) as number[]).reduce((accumulated, currSize) => {
       let currSizeNew = currSize;
       if (currSize === -1) {
         currSizeNew = 1;

@@ -21,6 +21,7 @@ import { BaseEdge, EDGE_KEY_DELIM, Metaedge, OpNode, TensorShape } from './graph
 import * as render from './render';
 import { EdgeData } from './render';
 import { TfGraphScene } from './tf-graph-scene';
+import { safeJSONParse } from '../utils';
 
 /** Delimiter between dimensions when showing sizes of tensors. */
 const TENSOR_SHAPE_DELIM = '\u00D7';
@@ -146,7 +147,7 @@ export function getLabelForBaseEdge(baseEdge: BaseEdge, renderInfo: render.Rende
   const outTensorKey = baseEdge.outputTensorKey;
   let shape: TensorShape = [];
   if (outTensorKey?.startsWith('[')) {
-    shape = JSON.parse(outTensorKey) as TensorShape;
+    shape = safeJSONParse(outTensorKey) as TensorShape;
   } else {
     let node = <OpNode>renderInfo.getNodeByName(baseEdge.v ?? '');
     if (node.outputShapes == null || _.isEmpty(node.outputShapes)) {
