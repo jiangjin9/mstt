@@ -9,9 +9,10 @@ import pandas as pd
 
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.utils import CompareException
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
+from msprobe.core.compare.acc_compare import ModeConfig
 from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _handle_multi_process, _save_cmp_result, \
     check_accuracy, read_dump_data
+from msprobe.pytorch.compare.pt_compare import PTComparator
 from test_acc_compare import generate_dump_json
 
 data = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
@@ -52,7 +53,7 @@ class TestUtilsMethods(unittest.TestCase):
         dump_mode = Const.ALL
         mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
 
-        func = Comparator(mode_config).compare_ops
+        func = PTComparator(mode_config).compare_ops
         generate_dump_json(base_dir)
         input_param = {'bench_json_path': os.path.join(base_dir, 'dump.json')}
         lock = multiprocessing.Manager().RLock()
