@@ -57,9 +57,7 @@ export function fetchAndConstructHierarchicalGraph(
       () => {
         throw new Error(
           'Malformed GraphDef. This can sometimes be caused by ' +
-            'a bad network connection or difficulty reconciling multiple ' +
-            'GraphDefs; for the latter case, please refer to ' +
-            'https://github.com/tensorflow/tensorboard/issues/1929.',
+            'a bad network connection or invalid inputting files ',
         );
       },
     )

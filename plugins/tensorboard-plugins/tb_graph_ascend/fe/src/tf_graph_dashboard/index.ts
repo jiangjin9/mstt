@@ -111,30 +111,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         ></tf-graph-dashboard-loader>
         <div class="no-data-message">
           <h3>No graph definition files were found.</h3>
-          <p>
-            To store a graph, create a
-            <code>tf.summary.FileWriter</code>
-            and pass the graph either via the constructor, or by calling its
-            <code>add_graph()</code> method. You may want to check out the
-            <a href="https://www.tensorflow.org/tensorboard/graphs">examining the TensorFlow graph tutorial</a>.
-          </p>
-
-          <p>
-            If you’re new to using TensorBoard, and want to find out how to add data and set up your event files, check
-            out the
-            <a href="https://github.com/tensorflow/tensorboard/blob/master/README.md">README</a>
-            and perhaps the
-            <a href="https://www.tensorflow.org/get_started/summaries_and_tensorboard">TensorBoard tutorial</a>.
-          </p>
-
-          <p>
-            If you think TensorBoard is configured properly, please see
-            <a
-              href="https://github.com/tensorflow/tensorboard/blob/master/README.md#my-tensorboard-isnt-showing-any-data-whats-wrong"
-              >the section of the README devoted to missing data problems</a
-            >
-            and consider filing an issue on GitHub.
-          </p>
         </div>
         <div class="graphboard">
           <tf-graph-board

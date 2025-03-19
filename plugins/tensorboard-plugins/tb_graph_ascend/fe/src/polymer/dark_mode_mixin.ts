@@ -25,8 +25,6 @@ import { PolymerElement } from '@polymer/polymer';
  *
  * Unfortunately, due to our infamiliarity with mixins, our types are imperfect.
  *
- * [1]: https://developer.mozilla.org/en-US/docs/Web/CSS/:host-context()
- * [2]: https://bugzilla.mozilla.org/show_bug.cgi?id=1082060
  */
 export function DarkModeMixin<T extends PolymerElement>(Base: new () => PolymerElement): new () => T {
   return class Foo extends Base {

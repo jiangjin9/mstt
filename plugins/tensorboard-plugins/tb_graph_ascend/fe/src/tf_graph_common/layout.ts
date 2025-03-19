@@ -31,7 +31,6 @@ export const PARAMS = {
        * Dagre's nodesep param - number of pixels that
        * separate nodes horizontally in the layout.
        *
-       * See https://github.com/cpettitt/dagre/wiki#configuring-the-layout
        */
       nodeSep: 5,
       /**
@@ -46,14 +45,12 @@ export const PARAMS = {
        * Dagre's nodesep param - number of pixels that
        * separate nodes horizontally in the layout.
        *
-       * See https://github.com/cpettitt/dagre/wiki#configuring-the-layout
        */
       nodeSep: 5,
       /**
        * Dagre's ranksep param - number of pixels
        * between each rank in the layout.
        *
-       * See https://github.com/cpettitt/dagre/wiki#configuring-the-layout
        */
       rankSep: 25,
       /**

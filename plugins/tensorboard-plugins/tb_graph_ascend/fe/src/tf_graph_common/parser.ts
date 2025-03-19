@@ -173,7 +173,6 @@ export function streamParse(
  * object.
  * Repeated fields have to be in sync with graph.proto and all of its
  * dependencies.
- * See https://github.com/tensorflow/tensorflow/blob/master/tensorflow/core/framework/graph.proto
  */
 const GRAPH_REPEATED_FIELDS: {
   [attrPath: string]: boolean;

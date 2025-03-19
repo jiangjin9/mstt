@@ -1077,9 +1077,6 @@ export function buildGroupForAnnotation(
   // Select all children and join with data.
   let annotationGroups = container
     .selectAll(function () {
-      // using d3's selector function
-      // See https://github.com/mbostock/d3/releases/tag/v2.0.0
-      // (It's not listed in the d3 wiki.)
       return this.childNodes;
     })
     .data(annotationData.list, (dNode) => {

@@ -37,7 +37,6 @@ export class InvalidRequestOptionsError extends Error {
   constructor(msg: string) {
     super(msg);
     // The following is needed due to a limitation of TypeScript when
-    // extending 'Error'. See: https://github.com/Microsoft/TypeScript/wiki/Breaking-Changes#extending-built-ins-like-error-array-and-map-may-no-longer-work
     Object.setPrototypeOf(this, InvalidRequestOptionsError.prototype);
   }
 }

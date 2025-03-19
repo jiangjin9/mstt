@@ -146,7 +146,6 @@ export function getLabelForBaseEdge(baseEdge: BaseEdge, renderInfo: render.Rende
   const outTensorKey = baseEdge.outputTensorKey;
   let shape: TensorShape = [];
   if (outTensorKey?.startsWith('[')) {
-  if (outTensorKey?.startsWith('[')) {
     shape = JSON.parse(outTensorKey) as TensorShape;
   } else {
     let node = <OpNode>renderInfo.getNodeByName(baseEdge.v ?? '');

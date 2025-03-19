@@ -183,7 +183,6 @@ export class Minimap {
     let $zoomG = d3.select(this.zoomG);
     let zoomTransform = $zoomG.attr('transform');
     $zoomG.attr('transform', null);
-    // https://github.com/tensorflow/tensorboard/issues/1598
     // Account for SVG content shift. SVGGraphicsElement.getBBox().width returns
     // width in pixel value of very tight bounding box of non-empty content.
     // Since we want to measure the sceneSize from the origin to the right most
