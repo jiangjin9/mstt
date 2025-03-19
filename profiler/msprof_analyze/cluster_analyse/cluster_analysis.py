@@ -139,6 +139,7 @@ class Interface:
             logger.error("The current analysis node only supports DB as input data. Please check.")
         else:
             FileManager.create_output_dir(self.cluster_analysis_output_path, is_overwrite=True)
+            PathManager.check_path_writeable(self.cluster_analysis_output_path)
             AnalysisFacade(params).recipe_analyze()
 
 
@@ -160,7 +161,12 @@ def cluster_analysis_main():
 
     args, extra_args = parser.parse_known_args()
     parameter = vars(args)
-    parameter[Constant.EXTRA_ARGS] = extra_args
+    if extra_args:
+        if parameter.get(Constant.MODE) in COMM_FEATURE_LIST:
+            unknown_args = " ".join(extra_args)
+            logger.warning(f"Invalid parameters: {unknown_args}. It will not have any effect.")
+        else:
+            parameter[Constant.EXTRA_ARGS] = extra_args
     Interface(parameter).run()
 
 

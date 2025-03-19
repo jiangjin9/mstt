@@ -22,6 +22,8 @@ from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.database_service import DatabaseService
 from msprof_analyze.cluster_analyse.common_func.utils import double_hash
 
+from msprof_analyze.cluster_analyse.common_func.table_constant import TableConstant
+
 logger = get_logger()
 
 
@@ -45,13 +47,13 @@ class CommMatrixSum(BaseRecipeAnalysis):
     def _get_parallel_group_info(cls, profiler_db_path):
         rank_map = {}
         data_service = DatabaseService(profiler_db_path, {})
-        data_service.add_table_for_query("MATA_DATA")
-        mata_df = data_service.query_data().get("MATA_DATA")
-        if not mata_df:
+        data_service.add_table_for_query(TableConstant.TABLE_META_DATA)
+        meta_df = data_service.query_data().get(TableConstant.TABLE_META_DATA, None)
+        if meta_df is None or meta_df.empty:
             return rank_map
-        filtered_df = mata_df[mata_df['name'] == "parallel_group_info"]
+        filtered_df = meta_df[meta_df['name'] == "parallel_group_info"]
         if filtered_df.shape[0] == 1 and filtered_df.shape[1] == 2:
-            parallel_group_info = ast.literal_eval(filtered_df.loc[1, 'value'])
+            parallel_group_info = ast.literal_eval(filtered_df['value'].tolist()[0])
             for group_name, group_info in parallel_group_info.items():
                 global_ranks = group_info.get("global_ranks")
                 if isinstance(global_ranks, list) and global_ranks:
@@ -116,12 +118,16 @@ class CommMatrixSum(BaseRecipeAnalysis):
         for rank_data in mapper_res:
             matrix_df = rank_data.get(self.MATRIX_DATA)
             concat_df = pd.concat([concat_df, matrix_df], ignore_index=True)
+        if concat_df.empty:
+            logger.error("Communication matrix data is None.")
+            return
         concat_df[self.RANK_SET] = ""
-        for _, row in concat_df.iterrows():
+        for index, row in concat_df.iterrows():
             if row["type"] == Constant.P2P:
-                row[self.RANK_SET] = Constant.P2P
+                concat_df.at[index, self.RANK_SET] = Constant.P2P
+                continue
             rank_list = sorted(rank_map.get(row["group_name"], {}).values())
-            row[self.RANK_SET] = ",".join([str(rank) for rank in rank_list])
+            concat_df.at[index, self.RANK_SET] = ",".join([str(rank) for rank in rank_list])
         grouped_df = concat_df.groupby(
             [self.RANK_SET, 'step', "hccl_op_name", "group_name", "src_rank", "dst_rank"]).agg(
             {'transport_type': 'first', 'op_name': 'first', "transit_size": "sum", "transit_time": "sum"})
@@ -193,8 +199,8 @@ class CommMatrixSum(BaseRecipeAnalysis):
         result_data[self.RANK_MAP] = self._get_parallel_group_info(profiler_db_path)
         analysis_db_path = data_map.get(Constant.ANALYSIS_DB_PATH)
         data_service = DatabaseService(analysis_db_path, {})
-        data_service.add_table_for_query("CommAnalyzerMatrix")
-        matrix_data = data_service.query_data().get("CommAnalyzerMatrix")
+        data_service.add_table_for_query(TableConstant.TABLE_COMM_ANALYZER_MATRIX)
+        matrix_data = data_service.query_data().get(TableConstant.TABLE_COMM_ANALYZER_MATRIX)
         if self._is_msprof or self._is_mindspore:
             matrix_data = self._trans_msprof_matrix_data(matrix_data)
         result_data[self.MATRIX_DATA] = matrix_data

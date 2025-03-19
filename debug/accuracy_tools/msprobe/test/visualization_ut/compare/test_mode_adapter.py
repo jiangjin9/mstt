@@ -2,7 +2,8 @@ import json
 import unittest
 from unittest.mock import patch, MagicMock
 from msprobe.visualization.compare.mode_adapter import ModeAdapter
-from msprobe.visualization.graph.base_node import BaseNode, NodeOp
+from msprobe.visualization.graph.base_node import BaseNode
+from msprobe.visualization.graph.node_op import NodeOp
 from msprobe.visualization.utils import GraphConst, ToolTip
 from msprobe.core.common.const import CompareConst
 
@@ -224,27 +225,6 @@ class TestModeAdapter(unittest.TestCase):
         compare_result_list = ['result1', 'result2']
         self.adapter.add_csv_data(compare_result_list)
         self.assertEqual(self.adapter.csv_data, compare_result_list)
-
-    def test_add_error_key(self):
-        node_data = {'key': {}}
-        self.adapter.compare_mode = GraphConst.REAL_DATA_COMPARE
-        self.adapter.add_error_key(node_data)
-        self.assertEqual(node_data['key'][GraphConst.ERROR_KEY],
-                         [CompareConst.ONE_THOUSANDTH_ERR_RATIO, CompareConst.FIVE_THOUSANDTHS_ERR_RATIO])
-        node_data = {'key': {}}
-        self.adapter.compare_mode = GraphConst.SUMMARY_COMPARE
-        self.adapter.add_error_key(node_data)
-        self.assertEqual(node_data['key'][GraphConst.ERROR_KEY],
-                         [CompareConst.MAX_RELATIVE_ERR, CompareConst.MIN_RELATIVE_ERR,
-                          CompareConst.MEAN_RELATIVE_ERR, CompareConst.NORM_RELATIVE_ERR])
-        node_data = {'key': []}
-        self.adapter.add_error_key(node_data)
-        self.assertEqual(node_data['key'], [])
-
-        node_data = {'key': {}}
-        self.adapter.compare_mode = '111'
-        self.adapter.add_error_key(node_data)
-        self.assertEqual(node_data['key'], {'error_key': []})
 
     def test_get_tool_tip(self):
         self.adapter.compare_mode = GraphConst.MD5_COMPARE
