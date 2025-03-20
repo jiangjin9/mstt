@@ -25,7 +25,9 @@
     "run_ut": {
         "white_list": [],
         "black_list": [],
-        "error_data_path": "./"
+        "error_data_path": "./",
+        "master_ip": "127.0.0.1",
+        "master_port": "8888"
     },
     "grad_probe": {
         "grad_level": "L1",
