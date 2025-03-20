@@ -1,4 +1,4 @@
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -14,11 +14,15 @@
 # limitations under the License.
 
 import re
-from msprobe.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data
+from msprobe.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data, \
+    run_real_data_single
 from msprobe.visualization.utils import GraphConst, load_json_file, load_data_json_file, get_csv_df
 from msprobe.visualization.graph.graph import Graph, NodeOp
 from msprobe.visualization.compare.mode_adapter import ModeAdapter
-from msprobe.core.common.const import Const
+from msprobe.core.common.const import Const, CompareConst
+from msprobe.core.common.log import logger
+from msprobe.core.common.file_utils import load_yaml
+from msprobe.visualization.compare.multi_mapping import MultiMapping
 from msprobe.core.common.utils import recursion_depth_decorator
 
 
@@ -33,6 +37,7 @@ class GraphComparator:
         self.mapping_dict = mapping_dict
         self.fuzzy_match = args.fuzzy_match
         self.pattern = re.compile(r'\.\d+\.')
+        self.is_cross_frame = True if self.mapping_dict else False
 
     def compare(self):
         """
@@ -43,6 +48,74 @@ class GraphComparator:
         else:
             self._compare_nodes(self.graph_n.root)
         self._postcompare()
+
+    def multi_compare(self, multi_yaml_path):
+        """
+        多对多节点比对，需建立数量n与数量m节点之间的映射关系
+        Args:
+            multi_yaml_path: 映射文件路径
+        """
+        multi_mapping = MultiMapping.validate_yaml(load_yaml(multi_yaml_path))
+        if not multi_mapping:
+            logger.warning(
+                f'The multi mapping file {multi_yaml_path} content is incorrect, and the mapping is not effective.')
+            return
+        if self.ma.compare_mode == GraphConst.REAL_DATA_COMPARE:
+            # 获取真实数据指标在真实数据表头的索引
+            id_list = [CompareConst.COMPARE_RESULT_HEADER.index(x) for x in CompareConst.ALL_COMPARE_INDEX]
+        for node_n_ids, node_b_ids in multi_mapping.items():
+            if not MultiMapping.validate_ids_in_graph(node_n_ids, self.graph_n):
+                continue
+            if not MultiMapping.validate_ids_in_graph(node_b_ids, self.graph_b, GraphConst.JSON_BENCH_KEY):
+                continue
+            merged_items_n = MultiMapping.merge_nodes(node_n_ids, self.graph_n)
+            merged_items_b = MultiMapping.merge_nodes(node_b_ids, self.graph_b)
+            node_n = merged_items_n.multi_node
+            node_n_data = self.data_n_dict
+            node_b = merged_items_b.multi_node
+            node_b_data = self.data_b_dict
+
+            if node_n.op == NodeOp.multi_collection:
+                node_n_data = MultiMapping.get_merged_nodes_data(node_n_ids, self.data_n_dict, node_n.id)
+            if node_b.op == NodeOp.multi_collection:
+                node_b_data = MultiMapping.get_merged_nodes_data(node_b_ids, self.data_b_dict, node_b.id)
+
+            node = self._compare_node_with_mapping(node_n, {node_n.id: node_b.id})
+            if not node:
+                continue
+            compare_result_list = compare_node([node_n.id, node_b.id],
+                                               [node_n_data, node_b_data],
+                                               self.stack_json_data, self.ma.compare_mode)
+            if not compare_result_list:
+                continue
+            # 真实数据模式，compare_result_list里没有精度指标，需要调用真实数据的比对接口得到指标
+            if self.ma.compare_mode == GraphConst.REAL_DATA_COMPARE:
+                for compare_result in compare_result_list:
+                    # 准备真实数据比对接口需要的参数
+                    full_param_name_n = compare_result[0]
+                    full_param_name_b = compare_result[1]
+
+                    data_name_n = MultiMapping.get_dump_data_name(merged_items_n, full_param_name_n)
+                    data_name_b = MultiMapping.get_dump_data_name(merged_items_b, full_param_name_b)
+                    op_name_mapping_dict = {full_param_name_n: [data_name_n, data_name_b]}
+
+                    real_compare_result = run_real_data_single([full_param_name_n, full_param_name_b],
+                                                               op_name_mapping_dict, self.dump_path_param,
+                                                               self.framework, self.is_cross_frame)
+                    if len(real_compare_result) < len(id_list):
+                        continue
+                    for i, index in enumerate(id_list):
+                        # 根据索引，将真实数据指标插入表头相应位置
+                        compare_result[index] = real_compare_result[i]
+                compare_dict = {}
+                for item in compare_result_list:
+                    if not isinstance(item, (list, tuple)) or not item:
+                        continue
+                    compare_dict[MultiMapping.replace_param_name(item[0], node_n.id)] = item
+                precision_index, _ = self.ma.parse_result(node_n, [compare_dict])
+                node_n.data[GraphConst.JSON_INDEX_KEY] = precision_index
+            else:
+                self.add_compare_result_to_node(node_n, compare_result_list)
 
     def add_compare_result_to_node(self, node, compare_result_list):
         """
@@ -76,12 +149,7 @@ class GraphComparator:
         这里采用先序遍历，好处在于当这个节点被比较时，他的先序已经被匹配，这可以为后续的模糊匹配提供重要信息
         """
         if self.mapping_dict:
-            node_b, ancestors_n, ancestors_b = Graph.mapping_match(node_n, self.graph_b, self.mapping_dict)
-            if node_b:
-                ancestors_n.append(node_n.id)
-                ancestors_b.append(node_b.id)
-                node_n.matched_node_link = ancestors_b
-                node_b.matched_node_link = ancestors_n
+            node_b = self._compare_node_with_mapping(node_n, self.mapping_dict)
         else:
             node_b, ancestors = Graph.match(self.graph_n, node_n, self.graph_b)
             if node_b:
@@ -114,6 +182,15 @@ class GraphComparator:
         for sub_node in node_n.subnodes:
             self._compare_nodes_fuzzy(sub_node)
 
+    def _compare_node_with_mapping(self, node_n, mapping_dict):
+        node_b, ancestors_n, ancestors_b = Graph.mapping_match(node_n, self.graph_b, mapping_dict)
+        if node_b:
+            ancestors_n.append(node_n.id)
+            ancestors_b.append(node_b.id)
+            node_n.matched_node_link = ancestors_b
+            node_b.matched_node_link = ancestors_n
+        return node_b
+
     def _parse_param(self, dump_path_param, output_path):
         self.dump_path_param = dump_path_param
         self.output_path = output_path
@@ -128,7 +205,7 @@ class GraphComparator:
         if not self.ma.compare_mode == GraphConst.REAL_DATA_COMPARE:
             return
         df = get_csv_df(True, self.ma.csv_data, self.ma.compare_mode)
-        df = run_real_data(self.dump_path_param, df, self.framework, True if self.mapping_dict else False)
+        df = run_real_data(self.dump_path_param, df, self.framework, self.is_cross_frame)
         compare_data_dict = {row[0]: row.tolist() for _, row in df.iterrows()}
         for node in self.ma.compare_nodes:
             precision_index, _ = self.ma.parse_result(node, [compare_data_dict])

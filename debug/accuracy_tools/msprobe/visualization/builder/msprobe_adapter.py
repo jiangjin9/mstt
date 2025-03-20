@@ -18,6 +18,7 @@ from msprobe.core.common.utils import set_dump_path, get_dump_mode
 from msprobe.visualization.utils import GraphConst
 from msprobe.core.common.const import Const
 from msprobe.core.compare.acc_compare import ModeConfig
+from msprobe.core.common.file_utils import load_json
 
 # 用于将节点名字解析成对应的NodeOp的规则
 op_patterns = [
@@ -60,6 +61,31 @@ def run_real_data(dump_path_param, csv_path, framework, is_cross_frame=False):
         ms_comparator = MSComparator(mode_config, MappingConfig())
         ms_comparator.cross_frame = is_cross_frame
         return ms_comparator.do_multi_process(dump_path_param, csv_path)
+
+
+def run_real_data_single(op_names, op_name_mapping_dict, input_param, framework, is_cross_frame=False):
+    """
+    单进程运行生成真实数据
+    Args:
+        op_names: [npu_op_name, bench_op_name], excel中的NPU_Name和Bench_Name，例如：Functional.conv2d.0.forward.input.3.0
+        op_name_mapping_dict: op_name和npy或pt文件的映射关系
+        input_param: npu_json_path/bench_json_path/stack_json_path等参数
+        framework: 框架类型, pytorch或mindspore
+        is_cross_frame: 是否进行跨框架比对，仅支持mindspore比pytorch, 其中pytorch为标杆
+    """
+    if not isinstance(op_names, list) or len(op_names) != 2:
+        return []
+    mode_config = ModeConfig(stack_mode=False, auto_analyze=True, fuzzy_match=False, dump_mode=Const.ALL)
+    set_dump_path(input_param)
+
+    if framework == Const.PT_FRAMEWORK:
+        from msprobe.pytorch.compare.pt_compare import PTComparator
+        return PTComparator(mode_config).compare_by_op(op_names[0], op_names[1], op_name_mapping_dict, input_param)
+    else:
+        from msprobe.mindspore.compare.ms_compare import MSComparator, MappingConfig
+        ms_comparator = MSComparator(mode_config, MappingConfig())
+        ms_comparator.cross_frame = is_cross_frame
+        return ms_comparator.compare_by_op(op_names[0], op_names[1], op_name_mapping_dict, input_param)
 
 
 def get_input_output(node_data, node_id):
