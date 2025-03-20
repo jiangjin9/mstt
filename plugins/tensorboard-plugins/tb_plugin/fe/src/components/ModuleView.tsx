@@ -7,16 +7,10 @@ import InputLabel from '@material-ui/core/InputLabel';
 import MenuItem from '@material-ui/core/MenuItem';
 import Select, { SelectProps } from '@material-ui/core/Select';
 import { makeStyles } from '@material-ui/core/styles';
-import { Table } from 'antd';
+import { message, Table } from 'antd';
 import * as React from 'react';
 import { FlameGraph } from 'react-flame-graph';
-import {
-  defaultApi,
-  KeyedColumn,
-  ModuleStats,
-  ModuleViewData,
-  OperatorNode,
-} from '../api';
+import { defaultApi, KeyedColumn, ModuleStats, ModuleViewData, OperatorNode } from '../api';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -33,7 +27,7 @@ export interface IProps {
   span: string;
 }
 
-const getKeyedTableColumns = (columns: KeyedColumn[]) => {
+const getKeyedTableColumns = (columns: KeyedColumn[]): any[] => {
   return columns.map((col) => {
     return {
       dataIndex: col.key,
@@ -43,10 +37,12 @@ const getKeyedTableColumns = (columns: KeyedColumn[]) => {
   });
 };
 
-const getTableRows = (key: number, rows: ModuleStats[]) => {
+const getTableRows = (key: number, rows: ModuleStats[]): any[] => {
+  let initialKey = key;
   return rows.map((row) => {
+    const currentKey = initialKey++;
     const data: any = {
-      key: key++,
+      key: currentKey,
       name: row.name,
       occurences: row.occurences,
       operators: row.operators,
@@ -64,7 +60,7 @@ const getTableRows = (key: number, rows: ModuleStats[]) => {
   });
 };
 
-const getFlameGraphData = (rows: ModuleStats[]) => {
+const getFlameGraphData = (rows: ModuleStats[]): any[] => {
   return rows.map((row) => {
     const data: any = {
       name: row.name,
@@ -81,18 +77,14 @@ const getFlameGraphData = (rows: ModuleStats[]) => {
 };
 
 const getTreeHeight = (row: ModuleStats): number => {
-  if (row.children && row.children.length) {
+  if (row.children?.length) {
     return 1 + Math.max(...row.children.map((child) => getTreeHeight(child)));
   } else {
     return 1;
   }
 };
 
-const getOperatorTree = (
-  level: number,
-  row: OperatorNode,
-  result: object[]
-) => {
+const getOperatorTree = (level: number, row: OperatorNode, result: object[]): void => {
   result.push({
     level: level,
     name: row.name,
@@ -108,9 +100,7 @@ export const ModuleView: React.FC<IProps> = (props) => {
   const { run, worker, span } = props;
   const classes = useStyles();
 
-  const [moduleView, setModuleView] = React.useState<
-    ModuleViewData | undefined
-  >(undefined);
+  const [moduleView, setModuleView] = React.useState<ModuleViewData | undefined>(undefined);
   const [flameData, setFlameData] = React.useState<any[]>([]);
   const [flameHeight, setFlameHeight] = React.useState<number>(0);
   const [modules, setModules] = React.useState<number[]>([]);
@@ -120,9 +110,7 @@ export const ModuleView: React.FC<IProps> = (props) => {
   const [rows, setRows] = React.useState<any[]>([]);
 
   const cardRef = React.useRef<HTMLDivElement>(null);
-  const [cardWidth, setCardWidth] = React.useState<number | undefined>(
-    undefined
-  );
+  const [cardWidth, setCardWidth] = React.useState<number | undefined>(undefined);
   const timelineRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -132,13 +120,11 @@ export const ModuleView: React.FC<IProps> = (props) => {
         setModuleView(resp);
         if (resp) {
           // set the flamegraph data
-          const flameData: any[] = getFlameGraphData(resp.data);
-          setFlameData(flameData);
-          const flameHeight = Math.max(
-            ...flameData.map((x) => getTreeHeight(x))
-          );
-          setFlameHeight(flameHeight * 25);
-          setModules(Array.from(Array(flameData.length).keys()));
+          const flameGraphData: any[] = getFlameGraphData(resp.data);
+          setFlameData(flameGraphData);
+          const flameGraphHeight = Math.max(...flameGraphData.map((x) => getTreeHeight(x)));
+          setFlameHeight(flameGraphHeight * 25);
+          setModules(Array.from(Array(flameGraphData.length).keys()));
           setModule(0);
 
           // set the tree table data
@@ -147,7 +133,7 @@ export const ModuleView: React.FC<IProps> = (props) => {
         }
       })
       .catch((e) => {
-        if (e.status == 404) {
+        if (e.status === 404) {
           setModules([]);
           setFlameData([]);
           setRows([]);
@@ -168,11 +154,11 @@ export const ModuleView: React.FC<IProps> = (props) => {
             data.addColumn({ type: 'number', id: 'Start' });
             data.addColumn({ type: 'number', id: 'End' });
 
-            let timeline_data: any[] = [];
-            getOperatorTree(0, resp, timeline_data);
-            timeline_data.sort((a, b) => a.level - b.level);
-            const max_level = timeline_data[timeline_data.length - 1].level;
-            timeline_data.forEach((d) => {
+            let timelineData: any[] = [];
+            getOperatorTree(0, resp, timelineData);
+            timelineData.sort((a, b) => a.level - b.level);
+            const maxLevel = timelineData[timelineData.length - 1].level;
+            timelineData.forEach((d) => {
               data.addRow([
                 d.level.toString(),
                 d.name,
@@ -182,11 +168,9 @@ export const ModuleView: React.FC<IProps> = (props) => {
               ]);
             });
 
-            const chart = new google.visualization.Timeline(
-              timelineRef.current
-            );
+            const chart = new google.visualization.Timeline(timelineRef.current);
             const options = {
-              height: (max_level + 1) * 50,
+              height: (maxLevel + 1) * 50,
               tooltip: {
                 isHtml: true,
               },
@@ -199,7 +183,7 @@ export const ModuleView: React.FC<IProps> = (props) => {
         });
       }
     } catch (e) {
-      console.warn('Timeline in module view is not supported offline.');
+      message.warning('Timeline in module view is not supported offline.');
     }
   }, [run, worker, span]);
 
@@ -207,7 +191,7 @@ export const ModuleView: React.FC<IProps> = (props) => {
     setModule(event.target.value as number);
   };
 
-  const moduleComponent = () => {
+  const moduleComponent = (): JSX.Element => {
     const moduleFragment = (
       <React.Fragment>
         <InputLabel id='module-graph'>Module</InputLabel>
@@ -249,7 +233,7 @@ export const ModuleView: React.FC<IProps> = (props) => {
             data={flameData[module]}
             height={flameHeight}
             width={cardWidth}
-            onChange={(node: any) => {}}
+            onChange={(node: any): void => {}}
           />
         )}
 

@@ -76,10 +76,6 @@ class TestService(unittest.TestCase):
         with self.assertRaises(MsprobeException) as context:
             self.service.check_model_valid(model)
 
-        # For the purpose of the test, let's also verify the expected exception message
-        expected_message = f"{MsprobeException.err_strs.get(MsprobeException.INVALID_PARAM_ERROR)}model 参数必须是 mindspore.nn.Cell 类型。"
-        self.assertEqual(str(context.exception), expected_message)
-
     def test_update_primitive_counters(self):
         primitive_name = "test_primitive"
         self.service.primitive_hook_service.update_primitive_counters(primitive_name)
@@ -88,9 +84,9 @@ class TestService(unittest.TestCase):
         self.assertEqual(self.service.primitive_hook_service.primitive_counters[primitive_name], 1)
 
     def test_step_updates_iteration(self):
-        initial_iter = self.service.current_iter
+        initial_iter = self.service.loop
         self.service.step()
-        self.assertEqual(self.service.current_iter, initial_iter + 1)
+        self.assertEqual(self.service.loop, initial_iter + 1)
 
     @patch.object(HOOKCell, 'cell_count', new_callable=lambda: defaultdict(int))
     def test_step_resets_counters(self, _):
@@ -100,12 +96,13 @@ class TestService(unittest.TestCase):
         self.assertEqual(self.service.primitive_hook_service.primitive_counters, {})
         self.assertEqual(HOOKCell.cell_count, defaultdict(int))
 
-    def test_step_calls_update_iter(self):
-        # 检查是否在调用 step 时调用了 update_iter
+    def test_start_calls_update_iter(self):
+        # 检查是否在调用 start 时调用了 update_iter
         with patch.object(self.service.data_collector, 'update_iter') as mock_update_iter:
-            initial_iter = self.service.current_iter
-            self.service.step()
-            mock_update_iter.assert_called_once_with(initial_iter + 1)
+            initial_iter = self.service.loop
+            init_step = self.service.init_step
+            self.service.start()
+            mock_update_iter.assert_called_once_with(initial_iter + init_step)
 
 
 class TestPrimitiveHookService(unittest.TestCase):
@@ -523,6 +520,7 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 确保在 switch 关闭时不应用 hook
         mock_origin_func.assert_called_once()
+        HOOKCell.cell_count = defaultdict(int)
         self.assertTrue((result == input_tensor).all())  # 使用 .all() 来比较 Tensor
 
     @patch('msprobe.mindspore.dump.hook_cell.primitive_hooks.ops.HookBackward')

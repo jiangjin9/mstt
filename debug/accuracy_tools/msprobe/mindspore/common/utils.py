@@ -1,4 +1,5 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,18 +12,44 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# ============================================================================
 
 import os
 import random
 
 import mindspore as ms
 
+from mindspore import ops
+from mindspore.mint import nn
+
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const
 from msprobe.core.common.utils import CompareException, check_seed_all
+
+
+class MsprobeStep(ms.train.Callback):
+    def __init__(self, debugger):
+        super(MsprobeStep, self).__init__()
+        self.debugger = debugger
+
+    def on_train_step_begin(self, run_context):
+        self.debugger.start()
+
+    def on_train_step_end(self, run_context):
+        self.debugger.stop()
+        self.debugger.step()
+
+
+class MsprobeInitStep(ms.train.Callback):
+    def on_train_begin(self, run_context):
+        try:
+            from ms._c_expression import _set_init_iter
+        except ImportError:
+            logger.warning('MsprobeInitStep does not work on this version of MindSpore.')
+            return
+        cb_params = run_context.original_args()
+        _set_init_iter(cb_params.cur_step_num)
 
 
 def get_rank_if_initialized():
@@ -41,7 +68,7 @@ def convert_bf16_to_fp32(tensor):
 def save_tensor_as_npy(tensor, file_path):
     if not path_len_exceeds_limit(file_path):
         tensor = convert_bf16_to_fp32(tensor)
-        saved_tensor = tensor.contiguous().asnumpy()
+        saved_tensor = tensor.asnumpy()
         save_npy(saved_tensor, file_path)
     else:
         logger.warning(f'The file path {file_path} length exceeds limit.')
@@ -52,6 +79,11 @@ def convert_to_int(value):
         return int(value)
     except Exception:
         return -1
+
+
+def clean_input_kwargs(cell):
+    if hasattr(cell, 'input_kwargs'):
+        del cell.input_kwargs
 
 
 def list_lowest_level_directories(root_dir):
@@ -74,24 +106,104 @@ def list_lowest_level_directories(root_dir):
     return lowest_level_dirs
 
 
-def seed_all(seed=1234, mode=False):
-    check_seed_all(seed, mode)
+def seed_all(seed=1234, mode=False, rm_dropout=True):
+    check_seed_all(seed, mode, rm_dropout)
     os.environ['PYTHONHASHSEED'] = str(seed)
     ms.set_seed(seed)
     random.seed(seed)
     ms.set_context(deterministic="ON" if mode else "OFF")
     os.environ['HCCL_DETERMINISTIC'] = str(mode)
+    if rm_dropout:
+        remove_dropout()
 
 
-class MsprobeStep(ms.train.Callback):
+class Dropout(ops.Dropout):
+    def __init__(self, keep_prob=0.5, seed0=0, seed1=1):
+        super().__init__(1., seed0, seed1)
 
-    def __init__(self, debugger):
-        super(MsprobeStep, self).__init__()
-        self.debugger = debugger
 
-    def on_train_step_begin(self, run_context):
-        self.debugger.start()
+class Dropout2D(ops.Dropout2D):
+    def __init__(self, keep_prob=0.5):
+        super().__init__(1.)
 
-    def on_train_step_end(self, run_context):
-        self.debugger.stop()
-        self.debugger.step()
+
+class Dropout3D(ops.Dropout3D):
+    def __init__(self, keep_prob=0.5):
+        super().__init__(1.)
+
+
+class DropoutExt(nn.Dropout):
+    def __init__(self, p=0.5):
+        super().__init__(0)
+
+
+def dropout_ext(input_tensor, p=0.5, training=True):
+    return input_tensor
+
+
+def remove_dropout():
+    ops.Dropout = Dropout
+    ops.operations.Dropout = Dropout
+    ops.Dropout2D = Dropout2D
+    ops.operations.Dropout2D = Dropout2D
+    ops.Dropout3D = Dropout3D
+    ops.operations.Dropout3D = Dropout3D
+    nn.Dropout = DropoutExt
+    nn.functional.dropout = dropout_ext
+
+
+mindtorch_check_result = None
+
+
+def is_mindtorch():
+    global mindtorch_check_result
+    if mindtorch_check_result is None:
+        mindtorch_check_result = False
+        try:
+            import torch
+        except ImportError:
+            return mindtorch_check_result
+        tensor = torch.tensor(0.0)
+        if isinstance(tensor, ms.Tensor):
+            mindtorch_check_result = True
+    return mindtorch_check_result
+
+
+register_backward_hook_functions = {}
+
+
+def set_register_backward_hook_functions():
+    global register_backward_hook_functions
+    if is_mindtorch():
+        import torch
+        from msprobe.mindspore.mindtorch import (_call_impl,
+                                                 register_full_backward_pre_hook,
+                                                 register_full_backward_hook)
+        if not hasattr(torch.nn.Module, "register_full_backward_hook"):
+            setattr(torch.nn.Module, "_call_impl", _call_impl)
+            setattr(torch.nn.Module, "register_full_backward_pre_hook", register_full_backward_pre_hook)
+            setattr(torch.nn.Module, "register_full_backward_hook", register_full_backward_hook)
+        register_backward_hook_functions["pre"] = torch.nn.Module.register_full_backward_pre_hook
+        register_backward_hook_functions["full"] = torch.nn.Module.register_full_backward_hook
+    else:
+        register_backward_hook_functions["pre"] = ms.nn.Cell.register_backward_pre_hook
+        register_backward_hook_functions["full"] = ms.nn.Cell.register_backward_hook
+
+
+def check_save_param(variable, name, save_backward):
+    # try catch this api to skip invalid call
+    if not isinstance(variable, (list, dict, tuple, ms.Tensor, int, float, str)):
+        logger.warning("PrecisionDebugger.save variable type not valid, "
+                       "should be one of list, dict, tuple, ms.Tensor, int, float or string. "
+                       "Skip current save process.")
+        raise ValueError
+    if not isinstance(name, str):
+        logger.warning("PrecisionDebugger.save name not valid, "
+                       "should be string. "
+                       "skip current save process.")
+        raise ValueError
+    if not isinstance(save_backward, bool):
+        logger.warning("PrecisionDebugger.save_backward name not valid, "
+                       "should be bool. "
+                       "Skip current save process.")
+        raise ValueError

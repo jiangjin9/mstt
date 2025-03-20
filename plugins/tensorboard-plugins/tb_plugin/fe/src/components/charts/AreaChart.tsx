@@ -15,7 +15,7 @@ interface IProps {
 
 const useStyles = makeStyles(() => ({
   root: {
-    height: (props: Pick<IProps, 'height'>) => props.height,
+    height: (props: Pick<IProps, 'height'>): number | undefined => props.height,
   },
 }));
 
@@ -27,7 +27,9 @@ export const AreaChart: React.FC<IProps> = (props) => {
 
   React.useLayoutEffect(() => {
     const element = graphRef.current;
-    if (!element) return;
+    if (!element) {
+      return undefined;
+    }
 
     const data = new google.visualization.DataTable();
     data.addColumn('string', 'step');

@@ -4,17 +4,17 @@
 
 import * as React from 'react';
 
-const cbs: (() => void)[] = [];
-export const useOnResize = (cb: () => void) => {
+const cbs: Array<() => void> = [];
+export const useOnResize = (cb: () => void): void => {
   React.useEffect(() => {
     if (cbs.length === 0) {
       window.addEventListener('resize', () => {
-        cbs.forEach((cb) => cb());
+        cbs.forEach((callback) => callback());
       });
     }
     cbs.push(cb);
 
-    return () => {
+    return (): void => {
       const idx = cbs.findIndex(cb);
       if (idx > -1) {
         cbs.splice(idx, 1);

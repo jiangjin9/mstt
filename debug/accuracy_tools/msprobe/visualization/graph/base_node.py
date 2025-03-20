@@ -13,9 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msprobe.visualization.graph.node_op import NodeOp
-from msprobe.visualization.utils import Suggestions, GraphConst
-from msprobe.visualization.builder.msprobe_adapter import format_node_data, compare_data, compare_mapping_data
+from msprobe.core.overflow_check.level import OverflowLevel
+from msprobe.visualization.utils import GraphConst
+from msprobe.visualization.builder.msprobe_adapter import format_node_data, compare_data, compare_data_fuzzy
+from msprobe.core.common.log import logger
 
 
 class BaseNode:
@@ -32,6 +33,9 @@ class BaseNode:
         self.suggestions = {}
         self.stack_info = []
         self.micro_step_id = None
+        self.overflow_level = None
+        self.matched_distributed = {}
+        self.batch_p2p_info = []
 
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -47,27 +51,22 @@ class BaseNode:
             return False
         return True
 
-    def compare_mapping_node(self, other):
-        if not compare_mapping_data(self.input_data, other.input_data):
+    def fuzzy_eq(self, other):
+        if not compare_data_fuzzy(self.input_data, other.input_data):
             return False
-        if not compare_mapping_data(self.output_data, other.output_data):
+        if not compare_data_fuzzy(self.output_data, other.output_data):
             return False
         return True
-
-    def get_suggestions(self):
-        """
-        精度疑似有问题时，提供一些建议
-        """
-        if self.op == NodeOp.module:
-            self.suggestions[GraphConst.SUGGEST_KEY] = Suggestions.Module
-            self.suggestions[Suggestions.DUMP] = Suggestions.DUMP_URL
-        elif self.op == NodeOp.function_api:
-            self.suggestions[GraphConst.SUGGEST_KEY] = Suggestions.API
-            self.suggestions[Suggestions.API_ACCURACY_CHECKER] = Suggestions.API_ACCURACY_CHECKER_URL
 
     def set_input_output(self, input_data, output_data):
         self.input_data = input_data
         self.output_data = output_data
+
+    def set_overflow_level(self, level):
+        if not level or not isinstance(level, OverflowLevel):
+            return
+        self.overflow_level = level
+        self.data[GraphConst.OVERFLOW_LEVEL] = self.overflow_level.value
 
     def add_upnode(self, node):
         """
@@ -92,19 +91,22 @@ class BaseNode:
         """
         输出数据
         """
-        result = {}
-        result['id'] = self.id
-        result['node_type'] = self.op.value
-        result['data'] = self.data
-        result['output_data'] = format_node_data(self.output_data)
-        result['input_data'] = format_node_data(self.input_data)
-        result['upnode'] = self.upnode.id if self.upnode else 'None'
-        result['subnodes'] = [node.id for node in self.subnodes]
-        result['matched_node_link'] = self.matched_node_link
-        result['suggestions'] = self.suggestions
-        result['stack_info'] = self.stack_info
+        result = {
+            'id': self.id,
+            'node_type': self.op.value,
+            'output_data': format_node_data(self.output_data, self.id),
+            'input_data': format_node_data(self.input_data, self.id),
+            'upnode': self.upnode.id if self.upnode else 'None',
+            'subnodes': [node.id for node in self.subnodes],
+            'matched_node_link': self.matched_node_link,
+            'suggestions': self.suggestions,
+            'stack_info': self.stack_info
+        }
         if self.micro_step_id is not None:
             result['micro_step_id'] = self.micro_step_id
+        result['data'] = self.data
+        if self.matched_distributed:
+            result[GraphConst.MATCHED_DISTRIBUTED] = self.matched_distributed
         return result
 
     def get_ancestors(self):
@@ -113,7 +115,13 @@ class BaseNode:
         """
         ancestors = []
         current_node = self.upnode
+        seen_nodes = set()
         while current_node:
+            if current_node.id in seen_nodes:
+                logger.warning(f'Detected a cycle in the node structure and cannot get node ancestors, '
+                               f'current node is {current_node.id}.')
+                return []
+            seen_nodes.add(current_node.id)
             ancestors.append(current_node.id)
             current_node = current_node.upnode
         return list(reversed(ancestors))
