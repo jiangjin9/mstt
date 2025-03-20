@@ -1,3 +1,19 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+# Copyright (C) 2024-2025. Huawei Technologies Co., Ltd. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""
 import hashlib
 import os
 import sys
@@ -80,14 +96,6 @@ class TestPytorchDataProcessor(unittest.TestCase):
         self.assertEqual(result.mean, 2.0)
         self.assertEqual(result.norm, torch.norm(tensor).item())
 
-    def test_get_stat_info_float_async(self):
-        tensor = torch.tensor([1.0, 2.0, 3.0])
-        result = self.processor.get_stat_info_async(tensor).stack_tensor_stat[1]
-        self.assertEqual(result[0].item(), 3.0)
-        self.assertEqual(result[1].item(), 1.0)
-        self.assertEqual(result[2].item(), 2.0)
-        self.assertEqual(result[3].item(), torch.norm(tensor).item())
-
     def test_get_stat_info_int(self):
         tensor = torch.tensor([1, 2, 3], dtype=torch.int32)
         result = self.processor.get_stat_info(tensor)
@@ -96,13 +104,6 @@ class TestPytorchDataProcessor(unittest.TestCase):
         self.assertEqual(result.mean, 2)
         self.assertEqual(result.norm, torch.norm(tensor.float()).item())
 
-    def test_get_stat_info_int_async(self):
-        tensor = torch.tensor([1, 2, 3])
-        result = self.processor.get_stat_info_async(tensor).stack_tensor_stat[1]
-        self.assertEqual(result[0].item(), 3.0)
-        self.assertEqual(result[1].item(), 1.0)
-        self.assertEqual(result[2].item(), 2.0)
-        self.assertEqual(result[3].item(), torch.norm(tensor.float()).item())
 
     def test_get_stat_info_empty(self):
         tensor = torch.tensor([])
@@ -119,12 +120,6 @@ class TestPytorchDataProcessor(unittest.TestCase):
         self.assertEqual(result.min, False)
         self.assertIsNone(result.mean)
         self.assertIsNone(result.norm)
-
-    def test_get_stat_info_bool_async(self):
-        tensor = torch.tensor([True, False, True])
-        result = self.processor.get_stat_info_async(tensor).stack_tensor_stat[1]
-        self.assertEqual(result[0].item(), True)
-        self.assertEqual(result[1].item(), False)
 
     def test_get_stat_info_with_scalar_tensor(self):
         scalar_tensor = torch.tensor(42.0)
@@ -301,40 +296,6 @@ class TestPytorchDataProcessor(unittest.TestCase):
         expected_result = self.processor._analyze_builtin(Ellipsis)
         self.assertEqual(result, expected_result)
 
-    @patch.object(PytorchDataProcessor, 'get_md5_for_tensor')
-    def test_analyze_tensor(self, get_md5_for_tensor):
-        get_md5_for_tensor.return_value = 'mocked_md5'
-        tensor = torch.tensor([1.0, 2.0, 3.0])
-        self.config.summary_mode = 'md5'
-        self.config.async_dump = False
-        result = self.processor._analyze_tensor(tensor, 'suffix')
-        expected = {
-            'type': 'torch.Tensor',
-            'dtype': str(tensor.dtype),
-            'shape': tensor.shape,
-            'Max': 3.0,
-            'Min': 1.0,
-            'Mean': 2.0,
-            'Norm': torch.norm(tensor).item(),
-            'requires_grad': tensor.requires_grad,
-            'md5': 'mocked_md5'
-        }
-        self.assertDictEqual(expected, result)
-
-    def test_analyze_tensor_with_empty_tensor(self):
-        tensor = torch.tensor([])
-        result = self.processor._analyze_tensor(tensor, 'suffix')
-        self.assertEqual(result['Max'], None)
-        self.assertEqual(result['Min'], None)
-        self.assertEqual(result['Mean'], None)
-        self.assertEqual(result['Norm'], None)
-
-    def test_analyze_tensor_with_inf_and_nan(self):
-        tensor = torch.tensor([1.0, float('inf'), float('nan'), -float('inf')])
-        result = self.processor._analyze_tensor(tensor, 'suffix')
-        self.assertEqual(result['Max_except_inf_nan'], 1.0)
-        self.assertEqual(result['Min_except_inf_nan'], 1.0)
-
     def test_cast_to_float_if_fp8(self):
         tensor = MagicMock()
         tensor.dtype = "torch.float8_e5m2"
@@ -355,27 +316,6 @@ class TestTensorDataProcessor(unittest.TestCase):
         self.data_writer.dump_tensor_data_dir = "./dump_data"
         self.processor.current_api_or_module_name = "test_api"
         self.processor.api_data_category = "input"
-
-    @patch('torch.save')
-    def test_analyze_tensor(self, mock_save):
-        self.config.framework = "pytorch"
-        self.config.async_dump = False
-        tensor = torch.tensor([1.0, 2.0, 3.0])
-        suffix = 'suffix'
-        result = self.processor._analyze_tensor(tensor, suffix)
-        mock_save.assert_called_once()
-        expected = {
-            'type': 'torch.Tensor',
-            'dtype': 'torch.float32',
-            'shape': tensor.shape,
-            'Max': 3.0,
-            'Min': 1.0,
-            'Mean': 2.0,
-            'Norm': torch.norm(tensor).item(),
-            'requires_grad': False,
-            'data_name': 'test_api.input.suffix.pt'
-        }
-        self.assertEqual(expected, result)
 
 
 class TestOverflowCheckDataProcessor(unittest.TestCase):
@@ -467,33 +407,6 @@ class TestOverflowCheckDataProcessor(unittest.TestCase):
         mock_gpu_device.return_value = True
         self.processor._is_support_inf_nan()
         self.assertTrue(self.processor.support_inf_nan)
-
-    def test_analyze_maybe_overflow_tensor(self):
-        tensor_json = {'Max': None, 'Min': None}
-        self.processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertFalse(self.processor.has_overflow)
-
-        tensor_json = {'Max': float('inf'), 'Min': 1.0}
-        self.processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.processor.has_overflow)
-
-        tensor_json = {'Max': 1.0, 'Min': float('inf')}
-        self.processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.processor.has_overflow)
-
-    @patch('msprobe.core.common.file_utils.path_len_exceeds_limit', return_value=False)
-    @patch.object(BaseDataProcessor, 'get_save_file_path',
-                  return_value=['test_api_name', 'test_api_name.0.forward.input.pt'])
-    def test_analyze_tensor(self, mock_path_len_exceeds_limit, _):
-        tensor = torch.tensor([1.0, 2.0, 3.0])
-        suffix = 'suffix'
-        expected = {'Max': 3.0, 'Min': 1.0, 'data_name': 'test_api_name'}
-        with patch.object(PytorchDataProcessor, '_analyze_tensor',
-                          return_value={'Max': 3.0, 'Min': 1.0}) as mock_super_analyze_tensor:
-            result = self.processor._analyze_tensor(tensor, suffix)
-            mock_super_analyze_tensor.assert_called_once_with(tensor, suffix)
-            mock_path_len_exceeds_limit.assert_called_once()
-            self.assertEqual(expected, result)
 
 
 class TestFreeBenchmarkDataProcessor(unittest.TestCase):

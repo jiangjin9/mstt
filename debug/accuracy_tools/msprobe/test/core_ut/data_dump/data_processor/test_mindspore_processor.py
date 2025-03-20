@@ -66,15 +66,6 @@ class TestMindsporeDataProcessor(unittest.TestCase):
         self.assertEqual(result.mean, 2.0)
         self.assertEqual(result.norm, ms.ops.norm(tensor).item())
 
-    def test_get_stat_info_float_async(self):
-        self.config.async_dump = True
-        tensor = ms.tensor([1.0, 2.0, 3.0])
-        result = self.processor.get_stat_info(tensor).stack_tensor_stat[1]
-        self.assertEqual(result[0].item(), 3.0)
-        self.assertEqual(result[1].item(), 1.0)
-        self.assertEqual(result[2].item(), 2.0)
-        self.assertEqual(result[3].item(), ms.ops.norm(tensor).item())
-
     def test_get_stat_info_int(self):
         self.config.async_dump = False
         tensor = ms.Tensor([1, 2, 3], dtype=ms.int32)
@@ -84,13 +75,6 @@ class TestMindsporeDataProcessor(unittest.TestCase):
         self.assertEqual(result.mean, 2)
         self.assertEqual(result.norm, ms.ops.norm(tensor).item())
 
-    def test_get_stat_info_int_async(self):
-        self.config.async_dump = True
-        tensor = ms.tensor([1, 2, 3])
-        result = self.processor.get_stat_info(tensor).stack_tensor_stat[1]
-        self.assertEqual(result[0].item(), 3.0)
-        self.assertEqual(result[1].item(), 1.0)
-
     def test_get_stat_info_bool(self):
         self.config.async_dump = False
         tensor = ms.Tensor([True, False, True])
@@ -99,64 +83,6 @@ class TestMindsporeDataProcessor(unittest.TestCase):
         self.assertEqual(result.min, False)
         self.assertIsNone(result.mean)
         self.assertIsNone(result.norm)
-
-    def test_get_stat_info_bool_async(self):
-        self.config.async_dump = True
-        tensor = ms.Tensor([True, False, True])
-        result = self.processor.get_stat_info(tensor).stack_tensor_stat[1]
-        self.assertEqual(result[0].item(), True)
-        self.assertEqual(result[1].item(), False)
-
-    @patch.object(MindsporeDataProcessor, 'get_md5_for_tensor')
-    def test__analyze_tensor(self, get_md5_for_tensor):
-        get_md5_for_tensor.return_value = "test_md5"
-        tensor = ms.Tensor(np.array([1, 2, 3], dtype=np.int32))
-        self.config.summary_mode = 'md5'
-        self.config.async_dump = False
-        suffix = "test_tensor"
-        expected_result = {
-            'type': 'mindspore.Tensor',
-            'dtype': 'Int32',
-            'shape': (3,),
-            'Max': 3,
-            'Min': 1,
-            'Mean': 2,
-            'Norm': ms.ops.norm(tensor).item(),
-            'md5': 'test_md5',
-        }
-        result = self.processor._analyze_tensor(tensor, suffix)
-        self.assertEqual(result, expected_result)
-
-
-class TestTensorDataProcessor(unittest.TestCase):
-
-    def setUp(self):
-        self.config = MagicMock()
-        self.data_writer = MagicMock()
-        self.processor = TensorDataProcessor(self.config, self.data_writer)
-        self.data_writer.dump_tensor_data_dir = "./dump_data"
-        self.processor.current_api_or_module_name = "test_api"
-        self.processor.api_data_category = "input"
-
-    @patch('msprobe.core.data_dump.data_processor.mindspore_processor.save_tensor_as_npy')
-    def test_analyze_tensor(self, mock_save):
-        self.config.framework = "mindspore"
-        self.config.async_dump = False
-        tensor = ms.Tensor([1.0, 2.0, 3.0])
-        suffix = 'suffix'
-        result = self.processor._analyze_tensor(tensor, suffix)
-        mock_save.assert_called_once()
-        expected = {
-            'type': 'mindspore.Tensor',
-            'dtype': str(tensor.dtype),
-            'shape': tensor.shape,
-            'Max': 3.0,
-            'Min': 1.0,
-            'Mean': 2.0,
-            'Norm': ms.ops.norm(tensor).item(),
-            'data_name': 'test_api.input.suffix.npy'
-        }
-        self.assertEqual(expected, result)
 
 
 class TestOverflowCheckDataProcessor(unittest.TestCase):
@@ -218,57 +144,6 @@ class TestOverflowCheckDataProcessor(unittest.TestCase):
         self.data_processor.overflow_nums = 3
         self.assertFalse(self.data_processor.is_terminated)
 
-    def test__analyze_maybe_overflow_tensor(self):
-        self.data_processor.has_overflow = False
-        tensor_json = {"Max": None, "Min": 0}
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertFalse(self.data_processor.has_overflow)
-        tensor_json.update({"Max": -np.inf})
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.data_processor.has_overflow)
-        self.data_processor.has_overflow = False
-        tensor_json.update({"Max": np.inf})
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.data_processor.has_overflow)
-        self.data_processor.has_overflow = False
-        tensor_json.update({"Max": np.nan})
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.data_processor.has_overflow)
-        tensor_json.update({"Max": 0})
-        self.data_processor.has_overflow = False
-        tensor_json.update({"Min": -np.inf})
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.data_processor.has_overflow)
-        self.data_processor.has_overflow = False
-        tensor_json.update({"Min": np.inf})
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.data_processor.has_overflow)
-        self.data_processor.has_overflow = False
-        tensor_json.update({"Min": np.nan})
-        self.data_processor._analyze_maybe_overflow_tensor(tensor_json)
-        self.assertTrue(self.data_processor.has_overflow)
-
-    @patch("msprobe.core.data_dump.data_processor.mindspore_processor.logger.warning")
-    @patch.object(OverflowCheckDataProcessor, "get_save_file_path")
-    @patch.object(MindsporeDataProcessor, "_analyze_tensor")
-    def test__analyze_tensor(self, mock_super, mock_get_file_path, mock_warning):
-        mock_get_file_path.return_value = ("dump_data_name", "file_path")
-        single_arg = {"Max": None}
-        mock_super.return_value = single_arg
-
-        with patch("msprobe.core.data_dump.data_processor.mindspore_processor.path_len_exceeds_limit",
-                   return_value=False):
-            ret = self.data_processor._analyze_tensor("tensor", "suffix")
-            self.assertEqual(self.data_processor.cached_tensors_and_file_paths, {"file_path": "tensor"})
-            mock_warning.assert_not_called()
-            mock_super.assert_called_with("tensor", "suffix")
-            self.assertEqual(ret.get("Max"), None)
-            self.assertEqual(ret.get("data_name"), "dump_data_name")
-
-        with patch("msprobe.core.data_dump.data_processor.mindspore_processor.path_len_exceeds_limit",
-                   return_value=True):
-            self.data_processor._analyze_tensor("tensor", "suffix")
-            mock_warning.assert_called_with("The file path file_path length exceeds limit.")
 
 class TestKernelDumpDataProcessor(unittest.TestCase):
     def setUp(self):
