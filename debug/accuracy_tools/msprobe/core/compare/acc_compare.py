@@ -76,7 +76,9 @@ class Comparator(ABC):
     def process_output_file(output_path, suffix):
         file_name = add_time_with_xlsx("compare_result" + suffix)
         file_path = os.path.join(os.path.realpath(output_path), file_name)
-        remove_path(file_path)
+        if os.path.exists(file_path):
+            logger.warning(f"{file_path} will be recovered")
+            remove_path(file_path)
         return file_path
 
     @staticmethod
