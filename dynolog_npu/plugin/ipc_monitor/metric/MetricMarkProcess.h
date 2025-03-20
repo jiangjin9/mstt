@@ -22,7 +22,6 @@ public:
 
 struct RangeMarkData
 {
-    std::string name;
     std::string domain;
     uint64_t duration;
     uint64_t start{0};
@@ -43,8 +42,13 @@ public:
     void SendProcessMessage() override;
     void Clear() override;
 private:
+    bool TransMarkData2Range(const std::vector<std::shared_ptr<msptiActivityMarker>>& markDatas, 
+        RangeMarkData& rangemarkData);
+private:
     std::mutex dataMutex;
+    std::unordered_map<uint64_t, std::shared_ptr<std::string>> domainMsg;
     std::vector<std::shared_ptr<msptiActivityMarker>> records;
+    std::map<uint64_t, std::vector<std::shared_ptr<msptiActivityMarker>>> id2Marker;
 };
 }
 }
