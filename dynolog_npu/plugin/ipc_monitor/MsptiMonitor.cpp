@@ -62,8 +62,6 @@ void MsptiMonitor::Stop()
         LOG(WARNING) << "MsptiMonitor stop msptiActivityFlushAll failed";
     }
     LOG(INFO) << "MsptiMonitor stop successfully";
-    std::lock_guard<std::mutex> lock(activityMtx_);
-    enabledActivities_.clear();
 }
 
 void MsptiMonitor::Uninit()
@@ -86,7 +84,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
         } else {
             LOG(ERROR) << "MsptiMonitor enableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
-        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind);
+        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind, true);
     }
 }
 
@@ -99,6 +97,7 @@ void MsptiMonitor::DisableActivity(msptiActivityKind kind)
         } else {
             LOG(ERROR) << "MsptiMonitor disableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
+        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind, false);
     }
 }
 

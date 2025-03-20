@@ -29,9 +29,12 @@ ErrCode DynoLogNpuMonitor::DealMonitorReq(const MsptiMonitorCfg& cmd)
         msptiMonitor_.Start();
     }
 
-    if (cmd.monitorStop && msptiMonitor_.IsStarted()) {
-        LOG(INFO) << "Stop mspti monitor thread successfully";
-        msptiMonitor_.Stop();
+    if (cmd.monitorStop) {
+        if (msptiMonitor_.IsStarted()) {
+            LOG(INFO) << "Stop mspti monitor thread successfully";
+            msptiMonitor_.Stop();
+        }
+        return ErrCode::SUC;
     }
 
     if (!cmd.enableActivities.empty()) {

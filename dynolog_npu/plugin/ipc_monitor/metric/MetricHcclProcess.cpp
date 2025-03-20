@@ -41,7 +41,7 @@ std::vector<HcclMetric> MetricHcclProcess::AggregatedData()
         return {};
     }
     HcclMetric hcclMetric{};
-    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
+    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0ULL,
                 [](uint64_t acc, std::shared_ptr<msptiActivityHccl> hccl) {
                     return acc + hccl->end - hccl->start;
                 });

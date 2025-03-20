@@ -40,7 +40,7 @@ std::vector<ApiMetric> MetricApiProcess::AggregatedData()
         records.clear();
     }
     ApiMetric apiMetric{};
-    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
+    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0ULL,
                 [](uint64_t acc, std::shared_ptr<msptiActivityApi> api) {
                     return acc + api->end - api->start;
                 });

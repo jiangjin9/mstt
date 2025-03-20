@@ -40,7 +40,7 @@ std::vector<MemSetMetric> MetricMemSetProcess::AggregatedData()
     }
     auto deviceId = copyRecords[0]->deviceId;
     MemSetMetric memSetMetric{};
-    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0,
+    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0ULL,
             [](uint64_t acc, std::shared_ptr<msptiActivityMemset> memSet) {
                 return acc + memSet->end - memSet->start;
             });

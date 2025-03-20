@@ -22,7 +22,8 @@ public:
     void SetReportInterval(uint32_t intervalTimes);
     void SendMetricMsg();
     void ExecuteTask() override;
-    void EnableKindSwitch_(msptiActivityKind kind);
+    void EnableKindSwitch_(msptiActivityKind kind, bool flag);
+    void ReleaseResource() override;
 private:
     std::vector<std::atomic<bool>> kindSwitchs_;
     std::vector<std::atomic<bool>> consumeStatus_;

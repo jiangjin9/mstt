@@ -23,6 +23,16 @@ kindSwitchs_(MSPTI_ACTIVITY_KIND_COUNT), consumeStatus_(MSPTI_ACTIVITY_KIND_COUN
     metrics[MSPTI_ACTIVITY_KIND_MEMORY] = std::make_shared<MetricMemProcess>();
 }
 
+void MetricManager::ReleaseResource()
+{
+    for (int i = 0; i < MSPTI_ACTIVITY_KIND_COUNT; i++) {
+        if (kindSwitchs_[i].load()) {
+            kindSwitchs_[i] = false;
+            metrics[i]->Clear();
+        }
+    } 
+}
+
 ErrCode MetricManager::ConsumeMsptiData(msptiActivity *record) 
 {
     if (!kindSwitchs_[record->kind]) {
@@ -58,9 +68,9 @@ void MetricManager::SendMetricMsg()
     }
 }
 
-void MetricManager::EnableKindSwitch_(msptiActivityKind kind) 
+void MetricManager::EnableKindSwitch_(msptiActivityKind kind, bool flag) 
 {
-    kindSwitchs_[kind] = true;
+    kindSwitchs_[kind] = flag;
 }
 }
 }

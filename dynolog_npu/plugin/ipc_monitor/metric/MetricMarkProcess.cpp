@@ -93,7 +93,7 @@ std::vector<MarkMetric> MetricMarkProcess::AggregatedData()
         markMetric.deviceId = rangeDatas[0].deviceId;
         markMetric.name = rangeDatas[0].name;
         markMetric.timestamp = getCurrentTimestamp64();
-        markMetric.duration = std::accumulate(rangeDatas.begin(), rangeDatas.end(), 0,
+        markMetric.duration = std::accumulate(rangeDatas.begin(), rangeDatas.end(), 0ULL,
                             [](uint64_t acc, const RangeMarkData& rangeData) {
                                 return acc + rangeData.deviceEnd - rangeData.deviceStart;
                             });

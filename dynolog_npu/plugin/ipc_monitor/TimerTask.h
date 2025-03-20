@@ -57,12 +57,15 @@ public:
         interval.store(intervalTimes);
     }
 
+    virtual void InitResource() {};
+    virtual void ReleaseResource() {};
     virtual void ExecuteTask() = 0;
 private:
     // 定时任务线程函数
     void TaskRun()
     {
         LOG(INFO) << name << " Timer task started.";
+        InitResource();
         while (running) {
             std::unique_lock<std::mutex> lock(cv_mutex);
             if (interval.load()) {
@@ -79,6 +82,7 @@ private:
                 ExecuteTask();
             }
         }
+        ReleaseResource();
         LOG(INFO) << name << " Timer task stopped.";
     }
 
