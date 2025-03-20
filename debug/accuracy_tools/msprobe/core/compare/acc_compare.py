@@ -90,9 +90,7 @@ class Comparator(ABC):
             return [CompareConst.N_A] * 4
         summary_list = []
         for i in summary:
-            if i is None:
-                summary_list.append(CompareConst.N_A)
-            elif str(i).lower() == 'nan':
+            if str(i).lower() == 'nan':
                 summary_list.append(CompareConst.NAN)
             else:
                 summary_list.append(i)
@@ -157,6 +155,8 @@ class Comparator(ABC):
             result['data_name'] = []
         elif self.dump_mode == Const.MD5:
             result[Const.MD5] = []
+
+        # 从json中循环解析API数据，遍历所有API
         for data_name in data_json['data']:
             check_op_str_pattern_valid(data_name)
             merge_list = self.gen_merge_list(data_json, data_name, stack_json_data)
@@ -169,7 +169,8 @@ class Comparator(ABC):
             op_name_reorder, summary_reorder, data_name_reorder = reorder_op_x_list(op_name_list,
                                                                                     summary_list,
                                                                                     data_name_list)
-            for op_name in op_name_reorder:
+            # 遍历单个API的所有item
+            for index, op_name in enumerate(op_name_reorder):
                 result[CompareConst.OP_NAME].append(op_name)
                 if (CompareConst.INPUT_PATTERN in op_name) or (CompareConst.KWARGS_PATTERN in op_name):
                     struct = merge_list[CompareConst.INPUT_STRUCT].pop(0)
@@ -184,7 +185,7 @@ class Comparator(ABC):
                 if self.dump_mode == Const.MD5:
                     result[Const.MD5].append(struct[2])
                 result[Const.SUMMARY].append(summary_reorder.pop(0))
-                result['stack_info'].append(merge_list['stack_info'][0] if self.stack_mode else None)
+                result['stack_info'].append(merge_list['stack_info'][0] if index == 0 and self.stack_mode else None)
                 if self.dump_mode == Const.ALL:
                     result['data_name'].append(data_name_reorder.pop(0))
         return pd.DataFrame(result)
@@ -270,7 +271,7 @@ class Comparator(ABC):
                 self.calc_summary_diff(result_df, condition_no_bench, stats_index)
                 for stats_index in ['max', 'min', 'mean', 'l2norm']
             ]
-            warning_flag = pd.DataFrame(warning_list).all()
+            warning_flag = pd.DataFrame(warning_list).any()
             result_df.loc[~condition_no_bench, [CompareConst.RESULT, CompareConst.ERROR_MESSAGE]] = ''
             result_df.loc[warning_flag, CompareConst.RESULT] = CompareConst.WARNING
             result_df.loc[warning_flag, CompareConst.ERROR_MESSAGE] = 'Need double check api accuracy.'
@@ -302,13 +303,14 @@ class Comparator(ABC):
         # process npu_df's COMPARE_KEY whether same or different framework
         npu_df, bench_df = self.process_compare_key_and_shape(npu_df, bench_df)
 
-        # match npu and bench
+        # match npu and bench, match_result contains both npu_info and bench_info
         match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY, CompareConst.CMP_SHAPE], how='outer')
+        # 筛选出npu_name存在的行并填充筛选出行中的缺失值为N/A
         match_result = match_result[match_result['op_name_x'].notna()].fillna(CompareConst.N_A)
         bench_columns = [i + '_y' for i in bench_df.columns]
         match_result.loc[~self.gen_dtype_condition(match_result), bench_columns] = CompareConst.N_A
 
-        # organize comparsion result table
+        # organize compare result table by renaming columns
         result_df, header = self.make_result_df(match_result)
 
         # calculate statistics diff
