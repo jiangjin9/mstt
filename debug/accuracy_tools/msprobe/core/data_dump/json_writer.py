@@ -38,6 +38,7 @@ class DataWriter:
         self.cache_stack = {}
         self.cache_construct = {}
         self.cache_debug = {}
+        self.stat_stack_list = []
 
     @staticmethod
     def write_data_to_csv(result: list, result_header: tuple, file_path: str):
@@ -126,7 +127,43 @@ class DataWriter:
     def write_debug_info_json(self, file_path):
         save_json(file_path, self.cache_debug, indent=1)
 
+    def append_stat_to_buffer(self, stat_vector):
+        """
+        直接使用 Python list 存储 stat_vector,
+        将 stat_vector 存入 self.stat_stack_list 的方式
+        """
+        self.stat_stack_list.append(stat_vector)
+        return len(self.stat_stack_list) - 1
+
+    def get_buffer_values_max(self, index):
+        return self.stat_stack_list[index][0]
+
+    def get_buffer_values_min(self, index):
+        return self.stat_stack_list[index][1]
+
+    def flush_stat_stack(self):
+        """
+        在 flush 阶段，将所有存储的统计值从设备搬到 CPU，
+        这里返回一个列表，每个元素是 [Max, Min, Mean, Norm] 的数值列表
+        """
+        if not self.stat_stack_list:
+            return []
+        result = [
+            [
+                x.item() if hasattr(x, "item") else x
+                for x in stat_values
+            ]
+            for stat_values in self.stat_stack_list
+        ]
+        self.stat_stack_list = []
+        return result
+
     def write_json(self):
+        # 在写 JSON 前，统一获取统计值
+        stat_result = self.flush_stat_stack()
+        # 遍历 cache_data，将占位符替换为最终统计值
+        if stat_result:
+            self._replace_stat_placeholders(self.cache_data, stat_result)
         if self.cache_data:
             self.write_data_json(self.dump_file_path)
         if self.cache_stack:
@@ -135,6 +172,43 @@ class DataWriter:
             self.write_construct_info_json(self.construct_file_path)
         if self.cache_debug:
             self.write_debug_info_json(self.debug_file_path)
+
+    def _replace_stat_placeholders(self, data, stat_result):
+        if isinstance(data, dict):
+            keys = list(data.keys())  # 获取当前所有键
+            for key in keys:  # 避免遍历时修改字典
+                value = data[key]
+                if key == "tensor_stat_index" and isinstance(value, int):
+                    idx = value
+                    stat_values = stat_result[idx] if idx < len(stat_result) else [None] * 4
+
+                    # 构建新字段并删除旧键
+                    new_entries = {
+                        "type": data["type"],
+                        "dtype": data["dtype"],
+                        "shape": data["shape"],
+                        "Max": stat_values[0],
+                        "Min": stat_values[1],
+                        "Mean": stat_values[2],
+                        "Norm": stat_values[3]
+                    }
+                    del data[key]
+
+                    # 重构字典顺序
+                    updated_dict = {}
+                    # 先插入统计字段
+                    updated_dict.update(new_entries)
+                    # 保留原字典其他字段（排除已删除的tensor_stat_index）
+                    for k in data:
+                        if k not in new_entries:
+                            updated_dict[k] = data[k]
+                    data.clear()
+                    data.update(updated_dict)
+                else:
+                    self._replace_stat_placeholders(value, stat_result)
+        elif isinstance(data, list):
+            for item in data:
+                self._replace_stat_placeholders(item, stat_result)
 
     def fill_stack_tensor_data(self):
         self.process_stat_data_recursive(self.cache_data)
