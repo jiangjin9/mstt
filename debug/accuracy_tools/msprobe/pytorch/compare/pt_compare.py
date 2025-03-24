@@ -31,7 +31,7 @@ class PTComparator(Comparator):
         self.dump_mode = mode_config.dump_mode
 
         self.data_mapping = data_mapping
-        self.data_mapping_dict = self._init_data_mapping(self.data_mapping)
+        self._init_data_mapping(self.data_mapping)
 
     @staticmethod
     def process_fuzzy_match(op_name):

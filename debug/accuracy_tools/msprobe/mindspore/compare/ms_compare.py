@@ -68,7 +68,7 @@ class MSComparator(Comparator):
         self.api_mapping_dict = self.load_mapping_file(self.api_mapping)
         if self.api_mapping is not None:
             self.ms_to_pt_mapping = self.load_internal_api()
-        self.data_mapping_dict = self._init_data_mapping(self.data_mapping)
+        self._init_data_mapping(self.data_mapping)
 
     @staticmethod
     def load_internal_api():
