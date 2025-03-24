@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -20,9 +20,8 @@ import threading
 
 from msprobe.core.common.const import Const, FileCheckConst
 from msprobe.core.common.file_utils import change_mode, FileOpen, save_json, load_json
-from msprobe.core.common.utils import recursion_depth_decorator
 from msprobe.core.common.log import logger
-from msprobe.core.common.exceptions import MsprobeException
+from msprobe.core.common.utils import recursion_depth_decorator
 
 lock = threading.Lock()
 
@@ -58,7 +57,7 @@ class DataWriter:
         if is_new_file:
             change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
 
-    @recursion_depth_decorator("JsonWriter: DataWriter._replace_stat_placeholders")
+    @recursion_depth_decorator("JsonWriter: DataWriter._replace_stat_placeholders", max_depth=Const.DUMP_MAX_DEPTH)
     def _replace_stat_placeholders(self, data, stat_result):
         if isinstance(data, dict):
             keys = list(data.keys())  # 获取当前所有键
@@ -230,4 +229,3 @@ class DataWriter:
                 self.write_construct_info_json(self.construct_file_path)
             if self.cache_debug:
                 self.write_debug_info_json(self.debug_file_path)
-
