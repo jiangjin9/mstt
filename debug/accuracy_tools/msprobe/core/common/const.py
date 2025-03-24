@@ -55,6 +55,7 @@ class Const:
     SEVEN_SEGMENT = 7
 
     MAX_DEPTH = 10
+    CPU_QUARTER = 4
     DUMP_MAX_DEPTH = 50
 
     # dump mode
