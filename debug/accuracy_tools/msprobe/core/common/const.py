@@ -727,6 +727,8 @@ class MonitorConst:
     API = "api"
     HEADER_NAME = 'name'
 
+    MAX_NDIGITS = 20
+
 
 class DistributedCheckConst:
     API_FULL_NAME = "api_full_name"
@@ -759,7 +761,7 @@ class DistributedCheckConst:
     BROADCAST_SRC_INDEX = 1
     FIRST_TENSOR_INDEX = 0
     MAX_CUMSUM_CHECK_NUM = 1000
-    
+
     REDOPTYPE_SUM = "RedOpType.SUM"
     REDOPTYPE_PRODUCT = "RedOpType.PRODUCT"
     REDOPTYPE_MIN = "RedOpType.MIN"
@@ -767,7 +769,7 @@ class DistributedCheckConst:
     REDOPTYPE_BAND = "RedOpType.BAND"
     REDOPTYPE_BOR = "RedOpType.BOR"
     REDOPTYPE_BXOR = "RedOpType.BXOR"
-    
+
     API_ARGS_INDEX = {
         "broadcast": {
             "group": 2,
