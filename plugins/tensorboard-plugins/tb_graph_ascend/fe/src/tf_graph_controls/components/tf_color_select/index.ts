@@ -440,9 +440,10 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
       }
       this.colorSetChanged = colorsets;
     } else {
-      this.set('_filterSetting', true)
-      this.set('hiddenTabChanged', false)
-      return;
+      // 隐藏切换至精度溢出，隐藏精度筛选
+      this.set('_filterSetting', true);
+      // 隐藏切换按钮
+      this.set('hiddenTabChanged', false);
     }
   }
 
