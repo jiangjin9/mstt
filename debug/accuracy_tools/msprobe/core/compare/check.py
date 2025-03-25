@@ -17,22 +17,40 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.utils import check_op_str_pattern_valid, CompareException
 from msprobe.core.common.const import Const
 
-dtype_mapping = {
-    "Int8": "torch.int8",
-    "UInt8": "torch.uint8",
-    "Int16": "torch.int16",
-    "UInt16": "torch.uint16",
-    "Int32": "torch.int32",
-    "UInt32": "torch.uint32",
-    "Int64": "torch.int64",
-    "UInt64": "torch.uint64",
-    "Float16": "torch.float16",
-    "Float32": "torch.float32",
-    "Float64": "torch.float64",
-    "Bool": "torch.bool",
-    "BFloat16": "torch.bfloat16",
-    "Complex64": "torch.complex64",
-    "Complex128": "torch.complex128"
+cross_dtype_mapping = {
+    "Int8": "int",
+    "torch.int8": "int",
+    "UInt8": "int",
+    "torch.uint8": "int",
+    "Int16": "int",
+    "torch.int16": "int",
+    "UInt16": "int",
+    "torch.uint16": "int",
+    "Int32": "int",
+    "torch.int32": "int",
+    "UInt32": "int",
+    "torch.uint32": "int",
+    "Int64": "int",
+    "torch.int64": "int",
+    "UInt64": "int",
+    "torch.uint64": "int",
+
+    "Float16": "float",
+    "torch.float16": "float",
+    "Float32": "float",
+    "torch.float32": "float",
+    "Float64": "float",
+    "torch.float64": "float",
+    "BFloat16": "float",
+    "torch.bfloat16": "float",
+
+    "Bool": "bool",
+    "torch.bool": "bool",
+
+    "Complex64": "complex",
+    "torch.complex64": "complex",
+    "Complex128": "complex",
+    "torch.complex128": "complex",
 }
 
 

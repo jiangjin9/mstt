@@ -45,8 +45,8 @@ class PTComparator(Comparator):
 
         return npu_df
 
-    def process_cross_frame_npu_dtype(self, npu_dtype):
-        return npu_dtype
+    def process_cross_frame_dtype(self, dtype):
+        return dtype
 
     def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
         n_value = read_pt_data(npu_dir, npu_data_name)

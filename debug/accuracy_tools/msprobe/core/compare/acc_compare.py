@@ -145,7 +145,7 @@ class Comparator(ABC):
         pass
 
     @abstractmethod
-    def process_cross_frame_npu_dtype(self, npu_dtype):
+    def process_cross_frame_dtype(self, npu_dtype):
         pass
 
     @abstractmethod
@@ -169,7 +169,8 @@ class Comparator(ABC):
 
         npu_dtype = match_result['dtype_x']
         bench_dtype = match_result['dtype_y']
-        npu_dtype = self.process_cross_frame_npu_dtype(npu_dtype)
+        npu_dtype = self.process_cross_frame_dtype(npu_dtype)
+        bench_dtype = self.process_cross_frame_dtype(bench_dtype)
 
         equal_condition = npu_dtype == bench_dtype
         match_condition = (

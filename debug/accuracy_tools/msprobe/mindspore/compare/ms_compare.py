@@ -22,7 +22,7 @@ from msprobe.core.common.file_utils import load_yaml
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException
 from msprobe.core.compare.acc_compare import Comparator, ModeConfig, setup_comparison
-from msprobe.core.compare.check import dtype_mapping
+from msprobe.core.compare.check import cross_dtype_mapping
 from msprobe.core.compare.layer_mapping import generate_data_mapping_by_layer_mapping
 from msprobe.mindspore.compare.utils import read_npy_data, check_cross_framework
 from msprobe.pytorch.compare.utils import read_pt_data
@@ -196,10 +196,10 @@ class MSComparator(Comparator):
             npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME]
         return npu_df
 
-    def process_cross_frame_npu_dtype(self, npu_dtype):
+    def process_cross_frame_dtype(self, dtype):
         if self.cross_frame:
-            npu_dtype = npu_dtype.map(dtype_mapping).fillna(npu_dtype)
-        return npu_dtype
+            dtype = dtype.map(cross_dtype_mapping).fillna(dtype)
+        return dtype
 
     def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
         n_value = read_npy_data(npu_dir, npu_data_name)
