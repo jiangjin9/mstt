@@ -53,6 +53,7 @@ class PTComparator(Comparator):
         b_value = read_pt_data(bench_dir, bench_data_name)
         return n_value, b_value
 
+
 def compare(input_param, output_path, **kwargs):
     config = setup_comparison(input_param, output_path, **kwargs)
 

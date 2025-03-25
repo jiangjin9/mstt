@@ -249,6 +249,9 @@ class Comparator(ABC):
         return pd.DataFrame(result)
 
     def match_api_infos(self, npu_df, bench_df):
+        """
+        正常匹配和模糊匹配
+        """
         if not self.fuzzy_match:
             match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY, CompareConst.CMP_SHAPE], how='outer')
         else:
@@ -256,6 +259,9 @@ class Comparator(ABC):
         return match_result
 
     def process_fuzzy_match(self, npu_df, bench_df):
+        """
+        模糊匹配通过循环方式匹配api
+        """
         npu_ops_queue = []
         bench_ops_queue = []
         match_result = pd.DataFrame(columns=CompareConst.MATCH_RESULT_COLUMNS)

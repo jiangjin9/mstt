@@ -352,14 +352,14 @@ class TestUtilsMethods(unittest.TestCase):
 
     def test_rename_api_1(self):
         test_name_1 = "Distributed.broadcast.0.forward.input.0"
-        expect_name_1 = "Distributed.broadcast.input.0"
-        actual_name_1 = rename_api(test_name_1, "forward")
+        expect_name_1 = "Distributed.broadcast.forward.input.0"
+        actual_name_1 = rename_api(test_name_1)
         self.assertEqual(actual_name_1, expect_name_1)
 
     def test_rename_api_2(self):
         test_name_2 = "Torch.sum.0.backward.output.0"
-        expect_name_2 = "Torch.sum.output.0"
-        actual_name_2 = rename_api(test_name_2, "backward")
+        expect_name_2 = "Torch.sum.backward.output.0"
+        actual_name_2 = rename_api(test_name_2)
         self.assertEqual(actual_name_2, expect_name_2)
 
     def test_read_op(self):
