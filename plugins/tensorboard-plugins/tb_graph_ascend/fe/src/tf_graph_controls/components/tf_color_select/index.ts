@@ -174,7 +174,9 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
               <template is="dom-if" if="[[_filterSetting]]">
                 <div class="toolbar">
                   <div style="font-size: 15px">精度溢出</div>
-                  <vaadin-icon icon="vaadin:exchange" on-click="_selectedTabChanged"></vaadin-icon>
+                  <template is="dom-if" if="[[hiddenTabChanged]]">
+                    <vaadin-icon icon="vaadin:exchange" on-click="_selectedTabChanged"></vaadin-icon>
+                  </template>
                 </div>
               </template>
               <template is="dom-if" if="[[!_filterSetting]]">
@@ -438,6 +440,8 @@ class Legend extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
       }
       this.colorSetChanged = colorsets;
     } else {
+      this.set('_filterSetting', true)
+      this.set('hiddenTabChanged', false)
       return;
     }
   }
