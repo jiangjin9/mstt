@@ -142,6 +142,7 @@ class Const:
                    "Aten", "VF", "NPU", "Jit"]
     MODULE_PREFIX = ["Module", "Cell"]
     FORWARD_NAME_SUFFIX = ".forward"
+    MSPROBE_PATHS = ["msprobe/core", "msprobe/pytorch", "msprobe/mindspore"]
 
     # struct json param
     ORIGIN_DATA = "origin_data"
