@@ -13,11 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pandas as pd
-
-from msprobe.core.common.const import CompareConst, Const
+from msprobe.core.common.const import CompareConst
 from msprobe.core.compare.acc_compare import Comparator, ModeConfig, setup_comparison
-from msprobe.core.compare.utils import rename_api
 from msprobe.pytorch.compare.utils import read_pt_data
 
 
@@ -33,62 +30,28 @@ class PTComparator(Comparator):
         self.data_mapping = data_mapping
         self._init_data_mapping(self.data_mapping)
 
-    @staticmethod
-    def process_fuzzy_match(op_name):
-        if not op_name:
-            return CompareConst.N_A
-        if Const.FORWARD in op_name:
-            renamed_op_name = rename_api(op_name, Const.FORWARD)
-        elif Const.BACKWARD in op_name:
-            renamed_op_name = rename_api(op_name, Const.BACKWARD)
-        else:
-            renamed_op_name = op_name
-        return renamed_op_name
-
-    def assign_df_compare_key(self, df, is_npu=True):
+    def assign_npu_df_compare_key(self, npu_df, bench_df):
         """
-        处理 npu_df 或 bench_df 的 COMPARE_KEY 赋值逻辑
+        处理 npu_df 的 COMPARE_KEY 赋值逻辑
 
-        :param df: DataFrame，NPU or Bench 对比数据
-        :param is_npu: 是否npu数据
-        :return: compare_key(name)处理后的 npu_df 或 bench_df
-        """
-        if is_npu and self.data_mapping:
-            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME].apply(self.process_data_mapping)
-        elif self.fuzzy_match:
-            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME].apply(self.process_fuzzy_match)
-        else:
-            df[CompareConst.CMP_KEY] = df[CompareConst.OP_NAME]
-
-        return df
-
-    def process_compare_key_and_shape(self, npu_df, bench_df):
-        npu_df = self.assign_df_compare_key(npu_df, is_npu=True)
-        npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
-        bench_df = self.assign_df_compare_key(bench_df, is_npu=False)
-        bench_df[CompareConst.CMP_SHAPE] = bench_df[Const.SHAPE]
-        return npu_df, bench_df
-
-    def gen_dtype_condition(self, match_result):
-        """
-        dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
+        :param npu_df: DataFrame，NPU 对比数据
+        :param bench_df: DataFrame，Bench 对比数据
+        :return: compare_key(name)处理后的 npu_df
         """
         if self.data_mapping:
-            return pd.Series(True, index=match_result.index)
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME].apply(self.process_data_mapping)
+        else:
+            npu_df[CompareConst.CMP_KEY] = npu_df[CompareConst.OP_NAME]
 
-        npu_dtype = match_result['dtype_x']
-        bench_dtype = match_result['dtype_y']
+        return npu_df
 
-        equal_condition = npu_dtype == bench_dtype
-        match_condition = (
-            (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1])))
-        return equal_condition | match_condition
+    def process_cross_frame_npu_dtype(self, npu_dtype):
+        return npu_dtype
 
     def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
         n_value = read_pt_data(npu_dir, npu_data_name)
         b_value = read_pt_data(bench_dir, bench_data_name)
         return n_value, b_value
-
 
 def compare(input_param, output_path, **kwargs):
     config = setup_comparison(input_param, output_path, **kwargs)

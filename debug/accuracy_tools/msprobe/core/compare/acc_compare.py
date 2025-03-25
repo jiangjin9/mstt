@@ -33,7 +33,7 @@ from msprobe.core.compare.highlight import find_compare_result_error_rows, highl
 from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _handle_multi_process, _save_cmp_result
 from msprobe.core.compare.npy_compare import compare_ops_apply, get_error_flag_and_msg
 from msprobe.core.compare.utils import merge_tensor, print_compare_ends_info, read_op, \
-    reorder_op_x_list, set_stack_json_path
+    reorder_op_x_list, set_stack_json_path, rename_api
 
 
 @dataclass
@@ -112,17 +112,73 @@ class Comparator(ABC):
     def get_number(val):
         return pd.to_numeric(val.astype(str), errors='coerce')
 
+    @staticmethod
+    def put_unmatched_in_table(match_result, npu_op_item):
+        new_columns = ['op_name_y', 'dtype_y', 'shape_y', 'summary_y', 'stack_info_y', 'data_name_y']
+        na_series = pd.Series([CompareConst.N_A] * len(new_columns), index=new_columns)
+        new_result_item = pd.concat([npu_op_item, na_series]).to_frame().T
+        new_result_item.columns = CompareConst.MATCH_RESULT_COLUMNS
+        match_result = pd.concat([match_result, new_result_item])
+        return match_result
+
+    @staticmethod
+    def put_matched_in_table(match_result, npu_op_item, bench_op_item):
+        new_result_item = pd.concat([npu_op_item, bench_op_item]).head(14).to_frame().T
+        new_result_item.columns = CompareConst.MATCH_RESULT_COLUMNS
+        match_result = pd.concat([match_result, new_result_item])
+        return match_result
+
+    @staticmethod
+    def check_op_item(npu_op_item, bench_op_item):
+        name_match = rename_api(npu_op_item[CompareConst.CMP_KEY]) == rename_api(bench_op_item[CompareConst.CMP_KEY])
+        shape_match = npu_op_item[CompareConst.CMP_SHAPE] == bench_op_item[CompareConst.CMP_SHAPE]
+        if name_match and shape_match:
+            return True
+        else:
+            check_op_str_pattern_valid(npu_op_item['op_name'])
+            check_op_str_pattern_valid(bench_op_item['op_name'])
+            logger.warning(f"{npu_op_item['op_name']} and {bench_op_item['op_name']} can not fuzzy match")
+            return False
+
     @abstractmethod
-    def process_compare_key_and_shape(self, npu_df, bench_df):
+    def assign_npu_df_compare_key(self, npu_df, bench_df):
         pass
 
     @abstractmethod
-    def gen_dtype_condition(self, match_result):
+    def process_cross_frame_npu_dtype(self, npu_dtype):
         pass
 
     @abstractmethod
     def read_real_data(self, npu_dir, npu_data_name, bench_dir, bench_data_name) -> tuple:
         pass
+
+    def process_compare_key_and_shape(self, npu_df, bench_df):
+        npu_df = self.assign_npu_df_compare_key(npu_df, bench_df)
+        npu_df[CompareConst.CMP_SHAPE] = npu_df[Const.SHAPE]
+        bench_df[CompareConst.CMP_KEY] = bench_df[CompareConst.OP_NAME]
+        bench_df[CompareConst.CMP_SHAPE] = bench_df[Const.SHAPE]
+        return npu_df, bench_df
+
+    def gen_dtype_condition(self, match_result):
+        """
+        dtype匹配条件为npu、bench的dtype一致或属于规定的映射关系
+        """
+        # 如果使用了data_mapping，不校验dtype，返回全True的DataFrame
+        if self.data_mapping:
+            return pd.Series(True, index=match_result.index)
+
+        npu_dtype = match_result['dtype_x']
+        bench_dtype = match_result['dtype_y']
+        npu_dtype = self.process_cross_frame_npu_dtype(npu_dtype)
+
+        equal_condition = npu_dtype == bench_dtype
+        match_condition = (
+                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[0]) & bench_dtype.isin(
+                    CompareConst.DTYPE_MATCH_GROUPS[0])) |
+                (npu_dtype.isin(CompareConst.DTYPE_MATCH_GROUPS[1]) & bench_dtype.isin(
+                    CompareConst.DTYPE_MATCH_GROUPS[1]))
+        )
+        return equal_condition | match_condition
 
     def process_data_mapping(self, npu_op_name):
         return self.data_mapping_dict.get(npu_op_name, npu_op_name)
@@ -191,6 +247,66 @@ class Comparator(ABC):
                 if self.dump_mode == Const.ALL:
                     result['data_name'].append(data_name_reorder.pop(0))
         return pd.DataFrame(result)
+
+    def match_api_infos(self, npu_df, bench_df):
+        if not self.fuzzy_match:
+            match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY, CompareConst.CMP_SHAPE], how='outer')
+        else:
+            match_result = self.process_fuzzy_match(npu_df, bench_df)
+        return match_result
+
+    def process_fuzzy_match(self, npu_df, bench_df):
+        npu_ops_queue = []
+        bench_ops_queue = []
+        match_result = pd.DataFrame(columns=CompareConst.MATCH_RESULT_COLUMNS)
+
+        max_len = max(len(npu_df), len(bench_df))
+        min_len = min(len(npu_df), len(bench_df))
+        for i in range(max_len):
+            if i < min_len:
+                npu_ops_queue.append(npu_df.iloc[i])
+                bench_ops_queue.append(bench_df.iloc[i])
+            else:
+                try:
+                    npu_ops_queue.append(npu_df.iloc[i])
+                except IndexError:
+                    npu_ops_queue.append(None)
+                try:
+                    bench_ops_queue.append(bench_df.iloc[i])
+                except IndexError:
+                    bench_ops_queue.append(None)
+
+            npu_match_point, bench_match_point = self.match_op(npu_ops_queue, bench_ops_queue)
+
+            # 如果没有匹配到，数据放到队列中，跳过。直到后面匹配到，把匹配之前的api放到不匹配中
+            if npu_match_point == -1 and bench_match_point == -1:
+                continue
+
+            npu_op_item = npu_ops_queue[npu_match_point]
+            bench_op_item = bench_ops_queue[bench_match_point]
+            unmatched_data = npu_ops_queue[0: npu_match_point]
+            for op_item in unmatched_data:
+                match_result = self.put_unmatched_in_table(match_result, op_item)
+            match_result = self.put_matched_in_table(match_result, npu_op_item, bench_op_item)
+            del npu_ops_queue[0: npu_match_point + 1]
+            del bench_ops_queue[0: bench_match_point + 1]
+
+        if npu_ops_queue:
+            for op_item in npu_ops_queue:
+                match_result = self.put_unmatched_in_table(match_result, op_item)
+
+        return match_result
+
+    def match_op(self, npu_queue, bench_queue):
+        for b_index, b_op in enumerate(bench_queue[0: -1]):
+            if self.check_op_item(npu_queue[-1], b_op):
+                return len(npu_queue) - 1, b_index
+        if self.check_op_item(npu_queue[-1], bench_queue[-1]):
+            return len(npu_queue) - 1, len(bench_queue) - 1
+        for n_index, n_op in enumerate(npu_queue[0: -1]):
+            if self.check_op_item(n_op, bench_queue[-1]):
+                return n_index, len(bench_queue) - 1
+        return -1, -1
 
     def make_result_df(self, result):
         # get header
@@ -306,7 +422,7 @@ class Comparator(ABC):
         npu_df, bench_df = self.process_compare_key_and_shape(npu_df, bench_df)
 
         # match npu and bench, match_result contains both npu_info and bench_info
-        match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY, CompareConst.CMP_SHAPE], how='outer')
+        match_result = self.match_api_infos(npu_df, bench_df)
         # 筛选出npu_name存在的行并填充筛选出行中的缺失值为N/A
         match_result = match_result[match_result['op_name_x'].notna()].fillna(CompareConst.N_A)
         bench_columns = [i + '_y' for i in bench_df.columns]

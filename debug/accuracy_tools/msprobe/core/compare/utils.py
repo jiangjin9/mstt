@@ -82,19 +82,20 @@ def check_and_return_dir_contents(dump_dir, prefix):
     return contents
 
 
-def rename_api(npu_name, process):
+def rename_api(op_name):
     """
     原api： {api_type}.{api_name}.{API调用次数}.{前向反向}.{input/output}.{参数序号}
-    rename后： {api_type}.{api_name}.{input/output}.{参数序号}
+    rename后： {api_type}.{api_name}.{API调用次数}.{input/output}.{参数序号}
     """
-    npu_split = npu_name.split(process)
+    process = Const.FORWARD if Const.FORWARD in op_name else Const.BACKWARD
+    name_split = op_name.split(process)
     try:
-        torch_func_index, in_out = npu_split[0], npu_split[1]
+        torch_func_index, in_out = name_split[0], name_split[1]
     except IndexError as error:
-        logger.error(f'{npu_name} can not be split with {process}, please check!')
+        logger.error(f'{op_name} can not be split with {process}, please check!')
         raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from error
     torch_func_split = torch_func_index.rsplit(Const.SEP, 2)
-    torch_func = str(torch_func_split[0]) + str(in_out)
+    torch_func = str(torch_func_split[0]) + Const.SEP + process + str(in_out)
     return torch_func
 
 
