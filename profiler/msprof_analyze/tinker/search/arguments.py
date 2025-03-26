@@ -90,8 +90,6 @@ def print_args(args):
 def preprocess_args(args: argparse.Namespace):
     args.num_npus = args.num_npus_per_node * args.num_nodes
 
-    args.num_layers = model_infos.get(args.model_name, {}).get(args.model_size, [1])[0]
-
     # 当前固定值
     args.memory_main_params = 2
     args.memory_optimizer = 4
