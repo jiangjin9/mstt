@@ -18,6 +18,8 @@ import os
 from collections import namedtuple, defaultdict
 
 import torch
+from torch.utils.hooks import BackwardHook
+
 from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.core.common.file_utils import create_directory
@@ -27,7 +29,7 @@ from msprobe.core.data_dump.data_processor.base import ModuleForwardInputsOutput
 from msprobe.core.data_dump.scope import BaseScope
 from msprobe.pytorch.api_accuracy_checker.common.utils import ApiData
 from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.common.utils import get_rank_if_initialized, is_recomputation
+from msprobe.pytorch.common.utils import get_rank_if_initialized, is_recomputation, replace_last_occurrence
 from msprobe.pytorch.dump.kernel_dump.kernel_config import create_kernel_config_json
 from msprobe.pytorch.dump.module_dump.module_processer import ModuleProcesser
 from msprobe.pytorch.hook_module.api_register import get_api_register
@@ -38,7 +40,7 @@ torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if torch_version_above_or_equal_2:
     from msprobe.pytorch.api_accuracy_checker.tensor_transport_layer.dump_dispatch import run_ut_dispatch
 
-HookFn = namedtuple('hookFn', ['pre_hook', 'forward_hook', 'backward_hook', 'forward_hook_torch_version_below_2'])
+HookFn = namedtuple('hookFn', ['pre_hook', 'forward_hook', 'backward_hook'])
 
 
 class Service:
@@ -73,6 +75,10 @@ class Service:
             self.inner_switch = True
             if module_type == BaseScope.Module_Type_Module:
                 api_or_module_name = module.mindstudio_reserved_name[-1]
+                if torch_version_above_or_equal_2:
+                    pass
+                else:
+                    pass
             else:
                 module.forward_data_collected = True
                 HOOKModule.add_module_count(name)
@@ -139,10 +145,12 @@ class Service:
                     # 记录当前模块的参数梯度信息已占位
                     self.params_grad_info[grad_name] = True
 
-        def forward_hook(api_or_module_name, module, args, kwargs, output):
+        def forward_hook(api_or_module_name, module, args, kwargs_or_output, output_or_kwargs=None):
             if not self.should_execute_hook(module_type, module, True):
                 return None
             is_recompute = is_recomputation()
+            kwargs = kwargs_or_output if torch_version_above_or_equal_2 else {}
+            output = output_or_kwargs if torch_version_above_or_equal_2 else kwargs_or_output
 
             self.inner_switch = True
             if self.config.online_run_ut:
@@ -162,9 +170,8 @@ class Service:
                 return None
 
             module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
+            self.data_collector.update_api_or_module_name(api_or_module_name)
             if module_type == BaseScope.Module_Type_Module:
-                api_or_module_name = module.mindstudio_reserved_name[-1]
-                self.data_collector.update_api_or_module_name(api_or_module_name)
                 params_dict = {}
                 if self.config.task != Const.STRUCTURE:
                     params_dict = {
@@ -188,7 +195,6 @@ class Service:
                 )
                 init_params_grad_info(module, params_dict)
             else:
-                self.data_collector.update_api_or_module_name(api_or_module_name)
                 self.data_collector.forward_output_data_collect(
                     api_or_module_name,
                     module,
@@ -204,17 +210,12 @@ class Service:
             self.inner_switch = False
             return output
 
-        def forward_hook_torch_version_below_2(api_or_module_name, module, args, output):
-            return forward_hook(api_or_module_name, module, args, {}, output)
-
         def backward_hook(api_or_module_name, module, grad_input, grad_output):
             if not self.should_execute_hook(module_type, module, False):
                 return
             is_recompute = is_recomputation()
 
             self.inner_switch = True
-            if module_type == BaseScope.Module_Type_Module:
-                api_or_module_name = module.mindstudio_reserved_name[-1]
             self.data_collector.update_api_or_module_name(api_or_module_name)
 
             if self.config.online_run_ut:
@@ -234,19 +235,15 @@ class Service:
             self.inner_switch = False
 
         pid = os.getpid()
-        full_forward_name = None
-        full_backward_name = None
+        full_forward_name = name
         if module_type == BaseScope.Module_Type_API:
             full_forward_name = name + str(HOOKModule.get_module_count(name)) + Const.SEP + Const.FORWARD
-            full_backward_name = name + str(HOOKModule.get_module_count(name)) + Const.SEP + Const.BACKWARD
+        full_backward_name = replace_last_occurrence(full_forward_name, Const.FORWARD, Const.BACKWARD)
         pre_forward_hook_fn = functools.partial(pre_hook, full_forward_name)
         forward_hook_fn = functools.partial(forward_hook, full_forward_name)
         backward_hook_fn = functools.partial(backward_hook, full_backward_name)
-        forward_hook_torch_version_below_2_fn = functools.partial(
-            forward_hook_torch_version_below_2,
-            full_forward_name
-        )
-        return HookFn(pre_forward_hook_fn, forward_hook_fn, backward_hook_fn, forward_hook_torch_version_below_2_fn)
+
+        return HookFn(pre_forward_hook_fn, forward_hook_fn, backward_hook_fn)
 
     def start(self, model):
         self.current_iter = self.loop + self.init_step

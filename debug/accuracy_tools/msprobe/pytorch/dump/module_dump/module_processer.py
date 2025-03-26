@@ -42,8 +42,9 @@ def replace_checkpoint():
 class ModuleProcesser:
     module_count = {}
     module_stack = []
-    api_parent_node = ""
     module_node = {}
+    module_bw_hook_kernels = {}
+    module_with_backward_hook = {}
 
     def __init__(self, scope):
         self.scope = scope if isinstance(scope, (ModuleRangeScope, MixRangeScope)) else None
@@ -75,7 +76,7 @@ class ModuleProcesser:
             return result
 
     @staticmethod
-    def module_count_func(module_name):
+    def set_and_get_calls_number(module_name):
         if module_name not in ModuleProcesser.module_count:
             ModuleProcesser.module_count[module_name] = 0
         else:
@@ -102,7 +103,6 @@ class ModuleProcesser:
     def reset_module_stats(cls):
         cls.module_count = {}
         cls.module_stack = []
-        cls.api_parent_node = ""
         cls.module_node = {}
 
     def register_module_hook(self, models, build_hook):
@@ -115,96 +115,97 @@ class ModuleProcesser:
                     continue
                 if module.__class__.__name__ == "FullyShardedDataParallel":
                     continue
+
                 module_index = (index + Const.SEP) if index != "-1" else ""
                 prefix_name = (BaseScope.Module_Type_Module + Const.SEP + module_index +
                                name + Const.SEP + module.__class__.__name__ + Const.SEP)
-                pre_forward_hook, forward_hook, backward_hook, forward_hook_torch_version_below_2 = build_hook(
-                    BaseScope.Module_Type_Module,
-                    prefix_name
-                )
+
+                forward_pre_hook, forward_hook = self.build_module_hook(prefix_name, build_hook)
 
                 if self.has_register_backward_hook(module):
                     logger.warning(
                         f"The {prefix_name[:-1]} has registered deprecated register_backward_hook,"
                         f"which may cause abnormal data dump. The backward data dump for this module will be skipped."
                     )
+                    ModuleProcesser.module_with_backward_hook[prefix_name] = True
+                module.register_forward_pre_hook(forward_pre_hook)
                 if torch_version_above_or_equal_2:
                     module.register_forward_hook(forward_hook, with_kwargs=True)
                 else:
-                    if not self.has_register_backward_hook(module):
-                        module.register_full_backward_hook(self.node_hook(prefix_name + Const.BACKWARD, Const.STOP))
-                    module.register_forward_hook(forward_hook_torch_version_below_2)
-                if not self.has_register_backward_hook(module):
-                    module.register_full_backward_hook(backward_hook)
+                    module.register_forward_hook(forward_hook)
 
-                module.register_forward_pre_hook(self.node_hook(prefix_name + Const.FORWARD, Const.START))
-                module.register_forward_hook(self.node_hook(prefix_name + Const.FORWARD, Const.STOP))
-                if torch_version_above_or_equal_2 and not self.has_register_backward_hook(module):
-                    module.register_full_backward_pre_hook(self.node_hook(prefix_name + Const.BACKWARD, Const.START))
-                    module.register_full_backward_hook(self.node_hook(prefix_name + Const.BACKWARD, Const.STOP))
+    def build_module_hook(self, module_name, build_data_hook):
+        def forward_pre_hook(module, args, kwargs=None):
+            forward_name_prefix = module_name + Const.FORWARD
+            backward_name_prefix = module_name + Const.BACKWARD
+            index = ModuleProcesser.set_and_get_calls_number(module_name)
+            full_forward_name = forward_name_prefix + Const.SEP + str(index)
+            full_backward_name = backward_name_prefix + Const.SEP + str(index)
 
-    def node_hook(self, name_prefix, start_or_stop, **kwargs):
+            self.set_construct_info(full_forward_name, 'begin', Const.FORWARD)
 
-        def pre_hook(module, input, output=None):
-            try:
-                index = ModuleProcesser.module_count_func(name_prefix)
-            except IndexError as e:
-                index = None
-                pass
+            _, _, backward_data_hook = build_data_hook(BaseScope.Module_Type_Module, full_forward_name)
+
+            def get_backward_pre_hook(full_backward_name):
+                def backward_pre_hook_fn(module, grad_output):
+                    self.set_construct_info(full_backward_name, 'begin', Const.BACKWARD)
+                return backward_pre_hook_fn
+
+            def get_backward_hook(backward_data_hook, full_backward_name):
+                def backward_hook_fn(module, grad_input, grad_output):
+                    self.set_construct_info(full_backward_name, 'end', Const.BACKWARD)
+                    return backward_data_hook(module, grad_input, grad_output)
+                return backward_hook_fn
+
+            if not ModuleProcesser.module_with_backward_hook.get(module_name):
+                backward_pre_hook = get_backward_pre_hook(full_backward_name)
+                backward_hook = get_backward_hook(backward_data_hook, full_backward_name)
+                if torch_version_above_or_equal_2:
+                    bw_hook = BackwardHook(module, [backward_hook], [backward_pre_hook])
+                else:
+                    bw_hook = BackwardHook(module, [backward_hook])
+                ModuleProcesser.module_bw_hook_kernels[full_forward_name] = bw_hook
+                args = bw_hook.setup_input_hook(args)
+            return args
+
+        def forward_hook(module, args, kwargs_or_output, output_or_kwargs=None):
+            name_prefix = module_name + Const.FORWARD
+            index = ModuleProcesser.module_count.get(module_name)
             full_name = name_prefix + Const.SEP + str(index)
-            if not hasattr(module, "mindstudio_reserved_name") or not module.mindstudio_reserved_name:
-                module.mindstudio_reserved_name = []
-            module.mindstudio_reserved_name.append(full_name)
+
+            self.set_construct_info(full_name, 'end', Const.FORWARD)
+
+            _, forward_data_hook, _ = build_data_hook(BaseScope.Module_Type_Module, full_name)
+            hook_result = forward_data_hook(module, args, kwargs_or_output, output_or_kwargs)
+            result = hook_result
+
+            bw_hook = ModuleProcesser.module_bw_hook_kernels.get(full_name)
+            if bw_hook:
+                if not isinstance(result, (torch.Tensor, tuple)):
+                    logger.warning("For backward hooks to be called,"
+                                   " module output should be a Tensor or a tuple of Tensors"
+                                   f" but received {type(result)}")
+                result = bw_hook.setup_output_hook(result)
+
+            return result
+
+        return forward_pre_hook, forward_hook
+
+    def set_construct_info(self, full_name, begin_or_end, forward_or_backward):
+        if begin_or_end == 'begin':
             if self.module_stack:
                 ModuleProcesser.module_node[full_name] = self.module_stack[-1]
             else:
                 ModuleProcesser.module_node[full_name] = None
-
             ModuleProcesser.module_stack.append(full_name)
-            if self.module_stack:
-                ModuleProcesser.api_parent_node = self.module_stack[-1]
             if self.scope:
                 self.scope.begin_module(full_name)
-
-        def end_hook(module, input, output=None):
-            if self.module_stack:
-                ModuleProcesser.module_stack.pop()
-            if self.module_stack:
-                ModuleProcesser.api_parent_node = self.module_stack[-1]
-            else:
-                ModuleProcesser.api_parent_node = None
-            if not hasattr(module, "mindstudio_reserved_name") or not module.mindstudio_reserved_name:
-                raise RuntimeError(f"module reserve name is None when pop")
-            current_name = module.mindstudio_reserved_name.pop()
-            if self.scope:
-                self.scope.end_module(current_name)
-
-        def backward_hook(module, input, output=None):
-            try:
-                index = ModuleProcesser.module_count_func(name_prefix)
-            except IndexError as e:
-                index = None
-                pass
-            full_name = name_prefix + Const.SEP + str(index)
-            if not hasattr(module, "mindstudio_reserved_name") or not module.mindstudio_reserved_name:
-                module.mindstudio_reserved_name = []
-            module.mindstudio_reserved_name.append(full_name)
-            forward_full_name = replace_last_occurrence(full_name, Const.BACKWARD, Const.FORWARD)
-            ModuleProcesser.module_node[full_name] = replace_last_occurrence(
-                ModuleProcesser.module_node.get(forward_full_name), Const.FORWARD, Const.BACKWARD)
-            ModuleProcesser.api_parent_node = None
-            if self.scope:
-                self.scope.begin_module(full_name)
-
-        if torch_version_above_or_equal_2:
-            if Const.START in start_or_stop:
-                return pre_hook
-            else:
-                return end_hook
         else:
-            if Const.FORWARD in name_prefix and Const.START in start_or_stop:
-                return pre_hook
-            elif Const.BACKWARD in name_prefix:
-                return backward_hook
+            if not torch_version_above_or_equal_2 and forward_or_backward == Const.BACKWARD:
+                if self.scope:
+                    self.scope.begin_module(full_name)
             else:
-                return end_hook
+                if self.module_stack:
+                    ModuleProcesser.module_stack.pop()
+                if self.scope:
+                    self.scope.end_module(full_name)
