@@ -29,7 +29,6 @@ from msprobe.core.common.file_utils import (FileCheckConst, change_mode,
                                             check_file_or_directory_path, check_path_before_create, FileOpen)
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import check_seed_all, is_save_variable_valid
-from msprobe.core.data_dump.data_processor.pytorch_processor import PytorchDataProcessor
 from packaging import version
 
 try:
@@ -458,10 +457,12 @@ def is_recomputation():
 
 def check_save_param(variable, name, save_backward):
     # try catch this api to skip invalid call
-    if not is_save_variable_valid(variable, PytorchDataProcessor.get_special_types()):
-        valid_data_types = PytorchDataProcessor.get_special_types() + ("dataclass", dict, tuple, list)
+    from msprobe.core.data_dump.data_processor.pytorch_processor import PytorchDataProcessor
+    valid_data_types = PytorchDataProcessor.get_special_types()
+    if not is_save_variable_valid(variable, valid_data_types):
+        valid_data_types_with_nested_types = valid_data_types + ("dataclass", dict, tuple, list)
         logger.warning("PrecisionDebugger.save variable type not valid, "
-                       f"should be one of {valid_data_types}"
+                       f"should be one of {valid_data_types_with_nested_types}"
                        "Skip current save process.")
         raise ValueError
     if not isinstance(name, str):
