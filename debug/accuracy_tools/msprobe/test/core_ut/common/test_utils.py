@@ -561,13 +561,13 @@ class TestIsSaveVariableValid(unittest.TestCase):
         self.assertTrue(is_save_variable_valid([1, 2, 3], self.valid_special_types))
 
     def test_is_save_variable_valid_ListWithInvalidElement_ReturnsFalse(self):
-        self.assertFalse(is_save_variable_valid([1, "test", [1, 2]], self.valid_special_types))
+        self.assertFalse(is_save_variable_valid([1, "test", [1, slice(1)]], self.valid_special_types))
 
     def test_is_save_variable_valid_TupleWithValidElements_ReturnsTrue(self):
         self.assertTrue(is_save_variable_valid((1, 2, 3), self.valid_special_types))
 
     def test_is_save_variable_valid_TupleWithInvalidElement_ReturnsFalse(self):
-        self.assertFalse(is_save_variable_valid((1, "test", [1, 2]), self.valid_special_types))
+        self.assertFalse(is_save_variable_valid((1, "test", [1, slice(1)]), self.valid_special_types))
 
     def test_is_save_variable_valid_DictWithValidElements_ReturnsTrue(self):
         self.assertTrue(is_save_variable_valid({"a": 1, "b": "test"}, self.valid_special_types))
@@ -576,7 +576,7 @@ class TestIsSaveVariableValid(unittest.TestCase):
         self.assertFalse(is_save_variable_valid({1: "test"}, self.valid_special_types))
 
     def test_is_save_variable_valid_DictWithInvalidValue_ReturnsFalse(self):
-        self.assertFalse(is_save_variable_valid({"a": [1, 2]}, self.valid_special_types))
+        self.assertFalse(is_save_variable_valid({"a": [1, slice(1)]}, self.valid_special_types))
 
     def test_is_save_variable_valid_None_ReturnsTrue(self):
         self.assertTrue(is_save_variable_valid(None, self.valid_special_types))
