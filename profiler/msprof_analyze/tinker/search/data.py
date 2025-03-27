@@ -65,16 +65,6 @@ class TaskParam:
 
 
 @dataclass(frozen=True)
-class SearchIntervalResult:
-    """
-    给定一个task_param，应当产生一个 非均匀区间，以及对应的性能结果
-    """
-    interval_layer_list: list
-    time_costs: list
-    mem_costs: list
-
-
-@dataclass(frozen=True)
 class StageData:
     """
     用于存储动规过程中的数据

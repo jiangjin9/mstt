@@ -18,12 +18,10 @@ import gc
 import json
 import logging
 import os
-import sys
 import time
 import traceback
 from collections import namedtuple
 from typing import Dict, List, Optional
-from pathlib import Path
 
 import numpy as np
 import torch
@@ -31,17 +29,12 @@ import torch_npu
 from torch_npu.contrib import transfer_to_npu
 from torch_npu.npu import amp
 
-current_dir = Path(__file__).resolve()
-tinker_parent_dir = current_dir.parent.parent.parent
-if tinker_parent_dir not in sys.path:
-    sys.path.append(str(tinker_parent_dir))
-
+# 选择引用的ModelLink版本
 from tinker import megatron_patch
 from tinker.framework_adapter.modellink_adapter import get_adapter, ModelLinkAdapter
 from tinker.megatron_patch.arguments import get_num_layers
 from tinker.megatron_patch.microbatches import rebuild_num_microbatches_calculator
-from tinker.model.block_infos import get_model_block_infos
-from tinker.model.observation_block import gen_block
+from tinker.model.block_infos import get_model_block_infos, BlockInfo
 from tinker.utils.logger import init_profile_log, profile_logger
 from tinker.utils.npu_timer import NPUTimer
 from tinker.utils.profile_args import ProfileArgs
@@ -70,12 +63,12 @@ class HeadInputTensor:
 
 
 class TinkerProfiler:
-    DEVICE = torch.device("cuda")  # todo 没用过 得确认用法
+    DEVICE = torch.device("cuda")
 
     def __init__(self, adapter):
         self.adapter: ModelLinkAdapter = adapter
         self.args = self.adapter.get_args()
-        self.dump_model_info()  # todo 该方法当前会反复dump, 但设置变量判断是否存在又无法覆盖历史文件
+        self.dump_model_info()
         self.args.model_name = self.args.prof_model_name
         self.profiled_results = {}
         self.data_base = None  # from DATA_BASE
@@ -84,7 +77,6 @@ class TinkerProfiler:
         self.bwd_timer = NPUTimer()
         self._set_vars()
 
-        # todo 放进一个统一的init操作区
         # shapes for input tensors and extra tensors
         self.input_shape_dict = {}  # type: Dict[str, Dict[str, List[int]]]
         self.input_extra_dict = {}  # type: Dict[str, Dict[str, List[int]]]
@@ -160,7 +152,7 @@ class TinkerProfiler:
         with open(dump_file_path, 'w') as f:
             json.dump(dump_dict, f, indent=4)
 
-    def infer_data_size(self, block_infos):
+    def infer_data_size(self, block_infos: List[BlockInfo]):
         """
         仅剩余 weight_size 部分的计算逻辑
         :param block_infos:
@@ -168,7 +160,7 @@ class TinkerProfiler:
         """
         for block_info in block_infos:
             cur_input_tensors, cur_output_tensors = self.block_tensor_map[block_info.name]
-            block = gen_block(block_info)
+            block = block_info.get_block()
 
             self.weight_size_dict[block_info.name] = np.prod(block.weight_size) * self.data_base
 
@@ -192,11 +184,11 @@ class TinkerProfiler:
             if "mask" in input_name:
                 inputs[input_name] = (
                     torch.rand(input_info.shape, requires_grad=input_info.requires_grad, device=input_info.device,
-                               dtype=input_info.dtype) < 0.5)
+                                dtype=input_info.dtype) < 0.5)
             else:
                 inputs[input_name] = (
                     torch.rand(input_info.shape, requires_grad=input_info.requires_grad, device=input_info.device,
-                               dtype=input_info.dtype))
+                                dtype=input_info.dtype))
         return inputs
 
     def get_outputs_and_grads(self, output_tensors):
@@ -219,9 +211,9 @@ class TinkerProfiler:
 
         return origin_outputs, output_grads
 
-    def profile_block(self, block_info):
+    def profile_block(self, block_info: BlockInfo):
         gc.collect()
-        block = self.adapter.wrap_block(gen_block(block_info))
+        block = self.adapter.wrap_block(block_info.get_block())
         self.adapter.pre_profile_block()
         input_data = self.get_inputs(block_info.name)
 
@@ -233,7 +225,7 @@ class TinkerProfiler:
         # 让反向中保存计算图以支撑多次调用
         self.adapter.pre_time_profile_backward_step()
 
-        if 'post-process' in block_info.name:
+        if "post" in block_info.name:
             # 需匹配梯度版本，1次前向 1次反向 交替进行
             for index in range(self.args.prof_repeat_times[0] + self.args.prof_warmup_times):
                 # 内存溢出得厉害，提个函数尝试规避下
@@ -332,7 +324,7 @@ class TinkerProfiler:
         self.adapter.pre_mem_profile_backward_step()
         torch.cuda.synchronize()
 
-        if block_info.name == "encoder-embedding" or block_info.name == "mcore-embedding":
+        if "embedding" in block_info.name:
             torch.autograd.backward(outputs, grad_tensors=output_grads, retain_graph=True)
         else:
             backward_input_tensors = []
@@ -409,7 +401,7 @@ class TinkerProfiler:
                 shape_list[i] = mbs
         return torch.Size(shape_list)
 
-    def update_tensor_map(self, block_infos, mbs):
+    def update_tensor_map(self, block_infos: List[BlockInfo], mbs):
         forward_output = None
         InitTensorInfo = namedtuple('InitTensorInfo', ['shape', 'requires_grad', 'device', 'dtype', 'element_size'])
         # 初始化
@@ -417,10 +409,10 @@ class TinkerProfiler:
             first_input = self._get_first_input()
             block_tensor_map = {}
             for block_info in block_infos:
-                genned_block = gen_block(block_info)
+                genned_block = block_info.get_block()
                 wrapped_block = self.adapter.wrap_block(genned_block)
                 # 拿到当前 block 的 input_tensors_info 和 input_extra_tensors_info
-                input_tensors = _get_info_tensors(first_input, forward_output, block_info)
+                input_tensors = block_info.get_input_tensors(first_input, forward_output)
                 forward_output = wrapped_block(input_tensors)
 
                 extract_input_tensors_info = self.extract_input_tensors(input_tensors, InitTensorInfo)
@@ -486,11 +478,7 @@ class TinkerProfiler:
                 continue
             profile_logger.info(f"working on {block_info.name}{self.profile_args.hint} ... ")
             try:
-                (_fwd_time,
-                 _bwd_time,
-                 _reserved_fwd,
-                 _reserved_bwd,
-                 _allocated_fwd) = self.profile_block(block_info)
+                fwd_time, bwd_time, reserved_fwd, reserved_bwd, allocated_fwd = self.profile_block(block_info)
             except RuntimeError as e:
                 if "NPU out of memory" in str(e):
                     # OOM 没必要测试更大的mbs
@@ -499,17 +487,17 @@ class TinkerProfiler:
                 profile_logger.error(f'RANK{torch.distributed.get_rank()}: {"-*/" * 20}')
                 profile_logger.error(e)
                 traceback.print_exc()
-                _fwd_time = _bwd_time = EXCEPTIONAL_VALUE
-                _reserved_fwd = _reserved_bwd = _allocated_fwd = EXCEPTIONAL_VALUE
-            profile_logger.info(f"[results] {block_info.name}: fwd_compute = {_fwd_time:.2f} us, "
-                                f"bwd_compute = {_bwd_time:.2f} us, fwd_allocated = {_allocated_fwd:.1f} MB, "
-                                f"fwd_reserved = {_reserved_fwd:.1f} MB, bwd_reserved = {_reserved_bwd:.1f} MB.")
+                fwd_time = bwd_time = EXCEPTIONAL_VALUE
+                reserved_fwd = reserved_bwd = allocated_fwd = EXCEPTIONAL_VALUE
+            profile_logger.info(f"[results] {block_info.name}: fwd_compute = {fwd_time:.2f} us, "
+                                f"bwd_compute = {bwd_time:.2f} us, fwd_allocated = {allocated_fwd:.1f} MB, "
+                                f"fwd_reserved = {reserved_fwd:.1f} MB, bwd_reserved = {reserved_bwd:.1f} MB.")
 
-            self.profiled_results[block_info.name] = [_fwd_time, _bwd_time,
+            self.profiled_results[block_info.name] = [fwd_time, bwd_time,
                                                       self.input_size_dict[block_info.name],
                                                       self.output_size_dict[block_info.name],
                                                       self.weight_size_dict[block_info.name],
-                                                      _allocated_fwd, _reserved_fwd, _reserved_bwd]
+                                                      allocated_fwd, reserved_fwd, reserved_bwd]
         self.dump_profiled_results(block_infos)
         return not oom
 
@@ -532,41 +520,9 @@ class TinkerProfiler:
         return HeadInputTensor(self.adapter.get_head_input())
 
 
-def _get_info_tensors(first_input, forward_output: dict, block_info):
-    input_tensors = {}
-    if 'mcore-embedding' in block_info.name:
-        input_tensors['input_ids'] = first_input.input_ids
-        input_tensors['position_ids'] = first_input.position_ids
-    elif 'mcore-transformer-block' in block_info.name:
-        input_tensors['hidden_states'] = forward_output.get('decoder_input')
-        input_tensors["attention_mask"] = first_input.attention_mask
-        input_tensors["rotary_pos_emb"] = forward_output.get('rotary_pos_emb')
-    elif 'mcore-final-norm' in block_info.name:
-        input_tensors["hidden_states"] = forward_output.get('hidden_states')
-    elif 'mcore-post-process' in block_info.name:
-        input_tensors["hidden_states"] = forward_output.get('hidden_states')
-    elif 'embedding' in block_info.name:
-        input_tensors["enc_input_ids"] = first_input.input_ids
-        input_tensors["enc_position_ids"] = first_input.position_ids
-    elif 'transformer-block' in block_info.name:
-        hidden_states = forward_output.get('encoder_input')
-        input_tensors["hidden_states"] = hidden_states
-        input_tensors["attention_mask"] = first_input.attention_mask
-        input_tensors["rotary_pos_emb"] = forward_output.get('rotary_pos_emb')
-    elif 'final-norm' in block_info.name:
-        input_tensors["hidden_states"] = forward_output.get('hidden_states')
-    elif 'post-process' in block_info.name:
-        input_tensors["lm_output"] = forward_output.get('hidden_states')
-        input_tensors["labels"] = first_input.labels
-    else:
-        err_msg = f'not supported block name: {block_info.name}'
-        raise RuntimeError(err_msg)
-    return input_tensors
-
-
 def get_backward_input_tensors(block_info, input_data):
     """"""
-    if block_info.name == "encoder-embedding" or block_info.name == "mcore-embedding":
+    if "embedding" in block_info.name:
         return None
     input_tensors = []
     for input_name in input_data:

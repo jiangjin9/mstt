@@ -20,13 +20,12 @@ import os.path
 import sys
 import time
 import argparse
-from collections import OrderedDict
 from datetime import datetime, timezone, timedelta
 from multiprocessing import Pool
-from typing import Dict, Iterator, List
+from typing import Iterator, List, Tuple
 
 sys.path.append("./")
-from tinker.search.data import ParallelStrategy, Metrics, TaskParam, SearchIntervalResult, StageData
+from tinker.search.data import ParallelStrategy, Metrics, TaskParam, StageData
 from tinker.utils.utils import read_file, load_infos, print_result
 from tinker.utils.logger import logger, init_log
 from tinker.search.cost_model import TinkerCostModel
@@ -45,11 +44,11 @@ class Optimizer(abc.ABC):
         self.user_args = user_args
 
     @abc.abstractmethod
-    def search_parallel_strategies(self) -> Dict[ParallelStrategy, Metrics]:
+    def search_parallel_strategies(self) -> List[Tuple[ParallelStrategy, Metrics]]:
         pass
 
     @abc.abstractmethod
-    def process(self, strategy_to_metrics: Dict[ParallelStrategy, Metrics]):
+    def process(self, strategy_metrics_pairs: List[Tuple[ParallelStrategy, Metrics]]):
         pass
 
     def optimize(self):
@@ -71,10 +70,11 @@ class ModelLinkOptimizer(Optimizer):
         num_layers = ','.join(map(str, num_layer_list))
         return num_layers
 
-    def search_parallel_strategies(self):
+    def search_parallel_strategies(self) -> List[Tuple[ParallelStrategy, Metrics]]:
         task_params = self._gen_task_params()
-        search_interval_results = self._parallel_task(task_params)
-        return self._convert_to_dict(task_params, search_interval_results)
+        strategy_metrics_list = self._parallel_task(task_params)
+        flattened_list = list(itertools.chain(*strategy_metrics_list))
+        return flattened_list
 
     def read_pretrain_file(self):
         # 若用户输入了 pretrain 的脚本路径，但该文件不存在，则报错
@@ -92,53 +92,27 @@ class ModelLinkOptimizer(Optimizer):
         logger.info('result will store in %s', self.user_args.config_save_path)
         return script
 
-    def process(self, strategy_to_metrics: Dict[ParallelStrategy, Metrics]):
+    def process(self, strategy_metrics_pairs: List[Tuple[ParallelStrategy, Metrics]]):
         # step1 相同 time_cost, 不同 mem_cost, 取最小的mem_cost；
-        if not strategy_to_metrics:
+        if not strategy_metrics_pairs:
             logger.info("no feasible config, exit")
             return
 
-        sorted_by_time = sorted(strategy_to_metrics.items(), key=lambda item: (item[1].time_cost, item[1].mem_cost))
-        result = OrderedDict()
-        # 相同 time_cost, 不同 mem_cost, 取最小的mem_cost
-        time_cost_set = set()
-        for strategy, metric in sorted_by_time:
-            if metric.time_cost not in time_cost_set:
-                result[strategy] = metric
+        sorted_by_time = sorted(strategy_metrics_pairs, key=lambda item: (item[1].time_cost, item[1].mem_cost))
 
         # step2 转换脚本,取top10
-        for config_rank, config_key in enumerate(result.keys()):
-            config_result_pair = config_key, result.get(config_key)
-            print_result(self.user_args, config_result_pair)
+        for config_rank, strategy_metrics_pair in enumerate(sorted_by_time):
+            print_result(self.user_args, strategy_metrics_pair)
             # 1 相同 time_cost，不同 mem_cost，取最小的mem_cost；2 只存 top 10的pretrain脚本
             if config_rank + 1 <= 10:
-                convert_to_train_script(self.user_args, config_result_pair, config_rank + 1, self.script)
+                convert_to_train_script(self.user_args, strategy_metrics_pair, config_rank + 1, self.script)
                 pass
 
         # step3 打印最优结果
-        best_strategy = next(iter(result.items()))
+        best_strategy = sorted_by_time[0]
 
         logger.info('Best: ')
-        # 其他打印 print_result(sorted(config_result_pairs, key=lambda x: x[3] if x[3] is not None else 1e9)[0])
         print_result(self.user_args, best_strategy)
-
-    def _convert_to_dict(self, task_params, search_interval_results):
-        result = dict()
-        for task_param, search_interval_result in zip(task_params, search_interval_results):
-            if not search_interval_result:
-                continue
-            for single_result in search_interval_result:
-                num_layers = self._convert_to_num_layers(single_result.interval_layer_list)
-                strategy = ParallelStrategy(task_param.profiled_args.mbs, task_param.cost_model_args.get('dp'),
-                                            self.user_args.global_batch_size, task_param.pp,
-                                            task_param.profiled_args.tp, task_param.profiled_args.sp,
-                                            task_param.profiled_args.ep, task_param.cost_model_args['zero'],
-                                            task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
-                                            num_layers)
-                metrics = Metrics(single_result.time_costs, single_result.mem_costs, max(single_result.time_costs),
-                                  max(single_result.mem_costs))
-                result[strategy] = metrics
-        return result
 
     def _gen_task_params(self):
         # task 是什么定义？ task的目的是为了生成 num_intervals_list，共同组成最终的并行策略
@@ -200,13 +174,18 @@ class ModelLinkOptimizer(Optimizer):
             if not interval_layer_list:
                 break
 
-            time_costs, mem_costs = self.cost_model.calculate_cost(task_param, interval_layer_list)
-            search_interval_result = SearchIntervalResult(interval_layer_list, time_costs, mem_costs)
-            best_results.append(search_interval_result)
+            num_layers = self._convert_to_num_layers(interval_layer_list)
+            strategy = ParallelStrategy(task_param.profiled_args.mbs, task_param.cost_model_args.get('dp'),
+                                        self.user_args.global_batch_size, task_param.pp,
+                                        task_param.profiled_args.tp, task_param.profiled_args.sp,
+                                        task_param.profiled_args.ep, task_param.cost_model_args['zero'],
+                                        task_param.cost_model_args['recompute'], task_param.profiled_args.is_moe,
+                                        num_layers)
+            metrics = self.cost_model.calculate_cost(task_param, interval_layer_list)
+            best_results.append((strategy, metrics))
             search_round -= 1
-            next_memory_limit = max(search_interval_result.mem_costs)
             # float 精度原因，输出的next_memory_limit可能会和输入相同，导致并行策略重复，此处减一微小值
-            next_memory_limit -= PRECISION_REDUNDANCY
+            next_memory_limit = metrics.mem_cost - PRECISION_REDUNDANCY
 
         return best_results
 
@@ -280,24 +259,23 @@ class ModelLinkOptimizer(Optimizer):
 
 
 def initialize(args):
-    # 使用 exist_ok=True 参数，这样如果目录已经存在，不会抛出 FileExistsError 异常
-    os.makedirs(args.config_save_path, exist_ok=True)
+    init_log(None, logging.INFO)
+    load_infos(args)
+    preprocess_args(args)
     # 准备logger
     formatted_time = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d-%H-%M-%S')
     init_log(args.log_file, log_level=logging.INFO)
     logger.info(
         f"[LOG][SEARCH]({formatted_time}) start searching for {args.model_name}, {args.model_size}, {args.num_nodes}"
         f" nodes * {args.num_npus_per_node} NPUs.")
+    print_args(args)
 
 
 def run(args: argparse.Namespace):
     if args.mode != 'all' and args.mode != 'search':
         return
     start_time = time.time()
-    load_infos(args)
-    preprocess_args(args)
     initialize(args)
-    print_args(args)
     # 1. 实例化CostModel
     cost_model = TinkerCostModel(args)
     optimizer = ModelLinkOptimizer(cost_model=cost_model, user_args=args)

@@ -48,18 +48,18 @@ class ProfileArgs(ScriptArgs):
 
     @classmethod
     def new_from_file_name(cls, file_name: str) -> 'ProfileArgs':
-        """从文件名中还原出profile args """
-        parser_data = {key: int(value) for key, value in re.findall(r"([a-zA-Z]+)(\d+)", file_name)}
+        """从文件名中还原出profile args"""
+        parsed_data = {key: int(value) for key, value in re.findall(r"([a-zA-Z]+)(\d+)", file_name)}
 
-        # 获取所有数据类的属性名， 并使用默认值
+        # 获取所有数据类的属性名，并使用默认值
         default_values = {field.name: field.default for field in fields(cls)}
 
-        # 更新默认值为字符串中的值， 忽略不存在的属性
-        for key, value in parser_data.items():
+        # 更新默认值为字符串中的值，忽略不存在的属性
+        for key, value in parsed_data.items():
             if key in default_values:
                 default_values[key] = value
 
-        # 使用解析后的值来创建数据实例
+        # 使用解析后的值来创建数据类实例
         return cls(**default_values)
 
     def update_mbs(self, mbs):
@@ -69,7 +69,6 @@ class ProfileArgs(ScriptArgs):
         return ProfileArgs(**new_dict)
 
     def _text(self, pre_split="", post_split=""):
-        # todo ep什么时候加 什么时候不加
         exclude_info = {"model"}
 
         text = ""
