@@ -457,7 +457,7 @@ def is_recomputation():
 
 def check_save_param(variable, name, save_backward):
     # try catch this api to skip invalid call
-    valid_data_types = (torch.tensor, int, float, str)
+    valid_data_types = tuple([torch.Tensor, int, float, str])
     if not is_save_variable_valid(variable, valid_data_types):
         valid_data_types_with_nested_types = valid_data_types + (dict, tuple, list)
         logger.warning("PrecisionDebugger.save variable type not valid, "
