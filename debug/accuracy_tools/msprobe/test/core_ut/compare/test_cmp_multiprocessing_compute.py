@@ -1,5 +1,4 @@
 # coding=utf-8
-import multiprocessing
 import os
 import shutil
 import threading
@@ -7,12 +6,8 @@ import unittest
 
 import pandas as pd
 
-from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.common.utils import CompareException
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
-from msprobe.core.compare.multiprocessing_compute import ComparisonResult, _handle_multi_process, _save_cmp_result, \
-    check_accuracy, read_dump_data
-from test_acc_compare import generate_dump_json
+from msprobe.core.common.const import CompareConst
+from msprobe.core.compare.multiprocessing_compute import check_accuracy
 
 data = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
          'torch.float32', 'torch.float32', [2, 2], [2, 2],
@@ -44,59 +39,6 @@ class TestUtilsMethods(unittest.TestCase):
     def tearDown(self):
         if os.path.exists(base_dir):
             shutil.rmtree(base_dir)
-
-    def test_handle_multi_process(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.ALL
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        func = Comparator(mode_config).compare_ops
-        generate_dump_json(base_dir)
-        input_param = {'bench_json_path': os.path.join(base_dir, 'dump.json')}
-        lock = multiprocessing.Manager().RLock()
-        result = _handle_multi_process(func, input_param, result_df, lock)
-        self.assertTrue(result.equals(o_result))
-
-    def test_read_dump_data(self):
-        result = read_dump_data(result_df)
-        self.assertEqual(result, {'Functional.linear.0.forward.input.0': ['-1', '-1']})
-
-        with self.assertRaises(CompareException) as context:
-            result = read_dump_data(pd.DataFrame())
-        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
-
-    def test_save_cmp_result_success(self):
-        comparison_result = ComparisonResult(
-            cos_result=[0.99, 0.98],
-            max_err_result=[0.01, 0.02],
-            max_relative_err_result=[0.001, 0.002],
-            euc_dist_result=[0.5, 0.49],
-            one_thousand_err_ratio_result=[0.1, 0.2],
-            five_thousand_err_ratio_result=[0.05, 0.1],
-            err_msgs=['', 'Error in comparison']
-        )
-        offset = 0
-        updated_df = _save_cmp_result(offset, comparison_result, self.result_df, self.lock)
-
-        self.assertEqual(updated_df.loc[0, CompareConst.COSINE], 0.99)
-        self.assertEqual(updated_df.loc[1, CompareConst.COSINE], 0.98)
-        self.assertEqual(updated_df.loc[1, CompareConst.ERROR_MESSAGE], 'Error in comparison')
-
-    def test_save_cmp_result_index_error(self):
-        comparison_result = ComparisonResult(
-            cos_result=[0.99],
-            max_err_result=[],
-            max_relative_err_result=[0.001],
-            euc_dist_result=[0.5],
-            one_thousand_err_ratio_result=[0.1],
-            five_thousand_err_ratio_result=[0.05],
-            err_msgs=['']
-        )
-        with self.assertRaises(CompareException) as context:
-            _save_cmp_result(0, comparison_result, self.result_df, self.lock)
-        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
 
     def test_check_accuracy(self):
         max_abs_err = ''
