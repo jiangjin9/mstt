@@ -22,6 +22,7 @@ import torch
 import torch_npu
 
 from msprof_analyze.precheck.env_check.analyze import TimeAnalyze
+from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
 from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 
@@ -45,8 +46,8 @@ class NPUCheck(HardwareCheck):
         for filename in os.listdir(data_path):
             if filename.endswith(".json"):
                 filepath = os.path.join(data_path, filename)
-                with open(filepath, 'r') as f:
-                    data = json.load(f)
+                with FileOpen(filepath, 'r') as f:
+                    data = json.load(f.file_reader)
                     time_all.update(data)
 
         # 分析输出
@@ -70,14 +71,15 @@ class NPUCheck(HardwareCheck):
         else:
             logger.info(f"NPUs are working well, no performance issues found.")
 
+        logger.info("=====Finishing npu check=====")
         logger.removeHandler(handler)
 
     def npu_matmul(self, npu_id):
         # 读取矩阵参数
         env_check_dir = os.path.dirname(__file__)
         yaml_file = os.path.join(env_check_dir, 'matmul_shape.yaml')
-        with open(yaml_file, 'r') as f:
-            shape_dict = yaml.safe_load(f)
+        with FileOpen(yaml_file, 'r') as f:
+            shape_dict = yaml.safe_load(f.file_reader)
         batch_size = shape_dict['batch_size']
         seq_len = shape_dict['seq_len']
         hidden_size = shape_dict['hidden_size']
@@ -91,6 +93,8 @@ class NPUCheck(HardwareCheck):
             torch.addbmm(mat_c, mat_a, mat_b)
 
     def collect(self, data_path: str):
+        if self.local_rank == 0:
+            logging.info("=====Starting npu check=====")
         data_path = os.path.join(data_path, f"npucheck")
         # 创建事件对象，用于记录运算的开始和结束时间
         start_event = torch_npu.npu.Event(enable_timing=True)
@@ -108,7 +112,7 @@ class NPUCheck(HardwareCheck):
         # 数据落盘
         json_path = os.path.join(data_path, f"npucheck_{self.rank}.json")
         os.makedirs(os.path.dirname(json_path), exist_ok=True)
-        with open(json_path, 'w') as json_file:
+        with FdOpen(json_path, 'w') as json_file:
             json.dump(self.output, json_file, ensure_ascii=False, indent=4)
 
 
