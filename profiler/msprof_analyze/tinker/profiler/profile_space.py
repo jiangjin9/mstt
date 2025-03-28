@@ -29,6 +29,7 @@ import datetime
 from typing import List, Optional, Tuple
 
 from tinker.profiler import gen_model_structure
+from tinker.model.adapter_utils import gen_block_adapter
 from tinker.utils.config import TINKER_DIR
 from tinker.utils.logger import init_log, logger
 from tinker.utils.utils import extract_and_format_model_size
@@ -218,6 +219,23 @@ class TinkerScripter:
         return hasattr(self.model_args, 'num_experts')
 
     @staticmethod
+    def post_process(mbs_limit, oom, process, torchrun_failed):
+        try:
+            stderr = process.communicate(timeout=100)[1]
+        except subprocess.TimeoutExpired:
+            process.kill()
+            stderr = None
+        if stderr:
+            logger.info(f"stderr: {stderr}")
+        if process.returncode:
+            if oom:
+                logger.info(f"profile内存溢出于{mbs_limit}，将裁剪剩余并行策略探索空间")
+            elif torchrun_failed:
+                logger.warning(f"torchrun执行错误")
+            else:
+                logger.warning(f"脚本执行错误")
+
+    @staticmethod
     def is_valid_value(value, space):
         return space is None or value in space
 
@@ -281,20 +299,7 @@ class TinkerScripter:
                 torchrun_failed = True
 
         # 获取剩余的标准错误输出
-        try:
-            stderr = process.communicate(timeout=100)[1]
-        except subprocess.TimeoutExpired:
-            process.kill()
-            stderr = None
-        if stderr:
-            logger.info(f"stderr: {stderr}")
-        if process.returncode:
-            if oom:
-                logger.info(f"profile内存溢出于{mbs_limit}，将裁剪剩余并行策略探索空间")
-            elif torchrun_failed:
-                logger.warning(f"torchrun执行错误")
-            else:
-                logger.warning(f"脚本执行错误")
+        self.post_process(mbs_limit, oom, process, torchrun_failed)
 
         return mbs_limit
 
@@ -361,11 +366,13 @@ def run(args: argparse.Namespace):
     abs_dir_path = os.path.abspath(dir_path)
     log_file = os.path.join(abs_dir_path, 'script.log')
     ensure_dir_exists(log_file, pre_logging_text)
-    init_log(log_file, logging.DEBUG)
+    init_log(log_file, logging.INFO)
     dump_task_info(dir_path, vars(args))
     # (待改进)规划客户使用时的suffix使用逻辑
     pre_log(pre_logging_text)
     model_args = get_model_structure(args)
+    # 自动生成adapter
+    gen_block_adapter(hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
     profiler = TinkerScripter(model_name, model_size, suffix, args.save_path, args.version, model_args)
     # 生成参数空间
     arg_space = profiler.get_arg_space()
