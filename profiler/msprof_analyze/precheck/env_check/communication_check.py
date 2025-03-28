@@ -44,7 +44,7 @@ class CommunicationCheck(HardwareCheck):
         self.validate_parallel_strategy()
 
     @staticmethod
-    def analyze(data_path, **kwargs):
+    def analyze(data_path, args):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value
         """
@@ -71,7 +71,7 @@ class CommunicationCheck(HardwareCheck):
                 logging.error(f"Error decoding JSON in {file_path}")
             except Exception as e:
                 logging.error(f"An error occurred while processing {file_path}: {e}")
-        with FdOpen(os.path.join(kwargs.get('output'), file_name), 'w', encoding='utf-8') as f:
+        with FdOpen(os.path.join(args.output, file_name), 'w', encoding='utf-8') as f:
             json.dump(result, f, indent=4)
 
 

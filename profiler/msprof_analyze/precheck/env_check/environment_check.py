@@ -22,7 +22,7 @@ class EnvironmentCheck(ABC):
         self.output = args.output
 
     @staticmethod
-    def analyze(data_path: str, **kwargs):
+    def analyze(data_path: str, args):
         pass
 
     def init(self):
@@ -41,7 +41,7 @@ class HardwareCheck(EnvironmentCheck):
         super().__init__(args)
 
     @staticmethod
-    def analyze(data_path: str, **kwargs):
+    def analyze(data_path: str, args):
         pass
 
     @abstractmethod
@@ -54,7 +54,7 @@ class SoftwareCheck(EnvironmentCheck):
         super().__init__(args)
 
     @staticmethod
-    def analyze(data_path: str, **kwargs):
+    def analyze(data_path: str, args):
         pass
 
     @abstractmethod

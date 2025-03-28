@@ -33,6 +33,9 @@ def singleton(cls):
             instances[cls] = cls(*args, **kwargs)
         return instances[cls]
 
+    for attr in cls.__dict__:
+        if not attr.startswith("__"):
+            setattr(get_instance, attr, getattr(cls, attr))
     return get_instance
 
 
@@ -103,32 +106,27 @@ class DistributedClusterBase:
     def collect_global_info(
         send_file_dir,
         receive_file_dir,
-        split_file_size=None,
-        time_out=1800,
-        log_file=None,
-        **kwargs
+        args,
     ):
         """将全部节点搜集的日志汇聚到master节点，共享存储不需要该操作
 
         Args:
             send_file_dir: 各节点待传输文件路径
             receive_file_dir: 文件传输至master节点的目的路径
-            split_file_size: 每节点每次传输文件切片大小，默认为（片上可用内存 / 子通信域rank数）
-            time_out: 整个数据汇聚模块的超时时间，单位秒，默认1800s
-            log_file: 日志文件落盘路径，默认打屏输出
+            args: 分布式集群参数
         """
         collector = Collector()
         args_dict = {
             "input_file_dir": send_file_dir,
             "output_file_dir": receive_file_dir,
-            "nnodes": kwargs.get("nnodes", 0),
-            "node_rank": kwargs.get("node_rank", 0),
-            "master_addr": kwargs.get("master_addr", "localhost"),
-            "master_port": kwargs.get("master_port", 6000),
-            "master_rank_num": kwargs.get("nproc_per_node", 8),
-            "split_file_size": split_file_size,
-            "time_out": time_out,
-            "log_file": log_file
+            "nnodes": args.nnodes,
+            "node_rank": args.node_rank,
+            "master_addr": args.master_addr,
+            "master_port": args.master_port,
+            "master_rank_num": args.nproc_per_node,
+            "split_file_size": None,
+            "time_out": 1800,
+            "log_file": None
         }
         collector.run(args_dict)
 

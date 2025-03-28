@@ -14,14 +14,13 @@
 # limitations under the License.
 import os
 import logging
-import tarfile
 import subprocess
 
 from msprof_analyze.precheck.runner.__main__ import get_conda_envs_info
 from msprof_analyze.precheck.arguments import parse_args
 from msprof_analyze.precheck.env_check.check_item_factory import CheckItemFactory
 from msprof_analyze.precheck.common.constant import Constant
-from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
+from msprof_analyze.precheck.precheck_analyze import PrecheckAnalyze
 
 
 class Precheck:
@@ -63,16 +62,8 @@ class Precheck:
             subprocess.run(precheck_cmd, check=True, capture_output=False, text=True)
         except subprocess.CalledProcessError as e:
             logging.error("Env precheck cmd failed with error: %s", e)
-        data_path = os.path.join(output, Constant.DATA_DIR)
-        if not os.path.exists(data_path):
-            os.makedirs(data_path, mode=Constant.DIR_AUTHORITY)
-        if kwargs.get("no_shared_storage", False) and nnodes > 1:
-            DistributedClusterBase.collect_global_info(data_path, data_path, **kwargs)
-            Precheck.extract_data(data_path)
-        check_items = CheckItemFactory.get_check_item(check_type)
-        for check_item in check_items:
-            check_item.analyze(data_path, **kwargs)
-        return
+        args = type('Args', (), kwargs)
+        PrecheckAnalyze.analyze(args)
 
     @staticmethod
     def env_precheck():
@@ -87,21 +78,6 @@ class Precheck:
         for i, check_item in enumerate(check_items):
             check_items[i] = check_item(args)
             check_items[i].collect(data_path)
-
-    @staticmethod
-    def extract_data(data_path):
-        rank_dir_path = os.listdir(data_path)
-        for rank_dir_name in rank_dir_path:
-            rank_path = os.path.join(data_path, rank_dir_name)
-            if not rank_dir_name.startswith("rank") or not os.path.isdir(rank_path):
-                continue
-            node_dir_path = os.listdir(rank_path)
-            for node_dir_name in node_dir_path:
-                if not node_dir_name.startswith("node"):
-                    continue
-                merge_data_path = os.path.join(rank_path, node_dir_name, "merge.zip")
-                with tarfile.open(merge_data_path, "r") as tar:
-                    tar.extractall(path=data_path)
 
 
 if __name__ == '__main__':

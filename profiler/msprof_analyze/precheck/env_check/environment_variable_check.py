@@ -42,7 +42,7 @@ class EnvironmentVariableCheck(SoftwareCheck):
         self.logger = logging.getLogger(f"{self.CHECK_TYPE}_node_{self.node_rank}")
 
     @staticmethod
-    def analyze(data_path: str, **kwargs):
+    def analyze(data_path: str, args):
         logger = logging.getLogger(f"{EnvironmentVariableCheck.CHECK_TYPE}")
         file_path_list = glob.glob(os.path.join(data_path, f"{EnvironmentVariableCheck.CHECK_TYPE}_*.txt"))
         for file_path in file_path_list:

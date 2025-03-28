@@ -41,7 +41,7 @@ class IOCheck(HardwareCheck):
                     }
 
     @staticmethod
-    def analyze(data_path, **kwargs):
+    def analyze(data_path, args):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value，并将结果保存到指定的文件中
         """

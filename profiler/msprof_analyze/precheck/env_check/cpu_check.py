@@ -39,7 +39,7 @@ class CPUCheck(HardwareCheck):
         self.output = dict()
 
     @staticmethod
-    def analyze(data_path: str, **kwargs):
+    def analyze(data_path: str, args):
         data_path = os.path.join(data_path, f"cpucheck")
         # 数据处理
         time_all = {}

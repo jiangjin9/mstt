@@ -38,7 +38,7 @@ class NPUCheck(HardwareCheck):
         self.output = dict()
 
     @staticmethod
-    def analyze(data_path: str, **kwargs):
+    def analyze(data_path: str, args):
         data_path = os.path.join(data_path, f"npucheck")
         # 数据处理
         time_all = {}

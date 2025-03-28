@@ -94,43 +94,45 @@ OPTION:
 
 ## 3.3 使用场景
 
-| --check-type取值  | 检测项   | 说明                                             |
-|-----------------|-------|------------------------------------------------|
-| "env_variable"  | 环境变量检测 | 检测是否使用合适的环境变量                                  |
-| "python_lib"    | 三方库检测   | 检测环境中的三方库是否配套版本                                |
-| "cpu"           | cpu快慢检测   | 在CPU中运行matmul计算，集群场景检测CPU性能是否一致                |
-| "npu"           | npu快慢卡检测   | 在NPU侧运行matmul计算，检测是否有快慢卡                       |
-| "communication" | 通信链路检测   | p2p运行通信任务，检测卡间通信带宽，以及快慢链路                      |
-| "io"            | 存储io检测   | 模拟日志记录和dataloader数据读取，对大小数据的读写进行压测，通过快慢，判断IO瓶颈 |
-| "all"           | 检测所有项目   | 检测所有项目                                         |
+| --check-type取值  | 检测项   | 说明                                                                                                                               |
+|-----------------|-------|----------------------------------------------------------------------------------------------------------------------------------|
+| "env_variable"  | 环境变量检测 | 检测是否使用合适的环境变量                                                                                                                    |
+| "python_lib"    | 三方库检测   | 检测环境中的三方库是否配套版本，将GPU调用的三方库导入mstt\profiler\msprof_analyze\precheck\env_check\target_config\target_requirements.txt中，可实现与GPU版本比对功能 |
+| "cpu"           | cpu快慢检测   | 在CPU中运行matmul计算，集群场景检测CPU性能是否一致                                                                                                  |
+| "npu"           | npu快慢卡检测   | 在NPU侧运行matmul计算，检测是否有快慢卡                                                                                                         |
+| "communication" | 通信链路检测   | p2p运行通信任务，检测卡间通信带宽，以及快慢链路                                                                                                        |
+| "io"            | 存储io检测   | 模拟日志记录和dataloader数据读取，对大小数据的读写进行压测，通过快慢，判断IO瓶颈                                                                                   |
+| "all"           | 检测所有项目   | 检测所有项目                                                                                                                           |
 
 
 ## 3.4 使用方法
-将指令嵌入模型运行脚本中，例如：
+
+### 方法1: 调用msprof-analyze
+
+将指令嵌入模型运行脚本中
 ```bash
 #!/bin/bash
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
 export HCCL_CONNECT_TIMEOUT=3600
 
-NPUS_PER_NODE=8
-MASTER_ADDR=localhost  # 主节点IP
+NPUS_PER_NODE=16
+MASTER_ADDR=localhost #主节点IP
 MASTER_PORT=6000
-NNODES=4
+NNODES=32
 NODE_RANK=0
 WORLD_SIZE=$(($NPUS_PER_NODE*$NNODES))
 
-TOKENIZER_PATH="your tokenizer model path"
-CHECKPOINT="your model directory path"
-
-DATA_PATH="./mmlu/test"
-TASK="mmlu"
-
-TP=1
-PP=4
-EP=8
-NUM_LAYERS=61
+TP=2
+PP=8
+VPP=2
+EP=32
+CP=1
+CP_TYPE='ulysses_cp_algo'
+NUM_LAYERS=64
 SEQ_LEN=4096
+MBS=1
+GBS=3840
 
 DISTRIBUTED_ARGS="
     --nproc_per_node $NPUS_PER_NODE \
@@ -147,93 +149,181 @@ MLA_ARGS="
     --q-lora-rank 1536 \
     --kv-lora-rank 512 \
     --v-head-dim 128 \
-    --qk-layernorm
+    --qk-layernorm \
+    --mla-mm-split \
+    --mla-fa-without-pad \
 "
 
 MOE_ARGS="
     --moe-grouped-gemm \
     --moe-permutation-async-comm \
-    --moe-token-dispatcher-type alltoall \
-    --first-k-dense-replace 3 \
-    --moe-layer-freq 1 \
-    --n-shared-experts 1 \
-    --num-experts 256 \
-    --moe-router-topk 8 \
-    --moe-intermediate-size 2048 \
-    --moe-router-load-balancing-type noaux_tc \
-    --topk-group 4 \
-    --routed-scaling-factor 2.5 \
-    --norm-topk-prob
+    --use-fused-moe-token-permute-and-unpermute \
+"
+
+MTP_ARGS="
+    --num-nextn-predict-layers 1 \
+    --share-mtp-embedding-and-output-weight \
+    --recompute-mtp-norm \
 "
 
 ROPE_ARGS="
     --rope-scaling-beta-fast 32 \
     --rope-scaling-beta-slow 1 \
-    --rope-scaling-factor 40 \
-    --rope-scaling-mscale 1.0 \
-    --rope-scaling-mscale-all-dim 1.0 \
-    --rope-scaling-original-max-position-embeddings 4096 \
-    --rope-scaling-type yarn
 "
 
 GPT_ARGS="
-    --task-data-path ${DATA_PATH} \
-    --task ${TASK} \
-    --no-chat-template \
-    --router-gating-in-fp32 \
-    --spec mindspeed_llm.tasks.models.spec.deepseek_spec layer_spec \
-    --moe-router-score-function sigmoid \
-    --moe-router-enable-expert-bias \
+    --no-shared-storage \
+    --use-distributed-optimizer \
     --reuse-fp32-param \
-    --shape-order BNSD \
+    --use-flash-attn \
     --use-mcore-models \
+    --tensor-model-parallel-size ${TP} \
     --pipeline-model-parallel-size ${PP} \
+    --num-layers-per-virtual-pipeline-stage ${VPP} \
     --expert-model-parallel-size ${EP} \
+    --sequence-parallel \
+    --context-parallel-size ${CP} \
+    --context-parallel-algo  ${CP_TYPE} \
     --num-layers ${NUM_LAYERS} \
-    --num-layer-list 16,15,15,15 \
-    --hidden-size 7168 \
-    --ffn-hidden-size 18432 \
-    --num-attention-heads 128 \
-    --tokenizer-type PretrainedFromHF  \
-    --tokenizer-name-or-path ${TOKENIZER_PATH} \
-    --seq-length ${SEQ_LEN} \
-    --max-position-embeddings 163840 \
-    --micro-batch-size 1 \
-    --make-vocab-size-divisible-by 1 \
-    --untie-embeddings-and-output-weights \
-    --disable-bias-linear \
-    --attention-dropout 0.0 \
-    --init-method-std 0.02 \
-    --hidden-dropout 0.0 \
-    --position-embedding-type rope \
-    --normalization RMSNorm \
-    --use-rotary-position-embeddings \
-    --swiglu \
-    --no-masked-softmax-fusion \
-    --attention-softmax-in-fp32 \
-    --vocab-size 129280 \
-    --padded-vocab-size 129280 \
-    --rotary-base 10000 \
-    --no-gradient-accumulation-fusion \
-    --norm-epsilon 1e-6 \
-    --max-new-tokens 1 \
-    --broadcast \
-    --bf16
 "
 
+# 添加如下指令
 msprof-analyze precheck env \
+    $DISTRIBUTED_ARGS \
+    --tensor-model-parallel-size ${TP} \
+    --pipeline-model-parallel-size ${PP} \
+    --expert-model-parallel-size ${EP} \
+    --context-parallel-size ${CP} \
+    --no-shared-storage \
+    --output "./output" \
+    --check-type="all"
+
+#python -m torch.distributed.launch $DISTRIBUTED_ARGS pretrain_gpt.py \
+#    $GPT_ARGS \
+#    $DATA_ARGS \
+#    $OUTPUT_ARGS \
+#    $MLA_ARGS \
+#    $ROPE_ARGS \
+#    $MOE_ARGS \
+#    $MTP_ARGS \
+#    --distributed-backend nccl \
+#    --save $CKPT_SAVE_DIR \
+#    --load $CKPT_LOAD_DIR \
+#    | tee logs/pretrain_deepseek3_671b_4k_A3_ptd.log
+```
+
+### 方法2: python直调
+
+可将mstt代码置于当前目录中，模型运行脚本中嵌入python指令
+```bash
+#!/bin/bash
+export CUDA_DEVICE_MAX_CONNECTIONS=1
+export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+export HCCL_CONNECT_TIMEOUT=3600
+
+NPUS_PER_NODE=16
+MASTER_ADDR=localhost #主节点IP
+MASTER_PORT=6000
+NNODES=32
+NODE_RANK=0
+WORLD_SIZE=$(($NPUS_PER_NODE*$NNODES))
+
+TP=2
+PP=8
+VPP=2
+EP=32
+CP=1
+CP_TYPE='ulysses_cp_algo'
+NUM_LAYERS=64
+SEQ_LEN=4096
+MBS=1
+GBS=3840
+
+DISTRIBUTED_ARGS="
+    --nproc_per_node $NPUS_PER_NODE \
+    --nnodes $NNODES \
+    --node_rank $NODE_RANK \
+    --master_addr $MASTER_ADDR \
+    --master_port $MASTER_PORT
+"
+
+MLA_ARGS="
+    --multi-head-latent-attention \
+    --qk-rope-head-dim 64 \
+    --qk-nope-head-dim 128 \
+    --q-lora-rank 1536 \
+    --kv-lora-rank 512 \
+    --v-head-dim 128 \
+    --qk-layernorm \
+    --mla-mm-split \
+    --mla-fa-without-pad \
+"
+
+MOE_ARGS="
+    --moe-grouped-gemm \
+    --moe-permutation-async-comm \
+    --use-fused-moe-token-permute-and-unpermute \
+"
+
+MTP_ARGS="
+    --num-nextn-predict-layers 1 \
+    --share-mtp-embedding-and-output-weight \
+    --recompute-mtp-norm \
+"
+
+ROPE_ARGS="
+    --rope-scaling-beta-fast 32 \
+    --rope-scaling-beta-slow 1 \
+"
+
+GPT_ARGS="
+    --no-shared-storage \
+    --use-distributed-optimizer \
+    --reuse-fp32-param \
+    --use-flash-attn \
+    --use-mcore-models \
+    --tensor-model-parallel-size ${TP} \
+    --pipeline-model-parallel-size ${PP} \
+    --num-layers-per-virtual-pipeline-stage ${VPP} \
+    --expert-model-parallel-size ${EP} \
+    --sequence-parallel \
+    --context-parallel-size ${CP} \
+    --context-parallel-algo  ${CP_TYPE} \
+    --num-layers ${NUM_LAYERS} \
+"
+
+# 添加如下指令
+CUR_DIR=$(dirname $(readlink -f $0))
+cd $CUR_DIR/mstt/profiler
+torchrun $DISTRIBUTED_ARGS $CUR_DIR/mstt/profiler/msprof_analyze/precheck/precheck.py \
+    $GPT_ARGS \
+    $MLA_ARGS \
+    $ROPE_ARGS \
+    $MOE_ARGS \
+    $MTP_ARGS \
+    --output $CUR_DIR \
+    --check-type="all"
+
+python $CUR_DIR/mstt/profiler/msprof_analyze/precheck/precheck_analyze.py \
     $DISTRIBUTED_ARGS \
     $GPT_ARGS \
     $MLA_ARGS \
     $ROPE_ARGS \
-    $MOE_ARGS
+    $MOE_ARGS \
+    $MTP_ARGS \
+    --output $CUR_DIR \
+    --check-type="all"
 
-#torchrun $DISTRIBUTED_ARGS evaluation.py \
+#python -m torch.distributed.launch $DISTRIBUTED_ARGS pretrain_gpt.py \
 #    $GPT_ARGS \
+#    $DATA_ARGS \
+#    $OUTPUT_ARGS \
 #    $MLA_ARGS \
 #    $ROPE_ARGS \
 #    $MOE_ARGS \
-#    --load ${CHECKPOINT} \
+#    $MTP_ARGS \
 #    --distributed-backend nccl \
-#    | tee logs/evaluation_deepseek3_671b.log
+#    --save $CKPT_SAVE_DIR \
+#    --load $CKPT_LOAD_DIR \
+#    | tee logs/pretrain_deepseek3_671b_4k_A3_ptd.log
 ```
