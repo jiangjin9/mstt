@@ -4,16 +4,14 @@ import os
 import shutil
 import threading
 import unittest
-from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
 import torch
 
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.common.utils import CompareException
-from msprobe.core.compare.acc_compare import Comparator, ModeConfig
+from msprobe.core.compare.acc_compare import ModeConfig
 from msprobe.core.compare.highlight import find_error_rows, find_compare_result_error_rows, ApiBatch
-from msprobe.core.compare.utils import get_accuracy
 from msprobe.pytorch.compare.pt_compare import PTComparator
 
 npu_dict = {'op_name': ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
@@ -300,11 +298,6 @@ class TestUtilsMethods(unittest.TestCase):
         if os.path.exists(base_dir3):
             shutil.rmtree(base_dir3)
 
-    def test_get_accuracy_graph_mode(self):
-        result = []
-        get_accuracy(result, npu_dict_aten, bench_dict_functional, dump_mode=Const.SUMMARY)
-        self.assertEqual(result, aten_result)
-
     def test_find_error_rows(self):
         api_batch = ApiBatch("Functional_batch_norm_0_forward", 0)
         api_batch.input_len = 1
@@ -337,108 +330,6 @@ class TestUtilsMethods(unittest.TestCase):
             ]
         })
 
-    def test_calculate_summary_data(self):
-        npu_summary_data = [1, 1, 1, 1]
-        bench_summary_data = [2, 2, 2, 2]
-        result_item = ['', '', '', '', '', '', '', '', '', '', '', '', '', '']
-
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        comparator = Comparator(mode_config)
-        comparator.calculate_summary_data(npu_summary_data, bench_summary_data, result_item)
-        self.assertEqual(result_item,
-                         ['', '', '', '', '', '', -1, -1, -1, -1, '50.0%', '50.0%', '50.0%', '50.0%', '', ''])
-
-        bench_summary_data = [0, 0, 0, 0]
-        result_item = ['', '', '', '', '', '', '', '', '', '', '', '', '', '']
-
-        comparator.calculate_summary_data(npu_summary_data, bench_summary_data, result_item)
-        self.assertEqual(result_item, ['', '', '', '', '', '', 1, 1, 1, 1, 'N/A', 'N/A', 'N/A', 'N/A', 'Warning',
-                                       'Need double check api accuracy.'])
-
-    def test_make_result_table_stack_mode_True(self):
-        result_md5 = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                       'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', 'File']]
-        result_summary = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                           'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '', '', '', '', '',
-                           1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '', 'File']]
-        result_all = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                       'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '', '', '',
-                       1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '', 'File', '-1']]
-        columns_md5_stack_mode_true = CompareConst.MD5_COMPARE_RESULT_HEADER + ['NPU_Stack_Info']
-        result_table_md5_true = pd.DataFrame(result_md5, columns=columns_md5_stack_mode_true, dtype=object)
-        columns_summary_stack_mode_true = CompareConst.SUMMARY_COMPARE_RESULT_HEADER + ['NPU_Stack_Info']
-        result_table_summary_true = pd.DataFrame(result_summary, columns=columns_summary_stack_mode_true, dtype=object)
-        columns_all_stack_mode_true = CompareConst.COMPARE_RESULT_HEADER + ['NPU_Stack_Info'] + ['Data_name']
-        result_table_all_true = pd.DataFrame(result_all, columns=columns_all_stack_mode_true, dtype=object)
-
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-
-        dump_mode = Const.MD5
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        result_df = Comparator(mode_config).make_result_table(result_md5)
-        self.assertTrue(result_df.equals(result_table_md5_true))
-
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        result_df = Comparator(mode_config).make_result_table(result_summary)
-        self.assertTrue(result_df.equals(result_table_summary_true))
-
-        dump_mode = Const.ALL
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        result_df = Comparator(mode_config).make_result_table(result_all)
-        self.assertTrue(result_df.equals(result_table_all_true))
-
-    def test_make_result_table_stack_mode_False(self):
-        result_md5_test = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                            'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '']]
-        result_md5 = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                       'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '']]
-        result_summary_test = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                                'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '', '', '', '', '',
-                                1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '', '']]
-        result_summary = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                           'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '', '', '', '', '',
-                           1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '']]
-        result_all_test = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                            'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '', '', '',
-                            1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '', '', '-1']]
-        result_all = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-                       'torch.float32', 'torch.float32', [2, 2], [2, 2], '', '', '', '', '', '',
-                       1, 1, 1, 1, 1, 1, 1, 1, 'Yes', '', '-1']]
-        columns_md5_stack_mode_true = CompareConst.MD5_COMPARE_RESULT_HEADER
-        result_table_md5_true = pd.DataFrame(result_md5, columns=columns_md5_stack_mode_true, dtype='object')
-        columns_summary_stack_mode_true = CompareConst.SUMMARY_COMPARE_RESULT_HEADER
-        result_table_summary_true = pd.DataFrame(result_summary, columns=columns_summary_stack_mode_true,
-                                                 dtype='object')
-        columns_all_stack_mode_true = CompareConst.COMPARE_RESULT_HEADER + ['Data_name']
-        result_table_all_true = pd.DataFrame(result_all, columns=columns_all_stack_mode_true, dtype='object')
-
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-
-        dump_mode = Const.MD5
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        result_df = Comparator(mode_config).make_result_table(result_md5_test)
-        self.assertTrue(result_df.equals(result_table_md5_true))
-
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        result_df = Comparator(mode_config).make_result_table(result_summary_test)
-        self.assertTrue(result_df.equals(result_table_summary_true))
-
-        dump_mode = Const.ALL
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        result_df = Comparator(mode_config).make_result_table(result_all_test)
-        self.assertTrue(result_df.equals(result_table_all_true))
-
     def test_gen_merge_list(self):
         op_data = {
             'input_args': [
@@ -469,68 +360,8 @@ class TestUtilsMethods(unittest.TestCase):
         dump_mode = Const.SUMMARY
         mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
 
-        result = Comparator(mode_config).gen_merge_list(json_data, op_name, stack_json_data)
+        result = PTComparator(mode_config).gen_merge_list(json_data, op_name, stack_json_data)
         self.assertEqual(result, merge_list)
-
-    def test_check_op_fuzzy_false(self):
-        stack_mode = False
-        auto_analyze = True
-        dump_mode = Const.SUMMARY
-
-        fuzzy_match = False
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-        result = pt_comparator.check_op(npu_dict, bench_dict)
-        self.assertEqual(result, True)
-
-    def test_check_op_fuzzy_true(self):
-        stack_mode = False
-        auto_analyze = True
-        dump_mode = Const.SUMMARY
-
-        fuzzy_match = True
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-        result = pt_comparator.check_op(npu_dict2, bench_dict)
-        self.assertEqual(result, True)
-
-    def test_match_op_both_last_element(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-        a, b = pt_comparator.match_op([npu_dict], [bench_dict])
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
-
-    def test_match_op_only_npu_last_element(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-        a, b = pt_comparator.match_op([npu_dict], [bench_dict, 1])
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
-
-    def test_match_op_only_bench_last_element(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        pt_comparator = PTComparator(mode_config)
-        a, b = pt_comparator.match_op([npu_dict, npu_dict2], [bench_dict])
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
 
     def test_compare_process(self):
         generate_dump_json(base_dir)
@@ -547,42 +378,13 @@ class TestUtilsMethods(unittest.TestCase):
         result = PTComparator(mode_config).compare_process(file_lists)
         o_data = [
             ['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
-             'torch.float32', 'torch.float32', [2, 2], [2, 2], 0, 0, 0, 0, '0.0%', 'N/A', '0.0%', '0.0%',
+             'torch.float32', 'torch.float32', '[2, 2]', '[2, 2]', 0, 0, 0, 0, '0.0%', 'N/A', '0.0%', '0.0%',
              2, 0, 1, 1, 2, 0, 1, 1, '', '', ['File']
              ]
         ]
         columns = CompareConst.SUMMARY_COMPARE_RESULT_HEADER + ['NPU_Stack_Info']
         o_result = pd.DataFrame(o_data, columns=columns, dtype=object)
-        self.assertTrue(result.equals(o_result))
-
-    def test_merge_data(self):
-        op_data = {
-            'input_args': [
-                {
-                    'type': 'torch.Tensor', 'dtype': 'torch.float32', 'shape': [2, 2],
-                    'Max': 1, 'Min': 1, 'Mean': 1, 'Norm': 1, 'requires_grad': False,
-                    'data_name': 'Functional.linear.0.forward.input.0.pt',
-                    'full_op_name': 'Functional.linear.0.forward.input.0'
-                }
-            ]
-        }
-        json_data = {'data': {'Functional.linear.0.forward': op_data}}
-        stack_json_data = {'Functional.linear.0.forward': ['File']}
-
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-
-        result = Comparator(mode_config).merge_data(json_data, stack_json_data)
-        ops_all = {
-            'Functional.linear.0.forward.input.0': {
-                'data_name': None, 'stack_info': [['File']],
-                'struct': ('torch.float32', [2, 2]), 'summary': [1, 1, 1, 1]
-            }
-        }
-        self.assertEqual(result, ops_all)
+        self.assertTrue(np.array_equal(result.to_numpy(), o_result.to_numpy()))
 
     def test_compare_core_basic(self):
         generate_dump_json(base_dir2)
@@ -653,7 +455,7 @@ class TestUtilsMethods(unittest.TestCase):
         dump_mode = Const.ALL
         mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
 
-        comparator = Comparator(mode_config)
+        comparator = PTComparator(mode_config)
         result = comparator.do_multi_process(input_param, result_df)
         self.assertTrue(result.equals(o_result))
 
@@ -704,39 +506,3 @@ class TestUtilsMethods(unittest.TestCase):
         generate_pt(base_dir)
         result = pt_comparator.compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
         self.assertEqual(result, [1.0, 0.0, 0.0, 0.0, 1.0, 1.0, ''])
-
-
-class TestComparator(unittest.TestCase):
-    def setUp(self):
-        mode_config = ModeConfig(dump_mode=Const.MD5)
-        self.comparator = Comparator(mode_config=mode_config)
-        self.npu_ops_all = {
-            'op1': {'struct': ['float32', [1, 96, 2], '83dcefb7']},
-        }
-        self.bench_ops_all = {
-            'op1': {'struct': ['float32', [1, 96, 2], '83dcefb7']},
-        }
-
-    def test_normal(self):
-        expected_result = ['op1', 'op1', 'float32', 'float32', [1, 96, 2], [1, 96, 2], '83dcefb7', '83dcefb7',
-                           CompareConst.PASS, CompareConst.NONE]
-        result = self.comparator.get_result_md5_compare('op1', 'op1',
-                                                        self.npu_ops_all, self.bench_ops_all)
-        self.assertEqual(result, expected_result)
-
-    @patch('msprobe.core.compare.acc_compare.logger')
-    def test_length_exception(self, mock_logger):
-        self.npu_ops_all['op1']['struct'] = ['npu_val1', 'npu_val2']
-        with self.assertRaises(CompareException) as context:
-            self.comparator.get_result_md5_compare('op1', 'op1',
-                                                   self.npu_ops_all, self.bench_ops_all)
-        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
-        mock_logger.error.assert_called_once_with("The length of npu_struct and bench_struct must be >= 3, "
-                                                  "but got npu_struct=2 and bench_struct=3. Please check!")
-
-    def test_with_extra_args(self):
-        expected_result = ['op1', 'op1', 'float32', 'float32', [1, 96, 2], [1, 96, 2], '83dcefb7', '83dcefb7',
-                           CompareConst.PASS, 'extra_data']
-        result = self.comparator.get_result_md5_compare('op1', 'op1',
-                                                        self.npu_ops_all, self.bench_ops_all, True, ['extra_data'])
-        self.assertEqual(result, expected_result)

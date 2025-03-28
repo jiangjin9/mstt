@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-import torch
 import yaml
 
 from msprobe.core.common.utils import CompareException
@@ -246,113 +245,7 @@ def gen_api_mapping_test_data(need_user_mapping=False):
 
 class TestUtilsMethods(unittest.TestCase):
 
-    def test_check_op_ms(self):
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.ALL
-
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig()
-
-        ms_comparator = MSComparator(mode_config, mapping_config)
-        result = ms_comparator.check_op(npu_dict, bench_dict)
-        self.assertTrue(result)
-
-    def test_data_mapping(self):
-        stack_json_data = {}
-
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig(data_mapping=data_mapping)
-        ms_comparator = MSComparator(mode_config, mapping_config)
-
-        npu_ops_all = ms_comparator.merge_data(npu_json_data, stack_json_data)
-        npu_ops_all_correct = {
-            'Functional.flash_attention_score.4.forward.input.0': {
-                'struct': ('BFloat16', [4096, 1, 2048]),
-                'summary': [4.1875, -4.4375, -4.550282028503716e-05, 2316.379150390625],
-                'data_name': None,
-                'stack_info': [None]
-            },
-            'Functional.flash_attention_score.4.forward.output.0': {
-                'struct': ('BFloat16', [4096, 1, 2048]),
-                'summary': [4.1875, -4.4375, -4.550282028503716e-05, 2316.379150390625],
-                'data_name': None,
-                'stack_info': [None]
-            }
-        }
-        self.assertDictEqual(npu_ops_all, npu_ops_all_correct)
-
-        bench_ops_all = ms_comparator.merge_data(bench_json_data, stack_json_data)
-        bench_ops_all_correct = {
-            'NPU.npu_fusion_attention.4.forward.input.0': {
-                'struct': ('torch.bfloat16', [4096, 1, 2048]),
-                'summary': [4.1875, -4.4375, -4.553794860839844e-05, 2320.0],
-                'data_name': None,
-                'stack_info': [None]
-            },
-            'NPU.npu_fusion_attention.4.forward.output.0': {
-                'struct': ('torch.bfloat16', [4096, 1, 2048]),
-                'summary': [4.1875, -4.4375, -4.553794860839844e-05, 2320.0],
-                'data_name': None,
-                'stack_info': [None]
-            }
-        }
-        self.assertDictEqual(bench_ops_all, bench_ops_all_correct)
-
-        result = ms_comparator.get_accuracy(npu_ops_all, bench_ops_all)
-        result_correct = [['Functional.flash_attention_score.4.forward.input.0',
-                           'NPU.npu_fusion_attention.4.forward.input.0',
-                           'BFloat16', 'torch.bfloat16', [4096, 1, 2048], [4096, 1, 2048], 0.0, 0.0,
-                           3.512832336127758e-08, -3.620849609375, '0.0%', '0.0%', '0.07714076816099476%',
-                           '0.1560711038523707%', 4.1875, -4.4375, -4.550282028503716e-05, 2316.379150390625,
-                           4.1875, -4.4375, -4.553794860839844e-05, 2320.0, '', '', None],
-                          ['Functional.flash_attention_score.4.forward.output.0',
-                           'NPU.npu_fusion_attention.4.forward.output.0',
-                           'BFloat16', 'torch.bfloat16', [4096, 1, 2048], [4096, 1, 2048], 0.0, 0.0,
-                           3.512832336127758e-08, -3.620849609375, '0.0%', '0.0%', '0.07714076816099476%',
-                           '0.1560711038523707%', 4.1875, -4.4375, -4.550282028503716e-05, 2316.379150390625,
-                           4.1875, -4.4375, -4.553794860839844e-05, 2320.0, '', '', None]
-                          ]
-        self.assertListEqual(result, result_correct)
-
-    def test_dm_tensor_task(self):
-        self.compare_process_custom(dump_mode=Const.ALL)
-
-    def compare_process_custom(self, dump_mode):
-        data_path = tempfile.mkdtemp(prefix='dump_data', dir='/tmp')
-        try:
-            npu_dump_path = os.path.join(data_path, 'npu_dump.json')
-            bench_dump_path = os.path.join(data_path, 'bench_dump.json')
-            npu_stack_path = os.path.join(data_path, 'npu_stack.json')
-
-            with open(npu_dump_path, 'w') as n_d_f:
-                json.dump(npu_json_data, n_d_f)
-            with open(bench_dump_path, 'w') as b_d_f:
-                json.dump(bench_json_data, b_d_f)
-            with open(npu_stack_path, 'w') as n_s_f:
-                json.dump({}, n_s_f)
-
-            stack_mode = True
-            auto_analyze = True
-            fuzzy_match = False
-            dump_mode = Const.SUMMARY
-
-            mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-            mapping_config = MappingConfig()
-
-            ms_comparator = MSComparator(mode_config, mapping_config)
-            result_df = ms_comparator.compare_process_custom((npu_dump_path, bench_dump_path, npu_stack_path))
-            self.assertListEqual(result_df.values.tolist(), [])
-        finally:
-            shutil.rmtree(data_path)
-
-    @patch('msprobe.mindspore.compare.ms_compare.detect_framework_by_dump_json')
+    @patch('msprobe.mindspore.compare.utils.detect_framework_by_dump_json')
     def test_check_cross_framework_valid_pytorch(self, mock_detect_framework):
         mock_detect_framework.return_value = Const.PT_FRAMEWORK
 
@@ -360,7 +253,7 @@ class TestUtilsMethods(unittest.TestCase):
 
         self.assertTrue(result)
 
-    @patch('msprobe.mindspore.compare.ms_compare.detect_framework_by_dump_json')
+    @patch('msprobe.mindspore.compare.utils.detect_framework_by_dump_json')
     def test_check_cross_framework_invalid_framework(self, mock_detect_framework):
         mock_detect_framework.return_value = Const.MS_FRAMEWORK
 
@@ -467,33 +360,6 @@ class TestUtilsMethods(unittest.TestCase):
         ms_comparator = MSComparator(mode_config, mapping_config)
         npu_op_name = ms_comparator.process_cell_mapping(npu_cell_dict.get('op_name')[0])
         self.assertEqual(npu_op_name, 'Module.fc1.Linear.forward.0.input.0')
-
-    def test_read_npy_data(self):
-        stack_mode = True
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.ALL
-
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig()
-
-        ms_comparator = MSComparator(mode_config, mapping_config)
-
-        self.temp_file = tempfile.NamedTemporaryFile(suffix='.pt')
-        tensor = torch.Tensor([1, 2, 3])
-        filename = self.temp_file.name.split('/')[-1]
-        torch.save(tensor, self.temp_file.name)
-        result = ms_comparator.read_npy_data('/tmp', filename, load_pt_file=True)
-        self.assertTrue(np.array_equal(result, np.array([1, 2, 3])))
-        self.temp_file.close()
-
-        self.temp_file = tempfile.NamedTemporaryFile(suffix='.npy')
-        tensor = np.array([1, 2, 3])
-        filename = self.temp_file.name.split('/')[-1]
-        np.save(self.temp_file.name, tensor)
-        result = ms_comparator.read_npy_data('/tmp', filename, load_pt_file=False)
-        self.assertTrue(np.array_equal(result, np.array([1, 2, 3])))
-        self.temp_file.close()
 
     def test_process_internal_api_mapping(self):
         stack_mode = True
