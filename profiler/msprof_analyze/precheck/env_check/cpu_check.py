@@ -72,7 +72,7 @@ class CPUCheck(HardwareCheck):
         else:
             logger.info(f"CPUs are working well, no performance issues found.")
         
-        logger.info("=====Finishing cpu check=====")
+        logger.info("===Finishing cpu check===")
         logger.removeHandler(handler)
 
     def cpu_matmul(self):
@@ -95,7 +95,7 @@ class CPUCheck(HardwareCheck):
 
     def collect(self, data_path: str):
         if self.local_rank == 0:
-            logging.info("=====Starting cpu check=====")
+            logging.info("===Starting cpu check===")
         data_path = os.path.join(data_path, f"cpucheck")
         cpu_ids = os.cpu_count()
         torch.set_num_threads(cpu_ids)

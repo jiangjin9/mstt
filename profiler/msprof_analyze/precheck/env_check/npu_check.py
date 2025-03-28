@@ -71,7 +71,7 @@ class NPUCheck(HardwareCheck):
         else:
             logger.info(f"NPUs are working well, no performance issues found.")
 
-        logger.info("=====Finishing npu check=====")
+        logger.info("===Finishing npu check===")
         logger.removeHandler(handler)
 
     def npu_matmul(self, npu_id):
@@ -94,7 +94,7 @@ class NPUCheck(HardwareCheck):
 
     def collect(self, data_path: str):
         if self.local_rank == 0:
-            logging.info("=====Starting npu check=====")
+            logging.info("===Starting npu check===")
         data_path = os.path.join(data_path, f"npucheck")
         # 创建事件对象，用于记录运算的开始和结束时间
         start_event = torch_npu.npu.Event(enable_timing=True)
