@@ -17,8 +17,10 @@ import glob
 import json
 import os
 import re
+from pathlib import Path
 from typing import List
 
+from tinker.utils.constant import Version, version_parse
 from tinker.utils.logger import logger
 from tinker.version import optimizer_version
 
@@ -41,7 +43,7 @@ def read_file(file_path: str):
     :param file_path 文件路径
     Returns: 字符串
     """
-    with open(file_path, 'r') as file:
+    with open(file_path, 'r', encoding='utf-8') as file:
         return file.read()
 
 
@@ -202,11 +204,13 @@ def load_infos(args):
             data = json.load(file)
         if 'version_profiler' not in data:
             args.version_profiler = data['version']
+            args.version_framework = Version.MindSpeed_LLM_1_0_rc3
         else:
             args.version_profiler = data['version_profiler']
         args.model_name = data.get('model_name')
         args.model_size = data.get('model_size')
-        args.pretrain_script_path = data.get('pretrain_script_path')
+        if args.pretrain_script_path_search is None:
+            args.pretrain_script_path = data.get('pretrain_script_path')
     args.version_optimizer = optimizer_version()
 
 
@@ -241,11 +245,62 @@ def byte_to_mb(x):
     return x / 1024.0 / 1024.0
 
 
+def find_keywords_line_idx(source_code: str, key_word: str):
+    """
+    提取 source_code 中 key_word 所在行号的列表
+    :param source_code 用户输入的模型尺寸，待统一化
+    :param key_word 用户输入的模型尺寸，待统一化
+    Returns: line 索引列表
+    """
+    lines = source_code.splitlines()
+    res = []
+    # 遍历每一行，查找关键字
+    for line_idx, line in enumerate(lines):
+        if key_word in line:
+            res.append(line_idx)
+    if not res:
+        raise RuntimeError(f'Cannot find key word: {key_word} in source code')
+    return res
+
+
+def get_lines(module_code: str, start_idx: int, end_idx: int):
+    """
+    获取 module_code 中指定起止位置代码
+    :param module_code: 给定代码段
+    :param start_idx: 给起始点
+    :param end_idx: 给截止点
+    :return: 区间代码段
+    """
+    # 提取module_code中第start_idx+1行 到 end_idx+1行的内容（左闭右开）
+    lines = module_code.splitlines()
+
+    # 截取第 i 行到第 j 行的内容，注意切片的结束索引是 j + 1
+    selected_lines = lines[start_idx:end_idx]  # 假设传入的行号是从 1 开始的
+
+    # 将截取的行重新连接成一个字符串，使用换行符分隔
+    return '\n'.join(selected_lines)
+
+
+def path_to_package(file_system_path):
+    """
+    将路径形式转为包形式
+    :param file_system_path: 给定路径
+    :return: 包形式字符串
+    """
+    # 创建 Path 对象
+    path = Path(file_system_path)
+    # 使用 parts 属性获取路径的各个部分
+    parts = path.parts
+    # 使用 str.join 方法将部分拼接成包路径
+    package_path = '.'.join(parts)
+    return package_path
+
+
 def extract_arg_value_from_json(mode: str, arg_name: str, json_path: str):
     """提取配置文件parameter_config.json中的参数值"""
     with open(json_path, 'r', encoding='utf-8') as file:
         data = json.load(file)
-    
+
     if mode == 'all':
         return {**data.get('profile'), **data.get('search')}.get(arg_name)
     return data.get(mode).get(arg_name)
@@ -253,26 +308,17 @@ def extract_arg_value_from_json(mode: str, arg_name: str, json_path: str):
 
 def extract_arg_names_from_json(mode: str, json_path: str) -> List[str]:
     """提取配置文件parameter_config.json中的参数列表"""
-    
+
     def extract_fields(obj: dict, res: List[str]):
-        if mode == 'profile':
-            res.extend(iterate_args('profile', obj))
-        elif mode == 'search':
-            res.extend(iterate_args('search', obj))
-        elif mode == 'simulate':
-            res.extend(iterate_args('simulate', obj))
+        if mode == 'all':
+            res.extend(get_arg_names('profile', obj))
+            res.extend(get_arg_names('search', obj))
         else:
-            res.extend(iterate_args('profile', obj))
-            res.extend(iterate_args('search', obj))
-        res = list(set(res))
-    
-    def iterate_args(mode: str, obj: dict) -> List[str]:
-        temp_args = []
-        for key, value in obj.items():
-            if key == mode:
-                temp_args = list(value.keys())
-                break
-        return temp_args
+            res.extend(get_arg_names(mode, obj))
+
+    def get_arg_names(mode: str, obj: dict) -> List[str]:
+        args_dict = obj.get(mode, {})
+        return list(args_dict.keys())
 
     with open(json_path, 'r', encoding='utf-8') as file:
         data = json.load(file)

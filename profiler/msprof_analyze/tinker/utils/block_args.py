@@ -141,6 +141,10 @@ class BlockArgs:
         self.bf16 = args.bf16
 
     @property
+    def max_reserved_mem(self):
+        return max(self.data.fwd_reserved, self.data.bwd_reserved)
+
+    @property
     def num_npu_block(self):
         """返回这个block涉及的NPU个数，通常一个stage中的block返回值都相等，所以调一个block的值就行"""
         # todo 后面要把dp挪成自有属性

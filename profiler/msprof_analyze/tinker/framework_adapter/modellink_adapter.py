@@ -194,28 +194,20 @@ class ModelLinkAdapter100(ModelLinkAdapter11):
         initialize_megatron()
 
 
-version_map: Dict[str, Tuple[Type[ModelLinkAdapter], str]] = {
-    '1.0': (ModelLinkAdapter10, 'block_adapter_1_0'),
-    '1.1': (ModelLinkAdapter11, 'block_adapter_1_1'),
-    '1.2': (ModelLinkAdapter12, 'block_adapter_1_2'),
-    '1.0.0': (ModelLinkAdapter100, 'block_adapter_1_2')
+version_map: Dict[str, Type[ModelLinkAdapter]] = {
+    '1.0': ModelLinkAdapter10,
+    '1.1': ModelLinkAdapter11,
+    '1.2': ModelLinkAdapter12,
+    '1.0.0': ModelLinkAdapter100
 }
-
-
-def get_code(x: int) -> Union[Type[ModelLinkAdapter], str]:
-    toolkit_version = os.getenv('ML_VERSION', '1.1')  # 默认用ModelLink 1.1版本
-    if toolkit_version not in version_map:
-        raise NotImplementedError(f'{toolkit_version}版本的Adapter暂未支持')
-
-    return version_map[toolkit_version][x]
 
 
 def get_adapter() -> ModelLinkAdapter:
     """
     返回指定版本的adapter实例
     """
-    return get_code(0)()
+    toolkit_version = os.getenv('ML_VERSION', '1.1')  # 默认用ModelLink 1.1版本
+    if toolkit_version not in version_map:
+        raise NotImplementedError(f'{toolkit_version}版本的Adapter暂未支持')
 
-
-def get_block_adapter() -> str:
-    return get_code(1)
+    return version_map[toolkit_version]()
