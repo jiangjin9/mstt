@@ -1,0 +1,9 @@
+# 公网URL说明
+
+| 软件类型 | 软件名                                                | 路径                                       | 类型   | 内容                                                                                                         | 用途说明               |
+|------|----------------------------------------------------|------------------------------------------|------|------------------------------------------------------------------------------------------------------------|--------------------|
+| 开源软件 | MindStudio Training Tools - accuracy_tools         |  /debug/accuracy_tools/cmake/config.ini                 | 公网地址 | https://gitee.com/mirrors/googletest/repository/archive/release-1.12.1.tar.gz                                                | 开源软件下载           |
+| 开源软件 | MindStudio Training Tools - accuracy_tools         |  /debug/accuracy_tools/cmake/config.ini                 | 公网地址 | https://gitee.com/sinojelly/mockcpp/repository/archive/v2.7.zip                                                              | 开源软件下载           |
+| 开源软件 | MindStudio Training Tools - accuracy_tools         |  /debug/accuracy_tools/cmake/config.ini                 | 公网地址 | https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.10.1.zip                                                 | 开源软件下载           |
+| 开源软件 | MindStudio Training Tools - accuracy_tools         |  /debug/accuracy_tools/cmake/config.ini                 | 公网地址 | https://gitee.com/mirrors/openssl/repository/archive/OpenSSL_1_1_1k.tar.gz                                                   | 开源软件下载           |
+| 开源软件 | MindStudio Training Tools - accuracy_tools         |  /debug/accuracy_tools/cmake/config.ini                 | 公网地址 | https://gitee.com/mirrors/protobuf_source/repository/archive/v3.15.0.tar.gz                                                  | 开源软件下载           |
