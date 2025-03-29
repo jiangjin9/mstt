@@ -20,6 +20,7 @@ from collections import defaultdict
 
 import numpy as np
 import pandas as pd
+from tqdm import tqdm
 
 from msprobe.core.advisor.advisor import Advisor
 from msprobe.core.common.const import CompareConst, Const
@@ -183,6 +184,9 @@ class ParseData:
         elif self.mode_config.dump_mode == Const.MD5:
             result[Const.MD5] = []
 
+        api_nums = len(data_json['data'])
+        progress_bar = tqdm(total=api_nums, desc="API/Module Read Progress", unit="api/module", ncols=100)
+
         # 从json中循环解析API数据，遍历所有API
         for data_name in data_json['data']:
             check_op_str_pattern_valid(data_name)
@@ -216,6 +220,9 @@ class ParseData:
                     merge_list[Const.STACK_INFO][0] if index == 0 and self.mode_config.stack_mode else None)
                 if self.mode_config.dump_mode == Const.ALL:
                     result['data_name'].append(data_name_reorder.pop(0))
+
+            progress_bar.update(1)
+        progress_bar.close()
         return pd.DataFrame(result)
 
     def gen_merge_list(self, json_data, op_name, stack_json_data):
