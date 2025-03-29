@@ -58,10 +58,10 @@ def run_real_data(dump_path_param, csv_path, framework, is_cross_frame=False):
 
     if framework == Const.PT_FRAMEWORK:
         from msprobe.pytorch.compare.pt_compare import read_real_data
-        return CompareRealData(read_real_data, mode_config).do_multi_process(dump_path_param, csv_path)
+        return CompareRealData(read_real_data, mode_config, is_cross_frame).do_multi_process(dump_path_param, csv_path)
     else:
         from msprobe.mindspore.compare.ms_compare import read_real_data
-        return CompareRealData(read_real_data, mode_config).do_multi_process(dump_path_param, csv_path)
+        return CompareRealData(read_real_data, mode_config, is_cross_frame).do_multi_process(dump_path_param, csv_path)
 
 
 def get_input_output(node_data, node_id):
