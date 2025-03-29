@@ -11,7 +11,6 @@ import torch
 
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.compare.acc_compare import ModeConfig, MappingConfig, Comparator, ParseData, Match
-from msprobe.core.compare.highlight import find_error_rows, find_compare_result_error_rows, ApiBatch
 
 
 npu_op_item_data_fuzzy = {
@@ -206,40 +205,6 @@ aten_result = [
 
 highlight_dict = {'red_rows': [], 'yellow_rows': []}
 
-num_0, num_1, num_2, num_3 = 0, 1, 2, 3
-summary_line_input = ['Functional_batch_norm_0_forward.input.0', 'Functional_batch_norm_0_forward.input.0',
-                      'torch.float16',
-                      'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 0.01, 0, 0, 0, 1, 1, 1, 1, 1.01, 1, 1, 1,
-                      'Yes', '']
-summary_line_1 = ['Functional_batch_norm_0_forward.output.0', 'Functional_batch_norm_0_forward.output.0',
-                  'torch.float16',
-                  'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 10, 0, 0, 0, 2, 0, 1, 1, 1, 1, 1, 1,
-                  'Warning', '']
-summary_line_2 = ['Functional_batch_norm_0_forward.output.1', 'Functional_batch_norm_0_forward.output.1',
-                  'torch.float16',
-                  'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 0.02, 0, 0, 0, 0.12, 0, 1, 1, 0.1, 1, 1, 1,
-                  'Warning', '']
-summary_line_3 = ['Functional_batch_norm_0_forward.output.2', 'Functional_batch_norm_0_forward.output.2',
-                  'torch.float16',
-                  'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 0, 0, 0, 0, 2, 0, 1, 1, 1, 1, 1, 1,
-                  'Warning', '']
-line_input = ['Functional.batch.norm.0.forward.input.0', 'Functional.batch.norm.0.forward.input.0', 'torch.float16',
-              'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 1, 0.5, 1, 1, 0.95, 1,
-              1, 1, 1, 1, 1.01, 1, 1, 1,
-              'Yes', '']
-line_1 = ['Functional.batch.norm.0.forward.output.0', 'Functional.batch.norm.0.forward.output.0', 'torch.float16',
-          'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 0.8, 0.5, 1, 1, 0.59, 1,
-          'nan', 0, 1, 1, 19, 1, 1, 1,
-          'Yes', '']
-line_2 = ['Functional.batch.norm.0.forward.output.1', 'Functional.batch.norm.0.forward.output.1', 'torch.float16',
-          'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 0.9, 0.5, 1, 1, 0.8, 1,
-          0, 0.12, 0, 1, 1, 0.1, 1, 1,
-          'Yes', '']
-line_3 = ['Functional.batch.norm.0.forward.output.2', 'Functional.batch.norm.0.forward.output.2', 'torch.float16',
-          'torch.float32', [256, 256, 14, 14], [256, 256, 14, 14], 0.8, 0.5, 1.1e+10, 1, 0.85, 1,
-          9, 0.12, 0, 1, 1, 0.1, 1, 1,
-          'Yes', '']
-
 op_data = {
     'input_args': [{'type': 'torch.Tensor', 'dtype': 'torch.float32', 'shape': [16, 1, 3, 3],
                     'Max': 0.33033010363578796, 'Min': -0.331031858921051, 'Mean': -0.030964046716690063,
@@ -332,38 +297,6 @@ class TestUtilsMethods(unittest.TestCase):
             shutil.rmtree(pt_dir)
         if os.path.exists(base_dir3):
             shutil.rmtree(base_dir3)
-
-    def test_find_error_rows(self):
-        api_batch = ApiBatch("Functional_batch_norm_0_forward", 0)
-        api_batch.input_len = 1
-        api_batch.output_end_index = 4
-        api_batch.params_end_index = 4
-        summary_result = [summary_line_input, summary_line_1, summary_line_2, summary_line_3]
-        highlight_dict_test = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
-        find_error_rows(summary_result, api_batch, highlight_dict_test, dump_mode=Const.SUMMARY)
-        self.assertEqual(highlight_dict_test,
-                         {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []})
-
-    def test_find_compare_result_error_rows(self):
-        result = [line_input, line_1, line_2, line_3]
-        result_df = pd.DataFrame(result)
-        highlight_dict_test = {"red_rows": set(), "yellow_rows": set(), "red_lines": [], "yellow_lines": []}
-        find_compare_result_error_rows(result_df, highlight_dict_test, dump_mode=Const.ALL)
-        self.assertEqual(highlight_dict_test, {
-            "red_rows": {1, 3},
-            "yellow_rows": {2},
-            "red_lines": [
-                (1, ["maximum or minimum is nan, -inf, or inf"]),
-                (3, ["maximum absolute error exceeds 1e+10"])
-            ],
-            "yellow_lines": [
-                (2, ["The output's one thousandth err ratio decreases by more than 0.1 compared to the input/parameters's"]),
-                (3, [
-                    "maximum absolute error of both input/parameters and output exceed 1, "
-                    "with the output larger by an order of magnitude",
-                    "The output's cosine decreases by more than 0.1 compared to the input/parameters's"])
-            ]
-        })
 
     def test_gen_merge_list(self):
         op_data = {

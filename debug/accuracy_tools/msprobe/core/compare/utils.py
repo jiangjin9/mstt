@@ -200,7 +200,7 @@ def merge_tensor(tensor_list, dump_mode):
     for tensor in tensor_list:
         # A dict(len=2) with 'full_op_name' and 'full_info' is added to the tensor only if self.stack_mode is True
         if len(tensor) == 2:
-            op_dict['stack_info'].append(tensor['full_info'])
+            op_dict[Const.STACK_INFO].append(tensor['full_info'])
             break
 
         op_dict["op_name"].append(tensor['full_op_name'])

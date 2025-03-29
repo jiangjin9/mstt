@@ -176,7 +176,7 @@ class ParseData:
             Const.DTYPE: [],
             Const.SHAPE: [],
             Const.SUMMARY: [],
-            'stack_info': []
+            Const.STACK_INFO: []
         }
         if self.mode_config.dump_mode == Const.ALL:
             result['data_name'] = []
@@ -212,8 +212,8 @@ class ParseData:
                 if self.mode_config.dump_mode == Const.MD5:
                     result[Const.MD5].append(struct[2])
                 result[Const.SUMMARY].append(summary_reorder.pop(0))
-                result['stack_info'].append(
-                    merge_list['stack_info'][0] if index == 0 and self.mode_config.stack_mode else None)
+                result[Const.STACK_INFO].append(
+                    merge_list[Const.STACK_INFO][0] if index == 0 and self.mode_config.stack_mode else None)
                 if self.mode_config.dump_mode == Const.ALL:
                     result['data_name'].append(data_name_reorder.pop(0))
         return pd.DataFrame(result)
@@ -392,6 +392,7 @@ class Match:
 
     @staticmethod
     def put_matched_in_table(match_result, npu_op_item, bench_op_item):
+        # 14为除去bench的cmp_key和cmp_shape的长度, op_item长度为8, 2个合并长度为16, 减2为14
         new_result_item = pd.concat([npu_op_item, bench_op_item]).head(14).to_frame().T
         new_result_item.columns = CompareConst.MATCH_RESULT_COLUMNS
         match_result = pd.concat([match_result, new_result_item])
@@ -421,9 +422,11 @@ class Match:
         if name_match and shape_match:
             return True
         else:
-            check_op_str_pattern_valid(npu_op_item['op_name'])
-            check_op_str_pattern_valid(bench_op_item['op_name'])
-            logger.warning(f"{npu_op_item['op_name']} and {bench_op_item['op_name']} can not fuzzy match")
+            npu_op_name = npu_op_item[CompareConst.OP_NAME]
+            bench_op_name = bench_op_item[CompareConst.OP_NAME]
+            check_op_str_pattern_valid(npu_op_name)
+            check_op_str_pattern_valid(bench_op_name)
+            logger.warning(f"{npu_op_name} and {bench_op_name} can not fuzzy match")
             return False
 
     def match_api_infos(self, npu_df, bench_df):
@@ -533,7 +536,7 @@ class CreateTable:
     @staticmethod
     def set_summary(summary):
         if summary == CompareConst.N_A:
-            return [CompareConst.N_A] * 4
+            return [CompareConst.N_A] * 4  # 4为统计值个数
         summary_list = []
         for i in summary:
             if str(i).lower() == 'nan':
