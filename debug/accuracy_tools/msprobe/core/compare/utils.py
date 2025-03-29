@@ -185,14 +185,14 @@ class ApiItemInfo:
 
 def merge_tensor(tensor_list, dump_mode):
     op_dict = {}
-    op_dict["op_name"] = []
+    op_dict[CompareConst.OP_NAME] = []
     op_dict[CompareConst.INPUT_STRUCT] = []
     op_dict[CompareConst.KWARGS_STRUCT] = []
     op_dict[CompareConst.OUTPUT_STRUCT] = []
     op_dict[CompareConst.PARAMS_STRUCT] = []
     op_dict[CompareConst.PARAMS_GRAD_STRUCT] = []
     op_dict[Const.SUMMARY] = []
-    op_dict["stack_info"] = []
+    op_dict[Const.STACK_INFO] = []
 
     if dump_mode == Const.ALL:
         op_dict["data_name"] = []
@@ -203,7 +203,7 @@ def merge_tensor(tensor_list, dump_mode):
             op_dict[Const.STACK_INFO].append(tensor['full_info'])
             break
 
-        op_dict["op_name"].append(tensor['full_op_name'])
+        op_dict[CompareConst.OP_NAME].append(tensor['full_op_name'])
 
         _, state = get_name_and_state(tensor['full_op_name'])
         struct_key = CompareConst.STATE_TO_STRUCT_MAPPING.get(state)
@@ -220,7 +220,7 @@ def merge_tensor(tensor_list, dump_mode):
 
     if not op_dict[CompareConst.KWARGS_STRUCT]:
         del op_dict[CompareConst.KWARGS_STRUCT]
-    return op_dict if op_dict["op_name"] else {}
+    return op_dict if op_dict[CompareConst.OP_NAME] else {}
 
 
 def print_compare_ends_info():
