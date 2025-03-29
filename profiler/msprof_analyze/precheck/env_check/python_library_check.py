@@ -44,18 +44,27 @@ class PythonLibraryCheck(SoftwareCheck):
     @staticmethod
     def analyze(data_path: str, args):
         logger = logging.getLogger(f"{PythonLibraryCheck.CHECK_TYPE}")
+        logger.info(f"Start {PythonLibraryCheck.CHECK_TYPE} check analyze.")
         file_path_list = glob.glob(os.path.join(data_path, f"{PythonLibraryCheck.CHECK_TYPE}_*.txt"))
+        result_file_path = os.path.join(args.output, f"result_{PythonLibraryCheck.CHECK_TYPE}.txt")
+        result_content = ""
         for file_path in file_path_list:
             with FileOpen(file_path, "r") as file:
-                logger.warning(file.file_reader.read())
+                result_content += file.file_reader.read() + "\n"
+        with FdOpen(result_file_path) as file:
+            file.write(result_content)
+        logger.info(f"Please find the {PythonLibraryCheck.CHECK_TYPE} checking results in {result_file_path}.")
+        logger.info(f"Finish {PythonLibraryCheck.CHECK_TYPE} check analyze.")
 
     def collect(self, data_path: str):
         if self.local_rank != 0:
             return
+        self.logger.info(f"NODE_RANK {self.node_rank} start {self.CHECK_TYPE} check collect.")
         target_libraries = self.__get_target_libraries()
         env_libraries = self.__get_env_libraries()
         missing_or_different = self.__check_env_libraries(target_libraries, env_libraries)
         self.__log_result(missing_or_different, data_path)
+        self.logger.info(f"NODE_RANK {self.node_rank} finish {self.CHECK_TYPE} check collect.")
 
     def __get_target_libraries(self):
         current_directory = os.path.dirname(os.path.abspath(__file__))
@@ -102,12 +111,11 @@ class PythonLibraryCheck(SoftwareCheck):
         with FdOpen(data_file_path) as file:
             file.write(f"NODE_RANK {self.node_rank} checking Python libraries result:\n")
             if missing_or_mismatched:
-                file.write(f"Missing or version-mismatched Python libraries:\n")
+                file.write(f"Missing or version-mismatched Python libraries.\n")
                 for item in missing_or_mismatched:
                     file.write(item + "\n")
             else:
                 file.write(f"All required Python libraries are present and have the correct versions.\n")
-        self.logger.info(f"NODE_RANK {self.node_rank} finished checking Python libraries.")
 
 
 if __name__ == '__main__':

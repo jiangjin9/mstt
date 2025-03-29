@@ -1,51 +1,47 @@
 # 可根据场景修改或添加环境变量目标值
 
 # CANN
-TE_PARALLEL_COMPILER: ""
-# IGNORE_INFER_ERROR: 
-AUTO_USE_UC_MEMORY: ""
-ACLNN_CACHE_LIMIT: ""
-ENABLE_DYNAMIC_SHAPE_MULTI_STREAM: ""
-MAX_RUNTIME_CORE_NUMBER: "" 
-HCCL_CONNECT_TIMEOUT: 1200
-HCCL_EXEC_TIMEOUT: 1200
-HCCL_ALGO: ""
-HCCL_BUFFSIZE: ""
-HCCL_INTRA_PCIE_ENABLE: ""
-HCCL_INTRA_ROCE_ENABLE: ""
-HCCL_RDMA_TC: ""
-HCCL_RDMA_SL: ""
-HCCL_RDMA_TIMEOUT: ""
-HCCL_RDMA_RETRY_CNT: ""
-HCCL_RDMA_PCIE_DIRECT_POST_NOSTRICT: ""
-HCCL_RDMA_QPS_PER_CONNECTION: ""
-HCCL_MULTI_QP_THRESHOLD: ""
-HCCL_OP_EXPANSION_MODE: ""
-HCCL_DETERMINISTIC: "false"
+ASCEND_GLOBAL_LOG_LEVEL: 
+  recommended_value: ["", "ERROR"]
+  suggestion: "建议执行命令'unset ASCEND_GLOBAL_LOGLEVEL'，恢复默认级别ERROR。设置WARNING及一下级别会导致训练性能下降。"
+HCCL_RDMA_TC: 
+  recommended_value: [""]
+  suggestion: "用于配置RDMA网卡的traffic class，8bit无符号整型数据，bit2~7配置为DSCP值，bit0~1固定为零；默认值132。请参考 https://support.huawei.com/enterprise/zh/doc/EDOC1100371278/5eeeed85?idPath=23710424"
+HCCL_RDMA_SL: 
+  recommended_value: [""]
+  suggestion: "用于配置RDMA网卡的service level，该值需要和网卡配置的PFC优先级保持一致，若配置不一致可能导致性能劣化。取值范围[0,7]，默认值4。请参考 https://support.huawei.com/enterprise/zh/doc/EDOC1100371278/5eeeed85?idPath=23710424"
+ACLNN_CACHE_LIMIT: 
+  recommended_value: [""]
+  suggestion: "一般场景下不建议设置ACLNN_CACHE_LIMIT环境变量，保持默认值即可。此环境变量用于配置单算子执行API在Host侧缓存的算子信息条目个数。取值范围：[1,10000000]，默认值为10000。"
+HOST_CACHE_CAPACITY:
+  recommended_value: ["20"]
+  suggestion: "建议执行命令'export HOST_CACHE_CAPACITY=20'，启用动态shape缓存。默认值为0，配置为非零正整数时，例如20，系统会将最近出现较为频繁的20个输入Shape对应的部分执行数据缓存。"
+ASCEND_ENHANCE_ENABLE:
+  recommended_value: ["1"]
+  suggestion: "建议执行命令'export ASCEND_ENHANCE_ENABLE=1'，启用hccl ffts+模式。"
+HCCL_ALGO: 
+  recommended_value: [""]
+  suggestion: "建议执行命令'unset HCCL_ALGO'取消此设置，若无特殊情况，建议使用默认配置。针对Atlas A2 训练系列产品，内部会根据产品形态、节点数以及数据量自动选择算法。"
+HCCL_DETERMINISTIC: 
+  recommended_value: ["", "false"]
+  suggestion: "建议执行命令'export HCCL_DETERMINISTIC=false'取消此设置，默认配置为'false'。开启确定性计算后，算子执行时间会变慢，导致性能下降。"
 
 # torch_npu
-INF_NAN_MODE_ENABLE: "" 
-COMBINED_ENABLE: 1
-ASCEND_LAUNCH_BLOCKING: 0
-# ACL_OP_COMPILER_CACHE_DIR: 
-ACL_OP_COMPILER_CACHE_MODE: "enable"
-PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
-HCCL_ASYNC_ERROR_HANDLING: ""
-HCCL_DESYNC_DEBUG: ""
-HCCL_EVENT_TIMEOUT: ""
-P2P_HCCL_BUFFSIZE: ""
-PYTORCH_NO_NPU_MEMORY_CACHING: ""
-OOM_SNAPSHOT_ENABLE: ""
-# OOM_SNAPSHOT_PATH: 
-# RANK_TABLE_FILE: 
-# TORCH_NPU_DISABLED_WARNING: 
-TASK_QUEUE_ENABLE: 2
-# ACL_DEVICE_SYNC_TIMEOUT: 
-MULTI_STREAM_MEMORY_REUSE: 1
-NPU_ASD_ENABLE: 0
-NPU_ASD_UPPER_THRESH: ""
-NPU_ASD_SIGMA_THRESH: ""
-INF_NAN_MODE_FORCE_DISABLE: ""
-
-# Other
-CUDA_DEVICE_MAX_CONNECTIONS: 1
+ASCEND_LAUNCH_BLOCKING: 
+  recommended_value: ["", "0"]
+  suggestion: "建议执行命令'export ASCEND_LAUNCH_BLOCKING=0'，默认配置为'0'时则会采用异步方式执行。设置为'1'时，强制算子采用同步模式运行会导致性能下降。"
+PYTORCH_NPU_ALLOC_CONF:
+  recommended_value: ["expandable_segments:True"]
+  suggestion: "建议执行命令'export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True'，此设置将指示缓存分配器创建特定的内存块分配。这些内存块后续可以扩展，以便能更好地处理内存使用中频繁变更使用内存大小的情况。"
+TASK_QUEUE_ENABLE:
+  recommended_value: ["2"]
+  suggestion: "建议执行命令'export TASK_QUEUE_ENABLE=2', 开启task_queue算子下发队列Level 2优化。"
+COMBINED_ENABLE: 
+  recommended_value: ["1"]
+  suggestion: "建议执行命令'export COMBINED_ENABLE=1'开启，默认配置为0。设置为1表示开启，用于优化非连续两个算子组合类场景。"
+MULTI_STREAM_MEMORY_REUSE:
+  recommended_value: ["", "1"]
+  suggestion: "建议执行命令'export MULTI_STREAM_MEMORY_REUSE=1'开启多流内存复用，默认值为1。有效降低集合通信跨流依赖内存延迟释放带来的内存峰值上升。"
+NPU_ASD_ENABLE:
+  recommended_value: ["", "0"]
+  suggestion: "建议执行命令'export NPU_ASD_ENABLE=0'，关闭特征值检测。开启特征值检测会损失一定性能，默认值为0，正常情况下关闭"

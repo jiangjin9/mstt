@@ -44,18 +44,27 @@ class EnvironmentVariableCheck(SoftwareCheck):
     @staticmethod
     def analyze(data_path: str, args):
         logger = logging.getLogger(f"{EnvironmentVariableCheck.CHECK_TYPE}")
+        logger.info(f"Start {EnvironmentVariableCheck.CHECK_TYPE} check analyze.")
         file_path_list = glob.glob(os.path.join(data_path, f"{EnvironmentVariableCheck.CHECK_TYPE}_*.txt"))
+        result_file_path = os.path.join(args.output, f"result_{EnvironmentVariableCheck.CHECK_TYPE}.txt")
+        result_content = ""
         for file_path in file_path_list:
             with FileOpen(file_path, "r") as file:
-                logger.warning(file.file_reader.read())
+                result_content += file.file_reader.read() + "\n"
+        with FdOpen(result_file_path) as file:
+            file.write(result_content)
+        logger.info(f"Please find the {EnvironmentVariableCheck.CHECK_TYPE} checking results in {result_file_path}.")
+        logger.info(f"Finish {EnvironmentVariableCheck.CHECK_TYPE} check analyze.")
 
     def collect(self, data_path: str):
         if self.local_rank != 0:
             return
+        self.logger.info(f"NODE_RANK {self.node_rank} start {self.CHECK_TYPE} check collect.")
         target_variables = self.__get_target_variables()
         env_variables = self.__get_env_variables()
         mismatched = self.__check_env_variables(target_variables, env_variables)
         self.__log_result(mismatched, data_path)
+        self.logger.info(f"NODE_RANK {self.node_rank} finish {self.CHECK_TYPE} check collect.")
 
     def __get_target_variables(self):
         current_directory = os.path.dirname(os.path.abspath(__file__))
@@ -77,11 +86,14 @@ class EnvironmentVariableCheck(SoftwareCheck):
     def __check_env_variables(self, target_variables, env_variables):
         mismatched = []
 
-        for target_key, target_value in target_variables.items():
+        for target_key, target_dict in target_variables.items():
             env_value = env_variables.get(target_key, "")
-            if env_value != target_value:
+            target_value = target_dict.get("recommended_value", [])
+            target_suggestion = target_dict.get("suggestion", "")
+            if env_value not in target_value:
                 mismatched.append(f"Environment variables '{target_key}' value mismatch, "
-                                  f"expected value: '{target_value}', got value: '{env_value}'.")
+                                  f"recommended value: {target_value}, but current value: '{env_value}'.\n"
+                                  f"Suggestion: {target_suggestion}\n")
 
         return mismatched
 
@@ -91,12 +103,11 @@ class EnvironmentVariableCheck(SoftwareCheck):
         with FdOpen(data_file_path) as file:
             file.write(f"NODE_RANK {self.node_rank} checking environment variables result:\n")
             if mismatched:
-                file.write(f"Missing or different environment variables:\n")
+                file.write(f"Missing or different environment variables.\n")
                 for item in mismatched:
                     file.write(item + "\n")
             else:
                 file.write(f"All required environment variables are present and have the correct values.\n")
-        self.logger.info(f"NODE_RANK {self.node_rank} finished checking environment variables.")
 
 
 if __name__ == "__main__":
