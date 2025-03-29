@@ -22,6 +22,7 @@ import torch
 import torch_npu
 
 from msprof_analyze.precheck.env_check.analyze import TimeAnalyze
+from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
 from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 
@@ -39,58 +40,60 @@ class NPUCheck(HardwareCheck):
 
     @staticmethod
     def analyze(data_path: str, args):
+        logging.info("=====Starting npucheck analyze=====")
+
         data_path = os.path.join(data_path, f"npucheck")
         # 数据处理
         time_all = {}
         for filename in os.listdir(data_path):
             if filename.endswith(".json"):
                 filepath = os.path.join(data_path, filename)
-                with open(filepath, 'r') as f:
-                    data = json.load(f)
+                with FileOpen(filepath, 'r') as f:
+                    data = json.load(f.file_reader)
                     time_all.update(data)
 
         # 分析输出
-        logger = logging.getLogger(f"npucheck")
-        logger.setLevel(logging.INFO)
-        handler = logging.StreamHandler()
-        handler.setLevel(logging.INFO)
-        formatter = logging.Formatter('%(asctime)s - %(message)s')
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-
         npu_analyze = TimeAnalyze(time_all)
         slow_rank, slow_time, max_ratio, isproblem = npu_analyze.time_analyze()
 
+        txt_path = os.path.join(args.output, f"npucheck.txt")
+        os.makedirs(os.path.dirname(txt_path), exist_ok=True)
+
         if isproblem:
-            logger.info(f"The NPU:{slow_rank} may have performance issues," \
-                        f"its calculation time is {slow_time}ms," \
-                        f"the relative difference from the average calculation time is {round(max_ratio * 100)}%." \
-                        f"It is recommended to check and optimize the NPU performance on the server.")
+            with FdOpen(txt_path, 'w') as file:
+                file.write(f"The rank:{slow_rank} may have npu performance problem," \
+                           f"its calculation time is {slow_time}ms," \
+                           f"the relative difference from the average calculation time is {round(max_ratio * 100)}%." \
+                           f"It is recommended to check and optimize the NPU performance on the server.")
+            logging.info(f"rank:{slow_rank} have npu performance problem.Please check in {txt_path}.")
 
         else:
-            logger.info(f"NPUs are working well, no performance issues found.")
+            logging.info(f"NPUs are working well, no performance problem found.")
 
-        logger.removeHandler(handler)
+        logging.info("=====Finishing npucheck analyze=====")
 
     def npu_matmul(self, npu_id):
         # 读取矩阵参数
         env_check_dir = os.path.dirname(__file__)
         yaml_file = os.path.join(env_check_dir, 'matmul_shape.yaml')
-        with open(yaml_file, 'r') as f:
-            shape_dict = yaml.safe_load(f)
+        with FileOpen(yaml_file, 'r') as f:
+            shape_dict = yaml.safe_load(f.file_reader)
         batch_size = shape_dict['batch_size']
         seq_len = shape_dict['seq_len']
         hidden_size = shape_dict['hidden_size']
         intermediate_size = shape_dict['intermediate_size']
 
         # 执行多次矩阵运算：mat_c + mat_a × mat_b
+        torch_npu.npu.set_device(npu_id)
         for _ in range(10):
-            mat_a = torch.randn(batch_size, seq_len, hidden_size).to(f'npu:{npu_id}')
-            mat_b = torch.randn(batch_size, hidden_size, intermediate_size).to(f'npu:{npu_id}')
-            mat_c = torch.randn(seq_len, intermediate_size).to(f'npu:{npu_id}')
+            mat_a = torch.randn(batch_size, seq_len, hidden_size)
+            mat_b = torch.randn(batch_size, hidden_size, intermediate_size)
+            mat_c = torch.randn(seq_len, intermediate_size)
             torch.addbmm(mat_c, mat_a, mat_b)
 
     def collect(self, data_path: str):
+        if self.local_rank == 0:
+            logging.info("=====Starting npucheck collect=====")
         data_path = os.path.join(data_path, f"npucheck")
         # 创建事件对象，用于记录运算的开始和结束时间
         start_event = torch_npu.npu.Event(enable_timing=True)
@@ -108,8 +111,11 @@ class NPUCheck(HardwareCheck):
         # 数据落盘
         json_path = os.path.join(data_path, f"npucheck_{self.rank}.json")
         os.makedirs(os.path.dirname(json_path), exist_ok=True)
-        with open(json_path, 'w') as json_file:
+        with FdOpen(json_path, 'w') as json_file:
             json.dump(self.output, json_file, ensure_ascii=False, indent=4)
+
+        if self.local_rank == 0:
+            logging.info("=====Finishing npucheck collect=====")
 
 
 if __name__ == "__main__":
