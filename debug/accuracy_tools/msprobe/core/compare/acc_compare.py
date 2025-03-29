@@ -465,11 +465,15 @@ class Match:
                 try:
                     npu_ops_queue.append(npu_df.iloc[i])
                 except IndexError:
-                    npu_ops_queue.append(None)
+                    pass
                 try:
                     bench_ops_queue.append(bench_df.iloc[i])
                 except IndexError:
-                    bench_ops_queue.append(None)
+                    pass
+
+            # 如果append之后queue状态不一致，则判断结束
+            if bool(npu_ops_queue) ^ bool(bench_ops_queue):
+                break
 
             npu_match_point, bench_match_point = self.match_op(npu_ops_queue, bench_ops_queue)
 
@@ -490,6 +494,7 @@ class Match:
             for op_item in npu_ops_queue:
                 match_result = self.put_unmatched_in_table(match_result, op_item)
 
+        match_result.reset_index(drop=True, inplace=True)
         return match_result
 
     def match_op(self, npu_queue, bench_queue):
