@@ -22,31 +22,42 @@ class TimeAnalyze():
     def __init__(self, run_time):
         self.run_time = run_time
 
+    @staticmethod
+    def get_key(dictionary, value):
+        for key, val in dictionary.items():
+            if val == value:
+                return key
+        return None
+
     def time_analyze(self):
         if not self.run_time:
             logging.ERROR("Running time is undefined.")
             return None
         
-        time_list = list(self.run_time.values())
         slow_rank = None
         slow_time = None
         mean_time = 0
         max_ratio = 0
         
         # 耗时极值编号和数据
-        slow_time = max(time_list)
-        slow_rank = max(self.run_time, key=self.run_time.get)
+        slow_time = []
+        slow_rank = []
 
         # 计算快慢差异
         try:
-            mean_time = sum(time_list) / len(time_list)
+            mean_time = sum(self.run_time.values()) / len(self.run_time.values())
         except ZeroDivisionError as e:
             raise RuntimeError("The input parameter is undefined.") from e
         
         try:
-            max_ratio = (slow_time - mean_time) / mean_time
+            max_ratio = (max(self.run_time.values()) - mean_time) / mean_time
         except ZeroDivisionError as e:
             raise RuntimeError("The input parameter has value of zero.") from e
+        
+        for run_time_value in self.run_time.values():
+            if run_time_value > mean_time * (1 + Constant.RATIO_THRESHOLD):
+                slow_time.append(run_time_value)
+                slow_rank.append(self.get_key(self.run_time, run_time_value))
 
         # 判断是否存在问题
         if max_ratio > Constant.RATIO_THRESHOLD:
@@ -56,7 +67,6 @@ class TimeAnalyze():
 
         return slow_rank, slow_time, max_ratio, isproblem
     
-
 
 class Timer:
     def __init__(self):
