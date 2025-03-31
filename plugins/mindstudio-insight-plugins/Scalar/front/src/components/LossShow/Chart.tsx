@@ -113,7 +113,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     };
     const getColumns = (data: string[], tokenEnable: boolean) => {
         const res = data.map(item => ({
-            title: item,
+            title: `Tag_${item}`,
             dataIndex: item,
             key: item,
             ellipsis: true,

@@ -152,7 +152,7 @@ export const creatDataChart = (chartParam: ChartParam) => {
                 show: true,
                 formatter: (params: { name: string }) => {
                     const { fullName } = lineCallback(params.name);
-                    return fullName;
+                    return escapeHTML(fullName);
                 }
             }
         },
@@ -283,3 +283,6 @@ export const exportFile = (isAgg: boolean, tag: string | string[], columns: Tabl
     const fileName = isAgg ? `${typeof tag === 'string' ? tag : 'tagAggregation'}_comparison_${Date.now()}.csv` : `${typeof tag === 'string' ? tag : 'tagAggregation'}_${Date.now()}.csv`;
     downloadCsv(columns?.map(item => ({ key: item.key, title: item.title })) as HeaderType[], tableData || [], fileName);
 };
+
+const htmlEscapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;', '/': '&#x2F;' };
+export const escapeHTML = (input: string) => input.replace(/[&<>"'/]/g, match => htmlEscapeMap[match as keyof typeof htmlEscapeMap]);
