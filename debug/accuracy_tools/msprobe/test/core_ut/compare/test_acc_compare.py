@@ -476,7 +476,7 @@ class TestParseData(unittest.TestCase):
         stack_mode = True
         mode_config = ModeConfig(stack_mode=stack_mode)
         parse_data = ParseData(mode_config)
-        npu_df, bench_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
+        npu_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
 
         target_df = pd.DataFrame(
             [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File']]],
@@ -493,7 +493,7 @@ class TestParseData(unittest.TestCase):
         stack_mode = True
         mode_config = ModeConfig(stack_mode=stack_mode, dump_mode=Const.ALL)
         parse_data = ParseData(mode_config)
-        npu_df, bench_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
+        npu_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
 
         target_df = pd.DataFrame(
             [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File'], 'Functional.linear.0.forward.input.0.pt']],
@@ -508,9 +508,9 @@ class TestParseData(unittest.TestCase):
         stack_json_data = load_json(stack_json_path)
 
         stack_mode = True
-        mode_config = ModeConfig(stack_mode=stack_mode, dump_mode=Const.ALL)
+        mode_config = ModeConfig(stack_mode=stack_mode, dump_mode=Const.MD5)
         parse_data = ParseData(mode_config)
-        npu_df, bench_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
+        npu_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
 
         target_df = pd.DataFrame(
             [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File'], 123456]],
