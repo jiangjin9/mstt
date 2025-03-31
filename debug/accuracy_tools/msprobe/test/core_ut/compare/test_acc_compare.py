@@ -9,9 +9,9 @@ import numpy as np
 import pandas as pd
 import torch
 
+from msprobe.core.common.file_utils import load_json
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.compare.acc_compare import ModeConfig, MappingConfig, Comparator, ParseData, Match
-
 
 npu_op_item_data_fuzzy = {
     'op_name': 'Functional.conv2d.0.forward.input.0',
@@ -46,7 +46,6 @@ bench_op_item_data_fuzzy = {
     'compare_shape': [1, 1, 28, 28],
 }
 bench_op_item_fuzzy = pd.Series(bench_op_item_data_fuzzy)
-
 
 npu_dict = {'op_name': ['Functional.conv2d.0.forward.input.0', 'Functional.conv2d.0.forward.input.1',
                         'Functional.conv2d.0.forward.input.2', 'Functional.conv2d.0.forward.output'],
@@ -191,7 +190,8 @@ aten_result = [
      -10.640625, -0.008758544921875, 5.397906303405762, -5.796811580657959, 2.5283952709287405e-10, 'Warning',
      'Need double check api accuracy.', 'None'],
     ['Aten__native_batch_norm_legit_functional.default_0_forward.output.1', 'Nan', 'torch.float32', 'Nan', [256], 'Nan',
-     ' ', ' ', ' ', ' ', ' ', ' ', 0.30550330877304077, -0.24485322833061218, -0.010361209511756897, 'Nan', 'Nan', 'Nan',
+     ' ', ' ', ' ', ' ', ' ', ' ', 0.30550330877304077, -0.24485322833061218, -0.010361209511756897, 'Nan', 'Nan',
+     'Nan',
      'Yes', '', 'None'],
     ['Aten__native_batch_norm_legit_functional.default_0_forward.output.2', 'Nan', 'torch.float32', 'Nan', [256], 'Nan',
      ' ', ' ', ' ', ' ', ' ', ' ', 623.9192504882812, 432.96826171875, 520.2276611328125, 'Nan', 'Nan', 'Nan',
@@ -256,6 +256,33 @@ def generate_dump_json(base_dir):
                      'Norm': 1,
                      'requires_grad': False,
                      'data_name': 'Functional.linear.0.forward.input.0.pt'
+                     }
+                ]
+            }
+        }
+    }
+    with open(data_path, 'w') as json_file:
+        json.dump(data, json_file)
+
+
+def generate_dump_json_md5(base_dir):
+    data_path = os.path.join(base_dir, 'dump_md5.json')
+    data = {
+        'task': 'statistics',
+        'level': 'L1',
+        'dump_data_dir': '',
+        'data': {
+            'Functional.linear.0.forward': {
+                'input_args': [
+                    {'type': 'torch.Tensor',
+                     'dtype': 'torch.float32',
+                     'shape': [2, 2],
+                     'Max': 2,
+                     'Min': 0,
+                     'Mean': 1,
+                     'Norm': 1,
+                     'requires_grad': False,
+                     'md5': 123456
                      }
                 ]
             }
@@ -386,8 +413,8 @@ class TestUtilsMethods(unittest.TestCase):
     def test_compare_statistics(self):
         generate_dump_json(base_dir)
         generate_stack_json(base_dir)
-        file_lists = [os.path.join(base_dir, 'dump.json'), os.path.join(base_dir, 'dump.json'),
-                      os.path.join(base_dir, 'stack.json')]
+        file_list = [os.path.join(base_dir, 'dump.json'), os.path.join(base_dir, 'dump.json'),
+                     os.path.join(base_dir, 'stack.json')]
 
         stack_mode = True
         auto_analyze = True
@@ -398,7 +425,7 @@ class TestUtilsMethods(unittest.TestCase):
 
         from msprobe.pytorch.compare.pt_compare import read_real_data
         comparator = Comparator(read_real_data, mode_config, mapping_config)
-        result = comparator.compare_statistics(file_lists)
+        result = comparator.compare_statistics(file_list)
         o_data = [
             ['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
              'torch.float32', 'torch.float32', '[2, 2]', '[2, 2]', 0, 0, 0, 0, '0.0%', 'N/A', '0.0%', '0.0%',
@@ -408,3 +435,107 @@ class TestUtilsMethods(unittest.TestCase):
         columns = CompareConst.SUMMARY_COMPARE_RESULT_HEADER + ['NPU_Stack_Info']
         o_result = pd.DataFrame(o_data, columns=columns, dtype=object)
         self.assertTrue(np.array_equal(result.to_numpy(), o_result.to_numpy()))
+
+
+class TestParseData(unittest.TestCase):
+
+    def setUp(self):
+        os.makedirs(base_dir, mode=0o750, exist_ok=True)
+        generate_dump_json(base_dir)
+        generate_dump_json_md5(base_dir)
+        generate_stack_json(base_dir)
+
+        self.lock = threading.Lock()
+
+    def tearDown(self):
+        if os.path.exists(base_dir):
+            shutil.rmtree(base_dir)
+
+    def test_parse(self):
+        file_list = [os.path.join(base_dir, 'dump.json'), os.path.join(base_dir, 'dump.json'),
+                     os.path.join(base_dir, 'stack.json')]
+
+        stack_mode = True
+        mode_config = ModeConfig(stack_mode=stack_mode)
+        parse_data = ParseData(mode_config)
+        npu_df, bench_df = parse_data.parse(file_list)
+
+        target_df = pd.DataFrame(
+            [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File']]],
+            columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info']
+        )
+        self.assertTrue(npu_df.equals(target_df))
+        self.assertTrue(bench_df.equals(target_df))
+
+    def test_gen_data_df_summary(self):
+        npu_json_path = os.path.join(base_dir, 'dump.json')
+        stack_json_path = os.path.join(base_dir, 'stack.json')
+        npu_json_data = load_json(npu_json_path)
+        stack_json_data = load_json(stack_json_path)
+
+        stack_mode = True
+        mode_config = ModeConfig(stack_mode=stack_mode)
+        parse_data = ParseData(mode_config)
+        npu_df, bench_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
+
+        target_df = pd.DataFrame(
+            [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File']]],
+            columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info']
+        )
+        self.assertTrue(npu_df.equals(target_df))
+
+    def test_gen_data_df_all(self):
+        npu_json_path = os.path.join(base_dir, 'dump.json')
+        stack_json_path = os.path.join(base_dir, 'stack.json')
+        npu_json_data = load_json(npu_json_path)
+        stack_json_data = load_json(stack_json_path)
+
+        stack_mode = True
+        mode_config = ModeConfig(stack_mode=stack_mode, dump_mode=Const.ALL)
+        parse_data = ParseData(mode_config)
+        npu_df, bench_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
+
+        target_df = pd.DataFrame(
+            [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File'], 'Functional.linear.0.forward.input.0.pt']],
+            columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'data_name']
+        )
+        self.assertTrue(npu_df.equals(target_df))
+
+    def test_gen_data_df_md5(self):
+        npu_json_path = os.path.join(base_dir, 'dump_md5.json')
+        stack_json_path = os.path.join(base_dir, 'stack.json')
+        npu_json_data = load_json(npu_json_path)
+        stack_json_data = load_json(stack_json_path)
+
+        stack_mode = True
+        mode_config = ModeConfig(stack_mode=stack_mode, dump_mode=Const.ALL)
+        parse_data = ParseData(mode_config)
+        npu_df, bench_df = parse_data.gen_data_df(npu_json_data, stack_json_data)
+
+        target_df = pd.DataFrame(
+            [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File'], 123456]],
+            columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'md5']
+        )
+        self.assertTrue(npu_df.equals(target_df))
+
+    def test_gen_merge_list(self):
+        npu_json_path = os.path.join(base_dir, 'dump.json')
+        stack_json_path = os.path.join(base_dir, 'stack.json')
+        npu_json_data = load_json(npu_json_path)
+        stack_json_data = load_json(stack_json_path)
+
+        stack_mode = True
+        mode_config = ModeConfig(stack_mode=stack_mode)
+        parse_data = ParseData(mode_config)
+        merge_list = parse_data.gen_merge_list(npu_json_data, 'Functional.linear.0.forward', stack_json_data)
+
+        target_dict = {
+            'input_struct': [('torch.float32', [2, 2])],
+            'op_name': ['Functional.linear.0.forward.input.0'],
+            'output_struct': [],
+            'params_grad_struct': [],
+            'params_struct': [],
+            'stack_info': [['File']],
+            'summary': [[2, 0, 1, 1]]
+        }
+        self.assertEqual(merge_list, target_dict)

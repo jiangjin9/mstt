@@ -125,10 +125,10 @@ class Comparator:
 
         print_compare_ends_info()
 
-    def compare_statistics(self, file_lists):
+    def compare_statistics(self, file_list):
         # load and parse json data
         parse_data = ParseData(self.mode_config)
-        npu_df, bench_df = parse_data.parse(file_lists)
+        npu_df, bench_df = parse_data.parse(file_list)
 
         npu_df[[Const.DTYPE, Const.SHAPE]] = npu_df[[Const.DTYPE, Const.SHAPE]].astype(str)
         bench_df[[Const.DTYPE, Const.SHAPE]] = bench_df[[Const.DTYPE, Const.SHAPE]].astype(str)
@@ -159,8 +159,8 @@ class ParseData:
     def __init__(self, mode_config: ModeConfig):
         self.mode_config = mode_config
 
-    def parse(self, file_lists):
-        npu_json_path, bench_json_path, stack_json_path = file_lists
+    def parse(self, file_list):
+        npu_json_path, bench_json_path, stack_json_path = file_list
         npu_json_data = load_json(npu_json_path)
         bench_json_data = load_json(bench_json_path)
         stack_json_data = load_json(stack_json_path) if self.mode_config.stack_mode else None
