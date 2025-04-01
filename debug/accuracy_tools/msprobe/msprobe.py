@@ -56,7 +56,6 @@ def main():
     _merge_result_parser(merge_result_parser)
 
     is_torch_available = is_module_available("torch")
-
     if len(sys.argv) < 4:
         parser.print_help()
         sys.exit(0)
