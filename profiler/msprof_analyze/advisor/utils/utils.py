@@ -418,7 +418,7 @@ def convert_to_float(num):
     try:
         return float(num)
     except (ValueError, FloatingPointError):
-        logger.error(f"Can not convert %s to float", num)
+        logger.error(f"Can not convert %r to float", num)
     return 0
 
 
@@ -426,7 +426,7 @@ def convert_to_float_with_warning(num):
     try:
         return float(num)
     except (ValueError, FloatingPointError):
-        logger.warning(f"Can not convert %s to float", num)
+        logger.warning(f"Can not convert %r to float", num)
     return 0
 
 
@@ -447,7 +447,7 @@ def convert_to_int(data: any) -> int:
     try:
         int_value = int(convert_to_float(data))
     except ValueError:
-        logger.error(f"Can not convert %s to int.", data)
+        logger.warning(f"Can not convert %r to int.", data)
         return 0
     return int_value
 
