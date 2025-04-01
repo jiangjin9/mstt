@@ -4,6 +4,7 @@ import os
 import shutil
 import threading
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -11,7 +12,9 @@ import torch
 
 from msprobe.core.common.file_utils import load_json
 from msprobe.core.common.const import CompareConst, Const
-from msprobe.core.compare.acc_compare import ModeConfig, MappingConfig, Comparator, ParseData, Match
+from msprobe.core.common.utils import CompareException
+from msprobe.core.compare.acc_compare import ModeConfig, MappingConfig, MappingDict, Comparator, ParseData, ProcessDf, \
+    Match
 
 npu_op_item_data_fuzzy = {
     'op_name': 'Functional.conv2d.0.forward.input.0',
@@ -539,3 +542,119 @@ class TestParseData(unittest.TestCase):
             'summary': [[2, 0, 1, 1]]
         }
         self.assertEqual(merge_list, target_dict)
+
+
+class TestProcessDf(unittest.TestCase):
+
+    def test_get_api_name_success(self):
+        api_list = ['Functional', 'linear', '0', 'forward', 'input', '0']
+
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+        api_name = process_df.get_api_name(api_list)
+
+        target_api_name = 'Functional.linear'
+        self.assertEqual(api_name, target_api_name)
+
+    @patch('msprobe.core.compare.acc_compare.logger')
+    def test_get_api_name_index_error(self, mock_logger):
+        api_list = ['Functional']
+        with self.assertRaises(CompareException) as context:
+            mode_config = ModeConfig()
+            mapping_config = MappingConfig()
+            mapping_dict = MappingDict(mapping_config)
+            process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+            api_name = process_df.get_api_name(api_list)
+        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
+        mock_logger.error.assert_called_once_with('Failed to retrieve API name, please check if the dump data is reasonable')
+
+    def test_process_compare_key_and_shape(self):
+        npu_df_o = bench_df_o = pd.DataFrame(
+            [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File']]],
+            columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info']
+        )
+
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+        npu_df, bench_df = process_df.process_compare_key_and_shape(npu_df_o, bench_df_o)
+
+        target_df = pd.DataFrame(
+            [['Functional.linear.0.forward.input.0', 'torch.float32', [2, 2], [2, 0, 1, 1], ['File'], 'Functional.linear.0.forward.input.0', [2, 2]]],
+            columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'compare_key', 'compare_shape']
+        )
+        self.assertTrue(npu_df.equals(target_df))
+        self.assertTrue(bench_df.equals(target_df))
+
+    def test_process_internal_api_mapping(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+
+        # mint to torch
+        npu_op_name = 'Mint.mean.0.input.0'
+        target_name = 'Torch.mean.0.input.0'
+        name = process_df.process_internal_api_mapping(npu_op_name)
+        self.assertEqual(name, target_name)
+
+        # mintfunctional to functional
+        npu_op_name = 'MintFunctional.mean.0.input.0'
+        target_name = 'Functional.mean.0.input.0'
+        name = process_df.process_internal_api_mapping(npu_op_name)
+        self.assertEqual(name, target_name)
+
+        # inner mapping exists
+        npu_op_name = 'Functional.abs.0.input.0'
+        mapping_dict.ms_to_pt_mapping = {'Functional.abs': 'Torch.abs'}
+        target_name = 'Torch.abs.0.input.0'
+        name = process_df.process_internal_api_mapping(npu_op_name)
+        self.assertEqual(name, target_name)
+
+        # inner mapping not found
+        npu_op_name = 'Functional.abs.0.input.0'
+        mapping_dict.ms_to_pt_mapping = {}
+        target_name = 'Functional.abs.0.input.0'
+        name = process_df.process_internal_api_mapping(npu_op_name)
+        self.assertEqual(name, target_name)
+
+    def test_process_cell_mapping(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+
+        # not name
+        npu_op_name = None
+        name = process_df.process_cell_mapping(npu_op_name)
+        self.assertEqual(name, CompareConst.N_A)
+
+        # not params_grad
+        npu_op_name = 'MintFunctional.embedding.0.input.0'
+        name = process_df.process_cell_mapping(npu_op_name)
+        self.assertEqual(name, CompareConst.N_A)
+
+        # default replace
+        npu_op_name = 'Cell.network_with_loss.module.GPTModel.forward.1.input.0'
+        name = process_df.process_cell_mapping(npu_op_name)
+        self.assertEqual(name, 'Module.network_with_loss.module.GPTModel.forward.1.input.0')
+
+        # mapping_dict
+        npu_op_name = 'Cell.fc1.Dense.forward.0.input.0'
+        mapping_dict.cell_mapping_dict = {'fc1.Dense': 'module.name'}
+        name = process_df.process_cell_mapping(npu_op_name)
+        self.assertEqual(name, 'Cell.module.name.forward.0.input.0')
+
+    def test_process_data_mapping(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+
+        npu_op_name = 'Functional.flash_attention_score.4.forward.input.0'
+        mapping_dict.data_mapping_dict = {'Functional.flash_attention_score.4.forward.input.0': 'NPU.npu_fusion_attention.4.forward.input.0'}
+        name = process_df.process_cell_mapping(npu_op_name)
+        self.assertEqual(name, 'NPU.npu_fusion_attention.4.forward.input.0')

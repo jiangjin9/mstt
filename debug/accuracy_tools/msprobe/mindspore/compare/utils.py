@@ -34,7 +34,4 @@ def read_npy_data(dir_path, file_name):
 
 def check_cross_framework(bench_json_path):
     framework = detect_framework_by_dump_json(bench_json_path)
-    if framework == Const.PT_FRAMEWORK:
-        return True
-    else:
-        return False
+    return framework == Const.PT_FRAMEWORK

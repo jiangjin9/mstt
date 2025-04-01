@@ -255,7 +255,7 @@ class ProcessDf:
         try:
             api_name = api_list[0] + Const.SEP + api_list[1]
         except IndexError as error:
-            logger.error(f'Failed to retrieve API name, please check if the dump data is reasonable')
+            logger.error('Failed to retrieve API name, please check if the dump data is reasonable')
             raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from error
         return api_name
 
