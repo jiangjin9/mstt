@@ -14,7 +14,7 @@ from msprobe.core.common.file_utils import load_json
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.utils import CompareException
 from msprobe.core.compare.acc_compare import ModeConfig, MappingConfig, MappingDict, Comparator, ParseData, ProcessDf, \
-    Match
+    Match, CreateTable, CalcStatsDiff
 
 npu_op_item_data_fuzzy = {
     'op_name': 'Functional.conv2d.0.forward.input.0',
@@ -374,45 +374,6 @@ class TestUtilsMethods(unittest.TestCase):
         result = match.check_op_item(npu_op_item_fuzzy, bench_op_item_fuzzy)
         self.assertEqual(result, True)
 
-    def test_match_op_both_last_element(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig()
-
-        match = Match(mode_config, mapping_config, cross_frame=False)
-        a, b = match.match_op([npu_op_item_fuzzy], [bench_op_item_fuzzy])
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
-
-    def test_match_op_only_npu_last_element(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig()
-
-        match = Match(mode_config, mapping_config, cross_frame=False)
-        a, b = match.match_op([npu_op_item_fuzzy], [bench_op_item_fuzzy, 1])
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
-
-    def test_match_op_only_bench_last_element(self):
-        stack_mode = False
-        auto_analyze = True
-        fuzzy_match = False
-        dump_mode = Const.SUMMARY
-        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
-        mapping_config = MappingConfig()
-
-        match = Match(mode_config, mapping_config, cross_frame=False)
-        a, b = match.match_op([npu_op_item_fuzzy, npu_op_item_data_fuzzy_2], [bench_op_item_fuzzy])
-        self.assertEqual(a, 0)
-        self.assertEqual(b, 0)
-
     def test_compare_statistics(self):
         generate_dump_json(base_dir)
         generate_stack_json(base_dir)
@@ -658,3 +619,136 @@ class TestProcessDf(unittest.TestCase):
         mapping_dict.data_mapping_dict = {'Functional.flash_attention_score.4.forward.input.0': 'NPU.npu_fusion_attention.4.forward.input.0'}
         name = process_df.process_data_mapping(npu_op_name)
         self.assertEqual(name, 'NPU.npu_fusion_attention.4.forward.input.0')
+
+
+class TestMatch(unittest.TestCase):
+
+    def test_put_unmatched_in_table(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        match_result = pd.DataFrame(columns=CompareConst.MATCH_RESULT_COLUMNS)
+        npu_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'op', [1, 2]],
+                                index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                       'compare_key', 'compare_shape']
+                                )
+        match_result = match.put_unmatched_in_table(match_result, npu_op_item)
+        target_match_result = pd.DataFrame([['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'op', [1, 2],
+                                             'N/A', 'N/A', 'N/A', 'N/A', 'N/A', 'N/A']],
+                                           columns=CompareConst.MATCH_RESULT_COLUMNS)
+        self.assertTrue(match_result.equals(target_match_result))
+
+    def test_put_matched_in_table(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        match_result = pd.DataFrame(columns=CompareConst.MATCH_RESULT_COLUMNS)
+        npu_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'op', [1, 2]],
+                                index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                       'compare_key', 'compare_shape']
+                                )
+        bench_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'op', [1, 2]],
+                                  index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                         'compare_key', 'compare_shape']
+                                  )
+        match_result = match.put_matched_in_table(match_result, npu_op_item, bench_op_item)
+        target_match_result = pd.DataFrame([['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'op', [1, 2],
+                                             'op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name']],
+                                           columns=CompareConst.MATCH_RESULT_COLUMNS)
+        self.assertTrue(match_result.equals(target_match_result))
+
+    def test_rename_api(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        op_name = 'Functional.linear.0.forward.input.0'
+        result = match.rename_api(op_name)
+        self.assertTrue(result, 'Functional.linear.input.0')
+
+    def test_check_op_item(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        npu_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'Functional.linear.0.forward.input.0', [1, 2]],
+                                index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                       'compare_key', 'compare_shape']
+                                )
+        bench_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'Functional.linear.1.forward.input.0', [1, 2]],
+                                  index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                         'compare_key', 'compare_shape']
+                                  )
+        result = match.check_op_item(npu_op_item, bench_op_item)
+        self.assertTrue(result)
+
+    def test_match_op_both_last_element(self):
+        stack_mode = False
+        auto_analyze = True
+        fuzzy_match = False
+        dump_mode = Const.SUMMARY
+        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
+        mapping_config = MappingConfig()
+
+        match = Match(mode_config, mapping_config, cross_frame=False)
+        a, b = match.match_op([npu_op_item_fuzzy], [bench_op_item_fuzzy])
+        self.assertEqual(a, 0)
+        self.assertEqual(b, 0)
+
+    def test_match_op_only_npu_last_element(self):
+        stack_mode = False
+        auto_analyze = True
+        fuzzy_match = False
+        dump_mode = Const.SUMMARY
+        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
+        mapping_config = MappingConfig()
+
+        match = Match(mode_config, mapping_config, cross_frame=False)
+        a, b = match.match_op([npu_op_item_fuzzy], [bench_op_item_fuzzy, 1])
+        self.assertEqual(a, 0)
+        self.assertEqual(b, 0)
+
+    def test_match_op_only_bench_last_element(self):
+        stack_mode = False
+        auto_analyze = True
+        fuzzy_match = False
+        dump_mode = Const.SUMMARY
+        mode_config = ModeConfig(stack_mode, auto_analyze, fuzzy_match, dump_mode)
+        mapping_config = MappingConfig()
+
+        match = Match(mode_config, mapping_config, cross_frame=False)
+        a, b = match.match_op([npu_op_item_fuzzy, npu_op_item_data_fuzzy_2], [bench_op_item_fuzzy])
+        self.assertEqual(a, 0)
+        self.assertEqual(b, 0)
+
+    def test_gen_dtype_condition(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        # data mapping
+        mapping_config.data_mapping = True
+        match_result = pd.DataFrame([1, 2, 3])
+        result = match.gen_dtype_condition(match_result)
+        expected = pd.Series([True, True, True])
+        self.assertTrue(result.equals(expected))
+
+        # normal
+        mapping_config.data_mapping = None
+        match_result = pd.DataFrame([['Float16', 'Float32'], ['torch.float32', 'torch.bfloat16']], columns=['dtype_x', 'dtype_y'])
+        result = match.gen_dtype_condition(match_result)
+        expected = pd.Series([True, True])
+        self.assertTrue(result.equals(expected))
+
+    def test_process_cross_frame_dtype(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        dtype_o = pd.Series(['Int8', 'Float16', 'torch.bool', 'Complex64', 'unknown'])
+        dtype = match.process_cross_frame_dtype(dtype_o)
+        self.assertTrue(dtype.equals(pd.Series(['int', 'float', 'bool', 'complex', 'unknown'])))
+
+
