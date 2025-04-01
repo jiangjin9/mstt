@@ -69,6 +69,13 @@ class File:
         except Exception as e:
             logger.error(f"Failed to create file: {e}")
 
+    @staticmethod
+    def get_json_files(file_dir, end_type: str):
+        for root, _, files in os.walk(file_dir):
+            for file in files:
+                if file.endswith(end_type):
+                    yield os.path.join(root, file)
+
 
 class FileOpen:
     """

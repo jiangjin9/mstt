@@ -21,6 +21,8 @@ from msprof_analyze.precheck.common.constant import Constant
 class TimeAnalyze():
     def __init__(self, run_time):
         self.run_time = run_time
+        self.slow_data = []
+        self.slow_rank = []
 
     @staticmethod
     def get_key(dictionary, value):
@@ -33,15 +35,6 @@ class TimeAnalyze():
         if not self.run_time:
             logging.ERROR("Running time is undefined.")
             return None
-        
-        slow_rank = None
-        slow_time = None
-        mean_time = 0
-        max_ratio = 0
-        
-        # 耗时极值编号和数据
-        slow_time = []
-        slow_rank = []
 
         # 计算快慢差异
         try:
@@ -56,8 +49,8 @@ class TimeAnalyze():
         
         for run_time_value in self.run_time.values():
             if run_time_value > mean_time * (1 + Constant.RATIO_THRESHOLD):
-                slow_time.append(run_time_value)
-                slow_rank.append(self.get_key(self.run_time, run_time_value))
+                self.slow_data.append(run_time_value)
+                self.slow_rank.append(self.get_key(self.run_time, run_time_value))
 
         # 判断是否存在问题
         if max_ratio > Constant.RATIO_THRESHOLD:
@@ -65,7 +58,34 @@ class TimeAnalyze():
         else:
             isproblem = False
 
-        return slow_rank, slow_time, max_ratio, isproblem
+        return self.slow_rank, self.slow_time, max_ratio, isproblem
+    
+    def bandwidth_analyze(self):
+        if not self.run_time:
+            logging.ERROR("Running time is undefined.")
+            return None
+
+        try:
+            mean_value = sum(self.run_time) / len(self.run_time)
+        except ZeroDivisionError as e:
+            raise RuntimeError("The input parameter is undefined.") from e
+        try:
+            min_ratio = (min(self.run_time) - mean_value) / mean_value
+        except ZeroDivisionError as e:
+            raise RuntimeError("The input parameter has value of zero.") from e
+        
+        for indx, run_time_value in enumerate(self.run_time):
+            if run_time_value < mean_value * (1 - Constant.RATIO_THRESHOLD):
+                self.slow_data.append(run_time_value)
+                self.slow_rank.append(indx)
+        
+        # 判断是否存在问题
+        if min_ratio < Constant.RATIO_THRESHOLD:
+            isproblem = True
+        else:
+            isproblem = False
+        return self.slow_rank, self.slow_data, min_ratio, isproblem
+
     
 
 class Timer:

@@ -19,7 +19,10 @@ import logging
 import shutil
 import json
 import numpy as np
+import torch 
+from torch import distributed as dist
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
+from msprof_analyze.precheck.env_check.analyze import TimeAnalyze
 from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
 
 
@@ -28,69 +31,61 @@ class IOCheck(HardwareCheck):
 
     def __init__(self, args):
         super().__init__(args)
-        self.global_worker_id = os.getenv("GROUP_RANK")
-        self.local_rank = os.getenv("LOCAL_RANK")
+        self.node_rank = args.node_rank
+        self.local_rank = args.local_rank
         self.output = args.output
-        self.tmp_work_dir = '/tmp/data_file'
-        self.results = {self.global_worker_id: {
-                            'ckpt_read': [],
-                            'log_read': [],
-                            'ckpt_write': [],
-                            'log_write': [],
-                        }
-                    }
+        self.tmp_work_dir = args.output
+        self.results = {'node rank': [self.node_rank],
+                        'ckpt_read': [],
+                        'log_read': [],
+                        'ckpt_write': [],
+                        'log_write': []}
 
     @staticmethod
     def analyze(data_path, args):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value，并将结果保存到指定的文件中
         """
-        if int(os.getenv("RANK")) != 0:
-            return
-        data_to_merge = {}
+        logging.info("Start to analyze the IO collect data")
+        total_data = {}
+        file_name = 'IO_check.txt'
+        result = []
 
         # 遍历指定路径下的所有JSON文件
-        def get_json_files(data_path):
-            for root, _, files in os.walk(data_path):
-                for file in files:
-                    if file.endswith('.json'):
-                        yield os.path.join(root, file)
-        files_dir = get_json_files(data_path)
+        files_dir = list(File.get_json_files(data_path, 'io.json'))
+        # 按照测试的类别‘ckpt_read’，‘log_read’等汇聚数据
         for file_path in files_dir:
-            try:
-                with FileOpen(file_path, "r") as file:
-                    file_data = json.load(file)
-                    for key, value in file_data.items():
-                        if key in data_to_merge and isinstance(value, dict):
-                            for k, v in value.items():
-                                data_to_merge[key][k].extend(v)
-                        else:
-                            data_to_merge[key] = value
-            except FileNotFoundError:
-                logging.error(f"文件 {file_path} 未找到。")
-            except json.JSONDecodeError:
-                logging.error(f"文件 {file_path} 不是有效的 JSON 文件。")
-        
-        def process_dict(data):
-            """处理字典数据"""
-            if data is None:
-                return None
-            for key, value in data.items():
-                if isinstance(value, dict):
-                    data[key] = process_dict(value)
-                else:
-                    try:
-                        if len(value) > 0:
-                            data[key] = sum(value) / len(value)
-                        else:
-                            data[key] = None
-                    except TypeError:
-                        data[key] = value
-            return data
-    
-        data_to_merge = process_dict(data_to_merge)
-        with FdOpen(os.path.join(kwargs.get('output', 'final.json')), 'w') as f:
-            json.dump(data_to_merge, f, indent=4)
+            with FileOpen(file_path, "r") as file:
+                file_data = json.load(file.file_reader)
+                for key, value in file_data.items():
+                    total_data.setdefault(key, []).extend(value)
+        for key, value in total_data.items():
+            if key == 'node rank':
+                continue
+            if len(value) == 0:
+                logging.error(f'None data is collected for {key}, please check this item')
+            cpu_analyze = TimeAnalyze(value)
+            index, low_band, min_ratio, isproblem = cpu_analyze.bandwidth_analyze()
+            for i, idx in enumerate(index):
+                if 'node rank' in total_data.keys() and idx in total_data['node rank']:
+                    node_rank = total_data['node rank'][idx]
+                    band = low_band[i]
+                    log_info = f'the node rank {node_rank} may have problem, ' + \
+                            f'since the collected value {band} is lower ' + \
+                            f'the mean value than {min_ratio}'
+                    result.append(log_info)
+                
+        if isproblem:
+            with FdOpen(os.path.join(data_path, file_name), 'w') as f:
+                for line in result:
+                    f.write(line + '\n')
+            logging.info("*** Maybe there are some nodes with IO problem. " + \
+                         f"The result can be read in file {file_name} at path {data_path}")
+        else:
+            logging.info("IO check is OK...")
+        logging.info("Finished the IO analyzation.")
+                
+
 
     def generate_log_message(self, index):
         """生成日志消息"""
@@ -102,24 +97,24 @@ class IOCheck(HardwareCheck):
         """生成文件路径"""
         if file_type == "txt":
             return os.path.join(self.tmp_work_dir, 
-                                f'worker_{self.global_worker_id}_data_{index}.txt')
+                                f'node_{self.node_rank}_data_{index}.txt')
         elif file_type == "npy":
             return os.path.join(self.tmp_work_dir, 
-                                f'worker_{self.global_worker_id}_data_{index}.npy')
+                                f'node_{self.node_rank}_data_{index}.npy')
         else:
             raise ValueError(f"file type {file_type} is not included in the list [txt, npy]")
     
-    def generate_random_weights(self, shape=(4, 2048, 4096)):
+    def generate_random_weights(self, shape=(16, 2048, 4096)):
         """生成随机权重"""
         return np.random.randn(*shape).astype(np.float32)
 
     def save_data(self, index, data, file_type='npy'):
         if file_type == 'txt':
-            file_path = os.path.join(self.tmp_work_dir, f'worker_{self.global_worker_id}_data_{index}.txt')
+            file_path = os.path.join(self.tmp_work_dir, f'node_{self.node_rank}_data_{index}.txt')
             with FdOpen(file_path, 'w') as f:
                 f.write(str(data))
         elif file_type == 'npy':
-            file_path = os.path.join(self.tmp_work_dir, f'worker_{self.global_worker_id}_data_{index}.npy')
+            file_path = os.path.join(self.tmp_work_dir, f'node_{self.node_rank}_data_{index}.npy')
             np.save(file_path, data)
         else:
             raise ValueError(f"file type {file_type} is not included in the list [txt, npy]")
@@ -131,7 +126,7 @@ class IOCheck(HardwareCheck):
     def calculate_speed(self, start_time, end_time, data_size):
         """计算读写速度"""
         elapsed_time = end_time - start_time
-        return data_size / elapsed_time / (1024 ** 2)
+        return data_size / elapsed_time / (1024 ** 2) 
 
     def generate_file_like_log(self, iteration: int = 10000, scaler: int = 100):
         """生成数据文件并计算写入速度"""
@@ -140,7 +135,7 @@ class IOCheck(HardwareCheck):
         start_time = time.time()
         total_data_size = 0
 
-        with FdOpen(file_path, 'w', encoding='utf-8') as file:
+        with FdOpen(file_path, 'w') as file:
             for i in range(iteration):
                 log_message = self.generate_log_message(i) * scaler
                 file.write(log_message)
@@ -148,7 +143,7 @@ class IOCheck(HardwareCheck):
                 total_data_size += len(log_message)
         end_time = time.time()
         write_speed = self.calculate_speed(start_time, end_time, total_data_size)
-        self.results[self.global_worker_id]['log_write'].append(write_speed)
+        self.results['log_write'].append(write_speed)
         return file_path
 
     def read_file_like_log(self, file_path=None):
@@ -158,13 +153,13 @@ class IOCheck(HardwareCheck):
         try:
             start_time = time.time()
             data = ""
-            with FileOpen(file_path, 'r', encoding='utf-8') as file:
+            with open(file_path, 'r') as file:
                 for line in file:
-                    data += line
+                    data = line
             end_time = time.time()
             data_size = len(data.encode('utf-8'))
             read_speed = self.calculate_speed(start_time, end_time, data_size)
-            self.results[self.global_worker_id]['log_read'].append(read_speed)
+            self.results['log_read'].append(read_speed)
             return data
         except FileNotFoundError:
             logging.error(f"File {file_path} not found.")
@@ -185,7 +180,7 @@ class IOCheck(HardwareCheck):
             np.save(file, weight)
         end_time = time.time()
         write_speed = self.calculate_speed(start_time, end_time, total_data_size)
-        self.results[self.global_worker_id]['ckpt_write'].append(write_speed)
+        self.results['ckpt_write'].append(write_speed)
         return file_path
 
     def read_file_like_ckpt(self, file_path=None):
@@ -193,13 +188,12 @@ class IOCheck(HardwareCheck):
         if file_path is None:
             file_path = self.get_file_path(self.local_rank, file_type='npy')
         try:
+            data_size = os.path.getsize(file_path)
             start_time = time.time()
-            with FileOpen(file_path, 'r') as f:
-                data = np.load(f)
-                end_time = time.time()
-                data_size = data.nbytes
+            data = np.load(file_path)
+            end_time = time.time()
             read_speed = self.calculate_speed(start_time, end_time, data_size)
-            self.results[self.global_worker_id]['ckpt_read'].append(read_speed)
+            self.results['ckpt_read'].append(read_speed)
             return data
         except FileNotFoundError:
             logging.error(f"File {file_path} not found.")
@@ -229,30 +223,31 @@ class IOCheck(HardwareCheck):
     
     def collect(self, data_path):
         """模拟IO操作，收集结果"""
-        logging.info("======Statrting IO operation...")
-        logging.info("=====Starting log file...")
+        if self.node_rank == 0:
+            logging.info("Statrting IO operation...")
         try:
             log_file_path = self.generate_file_like_log()
             self.read_file_like_log(log_file_path)
         except Exception as e:
             logging.error(f"Error reading log file: {e}")
-        logging.info("=====Starting file operation...")
         try:
             ckpt_file_path = self.generate_file_like_ckpt()
             self.read_file_like_ckpt(ckpt_file_path)
         except Exception as e:
             logging.error(f"Error reading checkpoint file: {e}")
-        logging.info("======Finished operation finished")
+        
         """生成临时结果用于分析"""
-        file_name = os.path.join(data_path, f"worker_{self.global_worker_id}_{self.local_rank}.json")
+        file_name = os.path.join(data_path,
+                                f"node_{self.node_rank}_{self.local_rank}_io.json")
         try:
             with FdOpen(file_name, 'w') as f:
                 json.dump(self.results, f, indent=4)
-            logging.info(f"Results have been saved to {data_path}")
         except Exception as e:
             logging.error(f"Error saving results to {data_path}: {e}")
         self.clean_cache_file('npy')
         self.clean_cache_file('txt')
+        if self.node_rank == 0:
+            logging.info("Finished operation finished")
     
 
 
