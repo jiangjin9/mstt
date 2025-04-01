@@ -646,7 +646,7 @@ class TestProcessDf(unittest.TestCase):
         npu_op_name = 'Cell.fc1.Dense.forward.0.input.0'
         mapping_dict.cell_mapping_dict = {'fc1.Dense': 'module.name'}
         name = process_df.process_cell_mapping(npu_op_name)
-        self.assertEqual(name, 'Cell.module.name.forward.0.input.0')
+        self.assertEqual(name, 'Module.module.name.forward.0.input.0')
 
     def test_process_data_mapping(self):
         mode_config = ModeConfig()
@@ -656,5 +656,5 @@ class TestProcessDf(unittest.TestCase):
 
         npu_op_name = 'Functional.flash_attention_score.4.forward.input.0'
         mapping_dict.data_mapping_dict = {'Functional.flash_attention_score.4.forward.input.0': 'NPU.npu_fusion_attention.4.forward.input.0'}
-        name = process_df.process_cell_mapping(npu_op_name)
+        name = process_df.process_data_mapping(npu_op_name)
         self.assertEqual(name, 'NPU.npu_fusion_attention.4.forward.input.0')
