@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections import OrderedDict
 import os
 from typing import List, Optional
 import argparse
@@ -24,6 +25,7 @@ import torch_npu
 from torch import distributed as dist
 from msprof_analyze.precheck.distributed_cluster.distributed_cluster_base import DistributedClusterBase
 from msprof_analyze.precheck.env_check.environment_check import HardwareCheck
+from msprof_analyze.precheck.env_check.analyze import TimeAnalyze
 from msprof_analyze.precheck.common.file import File, FileOpen, FdOpen
 
 
@@ -40,40 +42,47 @@ class CommunicationCheck(HardwareCheck):
         self.cp = args.context_parallel_size
         self.ep = args.expert_model_parallel_size
         self.no_share_storage = args.no_shared_storage
-        self.tmp_path = '/tmp/p2p_test' 
+        self.iteration = 5
         self.validate_parallel_strategy()
+        self.world_size = self.proc_num * self.nodes
+        self.node_rank = args.node_rank
 
     @staticmethod
     def analyze(data_path, args):
         """
         遍历指定路径下的所有JSON文件，并获取指定键对应的value
         """
-        file_name: str = 'communication_check.json'
-        index_name = ['dp_avg_cost', 'pp_avg_cost', 'tp_avg_cost', 'cp_avg_cost', 'ep_avg_cost']
-        result = {}
-        
-        # 生成所有JSON文件的路径
-        def get_json_files(file_dir):
-            for root, _, files in os.walk(file_dir):
-                for file in files:
-                    if file.endswith('.json'):
-                        yield os.path.join(root, file)
-        json_files = get_json_files(data_path)
-        for file_path in json_files:
-            try:
-                # 打开并加载JSON文件
-                with FileOpen(file_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    for key in data:
-                        if key in index_name:
-                            result.setdefault(key, []).append(data[key])
-            except json.JSONDecodeError:
-                logging.error(f"Error decoding JSON in {file_path}")
-            except Exception as e:
-                logging.error(f"An error occurred while processing {file_path}: {e}")
-        with FdOpen(os.path.join(args.output, file_name), 'w', encoding='utf-8') as f:
-            json.dump(result, f, indent=4)
+        logging.info("Start to analyze Communication")
+        file_name: str = 'communication_worse.txt'
+        total_dict = {}
+        result_dict = []
 
+        json_files = list(File.get_json_files(data_path, 'comm.json'))
+        if not json_files:
+            raise FileNotFoundError(f"No JSON files found in {data_path}")
+        for file in json_files:
+            with FileOpen(file, 'r') as f:
+                data = json.load(f.file_reader)
+                total_dict.update(data)
+        # 计算平均值，并分析当前结
+        if len(total_dict) == 0:
+            raise ValueError(f"No data found in {data_path}")
+        ## reuse the analyze
+        cpu_analyze = TimeAnalyze(total_dict)
+        slow_rank, slow_time, _, isproblem = cpu_analyze.time_analyze()
+        # 打印及保存结果
+        if not isproblem:
+            logging.info(f"No bad communication found")
+        else:
+            for rank, time in zip(slow_rank, slow_time):
+                log_info = f"The performance of communication between rank {rank} cost {time}."
+                result_dict.append(log_info)
+            logging.info("the result with performance problem " + \
+                f"can be read in file {file_name} at path {data_path}")
+        with FdOpen(os.path.join(data_path, file_name), 'w') as f:
+            for line in result_dict:
+                f.write(line + '\n')
+        logging.info("Finished the Communication analyze.")
 
     def validate_parallel_strategy(self):
         if self.tp * self.pp * self.cp * self.ep == 0:
@@ -89,166 +98,117 @@ class CommunicationCheck(HardwareCheck):
         self.dcb.initialize_communication_group(self.tp, self.pp, self.cp, self.ep)
 
     
-    def perform_p2p_communication_async(self, comm_ranks, tensor_send, tensor_recv, proc_group):
+    def perform_p2p_communication_async(self, 
+                                        src_rank, 
+                                        target_ranks, 
+                                        tensor_send,
+                                        tensor_recv):
         """
         Perform point-to-point communication asynchronously.
         """
-        send_ops = []
-        recv_ops = []
-        if not self.is_pipeline_last_rank(comm_ranks):
-            send_ops.append(
-                dist.isend(
-                    tensor=tensor_send,
-                    dst=self.get_rank_to_next(ranks=comm_ranks),
-                    group=proc_group
-                )
-            )
-
-        if not self.is_pipeline_first_rank(comm_ranks):
-            tensor_recv_next = torch.empty(tensor_send.size(), dtype=torch.float32).npu()
-            recv_ops.append(
-                dist.irecv(
-                    tensor=tensor_recv_next,
-                    src=self.get_rank_to_prev(ranks=comm_ranks),
-                    group=proc_group
-                )
-            )
-
-        # 等待接收操作完成
-        for op in recv_ops:
+        if len(target_ranks) <= 1:
+            return None
+        comm_ops = []
+        p2p_results = {}
+       
+        for target_rank in target_ranks:
+            send_tensor = tensor_send.clone()
+            recv_tensor = tensor_recv.clone()
+            start = torch_npu.npu.Event(enable_timing=True)
+            end = torch_npu.npu.Event(enable_timing=True)
+            start.record()
+            if src_rank < target_rank:
+                send_op = dist.isend(send_tensor, dst=target_rank)
+                recv_op = dist.irecv(recv_tensor, src=target_rank)
+                comm_ops.extend([send_op, recv_op])
+            else:
+                recv_op = dist.irecv(recv_tensor, src=target_rank)
+                send_op = dist.isend(send_tensor, dst=target_rank)
+                comm_ops.extend([recv_op, send_op])
+            end.record()
+            torch_npu.npu.synchronize()
+            elapsed_time = start.elapsed_time(end)
+            p2p_results[f"{src_rank}-{target_rank}"] = elapsed_time
+        
+        for op in comm_ops:
             op.wait()
-
-        if not self.is_pipeline_first_rank(comm_ranks):
-            send_ops.append(
-                dist.isend(
-                    tensor=tensor_recv_next,
-                    dst=self.get_rank_to_prev(ranks=comm_ranks),
-                    group=proc_group
-                )
-            )
-
-        if not self.is_pipeline_last_rank(comm_ranks):
-            recv_ops.append(
-                dist.irecv(
-                    tensor=tensor_recv,
-                    src=self.get_rank_to_next(ranks=comm_ranks),
-                    group=proc_group
-                )
-            )
-
-        # 等待所有发送和接收操作完成
-        for op in send_ops + recv_ops:
-            op.wait()
+        if send_tensor is not None:
+            del send_tensor
+        if recv_tensor is not None:
+            del recv_tensor
+        return p2p_results
 
     def finalize(self):
         self.dcb.destroy_comm()
 
+    def initialize_tensor(self,
+                          tensor_size=(3, 1024, 4096),
+                          tensor_type=torch.float32):
+        """initialize the tensor with the given size and type"""
+        init_send_tensor = torch.randn(tensor_size, dtype=tensor_type).npu()
+        init_recv_tensor = torch.empty(tensor_size, dtype=tensor_type).npu()
+        return init_send_tensor, init_recv_tensor
+    
     def get_file_path(self, file_path, file_name):
         """get the file path of the given file name"""
         if not os.path.exists(file_path):
             logging.info(f"path is not exist, creating output dir: {file_path}")
             os.makedirs(file_path)
         return os.path.join(file_path, file_name)
-
-    # 获取dp大小
-    def get_dp_size(self):
-        # 返回world_size除以tp、pp、cp、ep的乘积
-        return (self.nodes * self.proc_num) // (self.tp * self.pp * self.cp)
-
-    def get_rank_to_next(self, ranks):
-        cur_index = ranks.index(dist.get_rank())
-        return ranks[(cur_index + 1) % len(ranks)]
-
-    def get_rank_to_prev(self, ranks):
-        cur_index = ranks.index(dist.get_rank())
-        return ranks[(cur_index - 1) % len(ranks)]
-
-    def get_comm_group(self, group_ranks):
-        if group_ranks is None:
-            raise ValueError("The group is None, please check again")
-        for sub in group_ranks:
-            if dist.get_rank() in sub:
-                return sub
-        raise ValueError("Failed to find the current group")
-
-    def is_pipeline_first_rank(self, group):
-        return dist.get_rank() == group[0]
-
-    def is_pipeline_last_rank(self, group):
-        return dist.get_rank() == group[-1]
-
-    def comm_group_create(self):
-        group_names_list = []
-        group_info_dict = {}
-        if self.get_dp_size() > 1:
-            group_names_list.append("dp")
-            group_info_dict["dp"] = [self.dcb.get_data_parallel_group_ranks(), 
-                                     self.dcb.get_data_parallel_group()]
-        if self.tp > 1:
-            group_names_list.append("tp")
-            group_info_dict["tp"] = [self.dcb.get_tensor_parallel_group_ranks(), 
-                                     self.dcb.get_tensor_parallel_group()]
-        if self.pp > 1:
-            group_names_list.append("pp")
-            group_info_dict["pp"] = [self.dcb.get_pipeline_parallel_group_ranks(), 
-                                     self.dcb.get_pipeline_parallel_group()]
-        if self.ep > 1:
-            group_names_list.append("ep")
-            group_info_dict["ep"] = [self.dcb.get_expert_parallel_group_ranks(), 
-                                     self.dcb.get_expert_parallel_group()]
-        if self.cp > 1:
-            group_names_list.append("cp")
-            group_info_dict["cp"] = [self.dcb.get_context_parallel_group_ranks(), 
-                                     self.dcb.get_context_parallel_group()]
-        return group_names_list, group_info_dict
+    
+    def build_comm_group(self, self_rank):
+        '''合并通信组，找到所有的p2p通信的对端卡'''
+        dp_ranks = self.dcb.get_data_parallel_group_ranks()
+        tp_ranks = self.dcb.get_tensor_parallel_group_ranks()
+        pp_ranks = self.dcb.get_pipeline_parallel_group_ranks()
+        cp_ranks = self.dcb.get_context_parallel_group_ranks()
+        ep_ranks = self.dcb.get_expert_parallel_group_ranks()
+        groups = [dp_ranks, tp_ranks, pp_ranks, cp_ranks, ep_ranks]
+        target_ranks = set()
+        for group in groups:
+            target_ranks.update(group)
+        target_ranks.remove(self_rank)
+        return list(target_ranks)
+            
     
     def get_group_name(self):
         if len(self.group_names_list) == 0:
             return []
         return self.group_names_list
         
-    def collect(self, data_path, iteration: int = 5, batch_size=(32, 4096, 8192)):
+    def collect(self, data_path):
         """Perform point-to-point communication between ranks in the group"""
         self.initialize()
-        group_names_list, group_info_dict = self.comm_group_create()
-        local_cost = {"rank": dist.get_rank()}
-        if len(group_names_list) == 0:
-            raise ValueError("The tensor-parallel, pipeline-parallel, data-parallel, "
-                     "expert-parallel, context-parallel is set less than 2, "
-                     "no peer communication can be created")
-        tensor_send = torch.randn(batch_size, dtype=torch.float32).npu()
-        tensor_recv = torch.empty(batch_size, dtype=torch.float32).npu()
-        for group_name in group_names_list:
-            ranks, proc_group = group_info_dict[group_name]
-            local_cost[group_name] = []
-            if len(ranks) <= 1:
-                raise ValueError(f"Failed to start communication group {group_name},"
-                                 f"since the group is {ranks}.")
-            for i in range(iteration):
-                if dist.get_rank() == 0:
-                    logging.info(f">>Start communication: {group_name}, iteration: {i}")
-                tensor_send.uniform_(-1, 1)
-                if i == 0:
-                    dist.barrier()
-                timer = Timer()
-                timer.start()
-                self.perform_p2p_communication_async(ranks, tensor_send, tensor_recv, proc_group)
-                timer.stop()
-                local_cost[group_name].append(timer.delta)
-            local_cost[f"{group_name}_avg_cost"] = sum(local_cost[group_name]) / iteration
-        self.dump_tmp_file(local_cost, data_path)
+        rank = dist.get_rank()
+        if rank == 0:
+            logging.info("Start to collect the communication")
+        target_ranks = self.build_comm_group(rank)
+        result = {}
+        init_send_tensor, init_recv_tensor = self.initialize_tensor()
+        dist.barrier()
+        for _ in range(self.iteration):
+            result_p2p = self.perform_p2p_communication_async(rank, target_ranks, init_send_tensor, init_recv_tensor)
+            for key, value in result_p2p.items():
+                if key in result:
+                    result[key] += (value / self.iteration)
+                else:
+                    result[key] = (value / self.iteration)
+        
+        self.dump_tmp_file(result, data_path)
+        dist.barrier()
+       
+        if dist.get_rank() == 0:
+            logging.info("Finished to collect the communication")
         self.finalize()
-            
 
     def dump_tmp_file(self, data, save_dir):
-        """save data to file as worker_x_rank_y.json"""
+        """save data to file as node_x_rank_y.json"""
         cur_rank = dist.get_rank()
-        worker_id = os.getenv("GROUP_RANK")
-        if worker_id is None:
-            raise ValueError("GROUP_ID environment variable is not set.")
+        if self.node_rank is None:
+            raise ValueError("NODE_RANK environment variable is not set.")
         if data is None:
             raise ValueError(f"data is not created by rank {cur_rank}, please check this")
-        dump_path = self.get_file_path(save_dir, f"worker_{worker_id}_rank_{cur_rank}.json")
+        dump_path = self.get_file_path(save_dir, f"node_{self.node_rank}_rank_{cur_rank}_comm.json")
         try:
             with FdOpen(dump_path, 'w') as f:
                 json.dump(data, f, indent=4)
