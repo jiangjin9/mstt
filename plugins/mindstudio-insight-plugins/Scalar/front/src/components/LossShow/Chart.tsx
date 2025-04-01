@@ -272,6 +272,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      */
     const generateTokenModal = (key: string) => {
         if (!key) return <></>;
+        const max = 4294967295; //后端指定的最大值（uint32_t的最大值)
         const newTag = typeof tag === 'string' ? tag : key.split(':')[0];
         const file = key.split(':')[1];
         const token = tokenOption[newTag][file];
@@ -289,12 +290,12 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                 <div style={{ display: 'flex' }}>
                     <div>
                         <span style={{ margin: '5px 10px' }}>GlobalBatch:</span>
-                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} value={token.globalBatchSize} onChange={(value: number | null) => {
+                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} max={max} value={token.globalBatchSize} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
                             batchLenChange(newTag, file, 'batch', value);
-                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} value={batchTokenOption.globalBatchSize} onChange={(value: number | null) => {
+                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} max={max} value={batchTokenOption.globalBatchSize} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
@@ -303,12 +304,12 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     </div>
                     <div>
                         <span style={{ margin: '5px 10px' }}>SeqLength:</span>
-                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} value={token.seqLength} onChange={(value: number | null) => {
+                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} max={max} value={token.seqLength} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
                             batchLenChange(newTag, file, 'seqLength', value);
-                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} value={batchTokenOption.seqLength} onChange={(value: number | null) => {
+                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} max={max} value={batchTokenOption.seqLength} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
@@ -484,7 +485,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     {keys.length ? generateMergeFileList(keys, 'subfile') : <></>}
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>{t('legendName')}: </span>
-                        <Input style={{ margin: '5px 10px', width: '600px' }} value={line.name} onChange={(e) => {
+                        <Input maxLength={2048} style={{ margin: '5px 10px', width: '600px' }} value={line.name} onChange={(e) => {
                             nameColorChange(line.key, 'name', e.target.value);
                         }}></Input>
                     </div>
@@ -572,7 +573,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     {generateMergeFileList(checkedKeys, 'selectedFiles')}
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>{t('mergeFileName')}: </span>
-                        <Input style={{ margin: '5px 10px', width: '600px' }} value={mergeName} onChange={(e) => {
+                        <Input style={{ margin: '5px 10px', width: '600px' }} maxLength={2048} value={mergeName} onChange={(e) => {
                             setMergeName(e.target.value);
                         }}></Input>
                     </div>

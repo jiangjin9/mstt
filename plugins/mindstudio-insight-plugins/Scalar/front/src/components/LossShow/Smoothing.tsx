@@ -94,12 +94,12 @@ export const Smoothing = ({ lossShowInfo, tag }: { lossShowInfo: LossShowInfo; t
             </div> : <></>}
             {algorithmValue === 'windowMedian' ? <div className="item">
                 <span style={{ marginRight: 20, color: 'var(--text-color-primary)' }}>WindowSize:</span>
-                <InputNumber min={0} value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
+                <InputNumber min={0} max={10000} value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
             </div> : <></>}
             {algorithmValue === 'windowTopx' ? <div>
                 <div className="item">
                     <span style={{ marginRight: 20, color: 'var(--text-color-primary)' }}>WindowSize:</span>
-                    <InputNumber min={0} value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
+                    <InputNumber min={0} max={10000} value={windowSize} onChange={(value) => { configChange('windowSize', value); }} />
                 </div>
                 <div className="item">
                     <span style={{ marginRight: 20, color: 'var(--text-color-primary)' }}>Topx:</span>
