@@ -6,7 +6,7 @@ pip install pybind11
 # build stub
 sh ./stub/build_stub.sh
 
-# build dynolog_npu_plugin wheel
+# build msmonitor_plugin wheel
 python3 setup.py bdist_wheel
 
 # find .whl files in dist
