@@ -440,7 +440,9 @@ class Match:
         """
         正常匹配和模糊匹配
         """
-        if not self.mode_config.fuzzy_match:
+        if self.mapping_config.data_mapping:
+            match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY], how='outer')
+        elif not self.mode_config.fuzzy_match:
             match_result = pd.merge(npu_df, bench_df, on=[CompareConst.CMP_KEY, CompareConst.CMP_SHAPE],
                                     how='outer')
         else:
