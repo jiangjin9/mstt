@@ -390,7 +390,8 @@ class Match:
 
     @staticmethod
     def put_unmatched_in_table(match_result, npu_op_item):
-        new_columns = ['op_name_y', 'dtype_y', 'shape_y', 'summary_y', 'stack_info_y', 'data_name_y']
+        npu_columns = npu_op_item.index.tolist()[:-2]
+        new_columns = [name[:-1] + 'y' for name in npu_columns]
         na_series = pd.Series([CompareConst.N_A] * len(new_columns), index=new_columns)
         new_result_item = pd.concat([npu_op_item, na_series]).to_frame().T
         new_result_item.columns = CompareConst.MATCH_RESULT_COLUMNS

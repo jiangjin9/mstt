@@ -582,6 +582,47 @@ class TestProcessDf(unittest.TestCase):
         name = process_df.process_internal_api_mapping(npu_op_name)
         self.assertEqual(name, target_name)
 
+    def test_modify_compare_data_with_user_mapping(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+        mapping_dict.api_mapping_dict = [{
+            'ms_api': 'Functional.conv2d',
+            'pt_api': 'Torch.conv2d',
+            'ms_args': [0],
+            'pt_args': [0]
+        }]
+
+        npu_df = pd.DataFrame([
+            ['Functional.conv2d.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.conv2d.0.forward.input.0'],
+            ['Functional.amax.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.amax.0.forward.input.0']
+        ], columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'compare_key'])
+        bench_df = pd.DataFrame([
+            ['Torch.conv2d.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Torch.conv2d.0.forward.input.0'],
+            ['Torch.amax.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Torch.amax.0.forward.input.0']
+        ], columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'compare_key'])
+
+        process_df.modify_compare_data_with_user_mapping(npu_df, bench_df)
+
+    def test_get_api_indices_dict(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        mapping_dict = MappingDict(mapping_config)
+        process_df = ProcessDf(mode_config, mapping_config, mapping_dict)
+
+        op_name_df = pd.DataFrame([
+            ['Functional.conv2d.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.conv2d.0.forward.input.0'],
+            ['Functional.amax.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.amax.0.forward.input.0']
+        ], columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'compare_key'])
+
+        api_indices_dict = process_df.get_api_indices_dict(op_name_df)
+        expected = {
+            'Functional.conv2d': [0],
+            'Functional.amax': [1]
+        }
+        self.assertEqual(api_indices_dict, expected)
+
     def test_process_cell_mapping(self):
         mode_config = ModeConfig()
         mapping_config = MappingConfig()
@@ -683,6 +724,30 @@ class TestMatch(unittest.TestCase):
                                   )
         result = match.check_op_item(npu_op_item, bench_op_item)
         self.assertTrue(result)
+
+    def test_process_fuzzy_match(self):
+        mode_config = ModeConfig()
+        mapping_config = MappingConfig()
+        match = Match(mode_config, mapping_config, cross_frame=False)
+
+        npu_df = pd.DataFrame([
+            ['Functional.conv2d.3.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.conv2d.3.forward.input.0.pt', 'Functional.conv2d.3.forward.input.0', [1, 2]],
+            ['Functional.amax.1.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.amax.0.forward.input.0.pt', 'Functional.amax.1.forward.input.0', [1, 2]]
+        ], columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'data_name', 'compare_key', 'compare_shape'])
+        bench_df = pd.DataFrame([
+            ['Functional.conv2d.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.conv2d.0.forward.input.0.pt', 'Functional.conv2d.0.forward.input.0', [1, 2]],
+            ['Functional.amax.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.amax.0.forward.input.0.pt', 'Functional.amax.0.forward.input.0', [1, 2]]
+        ], columns=['op_name', 'dtype', 'shape', 'summary', 'stack_info', 'data_name', 'compare_key', 'compare_shape'])
+
+        match_result = match.process_fuzzy_match(npu_df, bench_df)
+        expected = pd.DataFrame(
+            [
+                ['Functional.conv2d.3.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.conv2d.3.forward.input.0.pt', 'Functional.conv2d.3.forward.input.0', [1, 2], 'Functional.conv2d.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.conv2d.0.forward.input.0.pt'],
+                ['Functional.amax.1.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.amax.0.forward.input.0.pt', 'Functional.amax.1.forward.input.0', [1, 2], 'Functional.amax.0.forward.input.0', 'float32', [1, 2], 'summary', 'stack_info', 'Functional.amax.0.forward.input.0.pt']
+            ]
+        , columns=CompareConst.MATCH_RESULT_COLUMNS)
+
+        self.assertTrue(match_result.equals(expected))
 
     def test_match_op_both_last_element(self):
         stack_mode = False
