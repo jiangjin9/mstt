@@ -322,7 +322,7 @@ class HighLight:
                 continue
 
             # input/parameters的比较检查, 这里api_in包括input、parameters
-            for _, api_in in enumerate(result[0: api_batch_params_slice_index_local]):
+            for api_in in result[0: api_batch_params_slice_index_local]:
                 if not self.check_indices_numeric(api_in, [npu_max_index, bench_max_index, max_diff_index]):
                     continue
                 api_info = ApiInfo(api_input=api_in, api_output=api_out, num_pointer=index)

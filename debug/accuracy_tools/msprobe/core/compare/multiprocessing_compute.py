@@ -54,8 +54,8 @@ def _ms_graph_handle_multi_process(func, result_df, mode):
         logger.error('multiprocess compare failed! Reason: {}'.format(args))
         try:
             pool.terminate()
-        except OSError:
-            logger.error("pool terminate failed")
+        except OSError as e:
+            logger.error(f'pool terminate failed: {str(e)}')
 
     for df_chunk in df_chunks:
         result = pool.apply_async(func, args=(df_chunk, mode), error_callback=err_call)
@@ -97,8 +97,7 @@ class CompareRealData:
             npu_dump_name_list = result_df.iloc[0:, 0].tolist()
             dump_tensor_pair_list = result_df.iloc[0:, -1].tolist()
             op_name_mapping_dict = {}
-            for index, _ in enumerate(npu_dump_name_list):
-                npu_dump_name = npu_dump_name_list[index]
+            for index, npu_dump_name in enumerate(npu_dump_name_list):
                 dump_tensor_pair = dump_tensor_pair_list[index]
                 op_name_mapping_dict[npu_dump_name] = dump_tensor_pair
             return op_name_mapping_dict
@@ -125,9 +124,9 @@ class CompareRealData:
 
         lock.acquire()
         try:
-            for i, _ in enumerate(result.cos_result):
+            for i, cos_item in enumerate(result.cos_result):
                 process_index = i + offset
-                result_df.loc[process_index, CompareConst.COSINE] = result.cos_result[i]
+                result_df.loc[process_index, CompareConst.COSINE] = cos_item
                 result_df.loc[process_index, CompareConst.EUC_DIST] = result.euc_dist_result[i]
                 result_df.loc[process_index, CompareConst.MAX_ABS_ERR] = result.max_err_result[i]
                 result_df.loc[process_index, CompareConst.MAX_RELATIVE_ERR] = result.max_relative_err_result[i]
@@ -164,14 +163,14 @@ class CompareRealData:
         npu_data_name = data_name_pair[0]
         bench_data_name = data_name_pair[1]
 
-        if str(npu_data_name) == '-1':  # 没有npu真实数据
+        if str(npu_data_name) == CompareConst.NO_REAL_DATA_FLAG:  # 没有npu真实数据
             n_value, b_value, error_flag = CompareConst.READ_NONE, CompareConst.READ_NONE, True
-        elif str(bench_data_name) == '-1':  # 没有bench真实数据
+        elif str(bench_data_name) == CompareConst.NO_REAL_DATA_FLAG:  # 没有bench真实数据
             n_value, b_value, error_flag = CompareConst.READ_NONE, CompareConst.READ_NONE, True
             error_file = 'no_bench_data'
         else:
-            npu_dir = input_param.get("npu_dump_data_dir")
-            bench_dir = input_param.get("bench_dump_data_dir")
+            npu_dir = input_param.get(CompareConst.NPU_DUMP_DATA_DIR)
+            bench_dir = input_param.get(CompareConst.BENCH_DUMP_DATA_DIR)
             try:
                 n_value, b_value = self.file_reader(npu_dir, npu_data_name, bench_dir, bench_data_name,
                                                     self.cross_frame)

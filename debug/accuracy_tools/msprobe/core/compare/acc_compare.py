@@ -306,14 +306,14 @@ class ProcessDf:
 
     def modify_compare_data_with_user_mapping(self, npu_df, bench_df):
         def gen_input_compare_key(pattern, term):
-            flag = True
+            is_unmatched = True
             for i, prefix in enumerate(mapping_dict.get(f'ms_{term}')):
                 if op_name.split(pattern)[1].startswith(str(prefix)):
                     npu_df.loc[index, CompareConst.CMP_KEY] = (
                         op_name.replace(pattern + str(prefix),
                                         pattern + str(mapping_dict.get(f'pt_{term}')[i])))
-                    flag = False
-            return flag
+                    is_unmatched = False
+            return is_unmatched
 
         ms_api_indices_dict = self.get_api_indices_dict(npu_df)
         pt_api_indices_dict = self.get_api_indices_dict(bench_df)
