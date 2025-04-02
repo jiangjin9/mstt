@@ -17,7 +17,7 @@ from msprobe.core.compare.acc_compare import Comparator, ModeConfig, MappingConf
 from msprobe.pytorch.compare.utils import read_pt_data
 
 
-def read_real_data(npu_dir, npu_data_name, bench_dir, bench_data_name, cross_frame) -> tuple:
+def read_real_data(npu_dir, npu_data_name, bench_dir, bench_data_name, _) -> tuple:
     n_value = read_pt_data(npu_dir, npu_data_name)
     b_value = read_pt_data(bench_dir, bench_data_name)
     return n_value, b_value
