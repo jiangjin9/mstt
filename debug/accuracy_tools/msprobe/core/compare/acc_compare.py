@@ -399,8 +399,8 @@ class Match:
 
     @staticmethod
     def put_matched_in_table(match_result, npu_op_item, bench_op_item):
-        # 14为除去bench的cmp_key和cmp_shape的长度, op_item长度为8, 2个合并长度为16, 减2为14
-        new_result_item = pd.concat([npu_op_item, bench_op_item]).head(14).to_frame().T
+        head_len = len(CompareConst.MATCH_RESULT_COLUMNS)
+        new_result_item = pd.concat([npu_op_item, bench_op_item]).head(head_len).to_frame().T
         new_result_item.columns = CompareConst.MATCH_RESULT_COLUMNS
         match_result = pd.concat([match_result, new_result_item])
         return match_result
