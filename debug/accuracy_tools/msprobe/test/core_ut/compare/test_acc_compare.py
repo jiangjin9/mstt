@@ -650,7 +650,7 @@ class TestMatch(unittest.TestCase):
                                        'compare_key', 'compare_shape']
                                 )
         bench_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'op', [1, 2]],
-                                  index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                  index=['op_name_y', 'dtype_y', 'shape_y', 'summary_y', 'stack_info_y', 'data_name_y',
                                          'compare_key', 'compare_shape']
                                   )
         match_result = match.put_matched_in_table(match_result, npu_op_item, bench_op_item)
@@ -678,7 +678,7 @@ class TestMatch(unittest.TestCase):
                                        'compare_key', 'compare_shape']
                                 )
         bench_op_item = pd.Series(['op', 'float32', [1, 2], 'summary', 'stack_info', 'data_name', 'Functional.linear.1.forward.input.0', [1, 2]],
-                                  index=['op_name_x', 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+                                  index=['op_name_y', 'dtype_y', 'shape_y', 'summary_y', 'stack_info_y', 'data_name_y',
                                          'compare_key', 'compare_shape']
                                   )
         result = match.check_op_item(npu_op_item, bench_op_item)
@@ -726,7 +726,7 @@ class TestMatch(unittest.TestCase):
     def test_gen_dtype_condition(self):
         mode_config = ModeConfig()
         mapping_config = MappingConfig()
-        match = Match(mode_config, mapping_config, cross_frame=False)
+        match = Match(mode_config, mapping_config, cross_frame=True)
 
         # data mapping
         mapping_config.data_mapping = True
@@ -745,7 +745,7 @@ class TestMatch(unittest.TestCase):
     def test_process_cross_frame_dtype(self):
         mode_config = ModeConfig()
         mapping_config = MappingConfig()
-        match = Match(mode_config, mapping_config, cross_frame=False)
+        match = Match(mode_config, mapping_config, cross_frame=True)
 
         dtype_o = pd.Series(['Int8', 'Float16', 'torch.bool', 'Complex64', 'unknown'])
         dtype = match.process_cross_frame_dtype(dtype_o)
