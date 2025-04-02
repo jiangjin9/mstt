@@ -765,7 +765,7 @@ class TestCreateTable(unittest.TestCase):
         result_o = pd.DataFrame(data)
         result = create_table.process_data_name(result_o)
         target_data = {
-            'data_name_x': [['A', 'X'], ['B', 'Y'], ['C', 'Z']]
+            'data_name_x': [['A', 'X'], ['B', 'Y'], ['C', 'Z']],
             'data_name_y': ['X', 'Y', 'Z']
         }
         target_result = pd.DataFrame(target_data)
@@ -787,7 +787,7 @@ class TestCreateTable(unittest.TestCase):
 
         # NA case
         result = create_table.set_summary(CompareConst.N_A)
-        expected = [CompareConst.N_A, CompareConst.N_A, CompareConst.N_A]
+        expected = [CompareConst.N_A, CompareConst.N_A, CompareConst.N_A, CompareConst.N_A]
         self.assertEqual(result, expected)
 
         # empty input
@@ -812,6 +812,6 @@ class TestCalcStatsDiff(unittest.TestCase):
         calc_stats_diff = CalcStatsDiff(mode_config)
 
         series = pd.Series([1, '2', 3.5, 'text', None])
-        result = calc_stats_diff.type_check(series)
+        result = calc_stats_diff.get_number(series)
         expected = pd.Series([1, 2, 3.5, float('nan'), float('nan')])
         self.assertTrue(result.equals(expected))
