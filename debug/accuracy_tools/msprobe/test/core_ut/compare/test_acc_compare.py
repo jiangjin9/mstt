@@ -752,3 +752,66 @@ class TestMatch(unittest.TestCase):
         self.assertTrue(dtype.equals(pd.Series(['int', 'float', 'bool', 'complex', 'unknown'])))
 
 
+class TestCreateTable(unittest.TestCase):
+
+    def test_process_data_name(self):
+        mode_config = ModeConfig()
+        create_table = CreateTable(mode_config)
+
+        data = {
+            'data_name_x': ['A', 'B', 'C'],
+            'data_name_y': ['X', 'Y', 'Z']
+        }
+        result_o = pd.DataFrame(data)
+        result = create_table.process_data_name(result_o)
+        target_data = {
+            'data_name_x': [['A', 'X'], ['B', 'Y'], ['C', 'Z']]
+            'data_name_y': ['X', 'Y', 'Z']
+        }
+        target_result = pd.DataFrame(target_data)
+        self.assertTrue(result.equals(target_result))
+
+    def test_set_summary(self):
+        mode_config = ModeConfig()
+        create_table = CreateTable(mode_config)
+
+        # all nan
+        result = create_table.set_summary(['nan', 'NaN', 'nAn'])
+        expected = [CompareConst.NAN, CompareConst.NAN, CompareConst.NAN]
+        self.assertEqual(result, expected)
+
+        # mixed values
+        result = create_table.set_summary([1, 'nan', 2.0, 'NaN'])
+        expected = [1, CompareConst.NAN, 2.0, CompareConst.NAN]
+        self.assertEqual(result, expected)
+
+        # NA case
+        result = create_table.set_summary(CompareConst.N_A)
+        expected = [CompareConst.N_A, CompareConst.N_A, CompareConst.N_A]
+        self.assertEqual(result, expected)
+
+        # empty input
+        result = create_table.set_summary([])
+        expected = []
+        self.assertEqual(result, expected)
+
+
+class TestCalcStatsDiff(unittest.TestCase):
+
+    def test_type_check(self):
+        mode_config = ModeConfig()
+        calc_stats_diff = CalcStatsDiff(mode_config)
+
+        series = pd.Series([float('nan'), 5, 'nan', 10, 'abc', None])
+        result = calc_stats_diff.type_check(series)
+        expected = pd.Series([True, True, True, True, False, False])
+        self.assertTrue(result.equals(expected))
+
+    def test_get_number(self):
+        mode_config = ModeConfig()
+        calc_stats_diff = CalcStatsDiff(mode_config)
+
+        series = pd.Series([1, '2', 3.5, 'text', None])
+        result = calc_stats_diff.type_check(series)
+        expected = pd.Series([1, 2, 3.5, float('nan'), float('nan')])
+        self.assertTrue(result.equals(expected))
