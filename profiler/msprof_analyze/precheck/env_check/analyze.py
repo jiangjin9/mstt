@@ -58,7 +58,7 @@ class TimeAnalyze():
         else:
             isproblem = False
 
-        return self.slow_rank, self.slow_time, max_ratio, isproblem
+        return self.slow_rank, self.slow_data, max_ratio, isproblem
     
     def bandwidth_analyze(self):
         if not self.run_time:

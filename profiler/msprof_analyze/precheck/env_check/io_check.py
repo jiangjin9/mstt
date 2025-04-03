@@ -71,7 +71,7 @@ class IOCheck(HardwareCheck):
                     node_rank = total_data['node rank'][idx]
                     band = low_band[i]
                     log_info = f'the node rank {node_rank} may have problem, ' + \
-                            f'since the collected value {band} is lower ' + \
+                            f'since the collected <{key}> value {band} is lower ' + \
                             f'the mean value than {min_ratio}'
                     result.append(log_info)
                 
