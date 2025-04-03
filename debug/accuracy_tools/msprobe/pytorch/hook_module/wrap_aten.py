@@ -36,9 +36,10 @@ for f in dir(torch.ops.aten):
 
 
 def get_aten_ops():
-    global wrap_aten_ops
-    _all_aten_ops = dir(torch.ops.aten)
-    return set(wrap_aten_ops) & set(_all_aten_ops)
+    # global wrap_aten_ops
+    # _all_aten_ops = dir(torch.ops.aten)
+    # return set(wrap_aten_ops) & set(_all_aten_ops)
+    return set()
 
 
 class HOOKAtenOP(object):

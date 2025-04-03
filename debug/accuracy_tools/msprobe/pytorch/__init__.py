@@ -18,6 +18,7 @@ from .compare.distributed_compare import compare_distributed
 from .compare.pt_compare import compare
 from .common.utils import seed_all
 from .debugger.precision_debugger import PrecisionDebugger, module_dump, module_dump_end
+from .single_save.single_save import SingleSave, SingleComparator
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if torch_version_above_or_equal_2:

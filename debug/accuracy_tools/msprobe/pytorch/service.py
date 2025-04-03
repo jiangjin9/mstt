@@ -299,6 +299,7 @@ class Service:
             if self.config.task == Const.TENSOR:
                 self.data_collector.data_processor.dump_async_data()
         self.data_collector.write_json()
+        self.reset_status()
 
     def step(self):
         if self.config.level == Const.LEVEL_DEBUG:
