@@ -15,7 +15,6 @@
 
 import os
 
-
 from msprobe.core.common.utils import CompareException
 from msprobe.core.compare.utils import check_and_return_dir_contents, extract_json
 from msprobe.pytorch.common.log import logger
