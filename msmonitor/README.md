@@ -26,7 +26,7 @@ dynolog的编译依赖，确保安装了以下依赖：
   <tr>
    <td>Rust
    </td>
-   <td>Rust 1.58.1 (1.56+ required for clap dependency)
+   <td>Rust >= 1.81
    </td>
   </tr>
 </table>
