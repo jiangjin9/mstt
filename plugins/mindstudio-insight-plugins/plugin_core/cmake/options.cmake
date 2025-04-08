@@ -7,6 +7,7 @@ option(ENABLE_DEBUGGER "enable debugger" OFF)
 option(ENABLE_GLIBCXX "enable_glibcxx" ON)
 option(BUILD_DEV_MODE "MindBoard build nightly dev mode" OFF)
 option(USE_LLVM "Use llvm" OFF)
+option(ENABLE_BUILD_EXAMPLE "Enable example project build" OFF)
 
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
     set(ENABLE_GLIBCXX ON)

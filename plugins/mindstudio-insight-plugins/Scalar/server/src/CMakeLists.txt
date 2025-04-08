@@ -23,6 +23,7 @@ include_directories(${SRC_HOME_DIR}
         ${SRC_HOME_DIR}/GraphLine/LineOp
         ${PROJECT_ROOT_DIR}/proto
         ${PROJECT_ROOT_DIR}
+        ${PROJECT_ROOT_DIR}/plugin_core/src
 )
 add_library(${PROJECT_NAME} SHARED ${${PROJECT_NAME}_SRC} ${LOG_SRC})
 target_include_directories(${PROJECT_NAME} PRIVATE ${${PROJECT_NAME}_H})
