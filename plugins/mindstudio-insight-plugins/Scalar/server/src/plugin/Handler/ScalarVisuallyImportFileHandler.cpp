@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <queue>
 #include <tuple>
-
+#include <climits>
 #ifdef _WIN32
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -20,7 +20,8 @@ namespace fs = std::experimental::filesystem;
 using namespace Insight::Scalar;
 using namespace Insight;
 
-bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string &resultStr) {
+bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string& resultStr)
+{
     resultStr = GetBasicResponse();
     std::string errMsg;
     ImportFileRequest request;
@@ -32,9 +33,15 @@ bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string &re
     if (!request.append_) {
         ScalarVisuallyServer::Instance().Reset();
     }
-    auto &pathList = request.pathList_;
+    auto& pathList = request.pathList_;
+    for (const auto& path : pathList) {
+        if (auto [valid, msg] = ImportPathValid(path); !valid) {
+            SetResponseError(ErrCode::INVALID_PATH, msg, resultStr);
+            return false;
+        }
+    }
     std::string projectName = ScalarVisuallyServer::GetProjectName();
-    std::for_each(pathList.begin(), pathList.end(), [](const std::string &filePath) {
+    std::for_each(pathList.begin(), pathList.end(), [](const std::string& filePath) {
         if (fs::is_directory(filePath)) {
             ScalarVisuallyServer::Instance().AddImportedDir(filePath);
         } else {
@@ -49,28 +56,60 @@ bool ScalarVisuallyImportFileHandler::run(std::string_view data, std::string &re
     return true;
 }
 
-bool ScalarVisuallyImportFileHandler::PathInvalid(std::string_view path) {
+std::tuple<bool, std::string> ScalarVisuallyImportFileHandler::ImportPathValid(std::string_view path)
+{
+    // 文件读入的统一入口，所以校验逻辑也放在这里
     if (path.empty()) {
-        LOG(LogRank::Info) << "path is empty";
-        return true;
+        LOG(LogRank::Info) << "path is empty.Path:"<<path;
+        return {false, "Empty path"};
+    }
+    std::string realpath = fs::absolute(path);
+    // 检查路径长度
+    if (realpath.size() > PATH_MAX) {
+        LOG(LogRank::Warning) << "Path length exceed the limit.Path:"<<path;
+        return {false, "Path length exceed limit"};
+    }
+    // 检查非法字符
+    if (FileUtil::CheckPathInvalidChar(realpath)) {
+        LOG(LogRank::Warning) << "Path contains invalid char.Path:"<<path;
+        return {false, "Path contains invalid char"};
+    }
+    // 检查软连接
+    if (fs::is_symlink(realpath)) {
+        LOG(LogRank::Warning) << "Symlink path is not allowed.Path:"<<path;
+        return {false, "Symlink path is not allowed"};
+    }
+    if (!fs::exists(path)) {
+        LOG(LogRank::Warning) << "Path not exist";
+        return {false, "Path not exist"};
     }
     if (!fs::is_regular_file(path) && !fs::is_directory(path)) {
-        LOG(LogRank::Info) << "path is not a normal file or dir, path=" << path;
-        return true;
+        LOG(LogRank::Info) << "Path is not a normal file or dir.Path:" << path;
+        return {false, "Not normal file or dir"};
     }
-    return false;
+    // 检查文件或目录读写权限及owner
+    if (!FileUtil::CheckOwnerRead(path)) {
+        LOG(LogRank::Warning) << "Path hasn't read permit.Path:"<<path;
+        return {false, "Hasn't read permit"};
+    }
+    if (fs::is_regular_file(path) && !FileUtil::CheckPathOwner(path)) {
+        LOG(LogRank::Warning) << "Path not belong current user.Path:"<<path;
+        return {false, "Path not belong current user"};
+    }
+    return {true, ""};
 }
 
-std::vector<std::string> ScalarVisuallyImportFileHandler::GetImportFiles(std::vector<std::string> &pathList) {
+std::vector<std::string> ScalarVisuallyImportFileHandler::GetImportFiles(std::vector<std::string>& pathList)
+{
     std::vector<std::string> res;
-    for (const auto &path: pathList) {
+    for (const auto& path : pathList) {
         try {
-            if (!fs::is_directory(path) && ScalarVisuallyServer::IsFileSupported(path)) {
+            if (fs::is_regular_file(path) && ScalarVisuallyServer::IsFileSupported(path)) {
                 res.emplace_back(path);
             }
             constexpr uint32_t MAX_DEPTH = 7;
             RecursiveScanFolder(path, res, MAX_DEPTH);
-        } catch (const fs::filesystem_error &e) {
+        } catch (const fs::filesystem_error& e) {
             LOG(LogRank::Error) << "Cause filesystem error when import, e =" << e.what();
             continue;
         }
@@ -78,37 +117,40 @@ std::vector<std::string> ScalarVisuallyImportFileHandler::GetImportFiles(std::ve
     return res;
 }
 
-void ScalarVisuallyImportFileHandler::SetResponse(const std::string &projectName, std::string &resultStr)
+void ScalarVisuallyImportFileHandler::SetResponse(const std::string& projectName, std::string& resultStr)
 {
     document_t document = ParseJsonToStr(resultStr);
-    auto &allocator = document.GetAllocator();
-    json &body = document["body"];
+    auto& allocator = document.GetAllocator();
+    json& body = document["body"];
     AddJsonMember(body, "projectName", projectName, allocator);
     resultStr = DumpJsonToStr(document);
 }
 
-void ScalarVisuallyImportFileHandler::AddFileWatch(const std::string &path) {
+void ScalarVisuallyImportFileHandler::AddFileWatch(const std::string& path)
+{
     if (path.empty()) {
         return;
     }
     ScalarVisuallyServer::Instance().AddFileWatch({path});
 }
 
-bool ScalarVisuallyImportFileHandler::CheckParamValid(const document_t &request) {
+bool ScalarVisuallyImportFileHandler::CheckParamValid(const document_t& request)
+{
     if (!request.HasMember("append") || !request["append"].IsBool()) {
         return false;
     }
     if (!request.HasMember("pathList") || !request["pathList"].IsArray()) {
         return false;
     }
-    return std::all_of(request["pathList"].Begin(), request["pathList"].End(), [](const json &item) {
+    return std::all_of(request["pathList"].Begin(), request["pathList"].End(), [](const json& item) {
         return item.IsString();
     });
 }
 
 ErrCode ScalarVisuallyImportFileHandler::ParseReqeustFromJson(std::string_view data,
-                                                              Insight::Scalar::ImportFileRequest &request,
-                                                              std::string &errMsg) {
+                                                              Insight::Scalar::ImportFileRequest& request,
+                                                              std::string& errMsg)
+{
     std::string parseErr;
     std::optional<document_t> document = TryParseJson<rapidjson::ParseFlag::kParseDefaultFlags>(data, parseErr);
     if (!document.has_value()) {
@@ -119,39 +161,40 @@ ErrCode ScalarVisuallyImportFileHandler::ParseReqeustFromJson(std::string_view d
         errMsg = "Invalid request param";
         return ErrCode::REQUEST_INVALID_PARAM;
     }
-    auto &requestJson = document.value();
+    auto& requestJson = document.value();
     request.append_ = requestJson["append"].GetBool();
     std::transform(requestJson["pathList"].Begin(),
                    requestJson["pathList"].End(),
                    std::back_inserter(request.pathList_),
-                   [](const auto &item) {
+                   [](const auto& item) {
                        return std::string(item.GetString());
                    });
     return ErrCode::OK;
 }
 
-void ScalarVisuallyImportFileHandler::RecursiveScanFolder(const std::string &path,
-                                                          std::vector<std::string> &fileList,
-                                                          int maxDepth) {
+void ScalarVisuallyImportFileHandler::RecursiveScanFolder(const std::string& path,
+                                                          std::vector<std::string>& fileList,
+                                                          int maxDepth)
+{
     if (path.empty() || maxDepth < 0) {
         return;
     }
     if (!fs::exists(path) || !fs::is_directory(path)) {
         return;
     }
-    std::queue<std::tuple<std::string, int> > searchQueue;
-    searchQueue.push({path, 0});
+    std::queue<std::tuple<std::string, int>> searchQueue;
+    searchQueue.emplace(path, 0);
     while (!searchQueue.empty()) {
         auto [curPath, curDepth] = searchQueue.front();
         searchQueue.pop();
         if (curDepth == maxDepth) {
             continue;
         }
-        if (auto per = fs::status(curPath).permissions(); (per & fs::perms::owner_read) == fs::perms::none) {
+        if (!FileUtil::CheckOwnerRead(curPath)) {
             LOG(LogRank::Error) << "Cur path has no read permission";
             continue;
         }
-        for (const auto &entry: fs::directory_iterator(curPath)) {
+        for (const auto& entry : fs::directory_iterator(curPath)) {
             if (fs::is_directory(entry)) {
                 searchQueue.emplace(entry.path().string(), curDepth + 1);
                 continue;

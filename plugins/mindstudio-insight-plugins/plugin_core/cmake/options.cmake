@@ -1,6 +1,6 @@
 option(ENABLE_TESTCASES "Run testcases switch, default off" ON)
 option(ENABLE_CPP_ST "Run cpp st testcases switch, default off" ON)
-option(DEBUG_MODE "Debug mode, default off" ON)
+option(DEBUG_MODE "Debug mode, default off" OFF)
 option(ENABLE_COVERAGE "Enable code coverage report" OFF)
 option(ENABLE_ASAN "Enable Google Sanitizer to find memory bugs")
 option(ENABLE_DEBUGGER "enable debugger" OFF)

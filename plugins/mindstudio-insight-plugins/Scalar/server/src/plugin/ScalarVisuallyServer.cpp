@@ -36,6 +36,14 @@ void ScalarVisuallyServer::OnFileDataUpdate(std::string&& dir, std::string&& fil
     if (!parser) {
         return;
     }
+    // 检查是否在导入的解析列表中
+    {
+        std::unique_lock lock(parseMutex_);
+        if (parsingFileSet_.count(file->FilePath()) !=0 ) {
+            LOG(LogRank::Info) << "File is still parsing";
+            return;
+        }
+    }
     uint64_t offset = file->Offset();
     bool empty = parser->ParserData(filePath, offset);
     file->SetOffset(offset);
@@ -162,6 +170,7 @@ bool ScalarVisuallyServer::AddParseTask(const std::string& projectName, std::vec
                       }
                       fileInfo->SetImported(true);
                       ParseState &state = parseStateMap_[projectName];
+                      parsingFileSet_.insert(fileInfo->FilePath());
                       auto future = threadPool_->Submit([this, parser, fileInfo]() {
                           uint64_t offset = fileInfo->Offset();
                           bool flag = parser->ParserData(fileInfo->FilePath(), offset);
@@ -193,6 +202,9 @@ bool ScalarVisuallyServer::ParseWatcher()
                 })) {
                     state.finish_ = true;
                     state.percent_ = successPercent;
+                    std::for_each(state.fileInfos_.begin(), state.fileInfos_.end(), [this](const auto& fileInfo) {
+                        parsingFileSet_.erase(fileInfo->FilePath());
+                    });
                     continue;
                 }
                 // update percent

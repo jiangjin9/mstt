@@ -22,7 +22,7 @@ bool FileParser::CheckFilePathVaild(const std::string& filePath)
     }
     auto readPermission = fs::status(filePath).permissions() & fs::perms::owner_read;
     if (readPermission == fs::perms::none) {
-        LOG(LogRank::Error) << "File not permit to read";
+        LOG(LogRank::Error) << "Hasn't file read permit";
         return false;
     }
     return true;
@@ -45,7 +45,7 @@ bool FileParser::ParserData(const std::string& filePath, uint64_t& offset)
 {
     std::ifstream file = OpenFileSafe(filePath);
     if (!file.is_open()) {
-        LOG(LogRank::Warning) << "Parse data faild, open file error";
+        LOG(LogRank::Warning) << "Parse data failed, open file error";
         return true;
     }
     BeforeParse();
