@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-__all__ = ['BaseChecker', ]
+__all__ = ['BaseChecker', 'apply_patches']
 
 import msprobe.pytorch.config_checking.checkers.env_args_checker
 import msprobe.pytorch.config_checking.checkers.pip_checker
@@ -21,6 +21,8 @@ import msprobe.pytorch.config_checking.checkers.checkpoint_checker
 import msprobe.pytorch.config_checking.checkers.dataset_checker
 import msprobe.pytorch.config_checking.checkers.weights_checker
 import msprobe.pytorch.config_checking.checkers.hyperparameter_checker
+import msprobe.pytorch.config_checking.checkers.random_checker
 
+from msprobe.pytorch.config_checking.checkers.random_checker import apply_patches
 
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker

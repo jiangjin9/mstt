@@ -7,6 +7,7 @@ import json
 import numpy as np
 import torch.nn as nn
 from msprobe.pytorch.config_checking.config_checker import ConfigChecker
+from msprobe.pytorch.config_checking.checkers.random_checker import apply_patches
 
 testdir = os.path.dirname(__file__)
 config_checking_dir = os.path.dirname(testdir)
@@ -89,6 +90,9 @@ class TestConfigChecker(unittest.TestCase):
         }
         train_test(config_dict1, 1234)
 
+        ConfigChecker.pre_forward_fun_list = []
+        apply_patches()
+
         config_dict2 = {
             "env args": True,
             "pip data": True,
@@ -110,3 +114,15 @@ class TestConfigChecker(unittest.TestCase):
         self.assertEqual(len(hyperparameter_diff), 6)
         self.assertEqual(hyperparameter_diff[1],
                          '  Parameter \'load\' (matched with \'load\'): load: "./aaa" -> "your model ckpt path"\n')
+        
+        with open(os.path.join(compare_output_dir, "random_check_result.txt"), 'r', encoding='utf-8') as file:
+            random_diff = json.load(file)
+        random_result = {
+            "rank0": {
+                "torch.manual_seed": "[added]",
+                "torch.rand": "[added]",
+                "torch.randint": "[added]"
+            }
+        }
+        self.assertEqual(random_diff, random_result)
+        
