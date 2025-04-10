@@ -110,7 +110,7 @@ class RandomChecker(BaseChecker):
     def pack(pack_input):
         output_zip_path = pack_input.output_zip_path
 
-        def collect_input(model, data_input):
+        def collect_input(model, args, kwargs):
 
             random_log_filepath = os.path.join(RandomChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
             create_file_in_zip(output_zip_path, random_log_filepath, json.dumps(random_log_dict, indent=4))

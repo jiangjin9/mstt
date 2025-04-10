@@ -29,7 +29,7 @@ class MockModule(nn.Module):
         self.linear = nn.Linear(10, 5)
         self.relu = nn.ReLU()
 
-    def forward(self, x):
+    def forward(self, x, y):
         x1 = self.linear(x)
         x2 = self.relu(x1)
         return x2
@@ -68,7 +68,7 @@ def train_test(config_dict, seed, mock_env, mock_pip):
 
     try:
         for input_data, label in get_test_dataset():
-            output = test_module(input_data)
+            output = test_module(input_data, y=input_data)
             loss = loss_fun(output, label)
             optimizer.zero_grad()
             loss.backward()
@@ -125,4 +125,28 @@ class TestConfigChecker(unittest.TestCase):
             }
         }
         self.assertEqual(random_diff, random_result)
+
+        with open(os.path.join(compare_output_dir, "dataset_check_result.txt"), 'r', encoding='utf-8') as file:
+            dataset_diff = json.load(file)
+        dataset_result = {
+            "rank0": {
+                "args": {
+                    "0": {
+                        "max": "[changed]: 0.9874104261398315 -> 0.9969213008880615",
+                        "min": "[changed]: 0.006492018699645996 -> 0.003865957260131836",
+                        "mean": "[changed]: 0.483647882938385 -> 0.5209075212478638",
+                        "norm": "[changed]: 5.576207637786865 -> 5.976160049438477"
+                    }
+                },
+                "kwargs": {
+                    "y": {
+                        "max": "[changed]: 0.9874104261398315 -> 0.9969213008880615",
+                        "min": "[changed]: 0.006492018699645996 -> 0.003865957260131836",
+                        "mean": "[changed]: 0.483647882938385 -> 0.5209075212478638",
+                        "norm": "[changed]: 5.576207637786865 -> 5.976160049438477"
+                    }
+                }
+            }
+        }
+        self.assertEqual(dataset_diff, dataset_result)
         
