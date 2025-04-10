@@ -15,25 +15,52 @@
 
 import os
 import json
+import hashlib
 import torch
-
-from msprobe.core.common.file_utils import create_file_with_list, create_file_with_content, create_file_in_zip
+from msprobe.core.common.file_utils import create_file_with_content, create_file_in_zip
 from msprobe.pytorch.common.utils import get_rank_id
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item, register_pre_forward_fun_list
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print, \
-    get_tensor_features, read_rank_result_to_dict, compare_dicts
+    read_rank_result_to_dict, compare_dicts  
+from msprobe.core.common.decorator import recursion_depth_decorator
 
 
-def get_tuple_input_features(tup):
-    """Compute the features value of a tuple"""
-    result = {}
-    for i, x in enumerate(tup):
-        if isinstance(x, torch.Tensor):
-            result[f"input{i}"] = get_tensor_features(x)
-        else:
-            result[f"input{i}"] = str(x)
-    return result
+def hash_object(obj):
+    hash_obj = hashlib.sha256()
+    hash_obj.update(str(sorted(obj)).encode('utf-8'))
+    return hash_obj.hexdigest()
+
+
+def process_tensor(tensor):
+    return {
+        'max': float(tensor.max().item()),
+        'min': float(tensor.min().item()),
+        'mean': float(tensor.mean().item()),
+        'norm': float(torch.norm(tensor).item())
+    }
+
+
+@recursion_depth_decorator("config_check: process_obj")
+def process_obj(obj):
+    if isinstance(obj, torch.Tensor):
+        return process_tensor(obj)
+    elif isinstance(obj, (tuple, list)):
+        return {i: process_obj(x) for i, x in enumerate(obj)}
+    elif isinstance(obj, dict):
+        return {k: process_obj(v) for k, v in obj.items()}
+    else:
+        return hash_object(obj)
+
+
+def parse_args_and_kargs(args, kwargs):
+    processed_args = process_obj(args)
+    processed_kargs = process_obj(kwargs)
+
+    return {
+        'args': processed_args,
+        'kwargs': processed_kargs
+    }
 
 
 @register_checker_item("dataset")
@@ -48,14 +75,8 @@ class DatasetChecker(BaseChecker):
     def pack(pack_input):
         output_zip_path = pack_input.output_zip_path
 
-        def collect_input(model, data_input):
-            if isinstance(data_input, torch.Tensor):
-                features = {"input0": get_tensor_features(data_input)}
-            elif isinstance(data_input, tuple):
-                features = get_tuple_input_features(data_input)
-            else:
-                raise ValueError("Unsupported input type when pack dataset")
-
+        def collect_input(model, args, kwargs):
+            features = parse_args_and_kargs(args, kwargs)
             dataset_filepath = os.path.join(DatasetChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
             create_file_in_zip(output_zip_path, dataset_filepath, json.dumps(features, indent=4))
             config_checking_print(f"add first dataset input features to zip")

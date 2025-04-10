@@ -59,7 +59,7 @@ class WeightsChecker(BaseChecker):
     def pack(pack_input):
         output_zip_path = pack_input.output_zip_path
 
-        def collect_weights(model, data_input):
+        def collect_weights(model, args, kwargs):
             weights_data_dict = collect_weights_data(model)
             weights_data_filepath = os.path.join(WeightsChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
             create_file_in_zip(output_zip_path, weights_data_filepath, json.dumps(weights_data_dict, indent=4))
