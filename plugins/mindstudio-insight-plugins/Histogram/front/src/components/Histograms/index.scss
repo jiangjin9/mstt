@@ -1,0 +1,200 @@
+.histogramContainer {
+    background-color: var(--bg-color-primary);
+    height: calc(100% - 32px);
+    width: calc(100% - 32px);
+    margin: 16px;
+    overflow: hidden;
+    border-radius: 5px;
+
+    .tagSelect {
+        display: inline;
+        width: calc(100% - 79px);
+        padding: 20px;
+        position: fixed;
+        background-color: var(--bg-color-primary);
+        color: var(--text-color-primary);
+        border-bottom: 1px solid var(--border-color-primary);
+        z-index: 100;
+        border-radius: 5px;
+        z-index: 1000;
+
+        .item {
+            display: inline-flex;
+
+            .label {
+                flex: 1;
+                white-space: pre;
+                height: 32px;
+                line-height: 32px;
+            }
+
+            .select {
+                width: 400px;
+                margin-right: 20px;
+            }
+
+            .numInput {
+                width: 120px;
+            }
+        }
+    }
+
+    .main {
+        height: calc(100% - 72px);
+        padding-top: 72px;
+        background: var(--bg-color-primary);
+        display: flex;
+
+        .noData {
+            width: 100%;
+            height: calc(100vh - 100px);
+            line-height: calc(100vh - 100px);
+            text-align: center;
+            font-size: 30px;
+            color: var(--text-color-primary);
+        }
+
+        .fileList {
+            width: 240px;
+            padding-top: 10px;
+            height: calc(100% - 10px);
+            overflow: auto;
+            overflow-x: hidden;
+
+            .histogramModel {
+                color: var(--text-color-primary);
+                padding: 0 0 10px 10px;
+                border-bottom: 2px var(--border-color-primary) solid;
+            }
+
+            .ant-checkbox-group {
+                display: inline;
+            }
+
+            .checkboxGroup {
+                .checkboxItem {
+                    width: 100%;
+
+                    .ant-checkbox-wrapper {
+                        width: 100%;
+
+                        span:first-child {
+                            min-width: 16px;
+                        }
+
+                        span:last-child {
+                            width: 100%;
+                            overflow: hidden;
+                            white-space: nowrap;
+                            text-overflow: ellipsis;
+                        }
+                    }
+                }
+            }
+        }
+
+        .chartsContainer {
+            padding-top: 10px;
+            flex: 1;
+            overflow: auto;
+
+            .chartContainer {
+
+                .tagTitle {
+                    padding: 6px 24px;
+                    background: var(--border-color-primary);
+                    color: var(--text-color-primary);
+                    font-weight: 500;
+                    font-size: 16px;
+                }
+
+                .chartList {
+                    margin: 0 20px 10px 20px;
+
+                    .chartConfig {
+                        color: var(--text-color-primary);
+                        display: flex;
+                        align-items: center;
+                        margin: 5px 0;
+
+                        .range {
+                            width: 330px;
+                            display: flex;
+                            height: 28px;
+
+                            .label {
+                                align-content: center;
+                            }
+
+                            .line {
+                                margin: auto 10px;
+                            }
+                        }
+
+                        .fileName {
+                            flex: 1;
+                            overflow: hidden;
+                            white-space: nowrap;
+                            text-overflow: ellipsis;
+                            padding: 5px 0;
+                        }
+                    }
+
+                    .chartItem {
+                        position: relative;
+                        border: 1px solid var(--border-color-tertiary);
+                        overflow: hidden;
+
+                        .axisX,
+                        .axisY {
+                            color: var(--text-color-primary);
+                        }
+
+                        .hoverAxisX {
+                            text-anchor: middle;
+                            font-size: 11px;
+                        }
+
+                        .hoverAxisY {
+                            text-align: center;
+                            font-size: 11px;
+                        }
+
+                        .tooltip {
+                            position: absolute;
+                            color: var(--text-color-primary);
+                            background-color: var(--bg-color-primary);
+                            padding: 5px 10px;
+                            border-radius: 5px;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+.pollGetNewFileForm {
+    .checkboxGroup {
+        width: 100%;
+
+        .checkboxItem {
+            width: 100%;
+
+            .ant-checkbox-wrapper {
+                width: 100%;
+
+                span:first-child {
+                    min-width: 16px;
+                }
+
+                span:last-child {
+                    width: 100%;
+                    overflow: hidden;
+                    white-space: nowrap;
+                    text-overflow: ellipsis;
+                }
+            }
+        }
+    }
+}
