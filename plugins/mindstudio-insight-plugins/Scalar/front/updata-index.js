@@ -7,7 +7,7 @@ import fs from 'fs';
 
 const dist = './dist/index.html';
 const html = fs.readFileSync(dist, 'utf-8');
-let result = '';
+let result = '<!doctype html>';
 const htmlArrs = html.match(/<\/?[a-zA-Z]+(?:[^>]*)?(?:>|$)/g) || [];
 htmlArrs.forEach(string => {
     string = string.replace(/\s?nomodule\s?/g, ' ');
