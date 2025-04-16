@@ -286,3 +286,21 @@ export const exportFile = (isAgg: boolean, tag: string | string[], columns: Tabl
 
 const htmlEscapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;', '/': '&#x2F;' };
 export const escapeHTML = (input: string) => input.replace(/[&<>"'/]/g, match => htmlEscapeMap[match as keyof typeof htmlEscapeMap]);
+/**
+ * @description: 不同环境下找到正确的冒号索引
+ * @param {string} str
+ * @return {number} 索引
+ */
+export const findFileIndex = (str: string) => {
+    let index = str.lastIndexOf(':');
+    while (index !== -1) {
+        if (index + 1 > str.length) {
+            return index;
+        } else if (str[index + 1] !== '\\') {
+            return index;
+        } else {
+            index = str.lastIndexOf(':', index - 1);
+        }
+    }
+    return -1;
+};
