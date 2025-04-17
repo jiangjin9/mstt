@@ -15,21 +15,14 @@
 
 import os
 import json
-import hashlib
 import torch
-from msprobe.core.common.file_utils import create_file_with_content, create_file_in_zip
+import pandas as pd
+from msprobe.core.common.file_utils import create_file_in_zip, load_json
 from msprobe.pytorch.common.utils import get_rank_id
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item, register_pre_forward_fun_list
-from msprobe.pytorch.config_checking.utils.utils import config_checking_print, \
-    read_rank_result_to_dict, compare_dicts  
+from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 from msprobe.core.common.decorator import recursion_depth_decorator
-
-
-def hash_object(obj):
-    hash_obj = hashlib.sha256()
-    hash_obj.update(str(sorted(obj)).encode('utf-8'))
-    return hash_obj.hexdigest()
 
 
 def process_tensor(tensor):
@@ -50,7 +43,7 @@ def process_obj(obj):
     elif isinstance(obj, dict):
         return {k: process_obj(v) for k, v in obj.items()}
     else:
-        return hash_object(obj)
+        return ""
 
 
 def parse_args_and_kargs(args, kwargs):
@@ -63,21 +56,73 @@ def parse_args_and_kargs(args, kwargs):
     }
 
 
+@recursion_depth_decorator("config_check: compare_dataset_dicts")
+def compare_dataset_dicts(dict1, dict2, tag=''):
+    results = []
+    for key, value1 in dict1.items():
+        new_tag = f"{tag}.{key}" if tag else key
+        value2 = dict2[key]
+        # 若为包含四个指定键的字典，不再递归
+        if not isinstance(value1, dict):
+            continue
+        if set(value1.keys()) == {'max', 'min', 'mean', 'norm'}:
+            equal = value1 == value2
+            relative_diffs = {
+                f"{k}_relative_diff": (abs(value1[k] - value2[k]) / value1[k]) \
+                if value1[k] != 0 else None \
+                for k in ['max', 'min', 'mean', 'norm']
+            }
+            result = {'tag': new_tag, 'equal': equal}
+            result.update(relative_diffs)
+            results.append(result)
+        else:
+            results.extend(compare_dataset_dicts(value1, value2, new_tag))
+    return results
+
+
+def compare_dataset(bench_dir, cmp_dir):
+    all_results = []
+    for step in os.listdir(bench_dir):
+        step_path_bench = os.path.join(bench_dir, step)
+        if not os.path.isdir(step_path_bench):
+            continue
+        step_path_cmp = os.path.join(cmp_dir, step)
+        for rank in os.listdir(step_path_bench):
+            rank_path_bench = os.path.join(step_path_bench, rank, 'dataset.json')
+            rank_path_cmp = os.path.join(step_path_cmp, rank, 'dataset.json')
+            if not os.path.isfile(rank_path_bench) or not os.path.isfile(rank_path_cmp):
+                continue
+
+            dict1 = load_json(rank_path_bench)
+            dict2 = load_json(rank_path_cmp)
+            results = compare_dataset_dicts(dict1, dict2)
+            for result in results:
+                result['step'] = step
+                result['rank'] = rank
+            all_results.extend(results)
+
+    df = pd.DataFrame(all_results, columns=DatasetChecker.result_header)
+    df = df.sort_values(by=['step', 'rank'], ascending=[True, True])
+    return df
+
+
 @register_checker_item("dataset")
 class DatasetChecker(BaseChecker):
     input_needed = "model"
     multi_rank = True
 
     target_name_in_zip = "dataset"
-    result_filename = "dataset_check_result.txt"
+    result_header = ['step', 'rank', 'tag', 'equal', 'max_relative_diff',
+                     'min_relative_diff', 'mean_relative_diff', 'norm_relative_diff']
 
     @staticmethod
     def pack(pack_input):
         output_zip_path = pack_input.output_zip_path
 
-        def collect_input(model, args, kwargs):
+        def collect_input(model, args, kwargs, step):
             features = parse_args_and_kargs(args, kwargs)
-            dataset_filepath = os.path.join(DatasetChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
+            dataset_filepath = os.path.join(DatasetChecker.target_name_in_zip, 
+                                            f"step{step}", f"rank{get_rank_id()}", "dataset.json")
             create_file_in_zip(output_zip_path, dataset_filepath, json.dumps(features, indent=4))
             config_checking_print(f"add first dataset input features to zip")
             
@@ -87,8 +132,7 @@ class DatasetChecker(BaseChecker):
     def compare(bench_dir, cmp_dir, output_path):
         bench_dataset_pack_path = os.path.join(bench_dir, DatasetChecker.target_name_in_zip)
         cmp_dataset_pack_path = os.path.join(cmp_dir, DatasetChecker.target_name_in_zip)
-        bench_dataset = read_rank_result_to_dict(bench_dataset_pack_path)
-        cmp_dataset = read_rank_result_to_dict(cmp_dataset_pack_path)
-        deleted, added, changed, result = compare_dicts(bench_dataset, cmp_dataset)
-        output_filepath = os.path.join(output_path, DatasetChecker.result_filename)
-        create_file_with_content(json.dumps(result, indent=4), output_filepath)        
+
+        df = compare_dataset(bench_dataset_pack_path, cmp_dataset_pack_path)
+        pass_check = False not in df['equal'].values
+        return DatasetChecker.target_name_in_zip, pass_check, df

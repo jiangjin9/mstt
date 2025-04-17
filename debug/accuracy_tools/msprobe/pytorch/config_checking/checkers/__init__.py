@@ -17,7 +17,6 @@ __all__ = ['BaseChecker', 'apply_patches']
 
 import msprobe.pytorch.config_checking.checkers.env_args_checker
 import msprobe.pytorch.config_checking.checkers.pip_checker
-import msprobe.pytorch.config_checking.checkers.checkpoint_checker
 import msprobe.pytorch.config_checking.checkers.dataset_checker
 import msprobe.pytorch.config_checking.checkers.weights_checker
 import msprobe.pytorch.config_checking.checkers.hyperparameter_checker

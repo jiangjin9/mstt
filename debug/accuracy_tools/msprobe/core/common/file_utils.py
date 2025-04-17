@@ -691,10 +691,13 @@ def check_crt_valid(pem_path, is_public_key=False):
         raise RuntimeError(f"The SSL certificate has expired and needs to be replaced, {pem_path}")
 
 
-def read_xlsx(file_path):
+def read_xlsx(file_path, sheet_name=None):
     check_file_or_directory_path(file_path)
     try:
-        result_df = pd.read_excel(file_path, keep_default_na=False)
+        if sheet_name:
+            result_df = pd.read_excel(file_path, keep_default_na=False, sheet_name=sheet_name)
+        else:
+            result_df = pd.read_excel(file_path, keep_default_na=False)
     except Exception as e:
         logger.error(f"The xlsx file failed to load. Please check the path: {file_path}.")
         raise RuntimeError(f"Read xlsx file {file_path} failed.") from e

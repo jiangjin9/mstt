@@ -24,14 +24,63 @@ from collections import defaultdict
 
 import numpy as np
 import torch
+import pandas as pd
 from msprobe.pytorch.config_checking.config_checker import register_checker_item, register_pre_forward_fun_list
 from msprobe.pytorch.common.utils import get_rank_id
-from msprobe.core.common.file_utils import create_file_in_zip, create_file_with_content
+from msprobe.core.common.file_utils import create_file_in_zip, load_json, save_excel
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.utils.utils import config_checking_print, read_rank_result_to_dict, compare_dicts
+from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 
 
 random_log_dict = defaultdict(dict)
+
+
+def load_json_files(directory):
+    json_data = {}
+    for file in os.listdir(directory):
+        file_path = os.path.join(directory, file)
+        if file.startswith('rank') and file.endswith('.json'):
+            json_data.update(load_json(file_path))
+    return json_data
+
+
+def get_file_and_line(position):
+    parts = position.rsplit(':', 1)
+    if len(parts) == 2:
+        file_name = os.path.basename(parts[0])
+        line_num = parts[1]
+        return f"{file_name}:{line_num}"
+    return position
+
+
+def compare_json_files(bench_data, cmp_data):
+    results = []
+    for op in set(bench_data) | set(cmp_data):
+        bench_records = bench_data.get(op, {})
+        cmp_records = cmp_data.get(op, {})
+        all_positions = set()
+        for position in set(bench_records) | set(cmp_records):
+            all_positions.add(get_file_and_line(position))
+
+        for position in all_positions:
+            bench_count = 0
+            cmp_count = 0
+            for original_position, count in bench_records.items():
+                if get_file_and_line(original_position) == position:
+                    bench_count += count
+            for original_position, count in cmp_records.items():
+                if get_file_and_line(original_position) == position:
+                    cmp_count += count
+            results.append([op, position, bench_count == cmp_count, bench_count, cmp_count])
+    return results
+
+
+def compare_random(bench_dir='bench', cmp_dir='cmp'):
+    bench_data = load_json_files(bench_dir)
+    cmp_data = load_json_files(cmp_dir)
+    results = compare_json_files(bench_data, cmp_data)
+    df = pd.DataFrame(results, columns=RandomChecker.result_header)
+    return df
 
 
 def track_random_call(func: Callable, name: str):
@@ -103,18 +152,22 @@ def apply_patches():
 class RandomChecker(BaseChecker):
     input_needed = None
 
-    target_name_in_zip = "random_log"
-    result_filename = "random_check_result.txt"
+    target_name_in_zip = "random"
+    result_header = ['op', 'position', 'equal', 'bench_count', 'cmp_count']
+    write_once = False
 
     @staticmethod
     def pack(pack_input):
         output_zip_path = pack_input.output_zip_path
 
-        def collect_input(model, args, kwargs):
+        def collect_input(model, args, kwargs, step):
+            if RandomChecker.write_once:
+                return
 
             random_log_filepath = os.path.join(RandomChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
             create_file_in_zip(output_zip_path, random_log_filepath, json.dumps(random_log_dict, indent=4))
             config_checking_print(f"add first random_log input features to zip")
+            RandomChecker.write_once = True
             
         register_pre_forward_fun_list(collect_input)
 
@@ -122,9 +175,8 @@ class RandomChecker(BaseChecker):
     def compare(bench_dir, cmp_dir, output_path):
         bench_random_log_pack_path = os.path.join(bench_dir, RandomChecker.target_name_in_zip)
         cmp_random_log_pack_path = os.path.join(cmp_dir, RandomChecker.target_name_in_zip)
-        bench_random_log = read_rank_result_to_dict(bench_random_log_pack_path)
-        cmp_random_log = read_rank_result_to_dict(cmp_random_log_pack_path)
-        deleted, added, changed, result = compare_dicts(bench_random_log, cmp_random_log)
-        output_filepath = os.path.join(output_path, RandomChecker.result_filename)
-        create_file_with_content(json.dumps(result, indent=4), output_filepath)  
+
+        df = compare_random(bench_random_log_pack_path, cmp_random_log_pack_path)
+        pass_check = False not in df['equal'].values
+        return RandomChecker.target_name_in_zip, pass_check, df
         

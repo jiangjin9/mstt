@@ -16,15 +16,13 @@
 import os
 import json
 import torch
+import pandas as pd
 
-from msprobe.core.common.file_utils import create_file_with_list, create_file_with_content, load_yaml, load_json, \
-    create_file_in_zip
+from msprobe.core.common.file_utils import create_file_in_zip, save_excel, os_walk_for_files, load_json
 from msprobe.pytorch.common.utils import get_rank_id
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item, register_pre_forward_fun_list
-from msprobe.pytorch.config_checking.utils.utils import (merge_keys, config_checking_print,
-                                                         get_tensor_features,
-                                                         read_rank_result_to_dict, compare_dicts)
+from msprobe.pytorch.config_checking.utils.utils import config_checking_print, get_tensor_features
 
 
 def collect_weights_data(model):
@@ -36,15 +34,85 @@ def collect_weights_data(model):
     return weights_data
 
 
-def compare_weights_data(npu_path, bench_path):
-    npu_data = load_json(npu_path)
-    bench_data = load_json(bench_path)
-    key_list = merge_keys(npu_data, bench_data)
-    result = "The weights of blow tensor is not same:\n"
-    for tensor_name in key_list:
-        if npu_data.get(tensor_name) != bench_data.get(tensor_name):
-            result += f"{tensor_name}\n"
-    return result
+def compare_weight_file(bench_file, cmp_file):
+    bench_data = load_json(bench_file)
+    cmp_data = load_json(cmp_file)
+
+    results = []
+    for weight_name in set(bench_data.keys()) | set(cmp_data.keys()):
+        result = {
+            "weight_name": weight_name,
+            "equal": None,
+            "max_relative_diff": None,
+            "min_relative_diff": None,
+            "mean_relative_diff": None,
+            "norm_relative_diff": None
+        }
+
+        if weight_name not in bench_data:
+            result["equal"] = "only cmp have"
+            results.append(result)
+            continue
+
+        if weight_name not in cmp_data:
+            result["equal"] = "only bench have"
+            results.append(result)
+            continue
+
+        bench_vals = bench_data[weight_name]
+        cmp_vals = cmp_data[weight_name]
+        keys = ["max", "min", "mean", "norm"]
+        equal = all([bench_vals[k] == cmp_vals[k] for k in keys])
+        result["equal"] = equal
+
+        for key in keys:
+            diff_key = f"{key}_relative_diff"
+            result[diff_key] = (abs(bench_vals[key] - cmp_vals[key]) / bench_vals[key]) \
+            if bench_vals[key] != 0 else None
+
+        results.append(result)
+
+    return results
+
+
+def compare_weight(bench_dir, cmp_dir):
+    all_results = []
+    bench_files_info = os_walk_for_files(bench_dir, 10)
+    for info in bench_files_info:
+        if not info["file"].endswith('.json'):
+            continue
+        bench_file = os.path.join(info["root"], info["file"])
+        relative_path = os.path.relpath(info["root"], bench_dir)
+        cmp_root = os.path.join(cmp_dir, relative_path)
+        cmp_file = os.path.join(cmp_root, info["file"])
+
+        step = relative_path.split(os.sep)[0].replace("step", "")
+        rank = relative_path.split(os.sep)[1].replace("rank", "")
+
+        if not os.path.exists(cmp_file):
+            bench_data = load_json(bench_file)
+            for weight_name in bench_data.keys():
+                result = {
+                    "step": step,
+                    "rank": rank,
+                    "weight_name": weight_name,
+                    "equal": "only bench have",
+                    "max_relative_diff": None,
+                    "min_relative_diff": None,
+                    "mean_relative_diff": None,
+                    "norm_relative_diff": None
+                }
+                all_results.append(result)
+        else:
+            results = compare_weight_file(bench_file, cmp_file)
+            for res in results:
+                res["step"] = step
+                res["rank"] = rank
+                all_results.append(res)
+
+    df = pd.DataFrame(all_results, columns=WeightsChecker.result_header)
+    df = df.sort_values(by=['step', 'rank'], ascending=[True, True])
+    return df
 
 
 @register_checker_item("weights")
@@ -53,15 +121,17 @@ class WeightsChecker(BaseChecker):
     multi_rank = True
 
     target_name_in_zip = "weights"
-    result_filename = "weights_data_check_result.txt"
+    result_header = ["step", "rank", "weight_name", "equal", "max_relative_diff", 
+                     "min_relative_diff", "mean_relative_diff", "norm_relative_diff"]
 
     @staticmethod
     def pack(pack_input):
         output_zip_path = pack_input.output_zip_path
 
-        def collect_weights(model, args, kwargs):
+        def collect_weights(model, args, kwargs, step):
             weights_data_dict = collect_weights_data(model)
-            weights_data_filepath = os.path.join(WeightsChecker.target_name_in_zip, f"rank{get_rank_id()}.json")
+            weights_data_filepath = os.path.join(WeightsChecker.target_name_in_zip, 
+                                                 f"step{step}", f"rank{get_rank_id()}", "weight.json")
             create_file_in_zip(output_zip_path, weights_data_filepath, json.dumps(weights_data_dict, indent=4))
             config_checking_print(f"add weights info to zip")
         register_pre_forward_fun_list(collect_weights)
@@ -70,8 +140,6 @@ class WeightsChecker(BaseChecker):
     def compare(bench_dir, cmp_dir, output_path):
         bench_weight_pack_path = os.path.join(bench_dir, WeightsChecker.target_name_in_zip)
         cmp_weight_pack_path = os.path.join(cmp_dir, WeightsChecker.target_name_in_zip)
-        bench_weight = read_rank_result_to_dict(bench_weight_pack_path)
-        cmp_weight = read_rank_result_to_dict(cmp_weight_pack_path)
-        deleted, added, changed, result = compare_dicts(bench_weight, cmp_weight)
-        output_filepath = os.path.join(output_path, WeightsChecker.result_filename)
-        create_file_with_content(json.dumps(result, indent=4), output_filepath)    
+        df = compare_weight(bench_weight_pack_path, cmp_weight_pack_path)
+        pass_check = False not in df['equal'].values
+        return WeightsChecker.target_name_in_zip, pass_check, df

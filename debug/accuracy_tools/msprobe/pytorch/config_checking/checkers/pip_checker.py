@@ -14,18 +14,17 @@
 # limitations under the License.
 
 import os
-import re
+import pandas as pd
 try:
     import importlib.metadata as metadata
 except ImportError:
     import importlib_metadata as metadata
 
-from msprobe.core.common.file_utils import load_yaml, create_file_with_content, create_file_in_zip
+from msprobe.core.common.file_utils import load_yaml, create_file_in_zip
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.utils.utils import merge_keys
 from msprobe.pytorch.config_checking.config_checker import register_checker_item
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
-from msprobe.core.common.file_utils import FileOpen
+from msprobe.core.common.file_utils import FileOpen, save_excel
 
 dirpath = os.path.dirname(__file__)
 depend_path = os.path.join(dirpath, "../resource/dependency.yaml")
@@ -49,33 +48,29 @@ def collect_pip_data():
     return result
 
 
-def compare_pip_data(npu_path, bench_path):
-    error_message = ""
-    warning_message = ""
+def compare_pip_data(bench_pip_path, cmp_pip_path):
     necessary_dependency = load_yaml(depend_path)["dependency"]
-    npu_data = load_pip_txt(npu_path)
-    bench_data = load_pip_txt(bench_path)
-    key_list = merge_keys(npu_data, bench_data)
-    for package in key_list:
-        if package in necessary_dependency:
-            if npu_data.get(package) and bench_data.get(package) and npu_data.get(package) == bench_data.get(package):
-                continue
-            error_message += (f"package_name:{package}, npu_version:{npu_data.get(package)}, "
-                              f"bench_version:{bench_data.get(package)}\n")
-        else:
-            if npu_data.get(package) and bench_data.get(package) and npu_data.get(package) == bench_data.get(package):
-                continue
-            warning_message += (f"package_name:{package}, npu_version:{npu_data.get(package)}, "
-                                f"bench_version:{bench_data.get(package)}\n")
-    return error_message, warning_message
+    bench_data = load_pip_txt(bench_pip_path)
+    cmp_data = load_pip_txt(cmp_pip_path)
+    data = []
+    for package in necessary_dependency:
+        bench_version = bench_data.get(package)
+        cmp_version = cmp_data.get(package)
+
+        if bench_version != cmp_version:
+            data.append([package, bench_version if bench_version else 'None',
+                         cmp_version if cmp_version else 'None',
+                         "error"])
+
+    df = pd.DataFrame(data, columns=PipPackageChecker.result_header)
+    return df
 
 
 @register_checker_item("pip")
 class PipPackageChecker(BaseChecker):
-    input_needed = "need_pip_data"
 
-    target_name_in_zip = "pip_data.txt"
-    result_filename = "pip_data_check_result.txt"
+    target_name_in_zip = "pip"
+    result_header = ['package', 'bench version', 'cmp version', 'level']
 
     @staticmethod
     def pack(pack_input):
@@ -86,9 +81,8 @@ class PipPackageChecker(BaseChecker):
 
     @staticmethod
     def compare(bench_dir, cmp_dir, output_path):
-        bench_pip_data = os.path.join(bench_dir, PipPackageChecker.target_name_in_zip)
-        cmp_pip_data = os.path.join(cmp_dir, PipPackageChecker.target_name_in_zip)
-        pip_error_message, pip_warning_message = compare_pip_data(bench_pip_data, cmp_pip_data)
-        output_filepath = os.path.join(output_path, PipPackageChecker.result_filename)
-        result = f"-pip_error_message:\n {pip_error_message}\n-pip_warning_message:\n {pip_warning_message}"
-        create_file_with_content(result, output_filepath)
+        bench_pip_path = os.path.join(bench_dir, PipPackageChecker.target_name_in_zip)
+        cmp_pip_path = os.path.join(cmp_dir, PipPackageChecker.target_name_in_zip)
+        df = compare_pip_data(bench_pip_path, cmp_pip_path)
+        pass_check = "error" not in df['level'].values
+        return PipPackageChecker.target_name_in_zip, pass_check, df

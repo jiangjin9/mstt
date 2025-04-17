@@ -33,7 +33,6 @@ from msprobe.core.common.const import FileCheckConst, Const
 class HyperparameterChecker(BaseChecker):
     input_needed = "shell_path"
     target_name_in_zip = "hyperparameters"
-    result_filename = "hyperparameter_diff.txt"
 
     PARAMETER_NAME_MAPPING = {
         "learning_rate": ["lr", "learningrate"],
@@ -70,7 +69,6 @@ class HyperparameterChecker(BaseChecker):
     def compare(bench_dir, cmp_dir, output_path):
         bench_model_dir = os.path.join(bench_dir, HyperparameterChecker.target_name_in_zip)
         cmp_model_dir = os.path.join(cmp_dir, HyperparameterChecker.target_name_in_zip)
-        output_filepath = os.path.join(output_path, HyperparameterChecker.result_filename)
         bench_hyperparameters = HyperparameterChecker.load_hyperparameters(bench_model_dir)
         cmp_hyperparameters = HyperparameterChecker.load_hyperparameters(cmp_model_dir)
 
@@ -92,7 +90,7 @@ class HyperparameterChecker(BaseChecker):
                 all_diffs.append(f"[Only in benchmark] File: {filename}")
             else:
                 all_diffs.append(f"[Only in compare] File: {filename}")
-        create_file_with_list(all_diffs, output_filepath)
+        return HyperparameterChecker.target_name_in_zip, True, None
 
     @staticmethod
     def compare_param(bench_params, cmp_params, filename):
