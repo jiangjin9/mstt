@@ -136,6 +136,9 @@ enum Command {
         /// Number of steps to start profile.
         #[clap(long, default_value_t = 0)]
         start_step: u64,
+        /// Number of steps to warmup.
+        #[clap(long, default_value_t = 0)]
+        warmup: u64,
         /// Max number of processes to profile.
         #[clap(long, default_value_t = 3)]
         process_limit: u32,
@@ -281,6 +284,7 @@ fn main() -> Result<()> {
             iterations,
             profile_start_time,
             start_step,
+            warmup,
             process_limit,
             record_shapes,
             profile_memory,
@@ -302,6 +306,7 @@ fn main() -> Result<()> {
                 NpuTraceTriggerConfig::IterationBased {
                     start_step,
                     iterations,
+                    warmup,
                 }
             } else {
                 NpuTraceTriggerConfig::DurationBased {
