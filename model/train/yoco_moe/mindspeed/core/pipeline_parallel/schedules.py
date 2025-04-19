@@ -28,6 +28,7 @@ from mindspeed.core.pipeline_parallel import flexible_schedules
 from mindspeed.core.pipeline_parallel.ripipe_schedules import forward_backward_ripipe_pipelining
 from mindspeed.core.pipeline_parallel import multiparameter_schedules
 from mindspeed.core.auto_parallel.mm_search.help import PROFILE_CONTENT
+from megatron.core.pipeline_parallel import p2p_communication
 
 LOSS_BACKWARD_SCALE = torch.tensor(1.0)
 
@@ -179,6 +180,118 @@ def get_tensor_shapes_wrapper(get_tensor_shapes):
         if arguments.tp_2d:
             tensor_shapes = [[tensor_shape[0] // arguments.tp_x, tensor_shape[1], tensor_shape[2] // arguments.tp_y]
                              for tensor_shape in tensor_shapes]
- 
+
+        # append the tensor shapes of kv if using YOCO
+        if arguments.use_yoco:
+            pp_rank = kwargs['rank']
+            layers_per_stage = arguments.num_layers // parallel_state.get_pipeline_model_parallel_world_size()
+            last_layer_number = (pp_rank + 1) * layers_per_stage
+            if last_layer_number >= arguments.num_self_attn_layers:
+                _, micro_batch_size, hidden_size = tensor_shapes[0]
+                kv_channels = hidden_size // arguments.num_attention_heads
+                # TODO: judge if there is SP
+                num_attention_heads = arguments.num_attention_heads
+                num_attention_heads = num_attention_heads // parallel_state.get_tensor_model_parallel_world_size()
+                tensor_shapes.append((arguments.seq_length, micro_batch_size, num_attention_heads, 2 * kv_channels))
+            else:
+                tensor_shapes.append(None)
         return tensor_shapes
     return wrapper
+
+
+def send_forward(output_tensors, tensor_shapes, config):
+    if not isinstance(output_tensors, list):
+        output_tensors = [output_tensors]
+    if isinstance(output_tensors[0], tuple):
+        output_tensors = output_tensors[0]
+    for (output_tensor, tensor_shape) in zip(output_tensors, tensor_shapes):
+        if tensor_shape is None:
+            continue
+        p2p_communication.send_forward(output_tensor, config)
+
+
+def send_forward_recv_backward(output_tensors, tensor_shapes, config):
+    if not isinstance(output_tensors, list):
+        output_tensors = [output_tensors]
+    if isinstance(output_tensors[0], tuple):
+        output_tensors = output_tensors[0]
+    output_tensor_grads = []
+    for (output_tensor, tensor_shape) in zip(output_tensors, tensor_shapes):
+        if tensor_shape is None:
+            output_tensor_grads.append(None)
+            continue
+        output_tensor_grad = p2p_communication.send_forward_recv_backward(
+            output_tensor, tensor_shape, config
+        )
+        output_tensor_grads.append(output_tensor_grad)
+    return output_tensor_grads
+
+
+def backward_step(input_tensor, output_tensor, output_tensor_grad, model_type, config):
+    """Backward step through passed-in output tensor.
+
+    If last stage, output_tensor_grad is None, otherwise gradient of loss
+    with respect to stage's output tensor.
+
+    Returns gradient of loss with respect to input tensor (None if first
+    stage)."""
+
+
+    if config.timers is not None:
+        config.timers('backward-compute', log_level=2).start()
+
+    # Retain the grad on the input_tensor.
+    unwrap_input_tensor_grad = False
+    if not isinstance(input_tensor, list):
+        input_tensor = [input_tensor]
+        unwrap_input_tensor_grad = True
+    for x in input_tensor:
+        if x is not None:
+            x.retain_grad()
+
+    # output_tensor: list[tuple[torch.Tensor, torch.Tensor]]
+    if not isinstance(output_tensor, list):
+        output_tensor = [output_tensor]
+    if not isinstance(output_tensor_grad, list):
+        output_tensor_grad = [output_tensor_grad]
+
+    # Backward pass.
+    if output_tensor_grad[0] is None and config.grad_scale_func is not None:
+        output_tensor[0] = config.grad_scale_func(output_tensor[0])
+
+    # yoco do not support deallocate pipeline outputs
+    assert not config.deallocate_pipeline_outputs, "YOCO does not support deallocate pipeline outputs"
+    output_tensors = []
+    output_grad_tensors = []
+    for output, grad in zip(output_tensor[0], output_tensor_grad):
+        if output is not None and output.requires_grad:
+            output_tensors.append(output)
+            output_grad_tensors.append(grad)
+    torch.autograd.backward(output_tensors, grad_tensors=output_grad_tensors)
+
+    # Collect the grad of the input_tensor.
+    input_tensor_grad = [None]
+    if input_tensor is not None:
+        input_tensor_grad = []
+        for x in input_tensor:
+            if x is None:
+                input_tensor_grad.append(None)
+            else:
+                input_tensor_grad.append(x.grad)
+
+    # Handle single skip connection if it exists (encoder_hidden_state in
+    # model with encoder and decoder).
+    if (
+        parallel_state.get_pipeline_model_parallel_world_size() > 1
+        and parallel_state.is_pipeline_stage_after_split()
+        and model_type == ModelType.encoder_and_decoder
+    ):
+        if output_tensor_grad[1] is not None:
+            input_tensor_grad[-1].add_(output_tensor_grad[1])
+    if unwrap_input_tensor_grad:
+        input_tensor_grad = input_tensor_grad[0]
+
+    if config.timers is not None:
+        config.timers('backward-compute').stop()
+
+    return input_tensor_grad

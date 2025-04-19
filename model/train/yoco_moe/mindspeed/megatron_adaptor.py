@@ -239,10 +239,10 @@ def mcore_models_adaptation(aspm, mindspeed_args):
         aspm.register_patch('torch.utils.data._utils.collate.default_collate', collate_wrapper)
         aspm.register_patch('megatron.training.utils.get_batch_on_this_cp_rank', get_batch_on_this_cp_rank_wrapper)
 
-        from mindspeed.core.pipeline_parallel.p2p_communication import _p2p_ops_eod 
+        from mindspeed.core.pipeline_parallel.p2p_communication import _p2p_ops_eod
         aspm.register_patch('megatron.core.pipeline_parallel.p2p_communication._p2p_ops', _p2p_ops_eod)
         from mindspeed.core.models.gpt.gpt_model import gpt_forward_wrapper
-        aspm.register_patch('megatron.core.models.gpt.gpt_model.GPTModel.forward', gpt_forward_wrapper)        
+        aspm.register_patch('megatron.core.models.gpt.gpt_model.GPTModel.forward', gpt_forward_wrapper)
         from .core.models.common.embeddings.rotary_pos_embedding import apply_rotary_pos_emb_thd
         aspm.register_patch('megatron.core.models.common.embeddings.rotary_pos_embedding.apply_rotary_pos_emb_thd', apply_rotary_pos_emb_thd)
         from .core.transformer.attention import attention_forward
@@ -927,12 +927,12 @@ def tensor_2d_adaptation(aspm, args):
 def megatron_training_adaptation_with_layerzero(aspm, mindspeed_args):
     '''This function is used to add layerzero feature within mindspeed
     layerzero manages the paramter in a different manner compared to Megatron Optimizer
-    
-    So if layerzero is on, setup_model_and_optimizer will return a module wrapped by layerzero and the Optimizer will be replaced. 
+
+    So if layerzero is on, setup_model_and_optimizer will return a module wrapped by layerzero and the Optimizer will be replaced.
     '''
     if mindspeed_args.layerzero:
-        from mindspeed.core.distributed.layerzero import (layerzero_setup_model_and_optimizer_wrapper, 
-                                                        layerzero_initialize_model_parallel_wrapper, 
+        from mindspeed.core.distributed.layerzero import (layerzero_setup_model_and_optimizer_wrapper,
+                                                        layerzero_initialize_model_parallel_wrapper,
                                                         mga_finalize_model_grads_wrapper,
                                                         save_checkpoint,
                                                         )
@@ -1010,6 +1010,18 @@ def optimizer_selection(aspm, mindspeed_args):
         from .optimizer.ema_adamw import FusedEmaAdamW as AdamW
     aspm.register_patch('apex.optimizers.FusedAdam', AdamW, create_dummy=True)
 
+def yoco_adaptation(aspm, args):
+    from .core.transformer.transformer_block import _get_block_submodules
+    from .core.models.common.embeddings.rotary_pos_embedding import rotary_embedding_get_rotary_seq_len
+    from .core.transformer.transformer_block import transformer_block_forward
+    from .core.pipeline_parallel.schedules import send_forward, send_forward_recv_backward, backward_step
+    aspm.register_patch('megatron.core.transformer.transformer_block._get_block_submodules', _get_block_submodules)
+    aspm.register_patch('megatron.core.transformer.transformer_block.TransformerBlock.forward', transformer_block_forward)
+    aspm.register_patch('megatron.core.models.common.embeddings.rotary_pos_embedding.RotaryEmbedding.get_rotary_seq_len', rotary_embedding_get_rotary_seq_len)
+    aspm.register_patch('megatron.core.pipeline_parallel.schedules.send_forward', send_forward)
+    aspm.register_patch('megatron.core.pipeline_parallel.schedules.send_forward_recv_backward', send_forward_recv_backward)
+    aspm.register_patch('megatron.core.pipeline_parallel.schedules.backward_step', backward_step)
+
 
 def adaptation_l0(aspm, mindspeed_args):
     """
@@ -1070,6 +1082,7 @@ def adaptation_l2(aspm, mindspeed_args):
     tensor_2d_adaptation(aspm, mindspeed_args)
     auto_parallel_mm_adaptation(aspm, mindspeed_args)
     dist_train_adaptation(aspm, mindspeed_args)
+    yoco_adaptation(aspm, mindspeed_args)
 
 
 def delete_lock_file(directory, lock):
@@ -1124,11 +1137,11 @@ def exe_adaptation():
     if mindspeed_args.optimization_level >= 2:
         # Advanced acceleration algorithm
         adaptation_l2(aspm, mindspeed_args)
-        
+
     if mindspeed_args.layerzero:
         # layerzero features
         megatron_training_adaptation_with_layerzero(aspm, mindspeed_args)
-        
+
     aspm.apply_patches()
 
     # New features structure

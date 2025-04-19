@@ -33,7 +33,7 @@ from mindspeed.core.parallel_state import (get_context_parallel_group_for_hybrid
                                            get_ring_group_for_intra_window_send_recv_overlap)
 from mindspeed.core.tensor_parallel_y_union_cp import TensorParallelYUnionCP
 from mindspeed.model.transformer import get_attention_mask
-from mindspeed.utils import get_actual_seq_len
+from mindspeed.utils import get_actual_seq_len, get_pretockens_attention_mask
 from mindspeed.core.context_parallel.adaptive_context_parallel import adaptive_attn_context_parallel
 from mindspeed.core.context_parallel.utils import get_scheduling_info
 
@@ -268,11 +268,25 @@ def dot_product_attention_forward(
             actual_seq_kvlen = packed_seq_params.cu_seqlens_kv.tolist()
             query, key, value = [rearrange(x, 's b h d -> (b s) h d') for x in [query, key, value]]
             shape_order = 'TND'
+        elif args.num_sliding_window_layers is not None and self.layer_number <= args.num_sliding_window_layers:
+            actual_seq_qlen = actual_seq_kvlen = get_actual_seq_len().tolist()
+            query, key, value = [rearrange(x, 's b h d -> (b s) h d') for x in [query, key, value]]
+            shape_order = 'TND'
         else: # SBH
             actual_seq_qlen = None
             actual_seq_kvlen = None
             query, key, value = [rearrange(x, 's b h d -> s b (h d)') for x in [query, key, value]]
             shape_order = 'SBH'
+        
+        if args.num_sliding_window_layers is not None:
+            if self.layer_number <= args.num_sliding_window_layers:
+                pre_tockens = args.pre_tockens
+                attention_mask = get_pretockens_attention_mask()
+                sparse_mode = 0
+            else:
+                pre_tockens = 65536
+        else:
+            pre_tockens = args.pre_tockens
         if args.use_fusion_attn_v2:
             output = npu_fusion_attention(
                 query, key, value, n_head, shape_order,
@@ -281,7 +295,7 @@ def dot_product_attention_forward(
                 atten_mask=attention_mask,
                 scale=scale,
                 pse_type=self.pse_type,
-                pre_tokens=args.pre_tockens,
+                pre_tokens=pre_tockens,
                 next_tokens=args.next_tockens,
                 keep_prob=1 - self.attention_dropout.p,
                 inner_precise=0,
@@ -296,7 +310,7 @@ def dot_product_attention_forward(
                 padding_mask=None,
                 atten_mask=attention_mask,
                 scale=scale,
-                pre_tockens=args.pre_tockens,
+                pre_tockens=pre_tockens,
                 next_tockens=args.next_tockens,
                 keep_prob=1 - self.attention_dropout.p,
                 inner_precise=0,
@@ -304,6 +318,7 @@ def dot_product_attention_forward(
                 actual_seq_qlen=actual_seq_qlen,
                 actual_seq_kvlen=actual_seq_kvlen
                 )[0]
-        if packed_seq_params is not None:
+        if packed_seq_params is not None or (
+                args.num_sliding_window_layers is not None and self.layer_number <= args.num_sliding_window_layers):
             output = rearrange(output, '(b s) h d -> s b (h d)', s=seq_len, b=bsz)
     return output

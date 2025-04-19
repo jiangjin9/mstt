@@ -1,8 +1,10 @@
 from functools import wraps
 import torch
 from torch import Tensor
+from typing import Union
+from contextlib import nullcontext
 
-from megatron.core import tensor_parallel, parallel_state, mpu
+from megatron.core import InferenceParams, tensor_parallel, parallel_state, mpu
 from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.transformer.module import MegatronModule
 from megatron.core.transformer.spec_utils import build_module
@@ -11,16 +13,16 @@ from megatron.core.transformer.custom_layers.transformer_engine import TENorm
 from mindspeed.core.tensor_parallel.comm_autograd_function import auto_grad_sync_gather_along_last_dim, \
     auto_grad_sync_gather_along_first_dim
 from mindspeed.core.tensor_parallel.comm_group_api import TPXCollectiveComm, TPYCollectiveComm
+from megatron.core.transformer.transformer_config import TransformerConfig
+from megatron.core.transformer.transformer_block import TransformerBlockSubmodules, TransformerConfig, \
+    TransformerBlock, BaseTransformerLayer, get_num_layers_to_build, ModuleSpec
+from megatron.core.utils import make_viewless_tensor
 
 
 def transformer_block_checkpointed_forward_wrapper(forward_func):
     @wraps(forward_func)
     def row_parallel_forward(*args, **kwargs):
-        global_args = get_args()
-        if global_args.recompute_method != 'block' and not global_args.swap_attention:
-            output = forward_func(*args, **kwargs)
-        else:
-            output = transformer_block_checkpointed_forward(*args, **kwargs)
+        output = transformer_block_checkpointed_forward(*args, **kwargs)
         return output
 
     return row_parallel_forward
@@ -97,7 +99,7 @@ def transformer_block_checkpointed_forward(
         if not global_args.swap_attention:
             l = 0
             while l < self.num_layers_per_pipeline_rank:
-                hidden_states = checkpoint_handler(custom(l, l + 1))
+                hidden_states, context = checkpoint_handler(custom(l, l + 1))
 
                 l += self.config.recompute_num_layers
         else:
@@ -146,7 +148,7 @@ def transformer_block_checkpointed_forward(
                     rotary_pos_emb,
                 )
 
-    return hidden_states
+    return hidden_states, context
 
 
 class NoopTransformerLayer(MegatronModule):
@@ -221,3 +223,131 @@ def transformer_block_forward_wrapper(fn):
             hidden_states = auto_grad_sync_gather_along_last_dim(hidden_states, TPYCollectiveComm)
         return hidden_states
     return wrapper
+
+def transformer_block_forward(
+        self,
+        hidden_states: Tensor,
+        attention_mask: Tensor,
+        context: Tensor = None,
+        context_mask: Tensor = None,
+        rotary_pos_emb: Tensor = None,
+        inference_params: InferenceParams = None,
+        packed_seq_params: PackedSeqParams = None,
+):
+    # hidden_states (float): [s, b, h]
+        # attention_mask (bool): [1, 1, s, s]
+
+        if not self.pre_process:
+            # See set_input_tensor()
+            hidden_states = self.input_tensor[0]
+            context = self.input_tensor[1]
+
+        # Viewless tensor.
+        # - We only need to create a viewless tensor in the case of micro batch
+        #   size (mbs) == 1, since in this case, 'hidden_states.transpose()'
+        #   above creates a view tensor, and '.contiguous()' is a pass-through.
+        #   For mbs >= 2, '.contiguous()' creates a new tensor, eliminating
+        #   the need to make it viewless.
+        #
+        #   However, we don't explicitly check mbs == 1 here because
+        #   make_viewless_tensor() has negligible overhead when its input
+        #   is already viewless.
+        #
+        # - For the 'else' case above, calling make_viewless_tensor() here is
+        #   likely redundant, since p2p_communication.py (likely originator)
+        #   already creates viewless tensors. That said, make_viewless_tensor()
+        #   is called here to be future-proof and corner-case-proof.
+        hidden_states = make_viewless_tensor(
+            inp=hidden_states, requires_grad=True, keep_graph=True,
+        )
+
+        if self.config.sequence_parallel:
+            rng_context = tensor_parallel.get_cuda_rng_tracker().fork()
+        else:
+            rng_context = nullcontext()
+
+        
+        fp8_context = nullcontext()
+
+        with rng_context and fp8_context:
+            # Forward pass.
+            if self.config.recompute_granularity == 'full' and self.training:
+                hidden_states, context = self._checkpointed_forward(
+                    hidden_states=hidden_states,
+                    attention_mask=attention_mask,
+                    context=context,
+                    context_mask=context_mask,
+                    rotary_pos_emb=rotary_pos_emb,
+                    packed_seq_params=packed_seq_params,
+                )
+            else:
+                for l_no, layer in enumerate(self.layers):
+                    with self.offload_context:
+                        if (len(self.cuda_graphs) == 0) or (not self.training):
+                            hidden_states, context = layer(
+                                hidden_states=hidden_states,
+                                attention_mask=attention_mask,
+                                context=context,
+                                context_mask=context_mask,
+                                rotary_pos_emb=rotary_pos_emb,
+                                inference_params=inference_params,
+                                packed_seq_params=packed_seq_params,
+                            )
+                            # CUDA graph doesn't output context and is expected to be None
+                            assert (
+                                (context is None)
+                                or (not self.config.enable_cuda_graph)
+                                or (not self.training)
+                            )
+                        else:
+                            # CUDA graph replay for layer `l_no` and microbatch `self.current_microbatch`
+                            # CUDA graph requires positional arguments with the exception of is_first_microbatch.
+                            # Also CUDA graph accepts only Tensor inputs and outputs. Hence, the arg list and
+                            # returned list is limited to `hidden_states`.
+                            assert (len(self.cuda_graphs) > l_no) and (
+                                self.current_microbatch < len(self.cuda_graphs[l_no])
+                            )
+                            hidden_states = self.cuda_graphs[l_no][self.current_microbatch](
+                                hidden_states, is_first_microbatch=(self.current_microbatch == 0),
+                            )
+
+                    if (
+                        torch.is_grad_enabled()
+                        and self.config.cpu_offloading
+                        and self.group_prefetch_offload_commit_async is not None
+                    ):
+                        hidden_states = self.group_prefetch_offload_commit_async(hidden_states)
+
+        # Final layer norm.
+        if self.post_process and self.post_layer_norm and self.final_layernorm is not None:
+            hidden_states = self.final_layernorm(hidden_states)
+
+        return hidden_states, context
+
+
+def _get_block_submodules(
+    config: TransformerConfig, spec: Union[TransformerBlockSubmodules, ModuleSpec],
+) -> TransformerBlockSubmodules:
+
+    # Transformer block submodules.
+    if isinstance(spec, TransformerBlockSubmodules):
+        layer_specs = spec.layer_specs
+        num_layers = get_num_layers_to_build(config)
+        pp_rank = parallel_state.get_pipeline_model_parallel_rank()
+        spec.layer_specs = layer_specs[pp_rank * num_layers: (pp_rank + 1) * num_layers]
+        return spec
+
+    # ModuleSpec here is generally assumed to be for a transformer layer that
+    # is implemented in `transformer_layer.py` or if it subclasses
+    # `BaseTransformerLayer` from the `transformer_layer.py` file.
+    elif isinstance(spec, ModuleSpec):
+        if issubclass(spec.module, TransformerBlock):
+            return spec.submodules
+        elif issubclass(spec.module, BaseTransformerLayer):
+            num_layers = get_num_layers_to_build(config)
+            return TransformerBlockSubmodules(layer_specs=[spec] * num_layers)
+        else:
+            raise Exception(f"specialize for {spec.module.__name__}.")
+    else:
+        raise Exception(f"specialize for {type(spec).__name__}.")
+    

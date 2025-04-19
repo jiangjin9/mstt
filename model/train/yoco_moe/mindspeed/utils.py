@@ -39,6 +39,7 @@ _POSITION_IDS = None
 _REARRANGE_IDX_TENSOR = None
 _KV_INDEX = None
 _Q_INDEX = None
+_GLOBAL_ATTN_MASK_PRETOCKENS = None
 
 
 def generate_rearrange_idx_tensor(tp_y_cp_size):
@@ -80,7 +81,7 @@ def compute_qkv_index(seq_lens):
         kv_indices.extend(full_indices[prev_eod_pos:mid])
         q_indices.extend(full_indices[mid:eod_pos])
         prev_eod_pos = eod_pos
-    
+
     kv_index = torch.tensor(kv_indices).cuda(non_blocking=True)
     q_index = torch.tensor(q_indices).cuda(non_blocking=True)
 
@@ -92,7 +93,7 @@ def get_ring_degree():
     cp_size = args.context_parallel_size
     if cp_size == 1:
         return 1
-    
+
     if args.context_parallel_algo == 'megatron_cp_algo':
         return cp_size
     elif args.context_parallel_algo == 'ulysses_cp_algo':
@@ -138,8 +139,8 @@ def get_batch_on_this_cp_rank_wrapper(fn):
         batch = fn(batch)
         set_position_ids(batch['position_ids'].transpose(0, 1).contiguous())
         return batch
-    
-    return wrapper 
+
+    return wrapper
 
 
 def get_batch_on_this_cp_rank(batch):
@@ -224,7 +225,7 @@ def _get_batch_on_this_cp_rank_in_megatron_cp_eod_padding(batch, actual_seq_len)
             val = val.view(-1, *val.shape[seq_dim + 1:])
             val = val.index_select(0, index)
             val = val.view(bsz, -1, *val.shape[seq_dim + 1:])
-        
+
         batch[key] = val
 
     return batch
@@ -637,7 +638,7 @@ def _scatter_hccl(recv_tensor, send_tensors, source_rank, data_parallel_group):
     dim1, = recv_tensor.shape
     # hccl_slice_szie B parameters, occupying hccl_slice_szie * (dp + 1)B of NPU memory.
     stride = get_args().hccl_slice_size
-    
+
     nums_scatter = math.ceil(dim1 / stride)
 
     for num in range(nums_scatter):
@@ -724,3 +725,23 @@ def batch_index(seq1d, seq_len):
     indexes = [0] + [bisect_right(seq1d, p) for p in end_points]
     seq_batch = [seq1d[indexes[i]:indexes[i + 1]] for i in range(len(indexes) - 1)]
     return [[elem - i * seq_len for elem in seq] for i, seq in enumerate(seq_batch)]
+
+
+def generate_pretockens_attention_mask():
+    global _GLOBAL_ATTN_MASK_PRETOCKENS
+    args = get_args()
+    actual_seq_len = get_actual_seq_len()
+    if len(actual_seq_len) == 1:
+        max_seq_len = actual_seq_len[0]
+    else:
+        actual_seq_len = torch.tensor(actual_seq_len, dtype=int)
+        # TODO: is there a better way to do this?
+        max_seq_len = max(actual_seq_len[0], max(actual_seq_len[1:] - actual_seq_len[:-1])).item()
+    _GLOBAL_ATTN_MASK_PRETOCKENS = (torch.triu(torch.ones([max_seq_len, max_seq_len], dtype=bool, device=torch.cuda.current_device()), diagonal=1) \
+                                    + torch.tril(torch.ones([max_seq_len, max_seq_len], dtype=bool, device=torch.cuda.current_device()), diagonal=-args.pre_tockens))
+
+
+def get_pretockens_attention_mask():
+    global _GLOBAL_ATTN_MASK_PRETOCKENS
+    generate_pretockens_attention_mask()
+    return _GLOBAL_ATTN_MASK_PRETOCKENS

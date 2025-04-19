@@ -51,12 +51,21 @@ def process_args(parser):
     parser = _add_hccl_group_buffer_args(parser)
     parser = _add_layerzero_args(parser)
     parser = _add_dist_train_args(parser)
+    parser = _add_yoco_args(parser)
 
     for feature in FEATURES_LIST:
         feature.register_args(parser)
 
     return parser
 
+def _add_yoco_args(parser):
+    group = parser.add_argument_group(title='yoco')
+    group.add_argument('--use-yoco', action='store_true', default=False, help='Use YOCO model')
+    group.add_argument('--num-self-attn-layers', type=int, default=None, help='Number of self attention layers')
+    group.add_argument('--num-sliding-window-layers', type=int, default=None, help='Number of sliding window layers')
+    group.add_argument('--num-query-groups-variable', type=str, default=None, help='The value of the query-groups parameter for some specific layers ')
+
+    return parser
 
 def _add_deepseek_args(parser):
     group = parser.add_argument_group(title='deepseek')
@@ -473,8 +482,8 @@ def _add_dist_train_args(parser):
 
 def core_transformer_config_from_args_wrapper(fn):
     @wraps(fn)
-    def wrapper(args):
-        config = fn(args)
+    def wrapper(args, config_class=None):
+        config = fn(args, config_class)
         config.context_parallel_algo = args.context_parallel_algo
         config.batch_p2p_comm = False
         if args.use_multiparameter_pipeline_model_parallel:
@@ -964,7 +973,7 @@ def validate_args_wrapper(validate_args):
             args.gradient_accumulation_fusion = False
             warnings.warn("Unsupported gradient fp16 bf16 for gradient accumulation fusion")
         
-        if args.reset_attention_mask and args.attention_mask_type == 'causal':
+        if args.reset_attention_mask and args.attention_mask_type == 'causal' and args.context_parallel_size > 1:
             assert args.context_parallel_algo == 'megatron_cp_algo', 'accelerated eod reset mode only support ring attention'
 
         if args.context_parallel_kv_cache_policy:

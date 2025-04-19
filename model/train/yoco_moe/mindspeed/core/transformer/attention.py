@@ -24,6 +24,7 @@ from mindspeed.core.tensor_parallel.comm_group_api import TPXCollectiveComm, TPX
     TPYCollectiveComm, TPYOverlapCollectiveComm
 from mindspeed.core.tensor_parallel_y_union_cp import TensorParallelYUnionCP
 from mindspeed.core.tensor_parallel.tp_2d.parallel_linear_2d import ParallelLinear2D
+from mindspeed.core.models.yoco.config import YOCOConfig
 
 
 @dataclass
@@ -50,6 +51,15 @@ def attention_init(
     self.layer_number = layer_number
     self.attn_mask_type = attn_mask_type
     self.attention_type = attention_type
+
+    if isinstance(self.config, YOCOConfig) and self.config.use_yoco:
+        # use MHA at the last self attn layer or all the cross attn layers
+        if (hasattr(submodules, 'return_kv') and submodules.return_kv) or not hasattr(submodules, 'return_kv'):
+            self.config.num_query_groups = self.config.num_attention_heads
+        if  submodules.num_query_groups is not None:
+            self.config.num_query_groups = submodules.num_query_groups
+
+
 
     # For normal attention without groups, num_query_groups == num_attention_heads,
     # so these two will be the same

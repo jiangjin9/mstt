@@ -17,6 +17,8 @@ from mindspeed.core.parallel_state import (get_context_parallel_for_hybrid_ulyss
                                            get_context_parallel_for_hybrid_ring_rank)
 from mindspeed.core.context_parallel.utils import get_remapped_seq_order
 from mindspeed.core.tensor_parallel_y_union_cp import TensorParallelYUnionCP
+from megatron.core.transformer.transformer_config import TransformerConfig
+from megatron.core.transformer.transformer_block import TransformerBlock
 
 
 def yarn_find_correction_dim(
@@ -384,3 +386,45 @@ def rotary_embedding_get_rotary_seq_len_wrapper(fn):
             rotary_seq_len *= global_args.tp_x
         return rotary_seq_len
     return wrapper
+
+
+def rotary_embedding_get_rotary_seq_len(
+        self,
+        inference_params,
+        transformer: TransformerBlock,
+        transformer_input: Tensor,
+        transformer_config: TransformerConfig,
+    ) -> float:
+        """Function to get the rotary sequence length.
+
+        Args:
+            inference_params : Used during Inference time
+            transformer (TransformerBlock): The transformer block (decoder/encoder) used by the model
+            transformer_input (Tensor): _description_
+            transformer_config (TransformerConfig): Transformer config used by the model
+
+        Returns:
+            float: The rotary sequence length
+        """
+        global_args = get_args()
+        if inference_params is not None:
+            rotary_seq_len = inference_params.max_sequence_length
+        else:
+            if global_args.use_yoco:
+                # use yoco and not the first pp stage
+                if transformer.input_tensor is not None and transformer.input_tensor[0] is not None:
+                    rotary_seq_len = transformer.input_tensor[0].size(0)
+                else:
+                    rotary_seq_len = transformer_input.size(0)
+            else:
+                if transformer.input_tensor is not None:
+                    rotary_seq_len = transformer.input_tensor.size(0)
+                else:
+                    rotary_seq_len = transformer_input.size(0)
+
+            if transformer_config.sequence_parallel:
+                rotary_seq_len *= transformer_config.tensor_model_parallel_size
+
+        rotary_seq_len *= transformer_config.context_parallel_size
+
+        return rotary_seq_len
