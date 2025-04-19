@@ -19,6 +19,7 @@ from collections import defaultdict
 from unittest.mock import MagicMock, patch
 
 from mindspore import nn, ops
+import torch
 
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.utils import Const
@@ -41,6 +42,11 @@ class TestService(unittest.TestCase):
         self.config_mock.task = Const.TENSOR
         self.config_mock.list = []
         self.config_mock.scope = []
+        with patch('msprobe.mindspore.service.build_data_collector'), \
+             patch('msprobe.mindspore.service.CellProcessor'), \
+             patch('msprobe.mindspore.service.PrimitiveHookService'), \
+             patch('msprobe.mindspore.service.get_api_register'):
+            self.service = Service(self.config_mock)
 
     def test_init(self):
         with patch('msprobe.mindspore.service.build_data_collector') as mock_build_data_collector, \
@@ -60,7 +66,7 @@ class TestService(unittest.TestCase):
             self.assertEqual(self.service.config.scope, [])
             self.assertEqual(self.service.config.level, Const.LEVEL_L0)
             mock_build_data_collector.assert_called_with(self.service.config)
-            mock_CellProcessor.assert_called_with(mock_build_data_collector.scope)
+            mock_CellProcessor.assert_called_with(mock_build_data_collector.return_value.scope)
             mock_PrimitiveHookService.assert_called_with(self.service)
             self.assertFalse(self.service.switch)
             self.assertFalse(self.service.inner_switch)
@@ -79,20 +85,49 @@ class TestService(unittest.TestCase):
             mock_register_api_hook.assert_called_with()
             mock_init_for_debug_level.assert_called_with()
 
-            # self.service.model = MagicMock(spec=nn.Cell)
+    def test_check_model_valid(self):
+        with patch('msprobe.mindspore.service.is_mindtorch') as mock_is_mindtorch:
+            mock_is_mindtorch.return_value = False
+            model = None
+            self.assertIsNone(self.service.check_model_valid(model))
+            model = nn.Cell()
+            self.assertEqual(self.service.check_model_valid(model), model)
+            model = 'model'
+            with self.assertRaises(MsprobeException) as context:
+                self.service.check_model_valid(model)
+            self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
+            self.assertEqual(str(context.exception),
+                             "The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
+                             "currently there is a <class 'str'> type.")
+            models = [model]
+            self.assertEqual(self.service.check_model_valid(models), models)
+            models = [model, 'model']
+            with self.assertRaises(MsprobeException) as context:
+                self.service.check_model_valid(models)
+            self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
+            self.assertEqual(str(context.exception),
+                             "The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
+                             "currently there is a <class 'str'> type.")
 
-    # def test_check_model_valid_with_valid_cell(self):
-    #     model = nn.Cell()
-    #     model_list = [model]
-    #     self.assertEqual(self.service.check_model_valid(model), model)
-    #     self.assertEqual(self.service.check_model_valid(model_list), model_list)
-
-    # def test_check_model_valid_with_invalid_type(self):
-    #     model = nn.Cell()
-    #     with self.assertRaises(MsprobeException):
-    #         self.service.check_model_valid("not a cell")
-    #     with self.assertRaises(MsprobeException):
-    #         self.service.check_model_valid(["not a cell", model])
+            mock_is_mindtorch.return_value = True
+            model = torch.nn.Module()
+            self.assertEqual(self.service.check_model_valid(model), model)
+            model = 'model'
+            with self.assertRaises(MsprobeException) as context:
+                self.service.check_model_valid(model)
+            self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
+            self.assertEqual(str(context.exception),
+                             "The 'model' parameter must be a torch.nn.Module or list[mindspore.nn.Cell] type, "
+                             "currently there is a <class 'str'> type.")
+            models = [model]
+            self.assertEqual(self.service.check_model_valid(models), models)
+            models = [model, 'model']
+            with self.assertRaises(MsprobeException) as context:
+                self.service.check_model_valid(models)
+            self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
+            self.assertEqual(str(context.exception),
+                             "The 'model' parameter must be a torch.nn.Module or list[mindspore.nn.Cell] type, "
+                             "currently there is a <class 'str'> type.")
 
     # def test_update_primitive_counters(self):
     #     self.service.primitive_counters = {}
