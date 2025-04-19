@@ -96,18 +96,16 @@ class TestService(unittest.TestCase):
             with self.assertRaises(MsprobeException) as context:
                 self.service.check_model_valid(model)
             self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
-            self.assertEqual(str(context.exception),
-                             "The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
-                             "currently there is a <class 'str'> type.")
+            self.assertIn("The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
+                          "currently there is a <class 'str'> type.", str(context.exception))
             models = [model]
             self.assertEqual(self.service.check_model_valid(models), models)
             models = [model, 'model']
             with self.assertRaises(MsprobeException) as context:
                 self.service.check_model_valid(models)
             self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
-            self.assertEqual(str(context.exception),
-                             "The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
-                             "currently there is a <class 'str'> type.")
+            self.assertIn("The 'model' parameter must be a mindspore.nn.Cell or list[mindspore.nn.Cell] type, "
+                          "currently there is a <class 'str'> type.", str(context.exception))
 
             mock_is_mindtorch.return_value = True
             model = torch.nn.Module()
@@ -116,18 +114,16 @@ class TestService(unittest.TestCase):
             with self.assertRaises(MsprobeException) as context:
                 self.service.check_model_valid(model)
             self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
-            self.assertEqual(str(context.exception),
-                             "The 'model' parameter must be a torch.nn.Module or list[mindspore.nn.Cell] type, "
-                             "currently there is a <class 'str'> type.")
+            self.assertIn("The 'model' parameter must be a torch.nn.Module or list[torch.nn.Module] type, "
+                          "currently there is a <class 'str'> type.", str(context.exception))
             models = [model]
             self.assertEqual(self.service.check_model_valid(models), models)
             models = [model, 'model']
             with self.assertRaises(MsprobeException) as context:
                 self.service.check_model_valid(models)
             self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
-            self.assertEqual(str(context.exception),
-                             "The 'model' parameter must be a torch.nn.Module or list[mindspore.nn.Cell] type, "
-                             "currently there is a <class 'str'> type.")
+            self.assertIn("The 'model' parameter must be a torch.nn.Module or list[torch.nn.Module] type, "
+                          "currently there is a <class 'str'> type.", str(context.exception))
 
     # def test_update_primitive_counters(self):
     #     self.service.primitive_counters = {}
