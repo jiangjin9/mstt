@@ -108,6 +108,7 @@ class TestService(unittest.TestCase):
                           "currently there is a <class 'str'> type.", str(context.exception))
 
             mock_is_mindtorch.return_value = True
+            setattr(Service, 'torch', torch)
             model = 'model'
             with self.assertRaises(MsprobeException) as context:
                 self.service.check_model_valid(model)
