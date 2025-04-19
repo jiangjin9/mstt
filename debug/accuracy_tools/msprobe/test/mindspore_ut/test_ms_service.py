@@ -108,7 +108,14 @@ class TestService(unittest.TestCase):
                           "currently there is a <class 'str'> type.", str(context.exception))
 
             mock_is_mindtorch.return_value = True
-            setattr(Service, 'torch', torch)
+            ori_check_model_valid = Service.check_model_valid
+
+            def mock_check_model_valid(*args):
+                import torch
+                return ori_check_model_valid(*args)
+
+            setattr(Service, 'check_model_valid', mock_check_model_valid)
+
             model = 'model'
             with self.assertRaises(MsprobeException) as context:
                 self.service.check_model_valid(model)
@@ -125,6 +132,8 @@ class TestService(unittest.TestCase):
             self.assertEqual(context.exception.code, MsprobeException.INVALID_PARAM_ERROR)
             self.assertIn("The 'model' parameter must be a torch.nn.Module or list[torch.nn.Module] type, "
                           "currently there is a <class 'str'> type.", str(context.exception))
+
+            setattr(Service, 'check_model_valid', ori_check_model_valid)
 
     # def test_update_primitive_counters(self):
     #     self.service.primitive_counters = {}
