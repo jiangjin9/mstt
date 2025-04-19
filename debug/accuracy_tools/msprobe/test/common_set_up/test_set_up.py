@@ -17,6 +17,8 @@ from unittest import TestCase
 from unittest.mock import MagicMock
 
 from mindspore import mint
+from mindtorch import reset_torch_tensor
+from msprobe.mindspore.common.utils import is_mindtorch
 
 try:
     from mint import distributed
@@ -24,7 +26,11 @@ except ImportError:
     distributed = MagicMock()
     setattr(mint, 'distributed', distributed)
 
+mindtorch_check_result = is_mindtorch()
+reset_torch_tensor()
+
 
 class SetUp(TestCase):
     def test_case(self):
         self.assertTrue(hasattr(mint, 'distributed'))
+        self.assertTrue(mindtorch_check_result)
