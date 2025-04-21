@@ -221,6 +221,7 @@ class Constant(object):
     COMPARISON_PROFILING = 'Comparison Profiling: '
     WAIT_TIME = "wait"
     TRANSMIT_TIME = "transmit"
+    DURATION_TIME = "duration"
 
     # compare type
     OPERATOR_COMPARE = "OperatorCompare"

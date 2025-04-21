@@ -21,6 +21,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
+from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore
 
 logger = logging.getLogger("cluster_display")
 
@@ -256,16 +257,6 @@ def compute_quantile_intervals(lst, num_intervals):
     else:
         result = lst
     return result[::-1]
-
-
-def calculate_zscore(x, mean, std):
-    if std != 0:
-        zscore = (x - mean) / std
-    elif x > mean:
-        zscore = 100
-    else:
-        zscore = -100
-    return zscore
 
 
 def process_data(df, group_cols, value_col, num_intervals):

@@ -81,6 +81,16 @@ def increase_shared_value(shared_value: Value, lock: Lock):
         shared_value.value += 1
 
 
+def calculate_zscore(x, mean, std):
+    if std != 0:
+        zscore = (x - mean) / std
+    elif x > mean:
+        zscore = 100
+    else:
+        zscore = -100
+    return zscore
+
+
 def detect_outliers_z_score(data, threshold=3):
     """
     使用 Z-Score 方法判断是否存在异常值。
