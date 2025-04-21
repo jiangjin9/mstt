@@ -137,29 +137,51 @@ class TestService(unittest.TestCase):
         self.service.current_rank = 0
         self.service.data_collector.tasks_need_tensor_data = [Const.TENSOR]
         self.service.data_collector.update_dump_paths = MagicMock()
-        self.service.create_dirs()
         expected_calls = [
             ("/tmp/dump"),
             ("/tmp/dump/step1/rank0"),
             "/tmp/dump/step1/rank0/dump_tensor_data"
         ]
-        mock_create_directory.assert_has_calls(
-            [unittest.mock.call(path) for path in expected_calls], any_order=True)
+        with patch('msprobe.mindspore.service.is_mindtorch') as mock_is_mindtorch:
+            mock_is_mindtorch.return_value = False
+            self.service.create_dirs()
+            mock_create_directory.assert_has_calls(
+                [unittest.mock.call(path) for path in expected_calls], any_order=True)
 
-        args, _ = self.service.data_collector.update_dump_paths.call_args
-        self.assertEqual(args[0].dump_file_path, "/tmp/dump/step1/rank0/dump.json")
-        self.assertEqual(args[0].stack_file_path, "/tmp/dump/step1/rank0/stack.json")
-        self.assertEqual(args[0].construct_file_path, "/tmp/dump/step1/rank0/construct.json")
-        self.assertEqual(args[0].dump_tensor_data_dir, "/tmp/dump/step1/rank0/dump_tensor_data")
-        self.service.data_collector.initialize_json_file.assert_called_once_with(
-            framework=Const.MS_FRAMEWORK
-        )
+            args, _ = self.service.data_collector.update_dump_paths.call_args
+            self.assertEqual(args[0].dump_file_path, "/tmp/dump/step1/rank0/dump.json")
+            self.assertEqual(args[0].stack_file_path, "/tmp/dump/step1/rank0/stack.json")
+            self.assertEqual(args[0].construct_file_path, "/tmp/dump/step1/rank0/construct.json")
+            self.assertEqual(args[0].dump_tensor_data_dir, "/tmp/dump/step1/rank0/dump_tensor_data")
+            self.service.data_collector.initialize_json_file.assert_called_once_with(
+                framework=Const.MS_FRAMEWORK
+            )
 
+            mock_create_directory.reset_mock()
+            self.service.data_collector.update_dump_paths.reset_mock()
+            self.service.data_collector.initialize_json_file.reset_mock()
+
+            self.service.create_dirs()
+            mock_create_directory.assert_has_calls(
+                [unittest.mock.call(path) for path in expected_calls], any_order=True)
+
+            args, _ = self.service.data_collector.update_dump_paths.call_args
+            self.assertEqual(args[0].dump_file_path, "/tmp/dump/step1/rank0/dump.json")
+            self.assertEqual(args[0].stack_file_path, "/tmp/dump/step1/rank0/stack.json")
+            self.assertEqual(args[0].construct_file_path, "/tmp/dump/step1/rank0/construct.json")
+            self.assertEqual(args[0].dump_tensor_data_dir, "/tmp/dump/step1/rank0/dump_tensor_data")
+            self.service.data_collector.initialize_json_file.assert_called_once_with(
+                framework=Const.MT_FRAMEWORK
+            )
+
+    @patch.object(Service, 'check_model_valid')
     @patch.object(Service, 'need_end_service', return_value=False)
-    def test_start_stop_cycle(self, mock_need_end_service):
+    def test_start_stop_cycle(self, mock_need_end_service, mock_check_model_valid):
         self.service.model = nn.Cell()
+        mock_check_model_valid.return_value = self.service.model
         self.should_stop_service = False
         self.service.start(self.service.model)
+        mock_check_model_valid.assert_called_with(self.service.model)
         self.assertTrue(self.service.switch)
         self.service.stop()
         self.assertFalse(self.service.switch)
@@ -317,8 +339,9 @@ class TestService(unittest.TestCase):
         cell_mock.primitive_api = primitive_attr
         primitive_combined_name = primitive_name + Const.SEP + primitive_attr.__class__.__name__
         self.service.model = mock_model
-        self.service.model.cells_and_names.return_value = [("cell_name", cell_mock)]
-        self.service.register_primitive_hook()
+        with patch('msprobe.mindspore.service.get_cells_and_names') as mock_get_cells_and_names:
+            mock_get_cells_and_names.return_value = {'-1': [("cell_name", cell_mock)]}
+            self.service.register_primitive_hook()
         self.assertTrue(hasattr(primitive_attr.__class__, '__call__'))
         self.assertEqual(self.service.primitive_hook_service.wrap_primitive.call_args[0][1],
                          primitive_combined_name)
