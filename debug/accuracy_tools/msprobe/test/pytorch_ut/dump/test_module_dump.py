@@ -24,12 +24,12 @@ from msprobe.pytorch.dump.module_dump.module_processer import ModuleProcesser
 class TestModuleDumper(unittest.TestCase):
     def setUp(self):
         self.service = MagicMock()
-        with patch('msprobe.pytorch.hook_module.api_register.get_api_register'):
+        with patch('msprobe.pytorch.dump.module_dump.module_dump.get_api_register'):
             self.module_dumper = ModuleDumper(self.service)
 
     def test__init__(self):
         self.service = MagicMock()
-        with patch('msprobe.pytorch.hook_module.api_register.get_api_register') as mock_get_api_register:
+        with patch('msprobe.pytorch.dump.module_dump.module_dump.get_api_register') as mock_get_api_register:
             self.module_dumper = ModuleDumper(self.service)
             self.assertEqual(self.module_dumper.service, self.service)
             mock_get_api_register.assert_called_once()
