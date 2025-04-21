@@ -16,7 +16,7 @@
 from collections import defaultdict
 import tempfile
 import unittest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 
 import numpy as np
 import mindspore as ms
@@ -193,10 +193,9 @@ class TestPrimitiveHookService(unittest.TestCase):
         # 调用 hook_primitive_inputs
         hook_primitive_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents
         with patch.object(ops, 'HookBackward') as mock_HookBackward:
-            mock_hbw = MagicMock()
-            target_value = Tensor([0], dytpe=ms.float32)
+            target_value = Tensor([1.0])
+            mock_hbw = mock_HookBackward.return_value
             mock_hbw.return_value = target_value
-            mock_HookBackward.return_value = mock_hbw
             hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
             self.assertEqual(mock_HookBackward.call_count, len(args))
             for hooked_input in hooked_inputs:
@@ -212,10 +211,9 @@ class TestPrimitiveHookService(unittest.TestCase):
         hook_primitive_outputs = self.primitive_hook_service.wrap_primitive(None,
                                                                             "example").__closure__[1].cell_contents
         with patch.object(ops, 'HookBackward') as mock_HookBackward:
-            mock_hbw = MagicMock()
-            target_value = Tensor([0], dytpe=ms.float32)
+            target_value = Tensor([1.0])
+            mock_hbw = mock_HookBackward.return_value
             mock_hbw.return_value = target_value
-            mock_HookBackward.return_value = mock_hbw
             hooked_outputs = hook_primitive_outputs(out, captured_grads_output, updated_primitive_name)
             self.assertEqual(mock_HookBackward.call_count, len(out))
             for hooked_output in hooked_outputs:
@@ -233,10 +231,9 @@ class TestPrimitiveHookService(unittest.TestCase):
         # 调用 wrapped_primitive_call 并检查 hooked_inputs 是否与原始 args 相同
         try:
             with patch.object(ops, 'HookBackward') as mock_HookBackward:
-                mock_hbw = MagicMock()
-                target_value = Tensor([0], dytpe=ms.float32)
+                target_value = Tensor([1.0])
+                mock_hbw = mock_HookBackward.return_value
                 mock_hbw.return_value = target_value
-                mock_HookBackward.return_value = mock_hbw
                 hooked_inputs = wrapped_primitive_call.__closure__[0].cell_contents(args, captured_grads_input,
                                                                                     updated_primitive_name)
                 self.assertEqual(mock_HookBackward.call_count, len(args))
