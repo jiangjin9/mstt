@@ -161,6 +161,7 @@ class TestService(unittest.TestCase):
             self.service.data_collector.update_dump_paths.reset_mock()
             self.service.data_collector.initialize_json_file.reset_mock()
 
+            mock_is_mindtorch.return_value = True
             self.service.create_dirs()
             mock_create_directory.assert_has_calls(
                 [unittest.mock.call(path) for path in expected_calls], any_order=True)
