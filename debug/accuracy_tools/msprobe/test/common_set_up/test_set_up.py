@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import importlib
 from unittest import TestCase
 from unittest.mock import MagicMock
 
@@ -25,13 +26,14 @@ except ImportError:
     setattr(mint, 'distributed', distributed)
 
 # ensure not to import torch_npu
-from msprobe.mindspore.dump.hook_cell.api_register import get_api_register
+from msprobe.mindspore import service
 
 from .mindtorch import reset_torch_tensor
 from msprobe.mindspore.common import utils
 from msprobe.mindspore.common.utils import is_mindtorch
 
-is_mindtorch()
+utils.mindtorch_check_result = None
+importlib.reload(service)
 reset_torch_tensor()
 
 
