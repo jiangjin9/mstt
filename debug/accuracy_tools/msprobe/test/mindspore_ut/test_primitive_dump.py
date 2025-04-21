@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-# Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
-# Licensed under the Apache License, Version 2.0 (the "License");
+# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
@@ -13,16 +12,16 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
-import unittest
-import mindspore as ms
-import numpy as np
-import os
-from unittest.mock import Mock, patch
-
-from mindspore import nn
 
 import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import mindspore as ms
+import numpy as np
+from mindspore import nn
+from mindspore.common.tensor import Tensor
+
 from msprobe.core.common.utils import Const
 from msprobe.mindspore.service import Service
 from msprobe.core.common.exceptions import MsprobeException
@@ -31,7 +30,6 @@ from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 from collections import defaultdict
 from msprobe.mindspore.dump.hook_cell.primitive_hooks import PrimitiveHookService
-from mindspore.common.tensor import Tensor
 
 
 class DummyModel(nn.Cell):
@@ -73,7 +71,7 @@ class TestService(unittest.TestCase):
 
     def test_check_model_valid_invalid_model(self):
         model = "invalid_model"
-        with self.assertRaises(MsprobeException) as context:
+        with self.assertRaises(MsprobeException):
             self.service.check_model_valid(model)
 
     def test_update_primitive_counters(self):
@@ -148,7 +146,6 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 调用 wrap_primitive 获取包装函数通过闭包显式调用backward_hook
         hook_primitive_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents
-        wrapped_primitive_call = self.primitive_hook_service.wrap_primitive(None, "example")
 
         create_backward_hook = hook_primitive_inputs.__closure__[0].cell_contents
 
@@ -163,7 +160,6 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         backward_hook(grad_2)
         self.assertEqual(len(captured_grads), 6)  # 捕获到两个梯度
-        print(f"1After first backward_hook call, len(captured_grads): {len(captured_grads)}")
 
         # 调用到达阈值，验证数据收集
         self.assertTrue(self.mock_service_instance.data_collector.backward_output_data_collect.called)
@@ -177,7 +173,6 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 调用 wrap_primitive 获取包装函数通过闭包显式调用backward_hook
         hook_primitive_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents
-        wrapped_primitive_call = self.primitive_hook_service.wrap_primitive(None, "example")
 
         create_backward_hook = hook_primitive_inputs.__closure__[0].cell_contents
 
@@ -214,14 +209,7 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 调用 wrap_primitive 获取包装函数通过闭包显式调用backward_hook
         hook_primitive_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents
-        wrapped_primitive_call = self.primitive_hook_service.wrap_primitive(None, "example")
-        if wrapped_primitive_call.__closure__:
-            for i, closure in enumerate(wrapped_primitive_call.__closure__):
-                print(f"Closure[{i}]:", closure.cell_contents)
 
-        if hook_primitive_inputs.__closure__:
-            for i, closure in enumerate(hook_primitive_inputs.__closure__):
-                print(f"2Closure[{i}]:", closure.cell_contents)
         create_backward_hook = hook_primitive_inputs.__closure__[0].cell_contents
 
         backward_hook = create_backward_hook(captured_grads, num_tensors, updated_primitive_name, hook_type)
@@ -235,7 +223,6 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         backward_hook(grad_2)
         self.assertEqual(len(captured_grads), 6)  # 捕获到两个梯度
-        print(f"After first backward_hook call, len(captured_grads): {len(captured_grads)}")
 
         # 调用到达阈值，验证数据收集
         self.assertTrue(self.mock_service_instance.data_collector.backward_input_data_collect.called)
@@ -282,18 +269,13 @@ class TestPrimitiveHookService(unittest.TestCase):
         updated_primitive_name = "test_primitive_input"
 
         # 调用 hook_primitive_inputs
-        hooked_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents(args,
-                                                                                                                 captured_grads_input,
-                                                                                                                 updated_primitive_name)
+        hook_primitive_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents
+        hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
 
         # 验证 hooked_inputs 是否正确添加了 hook
         for arg, hooked_arg in zip(args, hooked_inputs):
             if isinstance(arg, Tensor):
-                print(f"Captured hooked_arg after hook: {hooked_arg}")
                 self.assertTrue(hasattr(hooked_arg, 'grad_fn'))
-
-        # 打印调试信息
-        print(f"Captured gradients after hook: {captured_grads_input}")
 
     def test_hook_primitive_outputs(self):
         # 模拟前向输出
@@ -310,9 +292,6 @@ class TestPrimitiveHookService(unittest.TestCase):
         for tensor, hooked_tensor in zip(out, hooked_outputs):
             if isinstance(tensor, Tensor):
                 self.assertTrue(hasattr(hooked_tensor, 'grad_fn'))
-
-        # 打印调试信息
-        print(f"Captured gradients after output hook: {captured_grads_output}")
 
     def test_wrapped_primitive_call_args(self):
         # 模拟前向输入
@@ -331,12 +310,10 @@ class TestPrimitiveHookService(unittest.TestCase):
                 if isinstance(arg, Tensor):
                     self.assertTrue(hasattr(hooked_arg, 'grad_fn'))
                     self.assertTrue(np.array_equal(arg.asnumpy(), hooked_arg.asnumpy()))
-                    print(f"Arg type: {type(arg)}, Hooked input type: {type(hooked_arg)}")
                 else:
                     self.assertEqual(arg, hooked_arg)
         except Exception as e:
             self.fail(f"wrapped_primitive_call raised an exception: {e}")
-
 
     def test_update_primitive_counters_multiple(self):
         # 测试更新 primitive 计数器的功能，增加多个不同名称的测试
@@ -416,12 +393,10 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         for captured_grads in captured_grads_sets:
             updated_primitive_name = "MatMul.Backward"
-            num_tensors = len(captured_grads)
             hook = self.primitive_hook_service.wrap_primitive(Mock(), "MatMul")
 
             backward_hook = hook(Mock(), captured_grads, updated_primitive_name, Const.INPUT)
             self.assertIsNotNone(backward_hook)
-
 
     @patch('msprobe.mindspore.dump.hook_cell.primitive_hooks.ops.HookBackward')
     def test_wrap_primitive_forward_and_backward_hooks(self, mock_hook_backward):
@@ -446,9 +421,6 @@ class TestPrimitiveHookService(unittest.TestCase):
             for i in range(5):
                 self.primitive_hook_service.update_primitive_counters(name)
                 self.assertEqual(self.primitive_hook_service.primitive_counters[name], i)
-
-
-
 
     def test_update_primitive_counters(self):
         primitive_name = "MatMul"
@@ -496,7 +468,7 @@ class TestPrimitiveHookService(unittest.TestCase):
         wrapped_func = self.primitive_hook_service.wrap_primitive(mock_origin_func, "MatMul")
 
         # 模拟反向传播过程，调用包装的 primitive
-        with patch.object(self.mock_service_instance.data_collector, 'backward_data_collect') as mock_backward_collect:
+        with patch.object(self.mock_service_instance.data_collector, 'backward_data_collect'):
             result = wrapped_func(Mock(), input_tensor)
 
             # 验证结果是 Tensor 实例
@@ -544,7 +516,6 @@ class TestPrimitiveHookService(unittest.TestCase):
         # 测试 create_backward_hook 的功能
         captured_grads = []
         updated_primitive_name = "MatMul.Backward"
-        num_tensors = 2
 
         # 创建 backward hook
         backward_hook = self.primitive_hook_service.wrap_primitive(Mock(), "MatMul")
