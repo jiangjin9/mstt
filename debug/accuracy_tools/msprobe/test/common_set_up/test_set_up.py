@@ -18,15 +18,15 @@ from unittest.mock import MagicMock
 
 from mindspore import mint
 
-from .mindtorch import reset_torch_tensor
-from msprobe.mindspore.common import utils
-from msprobe.mindspore.common.utils import is_mindtorch
-
 try:
     from mint import distributed
 except ImportError:
     distributed = MagicMock()
     setattr(mint, 'distributed', distributed)
+
+from .mindtorch import reset_torch_tensor
+from msprobe.mindspore.common import utils
+from msprobe.mindspore.common.utils import is_mindtorch
 
 is_mindtorch()
 reset_torch_tensor()
