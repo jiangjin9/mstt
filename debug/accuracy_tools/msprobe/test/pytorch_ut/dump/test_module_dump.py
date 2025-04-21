@@ -16,6 +16,8 @@
 import unittest
 from unittest.mock import patch, MagicMock
 
+from torch import nn
+
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.dump.module_dump.module_dump import ModuleDumper
 from msprobe.pytorch.dump.module_dump.module_processer import ModuleProcesser
@@ -35,7 +37,7 @@ class TestModuleDumper(unittest.TestCase):
             mock_get_api_register.assert_called_once()
 
     def test_start_module_dump(self):
-        module = MagicMock()
+        module = nn.Module()
         with patch.object(logger, 'info_on_rank_0') as mock_info:
             module.msprobe_hook = True
             ModuleProcesser.enable_module_dump = False
