@@ -24,6 +24,9 @@ except ImportError:
     distributed = MagicMock()
     setattr(mint, 'distributed', distributed)
 
+# ensure not to import torch_npu
+from msprobe.mindspore.dump.hook_cell.api_register import get_api_register
+
 from .mindtorch import reset_torch_tensor
 from msprobe.mindspore.common import utils
 from msprobe.mindspore.common.utils import is_mindtorch
