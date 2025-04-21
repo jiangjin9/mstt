@@ -16,11 +16,11 @@
 from collections import defaultdict
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, MagicMock
 
-import mindspore as ms
 import numpy as np
-from mindspore.common.tensor import Tensor
+import mindspore as ms
+from mindspore import Tensor, ops
 
 from msprobe.core.common.utils import Const
 from msprobe.mindspore.service import Service
@@ -192,12 +192,15 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 调用 hook_primitive_inputs
         hook_primitive_inputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[0].cell_contents
-        hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
-
-        # 验证 hooked_inputs 是否正确添加了 hook
-        for arg, hooked_arg in zip(args, hooked_inputs):
-            if isinstance(arg, Tensor):
-                self.assertTrue(hasattr(hooked_arg, 'grad_fn'))
+        with patch.object(ops, 'HookBackward') as mock_HookBackward:
+            mock_hbw = MagicMock()
+            target_value = Tensor([0], dytpe=ms.float32)
+            mock_hbw.return_value = target_value
+            mock_HookBackward.return_value = mock_hbw
+            hooked_inputs = hook_primitive_inputs(args, captured_grads_input, updated_primitive_name)
+            self.assertEqual(mock_HookBackward.call_count, len(args))
+            for hooked_input in hooked_inputs:
+                self.assertTrue((hooked_input == target_value).all())
 
     def test_hook_primitive_outputs(self):
         # 模拟前向输出
@@ -206,14 +209,17 @@ class TestPrimitiveHookService(unittest.TestCase):
         updated_primitive_name = "test_primitive_output"
 
         # 调用 hook_primitive_outputs
-        hook_primitive_outputs = self.primitive_hook_service.wrap_primitive(None, "example").__closure__[
-            1].cell_contents
-        hooked_outputs = hook_primitive_outputs(out, captured_grads_output, updated_primitive_name)
-
-        # 验证 hooked_outputs 是否正确添加了 hook
-        for tensor, hooked_tensor in zip(out, hooked_outputs):
-            if isinstance(tensor, Tensor):
-                self.assertTrue(hasattr(hooked_tensor, 'grad_fn'))
+        hook_primitive_outputs = self.primitive_hook_service.wrap_primitive(None,
+                                                                            "example").__closure__[1].cell_contents
+        with patch.object(ops, 'HookBackward') as mock_HookBackward:
+            mock_hbw = MagicMock()
+            target_value = Tensor([0], dytpe=ms.float32)
+            mock_hbw.return_value = target_value
+            mock_HookBackward.return_value = mock_hbw
+            hooked_outputs = hook_primitive_outputs(out, captured_grads_output, updated_primitive_name)
+            self.assertEqual(mock_HookBackward.call_count, len(out))
+            for hooked_output in hooked_outputs:
+                self.assertTrue((hooked_output == target_value).all())
 
     def test_wrapped_primitive_call_args(self):
         # 模拟前向输入
@@ -226,14 +232,16 @@ class TestPrimitiveHookService(unittest.TestCase):
 
         # 调用 wrapped_primitive_call 并检查 hooked_inputs 是否与原始 args 相同
         try:
-            hooked_inputs = wrapped_primitive_call.__closure__[0].cell_contents(args, captured_grads_input,
-                                                                                updated_primitive_name)
-            for arg, hooked_arg in zip(args, hooked_inputs):
-                if isinstance(arg, Tensor):
-                    self.assertTrue(hasattr(hooked_arg, 'grad_fn'))
-                    self.assertTrue(np.array_equal(arg.asnumpy(), hooked_arg.asnumpy()))
-                else:
-                    self.assertEqual(arg, hooked_arg)
+            with patch.object(ops, 'HookBackward') as mock_HookBackward:
+                mock_hbw = MagicMock()
+                target_value = Tensor([0], dytpe=ms.float32)
+                mock_hbw.return_value = target_value
+                mock_HookBackward.return_value = mock_hbw
+                hooked_inputs = wrapped_primitive_call.__closure__[0].cell_contents(args, captured_grads_input,
+                                                                                    updated_primitive_name)
+                self.assertEqual(mock_HookBackward.call_count, len(args))
+                for hooked_input in hooked_inputs:
+                    self.assertTrue((hooked_input == target_value).all())
         except Exception as e:
             self.fail(f"wrapped_primitive_call raised an exception: {e}")
 
