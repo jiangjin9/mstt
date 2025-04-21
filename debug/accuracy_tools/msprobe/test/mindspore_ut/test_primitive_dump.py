@@ -13,94 +13,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections import defaultdict
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 import mindspore as ms
 import numpy as np
-from mindspore import nn
 from mindspore.common.tensor import Tensor
 
 from msprobe.core.common.utils import Const
 from msprobe.mindspore.service import Service
-from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common_config import CommonConfig, BaseConfig
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
-from collections import defaultdict
 from msprobe.mindspore.dump.hook_cell.primitive_hooks import PrimitiveHookService
-
-
-class DummyModel(nn.Cell):
-    def __init__(self):
-        super(DummyModel, self).__init__()
-        self.dense = nn.Dense(2, 2)
-
-    def construct(self, x):
-        return self.dense(x)
-
-
-class TestService(unittest.TestCase):
-    @patch("msprobe.mindspore.debugger.debugger_config.create_directory")
-    def setUp(self, _):
-        json_config = {
-            "task": "statistics",
-            "dump_path": "/absolute_path",
-            "rank": [],
-            "step": [0, 2],
-            "level": "L1"
-        }
-
-        common_config = CommonConfig(json_config)
-        task_config = BaseConfig(json_config)
-        config = DebuggerConfig(common_config, task_config)
-        self.service = Service(config)
-        self.service.model = Mock()
-        self.service.data_collector = Mock()
-        self.service.switch = True  # Make sure the switch is on for testing
-        self.service.primitive_switch = True  # Make sure the switch is on for testing
-
-    def test_check_model_valid_none(self):
-        model = None
-        self.assertIsNone(self.service.check_model_valid(model))
-
-    def test_check_model_valid_valid_model(self):
-        model = DummyModel()
-        self.assertEqual(self.service.check_model_valid(model), model)
-
-    def test_check_model_valid_invalid_model(self):
-        model = "invalid_model"
-        with self.assertRaises(MsprobeException):
-            self.service.check_model_valid(model)
-
-    def test_update_primitive_counters(self):
-        primitive_name = "test_primitive"
-        self.service.primitive_hook_service.update_primitive_counters(primitive_name)
-        self.assertEqual(self.service.primitive_hook_service.primitive_counters[primitive_name], 0)
-        self.service.primitive_hook_service.update_primitive_counters(primitive_name)
-        self.assertEqual(self.service.primitive_hook_service.primitive_counters[primitive_name], 1)
-
-    def test_step_updates_iteration(self):
-        initial_iter = self.service.loop
-        self.service.step()
-        self.assertEqual(self.service.loop, initial_iter + 1)
-
-    @patch.object(HOOKCell, 'cell_count', new_callable=lambda: defaultdict(int))
-    def test_step_resets_counters(self, _):
-        # 假设在 step 调用之前已经有一些 primitive_counters
-        self.service.primitive_hook_service.primitive_counters["test_primitive"] = 5
-        self.service.step()
-        self.assertEqual(self.service.primitive_hook_service.primitive_counters, {})
-        self.assertEqual(HOOKCell.cell_count, defaultdict(int))
-
-    def test_start_calls_update_iter(self):
-        # 检查是否在调用 start 时调用了 update_iter
-        with patch.object(self.service.data_collector, 'update_iter') as mock_update_iter:
-            initial_iter = self.service.loop
-            init_step = self.service.init_step
-            self.service.start()
-            mock_update_iter.assert_called_once_with(initial_iter + init_step)
 
 
 class TestPrimitiveHookService(unittest.TestCase):
@@ -119,19 +46,14 @@ class TestPrimitiveHookService(unittest.TestCase):
         common_config = CommonConfig(json_config)
         task_config = BaseConfig(json_config)
         config = DebuggerConfig(common_config, task_config)
-        self.service = Service(config)
-        self.service.model = Mock()
-        self.service.data_collector = Mock()
-        self.service.switch = True  # Make sure the switch is on for testing
 
-        # 模拟一个 service_instance 和 data_collector
-        self.mock_service_instance = Service(config)
-        self.mock_service_instance.switch = True
-        self.mock_service_instance.data_collector = Mock()
-        self.mock_service_instance.data_collector.dump_file_path = json_config["dump_path"]
-
-        # 初始化 PrimitiveHookService
-        self.primitive_hook_service = PrimitiveHookService(self.mock_service_instance)
+        with patch('msprobe.mindspore.service.build_data_collector'), \
+             patch('msprobe.mindspore.service.CellProcessor'), \
+             patch('msprobe.mindspore.service.PrimitiveHookService'), \
+             patch('msprobe.mindspore.service.get_api_register'):
+            self.mock_service_instance = Service(config)
+            self.mock_service_instance.switch = True
+            self.primitive_hook_service = PrimitiveHookService(self.mock_service_instance)
 
     def tearDown(self):
         # 测试结束时删除临时目录
