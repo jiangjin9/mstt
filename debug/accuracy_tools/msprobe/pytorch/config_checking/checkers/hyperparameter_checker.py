@@ -20,6 +20,7 @@ import tempfile
 from difflib import SequenceMatcher
 
 from typing import Union, List, Dict, Any
+import pandas as pd
 
 from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
 from msprobe.pytorch.config_checking.config_checker import register_checker_item
@@ -41,6 +42,8 @@ class HyperparameterChecker(BaseChecker):
         "weight_decay": ["wd", "weightdecay"],
         "dropout_rate": ["dropout", "drop_rate"],
     }
+
+    result_header = ["file", "bench_para", "cmp_para", "bench_value", "cmp_value", "matched_with", "level"]
 
     @staticmethod
     def pack(pack_input):
@@ -82,43 +85,32 @@ class HyperparameterChecker(BaseChecker):
         for filename in all_files:
             bench_params = bench_hyperparameters.get(filename, {})
             cmp_params = cmp_hyperparameters.get(filename, {})
-
             if bench_params and cmp_params:
                 all_diffs.extend(HyperparameterChecker.compare_param(bench_params, cmp_params, filename))
-
-            elif bench_params is not None:
-                all_diffs.append(f"[Only in benchmark] File: {filename}")
-            else:
-                all_diffs.append(f"[Only in compare] File: {filename}")
-        return HyperparameterChecker.target_name_in_zip, True, None
+        df = pd.DataFrame(all_diffs, columns=HyperparameterChecker.result_header)
+        pass_check = "error" not in df['level'].values
+        return HyperparameterChecker.target_name_in_zip, pass_check, df
 
     @staticmethod
     def compare_param(bench_params, cmp_params, filename):
         all_diffs = []
-        file_diffs = []
         bench_param_names = bench_params.keys()
         for bench_param_name in bench_param_names:
             matched_cmp_param_name = HyperparameterChecker._fuzzy_match_parameter(bench_param_name, cmp_params)
+            bench_param_value = bench_params[bench_param_name]
             if matched_cmp_param_name:
-                bench_param_value = bench_params[bench_param_name]
                 cmp_param_value = cmp_params[matched_cmp_param_name]
                 if bench_param_value != cmp_param_value:
-                    diff = compare_dict({bench_param_name: bench_param_value},
-                                        {matched_cmp_param_name: cmp_param_value})
-                    if diff:
-                        file_diffs.extend(
-                            [f"  Parameter '{bench_param_name}' (matched with '{matched_cmp_param_name}'): {d}"
-                             for d in diff])
+                    all_diffs.append(
+                        [filename, bench_param_name, matched_cmp_param_name, bench_param_value, cmp_param_value,
+                         matched_cmp_param_name, "error"])
                 del cmp_params[matched_cmp_param_name]
             else:
-                file_diffs.append(
-                    f"  [Only in benchmark] Parameter: '{bench_param_name}': {bench_params[bench_param_name]}")
+                all_diffs.append(
+                    [filename, bench_param_name, "Only in benchmark", bench_param_value, "", "", "warning"])
         for cmp_param_name, cmp_param_value in cmp_params.items():
-            file_diffs.append(f"  [Only in compare] Parameter: '{cmp_param_name}': {cmp_param_value}")
-        if file_diffs:
-            file_diffs.sort()
-            all_diffs.append(f"File: {filename}")
-            all_diffs.extend(file_diffs)
+            all_diffs.append([filename, "Only in comparison", cmp_param_name, "", cmp_param_value, "", "warning"])
+        all_diffs.sort()
         return all_diffs
 
     @staticmethod
