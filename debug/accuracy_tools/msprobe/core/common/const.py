@@ -134,6 +134,7 @@ class Const:
     NPU = 'NPU'
     NPU_LOWERCASE = 'npu'
     CPU_LOWERCASE = 'cpu'
+    GPU_LOWERCASE = 'gpu'
     CUDA_LOWERCASE = 'cuda'
     DEVICE = 'device'
     DISTRIBUTED = 'Distributed'
@@ -330,6 +331,8 @@ class Const:
             PT_API_TYPE_DIST: DIST_API_TYPE_PREFIX
         }
     }
+
+    ASCEND = "ASCEND"
 
 
 class CompareConst:
