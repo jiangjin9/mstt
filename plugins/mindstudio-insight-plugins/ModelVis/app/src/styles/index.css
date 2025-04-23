@@ -1,8 +1,36 @@
-@import "fonts.css";
+@import "tailwindcss";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+    button:not(:disabled),
+    [role="button"]:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
+@theme {
+    --color-dark-primary: #1A1A1A;
+    --color-dark-secondary: #1D1D1D;
+    --color-dark-medium: #2E2D2D;
+    --color-dark-light: #31303B
+}
+
+@font-face {
+    font-family: "Inter var";
+    font-weight: 100 900;
+    font-display: swap;
+    font-style: normal;
+    src: url("Inter.var.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    font-weight: normal;
+    font-display: swap;
+    font-style: normal;
+    src: url("JetBrainsMono.woff2") format("woff2");
+}
 
 html {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -11,6 +39,13 @@ html {
 
 html, body, .root {
     background-color: rgba(255, 255, 255, 0.35);
+}
+
+body {
+    overflow: hidden;
+    position: fixed;
+    width: 100vw;
+    height: 100vh;
 }
 
 .dark {
@@ -25,7 +60,7 @@ h2::selection,
 h3::selection,
 input::selection {
     color: white;
-    background-color: #31e2e1;
+    background-color: #31E2E1;
 }
 
 button, div {
@@ -36,13 +71,7 @@ image {
     -webkit-user-drag: none;
 }
 
-@layer components {
-    .tooltip {
-        @apply bg-neutral-700 text-white rounded w-max
-    }
-}
-
-.Tooltip {
+.tooltip {
     background-color: #444;
     z-index: 50;
     color: white;
@@ -55,7 +84,7 @@ image {
 }
 
 .scrollbar {
-    overflow-y: auto;
+    overflow-y: scroll;
 }
 
 .scrollbar::-webkit-scrollbar {
@@ -64,15 +93,20 @@ image {
 }
 
 .scrollbar::-webkit-scrollbar-track {
-    background: #ffffff;
+    background: #FFFFFF;
+    border-radius: 2px;
+}
+
+.dark .scrollbar::-webkit-scrollbar-track {
+    background: #1A1A1A;
     border-radius: 2px;
 }
 
 .scrollbar::-webkit-scrollbar-thumb {
-    background: #a3e3f4;
+    background: #A3E3F4;
     border-radius: 2px;
 }
 
 .scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #74eff1;
+    background: #74EFF1;
 }
