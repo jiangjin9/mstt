@@ -1,0 +1,30 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "lib": [
+            "DOM",
+            "ESNext"
+        ],
+        "types": [
+            "@rsbuild/core/types",
+            "@webgpu/types",
+            "@types/bun"
+        ],
+        "module": "ESNext",
+        "jsx": "react-jsx",
+        "strict": true,
+        "skipLibCheck": true,
+        "allowSyntheticDefaultImports": true,
+        "esModuleInterop": false,
+        "isolatedModules": true,
+        "allowJs": true,
+        "resolveJsonModule": true,
+        "moduleResolution": "Bundler",
+        "useDefineForClassFields": true,
+        "baseUrl": "src"
+    },
+    "include": [
+        "benchmark",
+        "src/**/*"
+    ]
+}

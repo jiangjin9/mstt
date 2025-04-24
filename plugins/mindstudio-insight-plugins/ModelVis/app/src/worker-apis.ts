@@ -1,0 +1,89 @@
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import WebWorker from "worker"
+
+export const workerLayoutRs = (data: NodesEdges) =>
+    WebWorker.postMessage({ type: "rust-layout", data })
+
+type MainThreadInitPayload = Omit<InitPayload, "type" | "devicePixelRatio">
+export const workerInit = (payload: MainThreadInitPayload) => {
+    const { offscreenCanvas, hlOffscreenCanvas, width, height, theme } = payload
+
+    return WebWorker.postMessage(
+        {
+            type: "init",
+            offscreenCanvas,
+            hlOffscreenCanvas,
+            width,
+            height,
+            theme,
+            devicePixelRatio
+        },
+        [offscreenCanvas, hlOffscreenCanvas]
+    )
+}
+
+export const workerNewProj = (data: NodesEdges) =>
+    WebWorker.postMessage({ type: "new-proj", data })
+
+export const workerTransform = (translate: Translate, zoom: number) =>
+    WebWorker.postMessage({ type: "transform", translate, zoom })
+
+export const workerToggleTheme = (theme: Theme) =>
+    WebWorker.postMessage({ type: "toggle-theme", theme })
+
+/**
+ * ## Why
+ * #### Put all data in `web worker`
+ * Most of the time, `structure cloning` is used for data communication between
+ * the Main thread and the Worker thread. The cloning cost of deep objects is
+ * very high. For example, Quadtree or RBrush, which usually has more than 4 layers.
+ * To reduce data transmission, all the original data is stored in the Worker,
+ * and the nodes array only needs to be sent once from the main thread to
+ * the Worker when the file is opened for the first time.
+ *
+ * ## However
+ * The search function needs to be singled out.
+ * Only talking about when the data volume is extremely large, such as 50,000 nodes.
+ * The search pop-up window will initially display the grouping of all nodes (currently).
+ * This is achieved through Object.groupBy, so putting nodes in the main thread
+ * is actually a completely possible solution. This way, there's no need to
+ * transfer data every time(`1~3ms`).
+ *
+ * ## Furthermore
+ * Need to explore a solution to better display the search results.
+ * Users don't expect to see thousands of results for any random input.
+ */
+export const workerSearch = (query: string) =>
+    WebWorker.postMessage({ type: "search", query })
+
+export const workerHitTest = (clientX: number, clientY: number) =>
+    WebWorker.postMessage({ type: "hit-test", clientX, clientY })
+
+export const workerHighlight = (target: RenderNode | RenderEdge) =>
+    WebWorker.postMessage({ type: "highlight", target })
+
+export const workerToggleDynOp = (mark: boolean) =>
+    WebWorker.postMessage({ type: "toggle-dyn-op", mark })
+
+export const workerInitSubgraphs = (subgraphs: string[][]) =>
+    WebWorker.postMessage({ type: "init-subgraphs", subgraphs })
+
+export const workerToggleSubgraphs = (display: boolean) =>
+    WebWorker.postMessage({ type: "toggle-subgraphs", display })
+
+export const workerCleanUp = () =>
+    WebWorker.postMessage({ type: "destroy" })

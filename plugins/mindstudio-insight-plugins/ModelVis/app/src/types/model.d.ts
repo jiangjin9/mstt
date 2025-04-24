@@ -1,0 +1,102 @@
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+type StringLike = {
+    type: "string-like"
+    value: string
+}
+
+type StringLikeArray = {
+    type: "string-like-array"
+    value: string[]
+}
+
+type TensorVal = {
+    type: "tensor-val"
+    value: string
+}
+
+type TensorVals = {
+    type: "tensor-vals"
+    value: string[]
+}
+
+type TensorsTuple = {
+    type: "tensors-tuple"
+    value: string[][]
+}
+
+type AttrValue =
+    | StringLike
+    | StringLikeArray
+    | TensorVal
+    | TensorVals
+    | TensorsTuple
+
+type ModelNode = {
+    input: string[]
+    output: string[]
+    opType: string
+    attributes: Record<string, AttrValue>
+}
+
+type ModelNodes = Record<string, ModelNode>
+
+type ModelParameters = Record<string, string>
+
+type ModelData = {
+    name: string
+    nodes: ModelNodes
+    parameters: ModelParameters
+}
+
+type RenderNode = BoundingRect & {
+    id: string
+    opType: string
+    dynamic: boolean
+}
+
+type RenderEdge = BoundingRect & {
+    source: string
+    target: string
+    points: Point[]
+    path: string
+}
+
+type LayoutRet = {
+    model: ModelData,
+    nodes: RenderNode[]
+    edges: RenderEdge[]
+}
+
+type NodesEdges = {
+    nodes: RenderNode[]
+    edges: RenderEdge[]
+}
+
+type NodeId = {
+    gid: number
+    nid: string
+}
+
+type SubgraphInstance = {
+    node_num: number
+    node_ids: NodeId[]
+}
+
+type SubgraphRet = {
+    total: number
+    instances: SubgraphInstance[]
+}
