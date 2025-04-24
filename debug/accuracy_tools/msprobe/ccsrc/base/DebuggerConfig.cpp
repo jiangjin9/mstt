@@ -30,7 +30,7 @@ namespace MindStudioDebugger {
 
 template<typename T>
 DebuggerErrno ParseJsonBaseObj2Var(const nlohmann::json& content, const std::string& field, T& output,
-                                   bool mandatory=false)
+                                   bool mandatory = false)
 {
     nlohmann::json::const_iterator iter = content.find(field);
     if (iter == content.end()) {
@@ -52,7 +52,7 @@ DebuggerErrno ParseJsonBaseObj2Var(const nlohmann::json& content, const std::str
 
 template<typename T>
 DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content, const std::string& field,
-                                const std::map<int32_t, std::string>& enum2name, T& output, bool mandatory=false) {
+                                const std::map<int32_t, std::string>& enum2name, T& output, bool mandatory = false) {
     DebuggerErrno ret;
     std::string value;
 
@@ -74,33 +74,35 @@ DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content, const std::
     return DebuggerErrno::OK;
 }
 
-#define PARSE_OPTIONAL_FIELD_CHECK_RET(content, field, output)                                                        \
-    {                                                                                                                 \
-        if (ParseJsonBaseObj2Var<decltype(output)>(content, field, output) != DebuggerErrno::OK) {                    \
-            LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE,                                                             \
-                      "Field " + std::string(field) + " cannot be parsed.");                                          \
-        }                                                                                                             \
+void PARSE_OPTIONAL_FIELD_CHECK_RET(content, field, output)
+    {
+        if (ParseJsonBaseObj2Var<decltype(output)>(content, field, output) != DebuggerErrno::OK) {
+            LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE,
+                      "Field " + std::string(field) + " cannot be parsed.");
+        }
     }
 
-#define PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, field, transMap, output)                                        \
-    {                                                                                                                 \
-        if (ParseJsonStringAndTrans<decltype(output)>(content, field, transMap, output) != DebuggerErrno::OK) {       \
-            LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE,                                                             \
-                      "Value of field " + std::string(field) + " is unknown.");                                       \
-        }                                                                                                             \
+void PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, field, transMap, output)
+    {
+        if (ParseJsonStringAndTrans<decltype(output)>(content, field, transMap, output) != DebuggerErrno::OK) {
+            LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE,
+                      "Value of field " + std::string(field) + " is unknown.");
+        }
     }
 
 static bool DebuggerCfgParseUIntRangeGetBorder(const std::string& exp, uint32_t& left, uint32_t& right)
 {
     if (std::count(exp.begin(), exp.end(), '-') != 1) {
-        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "When using a range expression, it should be formatted as \"a-b\".");
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
+                    "When using a range expression, it should be formatted as \"a-b\".");
         return false;
     }
     std::istringstream iss(exp);
     char dash;
     iss >> left >> dash >> right;
     if (iss.fail() || dash != '-') {
-        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "When using a range expression, it should be formatted as \"a-b\".");
+        LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
+                    "When using a range expression, it should be formatted as \"a-b\".");
         return false;
     }
     if (left >= right) {
@@ -418,22 +420,22 @@ void DebuggerConfig::Parse()
 
     commonCfg.Parse(content);
 
-#define PARSE_SUBTASK_CONFIG(enumeration, name, member, basetype) \
-    do {                                                          \
-        if (ELE_IN_VECTOR(commonCfg.tasks, enumeration)) {        \
-            iter = content.find(name);                            \
-            if (iter != content.end()) {                          \
-                member = std::make_shared<basetype>();            \
-                member->Parse(*(iter));                             \
-            }                                                     \
-        }                                                         \
-    } while (0)
+    void PARSE_SUBTASK_CONFIG(enumeration, name, member, basetype)
+    {
+        do {
+            if (ELE_IN_VECTOR(commonCfg.tasks, enumeration)) {
+                iter = content.find(name);
+                if (iter != content.end()) {
+                    member = std::make_shared<basetype>();
+                    member->Parse(*(iter));
+                }
+            }
+        } while (0)
+    }
 
     PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_STATISTICS, kTaskStatistics, statisticCfg, StatisticsCfg);
     PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_TENSOR, kTaskDumpTensor, dumpTensorCfg, DumpTensorCfg);
     PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_OVERFLOW_CHECK, kTaskOverflowCheck, overflowCheckCfg, OverflowCheckCfg);
-
-#undef PARSE_SUBTASK_CONFIG
     return;
 }
 
