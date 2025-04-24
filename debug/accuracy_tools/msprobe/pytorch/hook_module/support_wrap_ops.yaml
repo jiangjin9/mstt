@@ -1933,8 +1933,6 @@ mindspeed:
   - npu_ring_attention_update.npu_ring_attention_update
   - npu_matmul_add.npu_matmul_add_fp32
   - npu_groupmatmul_add.npu_groupmatmul_add_fp32
-  - npu_all_to_all_all_gather_bmm.npu_all_to_all_all_gather_bmm
-  - npu_bmm_reduce_scatter_all_to_all.npu_bmm_reduce_scatter_all_to_all
   - quant_gmm.npu_quant_gmm
   - quant_gmm.npu_quant_gmm_v2
   - npu_apply_fused_ema_adamw.npu_apply_fused_ema_adamw
