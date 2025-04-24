@@ -19,7 +19,7 @@ from collections import defaultdict
 from typing import Dict
 import torch
 from msprobe.pytorch.common.log import logger
-from msprobe.core.common.utils import recursion_depth_decorator
+from msprobe.core.common.decorator import recursion_depth_decorator
 from msprobe.core.common.const import Const
 from msprobe.core.common.file_utils import FileOpen, load_yaml
 from msprobe.pytorch.common.utils import load_pt
