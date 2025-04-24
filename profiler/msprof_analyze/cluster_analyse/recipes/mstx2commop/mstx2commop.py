@@ -82,7 +82,7 @@ class Mstx2Commop(BaseRecipeAnalysis):
             logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
 
-        df['value'] = df['value'].apply(lambda x: json.load(x))
+        df['value'] = df['value'].apply(lambda x: json.loads(x))
         df['opType_primal'] = df['value'].apply(lambda x: x['opName'] + '_')
         df['groupName_primal'] = df['value'].apply(lambda x: x['groupName'])
         df['dataType'] = df['value'].apply(lambda x: x['dataType'])
