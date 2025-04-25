@@ -5,6 +5,7 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
 1. 数据测量：指定待优化的`.sh`训练脚本，`Tinker`通过`profiler`，获取指定模型在当前硬件上，各模型子图在不同并行策略下的开销性能数据；
 2. 策略寻优：指定待优化的`.sh`训练脚本以及步骤1测量数据，`Tinker`通过`optimizer`，推荐时间开销最优的并行策略。
 3. 获取推荐结果脚本：策略寻优默认将脚本生成在`./results/`下的子文件夹中。
+4. 推荐使用一键运行功能，自动执行数据测量&策略寻优。
 
 # 使用前CheckList
 
@@ -24,33 +25,83 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
 
 2. 准备`待优化训练脚本`：配置待优化的`.sh`训练脚本，特别是词表文件（TOKENIZER_PATH或TOKENIZER_MODEL）和数据文件（DATA_PATH）路径配置（Tinker寻优时需要对齐用户实际训练时的模型（训练配置））；
 
+3. 导入ModelLink（MindSpeed-LLM）框架路径`export ML_PATH=/XX/XX/XX/MindSpeed-LLM`
+
+4. 克隆mstt库`git clone https://gitee.com/ascend/mstt.git` ，并切换到poc-tinker分支`git switch poc-tinker`
+
 # 具体使用方式
 
-请通过tinker_auto_parallel入口脚本来使用Tinker的寻优功能， 并在工作目录下运行命令和相关参数
+请通过tinker_auto_parallel入口脚本来使用Tinker的寻优功能，并在工作目录下运行命令和相关参数，建议使用一键运行模式
 
-【通用入口】
+## 一键运行
 
-`python ./tinker/tinker_auto_parallel.py --mode XXX --config XXX.json ...`
+【入口】
 
-【参数】
+`python /xxx/tinker/tinker_auto_parallel.py --mode all --config XXX.json ...`
 
-- 模式(mode)：位置参数，用于选择功能，分性能测量(profile)，策略寻优(search)，模拟仿真(simulate)三种模式
-- 配置文件(config)：位置参数，用于指定配置文件路径，默认配置文件位于tinker/parameter_config.json
+【命令示例】请修改入参后运行
+
+```shell
+python /xxx/tinker/tinker_auto_parallel.py --mode all --config_path /xxx/tinker/parameter_config.json --model_name qwen15 --model_size 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1 -gbs 32 -nodes 1 -n 8 -mem 57000 --cpus 10
+```
+
+【必需参数】
+
+- `--mode`：位置参数，推荐使用一键运行(all)功能，此外支持性能测量(profile)，策略寻优(search)，模拟仿真(simulate)三种模式
+- `--config`：位置参数，用于指定配置文件路径，默认配置文件位于tinker/parameter_config.json
+
+【profile模式参数】
+
+- `--model_name`: 位置参数，用于标识模型名称
+- `--model_size`: 位置参数，用于标识模型尺寸
+- `-sh`: 指定`待优化脚本`
+- `-v`: 指定使用的ModelLink框架版本，可选`1.2` `1.1` `1.0` `1.0.0`分别对应`1.0.RC3` `1.0.RC2` `1.0.RC1` `1.0.0`(可选，默认值1.1)
+- `--save_path`: 指定采集数据存放路径(可选，默认为`./profiled_data`)
+- `--prof_tp`: 指定要采集profiling数据的TP值(可选，默认全部TP)
+- `--prof_sp`: 指定要采集profiling数据的SP值(可选，默认全部SP)
+- `--max_mbs`: 指定最大micro batch size(可选，默认值65536)
+- `--task_id`: 指定profiling数据保存路径的自定义后缀(可选，默认为空'')
+- `--max_npu`: 指定最大npu数(可选，默认值8)
+
+【search模式参数】
+
+- `-profiled`: 指定性能数据路径，仅传入文件夹名称时，Tinker会在`./profiled_data`路径下寻找该文件夹(一键运行模式时不需要该参数)
+- `-gbs` `-nodes` `-n`: 分别指定数据批尺寸、节点数量、单节点计算卡数
+- `-mem`: 指定内存上限（单位MB，仅算子内存占用，64G内存推荐设定57000，性能摸高时可设定60000；32G内存推荐设定25000，性能摸高时可设定27000）
+- `-cpus`: 指定多进程加速计算时使用的进程数(可选，默认值5)
+- `--output_dir`: 指定输出结果路径(可选，默认为`./results`)
+
+【simulate模式参数】
+
+- `-profiled`: 指定性能数据路径，仅传入文件夹名称时，Tinker会在`./profiled_data`路径下寻找该文件
+- `-gbs` `-nodes` `-n`: 分别指定数据尺寸、节点数量、单节点计算卡数
+- `--simu_tp`: 指定tp值(可选，默认值1)
+- `--simu_pp`: 指定pp值(可选，默认值1)
+- `--simu_ep`: 指定ep值(可选，默认值1)
+- `--simu_sp`: 指定sp值(可选，默认值0)
+- `--zero`: 指定ZeRO模式(0关或1开)
+- `-mbs`: 指定micro batch size
+- `--num_layer_list`: 模型分层列表，例如4,4,4,4
+- `--recompute`: 是否开启重计算(0关或1开)
+- `-d`: 是否展示详细开销信息
 
 【注意】
 
 1. mode、config以外的其它参数均为tinker工具使能的相关运行参数，手动指定后会覆盖config.json中的默认参数
+
 2. 使能tinker工具时可选择在命令中指定相关参数，也可以选择直接将参数写入config.json中并指定为config参数对应的配置文件
+
+3. 一键运行模式需要profile模式参数和search模式参数，其余模式只需要对应参数
 
 【配置文件示例】
 
 ```json
 {
     "profile": {
-      "model_name": "qwen15",
-      "model_size": "7b",
-      "pretrain_script_path": "./pretrain_qwen15_7b_ptd.sh",
-      "version": "1.2",
+      "model_name": null,
+      "model_size": null,
+      "pretrain_script_path": null,
+      "version": "1.1",
       "save_path": "./profiled_data",
       "prof_tp": null,
       "prof_sp": null,
@@ -59,7 +110,8 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
       "max_npu": 8
     },
     "simulate": {
-      "profiled_data_path": null,
+      "profiled_data_path": null, 
+      "num_layers": null,
       "global_batch_size": null,
       "num_nodes": null,
       "num_npus_per_node": null,
@@ -74,101 +126,46 @@ Tinker大模型并行策略自动寻优系统（后称Tinker），根据提供�
     },
     "search": {
       "profiled_data_path": null,
-      "global_batch_size": 64,
-      "num_nodes": 4,
-      "num_npus_per_node": 8,
-      "cpus": 20,
+      "global_batch_size": null,
+      "num_nodes": null,
+      "num_npus_per_node": null,
+      "cpus": 5,
       "memory_limit": 57000,
-      "output_dir": "./results",
+      "output_dir": null,
       "pretrain_script_path_search": null
     }
   }
 ```
+# 附录
 
 ## 性能测量
-
-【入口】
-
-`python ./tinker/tinker_auto_parallel.py --mode profile`
-
-【参数】
-
-- `--model_name`: 位置参数，用于标识模型名称
-- `--model_size`: 位置参数，用于标识模型尺寸
-- `-sh`: 指定`待优化脚本`
-- `-v`: 指定使用的ModelLink框架版本，可选`1.2` `1.1` `1.0` 分别对应`1.0.RC3` `1.0.RC2` `1.0.RC1`(可选，默认值1.1)
-- `--save_path`: 指定采集数据存放路径(可选，默认为`./profiled_data`)
-- `--prof_tp`: 指定要采集profiling数据的TP值(可选，默认全部TP)
-- `--prof_sp`: 指定要采集profiling数据的SP值(可选，默认全部SP)
-- `--max_mbs`: 指定最大micro batch size(可选，默认值65536)
-- `--task_id`: 指定profiling数据保存路径的自定义后缀(可选，默认为空'')
-- `--max_npu`: 指定最大npu数(可选，默认值8)
 
 【命令示例】
 
 ```shell
-python ./tinker/tinker_auto_parallel.py --mode profile --config_path ./tinker/parameter_config.json --model_name qwen15 --model_size 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1
+python /xxx/tinker/tinker_auto_parallel.py --mode profile --config_path /xxx/tinker/parameter_config.json --model_name qwen15 --model_size 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1
 ```
 
 运行后，Tinker会在`./profiled_data`下生成形如`profiled_data_xxx`的测量数据文件夹，内含若干`.csv`文件以及运行日志
 
 ## 策略寻优
 
-【入口】
-`python ./tinker/tinker_auto_parallel.py --mode search`
-
-【参数】
-
-- `-profiled`: 指定性能数据路径，仅传入文件夹名称时，Tinker会在`./profiled_data`路径下寻找该文件夹
-- `-gbs` `-nodes` `-n`: 分别指定数据批尺寸、节点数量、单节点计算卡数
-- `-mem`: 指定内存上限（单位MB，仅算子内存占用，64G内存推荐设定57000，性能摸高时可设定60000；32G内存推荐设定25000，性能摸高时可设定27000）
-- `-cpus`: 指定多进程加速计算时使用的进程数(可选，默认值5)
-- `--output_dir`: 指定输出结果路径(可选，默认为`./results`)
-
 【命令示例】请修改入参后运行
 
 ```shell
-python ./tinker/tinker_auto_parallel.py --mode search --config_path ./tinker/parameter_config.json -profiled profiled-data-qwen15-7b-241026-165956 -gbs 32 -nodes 1 -n 8 -mem 57000 --cpus 10
+python /xxx/tinker/tinker_auto_parallel.py --mode search --config_path /xxx/tinker/parameter_config.json -profiled profiled-data-qwen15-7b-241026-165956 -gbs 32 -nodes 1 -n 8 -mem 57000 --cpus 10
 ```
 
 运行完成后，Tinker会在results文件夹中生成类似`qwen15-7b-gbs32-56000-1nodes8npus-2024-11-18-01-50-38`的文件夹，其中`.log`为运行日志，`config`文件夹存放命令行参数结果。
 
-## 一键运行（性能测量&策略寻优）
 
-【入口】
-`python ./tinker/tinker_auto_parallel.py --mode all`
+## 仿真模式
 
-【参数】性能测量+策略寻优
 
 【命令示例】请修改入参后运行
 
 ```shell
-python ./tinker/tinker_auto_parallel.py --mode all --config_path ./tinker/parameter_config.json --model_name qwen15 --model_size 7b -sh ./pretrain_qwen15_7b_ptd.sh -v 1.1 -gbs 32 -nodes 1 -nodes 8 -mem 57000 --cpus 10
-```
-
-## 仿真
-
-【入口】
-`python ./tinker/tinker_auto_parallel.py --mode simulate`
-
-【参数】
-
-- `-profiled`: 指定性能数据路径，仅传入文件夹名称时，Tinker会在`./profiled_data`路径下寻找该文件
-- `-gbs` `-nodes` `-n`: 分别指定数据尺寸、节点数量、单节点计算卡数
-- `--simu_tp`: 指定tp值(可选，默认值1)
-- `--simu_pp`: 指定pp值(可选，默认值1)
-- `--simu_ep`: 指定ep值(可选，默认值1)
-- `--simu_sp`: 指定sp值(可选，默认值0)
-- `--zero`: 指定ZeRO模式(0关或1开)
-- `-mbs`: 指定micro batch size
-- `--num_layer_list`: 模型分层列表，例如4,4,4,4
-- `--recompute`: 是否开启重计算(0关或1开)
-- `-d`: 是否展示详细开销信息
-
-【命令示例】请修改入参后运行
-
-```shell
-python ./tinker/tinker_auto_parallel.py --mode simulate --config_path ./tinker/parameter_config.json -profiled profiled-data-qwen15-7b-241026-165956 --num_nodes 1 --num_npus_per_node 8 --simu_tp 2 --simu_pp 4 --simu_sp 1 --zero 0 -mbs 4 --num_layer_list 8,8,8,4 --recompute 1 --global_batch_size 64
+python /xxx/tinker/tinker_auto_parallel.py --mode simulate --config_path /xxx/tinker/parameter_config.json -profiled profiled-data-qwen15-7b-241026-165956 --num_nodes 1 --num_npus_per_node 8 --simu_tp 2 --simu_pp 4 --simu_sp 1 --zero 0 -mbs 4 --num_layer_list 8,8,8,4 --recompute 1 --global_batch_size 64
 ```
 
 ## FAQ
