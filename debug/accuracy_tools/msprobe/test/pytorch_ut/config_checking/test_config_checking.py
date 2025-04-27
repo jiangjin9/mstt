@@ -56,11 +56,12 @@ def get_test_model():
 @unittest.mock.patch("msprobe.pytorch.config_checking.checkers.pip_checker.collect_pip_data")
 @unittest.mock.patch("msprobe.pytorch.config_checking.checkers.env_args_checker.collect_env_data")
 def train_test(seed, output_zip_path, shell_path, mock_env, mock_pip):
-    mock_env.return_value = {"HCCL_DETERMINISTIC": False}
     if seed == 1234:
         mock_pip.return_value = "transformers=0.0.1"
+        mock_env.return_value = {"NCCL_DETERMINISTIC": True}
     else:
         mock_pip.return_value = "transformers=0.0.2"
+        mock_env.return_value = {"HCCL_DETERMINISTIC": False, "ASCEND_LAUNCH_BLOCKING": 1}
     seed_all(seed)
 
     loss_fun = nn.CrossEntropyLoss()
@@ -104,11 +105,11 @@ class TestConfigChecker(unittest.TestCase):
         total_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename))
         self.assertEqual(total_check_result.columns.tolist(), ConfigChecker.result_header)
         target_total_check_result = [
-            ['env', True], 
+            ['env', False],
             ['pip', False], 
             ['dataset', False], 
             ['weights', False], 
-            ['hyperparameters', True], 
+            ['hyperparameters', False],
             ['random', False]
             ]
         self.assertEqual(total_check_result.values.tolist(), target_total_check_result)
