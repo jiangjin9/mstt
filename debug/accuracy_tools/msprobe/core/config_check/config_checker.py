@@ -16,14 +16,13 @@
 import os
 import shutil
 
-import torch
-import torch.distributed as dist
 import pandas as pd
 
 from msprobe.core.common.file_utils import save_excel, split_zip_file_path, \
     create_directory, extract_zip, make_dir
-from msprobe.pytorch.config_checking.checkers.base_checker import PackInput
-from msprobe.pytorch.config_checking.utils.utils import config_checking_print
+from msprobe.core.common.framework_adapter import FmkAdp
+from msprobe.core.config_check.checkers.base_checker import PackInput
+from msprobe.core.config_check.utils.utils import config_checking_print
 
 
 
@@ -34,7 +33,8 @@ class ConfigChecker:
     result_header = ["filename", "pass_check"]
     step = 0
 
-    def __init__(self, model=None, shell_path=None, output_zip_path="./config_check_pack.zip"):
+    def __init__(self, model=None, shell_path=None, output_zip_path="./config_check_pack.zip", fmk="pytorch"):
+        FmkAdp.set_fmk(fmk)
         self.pack_input = PackInput(output_zip_path, model, shell_path)
         file_path, file_name = split_zip_file_path(self.pack_input.output_zip_path)
         if not os.path.exists(file_path):
@@ -73,7 +73,7 @@ class ConfigChecker:
 
     def pack(self):
         config_checking_print(f"pack result zip path {os.path.realpath(self.pack_input.output_zip_path)}")
-        if dist.is_initialized() and dist.get_rank() == 0:
+        if FmkAdp.is_initialized() and FmkAdp.get_rank() == 0:
             config_checking_print(f"pack result zip path {self.pack_input.output_zip_path}")
             if os.path.exists(self.pack_input.output_zip_path):
                 os.remove(self.pack_input.output_zip_path)
@@ -84,11 +84,11 @@ class ConfigChecker:
             ConfigChecker.step += 1
 
         if self.pack_input.model:
-            self.pack_input.model.register_forward_pre_hook(hook, with_kwargs=True)
+            FmkAdp.register_forward_pre_hook(self.pack_input.model, hook, with_kwargs=True)
         for checker in ConfigChecker.checkers.values():
             if checker.input_needed and not getattr(self.pack_input, checker.input_needed):
                 continue
-            if dist.is_initialized() and dist.get_rank() != 0 and not checker.multi_rank:
+            if FmkAdp.is_initialized() and FmkAdp.get_rank() != 0 and not checker.multi_rank:
                 continue
             checker.pack(self.pack_input)
 

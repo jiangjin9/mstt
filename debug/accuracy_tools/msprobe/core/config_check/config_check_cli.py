@@ -13,8 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msprobe.pytorch.config_checking.config_checker import ConfigChecker
-from msprobe.pytorch.common.log import logger
+from msprobe.core.config_check.config_checker import ConfigChecker
+from msprobe.core.common.log import logger
 
 
 def pack(config_filepath):

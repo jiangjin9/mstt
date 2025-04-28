@@ -17,9 +17,8 @@ import os
 import re
 import hashlib
 
-import torch
-
-from msprobe.pytorch.common.log import logger
+from msprobe.core.common.framework_adapter import FmkAdp
+from msprobe.core.common.log import logger
 
 
 def merge_keys(dir_0, dir_1):
@@ -53,15 +52,13 @@ def tensor_to_hash(tensor):
 
 def get_tensor_features(tensor):
     features = {
-        "max": lambda x: torch.max(x).item(),
-        "min": lambda x: torch.min(x).item(),
-        "mean": lambda x: torch.mean(x).item(),
-        "norm": lambda x: torch.norm(x).item(),
+        "max": FmkAdp.tensor_max(tensor),
+        "min": FmkAdp.tensor_max(tensor),
+        "mean": FmkAdp.tensor_max(tensor),
+        "norm": FmkAdp.tensor_max(tensor),
     }
 
-    if not tensor.is_floating_point() or tensor.dtype == torch.float64:
-        tensor = tensor.float()
-    return {key: features.get(key)(tensor) for key in features}
+    return features
 
 
 def compare_dicts(dict1, dict2, path=''):

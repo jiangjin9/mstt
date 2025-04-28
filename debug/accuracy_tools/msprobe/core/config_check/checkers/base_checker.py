@@ -16,8 +16,7 @@
 import os
 from abc import ABC, abstractmethod
 
-import torch
-
+from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.const import FileCheckConst
 
 
@@ -30,8 +29,8 @@ class PackInput:
         self.check_input_params()
 
     def check_input_params(self):
-        if self.model and not isinstance(self.model, torch.nn.Module):
-            raise Exception(f"model is not torch.nn.Module or module list.")
+        if self.model and not FmkAdp.is_nn_module(self.model):
+            raise Exception(f"model is not torch.nn.Module/mindspore.nn.Cell or module list.")
         if not isinstance(self.output_zip_path, str) or not self.output_zip_path.endswith(FileCheckConst.ZIP_SUFFIX):
             raise Exception(f"output zip path must be a string and ends with '.zip'")
 

@@ -21,9 +21,9 @@ except ImportError:
     import importlib_metadata as metadata
 
 from msprobe.core.common.file_utils import load_yaml, create_file_in_zip
-from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.config_checker import register_checker_item
-from msprobe.pytorch.config_checking.utils.utils import config_checking_print
+from msprobe.core.config_check.checkers.base_checker import BaseChecker
+from msprobe.core.config_check.config_checker import register_checker_item
+from msprobe.core.config_check.utils.utils import config_checking_print
 from msprobe.core.common.file_utils import FileOpen, save_excel
 
 dirpath = os.path.dirname(__file__)

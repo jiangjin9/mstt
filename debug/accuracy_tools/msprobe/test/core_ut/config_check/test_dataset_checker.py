@@ -3,17 +3,11 @@ import torch
 import pandas as pd
 from unittest.mock import patch, MagicMock
 
-from msprobe.pytorch.config_checking.checkers.dataset_checker import compare_dataset, \
-    compare_dataset_dicts, parse_args_and_kargs, process_obj, process_tensor
+from msprobe.core.config_check.checkers.dataset_checker import compare_dataset, \
+    compare_dataset_dicts, parse_args_and_kargs, process_obj
 
 
 class TestTensorProcessing(unittest.TestCase):
-
-    def test_process_tensor(self):
-        tensor = torch.tensor([1.0, 2.0, 3.0])
-        result = process_tensor(tensor)
-        self.assertEqual(isinstance(result, dict), True)
-        self.assertEqual(set(result.keys()), {'max', 'min', 'mean', 'norm'})
 
     def test_process_obj_tensor(self):
         tensor = torch.tensor([1.0, 2.0, 3.0])
@@ -69,7 +63,7 @@ class TestTensorProcessing(unittest.TestCase):
     @patch('os.listdir', return_value=['step1'])
     @patch('os.path.isdir', return_value=True)
     @patch('os.path.isfile', return_value=True)
-    @patch('msprobe.pytorch.config_checking.checkers.dataset_checker.load_json')
+    @patch('msprobe.core.config_check.checkers.dataset_checker.load_json')
     def test_compare_dataset(self, mock_load_json, mock_isfile, mock_isdir, mock_listdir):
         mock_load_json.return_value = {'a': {'max': 1.0, 'min': 0.0, 'mean': 0.5, 'norm': 0.7}}
         bench_dir = 'bench'

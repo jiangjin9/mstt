@@ -21,9 +21,9 @@ from difflib import SequenceMatcher
 
 from typing import Union, List, Dict, Any
 
-from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
-from msprobe.pytorch.config_checking.config_checker import register_checker_item
-from msprobe.pytorch.config_checking.utils.utils import compare_dict, config_checking_print
+from msprobe.core.config_check.checkers.base_checker import BaseChecker
+from msprobe.core.config_check.config_checker import register_checker_item
+from msprobe.core.config_check.utils.utils import compare_dict, config_checking_print
 from msprobe.core.common.file_utils import (os_walk_for_files, create_file_in_zip, load_json, create_file_with_list,
                                             FileOpen)
 from msprobe.core.common.const import FileCheckConst, Const

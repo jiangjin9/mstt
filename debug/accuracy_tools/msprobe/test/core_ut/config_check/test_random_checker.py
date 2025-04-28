@@ -2,14 +2,14 @@ import unittest
 import pandas as pd
 from unittest.mock import patch, MagicMock
 
-from msprobe.pytorch.config_checking.checkers.random_checker import compare_json_files, compare_random, get_file_and_line
+from msprobe.core.config_check.checkers.random_checker import compare_json_files, compare_random, get_file_and_line
 
 
 class TestCompareRandom(unittest.TestCase):
 
     @patch('os.listdir', return_value=['rank1.json', 'rank2.json'])
     @patch('os.path.join', return_value='test_path')
-    @patch("msprobe.pytorch.config_checking.checkers.random_checker.load_json")
+    @patch("msprobe.core.config_check.checkers.random_checker.load_json")
     def test_compare_random_with_files(self, mock_load_json, mock_path, mock_listdir):
         mock_load_json.return_value = {"op1": {"position1": 1}}
         bench_dir = 'test_bench'

@@ -72,7 +72,7 @@ def main():
         from msprobe.visualization.graph_service import _pt_graph_service_parser, _pt_graph_service_command
         from msprobe.pytorch.api_accuracy_checker.generate_op_script.op_generator import _op_generator_parser, \
             _run_operator_generate_commond
-        from msprobe.pytorch.config_checking.config_checking import _config_checking_parser, \
+        from msprobe.core.config_check.config_checking import _config_checking_parser, \
             _run_config_checking_command
 
         _run_ut_parser(run_ut_cmd_parser)

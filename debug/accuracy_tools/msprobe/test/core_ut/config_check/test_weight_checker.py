@@ -4,11 +4,11 @@ import pandas as pd
 import os
 import torch
 
-from msprobe.pytorch.config_checking.checkers.weights_checker import collect_weights_data, compare_weight, compare_weight_file
+from msprobe.core.config_check.checkers.weights_checker import collect_weights_data, compare_weight, compare_weight_file
 
 
 class TestWeightComparison(unittest.TestCase):
-    @patch('msprobe.pytorch.config_checking.utils.utils.get_tensor_features')
+    @patch('msprobe.core.config_check.utils.utils.get_tensor_features')
     @patch('torch.nn.Module.named_parameters')
     def test_collect_weights_data(self, mock_named_parameters, mock_get_tensor_features):
         mock_model = unittest.mock.create_autospec(torch.nn.Module)
@@ -17,7 +17,7 @@ class TestWeightComparison(unittest.TestCase):
         result = collect_weights_data(mock_model)
         self.assertEqual(isinstance(result, dict), True)
 
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.load_json')
+    @patch('msprobe.core.config_check.checkers.weights_checker.load_json')
     def test_compare_weight_file(self, mock_load_json):
         mock_load_json.side_effect = [
             {'weight1': {'max': 1, 'min': 0, 'mean': 0.5, 'norm': 1}},
@@ -26,8 +26,8 @@ class TestWeightComparison(unittest.TestCase):
         result = compare_weight_file('bench.json', 'cmp.json')
         self.assertEqual(isinstance(result, list), True)
 
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.os_walk_for_files')
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.load_json')
+    @patch('msprobe.core.config_check.checkers.weights_checker.os_walk_for_files')
+    @patch('msprobe.core.config_check.checkers.weights_checker.load_json')
     @patch('os.path.exists')
     def test_compare_weight(self, mock_exists, mock_load_json, mock_os_walk_for_files):
         mock_os_walk_for_files.return_value = [
@@ -38,7 +38,7 @@ class TestWeightComparison(unittest.TestCase):
         result = compare_weight('bench', 'cmp')
         self.assertEqual(isinstance(result, pd.DataFrame), True)
 
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.load_json')
+    @patch('msprobe.core.config_check.checkers.weights_checker.load_json')
     def test_compare_weight_file_different_weights(self, mock_load_json):
         mock_load_json.side_effect = [
             {'weight1': {'max': 1, 'min': 0, 'mean': 0.5, 'norm': 1}},
@@ -50,8 +50,8 @@ class TestWeightComparison(unittest.TestCase):
             if res["weight_name"] == "weight1":
                 self.assertEqual(res["equal"], False)
 
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.os_walk_for_files')
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.load_json')
+    @patch('msprobe.core.config_check.checkers.weights_checker.os_walk_for_files')
+    @patch('msprobe.core.config_check.checkers.weights_checker.load_json')
     @patch('os.path.exists')
     def test_compare_weight_cmp_file_missing(self, mock_exists, mock_load_json, mock_os_walk_for_files):
         mock_os_walk_for_files.return_value = [
@@ -63,8 +63,8 @@ class TestWeightComparison(unittest.TestCase):
         self.assertEqual(isinstance(result, pd.DataFrame), True)
         self.assertEqual(len(result[result["equal"] == "only bench have"]), 1)
 
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.os_walk_for_files')
-    @patch('msprobe.pytorch.config_checking.checkers.weights_checker.load_json')
+    @patch('msprobe.core.config_check.checkers.weights_checker.os_walk_for_files')
+    @patch('msprobe.core.config_check.checkers.weights_checker.load_json')
     @patch('os.path.exists')
     def test_compare_weight_multiple_files(self, mock_exists, mock_load_json, mock_os_walk_for_files):
         mock_os_walk_for_files.return_value = [
