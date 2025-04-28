@@ -23,7 +23,7 @@ from mindspore.ops.operations import _inner_ops
 from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.data_dump.scope import ModuleRangeScope
-from msprobe.mindspore.cell_processor import CellProcessor, get_cell_construct
+from msprobe.mindspore.cell_processor import CellProcessor
 from msprobe.mindspore.common.log import logger
 
 
@@ -51,24 +51,6 @@ class TestCellProcessor(unittest.TestCase):
         self.assertIsInstance(self.processor.scope, ModuleRangeScope)
         processor = CellProcessor(None)
         self.assertIsNone(processor.scope)
-
-    def test_get_cell_construct(self):
-        def construct(self, *args, **kwargs):
-            return len(args)
-
-        _constrct = get_cell_construct(construct)
-        ret = _constrct(self, 'argument')
-        self.assertFalse(hasattr(self, 'msprobe_input_kwargs'))
-        self.assertEqual(ret, 1)
-
-        setattr(self, 'msprobe_hook', True)
-        _constrct = get_cell_construct(construct)
-        ret = _constrct(self, 'argument')
-        self.assertEqual(self.msprobe_input_kwargs, {})
-        self.assertEqual(ret, 1)
-
-        del self.msprobe_hook
-        del self.msprobe_input_kwargs
 
     def test_set_and_get_calls_number(self):
         CellProcessor.cell_count = {}
@@ -108,59 +90,35 @@ class TestCellProcessor(unittest.TestCase):
         with patch('msprobe.mindspore.cell_processor.is_mindtorch') as mock_is_mindtorch, \
              patch('msprobe.mindspore.cell_processor.get_cells_and_names') as mock_get_cells_and_names, \
              patch('msprobe.mindspore.cell_processor.CellProcessor.build_cell_hook') as mock_build_cell_hook, \
-             patch('msprobe.mindspore.cell_processor.get_cell_construct') as mock_get_cell_construct, \
              patch.object(logger, 'info') as mock_logger_info:
             mock_cell = MagicMock()
             mock_sub_cell = MagicMock()
             mock_get_cells_and_names.return_value = {'-1': [('cell', mock_cell), ('sub_cell', mock_sub_cell)]}
             mock_build_cell_hook.return_value = 'forward_pre_hook'
-            mock_get_cell_construct.return_value = '_construct'
 
             mock_is_mindtorch.return_value = False
-            setattr(MagicMock, 'construct', 'construct')
             self.processor.register_cell_hook(mock_cell, None)
-            self.assertTrue(mock_sub_cell.__class__.msprobe_construct)
-            mock_get_cell_construct.assert_called_with('construct')
-            self.assertEqual(mock_sub_cell.__class__.construct, '_construct')
-            self.assertTrue(mock_sub_cell.msprobe_hook)
             mock_build_cell_hook.assert_called_with('Cell.sub_cell.MagicMock.', None)
             mock_cell.assert_not_called()
             mock_sub_cell.register_forward_pre_hook.assert_called_with('forward_pre_hook')
             mock_sub_cell.register_forward_hook.assert_not_called()
             mock_logger_info.assert_called_with('The cell hook function is successfully mounted to the model.')
 
-            del MagicMock.construct
-            del mock_sub_cell.__class__.construct
-            del mock_sub_cell.__class__.msprobe_construct
-
-            mock_get_cell_construct.reset_mock()
             mock_another_sub_cell = MagicMock()
-            setattr(mock_another_sub_cell.__class__, 'msprobe_construct', True)
             mock_get_cells_and_names.return_value = {'-1': [('cell', mock_cell),
                                                             ('another_sub_cell', mock_another_sub_cell)]}
             self.processor.register_cell_hook(mock_cell, None)
-            mock_get_cell_construct.assert_not_called()
             mock_another_sub_cell.register_forward_pre_hook.assert_called_with('forward_pre_hook')
             mock_another_sub_cell.register_forward_hook.assert_not_called()
 
-            del mock_another_sub_cell.__class__.msprobe_construct
-
             mock_build_cell_hook.reset_mock()
-            mock_get_cell_construct.reset_mock()
             mock_another_sub_cell.reset_mock()
-            setattr(MagicMock, 'forward', 'forward')
             mock_is_mindtorch.return_value = True
             self.processor.register_cell_hook(mock_cell, None)
-            self.assertTrue(mock_another_sub_cell.__class__.msprobe_construct)
-            mock_get_cell_construct.assert_called_with('forward')
             mock_build_cell_hook.assert_called_with('Module.another_sub_cell.MagicMock.', None)
             mock_cell.assert_not_called()
             mock_another_sub_cell.register_forward_pre_hook.assert_called_with('forward_pre_hook')
             mock_another_sub_cell.register_forward_hook.assert_not_called()
-
-            del MagicMock.forward
-            del mock_another_sub_cell.__class__.forward
-            del mock_another_sub_cell.__class__.msprobe_construct
 
     def test_build_cell_hook(self):
         CellProcessor.reset_cell_stats()

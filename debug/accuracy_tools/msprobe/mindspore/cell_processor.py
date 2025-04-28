@@ -27,14 +27,6 @@ from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.common.utils import is_mindtorch, get_cells_and_names
 
 
-def get_cell_construct(construct):
-    def _construct(self, *args, **kwargs):
-        if hasattr(self, 'msprobe_hook'):
-            setattr(self, 'msprobe_input_kwargs', kwargs)
-        return construct(self, *args, **kwargs)
-    return _construct
-
-
 class CellProcessor:
     cell_count = {}
     cell_stack = []
@@ -79,14 +71,6 @@ class CellProcessor:
             for name, cell in cells_and_names:
                 if cell == model:
                     continue
-
-                if not hasattr(cell.__class__, 'msprobe_construct'):
-                    setattr(cell.__class__, 'msprobe_construct', True)
-                    if is_mindtorch():
-                        setattr(cell.__class__, 'forward', get_cell_construct(cell.__class__.forward))
-                    else:
-                        setattr(cell.__class__, 'construct', get_cell_construct(cell.__class__.construct))
-                setattr(cell, 'msprobe_hook', True)
 
                 cell_index = (index + Const.SEP) if index != "-1" else ""
                 prefix = f'{model_type}{Const.SEP}{cell_index}{name}{Const.SEP}{cell.__class__.__name__}{Const.SEP}'
