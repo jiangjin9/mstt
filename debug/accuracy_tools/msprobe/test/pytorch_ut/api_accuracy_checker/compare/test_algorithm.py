@@ -208,3 +208,45 @@ class TestAlgorithmMethods(unittest.TestCase):
         ulp_err = alg.calc_ulp_err(self.bench_data, self.device_data, eb, exponent_num, data_type)
         expected_ulp_err = (self.device_data.astype(data_type) - self.bench_data).astype(data_type) * np.exp2(-eb + exponent_num)
         self.assertTrue(np.allclose(ulp_err, expected_ulp_err))
+
+
+class TestKahanLossRange(unittest.TestCase):
+
+    def setUp(self):
+        self.cumsum = torch.tensor(
+            [[1000, 30], [1, 20], [10, 10]], dtype=torch.bfloat16)
+        self.addend = torch.tensor([[3, 0.2]], dtype=torch.bfloat16)
+        self.tensors = [
+            torch.tensor([1000], dtype=torch.bfloat16),
+            torch.tensor([1004], dtype=torch.bfloat16),
+            torch.tensor([103], dtype=torch.bfloat16),
+            torch.tensor([4], dtype=torch.bfloat16)]
+
+    def test_kahan_loss_positive(self):
+        # 测试最大化需要补偿的正损失, loss_res为历史损失中最大值，且mask会遮蔽小于0的部分
+        loss_res, mask = alg.maximize_kahan_loss(self.cumsum, self.addend, negative=False)
+        expected_loss = torch.tensor([1, 0.0498], dtype=torch.bfloat16)
+        expected_mask = expected_loss >= 0
+        self.assertTrue(torch.allclose(loss_res, expected_loss))
+        self.assertTrue(torch.allclose(mask, expected_mask))
+
+    def test_kahan_loss_negative(self):
+        # 测试最大化需要补偿的负损失, loss_res为历史损失中最小值，且mask会遮蔽大于0的部分
+        loss_res, mask = alg.maximize_kahan_loss(self.cumsum, self.addend, negative=True)
+        expected_loss = torch.tensor([0, -0.0127], dtype=torch.bfloat16)
+        expected_mask = expected_loss <= 0
+        self.assertTrue(torch.allclose(loss_res, expected_loss))
+        self.assertTrue(torch.allclose(mask, expected_mask))
+    
+    def test_kahan_range_empty_list(self):
+        # 测试输入为空列表的情况
+        with self.assertRaises(ValueError):
+            alg.kahan_range([])
+
+    def test_kahan_range_min_max(self):
+        max_ = alg.kahan_range(self.tensors, negative=True)
+        min_ = alg.kahan_range(self.tensors, negative=False)
+        expected_min = torch.tensor(2096, dtype=torch.bfloat16)
+        expected_max = torch.tensor(2112, dtype=torch.bfloat16)
+        self.assertTrue(torch.allclose(min_, expected_min))
+        self.assertTrue(torch.allclose(max_, expected_max))

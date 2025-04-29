@@ -77,7 +77,7 @@ struct Event: public ProtocolMessage {
 class ProtocolUtil {
 public:
     ProtocolUtil() = default;
-    ~ProtocolUtil() = default;
+    virtual ~ProtocolUtil() = default;
 
     void Register();
     void UnRegister();

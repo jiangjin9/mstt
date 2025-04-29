@@ -197,36 +197,36 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
       </template>
     </template>
   `;
+
   @property({ type: String })
   type: string;
-  @property({
-    type: Boolean,
-  })
+
+  @property({ type: Boolean })
   vertical: boolean = false;
-  @property({
-    type: String,
-  })
+
+  @property({ type: String })
   fillOverride: string | null = null;
-  @property({
-    type: String,
-  })
+
+  @property({ type: String })
   strokeOverride: string | null = null;
-  @property({
-    type: Number,
-  })
+
+  @property({ type: Number })
   height: number = 20;
-  @property({
-    type: Boolean,
-  })
+
+  @property({ type: Boolean })
   faded: boolean = false;
+
   getSvgDefinableElement(): HTMLElement {
     return this.$.svgDefs as HTMLElement;
   }
+
   @computed('type', 'fillOverride')
   get _fill(): string {
     let type = this.type;
     let fillOverride = this.fillOverride;
-    if (fillOverride != null) return fillOverride;
+    if (fillOverride != null) {
+      return fillOverride;
+    }
     switch (type) {
       case GraphIconType.META:
         return MetanodeColors.DEFAULT_FILL;
@@ -236,11 +236,14 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
         return OpNodeColors.DEFAULT_FILL;
     }
   }
+
   @computed('type', 'strokeOverride')
   get _stroke(): string {
     let type = this.type;
     let strokeOverride = this.strokeOverride;
-    if (strokeOverride != null) return strokeOverride;
+    if (strokeOverride != null) {
+      return strokeOverride;
+    }
     switch (type) {
       case GraphIconType.META:
         return MetanodeColors.DEFAULT_STROKE;
@@ -250,6 +253,7 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
         return OpNodeColors.DEFAULT_STROKE;
     }
   }
+
   /**
    * Test whether the specified node's type, or the literal type string,
    * match a particular other type.
@@ -257,7 +261,8 @@ class TfGraphIcon extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
   _isType(type: GraphIconType, targetType: GraphIconType): boolean {
     return type === targetType;
   }
-  _fadedClass(faded: boolean, shape: string) {
-    return `${faded ? 'faded-' + shape : ''}`;
+
+  _fadedClass(faded: boolean, shape: string): string {
+    return `${faded ? `faded-${shape}` : ''}`;
   }
 }

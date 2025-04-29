@@ -28,10 +28,10 @@ export function useHash(): boolean {
 
 let _fakeHash = '';
 
-export function setFakeHash(h: string) {
+export function setFakeHash(h: string): void {
   _fakeHash = h;
 }
 
-export function getFakeHash() {
+export function getFakeHash(): string {
   return _fakeHash;
 }

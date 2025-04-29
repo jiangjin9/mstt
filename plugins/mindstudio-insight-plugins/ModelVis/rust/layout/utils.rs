@@ -1,284 +1,278 @@
-use std::convert::Into;
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
 use ahash::{HashMap, HashMapExt};
-use smartstring::alias::String;
+use smallvec::smallvec;
 
-use crate::{Graph, GraphEdgePoint, GraphNode};
+use crate::{Dummy, Dummy::EdgeProxy, Graph, GraphNode, Key, Point};
 
-static mut UNIQUE_COUNTER: usize = 0;
+static mut KEY_COUNTER: Key = 2;
 
-/// TODO:
-/// 1. Remove format!
-/// 2. May need to use another global variable, or use a class to avoid frequent memory allocation
-/// 3. Use the `itoa` crate to convert numbers to strings.
 #[inline]
-pub fn unique_id() -> usize {
+pub(crate) fn unique_key() -> Key {
     unsafe {
-        UNIQUE_COUNTER += 1;
-        UNIQUE_COUNTER
+        KEY_COUNTER += 1;
+        KEY_COUNTER
     }
 }
 
-/// Finds the minimum value in a slice of numbers.
-///
-/// # Arguments
-///
-/// * `$T` - The type of the elements in the slice.
-/// * `$nums` - A slice of numbers to search through.
-/// * `$default` - An optional default value to return if the slice is empty.
-///
-/// # Returns
-///
-/// The minimum value in the slice, or the default value if the slice is empty.
-/// If no default value is provided, it returns the minimum possible value of the type.
-///
-/// # Examples
-///
-/// ```
-/// let nums = vec![3, 1, 4, 1, 5];
-/// assert_eq!(find_min!(i32, &nums, None), 1);
-/// assert_eq!(find_min!(i32, &nums, Some(0)), 1);
-/// assert_eq!(find_min!(i32, &Vec::<i32>::new(), None), i32::MIN);
-/// assert_eq!(find_min!(i32, &Vec::<i32>::new(), Some(0)), 0);
-/// ```
-///
-/// # find_minr & find_maxr
-/// They are similar, while nums is a slice of references to numbers.
-macro_rules! find_min {
-    ($T:ty, $nums:expr, $default:expr) => {{
-        let mut ans = match $nums.first() {
-            Some(&f) => f,
-            None => return $default.unwrap_or(<$T>::MIN),
-        };
-
-        for &num in $nums {
-            ans = ans.min(num);
-        }
-
-        ans
-    }};
-}
-
-macro_rules! find_minr {
-    ($T:ty, $nums:expr, $default:expr) => {{
-        let mut ans = match $nums.first() {
-            Some(&f) => *f,
-            None => return $default.unwrap_or(<$T>::MIN),
-        };
-
-        for &&num in $nums {
-            ans = ans.min(num);
-        }
-
-        ans
-    }};
-}
-
-macro_rules! find_maxr {
-    ($T:ty, $nums:expr, $default:expr) => {{
-        let mut ans = match $nums.first() {
-            Some(&f) => *f,
-            None => return $default.unwrap_or(<$T>::MAX),
-        };
-
-        for &&num in $nums {
-            ans = ans.max(num);
-        }
-
-        ans
-    }};
-}
-
-#[inline]
-pub fn min_i32(nums: &Vec<i32>, default: Option<i32>) -> i32 {
-    find_min!(i32, nums, default)
-}
-
-#[inline]
-pub fn min_f32r(nums: &Vec<&f32>, default: Option<f32>) -> f32 {
-    find_minr!(f32, nums, default)
-}
-
-#[inline]
-pub fn max_f32r(nums: &Vec<&f32>, default: Option<f32>) -> f32 {
-    find_maxr!(f32, nums, default)
-}
-
-pub fn add_dummy_node(
-    graph: &mut Graph,
-    mut data: GraphNode,
-    node_type: &'static str,
-    name: &'static str,
-) -> String {
-    let mut node_id = format!("{}{}", name, unique_id()).into();
-    while graph.has_node(&node_id) {
-        node_id = format!("{}{}", name, unique_id()).into();
+impl Graph {
+    fn max_rank(&self) -> usize {
+        self.nodes.values().map(|n| n.rank.unwrap()).max().unwrap_or(0) as usize
     }
 
-    data.dummy = Some(node_type);
-    graph.set_node(node_id.clone(), Some(data));
+    pub(super) fn add_dummy_node(&mut self, dummy: Dummy, mut node: GraphNode) -> Key {
+        let mut node_id = unique_key();
+        while self.has_node(&node_id) {
+            node_id = unique_key();
+        }
 
-    node_id
-}
+        node.dummy = Some(dummy);
+        self.set_node(node_id, Some(node));
+        node_id
+    }
 
-pub fn as_non_compound_graph(g: &mut Graph) -> Graph {
-    let mut simplified: Graph = Graph::new(true, false, g.is_multi_graph());
-    simplified.set_config(g.config().clone());
+    pub(super) fn as_non_compound(&mut self) -> Graph {
+        let mut simplified: Graph = Graph::new(true, false);
+        simplified.config = self.config;
 
-    for v in g.nodes() {
-        if g.children(&v).is_empty() {
-            let node = Some(g.node(&v).cloned().unwrap_or_default());
-            simplified.set_node(v, node);
+        self.transfer_node_edges(&mut simplified);
+
+        simplified
+    }
+
+    pub(super) fn transfer_node_edges(&mut self, dst: &mut Graph) {
+        for (&node_id, &node) in &self.nodes {
+            if self.children(&node_id).is_empty() {
+                dst.set_node(node_id, Some(node));
+            }
+        }
+
+        for &edge in self.edges.values() {
+            dst.set_edge1(edge, self.edge1(edge).cloned());
         }
     }
 
-    for e in g.edges() {
-        simplified.set_edge_with_obj(&e, g.edge_with_obj(&e).cloned());
-    }
+    /// Adjusts rank for all nodes, then all node sources have
+    /// **rank(source) >= 0**
+    /// and at least one node target has **rank(target) = 0**.
+    pub(super) fn normalize_ranks(&mut self) {
+        let min = self.nodes.values().map(|n| n.rank.unwrap_or(0)).min().unwrap_or(0);
 
-    simplified
-}
-
-/// TODO: remove this
-pub fn transfer_node_edge_labels(source: &Graph, destination: &mut Graph) {
-    for v in source.nodes() {
-        if source.children(&v).is_empty() {
-            destination.set_node(v.clone(), Some(source.node(&v).cloned().unwrap_or_default()));
+        for node in &mut self.nodes.values_mut() {
+            if let Some(rank) = node.rank {
+                node.rank = Some(rank - min)
+            }
         }
     }
 
-    for e in source.edges() {
-        destination.set_edge_with_obj(&e, source.edge_with_obj(&e).cloned());
+    pub(super) fn remove_empty_ranks(&mut self) {
+        /// Ranks may not start at 0, so we need to offset them
+        let offset = self.nodes.values().map(|n| n.rank.unwrap_or(0)).min().unwrap_or(0);
+
+        let mut layers: HashMap<i32, Vec<Key>> = HashMap::new();
+        for (&node_id, node) in &self.nodes {
+            let rank = node.rank.unwrap_or(0).wrapping_sub(offset);
+            layers.entry(rank).or_default().push(node_id)
+        }
+
+        let mut delta = 0;
+        let node_rank_factor = self.config.node_rank_factor as i32;
+        for (rank, keys) in &layers {
+            if keys.is_empty() && rank % node_rank_factor != 0 {
+                delta -= 1;
+            } else if delta != 0 {
+                for k in keys {
+                    self.node_mut(k).map(|n| n.rank = Some(n.rank.unwrap_or(0) + delta));
+                }
+            }
+        }
+    }
+
+    /// Given a DAG with each node assigned "rank" and "order" properties, this
+    /// function produces a matrix with the keys of each node.
+    pub(super) fn key_matrix(&self) -> Vec<Vec<Key>> {
+        let mut matrix: Vec<Vec<(usize, Key)>> = vec![Vec::new(); self.max_rank() + 1];
+
+        for (&key, node) in &self.nodes {
+            if let Some(rank) = node.rank {
+                matrix[rank as usize].push((node.order.unwrap(), key));
+            }
+        }
+
+        matrix
+            .iter_mut()
+            .map(|layer| {
+                layer.sort_by_key(|&(order, _)| order);
+                layer.iter().map(|&(_, key)| key).collect()
+            })
+            .collect()
+    }
+
+    pub(super) fn make_space_for_edge_labels(&mut self) {
+        let graph_config = &mut self.config;
+        graph_config.ranksep = graph_config.ranksep / 2.0;
+
+        for edge in self.edge_values.values_mut() {
+            let minlen = edge.minlen.unwrap_or(1);
+            edge.minlen = Some(minlen * 2);
+        }
+    }
+
+    pub(super) fn assign_rank_min_max(&mut self) -> Option<()> {
+        for key in self.nodes().iter() {
+            let node = self.node(key)?;
+            if let (Some(border_top), Some(border_bottom)) = (&node.border_top, &node.border_bottom)
+            {
+                let min_rank = self.node(border_top).and_then(|n| n.rank).unwrap_or(0);
+                let max_rank = self.node(border_bottom).and_then(|n| n.rank).unwrap_or(0);
+
+                let node = self.node_mut(key)?;
+                node.min_rank = Some(min_rank);
+                node.max_rank = Some(max_rank);
+            }
+        }
+
+        None
+    }
+
+    pub(super) fn translate_graph(&mut self) {
+        let mut min_x = f64::INFINITY as f32;
+        let mut max_x: f32 = 0.0;
+        let mut min_y = f64::INFINITY as f32;
+        let mut max_y: f32 = 0.0;
+
+        for GraphNode { x, y, width, height, .. } in self.nodes.values() {
+            min_x = min_x.min(x - width / 2.0);
+            max_x = max_x.max(x + width / 2.0);
+            min_y = min_y.min(y - height / 2.0);
+            max_y = max_y.max(y + height / 2.0);
+        }
+
+        for node in self.nodes.values_mut() {
+            node.x -= min_x;
+            node.y -= min_y;
+        }
+
+        for edge in self.edge_values.values_mut() {
+            if let Some(points) = &mut edge.points {
+                for point in points {
+                    point.x -= min_x;
+                    point.y -= min_y;
+                }
+            }
+        }
+
+        self.width = max_x - min_x;
+        self.height = max_y - min_y;
+    }
+
+    pub(super) fn assign_node_intersects(&mut self) -> Option<()> {
+        for e in self.edges() {
+            let ((source_p,source_bbox), (target_p, target_bbox)) = {
+                let source_node = self.node(&e.source)?;
+                let target_node = self.node(&e.target)?;
+                (source_node.coord_bbox(), target_node.coord_bbox())
+            };
+            
+            let edge = self.edge_mut1(e)?;
+
+            if let Some(points) = &mut edge.points {
+                let p1 = source_bbox.intersect_point(Point::of(points[0].x, points[0].y));
+                points.insert(0, p1);
+                let p2 = target_bbox.intersect_point(Point::of(
+                    points[points.len() - 1].x,
+                    points[points.len() - 1].y,
+                ));
+                points.push(p2);
+            } else {
+                let p1 = source_bbox.intersect_point(target_p);
+                let p2 = target_bbox.intersect_point(source_p);
+                edge.points = Some(smallvec![p1, p2]);
+            };
+        }
+
+        None
+    }
+
+    pub(super) fn remove_edge_proxies(&mut self) -> Option<()> {
+        for key in &self.nodes() {
+            let node = self.node(key)?;
+            if node.dummy == Some(EdgeProxy) {
+                let rank = node.rank.unwrap_or(0);
+                if let Some(graph_edge) = self.edge_mut1(node.edge?) {
+                    graph_edge.rank = Some(rank);
+                }
+                self.remove_node(key);
+            }
+        }
+
+        None
+    }
+
+    pub(super) fn reverse_points_for_reversed_edges(&mut self) {
+        for edge in self.edge_values.values_mut() {
+            if edge.reversed
+                && let Some(points) = &mut edge.points
+            {
+                points.reverse();
+            }
+        }
     }
 }
 
-pub struct Rect {
+#[derive(Copy, Clone)]
+pub(crate) struct Rect {
     pub x: f32,
     pub y: f32,
     pub width: f32,
     pub height: f32,
 }
 
-/// TODO: Maybe there is no need to calculate intersection points at all
-///
-/// Draw the line first and then draw the bounding box.
-/// If the bounding box has a fill color, the line will not be visible
-pub fn intersect_rect(
-    Rect { x, y, width, height }: &Rect,
-    point: &GraphEdgePoint,
-) -> GraphEdgePoint {
-    let mut dx = point.x - x;
-    let mut dy = point.y - y;
-    let w = width / 2.0;
-    let h = height / 2.0;
-
-    // TODO: should panic
-    if dx == 0.0 && dy == 0.0 {
-        dx = 1.0;
-        dy = 1.0;
+impl GraphNode {
+    #[inline]
+    fn bbox(&self) -> Rect {
+        Rect { x: self.x, y: self.y, width: self.width, height: self.height }
     }
 
-    let (sx, sy) = if (dy.abs() * w) > (dx.abs() * h) {
-        if dy < 0.0 { (-h * dx / dy, -h) } else { (h * dx / dy, h) }
-    } else {
-        if dx < 0.0 { (-w, -w * dy / dx) } else { (w, w * dy / dx) }
-    };
-
-    GraphEdgePoint { x: x + sx, y: y + sy }
-}
-
-pub fn build_layer_matrix(g: &Graph) -> Vec<Vec<String>> {
-    let mut matrix: Vec<Vec<String>> = (0..=max_rank(g)).map(|_| vec![]).collect();
-
-    for v in &g.nodes() {
-        let node = g.node(v).unwrap();
-        let rank = node.rank as usize;
-        matrix[rank][node.order] = v.clone();
-    }
-
-    matrix
-}
-
-/// Obtaining ranks is repetitive and cumbersome
-pub fn normalize_ranks(graph: &mut Graph) {
-    let node_ids = graph.nodes();
-    let node_ranks: Vec<i32> =
-        node_ids.iter().map(|v| graph.node(v).map(|n| n.rank).unwrap()).collect();
-    let min = min_i32(&node_ranks, Some(0));
-
-    for node_id in &node_ids {
-        graph.node_mut(node_id).map(|node| {
-            if node.rank != 0 {
-                node.rank -= min
-            }
-        });
+    #[inline]
+    fn coord_bbox(&self) -> (Point, Rect) {
+        (Point::of(self.x, self.y), self.bbox())
     }
 }
 
-/// TODO: Quite different from `JS` implementation
-pub fn remove_empty_ranks(graph: &mut Graph) {
-    let nodes: Vec<String> = graph.nodes();
-    let offset: i32 =
-        nodes.iter().map(|v| graph.node(v).map(|n| n.rank).unwrap()).min().unwrap_or(0);
+impl Rect {
+    /// Finds where a line starting at point {x, y} would intersect a rectangle
+    /// {x, y, width, height} if it were pointing at the rectangle's center.
+    pub(crate) fn intersect_point(self, point: Point) -> Point {
+        let x = self.x;
+        let y = self.y;
 
-    let mut layers: HashMap<i32, Vec<String>> = HashMap::new();
-    for v in &nodes {
-        let rank = graph.node(v).map_or(0, |n| n.rank) - offset;
-        layers.entry(rank).or_insert(vec![]).push(v.clone());
+        /// Rectangle intersection algorithm
+        /// [math.stackoverflow](http://math.stackexchange.com/questions/108113/find-edge-between-two-boxes):
+        let dx = point.x - x;
+        let dy = point.y - y;
+        let w = self.width / 2.0;
+        let h = self.height / 2.0;
+
+        let (sx, sy) = if (dy.abs() * w) > (dx.abs() * h) {
+            if dy < 0.0 { (-h * dx / dy, -h) } else { (h * dx / dy, h) }
+        } else {
+            if dx < 0.0 { (-w, -w * dy / dx) } else { (w, w * dy / dx) }
+        };
+
+        Point::of(x + sx, y + sy)
     }
-
-    let mut delta = 0;
-    let node_rank_factor = graph.config().node_rank_factor as i32;
-    for (i, vs) in &layers {
-        if vs.is_empty() && i % node_rank_factor != 0 {
-            delta -= 1;
-        } else if delta != 0 {
-            for v in vs {
-                graph.node_mut(v).map(|node| node.rank = node.rank + delta);
-            }
-        }
-    }
-}
-
-#[inline]
-pub fn add_border_node(
-    graph: &mut Graph,
-    prefix: &'static str,
-    rank: i32,
-    order: usize,
-) -> String {
-    let node = GraphNode { rank, order, ..GraphNode::default() };
-
-    add_dummy_node(graph, node, "border", prefix)
-}
-
-#[inline]
-pub fn max_rank(g: &Graph) -> i32 {
-    let mut max = 0;
-
-    for id in &g.nodes() {
-        max = max.max(g.node(id).unwrap().rank)
-    }
-
-    max
-}
-
-#[derive(Debug, Clone)]
-pub struct VecPartition<V> {
-    pub lhs: Vec<V>,
-    pub rhs: Vec<V>,
-}
-
-pub fn partition<V: Clone>(collection: &Vec<V>, func: Box<dyn Fn(&V) -> bool>) -> VecPartition<V> {
-    let mut lhs = vec![];
-    let mut rhs = vec![];
-
-    for val in collection {
-        match func(val) {
-            true => lhs.push(val.clone()),
-            false => rhs.push(val.clone()),
-        }
-    }
-
-    VecPartition { lhs, rhs }
 }

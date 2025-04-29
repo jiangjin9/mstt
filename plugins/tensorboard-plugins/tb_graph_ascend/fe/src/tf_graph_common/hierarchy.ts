@@ -15,7 +15,6 @@ limitations under the License.
 /**
  * Package for the Graph Hierarchy for TensorFlow graph.
  */
-import * as d3 from 'd3';
 import { graphlib } from 'dagre';
 import * as _ from 'lodash';
 import * as tb_debug from '../tb_debug';
@@ -47,7 +46,7 @@ export enum HierarchyEvent {
   /**
    * Fired when the templates may have been updated. No event payload attached.
    */
-  TEMPLATES_UPDATED,
+  TEMPLATES_UPDATED = 0,
 }
 
 // A map from the name of a series node to its grouping type.
@@ -101,13 +100,16 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     this.index[ROOT_NAME] = this.root;
     this.orderings = {};
   }
+
   getSeriesGroupType(nodeName: string): tf_graph.SeriesGroupingType {
     // If grouping was not specified, assume it should be grouped by default.
     return this.seriesGroupMap.get(nodeName) ?? tf_graph.SeriesGroupingType.GROUP;
   }
-  setSeriesGroupType(nodeName: string, groupType: tf_graph.SeriesGroupingType) {
+
+  setSeriesGroupType(nodeName: string, groupType: tf_graph.SeriesGroupingType): SeriesGroupMap {
     return this.seriesGroupMap.set(nodeName, groupType);
   }
+
   buildSeriesGroupMapToggled(nodeName: string): Map<string, tf_graph.SeriesGroupingType> {
     const newGroupType =
       this.getSeriesGroupType(nodeName) === tf_graph.SeriesGroupingType.GROUP
@@ -115,17 +117,21 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
         : tf_graph.SeriesGroupingType.GROUP;
     return new Map([...this.seriesGroupMap, [nodeName, newGroupType]]);
   }
+
   getNodeMap(): {
     [nodeName: string]: GroupNode | OpNode;
   } {
     return this.index;
   }
+
   node(name: string): GroupNode | OpNode {
     return this.index[name];
   }
+
   setNode(name: string, node: GroupNode | OpNode): void {
     this.index[name] = node;
   }
+
   /**
    * Given the name of a node in this hierarchy, get its bridgegraph, creating
    * it on the fly if necessary. If the node is not a GroupNode, then this
@@ -138,17 +144,13 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
       throw Error(`Could not find node in hierarchy: ${nodeName}`);
     }
     if (!('metagraph' in node)) {
-      return null!;
+      return null;
     }
     let groupNode = <GroupNode>node;
     if (groupNode.bridgegraph) {
       return groupNode.bridgegraph;
     }
-    let bridgegraph = createGraph<GroupNode | OpNode, Metaedge>(
-      'BRIDGEGRAPH',
-      GraphType.BRIDGE,
-      this.graphOptions,
-    );
+    let bridgegraph = createGraph<GroupNode | OpNode, Metaedge>('BRIDGEGRAPH', GraphType.BRIDGE, this.graphOptions);
     groupNode.bridgegraph = bridgegraph;
     if (!node.parentNode || !('metagraph' in node.parentNode)) {
       return bridgegraph;
@@ -200,32 +202,12 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     });
     return bridgegraph;
   }
-  /**
-   * Utility function for determining the name of the immediate child under a
-   * node for a given descendant path. If the descendant corresponds to no
-   * immediate child, an error is thrown.
-   */
-  private getChildName(nodeName: string, descendantName: string): string {
-    // Walk up the hierarchy from the descendant to find the child.
-    let currentNode: Node = this.index[descendantName];
-    if (!currentNode) {
-      return '';
-    }
-    while (currentNode) {
-      if (currentNode.parentNode && currentNode.parentNode.name === nodeName) {
-        return currentNode.name;
-      }
-      currentNode = currentNode.parentNode;
-    }
-    throw Error(`Could not find immediate child for descendant: ${descendantName}`);
 
-  }
   /** Given the name of a node, return its incoming metaedges. */
   getPredecessors(nodeName: string): Edges {
     let node = this.index[nodeName];
     if (!node) {
       throw Error(`Could not find node with name: ${nodeName}`);
-
     }
     let predecessors = this.getOneWayEdges(node, true);
     // Add embedded predecessors, such as constants.
@@ -252,6 +234,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     }
     return predecessors;
   }
+
   /**
    * Given the name of a node, return its outgoing metaedges.
    *
@@ -288,20 +271,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     }
     return successors;
   }
-  /** Helper method for getPredecessors and getSuccessors */
-  private getOneWayEdges(node: GroupNode | OpNode, inEdges: boolean) {
-    let edges: Edges = { control: [], regular: [] };
-    // A node with no parent cannot have any edges.
-    if (!node.parentNode || !node.parentNode.isGroupNode) {
-      return edges;
-    }
-    let parentNode = <GroupNode>node.parentNode;
-    let metagraph = parentNode.metagraph;
-    let bridgegraph = this.getBridgegraph(parentNode.name);
-    findEdgeTargetsInGraph(metagraph, node, inEdges, edges);
-    findEdgeTargetsInGraph(bridgegraph, node, inEdges, edges);
-    return edges;
-  }
+
   /**
    * For a given GroupNode, get or calculate an object which describes a
    * topological ordering of child nodes within that GroupNode's metagraph.
@@ -336,7 +306,7 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
       throw Error(`Could not find node with name: ${nodeName}`);
     }
     if (!node.isGroupNode) {
-      return null!;
+      return {};
     }
     if (nodeName in this.orderings) {
       return this.orderings[nodeName];
@@ -369,13 +339,51 @@ export class Hierarchy extends tf_graph_util.Dispatcher<HierarchyEvent> {
     let index = 0;
     while (queue.length) {
       let childName = queue.shift();
-      ordering[childName!] = index++;
-      _.each(successors[childName!], (succName) => queue.push(succName));
-      delete successors[childName!]; // Prevent cycles from infinite looping.
+      if (childName) {
+        ordering[childName] = index++;
+        _.each(successors[childName], (succName) => queue.push(succName));
+        delete successors[childName]; // Prevent cycles from infinite looping.
+      }
     }
     return ordering;
   }
+
+  /**
+   * Utility function for determining the name of the immediate child under a
+   * node for a given descendant path. If the descendant corresponds to no
+   * immediate child, an error is thrown.
+   */
+  private getChildName(nodeName: string, descendantName: string): string {
+    // Walk up the hierarchy from the descendant to find the child.
+    let currentNode: Node | null = this.index[descendantName];
+    if (!currentNode) {
+      return '';
+    }
+    while (currentNode) {
+      if (currentNode.parentNode && currentNode.parentNode.name === nodeName) {
+        return currentNode.name;
+      }
+      currentNode = currentNode.parentNode;
+    }
+    throw Error(`Could not find immediate child for descendant: ${descendantName}`);
+  }
+
+  /** Helper method for getPredecessors and getSuccessors */
+  private getOneWayEdges(node: GroupNode | OpNode, inEdges: boolean): tf_graph.Edges {
+    let edges: Edges = { control: [], regular: [] };
+    // A node with no parent cannot have any edges.
+    if (!node.parentNode || !node.parentNode.isGroupNode) {
+      return edges;
+    }
+    let parentNode = <GroupNode>node.parentNode;
+    let metagraph = parentNode.metagraph;
+    let bridgegraph = this.getBridgegraph(parentNode.name);
+    findEdgeTargetsInGraph(metagraph, node, inEdges, edges);
+    findEdgeTargetsInGraph(bridgegraph, node, inEdges, edges);
+    return edges;
+  }
 }
+
 /**
  * Internal utility function - given a graph (should be either a metagraph or a
  * bridgegraph) and a node which is known to be in that graph, determine
@@ -396,6 +404,7 @@ function findEdgeTargetsInGraph(graph: graphlib.Graph, node: Node, inbound: bool
     targetList.push(metaedge as any);
   });
 }
+
 export interface HierarchyParams {
   verifyTemplate: boolean;
   seriesNodeMinSize: number;
@@ -409,6 +418,7 @@ export interface HierarchyParams {
   // into series nodes.
   useGeneralizedSeriesPatterns: boolean;
 }
+
 export const DefaultHierarchyParams: HierarchyParams = {
   verifyTemplate: true,
   seriesNodeMinSize: 5,
@@ -416,6 +426,7 @@ export const DefaultHierarchyParams: HierarchyParams = {
   rankDirection: 'TB',
   useGeneralizedSeriesPatterns: false,
 };
+
 /**
  * @param graph The raw graph.
  * @param params Parameters used when building a hierarchy.
@@ -423,7 +434,7 @@ export const DefaultHierarchyParams: HierarchyParams = {
 export function build(
   graph: tf_graph.SlimGraph,
   params: HierarchyParams,
-  tracker: ProgressTracker | undefined,
+  tracker?: ProgressTracker,
 ): Promise<Hierarchy> {
   const h = new Hierarchy(params);
   const seriesNames: {
@@ -474,18 +485,20 @@ export function build(
       return h;
     });
 }
+
 /**
  * Updates hierarchy when the subgraph of a node is built.
  * @param oldGraph
  * @param slimGraph
  */
-export function update(oldGraph: Hierarchy, slimGraph: tf_graph.SlimGraph, nodeName: string) {
+export function update(oldGraph: Hierarchy, slimGraph: tf_graph.SlimGraph, nodeName: string): void {
   let node = oldGraph.node(nodeName) as Metanode;
   if (node) {
     addNodesInVis(oldGraph, slimGraph, nodeName);
     addEdgesInVis(oldGraph, slimGraph, nodeName);
   }
 }
+
 /**
  * Creates the metanodes in the hierarchical graph and assigns parent-child
  * relationship between them in vis mode.
@@ -493,7 +506,7 @@ export function update(oldGraph: Hierarchy, slimGraph: tf_graph.SlimGraph, nodeN
  * @param graph
  * @param parentName
  */
-function addNodesInVis(h: Hierarchy, graph: SlimGraph, parentName: string) {
+function addNodesInVis(h: Hierarchy, graph: SlimGraph, parentName: string): void {
   const parentNode = h.node(parentName);
   if (!(parentNode instanceof MetanodeImpl)) {
     return;
@@ -517,97 +530,34 @@ function addNodesInVis(h: Hierarchy, graph: SlimGraph, parentName: string) {
     },
   );
 }
-/**
- * For each metanode in the hierarchical graph, this method adds:
- * the edges in the metagraph. These are edges between nodes
- * that share the same parent.
- */
-function addEdges(
-  h: Hierarchy,
-  graph: SlimGraph,
-  seriesNames: {
-    [name: string]: string;
-  },
-) {
-  let nodeIndex = h.getNodeMap();
-  // Ancestor paths for the source and destination nodes of an edge. These are
-  // reused for each edge rather than allocating new ones. It's about 10% faster
-  // than allocating new ones on each pass through the loop.
-  let sourcePath: string[] = [];
-  let destPath: string[] = [];
-  // Insert the ancestor path for a node into the provided array, including the
-  // node itself. Return the index of the last node inserted (always ROOT).
-  let getPath = (node: Node, path: string[]): number => {
-    let i = 0;
-    while (node) {
-      path[i++] = node.name;
-      node = node.parentNode;
-    }
-    return i - 1;
-  };
-  _.each(graph.edges, (baseEdge) => {
-    // Get the hierarchical paths for the source and destination of the edge.
-    let sourceAncestorIndex = getPath(graph.nodes[baseEdge.v!], sourcePath);
-    let destAncestorIndex = getPath(graph.nodes[baseEdge.w!], destPath);
-    // If the hierarchical path cannot be found for either endpoint, then we
-    // cannot create the edge. This happens for example when a node has a
-    // control dependency on a summary node, which are embedded.
-    if (sourceAncestorIndex === -1 || destAncestorIndex === -1) {
-      return;
-    }
-    // Find the lowest shared ancestor between source and dest by looking for
-    // the highest nodes that differ between their ancestor paths.
-    while (sourcePath[sourceAncestorIndex] === destPath[destAncestorIndex]) {
-      sourceAncestorIndex--;
-      destAncestorIndex--;
-      if (sourceAncestorIndex < 0 || destAncestorIndex < 0) {
-        // This would only occur if the two nodes were the same (a cycle in the
-        // graph), or if one endpoint was a strict ancestor of the other. The
-        // latter shouldn't happen because we rename nodes which are both
-        // metanodes and op nodes. E.g. 'A/B' becomes 'A/B/(B)'.
-        throw Error('No difference found between ancestor paths.');
-      }
-    }
-    let sharedAncestorNode = <GroupNode>nodeIndex[sourcePath[sourceAncestorIndex + 1]];
-    let sourceAncestorName = sourcePath[sourceAncestorIndex];
-    let destAncestorName = destPath[destAncestorIndex];
-    // Find or create the Metaedge which should contain this BaseEdge inside
-    // the shared ancestor.
-    let metaedge = sharedAncestorNode.metagraph.edge(sourceAncestorName, destAncestorName);
-    if (!metaedge) {
-      metaedge = createMetaedge(sourceAncestorName, destAncestorName) as any;
-      sharedAncestorNode.metagraph.setEdge(sourceAncestorName, destAncestorName, metaedge);
-    }
-    if (!sharedAncestorNode.hasNonControlEdges) {
-      sharedAncestorNode.hasNonControlEdges = true;
-    }
-    metaedge.addBaseEdge(baseEdge, h);
-  });
-}
+
 /**
  * Create edges in the metanode.
  * @param h
  * @param graph
  * @param nodeName
  */
-function addEdgesInVis(h: Hierarchy, graph: SlimGraph, nodeName: string) {
+function addEdgesInVis(h: Hierarchy, graph: SlimGraph, nodeName: string): void {
   const metaNode = h.node(nodeName);
   if (!(metaNode instanceof MetanodeImpl)) {
     return;
   }
   _.each(graph.edges, (baseEdge) => {
+    if (!baseEdge.v || !baseEdge.w) {
+      return;
+    }
     if (!(baseEdge.w?.includes(tf_graph.NAMESPACE_DELIM) || baseEdge.v?.includes(tf_graph.NAMESPACE_DELIM))) {
-      const isVInNodes = baseEdge.v! in graph.nodes;
-      const isVInMetaNodes = baseEdge.v! in graph.metaNodes;
-      const isWInNodes = baseEdge.w! in graph.nodes;
-      const isWInMetaNodes = baseEdge.w! in graph.metaNodes;
+      const isVInNodes = baseEdge.v in graph.nodes;
+      const isVInMetaNodes = baseEdge.v in graph.metaNodes;
+      const isWInNodes = baseEdge.w in graph.nodes;
+      const isWInMetaNodes = baseEdge.w in graph.metaNodes;
       const shouldSkip = !(isVInNodes || isVInMetaNodes) || !(isWInNodes || isWInMetaNodes);
       if (shouldSkip) {
         return;
       }
     }
-    const srcName = baseEdge.v!;
-    const dstName = baseEdge.w!;
+    const srcName = baseEdge.v;
+    const dstName = baseEdge.w;
     let metaedge = metaNode.metagraph.edge(srcName, dstName, baseEdge.attr?.id);
     if (!metaedge) {
       metaedge = createMetaedge(srcName, dstName) as any;
@@ -616,6 +566,7 @@ function addEdgesInVis(h: Hierarchy, graph: SlimGraph, nodeName: string) {
     metaedge.addBaseEdge(baseEdge, h, true);
   });
 }
+
 /**
  * Using the hierarchy template information, detect series in the provided
  * metanode.  For each detected series, create a new SeriesNode
@@ -645,7 +596,7 @@ function groupSeries(
   threshold: number,
   seriesMap: SeriesGroupMap,
   useGeneralizedSeriesPatterns: boolean,
-) {
+): void {
   let metagraph = metanode.metagraph;
   _.each(metagraph.nodes(), (n) => {
     let child = metagraph.node(n);
@@ -667,7 +618,7 @@ function groupSeries(
   let seriesDict = detectSeriesMethod(clusters, metagraph, hierarchy.graphOptions);
   // Add each series node to the graph and add its grouped children to its own
   // metagraph.
-  _.each(seriesDict, function (seriesNode: SeriesNode, seriesName: string) {
+  _.each(seriesDict, (seriesNode: SeriesNode, seriesName: string) => {
     let nodeMemberNames = seriesNode.metagraph.nodes();
     _.each(nodeMemberNames, (n) => {
       let child = metagraph.node(n) as any;
@@ -701,6 +652,7 @@ function groupSeries(
     });
   });
 }
+
 /**
  * Cluster op-nodes with similar op. This examines only the direct children of
  * the metagraph, does not recursively check descendants.
@@ -735,6 +687,7 @@ function clusterNodes(metagraph: graphlib.Graph): {
     result,
   );
 }
+
 /**
  * For each cluster of op-nodes based op type, try to detect groupings.
  * Infer series name using by trying to find pattern '<number>' towards the end
@@ -756,7 +709,7 @@ function detectSeriesUsingNumericSuffixes(
   let seriesDict: {
     [seriesName: string]: SeriesNode;
   } = {};
-  _.each(clusters, function (members, clusterId: string) {
+  _.each(clusters, (members, clusterId: string) => {
     if (members.length <= 1) {
       return;
     } // isolated clusters can't make series
@@ -770,12 +723,12 @@ function detectSeriesUsingNumericSuffixes(
     // Group all nodes that have the same name, with the exception of a
     // number at the end of the name after an underscore, which is allowed to
     // vary.
-    _.each(members, function (name: string) {
+    _.each(members, (name: string) => {
       const isGroup = name.charAt(name.length - 1) === '*';
       const namepath = name.split('/');
       const leaf = namepath[namepath.length - 1];
       const parent = namepath.slice(0, namepath.length - 1).join('/');
-      const matches = leaf.match(/^((?<nonDigits>\D*))(\d+)$/);
+      const matches = leaf.match(/^(?<nonDigits>\D*)(?<digits>\d+)$/);
 
       let prefix;
       let id;
@@ -797,11 +750,11 @@ function detectSeriesUsingNumericSuffixes(
     });
     // In each group of nodes, group nodes in bunches that have monotonically
     // increasing numbers in their names.  Each of these bunches is a series.
-    _.each(candidatesDict, function (seriesInfoArray: SeriesNode[], seriesName) {
+    _.each(candidatesDict, (seriesInfoArray: SeriesNode[], seriesName) => {
       if (seriesInfoArray.length < 2) {
         return;
       }
-      seriesInfoArray.sort(function (a, b) {
+      seriesInfoArray.sort((a, b) => {
         return Number(a.clusterId) - Number(b.clusterId);
       });
       // Loop through the nodes sorted by its detected series number, grouping
@@ -821,6 +774,7 @@ function detectSeriesUsingNumericSuffixes(
   });
   return seriesDict;
 }
+
 /**
  * For each cluster of op-nodes based op type, try to detect groupings.
  * Infer series name using by trying to find a pattern of numbers
@@ -842,7 +796,7 @@ function detectSeriesAnywhereInNodeName(
   let seriesDict: {
     [seriesName: string]: SeriesNode;
   } = {};
-  _.each(clusters, function (members, clusterId: string) {
+  _.each(clusters, (members, clusterId: string) => {
     if (members.length <= 1) {
       return;
     } // isolated clusters can't make series
@@ -863,7 +817,7 @@ function detectSeriesAnywhereInNodeName(
     // Group all nodes that have the same name, with the exception of a
     // number at the end of the name after an underscore, which is allowed to
     // vary.
-    _.each(members, function (name: string) {
+    _.each(members, (name: string) => {
       let isGroup = name.charAt(name.length - 1) === '*';
       let namepath = name.split('/');
       let leaf = namepath[namepath.length - 1];
@@ -915,8 +869,8 @@ function detectSeriesAnywhereInNodeName(
     } = {};
     // For each of the member, put it into the maximum possible series,
     // and create candidatesDict accordingly.
-    _.each(reverseDict, function (seriesNameIdArray, name) {
-      seriesNameIdArray.sort(function (a, b) {
+    _.each(reverseDict, (seriesNameIdArray, name) => {
+      seriesNameIdArray.sort((a, b) => {
         return forwardDict[b[0]].ids.length - forwardDict[a[0]].ids.length;
       });
       let seriesName = seriesNameIdArray[0][0];
@@ -961,6 +915,7 @@ function detectSeriesAnywhereInNodeName(
   });
   return seriesDict;
 }
+
 /**
  * Add a series to the provided dictionary mapping series names to series.
  *
@@ -979,7 +934,7 @@ function addSeriesToDict(
   clusterId: number,
   metagraph: graphlib.Graph,
   graphOptions: tf_graph.LabeledGraphOptions,
-) {
+): void {
   if (seriesNodes.length > 1) {
     let curSeriesName = getSeriesNodeName(
       seriesNodes[0].prefix,

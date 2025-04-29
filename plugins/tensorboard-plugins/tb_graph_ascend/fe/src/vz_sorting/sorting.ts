@@ -65,13 +65,13 @@ export function compareTagNames(a, b: string): number {
 
 function consumeNumber(s: string, i: number): number {
   enum State {
-    NATURAL,
-    REAL,
-    EXPONENT_SIGN,
-    EXPONENT,
+    NATURAL = 0,
+    REAL = 1,
+    EXPONENT_SIGN = 2,
+    EXPONENT = 3,
   }
   let state = State.NATURAL;
-  for (; i < s.length; i++) {
+  for (let i = 0; i < s.length; i++) {
     if (state === State.NATURAL) {
       if (s[i] === '.') {
         state = State.REAL;
@@ -106,6 +106,5 @@ function isDigit(c: string): boolean {
 }
 
 function isBreak(c: string): boolean {
-  // TODO(@jart): Remove underscore when people stop using it like a slash.
   return c === '/' || c === '_' || isDigit(c);
 }

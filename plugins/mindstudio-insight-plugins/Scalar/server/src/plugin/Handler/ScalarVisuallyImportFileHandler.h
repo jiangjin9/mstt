@@ -5,6 +5,7 @@
 #define BOARD_SCALARVISUALLYIMPORTFILEHANDLER_H
 
 #include <set>
+#include <tuple>
 #include <vector>
 #include "ApiHandler.h"
 #include "Util/ScalaryProtocolUtil.h"
@@ -27,7 +28,7 @@ private:
 
     static ErrCode ParseReqeustFromJson(std::string_view data, ImportFileRequest &request, std::string &errMsg);
 
-    static bool PathInvalid(std::string_view);
+    static std::tuple<bool, std::string> ImportPathValid(std::string_view);
 
     static std::vector<std::string> GetImportFiles(std::vector<std::string> &pathList);
 

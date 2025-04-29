@@ -15,8 +15,8 @@
  */
 import { fetchPbTxt } from '../../tf_graph_common/parser';
 
-const useNodeInfoDomain = () => {
-  const getMatchNodeInfo = async (nodeInfo: any, metaData: any) => {
+const useNodeInfoDomain = (): { getMatchNodeInfo: (nodeInfo: any, metaData: any) => Promise<any> } => {
+  const getMatchNodeInfo = async (nodeInfo: any, metaData: any): Promise<any> => {
     const params = new URLSearchParams();
     params.set('nodeInfo', JSON.stringify(nodeInfo));
     params.set('metaData', JSON.stringify(metaData));

@@ -1,0 +1,32 @@
+{
+    "search": "Search",
+    "searchNodeEdge": "Search for nodes and edges",
+    "control": {
+        "showMinimap": "ShowMinimap",
+        "hideMinimap": "HideMinimap",
+        "showGrid": "ShowGrid",
+        "hideGrid": "HideGrid",
+        "zoomIn": "ZoomIn",
+        "resetZoom": "Reset Zoom",
+        "zoomOut": "ZoomOut",
+        "center": "Center",
+        "displaySubgraphs": "Display SubGraphs",
+        "hideSubgraphs": "Hide SubGraphs",
+        "markDynOp": "Mark Dynamic Op",
+        "unmarkDynOp": "Unmark Dynamic Op"
+    },
+    "panel": {
+        "node": "Node",
+        "type": "Type",
+        "name": "Name",
+        "attrs": "Attributes",
+        "inputs": "Inputs",
+        "outputs": "Outputs"
+    },
+    "dynamicNodes": "Dynamic Nodes",
+    "project": {
+        "new": "Open New Project",
+        "close": "Close Project",
+        "recent": "Recent Projects"
+    }
+}

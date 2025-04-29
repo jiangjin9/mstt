@@ -18,18 +18,19 @@ import '@vaadin/button';
 import '@vaadin/details';
 import '@vaadin/combo-box';
 
-import { isEmpty, keys } from 'lodash';
+import { isEmpty } from 'lodash';
 import { Notification } from '@vaadin/notification';
 import { PolymerElement, html } from '@polymer/polymer';
-import { customElement, property, observe } from '@polymer/decorators';
+import { customElement, property } from '@polymer/decorators';
 import '@vaadin/progress-bar';
 @customElement('tf-search-combox')
-class legend extends PolymerElement {
-  static get shadowRootOptions() {
+class Legend extends PolymerElement {
+  static get shadowRootOptions(): { mode: string } {
     return { mode: 'open' }; // 确保启用了 Shadow DOM
   }
+  
   // 定义模板
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
       <style>
         .search-arrow {
@@ -102,11 +103,12 @@ class legend extends PolymerElement {
   @property({ type: Array })
   items: string[] = [];
 
-  _onChange() {
+  _onChange(): void {
     this.onSelectChange();
   }
+
   // 选择列表中的下一个节点
-  _selectNext() {
+  _selectNext(): void {
     if (isEmpty(this.items)) {
       Notification.show('提示：列表为空', {
         position: 'middle',
@@ -133,8 +135,9 @@ class legend extends PolymerElement {
     }
     this.onSelectChange();
   }
+
   // 选择列表中的上一个节点
-  _selectPrevious() {
+  _selectPrevious(): void {
     if (isEmpty(this.items)) {
       Notification.show('提示：列表为空', {
         position: 'middle',

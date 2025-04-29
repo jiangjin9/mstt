@@ -87,7 +87,7 @@ export class Minimap {
     let $minimapSvg = $shadowRoot.select('svg');
     // Make the viewpoint rectangle draggable.
     let $viewpoint = $minimapSvg.select('rect');
-    let dragmove = (d) => {
+    let dragmove = (d): void => {
       this.viewpointCoord.x = (<DragEvent>d3.event).x;
       this.viewpointCoord.y = (<DragEvent>d3.event).y;
       this.updateViewpoint();
@@ -96,7 +96,7 @@ export class Minimap {
     let drag = d3.drag().subject(Object).on('drag', dragmove);
     $viewpoint.datum(this.viewpointCoord as any).call(drag);
     // Make the minimap clickable.
-    $minimapSvg.on('click', () => {
+    $minimapSvg.on('click', (): void => {
       if ((<Event>d3.event).defaultPrevented) {
         // This click was part of a drag event, so suppress it.
         return;
@@ -105,8 +105,8 @@ export class Minimap {
       let width = Number($viewpoint.attr('width'));
       let height = Number($viewpoint.attr('height'));
       let clickCoords = d3.mouse($minimapSvg.node() as any);
-      this.viewpointCoord.x = clickCoords[0] - (width / 2);
-      this.viewpointCoord.y = clickCoords[1] - (height / 2);
+      this.viewpointCoord.x = clickCoords[0] - width / 2;
+      this.viewpointCoord.y = clickCoords[1] - height / 2;
       this.updateViewpoint();
     });
     this.viewpoint = <SVGRectElement>$viewpoint.node();
@@ -118,29 +118,18 @@ export class Minimap {
     d3.select(this.downloadCanvas).style('display', 'none');
     this.update();
   }
-  /**
-   * Updates the position and the size of the viewpoint rectangle.
-   * It also notifies the main svg about the new panned position.
-   */
-  private updateViewpoint(): void {
-    // Update the coordinates of the viewpoint rectangle.
-    d3.select(this.viewpoint).attr('x', this.viewpointCoord.x).attr('y', this.viewpointCoord.y);
-    // Update the translation vector of the main svg to reflect the
-    // new viewpoint.
-    let mainX = (-this.viewpointCoord.x * this.scaleMain) / this.scaleMinimap;
-    let mainY = (-this.viewpointCoord.y * this.scaleMain) / this.scaleMinimap;
-    d3.select(this.svg).call(this.mainZoom.transform, d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain));
-  }
+
   /**
    * Takes a snapshot of the graph's image as a Blob.
    */
   getImageBlob(): Promise<Blob> {
     return new Promise<Blob>((resolve) => {
       this.downloadCanvas.toBlob((blob) => {
-        resolve(blob!);
+        resolve(blob as Blob);
       }, 'image/png');
     });
   }
+
   /**
    * Redraws the minimap. Should be called whenever the main svg
    * was updated (e.g. when a node was expanded).
@@ -194,7 +183,6 @@ export class Minimap {
     let $zoomG = d3.select(this.zoomG);
     let zoomTransform = $zoomG.attr('transform');
     $zoomG.attr('transform', null);
-    // https://github.com/tensorflow/tensorboard/issues/1598
     // Account for SVG content shift. SVGGraphicsElement.getBBox().width returns
     // width in pixel value of very tight bounding box of non-empty content.
     // Since we want to measure the sceneSize from the origin to the right most
@@ -220,8 +208,8 @@ export class Minimap {
     };
     // Update the size of the minimap's svg, the buffer canvas and the
     // viewpoint rect.
-    d3.select(this.minimapSvg).attr(<any>this.minimapSize);
-    d3.select(this.canvasBuffer).attr(<any>this.minimapSize);
+    d3.select(this.minimapSvg).attr(this.minimapSize as any);
+    d3.select(this.canvasBuffer).attr(this.minimapSize as any);
     // Download canvas width and height are multiples of the style width and
     // height in order to increase pixel density of the PNG for clarity.
     const downloadCanvasSelection = d3.select(this.downloadCanvas);
@@ -234,10 +222,6 @@ export class Minimap {
       // map has changed.
       requestAnimationFrame(() => this.zoom());
     }
-    // TODO(stephanwlee): Consider not mutating the original DOM then read it --
-    // this may cause reflow.
-    // Serialize the main svg to a string which will be used as the rendering
-    // content for the canvas.
     let svgXml = new XMLSerializer().serializeToString(this.svg);
     // Now that the svg is serialized for rendering, remove the temporarily
     // assigned styles, explicit width and height and bring back the pan/zoom
@@ -246,7 +230,7 @@ export class Minimap {
     $svg.attr('width', null).attr('height', null);
     $zoomG.attr('transform', zoomTransform);
     let image = new Image();
-    image.onload = () => {
+    image.onload = (): void => {
       // Draw the svg content onto the buffer canvas.
       let context = this.canvasBuffer.getContext('2d');
       context?.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
@@ -262,12 +246,13 @@ export class Minimap {
       downloadContext?.clearRect(0, 0, this.downloadCanvas.width, this.downloadCanvas.height);
       downloadContext?.drawImage(image, 0, 0, this.downloadCanvas.width, this.downloadCanvas.height);
     };
-    image.onerror = () => {
+    image.onerror = (): void => {
       let blob = new Blob([svgXml], { type: 'image/svg+xml;charset=utf-8' });
       image.src = (URL as any).createObjectURL(blob);
     };
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgXml)}`;
   }
+
   /**
    * Handles changes in zooming/panning. Should be called from the main svg
    * to notify that a zoom/pan was performed and this minimap will update it's
@@ -312,5 +297,19 @@ export class Minimap {
     } else {
       this.minimap.classList.add('hidden');
     }
+  }
+
+  /**
+   * Updates the position and the size of the viewpoint rectangle.
+   * It also notifies the main svg about the new panned position.
+   */
+  private updateViewpoint(): void {
+    // Update the coordinates of the viewpoint rectangle.
+    d3.select(this.viewpoint).attr('x', this.viewpointCoord.x).attr('y', this.viewpointCoord.y);
+    // Update the translation vector of the main svg to reflect the
+    // new viewpoint.
+    let mainX = (-this.viewpointCoord.x * this.scaleMain) / this.scaleMinimap;
+    let mainY = (-this.viewpointCoord.y * this.scaleMain) / this.scaleMinimap;
+    d3.select(this.svg).call(this.mainZoom.transform, d3.zoomIdentity.translate(mainX, mainY).scale(this.scaleMain));
   }
 }

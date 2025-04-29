@@ -117,8 +117,8 @@ export function makeBindings<T>(
 ): {
   get: (key: string, option?: StorageOptions<T>) => T;
   set: (key: string, value: T, option?: SetterOptions<T>) => void;
-  getInitializer: (key: string, options: AutoStorageOptions<T>) => Function;
-  getObserver: (key: string, options: AutoStorageOptions<T>) => Function;
+  getInitializer: (key: string, options: AutoStorageOptions<T>) => () => T;
+  getObserver: (key: string, options: AutoStorageOptions<T>) => () => void;
   disposeBinding: () => void;
 } {
   const hashListeners: ListenKey[] = [];
@@ -126,7 +126,7 @@ export function makeBindings<T>(
   function get(key: string, options: StorageOptions<T> = {}): T {
     const { defaultValue, useLocalStorage = false } = options;
     const value = useLocalStorage ? window.localStorage.getItem(key) : componentToDict(readComponent())[key];
-    return value === undefined ? _.cloneDeep(defaultValue)! : fromString(value)!;
+    return (value === undefined ? _.cloneDeep(defaultValue) : fromString(value)) as T;
   }
   function set(key: string, value: T, options: SetterOptions<T> = {}): void {
     const { defaultValue, useLocalStorage = false, useLocationReplace = false } = options;
@@ -152,7 +152,7 @@ export function makeBindings<T>(
    * when `useLocalStorage`, it listens to storage change from another tab and
    * when `useLocalStorage=false`, it listens to hashchange.
    */
-  function getInitializer(key: string, options: StorageOptions<T>): Function {
+  function getInitializer(key: string, options: StorageOptions<T>): () => T {
     const fullOptions = {
       defaultValue: options.defaultValue,
       polymerProperty: key,
@@ -166,7 +166,7 @@ export function makeBindings<T>(
       // to the component with specified property. It is important that this
       // function does not re-assign needlessly, to avoid Polymer observer
       // churn.
-      const setComponentValue = () => {
+      const setComponentValue = (): void => {
         const storedValue = get(uriStorageName, fullOptions);
         const currentValue = this[fullOptions.polymerProperty];
         if (!_.isEqual(storedValue, currentValue)) {
@@ -174,8 +174,6 @@ export function makeBindings<T>(
         }
       };
       const addListener = fullOptions.useLocalStorage ? addStorageListener : addHashListener;
-      // TODO(stephanwlee): When using fakeHash, it _should not_ listen to the
-      //                    window.hashchange.
       const listenKey = addListener(() => setComponentValue());
       if (fullOptions.useLocalStorage) {
         storageListeners.push(listenKey);
@@ -187,11 +185,11 @@ export function makeBindings<T>(
       return this[fullOptions.polymerProperty];
     };
   }
-  function disposeBinding() {
+  function disposeBinding(): void {
     hashListeners.forEach((key) => removeHashListenerByKey(key));
     storageListeners.forEach((key) => removeStorageListenerByKey(key));
   }
-  function getObserver(key: string, options: StorageOptions<T>): Function {
+  function getObserver(key: string, options: StorageOptions<T>): () => void {
     const fullOptions = {
       defaultValue: options.defaultValue,
       polymerProperty: key,
@@ -212,7 +210,7 @@ export function makeBindings<T>(
  * DISAMBIGUATOR must be set on the component, if other components use the
  * same propertyName.
  */
-function getURIStorageName(component: {}, propertyName: string): string {
+function getURIStorageName(component: Record<string, unknown>, propertyName: string): string {
   const d = component[DISAMBIGUATOR];
   const components = d == null ? [propertyName] : [d, propertyName];
   return components.join('.');

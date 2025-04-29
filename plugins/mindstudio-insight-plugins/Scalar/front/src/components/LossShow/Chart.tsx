@@ -25,7 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { Smoothing } from './Smoothing';
 import { FileTreeList } from './FileTreeList';
 import eventBus from '@/eventBus';
-import { creatDataChart, creatComparisonChart, getTableData, getData, initTokenOption, exportFile, type ChartParam, ChartDataLenInfo } from './utils';
+import { creatDataChart, creatComparisonChart, getTableData, getData, initTokenOption, exportFile, findFileIndex, type ChartParam, ChartDataLenInfo } from './utils';
 
 export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     { lossShowInfo: LossShowInfo; tag: string | string[]; isExpand: boolean }): JSX.Element => {
@@ -113,7 +113,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     };
     const getColumns = (data: string[], tokenEnable: boolean) => {
         const res = data.map(item => ({
-            title: item,
+            title: `Tag_${item}`,
             dataIndex: item,
             key: item,
             ellipsis: true,
@@ -172,7 +172,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     tokenOption[tag][fileKey].globalBatchSize = globalBatchSize;
                     tokenOption[tag][fileKey].seqLength = seqLength;
                 } else {
-                    const index = fileKey.lastIndexOf(':');
+                    const index = findFileIndex(fileKey);
                     const tagName = fileKey.slice(0, index).split('&&')[0];
                     const filePath = fileKey.slice(index + 1);
                     tokenOption[tagName][filePath].globalBatchSize = globalBatchSize;
@@ -251,7 +251,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                         tokenOption[onetag][fileKey].seqLength = value;
                     }
                 } else {
-                    const index = fileKey.lastIndexOf(':');
+                    const index = findFileIndex(fileKey);
                     const tagName = fileKey.slice(0, index).split('&&')[0];
                     const filePath = fileKey.slice(index + 1);
                     if (type === 'batch') {
@@ -272,8 +272,10 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
      */
     const generateTokenModal = (key: string) => {
         if (!key) return <></>;
-        const newTag = typeof tag === 'string' ? tag : key.split(':')[0];
-        const file = key.split(':')[1];
+        const max = 4294967295; //后端指定的最大值（uint32_t的最大值)
+        const sepKey = findFileIndex(key);
+        const newTag = typeof tag === 'string' ? tag : key.slice(0, sepKey);
+        const file = key.slice(sepKey + 1);
         const token = tokenOption[newTag][file];
         if (!token) return <></>;
         return (
@@ -289,12 +291,12 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                 <div style={{ display: 'flex' }}>
                     <div>
                         <span style={{ margin: '5px 10px' }}>GlobalBatch:</span>
-                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} value={token.globalBatchSize} onChange={(value: number | null) => {
+                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} max={max} value={token.globalBatchSize} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
                             batchLenChange(newTag, file, 'batch', value);
-                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} value={batchTokenOption.globalBatchSize} onChange={(value: number | null) => {
+                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} max={max} value={batchTokenOption.globalBatchSize} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
@@ -303,12 +305,12 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     </div>
                     <div>
                         <span style={{ margin: '5px 10px' }}>SeqLength:</span>
-                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} value={token.seqLength} onChange={(value: number | null) => {
+                        {changeConfig !== 'tokenBatch' ? <InputNumber style={{ margin: '5px 10px' }} max={max} value={token.seqLength} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
                             batchLenChange(newTag, file, 'seqLength', value);
-                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} value={batchTokenOption.seqLength} onChange={(value: number | null) => {
+                        }}></InputNumber> : <InputNumber style={{ margin: '5px 10px' }} max={max} value={batchTokenOption.seqLength} onChange={(value: number | null) => {
                             if (value === null) {
                                 value = -1;
                             }
@@ -391,7 +393,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
         */
     const handleAggCheckParam = (keys: string[]) => {
         const param: CheckListItem[] = keys.map(item => {
-            const index = item.lastIndexOf(':');
+            const index = findFileIndex(item);
             const tag = item.slice(0, index).split('&&')[0];
             const fileName = `${tag}:${item.slice(0, index).split('&&')[1]}`;
             const filePath = `${tag}:${item.slice(index + 1)}`;
@@ -423,8 +425,8 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
             return;
         }
         const handleTagAggFile = (file: string) => {
-            const index = file.lastIndexOf(':');
-            return file.slice(index + 1);
+            const index = findFileIndex(file);
+            return typeof tag === 'string' ? file : file.slice(index + 1);
         };
         const fileList: string[] = checkedKeys.map(item => handleTagAggFile(item));
         const param: fileMergeParam = {
@@ -467,7 +469,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     const generateLineModal = (key: string) => {
         const line = lineConfig.find(item => item.key === key);
         if (line) {
-            const tagIndex = line.key.indexOf(':');
+            const tagIndex = findFileIndex(line.key);
             const tag = line.key.slice(0, tagIndex);
             const filePath = line.key.slice(tagIndex + 1);
             const keys = lossShowInfo.mergeFileList[tag].find(item => item.file === filePath)?.fileList || [];
@@ -484,7 +486,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     {keys.length ? generateMergeFileList(keys, 'subfile') : <></>}
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>{t('legendName')}: </span>
-                        <Input style={{ margin: '5px 10px', width: '600px' }} value={line.name} onChange={(e) => {
+                        <Input maxLength={2048} style={{ margin: '5px 10px', width: '600px' }} value={line.name} onChange={(e) => {
                             nameColorChange(line.key, 'name', e.target.value);
                         }}></Input>
                     </div>
@@ -508,7 +510,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
     const generateMergeFileList = (checkedKeys: string[], fileTip: string) => {
         if (lossShowInfo.isTagPolymerize) {
             return checkedKeys.map(fileKey => {
-                const index = fileKey.lastIndexOf(':');
+                const index = findFileIndex(fileKey);
                 const filePath = fileKey.slice(index + 1);
                 return (<div key={filePath}>
                     <span style={{ margin: '5px 12px', lineHeight: '12px' }}>{t(fileTip)}: </span>
@@ -572,7 +574,7 @@ export const DataChart = observer(({ lossShowInfo, tag, isExpand }:
                     {generateMergeFileList(checkedKeys, 'selectedFiles')}
                     <div style={{ display: 'flex' }}>
                         <span style={{ margin: '5px 10px', lineHeight: '30px' }}>{t('mergeFileName')}: </span>
-                        <Input style={{ margin: '5px 10px', width: '600px' }} value={mergeName} onChange={(e) => {
+                        <Input style={{ margin: '5px 10px', width: '600px' }} maxLength={2048} value={mergeName} onChange={(e) => {
                             setMergeName(e.target.value);
                         }}></Input>
                     </div>

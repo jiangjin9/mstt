@@ -20,6 +20,7 @@ if (${CMAKE_BUILD_TYPE} MATCHES "Debug")
     message(STATUS "Enable debug symbol table, change optimization level to 0")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -O0")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g -O0")
+    set(LIBRARY_OUTPUT_PATH ${PROJECT_ROOT_DIR}/output/plugins/Scalar)
 endif ()
 
 set(CMAKE_SKIP_RPATH  true)

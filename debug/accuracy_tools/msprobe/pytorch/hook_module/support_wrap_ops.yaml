@@ -151,7 +151,6 @@ tensor:
   - __eq__
   - __ge__
   - __gt__
-  - __getitem__
   - __iadd__
   - __iand__
   - __idiv__
@@ -1165,6 +1164,7 @@ torch_npu:
   - npu_moe_finalize_routing
   - npu_moe_gating_top_k_softmax
   - npu_trans_quant_param
+  - npu_dynamic_block_quant
 
 aten:
   - signbit

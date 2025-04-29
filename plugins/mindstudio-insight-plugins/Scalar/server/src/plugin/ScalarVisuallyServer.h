@@ -114,6 +114,7 @@ private:
     std::shared_ptr<ThreadExecutor> threadPool_{nullptr};
     std::unordered_map<std::string, ParseState> parseStateMap_{};
     std::unordered_map<std::string, std::set<std::string>> incrementalTag_{}; // tag - [filePath]
+    std::set<std::string> parsingFileSet_{};
     std::mutex incrementalMutex_{};
     std::mutex parseMutex_{};
     std::mutex graphMutext_{};

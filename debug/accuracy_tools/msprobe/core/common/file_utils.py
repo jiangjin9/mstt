@@ -29,6 +29,7 @@ import yaml
 import numpy as np
 import pandas as pd
 
+from msprobe.core.common.decorator import recursion_depth_decorator
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.common.const import FileCheckConst
@@ -271,6 +272,7 @@ def make_dir(dir_path):
     file_check.common_check()
 
 
+@recursion_depth_decorator('msprobe.core.common.file_utils.create_directory', max_depth=16)
 def create_directory(dir_path):
     """
     Function Description:
@@ -335,6 +337,23 @@ def change_mode(path, mode):
     except PermissionError as ex:
         raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR,
                                  'Failed to change {} authority. {}'.format(path, str(ex))) from ex
+
+
+@recursion_depth_decorator('msprobe.core.common.file_utils.recursive_chmod')
+def recursive_chmod(path):
+    """
+    递归地修改目录及其子目录和文件的权限，文件修改为640，路径修改为750
+
+    :param path: 要修改权限的目录路径
+    """
+    for _, dirs, files in os.walk(path):
+        for file_name in files:
+            file_path = os.path.join(path, file_name)
+            change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
+        for dir_name in dirs:
+            dir_path = os.path.join(path, dir_name)
+            change_mode(dir_path, FileCheckConst.DATA_DIR_AUTHORITY)
+            recursive_chmod(dir_path)
 
 
 def path_len_exceeds_limit(file_path):
@@ -516,7 +535,7 @@ def write_csv(data, filepath, mode="a+", malicious_check=False):
         if not isinstance(value, str):
             return True
         try:
-            # -1.00 or +1.00 should be consdiered as digit numbers
+            # -1.00 or +1.00 should be considered as digit numbers
             float(value)
         except ValueError:
             # otherwise, they will be considered as formular injections
@@ -562,7 +581,7 @@ def write_df_to_csv(data, filepath, mode="w", header=True, malicious_check=False
         if not isinstance(value, str):
             return True
         try:
-            # -1.00 or +1.00 should be consdiered as digit numbers
+            # -1.00 or +1.00 should be considered as digit numbers
             float(value)
         except ValueError:
             # otherwise, they will be considered as formular injections
@@ -637,7 +656,7 @@ def os_walk_for_files(path, depth):
     return res
 
 
-def check_crt_valid(pem_path):
+def check_crt_valid(pem_path, is_public_key=False):
     """
     Check the validity of the SSL certificate.
 
@@ -646,6 +665,7 @@ def check_crt_valid(pem_path):
 
     Parameters:
     pem_path (str): The file path of the SSL certificate.
+    is_public_key (bool): The file is public key or not.
 
     Raises:
     RuntimeError: If the SSL certificate is invalid or expired.
@@ -654,7 +674,10 @@ def check_crt_valid(pem_path):
     try:
         with FileOpen(pem_path, "r") as f:
             pem_data = f.read()
-        cert = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_PEM, pem_data)
+        if is_public_key:
+            cert = OpenSSL.crypto.load_publickey(OpenSSL.crypto.FILETYPE_PEM, pem_data)
+        else:
+            cert = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_PEM, pem_data)
         pem_start = parser.parse(cert.get_notBefore().decode("UTF-8"))
         pem_end = parser.parse(cert.get_notAfter().decode("UTF-8"))
         logger.info(f"The SSL certificate passes the verification and the validity period "
@@ -668,10 +691,13 @@ def check_crt_valid(pem_path):
         raise RuntimeError(f"The SSL certificate has expired and needs to be replaced, {pem_path}")
 
 
-def read_xlsx(file_path):
+def read_xlsx(file_path, sheet_name=None):
     check_file_or_directory_path(file_path)
     try:
-        result_df = pd.read_excel(file_path, keep_default_na=False)
+        if sheet_name:
+            result_df = pd.read_excel(file_path, keep_default_na=False, sheet_name=sheet_name)
+        else:
+            result_df = pd.read_excel(file_path, keep_default_na=False)
     except Exception as e:
         logger.error(f"The xlsx file failed to load. Please check the path: {file_path}.")
         raise RuntimeError(f"Read xlsx file {file_path} failed.") from e

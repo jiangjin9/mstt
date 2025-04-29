@@ -18,8 +18,10 @@ import shutil
 
 import torch
 import torch.distributed as dist
+import pandas as pd
 
-from msprobe.core.common.file_utils import load_json, split_zip_file_path, create_directory, extract_zip
+from msprobe.core.common.file_utils import save_excel, split_zip_file_path, \
+    create_directory, extract_zip, make_dir
 from msprobe.pytorch.config_checking.checkers.base_checker import PackInput
 from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 
@@ -28,12 +30,12 @@ from msprobe.pytorch.config_checking.utils.utils import config_checking_print
 class ConfigChecker:
     checkers = {}
     pre_forward_fun_list = []
+    result_filename = "result.xlsx"
+    result_header = ["filename", "pass_check"]
+    step = 0
 
-    def __init__(self, config_filepath, model=None):
-        if model and not isinstance(model, torch.nn.Module):
-            raise Exception(f"{model} is not a torch.nn.Module")
-        config_dict = load_json(config_filepath)
-        self.pack_input = PackInput(config_dict, model)
+    def __init__(self, model=None, shell_path=None, output_zip_path="./config_check_pack.zip"):
+        self.pack_input = PackInput(output_zip_path, model, shell_path)
         file_path, file_name = split_zip_file_path(self.pack_input.output_zip_path)
         if not os.path.exists(file_path):
             create_directory(file_path)
@@ -55,27 +57,34 @@ class ConfigChecker:
         extract_zip(cmp_zip_path, cmp_dir)
         config_checking_print(f"extract zip file {cmp_zip_path} to {cmp_dir}")
 
-        output_dir = os.path.join(outpath, "output")
-        os.mkdir(output_dir)
+        result = []
+        summary_result = []
         for checker in ConfigChecker.checkers.values():
-            checker.compare_ex(bench_dir, cmp_dir, output_dir)
-        config_checking_print(f"config checking result save to {output_dir}")
+            checker_name, pass_check, df = checker.compare_ex(bench_dir, cmp_dir, outpath)
+            if checker_name:
+                summary_result.append([checker_name, pass_check])
+            if df is not None:
+                result.append((df, checker_name))
+        summary_result_df = pd.DataFrame(summary_result, columns=ConfigChecker.result_header)
+        result.insert(0, (summary_result_df, "summary"))
+        save_excel(os.path.join(outpath, ConfigChecker.result_filename), result)
+        config_checking_print(f"config checking result save to {os.path.realpath(outpath)}")
 
 
     def pack(self):
+        config_checking_print(f"pack result zip path {os.path.realpath(self.pack_input.output_zip_path)}")
         if dist.is_initialized() and dist.get_rank() == 0:
             config_checking_print(f"pack result zip path {self.pack_input.output_zip_path}")
             if os.path.exists(self.pack_input.output_zip_path):
                 os.remove(self.pack_input.output_zip_path)
 
-        def hook(*args, **kwargs):
+        def hook(model, args, kwargs):
             for collect_func in self.pre_forward_fun_list:
-                collect_func(*args, **kwargs)
-            config_checking_print(f"!!! Exit at beginning of first step. Don't wory, it's as expected. !!!")
-            raise Exception(f"!!! Exit at beginning of first step. Don't wory, it's as expected. !!!")
+                collect_func(model, args, kwargs, ConfigChecker.step)
+            ConfigChecker.step += 1
 
         if self.pack_input.model:
-            self.pack_input.model.register_forward_pre_hook(hook)
+            self.pack_input.model.register_forward_pre_hook(hook, with_kwargs=True)
         for checker in ConfigChecker.checkers.values():
             if checker.input_needed and not getattr(self.pack_input, checker.input_needed):
                 continue

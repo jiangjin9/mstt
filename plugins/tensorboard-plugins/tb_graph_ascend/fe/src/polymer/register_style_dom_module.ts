@@ -23,7 +23,6 @@ export interface DomModuleOptions {
 /**
  * Interop for Polymer 3 styling
  *
- * From https://polymer-library.polymer-project.org/3.0/docs/devguide/style-shadow-dom:
  *   The following process is a workaround. While Polymer 3.0 does not use
  *   <dom-module> elements for templating, style modules do. The following process
  *   is a workaround for this fact. This process may be updated as required.

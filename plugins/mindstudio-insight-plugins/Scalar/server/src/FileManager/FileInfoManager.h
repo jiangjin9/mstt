@@ -90,8 +90,8 @@ private:
     std::unordered_map<std::string, std::set<std::string>> createFileGroupByDir_;
 
     inline static std::map<std::string, Insight::Scalar::ParseDataType> fileTypeMap_ = {
-        {R"(^out.tfevent)", Insight::Scalar::ParseDataType::TF_EVENT},
-        {R"(^out.events.summary)", Insight::Scalar::ParseDataType::MINDSPORE_SUMMARY},
+        {R"(^events.out.tfevent)", Insight::Scalar::ParseDataType::TF_EVENT},
+        {R"(^events.out.events.summary)", Insight::Scalar::ParseDataType::MINDSPORE_SUMMARY},
         {R"(^worker_.*\.log$)", Insight::Scalar::ParseDataType::TEXT_LOG},
         {R"(^npu_.*\.log$)", Insight::Scalar::ParseDataType::TEXT_LOG},
         {R"(^rank_.*\.log$)", Insight::Scalar::ParseDataType::TEXT_LOG}

@@ -115,28 +115,32 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
    * Note that if this evaluates to null, it will be chosen based on
    * the type of the node.
    */
-  _computeFillOverride(inputNode, inputRenderInfo, inputFill) {
+  _computeFillOverride(inputNode, inputRenderInfo, inputFill): string | null {
     if (inputNode && inputRenderInfo) {
       return tf_graph_scene_node.getFillForNode(inputRenderInfo);
     }
     return inputFill;
   }
-  _getStrokeOverride(fillOverride) {
+
+  _getStrokeOverride(fillOverride): string | null {
     return fillOverride ? tf_graph_scene_node.getStrokeForFill(fillOverride) : null;
   }
+
   /**
    * Returns graph-icon type from input, type, and summary.
    */
-  _getType(inputNode, isSummary, isConst, inputType) {
+  _getType(inputNode, isSummary, isConst, inputType): string {
     const { GraphIconType } = tf_graph_icon;
     if (inputNode) {
       switch (inputNode.type) {
         case tf_graph.NodeType.OP: {
           const opName = inputNode.op;
-          // TODO(tensorboarad-team): `op` should have a predictable type.
-          // Remove the type check.
-          if (typeof opName !== 'string') return GraphIconType.OP;
-          if (opName === 'Const' || isConst) return GraphIconType.CONST;
+          if (typeof opName !== 'string') {
+            return GraphIconType.OP;
+          }
+          if (opName === 'Const' || isConst) {
+            return GraphIconType.CONST;
+          }
           if (opName.endsWith('Summary') || isSummary) {
             return GraphIconType.SUMMARY;
           }
@@ -151,21 +155,24 @@ class TfNodeIcon extends LegacyElementMixin(PolymerElement) {
     }
     return inputType;
   }
+
   /**
    * Test whether the specified node should be represented as a vertical
    * series. Defaults to the value of the vertical property if node is
    * not specified.
    */
-  _isVertical(inputNode, inputVertical) {
+  _isVertical(inputNode, inputVertical): boolean {
     if (inputNode) {
       return inputNode.hasNonControlEdges;
     }
     return !!inputVertical;
   }
-  _getFaded(itemRenderInfo) {
-    return itemRenderInfo && itemRenderInfo.isFadedOut;
+
+  _getFaded(itemRenderInfo): any {
+    return itemRenderInfo?.isFadedOut;
   }
-  _onFillOverrideChanged(newFill, oldFill) {
+
+  _onFillOverrideChanged(newFill, oldFill): void {
     const { node, renderInfo } = this;
     if (newFill !== oldFill) {
       tf_graph_scene_node.removeGradientDefinitions((this.$.icon as any).getSvgDefinableElement());

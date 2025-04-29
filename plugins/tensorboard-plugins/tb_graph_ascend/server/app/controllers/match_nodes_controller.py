@@ -251,5 +251,7 @@ class MatchNodesController:
         for key, fild_obj in graph_npu_node_data.items():
             # 使用字典解析创建新的子字典，排除不需要的键
             graph_npu_node_data[key] = {
-                sub_key: value for sub_key, value in fild_obj.items() if sub_key not in keys_to_remove
+                sub_key: value 
+                for sub_key, value in fild_obj.items() 
+                if sub_key not in keys_to_remove
             }

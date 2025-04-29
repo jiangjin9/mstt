@@ -152,7 +152,7 @@ export const creatDataChart = (chartParam: ChartParam) => {
                 show: true,
                 formatter: (params: { name: string }) => {
                     const { fullName } = lineCallback(params.name);
-                    return fullName;
+                    return escapeHTML(fullName);
                 }
             }
         },
@@ -282,4 +282,25 @@ export const initTokenOption = (lossShowInfo: LossShowInfo) => {
 export const exportFile = (isAgg: boolean, tag: string | string[], columns: TableProps<object>['columns'], tableData: Array<{ [key: string]: string | number | null }> | undefined): void => {
     const fileName = isAgg ? `${typeof tag === 'string' ? tag : 'tagAggregation'}_comparison_${Date.now()}.csv` : `${typeof tag === 'string' ? tag : 'tagAggregation'}_${Date.now()}.csv`;
     downloadCsv(columns?.map(item => ({ key: item.key, title: item.title })) as HeaderType[], tableData || [], fileName);
+};
+
+const htmlEscapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;', '/': '&#x2F;' };
+export const escapeHTML = (input: string) => input.replace(/[&<>"'/]/g, match => htmlEscapeMap[match as keyof typeof htmlEscapeMap]);
+/**
+ * @description: 不同环境下找到正确的冒号索引
+ * @param {string} str
+ * @return {number} 索引
+ */
+export const findFileIndex = (str: string) => {
+    let index = str.lastIndexOf(':');
+    while (index !== -1) {
+        if (index + 1 > str.length) {
+            return index;
+        } else if (str[index + 1] !== '\\') {
+            return index;
+        } else {
+            index = str.lastIndexOf(':', index - 1);
+        }
+    }
+    return -1;
 };

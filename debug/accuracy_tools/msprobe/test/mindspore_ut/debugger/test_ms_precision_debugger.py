@@ -98,6 +98,7 @@ class TestPrecisionDebugger(unittest.TestCase):
             def __init__(self):
                 self.execution_mode = None
                 self.level = None
+                self.level_ori = Const.LEVEL_L1
 
         class MockPrecisionDebugger:
             def __init__(self):

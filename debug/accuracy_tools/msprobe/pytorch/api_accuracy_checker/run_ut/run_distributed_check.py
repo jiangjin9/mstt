@@ -44,7 +44,6 @@ api_register.initialize_hook(None)
 distribute_api_key = Const.PT_FRAMEWORK + Const.SEP + Const.PT_API_TYPE_DIST
 distributed_func = api_register.ori_api_attr.get(distribute_api_key, {})
 
-os.environ['HCCL_DETERMINISTIC'] = str(True)
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
 RESULT_CSV_HEADER = [['API_NAME', 'RANK', 'COMPARE_RESULT', 'MESSAGE']]
@@ -207,12 +206,12 @@ def run_hccl(rank, distributed_config):
     distributed_setup(rank, world_size, master_ip, master_port)
     api_full_name = distributed_config[DistributedCheckConst.API_FULL_NAME]
     api_name = distributed_config[DistributedCheckConst.API_NAME]
-    rank_args = distributed_config[DistributedCheckConst.ALL_ARGS][rank]
+    input_args = distributed_config[DistributedCheckConst.ALL_ARGS]
+    rank_args = input_args[rank]
     rank_kwargs = distributed_config[DistributedCheckConst.ALL_KWARGS][rank]
     result_file_path = distributed_config[DistributedCheckConst.RESULT_FILE_PATH]
     benchmark_result = distributed_config[DistributedCheckConst.BENCHMARK_RESULT]
     device_args, _ = generate_device_params(rank_args, rank_kwargs, False, api_name)
-    origin_args = copy.copy(device_args)
     logger.info("Start to check distributed api {} in rank {}.".format(api_full_name, local_rank))
     distributed_func.get(api_name)(*device_args)
     dist.barrier()
@@ -220,7 +219,7 @@ def run_hccl(rank, distributed_config):
         local_rank = rank
     kwargs = {
         "local_rank": local_rank,
-        "origin_args": origin_args
+        "input_args": input_args
     }
     compare_function = distributed_func_registry.get_compare_function(api_name)
     status = compare_function(device_args, benchmark_result, **kwargs)
