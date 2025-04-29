@@ -18,6 +18,7 @@ import type {
 } from '@/api/lossApi';
 import { makeAutoObservable } from 'mobx';
 import { getRandomRGBColor, getChartColor } from '@/utils/common';
+import { findFileIndex } from '../components/LossShow/utils';
 interface FileInfoItem {
     [key: string]: string | number | boolean | string[] | DataItem | DateItem[] | LineItem | QueryParamItem;
     name: string;
@@ -193,7 +194,7 @@ export class LossShowInfo {
      */
     setLineConfig(config: { name: string, color: string, key: string }[]) {
         config.forEach(item => {
-            const index = item.key.lastIndexOf(':');
+            const index = findFileIndex(item.key);
             const tag = item.key.slice(0, index);
             const filePath = item.key.slice(index + 1);
             this.fileList[tag][filePath].lineConfig = { name: item.name, color: item.color };
@@ -202,7 +203,7 @@ export class LossShowInfo {
     checkedListFormat(value: string[]) {
         const checkedList: { [key: string]: string[] } = {};
         value.forEach(item => {
-            const index = item.lastIndexOf(':');
+            const index = findFileIndex(item);
             const tag = item.slice(0, index);
             const file = item.slice(index + 1);
             if (checkedList[tag] === undefined) {
@@ -475,7 +476,7 @@ export class LossShowInfo {
         let params: tokenParam[] = [];
         if (typeof tag === 'string') {
             if (typeof key === 'string') {
-                const index = key.lastIndexOf(':');
+                const index = findFileIndex(key);
                 const file = key.slice(index + 1);
                 params.push({ file, globalBatchSize: this.tokenOptions[tag].files[file].globalBatchSize, seqLength: this.tokenOptions[tag].files[file].seqLength });
             } else {
@@ -483,14 +484,14 @@ export class LossShowInfo {
             }
         } else {
             if (typeof key === 'string') {
-                const index = key.lastIndexOf(':');
-                const tagName = key.slice(0, index).split('&&')[0];
+                const index = findFileIndex(key);
+                const tagName = key.slice(0, index);
                 const file = key.slice(index + 1);
                 const { globalBatchSize, seqLength } = this.tokenOptions[tagName].files[file];
                 params.push({ file, globalBatchSize, seqLength });
             } else {
                 params = key.map(fileKey => {
-                    const index = fileKey.lastIndexOf(':');
+                    const index = findFileIndex(fileKey);
                     const tagName = fileKey.slice(0, index).split('&&')[0];
                     const file = fileKey.slice(index + 1);
                     const { globalBatchSize, seqLength } = this.tokenOptions[tagName].files[file];

@@ -46,7 +46,7 @@ void FileInfoManager::Reset() {
 
 void FileInfoManager::OnFileCreate(std::string &&dir, std::string &&fileName) {
     std::unique_lock lock(mutex_);
-    LOG(LogRank::Error) << "Watched new file under " << dir << ", file:" << fileName;
+    LOG(LogRank::Info) << "Watched new file under " << dir << ", file:" << fileName;
     createFileGroupByDir_[std::move(dir)].emplace(std::move(fileName));
 }
 

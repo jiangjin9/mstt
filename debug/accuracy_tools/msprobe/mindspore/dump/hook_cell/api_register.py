@@ -16,8 +16,8 @@
 import os
 
 from mindspore import Tensor, ops, mint
+from mindspore.mint import distributed
 from mindspore.mint.nn import functional
-from mindspore.common._stub_tensor import StubTensor
 from mindspore.communication import comm_func
 
 from msprobe.core.common.file_utils import load_yaml
@@ -28,18 +28,29 @@ from msprobe.mindspore.common.utils import is_mindtorch
 from msprobe.mindspore.dump.hook_cell.hook_cell import HOOKCell
 
 
+stub_tensor_existed = True
+try:
+    from mindspore.common._stub_tensor import StubTensor
+except ImportError:
+    stub_tensor_existed = False
+
 cur_path = os.path.dirname(os.path.realpath(__file__))
 if not is_mindtorch():
     _api_types = {
         Const.MS_FRAMEWORK: {
             Const.MS_API_TYPE_OPS: (ops, (ops,)),
             Const.MS_API_TYPE_TENSOR: (Tensor, (Tensor,)),
-            Const.MS_API_TYPE_STUB_TENSOR: (StubTensor, (StubTensor,)),
             Const.MS_API_TYPE_MINT: (mint, (mint,)),
             Const.MS_API_TYPE_MINT_FUNC: (functional, (functional,)),
-            Const.MS_API_TYPE_COM: (comm_func, (comm_func,))
+            Const.MS_API_TYPE_COM: (comm_func, (comm_func,)),
+            Const.MS_API_TYPE_MINT_DIST: (distributed, (distributed,))
         }
     }
+    if stub_tensor_existed:
+        _api_types.get(Const.MS_FRAMEWORK).update(
+            {Const.MS_API_TYPE_STUB_TENSOR: (StubTensor, (StubTensor,))}
+        )
+
     _supported_api_list_path = (os.path.join(cur_path, MsConst.SUPPORTED_API_LIST_FILE),)
 else:
     import torch
@@ -61,7 +72,7 @@ _inner_used_api = {
         ops, "norm", "square", "sqrt", "is_complex", "stack", "is_floating_point"
     ),
     Const.MS_FRAMEWORK + Const.SEP + Const.MS_API_TYPE_TENSOR: (
-        Tensor, "to", "numel"
+        Tensor, "to", "numel", 'sum'
     ),
     Const.MS_FRAMEWORK + Const.SEP + Const.MS_API_TYPE_MINT: (
         mint, "max", "min", "mean", "norm"
@@ -75,6 +86,8 @@ class ApiTemplate(HOOKCell):
         self.api_func = api_func
         self.prefix_api_name = prefix + Const.SEP + str(api_name.split(Const.SEP)[-1]) + Const.SEP
         super().__init__(hook_build_func)
+        if prefix == Const.MINT_DIST_API_TYPE_PREFIX:
+            self.op_is_distributed = True
 
     @staticmethod
     def async_to_sync(output):
@@ -94,9 +107,14 @@ class ApiTemplate(HOOKCell):
 
         output = self.api_func(*args, **kwargs)
 
-        if self.prefix_api_name.startswith(MsConst.DISTRIBUTED_DATA_PREFIX):
+        if self.prefix_api_name.startswith(
+            (MsConst.DISTRIBUTED_DATA_PREFIX, Const.MINT_DIST_API_TYPE_PREFIX)
+        ):
             if kwargs.get("async_op") or self.api_name in ["isend", "irecv"]:
                 output = self.async_to_sync(output)
+            if self.api_name == "batch_isend_irecv" and isinstance(output, list):
+                output = [self.async_to_sync(handle) for handle in output]
+
         return output
 
     def forward(self, *args, **kwargs):
@@ -116,10 +134,10 @@ def get_api_register(return_new=False):
         def wrapped_method(*args, **kwargs):
             return method(*args, **kwargs)
         return wrapped_method
-    if not is_mindtorch() and not stub_tensor_set:
+    if not is_mindtorch() and stub_tensor_existed and not stub_tensor_set:
+        api_names = load_yaml(_supported_api_list_path[0]).get(Const.MS_API_TYPE_TENSOR, [])
         for attr_name in dir(StubTensor):
             attr = getattr(StubTensor, attr_name)
-            api_names = load_yaml(_supported_api_list_path[0]).get(Const.MS_API_TYPE_TENSOR, [])
             if attr_name in api_names and callable(attr):
                 setattr(StubTensor, attr_name, stub_method(attr))
         stub_tensor_set = True

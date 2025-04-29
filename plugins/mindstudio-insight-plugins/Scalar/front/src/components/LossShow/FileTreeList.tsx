@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import eventBus from '@/eventBus';
 import { DataNode } from 'antd/es/tree';
 import { type fileMergeParam } from '@/api/lossApi';
+import { findFileIndex } from './utils';
 interface Position {
     left: string;
     top: string;
@@ -110,7 +111,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
      */
     const handleAggCheckParam = (keys: string[]) => {
         const param: CheckListItem[] = keys.map(item => {
-            const index = item.lastIndexOf(':');
+            const index = findFileIndex(item);
             const tag = item.slice(0, index).split('&&')[0];
             const fileName = `${tag}:${item.slice(0, index).split('&&')[1]}`;
             const filePath = `${tag}:${item.slice(index + 1)}`;
@@ -138,7 +139,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
             if (!exist) {
                 const obj: TreeItem = { title: '', selectable: false, key: '' };
                 if (index === len - 1) {
-                    obj.title = isMerge ? (<span style={{ color:'rgb(31,60,209)',fontWeight:'700' }}>{name}</span>) : name;
+                    obj.title = isMerge ? (<span style={{ color: 'rgb(31,60,209)', fontWeight: '700' }}>{name}</span>) : name;
                     obj.key = path;
                     if (isMerge) {
                         cur.unshift(obj);
@@ -189,7 +190,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
         if (typeof tag === 'string') {
             setConfigChange(type, `${tag}:${line}`, checkedKeys);
         } else {
-            const index = line.lastIndexOf(':');
+            const index = findFileIndex(line);
             const tag = line.slice(0, index).split('&&')[0];
             const filePath = `${tag}:${line.slice(index + 1)}`;
             setConfigChange(type, filePath, checkedKeys);
@@ -216,7 +217,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
         if (typeof tag === 'string') {
             return lossShowInfo.mergeFileList[tag].some(i => i.file === line);
         } else {
-            const index = line.lastIndexOf(':');
+            const index = findFileIndex(line);
             const key = line.slice(index + 1);
             return tag.some(t => lossShowInfo.mergeFileList[t].some(i => i.file === key));
         }
@@ -331,7 +332,7 @@ export const FileTreeList = ({ lossShowInfo, tag, setConfigChange, updateConfig 
                 fileList.find(item => item.tag === oneTag)?.file.forEach(file => {
                     const isMerge = file.isMerge;
                     if (isMerge) {
-                        tree.unshift({ title: (<span style={{ color:'rgb(31,60,209)',fontWeight:'700' }}>{`${oneTag}:${file.fileName}`}</span>), key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
+                        tree.unshift({ title: (<span style={{ color: 'rgb(31,60,209)', fontWeight: '700' }}>{`${oneTag}:${file.fileName}`}</span>), key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
                     } else {
                         tree.push({ title: `${oneTag}:${file.fileName}`, key: `${oneTag}&&${file.fileName}:${file.filePath}`, selectable: false, checkable: true });
                     }

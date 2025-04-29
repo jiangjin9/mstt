@@ -14,15 +14,31 @@
  * limitations under the License.
  */
 
-import { isEmpty } from 'lodash';
+import { isEmpty, zip } from 'lodash';
 import { fetchPbTxt } from '../../../tf_graph_common/parser';
 import { Notification } from '@vaadin/notification';
 import { NPU_PREFIX, BENCH_PREFIX } from '../../../tf_graph_common/common';
-import { getElementBySelectors } from '../../utils';
-import * as d3 from 'd3';
-import * as tf_graph_node from '../../../tf_graph_common/node';
-const useMatched = () => {
-  const requestAddMatchNodes = async (npuNodeName: string, beachNodeName: string, metaData: any) => {
+import { safeJSONParse } from '../../../utils';
+
+export interface UseMatchedType {
+  saveMatchedNodesLink: (selection: any) => Promise<any>;
+  addMatchedNodesLink: (
+    npuNodeName: string,
+    beachNodeName: string,
+    selection: any,
+    renderHierarchy: any,
+  ) => Promise<any>;
+  queryMatchedStateList: (selection: any) => Promise<any>;
+  deleteMatchedNodesLink: (
+    npuNodeName: string,
+    beachNodeName: string,
+    selection: any,
+    renderHierarchy: any,
+  ) => Promise<any>;
+}
+
+const useMatched = (): UseMatchedType => {
+  const requestAddMatchNodes = async (npuNodeName: string, beachNodeName: string, metaData: any): Promise<any> => {
     const params = new URLSearchParams();
     params.set('npuNodeName', JSON.stringify(npuNodeName));
     params.set('beachNodeName', JSON.stringify(beachNodeName));
@@ -33,11 +49,11 @@ const useMatched = () => {
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
     // 接口返回
-    const mactchResult = JSON.parse(decodedStr.replace(/"None"/g, '{}'));
+    const mactchResult = safeJSONParse(decodedStr.replace(/"None"/g, '{}'));
     return mactchResult;
   };
 
-  const requestDeleteMatchNodes = async (npuNodeName: string, beachNodeName: string, metaData: any) => {
+  const requestDeleteMatchNodes = async (npuNodeName: string, beachNodeName: string, metaData: any): Promise<any> => {
     const params = new URLSearchParams();
     params.set('npuNodeName', JSON.stringify(npuNodeName));
     params.set('beachNodeName', JSON.stringify(beachNodeName));
@@ -48,11 +64,11 @@ const useMatched = () => {
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
     // 接口返回
-    const mactchResult = JSON.parse(decodedStr.replace(/"None"/g, '{}'));
+    const mactchResult = safeJSONParse(decodedStr.replace(/"None"/g, '{}'));
     return mactchResult;
   };
 
-  const requestMatchStateList = async (metaData: any) => {
+  const requestMatchStateList = async (metaData: any): Promise<any> => {
     const params = new URLSearchParams();
     params.set('metaData', JSON.stringify(metaData));
     // 接口请求
@@ -61,11 +77,11 @@ const useMatched = () => {
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
     // 接口返回
-    const mactchResult = JSON.parse(decodedStr.replace(/"None"/g, '{}'));
+    const mactchResult = safeJSONParse(decodedStr.replace(/"None"/g, '{}'));
     return mactchResult;
   };
 
-  const queryMatchedStateList = async (selection: any) => {
+  const queryMatchedStateList = async (selection: any): Promise<any> => {
     const metaData = {
       run: selection.run,
       tag: selection.tag,
@@ -74,7 +90,7 @@ const useMatched = () => {
     return matchStateList;
   };
 
-  const saveMatchedNodesLink = async (selection: any) => {
+  const saveMatchedNodesLink = async (selection: any): Promise<any> => {
     const metaData = {
       run: selection.run,
       tag: selection.tag,
@@ -87,7 +103,7 @@ const useMatched = () => {
     const decoder = new TextDecoder();
     const decodedStr = decoder.decode(precisionStr); // 解码 ArrayBuffer 到字符串
     // 接口返回
-    const saveResult = JSON.parse(decodedStr.replace(/"None"/g, '{}'));
+    const saveResult = safeJSONParse(decodedStr.replace(/"None"/g, '{}'));
     return saveResult;
   };
 
@@ -96,14 +112,14 @@ const useMatched = () => {
     beachNodeName: string,
     selection: any,
     renderHierarchy: any,
-  ) => {
+  ): Promise<any> => {
     if (isEmpty(npuNodeName) || isEmpty(beachNodeName)) {
       Notification.show('错误：调试侧节点或标杆节点为空', {
         position: 'middle',
         duration: 2000,
         theme: 'error',
       });
-      return;
+      return {};
     }
     const metaData = {
       run: selection.run,
@@ -145,7 +161,7 @@ const useMatched = () => {
     beachNodeName: string,
     selection: any,
     renderHierarchy: any,
-  ) => {
+  ): Promise<any> => {
     if (isEmpty(npuNodeName) || isEmpty(beachNodeName)) {
       Notification.show('错误：调试侧节点或标杆节点为空', {
         position: 'middle',
@@ -180,7 +196,7 @@ const useMatched = () => {
     return matchResult;
   };
 
-  const updateGraphNodeData = (graphNpuNodeData, statisticalDiff) => {
+  const updateGraphNodeData = (graphNpuNodeData, statisticalDiff): void => {
     if (isEmpty(statisticalDiff) || isEmpty(graphNpuNodeData)) {
       return;
     }
@@ -194,7 +210,7 @@ const useMatched = () => {
       }
     }
   };
-  const deleteMatchedNodeData = (graphNpuNodeData) => {
+  const deleteMatchedNodeData = (graphNpuNodeData): void => {
     const keysToRemove = [
       'MaxAbsErr',
       'MinAbsErr',
@@ -225,5 +241,3 @@ const useMatched = () => {
 };
 
 export default useMatched;
-
-export type useMatchedType = ReturnType<typeof useMatched>;

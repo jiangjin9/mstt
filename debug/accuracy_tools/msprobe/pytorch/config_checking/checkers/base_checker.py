@@ -16,27 +16,22 @@
 import os
 from abc import ABC, abstractmethod
 
+import torch
+
 from msprobe.core.common.const import FileCheckConst
 
 
 class PackInput:
 
-    def __init__(self, config_dict=None, model=None):
-        self.code_path = config_dict.get("code path", None)
-        self.ckpt_path = config_dict.get("ckpt path", None)
-        self.need_env_args = config_dict.get("env args", None)
-        self.need_pip_data = config_dict.get("pip data", None)
-        self.output_zip_path = config_dict.get("output zip path", "./config_check_pack.zip")
-        self.model = model
+    def __init__(self, output_zip_path, model, shell_path):
+        self.output_zip_path = output_zip_path
+        self.shell_path = shell_path
+        self.model = model[0] if isinstance(model, list) else model
         self.check_input_params()
 
     def check_input_params(self):
-        if self.code_path is not None:
-            if not isinstance(self.output_zip_path, str):
-                raise Exception(f"code_path must be a string")
-        if self.ckpt_path is not None:
-            if not isinstance(self.ckpt_path, str):
-                raise Exception(f"ckpt_path must be a string")
+        if self.model and not isinstance(self.model, torch.nn.Module):
+            raise Exception(f"model is not torch.nn.Module or module list.")
         if not isinstance(self.output_zip_path, str) or not self.output_zip_path.endswith(FileCheckConst.ZIP_SUFFIX):
             raise Exception(f"output zip path must be a string and ends with '.zip'")
 
@@ -61,5 +56,5 @@ class BaseChecker(ABC):
         bench_filepath = os.path.join(bench_dir, cls.target_name_in_zip)
         cmp_filepath = os.path.join(cmp_dir, cls.target_name_in_zip)
         if not os.path.exists(bench_filepath) or not os.path.exists(cmp_filepath):
-            return
-        cls.compare(bench_dir, cmp_dir, output_path)
+            return None, None, None
+        return cls.compare(bench_dir, cmp_dir, output_path)

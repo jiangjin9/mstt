@@ -1,0 +1,156 @@
+import { Grid, Responsive, SearchModal, type WindowSize } from "features"
+import { useAtom, useAtomValue } from "jotai"
+import { clsx, debounce } from "libs"
+import {
+  type MouseEvent,
+  type WheelEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react"
+import { nodesEdgesAtom, themeAtom, translateAtom, useZoom } from "stores"
+import {
+  workerHitTest,
+  workerInit,
+  workerLayoutRs,
+  workerNewProj,
+  workerToggleTheme,
+  workerTransform
+} from "worker-apis"
+import Control from "./Control"
+import Dynamic from "./Dynamic"
+import Properties from "./Properties"
+
+const ModelStructureComp = ({ width, height }: WindowSize) => {
+  const [isDragging, setIsDragging] = useState(false)
+  const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
+  const data = useAtomValue(nodesEdgesAtom)
+
+  const [translate, setTranslate] = useAtom(translateAtom)
+  const [zoom, zoomIn, zoomOut] = useZoom()
+  const theme = useAtomValue(themeAtom)
+
+  const ref = useRef<HTMLCanvasElement>(null!)
+  const hlRef = useRef<HTMLCanvasElement>(null!)
+
+  const bbox = useMemo(() => {
+    const canvas = ref.current
+    if (!canvas) return { left: 0, top: 0 }
+
+    return canvas.getBoundingClientRect()
+  }, [ref, width, height])
+
+  const handleMouseDown = ({ clientX, clientY }: MouseEvent) => {
+    setIsDragging(true)
+    setOrigin({ x: translate.x - clientX, y: translate.y - clientY })
+  }
+
+  const handleMouseMove = ({ clientX, clientY }: MouseEvent) => {
+    if (!isDragging) return
+
+    const translateX = clientX + origin.x
+    const translateY = clientY + origin.y
+
+    setTranslate({ x: translateX, y: translateY })
+  }
+
+  const handleMouseUp = () => {
+    if (isDragging) setIsDragging(false)
+  }
+
+  const handleClick = ({ clientX, clientY }: MouseEvent) => {
+    if (isDragging) return
+
+    const px = (clientX - bbox.left - translate.x) / zoom
+    const py = (clientY - bbox.top - translate.y) / zoom
+
+    workerHitTest(px, py)
+  }
+
+  const handleWheel = debounce((ev: WheelEvent) => {
+    const { clientX, clientY, deltaY, ctrlKey, metaKey } = ev
+
+    if (ctrlKey || metaKey) {
+      const scaleChange = deltaY > 0 ? -0.04 : 0.02
+      const offsetX = clientX - translate.x
+      const offsetY = clientY - translate.y
+
+      // When zooming, the mouse position is used as transformOrigin,
+      // so translate needs to be updated.
+      setTranslate({
+        x: translate.x - offsetX * scaleChange,
+        y: translate.y - offsetY * scaleChange
+      })
+
+      deltaY > 0 ? zoomIn() : zoomOut()
+    } else
+      setTranslate({
+        x: translate.x,
+        y: translate.y - Math.round(deltaY / 3)
+      })
+  }, 8)
+
+  useEffect(() => {
+    if (!width || !data) return
+
+    const canvas = ref.current
+    const hlCanvas = hlRef.current
+
+    workerLayoutRs(data)
+
+    try {
+      const offscreenCanvas = canvas.transferControlToOffscreen()
+      const hlOffscreenCanvas = hlCanvas.transferControlToOffscreen()
+      workerInit({ offscreenCanvas, hlOffscreenCanvas, width, height, theme })
+    } catch (_e) {
+      workerNewProj(data)
+    }
+  }, [width, data])
+
+  useEffect(() => workerTransform(translate, zoom), [translate, zoom])
+
+  useEffect(() => workerToggleTheme(theme), [theme])
+
+  return <>
+    <canvas
+      ref={ref}
+      width={width * devicePixelRatio}
+      height={height * devicePixelRatio}
+      style={{ width, height, imageRendering: "pixelated" }}
+      className={clsx(
+        "absolute z-10 rounded-t-xl",
+        isDragging && "cursor-move"
+      )}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onClick={handleClick}
+      onWheel={handleWheel}
+    />
+
+    <canvas
+      ref={hlRef}
+      width={width * devicePixelRatio}
+      height={height * devicePixelRatio}
+      style={{ width, height, pointerEvents: "none" }}
+      className="absolute z-20 rounded-t-xl"
+    />
+  </>
+}
+
+const ModelStructure = () =>
+  <Responsive className="relative h-full">
+    {props => (
+      <>
+        <Grid {...props} />
+        <ModelStructureComp {...props} />
+        <Properties/>
+        <Control/>
+        <SearchModal/>
+        <Dynamic/>
+      </>
+    )}
+  </Responsive>
+
+export default ModelStructure

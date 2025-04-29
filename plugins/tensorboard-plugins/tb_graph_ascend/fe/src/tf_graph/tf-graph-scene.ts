@@ -37,20 +37,28 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   static readonly template = template;
   @property({ type: Number })
   _step: number = 20;
+
   @property({ type: Number })
   _scaleStep: number = 1;
+
   @property({ type: Number })
   mouseX: number = 0;
+
   @property({ type: Number })
   mouseY: number = 0;
+
   @property({ type: Number })
   x: number = 0;
+
   @property({ type: Number })
   y: number = 0;
+
   @property({ type: Object })
   renderHierarchy: tf_graph_render.RenderGraphInfo;
+
   @property({ type: String })
   name: string;
+
   @property({ type: Boolean })
   traceInputs: boolean;
 
@@ -81,11 +89,13 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     observer: '_highlightedNodeChanged',
   })
   highlightedNode: string;
+
   @property({
     type: String,
     observer: '_selectedNodeChanged',
   })
   selectedNode: string;
+
   @property({
     type: String,
     observer: '_linkedNodeChanged',
@@ -112,7 +122,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   @property({
     type: Object,
   })
-  _zoomStartCoords: object | null = null;
+  _zoomStartCoords: {x: number, y: number} | null = null;
 
   /**
    * Keeps track of the current coordinates of a graph zoom/pan
@@ -122,18 +132,13 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   @property({
     type: Object,
   })
-  _zoomTransform: object | null = null;
+  _zoomTransform: {x: number, y: number} | null = null;
 
   /** Maximum distance of a zoom event for it to be interpreted as a click */
   @property({
     type: Number,
   })
   _maxZoomDistanceForClick: number = 20;
-
-  /**
-   * A minimap object to notify for zoom events.
-   */
-  private minimap: tf_graph_minimap.Minimap;
 
   /*
    * Dictionary for easily stylizing nodes when state changes.
@@ -174,26 +179,21 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   /**
    * Min font size for metanode label strings.
    */
-  @property({
-    type: Number,
-  })
+  @property({ type: Number })
   minMetanodeLabelLengthFontSize: number = 6;
 
   /**
    * Metanode label strings longer than this are given smaller fonts.
    */
-  @property({
-    type: Number,
-  })
+  @property({ type: Number })
   maxMetanodeLabelLengthLargeFont: number = 11;
 
   /**
    * Metanode label strings longer than this are truncated with ellipses.
    */
-  @property({
-    type: Number,
-  })
+  @property({ type: Number })
   maxMetanodeLabelLength: number = 50;
+
   @property({ type: Object })
   progress: any;
 
@@ -201,40 +201,87 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
   // menu for a node.
   @property({ type: Array })
   nodeContextMenuItems: unknown[];
-  getNode(nodeName) {
+
+  /**
+   * A minimap object to notify for zoom events.
+   */
+  private minimap: tf_graph_minimap.Minimap;
+
+  @observe('renderHierarchy')
+  _renderHierarchyChanged(): void {
+    let renderHierarchy = this.renderHierarchy;
+    this._hasRenderHierarchyBeenFitOnce = false;
+    this._resetState();
+    this._build(renderHierarchy);
+  }
+
+  // Animation and fitting must come after the observer for the hierarchy changing because we must
+  // first build the render hierarchy.
+  @observe('_isAttached', 'renderHierarchy')
+  _animateAndFit(): void {
+    const isAttached = this._isAttached;
+    if (this._hasRenderHierarchyBeenFitOnce || !isAttached) {
+      // Do not animate and fit if the scene has already fitted this render hierarchy once. Or if
+      // the graph dashboard is not attached (in which case the scene lacks DOM info for fitting).
+      return;
+    }
+    // Fit to screen after the graph is done animating.
+    setTimeout(this.fit.bind(this), tf_graph_layout.PARAMS.animation.duration);
+  }
+
+  // When renderHierarchy changes, we need to first build the new SVG based
+  // on the new hierarchy (and it is asynchronous). We will let that observer
+  // update the input trace.
+  @observe('traceInputs', 'selectedNode')
+  _updateInputTrace(): void {
+    tf_graph_scene_node.updateInputTrace(
+      this.getGraphSvgRoot(),
+      this.renderHierarchy,
+      this.selectedNode,
+      this.traceInputs,
+    );
+  }
+
+  getNode(nodeName): tf_graph_render.RenderNodeInfo {
     return this.renderHierarchy.getRenderNodeByName(nodeName);
   }
-  isNodeExpanded(node) {
+
+  isNodeExpanded(node): boolean {
     return node.expanded;
   }
-  setNodeExpanded(renderNode) {
+
+  setNodeExpanded(renderNode): void {
     this._build(this.renderHierarchy);
     this._updateLabels(!this._zoomed);
   }
+
   /**
    * Pans to a node. Assumes that the node exists.
    * @param nodeName {string} The name of the node to pan to.
    */
-  panToNode(nodeName) {
+  panToNode(nodeName): void {
     const zoomed = tf_graph_scene.panToNode(nodeName, this.$.svg, this.$.root, this._zoom);
     if (zoomed) {
       this._zoomed = true;
     }
   }
+
   /**
    * Returns the outer-most SVG that renders the graph.
    */
   getGraphSvgRoot(): SVGElement {
     return this.$.svg as SVGElement;
   }
+
   getContextMenu(): HTMLElement {
     return this.$.contextMenu as HTMLElement;
   }
+
   /**
    * Resets the state of the component. Called whenever the whole graph
    * (dataset) changes.
    */
-  _resetState() {
+  _resetState(): void {
     // Reset the state of the component.
     this._nodeGroupIndex = {};
     this._annotationGroupIndex = {};
@@ -245,14 +292,15 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     // And the defs.
     tf_graph_scene_node.removeGradientDefinitions(this.$.svg as SVGElement);
   }
+
   /** Main method for building the scene */
-  _build(renderHierarchy: tf_graph_render.RenderGraphInfo) {
+  _build(renderHierarchy: tf_graph_render.RenderGraphInfo): void {
     if (!renderHierarchy) {
       return;
     }
     tf_graph_util.time(
       'tf-graph-scene (layout):',
-      () => {
+      (): void => {
         // layout the scene for this meta / series node
         tf_graph_layout.layoutScene(renderHierarchy.root);
       },
@@ -260,7 +308,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     );
     tf_graph_util.time(
       'tf-graph-scene (build scene):',
-      () => {
+      (): void => {
         tf_graph_scene_node.buildGroupForScene(d3.select(this.$.root), renderHierarchy.root, this);
         tf_graph_scene.addGraphClickListener(this.$.svg, this);
         this._updateInputTrace();
@@ -268,21 +316,17 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       tb_debug.GraphDebugEventId.RENDER_SCENE_BUILD_SCENE,
     );
     // Update the minimap again when the graph is done animating.
-    setTimeout(
-      () => {
-        this.minimap.update();
-      },
-      tf_graph_layout.PARAMS.animation.duration,
-    );
+    setTimeout((): void => {
+      this.minimap.update();
+    }, tf_graph_layout.PARAMS.animation.duration);
   }
-  ready() {
+
+  ready(): void {
     super.ready();
     this._zoom = d3
       .zoom()
-      .on(
-        'end',
-        function () {
-          if (this._zoomStartCoords) {
+      .on('end', () => {
+          if (this._zoomStartCoords && this._zoomTransform) {
             // Calculate the total distance dragged during the zoom event.
             // If it is sufficiently small, then fire an event indicating
             // that zooming has ended. Otherwise wait to fire the zoom end
@@ -291,7 +335,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
             // not be used to indicate an actual click on the graph).
             let dragDistance = Math.sqrt(
               Math.pow(this._zoomStartCoords.x - this._zoomTransform.x, 2) +
-              Math.pow(this._zoomStartCoords.y - this._zoomTransform.y, 2),
+                Math.pow(this._zoomStartCoords.y - this._zoomTransform.y, 2),
             );
             if (dragDistance < this._maxZoomDistanceForClick) {
               this._fireEnableClick();
@@ -300,11 +344,9 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
             }
           }
           this._zoomStartCoords = null;
-        }.bind(this),
+        }
       )
-      .on(
-        'zoom',
-        function () {
+      .on('zoom', () => {
           this._zoomTransform = d3.event.transform;
           if (!this._zoomStartCoords) {
             this._zoomStartCoords = this._zoomTransform;
@@ -314,21 +356,18 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
           d3.select(this.$.root).attr('transform', d3.event.transform.toString());
           this.x = d3.event.transform.x;
           this.y = d3.event.transform.y;
-          this.k = d3.event.transform.k;
           // Notify the minimap.
           this.minimap.zoom(d3.event.transform);
-        }.bind(this),
+        }
       );
 
     d3.select(this.$.svg).call(this._addEventListener.bind(this)).on('dblclick.zoom', null);
-    d3.select(window).on(
-      'resize',
-      function () {
+    d3.select(window).on('resize', () => {
         // Notify the minimap that the user's window was resized.
         // The minimap will figure out the new dimensions of the main svg
         // and will use the existing translate and scale params.
         this.minimap.zoom();
-      }.bind(this),
+      }
     );
     // Initialize the minimap.
     this.minimap = (this.$.minimap as any).init(
@@ -343,7 +382,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     this._addEventListener();
   }
 
-  _addEventListener() {
+  _addEventListener(): void {
     let isDragging = false;
     let startX;
     let startY;
@@ -418,7 +457,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     });
   }
 
-  _scaleView(scaleFactor: number) {
+  _scaleView(scaleFactor: number): void {
     if (this._zoomTransform) {
       const svgElement = this.$.svg as SVGSVGElement;
       const currentTransform = d3.zoomTransform(svgElement);
@@ -430,8 +469,8 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       const translateX = (mouseX - currentTransform.x) / k;
       const translateY = (mouseY - currentTransform.y) / k;
       const newScale = currentTransform.k * scaleFactor;
-      this.x = (mouseX - translateX) * newScale;
-      this.y = (mouseY - translateY) * newScale;
+      this.x = mouseX - (translateX * newScale);
+      this.y = mouseY - (translateY * newScale);
       const newTransform = d3.zoomIdentity.translate(this.x, this.y).scale(newScale);
       d3.select(this.$.svg).call(d3.zoom().transform, newTransform);
       d3.select(this.$.root).attr('transform', newTransform.toString());
@@ -440,7 +479,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     }
   }
 
-  _moveView() {
+  _moveView(): void {
     if (this._zoomTransform) {
       requestAnimationFrame(() => {
         const svgElement = this.$.svg as SVGElement;
@@ -458,34 +497,15 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     }
   }
 
-  override attached() {
+  override attached(): void {
     this.set('_isAttached', true);
   }
-  override detached() {
+
+  override detached(): void {
     this.set('_isAttached', false);
   }
-  @observe('renderHierarchy')
-  _renderHierarchyChanged() {
-    let renderHierarchy = this.renderHierarchy;
-    this._hasRenderHierarchyBeenFitOnce = false;
-    this._resetState();
-    this._build(renderHierarchy);
-  }
 
-  // Animation and fitting must come after the observer for the hierarchy changing because we must
-  // first build the render hierarchy.
-  @observe('_isAttached', 'renderHierarchy')
-  _animateAndFit() {
-    const isAttached = this._isAttached;
-    if (this._hasRenderHierarchyBeenFitOnce || !isAttached) {
-      // Do not animate and fit if the scene has already fitted this render hierarchy once. Or if
-      // the graph dashboard is not attached (in which case the scene lacks DOM info for fitting).
-      return;
-    }
-    // Fit to screen after the graph is done animating.
-    setTimeout(this.fit.bind(this), tf_graph_layout.PARAMS.animation.duration);
-  }
-  _updateLabels(showLabels) {
+  _updateLabels(showLabels): void {
     let mainGraphTitleElement = this.$$('.title') as HTMLElement;
     let titleStyle = mainGraphTitleElement.style;
     let auxTitleElement = this.$$('.auxTitle') as HTMLElement;
@@ -530,61 +550,75 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       functionLibraryTitleStyle.display = 'none';
     }
   }
-  fit() {
+
+  fit(): void {
     this._hasRenderHierarchyBeenFitOnce = true;
     this._scaleStep = 1;
     tf_graph_scene.fit(
       this.$.svg,
       this.$.root,
       this._zoom,
-      function () {
+      function (): void {
         this._zoomed = false;
       }.bind(this),
     );
   }
+
   getImageBlob(): Promise<Blob> {
     return this.minimap.getImageBlob();
   }
-  isNodeSelected(n) {
+
+  isNodeSelected(n): boolean {
     return n === this.selectedNode;
   }
-  isNodeHighlighted(n) {
+
+  isNodeHighlighted(n): boolean {
     return n === this.highlightedNode;
   }
-  isNodeLinked(n) {
+
+  isNodeLinked(n): boolean {
     return n === this.linkedNode;
   }
-  addAnnotationGroup(a, d, selection) {
+
+  addAnnotationGroup(a, d, selection): void {
     let an = a.node.name;
     this._annotationGroupIndex[an] = this._annotationGroupIndex[an] || {};
     this._annotationGroupIndex[an][d.node.name] = selection;
   }
-  getAnnotationGroupsIndex(a) {
+
+  getAnnotationGroupsIndex(a): any {
     return this._annotationGroupIndex[a];
   }
-  removeAnnotationGroup(a, d) {
+
+  removeAnnotationGroup(a, d): void {
     delete this._annotationGroupIndex[a.node.name][d.node.name];
   }
-  addNodeGroup(n, selection) {
+
+  addNodeGroup(n, selection): void {
     this._nodeGroupIndex[n] = selection;
   }
-  getNodeGroup(n) {
+
+  getNodeGroup(n): any {
     return this._nodeGroupIndex[n];
   }
-  removeNodeGroup(n) {
+
+  removeNodeGroup(n): void {
     delete this._nodeGroupIndex[n];
   }
-  addEdgeGroup(n, selection) {
+
+  addEdgeGroup(n, selection): void {
     this._edgeGroupIndex[n] = selection;
   }
-  getEdgeGroup(e) {
+
+  getEdgeGroup(e): any {
     return this._edgeGroupIndex[e];
   }
+
   /**
    * Update node and annotation node of the given name.
    * @param  {String} n node name
    */
-  _updateNodeState(n) {
+  _updateNodeState(n): void {
     let node = this.getNode(n);
     if (!node) {
       return;
@@ -603,7 +637,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       // is being used.
       let libraryFunctionNodeName = tf_graph.FUNCTION_LIBRARY_NODE_PREFIX + (node.node as any).associatedFunction;
       let functionGroup = d3.select(
-        `.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.FUNCTION_LIBRARY} g[data-name="${libraryFunctionNodeName}"]`
+        `.${tf_graph_scene.Class.Scene.GROUP}>.${tf_graph_scene.Class.Scene.FUNCTION_LIBRARY} g[data-name="${libraryFunctionNodeName}"]`,
       );
       tf_graph_scene_node.stylize(functionGroup, node, this as any);
     }
@@ -612,6 +646,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       tf_graph_scene_node.stylize(aGroup, node, this as any, tf_graph_scene.Class.Annotation.NODE);
     });
   }
+
   /**
    * Handles new node selection. 1) Updates the selected-state of each node,
    * 2) triggers input tracing.
@@ -619,7 +654,7 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
    * @param oldSelectedNode {string} The name of the previously selected node.
    * @private
    */
-  _selectedNodeChanged(selectedNode, oldSelectedNode) {
+  _selectedNodeChanged(selectedNode, oldSelectedNode): void {
     if (selectedNode === oldSelectedNode) {
       return;
     }
@@ -669,7 +704,8 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this.panToNode(selectedNode);
     }, tf_graph_layout.PARAMS.animation.duration);
   }
-  _highlightedNodeChanged(highlightedNode, oldHighlightedNode) {
+
+  _highlightedNodeChanged(highlightedNode, oldHighlightedNode): void {
     if (highlightedNode === oldHighlightedNode) {
       return;
     }
@@ -680,7 +716,8 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
       this._updateNodeState(oldHighlightedNode);
     }
   }
-  _linkedNodeChanged(linkedNode, oldLinkedNode) {
+
+  _linkedNodeChanged(linkedNode, oldLinkedNode): void {
     if (linkedNode === oldLinkedNode) {
       return;
     }
@@ -692,23 +729,12 @@ class TfGraphScene2 extends LegacyElementMixin(DarkModeMixin(PolymerElement)) im
     }
     this._build(this.renderHierarchy);
   }
-  _onZoomChanged() {
+
+  _onZoomChanged(): void {
     this._updateLabels(!this._zoomed);
   }
-  _fireEnableClick() {
-    this.fire('enable-click');
-  }
 
-  // When renderHierarchy changes, we need to first build the new SVG based
-  // on the new hierarchy (and it is asynchronous). We will let that observer
-  // update the input trace.
-  @observe('traceInputs', 'selectedNode')
-  _updateInputTrace() {
-    tf_graph_scene_node.updateInputTrace(
-      this.getGraphSvgRoot(),
-      this.renderHierarchy,
-      this.selectedNode,
-      this.traceInputs,
-    );
+  _fireEnableClick(): void {
+    this.fire('enable-click');
   }
 }

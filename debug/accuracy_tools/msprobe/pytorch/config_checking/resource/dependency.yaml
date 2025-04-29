@@ -18,7 +18,6 @@ dependency:
   - deepspeed
   - megatron
   - numpy
-  - transformers
   - datasets
   - torch
   - torchversion

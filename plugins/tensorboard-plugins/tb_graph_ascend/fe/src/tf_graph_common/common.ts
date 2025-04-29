@@ -18,9 +18,9 @@ limitations under the License.
 import * as d3 from 'd3';
 
 export interface ProgressTracker {
-  updateProgress(incrementValue: number): void;
-  setMessage(msg: string): void;
-  reportError(msg: string, err: Error): void;
+  updateProgress: (incrementValue: number) => void;
+  setMessage: (msg: string) => void;
+  reportError: (msg: string, err: Error) => void;
 }
 // Note that tf-graph-control depends on the value of the enum.
 // Polymer does not let one use JS variable as a prop.
@@ -172,7 +172,7 @@ export function selectOrCreateChild(
       newElement.classList.add(className[i]);
     }
   } else {
-    newElement.classList.add(className!);
+    newElement.classList.add(className ?? '');
   }
   if (before) {
     // if before exists, insert

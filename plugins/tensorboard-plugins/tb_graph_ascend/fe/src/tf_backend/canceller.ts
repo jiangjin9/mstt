@@ -57,6 +57,7 @@ export class Canceller {
       return f({ value, cancelled });
     };
   }
+  
   /**
    * Mark all outstanding tasks as cancelled. Tasks not yet created will
    * not be affected.

@@ -54,7 +54,9 @@ export MSPROBE_LOG_LEVEL={x}
 
 **2. 工具读写的所有路径，如config_path、dump_path等，只允许包含大小写字母、数字、下划线、斜杠、点和短横线。**
 
-## ⚙️ [安装](./docs/01.installation.md)
+## ⚙️ 安装
+
+请参见[安装指导说明](./docs/01.installation.md)。
 
 ## 🌟 新版本特性
 
@@ -86,23 +88,21 @@ PyTorch 场景的[离线预检](./docs/07.accuracy_checker_PyTorch.md)和[在线
 
 MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.md)
 
-### 3 精度比对
+### 3 分级可视化构图比对
+
+该功能将msprobe工具dump的精度数据进行解析，还原模型图结构，实现模型各个层级的精度数据比对，方便用户理解模型结构、分析精度问题。
+
+[PyTorch 场景的分级可视化构图比对](./docs/21.visualization_PyTorch.md)
+
+[MindSpore 场景的分级可视化构图比对](./docs/22.visualization_MindSpore.md)
+
+### 4 精度比对
 
 该功能进行 PyTorch 整网 API 粒度的数据 dump、精度比对，进而定位训练场景下的精度问题。
 
 [PyTorch 场景的精度比对](./docs/10.accuracy_compare_PyTorch.md)
 
 [MindSpore 场景的精度比对](./docs/11.accuracy_compare_MindSpore.md)
-
-### 4 溢出检测与解析
-
-溢出检测用于采集溢出 API 或 模块的精度数据，而溢出解析则是通过对溢出数据的分析，进一步判断是否为正常溢出。对应 config.json 中的 "overflow_check" task。
-
-[PyTorch 场景的溢出检测与解析](./docs/12.overflow_check_PyTorch.md)
-
-[MindSpore 场景的溢出检测](./docs/13.overflow_check_MindSpore.md)
-
-[MSAdapter 场景的溢出检测](./docs/30.overflow_check_MSAdapter.md)
 
 ### 5 数据解析
 
@@ -134,26 +134,33 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 [兼容 PyTorch 和 MindSpore 框架的训练状态监控](./docs/19.monitor.md)
 
-### 10 分级可视化构图比对
-
-该功能将msprobe工具dump的精度数据进行解析，还原模型图结构，实现模型各个层级的精度数据比对，方便用户理解模型结构、分析精度问题。
-
-[PyTorch 场景的分级可视化构图比对](./docs/21.visualization_PyTorch.md)
-
-[MindSpore 场景的分级可视化构图比对](./docs/22.visualization_MindSpore.md)
-
-
-### 11 单算子API自动生成脚本
+### 10 单算子API自动生成脚本
 
 该功能将msprobe工具dump的精度数据进行解析，自动生成单API脚本，用于复现整网中出现的算子问题，降低用户复现问题的成本，供开发分析算子问题。
 
 [PyTorch 单算子API自动生成脚本](./docs/23.generate_operator_PyTorch.md)
 
-### 12 数码关联
+### 11 数码关联
 
 该功能只支持 MindSpore 静态图场景，用于将IR图与dump数据进行关联，获取dump数据和代码调用栈的关联关系。
 
 [MindSpore 场景的数码关联](./docs/24.code_mapping_Mindspore.md)
+
+### 12 溢出检测与解析
+
+溢出检测用于采集溢出 API 或 模块的精度数据，而溢出解析则是通过对溢出数据的分析，进一步判断是否为正常溢出。对应 config.json 中的 "overflow_check" task。
+
+[PyTorch 场景的溢出检测与解析](./docs/12.overflow_check_PyTorch.md)
+
+[MindSpore 场景的溢出检测](./docs/13.overflow_check_MindSpore.md)
+
+[MSAdapter 场景的溢出检测](./docs/30.overflow_check_MSAdapter.md)
+
+### 13 训练前配置检查
+
+该工具主要适用于对比两个环境下可能影响训练精度的配置差异， 推荐在精度对比前使用。
+
+[PyTorch 训练前配置检查](./docs/31.config_checking.md)
 
 ## 📑 补充材料
 

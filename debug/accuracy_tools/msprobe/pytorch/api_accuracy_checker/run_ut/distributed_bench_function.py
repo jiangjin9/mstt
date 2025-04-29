@@ -19,11 +19,41 @@ import torch
 
 from msprobe.core.common.const import DistributedCheckConst
 from msprobe.pytorch.api_accuracy_checker.common.utils import check_object_type
+from msprobe.pytorch.api_accuracy_checker.compare.algorithm import kahan_range
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import get_distributed_args
 
 
+def sort_all_input(inputs):
+    ranks = len(inputs)
+    if ranks <= 1:
+        return inputs
+    combined_tensor = torch.stack(inputs)
+    sorted_indices = torch.argsort(combined_tensor, descending=True, dim=0)
+    combined_tensor = torch.gather(combined_tensor, 0, sorted_indices)
+    sorted_inputs = [combined_tensor[i] for i in range(ranks)]
+    return sorted_inputs
+
+
 def reduce_sum(tensors):
-    return torch.stack(tensors).sum(dim=0)
+    min_bound = torch.min(
+        kahan_range(tensors, negative=False),
+        kahan_range(tensors[::-1], negative=False),
+    )
+    max_bound = torch.max(
+        kahan_range(tensors, negative=True), kahan_range(tensors[::-1], negative=True)
+    )
+    tensors_sorted = sort_all_input(tensors)
+    min_sorted_bound = torch.min(
+        kahan_range(tensors_sorted, negative=False),
+        kahan_range(tensors_sorted[::-1], negative=False),
+    )
+    max_sorted_bound = torch.max(
+        kahan_range(tensors_sorted, negative=True),
+        kahan_range(tensors_sorted[::-1], negative=True),
+    )
+    return torch.min(min_bound, min_sorted_bound), torch.max(
+        max_bound, max_sorted_bound
+    )
 
 
 def reduce_product(tensors):

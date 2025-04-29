@@ -25,7 +25,7 @@ import * as tf_graph_util from '../tf_graph_common/util';
 import * as tf_graph_node from '../tf_graph_common/node';
 import { DATA_LOAD_TIME, DATA_NOTICE_TIME } from '../tf_graph_common/common';
 import * as tf_graph_controls from '../tf_graph_controls/tf-graph-controls';
-import { error } from 'console';
+import { safeJSONParse } from '../utils';
 
 interface GraphRunTag {
   run: string;
@@ -55,107 +55,119 @@ interface Components {
 class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
   @property({ type: Array })
   datasets: any[];
+
   /**
    * @type {{value: number, msg: string}}
    *
    * A number between 0 and 100 denoting the % of progress
    * for the progress bar and the displayed message.
    */
-  @property({
-    type: Object,
-    notify: true,
-  })
+  @property({ type: Object, notify: true })
   progress: object;
+
   @property({ type: Object })
   selection: any;
+
   /**
-   * TODO(stephanwlee): This should be changed to take in FileList or
-   * the prop should be changed to `fileInput`.
    * @type {?Event}
    */
   @property({ type: Object })
   selectedFile: object;
-  @property({
-    type: Object,
-  })
+
+  @property({ type: Object })
   hierarchyParams = tf_graph_hierarchy.DefaultHierarchyParams;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   outGraphHierarchy: tf_graph_hierarchy.Hierarchy;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   outGraph: tf_graph.SlimGraph;
+
   @property({
     type: Object,
     readOnly: true, // This property produces data.
     notify: true,
   })
   outStats: object;
+
   @property({ type: Object })
   _graphRunTag: GraphRunTag;
   override _template = null;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   menu: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   colorset: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   tooltips: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   colors: any;
+
   @property({
     type: Array,
     notify: true,
   })
   overflowcheck;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   microsteps: any;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   steplist: any;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   unmatched: object;
+
   @property({
     type: Object,
-    readOnly: true, //readonly so outsider can't change this via binding
+    readOnly: true, // readonly so outsider can't change this via binding
     notify: true,
   })
   matchedlist: object;
-  getColors() {
+
+  getColors(): any {
     return this.colors;
   }
+
   @observe('selection')
   _selectionChanged(): void {
     if (!this.selection) {
@@ -167,7 +179,8 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
       this._load(this.selection);
     });
   }
-  _setCompoments(componentsPath) {
+
+  _setCompoments(componentsPath): Promise<void> {
     return new Promise<void>(async (resolve, reject) => {
       this.set('progress', {
         value: 0,
@@ -182,7 +195,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
       let shouldBreak = false; // 标志位，用于控制循环退出
 
       // 启动定时器任务
-      const timerTask = async function () {
+      const timerTask = async function (): Promise<void> {
         let previousProgress = 0; // 记录上一次更新的进度
 
         while (timer <= DATA_LOAD_TIME && !shouldBreak) {
@@ -199,7 +212,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         }
       }.bind(this);
 
-      const fetchTask = async function () {
+      const fetchTask = async function (): Promise<void> {
         let componentsStr;
         try {
           componentsStr = await tf_graph_parser.fetchPbTxt(componentsPath);
@@ -226,7 +239,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
           if (componentsStr) {
             components = {
               ...components,
-              ...(JSON.parse(new TextDecoder().decode(componentsStr).replace(/'/g, '"')) as Components),
+              ...(safeJSONParse(new TextDecoder().decode(componentsStr).replace(/'/g, '"')) as Components),
             };
           }
         } catch (e) {
@@ -245,7 +258,7 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         this._setMenu(components.Menu);
         this._setTooltips(toolTipObject);
         this._setColors(components.Colors);
-        this.set('overflowcheck', components.OverflowCheck)
+        this.set('overflowcheck', components.OverflowCheck);
         this._setColorset(Object.entries(components.Colors));
         this._setUnmatched(components.UnMatchedNode);
         this._setMatchedlist(components.match);
@@ -269,19 +282,19 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     });
   }
 
-  _load(selection: tf_graph_controls.Selection) {
+  _load(selection: tf_graph_controls.Selection): void {
     const { run, tag, type: selectionType, batch, step } = selection;
     switch (selectionType) {
       case tf_graph_common.SelectionType.OP_GRAPH:
       case tf_graph_common.SelectionType.CONCEPTUAL_GRAPH: {
         // Clear stats about the previous graph.
-        (function () {
-          this._setOutStats(null);
-        }).bind(this)();
+        this.set('outStats', null)
         const params = new URLSearchParams();
         params.set('run', run);
         params.set('conceptual', String(selectionType === tf_graph_common.SelectionType.CONCEPTUAL_GRAPH));
-        if (tag) params.set('tag', tag);
+        if (tag) {
+          params.set('tag', tag);
+        }
         params.set('batch', String(batch === -1 ? -1 : batch - 1));
         params.set('step', String(step === -1 ? -1 : step - 1));
         const componentsPath = `components?${String(params)}`;
@@ -293,13 +306,14 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
             this._graphRunTag = { run, tag }; // 图形构建完成后执行
           });
         });
-        return null;
+        return;
       }
       default:
-        return Promise.reject(new Error(`Unknown selection type: ${selectionType}`));
+        console.error(`Unknown selection type: ${selectionType}`);
     }
   }
-  _readAndParseMetadata(path: string) {
+
+  _readAndParseMetadata(path: string): void {
     // Reset the progress bar to 0.
     this.set('progress', {
       value: 0,
@@ -307,12 +321,13 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
     });
     let tracker = tf_graph_util.getTracker(this);
     tf_graph_parser.fetchAndParseMetadata(path, tracker).then(
-      function (stats) {
-        this._setOutStats(stats);
-      }.bind(this),
+      (stats) => {
+        this.set('outStats', stats)
+      }
     );
   }
-  _fetchAndConstructHierarchicalGraph(path: string | null, pbTxtFile?: Blob) {
+
+  _fetchAndConstructHierarchicalGraph(path: string | null, pbTxtFile?: Blob): Promise<void> {
     // Reset the progress bar to 0.
     this.set('progress', {
       value: 0,
@@ -327,14 +342,15 @@ class TfGraphDashboardLoader extends LegacyElementMixin(PolymerElement) {
         this.hierarchyParams,
       )
       .then(
-        function ({ graph, graphHierarchy }) {
+        function ({ graph, graphHierarchy }): void {
           this._setOutGraph(graph);
           this._setOutGraphHierarchy(graphHierarchy);
         }.bind(this),
       );
   }
+
   @observe('selectedFile')
-  _selectedFileChanged() {
+  _selectedFileChanged(): void {
     let e = this.selectedFile;
     if (!e) {
       return;

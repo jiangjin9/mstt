@@ -22,7 +22,7 @@ import type { GridEventContext } from '@vaadin/grid';
 import { Notification } from '@vaadin/notification';
 @customElement('tf-vaadin-text-table')
 class TfVaadinTable extends PolymerElement {
-  static get template() {
+  static get template(): HTMLTemplateElement {
     return html`
       <style>
         :host {
@@ -94,9 +94,6 @@ class TfVaadinTable extends PolymerElement {
     `;
   }
 
-  renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
-  tooltipGenerator!: (context: GridEventContext<{}>) => string;
-
   @property({ type: Object })
   syncGrid!: HTMLElement; // 点击高亮需要同步的表格元素
 
@@ -115,16 +112,20 @@ class TfVaadinTable extends PolymerElement {
   })
   isEmptyGrid!: false;
 
-  override connectedCallback() {
+  renderDefaultValue!: (root: HTMLElement, column: any, rowData: any) => void;
+  tooltipGenerator!: (context: GridEventContext<Record<string, string>>) => string;
+
+  override connectedCallback(): void {
     super.connectedCallback();
     this.renderDefaultValue = this._renderDefaultValue.bind(this);
   }
+
   /**
    * 计算表头（所有唯一的键）
    * @param {Array<Object>} data 数据源
    * @return {Array<string>} 表头数组
    */
-  _computeHeaders(data) {
+  _computeHeaders(data): any[] {
     if (this._isEmptyGrid(data)) {
       return [];
     }
@@ -143,11 +144,11 @@ class TfVaadinTable extends PolymerElement {
     return headers;
   }
 
-  _isEmptyGrid(data) {
+  _isEmptyGrid(data): boolean {
     return !Array.isArray(data) || data.length === 0;
   }
 
-  _renderDefaultValue(root: HTMLElement, column: any, rowData: any) {
+  _renderDefaultValue(root: HTMLElement, column: any, rowData: any): void {
     const propertyName = column.path;
     const titleName = rowData.item.title;
     if (!root.firstElementChild) {
@@ -169,19 +170,19 @@ class TfVaadinTable extends PolymerElement {
           break;
         default:
           root.textContent = `${titleName}：${rowData.item[propertyName] || 'null'}`;
-
       }
     }
   }
 
-  _createCopyableTextarea(root: HTMLElement, propertyName: any, rowData: any) {
+  _createCopyableTextarea(root: HTMLElement, propertyName: any, rowData: any): void {
     const container = document.createElement('div');
     container.className = 'copyable-input';
 
     const title = document.createElement('div');
+    const textTitle = 'title';
     title.className = 'copyable-input-title';
     title.style.fontWeight = 'bold';
-    title.textContent = `${rowData.item['title']}:`;
+    title.textContent = `${rowData.item[textTitle]}:`;
     container.appendChild(title);
 
     const textarea = document.createElement('textarea');
@@ -216,19 +217,24 @@ class TfVaadinTable extends PolymerElement {
     root.appendChild(container);
   }
 
-  _updateCopyableTextarea(root: HTMLElement, propertyName: any, rowData: any) {
+  _updateCopyableTextarea(root: HTMLElement, propertyName: any, rowData: any): void {
     const title = root.querySelector('.copyable-input-title');
-    if (title) title.textContent = `${rowData.item['title']}:`;
+    const textTitle = 'title';
+    if (title) {
+      title.textContent = `${rowData.item[textTitle]}:`;
+    }
     const textarea = root.querySelector('textarea');
-    if (textarea) textarea.value = rowData.item[propertyName];
+    if (textarea) {
+      textarea.value = rowData.item[propertyName];
+    }
   }
 
-  _tooltipGenerator = (context: GridEventContext<{}>): string => {
+  _tooltipGenerator = (context: GridEventContext<Record<string, string>>): string => {
     const { column, item } = context;
     return item?.[column?.path || ''] || '';
   };
 
-  handleGridClick(e: MouseEvent) {
+  handleGridClick(e: MouseEvent): void {
     this.handleCellClick(e, this.syncGrid); // 调用后方法的this会指向当前组件，无法拿到同级别的表格组件，所以需要回传
   }
 }

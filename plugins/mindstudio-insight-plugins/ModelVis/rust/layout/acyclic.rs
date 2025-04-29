@@ -1,78 +1,137 @@
-use ahash::{HashMap, HashMapExt};
-use smartstring::alias::String;
+//! Graph acyclification utilities for removing and restoring cycles.
+//!
+//! This module provides algorithms to convert cyclic graphs to DAGs (Directed Acyclic Graphs)
+//! by finding feedback arc sets (FAS), with support for cycle restoration. Implemented algorithms:
+//! - Depth-First Search (DFS) based FAS detection (`dfs_fas`)
+//! - Greedy FAS algorithm (unimplemented placeholder)
+//!
+//! # Key Concepts
+//! - **Feedback Arc Set**: Set of edges whose removal makes the graph acyclic
+//! - **Edge Reversal**: Strategy to maintain graph connectivity while breaking cycles
 
-use crate::{Edge, Graph, utils::unique_id};
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
-/// This function identifies cycles in the graph using a DFS approach and
-/// reverses edges to break these cycles. Each reversed edge is marked with
-/// a special label indicating that it was reversed.
-pub fn run(graph: &mut Graph) {
-    for edge in dfs_fas(graph) {
-        if let Some(mut edge_label) = graph.edge_mut_with_obj(&edge).cloned() {
-            graph.remove_edge_with_obj(&edge);
-            edge_label.forward_name = edge.name.clone();
-            edge_label.reversed = true;
-            graph.set_edge(
-                &edge.w,
-                &edge.v,
-                Some(edge_label),
-                Some(&format!("rev{}",unique_id()).into()),
-            );
+use ahash::{HashMap, HashMapExt, HashSet, HashSetExt};
+use std::cmp::Reverse;
+
+use super::{Edge, Graph, Key};
+use crate::Acyclicer::*;
+
+impl Graph {
+    /// Converts the graph to a directed acyclic graph (DAG) by reversing edges.
+    ///
+    /// The algorithm used depends on the configured `acyclicer`:
+    /// - Greedy: Uses greedy heuristic (currently unimplemented)
+    /// - Default: Uses depth-first search (DFS) to find feedback arc set
+    ///
+    /// # Behavior
+    /// 1. Identifies feedback edges using selected algorithm
+    /// 2. Removes feedback edges from original orientation
+    /// 3. Reinserts edges in reversed orientation with `reversed` flag set
+    ///
+    /// # Notes
+    /// - Original graph structure can be restored with [`restore_cycles`]
+    /// - Modified edges maintain their metadata with `reversed` marker
+    pub(super) fn make_acyclic(&mut self) {
+        let Some(edges) = (match self.config.acyclicer {
+            Greedy => unimplemented!(),
+            Dfs | NoAcyclicer => Some(self.dfs_fas()),
+        }) else {
+            return;
+        };
+
+        for edge in edges {
+            if let Some(mut graph_edge) = self.edge1(edge).cloned() {
+                self.remove_edge1(edge);
+                graph_edge.reversed = true;
+                self.set_edge(edge.target, edge.source, Some(graph_edge));
+            }
         }
     }
-}
 
-/// This function performs a DFS to detect cycles in the graph. When a cycle is detected,
-/// the edge causing the cycle is added to the feedback arc set (FAS).
-///
-/// # TODO
-///
-/// Replace recursive DFS with an iterative stack-based approach to avoid stack overflow
-/// when dealing with large graphs.
-fn dfs_fas(graph: &mut Graph) -> Vec<Edge> {
-    let mut fas: Vec<Edge> = vec![];
-    let mut stack: HashMap<String, bool> = HashMap::new();
-    let mut visited: HashMap<String, bool> = HashMap::new();
+    /// Finds feedback arc set using depth-first search traversal.
+    ///
+    /// # Algorithm
+    /// 1. Maintains two visitation states: global and current traversal
+    /// 2. Tracks back edges during DFS that connect to already-visited nodes
+    /// 3. Collects these back edges as the feedback arc set
+    ///
+    /// # Complexity
+    /// - Time: O(V + E)
+    /// - Space: O(V)
+    fn dfs_fas(&mut self) -> Vec<Edge> {
+        let mut fas: Vec<Edge> = vec![];
+        let mut visited: HashSet<Key> = HashSet::new();
+        /// (node_id, out_edges, edge_index)
+        let mut stack: Vec<(Key, Vec<Edge>, usize)> = vec![];
 
-    fn dfs(
-        graph: &mut Graph,
-        node_id: &String,
-        stack: &mut HashMap<String, bool>,
-        visited: &mut HashMap<String, bool>,
-        fas: &mut Vec<Edge>,
-    ) {
-        if !visited.contains_key(node_id) {
-            visited.insert(node_id.clone(), true);
-            stack.insert(node_id.clone(), true);
-            for edge in &graph.out_edges(&node_id, None).unwrap_or_default() {
-                match stack.contains_key(&edge.w) {
-                    true => fas.push(edge.clone()),
-                    false => dfs(graph, &edge.w, stack, visited, fas),
+        for &key in self.nodes.keys() {
+            if visited.contains(&key) {
+                continue;
+            }
+
+            let mut local_stack: Vec<Key> = vec![key];
+            let mut local_visited: HashSet<Key> = HashSet::new();
+            local_visited.insert(key);
+
+            while let Some(current_node) = local_stack.pop() {
+                if visited.insert(current_node) {
+                    let out_edges = self.out_edges(&current_node);
+                    stack.push((current_node, out_edges, 0));
+                }
+
+                let Some((_, out_edges, edge_index)) = stack.last_mut() else { continue };
+
+                if *edge_index < out_edges.len() {
+                    let edge = out_edges[*edge_index];
+                    *edge_index += 1;
+                    match local_visited.insert(edge.target) {
+                        true => local_stack.push(edge.target),
+                        false => fas.push(edge),
+                    }
+                } else {
+                    stack.pop();
                 }
             }
-            stack.remove(node_id);
         }
+
+        fas
     }
 
-    for node_id in &graph.nodes() {
-        dfs(graph, node_id, &mut stack, &mut visited, &mut fas);
-    }
-
-    fas
-}
-
-/// This function iterates through all edges in the graph and restores the direction of
-/// edges that were previously reversed. It also updates the edge labels to reflect the
-/// original state.
-pub fn undo(g: &mut Graph) {
-    for e in g.edges() {
-        let edge = g.edge_mut_with_obj(&e).unwrap();
-        if edge.reversed {
-            let forward_name = edge.forward_name.clone().unwrap();
-            let mut label = edge.clone();
-            label.reversed = false;
-            label.forward_name = None;
-            g.set_edge(&e.w, &e.v, Some(label), Some(&forward_name));
+    /// Restores graph to the original cyclic state
+    /// by reversing previously modified edges.
+    ///
+    /// # Operation
+    /// 1. Scans all edges in graph
+    /// 2. Flip any edge with `reversed = true` back to original orientation
+    /// 3. Maintains all edge attributes during reversal
+    ///
+    /// # Invariants
+    /// - After execution, all edges will have `reversed = false`
+    /// - Graph topology returns to pre-acyclification state
+    pub(super) fn restore_cycles(&mut self) -> Option<()> {
+        for e in self.edges() {
+            let edge = self.edge_mut1(e)?;
+            if edge.reversed {
+                let mut label = edge.clone();
+                label.reversed = false;
+                self.set_edge(e.target, e.source, Some(label));
+            }
         }
+
+        None
     }
 }

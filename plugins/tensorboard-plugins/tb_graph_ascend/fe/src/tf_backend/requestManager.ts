@@ -1,3 +1,5 @@
+import { safeJSONParse } from "../utils";
+
 /* Copyright 2015 The TensorFlow Authors. All Rights Reserved.
 
 Licensed under the Apache License, Version 2.0 (the 'License');
@@ -37,7 +39,6 @@ export class InvalidRequestOptionsError extends Error {
   constructor(msg: string) {
     super(msg);
     // The following is needed due to a limitation of TypeScript when
-    // extending 'Error'. See: https://github.com/Microsoft/TypeScript/wiki/Breaking-Changes#extending-built-ins-like-error-array-and-map-may-no-longer-work
     Object.setPrototypeOf(this, InvalidRequestOptionsError.prototype);
   }
 }
@@ -80,7 +81,7 @@ export class RequestOptions {
    */
   public withCredentials?: boolean;
   // Validates this object. Throws InvalidRequestOptionsError on error.
-  public validate() {
+  public validate(): void {
     if (this.methodType === HttpMethodType.GET) {
       // We don't allow a body for a GET.
       if (this.body) {
@@ -112,6 +113,7 @@ export class RequestManager {
     this._nSimultaneousRequests = nSimultaneousRequests;
     this._maxRetries = maxRetries;
   }
+
   /**
    * Gives a promise that loads assets from given url (respects queuing). If
    * postData is provided, this request will use POST, not GET. This is an
@@ -121,6 +123,7 @@ export class RequestManager {
     const requestOptions = requestOptionsFromPostData(postData);
     return this.requestWithOptions(url, requestOptions);
   }
+
   public requestWithOptions(url: string, requestOptions: RequestOptions): Promise<any> {
     requestOptions.validate();
     const promise = new Promise((resolve, reject) => {
@@ -153,6 +156,7 @@ export class RequestManager {
       );
     return promise;
   }
+
   public fetch(url: string, fetchOptions?: RequestInit): Promise<Response> {
     return new Promise((resolve, reject) => {
       const resolver = { resolve: resolve, reject: reject };
@@ -161,7 +165,7 @@ export class RequestManager {
     }).then(() => {
       let numTries = 1;
       return new Promise<Response>((resolve) => {
-        const retryFetch = () => {
+        const retryFetch = (): void => {
           fetch(url, fetchOptions).then((response) => {
             if (!response.ok && this._maxRetries > numTries) {
               numTries++;
@@ -177,7 +181,8 @@ export class RequestManager {
       });
     });
   }
-  public clearQueue() {
+
+  public clearQueue(): void {
     while (this._queue.length > 0) {
       this._queue.pop()?.reject(new RequestCancellationError('Request cancelled by clearQueue'));
     }
@@ -187,16 +192,47 @@ export class RequestManager {
   public activeRequests(): number {
     return this._nActiveRequests;
   }
+
   /* Return total number of outstanding requests (includes queue) */
   public outstandingRequests(): number {
     return this._nActiveRequests + this._queue.length;
   }
-  private launchRequests() {
+
+  /* Actually get promise from url using XMLHttpRequest */
+  protected _promiseFromUrl(url: string, requestOptions: RequestOptions): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      const req = buildXMLHttpRequest(
+        requestOptions.methodType,
+        url,
+        requestOptions.withCredentials,
+        requestOptions.contentType,
+      );
+      req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
+      req.onload = function (): void {
+        if (req.status === 200) {
+          resolve(safeJSONParse(req.responseText) as any);
+        } else {
+          reject(new RequestNetworkError(req, url));
+        }
+      };
+      req.onerror = function (): void {
+        reject(new RequestNetworkError(req, url));
+      };
+      if (requestOptions.body) {
+        req.send(requestOptions.body);
+      } else {
+        req.send();
+      }
+    });
+  }
+
+  private launchRequests(): void {
     while (this._nActiveRequests < this._nSimultaneousRequests && this._queue.length > 0) {
       this._nActiveRequests++;
-      this._queue.pop()!.resolve(undefined);
+      this._queue.pop()?.resolve(undefined);
     }
   }
+
   /**
    * Try to request a given URL using overwritable _promiseFromUrl method.
    * If the request fails for any reason, we will retry up to maxRetries
@@ -207,9 +243,9 @@ export class RequestManager {
    * is a feature, if the request failures and retries are causing any
    * pain to users, they can see it and file issues.
    */
-  private promiseWithRetries(url: string, maxRetries: number, requestOptions: RequestOptions) {
-    let success = (x) => x;
-    let failure = (x) => {
+  private promiseWithRetries(url: string, maxRetries: number, requestOptions: RequestOptions): any {
+    let success = (x): any => x;
+    let failure = (x): any => {
       if (maxRetries > 0) {
         return this.promiseWithRetries(url, maxRetries - 1, requestOptions);
       } else {
@@ -217,33 +253,6 @@ export class RequestManager {
       }
     };
     return this._promiseFromUrl(url, requestOptions).then(success, failure);
-  }
-  /* Actually get promise from url using XMLHttpRequest */
-  protected _promiseFromUrl(url: string, requestOptions: RequestOptions) {
-    return new Promise((resolve, reject) => {
-      const req = buildXMLHttpRequest(
-        requestOptions.methodType,
-        url,
-        requestOptions.withCredentials,
-        requestOptions.contentType,
-      );
-      req.setRequestHeader(FEATURE_FLAGS_HEADER_NAME, JSON.stringify({}));
-      req.onload = function () {
-        if (req.status === 200) {
-          resolve(JSON.parse(req.responseText) as any);
-        } else {
-          reject(new RequestNetworkError(req, url));
-        }
-      };
-      req.onerror = function () {
-        reject(new RequestNetworkError(req, url));
-      };
-      if (requestOptions.body) {
-        req.send(requestOptions.body);
-      } else {
-        req.send();
-      }
-    });
   }
 }
 
@@ -275,7 +284,7 @@ function requestOptionsFromPostData(postData?: PostData): RequestOptions {
   return result;
 }
 
-function formDataFromDictionary(postData: PostData) {
+function formDataFromDictionary(postData: PostData): FormData {
   const formData = new FormData();
   for (const [key, maybeValues] of Object.entries(postData)) {
     const values = Array.isArray(maybeValues) ? maybeValues : [maybeValues];

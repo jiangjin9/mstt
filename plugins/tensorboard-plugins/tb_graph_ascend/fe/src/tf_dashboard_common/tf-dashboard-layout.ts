@@ -145,7 +145,7 @@ class TfDashboardLayout extends DarkModeMixin(PolymerElement) {
     // 检查并切换 display 样式
     if (sidebar) {
       sidebar?.classList.toggle('sider-hidden'); // 改为显示
-      sidebarToggle?.classList.toggle('sidebar-toggle-fold'); //改变箭头方向
+      sidebarToggle?.classList.toggle('sidebar-toggle-fold'); // 改变箭头方向
     }
   }
 }

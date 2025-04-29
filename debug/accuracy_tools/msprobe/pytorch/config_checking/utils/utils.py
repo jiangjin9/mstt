@@ -19,7 +19,6 @@ import hashlib
 
 import torch
 
-from msprobe.core.common.file_utils import load_json
 from msprobe.pytorch.common.log import logger
 
 
@@ -54,7 +53,6 @@ def tensor_to_hash(tensor):
 
 def get_tensor_features(tensor):
     features = {
-        "hash": tensor_to_hash,
         "max": lambda x: torch.max(x).item(),
         "min": lambda x: torch.min(x).item(),
         "mean": lambda x: torch.mean(x).item(),
@@ -64,16 +62,6 @@ def get_tensor_features(tensor):
     if not tensor.is_floating_point() or tensor.dtype == torch.float64:
         tensor = tensor.float()
     return {key: features.get(key)(tensor) for key in features}
-
-
-def read_rank_result_to_dict(dirpath):
-    result = {}
-    filenames = [filename for filename in os.listdir(dirpath) if re.match(r"rank\d+", filename)]
-    filenames.sort(key=lambda x: int(x.split('.')[0][4:])) # rank1.json 按rank排序
-    for filename in filenames:
-        filepath = os.path.join(dirpath, filename)
-        result[filename.split('.')[0]] = load_json(filepath)
-    return result
 
 
 def compare_dicts(dict1, dict2, path=''):

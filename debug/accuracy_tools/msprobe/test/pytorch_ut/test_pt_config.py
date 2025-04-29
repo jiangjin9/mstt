@@ -268,7 +268,7 @@ class TestFreeBenchmarkCheckConfig(unittest.TestCase):
         invalid_config["fuzz_device"] = "cpu"
         invalid_config["pert_mode"] = "INVALID_CPU_MODE"
         config = FreeBenchmarkCheckConfig(invalid_config)
-        self.assertIn("You neet to and can only set fuzz_device as ", str(mock_error.call_args))
+        self.assertIn("You need to and can only set fuzz_device as ", str(mock_error.call_args))
 
     @patch('msprobe.core.common.log.logger.error_log_with_exp')
     def test_check_handler_type_invalid(self, mock_error):
@@ -397,13 +397,13 @@ class TestRunUTConfig(unittest.TestCase):
     def test_check_nfs_path_config_not_exist(self, mock_exists):
         with self.assertRaises(Exception) as context:
             RunUTConfig.check_nfs_path_config("./invalid_nfs")
-        self.assertIn("does not exist", str(context.exception))
+        self.assertIn("[msprobe] 非法文件路径：", str(context.exception))
 
     @patch('os.path.exists', return_value=False)
     def test_check_tls_path_config_not_exist(self, mock_exists):
         with self.assertRaises(Exception) as context:
             RunUTConfig.check_tls_path_config("./invalid_tls")
-        self.assertIn("does not exist", str(context.exception))
+        self.assertIn("[msprobe] 非法文件路径：", str(context.exception))
 
     def test_check_run_ut_config(self):
         with patch.object(RunUTConfig, 'check_filter_list_config') as mock_filter, \

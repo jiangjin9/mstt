@@ -38,7 +38,9 @@ public:
     {
         auto res = std::make_shared<SmoothingLineOp>();
         res->SetBasicInfo(this->tag_, this->file_, this->left_, this->right_);
-        res->SetSmoothingParam(this->algorithm_, this->param_->Clone());
+        if (this->param_ != nullptr) {
+            res->SetSmoothingParam(this->algorithm_, this->param_->Clone());
+        }
         res->SetDataMode(mode_);
         return res;
     }

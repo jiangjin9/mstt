@@ -67,7 +67,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             "/info": self.info_route,
             "/components": self.get_all_data,
             "/expandnodes": self.get_all_upnodes,
-            "/screen": self.get_all_screenNodes,
+            "/screen": self.get_all_screen_nodes,
             "/parent": self.get_parent_node,
             "/rank": self.get_rank,
             "/subgraph": self.subgraph_route,
@@ -100,7 +100,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         )
 
     def info_impl(self):
-        """Returns a dict of all runs and their data availabilities, including a flag indicating if a .vis file is present."""
+        """Returns a dict of all runs and their data availabilities"""
         result = {}
 
         def add_row_item(run, tag=None, is_vis=False):
@@ -124,30 +124,12 @@ class GraphsPlugin(base_plugin.TBPlugin):
 
         run_tag_pairs = self._get_run_dirs()
         for run, tag in run_tag_pairs:
-            add_row_item(run, tag, is_vis=True)
+            try:
+                add_row_item(run, tag, is_vis=True)
+            except ValueError as e:
+                logger.error(f"Warning: Skipping invalid run/tag pair ({run}, {tag}). Error: {e}")
+              
         return result
-
-    # 拿jsondata的
-    def get_jsondata(self, request):
-        run = request.args.get("run")
-        tag = request.args.get("tag")
-        json_data = None
-        error_message = None
-        if run is None or tag is None:
-            error_message = 'The query parameters "run" and "tag" are required'
-            return json_data, error_message
-        run_dir = os.path.join(self.logdir, run)
-        # 读取json文件
-        file_path = self._load_json_file(run_dir, tag)
-        # 将json数据保存到当前文件数据中
-        json_data = self._read_json_file(file_path)
-        # 如果json数据为空，则返回错误信息
-        self._current_file_data = json_data
-        if json_data is None:
-            error_message = f'vis file for tag "{tag}" not found in run "{run}"'
-
-        # 返回json数据和错误信息
-        return json_data, error_message
 
     # 拿所有nodename的
     def get_all_node_names(self, json_data, request):
@@ -171,7 +153,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     self.json_get(npu_data, 'node', node) if npu_data else self.json_get(json_data, 'node', node)
                 )
                 micro_step_id = node_data.get('micro_step_id')
-                if micro_step_id == batch or micro_step_id is None:
+                if str(micro_step_id) == batch or micro_step_id is None:
                     npu_ids.append(node)
                     traverse_npu(node_data.get('subnodes', []))
 
@@ -212,7 +194,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
 
     # 拿所有precisonNodes的，与controls的精度筛选联动
     @wrappers.Request.application
-    def get_all_screenNodes(self, request):
+    def get_all_screen_nodes(self, request):
         grouped_screen_set, inaccuracy_node_ids = [], []
         precision_none = 0
         screen = ''
@@ -229,7 +211,8 @@ class GraphsPlugin(base_plugin.TBPlugin):
                 precision_set_str = [p for p in precision_set_str if p != '无匹配节点']
                 precision_none = 1
             grouped_screen_set = [
-                list(map(float, precision_set_str[i : i + 2])) for i in range(0, len(precision_set_str), 2)
+                list(map(float, precision_set_str[i: i + 2])) 
+                for i in range(0, len(precision_set_str), 2)
             ]
         else:
             grouped_screen_set = screen_set
@@ -283,7 +266,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
     def group_precision_set(self, precision_set):
         if len(precision_set) % 2 != 0:
             raise ValueError('The number of elements in precision_set is not even')
-        grouped_precision_set = [precision_set[i : i + 2] for i in range(0, len(precision_set), 2)]
+        grouped_precision_set = [precision_set[i: i + 2] for i in range(0, len(precision_set), 2)]
         return grouped_precision_set
 
     def get_all_unmatched_nodes(self, all_node_names, json_data):
@@ -356,10 +339,10 @@ class GraphsPlugin(base_plugin.TBPlugin):
             return http_util.Respond(
                 request, f"Failed to check file '{tag}', view the log for detail.", "text/plain", 400
             )
+        self._current_file_data = json_data
         all_node_names = self.get_all_node_names(json_data, request)
         response_data['Menu'] = all_node_names
         response_data['UnMatchedNode'] = self.get_all_unmatched_nodes(all_node_names, json_data)
-        self._current_tag = tag
         for field in ['MicroSteps', 'StepList', 'match', 'ToolTip']:
             if json_data.get(field, {}):
                 keys.append(field)
@@ -367,7 +350,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             if key == 'StepList' and 'ALL' not in json_data.get('StepList', {}):
                 json_data[key].insert(0, 'ALL')
             response_data[key] = json_data.get(key, {})
-        file_path = self._get_first_visFilePath()
+        file_path = self._get_first_vis_file_path()
         json_data = self._read_json_file(file_path)
         if 'Colors' in json_data:
             response_data['Colors'] = json_data.get('Colors', {})
@@ -381,12 +364,11 @@ class GraphsPlugin(base_plugin.TBPlugin):
         """Set new colors in jsondata."""
         try:
             colors = json.loads(request.args.get('colors'))
-            file_path = self._get_first_visFilePath()
+            file_path = self._get_first_vis_file_path()
             json_data = self._read_json_file(file_path)
             json_data['Colors'] = colors
             with open(file_path, "w", encoding="utf-8") as file:
                 json.dump(json_data, file, ensure_ascii=False, indent=4)
-            self._current_file_data = json_data
             # 返回成功响应
             response = {'success': True, 'error': None, 'data': {}}
             return http_util.Respond(request, response, "application/json")
@@ -467,7 +449,6 @@ class GraphsPlugin(base_plugin.TBPlugin):
         graph_data = GraphUtils.check_jsondata(tag)
         if graph_data is None:
             graph_data, error_message = GraphUtils.get_jsondata(run, tag)
-            self._current_file_data = graph_data
             if error_message is not None:
                 logger.error(f"Failed to get json data: {error_message}")
                 return None
@@ -631,7 +612,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
                     file_size = os.path.getsize(file_path)
                     if file_size > constants.MAX_FILE_SIZE:
                         logger.error(
-                            f'Error: the vis file "{file_path}" exceeds the maximum limit size of 1GB and will be skipped.'
+                            f'Error: vis file "{file_path}" exceeds the maximum limit size of 1GB and will be skipped.'
                         )
                         continue
                     run_tag_pairs.append((run, tag))
@@ -658,7 +639,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             logger.error(f'Error: the vis file "{file_path}" is not a legal JSON file!')
         return None
 
-    def _get_first_visFilePath(self):
+    def _get_first_vis_file_path(self):
         for _, _, files in os.walk(self.logdir):
             for file in files:
                 if file.endswith('.vis'):

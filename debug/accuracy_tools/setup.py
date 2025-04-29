@@ -14,7 +14,7 @@
 # limitations under the License.
 
 
-__version__ = '1.2.2'
+__version__ = '1.3.0'
 
 import subprocess
 import platform
@@ -24,12 +24,12 @@ import setuptools
 INSTALL_REQUIRED = [
     "wheel",
     "einops",
-    "numpy < 2.0",
+    "numpy >=1.23.0, < 2.0",
     "pandas >= 1.3.5, < 2.1",
     "pyyaml",
     "rich",
     "tqdm",
-    "openpyxl",
+    "openpyxl >= 3.0.6",
     "pyopenssl",
     "twisted",
     "matplotlib",

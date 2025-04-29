@@ -26,7 +26,7 @@ def compare(bench_zip_path, cmp_zip_path, outpath):
 
 
 def _config_checking_parser(parser):
-    parser.add_argument('-p', '--pack', help='Pack a directory into a zip file')
+    parser.add_argument('-pack', '--pack', help='Pack a directory into a zip file')
     parser.add_argument('-c', '--compare', nargs=2, help='Compare two zip files')
     parser.add_argument('-o', '--output', help='output path, default is current directory')
 
@@ -38,5 +38,5 @@ def _run_config_checking_command(args):
         output_dirpath = args.output if args.output else "./config_check_result"
         compare(args.compare[0], args.compare[1], output_dirpath)
     else:
-        logger.error("The param is not correct, you need to give '-p' for pack or '-c' for compare.")
-        raise Exception("The param is not correct, you need to give '-p' for pack or '-c' for compare.")
+        logger.error("The param is not correct, you need to give '-pack' for pack or '-c' for compare.")
+        raise Exception("The param is not correct, you need to give '-pack' for pack or '-c' for compare.")

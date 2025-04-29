@@ -25,7 +25,7 @@ from msprobe.core.common.exceptions import DistributedNotInitializedError
 from msprobe.core.common.file_utils import path_len_exceeds_limit, check_path_exists, save_npy
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const
-from msprobe.core.common.utils import CompareException, check_seed_all
+from msprobe.core.common.utils import CompareException, check_seed_all, is_save_variable_valid
 
 
 class MsprobeStep(ms.train.Callback):
@@ -82,8 +82,8 @@ def convert_to_int(value):
 
 
 def clean_input_kwargs(cell):
-    if hasattr(cell, 'input_kwargs'):
-        del cell.input_kwargs
+    if hasattr(cell, 'msprobe_input_kwargs'):
+        del cell.msprobe_input_kwargs
 
 
 def list_lowest_level_directories(root_dir):
@@ -192,9 +192,11 @@ def set_register_backward_hook_functions():
 
 def check_save_param(variable, name, save_backward):
     # try catch this api to skip invalid call
-    if not isinstance(variable, (list, dict, tuple, ms.Tensor, int, float, str)):
+    valid_data_types = (ms.Tensor, int, float, str)
+    if not is_save_variable_valid(variable, valid_data_types):
+        valid_data_types_with_nested_types = valid_data_types + (dict, tuple, list)
         logger.warning("PrecisionDebugger.save variable type not valid, "
-                       "should be one of list, dict, tuple, ms.Tensor, int, float or string. "
+                       f"should be one of {valid_data_types_with_nested_types}"
                        "Skip current save process.")
         raise ValueError
     if not isinstance(name, str):
@@ -207,3 +209,17 @@ def check_save_param(variable, name, save_backward):
                        "should be bool. "
                        "Skip current save process.")
         raise ValueError
+
+
+def get_cells_and_names(models):
+    cells_and_names_with_index = {}
+
+    def get_cell_or_module(model):
+        return model.named_modules() if is_mindtorch() else model.cells_and_names()
+
+    if isinstance(models, (list, tuple)):
+        for index, model in enumerate(models):
+            cells_and_names_with_index[str(index)] = get_cell_or_module(model)
+    else:
+        cells_and_names_with_index["-1"] = get_cell_or_module(models)
+    return cells_and_names_with_index
