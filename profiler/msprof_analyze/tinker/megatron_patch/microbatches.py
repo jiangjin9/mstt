@@ -13,6 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+
 from typing import Optional
 
 from megatron.training import get_args
@@ -20,7 +22,11 @@ from megatron.training import get_args
 try:
     from megatron.training.microbatches import build_num_microbatches_calculator, NumMicroBatchesCalculator
 except ImportError:
-    from megatron.microbatches import build_num_microbatches_calculator, NumMicroBatchesCalculator
+    try:
+        from megatron.microbatches import build_num_microbatches_calculator, NumMicroBatchesCalculator
+    except ImportError:
+        from megatron.core.num_microbatches_calculator import reconfigure_microbatch_calculator, \
+                  NumMicroBatchesCalculator
 
 _GLOBAL_NUM_MICROBATCHES_CALCULATOR = None  # type: Optional[NumMicroBatchesCalculator]
 
@@ -39,7 +45,15 @@ def update_num_microbatches(consumed_samples, consistency_check=True):
 
 def _build_num_microbatches_calculator(args):
     global _GLOBAL_NUM_MICROBATCHES_CALCULATOR
-    _GLOBAL_NUM_MICROBATCHES_CALCULATOR = build_num_microbatches_calculator(args)
+    modellink_version = os.getenv('ML_VERSION', "1.1")
+    if modellink_version == "2.0.0":
+        _GLOBAL_NUM_MICROBATCHES_CALCULATOR = ( 
+       reconfigure_microbatch_calculator(args.rank, args.rampup_batch_size, 
+                                         args.global_batch_size,  
+                                         args.micro_batch_size,  
+                                         args.data_parallel_size))
+    else:
+        _GLOBAL_NUM_MICROBATCHES_CALCULATOR = build_num_microbatches_calculator(args)
 
 
 def rebuild_num_microbatches_calculator():

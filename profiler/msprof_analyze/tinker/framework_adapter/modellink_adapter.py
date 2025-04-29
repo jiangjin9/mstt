@@ -194,11 +194,19 @@ class ModelLinkAdapter100(ModelLinkAdapter11):
         initialize_megatron()
 
 
+class ModelLinkAdapter200(ModelLinkAdapter100):
+    """
+    2.0.0相关接口相较1.0.0无变更， 此处新建子类， 用于明确五变更情况
+    """
+    pass
+
+
 version_map: Dict[str, Type[ModelLinkAdapter]] = {
     '1.0': ModelLinkAdapter10,
     '1.1': ModelLinkAdapter11,
     '1.2': ModelLinkAdapter12,
-    '1.0.0': ModelLinkAdapter100
+    '1.0.0': ModelLinkAdapter100,
+    '2.0.0': ModelLinkAdapter200
 }
 
 

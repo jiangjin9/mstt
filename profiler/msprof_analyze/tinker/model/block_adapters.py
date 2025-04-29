@@ -88,7 +88,8 @@ legacy_block_adapters = [
         block_name='transformer_block',
         method_location=MethodLocation(
             source_method_path=['modellink.model.transformer.parallel_transformer_forward',
-                                'megatron.model.transformer.ParallelTransformer'],
+                                'megatron.model.transformer.ParallelTransformer',
+                                'megatron.legacy.model.transformer.ParallelTransformer'],
             start_key_word=None,
             end_key_word='self.microbatch_count += 1'
         ),
@@ -104,7 +105,8 @@ legacy_block_adapters = [
         block_name='final_norm',
         method_location=MethodLocation(
             source_method_path=['modellink.model.transformer.parallel_transformer_forward',
-                                'megatron.model.transformer.ParallelTransformer'],
+                                'megatron.model.transformer.ParallelTransformer',
+                                'megatron.legacy.model.transformer.ParallelTransformer'],
             start_key_word='self.final_norm',
             end_key_word='self.final_norm'
         ),
@@ -117,7 +119,8 @@ legacy_block_adapters = [
     BlockAdapter(
         block_name='post_process',
         method_location=MethodLocation(
-            source_method_path=['modellink.model.gpt_model.GPTModel'],
+            source_method_path=['modellink.model.gpt_model.GPTModel',
+                               'mindspeed_llm.legacy.model.gpt_model.GPTModel'],
             start_key_word='post_language_model_processing',
             end_key_word='fp16_lm_cross_entropy'
         ),
