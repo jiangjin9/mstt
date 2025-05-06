@@ -17,7 +17,6 @@
 # ==============================================================================
 """The TensorBoard Graphs plugin."""
 
-import json
 import os
 from werkzeug import wrappers, Response, exceptions
 from tensorboard import errors
