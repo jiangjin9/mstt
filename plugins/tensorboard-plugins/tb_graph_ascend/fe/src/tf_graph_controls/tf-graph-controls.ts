@@ -30,8 +30,6 @@ import './components/tf_manual_match/index';
 import './components/tf_color_select/index';
 import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import '../tf_dashboard_common/tensorboard-color';
-import { SelectionType, NPU_PREFIX, BENCH_PREFIX } from '../tf_graph_common/common';
-import * as tf_graph_proto from '../tf_graph_common/proto';
 import * as tf_graph_render from '../tf_graph_common/render';
 import '../tf_graph_common/tf-graph-icon';
 import '../tf_graph_loader/tf-graph-dashboard-loader';
@@ -39,20 +37,12 @@ import '../tf_graph_loader/tf-graph-dashboard-loader';
 export interface Selection {
   run: string;
   tag: string | null;
-  type: SelectionType;
   batch: number;
   step: number;
 }
-export interface TagItem {
-  tag: string | null;
-  displayName: string;
-  conceptualGraph: boolean;
-  opGraph: boolean;
-  profile: boolean;
-}
 export interface RunItem {
   name: string;
-  tags: TagItem[];
+  tags: string[];
 }
 export type Dataset = Array<RunItem>;
 @customElement('tf-graph-controls')
@@ -520,13 +510,13 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         <template is="dom-if" if="[[showSessionRunsDropdown]]">
           <div class="control-holder tags-row">
             <div class="title">
-              Tag
-              <span class="counter">([[_numTags(datasets, _selectedRunIndex)]])</span>
+              文件
+              <span class="counter">([[tagList.length]])</span>
             </div>
             <paper-dropdown-menu no-label-float no-animations horizontal-align="left" noink class="run-dropdown">
               <paper-listbox class="dropdown-content" selected="{{_selectedTagIndex}}" slot="dropdown-content">
-                <template is="dom-repeat" items="[[_getTags(datasets, _selectedRunIndex)]]">
-                  <paper-item on-click="_clearMicroStep">[[item.displayName]]</paper-item>
+                <template is="dom-repeat" items="[[tagList]]">
+                  <paper-item on-click="_clearMicroStep">[[item]]</paper-item>
                 </template>
               </paper-listbox>
             </paper-dropdown-menu>
@@ -604,29 +594,26 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     notify: true,
     readOnly: true,
     computed:
-      '_computeSelection(datasets, _selectedRunIndex, _selectedTagIndex, _selectedGraphType, _selectedMicroStep, _selectedStep)',
+      '_computeSelection(datasets, _selectedRunIndex, _selectedTagIndex, _selectedMicroStep, _selectedStep)',
   })
   selection: object;
 
-  /**
-   * @type {SelectionType}
-   */
-  @property({ type: String })
-  _selectedGraphType: string = SelectionType.OP_GRAPH;
-
   @property({ type: Object })
   graphDef: any;
+
+  @property({ type: Array, computed: '_getTags(datasets, _selectedRunIndex)' })
+  tagList: string[] = [];
 
   // 下载文件
   @property({ type: Object })
   _downloadFilename = 'graph.png';
 
   // Run 路径选择
-  @property({ type: Number, observer: '_selectedRunIndexChanged' })
+  @property({ type: Number })
   _selectedRunIndex: number = 0;
 
   // Tag选择
-  @property({ type: Number, observer: '_selectedTagIndexChanged' })
+  @property({ type: Number })
   _selectedTagIndex: number = 0;
 
   @property({ type: Boolean })
@@ -720,14 +707,15 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     this._showTabContent('匹配', 'match-content');
   }
 
-  _numTags(datasets: Dataset, _selectedRunIndex: number): number {
-    return this._getTags(datasets, _selectedRunIndex).length;
-  }
-
-  _getTags(datasets: Dataset, _selectedRunIndex: number): TagItem[] {
+  _getTags(datasets: Dataset, _selectedRunIndex: number): string[] {
     if (!datasets || !datasets[_selectedRunIndex]) {
       return [];
     }
+    this.set('_selectedTagIndex', -1);
+    // 需等待dom-repeat加载完成，因此需要再次异步以刷新下拉选项
+    setTimeout(() => {
+      this.set('_selectedTagIndex', 0);
+    }, 0);
     return datasets[_selectedRunIndex].tags;
   }
 
@@ -782,17 +770,15 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     datasets: Dataset,
     _selectedRunIndex: number,
     _selectedTagIndex: number,
-    _selectedGraphType: SelectionType,
     _selectedMicroStep: number,
     _selectedStep: number,
-  ): { run: string; tag: string | null; type: SelectionType; batch: number; step: number } | null {
+  ): { run: string; tag: string | null; batch: number; step: number } | null {
     if (!datasets[_selectedRunIndex] || !datasets[_selectedRunIndex].tags[_selectedTagIndex]) {
       return null;
     }
     return {
       run: datasets[_selectedRunIndex].name,
-      tag: datasets[_selectedRunIndex].tags[_selectedTagIndex].tag,
-      type: _selectedGraphType,
+      tag: datasets[_selectedRunIndex].tags[_selectedTagIndex],
       batch: _selectedMicroStep,
       step: _selectedStep,
     };
@@ -802,45 +788,13 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     if (!this.datasets) {
       return;
     }
-    this._selectedTagIndex = 0;
-    this._selectedGraphType = this._getDefaultSelectionType();
-    this.traceInputs = false; // Set trace input to off-state.
     this._setDownloadFilename(this.datasets[runIndex]?.name);
   }
-
-  _selectedTagIndexChanged(): void {
-    this._selectedGraphType = this._getDefaultSelectionType();
-  }
-
-  _getDefaultSelectionType(): SelectionType {
-    const { datasets: newDatasets, _selectedRunIndex: run, _selectedTagIndex: tag } = this;
-    function shouldSkip(datasets: any, run: any, tag: any): boolean {
-      return (
-        !newDatasets || !newDatasets[run] || !(newDatasets[run] as any).tags[tag] || (newDatasets[run] as any).tags[tag].opGraph
-      );
-    }
-    if (shouldSkip(newDatasets, run, tag)) {
-      return SelectionType.OP_GRAPH;
-    }
-    const datasetForRun = newDatasets[run] as any;
-    if (datasetForRun.tags[tag].profile) {
-      return SelectionType.PROFILE;
-    }
-    if (datasetForRun.tags[tag].conceptualGraph) {
-      return SelectionType.CONCEPTUAL_GRAPH;
-    }
-    return SelectionType.OP_GRAPH;
-  }
-
   _getFile(): void {
     (this.$$('#file') as HTMLElement).click();
   }
 
   _setDownloadFilename(name?: string): void {
     this._downloadFilename = `${name ?? 'graph'}.png`;
-  }
-
-  _statsNotNull(stats: tf_graph_proto.StepStats): boolean {
-    return stats !== null;
   }
 }
