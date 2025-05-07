@@ -14,3 +14,4 @@
 # limitations under the License.
 
 import msprobe.core.config_check.checkers
+from msprobe.core.config_check.config_checker import ConfigChecker

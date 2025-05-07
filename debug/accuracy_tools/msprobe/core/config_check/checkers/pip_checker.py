@@ -48,8 +48,9 @@ def collect_pip_data():
     return result
 
 
-def compare_pip_data(bench_pip_path, cmp_pip_path):
+def compare_pip_data(bench_pip_path, cmp_pip_path, fmk):
     necessary_dependency = load_yaml(depend_path)["dependency"]
+    necessary_dependency.append(fmk)
     bench_data = load_pip_txt(bench_pip_path)
     cmp_data = load_pip_txt(cmp_pip_path)
     data = []
@@ -80,9 +81,9 @@ class PipPackageChecker(BaseChecker):
         config_checking_print(f"add pip info to zip")
 
     @staticmethod
-    def compare(bench_dir, cmp_dir, output_path):
+    def compare(bench_dir, cmp_dir, output_path, fmk):
         bench_pip_path = os.path.join(bench_dir, PipPackageChecker.target_name_in_zip)
         cmp_pip_path = os.path.join(cmp_dir, PipPackageChecker.target_name_in_zip)
-        df = compare_pip_data(bench_pip_path, cmp_pip_path)
+        df = compare_pip_data(bench_pip_path, cmp_pip_path, fmk)
         pass_check = "error" not in df['level'].values
         return PipPackageChecker.target_name_in_zip, pass_check, df

@@ -22,6 +22,4 @@ import msprobe.core.config_check.checkers.weights_checker
 import msprobe.core.config_check.checkers.hyperparameter_checker
 import msprobe.core.config_check.checkers.random_checker
 
-from msprobe.core.config_check.checkers.random_checker import apply_patches
-
 from msprobe.core.config_check.checkers.base_checker import BaseChecker

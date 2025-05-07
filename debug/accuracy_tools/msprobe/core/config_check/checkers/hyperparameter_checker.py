@@ -15,190 +15,144 @@
 
 import os
 import json
-import re
-import tempfile
 from difflib import SequenceMatcher
 
 from typing import Union, List, Dict, Any
+import pandas as pd
 
 from msprobe.core.config_check.checkers.base_checker import BaseChecker
 from msprobe.core.config_check.config_checker import register_checker_item
-from msprobe.core.config_check.utils.utils import compare_dict, config_checking_print
+from msprobe.core.config_check.utils.utils import compare_dict, config_checking_print, update_dict
+from msprobe.core.config_check.utils.hyperparameter_parser import ParserFactory
 from msprobe.core.common.file_utils import (os_walk_for_files, create_file_in_zip, load_json, create_file_with_list,
-                                            FileOpen)
-from msprobe.core.common.const import FileCheckConst, Const
+                                            FileOpen, load_yaml)
+from msprobe.core.common.const import Const
+
+
+dirpath = os.path.dirname(__file__)
+hyperparameters_path = os.path.join(dirpath, "../resource/hyperparameter.yaml")
+parameter_name_mapping = load_yaml(os.path.realpath(hyperparameters_path))
+hyperparameters_dict = {}
 
 
 @register_checker_item("hyperparameter")
 class HyperparameterChecker(BaseChecker):
-    input_needed = "shell_path"
     target_name_in_zip = "hyperparameters"
-
-    PARAMETER_NAME_MAPPING = {
-        "learning_rate": ["lr", "learningrate"],
-        "batch_size": ["batch", "bs", "batch_size_per_gpu"],
-        "epochs": ["num_epochs", "max_epochs", "epoch"],
-        "weight_decay": ["wd", "weightdecay"],
-        "dropout_rate": ["dropout", "drop_rate"],
-    }
+    result_header = ["file_name", "bench_para", "cmp_para", "bench_value", "cmp_value", "matched_with", "level"]
+    hyperparameters_file_list = ["hyperparameters_static.json", "hyperparameters_dynamic.json"]
 
     @staticmethod
     def pack(pack_input):
         shell_path = pack_input.shell_path
         output_zip_path = pack_input.output_zip_path
 
-        if not isinstance(shell_path, list):
-            raise TypeError("shell_path should be a list of file paths.")
+        if shell_path:
+            if not isinstance(shell_path, list):
+                raise TypeError("shell_path should be a list of file paths.")
 
-        for index, script_path in enumerate(shell_path):
-            if os.path.isfile(script_path):
-                hyperparameters = HyperparameterChecker._extract_hyperparameters_from_script(script_path)
-                if hyperparameters:
-                    create_file_in_zip(output_zip_path, os.path.join(HyperparameterChecker.target_name_in_zip,
-                                                                     HyperparameterChecker.target_name_in_zip +
-                                                                     Const.REPLACEMENT_CHARACTER + str(index)
-                                                                     + FileCheckConst.JSON_SUFFIX),
-                                       json.dumps(hyperparameters, indent=4))
-                    config_checking_print(f"add hyperparameters args to zip")
+            hyperparameters = {}
+            parser_factory = ParserFactory()
+            for script_path in shell_path:
+                if os.path.isfile(script_path):
+                    parser = parser_factory.get_parser(os.path.splitext(script_path)[1])
+                    update_dict(hyperparameters, parser.run(os.path.realpath(script_path)))
                 else:
-                    config_checking_print(f"Warning: Failed to extract hyperparameters from script {script_path}")
+                    config_checking_print(f"Warning: Script path {script_path} is not a file.")
+            if hyperparameters:
+                create_file_in_zip(output_zip_path,
+                                   os.path.join(HyperparameterChecker.target_name_in_zip,
+                                                HyperparameterChecker.hyperparameters_file_list[0]),
+                                   json.dumps(hyperparameters, indent=4))
+                config_checking_print(f"add static hyperparameters args to zip")
             else:
-                config_checking_print(f"Warning: Script path {script_path} is not a file.")
+                config_checking_print(f"Warning: Failed to extract hyperparameters from script {shell_path}")
+        if hyperparameters_dict:
+            create_file_in_zip(output_zip_path,
+                               os.path.join(HyperparameterChecker.target_name_in_zip,
+                                            HyperparameterChecker.hyperparameters_file_list[1]),
+                               json.dumps(vars(hyperparameters_dict), default=lambda x: None, indent=4))
+            config_checking_print(f"add dynamic hyperparameters args to zip")
 
     @staticmethod
-    def compare(bench_dir, cmp_dir, output_path):
-        bench_model_dir = os.path.join(bench_dir, HyperparameterChecker.target_name_in_zip)
-        cmp_model_dir = os.path.join(cmp_dir, HyperparameterChecker.target_name_in_zip)
-        bench_hyperparameters = HyperparameterChecker.load_hyperparameters(bench_model_dir)
-        cmp_hyperparameters = HyperparameterChecker.load_hyperparameters(cmp_model_dir)
-
-        if len(bench_hyperparameters) != len(cmp_hyperparameters):
-            config_checking_print("The shell path length dose not match!")
-            raise Exception("The shell path length dose not match!")
-
+    def compare(bench_dir, cmp_dir, output_path, fmk):
         all_diffs = []
-        all_files = set(bench_hyperparameters.keys()) | set(cmp_hyperparameters.keys())
-
-        for filename in all_files:
-            bench_params = bench_hyperparameters.get(filename, {})
-            cmp_params = cmp_hyperparameters.get(filename, {})
-
-            if bench_params and cmp_params:
-                all_diffs.extend(HyperparameterChecker.compare_param(bench_params, cmp_params, filename))
-
-            elif bench_params is not None:
-                all_diffs.append(f"[Only in benchmark] File: {filename}")
-            else:
-                all_diffs.append(f"[Only in compare] File: {filename}")
-        return HyperparameterChecker.target_name_in_zip, True, None
+        for file_name in HyperparameterChecker.hyperparameters_file_list:
+            bench_model_dir = os.path.join(bench_dir, HyperparameterChecker.target_name_in_zip, file_name)
+            cmp_model_dir = os.path.join(cmp_dir, HyperparameterChecker.target_name_in_zip, file_name)
+            if os.path.isfile(bench_model_dir) and os.path.isfile(cmp_model_dir):
+                bench_hyperparameters = load_json(bench_model_dir)
+                cmp_hyperparameters = load_json(cmp_model_dir)
+                all_diffs.extend(
+                    HyperparameterChecker.compare_param(bench_hyperparameters, cmp_hyperparameters, file_name))
+        df = pd.DataFrame(all_diffs, columns=HyperparameterChecker.result_header)
+        pass_check = "error" not in df["level"].values
+        return HyperparameterChecker.target_name_in_zip, pass_check, df
 
     @staticmethod
-    def compare_param(bench_params, cmp_params, filename):
+    def compare_param(bench_params, cmp_params, file_name):
         all_diffs = []
-        file_diffs = []
         bench_param_names = bench_params.keys()
         for bench_param_name in bench_param_names:
-            matched_cmp_param_name = HyperparameterChecker._fuzzy_match_parameter(bench_param_name, cmp_params)
+            matched_cmp_param_name, matched_with = HyperparameterChecker._fuzzy_match_parameter(bench_param_name,
+                                                                                                cmp_params)
+            bench_param_value = bench_params[bench_param_name]
             if matched_cmp_param_name:
-                bench_param_value = bench_params[bench_param_name]
                 cmp_param_value = cmp_params[matched_cmp_param_name]
                 if bench_param_value != cmp_param_value:
-                    diff = compare_dict({bench_param_name: bench_param_value},
-                                        {matched_cmp_param_name: cmp_param_value})
-                    if diff:
-                        file_diffs.extend(
-                            [f"  Parameter '{bench_param_name}' (matched with '{matched_cmp_param_name}'): {d}"
-                             for d in diff])
+                    all_diffs.append(
+                        [file_name, bench_param_name, matched_cmp_param_name, bench_param_value, cmp_param_value,
+                         matched_with, "error"])
                 del cmp_params[matched_cmp_param_name]
             else:
-                file_diffs.append(
-                    f"  [Only in benchmark] Parameter: '{bench_param_name}': {bench_params[bench_param_name]}")
+                all_diffs.append(
+                    [file_name, bench_param_name, "Only in benchmark", bench_param_value, "", "", "warning"])
         for cmp_param_name, cmp_param_value in cmp_params.items():
-            file_diffs.append(f"  [Only in compare] Parameter: '{cmp_param_name}': {cmp_param_value}")
-        if file_diffs:
-            file_diffs.sort()
-            all_diffs.append(f"File: {filename}")
-            all_diffs.extend(file_diffs)
+            all_diffs.append([file_name, "Only in comparison", cmp_param_name, "", cmp_param_value, "", "warning"])
+        all_diffs.sort()
         return all_diffs
 
     @staticmethod
-    def load_hyperparameters(model_dir):
-        hyperparameters = {}
-        if not os.path.exists(model_dir):
-            return hyperparameters
-        subfiles = os_walk_for_files(model_dir, Const.MAX_TRAVERSAL_DEPTH)
-        for files in subfiles:
-            if files["file"].endswith(FileCheckConst.JSON_SUFFIX):
-                filepath = os.path.join(files["root"], files["file"])
-                relative_filepath = os.path.relpath(filepath, model_dir)
-                params = load_json(filepath)
-                if params:
-                    hyperparameters[relative_filepath] = params
-        return hyperparameters
+    def apply_patches(fmk):
+        try:
+            from megatron import training
+
+            def collect_hyperparameter_wrapper(func):
+                def wrapper(*args, **kwargs):
+                    global hyperparameters_dict
+                    result = func(*args, **kwargs)
+                    if not hyperparameters_dict:
+                        hyperparameters_dict = result
+                    return result
+                return wrapper
+            training.get_args = collect_hyperparameter_wrapper(training.get_args)
+        except ImportError:
+            config_checking_print("No megatron find.")
+        except Exception as e:
+            config_checking_print(f"Patch megatron method failed, detail:{str(e)}")
 
     @staticmethod
-    def _extract_hyperparameters_from_script(script_path: str) -> Dict[str, Any]:
-        """
-        Extracts arguments from bash script used to run a model training.
-        """
-        hyperparameters = {}
-        script_content_list = []
-        with FileOpen(script_path, 'r') as file:
-            for line in file:
-                stripped_line = line.lstrip()
-                if not stripped_line.startswith('#'):
-                    line = line.split('#')[0].rstrip() + '\n'
-                    if line.strip():
-                        script_content_list.append(line)
-        script_content = ''.join(script_content_list)
-
-        command_line = re.search(r'torchrun\s[^|]*|python -m torch.distributed.launch\s[^|]*', script_content,
-                                 re.DOTALL)
-        if command_line:
-            command_line = command_line.group()
-
-            blocks = re.findall(r'([a-zA-Z0-9_]{1,20}_ARGS)="(.*?)"', script_content, re.DOTALL)
-            block_contents = {}
-            for block_name, block_content in blocks:
-                block_content = block_content.replace('\n', ' ')
-                block_contents[block_name] = block_content
-                command_line = command_line.replace(f"${block_name}", block_content)
-
-            matches = re.findall(r'--([\w-]+)(?:\s+([^\s\\]+))?', command_line)
-            for match in matches:
-                key, value = match
-                args_key = re.match(r'\$\{?(\w+)}?', value)
-                if args_key:
-                    env_vars = re.findall(rf'{args_key.group(1)}=\s*(.+)', script_content)
-                    if env_vars:
-                        value = env_vars[-1]
-                hyperparameters[key] = value if value else True
-
-        return hyperparameters
-
-    @staticmethod
-    def _fuzzy_match_parameter(param_name: str, available_params: Dict[str, Any]) -> Union[str, None]:
+    def _fuzzy_match_parameter(param_name: str, available_params: Dict[str, Any]):
         """
         Fuzzy matches a parameter name against available parameter names using predefined
         mappings and string similarity.
         """
         if param_name in available_params:
-            return param_name
+            return param_name, Const.MATCH_MODE_NAME
 
         canonical_name = None
-        for standard_name, aliases in HyperparameterChecker.PARAMETER_NAME_MAPPING.items():
+        for standard_name, aliases in parameter_name_mapping.items():
             if param_name == standard_name or param_name in aliases:
                 canonical_name = standard_name
                 break
 
         if canonical_name:
             if canonical_name in available_params:
-                return canonical_name
-            for alias in HyperparameterChecker.PARAMETER_NAME_MAPPING[canonical_name]:
+                return canonical_name, Const.MATCH_MODE_MAPPING
+            for alias in parameter_name_mapping[canonical_name]:
                 if alias in available_params:
                     config_checking_print(
                         f"Matched '{param_name}' to alias '{alias}' via canonical name '{canonical_name}'")
-                    return alias
+                    return alias, Const.MATCH_MODE_MAPPING
 
         best_match_name = None
         best_match_ratio = 0.8
@@ -211,6 +165,6 @@ class HyperparameterChecker(BaseChecker):
         if best_match_name:
             config_checking_print(
                 f"Fuzzy matched parameter '{param_name}' to '{best_match_name}' (similarity: {best_match_ratio:.2f})")
-            return best_match_name
+            return best_match_name, f"{Const.MATCH_MODE_SIMILARITY}:{best_match_ratio}"
 
-        return None
+        return None, None

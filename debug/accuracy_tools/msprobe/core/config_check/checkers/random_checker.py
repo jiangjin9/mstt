@@ -146,33 +146,6 @@ def mindspore_patchs():
     }
     for name, func in mindspore_patches.items():
         setattr(mindspore, name, track_random_call(func, f"mindspore.{name}"))
-
-
-def apply_patches(fmk=Const.PT_FRAMEWORK):
-    random_patches = {
-        'random': random.random,
-        'randint': random.randint,
-        'uniform': random.uniform,
-        'choice': random.choice
-    }
-    for name, func in random_patches.items():
-        setattr(random, name, track_random_call(func, f"random.{name}"))
-
-    np_random_patches = {
-        'rand': np.random.rand,
-        'randint': np.random.randint,
-        'choice': np.random.choice,
-        'normal': np.random.normal
-    }
-    for name, func in np_random_patches.items():
-        setattr(np.random, name, track_random_call(func, f"np.random.{name}"))
-
-    if fmk == Const.PT_FRAMEWORK:
-        torch_patchs()
-    elif fmk == Const.MS_FRAMEWORK:
-        mindspore_patchs()
-    else:
-        raise Exception(f"apply patches framework error, not in {FmkAdp.supported_fmk}")
     
 
 @register_checker_item("random")
@@ -199,10 +172,37 @@ class RandomChecker(BaseChecker):
         register_pre_forward_fun_list(collect_input)
 
     @staticmethod
-    def compare(bench_dir, cmp_dir, output_path):
+    def compare(bench_dir, cmp_dir, output_path, fmk):
         bench_random_log_pack_path = os.path.join(bench_dir, RandomChecker.target_name_in_zip)
         cmp_random_log_pack_path = os.path.join(cmp_dir, RandomChecker.target_name_in_zip)
 
         df = compare_random(bench_random_log_pack_path, cmp_random_log_pack_path)
         pass_check = False not in df['equal'].values
         return RandomChecker.target_name_in_zip, pass_check, df
+
+    @staticmethod
+    def apply_patches(fmk=Const.PT_FRAMEWORK):
+        random_patches = {
+            'random': random.random,
+            'randint': random.randint,
+            'uniform': random.uniform,
+            'choice': random.choice
+        }
+        for name, func in random_patches.items():
+            setattr(random, name, track_random_call(func, f"random.{name}"))
+
+        np_random_patches = {
+            'rand': np.random.rand,
+            'randint': np.random.randint,
+            'choice': np.random.choice,
+            'normal': np.random.normal
+        }
+        for name, func in np_random_patches.items():
+            setattr(np.random, name, track_random_call(func, f"np.random.{name}"))
+
+        if fmk == Const.PT_FRAMEWORK:
+            torch_patchs()
+        elif fmk == Const.MS_FRAMEWORK:
+            mindspore_patchs()
+        else:
+            raise Exception(f"apply patches framework error, not in {FmkAdp.supported_fmk}")

@@ -14,7 +14,6 @@ from msprobe.core.config_check.checkers.pip_checker import PipPackageChecker
 from msprobe.core.config_check.checkers.random_checker import RandomChecker
 from msprobe.core.config_check.checkers.dataset_checker import DatasetChecker
 from msprobe.core.config_check.checkers.weights_checker import WeightsChecker
-from msprobe.core.config_check.checkers.random_checker import apply_patches
 from msprobe.core.common.file_utils import read_xlsx
 from msprobe.core.common.framework_adapter import FmkAdp
 
@@ -82,11 +81,12 @@ def get_test_model(use_pytorch=True):
 @unittest.mock.patch("msprobe.core.config_check.checkers.pip_checker.collect_pip_data")
 @unittest.mock.patch("msprobe.core.config_check.checkers.env_args_checker.collect_env_data")
 def train_test(seed, output_zip_path, shell_path, mock_env, mock_pip):
-    mock_env.return_value = {"HCCL_DETERMINISTIC": False}
     if seed == 1234:
         mock_pip.return_value = "transformers=0.0.1"
+        mock_env.return_value = {"NCCL_DETERMINISTIC": True}
     else:
         mock_pip.return_value = "transformers=0.0.2"
+        mock_env.return_value = {"HCCL_DETERMINISTIC": False, "ASCEND_LAUNCH_BLOCKING": 1}
     seed_all(seed)
 
     use_pytorch = seed == 1234
@@ -129,7 +129,8 @@ class TestConfigChecker(unittest.TestCase):
         ConfigChecker.pre_forward_fun_list = []
         ConfigChecker.step = 0
         RandomChecker.write_once = False
-        apply_patches()
+        ConfigChecker.apply_patches("pytorch")
+        ConfigChecker.apply_patches("mindspore")
 
         train_test(1233, os.path.join(temp_dir, "config_check_pack2.zip"), [os.path.join(testdir, "bench.sh")])
 
@@ -142,11 +143,11 @@ class TestConfigChecker(unittest.TestCase):
         total_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename))
         self.assertEqual(total_check_result.columns.tolist(), ConfigChecker.result_header)
         target_total_check_result = [
-            ['env', True],
+            ['env', False],
             ['pip', False],
             ['dataset', False],
             ['weights', False],
-            ['hyperparameters', True],
+            ['hyperparameters', False],
             ['random', False]
         ]
         self.assertEqual(total_check_result.values.tolist(), target_total_check_result)
@@ -159,7 +160,7 @@ class TestConfigChecker(unittest.TestCase):
         random_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename),
                                         sheet_name=RandomChecker.target_name_in_zip)
         self.assertEqual(random_check_result.columns.tolist(), RandomChecker.result_header)
-        self.assertEqual(len(random_check_result), 4)
+        self.assertEqual(len(random_check_result), 5)
 
         dataset_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename),
                                          sheet_name=DatasetChecker.target_name_in_zip)

@@ -94,3 +94,14 @@ def bytes_hash(obj: bytes):
     hex_dig = hashlib.sha256(obj).hexdigest()
     short_hash = int(hex_dig, 16) % (2 ** 16)
     return short_hash
+
+
+def update_dict(ori_dict, new_dict):
+    for key, value in new_dict.items():
+        if key in ori_dict and ori_dict[key] != value:
+            if "values" in ori_dict.keys():
+                ori_dict[key]["values"].append(new_dict[key])
+            else:
+                ori_dict[key] = {"description": "duplicate_value", "values": [ori_dict[key], new_dict[key]]}
+        else:
+            ori_dict[key] = value

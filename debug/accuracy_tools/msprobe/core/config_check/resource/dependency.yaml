@@ -19,6 +19,4 @@ dependency:
   - megatron
   - numpy
   - datasets
-  - torch
-  - torchversion
   - peft

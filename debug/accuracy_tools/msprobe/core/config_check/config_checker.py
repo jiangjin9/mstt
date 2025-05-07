@@ -23,7 +23,7 @@ from msprobe.core.common.file_utils import save_excel, split_zip_file_path, \
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.config_check.checkers.base_checker import PackInput
 from msprobe.core.config_check.utils.utils import config_checking_print
-
+from msprobe.core.common.const import Const
 
 
 class ConfigChecker:
@@ -45,13 +45,12 @@ class ConfigChecker:
                 raise Exception("The output file path already exist!")
             self.pack()
 
-
     @staticmethod
-    def compare(bench_zip_path, cmp_zip_path, outpath):
-        if os.path.exists(outpath):
-            shutil.rmtree(outpath)
-        bench_dir = os.path.join(outpath, "bench")
-        cmp_dir = os.path.join(outpath, "cmp")
+    def compare(bench_zip_path, cmp_zip_path, output_path, fmk=Const.PT_FRAMEWORK):
+        if os.path.exists(output_path):
+            shutil.rmtree(output_path)
+        bench_dir = os.path.join(output_path, "bench")
+        cmp_dir = os.path.join(output_path, "cmp")
         extract_zip(bench_zip_path, bench_dir)
         config_checking_print(f"extract zip file {bench_zip_path} to {bench_dir}")
         extract_zip(cmp_zip_path, cmp_dir)
@@ -60,23 +59,23 @@ class ConfigChecker:
         result = []
         summary_result = []
         for checker in ConfigChecker.checkers.values():
-            checker_name, pass_check, df = checker.compare_ex(bench_dir, cmp_dir, outpath)
+            checker_name, pass_check, df = checker.compare_ex(bench_dir, cmp_dir, output_path, fmk)
             if checker_name:
                 summary_result.append([checker_name, pass_check])
             if df is not None:
                 result.append((df, checker_name))
         summary_result_df = pd.DataFrame(summary_result, columns=ConfigChecker.result_header)
         result.insert(0, (summary_result_df, "summary"))
-        save_excel(os.path.join(outpath, ConfigChecker.result_filename), result)
-        config_checking_print(f"config checking result save to {os.path.realpath(outpath)}")
+        save_excel(os.path.join(output_path, ConfigChecker.result_filename), result)
+        config_checking_print(f"config checking result save to {os.path.realpath(output_path)}")
 
+    @staticmethod
+    def apply_patches(fmk=Const.PT_FRAMEWORK):
+        for checker in ConfigChecker.checkers.values():
+            checker.apply_patches(fmk)
 
     def pack(self):
         config_checking_print(f"pack result zip path {os.path.realpath(self.pack_input.output_zip_path)}")
-        if FmkAdp.is_initialized() and FmkAdp.get_rank() == 0:
-            config_checking_print(f"pack result zip path {self.pack_input.output_zip_path}")
-            if os.path.exists(self.pack_input.output_zip_path):
-                os.remove(self.pack_input.output_zip_path)
 
         def hook(model, args, kwargs):
             for collect_func in self.pre_forward_fun_list:
