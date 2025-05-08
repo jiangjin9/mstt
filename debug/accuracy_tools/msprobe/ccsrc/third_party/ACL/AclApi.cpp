@@ -152,5 +152,5 @@ aclError ACLAPI_aclrtSynchronizeDevice()
     return aclrtSynchronizeDeviceFunc();
 }
 
-} 
+}
 }
