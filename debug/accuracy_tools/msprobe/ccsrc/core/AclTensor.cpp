@@ -94,7 +94,7 @@ const static std::unordered_set<AclFormat> kSupportedFormat = {
     AclFormat::FORMAT_DHWNC,
     AclFormat::FORMAT_NDC1HWC0,
     AclFormat::FORMAT_FRACTAL_Z_3D,
-    AclFormat::FORMAT_C1HWNCoC0,
+    AclFormat::FORMAT_C1HWNCOC0,
     AclFormat::FORMAT_FRACTAL_NZ,
     AclFormat::FORMAT_FRACTAL_ZN_LSTM,
     AclFormat::FORMAT_NCL,
@@ -108,7 +108,7 @@ const static std::map<std::pair<AclFormat, AclFormat>, TensorTransFunc> formatTr
     {{AclFormat::FORMAT_FRACTAL_NZ, AclFormat::FORMAT_NCHW}, FRAC_NZ_TO_NCHW},
     {{AclFormat::FORMAT_NC1HWC0, AclFormat::FORMAT_NCHW}, NC1HWC0_TO_NCHW},
     {{AclFormat::FORMAT_NDC1HWC0, AclFormat::FORMAT_NCHW}, NDC1HWC0_TO_NCDHW},
-    {{AclFormat::FORMAT_C1HWNCoC0, AclFormat::FORMAT_NCHW}, C1HWNCoC0_TO_NCHW},
+    {{AclFormat::FORMAT_C1HWNCOC0, AclFormat::FORMAT_NCHW}, C1HWNCoC0_TO_NCHW},
     {{AclFormat::FORMAT_NC1HWC0_C04, AclFormat::FORMAT_NCHW}, NC1HWC0_C04_TO_NCHW},
     {{AclFormat::FORMAT_FRACTAL_Z_3D, AclFormat::FORMAT_NCHW}, FRAC_Z3D_TO_NCDHW},
 };
