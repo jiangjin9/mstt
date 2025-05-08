@@ -40,7 +40,7 @@ class BFloat16 {
 public:
     static constexpr uint16_t value_mask = 0x7fff;
     static constexpr uint16_t inf_value = 0x7f80;
-    static constexpr uint16_t nan_value = 0x7fc0;
+    static constexpr uint16_t NAN_VALUE = 0x7fc0;
     static constexpr uint16_t true_value = 0x3c00;
     static constexpr uint32_t f32_inf_value = 0x7f800000;
 
@@ -131,7 +131,7 @@ enum TensorFormat : int {
     FORMAT_HASHTABLE_LOOKUP_VALUE = 22,
     FORMAT_HASHTABLE_LOOKUP_OUTPUT = 23,
     FORMAT_HASHTABLE_LOOKUP_HITS = 24,
-    FORMAT_C1HWNCoC0 = 25,
+    FORMAT_C1HWNCOC0 = 25,
     FORMAT_MD = 26,
     FORMAT_NDHWC = 27,
     FORMAT_FRACTAL_ZZ = 28,
