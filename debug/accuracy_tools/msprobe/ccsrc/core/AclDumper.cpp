@@ -31,7 +31,7 @@ namespace MindStudioDebugger {
 
 constexpr const char* kAclDumpScene = "dump_scene";
 constexpr const char* kSceneNormal = "normal";
-constexpr const char* kSceneException ="lite_exception";
+constexpr const char* kSceneException = "lite_exception";
 
 constexpr const char* kAclDumpPath = "dump_path";
 constexpr const char* kAclDumpStep = "dump_step";
@@ -429,7 +429,7 @@ void AclDumper::SetDump(uint32_t rank, uint32_t curStep, ExtArgs& args)
 
     if (!initialized) {
         ret = Initialize();
-        if(ret != DebuggerErrno::OK) {
+        if (ret != DebuggerErrno::OK) {
             LOG_ERROR(ret, "AclDumper initialization failed.");
             return;
         }
