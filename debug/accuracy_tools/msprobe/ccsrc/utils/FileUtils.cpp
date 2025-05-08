@@ -60,7 +60,7 @@ static std::string GetFullPath(const std::string &originPath)
     }
 
     cwd = cwdBuf;
-    std::string fullPath = std::move(cwd + pathSeparator + originPath);
+    std::string fullPath = std::move(cwd + PATH_SEPARATOR + originPath);
 
     return fullPath;
 }
@@ -243,7 +243,7 @@ bool IsPathLengthLegal(const std::string& path)
 
 bool IsPathDepthValid(const std::string& path)
 {
-    return std::count(path.begin(), path.end(), pathSeparator) <= PATH_DEPTH_MAX;
+    return std::count(path.begin(), path.end(), PATH_SEPARATOR) <= PATH_DEPTH_MAX;
 }
 
 bool IsFileOwner(const std::string& path)
