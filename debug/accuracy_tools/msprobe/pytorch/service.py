@@ -79,7 +79,6 @@ class Service:
 
             self.inner_switch = True
             module.forward_data_collected = True
-            HOOKModule.add_module_count(name)
             self.data_collector.update_api_or_module_name(api_or_module_name)
 
             if self.config.online_run_ut:
@@ -152,6 +151,8 @@ class Service:
             kwargs = kwargs_or_output if torch_version_above_or_equal_2 else {}
             output = output_or_kwargs if torch_version_above_or_equal_2 else kwargs_or_output
 
+            HOOKModule.add_module_count(name)
+
             self.inner_switch = True
             if self.config.online_run_ut:
                 self.data_collector.update_api_or_module_name(api_or_module_name)
@@ -215,7 +216,8 @@ class Service:
                 return
             api_or_module_name = name
             if module_type == BaseScope.Module_Type_API:
-                api_or_module_name = name + str(HOOKModule.get_module_count(name)) + Const.SEP + Const.FORWARD
+                api_or_module_name = name + str(HOOKModule.get_module_count(name) - 1) + Const.SEP + Const.FORWARD
+            api_or_module_name = replace_last_occurrence(api_or_module_name, Const.FORWARD, Const.BACKWARD)
             is_recompute = is_recomputation()
 
             self.inner_switch = True
