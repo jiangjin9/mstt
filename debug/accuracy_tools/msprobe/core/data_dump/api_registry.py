@@ -101,6 +101,7 @@ class ApiWrapper:
                     ori_api = _get_attr(api_modules[0], api_name)
                     if callable(ori_api):
                         def wrap_api_func(api_name, api_func, prefix, hook_build_func, api_template):
+                            hooked_instance = api_template(api_name, api_func, prefix, hook_build_func)
                             def api_function(*args, **kwargs):
                                 api_name_with_prefix = prefix + Const.SEP + str(api_name.split(Const.SEP)[-1])
                                 enable_wrap, args, kwargs = self.deal_with_self_kwargs(api_name_with_prefix,
@@ -110,7 +111,7 @@ class ApiWrapper:
                                                    'It may be fixed by passing the value of "self" '
                                                    'as a positional argument instead of a keyword argument. ')
                                     return api_func(*args, **kwargs)
-                                return api_template(api_name, api_func, prefix, hook_build_func)(*args, **kwargs)
+                                return hooked_instance(*args, **kwargs)
                             api_function.__name__ = api_name
                             return api_function
                         wrapped_functions[api_name] = wrap_api_func(api_name, ori_api, name_prefix,

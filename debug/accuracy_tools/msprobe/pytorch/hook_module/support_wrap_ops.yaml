@@ -638,7 +638,7 @@ tensor:
 
 torch:
   - linalg.norm
-  - linalg.vector_norm
+  # - linalg.vector_norm
   - linalg.matrix_norm
   - linalg.diagonal
   - linalg.det
@@ -974,15 +974,15 @@ torch:
   - matrix_exp
   - matrix_power
   - matrix_rank
-  - max
+  # - max
   - max_pool1d
   - max_pool1d_with_indices
   - max_pool2d
   - max_pool3d
   - maximum
-  - mean
+  # - mean
   - median
-  - min
+  # - min
   - minimum
   - mm
   - mode
@@ -1013,7 +1013,7 @@ torch:
   - negative_
   - nextafter
   - nonzero
-  - norm
+  # - norm
   - norm_except_dim
   - normal
   - not_equal
