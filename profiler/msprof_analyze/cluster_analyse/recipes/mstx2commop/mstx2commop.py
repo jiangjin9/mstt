@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import os
 import pandas as pd
 
@@ -82,13 +83,26 @@ class Mstx2Commop(BaseRecipeAnalysis):
             logger.warning(f"There is no stats data in {profiler_db_path}.")
             return None
 
-        df['value_list'] = df['value'].apply(lambda x: x.split(','))
-        df['value_list_len'] = df['value_list'].apply(len)
-        df = df[df['value_list_len'] == 4]
-        df['opType_primal'] = df['value_list'].apply(lambda x: 'hcom_' + x[0][9:] + '_')
-        df['groupName_primal'] = df['value_list'].apply(lambda x: x[1])
-        df['dataType'] = df['value_list'].apply(lambda x: x[2])
-        df['count'] = df['value_list'].apply(lambda x: x[3])
+        value_len = 4
+        optype_index, op_start_index = 0, 9
+        groupname_index, datatype_index, count_index = 1, 2, 3
+
+        # json格式数据转化
+        if df.loc[0, 'value'][0] == '{':
+            df['value'] = df['value'].apply(lambda x: json.loads(x))
+            df['opType_primal'] = df['value'].apply(lambda x: x['opName'] + '_')
+            df['groupName_primal'] = df['value'].apply(lambda x: x['groupName'])
+            df['dataType'] = df['value'].apply(lambda x: x['dataType'])
+            df['count'] = df['value'].apply(lambda x: x['count'])
+        # 非json格式数据转化
+        else:
+            df['value_list'] = df['value'].apply(lambda x: x.split(','))
+            df['value_list_len'] = df['value_list'].apply(len)
+            df = df[df['value_list_len'] == value_len]
+            df['opType_primal'] = df['value_list'].apply(lambda x: 'hcom_' + x[optype_index][op_start_index:] + '_')
+            df['groupName_primal'] = df['value_list'].apply(lambda x: x[groupname_index])
+            df['dataType'] = df['value_list'].apply(lambda x: x[datatype_index])
+            df['count'] = df['value_list'].apply(lambda x: x[count_index])
 
         df['groupName_hash'] = df['groupName_primal'].apply(double_hash).apply(str)
 
@@ -99,6 +113,7 @@ class Mstx2Commop(BaseRecipeAnalysis):
         df_concat = pd.DataFrame()
         for g_o in gnot_set:
             df_split = df[df['gN_oT'] == g_o]
+            df_split = df_split.copy()
             df_split['queue'] = list(range(len(df_split)))
             df_concat = pd.concat([df_concat, df_split], axis=0)
 
@@ -150,6 +165,7 @@ class Mstx2Commop(BaseRecipeAnalysis):
         communication_op = df_concat[
             ['opName', 'startNs', 'endNs', 'connectionId', 'groupName', 'opId', 'relay', 'retry', 'dataType', 'algType',
              'count', 'opType']]
+        communication_op = communication_op.copy()
         communication_op.sort_values('startNs', ascending=True, inplace=True)
         communication_op.set_index('opId', inplace=True)
         string_ids_insert = list(map(list, zip(special_id_list, special_primal_list)))
