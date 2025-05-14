@@ -14,6 +14,7 @@
 # limitations under the License.
 
 import enum
+from dataclasses import dataclass, field
 from typing import Dict
 
 
@@ -44,3 +45,52 @@ def version_parse(version_str: str) -> Version:
     if normalized_str not in VERSION_ALIASES:
         raise ValueError(f"Unrecognized version: {version_str}, supported versions: {VERSION_ALIASES.keys()}")
     return VERSION_ALIASES[normalized_str]
+
+
+@dataclass
+class ProfileParameter:
+    model_name: str = "example"
+    model_size: str = "7b"
+    pretrain_script_path: str = "./pretrain_qwen_7b_ptd.sh"
+    version: str = "1.0.0"
+    save_path: str = "./profiled_data"
+    prof_path: str = None
+    prof_sp: str = None
+    max_mbs: int = 65536
+    task_id: str = "test"
+    max_npu: int = 8
+
+
+@dataclass
+class SearchParameter:
+    profiled_data_path: str = None
+    global_batch_size: int = None
+    num_nodes: int = 4
+    num_npus_per_node: int = 8
+    cpus: int = 20
+    memory_limit: int = 57000
+    output_dir: str = "./results"
+    pretrain_script_path_search: str = None
+
+
+@dataclass
+class SimulateParameter:
+    profiled_data_path: str = None
+    global_batch_size: int = None
+    num_nodes: int = 4
+    num_npus_per_node: int = 8
+    simu_tp: int = 1
+    simu_pp: int = 1
+    simu_ep: int = 1
+    simu_sp: int = 0
+    zero: int = 0
+    micro_batch_size: int = 1
+    num_layer_list: list = None
+    recompute: int = 0
+
+
+@dataclass
+class InitialValues:
+    profile: ProfileParameter = field(default_factory=ProfileParameter)
+    search: SearchParameter = field(default_factory=SearchParameter)
+    simulate: SimulateParameter = field(default_factory=SimulateParameter)

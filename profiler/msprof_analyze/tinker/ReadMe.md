@@ -109,6 +109,16 @@ python /xxx/tinker/tinker_auto_parallel.py --mode all --config_path /xxx/tinker/
       "task_id": "",
       "max_npu": 8
     },
+    "search": {
+      "profiled_data_path": null,
+      "global_batch_size": null,
+      "num_nodes": null,
+      "num_npus_per_node": null,
+      "cpus": 5,
+      "memory_limit": 57000,
+      "output_dir": null,
+      "pretrain_script_path_search": null
+    },
     "simulate": {
       "profiled_data_path": null, 
       "num_layers": null,
@@ -123,16 +133,6 @@ python /xxx/tinker/tinker_auto_parallel.py --mode all --config_path /xxx/tinker/
       "micro_batch_size": 1,
       "num_layer_list": null,
       "recompute": 0
-    },
-    "search": {
-      "profiled_data_path": null,
-      "global_batch_size": null,
-      "num_nodes": null,
-      "num_npus_per_node": null,
-      "cpus": 5,
-      "memory_limit": 57000,
-      "output_dir": null,
-      "pretrain_script_path_search": null
     }
   }
 ```

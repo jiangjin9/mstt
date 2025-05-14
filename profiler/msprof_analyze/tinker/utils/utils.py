@@ -296,36 +296,12 @@ def path_to_package(file_system_path):
     return package_path
 
 
-def extract_arg_value_from_json(mode: str, arg_name: str, json_path: str):
+def extract_arg_value_from_json(json_path: str):
     """提取配置文件parameter_config.json中的参数值"""
     with open(json_path, 'r', encoding='utf-8') as file:
         data = json.load(file)
 
-    if mode == 'all':
-        return {**data.get('profile'), **data.get('search')}.get(arg_name)
-    return data.get(mode).get(arg_name)
-
-
-def extract_arg_names_from_json(mode: str, json_path: str) -> List[str]:
-    """提取配置文件parameter_config.json中的参数列表"""
-
-    def extract_fields(obj: dict, res: List[str]):
-        if mode == 'all':
-            res.extend(get_arg_names('profile', obj))
-            res.extend(get_arg_names('search', obj))
-        else:
-            res.extend(get_arg_names(mode, obj))
-
-    def get_arg_names(mode: str, obj: dict) -> List[str]:
-        args_dict = obj.get(mode, {})
-        return list(args_dict.keys())
-
-    with open(json_path, 'r', encoding='utf-8') as file:
-        data = json.load(file)
-
-    res: List[str] = []
-    extract_fields(data, res)
-    return res
+    return data
 
 
 def check_path_exist(path: str):
