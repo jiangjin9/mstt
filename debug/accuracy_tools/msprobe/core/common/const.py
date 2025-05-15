@@ -771,6 +771,8 @@ class MonitorConst:
     EXP_AVG = "exp_avg"
     EXP_AVG_SQ = "exp_avg_sq"
     PARAM = "param"
+    PRE_PARAM = "param_origin"
+    POST_PARAM = "param_updated"
 
     CSV_HEADER = ["vpp_stage", "name", "step"]
     CSV_HEADER_XY = ["vpp_stage", "name", "step", "micro_step"]
