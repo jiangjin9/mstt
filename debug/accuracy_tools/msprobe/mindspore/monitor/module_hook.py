@@ -28,7 +28,8 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.file_utils import load_json, save_json
 from msprobe.mindspore.common.utils import is_mindtorch
-from msprobe.mindspore.monitor.common_func import is_valid_instance, get_parameters, get_submodules, get_rank
+from msprobe.mindspore.monitor.common_func import is_valid_instance, get_parameters, get_submodules, get_rank, \
+    check_tensor
 from msprobe.mindspore.monitor.utils import get_summary_writer_tag_name, validate_config, step_accumulates_one, \
     is_skip_step, get_metrics, get_single_metrics, get_target_output_dir
 from msprobe.mindspore.monitor.module_spec_verifier import validate_config_spec
@@ -691,10 +692,12 @@ class TrainerMon:
             tbtag_tensor_map = {}
             if not context.ignore_in:
                 cared_input = module_input if context.focused_in_col is None else module_input[context.focused_in_col]
+                cared_input = check_tensor(cared_input)
                 tbtag_tensor_map.update(
                     self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTV_IN,
                                                 cared_input))
             cared_output = module_output if context.focused_out_col is None else module_output[context.focused_out_col]
+            cared_output = check_tensor(cared_output)
             tbtag_tensor_map.update(
                 self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTV_OUT,
                                             cared_output))
@@ -740,10 +743,12 @@ class TrainerMon:
             tbtag_tensor_map = {}
             if not context.ignore_in:
                 cared_input_grad = input_grad if context.focused_in_col is None else input_grad[context.focused_in_col]
+                cared_input_grad = check_tensor(cared_input_grad)
                 tbtag_tensor_map.update(
                     self.build_tbtag_tensor_map(
                         f'{context.module_name}_{context.micro_step}', MonitorConst.ACTVGRAD_IN, cared_input_grad))
             cared_output_grad = output_grad if context.focused_out_col is None else output_grad[context.focused_out_col]
+            cared_output_grad = check_tensor(cared_output_grad)
             tbtag_tensor_map.update(
                 self.build_tbtag_tensor_map(f'{context.module_name}_{context.micro_step}', MonitorConst.ACTVGRAD_OUT,
                                             cared_output_grad))
