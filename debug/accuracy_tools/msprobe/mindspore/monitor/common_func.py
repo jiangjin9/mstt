@@ -27,7 +27,7 @@ def check_tensor(tensor):
     if tensor is None:
         return Tensor([])
     elif tensor is not None and not isinstance(tensor, Tensor):
-        return Tensor([tensor])
+        return Tensor(tensor)
     return tensor
 
 
