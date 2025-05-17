@@ -20,6 +20,7 @@ from mindspore.ops.primitive import _run_op
 from mindspore import hal, ops
 import msprobe.mindspore.dump.cell_dump_process as cellDumper
 from msprobe.mindspore.common.const import Const
+from msprobe.core.common.const import Const as CoreConst
 
 tensordump_flag = True
 try:
@@ -27,8 +28,16 @@ try:
 except ImportError:
     tensordump_flag = False
 
+graph_step_flag = True
+try:
+    from mindspore._c_expression import _dump_step
+except ImportError:
+    graph_step_flag = False
+
 
 class GraphModeCellDump:
+    task = CoreConst.STATISTICS
+
     def __init__(self, config: DebuggerConfig, model):
         self.net = model
         self.white_list = []
@@ -41,16 +50,31 @@ class GraphModeCellDump:
         self.data_mode = config.data_mode
         self.file_format = config.file_format
         self.td_config_path = config.td_config_path
+        GraphModeCellDump.task = config.task
+        self.summary_mode = config.summary_mode
         self.check_config()
         self.set_step()
 
-    @staticmethod
-    def step():
-        hal.synchronize()
-        temp_tensor = ms.Tensor([1], dtype=ms.float32)
-        step_flag = "<tensordump-update-step>"
-        _run_op(ops.TensorDump(), "TensorDump", (step_flag, temp_tensor))
-        ops.tensordump(step_flag, temp_tensor)
+
+    @classmethod
+    def step(cls):
+        # 更新TensorDump Step
+        if GraphModeCellDump.task == CoreConst.TENSOR:
+            hal.synchronize()
+            temp_tensor = ms.Tensor([1], dtype=ms.float32)
+            step_flag = "<tensordump-update-step>"
+            _run_op(ops.TensorDump(), "TensorDump", (step_flag, temp_tensor))
+            ops.tensordump(step_flag, temp_tensor)
+
+        # 更新静态图KBK dump的step数，每次加1
+        if GraphModeCellDump.task == CoreConst.STATISTICS:
+            if graph_step_flag:
+                _dump_step()
+            else:
+                raise Exception(
+                    "Importing _dump_step failed, "
+                    "please use the latest version package of MindSpore."
+                )
 
     def check_config(self):
         if self.rank != []:
@@ -62,7 +86,12 @@ class GraphModeCellDump:
         if len(self.data_mode) != 1 or self.data_mode[0] not in Const.GRAPH_CELL_DUMP_DATA_MODE_LIST:
             raise Exception("In graph mode and cell dump, data_mode must be one of all, forword, backword.")
         if self.file_format != []:
-            logger.warning("In graph mode, cell dump does not currently support specifying file_format. The file will be stored in npy format.")
+            logger.warning("In graph mode, cell dump does not currently "
+                           "support specifying file_format.The file will be stored in npy format."
+                           )
+        if self.task == CoreConst.STATISTICS and self.summary_mode == CoreConst.MD5:
+            raise Exception("In graph mode,The L0 level statistics dump mode does not "
+                            "currently support the calculation of md5 values")
         if not self.net:
             raise Exception("The model is empty and cell dump is not enabled.")
         return True
@@ -78,9 +107,16 @@ class GraphModeCellDump:
 
     def handle(self):
         os.environ['MS_JIT_MODULES'] = 'msprobe'
-        cellDumper.start(
+        dump_config = cellDumper.CellDumpConfig(
             net=self.net,
             dump_path=self.dump_path,
             data_mode=self.data_mode[0],
-            td_config_path=self.td_config_path
+            td_config_path=self.td_config_path,
+            task=self.task,
+            summary_mode=self.summary_mode,
+            step=self.step
+        )
+
+        cellDumper.start(
+            dump_config
         )
