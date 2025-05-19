@@ -47,6 +47,7 @@ class Constant:
     DIR_AUTHORITY = 0o750
     File_AUTHORITY = 0o640
     RATIO_THRESHOLD = 0.05
+    BANDWIDTH_THRESHOLD = 0.30
 
 
 class TimeConstant:

@@ -86,7 +86,35 @@ class TimeAnalyze():
             isproblem = False
         return self.slow_rank, self.slow_data, min_ratio, isproblem
 
-    
+    def bandwidth_host_device(self):
+        if not self.run_time:
+            logging.ERROR("Running time is undefined.")
+            return None
+
+        # 计算快慢差异
+        try:
+            mean_time = sum(self.run_time.values()) / len(self.run_time.values())
+        except ZeroDivisionError as e:
+            raise RuntimeError("The input parameter is undefined.") from e
+
+        try:
+            min_ratio = (mean_time - min(self.run_time.values())) / mean_time
+        except ZeroDivisionError as e:
+            raise RuntimeError("The input parameter has value of zero.") from e
+
+        for run_time_value in self.run_time.values():
+            if run_time_value < mean_time * (1 - Constant.BANDWIDTH_THRESHOLD):
+                self.slow_data.append(run_time_value)
+                self.slow_rank.append(self.get_key(self.run_time, run_time_value))
+
+        # 判断是否存在问题
+        if min_ratio > Constant.BANDWIDTH_THRESHOLD:
+            isproblem = True
+        else:
+            isproblem = False
+
+        return self.slow_rank, self.slow_data, min_ratio, isproblem
+
 
 class Timer:
     def __init__(self):

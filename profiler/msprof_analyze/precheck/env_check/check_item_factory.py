@@ -18,13 +18,14 @@ from msprof_analyze.precheck.env_check.cpu_check import CPUCheck
 from msprof_analyze.precheck.env_check.npu_check import NPUCheck
 from msprof_analyze.precheck.env_check.communication_check import CommunicationCheck
 from msprof_analyze.precheck.env_check.io_check import IOCheck
-
+from msprof_analyze.precheck.env_check.hostdevicebandwidth_check import HostDeviceBandwidthCheck
 
 HARDWARE_CHECK_LIST = [
     CPUCheck,
     NPUCheck,
     CommunicationCheck,
     IOCheck,
+    HostDeviceBandwidthCheck,
 ]
 
 SOFTWARE_CHECK_LIST = [
