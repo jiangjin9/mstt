@@ -8,8 +8,9 @@
 #include <memory>
 #include <unordered_map>
 #include <queue>
-#include <tuple>
 #include <Util/ScalaryProtocolUtil.h>
+#include "LineOp/LineOp.h"
+#include "defs/ConceptDefs.h"
 
 namespace Insight::Scalar {
 /**
@@ -51,7 +52,7 @@ inline std::string_view CastLineTypeStr(LineType type)
     return map[type];
 }
 
-struct LineData
+struct GraphLineData
 {
     std::string_view lineType_;
     std::vector<ScalarPoint> data_;
@@ -94,23 +95,20 @@ public:
         type_ = type;
     }
 
-    bool View() const { return view_; }
-
-    void SetView(bool flag)
-    {
-        view_ = flag;
-    }
-
     [[nodiscard]] std::string File() const
     {
         return file_;
     }
 
-
-    std::vector<ScalarPoint> GetLineData();
+    std::vector<ScalarPoint> GetLinePoints();
     void AddLineData(std::vector<ScalarPoint>&& points);
 
-    std::vector<DataView>& GetDataView();
+    std::vector<LineData>& GetLineData();
+
+    void AddLineOp(std::shared_ptr<LineOp> op)
+    {
+        lineOps_.emplace_back(op);
+    }
 
 private:
     LineType type_{LineType::UNKNOWN};
@@ -118,9 +116,9 @@ private:
     std::string file_;
     uint64_t left_{0};
     uint64_t right_{0};
-    bool view_{true};
-    std::vector<ScalarPoint> srcData_;
-    std::vector<DataView> dataView_;
+    std::vector<LineData> subLineData_;
+    std::vector<ScalarPoint> linePoints_;
+    std::vector<std::shared_ptr<LineOp>> lineOps_;
 };
 }
 #endif //MINDSTUDIO_SCALAR_GRAPHLINE_H

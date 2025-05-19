@@ -4,6 +4,7 @@
 #ifndef MINDSTUDIO_SCALAR_NORMALLINE_H
 #define MINDSTUDIO_SCALAR_NORMALLINE_H
 
+#include "ScalarVisuallyServer.h"
 #include "GraphLine/LineOp/LineOp.h"
 
 namespace Insight::Scalar {
@@ -18,9 +19,9 @@ public:
 
     ~NormalLineOp() override = default;
 
-    void Process(GraphLine& line) override
+    void Process(std::vector<LineData>& line) override
     {
-        line.GetDataView() = ScalarVisuallyServer::Instance().GetGraphData(tag_, file_, left_, right_, mode_);
+        line = ScalarVisuallyServer::Instance().GetGraphData(tag_, file_, left_, right_, mode_);
     }
 
     std::shared_ptr<LineOp> Clone() override

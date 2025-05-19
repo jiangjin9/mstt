@@ -116,7 +116,7 @@ std::unordered_map<std::string, std::vector<std::string>> ScalarVisuallyServer::
     return graphManager_.GetAllGraphInfo();
 }
 
-std::vector<DataView> ScalarVisuallyServer::GetGraphData(const std::string& tag,
+std::vector<LineData> ScalarVisuallyServer::GetGraphData(const std::string& tag,
                                                          const std::string& file,
                                                          uint64_t left,
                                                          uint64_t right,
@@ -375,4 +375,12 @@ bool ScalarVisuallyServer::IsFileWatched(std::string&& path)
 void ScalarVisuallyServer::GetFileTags(std::set<std::string>& tags, std::string& path)
 {
     return graphManager_.GetFileTags(path, tags);
+}
+
+void ScalarVisuallyServer::DelFile(const std::string& file)
+{
+    if (fileManager_.GetFileInfo(file) == nullptr) {
+        return;
+    }
+    fileManager_.DelFileFromMap(file);
 }

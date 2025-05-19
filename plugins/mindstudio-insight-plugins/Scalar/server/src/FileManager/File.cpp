@@ -71,7 +71,7 @@ void File::UpdateData(std::string_view tag, std::vector<ScalarPoint>&& points)
     smoother->Sample(data_.at(tag.data()), smoothingData_[tag.data()]);
 }
 
-std::vector<DataView> File::GetData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode)
+std::vector<LineData> File::GetData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode)
 {
     if (tag_.count(tag.data()) == 0) {
         return {};
@@ -103,14 +103,14 @@ std::vector<DataView> File::GetData(std::string_view tag, uint64_t left, uint64_
     }
 }
 
-std::vector<DataView> File::GetDataNormal(std::string_view tag, uint64_t left, uint64_t right, DataMode mode)
+std::vector<LineData> File::GetDataNormal(std::string_view tag, uint64_t left, uint64_t right, DataMode mode)
 {
     auto& data = data_.at(tag.data());
     if (data.empty()) {
         return {};
     }
     auto [lower, upper] = GetBoundary(data, left, right);
-    DataView view(lower, upper, filePath_);
+    LineData view(lower, upper, filePath_);
     return {view};
 }
 
@@ -151,7 +151,7 @@ void File::UpdateRange(std::string_view tag, const std::vector<ScalarPoint>& vec
     range_[tag.data()] = {left, right};
 }
 
-std::vector<DataView> File::GetSmoothingData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode)
+std::vector<LineData> File::GetSmoothingData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode)
 {
     if (smoother_.find(tag.data()) == smoother_.end()) {
         return {};
@@ -164,7 +164,7 @@ std::vector<DataView> File::GetSmoothingData(std::string_view tag, uint64_t left
         return {};
     }
     auto [lower, upper] = GetBoundary(data, left, right);
-    return {DataView(lower, upper, filePath_)};
+    return {LineData(lower, upper, filePath_)};
 }
 
 void File::AddSubFiles(const std::vector<std::string>& files)

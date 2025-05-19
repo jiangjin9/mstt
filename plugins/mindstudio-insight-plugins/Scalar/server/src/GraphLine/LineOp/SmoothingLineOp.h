@@ -27,11 +27,11 @@ public:
         param_ = SmootherParamFactory::Instance().BuildSmoothingParam(param);
     }
 
-    void Process(GraphLine& line) override
+    void Process(std::vector<LineData>& line) override
     {
         // do nothing
         ScalarVisuallyServer::Instance().UpdateSmoothingParam(tag_, file_, std::move(param_));
-        line.GetDataView() = ScalarVisuallyServer::Instance().GetGraphData(tag_, file_, left_, right_, mode_);
+        line = ScalarVisuallyServer::Instance().GetGraphData(tag_, file_, left_, right_, mode_);
     }
 
     std::shared_ptr<LineOp> Clone() override

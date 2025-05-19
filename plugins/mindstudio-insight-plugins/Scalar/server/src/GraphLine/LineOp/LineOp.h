@@ -31,7 +31,7 @@ public:
         right_ = right;
     }
 
-    virtual void Process(GraphLine& line)
+    virtual void Process(std::vector<LineData>& line)
     {
     }
 

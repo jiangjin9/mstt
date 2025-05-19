@@ -18,7 +18,7 @@ public:
     ~VirtualFile() override = default;
     void AddSubFiles(const std::vector<std::string>& files) override;
     const std::set<std::string>& GetSubFiles();
-    std::vector<DataView> GetData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode) override;
+    std::vector<LineData> GetData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode) override;
     void UpdateSmoothingParam(std::string_view tag, std::unique_ptr<SmoothingParamBase> smoothingParam) override;
 
 private:

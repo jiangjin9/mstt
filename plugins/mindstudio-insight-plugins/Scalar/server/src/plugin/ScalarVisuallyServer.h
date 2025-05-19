@@ -40,7 +40,11 @@ public:
         return instance;
     }
 
-    ~ScalarVisuallyServer() = default;
+    ~ScalarVisuallyServer()
+    {
+        stop_ = true;
+        threadPool_->Clear();
+    }
 
     void AddImportedDir(const std::string &path);
     bool IsImportedDir(const std::string& path);
@@ -79,7 +83,7 @@ public:
     std::shared_ptr<Graph> GetGraph(const std::string& tag);
     std::vector<std::string> GetGraphContainsFile(const std::string &tag);
 
-    std::vector<DataView> GetGraphData(const std::string &tag, const std::string &file, uint64_t left, uint64_t right,
+    std::vector<LineData> GetGraphData(const std::string &tag, const std::string &file, uint64_t left, uint64_t right,
                                        DataMode mode);
 
     void UpdateSmoothingParam(const std::string &tag, const std::string &file,
@@ -91,6 +95,8 @@ public:
 
     static std::string GetProjectName();
     void Reset();
+
+    void DelFile(const std::string& file);
 
 private:
     ScalarVisuallyServer() noexcept

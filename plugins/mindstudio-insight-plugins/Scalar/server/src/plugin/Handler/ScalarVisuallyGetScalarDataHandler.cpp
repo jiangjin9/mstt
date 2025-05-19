@@ -163,23 +163,11 @@ ScalarResponse ScalarVisuallyGetScalarDataHandler::ProcessSingleGraphReq(const S
     ScalarResponse graph;
     graph.file_ = graphReq.file_;
     graph.tag_ = graphReq.tag_;
-    std::unordered_map<LineType, std::shared_ptr<LineOp>> opMap = BuildLineOP(graphReq);
-    std::vector<GraphLine> lines = BuildLines(opMap);
-
-    using LineOps = std::vector<std::shared_ptr<LineOp>>;
-    std::unordered_map<LineType, LineOps> lineOpMap{};
-    std::for_each(lines.begin(), lines.end(), [&lineOpMap, &opMap, this](const GraphLine& line) {
-        lineOpMap[line.GetType()] = GetLineOps(line.GetType(), opMap);
-    });
-
+    std::vector<GraphLine> lines = BuildLines(graphReq);
     for (auto& line : lines) {
-        LineOps& ops = lineOpMap[line.GetType()];
-        std::for_each(ops.begin(), ops.end(), [&line](std::shared_ptr<LineOp> op) {
-            op->Process(line);
-        });
-        LineData lineData;
+        GraphLineData lineData;
         lineData.lineType_ = CastLineTypeStr(line.GetType());
-        lineData.data_ = line.GetLineData();
+        lineData.data_ = line.GetLinePoints();
         if (graph.dateIndex_.empty() && !lineData.data_.empty()) {
             graph.dateIndex_ = BuildDateIndex(lineData.data_.begin(),
                                               lineData.data_.end());
@@ -191,8 +179,9 @@ ScalarResponse ScalarVisuallyGetScalarDataHandler::ProcessSingleGraphReq(const S
 
 
 std::vector<GraphLine> ScalarVisuallyGetScalarDataHandler::BuildLines(
-    const std::unordered_map<LineType, std::shared_ptr<LineOp>>& lineOpMap)
+    const SingleGraphReqInfo& graphReq)
 {
+    std::unordered_map<LineType, std::shared_ptr<LineOp>> lineOpMap = BuildLineOP(graphReq);
     std::vector<GraphLine> res;
     bool tokenEnable = false;
     bool smoothingEnable = false;
@@ -203,7 +192,7 @@ std::vector<GraphLine> ScalarVisuallyGetScalarDataHandler::BuildLines(
         smoothingEnable = true;
     }
     if (tokenEnable) {
-        res.emplace_back(LineType::TOKEN);
+        res.emplace_back();
         if (smoothingEnable) {
             res.emplace_back(LineType::TOKEN_SMOOTHING);
         }

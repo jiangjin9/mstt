@@ -21,7 +21,7 @@ struct ScalarResponse
 {
     std::string tag_;
     std::string file_;
-    std::vector<LineData> lines_;
+    std::vector<GraphLineData> lines_;
     std::vector<std::tuple<uint64_t, double, std::string>> dateIndex_;
 };
 
@@ -33,7 +33,7 @@ public:
     static bool CheckParamValid(const document_t& request);
 
 private:
-    std::vector<GraphLine> BuildLines(const std::unordered_map<LineType, std::shared_ptr<LineOp>>& opMap);
+    std::vector<GraphLine> BuildLines(const SingleGraphReqInfo& opMap);
 
     static void SetResponse(std::vector<ScalarResponse>&& responseData, std::string& resultStr);
 
@@ -49,6 +49,7 @@ private:
 
     static inline ErrCode
     ParseRequestFromJson(std::string_view data, GetScalarDataRequest& request, std::string& errMsg);
+
 };
 }
 

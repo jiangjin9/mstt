@@ -20,37 +20,22 @@ public:
 
     ~TokenLineOp() override = default;
 
-    void Process(GraphLine& line) override
+    void Process(std::vector<LineData>& line) override
     {
-        if (line.View()) {
-            // 此时GraphLine的数据还是View
-            TransViewToData(line);
-        }
-    }
-
-    static void TransViewToData(GraphLine& line)
-    {
-        line.SetView(false);
-        auto tokenTrans = [](const DataIt& it, double tokenCof) {
-            ScalarPoint point(*it);
-            point.step_ = static_cast<int64_t>(static_cast<double>(point.step_) * tokenCof);
-            return point;
-        };
-        std::for_each(line.GetDataView().begin(), line.GetDataView().end(), [&line, &tokenTrans](const DataView& view) {
-            auto fileInfo = ScalarVisuallyServer::Instance().GetFileInfo(view.file());
+        for (auto& lineData : line) {
+            lineData.GatherElement();
+            auto fileInfo = ScalarVisuallyServer::Instance().GetFileInfo(lineData.file());
             if (fileInfo == nullptr) {
-                return;
+                continue;
             }
             double tokenCof = fileInfo->GetTokenCof();
             if (tokenCof < 1.0) {
                 tokenCof = 1.0;
             }
-            std::vector<ScalarPoint> data = view.GetElements();
-            std::for_each(data.begin(), data.end(), [&tokenCof](ScalarPoint& point) {
+            std::for_each(lineData.lower(), lineData.upper(), [this, tokenCof](ScalarPoint& point) {
                 point.step_ = static_cast<int64_t>(tokenCof * static_cast<double>(point.step_));
             });
-            line.AddLineData(std::move(data));
-        });
+        }
     }
 
     std::shared_ptr<LineOp> Clone() override

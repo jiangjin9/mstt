@@ -29,7 +29,7 @@ struct WindowMedianParam: public SmoothingParamBase
         res->windowSize_ = this->windowSize_;
         return res;
     }
-    uint64_t windowSize_{0};
+    uint64_t windowSize_{20};
 };
 class WindowMedianSmoother: public SmootherBase {
 public:
@@ -44,7 +44,7 @@ public:
     void Reset() override;
     uint64_t WindowSize() const { return windowSize_; }
 private:
-    uint64_t windowSize_{0};
+    uint64_t windowSize_{20};
     std::multiset<ScalarPoint, ScalarPointCmp> window_;
     using WindowItemIt = std::multiset<ScalarPoint, ScalarPointCmp>::iterator;
     std::queue<WindowItemIt> queue_;

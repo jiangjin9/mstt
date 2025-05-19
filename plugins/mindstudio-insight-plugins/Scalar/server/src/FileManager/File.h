@@ -30,7 +30,7 @@ public:
 
     virtual ~File() = default;
 
-    virtual std::vector<DataView> GetDataNormal(std::string_view tag, uint64_t left, uint64_t right, DataMode mode);
+    virtual std::vector<LineData> GetDataNormal(std::string_view tag, uint64_t left, uint64_t right, DataMode mode);
 
     /**
     * @brief 获取文件中某个tag下的数据, 左右边界若存在则都取到，否则向取值范围内取值
@@ -39,9 +39,8 @@ public:
     * @param right: 右边界
     * @param mode: 获取数据的模式，normal:获取原始数据  smoothing:获取smoothing数据，
     */
-    virtual std::vector<DataView> GetData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode);
+    virtual std::vector<LineData> GetData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode);
 
-    void UpdateRange(std::string_view tag, const std::vector<ScalarPoint>& vector);
 
     /**
     * @brief 更新数据
@@ -51,7 +50,7 @@ public:
     /**
     * @brief 获取文件中某个tag下的smoothing结果数据
     */
-    virtual std::vector<DataView> GetSmoothingData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode);
+    virtual std::vector<LineData> GetSmoothingData(std::string_view tag, uint64_t left, uint64_t right, DataMode mode);
 
 
     /**
@@ -71,16 +70,6 @@ public:
 
     double GetTokenCof() const;
 
-
-    std::optional<std::tuple<uint64_t, uint64_t>> GetIntersectionRange(std::string_view tag, uint64_t left,
-                                                                       uint64_t right);
-
-    /**
-    * @brief  二分查找上下边界对应的迭代器，内部封装stl算法
-    */
-    std::tuple<DataIt, DataIt> GetBoundary(std::vector<ScalarPoint>& data, uint64_t left, uint64_t right);
-
-    void UpdateSmoothingData(std::string_view tag);
 
     virtual bool ContainsData(std::string_view tag);
 
@@ -170,6 +159,20 @@ public:
     {
         seqLength_ = seqLength;
     }
+
+private:
+    void UpdateRange(std::string_view tag, const std::vector<ScalarPoint>& vector);
+
+    /**
+    * @brief  二分查找上下边界对应的迭代器，内部封装stl算法
+    */
+    std::tuple<DataIt, DataIt> GetBoundary(std::vector<ScalarPoint>& data, uint64_t left, uint64_t right);
+
+    void UpdateSmoothingData(std::string_view tag);
+
+
+    std::optional<std::tuple<uint64_t, uint64_t>> GetIntersectionRange(std::string_view tag, uint64_t left,
+                                                                       uint64_t right);
 
 protected:
     FileType type_{FileType::NORMAL};

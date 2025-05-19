@@ -90,7 +90,7 @@ struct ScalarPoint
         int millseconds = static_cast<int>((wallTime - seconds) * 1000); // 将秒转化为毫秒
         std::tm tmInfo{};
         std::unique_lock lock(m);
-        gmtime_r(&seconds, &tmInfo);
+        localtime_r(&seconds, &tmInfo);
         std::ostringstream oss;
         constexpr int precision = 3;
         oss << std::put_time(&tmInfo, "%Y-%m-%d %H:%M:%S") << "," << std::setfill('0') << std::setw(precision)
@@ -143,48 +143,50 @@ struct ScalarPoint
     std::string localTime_{}; // %Y-%m-%d-%H:%M:%S.%ms
 };
 
-/**
- * 数据视图相关定义，为了尽可能减少拷贝与赋值，仅在需要时创建数据副本
- */
-enum ViewType
-{
-    CONTINUES,
-    DISCRETE
-};
-
 using DataIt = std::vector<ScalarPoint>::iterator;
 
-class DataView
+/*
+ * 统一数据视图和实际数据的操作
+ */
+class LineData
 {
 public:
-    DataView(const DataIt lower, const DataIt upper, std::string file): lower_(lower), upper_(upper),
+    LineData(const DataIt lower, const DataIt upper, std::string file): lower_(lower), upper_(upper),
                                                                         file_(std::move(file))
     {
         length_ = std::distance(lower_, upper_) + 1;
     }
 
-    explicit DataView(std::string file): file_(std::move(file)), length_(0)
+    explicit LineData(std::string file): file_(std::move(file)), length_(0)
     {
     }
 
     /**
-     * @brief 按一定步长从迭代器范围中获取元素
+     * @brief 按一定步长从迭代器范围中获取元素, 获取后数据由视图转为副本
      * @param step  步长
-     * @return 剩余步长，作为下一个view的偏移量
      */
-    void GatherElement(uint64_t step)
+    void GatherElement(uint64_t step = 1)
     {
-        if (type_ != ViewType::CONTINUES) {
-            //离散类型的视图不支持此操作
+        if (!view_ || step == 0) {
+            //非视图不支持此操作
             return;
         }
-        type_ = ViewType::DISCRETE;
+        view_ = false;
         points_.clear();
+        if (step == 1) {        // step = 1时用std::transform优化性能
+            std::transform(lower_, upper_, std::back_inserter(points_),
+                [](const auto& point) {
+                    return point;
+                });
+            lower_ = points_.begin();
+            upper_ = points_.end();
+            return;
+        }
         auto index = lower_;
         auto remain = length_;
         length_ = 0;
         while (remain > 0 && index != upper_) {
-            points_.push_back(index);
+            points_.emplace_back(*index);
             if (remain < step) {
                 break;
             } else {
@@ -193,35 +195,21 @@ public:
             }
         }
         if (index != upper_) {
-            points_.push_back(--upper_);
+            upper_ --;
+            points_.push_back(*upper_);
         }
+        lower_ = points_.begin();
+        upper_ = points_.end();
     }
 
-    const std::vector<DataIt>& GetDatas() const { return points_; }
-
-    std::vector<ScalarPoint> GetElements() const
+    std::vector<ScalarPoint> GetElements()
     {
-        std::vector<ScalarPoint> data;
-        data.reserve(Length());
-        if (type_ == ViewType::CONTINUES) {
-            std::transform(lower_, upper_, std::back_inserter(data),
-                           [](const auto& point) {
-                               return point;
-                           });
-        } else {
-            std::for_each(points_.begin(), points_.end(), [&data](const DataIt& it) {
-                ScalarPoint point;
-                point.step_ = it->step_;
-                point.value_ = it->value_;
-                point.localTime_ = it->localTime_;
-                point.wallTime_ = it->wallTime_;
-                data.emplace_back(std::move(point));
-            });
+        if (view_) {
+            GatherElement(1);
         }
-        return data;
+        return std::move(points_);
     }
 
-public:
     [[nodiscard]] std::string file() const
     {
         return file_;
@@ -237,20 +225,15 @@ public:
         return upper_;
     }
 
-    [[nodiscard]] ViewType type() const
-    {
-        return type_;
-    }
-
-    [[nodiscard]] uint64_t Length() const { return type_ == ViewType::CONTINUES ? length_ : points_.size(); }
+    [[nodiscard]] uint64_t Length() const { return view_ ? length_ : points_.size(); }
 
 private:
-    std::string file_; // 标识数据视图属于哪个文件
+    std::string file_; // 标识数据属于哪个文件
     DataIt lower_; // 数据视图的下界
     DataIt upper_; // 数据视图的上界
-    ViewType type_{ViewType::CONTINUES}; // 数据视图的类型, CONTINUES:数据视图为下界到上界的连续线， DISCRETE: 数据视图为下界到上界范围内按一定规则选取的离散的点
     uint64_t length_;
-    std::vector<DataIt> points_;
+    std::vector<ScalarPoint> points_;
+    bool view_{true};
 };
 
 constexpr int lowerIndex = 0;

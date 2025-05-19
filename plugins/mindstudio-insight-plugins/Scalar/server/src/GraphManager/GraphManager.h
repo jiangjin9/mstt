@@ -41,7 +41,7 @@ public:
     };
     void UpdateData(const std::string& file, std::vector<ScalarPoint>&& data);
 
-    std::vector<DataView> GetFileData(const std::string& file, uint64_t left, uint64_t right, DataMode mode);
+    std::vector<LineData> GetFileData(const std::string& file, uint64_t left, uint64_t right, DataMode mode);
 
     void UpdateSmoothingParam(const std::string& file, std::unique_ptr<Smoothing::SmoothingParamBase> sampleParam);
 
@@ -69,7 +69,7 @@ public:
      * @param mode
      * @return
      */
-    std::vector<DataView> GetGraphData(const std::string& tag, const std::string& file, uint64_t left, uint64_t right,
+    std::vector<LineData> GetGraphData(const std::string& tag, const std::string& file, uint64_t left, uint64_t right,
                                        DataMode mode);
 
     void

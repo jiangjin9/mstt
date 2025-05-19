@@ -19,15 +19,14 @@ public:
 
     ~SampleLineOp() override = default;
 
-    void Process(GraphLine& line) override
+    void Process(std::vector<LineData>& line) override
     {
-        auto& dataView = line.GetDataView();
-        if (dataView.empty()) {
+        if (line.empty()) {
             return;
         }
         // 计算步长
-        uint64_t total = std::accumulate(dataView.begin(), dataView.end(), 0ull,
-                                         [](uint64_t count, const DataView& view) {
+        uint64_t total = std::accumulate(line.begin(), line.end(), 0ull,
+                                         [](uint64_t count, const LineData& view) {
                                              return count + std::distance(view.lower(), view.upper());
                                          });
         uint64_t step = total / maxDataCount_;
@@ -36,7 +35,7 @@ public:
             step = 1;
         }
         // 抽样，左右边界需要取到
-        std::for_each(dataView.begin(), dataView.end(), [step](DataView& view) {
+        std::for_each(line.begin(), line.end(), [step](LineData& view) {
             view.GatherElement(step);
         });
     }
@@ -49,7 +48,7 @@ public:
     }
 
 protected:
-    constexpr static uint64_t maxDataCount_ = 10001; // 抽样后的最大点的数量, 这里多加1是为了便于计算
+    constexpr static uint64_t maxDataCount_ = 10000; // 抽样后的最大点的数量
 };
 }
 

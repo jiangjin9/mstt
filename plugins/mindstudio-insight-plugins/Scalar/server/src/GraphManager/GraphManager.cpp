@@ -15,7 +15,7 @@ using namespace Insight::Scalar;
 using namespace Protocol;
 
 constexpr uint64_t MAX_POINT_PER_REQUEST = 50000; // avoid frontend performance problem, not pull data in one request
-std::vector<DataView> Graph::GetFileData(const std::string& file, uint64_t left, uint64_t right, DataMode mode)
+std::vector<LineData> Graph::GetFileData(const std::string& file, uint64_t left, uint64_t right, DataMode mode)
 {
     if (!InnerFile(file)) {
         return {};
@@ -76,7 +76,7 @@ void Graph::DelFile(const std::string& file)
     dataFiles_.erase(file);
 }
 
-std::vector<DataView> GraphManager::GetGraphData(const std::string& tag, const std::string& file, uint64_t left,
+std::vector<LineData> GraphManager::GetGraphData(const std::string& tag, const std::string& file, uint64_t left,
                                                  uint64_t right, DataMode mode)
 {
     if (!GraphExits(tag)) {

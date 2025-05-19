@@ -3,40 +3,37 @@
  */
 #include "GraphLine.h"
 #include <algorithm>
-#include "LineOp/SmoothingLineOp.h"
-#include "LineOp/NormalLineOp.h"
-#include "LineOp/TokenLineOp.h"
 
 using namespace Insight::Scalar::Protocol;
+using namespace Insight::Scalar;
 
-std::vector<Insight::Scalar::ScalarPoint> GraphLine::GetLineData()
+std::vector<ScalarPoint> GraphLine::GetLinePoints()
 {
-    if (!view_) {
-        return std::move(srcData_);
-    }
-    view_ = false;
-    std::for_each(dataView_.begin(), dataView_.end(), [this](const DataView& view) {
-        AddLineData(std::move(view.GetElements()));
+    std::for_each(lineOps_.begin(), lineOps_.end(), [&](auto& op) {
+         op->Process(this->subLineData_);
     });
-    return std::move(srcData_);
+    std::for_each(subLineData_.begin(), subLineData_.end(), [this](LineData& lineData) {
+        AddLineData(std::move(lineData.GetElements()));
+    });
+    return std::move(linePoints_);
 }
 
-std::vector<DataView>& GraphLine::GetDataView()
+std::vector<LineData>& GraphLine::GetLineData()
 {
-    return dataView_;
+    return subLineData_;
 }
 
 void GraphLine::AddLineData(std::vector<ScalarPoint>&& points)
 {
-    if (view_ || points.empty()) {
+    if (points.empty()) {
         return;
     }
     // 后添加的文件覆盖前面的数据
     const uint64_t left = points[0].step_;
-    const auto it = std::lower_bound(srcData_.begin(), srcData_.end(), left,
+    const auto it = std::lower_bound(linePoints_.begin(), linePoints_.end(), left,
                                      [](const ScalarPoint& point, uint64_t left) {
                                          return point.step_ < left;
                                      });
-    srcData_.erase(it, srcData_.end());
-    std::move(points.begin(), points.end(), std::back_inserter(srcData_));
+    linePoints_.erase(it, linePoints_.end());
+    std::move(points.begin(), points.end(), std::back_inserter(linePoints_));
 }
