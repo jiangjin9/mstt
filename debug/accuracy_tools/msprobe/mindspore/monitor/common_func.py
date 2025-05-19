@@ -16,10 +16,19 @@
 
 from mindspore import nn
 from mindspore import communication
+from mindspore import Tensor
 from msprobe.mindspore.monitor.utils import logger
 from msprobe.mindspore.common.utils import is_mindtorch
 if is_mindtorch():
     import torch
+
+
+def check_tensor(tensor):
+    if tensor is None:
+        return Tensor([])
+    elif tensor is not None and not isinstance(tensor, Tensor):
+        return Tensor(tensor)
+    return tensor
 
 
 def is_valid_instance(model):
