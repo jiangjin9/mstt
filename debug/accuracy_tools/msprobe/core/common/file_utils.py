@@ -335,13 +335,14 @@ def check_file_or_directory_path(path, isdir=False):
 
 
 def change_mode(path, mode):
-    if not os.path.exists(path) or os.path.islink(path):
-        return
-    try:
-        os.chmod(path, mode)
-    except PermissionError as ex:
-        raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR,
-                                 'Failed to change {} authority. {}'.format(path, str(ex))) from ex
+    # if not os.path.exists(path) or os.path.islink(path):
+    #     return
+    # try:
+    #     os.chmod(path, mode)
+    # except PermissionError as ex:
+    #     raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR,
+    #                              'Failed to change {} authority. {}'.format(path, str(ex))) from ex
+    return
 
 
 @recursion_depth_decorator('msprobe.core.common.file_utils.recursive_chmod')
