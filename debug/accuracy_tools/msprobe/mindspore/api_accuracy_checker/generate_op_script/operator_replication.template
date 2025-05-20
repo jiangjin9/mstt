@@ -1893,7 +1893,7 @@ class ComputeElement:
 
     def _construct_ndarray(self, shape, maximum, minimum, np_dtype):
         shape = tuple(shape)
-        np.random.seed(42)
+        np.random.seed({random_seed})
         if np_dtype == np.bool_:
             ndarray = np.random.rand(*shape) > 0.5
         else:
@@ -2147,7 +2147,7 @@ def run_and_compare_helper(api_name_str, api_input_aggregation, forward_or_backw
 
 if __name__ == "__main__":
     framework = "{framework}"
-    dump_data_dir = "{dump_data_dir}"
+    dump_data_dir = "{real_data_path}"
     api_name = "{api_name}"
     api_name_str = "{api_full_name}"
     propagation = "{propagation}"
