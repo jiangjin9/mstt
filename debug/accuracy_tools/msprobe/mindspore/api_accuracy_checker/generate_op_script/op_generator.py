@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025-2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -15,24 +15,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import mindspore
-import numpy as np
-from mindspore._c_expression import typing
+# 标准库
 import argparse
 import json
+import math
 import os
 import re
 import string
 
-import math
+# 第三方库
+import mindspore
+from mindspore._c_expression import typing
 import numpy as np
 import torch
 
-from msprobe.core.common.file_utils import FileOpen, load_json, save_json
-from msprobe.core.common.utils import check_file_or_directory_path, check_op_str_pattern_valid, is_int
+# 应用程序自定义模块
+from msprobe.core.common.file_utils import (
+    FileOpen,
+    load_json,
+    save_json,
+    make_dir,
+    change_mode,
+)
+from msprobe.core.common.utils import (
+    check_file_or_directory_path,
+    check_op_str_pattern_valid,
+    is_int,
+)
 from msprobe.core.common.const import Const, MonitorConst, MsgConst, FileCheckConst
 from msprobe.core.common.log import logger
-from msprobe.core.common.file_utils import make_dir, change_mode
 from msprobe.core.common.decorator import recursion_depth_decorator
 
 OPERATOR_TYPE = ("Functional", "Tensor", "Torch", "Mint")
@@ -111,9 +122,12 @@ class CommonConfig:
             raise ValueError(f'content of json file is not a dict!')
 
         # ensure the length of json_content is within allowed limits
+        print(f"json_content:{json_content}")
+        print(f"len(json_content):{len(json_content)}")
 
         filtered = {k: v for k, v in json_content.items() if k not in EXCLUED}
-
+        print(f"filtered:{filtered}")
+        print(f"len(filtered):{len(filtered)}")
         if len(filtered) > API_INFO:
             raise ValueError(f'json file has more than one API, the API only contains forward and backward info')
 
@@ -165,19 +179,16 @@ class APIExtractor:
         self.data = load_json(self.dump_json_path)
         # 拿到 framework
         self.framework = self.data.get(FRAMEWORK, None)
-        # print(f"self.data:{self.data}")
+
         new_data = {}
         extract_key_pattern = re.compile(f"^{re.escape(self.api_name)}\..+")  # 修改为只要包含或等于apiname即可，不需要是只包含
 
         self.real_data_path = self.data.get('dump_data_dir', '')
 
         for key, value in self.data.get('data', {}).items():
-            print(f"key:{key}")
             if extract_key_pattern.match(key):
                 if self.real_data_path:
-                    print(f"self.real_data_path:{self.real_data_path}")
                     value = self.load_real_data_path(value, self.real_data_path)
-                    print(f"value:{value}")
                 new_data[key] = value
 
         if self.real_data_path is not None:
@@ -239,6 +250,57 @@ class OperatorScriptGenerator:
             api_name = Const.SEP.join([prefix, api_name])
         return api_type, api_name, api_order
 
+    @staticmethod
+    def generate_forward_inputs_code(args_info):
+        names = []
+
+        def collect(info):
+            if isinstance(info, dict):
+                names.append(info["parameter_name"])
+            else:
+                for sub in info:
+                    collect(sub)
+
+        collect(args_info)
+
+        return (
+                "    forward_inputs = [\n"
+                "        ComputeElement(parameter=info)\n"
+                "        for info in (" + ", ".join(names) + ")\n"
+                                                             "    ]\n"
+        )
+
+    @staticmethod
+    def generate_kwargs_compute_element_dict_code():
+        return (
+            "    # ---- 构造 kwargs 对应的 ComputeElement 字典 ----\n"
+            "    kwargs_compute_element_dict = {\n"
+            "        key_str: ComputeElement(compute_element_info=compute_element_info)\n"
+            "        for key_str, compute_element_info in kwargs_device.items()\n"
+            "    }\n"
+        )
+
+    @staticmethod
+    def generate_gradient_inputs_code(args_info_backward):
+        names = []
+
+        def collect(info):
+            if isinstance(info, dict):
+                names.append(info["parameter_name"])
+            else:
+                for sub in info:
+                    collect(sub)
+
+        collect(args_info_backward)
+
+        return (
+                "    # —— 构造反向梯度 ComputeElement 列表 —— #\n"
+                "    gradient_inputs = [\n"
+                "        ComputeElement(parameter=info)\n"
+                "        for info in (" + ", ".join(names) + ")\n"
+                                                             "    ]\n"
+        )
+
     def get_settings(self, api_full_name):
         '''
         internal_settings contain all information needed for the operator program.
@@ -285,52 +347,6 @@ class OperatorScriptGenerator:
         internal_settings["args_info_backward"] = self.args_info_backward
 
         return internal_settings
-
-    def generate_forward_inputs_code(self, args_info):
-        names = []
-
-        def collect(info):
-            if isinstance(info, dict):
-                names.append(info["parameter_name"])
-            else:
-                for sub in info: collect(sub)
-
-        collect(args_info)
-
-        return (
-                "    forward_inputs = [\n"
-                "        ComputeElement(parameter=info)\n"
-                "        for info in (" + ", ".join(names) + ")\n"
-                                                             "    ]\n"
-        )
-
-    def generate_kwargs_compute_element_dict_code(self):
-        return (
-            "    # ---- 构造 kwargs 对应的 ComputeElement 字典 ----\n"
-            "    kwargs_compute_element_dict = {\n"
-            "        key_str: ComputeElement(compute_element_info=compute_element_info)\n"
-            "        for key_str, compute_element_info in kwargs_device.items()\n"
-            "    }\n"
-        )
-
-    def generate_gradient_inputs_code(self, args_info_backward):
-        names = []
-
-        def collect(info):
-            if isinstance(info, dict):
-                names.append(info["parameter_name"])
-            else:
-                for sub in info: collect(sub)
-
-        collect(args_info_backward)
-
-        return (
-                "    # —— 构造反向梯度 ComputeElement 列表 —— #\n"
-                "    gradient_inputs = [\n"
-                "        ComputeElement(parameter=info)\n"
-                "        for info in (" + ", ".join(names) + ")\n"
-                                                             "    ]\n"
-        )
 
 
 def _op_generator_parser(parser):
@@ -379,11 +395,10 @@ def _run_operator_generate_commond(cmd_args):
     else:
         # read and check json
         api_full_name_forward, api_info_dict_forward = api_info.api_full_name, api_info.api_info_dict
-        print(f"api_full_name_forward:{api_full_name_forward},api_info_dict_forward:{api_info_dict_forward}")
+
         args_info_forward = api_info_dict_forward.get(Const.INPUT_ARGS)
 
         kwargs_info_forward = api_info_dict_forward.get(Const.INPUT_KWARGS)
-        print(f"args_info_forward:{args_info_forward},kwargs_info_forward:{kwargs_info_forward}")
 
         op_generate = OperatorScriptGenerator(common_config, args_info_forward, kwargs_info_forward, None)
         internal_settings = op_generate.get_settings(api_full_name_forward)

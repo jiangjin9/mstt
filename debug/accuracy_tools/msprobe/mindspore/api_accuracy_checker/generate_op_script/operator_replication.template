@@ -2031,7 +2031,8 @@ if __name__ == "__main__":
     framework = "{framework}"
     dump_data_dir = "{real_data_path}"
     api_name = "{api_name}"
-    api_name_str = "{api_full_name}"
+    api_full_name = "{api_full_name}"
+    api_name_str = ".".join(api_full_name.split(".")[:3])
     propagation = "{propagation}"
     data_mode = "{data_mode}"
     torch.manual_seed({random_seed})
