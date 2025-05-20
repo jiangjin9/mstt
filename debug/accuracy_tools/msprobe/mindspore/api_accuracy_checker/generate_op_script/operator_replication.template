@@ -1295,7 +1295,6 @@ class DataManager:
             if key not in self.results:
                 self.results[key] = []
             self.results[key].append((basic_info, compare_result_dict))
-        #     logger.debug(f"Updated self.results for key {key}: {self.results[key]}")
         logger.debug(f"Complete self.results after recording: {self.results}")
 
     def record_exception_skip(self, api_name, forward_or_backward, err_msg):

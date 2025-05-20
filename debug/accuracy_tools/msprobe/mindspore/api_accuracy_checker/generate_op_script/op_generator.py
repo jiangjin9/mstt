@@ -96,10 +96,8 @@ class CommonConfig:
 
     def check_user_settings(self):
         iter_t = self.iter_times
-        if iter_t <= 0:
-            raise ValueError("iter_times should be an integer bigger than zero!")
-        if iter_t > ITER_MAX_TIMES:
-            raise ValueError("iter_times should not be greater than 1000!")
+        if iter_t <= 0 or iter_t > ITER_MAX_TIMES:
+            raise ValueError(f"iter_times should be range from 1 to {ITER_MAX_TIMES}.")
 
         json_file = self.extract_api_path
         propagation = self.propagation
