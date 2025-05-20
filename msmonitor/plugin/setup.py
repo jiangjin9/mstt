@@ -59,6 +59,10 @@ class CMakeBuild(build_ext):
 
 BASE_DIR = os.path.dirname(os.path.realpath(__file__))
 
+
+
+
+
 setup(
     name="msmonitor_plugin",
     version="0.1",
