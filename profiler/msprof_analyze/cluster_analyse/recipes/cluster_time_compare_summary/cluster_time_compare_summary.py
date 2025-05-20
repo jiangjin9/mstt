@@ -28,10 +28,10 @@ logger = get_logger()
 class ClusterTimeCompareSummary(BaseRecipeAnalysis):
     BP = "bp"  # 被对比的路径参数
     TABLE_CLUSTER_TIME_COMPARE_SUMMARY = "ClusterTimeCompareSummary"
-    CLUSTER_TIME_SUMMARY_CSV = "cluster_time_summary.csv"
     CLUSTER_TIME_SUMMARY_COLUMNS = [
         "rank",
         "step",
+        "stepTime",
         "computation",
         "communicationNotOverlapComputation",
         "communicationOverlapComputation",
@@ -102,13 +102,18 @@ class ClusterTimeCompareSummary(BaseRecipeAnalysis):
                                                          self.CLUSTER_TIME_SUMMARY_COLUMNS)
         base_cluster_time_summary_df_dict = database_service_for_base_db.query_data()
         base_cluster_time_summary_df = base_cluster_time_summary_df_dict.get(Constant.TABLE_CLUSTER_TIME_SUMMARY)
-        self.compare_result = (
-            cluster_time_summary_df.set_index(["rank", "step"])
-            .subtract(base_cluster_time_summary_df.set_index(["rank", "step"]))
-            .dropna()
-            .reset_index()
-            .rename(columns=lambda x: f"{x}Diff" if x not in ["rank", "step"] else x)
-        )
+        index_cols = ["rank", "step"]
+        current_df = cluster_time_summary_df.set_index(index_cols)
+        base_df = base_cluster_time_summary_df.set_index(index_cols).add_suffix("Base")
+        merged_df = current_df.join(base_df).reset_index()
+        columns_order = index_cols
+        for col in self.CLUSTER_TIME_SUMMARY_COLUMNS:
+            if col not in index_cols:
+                base_col = f"{col}Base"
+                diff_col = f"{col}Diff"
+                merged_df[diff_col] = merged_df[col] - merged_df[base_col]
+                columns_order.extend([col, base_col, diff_col])
+        self.compare_result = merged_df[columns_order].dropna()
 
     def save_db(self):
         self.dump_data(self.compare_result, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,

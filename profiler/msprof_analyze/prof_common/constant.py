@@ -158,6 +158,7 @@ class Constant(object):
     TABLE_RANK_DEVICE_MAP = "RankDeviceMap"
     TABLE_CLUSTER_BASE_INFO = "ClusterBaseInfo"
     TABLE_CLUSTER_TIME_SUMMARY = "ClusterTimeSummary"
+    TABLE_COMMUNICATION_GROUP_MAPPING = "CommunicationGroupMapping"
 
     # data config key
     CONFIG = "config"

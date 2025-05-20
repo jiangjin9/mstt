@@ -72,21 +72,26 @@ class TestClusterTimeCompareSummary(unittest.TestCase):
         params = {Constant.EXTRA_ARGS: ["--bp", "/data2"]}
         params.update(self.PARAMS)
         params[Constant.EXPORT_TYPE] = ""
+        data_base = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5]
+        data = [1.6, 2.6, 3.6, 4.6, 5.6, 6.6, 7.6, 8.6, 9.6, 10.6, 11.6, 12.6, 13.6, 14.6, 15.6, 16.6]
+        data1 = [1.6, 2.6, 3.6, 4.6, 5.6, 6.6, 7.6, 8.6, 9.6, 10.6, 11.6, 12.6, 13.6, 14.6]
+        data_diff = [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1]
         base_cluster_time_summary_df_dict = {
             Constant.TABLE_CLUSTER_TIME_SUMMARY: pd.DataFrame(
                 {
                     "rank": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6],
                     "step": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-                    "computation": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "communicationNotOverlapComputation": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "communicationOverlapComputation": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "communication": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "free": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "communicationWaitStageTime": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "communicationTransmitStageTime": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "memory": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "memoryNotOverlapComputationCommunication": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-                    "taskLaunchDelayAvgTime": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+                    "stepTime": data_base,
+                    "computation": data_base,
+                    "communicationNotOverlapComputation": data_base,
+                    "communicationOverlapComputation": data_base,
+                    "communication": data_base,
+                    "free": data_base,
+                    "communicationWaitStageTime": data_base,
+                    "communicationTransmitStageTime": data_base,
+                    "memory": data_base,
+                    "memoryNotOverlapComputationCommunication": data_base,
+                    "taskLaunchDelayAvgTime": data_base
                 }
             )
         }
@@ -95,36 +100,56 @@ class TestClusterTimeCompareSummary(unittest.TestCase):
                 {
                     "rank": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7],
                     "step": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-                    "computation": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "communicationNotOverlapComputation": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "communicationOverlapComputation": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "communication": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "free": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "communicationWaitStageTime": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "communicationTransmitStageTime": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "memory": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "memoryNotOverlapComputationCommunication": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-                    "taskLaunchDelayAvgTime": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+                    "stepTime": data,
+                    "computation": data,
+                    "communicationNotOverlapComputation": data,
+                    "communicationOverlapComputation": data,
+                    "communication": data,
+                    "free": data,
+                    "communicationWaitStageTime": data,
+                    "communicationTransmitStageTime": data,
+                    "memory": data,
+                    "memoryNotOverlapComputationCommunication": data,
+                    "taskLaunchDelayAvgTime": data
                 }
             )
         }
         expected_result = pd.DataFrame({
             "rank": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6],
             "step": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-            "computationDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            "communicationNotOverlapComputationDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                                                       1.0, 1.0, 1.0, 1.0],
-            "communicationOverlapComputationDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                                                    1.0, 1.0, 1.0, 1.0],
-            "communicationDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            "freeDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            "communicationWaitStageTimeDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            "communicationTransmitStageTimeDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                                                   1.0, 1.0, 1.0, 1.0],
-            "memoryDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            "memoryNotOverlapComputationCommunicationDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                                                             1.0, 1.0, 1.0, 1.0],
-            "taskLaunchDelayAvgTimeDiff": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+            "stepTime": data1,
+            "stepTimeBase": data_base,
+            "stepTimeDiff": data_diff,
+            "computation": data1,
+            "computationBase": data_base,
+            "computationDiff": data_diff,
+            "communicationNotOverlapComputation": data1,
+            "communicationNotOverlapComputationBase": data_base,
+            "communicationNotOverlapComputationDiff": data_diff,
+            "communicationOverlapComputation": data1,
+            "communicationOverlapComputationBase": data_base,
+            "communicationOverlapComputationDiff": data_diff,
+            "communication": data1,
+            "communicationBase": data_base,
+            "communicationDiff": data_diff,
+            "free": data1,
+            "freeBase": data_base,
+            "freeDiff": data_diff,
+            "communicationWaitStageTime": data1,
+            "communicationWaitStageTimeBase": data_base,
+            "communicationWaitStageTimeDiff": data_diff,
+            "communicationTransmitStageTime": data1,
+            "communicationTransmitStageTimeBase": data_base,
+            "communicationTransmitStageTimeDiff": data_diff,
+            "memory": data1,
+            "memoryBase": data_base,
+            "memoryDiff": data_diff,
+            "memoryNotOverlapComputationCommunication": data1,
+            "memoryNotOverlapComputationCommunicationBase": data_base,
+            "memoryNotOverlapComputationCommunicationDiff": data_diff,
+            "taskLaunchDelayAvgTime": data1,
+            "taskLaunchDelayAvgTimeBase": data_base,
+            "taskLaunchDelayAvgTimeDiff": data_diff
         })
         with mock.patch(NAMESPACE + ".path_manager.PathManager.check_input_file_path"), \
             mock.patch(NAMESPACE + ".db_manager.DBManager.check_tables_in_db", side_effect=[True, True]), \
@@ -132,5 +157,5 @@ class TestClusterTimeCompareSummary(unittest.TestCase):
                        side_effect=[cluster_time_summary_df_dict, base_cluster_time_summary_df_dict]):
             cluster_time_compare_summary = ClusterTimeCompareSummary(params)
             cluster_time_compare_summary.run()
-            self.assertTrue(cluster_time_compare_summary.compare_result.equals(expected_result))
+            self.assertTrue(cluster_time_compare_summary.compare_result.round(2).equals(expected_result.round(2)))
 
