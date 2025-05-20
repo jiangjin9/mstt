@@ -35,35 +35,6 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import make_dir, change_mode
 from msprobe.core.common.decorator import recursion_depth_decorator
 
-MINDSPORE_TENSOR_TYPE_STR = "mindspore.Tensor"
-BOOL_TYPE_STR = "bool"
-INT_TYPE_STR = "int"
-FLOAT_TYPE_STR = "float"
-SLICE_TYPE_STR = "slice"
-TUPLE_TYPE_STR = "tuple"
-STR_TYPE_STR = "str"
-MINDSPORE_DTYPE_TYPE_STR = "mindspore.dtype"
-TORCH_DTYPE_TYPE_STR = "torch.dtype"
-
-api_info_type_str_to_type = {
-    MINDSPORE_TENSOR_TYPE_STR: mindspore.Tensor,
-    BOOL_TYPE_STR: bool,
-    INT_TYPE_STR: int,
-    FLOAT_TYPE_STR: float,
-    SLICE_TYPE_STR: slice,
-    STR_TYPE_STR: str,
-    MINDSPORE_DTYPE_TYPE_STR: typing.Type,
-}
-type_to_api_info_type_str = {value: key for key, value in api_info_type_str_to_type.items()}
-
-TENSOR_DATA_LIST = ["torch.Tensor", "torch.nn.parameter.Parameter"]
-TORCH_BOOL_TYPE = ["torch.bool"]
-TORCH_INT_TYPE = ["torch.uint8", "torch.int8", "torch.int16", "torch.short", "torch.int32", "torch.int",
-                  "torch.int64", "torch.long"]
-TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.float32", "torch.float",
-                    "torch.float64", "torch.double"]
-TORCH_COMPLEX_TYPE = ["torch.complex32", "torch.chalf", "torch.complex64", "torch.cfloat", "torch.complex128",
-                      "torch.cdouble"]
 OPERATOR_TYPE = ("Functional", "Tensor", "Torch", "Mint")
 
 API_INFO = 2
@@ -147,7 +118,12 @@ class CommonConfig:
         forward_item = next(iter(json_content.items()), None)
         if not forward_item or not isinstance(forward_item[1], dict) or not forward_item[1]:
             raise ValueError(f'Invalid forward API data in json_content!')
-        # 需要去除掉影响key
+
+        # if propagation is backward, ensure json file contains forward and backward info  需要去除掉影响key
+        # if propagation == Const.BACKWARD and len(json_content) < API_INFO + 2:
+        #     raise ValueError(f'Backward propagation requires contains forward and backward info!')
+
+        # if propagation is backward, ensure it has valid data
         if propagation == Const.BACKWARD:
             backward_item = list(json_content.items())[1]
             if not isinstance(backward_item[1], dict) or not backward_item[1]:
