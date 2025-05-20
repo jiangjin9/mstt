@@ -108,9 +108,11 @@ def gen_file_path(dump_path, cell_prefix, suffix, io_type, index):
     step_path = os.path.join(dump_path, "{step}")
     rank_path = os.path.join(step_path, "{rank}")
     data_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
-    file_name = CoreConst.SEP.join([cell_prefix, suffix, io_type, str(index)])
+    file_name = ""
+    if dump_task == CoreConst.TENSOR:
+        file_name = cell_prefix + CoreConst.SEP + suffix + CoreConst.SEP + io_type + CoreConst.SEP + str(index)
     if dump_task == CoreConst.STATISTICS:
-        file_name = file_name.replace(CoreConst.SEP, CoreConst.HYPHEN)
+        file_name = cell_prefix + CoreConst.HYPHEN + suffix + CoreConst.HYPHEN + io_type + CoreConst.HYPHEN + str(index)
     return os.path.join(data_path, file_name)
 
 
@@ -731,6 +733,8 @@ def create_kbyk_json(dump_path, summary_mode, step):
         for s in step:
             step_str += (str(s) + '|')
         common_set["iteration"] = step_str[:-1]
+    else:
+        common_set["iteration"] = "all"
     common_set["saved_data"] = "statistic"
     common_set["input_output"] = 0
     common_set["kernels"] = ["TensorDump"]
@@ -806,6 +810,8 @@ def start(config: CellDumpConfig):
         else:
             #Format: Cell.{cell_name}.{class_name}
             cell.cell_prefix = CoreConst.SEP.join([CoreConst.CELL, name, cell.__class__.__name__])
+            if dump_task == CoreConst.STATISTICS:
+                cell.cell_prefix = cell.cell_prefix.replace(CoreConst.SEP, CoreConst.HYPHEN)
 
         # 根据yaml配置文件设置cell的TensorDump模式
         if class_name in first_layer_key:
