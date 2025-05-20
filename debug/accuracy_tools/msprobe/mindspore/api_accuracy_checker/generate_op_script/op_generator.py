@@ -122,12 +122,9 @@ class CommonConfig:
             raise ValueError(f'content of json file is not a dict!')
 
         # ensure the length of json_content is within allowed limits
-        print(f"json_content:{json_content}")
-        print(f"len(json_content):{len(json_content)}")
 
         filtered = {k: v for k, v in json_content.items() if k not in EXCLUED}
-        print(f"filtered:{filtered}")
-        print(f"len(filtered):{len(filtered)}")
+
         if len(filtered) > API_INFO:
             raise ValueError(f'json file has more than one API, the API only contains forward and backward info')
 
