@@ -45,6 +45,9 @@ API_MAX_LENGTH = 30
 PROPAGATION_LIST = [Const.FORWARD, Const.BACKWARD]
 DATAMODE_LIST = ["random_data", "real_data"]
 ITER_MAX_TIMES = 1000
+FRAMEWORK = 'framework'
+REAL_DATA_PATH = 'real_data_path'
+EXCLUED = {FRAMEWORK, REAL_DATA_PATH}
 
 
 class APIInfo:
@@ -108,10 +111,10 @@ class CommonConfig:
             raise ValueError(f'content of json file is not a dict!')
 
         # ensure the length of json_content is within allowed limits
-        print(f"json_content:{json_content}")
-        print(f"len(json_content):{len(json_content)}")
 
-        if len(json_content) > API_INFO + 2:
+        filtered = {k: v for k, v in json_content.items() if k not in EXCLUED}
+
+        if len(filtered) > API_INFO:
             raise ValueError(f'json file has more than one API, the API only contains forward and backward info')
 
         # Retrieve the first API name and dictionary
@@ -119,9 +122,9 @@ class CommonConfig:
         if not forward_item or not isinstance(forward_item[1], dict) or not forward_item[1]:
             raise ValueError(f'Invalid forward API data in json_content!')
 
-        # if propagation is backward, ensure json file contains forward and backward info  需要去除掉影响key
-        # if propagation == Const.BACKWARD and len(json_content) < API_INFO + 2:
-        #     raise ValueError(f'Backward propagation requires contains forward and backward info!')
+        # if propagation is backward, ensure json file contains forward and backward info
+        if propagation == Const.BACKWARD and len(filtered) < API_INFO:
+            raise ValueError(f'Backward propagation requires contains forward and backward info!')
 
         # if propagation is backward, ensure it has valid data
         if propagation == Const.BACKWARD:
@@ -161,7 +164,7 @@ class APIExtractor:
     def extract_op(self):
         self.data = load_json(self.dump_json_path)
         # 拿到 framework
-        self.framework = self.data.get('framework', None)
+        self.framework = self.data.get(FRAMEWORK, None)
         # print(f"self.data:{self.data}")
         new_data = {}
         extract_key_pattern = re.compile(f"^{re.escape(self.api_name)}\..+")  # 修改为只要包含或等于apiname即可，不需要是只包含
@@ -178,11 +181,11 @@ class APIExtractor:
                 new_data[key] = value
 
         if self.real_data_path is not None:
-            new_data['real_data_path'] = self.real_data_path
+            new_data[REAL_DATA_PATH] = self.real_data_path
 
         # 把 framework 加进去
         if self.framework is not None:
-            new_data['framework'] = self.framework
+            new_data[FRAMEWORK] = self.framework
         if not new_data:
             logger.warning(f"Warning: The api '{self.api_name}' does not exist in the file.")
         else:
@@ -284,8 +287,6 @@ class OperatorScriptGenerator:
         return internal_settings
 
     def generate_forward_inputs_code(self, args_info):
-        # 先把 generate_args_element_assignment_code 里已定义的 arg_info_x 变量名
-        # 取出来，拼成列表
         names = []
 
         def collect(info):
@@ -304,7 +305,6 @@ class OperatorScriptGenerator:
         )
 
     def generate_kwargs_compute_element_dict_code(self):
-        # 我们这里假定 kwargs_device 已经是一个 dict 变量
         return (
             "    # ---- 构造 kwargs 对应的 ComputeElement 字典 ----\n"
             "    kwargs_compute_element_dict = {\n"
@@ -314,7 +314,6 @@ class OperatorScriptGenerator:
         )
 
     def generate_gradient_inputs_code(self, args_info_backward):
-        # 同理收集反向梯度的 arg_info_x
         names = []
 
         def collect(info):
@@ -375,8 +374,8 @@ def _run_operator_generate_commond(cmd_args):
             args_info_backward = api_info_dict_backward.get(Const.INPUT)
         op_generate = OperatorScriptGenerator(common_config, args_info_forward, kwargs_info_forward, args_info_backward)
         internal_settings = op_generate.get_settings(api_full_name_backward)
-        internal_settings['framework'] = framework
-        internal_settings['real_data_path'] = real_data_path
+        internal_settings[FRAMEWORK] = framework
+        internal_settings[REAL_DATA_PATH] = real_data_path
     else:
         # read and check json
         api_full_name_forward, api_info_dict_forward = api_info.api_full_name, api_info.api_info_dict
@@ -388,8 +387,8 @@ def _run_operator_generate_commond(cmd_args):
 
         op_generate = OperatorScriptGenerator(common_config, args_info_forward, kwargs_info_forward, None)
         internal_settings = op_generate.get_settings(api_full_name_forward)
-        internal_settings['framework'] = framework
-        internal_settings['real_data_path'] = real_data_path
+        internal_settings[FRAMEWORK] = framework
+        internal_settings[REAL_DATA_PATH] = real_data_path
 
     template_path = os.path.join(os.path.dirname(__file__), "operator_replication.template")
     operator_script_path = os.path.join(cmd_args.api_output_path,
