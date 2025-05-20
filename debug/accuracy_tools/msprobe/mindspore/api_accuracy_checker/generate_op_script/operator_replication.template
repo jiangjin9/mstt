@@ -2,25 +2,25 @@ import os
 import re
 import stat
 import time
-from enum import Enum, auto
-from abc import ABC, abstractmethod
+import sys
+import gc
+import logging
+import traceback
 import csv
 
-import gc
-import sys
+from enum import Enum, auto
+from abc import ABC, abstractmethod
 from pathlib import Path
+from collections import defaultdict
+from functools import wraps
+
+import numpy as np
 import mindspore
 from mindspore import ops
+from mindspore._c_expression import typing
+from mindspore.common import dtype as mstype
 
-
-from tabulate import tabulate
-
-import logging
-
-import traceback
-
-
-
+# ===== Logging Setup =====
 def error_log_with_exp(self, msg: str, exp: Exception):
     """
     msg: 你的错误提示
@@ -29,10 +29,7 @@ def error_log_with_exp(self, msg: str, exp: Exception):
     # 将 Exception 的类型、消息和 traceback 通过 exc_info 参数一并传给 .error()
     self.error(msg, exc_info=(type(exp), exp, exp.__traceback__))
 
-# 把它挂到 Logger 上
 logging.Logger.error_log_with_exp = error_log_with_exp
-
-
 
 # 1. 基本配置：设置日志级别为 INFO，默认输出到控制台
 logging.basicConfig(level=logging.INFO,
@@ -42,7 +39,8 @@ logging.basicConfig(level=logging.INFO,
 logger = logging.getLogger()
 
 
-# ======= 常数类 =======
+
+# ===== Exception Classes =====
 
 class CodedException(Exception):
     def __init__(self, code, error_info=''):
@@ -66,7 +64,7 @@ class ApiAccuracyCheckerException(CodedException):
         ApiWrong: "[msprobe] Api Accuracy Checker something wrong with api: ",
     }
 
-
+# ======= Constants =======
 class FileCheckConst:
     """
     Class for file check const
@@ -327,12 +325,8 @@ if not is_valid_pt_mt_env:
 
 
 # ======= 常数类 =======
-import numpy as np
-from mindspore._c_expression import typing
-from mindspore.common import dtype as mstype
 
 
-TENSOR_DATA_LIST = ["torch.Tensor", "torch.nn.parameter.Parameter"]
 TORCH_BOOL_TYPE = ["torch.bool"]
 TORCH_INT_TYPE = ["torch.uint8", "torch.int8", "torch.int16", "torch.short", "torch.int32", "torch.int",
                   "torch.int64", "torch.long"]
@@ -715,10 +709,6 @@ class CompareStandard(Enum):
 
 
 # ========  文件操作类 ==========
-
-from collections import defaultdict
-from functools import wraps
-
 
 def check_and_get_from_json_dict(dict_instance, key, key_description, accepted_type=None, accepted_value=None):
     '''
@@ -2031,68 +2021,7 @@ class BasicInfoAndStatus:
 
 
 
-# ========  划分类 =======
-
-
-def generate_bool_tensor(low, high, shape):
-    low, high = int(low), int(high)
-    tensor = torch.randint(low, high + 1, shape)
-    bool_tensor = torch.gt(tensor, 0)
-    return bool_tensor
-
-
-def generate_numerical_tensor(low, high, shape, data_dtype):
-    if data_dtype in TORCH_FLOAT_TYPE:
-        scale = high - low
-        rand01 = torch.rand(shape, dtype=eval(data_dtype))
-        tensor = rand01 * scale + low
-    elif data_dtype in TORCH_INT_TYPE:
-        low, high = int(low), int(high)
-        tensor = torch.randint(low, high + 1, shape, dtype=eval(data_dtype))
-    else:
-        raise NotImplementedError(f"{{data_dtype}} is not supported!")
-    if torch.numel(tensor) == 0:
-        return tensor
-    tmp_tensor = tensor.reshape(-1)
-    tmp_tensor[0] = low
-    tmp_tensor[-1] = high
-    data = tmp_tensor.reshape(shape)
-    return data
-
-
-def generate_random_tensor(info):
-    low, high = info.get('Min'), info.get('Max')
-    data_dtype = info.get('dtype')
-    shape = tuple(info.get('shape'))
-    if data_dtype == "torch.bool":
-        data = generate_bool_tensor(low, high, shape)
-    else:
-        data = generate_numerical_tensor(low, high, shape, data_dtype)
-    return data
-
-
-def generate_real_tensor(data_path):
-    data_path = os.path.realpath(data_path)
-    data = load_pt(data_path, to_cpu = True)
-    return data
-
-
-def generate_data(info):
-    data_type = info.get("type")
-    data_path = info.get("data_name")
-    data_grad = info.get("requires_grad")
-    if data_type in TENSOR_DATA_LIST:
-        if data_path:
-            data = generate_real_tensor(data_path)
-        else:
-            data = generate_random_tensor(info)
-    else:
-        data = info.get("value")
-    if data_grad == True:
-        data.requires_grad_(True)
-    return data
-
-
+# ========  获取输入 =======
 def get_input(propagation):
     args_info_forward = {args_info_forward}
     kwargs_info_forward = {kwargs_info_forward}
