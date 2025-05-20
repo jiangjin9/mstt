@@ -18,16 +18,10 @@
 # 标准库
 import argparse
 import json
-import math
 import os
 import re
 import string
 
-# 第三方库
-import mindspore
-from mindspore._c_expression import typing
-import numpy as np
-import torch
 
 # 应用程序自定义模块
 from msprobe.core.common.file_utils import (
