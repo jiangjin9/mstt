@@ -18,6 +18,10 @@ from multiprocessing import Value, Lock
 import numpy as np
 import pandas as pd
 
+from msprof_analyze.prof_common.logger import get_logger
+
+logger = get_logger()
+
 
 def format_columns(df: pd.DataFrame):
     formatted_df = df.rename(
@@ -66,7 +70,7 @@ def stdev(df, aggregated):
     var_sum = np.dot(df["totalCount"] - 1, df["stdev"] ** 2)
     deviation = df["averageNs"] - aggregated["averageNs"].loc[df.name]
     dev_sum = np.dot(df["totalCount"], deviation ** 2)
-    return np.sqrt((var_sum + dev_sum) / (instance - 1))
+    return np.sqrt((var_sum + dev_sum) / (instance - 1)) if (instance - 1) else 0
 
 
 def convert_unit(df: pd.DataFrame, src_unit, dst_unit):
@@ -81,32 +85,37 @@ def increase_shared_value(shared_value: Value, lock: Lock):
         shared_value.value += 1
 
 
-def detect_outliers_z_score(data, threshold=3):
-    """
-    使用 Z-Score 方法判断是否存在异常值。
-    Z-Score 是一种统计方法，用于衡量数据点与均值的标准差距离。
-    如果某个数据点的 Z-Score 超过阈值（默认为3），则认为它是异常值。
+def double_hash(data):
+    uint32_bits = 32
+    uint32_max = 0xFFFFFFFF  # 32 位无符号整数的最大值
+    prime = [29, 131]
+    hash_values = [0, 0]
 
-    返回值：
-    - True：存在异常值
-    - False：不存在异常值
-    """
-    # 计算数据的均值
-    mean = np.mean(data)  # 均值表示数据的中心位置
+    for d in data:
+        hash_values[0] = (hash_values[0] * prime[0] + ord(d)) & uint32_max
+        hash_values[1] = (hash_values[1] * prime[1] + ord(d)) & uint32_max
 
-    # 计算数据的标准差
-    std = np.std(data)  # 标准差表示数据的离散程度
+    return ((hash_values[0] << uint32_bits) | hash_values[1])
 
-    # 如果标准差为0，直接返回 False（不存在异常值）
-    if std == 0:
-        return False
 
-    # 计算 Z-Score 的上阈值和下阈值
-    z_scores_upper_threshold = threshold * std + mean
-    z_scores_lower_threshold = -threshold * std + mean
+class UnionFind(object):
+    """Disjoint Set Union"""
 
-    # 判断是否存在 Z-Score 超过阈值的数据点
-    has_outliers = any(x > z_scores_upper_threshold or x < z_scores_lower_threshold for x in data)
+    @classmethod
+    def union(cls, *args):
+        result = set()
+        for s in args:
+            if not isinstance(s, set):
+                logger.warning(f"All arguments must be sets, got {type(s).__name__}")
+                return set()
+            result |= s
+        return result
 
-    # 返回是否存在异常值的布尔值
-    return has_outliers
+    @classmethod
+    def is_connected(cls, first_set: set, second_set: set):
+        """
+        check whether set p and set q are connected
+        """
+        if not isinstance(first_set, set) or not isinstance(second_set, set):
+            return False
+        return len(first_set & second_set) > 0

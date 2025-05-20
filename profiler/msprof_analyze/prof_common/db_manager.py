@@ -15,6 +15,7 @@
 
 import os
 import sqlite3
+from typing import List
 
 from msprof_analyze.cluster_analyse.common_func.empty_class import EmptyClass
 from msprof_analyze.cluster_analyse.common_func.tables_config import TablesConfig
@@ -143,41 +144,6 @@ class DBManager:
         logger.error("conn is invalid param")
         return False
 
-    @staticmethod
-    def execute_sql(conn: any, sql: str, params: any = None) -> bool:
-        """
-        execute sql
-        """
-        try:
-            if isinstance(conn, sqlite3.Connection):
-                if params:
-                    conn.cursor().execute(sql, params)
-                else:
-                    conn.cursor().execute(sql)
-                conn.commit()
-                return True
-        except sqlite3.Error as err:
-            logger.error(err)
-            return False
-        logger.error("conn is invalid param")
-        return False
-
-    @staticmethod
-    def executemany_sql(conn: any, sql: str, params: any) -> bool:
-        """
-        execute many sql once
-        """
-        try:
-            if isinstance(conn, sqlite3.Connection):
-                conn.cursor().executemany(sql, params)
-                conn.commit()
-                return True
-        except sqlite3.Error as err:
-            logger.error(err)
-            return False
-        logger.error("conn is invalid param")
-        return False
-
     @classmethod
     def check_tables_in_db(cls, db_path: any, *tables: any) -> bool:
         if check_db_path_valid(db_path):
@@ -223,6 +189,17 @@ class DBManager:
         finally:
             cls.destroy_db_connect(conn, curs)
         return res
+
+    @classmethod
+    def get_table_columns_name(cls, curs: any, table: any) -> List[str]:
+        sql = f"PRAGMA table_info({table})"
+        try:
+            curs.execute(sql)
+            columns = curs.fetchall()
+        except sqlite3.Error as err:
+            logger.error(err)
+            return []
+        return [column[1] for column in columns]
 
     @classmethod
     def fetch_all_data(cls: any, curs: any, sql: str, param: tuple = None, is_dict: bool = True) -> list:
@@ -283,21 +260,6 @@ class DBManager:
             return
         cls.insert_data_into_table(conn, table_name, data)
         cls.destroy_db_connect(conn, curs)
-
-    @classmethod
-    def check_columns_exist(cls, curs: any, table_name: str, columns: set) -> any:
-        """
-        check columns exist in table, return empty set if none of them exist, else return the set of existing columns
-        """
-        if not isinstance(curs, sqlite3.Cursor):
-            return None
-        try:
-            curs.execute(f"PRAGMA table_info({table_name})")
-            table_columns = {col[1] for col in curs.fetchall()}
-            return columns & table_columns
-        except sqlite3.Error as err:
-            logger.error(err)
-            return None
 
 
 class CustomizedDictFactory:

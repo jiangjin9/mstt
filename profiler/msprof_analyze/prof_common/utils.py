@@ -12,13 +12,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 import configparser
 import os
 from email.utils import parseaddr
 from typing import Dict, List
 from urllib.parse import urlparse
-
-from decimal import Decimal
 
 from msprof_analyze.prof_common.logger import get_logger
 from msprof_analyze.prof_common.path_manager import PathManager
@@ -86,18 +85,17 @@ def convert_to_float(num):
     return 0
 
 
-def convert_to_decimal(data: any) -> Decimal:
-    try:
-        decimal_value = Decimal(data)
-    except Exception:
-        logger.error('Invalid profiling data which failed to convert data to decimal.')
-        return 0.0
-    return decimal_value
-
-
 def convert_to_int(num):
     try:
         return int(num)
     except (ValueError, NameError):
         logger.error(f"Can not convert %s to int", num)
     return 0
+
+
+def compute_ratio(dividend: float, divisor: float):
+    if abs(divisor) < 1e-15:
+        return 0
+    else:
+        return round(dividend / divisor, 4)
+

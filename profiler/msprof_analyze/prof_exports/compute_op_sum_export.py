@@ -14,6 +14,7 @@
 # limitations under the License.
 
 from msprof_analyze.prof_exports.base_stats_export import BaseStatsExport
+from msprof_analyze.prof_common.constant import Constant
 
 QUERY = """
 SELECT
@@ -38,6 +39,7 @@ LEFT JOIN
 LEFT JOIN
     STRING_IDS AS INPUTSHAPES_IDS
     ON INPUTSHAPES_IDS.id == COMPUTE_TASK_INFO.inputShapes
+{}
     """
 
 QUERY_EXCLUDE_OPNAME = """
@@ -59,18 +61,21 @@ LEFT JOIN
 LEFT JOIN
     STRING_IDS AS INPUTSHAPES_IDS
     ON INPUTSHAPES_IDS.id == COMPUTE_TASK_INFO.inputShapes
+{}
 """
 
 
 class ComputeOpSumExport(BaseStatsExport):
 
-    def __init__(self, db_path, recipe_name):
-        super().__init__(db_path, recipe_name)
-        self._query = QUERY
+    def __init__(self, db_path, recipe_name, step_range):
+        super().__init__(db_path, recipe_name, step_range)
+        filter_statement = "WHERE TASK.startNs >= ? and TASK.startNs <= ?" if step_range else ""
+        self._query = QUERY.format(filter_statement)
 
 
 class ComputeOpSumExportExcludeOpName(BaseStatsExport):
 
-    def __init__(self, db_path, recipe_name):
-        super().__init__(db_path, recipe_name)
-        self._query = QUERY_EXCLUDE_OPNAME
+    def __init__(self, db_path, recipe_name, step_range):
+        super().__init__(db_path, recipe_name, step_range)
+        filter_statement = "WHERE TASK.startNs >= ? and TASK.startNs <= ?" if step_range else ""
+        self._query = QUERY_EXCLUDE_OPNAME.format(filter_statement)

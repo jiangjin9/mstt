@@ -14,6 +14,7 @@
 # limitations under the License.
 
 from msprof_analyze.prof_exports.base_stats_export import BaseStatsExport
+from msprof_analyze.prof_common.constant import Constant
 
 QUERY = """
 WITH
@@ -31,6 +32,7 @@ WITH
             upper_quartile(endNs - startNs) AS upper_quartile_duration
         FROM
             CANN_API
+        {}
         GROUP BY name
     ),
     totals AS (
@@ -60,6 +62,7 @@ ORDER BY 2 DESC;
 
 class CannApiSumExport(BaseStatsExport):
 
-    def __init__(self, db_path, recipe_name):
-        super().__init__(db_path, recipe_name)
-        self._query = QUERY
+    def __init__(self, db_path, recipe_name, step_range):
+        super().__init__(db_path, recipe_name, step_range)
+        filter_statement = "WHERE CANN_API.startNs >= ? and CANN_API.startNs <= ?" if step_range else ""
+        self._query = QUERY.format(filter_statement)

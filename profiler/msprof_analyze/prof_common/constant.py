@@ -43,6 +43,7 @@ class Constant(object):
     FRAMEWORK_DIR = "FRAMEWORK"
     CLUSTER_ANALYSIS_OUTPUT = "cluster_analysis_output"
     SINGLE_OUTPUT = "ASCEND_PROFILER_OUTPUT"
+    ANALYZE_DIR = "analyze"
     COMM_JSON = "communication.json"
     COMM_MATRIX_JSON = "communication_matrix.json"
     STEP_TIME_CSV = "step_trace_time.csv"
@@ -61,6 +62,7 @@ class Constant(object):
     # communication
     P2P = "p2p"
     COLLECTIVE = "collective"
+    TOTAL = "total"
     STEP_ID = "step_id"
     RANK_ID = "rank_id"
     GROUP_NAME = "group_name"
@@ -86,6 +88,7 @@ class Constant(object):
     ELAPSE_TIME_MS = "Elapse Time(ms)"
     IDLE_TIME_MS = "Idle Time(ms)"
     LARGE_PACKET_RATIO = "Large Packet Ratio"
+    TYPE = "type"
 
     # params
     DATA_MAP = "data_map"
@@ -97,6 +100,8 @@ class Constant(object):
     TRANSPORT_TYPE = "Transport Type"
     COMM_DATA_DICT = "comm_data_dict"
     DATA_TYPE = "data_type"
+    IS_MSPROF = "is_prof"
+    IS_MINDSPORE = "is_mindspore"
 
     # step time
     RANK = "rank"
@@ -114,42 +119,13 @@ class Constant(object):
     DB = "db"
     INVALID = "invalid"
 
-    # profiler db tables
-    TABLE_AICORE_FREQ = "AICORE_FREQ"
-    TABLE_CANN_API = "CANN_API"
-    TABLE_COMMUNICATION_OP = "COMMUNICATION_OP"
-    TABLE_COMMUNICATION_TASK_INFO = "COMMUNICATION_TASK_INFO"
-    TABLE_COMPUTE_TASK_INFO = "COMPUTE_TASK_INFO"
-    TABLE_CONNECTION_IDS = "CONNECTION_IDS"
-    TABLE_CONNECTION_CATS = "connectionCats"
-    TABLE_ENUM_API_TYPE = "ENUM_API_TYPE"
-    TABLE_ENUM_HCCL_DATA_TYPE = "ENUM_HCCL_DATA_TYPE"
-    TABLE_ENUM_HCCL_LINK_TYPE = "ENUM_HCCL_LINK_TYPE"
-    TABLE_ENUM_HCCL_RDMA_TYPE = "ENUM_HCCL_RDMA_TYPE"
-    TABLE_ENUM_TRANSPORT_TYPE = "ENUM_TRANSPORT_TYPE"
-    TABLE_ENUM_MODULE = "ENUM_MODULE"
-    TABLE_MSTX_EVENT_TYPE = "MSTX_EVENT_TYPE"
-    TABLE_HOST_INFO = "HOST_INFO"
-    TABLE_META_DATA = "META_DATA"
-    TABLE_NPU_INFO = "NPU_INFO"
-    TABLE_OVERLAP_ANALYSIS = "OVERLAP_ANALYSIS"
-    TABLE_PYTORCH_API = "PYTORCH_API"
-    TABLE_RANK_DEVICE_MAP = "RANK_DEVICE_MAP"
-    TABLE_SESSION_TIME_INFO = "SESSION_TIME_INFO"
-    TABLE_STATUS_INFO = "status_info"
-    TABLE_STEP_TIME = "STEP_TIME"
-    TABLE_STRING_IDS = "STRING_IDS"
-    TABLE_TASK = "TASK"
-    TABLE_TASK_MPU_INFO = "TASK_MPU_INFO"
-
-    # export_type
-    NOTEBOOK = "notebook"
-
     # db name
     DB_COMMUNICATION_ANALYZER = "analysis.db"
     DB_CLUSTER_COMMUNICATION_ANALYZER = "cluster_analysis.db"
+    DB_MS_COMMUNICATION_ANALYZER = "communication_analyzer.db"
 
     # db tables
+    TABLE_COMMUNICATION_GROUP = "CommunicationGroup"
     TABLE_COMM_ANALYZER_BANDWIDTH = "CommAnalyzerBandwidth"
     TABLE_COMM_ANALYZER_TIME = "CommAnalyzerTime"
     TABLE_COMM_ANALYZER_MATRIX = "CommAnalyzerMatrix"
@@ -157,24 +133,21 @@ class Constant(object):
     TABLE_HOST_INFO = "HostInfo"
     TABLE_RANK_DEVICE_MAP = "RankDeviceMap"
     TABLE_CLUSTER_BASE_INFO = "ClusterBaseInfo"
-    TABLE_CLUSTER_TIME_SUMMARY = "ClusterTimeSummary"
+    TABLE_META_DATA = "META_DATA"
+    TABLE_COMMUNICATION_GROUP_MAPPING = "CommunicationGroupMapping"
+    TABLE_CLUSTER_COMMUNICATION_MATRIX = "ClusterCommAnalyzerMatrix"
+    TABLE_CLUSTER_COMMUNICATION_BANDWIDTH = "ClusterCommAnalyzerBandwidth"
+    TABLE_CLUSTER_COMMUNICATION_TIME = "ClusterCommunicationTime"
 
     # data config key
     CONFIG = "config"
     EXPER_CONFIG = "experimental_config"
     EXPER_EXPORT_TYPE = "_export_type"
-    EXPORT_TYPE = "_export_type"
+    PROFILER_PARAMETER = "profiler_parameters"
 
     # metadata key
     DISTRIBUTED_ARGS = "distributed_args"
     PARALLEL_GROUP_INFO = "parallel_group_info"
-
-    # parallel_info_key
-    GROUP_NAME = "group_name"
-    GLOBAL_RANKS = "global_ranks"
-
-    # group name value
-    PP = "pp"
 
     # mode
     ALL = "all"
@@ -202,10 +175,12 @@ class Constant(object):
     BLUE_COLOR = "00BFFF"
     LIGHT_BLUE_COLOR = "87CEFA"
     US_TO_MS = 1000
+    NS_TO_US = 1000
     KB_TO_MB = 1024
     INVALID_VALUE = -1
     MILLISECONDS_TO_SECONDS = 10 ** 3
     MICROSECONDS_TO_SECONDS = 10 ** 6
+    MILLISECONDS_TO_MICROSECONDS = 10 ** 3
 
     PROFILING_TYPE = "profiling type"
 
@@ -287,10 +262,6 @@ class Constant(object):
     OPS = "ops"
 
     VOID_STEP = -1
-
-    # communication task type
-    NOTIFY_RECORD = "Notify_Record"
-    NOTIFY_WAIT = "Notify_Wait"
 
     # advisor
 
@@ -397,7 +368,6 @@ class Constant(object):
 
     PT_PROF_SUFFIX = "ascend_pt"
     ASCEND_PROFILER_OUTPUT = "ASCEND_PROFILER_OUTPUT"
-    KERNEL_DETAILS_CSV = "kernel_details.csv"
     CLUSTER_STEP_TIME_CSV = "cluster_step_trace_time.csv"
     CLUSTER_COMM_JSON = "cluster_communication.json"
     COMMUNICATION_JSON = "communication.json"
@@ -425,7 +395,6 @@ class Constant(object):
     # Unit Conversion
     COMMUNICATION_B_TO_GB = 0.001 ** 3
     US_TO_S = 0.001 ** 2
-    TIME_UNIT_SCALE = 1000
 
     WRITE_MODES = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP
     WRITE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
@@ -443,9 +412,9 @@ class Constant(object):
     OPERATOR_TYPE = 1
     VIRTUAL_TYPE = 9
 
-    # trace bar
+    # json trace bar
     NPU_BAR = "Ascend Hardware"
-    HCCL_BAR = "HCCL"
+    COMM_BAR = "Communication"
     OVERLAP_BAR = "Overlap Analysis"
 
     # overlap_analysis event
@@ -472,9 +441,25 @@ class Constant(object):
     RANK_LIST = "rank_list"
     EXPORT_TYPE = "export_type"
     EXTRA_ARGS = "args"
+    STEP_RANGE = "step_range"
+    START_NS = "startNs"
+    END_NS = "endNs"
 
     # hccl_sum
     UINT32_BITS = 32
     UINT32_MASK = 0xffffffff
 
-    INVALID_RANK_NUM = 4294967295
+    # slow rank
+    MAX_DIXON_NUM = 100
+    DIXON_THRESHOLD_1 = 7
+    DIXON_THRESHOLD_2 = 10
+    DIXON_THRESHOLD_3 = 13
+
+    UNKNOWN = "unknown"
+
+    SQL_PLACEHOLDER_PATTERN = r"\?|\%s"
+
+    # cluster_analysis_output
+    COMMUNICATION_GROUP_JSON = "communication_group.json"
+    CLUSTER_COMMUNICATION_MATRIX_JSON = "cluster_communication_matrix.json"
+    KEY_COMM_GROUP_PARALLEL_INFO = "comm_group_parallel_info"

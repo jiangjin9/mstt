@@ -14,7 +14,7 @@
 # limitations under the License.
 import logging
 from typing import List
-from msprof_analyze.advisor.utils.utils import singleton
+from msprof_analyze.prof_common.singleton import singleton
 from msprof_analyze.advisor.common.profiling.msprof import Msprof
 from msprof_analyze.advisor.dataset.profiling.info_collection import TaskInfo, HcclOp, HcclTask
 
@@ -39,7 +39,8 @@ class HcclDetailDataset:
     @staticmethod
     def _get_hccl_pid(tasks: List[TaskInfo]):
         for task in tasks:
-            if task.name == "process_name" and hasattr(task, "args") and task.args.get("name", None) == "HCCL":
+            if task.name == "process_name" and hasattr(task, "args") \
+                    and task.args.get("name", None) in ["Communication", "HCCL"]:
                 return task.pid
         return -1
 
