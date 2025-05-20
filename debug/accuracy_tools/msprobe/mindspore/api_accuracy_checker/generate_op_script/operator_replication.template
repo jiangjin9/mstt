@@ -324,23 +324,8 @@ if not is_valid_pt_mt_env:
 
 
 
-# ======= 常数类 =======
+# ======= 常数类（支持msadapter） =======
 
-
-TORCH_BOOL_TYPE = ["torch.bool"]
-TORCH_INT_TYPE = ["torch.uint8", "torch.int8", "torch.int16", "torch.short", "torch.int32", "torch.int",
-                  "torch.int64", "torch.long"]
-TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.float32", "torch.float",
-                    "torch.float64", "torch.double"]
-TORCH_COMPLEX_TYPE = ["torch.complex32", "torch.chalf", "torch.complex64", "torch.cfloat", "torch.complex128", "torch.cdouble"]
-RAISE_PRECISION = {{
-    "torch.float16": torch.float32,
-    "torch.half": torch.float32,
-    "torch.bfloat16": torch.float32,
-    "torch.float32": torch.float64,
-    "torch.float": torch.float64
-}}
-THOUSANDTH_THRESHOLDING = 0.001
 BACKWARD = 'backward'
 DIR = "dir"
 FILE = "file"
