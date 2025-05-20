@@ -2,25 +2,25 @@ import os
 import re
 import stat
 import time
-import sys
-import gc
-import logging
-import traceback
-import csv
-
 from enum import Enum, auto
 from abc import ABC, abstractmethod
-from pathlib import Path
-from collections import defaultdict
-from functools import wraps
+import csv
 
-import numpy as np
+import gc
+import sys
+from pathlib import Path
 import mindspore
 from mindspore import ops
-from mindspore._c_expression import typing
-from mindspore.common import dtype as mstype
 
-# ===== Logging Setup =====
+
+from tabulate import tabulate
+
+import logging
+
+import traceback
+
+
+
 def error_log_with_exp(self, msg: str, exp: Exception):
     """
     msg: 你的错误提示
@@ -29,7 +29,10 @@ def error_log_with_exp(self, msg: str, exp: Exception):
     # 将 Exception 的类型、消息和 traceback 通过 exc_info 参数一并传给 .error()
     self.error(msg, exc_info=(type(exp), exp, exp.__traceback__))
 
+# 把它挂到 Logger 上
 logging.Logger.error_log_with_exp = error_log_with_exp
+
+
 
 # 1. 基本配置：设置日志级别为 INFO，默认输出到控制台
 logging.basicConfig(level=logging.INFO,
@@ -39,8 +42,7 @@ logging.basicConfig(level=logging.INFO,
 logger = logging.getLogger()
 
 
-
-# ===== Exception Classes =====
+# ======= 常数类 =======
 
 class CodedException(Exception):
     def __init__(self, code, error_info=''):
@@ -64,7 +66,7 @@ class ApiAccuracyCheckerException(CodedException):
         ApiWrong: "[msprobe] Api Accuracy Checker something wrong with api: ",
     }
 
-# ======= Constants =======
+
 class FileCheckConst:
     """
     Class for file check const
@@ -324,8 +326,27 @@ if not is_valid_pt_mt_env:
 
 
 
-# ======= 常数类（支持msadapter） =======
+# ======= 常数类 =======
+import numpy as np
+from mindspore._c_expression import typing
+from mindspore.common import dtype as mstype
 
+
+TENSOR_DATA_LIST = ["torch.Tensor", "torch.nn.parameter.Parameter"]
+TORCH_BOOL_TYPE = ["torch.bool"]
+TORCH_INT_TYPE = ["torch.uint8", "torch.int8", "torch.int16", "torch.short", "torch.int32", "torch.int",
+                  "torch.int64", "torch.long"]
+TORCH_FLOAT_TYPE = ["torch.float16", "torch.half", "torch.bfloat16", "torch.float32", "torch.float",
+                    "torch.float64", "torch.double"]
+TORCH_COMPLEX_TYPE = ["torch.complex32", "torch.chalf", "torch.complex64", "torch.cfloat", "torch.complex128", "torch.cdouble"]
+RAISE_PRECISION = {{
+    "torch.float16": torch.float32,
+    "torch.half": torch.float32,
+    "torch.bfloat16": torch.float32,
+    "torch.float32": torch.float64,
+    "torch.float": torch.float64
+}}
+THOUSANDTH_THRESHOLDING = 0.001
 BACKWARD = 'backward'
 DIR = "dir"
 FILE = "file"
@@ -695,6 +716,10 @@ class CompareStandard(Enum):
 
 # ========  文件操作类 ==========
 
+from collections import defaultdict
+from functools import wraps
+
+
 def check_and_get_from_json_dict(dict_instance, key, key_description, accepted_type=None, accepted_value=None):
     '''
     Args:
@@ -990,16 +1015,6 @@ def check_path_type(file_path, file_type):
             logger.error(f"The {file_path} should be a dictionary!")
             raise FileCheckException(FileCheckException.INVALID_FILE_ERROR)
 
-
-def check_others_writable(directory):
-    dir_stat = os.stat(directory)
-    is_writable = (
-        bool(dir_stat.st_mode & stat.S_IWGRP) or  # 组可写
-        bool(dir_stat.st_mode & stat.S_IWOTH)     # 其他用户可写
-    )
-    return is_writable
-
-
 def make_dir(dir_path):
     check_path_before_create(dir_path)
     dir_path = os.path.realpath(dir_path)
@@ -1078,45 +1093,9 @@ def change_mode(path, mode):
                                  'Failed to change {} authority. {}'.format(path, str(ex))) from ex
 
 
-@recursion_depth_decorator('msprobe.core.common.file_utils.recursive_chmod')
-def recursive_chmod(path):
-    """
-    递归地修改目录及其子目录和文件的权限，文件修改为640，路径修改为750
-
-    :param path: 要修改权限的目录路径
-    """
-    for _, dirs, files in os.walk(path):
-        for file_name in files:
-            file_path = os.path.join(path, file_name)
-            change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
-        for dir_name in dirs:
-            dir_path = os.path.join(path, dir_name)
-            change_mode(dir_path, FileCheckConst.DATA_DIR_AUTHORITY)
-            recursive_chmod(dir_path)
-
-
 def path_len_exceeds_limit(file_path):
     return len(os.path.realpath(file_path)) > FileCheckConst.DIRECTORY_LENGTH or \
         len(os.path.basename(file_path)) > FileCheckConst.FILE_NAME_LENGTH
-
-
-def check_file_type(path):
-    """
-    Function Description:
-        determine if it is a file or a directory
-    Parameter:
-        path: path
-    Exception Description:
-        when neither a file nor a directory throw exception
-    """
-    if os.path.isdir(path):
-        return FileCheckConst.DIR
-    elif os.path.isfile(path):
-        return FileCheckConst.FILE
-    else:
-        logger.error(f'{path} does not exist, please check!')
-        raise FileCheckException(FileCheckException.INVALID_FILE_ERROR)
-
 
 def load_npy(filepath):
     check_file_or_directory_path(filepath)
@@ -1126,56 +1105,6 @@ def load_npy(filepath):
         logger.error(f"The numpy file failed to load. Please check the path: {filepath}.")
         raise RuntimeError(f"Load numpy file {filepath} failed.") from e
     return npy
-
-
-def check_file_or_directory_path(path, isdir=False):
-    """
-    Function Description:
-        check whether the path is valid
-    Parameter:
-        path: the path to check
-        isdir: the path is dir or file
-    Exception Description:
-        when invalid data throw exception
-    """
-    if isdir:
-        path_checker = FileChecker(path, DIR, WRITE_ABLE)
-    else:
-        path_checker = FileChecker(path, FILE, READ_ABLE)
-    path_checker.common_check()
-
-
-def change_mode(path, mode):
-    if not os.path.exists(path) or os.path.islink(path):
-        return
-    try:
-        os.chmod(path, mode)
-    except PermissionError as ex:
-        raise FileCheckException(FileCheckException.FILE_PERMISSION_ERROR,
-                                 'Failed to change {} authority. {}'.format(path, str(ex))) from ex
-
-
-@recursion_depth_decorator('msprobe.core.common.file_utils.recursive_chmod')
-def recursive_chmod(path):
-    """
-    递归地修改目录及其子目录和文件的权限，文件修改为640，路径修改为750
-
-    :param path: 要修改权限的目录路径
-    """
-    for _, dirs, files in os.walk(path):
-        for file_name in files:
-            file_path = os.path.join(path, file_name)
-            change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
-        for dir_name in dirs:
-            dir_path = os.path.join(path, dir_name)
-            change_mode(dir_path, FileCheckConst.DATA_DIR_AUTHORITY)
-            recursive_chmod(dir_path)
-
-
-def path_len_exceeds_limit(file_path):
-    return len(os.path.realpath(file_path)) > FileCheckConst.DIRECTORY_LENGTH or \
-        len(os.path.basename(file_path)) > FileCheckConst.FILE_NAME_LENGTH
-
 
 def write_csv(data, filepath, mode="a+", malicious_check=False):
     def csv_value_is_valid(value: str) -> bool:
@@ -2006,7 +1935,8 @@ class BasicInfoAndStatus:
 
 
 
-# ========  获取输入 =======
+# ========  api执行类 =======
+
 def get_input(propagation):
     args_info_forward = {args_info_forward}
     kwargs_info_forward = {kwargs_info_forward}
@@ -2027,54 +1957,6 @@ def get_input(propagation):
         kwargs_compute_element_dict,
         gradient_inputs
     )
-
-
-
-def exec_api(args, kwargs, args_grad_input, propagation):
-    output = {api_type}.{api_name}(*args, **kwargs)
-    if propagation == BACKWARD:
-        args_input_tensor = [tensor for tensor in args if isinstance(tensor, torch.Tensor) and tensor.requires_grad]
-        args_input_tensor.extend(
-            [value for value in kwargs.values() if isinstance(value, torch.Tensor) and value.requires_grad])
-        output_backward = torch.autograd.grad(outputs=output, inputs=args_input_tensor, grad_outputs=args_grad_input)
-        return output_backward
-    return output
-
-def compute_inf_nan_proportion(inf_nan_mask, out_device, out_bench, abs_bench_with_eps, rtol):
-    out_bench = out_bench.to(out_device.dtype)
-    min = torch.finfo(out_device.dtype).min
-    max = torch.finfo(out_device.dtype).max
-    bench_clip = torch.clamp(out_bench, min=min, max=max)
-    device_clip = torch.clamp(out_device, min=min, max=max)
-    clipped_abs_ae = torch.abs(device_clip - bench_clip)
-    clipped_re = clipped_abs_ae / abs_bench_with_eps
-    pass_mask = torch.less_equal(clipped_re, rtol)
-    both_nan_mask = torch.logical_and(torch.isnan(out_device), torch.isnan(bench_clip))
-    pass_mask = torch.logical_or(pass_mask, both_nan_mask)
-    not_pass_mask = torch.logical_not(pass_mask)
-    not_pass_mask = torch.logical_and(not_pass_mask, inf_nan_mask)
-    inf_nan_err_cnt = torch.sum(not_pass_mask)
-    return 0 if torch.sum(inf_nan_mask) == 0 else inf_nan_err_cnt / torch.sum(inf_nan_mask)
-
-
-def compute_rmse(abs_err, normal_value_mask):
-    if torch.sum(normal_value_mask) == 0:
-        return 0
-    else:
-        masked_ae = torch.where(normal_value_mask, abs_err, 0)
-        mse = torch.sum(torch.square(masked_ae)) / torch.sum(normal_value_mask)
-        rmse = torch.sqrt(mse)
-        return rmse
-
-
-def compute_error_balance(out_device, out_bench):
-    larger_count = torch.sum(torch.greater(out_device - out_bench.to(out_device.dtype), 0))
-    smaller_count = torch.sum(torch.less(out_device - out_bench.to(out_device.dtype), 0))
-    if torch.numel(out_bench) == 0:
-        raise ZeroDivisionError(f"ERROR: please check torch.numel out_bench, its value is {{torch.numel(out_bench)}}")
-    error_balance = abs(larger_count - smaller_count) / torch.numel(out_bench)
-    return error_balance
-
 
 # 运行和比对函数
 def run_and_compare_helper(api_name_str, api_input_aggregation, forward_or_backward):
@@ -2157,17 +2039,8 @@ if __name__ == "__main__":
     data_manager = DataManager("./op_result_output", None)
     create_directory("./op_result_output")
 
-    print("Before init:",
-        "is_constructed =", global_context.get_is_constructed(),
-        "dump_data_dir =", global_context.get_dump_data_dir(),
-        "framework =", global_context.get_framework())
-
     is_constructed = data_mode == "random_data"
     global_context.init(is_constructed, dump_data_dir, framework)
-    print(" After init:",
-        "is_constructed =", global_context.get_is_constructed(),
-        "dump_data_dir =", global_context.get_dump_data_dir(),
-        "framework =", global_context.get_framework())
 
     for i in range({iter_times}):
         print(f"iter: {{i}}:")
