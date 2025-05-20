@@ -34,10 +34,6 @@ def get_mean(x: torch.tensor):
 
 
 @torch.no_grad()
-def get_mean(x: torch.tensor):
-    return torch.mean(x)
-
-@torch.no_grad()
 def get_norm(x: torch.tensor):
     return torch.norm(x.to(torch.float64), p=2)
 
@@ -45,6 +41,7 @@ def get_norm(x: torch.tensor):
 @torch.no_grad()
 def get_max(x: torch.tensor):
     return torch.max(x)
+
 
 @torch.no_grad()
 def get_zeros(x: torch.tensor, eps: float):

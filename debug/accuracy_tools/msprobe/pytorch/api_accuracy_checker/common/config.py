@@ -52,9 +52,7 @@ class Config:
             'host': str,
             'port': int,
             'rank_list': list,
-            'tls_path': str,
-            'master_ip': str,
-            'master_port': str
+            'tls_path': str
         }
         if key not in validators:
             raise ValueError(f"{key} must be one of {validators.keys()}")
@@ -74,10 +72,6 @@ class Config:
             RunUTConfig.check_nfs_path_config(value)
         if key == 'tls_path':
             RunUTConfig.check_tls_path_config(value)
-        if key == 'master_ip':
-            RunUTConfig.check_master_ip_config(value)
-        if key == 'master_port':
-            RunUTConfig.check_master_port_config(value)
         return value
 
 
@@ -97,8 +91,6 @@ class CheckerConfig:
         self.port = msCheckerConfig.port
         self.rank_list = msCheckerConfig.rank_list
         self.tls_path = msCheckerConfig.tls_path
-        self.master_ip = msCheckerConfig.master_ip
-        self.master_port = msCheckerConfig.master_port
 
         if task_config:
             self.load_config(task_config)
@@ -113,8 +105,6 @@ class CheckerConfig:
         self.port = task_config.port
         self.rank_list = task_config.rank_list
         self.tls_path = task_config.tls_path
-        self.master_ip = task_config.master_ip
-        self.master_port = task_config.master_port
     
     def get_online_config(self):
         return OnlineConfig(
@@ -135,8 +125,8 @@ class CheckerConfig:
             save_error_data=config_params.get('save_error_data'),
             is_continue_run_ut=config_params.get('is_continue_run_ut'),
             real_data_path=config_params.get('real_data_path'),
-            white_list=self.white_list,
-            black_list=self.black_list,
+            white_list=self.white_list.copy() if self.white_list else [],
+            black_list=self.black_list.copy() if self.black_list else [],
             error_data_path=config_params.get('error_data_path'),
             online_config=self.get_online_config()
         )

@@ -35,7 +35,7 @@ class DataWriter:
         self.free_benchmark_file_path = None
         self.dump_tensor_data_dir = None
         self.debug_file_path = None
-        self.flush_size = 1000
+        self.flush_size = 20000
         self.cache_data = {}
         self.cache_stack = {}
         self.cache_construct = {}
@@ -57,27 +57,27 @@ class DataWriter:
         if is_new_file:
             change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
 
-    @recursion_depth_decorator("JsonWriter: DataWriter._replace_stat_placeholders", max_depth=Const.DUMP_MAX_DEPTH)
+    @recursion_depth_decorator("JsonWriter: DataWriter._replace_stat_placeholders")
     def _replace_stat_placeholders(self, data, stat_result):
         if isinstance(data, dict):
             keys = list(data.keys())  # 获取当前所有键
             for key in keys:  # 递归所有变量
                 value = data[key]
                 if key == Const.TENSOR_STAT_INDEX and isinstance(value, int):
-                    if value > 0:
+                    if value >= 0:
                         idx = value
                     else:
                         return
                     stat_values = stat_result[idx] if idx < len(stat_result) else [None] * 4
-                    # 构建新字段并删除旧键
+
                     new_entries = {
-                        "type": data["type"],
-                        "dtype": data["dtype"],
-                        "shape": data["shape"],
-                        "Max": stat_values[0],
-                        "Min": stat_values[1],
-                        "Mean": stat_values[2],
-                        "Norm": stat_values[3]
+                        Const.TYPE: data["type"],
+                        Const.DTYPE: data["dtype"],
+                        Const.SHAPE: data["shape"],
+                        Const.MAX: stat_values[0],
+                        Const.MIN: stat_values[1],
+                        Const.MEAN: stat_values[2],
+                        Const.NORM: stat_values[3],
                     }
                     del data[key]
 
@@ -101,6 +101,7 @@ class DataWriter:
         self.cache_data = {}
         self.cache_stack = {}
         self.cache_construct = {}
+        self.cache_debug = {}
 
     def initialize_json_file(self, **kwargs):
         if self.debug_file_path and not self.cache_debug:
@@ -148,9 +149,13 @@ class DataWriter:
             else:
                 dump_data.update(new_data)
 
-    def update_stack(self, new_data):
+    def update_stack(self, name, stack_data):
         with lock:
-            self.cache_stack.update(new_data)
+            api_list = self.cache_stack.get(stack_data)
+            if api_list is None:
+                self.cache_stack.update({stack_data: [name]})
+            else:
+                api_list.append(name)
 
     def update_construct(self, new_data):
         with lock:
@@ -165,7 +170,11 @@ class DataWriter:
         save_json(file_path, self.cache_data, indent=1)
 
     def write_stack_info_json(self, file_path):
-        save_json(file_path, self.cache_stack, indent=1)
+        num, new_cache_stack = 0, {}
+        for key, value in self.cache_stack.items():
+            new_cache_stack[num] = [value, key]
+            num += 1
+        save_json(file_path, new_cache_stack, indent=1)
 
     def write_construct_info_json(self, file_path):
         save_json(file_path, self.cache_construct, indent=1)
@@ -231,3 +240,4 @@ class DataWriter:
                 self.write_construct_info_json(self.construct_file_path)
             if self.cache_debug:
                 self.write_debug_info_json(self.debug_file_path)
+

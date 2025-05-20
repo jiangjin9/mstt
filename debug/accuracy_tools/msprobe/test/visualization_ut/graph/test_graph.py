@@ -54,7 +54,7 @@ class TestGraph(unittest.TestCase):
         matched_node, ancestors = Graph.match(graph_a, graph_a.get_node("node_id_a_1"), graph_b)
         self.assertIsNotNone(matched_node)
         self.assertEqual(ancestors, ['node_id_a'])
-
+        
     def test_split_nodes_by_micro_step(self):
         nodes = [BaseNode(NodeOp.module, 'a.forward.0'), BaseNode(NodeOp.module, 'a.backward.0'),
                  BaseNode(NodeOp.api_collection, 'apis.0'), BaseNode(NodeOp.module, 'a.forward.1'),

@@ -60,12 +60,13 @@ class TestDumpToolFactory(TestCase):
         with self.assertRaises(ValueError):
             DumpToolFactory.create(config)
         mock_logger_error.assert_called_with("Data dump is not supported in None mode when dump level is kernel.")
+        mock_logger_error.reset_mock()
 
         config.execution_mode = Const.GRAPH_GE_MODE
         config.level = Const.CELL
-        with self.assertRaises(Exception) as context:
+        with self.assertRaises(ValueError):
             DumpToolFactory.create(config)
-        self.assertEqual(str(context.exception), "The model is empty and cell dump is not enabled.")
+        mock_logger_error.assert_called_with("Data dump is not supported in graph_ge mode when dump level is cell.")
 
         config.execution_mode = Const.GRAPH_KBYK_MODE
         config.level = Const.KERNEL

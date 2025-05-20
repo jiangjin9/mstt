@@ -27,8 +27,6 @@ class Const:
 
     ipv4_pattern = "([1-9]?\d|1\d{2}|2[0-4]\d|25[0-5])(\.([1-9]?\d|1\d{2}|2[0-4]\d|25[0-5])){3}$"
     SEP = "."
-    COLON = ":"
-    DOUBLE_SLASH = "//"
     REGEX_PREFIX_MAX_LENGTH = 20
     REGEX_PREFIX_PATTERN = r"^[a-zA-Z0-9_-]+$"
     REGEX_FORWARD_BACKWARD = r'\.(forward|backward)\.'
@@ -72,7 +70,7 @@ class Const:
     SUMMARY = "summary"
     MD5 = "md5"
     VALUE = "value"
-    SUMMARY_MODE = [ALL, SUMMARY, MD5]
+    SUMMARY_MODE = ["statistics", "md5"]
 
     WRITE_FLAGS = os.O_WRONLY | os.O_CREAT
     WRITE_MODES = stat.S_IWUSR | stat.S_IRUSR
@@ -99,6 +97,7 @@ class Const:
     GRAD_OUTPUT = 'grad_output'
     PARAMS = 'parameters'
     PARAMS_GRAD = 'parameters_grad'
+    DEBUG = 'debug'
     START = "start"
     STOP = "stop"
     ENV_ENABLE = "1"
@@ -136,6 +135,7 @@ class Const:
     NPU = 'NPU'
     NPU_LOWERCASE = 'npu'
     CPU_LOWERCASE = 'cpu'
+    GPU_LOWERCASE = 'gpu'
     CUDA_LOWERCASE = 'cuda'
     DEVICE = 'device'
     DISTRIBUTED = 'Distributed'
@@ -170,7 +170,6 @@ class Const:
     LEFT_MOVE_INDEX = -1
     RIGHT_MOVE_INDEX = 1
     LAST_INDEX = -1
-    MAX_TRAVERSAL_DEPTH = 5
 
     TOP_LAYER = "TopLayer"
     CELL = "Cell"
@@ -196,7 +195,11 @@ class Const:
 
     FILL_CHAR_NUMS = 50
     TOOL_ENDS_SUCCESSFULLY = f"{TOOL_NAME} ends successfully."
+
     WITHOUT_CALL_STACK = "The call stack retrieval failed."
+    STACK_FILTER_KEYWORDS = ["msprobe/core", "msprobe/pytorch", "msprobe/mindspore"]
+    CALL_STACK_FLAG = "data_dump/api_registry"
+    NEW_STACK_FLAG = "0"
 
     STEP = "step"
     RANK = "rank"
@@ -217,6 +220,7 @@ class Const:
     TYPE = 'type'
     DTYPE = 'dtype'
     SHAPE = 'shape'
+    STACK_INFO = 'stack_info'
     MAX = 'Max'
     MIN = 'Min'
     MEAN = 'Mean'
@@ -337,6 +341,35 @@ class Const:
             PT_API_TYPE_DIST: DIST_API_TYPE_PREFIX
         }
     }
+
+    def _fused_adamw_(
+        self,
+        grads,
+        exp_avgs,
+        exp_avg_sqs,
+        max_exp_avg_sqs,
+        state_steps,
+        *,
+        lr,
+        beta1,
+        beta2,
+        weight_decay,
+        eps,
+        amsgrad,
+        maximize,
+        grad_scale=None,
+        found_inf=None
+    ):
+        pass
+
+    API_WITH_SELF_ARG = {
+        'Torch._fused_adamw_': _fused_adamw_
+    }
+
+    ASCEND = "ASCEND"
+    MATCH_MODE_NAME = "pure name"
+    MATCH_MODE_MAPPING = "mapping"
+    MATCH_MODE_SIMILARITY = "similarity"
 
 
 class CompareConst:
@@ -496,13 +529,6 @@ class CompareConst:
         Const.PARAMS_GRAD: PARAMS_GRAD_STRUCT
     }
 
-    STRUCT_COMPARE_KEY = [
-        INPUT_STRUCT,
-        OUTPUT_STRUCT,
-        PARAMS_STRUCT,
-        PARAMS_GRAD_STRUCT
-    ]
-
     # compare standard
     HUNDRED_RATIO_THRESHOLD = 0.01
     THOUSAND_RATIO_THRESHOLD = 0.001
@@ -581,15 +607,35 @@ class CompareConst:
         MAX_DIFF: None, MIN_DIFF: None, MEAN_DIFF: None, NORM_DIFF: None, MAX_RELATIVE_ERR: None,
         MIN_RELATIVE_ERR: None, MEAN_RELATIVE_ERR: None, NORM_RELATIVE_ERR: None
     }
+
+    API_MAPPING_KEYS_TO_COMPARE = [
+        ('ms_args', 'pt_args'),
+        ('ms_outputs', 'pt_outputs'),
+        ('ms_parameters', 'pt_parameters'),
+        ('ms_parameters_grad', 'pt_parameters_grad')
+    ]
+
     INPUT_PATTERN = Const.SEP + Const.INPUT + Const.SEP
     KWARGS_PATTERN = Const.SEP + Const.KWARGS + Const.SEP
     OUTPUT_PATTERN = Const.SEP + Const.OUTPUT + Const.SEP
     PARAMS_PATTERN = Const.SEP + Const.PARAMS + Const.SEP
     PARAMS_GRAD_PATTERN = Const.SEP + Const.PARAMS_GRAD + Const.SEP
-    COMPARE_KEY = 'compare_key'
-    COMPARE_SHAPE = 'compare_shape'
+
+    CMP_KEY = 'compare_key'
+    CMP_SHAPE = 'compare_shape'
+
+    OP_NAME_X = 'op_name_x'
+    MATCH_RESULT_COLUMNS = [
+        OP_NAME_X, 'dtype_x', 'shape_x', 'summary_x', 'stack_info_x', 'data_name_x',
+        CMP_KEY, CMP_SHAPE,
+        'op_name_y', 'dtype_y', 'shape_y', 'summary_y', 'stack_info_y', 'data_name_y',
+    ]
+
     INTERNAL_API_MAPPING_FILE = 'ms_to_pt_api.yaml'
     UNREADABLE = 'unreadable data'
+    NPU_DUMP_DATA_DIR = 'npu_dump_data_dir'
+    BENCH_DUMP_DATA_DIR = 'bench_dump_data_dir'
+    NO_REAL_DATA_FLAG = '-1'
 
 
 class FileCheckConst:
@@ -612,6 +658,7 @@ class FileCheckConst:
     YAML_SUFFIX = ".yaml"
     IR_SUFFIX = ".ir"
     ZIP_SUFFIX = ".zip"
+    SHELL_SUFFIX = ".sh"
     MAX_PKL_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
     MAX_NUMPY_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
     MAX_JSON_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
@@ -706,7 +753,7 @@ class MonitorConst:
         "DeepSpeedZeroOptimizer_Stage3"
     )
     DEEPSPEED_ZERO_OPT_FILTER = "DeepSpeedZeroOptimizer"
-    RULE_NAME = ['AnomalyTurbulence']
+    RULE_NAME = ['AnomalyTurbulence', 'AnomalyNan']
 
     SLICE_SIZE = 20480
     # used for name
@@ -723,12 +770,13 @@ class MonitorConst:
     ACTVGRAD = "actv_grad"
     POST_GRAD = "post_grad"
     PRE_GRAD = "pre_grad"
+    PRE_PARAM = "param_origin"
+    POST_PARAM = "param_updated"
     ACC_GRAD = "acc_grad"
     PREFIX_POST = "post"
     PREFIX_PRE = "pre"
     EXP_AVG = "exp_avg"
     EXP_AVG_SQ = "exp_avg_sq"
-    PARAM = "param"
 
     CSV_HEADER = ["vpp_stage", "name", "step"]
     CSV_HEADER_XY = ["vpp_stage", "name", "step", "micro_step"]
@@ -741,65 +789,3 @@ class MonitorConst:
     HEADER_NAME = 'name'
 
     MAX_NDIGITS = 20
-
-
-class DistributedCheckConst:
-    API_FULL_NAME = "api_full_name"
-    API_NAME = "api_name"
-    GROUP = "group"
-    GROUP_RANKS = "group_ranks"
-    GROUP_INDEX = "group_index"
-    SRC = "src"
-    SRC_INDEX = "src_index"
-    OP = "op"
-    SCATTER_LIST = "scatter_list"
-    TORCH_PROCESS_GROUP = "torch.ProcessGroup"
-    ALL_ARGS = "all_args"
-    ALL_KWARGS = "all_kwargs"
-    RESULT_FILE_PATH = "result_file_path"
-    BENCHMARK_RESULT = "benchmark_result"
-    MASTER_IP = "master_ip"
-    MASTER_PORT = "master_port"
-    WORLD_SIZE = "world_size"
-    HCCL = "hccl"
-    TCP = "tcp"
-    BROADCAST = "broadcast"
-    REDUCE = "reduce"
-    ALL_REDUCE = "all_reduce"
-    SCATTER = "scatter"
-    GATHER = "gather"
-    ALL_GATHER = "all_gather"
-    ALL_TO_ALL = "all_to_all"
-    ALL_TO_ALL_SINGLE = "all_to_all_single"
-    BROADCAST_SRC_INDEX = 1
-    FIRST_TENSOR_INDEX = 0
-    MAX_CUMSUM_CHECK_NUM = 1000
-
-    REDOPTYPE_SUM = "RedOpType.SUM"
-    REDOPTYPE_PRODUCT = "RedOpType.PRODUCT"
-    REDOPTYPE_MIN = "RedOpType.MIN"
-    REDOPTYPE_MAX = "RedOpType.MAX"
-    REDOPTYPE_BAND = "RedOpType.BAND"
-    REDOPTYPE_BOR = "RedOpType.BOR"
-    REDOPTYPE_BXOR = "RedOpType.BXOR"
-
-    API_ARGS_INDEX = {
-        "broadcast": {
-            "group": 2,
-            "src": 1
-        },
-        "reduce": {
-            "op": 2,
-            "dst": 1
-        },
-        "all_reduce": {
-            "reduce_op": 2
-        },
-        "scatter": {
-            "src": 2,
-            "scatter_list": 1
-        },
-        "gather": {
-            "dst": 2
-        }
-    }

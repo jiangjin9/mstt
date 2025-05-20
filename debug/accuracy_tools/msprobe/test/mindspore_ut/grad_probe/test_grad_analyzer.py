@@ -34,7 +34,7 @@ class TestGradAnalyzer(TestCase):
                 GradConst.OUTPUT_PATH: self.output_path,
                 GradConst.LEVEL: GradConst.LEVEL2,
                 GradConst.BOUNDS: [-0.1, 0.0, 0.1],
-                GradConst.TIME_STAMP: self.time_stamp
+                GradConst.TIME_STAMP: self.time_stamp,
             }[x]
         }))
         # Clear dump directory before each test

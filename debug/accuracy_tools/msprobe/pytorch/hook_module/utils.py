@@ -18,7 +18,7 @@ import importlib
 import inspect
 
 from msprobe.core.common.const import Const
-from msprobe.core.common.file_utils import load_yaml
+from msprobe.core.common.file_utils import load_yaml, check_link
 from msprobe.core.common.log import logger
 
 
@@ -33,12 +33,13 @@ def get_ops():
     return set(wrap_functional) | set(wrap_tensor) | set(wrap_torch) | set(wrap_npu_ops)
 
 
-def dynamic_import_op(package):
+def dynamic_import_op(package, white_list):
     package_name = package.__name__
     ops = {}
     ops_dir, _ = os.path.split(package.__file__)
+    check_link(ops_dir)
     for file_name in os.listdir(ops_dir):
-        if file_name.endswith(Const.PY_SUFFIX) and file_name != Const.INIT_PY:
+        if file_name in white_list:
             sub_module_name = file_name[:-3]
             module_name = f"{package_name}.{sub_module_name}"
             try:

@@ -22,7 +22,6 @@ from msprobe.core.common.file_utils import create_directory, write_csv
 
 
 class TestRunUtUtils(unittest.TestCase):
-
     def setUp(self):
         save_path = "temp_save_path"
         create_directory(save_path)

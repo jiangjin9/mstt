@@ -69,6 +69,7 @@ class GlobalContext:
             create_directory(self._setting.get(GradConst.OUTPUT_PATH))
         else:
             logger.warning("The output_path exists, the data will be covered.")
+
         self._setting[GradConst.TIME_STAMP] = str(int(time.time()))
 
     def get_context(self, key: str):
