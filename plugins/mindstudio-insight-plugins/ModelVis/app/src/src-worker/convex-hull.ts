@@ -16,7 +16,7 @@
 import { Nodes } from "./worker"
 
 const collectPoints = (subgraph: string[]) => {
-    const points: { x: number, y: number }[] = []
+    const points: Point[] = []
 
     for (const { id, x, y, width, height } of Nodes) {
         if (subgraph.includes(id)) {
@@ -44,9 +44,9 @@ const convexHull = (points: Point[]) => {
     return lower.slice(0, -1).concat(upper.slice(0, -1))
 }
 
-const buildHull  = (sortedPoints: Point[], reverse = false) => {
+const buildHull = (sortedPoints: Point[], reverse = false) => {
     const res: Point[] = []
-    const points = reverse ? sortedPoints.toReversed() : sortedPoints
+    const points = reverse ? [...sortedPoints].reverse() : sortedPoints
 
     for (const p of points) {
         while (isClockwise(res, p)) res.pop()

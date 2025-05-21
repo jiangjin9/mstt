@@ -29,7 +29,7 @@ export const getNodeBounds = ({ x, y, width, height }: BoundingRect) => [
  * mouse event coordinates are relative to the original coordinate system of the canvas element.
  * This function is used to convert node coordinates to their adjusted positions after applying translation and scaling.
  *
- * @returns Adjusted `[x0, y0, width, height]`.
+ * @returns Returns adjusted `[x0, y0, width, height]`.
  */
 export const transformCoordinates = (
     x: number,

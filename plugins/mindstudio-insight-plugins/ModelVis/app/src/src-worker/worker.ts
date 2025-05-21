@@ -31,6 +31,7 @@ import rerender from "./rerender"
  */
 let Canvas: OffscreenCanvas | null = null!
 export let Ctx: OffscreenCanvasRenderingContext2D | null = null!
+let HighlightCanvas: OffscreenCanvas | null = null!
 export let HighlightCtx: OffscreenCanvasRenderingContext2D | null = null!
 export let Nodes: RenderNode[] | null = null!
 export let Edges: RenderEdge[] | null = null!
@@ -42,6 +43,8 @@ export let DisplaySubgraph = false
 export let MarkDynOp = false
 export let Width: number
 export let Height: number
+let PrevWidth: number
+let PrevHeight: number
 export let TranslateX = 0
 export let TranslateY = 0
 export let Zoom = 1
@@ -76,18 +79,24 @@ const applyLayoutResul = (data: NodesEdges) => {
     fuzzy.setCollection(Nodes)
 }
 
+const setupFontAndQuality = () => {
+    Ctx.imageSmoothingQuality = "high"
+    Ctx.font = "10px 'JetBrains Mono'"
+    Ctx.textAlign = "center"
+    Ctx.textBaseline = "middle"
+}
+
 const handleRustLayout = (payload: RustLayoutPayload) => applyLayoutResul(payload.data)
 
 const handleInit = (payload: InitPayload) => {
     Canvas = payload.offscreenCanvas
     Ctx = Canvas.getContext("2d")!
-    Ctx.imageSmoothingQuality = "high"
-    Ctx.font = "10px 'JetBrains Mono'"
-    Ctx.textAlign = "center"
-    Ctx.textBaseline = "middle"
+    setupFontAndQuality()
 
     Width = payload.width
     Height = payload.height
+    PrevWidth = payload.width
+    PrevHeight = payload.height
     GraphTheme = payload.theme
     DPR = payload.devicePixelRatio
     DYN_WIDTH = Ctx.measureText("Dyn").width * 0.7
@@ -100,12 +109,37 @@ const handleInit = (payload: InitPayload) => {
 
     Ctx.restore()
 
-    HighlightCtx = payload.hlOffscreenCanvas.getContext("2d")
+    HighlightCanvas = payload.hlOffscreenCanvas
+    HighlightCtx = HighlightCanvas.getContext("2d")
     HighlightCtx.scale(DPR, DPR)
 }
 
 const handleNewProj = (payload: NewProjectPayload) => {
     applyLayoutResul(payload.data)
+    MarkDynOp = false
+    DisplaySubgraph = false
+    MaxSubgraphs = null
+
+    HighlightTarget = null
+    HighlightCtx.clearRect(0, 0, Width, Height)
+    rerender()
+}
+
+const handleResize = (payload: ResizePayload) => {
+    PrevWidth = payload.width
+    PrevHeight = payload.height
+
+    Width = payload.width
+    Height = payload.height
+
+    Canvas.width = payload.width * DPR
+    Canvas.height = payload.height * DPR
+    Ctx = Canvas.getContext("2d")
+    setupFontAndQuality()
+
+    HighlightCanvas.width = payload.width * DPR
+    HighlightCanvas.height = payload.height * DPR
+    HighlightCtx = HighlightCanvas.getContext("2d")
 
     rerender()
 }
@@ -183,8 +217,8 @@ const handleToggleTheme = (payload: ToggleThemePayload) => {
 const handleHitTest = (payload: HitTestPayload) => {
     const { clientX, clientY } = payload
 
-    const r = hitTest(clientX, clientY)
-    self.postMessage({ type: "hit-test/ret", id: r?.id })
+    const data = hitTest(clientX, clientY)
+    self.postMessage({ type: "hit-test/ret", data })
 }
 
 const hitTest = (cx: number, cy: number) => {
@@ -248,12 +282,16 @@ const handleDestroy = () => {
     Edges = null
     VisibleNodes = null
     VisibleEdges = null
+    MarkDynOp = false
+    DisplaySubgraph = false
+    MaxSubgraphs = null
 }
 
 const Handlers: PayloadHandlers = {
     "rust-layout": handleRustLayout,
     "init": handleInit,
     "new-proj": handleNewProj,
+    "resize": handleResize,
     "transform": handleTransform,
     "toggle-theme": handleToggleTheme,
     "search": handleSearch,
