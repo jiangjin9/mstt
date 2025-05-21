@@ -45,4 +45,4 @@ pip uninstall msmonitor-plugin
 ```
 
 ## 日志
-* 用户可以通过配置MSMONITOR_LOG_PATH环境变量，指定日志文件路径，默认路径为当前目录下的msmonitor_log
+* 用户可以通过配置MSMONITOR_LOG_PATH环境变量，指定日志文件路径，默认路径为当前目录下的msmonitor_log 
