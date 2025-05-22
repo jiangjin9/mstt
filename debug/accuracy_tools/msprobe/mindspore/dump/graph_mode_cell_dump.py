@@ -12,15 +12,19 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 import os
+
+import mindspore as ms
+from mindspore import hal, ops
+from mindspore.ops.primitive import _run_op
+
+from msprobe.core.common.const import Const as CoreConst
+from msprobe.mindspore.common.const import Const
 from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
-import mindspore as ms
-from mindspore.ops.primitive import _run_op
-from mindspore import hal, ops
 import msprobe.mindspore.dump.cell_dump_process as cellDumper
-from msprobe.mindspore.common.const import Const
-from msprobe.core.common.const import Const as CoreConst
+from msprobe.mindspore.runtime import Runtime
 
 tensordump_flag = True
 try:
@@ -38,7 +42,7 @@ except ImportError:
 class GraphModeCellDump:
     task = CoreConst.STATISTICS
 
-    def __init__(self, config: DebuggerConfig, model):
+    def __init__(self, config: DebuggerConfig, model, strict=True):
         self.net = model
         self.white_list = []
         self.black_list = []
@@ -52,9 +56,8 @@ class GraphModeCellDump:
         self.td_config_path = config.td_config_path
         GraphModeCellDump.task = config.task
         self.summary_mode = config.summary_mode
-        self.check_config()
+        self.check_config(strict)
         self.set_step()
-
 
     @classmethod
     def step(cls):
@@ -76,24 +79,35 @@ class GraphModeCellDump:
                     "please use the latest version package of MindSpore."
                 )
 
-    def check_config(self):
-        if self.rank != []:
-            raise Exception("In graph mode, cell dump does not currently support specifying rank.")
-        if self.scope != []:
-            raise Exception("In graph mode, cell dump does not currently support specifying scope.")
-        if self.list != []:
-            raise Exception("In graph mode, cell dump does not currently support specifying list.")
-        if len(self.data_mode) != 1 or self.data_mode[0] not in Const.GRAPH_CELL_DUMP_DATA_MODE_LIST:
-            raise Exception("In graph mode and cell dump, data_mode must be one of all, forword, backword.")
-        if self.file_format != []:
-            logger.warning("In graph mode, cell dump does not currently "
-                           "support specifying file_format.The file will be stored in npy format."
-                           )
-        if self.task == CoreConst.STATISTICS and self.summary_mode == CoreConst.MD5:
-            raise Exception("In graph mode,The L0 level statistics dump mode does not "
-                            "currently support the calculation of md5 values")
+    def check_config(self, strict):
         if not self.net:
             raise Exception("The model is empty and cell dump is not enabled.")
+
+        if strict:
+            if self.rank != []:
+                raise Exception("In graph mode, cell dump does not currently support specifying rank.")
+            if self.scope != []:
+                raise Exception("In graph mode, cell dump does not currently support specifying scope.")
+            if self.list != []:
+                raise Exception("In graph mode, cell dump does not currently support specifying list.")
+            if len(self.data_mode) != 1 or self.data_mode[0] not in Const.GRAPH_CELL_DUMP_DATA_MODE_LIST:
+                raise Exception("In graph mode and cell dump, data_mode must be one of all, forword, backword.")
+            if self.file_format != []:
+                logger.warning("In graph mode, cell dump does not currently "
+                               "support specifying file_format.The file will be stored in npy format.")
+            if self.task == CoreConst.STATISTICS and self.summary_mode == CoreConst.MD5:
+                raise Exception("In graph mode,The L0 level statistics dump mode does not "
+                                "currently support the calculation of md5 values")
+        else:
+            self.rank = []
+            self.scope = []
+            self.list = []
+            self.file_format = []
+            if len(self.data_mode) != 1 or self.data_mode[0] not in Const.GRAPH_CELL_DUMP_DATA_MODE_LIST:
+                self.data_mode = [CoreConst.ALL]
+            if self.task == CoreConst.STATISTICS and self.summary_mode == CoreConst.MD5:
+                self.summary_mode = CoreConst.STATISTICS
+
         return True
 
     def set_step(self):
@@ -107,9 +121,15 @@ class GraphModeCellDump:
 
     def handle(self):
         os.environ['MS_JIT_MODULES'] = 'msprobe'
+
+        if Runtime.run_mode == Const.PYNATIVE_GRAPH_MODE:
+            dump_path = os.path.join(self.dump_path, Const.GRAPH_MODE)
+        else:
+            dump_path = self.dump_path
+
         dump_config = cellDumper.CellDumpConfig(
             net=self.net,
-            dump_path=self.dump_path,
+            dump_path=dump_path,
             data_mode=self.data_mode[0],
             td_config_path=self.td_config_path,
             task=self.task,

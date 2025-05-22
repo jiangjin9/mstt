@@ -12,26 +12,33 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import os
-import time
-import re
-import json
+
 import atexit
-from multiprocessing import Pool
 from dataclasses import dataclass
+from multiprocessing import Pool
+import os
+import re
+import time
 from typing import List, Optional, Union
 
 import numpy as np
-import pandas as pd
 import mindspore as ms
 from mindspore import nn, ops
+import pandas as pd
 
-from msprobe.mindspore.common.log import logger
 from msprobe.core.common.const import Const as CoreConst
-from msprobe.core.common.file_utils import (
-    load_npy, save_json, remove_path, load_yaml,
-    create_directory, read_csv, write_df_to_csv, write_csv)
 from msprobe.core.common.const import FileCheckConst
+from msprobe.core.common.file_utils import (
+    load_npy,
+    save_json,
+    remove_path,
+    load_yaml,
+    create_directory,
+    read_csv,
+    write_df_to_csv,
+    write_csv
+)
+from msprobe.mindspore.common.log import logger
 
 graph_step_flag = True
 try:
@@ -260,21 +267,23 @@ def rename_filename(path="", data_df=None):
             filename_dict[name_field] += 1
         else:
             filename_dict[name_field] = 0
-  
+
         cell_index = filename_dict[name_field]
 
         # 修改文件名，增加重复调用Cell的序号
         if CoreConst.FORWARD_PATTERN in filename:
-            #Format: Cell.{cell_name}.{class_name}.{forward/backward}.{number}.{input/output}.{index}_{dtype}_{id}.npy
-            newFileName = filename.replace(CoreConst.FORWARD_PATTERN, CoreConst.FORWARD_PATTERN + str(cell_index) + CoreConst.SEP)
+            # Format: Cell.{cell_name}.{class_name}.{forward/backward}.{number}.{input/output}.{index}_{dtype}_{id}.npy
+            new_file_name = filename.replace(CoreConst.FORWARD_PATTERN,
+                                             CoreConst.FORWARD_PATTERN + str(cell_index) + CoreConst.SEP)
         if CoreConst.BACKWARD_PATTERN in filename:
-            newFileName = filename.replace(CoreConst.BACKWARD_PATTERN, CoreConst.BACKWARD_PATTERN + str(cell_index) + CoreConst.SEP)
+            new_file_name = filename.replace(CoreConst.BACKWARD_PATTERN,
+                                             CoreConst.BACKWARD_PATTERN + str(cell_index) + CoreConst.SEP)
         if dump_task == CoreConst.TENSOR:
-            os.rename(os.path.join(path, filename), os.path.join(path, newFileName))
+            os.rename(os.path.join(path, filename), os.path.join(path, new_file_name))
         if dump_task == CoreConst.STATISTICS:
-            data_df['Op Name'] = data_df['Op Name'].replace(filename, newFileName)
+            data_df['Op Name'] = data_df['Op Name'].replace(filename, new_file_name)
 
-    logger.info(f"==========The rename_filename phase is Finished!==========")
+    logger.info("==========The rename_filename phase is Finished!==========")
 
 
 # Extract the field between the first "." and the third to last ".", i.e. {cell_name}
@@ -332,12 +341,12 @@ def get_construct(cell_list_input):
 def generate_construct(path):
     global construct
     if dump_task == CoreConst.TENSOR:
-        #filename格式：Cell.clip_grad_norm.ClipGradNorm.forward.0.output.1_int32_0.npy
+        # filename格式：Cell.clip_grad_norm.ClipGradNorm.forward.0.output.1_int32_0.npy
         filenames = sort_filenames(path)
         point_position = 3
     if dump_task == CoreConst.STATISTICS:
         df = read_csv(path)
-        #filename格式：Cell.clip_grad_norm.ClipGradNorm.forward.0.output.1
+        # filename格式：Cell.clip_grad_norm.ClipGradNorm.forward.0.output.1
         filenames = df['Op Name'].tolist()
         point_position = 2
 
@@ -390,7 +399,7 @@ def process_file(file_path):
         if ms_dtype is None:
             logger.warning(f"Get dtype None from file {file_path}")
 
-        #修改落盘文件名字，去掉TensorDump自带的数据类型和自增id字段
+        # 修改落盘文件名字，去掉TensorDump自带的数据类型和自增id字段
         data_file_name = os.path.basename(file_path)
         data_file_dir = os.path.dirname(file_path)
         parts = data_file_name.split(CoreConst.SEP)
@@ -584,16 +593,16 @@ def process(dump_path):
         while True:
             is_finished = is_download_finished(npy_path)
             if not is_finished:
-                logger.info(f"There is data being downloaded in the specified directory, continue checking...")
+                logger.info("There is data being downloaded in the specified directory, continue checking...")
             else:
-                logger.info(f"There is no data being downloaded in the specified directory, Stop checking.")
+                logger.info("There is no data being downloaded in the specified directory, Stop checking.")
                 break
-        logger.info(f"==========Start processing data that has already been stored on the disk!==========")
+        logger.info("==========Start processing data that has already been stored on the disk!==========")
         rename_filename(path=npy_path)
         generate_construct(npy_path)
         generate_dump_info(npy_path)
         generate_stack_info(npy_path)
-        logger.info(f"==========JSON file generation completed!==========")
+        logger.info("==========JSON file generation completed!==========")
 
 
 # 删除csv文件中每行数据最后面的逗号
@@ -640,9 +649,9 @@ def merge_file(dump_path, rank_dir, file_dict):
             # 将合并并排序后的 DataFrame 保存到相应step目录下
             write_df_to_csv(merged_df, output_file)
         except FileNotFoundError:
-            logger.error(f"Error: One or more files not found.")
+            logger.error("Error: One or more files not found.")
         except KeyError:
-            logger.error(f"Error: The 'Timestamp' or 'Slot' field does not exist in one of the CSV files.")
+            logger.error("Error: The 'Timestamp' or 'Slot' field does not exist in one of the CSV files.")
         except Exception as e:
             logger.error(f"An error occurred:{e}")
 
@@ -681,12 +690,12 @@ def process_statistics(dump_path):
         step_path = os.path.join(dump_path, step_dir)
         rank_path = os.path.join(step_path, rank_dir)
         csv_path = os.path.join(rank_path, KEY_STATISTIC_CSV)
-        logger.info(f"==========Start processing data csv!==========")
+        logger.info("==========Start processing data csv!==========")
         generate_construct(csv_path)
         generate_dump_info(csv_path)
         generate_stack_info(csv_path)
         remove_path(rank_path_kbk)
-        logger.info(f"==========JSON file generation completed!==========")
+        logger.info("==========JSON file generation completed!==========")
 
 
 def get_yaml_keys(yaml_data):
@@ -790,6 +799,9 @@ def start(config: CellDumpConfig):
     if net is None:
         return
 
+    if isinstance(net, nn.Cell):
+        net = (('', net),)
+
     if td_config_path == "":
         yaml_data = {}
     else:
@@ -797,50 +809,52 @@ def start(config: CellDumpConfig):
     first_layer_key = get_yaml_keys(yaml_data)
 
     black_list = ["grad_reducer", ""]
-    for name, cell in net.cells_and_names():
-        class_name = cell.__class__.__name__
-        # 跳过黑名单cell
-        if name in black_list:
-            logger.info(f"Cell {name}.{class_name} is skipped!")
-            continue
-        # 跳过框架内部的cell
-        if class_name.startswith(CoreConst.REPLACEMENT_CHARACTER):
-            logger.info(f"Cell {name}.{class_name} is skipped!")
-            continue
-        else:
-            #Format: Cell.{cell_name}.{class_name}
-            cell.cell_prefix = CoreConst.SEP.join([CoreConst.CELL, name, cell.__class__.__name__])
-            if dump_task == CoreConst.STATISTICS:
-                cell.cell_prefix = cell.cell_prefix.replace(CoreConst.SEP, CoreConst.HYPHEN)
 
-        # 根据yaml配置文件设置cell的TensorDump模式
-        if class_name in first_layer_key:
-            layer_data = yaml_data.get(class_name)
-            if layer_data:
-                for child_name, child_cell in cell.cells_and_names():
-                    if child_name in layer_data:
-                        set_tensordump_mode(child_cell, layer_data[child_name])
-        top_layer_data = yaml_data.get(KEY_TOPLAYER)
-        if top_layer_data and name in top_layer_data:
-            set_tensordump_mode(cell, top_layer_data[name])
+    for name_and_model in net:
+        for name, cell in name_and_model[1].cells_and_names(name_prefix=name_and_model[0]):
+            class_name = cell.__class__.__name__
+            # 跳过黑名单cell
+            if name in black_list:
+                logger.info(f"Cell {name}.{class_name} is skipped!")
+                continue
+            # 跳过框架内部的cell
+            if class_name.startswith(CoreConst.REPLACEMENT_CHARACTER):
+                logger.info(f"Cell {name}.{class_name} is skipped!")
+                continue
+            else:
+                # Format: Cell.{cell_name}.{class_name}
+                cell.cell_prefix = CoreConst.SEP.join([CoreConst.CELL, name, cell.__class__.__name__])
+                if dump_task == CoreConst.STATISTICS:
+                    cell.cell_prefix = cell.cell_prefix.replace(CoreConst.SEP, CoreConst.HYPHEN)
 
-        # 替换construct函数
-        cell.construct = cell_construct_wrapper(cell.construct, cell)
-        logger.info(f"Cell {name}: construct function is wrapped!")
-        cell.dump_path = dump_path
-        cell.data_mode = data_mode
-        cell.input_clips = []
-        cell.output_clips = []
-        # It is assumed that each cell has a maximum of 50 outputs and 50 inputs.
-        for i in range(50):
-            cell.input_clips.append(
-                ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_INPUT))
-            )
-            cell.output_clips.append(
-                ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_OUTPUT))
-            )
+            # 根据yaml配置文件设置cell的TensorDump模式
+            if class_name in first_layer_key:
+                layer_data = yaml_data.get(class_name)
+                if layer_data:
+                    for child_name, child_cell in cell.cells_and_names():
+                        if child_name in layer_data:
+                            set_tensordump_mode(child_cell, layer_data[child_name])
+            top_layer_data = yaml_data.get(KEY_TOPLAYER)
+            if top_layer_data and name in top_layer_data:
+                set_tensordump_mode(cell, top_layer_data[name])
 
-    logger.info(f"==========The cell_dump_process_start phase is Finished!==========")
+            # 替换construct函数
+            cell.construct = cell_construct_wrapper(cell.construct, cell)
+            logger.info(f"Cell {name}: construct function is wrapped!")
+            cell.dump_path = dump_path
+            cell.data_mode = data_mode
+            cell.input_clips = []
+            cell.output_clips = []
+            # It is assumed that each cell has a maximum of 50 outputs and 50 inputs.
+            for i in range(50):
+                cell.input_clips.append(
+                    ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_INPUT))
+                )
+                cell.output_clips.append(
+                    ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_OUTPUT))
+                )
+
+    logger.info("==========The cell_dump_process_start phase is Finished!==========")
     if dump_task == CoreConst.TENSOR:
         atexit.register(process, dump_path=dump_path)
     if dump_task == CoreConst.STATISTICS:
