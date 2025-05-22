@@ -15,10 +15,9 @@ namespace fs = std::experimental::filesystem;
 #include "Util/ScalaryProtocolUtil.h"
 #include "ScalarVisuallyServer.h"
 using namespace Insight::Scalar;
-using namespace Scalar::Core;
 using namespace Insight::Scalar::Protocol;
 
-class PluginTestSuit : public testing::Test {
+class PluginTestSuite : public testing::Test {
 protected:
     ScalarVisualPlugin plugin_;
 
@@ -26,7 +25,7 @@ protected:
     {
     };
 
-    const std::shared_ptr<ApiHandler> &GetHandler(std::string_view name)
+    std::shared_ptr<ApiHandler> GetHandler(std::string_view name)
     {
         auto handlerMap = plugin_.GetAllHandlers();
         return handlerMap.at(std::string(name));
@@ -39,7 +38,7 @@ protected:
 
     void ImportFile(std::string &file)
     {
-        auto &imporFileHandler = GetHandler("ImportFile");
+        auto imporFileHandler = GetHandler("ImportFile");
         std::string request = R"({"append": false, "pathList": [")" + file + R"("]})";
         std::string resultStr = GetBasicResult();
         bool success = imporFileHandler->run(request, resultStr);
@@ -55,9 +54,9 @@ protected:
     ScalarVisuallyServer &server = ScalarVisuallyServer::Instance();
 };
 
-TEST_F(PluginTestSuit, ImportFileWithDir)
+TEST_F(PluginTestSuite, ImportFileWithDir)
 {
-    auto &imporFileHandler = GetHandler("/ScalarVisually/ImportFile");
+    auto imporFileHandler = GetHandler("/ScalarVisually/ImportFile");
     std::string request = R"({"append": false, "pathList": [")" + tfDataDir + R"(]})";
     std::string resultStr = GetBasicResult();
     bool success = imporFileHandler->run(request, resultStr);
@@ -72,12 +71,12 @@ TEST_F(PluginTestSuit, ImportFileWithDir)
     EXPECT_STREQ(data[0]["tag"].GetString(), "Loss/train");
 }
 
-TEST_F(PluginTestSuit, ImportFileWithFile)
+TEST_F(PluginTestSuite, ImportFileWithFile)
 {
-    auto &imporFileHandler = GetHandler("/ScalarVisually/ImportFile");
+    auto importFileHandler = GetHandler("/ScalarVisually/ImportFile");
     std::string request = R"({"append": false, "pathList": [")" + tfDataFile + R"("]})";
     std::string resultStr = GetBasicResult();
-    bool success = imporFileHandler->run(request, resultStr);
+    bool success = importFileHandler->run(request, resultStr);
     document_t result = ParseJsonToStr(resultStr);
     json &body = result["body"];
     EXPECT_EQ(success, true);
@@ -89,10 +88,10 @@ TEST_F(PluginTestSuit, ImportFileWithFile)
     EXPECT_STREQ(data[0]["tag"].GetString(), "Loss/train");
 }
 
-TEST_F(PluginTestSuit, GetLossDataOffSetZero)
+TEST_F(PluginTestSuite, GetLossDataOffSetZero)
 {
     ImportFile(tfDataFile);
-    auto &GetDataHandler = GetHandler("/ScalarVisually/GetScalarData");
+    auto GetDataHandler = GetHandler("/ScalarVisually/GetScalarData");
     std::string request = R"({"graphList": [{"tag": "Loss/train", "file": ")" + tfDataFile + R"(", "offset": 0}]})";
     std::string response = GetBasicResult();
     bool succes = GetDataHandler->run(request, response);
@@ -109,10 +108,10 @@ TEST_F(PluginTestSuit, GetLossDataOffSetZero)
     EXPECT_EQ(points.Size(), EXPECTED_POINTS_SIZE); // 预期的points数组大小为10000
 }
 
-TEST_F(PluginTestSuit, GetLossDataOffSet)
+TEST_F(PluginTestSuite, GetLossDataOffSet)
 {
     ImportFile(tfDataFile);
-    auto &GetDataHandler = GetHandler("/ScalarVisually/GetScalarData");
+    auto GetDataHandler = GetHandler("/ScalarVisually/GetScalarData");
     std::string request = R"({"graphList": [{"tag": "Loss/train", "file": ")" + tfDataFile + R"(", "offset": 10}]})";
     std::string response = GetBasicResult();
     bool succes = GetDataHandler->run(request, response);
@@ -129,10 +128,10 @@ TEST_F(PluginTestSuit, GetLossDataOffSet)
     EXPECT_EQ(points.Size(), EXPECTED_POINTS_SIZE);
 }
 
-TEST_F(PluginTestSuit, GetLossDataOffSetExceedSize)
+TEST_F(PluginTestSuite, GetLossDataOffSetExceedSize)
 {
     ImportFile(tfDataFile);
-    auto &GetDataHandler = GetHandler("/ScalarVisually/GetScalarData");
+    auto GetDataHandler = GetHandler("/ScalarVisually/GetScalarData");
     std::string request = R"({"graphList": [{"tag": "Loss/train", "file": ")" + tfDataFile + R"(", "offset": 10010}]})";
     std::string response = GetBasicResult();
     bool succes = GetDataHandler->run(request, response);
@@ -148,10 +147,10 @@ TEST_F(PluginTestSuit, GetLossDataOffSetExceedSize)
     EXPECT_EQ(points.Size(), 0);
 }
 
-TEST_F(PluginTestSuit, GetAllGraph)
+TEST_F(PluginTestSuite, GetAllGraph)
 {
     ImportFile(tfDataFile);
-    auto &handler = GetHandler("/ScalarVisually/GetAllGraph");
+    auto handler = GetHandler("/ScalarVisually/GetAllGraph");
     std::string request = R"()";
     std::string response = GetBasicResult();
     bool success = handler->run(request, response);
@@ -166,10 +165,10 @@ TEST_F(PluginTestSuit, GetAllGraph)
     EXPECT_EQ(graph["fileList"].IsArray() && graph["fileList"].Size() == 1, true);
     json &file = graph["fileList"][0];
     EXPECT_EQ(file.IsString(), true);
-    EXPECT_EQ(tfDataFile.compare(file.GetString()) == 0, true);
+    EXPECT_EQ(tfDataFile == file.GetString(), true);
 }
 
-TEST_F(PluginTestSuit, ImportNewFile)
+TEST_F(PluginTestSuite, ImportNewFile)
 {
     server.OnFileCreate(std::string(tfDataDir), fs::path(tfDataFile).filename().string());
     std::string request = R"({"pathList":[")" + tfDataFile + R"("], "append":true})";

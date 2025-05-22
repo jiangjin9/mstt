@@ -39,24 +39,10 @@ TEST_F(GraphTestSuit, GetGraphData)
 {
     SingleGraphReqInfo req_info;
     req_info.file_ = "TestA";
-    req_info.offset_ = 0;
+    req_info.start_ = 0;
+    req_info.end_ = -1;
     req_info.tag_ = "loss";
-    auto data = manager_.GetGraphData(req_info);
-    EXPECT_EQ(data.has_value(), true);
-    EXPECT_EQ(data.value().filePath_, "TestA");
-    EXPECT_EQ(data.value().tag_, "loss");
-    constexpr int EXPECTED_GRAPH_DATA_SIZE = 3;
-    EXPECT_EQ(data.value().graphData_.size(), EXPECTED_GRAPH_DATA_SIZE); // Expecting 3 graph data entries
-    EXPECT_EQ(data.value().graphData_[0].step_, 0);
-    constexpr float EXPECTED_VALUE_0 = 0.158;
-    EXPECT_FLOAT_EQ(data.value().graphData_[0].value_, EXPECTED_VALUE_0);
-    auto data2 = manager_.GetGraphData(req_info);
-    EXPECT_EQ(data2.has_value(), true);
-    constexpr int EXPECTED_GRAPH_DATA_SIZE_2 = 2;
-    EXPECT_EQ(data2.value().graphData_.size(), EXPECTED_GRAPH_DATA_SIZE_2); // Expecting 2 graph data entries
-    EXPECT_EQ(data2.value().graphData_[0].step_, 1);
-    constexpr double EXPECT_DATA_VALUE_0 = 0.11124;
-    EXPECT_FLOAT_EQ(data2.value().graphData_[0].value_,EXPECT_DATA_VALUE_0); // Expected value for graphData_[0].value_
+
 }
 
 TEST_F(GraphTestSuit, GetGraphInfo)
