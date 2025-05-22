@@ -755,6 +755,8 @@ def create_kbyk_json(dump_path, summary_mode, step):
         mean_index = summary_mode.index("mean")
         summary_mode[mean_index] = "avg"
         common_set["statistic_category"] = summary_mode
+    else:
+        common_set["statistic_category"] = summary_mode
 
     e2e_set["enable"] = False
     e2e_set["trans_flag"] = True
