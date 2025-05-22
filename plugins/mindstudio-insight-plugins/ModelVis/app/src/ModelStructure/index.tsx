@@ -55,7 +55,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     setTranslate({ x: translateX, y: translateY })
   }
 
-  const handleMouseUp = () => {
+  const handleMouseUpOrLeave = () => {
     if (isDragging) setIsDragging(false)
   }
 
@@ -124,7 +124,8 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
       )}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
+      onMouseUp={handleMouseUpOrLeave}
+      onMouseLeave={handleMouseUpOrLeave}
       onClick={handleClick}
       onWheel={handleWheel}
     />
