@@ -97,6 +97,7 @@ class TestPrecisionDebugger(unittest.TestCase):
     def test_stop_step(self):
         class MockConfig:
             def __init__(self):
+                self.task = Const.TENSOR
                 self.execution_mode = None
                 self.level = None
                 self.level_ori = Const.LEVEL_L1
