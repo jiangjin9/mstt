@@ -47,7 +47,7 @@ def ms_compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs):
             'bench_json_path': bench_path,
             'is_print_compare_log': is_print_compare_log
         }
-        ms_compare(input_param=dump_result_param, output_path=output_path, suffix=f'_{nr}-{br}', **kwargs)
+        ms_compare(input_param=dump_result_param, output_path=output_path, suffix=f'_{nr}', **kwargs)
 
 
 def ms_graph_compare(inputs, outputs):
