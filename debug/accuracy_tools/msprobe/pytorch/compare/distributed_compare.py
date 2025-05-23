@@ -46,4 +46,4 @@ def compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs):
             "bench_json_path": bench_path,
             "is_print_compare_log": is_print_compare_log
         }
-        compare(input_param=dump_result_param, output_path=output_path, suffix=f'_{nr}-{br}', **kwargs)
+        compare(input_param=dump_result_param, output_path=output_path, suffix=f'_{nr}', **kwargs)
