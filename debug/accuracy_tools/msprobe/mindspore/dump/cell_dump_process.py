@@ -65,6 +65,12 @@ if (ms.__version__ >= "2.5.0"):
     td_in = ops.TensorDump("in")
 else:
     td_in = ops.TensorDump()
+dump_gradient_op_existed = False
+if hasattr(ops, 'DumpGradient'):
+    gd = ops.DumpGradient()
+    dump_gradient_op_existed = True
+else:
+    logger.warning('The operator "DumpGradient" does not exist. Cell dump can not work in graph mode.')
 td.add_prim_attr(KEY_SIDE_EFFECT, False)
 td_in.add_prim_attr(KEY_SIDE_EFFECT, False)
 td.add_prim_attr(KEY_TD_FLAG, True)
@@ -154,7 +160,8 @@ def cell_construct_wrapper(func, self):
         for index, item in enumerate(args):
             if self.data_mode == "backward" or self.data_mode == "all":
                 if ops.is_tensor(item):
-                    item = self.output_clips[index](item)
+                    item = gd(gen_file_path(self.dump_path, self.cell_prefix, KEY_BACKWARD, KEY_OUTPUT, index),
+                              item, "out")
             if self.data_mode == "forward" or self.data_mode == "all":
                 if ops.is_tensor(item):
                     if need_tensordump_in(self, 'input_dump_mode'):
@@ -177,7 +184,8 @@ def cell_construct_wrapper(func, self):
             for index, item in enumerate(out):
                 if self.data_mode == "backward" or self.data_mode == "all":
                     if ops.is_tensor(item):
-                        item = self.input_clips[index](item)
+                        item = gd(gen_file_path(self.dump_path, self.cell_prefix, KEY_BACKWARD, KEY_INPUT, index),
+                                  item, "in")
                 if self.data_mode == "forward" or self.data_mode == "all":
                     if ops.is_tensor(item):
                         if need_tensordump_in(self, 'output_dump_mode'):
@@ -198,7 +206,8 @@ def cell_construct_wrapper(func, self):
             return out_list
         else:
             if self.data_mode == "backward" or self.data_mode == "all":
-                out = self.input_clips[0](out)
+                out = gd(gen_file_path(self.dump_path, self.cell_prefix, KEY_BACKWARD, KEY_INPUT, 0),
+                             out, "in")
             if self.data_mode == "forward" or self.data_mode == "all":
                 if ops.is_tensor(out):
                     if need_tensordump_in(self, 'output_dump_mode'):
@@ -798,7 +807,7 @@ def start(config: CellDumpConfig):
                 "please use the latest version package of MindSpore."
              )
 
-    if net is None:
+    if not dump_gradient_op_existed or net is None:
         return
 
     if isinstance(net, nn.Cell):
@@ -847,14 +856,6 @@ def start(config: CellDumpConfig):
             cell.data_mode = data_mode
             cell.input_clips = []
             cell.output_clips = []
-            # It is assumed that each cell has a maximum of 50 outputs and 50 inputs.
-            for i in range(50):
-                cell.input_clips.append(
-                    ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_INPUT))
-                )
-                cell.output_clips.append(
-                    ops.InsertGradientOf(partial_func(clip_gradient, cell.dump_path, cell.cell_prefix, i, KEY_OUTPUT))
-                )
 
     logger.info("==========The cell_dump_process_start phase is Finished!==========")
     if dump_task == CoreConst.TENSOR:
