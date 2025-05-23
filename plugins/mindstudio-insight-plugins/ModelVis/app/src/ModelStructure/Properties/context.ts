@@ -14,7 +14,7 @@
 // limitations under the License.
 
 import { createContext } from "react"
-import type { I18nFunc } from "hooks"
+import type { I18nFunc } from "../../hooks"
 
 type NodesParametersT = {
     nodes: ModelNodes

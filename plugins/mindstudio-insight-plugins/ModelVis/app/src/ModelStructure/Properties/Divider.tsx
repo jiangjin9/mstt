@@ -13,6 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-const Divider = () => <div className="my-4 h-px bg-gray-400 dark:bg-white"/>
+const Divider = () => <div
+  className="my-2.5 h-px bg-gradient-to-r from-transparent via-slate-300 to-transparent dark:via-slate-700"/>
+
 
 export default Divider

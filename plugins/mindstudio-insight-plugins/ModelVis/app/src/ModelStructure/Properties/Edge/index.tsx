@@ -23,8 +23,17 @@ type Props = {
   }
 }
 
-const EdgeProperty = ({edge: {source, target}}: Props) => {
+const EdgeProperty = ({ edge: { source, target } }: Props) => {
   const history = useSelectedHistory()
+
+  const groupCls = joinCls(
+      "group flex items-center gap-2 rounded-lg px-3 py-2.5",
+      "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50"
+  )
+
+  const nameLabelCls = "font-medium text-slate-600 text-sm dark:text-slate-400"
+
+  const valueLabelCls = "max-w-[120px] truncate font-mono text-sm transition-colors"
 
   const navigateToSource = () => history.push(source)
 
@@ -32,41 +41,35 @@ const EdgeProperty = ({edge: {source, target}}: Props) => {
 
   return <>
     <div
-        className={joinCls(
-            "group mb-2 flex items-center gap-2 rounded-lg px-3 py-2.5",
-            "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50"
-        )}
+        className={"mb-2 " + groupCls}
         onClick={navigateToSource}
     >
       <span
-          className="font-medium text-slate-600 text-sm dark:text-slate-400">
+          className={nameLabelCls}>
         Source:
       </span>
       <span
-          className={joinCls(
-              "max-w-[120px] truncate font-mono text-sm, transition-colors",
-              "group-hover:text-blue-500 dark:group-hover:text-blue-400"
-          )}>
+          className={
+              valueLabelCls +
+              " group-hover:text-blue-500 dark:group-hover:text-blue-400"
+          }>
         {source}
       </span>
     </div>
 
     <div
-        className={joinCls(
-            "group flex items-center gap-2 rounded-lg px-3 py-2.5",
-            "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50"
-        )}
+        className={groupCls}
         onClick={navigateToTarget}
     >
         <span
-            className="font-medium text-slate-600 text-sm dark:text-slate-400">
+            className={nameLabelCls}>
           Target:
         </span>
       <span
-          className={joinCls(
-              "max-w-[120px] truncate font-mono text-sm transition-colors",
-              "group-hover:text-emerald-500 dark:group-hover:text-emerald-400"
-          )}>
+          className={
+              valueLabelCls +
+              " group-hover:text-emerald-500 dark:group-hover:text-emerald-400"
+          }>
         {target}
       </span>
     </div>
