@@ -800,7 +800,7 @@ def start(config: CellDumpConfig):
 
         # 初始化静态图KBK dump的step数，从0开始
         if graph_step_flag:
-            _set_init_iter()
+            _set_init_iter(0)
         else:
             raise Exception(
                 "Importing _set_init_iter failed, "

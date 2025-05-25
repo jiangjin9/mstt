@@ -71,16 +71,6 @@ class GraphModeCellDump:
             _run_op(ops.TensorDump(), "TensorDump", (step_flag, temp_tensor))
             ops.tensordump(step_flag, temp_tensor)
 
-        # 更新静态图KBK dump的step数，每次加1
-        if GraphModeCellDump.task == CoreConst.STATISTICS:
-            if graph_step_flag:
-                _dump_step()
-            else:
-                raise Exception(
-                    "Importing _dump_step failed, "
-                    "please use the latest version package of MindSpore."
-                )
-
     def check_config(self, strict):
         if not self.net:
             raise Exception("The model is empty and cell dump is not enabled.")
