@@ -15,27 +15,31 @@
 
 import { useAtomValue } from "jotai"
 import { Toaster } from "sonner"
-import { nodesEdgesAtom } from "stores"
+import { modelPathAtom } from "stores"
+import FileUpload from "./FileUpload"
 import ModelStructure from "./ModelStructure"
 import { Toolbar } from "./features"
 import { Loading } from "./ui"
-import useMainWindowMessage from "./useMainWindowMessage"
 import useWorkerMessage from "./useWorkerMessage"
 
 const App = () => {
-    useMainWindowMessage()
-    useWorkerMessage()
+  const modelPath = useAtomValue(modelPathAtom)
 
-    const nodesEdges = useAtomValue(nodesEdgesAtom)
+  useWorkerMessage()
 
-    return <div className="flex h-screen w-screen flex-col">
-        <Loading/>
-        <Toaster position="bottom-right" closeButton richColors/>
-        <Toolbar/>
-        <div className="flex-1 dark:bg-dark-primary">
-            {nodesEdges && <ModelStructure/>}
-        </div>
-    </div>
+  return <div className="flex h-screen w-screen flex-col">
+    <Loading/>
+    <Toaster position="bottom-right" closeButton richColors/>
+    {modelPath
+        ? <>
+          <Toolbar/>
+          <div className="flex-1">
+            <ModelStructure/>
+          </div>
+        </>
+        : <FileUpload/>
+    }
+  </div>
 }
 
 export default App
