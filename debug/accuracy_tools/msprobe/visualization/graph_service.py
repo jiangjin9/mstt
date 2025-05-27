@@ -89,13 +89,16 @@ def _export_compare_graph_result(args, result):
     if not output_file_name:
         output_file_name = f'compare_{current_time}.vis'
     logger.info(f'Start exporting compare graph result, file name: {output_file_name}...')
+    output_db_name = f'compare_{current_time}.vis.db'
     output_path = os.path.join(args.output_path, output_file_name)
+    output_db_path = os.path.join(args.output_path, output_db_name)
     task = GraphConst.GRAPHCOMPARE_MODE_TO_DUMP_MODE_TO_MAPPING.get(graph_comparator.ma.compare_mode)
     export_config = GraphExportConfig(graphs[0], graphs[1], graph_comparator.ma.get_tool_tip(),
                                       NodeColors.get_node_colors(graph_comparator.ma.compare_mode), micro_steps, task,
-                                      args.overflow_check, graph_comparator.ma.compare_mode)
+                                      args.overflow_check, graph_comparator.ma.compare_mode, result.rank, result.step)
     try:
         GraphBuilder.to_json(output_path, export_config)
+        GraphBuilder.to_db(output_db_path, export_config)
         logger.info(f'Exporting compare graph result successfully, the result file is saved in {output_path}')
         return ''
     except RuntimeError as e:
@@ -182,10 +185,14 @@ def _export_build_graph_result(args, result):
     if not output_file_name:
         output_file_name = f'build_{current_time}.vis'
     logger.info(f'Start exporting graph for {output_file_name}...')
+    output_db_name = f'build_{current_time}.vis.db'
     output_path = os.path.join(out_path, output_file_name)
+    output_db_path = os.path.join(out_path, output_db_name)
+    config = GraphExportConfig(graph, micro_steps=micro_steps, overflow_check=overflow_check, rank=result.rank,
+                               step=result.step)
     try:
-        GraphBuilder.to_json(output_path, GraphExportConfig(graph, micro_steps=micro_steps,
-                                                            overflow_check=overflow_check))
+        GraphBuilder.to_json(output_path, config)
+        GraphBuilder.to_db(output_db_path, config)
         logger.info(f'Model graph exported successfully, the result file is saved in {output_path}')
         return None
     except RuntimeError as e:
@@ -282,6 +289,9 @@ def _get_compare_graph_results(input_param, serializable_args, step, pool, err_c
                                                               br),
                                                         error_callback=err_call))
         compare_graph_results = [task.get() for task in compare_graph_tasks]
+    if step is not None:
+        for result in compare_graph_results:
+            result.step = step
     return compare_graph_results
 
 
@@ -322,6 +332,10 @@ def _build_graph_ranks(dump_ranks_path, args, step=None):
                                                       args=(dump_ranks_path, rank, step, serializable_args),
                                                       error_callback=err_call))
         build_graph_results = [task.get() for task in build_graph_tasks]
+
+        if step is not None:
+            for result in build_graph_results:
+                result.step = step
 
         if args.parallel_params:
             validate_parallel_param(args.parallel_params[0], dump_ranks_path)
@@ -503,18 +517,20 @@ def _ms_graph_service_command(args):
 
 
 class CompareGraphResult:
-    def __init__(self, graph_n, graph_b, graph_comparator, micro_steps, rank=0, output_file_name=''):
+    def __init__(self, graph_n, graph_b, graph_comparator, micro_steps, rank=0, step=0, output_file_name=''):
         self.graph_n = graph_n
         self.graph_b = graph_b
         self.graph_comparator = graph_comparator
         self.micro_steps = micro_steps
         self.rank = rank
+        self.step = step
         self.output_file_name = output_file_name
 
 
 class BuildGraphResult:
-    def __init__(self, graph, micro_steps=0, rank=0, output_file_name=''):
+    def __init__(self, graph, micro_steps=0, rank=0, step=0, output_file_name=''):
         self.graph = graph
         self.micro_steps = micro_steps
         self.rank = rank
+        self.step = step
         self.output_file_name = output_file_name
