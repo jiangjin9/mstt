@@ -19,10 +19,6 @@ import { pluginSvgr } from "@rsbuild/plugin-svgr"
 import pluginJoinCls from "./joinClsPlugin"
 
 export default defineConfig({
-    html: {
-        title: "LLM Structure Visualization",
-        favicon: "./app.png"
-    },
     plugins: [pluginJoinCls(), pluginReact(), pluginSvgr()],
     tools: {
         rspack(_, { addRules }) {

@@ -14,7 +14,7 @@
 // limitations under the License.
 
 import { joinCls } from "libs"
-import { useSelectedHistory } from "stores"
+import { useSelectionHistory } from "stores"
 
 type Props = {
   edge: {
@@ -24,7 +24,7 @@ type Props = {
 }
 
 const EdgeProperty = ({ edge: { source, target } }: Props) => {
-  const history = useSelectedHistory()
+  const history = useSelectionHistory()
 
   const groupCls = joinCls(
       "group flex items-center gap-2 rounded-lg px-3 py-2.5",

@@ -23,16 +23,15 @@ import {
     modelPathAtom,
     nodesEdgesAtom,
     recentProjCache,
-    selectedNodeIdAtom,
     subgraphsVisibleAtom,
-    translateAtom, useZoom
+    translateAtom, useSelectionHistory, useZoom
 } from "stores"
 
 type LayoutNewPath = (path: string | null) => Promise<void>
 
 export const useNewPathForLayout = (): LayoutNewPath => {
     const [modelPath, setModelPath] = useAtom(modelPathAtom)
-    const setSelected = useSetAtom(selectedNodeIdAtom)
+    const history = useSelectionHistory()
     const setModelData = useSetAtom(<any>modelDataAtom)
     const setLayoutRet = useSetAtom(<any>nodesEdgesAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
@@ -61,7 +60,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         })
 
         if (model) {
-            setSelected(undefined)
+            history.clear()
             setModelData(model)
             setLayoutRet({nodes, edges})
             setDynamicVisible(false)

@@ -15,14 +15,14 @@
 
 import { joinCls } from "libs"
 import { ArrowLeft, ArrowRight } from "lucide-react"
-import { useSelectedHistory } from "stores"
+import { useSelectionHistory } from "stores"
 
 type Props = {
   isNode: boolean
 }
 
 const Header = ({ isNode }: Props) => {
-  const { index, history, back, forward } = useSelectedHistory()
+  const { index, history, back, forward } = useSelectionHistory()
 
   const backDisabled = index < 1
   const forwardDisabled = index >= history.length - 1

@@ -16,8 +16,6 @@
 import { atom, useAtomValue, useSetAtom } from "jotai"
 import { RingCache } from "libs"
 
-export const selectedNodeIdAtom = atom<string | undefined>(undefined)
-
 export const searchResultAtom = atom<RenderNode[]>()
 
 export const translateAtom = atom<Translate>({ x: 0, y: 0 })
