@@ -1,27 +1,3 @@
-//! Initializes ranks for the input graph using the longest path algorithm.
-//!
-//! This algorithm scales well and is fast in practice, it yields rather poor
-//! solutions.
-//!
-//! Nodes are pushed to the lowest layer possible, leaving the bottom
-//! ranks wide and leaving edges longer than necessary.
-//!
-//! However, due to its speed, this algorithm is good for getting an initial
-//! ranking that can be fed into other algorithms.
-//!
-//! This algorithm doesn't normalize layers because it'll be used by other
-//! algorithms in most cases.
-//! If using this algorithm directly, be sure to run normalize at the end.
-//!
-//! Pre-conditions:
-//!
-//!    1. Input graph is a DAG.
-//!    2. Input graph node labels can be assigned properties.
-//!
-//! Post-conditions:
-//!
-//!    1. Each node has an (unnormalized) "rank" property.
-
 // Copyright (c) 2025, Huawei Technologies Co., Ltd.
 // All rights reserved.
 //

@@ -1,23 +1,11 @@
-// Copyright (c) 2025, Huawei Technologies Co., Ltd.
-// All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0  (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
+mod build_layer_graph;
 mod cross_count;
 mod init_order;
 mod subgraph;
 
 use std::ops::Range;
+
+use build_layer_graph::EdgeRelation;
 
 use crate::{Graph, Key, EMPTY_KEY};
 
@@ -50,6 +38,12 @@ impl Graph {
         self.assign_order(&best)
     }
 
+    #[allow(dead_code)]
+    #[inline]
+    fn build_layer_graphs(&mut self, ranks: Range<i32>, relationship: EdgeRelation) -> Vec<Graph> {
+        ranks.map(|rank| self.build_layer_graph(rank, relationship)).collect()
+    }
+
     fn assign_order(&mut self, matrix: &[Vec<Key>]) -> Option<()> {
         for keys in matrix {
             for (i, key) in keys.iter().enumerate() {
@@ -59,4 +53,24 @@ impl Graph {
 
         None
     }
+}
+
+#[allow(dead_code)]
+fn sweep_graphs(layer_graphs: &mut [Graph], bias_right: bool) -> Option<()> {
+    let mut graph = Graph::new(true, false);
+
+    for lg in layer_graphs {
+        let root = lg.root.unwrap_or(EMPTY_KEY);
+        let sorted = lg.sort_subgraph(&graph, root, bias_right)?;
+
+        for (i, key) in sorted.keys.iter().enumerate() {
+            if let Some(node) = lg.node_mut(key) {
+                node.order = Some(i);
+            }
+        }
+
+        lg.add_constraints(&mut graph, &sorted.keys);
+    }
+
+    None
 }

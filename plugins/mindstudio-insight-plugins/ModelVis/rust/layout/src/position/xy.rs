@@ -48,9 +48,8 @@ impl Context {
             vals.sort_by_key(|f| f.to_bits());
             let x1 = vals[1];
             let x2 = vals[2];
-            self.balanced
-                .entry(*key)
-                .and_modify(|x| *x = (x1 + x2) / 2)
+            let mid = self.balanced.get_mut(key)?;
+            *mid = (x1 + x2) / 2.0;
         }
 
         None

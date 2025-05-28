@@ -79,21 +79,5 @@ impl KeyCodecExt for Key {
     }
 }
 
-/// Represents a special marker key in reserved memory space.
-///
-/// # Memory Layout
-/// The key uses the 64-bit memory layout with:
-/// - Higher 16 bits: Reserved space (bits 48-63)
-/// - Lower 48 bits: Usable space (bits 0-47)
-///
-/// This constant specifically:
-/// - Occupies the first bit (bit 48) in the reserved space
-/// - Maintains 16-bit buffer between usable space and reserved markers
-///
-/// # Design Rationale
-/// - Positioned in reserved space to avoid conflicts with valid keys:
-///   - Node keys occupy high 24 bits of usable space (bits 24-47)
-///   - Edge keys occupy full 48 bits (24b source + 24b target)
-/// - Provides safe separation between actual keys and special markers
 pub const EMPTY_KEY: Key = 1 << 48;
 pub const EMPTY_ROOT: Key = EMPTY_KEY + 1;

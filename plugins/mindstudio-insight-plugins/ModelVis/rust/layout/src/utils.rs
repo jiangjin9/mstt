@@ -122,12 +122,14 @@ impl Graph {
     }
 
     pub(super) fn make_space_for_edge_labels(&mut self) {
-        let graph_config = &mut self.config;
-        graph_config.ranksep = graph_config.ranksep / 2.0;
+        let config = &mut self.config;
+        config.ranksep /= 2.0;
 
         for edge in self.edge_values.values_mut() {
-            let minlen = edge.minlen.unwrap_or(1);
-            edge.minlen = Some(minlen * 2);
+            // In fact, minlen is usually Some(x)!
+            if let Some(minlen) = &mut edge.minlen {
+                *minlen *= 2;
+            }
         }
     }
 
@@ -181,12 +183,12 @@ impl Graph {
 
     pub(super) fn assign_node_intersects(&mut self) -> Option<()> {
         for e in self.edges() {
-            let ((source_p,source_bbox), (target_p, target_bbox)) = {
+            let ((source_p, source_bbox), (target_p, target_bbox)) = {
                 let source_node = self.node(&e.source)?;
                 let target_node = self.node(&e.target)?;
                 (source_node.coord_bbox(), target_node.coord_bbox())
             };
-            
+
             let edge = self.edge_mut1(e)?;
 
             if let Some(points) = &mut edge.points {

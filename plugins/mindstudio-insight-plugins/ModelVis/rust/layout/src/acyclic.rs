@@ -47,7 +47,7 @@ impl Graph {
     /// - Modified edges maintain their metadata with `reversed` marker
     pub(super) fn make_acyclic(&mut self) {
         let Some(edges) = (match self.config.acyclicer {
-            Greedy => unimplemented!(),
+            Greedy => Some(self.greedy_fas()),
             Dfs | NoAcyclicer => Some(self.dfs_fas()),
         }) else {
             return;
@@ -93,17 +93,17 @@ impl Graph {
                     stack.push((current_node, out_edges, 0));
                 }
 
-                let Some((_, out_edges, edge_index)) = stack.last_mut() else { continue };
-
-                if *edge_index < out_edges.len() {
-                    let edge = out_edges[*edge_index];
-                    *edge_index += 1;
-                    match local_visited.insert(edge.target) {
-                        true => local_stack.push(edge.target),
-                        false => fas.push(edge),
+                if let Some((_, out_edges, edge_index)) = stack.last_mut() {
+                    if *edge_index < out_edges.len() {
+                        let edge = out_edges[*edge_index];
+                        *edge_index += 1;
+                        match local_visited.insert(edge.target) {
+                            true => local_stack.push(edge.target),
+                            false => fas.push(edge),
+                        }
+                    } else {
+                        stack.pop();
                     }
-                } else {
-                    stack.pop();
                 }
             }
         }
@@ -134,4 +134,66 @@ impl Graph {
 
         None
     }
+
+    fn greedy_fas(&mut self) -> Vec<Edge> {
+        let mut in_deg: HashMap<Key, usize> = HashMap::new();
+        let mut out_deg: HashMap<Key, usize> = HashMap::new();
+        let mut src_edges: HashMap<Key, Vec<Edge>> = HashMap::new();
+
+        for edge in self.edges() {
+            *out_deg.entry(edge.source).or_insert(0) += 1;
+            *in_deg.entry(edge.target).or_insert(0) += 1;
+            src_edges.entry(edge.source).or_default().push(edge);
+        }
+
+        let mut nodes: Vec<Key> = self.nodes.keys().copied().collect();
+        nodes.sort_by_cached_key(|&n| {
+            let out = out_deg.get(&n).unwrap_or(&0);
+            let ins = in_deg.get(&n).unwrap_or(&0);
+            ((*out as isize - *ins as isize).abs(), Reverse(n))
+        });
+
+        let mut fas = Vec::new();
+        let mut removed = HashSet::new();
+
+        while let Some(node) = nodes.pop() {
+            if removed.contains(&node) || !out_deg.contains_key(&node) {
+                continue;
+            }
+
+            let out = *out_deg.get(&node).unwrap_or(&0);
+            let ins = *in_deg.get(&node).unwrap_or(&0);
+
+            if out > ins {
+                if let Some(edges) = src_edges.get(&node) {
+                    for edge in edges {
+                        if !removed.contains(&edge.target) {
+                            fas.push(*edge);
+                            in_deg.entry(edge.target).and_modify(|x| *x -= 1);
+                        }
+                    }
+                }
+            } else {
+                for edge in self.in_edges(&node) {
+                    if !removed.contains(&edge.source) {
+                        fas.push(edge);
+                        out_deg.entry(edge.source).and_modify(|x| *x -= 1);
+                    }
+                }
+            }
+
+            removed.insert(node);
+            out_deg.remove(&node);
+            in_deg.remove(&node);
+
+            nodes.sort_by_cached_key(|&n| {
+                let out = out_deg.get(&n).unwrap_or(&0);
+                let ins = in_deg.get(&n).unwrap_or(&0);
+                ((*out as isize - *ins as isize).abs(), Reverse(n))
+            });
+        }
+
+        fas
+    }
+
 }

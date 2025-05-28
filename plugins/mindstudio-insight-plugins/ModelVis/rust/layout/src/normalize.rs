@@ -1,19 +1,3 @@
-//! Breaks any long edges in the graph into short segments that span 1 layer
-//! each.
-//! This operation is undoable with the denormalize function.
-//!
-//! Pre-Conditions:
-//!
-//!    1. The input graph is a DAG.
-//!    2. Each node in the graph has a "rank" property.
-//!
-//! Post-Condition:
-//!
-//!    1. All edges in the graph have a length of 1.
-//!    2. Dummy nodes are added where edges have been split into segments.
-//!    3. The graph is augmented with a "dummy_chains" attribute which contains
-//!       the first dummy in each chain of dummy nodes produced.
-
 // Copyright (c) 2025, Huawei Technologies Co., Ltd.
 // All rights reserved.
 //

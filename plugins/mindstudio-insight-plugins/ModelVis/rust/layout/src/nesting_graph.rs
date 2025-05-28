@@ -38,12 +38,12 @@ use ahash::{HashMap, HashMapExt};
 
 use crate::{
     Dummy::{Border, Root},
-    Graph, GraphEdge, GraphNode, Key, EMPTY_ROOT,
+    EMPTY_ROOT, Graph, GraphEdge, GraphNode, Key,
 };
 
 impl Graph {
     pub(super) fn nesting_run(&mut self) {
-        let root = self.initialize_nesting();
+        let root = self.init_nesting();
         let node_sep = self.calculate_node_sep();
         self.adjust_edge_minlen(node_sep);
         self.process_children(root, node_sep);
@@ -63,9 +63,8 @@ impl Graph {
         }
     }
 
-    fn initialize_nesting(&mut self) -> Key {
-        let graph_node = GraphNode::default();
-        let root = self.add_dummy_node(Root, graph_node);
+    fn init_nesting(&mut self) -> Key {
+        let root = self.add_dummy_node(Root, GraphNode::default());
         self.nesting_root = Some(root);
         root
     }
@@ -74,7 +73,7 @@ impl Graph {
         let (_, max_height) = self.tree_depths();
         (2 * max_height + 1) as i32
     }
-    
+
     fn adjust_edge_minlen(&mut self, node_sep: i32) {
         for edge in self.edge_values.values_mut() {
             edge.minlen = Some(edge.minlen.unwrap() * node_sep);

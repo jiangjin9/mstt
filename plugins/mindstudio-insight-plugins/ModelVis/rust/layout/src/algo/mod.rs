@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use ahash::{HashSet, HashSetExt};
+use ahash::{HashSetExt, HashSet};
 
 use crate::{Graph, Key};
 
@@ -40,8 +40,7 @@ impl Graph {
             stack.push(key);
 
             while let Some(curr) = stack.pop() {
-                if !visited.contains(&curr) {
-                    visited.insert(curr);
+                if visited.insert(curr) {
                     if !postorder {
                         acc.push(curr);
                     }

@@ -54,9 +54,9 @@ impl Graph {
                 let end = mid.ceil() as usize;
                 for idx in start..=end {
                     let neighbor = neighbors[idx];
-                    if ctx.align[&key] == key &&
-                        prev_idx < (pos[&neighbor] as i32) &&
-                        !ctx.has_conflict(key, neighbor)
+                    if ctx.align[&key] == key
+                        && prev_idx < (pos[&neighbor] as i32)
+                        && !ctx.has_conflict(key, neighbor)
                     {
                         let x = ctx.root[&neighbor];
                         ctx.align.insert(neighbor, key);

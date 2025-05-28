@@ -24,7 +24,7 @@ impl Context {
             .entries
             .iter()
             .map(|(&k, &e)| (k, e))
-            .partition(|(_, ent)| ent.barycenter.is_some());
+            .partition::<Vec<(Key, ResolvedEntry)>, _>(|(_, ent)| ent.barycenter.is_some());
 
         sortable.sort_by(|(_, lhs), (_, rhs)| cmp_with_bias(lhs, rhs, bias_right));
         unsortable.sort_by_key(|(_, entry)| cmp::Reverse(entry.idx));
@@ -82,12 +82,11 @@ impl Context {
 fn cmp_with_bias(lhs: &ResolvedEntry, rhs: &ResolvedEntry, bias: bool) -> Ordering {
     let lb = lhs.barycenter;
     let rb = rhs.barycenter;
-
-    match lb.cmp(&rb) {
-        Ordering::Equal => match bias {
-            true => rhs.idx.cmp(&lhs.idx),
-            false => lhs.idx.cmp(&rhs.idx)
-        },
-        ord => ord
+    if lb < rb {
+        return Ordering::Greater;
+    } else if lb > rb {
+        return Ordering::Less;
     }
+
+    if !bias { lhs.idx.cmp(&rhs.idx) } else { rhs.idx.cmp(&lhs.idx) }
 }
