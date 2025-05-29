@@ -383,19 +383,18 @@ def _compare_graph_ranks_parallel(input_param, args, step=None):
                 logger.error(f'Error occurred while terminating the pool: {e}')
 
         # 1.并行构图
-        build_graph_tasks = []
-        for nr, br in zip(ranks_n, ranks_b):
-            input_param['npu_path'] = os.path.join(npu_path, nr)
-            input_param['bench_path'] = os.path.join(bench_path, br)
-            input_param_copy = deepcopy(input_param)
-            build_graph_tasks.append(pool.apply_async(_run_build_graph_compare,
-                                                      args=(input_param_copy, serializable_args, nr, br),
-                                                      error_callback=err_call))
-        build_graph_task_infos = [task.get() for task in build_graph_tasks]
-        graph_results_n = [BuildGraphResult(info.graph_info_n.graph, rank=extract_rank_number(info.npu_rank))
-                           for info in build_graph_task_infos]
-        graph_results_b = [BuildGraphResult(info.graph_info_b.graph, rank=extract_rank_number(info.bench_rank))
-                           for info in build_graph_task_infos]
+        build_graph_tasks_n = []
+        build_graph_tasks_b = []
+        for rank in ranks_n:
+            build_graph_tasks_n.append(pool.apply_async(_run_build_graph_single,
+                                                        args=(npu_path, rank, step, serializable_args),
+                                                        error_callback=err_call))
+        for rank in ranks_b:
+            build_graph_tasks_b.append(pool.apply_async(_run_build_graph_single,
+                                                        args=(bench_path, rank, step, serializable_args),
+                                                        error_callback=err_call))
+        graph_results_n = [task.get() for task in build_graph_tasks_n]
+        graph_results_b = [task.get() for task in build_graph_tasks_b]
 
         # 2.图合并
         build_graph_results_n = GraphMerger(graph_results_n, parallel_params[0]).merge_graph()
