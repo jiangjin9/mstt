@@ -21,7 +21,7 @@ import pandas as pd
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
-from msprof_analyze.prof_exports.ep_load_balance_ecport import InputShapeExport
+from msprof_analyze.prof_exports.ep_load_balance_export import InputShapeExport
 from msprof_analyze.prof_common.database_service import DatabaseService
 
 logger = get_logger()
