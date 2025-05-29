@@ -38,5 +38,5 @@ LEFT JOIN
 class Moe2CommopExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name):
-        super().__init__(db_path, recipe_name)
+        super().__init__(db_path, recipe_name, step_range={})
         self._query = QUERY

@@ -20,6 +20,7 @@ from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseReci
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
 from msprof_analyze.prof_exports.moe2commop_export import Moe2CommopExport
+from msprof_analyze.prof_exports.moe_max_comm_opId_export import MoeMaxCommOpIdExport
 from msprof_analyze.prof_exports.moe_max_string_ids_export import MoeMaxStringIdsExport
 
 logger = get_logger()
@@ -48,7 +49,7 @@ class Moe2Commop(BaseRecipeAnalysis):
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
 
-        # 最大StringId获取
+        # 获取最大StringId
         try:
             df_max_stringId = MoeMaxStringIdsExport(profiler_db_path, analysis_class).read_export_db()
             new_id = int(df_max_stringId['max_id'].iloc[0]) + 1 if not df_max_stringId.empty else 1
@@ -61,8 +62,9 @@ class Moe2Commop(BaseRecipeAnalysis):
             'id': [new_id],
             'value': ['MOE_group']
         })
-        self.dump_data(data=new_row, file_name=profiler_db_path,
-                       table_name=TABLE_STRING_IDS, custom_db_path=profiler_db_path)
+        string_id_append = new_row[['id', 'value']]
+        self.append_data(data=string_id_append, file_name=profiler_db_path,
+                       table_name=TABLE_STRING_IDS, index=False, custom_db_path=profiler_db_path)
 
         # 读取主数据
         df = Moe2CommopExport(profiler_db_path, analysis_class).read_export_db()
@@ -77,6 +79,14 @@ class Moe2Commop(BaseRecipeAnalysis):
             logger.error(f"Missing required columns in DataFrame: {required_columns}")
             return None
 
+        # 获取最大opId
+        try:
+            df_max_opId = MoeMaxCommOpIdExport(profiler_db_path, analysis_class).read_export_db()
+            new_opId = int(df_max_opId['max_opId'].iloc[0]) + 1 if not df_max_opId.empty else 1
+        except (KeyError, IndexError, ValueError) as e:
+            logger.warning(f"Failed to get max communication op ID: {str(e)}")
+            new_opId = 1
+
         # 构建结果DataFrame
         num_records = len(df)
         df_concat = pd.DataFrame({
@@ -85,7 +95,7 @@ class Moe2Commop(BaseRecipeAnalysis):
             'endNs': df['endNs'].astype(int),
             'connectionId': df['connectionId'].astype(int),
             'groupName': new_id,  # 用STRING_IDS表的字符串ID代替字符串
-            'opId': range(1, num_records + 1),
+            'opId': range(new_opId, new_opId + num_records),
             'relay': DEFAULT_RELAY,
             'retry': DEFAULT_RETRY,
             'dataType': DEFAULT_DATA_TYPE,
@@ -101,7 +111,7 @@ class Moe2Commop(BaseRecipeAnalysis):
         communication_op = communication_op.copy()
         communication_op.sort_values('startNs', ascending=True, inplace=True)
 
-        self.dump_data(data=communication_op, file_name=profiler_db_path,
-                       table_name=TABLE_COMMUNICATION_OP, custom_db_path=profiler_db_path)
+        self.append_data(data=communication_op, file_name=profiler_db_path,
+                       table_name=TABLE_COMMUNICATION_OP, index=False, custom_db_path=profiler_db_path)
 
         return data_map.get(Constant.RANK_ID)
