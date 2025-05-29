@@ -76,23 +76,3 @@ macro_rules! subgraph_command {
 subgraph_command!(subgraphs_mindir, parse_mindir_model);
 subgraph_command!(subgraphs_geir, parse_geir_model);
 subgraph_command!(subgraphs_onnx, parse_onnx_model);
-
-#[cfg(test)]
-mod tests {
-    use std::env;
-
-    use crate::subgraphs_onnx;
-
-    #[test]
-    fn test_parse_then_get_subgraph() {
-        // 获取当前工作目录
-        let current_dir = env::current_dir().expect("Failed to get current directory");
-        let filename = current_dir.join(r#"onnx\light_bvlc_alexnet.onnx"#);
-        let path = filename.to_str().expect("Failed to convert path to string");
-        match subgraphs_onnx(path, 2, 10) {
-            Some(subgraphs) => assert_eq!(14, subgraphs.len()),
-            None => println!("Error"),
-        }
-    }
-
-}

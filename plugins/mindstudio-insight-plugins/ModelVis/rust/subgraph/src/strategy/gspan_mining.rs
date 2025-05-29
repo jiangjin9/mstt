@@ -8,8 +8,8 @@ use std::{
 use crate::{gspan::{
     gspan::GSpan,
     models::graph::Graph,
-    result::{JSONResult, MaxDFSCodeGraphResult, OutType},
-}, strategy::config::InputSource};
+    result::{JSONResult, OutType},
+}, result::OutSource, strategy::config::InputSource};
 
 use super::mining_strategy::MiningStrategy;
 
@@ -35,36 +35,33 @@ impl MiningStrategy for GSpanMining {
         println!("Took {}ms", alpha);
 
         println!("Mining subgraphs..");
-        let gspan = match args.get_output_path() {
-            Some(file) => GSpan::new_with_out_path(graphs, args.get_min_support(),
-                args.get_min_inner_support(), args.get_min_vertices(), args.get_max_vertices(), true, file,
-                args.get_output_type().clone()
-            ),
-            None => GSpan::new(graphs, args.get_min_support(), args.get_min_inner_support(),
-                args.get_min_vertices(), args.get_max_vertices(), true, args.get_output_type().clone(),
-            ),
-        };
+        let gspan = GSpan::new(graphs, args.get_min_support(), args.get_min_inner_support(),
+            args.get_min_vertices(), args.get_max_vertices(), true);
 
-        let mut process_writer: Option<BufWriter<File>> = match args.get_process_path() {
-            None => None,
+        let process_writer: Option<BufWriter<File>> = match args.get_process_path() {
             Some(file) => Some(BufWriter::new(File::create(file).unwrap())),
+            None => None,
         };
 
-        let subgraphs = gspan.run(&mut process_writer);
+        let output_source = match args.get_output_path() {
+            Some(file) => Some(OutSource::Path(file.to_string())),
+            None => None,
+        };
+
+        let (subgraphs, result) = gspan.run(args.get_output_type().clone(), output_source, process_writer);
         let delta = now.elapsed().as_millis();
         println!("Finished.");
         println!("Found {} subgraphs", subgraphs);
-        let singleton = MaxDFSCodeGraphResult::get_instance();
         println!(
             "Found {}/{} subgraphs (Only Max)",
-            singleton.get_value_len(),
-            singleton.get_sum_subgraphs()
+            result.get_value_len(),
+            result.get_sum_subgraphs()
         );
         println!("Took {}ms", delta - alpha);
         println!("Total Took {}ms", delta);
 
         fix_json_file(args.get_output_path(), args.get_output_type());
-        singleton.get_result()
+        result.get_result()
     }
 
     fn run_channel(&self, args: super::Config) -> Receiver<String> {
@@ -86,39 +83,32 @@ impl MiningStrategy for GSpanMining {
         println!("Took {}ms", alpha);
 
         println!("Mining subgraphs..");
-        let gspan = match args.get_output_path() {
-            Some(file) => GSpan::new_with_out_path(graphs, args.get_min_support(),
-                args.get_min_inner_support(), args.get_min_vertices(), args.get_max_vertices(), true, file,
-                args.get_output_type().clone(),
-            ),
-            None => GSpan::new(graphs, args.get_min_support(), args.get_min_inner_support(),
-                args.get_min_vertices(), args.get_max_vertices(), true, args.get_output_type().clone(),
-            ),
-        };
+        let gspan = GSpan::new(graphs, args.get_min_support(), args.get_min_inner_support(),
+            args.get_min_vertices(), args.get_max_vertices(), true);
+
         let (tx, rx): (Sender<String>, Receiver<String>) = mpsc::channel();
 
         let process_path = (*args.get_process_path()).clone();
+        let output_type = args.get_output_type().clone();
         thread::spawn(move || {
-            let singleton = MaxDFSCodeGraphResult::get_instance();
-            singleton.set_channel(true, Some(tx));
-
-            let mut process_writer: Option<BufWriter<File>> = match process_path {
+            
+            let process_writer: Option<BufWriter<File>> = match process_path {
                 None => None,
                 Some(file) => Some(BufWriter::new(File::create(file).unwrap())),
             };
 
-            let subgraphs = gspan.run(&mut process_writer);
+            let (subgraphs, mut result) = gspan.run(output_type, Some(OutSource::Channel(tx)), process_writer);
             let delta = now.elapsed().as_millis();
             println!("Finished.");
             println!("Found {} subgraphs", subgraphs);
             println!(
                 "Found {}/{} subgraphs (Only Max)",
-                singleton.get_value_len(),
-                singleton.get_sum_subgraphs()
+                result.get_value_len(),
+                result.get_sum_subgraphs()
             );
             println!("Took {}ms", delta - alpha);
             println!("Total Took {}ms", delta);
-            singleton.drop_sender();
+            result.drop_sender();
         });
 
         fix_json_file(args.get_output_path(), args.get_output_type());
@@ -159,13 +149,13 @@ fn fix_json_file(output_path: &Option<String>, output_type: &OutType) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gspan::result::{MaxDFSCodeGraphResult, OutType};
+    use crate::gspan::result::OutType;
     use crate::strategy::Config;
 
     #[test]
     fn test_run_lenet_graph() {
         // JSON 文件路径
-        let filename = r#"json\lenet.json"#;
+        let filename = r#"tests\json\lenet.json"#;
 
         let gspan_mining = GSpanMining;
 
@@ -182,10 +172,8 @@ mod tests {
             Ok(config) => {
                 let result = gspan_mining.run(config);
 
-                let singleton = MaxDFSCodeGraphResult::get_instance();
-
-                assert_eq!(2, singleton.get_value_len());
-                assert_eq!(4, singleton.get_sum_subgraphs());
+                assert_eq!(2, result.len());
+                assert_eq!(4, result.iter().map(|r| r.instances.len()).sum::<usize>());
                 println!("{:?}", result);
             }
             Err(e) => eprintln!("Failed to create config: {:?}", e),
@@ -195,7 +183,7 @@ mod tests {
     #[test]
     fn test_run_lenet_graph_parsed() {
         // JSON 文件路径
-        let graph = Graph::graph_from_file(r#"json\lenet.json"#, true).unwrap();
+        let graph = Graph::graph_from_file(r#"tests\json\lenet.json"#, true).unwrap();
 
         let gspan_mining = GSpanMining;
 
@@ -212,10 +200,8 @@ mod tests {
             Ok(config) => {
                 let result = gspan_mining.run(config);
 
-                let singleton = MaxDFSCodeGraphResult::get_instance();
-
-                assert_eq!(2, singleton.get_value_len());
-                assert_eq!(4, singleton.get_sum_subgraphs());
+                assert_eq!(2, result.len());
+                assert_eq!(4, result.iter().map(|r| r.instances.len()).sum::<usize>());
                 println!("{:?}", result);
             }
             Err(e) => eprintln!("Failed to create config: {:?}", e),
@@ -225,7 +211,7 @@ mod tests {
     #[test]
     fn test_run_channel_lenet_graph() {
         // JSON 文件路径
-        let filename = r#"json\lenet.json"#;
+        let filename = r#"tests\json\lenet.json"#;
 
         let gspan_mining = GSpanMining;
 

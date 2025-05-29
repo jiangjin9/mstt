@@ -17,11 +17,11 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::usize;
 
-use super::result::OutType;
+use super::result::{OutSource, OutType};
 
 pub struct GSpan {
     trans: Vec<Graph>,      // 图列表
-    min_sup: usize,         // Min support, 相同结果在不同图中出现的最小次数
+    min_sup: usize,         // 相同结果在不同图中出现的最小次数
     inner_min_sup: usize,   // 相同结构在同一图中出现的最小次数
     max_pat_min: usize,     // Minimum number of patterns(vertices) to be output
     max_pat_max: usize,     // Maximum number of patterns(vertices) to be output
@@ -36,10 +36,7 @@ impl GSpan {
         max_pat_min: usize,
         max_pat_max: usize,
         directed: bool,
-        out_type: OutType,
     ) -> GSpan {
-        let singleton = MaxDFSCodeGraphResult::get_instance();
-        singleton.set_config(min_sup, inner_min_sup, max_pat_min, max_pat_max, out_type);
         GSpan {
             trans: graphs,
             min_sup,
@@ -50,54 +47,22 @@ impl GSpan {
         }
     }
 
-    pub fn new_with_out_path(
-        graphs: Vec<Graph>,
-        min_sup: usize,
-        inner_min_sup: usize,
-        max_pat_min: usize,
-        max_pat_max: usize,
-        directed: bool,
-        out_path: &str,
-        out_type: OutType,
-    ) -> GSpan {
-        let singleton = MaxDFSCodeGraphResult::get_instance();
-        singleton.set_config(min_sup, inner_min_sup, max_pat_min, max_pat_max, out_type);
-        singleton.set_stream(BufWriter::new(File::create(out_path).unwrap()));
-        GSpan {
-            trans: graphs,
-            min_sup,
-            inner_min_sup,
-            max_pat_min,
-            max_pat_max,
-            directed,
+    pub fn run<W: Write + Send + Sync + 'static>(&self,
+        out_type: OutType,                  // 输出类型
+        out_source: Option<OutSource<W>>,   // 输出源
+        mut process: Option<W>,            // 过程数据输出位置
+    ) -> (usize, MaxDFSCodeGraphResult) {
+        // 0. Prepare the Result
+        let mut result = MaxDFSCodeGraphResult::default();
+        result.set_config(self.min_sup, self.inner_min_sup, self.max_pat_min, self.max_pat_max, out_type);
+        if let Some(out_source) = out_source {
+            match out_source {
+                OutSource::Path(path) => result.set_stream(BufWriter::new(File::create(path).unwrap())),
+                OutSource::Stream(stream) => result.set_stream(stream),
+                OutSource::Channel(sender) => result.set_channel(true, Some(sender)),
+            }
         }
-    }
 
-    #[allow(dead_code)]
-    pub fn new_with_stream<W: Write + Send + Sync + 'static>(
-        graphs: Vec<Graph>,
-        min_sup: usize,
-        inner_min_sup: usize,
-        max_pat_min: usize,
-        max_pat_max: usize,
-        directed: bool,
-        output: W,
-        out_type: OutType,
-    ) -> GSpan {
-        let singleton = MaxDFSCodeGraphResult::get_instance();
-        singleton.set_config(min_sup, inner_min_sup, max_pat_min, max_pat_max, out_type);
-        singleton.set_stream(output);
-        GSpan {
-            trans: graphs,
-            min_sup,
-            inner_min_sup,
-            max_pat_min,
-            max_pat_max,
-            directed,
-        }
-    }
-
-    pub fn run<W: Write + Send + Sync + 'static>(&self, process: &mut Option<W>) -> usize {
         // 1. Find single node frequent subgraph, if requested
         let mut single_vertex_graph_map: BTreeMap<
             usize,
@@ -111,7 +76,7 @@ impl GSpan {
         let mut next_gid: usize = 0;
         
         self.print_frequent_single_vertex(&mut single_vertex_graph_map, &mut single_vertex_label_frequent_map,
-            &mut next_gid, process);
+            &mut next_gid, &mut process);
 
         // 3. Subgraphs > Vertices
         // root: [from_label][e_label][to_label] -> Projected
@@ -144,12 +109,12 @@ impl GSpan {
                         e_label_key.to_string(),
                         to_label_key.to_string(),
                     );
-                    self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, process);
-                    dfs_code.pop_with_set_result(to_label_value);
+                    self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut process, &mut result);
+                    dfs_code.pop_with_set_result(to_label_value, &mut result);
                 }
             }
         }
-        next_gid
+        (next_gid, result)
     }
 
     fn find_frequent_single_vertex(&self, single_vertex_graph_map: &mut BTreeMap<
@@ -228,7 +193,7 @@ impl GSpan {
     }
 
     fn sub_mining<W: Write + Send + Sync + 'static>(&self, projected: &Projected, dfs_code: &mut DFSCode,
-        next_gid: &mut usize, process: &mut Option<W>,
+        next_gid: &mut usize, process: &mut Option<W>, result: &mut MaxDFSCodeGraphResult,
     ) {
         if self.should_stop_mining(projected, dfs_code, next_gid, process) {
             return;
@@ -251,8 +216,8 @@ impl GSpan {
             for (e_label_key, e_label_value) in to_value.iter() {
                 dfs_code.push(max_to_code, *to_key, Vertex::NIL_V_LABEL.to_string(),
                     e_label_key.to_string(), Vertex::NIL_V_LABEL.to_string());
-                self.sub_mining(e_label_value, dfs_code, next_gid, process);
-                dfs_code.pop_with_set_result(e_label_value);
+                self.sub_mining(e_label_value, dfs_code, next_gid, process, result);
+                dfs_code.pop_with_set_result(e_label_value, result);
             }
         }
         // .. forward
@@ -261,19 +226,18 @@ impl GSpan {
                 for (to_label_key, to_label_value) in e_label_value.iter() {
                     dfs_code.push(*from_key, max_to_code + 1, Vertex::NIL_V_LABEL.to_string(),
                         e_label_key.to_string(), to_label_key.to_string());
-                    self.sub_mining(to_label_value, dfs_code, next_gid, process);
-                    dfs_code.pop_with_set_result(to_label_value);
-
+                    self.sub_mining(to_label_value, dfs_code, next_gid, process, result);
+                    dfs_code.pop_with_set_result(to_label_value, result);
                 }
             }
         }
     }
 
-    fn generate_next_root<'a>(&'a self, projected: &'a Projected<'a>, dfs_code: &DFSCode,
+    pub fn generate_next_root<'a>(&'a self, projected: &'a Projected<'a>, dfs_code: &DFSCode,
         min_rm_path: &Vec<usize>, min_label: &str, max_to_code: usize,
-    ) -> (BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected<'a>>>>,
+        ) -> (BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected<'a>>>>,
         BTreeMap<usize, BTreeMap<String, Projected<'a>>>) {
-        
+
         // [from][e_label][to_label] -> Projected
         let mut new_fwd_root: BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected>>> = BTreeMap::new();
         // [to][e_label] -> Projected
@@ -330,6 +294,7 @@ impl GSpan {
         }
         (new_fwd_root, new_bck_root)
     }
+
 
     fn should_stop_mining<W: Write + Send + Sync + 'static>(&self, projected: &Projected, dfs_code: &mut DFSCode,
         next_gid: &mut usize, process: &mut Option<W>,
@@ -642,37 +607,35 @@ impl GSpan {
 
 #[cfg(test)]
 mod tests {
-    use crate::gspan::result::MaxDFSCodeGraphResult;
-
     use super::*;
 
     #[test]
     fn test_run_single_graph() {
         // JSON 文件路径
-        let filename = r#"json\single-graph.json"#;
+        let filename = r#"tests\json\single-graph.json"#;
 
         match Graph::graph_from_file(&filename, true) {
             Ok(graph) => {
                 println!("{}", graph.to_str_repr(None));
                 
-                let gspan = GSpan::new_with_out_path(
+                let gspan = GSpan::new(
                     vec![graph],
                     1,
                     2,
                     1,
                     10,
                     true,
-                    "out-single.txt",
-                    OutType::TXT,
                 );
 
-                let subgraphs = gspan.run(&mut Some(BufWriter::new(File::create("out-process-single.txt").unwrap())));
-
-                let singleton = MaxDFSCodeGraphResult::get_instance();
+                let (subgraphs, result) = gspan.run(
+                    OutType::TXT,
+                    Some(OutSource::Path("out-single.txt".to_string())),
+                    Some(BufWriter::new(File::create("out-process-single.txt").unwrap())),
+                );
                 
                 assert_eq!(8, subgraphs);
-                assert_eq!(5, singleton.get_value_len());
-                assert_eq!(12, singleton.get_sum_subgraphs());
+                assert_eq!(5, result.get_value_len());
+                assert_eq!(12, result.get_sum_subgraphs());
             },
             Err(err) => {
                 println!("Error: {}", err);
@@ -683,7 +646,7 @@ mod tests {
     #[test]
     fn test_run_lenet_graph() {
         // JSON 文件路径
-        let filename = r#"json\lenet.json"#;
+        let filename = r#"tests\json\lenet.json"#;
 
         match Graph::graph_from_file(&filename, true) {
             Ok(graph) => {
@@ -692,24 +655,24 @@ mod tests {
                 let file = File::create("out-t.txt").unwrap();
                 let buffered_writer = BufWriter::new(file);
 
-                let gspan = GSpan::new_with_stream(
+                let gspan = GSpan::new(
                     vec![graph],
                     1,
                     2,
                     1,
                     10,
                     true,
-                    buffered_writer,
-                    OutType::TXT,
                 );
 
-                let subgraphs = gspan.run(&mut Some(BufWriter::new(File::create("out-t-process.txt").unwrap())));
-
-                let singleton = MaxDFSCodeGraphResult::get_instance();
+                let (subgraphs, result) = gspan.run(
+                    OutType::TXT,
+                    Some(OutSource::Stream(buffered_writer)),
+                    Some(BufWriter::new(File::create("out-t-process.txt").unwrap())),
+                );
                 
                 assert_eq!(10, subgraphs);
-                assert_eq!(2, singleton.get_value_len());
-                assert_eq!(4, singleton.get_sum_subgraphs());
+                assert_eq!(2, result.get_value_len());
+                assert_eq!(4, result.get_sum_subgraphs());
             },
             Err(err) => {
                 println!("Error: {}", err);

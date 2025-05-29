@@ -40,12 +40,11 @@ impl DFSCode {
             .push(DFS::from(from, to, from_label, e_label, to_label));
     }
 
-    pub fn pop_with_set_result(&mut self, projected: &Projected) -> Option<DFS> {
+    pub fn pop_with_set_result(&mut self, projected: &Projected, result: &mut MaxDFSCodeGraphResult) -> Option<DFS> {
         if !self.is_push_result {
             // 记录尽可能远的深度搜索的结果
-            let singleton = MaxDFSCodeGraphResult::get_instance();
             // println!("pop {} {} {:?}", singleton.min_sup, singleton.inner_min_sup, singleton.out);
-            self.is_push_result = singleton.add_value(self, projected);
+            self.is_push_result = result.add_value(self, projected);
         }
         return self.dfs_vec.pop();
     }

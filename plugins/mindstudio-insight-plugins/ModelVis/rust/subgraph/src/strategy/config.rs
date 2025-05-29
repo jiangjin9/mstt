@@ -18,7 +18,7 @@ pub enum ConfigError {
     MinVerticesGreaterThanMax(usize, usize),
     NonNormalizedPath(String),
     SymlinkNotAllowed(String),
-    IllegalFilePath(String),
+    IllegalCharacters(String),
 }
 
 #[derive(Debug)]
@@ -183,7 +183,7 @@ impl Config {
     }
 }
 
-// 校验路径是否已标准化（不允许是软链接，且存在文件）
+// 校验路径是否已标准化（不允许是软链接，且没有非法字符）
 fn check_normalized_path(path: &str) -> Result<(), ConfigError> {
     let p = Path::new(path);
     
@@ -192,12 +192,37 @@ fn check_normalized_path(path: &str) -> Result<(), ConfigError> {
         return Err(ConfigError::SymlinkNotAllowed(format!("Path '{}' is a symbolic link.", path)));
     }
 
-    // 检查是否存在文件
-    if !p.is_file() {
-        return Err(ConfigError::IllegalFilePath(format!("Path '{}' contains illegal character '{}'.", path, illegal_char)));
+    // 检查是否存在非法字符
+    if let Some(illegal_char) = find_illegal_characters(path) {
+        return Err(ConfigError::IllegalCharacters(format!("Path '{}' contains illegal character '{}'.", path, illegal_char)));
     }
 
     Ok(())
+}
+
+fn find_illegal_characters(path: &str) -> Option<char> {
+    // 定义文件路径非法字符集合
+    let illegal_chars = if cfg!(target_os = "windows") {
+        // Windows 非法字符
+        vec!['<', '>', ':', '"', '|', '?', '*', '\0']
+            .into_iter()
+            .chain((0x01..=0x1F).map(|c| c as u8 as char)) // 控制字符
+            .collect()
+    } else {
+        // Unix-like 系统非法字符
+        vec!['\0']
+            .into_iter()
+            .chain((0x01..=0x1F).map(|c| c as u8 as char)) // 控制字符
+            .collect::<Vec<char>>()
+    };
+
+    for c in path.chars() {
+        if illegal_chars.contains(&c) {
+            return Some(c);
+        }
+    }
+
+    None
 }
 
 // 测试代码
@@ -232,6 +257,6 @@ mod tests {
             3,
             5,
         );
-        assert!(matches!(config_result.unwrap_err(), ConfigError::IllegalFilePath(_)));
+        assert!(matches!(config_result.unwrap_err(), ConfigError::IllegalCharacters(_)));
     }
 }
