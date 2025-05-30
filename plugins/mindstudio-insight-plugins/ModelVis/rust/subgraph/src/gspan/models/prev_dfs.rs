@@ -2,6 +2,7 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use rustc_hash::FxHashSet;
+use smartstring::alias::String;
 
 use crate::gspan::models::edge::Edge;
 
@@ -15,30 +16,30 @@ use crate::gspan::models::edge::Edge;
  * 因此当前栈中只保存增加的边即PrevDFS.edge，运行时根据PrevDFS.edge的链表指针向前寻找，即可构造出该DFSCode每一条边的添加顺序。
  */
 #[derive(Debug)]
-pub struct PrevDFS<'a>{
+pub struct PrevDFS<'a> {
     pub gid: usize, //ID===GSpan.trans上的索引
-    pub edge: &'a Edge, 
+    pub edge: &'a Edge,
     pub prev: Option<Box<&'a PrevDFS<'a>>>,
 }
 
-impl<'a> PrevDFS<'a>{
-    pub fn new(gid: usize,edge:&'a Edge,prev:Option<&'a PrevDFS<'a>>)->PrevDFS<'a>{
-        PrevDFS{
+impl<'a> PrevDFS<'a> {
+    pub fn new(gid: usize, edge: &'a Edge, prev: Option<&'a PrevDFS<'a>>) -> PrevDFS<'a> {
+        PrevDFS {
             gid,
             edge,
-            prev: match prev{
-                Some(prev)=>Some(Box::new(prev)),
-                None=>None,
+            prev: match prev {
+                Some(prev) => Some(Box::new(prev)),
+                None => None,
             },
         }
     }
 
-    pub fn get_vertex_names(&self) -> FxHashSet<(usize,String)> {
-        let mut names: FxHashSet<(usize,String)> = FxHashSet::default();
+    pub fn get_vertex_names(&self) -> FxHashSet<(usize, String)> {
+        let mut names: FxHashSet<(usize, String)> = FxHashSet::default();
 
         let mut cur = self;
 
-        loop{
+        loop {
             names.insert((cur.gid.clone(), cur.edge.from.clone()));
             names.insert((cur.gid.clone(), cur.edge.to.clone()));
 
@@ -57,10 +58,10 @@ impl<'a> PrevDFS<'a>{
 
         let mut cur = self;
 
-        loop{
+        loop {
             edges.push(&cur.edge);
 
-            if let Some(prev) = &cur.prev{
+            if let Some(prev) = &cur.prev {
                 cur = **prev;
             } else {
                 break;

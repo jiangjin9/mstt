@@ -7,6 +7,3 @@ edition = "2024"
 mimalloc = {workspace = true}
 smallvec = { version = "2.0.0-alpha.11", features = ["serde", "std"] }
 ahash = {workspace = true, features = ["serde"]}
-
-[dev-dependencies]
-perf = {path = "../perf"}

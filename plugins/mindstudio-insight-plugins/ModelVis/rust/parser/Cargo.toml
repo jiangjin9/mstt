@@ -8,10 +8,11 @@ warnings = ["unused_doc_comments"]
 
 [dependencies]
 prost = { version = "0.13.5" }
+protobuf = "3.7.2"
 smartstring = { workspace = true, features = ["serde"] }
 ahash = { workspace = true, features = ["serde"] }
-ryu = "1.0.19"
-itoa = "1.0.14"
+ryu = "1.0.20"
+itoa = "1.0.15"
 serde = { workspace = true, features = ["derive"] }
 
 [build-dependencies]

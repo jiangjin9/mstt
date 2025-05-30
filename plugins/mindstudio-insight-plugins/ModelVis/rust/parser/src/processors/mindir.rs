@@ -1,3 +1,18 @@
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 mod mindir {
     include!(concat!(env!("OUT_DIR"), "/mindir.rs"));
 }
@@ -12,7 +27,7 @@ use smartstring::alias::String;
 use super::{TensorFormatter, format_tensors, parse_pb};
 use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt, StrExt};
 
-pub fn parse_mindir_model(path: &str) -> Option<Model> {
+pub fn parse_mindir(path: &str) -> Option<Model> {
     match parse_pb::<ModelProto>(path) {
         Ok(model_proto) => model_proto.into(),
         _ => None,
@@ -28,12 +43,15 @@ impl From<ModelProto> for Option<Model> {
 
             ctx.prepare(&model.primitives);
             ctx.process_graph(graph);
+            ctx.detect_edges();
 
             return Some(Model {
-                name,
+                name: name.clone(),
                 nodes: ctx.nodes,
-                edges: vec![],
+                edges: ctx.edges,
                 parameters: ctx.parameters,
+                subgraphes: HashMap::new(),
+                nesting_map: HashMap::new(),
             });
         }
 
@@ -44,6 +62,7 @@ impl From<ModelProto> for Option<Model> {
 struct Context {
     prefix: String,
     nodes: HashMap<String, Node>,
+    edges: Vec<(String, String)>,
     node_names: HashSet<String>,
     op_types: HashSet<String>,
     node_name_map: HashMap<String, String>,
@@ -55,12 +74,13 @@ impl Context {
         let prefix = format!("{}:", name).into();
 
         let nodes = HashMap::new();
+        let edges = Vec::with_capacity(32);
         let op_types = HashSet::new();
         let node_names = HashSet::new();
         let node_name_map = HashMap::new();
         let parameters = HashMap::new();
 
-        Context { prefix, nodes, node_names, op_types, node_name_map, parameters }
+        Context { prefix, nodes, edges, node_names, op_types, node_name_map, parameters }
     }
 
     #[inline]
@@ -102,17 +122,37 @@ impl Context {
 
             let (input, output, attributes) = node.extract_details(self)?;
 
-            self.nodes.insert(node_name.clone(), Node {
-                name: node_name,
-                opType: op_type,
-                input,
-                output,
-                attributes,
-                dynamic: false,
-            });
+            self.nodes.insert(
+                node_name.clone(),
+                Node {
+                    name: node_name,
+                    opType: op_type,
+                    input,
+                    output,
+                    attributes,
+                    tensors: vec![],
+                    dynamic: false,
+                },
+            );
         }
 
         None
+    }
+
+    fn detect_edges(&mut self) {
+        for (id, node) in &self.nodes {
+            for source in &node.input {
+                if self.nodes.contains_key(source) {
+                    self.edges.push((source.clone(), id.clone()))
+                }
+            }
+
+            for sink in &node.output {
+                if self.nodes.contains_key(sink) {
+                    self.edges.push((id.clone(), sink.clone()))
+                }
+            }
+        }
     }
 }
 

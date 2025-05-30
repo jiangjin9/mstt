@@ -1,3 +1,18 @@
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 mod geir {
     include!(concat!(env!("OUT_DIR"), "/geir.rs"));
 }
@@ -26,20 +41,34 @@ impl From<ModelDef> for Option<Model> {
                         attributes.insert(String::from(name), val);
                     }
                 }
-                let node =
-                    Node { name: name.clone(), opType: op_type, input, output: vec![], attributes, dynamic:false };
+                let node = Node {
+                    name: name.clone(),
+                    opType: op_type,
+                    input,
+                    output: vec![],
+                    attributes,
+                    tensors: vec![],
+                    dynamic: false,
+                };
 
                 nodes.insert(name, node);
             }
 
-            return Some(Model { name, nodes, edges: vec![], parameters });
+            return Some(Model {
+                name: name.clone(),
+                nodes,
+                edges: vec![],
+                parameters,
+                subgraphes: HashMap::new(),
+                nesting_map: HashMap::new(),
+            });
         }
 
         None
     }
 }
 
-pub fn parse_geir_model(path: &str) -> Option<Model> {
+pub fn parse_geir(path: &str) -> Option<Model> {
     match parse_pb::<ModelDef>(path) {
         Ok(model) => model.into(),
         Err(_) => None,
@@ -104,12 +133,10 @@ fn parse_attr(attr: &AttrDef) -> Option<AttrValue> {
         },
         /// unimplemented
         G(_) => return None,
-        ListListInt(lli) => {
-            StringLikeArray(lli.list_list_i.iter().map(|l| String::from_i64s(&l.list_i)).collect())
-        }
-        ListListFloat(llf) => {
-            StringLikeArray(llf.list_list_f.iter().map(|l| String::from_f32s(&l.list_f)).collect())
-        }
+        ListListInt(lli) =>
+            StringLikeArray(lli.list_list_i.iter().map(|l| String::from_i64s(&l.list_i)).collect()),
+        ListListFloat(llf) =>
+            StringLikeArray(llf.list_list_f.iter().map(|l| String::from_f32s(&l.list_f)).collect()),
         /// used of deprecated api
         Dt(dt) => StringLike(DataType::try_from(*dt).unwrap().as_str_name().into()),
     };

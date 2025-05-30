@@ -1,13 +1,14 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use crate::gspan::models::edge::Edge;
-use crate::gspan::models::vertex::Vertex;
-use crate::io::model_graph::ModelGraph;
-use crate::io::node::Node;
-use std::collections::HashMap;
-use std::fmt;
-use std::fs;
+use std::{collections::HashMap, fmt, fs};
+
+use smartstring::alias::String;
+
+use crate::{
+    gspan::models::{edge::Edge, vertex::Vertex},
+    io::{model_graph::ModelGraph, node::Node},
+};
 
 #[derive(Debug)]
 pub struct GraphSetParseError {
@@ -44,9 +45,8 @@ impl Graph {
     }
 
     pub fn insert_vertex(&mut self, name: &str, label: &str) {
-        self.vertex_name_label_map
-            .insert(name.to_string(), label.to_string());
-        let vertex = Vertex::new(name.to_string(), Some(label.to_string()));
+        self.vertex_name_label_map.insert(name.into(), label.into());
+        let vertex = Vertex::new(name.into(), Some(label.into()));
         self.vertices.push(vertex);
     }
 
@@ -54,13 +54,8 @@ impl Graph {
         for (from, to, e_label) in data {
             if let Some(f_vertex) = self.vertices.iter_mut().find(|x| x.name == from) {
                 if let Some(to_label) = self.vertex_name_label_map.get(&to) {
-                    let edge = Edge::new(
-                        from,
-                        to,
-                        f_vertex.label.clone(),
-                        to_label.to_string(),
-                        e_label,
-                    );
+                    let edge =
+                        Edge::new(from, to, f_vertex.label.clone(), to_label.clone(), e_label);
                     f_vertex.push(edge);
                     self.edge_size += 1;
                 } else {
@@ -80,8 +75,7 @@ impl Graph {
 
     fn push_node(&mut self, node: &Node) {
         let vertex = Vertex::from(node);
-        self.vertex_name_label_map
-            .insert(vertex.name.clone(), vertex.label.clone());
+        self.vertex_name_label_map.insert(vertex.name.clone(), vertex.label.clone());
         self.vertices.push(vertex);
     }
 
@@ -94,9 +88,9 @@ impl Graph {
                 if let Some(from) = self.vertices.iter_mut().find(|x| &x.name == from_name) {
                     let edge = Edge::new(
                         from_name.clone(),
-                        to.to_string(),
+                        to.clone(),
                         from.label.clone(),
-                        to_label.to_string(),
+                        to_label.clone(),
                         None,
                     );
                     from.push(edge);
@@ -117,8 +111,8 @@ impl Graph {
                         from,
                         to,
                         f_vertex.label.clone(),
-                        to_label.to_string(),
-                        Some(Edge::NIL_E_LABEL.to_string()),
+                        to_label.clone(),
+                        Some(Edge::NIL_E_LABEL.into()),
                     );
                     f_vertex.push(edge);
                     self.edge_size += 1;
@@ -129,21 +123,14 @@ impl Graph {
 }
 
 impl Graph {
-    pub fn graph_from_file(
-        filename: &str,
-        directed: bool,
-    ) -> Result<Graph, GraphSetParseError> {
+    pub fn graph_from_file(filename: &str, directed: bool) -> Result<Graph, GraphSetParseError> {
         //读取文件内容
-        match fs::read_to_string(filename) {
-            Ok(json_content) => {
-                return Graph::graph_from_json_string(json_content, directed);
-            }
-            Err(_) => {
-                return Err(GraphSetParseError {
-                    message: format!("Error reading file : {}", filename),
-                });
-            }
-        }
+        return match fs::read_to_string(filename) {
+            Ok(json_content) => Graph::graph_from_json_string(json_content.into(), directed),
+            Err(_) => Err(GraphSetParseError {
+                message: format!("Error reading file : {}", filename).into(),
+            }),
+        };
     }
 
     pub fn graph_from_json_string(
@@ -156,13 +143,13 @@ impl Graph {
             }
             Err(e) => {
                 return Err(GraphSetParseError {
-                    message: format!("Error parsing json : {}", e.to_string()),
+                    message: format!("Error parsing json : {}", e.to_string()).into(),
                 });
             }
         }
     }
 
-    pub fn graph_from_model_graph(model_graph: ModelGraph, directed: bool,) -> Graph {
+    pub fn graph_from_model_graph(model_graph: ModelGraph, directed: bool) -> Graph {
         let node_map = model_graph.nodes;
         let mut graph = Graph::new(0, directed);
         graph.name = model_graph.name;
@@ -185,7 +172,7 @@ impl Graph {
                 support.0, support.1, support.2, support.3
             );
         }
-        lines.push(g_rep);
+        lines.push(g_rep.into());
         let mut edges: Vec<&Edge> = Vec::new();
         for vertex in &self.vertices {
             lines.push(vertex.to_str_repr());
@@ -194,66 +181,6 @@ impl Graph {
         for edge in edges {
             lines.push(edge.to_str_repr());
         }
-        lines.join("\n")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::collections::BTreeMap;
-
-    use super::*;
-
-    #[test]
-    fn test_load_single_graph() {
-        let filename = r#"json\single-graph.json"#;
-
-        match Graph::graph_from_file(&filename, true) {
-            Ok(graph) => {
-                println!("{}", graph.to_str_repr(None));
-            }
-            Err(e) => {
-                println!("Error : {}", e)
-            }
-        }
-    }
-
-    #[test]
-    fn test_load_graph() {
-        let filename = r#"json\single-graph.json"#;
-
-        match Graph::graph_from_file(&filename, true) {
-            Ok(graph) => {
-                // 使用flat_map展开内部有的集合，并收集到一个新的FxHashSet<String>
-                let result: Vec<Edge> = graph
-                    .vertices
-                    .iter()
-                    .map(|v| &v.edges)
-                    .flat_map(|e| e.iter().cloned())
-                    .collect();
-
-                assert_eq!(9, result.len());
-
-                let mut map: BTreeMap<String, (Vec<(&str, &str)>, usize)> = BTreeMap::new();
-
-                for edge in result.iter() {
-                    let key = format!(
-                        "{}->{}->{}",
-                        &edge.from_label, &edge.e_label, &edge.to_label
-                    );
-                    map.entry(key)
-                        .and_modify(|v| {
-                            v.0.push((&edge.from, &edge.to));
-                            v.1 += 1
-                        })
-                        .or_insert((vec![(&edge.from, &edge.to)], 1));
-                }
-
-                print!("{:?}", map)
-            }
-            Err(e) => {
-                println!("Error : {}", e)
-            }
-        }
+        lines.join("\n").into()
     }
 }

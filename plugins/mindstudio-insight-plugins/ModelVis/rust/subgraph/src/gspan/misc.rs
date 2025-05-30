@@ -1,14 +1,14 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use rustc_hash::FxHashSet;
 use std::collections::HashMap;
 
-use crate::gspan::models::edge::Edge;
-use crate::gspan::models::graph::Graph;
-use crate::gspan::models::history::History;
-use crate::gspan::models::projected::Projected;
-use crate::gspan::models::vertex::Vertex;
+use rustc_hash::FxHashSet;
+use smartstring::alias::String;
+
+use crate::gspan::models::{
+    edge::Edge, graph::Graph, history::History, projected::Projected, vertex::Vertex,
+};
 
 // 计算某个子图模式在图集合中的支持度
 // 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的不同的图的数量
@@ -34,20 +34,15 @@ pub fn inner_support(projected: &Projected) -> (usize, usize) {
 
     let mut unify_vertices_list: Vec<FxHashSet<String>> = vec![];
     for cur in projected.projections.iter() {
-        let set: FxHashSet<String> = cur.get_vertex_names()
-                .iter()
-                .map(|f| format!("{}/{}", &f.0, &f.1))
-                .collect();
+        let set: FxHashSet<String> =
+            cur.get_vertex_names().iter().map(|f| format!("{}/{}", &f.0, &f.1).into()).collect();
         // 如果存在
         if unify_vertices_list.contains(&set) {
             continue;
         }
 
         unify_vertices_list.push(set);
-        count_map
-            .entry(cur.gid)
-            .and_modify(|v| *v += 1)
-            .or_insert(1);
+        count_map.entry(cur.gid).and_modify(|v| *v += 1).or_insert(1);
     }
 
     let mut min = usize::MAX;
@@ -64,7 +59,7 @@ pub fn inner_support(projected: &Projected) -> (usize, usize) {
 pub fn get_forward_edges<'a>(g: &Graph, v: &'a Vertex) -> Vec<&'a Edge> {
     let mut result: Vec<&Edge> = Vec::with_capacity(8);
     for edge in &v.edges {
-        if v.label <= g.vertex_name_label_map.get(&edge.to).unwrap().to_string() {
+        if v.label <= g.vertex_name_label_map.get(&edge.to).unwrap().clone() {
             result.push(edge);
         }
     }

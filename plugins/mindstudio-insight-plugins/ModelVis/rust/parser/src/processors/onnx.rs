@@ -1,3 +1,18 @@
+// Copyright (c) 2025, Huawei Technologies Co., Ltd.
+// All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0  (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 mod onnx {
     include!(concat!(env!("OUT_DIR"), "/onnx.rs"));
 }
@@ -10,9 +25,14 @@ use onnx::{
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
-use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
+use crate::{
+    AttrValue,
+    AttrValue::*,
+    Model, Node, SmartStringExt,
+    processors::onnx::onnx::{NodeProto, attribute_proto::AttributeType},
+};
 
-pub fn parse_onnx_model(path: &str) -> Option<Model> {
+pub fn parse_onnx(path: &str) -> Option<Model> {
     match parse_pb::<ModelProto>(path) {
         Ok(model) => model.into(),
         Err(_) => None,
@@ -31,8 +51,46 @@ impl From<ModelProto> for Option<Model> {
         let mut node_ids = Vec::new();
         let mut edges = Vec::new();
 
+        let mut input_map = HashMap::new();
+        let mut output_map = HashMap::new();
+
+        for op in ops {
+            for i in &op.input {
+                input_map.entry(i).and_modify(|x| *x += 1).or_insert(1);
+            }
+
+            for o in &op.output {
+                output_map.entry(o).and_modify(|x| *x += 1).or_insert(1);
+            }
+        }
+
         for (idx, op) in ops.iter().enumerate() {
             let op_type = String::from(&op.op_type);
+            let constant = &op.op_type == "Constant"
+                && op.attribute.len() == 1
+                && op.input.len() == 0
+                && op.output.len() == 1
+                && input_map.get(&op.output[0]) == Some(&1)
+                && output_map.get(&op.output[0]) == Some(&1);
+
+            let attribute = if constant { op.attribute.first() } else { None };
+
+            if let Some(attribute) = attribute {
+                if &attribute.name == "value"
+                    && attribute.r#type() == Tensor
+                    && attribute.t.is_some()
+                {
+                    continue;
+                }
+
+                if &attribute.name == "sparse_value"
+                    && attribute.r#type() == SparseTensor
+                    && attribute.sparse_tensor.is_some()
+                {
+                    continue;
+                }
+            }
+
             let node_id: String = format!("{}_{}", op_type, idx).into();
             let input = String::from_slice(&op.input);
             let output = String::from_slice(&op.output);
@@ -67,6 +125,7 @@ impl From<ModelProto> for Option<Model> {
                 input,
                 output,
                 attributes,
+                tensors: vec![],
                 dynamic: dyn_shape,
             };
 
@@ -76,7 +135,14 @@ impl From<ModelProto> for Option<Model> {
             detect_edges(op, ops, idx, &node_id, &mut edges);
         }
 
-        Some(Model { name, nodes, edges, parameters })
+        Some(Model {
+            name: name.clone(),
+            nodes,
+            edges,
+            parameters,
+            subgraphes: HashMap::new(),
+            nesting_map: HashMap::new(),
+        })
     }
 }
 

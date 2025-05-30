@@ -3,6 +3,7 @@
  */
 use std::collections::HashMap;
 
+use smartstring::alias::String;
 use serde::{Deserialize, Serialize};
 
 use crate::io::node::Node;
