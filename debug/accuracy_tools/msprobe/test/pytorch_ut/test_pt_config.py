@@ -181,7 +181,7 @@ class TestStatisticsConfig(unittest.TestCase):
         self.config.summary_mode = "invalid_mode"
         with self.assertRaises(Exception) as context:
             self.config._check_summary_mode()
-        self.assertIn(str(context.exception), "summary_mode is invalid")
+        self.assertIn(str(context.exception), "[msprobe] 无效参数：")
 
     def test_check_summary_mode_none(self):
         self.config.summary_mode = None
@@ -268,7 +268,7 @@ class TestFreeBenchmarkCheckConfig(unittest.TestCase):
         invalid_config["fuzz_device"] = "cpu"
         invalid_config["pert_mode"] = "INVALID_CPU_MODE"
         config = FreeBenchmarkCheckConfig(invalid_config)
-        self.assertIn("You neet to and can only set fuzz_device as ", str(mock_error.call_args))
+        self.assertIn("You need to and can only set fuzz_device as ", str(mock_error.call_args))
 
     @patch('msprobe.core.common.log.logger.error_log_with_exp')
     def test_check_handler_type_invalid(self, mock_error):

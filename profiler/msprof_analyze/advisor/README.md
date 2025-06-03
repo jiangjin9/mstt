@@ -84,14 +84,14 @@ msprof-analyze advisor命令行包含如下三个参数：
 
 | dimension  | mode                                  | 参数释义                             | 支持场景                         |
 | ---------- |---------------------------------------| ------------------------------------ | ------------------------------------ |
-| overall    | overall summary                       | 计算、通信、空闲等维度对性能数据进行拆解 | PyTorch、MindSpore |
+| overall    | Overall Summary                       | 计算、通信、空闲等维度对性能数据进行拆解 | PyTorch、MindSpore |
 |            | Environment Variable Issues | 环境变量设置推荐             | PyTorch |
 |     | slow rank                             | 慢卡识别                             | PyTorch、MindSpore            |
 |            | slow link                             | 慢链路识别                           | PyTorch、MindSpore          |
 | computation | AICPU Issues              | AI CPU调优                           | PyTorch、MindSpore          |
 |            | Operator Dynamic Shape Issues | 识别动态Shape算子                    | PyTorch   |
-| | AI Core Performance analysis | MatMul、FlashAttentionScore、AI_VECTOR_CORE和MIX_AIV类算子的性能分析 | PyTorch |
-|            | Block Dim                   | Block Dim算子调优                    | PyTorch、MindSpore   |
+| | AI Core Performance Analysis | MatMul、FlashAttentionScore、AI_VECTOR_CORE和MIX_AIV类算子的性能分析 | PyTorch |
+|            | Block Dim Issues                   | Block Dim算子调优                    | PyTorch、MindSpore   |
 |            | Operator No Bound Issues     | 算子瓶颈分析                | PyTorch、MindSpore |
 |            | Fusion Issues                    | 融合算子图调优                        | PyTorch、MindSpore       |
 |            | AI Core Frequency Issues | AI Core算子降频分析                  | PyTorch、MindSpore |
@@ -136,12 +136,12 @@ msprof-analyze advisor命令行包含如下三个参数：
 
 | 参数                               | 说明                                                         | 是否必选 |
 | ---------------------------------- | ------------------------------------------------------------ | -------- |
-| -d<br>--profiling_path             | 性能数据文件或目录所在路径，Ascend PyTorch Profiler采集场景指定为`*_ascend_pt`性能数据结果目录，其他场景指定为`PROF_XXX`性能数据结果目录。建议通过Ascend PyTorch Profiler获取性能数据。<br/>advisor依赖Profiling工具解析后的timeline数据（.json）、summary（.csv）数据以及info.json*文件，请确保指定的“profiling_path”目录下存在以上文件。 | 是       |
+| -d<br>--profiling_path             | 性能数据文件或目录所在路径，Ascend PyTorch Profiler采集场景指定为`*_ascend_pt`性能数据结果目录，MindSpore Profiler采集场景指定为`*_ascend_ms`性能数据结果目录。集群数据需要指定到`*_ascend_pt`或`*_ascend_ms`的父目录。 | 是       |
 | -bp<br/>--benchmark_profiling_path | 基准性能数据所在目录，用于性能比对。性能数据通过Profiling工具采集获取。<br>**computation和schedule不支持该参数。** | 否       |
 | -o<br/>--output_path               | 分析结果输出路径，完成advisor分析操作后会在该目录下保存分析结果数据。默认未配置，为当前目录。 | 否       |
 | -cv<br/>--cann_version             | 使用Profiling工具采集时对应的CANN软件版本。目前配套的兼容版本为“6.3.RC2”，“7.0.RC1”、“7.0.0”、“8.0.RC1”，此字段不填默认按“8.0.RC1”版本数据进行处理，其余版本采集的Profiling数据在分析时可能会导致不可知问题。可通过在环境中执行如下命令获取其version字段：`cat /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/ascend_toolkit_install.info` | 否       |
 | -tv<br/>--torch_version            | 运行环境的torch版本，默认为1.11.0，支持torch1.11.0和torch2.1.0，当运行环境torch版本为其他版本如torch1.11.3时，可以忽略小版本号差异选择相近的torch版本如1.11.0。 | 否       |
-| -pt<br/>--profiling_type           | 配置性能数据采集使用的Profiling工具类型。可取值：<br>        ascend_pytorch_profiler：使用Ascend PyThon Profiler接口方式采集的性能数据时配置，默认值。<br/>        msprof：使用msprof命令行方式采集的性能数据时配置。功能完善中，暂不建议使用。<br/>        mslite：使用[Benchmark](https://gitee.com/ascend/tools/tree/master/ais-bench_workload/tool/ais_bench)工具采集的性能数据时配置。不建议使用。<br>**schedule不支持该参数。** | 否       |
+| -pt<br/>--profiling_type           | 配置性能数据采集使用的Profiling工具类型。可取值：<br>        pytorch：使用Ascend PyThon Profiler接口方式采集的性能数据时配置，默认值。<br/>        mindspore：使用MindSpore Profiler接口方式采集的性能数据时配置。<br/>        mslite：使用[Benchmark](https://gitee.com/ascend/tools/tree/master/ais-bench_workload/tool/ais_bench)工具采集的性能数据时配置。不建议使用。<br>**schedule不支持该参数。** | 否       |
 | --force                            | 强制执行advisor。配置后可强制跳过如下情况：<br/>        指定的目录、文件的用户属主不属于当前用户，忽略属主判断直接执行。<br/>        csv文件大于5G、json文件大于10G、db文件大于8G，忽略文件过大判断直接执行。<br/>配置该参数表示开启强制执行，默认未配置表示关闭。 | 否       |
 | -l<br/>--language                  | 设置分析结果输出的语言，可取值：<br/>        cn：输出中文，默认值。<br/>        en：输出英文。 | 否       |
 | --debug                            | 工具执行报错时可打开此开关，将会展示详细保存堆栈信息。配置该参数表示开启Debug，默认未配置表示关闭。 | 否       |
@@ -233,9 +233,9 @@ communication模块从通信维度进行分析，目前支持通信小包检测�
 
 通信算子字节对齐检测，传输类型为SDMA的通信算子，数据量需要被512字节整除，保证传输带宽不会下降。
 
-![byte_alignment](/img/byte_alignment.png)
+![byte_alignment](./img/byte_alignment.png)
 
-computation模块从device计算性能维度进行分析，能够识别AI CPU、动态Shape、AI Core Performance analysis、Dlock Dim、算子瓶颈、融合算子图、AI Core算子降频分析等问题并给出相应建议。此处不再详细展开，按照报告进行调优即可。示例如下：
+computation模块从device计算性能维度进行分析，能够识别AI CPU、动态Shape、AI Core Performance Analysis、Dlock Dim、算子瓶颈、融合算子图、AI Core算子降频分析等问题并给出相应建议。此处不再详细展开，按照报告进行调优即可。示例如下：
 
 ![computation_1](./img/computation_1.png)
 
@@ -243,7 +243,7 @@ computation模块从device计算性能维度进行分析，能够识别AI CPU、
 
 ![op_no_bound](./img/op_no_bound.png)
 
-![AI Core Performance analysis](./img/AI Core Performance analysis.png)
+![AI_Core_Performance_Analysis](./img/AI_Core_Performance_analysis.png)
 
 上图中torch_npu.npu.set_compile_mode接口介绍请参见[torch_npu.npu.set_compile_mode](https://www.hiascend.com/document/detail/zh/Pytorch/60RC2/apiref/apilist/ptaoplist_000880.html)；AICPU算子替换样例可参考《[Samples of AI CPU Operator Replacement](https://gitee.com/ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20AI%20CPU%20Operator%20Replacement.md)》。
 
@@ -257,11 +257,11 @@ dataloader模块包含Slow Dataloader Issues，主要检测异常高耗时的dat
 
 上图中的`pin_memory`（内存锁定）和`num_workers`（数据加载是子流程数量）参数为[数据加载优化](https://www.hiascend.com/document/detail/zh/Pytorch/60RC2/ptmoddevg/trainingmigrguide/performance_tuning_0019.html)使用。
 
-schedule模块包GC Analysis、含亲和API、aclOpCompile、SyncBatchNorm、SynchronizeStream和Fusible Operator Analysis等多项检测。
+schedule模块包含GC Analysis、亲和API、aclOpCompile、SyncBatchNorm、SynchronizeStream和Fusible Operator Analysis等多项检测。
 
 其中Fusible Operator Analysis解析结果仅打屏展示和保存在`mstt_advisor_{timestamp}.xlsx`文件中，包含“基于host瓶颈的算子序列分析”和“基于mte瓶颈的算子序列分析”页签，如下图：
 
-![Fusible Operator Analysis](/img/Fusible Operator Analysis.png)
+![Fusible_Operator_Analysis](./img/Fusible_Operator_Analysis.png)
 
 | 字段               | 说明                                                         |
 | ------------------ | ------------------------------------------------------------ |
@@ -285,7 +285,7 @@ schedule模块包GC Analysis、含亲和API、aclOpCompile、SyncBatchNorm、Syn
 - `gc.set_threshold(threshold0, thresholdl, threshold2)`：这个函数用于设置垃圾回收的阈值。垃圾回收器将所有对象分为三代（0代、1代和2代），每一代的对象在经历垃圾回收后会被移到下一代。`threshold0`控制第0代的垃圾回收频率，`threshold1`控制第1代的垃圾回收频率，`threshold2`控制第2代的垃圾回收频率。将`threshold0`设为0可以禁用垃圾回收。
 - `gc.disable ()`：这个函数用于禁用自动垃圾回收。调用`gc.disable ()`后，垃圾回收器将不会自动运行，直到手动调用`gc.enable（）`。
 
-如下图示例，Affinity API Issues提示存在可以替换的亲和API并给出对应的堆栈，用户可以根据堆栈找到需要修改的代码，并给出修改案例（[API instruction](https://gitee.com/ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20Fused%20Operator%20API%20Replacement.md)）。
+如下图示例，Affinity API Issues提示存在可以替换的亲和API并给出对应的堆栈，用户可以根据堆栈找到需要修改的代码，并给出修改案例（[API instructions](https://gitee.com/ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20Fused%20Operator%20API%20Replacement.md)）。
 
 ![schedule_3](./img/schedule_3.png)
 
@@ -364,13 +364,13 @@ Jupyter Notebook使用方式如下：
 
    安装环境下保存Ascend PyTorch Profiler采集的性能数据。
 
-3. 进入mstt\profiler\advisor目录执行如下命令启动Jupyter Notebook工具。
+3. 进入mstt\profiler\msprof_analyze\advisor目录执行如下命令启动Jupyter Notebook工具。
 
    ```bash
    jupyter notebook
    ```
 
-   执行成功则自动启动浏览器读取mstt\profiler\advisor目录，如下示例：
+   执行成功则自动启动浏览器读取mstt\profiler\msprof_analyze\advisor目录，如下示例：
 
    ![jupyter_report](./img/jupyter_report.PNG)
 
