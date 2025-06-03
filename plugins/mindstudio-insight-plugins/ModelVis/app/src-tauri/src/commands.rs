@@ -1,0 +1,362 @@
+use std::{
+    env::home_dir,
+    error::Error,
+    fs::{create_dir, File},
+    io::{BufReader, BufWriter},
+    path::Path,
+    time::Instant,
+};
+
+use ahash::{HashMap, HashMapExt};
+use anyhow::Result;
+use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
+use parser::{parse_bin, Model};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use smartstring::alias::String;
+use subgraph::{result::JSONResult, subgraphs_bin};
+use tauri::{path::BaseDirectory, AppHandle, Manager, Result as InvokeResult};
+use tauri_plugin_shell::ShellExt;
+
+#[allow(non_snake_case)]
+#[derive(Debug, Serialize, Deserialize)]
+struct RenderNode {
+    id: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    opType: String,
+}
+
+impl RenderNode {
+    fn new(id: String, node: &GraphNode, op_type: String) -> Self {
+        let x = (node.x - node.width / 2.0).round() as i32;
+        let y = (node.y - node.height / 2.0).round() as i32;
+        let width = node.width as i32;
+        let height = node.height as i32;
+
+        Self { id, x, y, width, height, opType: op_type }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct Point {
+    x: f32,
+    y: f32,
+}
+
+fn line_curve(points: &[Point]) -> String {
+    let n = points.len();
+    if n < 3 {
+        return String::new();
+    }
+
+    let mut path = format!("M{},{}", points[0].x, points[0].y);
+
+    for i in 1..n - 2 {
+        let p1 = points[i];
+        let p2 = points[i + 1];
+        let p3 = points[i + 2];
+
+        let x1 = (p1.x + p2.x) / 2.0;
+        let y1 = (p1.y + p2.y) / 2.0;
+
+        let x2 = (p2.x + p1.x) / 2.0;
+        let y2 = (p2.y + p1.y) / 2.0;
+
+        let x3 = (2.0 * p2.x + p3.x) / 3.0;
+        let y3 = (2.0 * p2.y + p3.y) / 3.0;
+
+        path.push_str(&format!("C{},{},{},{},{},{}", x1, y1, x2, y2, x3, y3));
+    }
+
+    let p1 = points[n - 2];
+    let p2 = points[n - 1];
+
+    let x1 = (p1.x + p2.x) / 2.0;
+    let y1 = (p1.y + p2.y) / 2.0;
+
+    let x2 = p2.x;
+    let y2 = p2.y;
+
+    path.push_str(&format!("C{},{},{},{},{},{}", x1, y1, x2, y2, x2, y2));
+
+    String::from(path)
+}
+
+type BoundsArray = (i32, i32, i32, i32);
+
+fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+
+    for point in points {
+        min_x = min_x.min(point.x);
+        min_y = min_y.min(point.y);
+        max_x = max_x.max(point.x);
+        max_y = max_y.max(point.y);
+    }
+
+    (
+        min_x.round() as i32,
+        min_y.round() as i32,
+        (max_x - min_x).round() as i32,
+        (max_y - min_y).round() as i32,
+    )
+}
+
+#[derive(Serialize)]
+struct RenderEdge {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    source: String,
+    target: String,
+    points: Vec<Point>,
+    path: String,
+}
+
+impl RenderEdge {
+    fn new(source: String, target: String, edge: &GraphEdge) -> Self {
+        let mut points = Vec::new();
+
+        if let Some(ps) = &edge.points {
+            for p in ps {
+                points.push(Point { x: p.x, y: p.y });
+            }
+        }
+
+        let path = line_curve(&points);
+        let (x, y, width, height) = calc_edge_bounding(&points);
+
+        Self { x, y, width, height, source, target, points, path }
+    }
+}
+
+fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
+    let mut g = Graph::default();
+
+    let mut counter: Key = 0;
+
+    let mut name_key = HashMap::new();
+    let mut key_name = HashMap::new();
+
+    for key in model.nodes.keys() {
+        name_key.insert(key.clone(), counter);
+        key_name.insert(counter, key.clone());
+        counter += 1;
+    }
+
+    for (source, target) in &model.edges {
+        if let (Some(&s), Some(&t)) = (name_key.get(source), name_key.get(target)) {
+            g.set_edge(s, t, Some(GraphEdge::of(s, t)));
+        }
+    }
+
+    for (_, node) in &model.nodes {
+        let key = name_key[&node.name];
+        g.set_node(key, Some(GraphNode::of(0.0, 0.0, 100.0, 30.0)));
+    }
+
+    layout(&mut g);
+
+    let mut nodes = Vec::with_capacity(g.nodes.len());
+    let mut edges = Vec::with_capacity(g.edge_values.len());
+
+    for (id, node) in &g.nodes {
+        let node_id = &key_name[id];
+        let op_type = model.nodes[node_id].opType.clone();
+        let node = RenderNode::new(node_id.clone(), node, op_type);
+        nodes.push(node);
+    }
+
+    for (&id, edge) in &g.edge_values {
+        let (s, t) = id.decode();
+        let source = key_name[&s].clone();
+        let target = key_name[&t].clone();
+
+        let edge = RenderEdge::new(source, target, edge);
+        edges.push(edge);
+    }
+
+    (nodes, edges)
+}
+
+#[derive(Serialize)]
+pub struct LayoutRet {
+    model: Model,
+    nodes: Vec<RenderNode>,
+    edges: Vec<RenderEdge>,
+}
+
+#[tauri::command]
+pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutRet> {
+    let script_path = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource)?;
+
+    let s1 = Instant::now();
+    let model = parse_bin(&path)?;
+    println!("parse costs {:?}", s1.elapsed());
+
+    let tmp_folder = home_dir().unwrap().join(".llm_visual");
+    if !tmp_folder.exists() {
+        create_dir_750(&tmp_folder)?;
+    }
+    let dst = tmp_folder.join("rs.json");
+    let s2 = Instant::now();
+    write_to_json(&model, dst);
+    println!("encode costs {:?}", s2.elapsed());
+
+    let ts_path = script_path.to_str().unwrap();
+
+    let s3 = Instant::now();
+    let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path]);
+    let _ = bun_command.output().await;
+    println!("layout costs {:?}", s3.elapsed());
+
+    let s4 = Instant::now();
+    let gen = tmp_folder.join("ts.json");
+    let js_ret: JSLayoutRet = read_from(&gen);
+    println!("decode costs {:?}", s4.elapsed());
+
+    Ok(merge_ret(js_ret, model))
+}
+
+fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
+    let file = create_file_640(path).unwrap();
+    let writer = BufWriter::new(file);
+    serde_json::to_writer(writer, data).unwrap()
+}
+
+#[derive(Debug, Deserialize)]
+struct JSEdge {
+    source: String,
+    target: String,
+    points: Vec<Point>,
+}
+
+impl From<JSEdge> for RenderEdge {
+    fn from(value: JSEdge) -> Self {
+        let (x, y, width, height) = calc_edge_bounding(&value.points);
+        let path = line_curve(&value.points);
+
+        Self {
+            source: value.source,
+            target: value.target,
+            points: value.points,
+            x,
+            y,
+            width,
+            height,
+            path,
+        }
+    }
+}
+
+impl FromIterator<JSEdge> for Vec<RenderEdge> {
+    fn from_iter<T: IntoIterator<Item = JSEdge>>(iter: T) -> Self {
+        iter.into_iter().map(|j| RenderEdge::from(j)).collect()
+    }
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Deserialize)]
+struct JSNode {
+    id: String,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    opType: String,
+}
+
+impl From<JSNode> for RenderNode {
+    fn from(value: JSNode) -> Self {
+        Self {
+            id: value.id,
+            x: value.x.round() as i32,
+            y: value.y.round() as i32,
+            width: value.width.round() as i32,
+            height: value.height.round() as i32,
+            opType: value.opType,
+        }
+    }
+}
+
+impl FromIterator<JSNode> for Vec<RenderNode> {
+    fn from_iter<T: IntoIterator<Item = JSNode>>(iter: T) -> Self {
+        iter.into_iter().map(|j| RenderNode::from(j)).collect()
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct JSLayoutRet {
+    nodes: Vec<JSNode>,
+    edges: Vec<JSEdge>,
+}
+
+fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
+    LayoutRet {
+        nodes: jsr.nodes.into_iter().collect(),
+        edges: jsr.edges.into_iter().collect(),
+        model,
+    }
+}
+
+fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
+    let file = File::open(path).unwrap();
+    let reader = BufReader::new(file);
+    serde_json::from_reader::<_, T>(reader).unwrap()
+}
+
+#[tauri::command]
+pub fn mine_subgraph(path: &str, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+    wrap(subgraphs_bin(path, min, max))
+}
+
+fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
+    src.map_err(|e| e.into())
+}
+
+fn create_file_640(path: &str) -> io::Result<File> {
+    #[cfg(unix)]
+    {
+        use std::{
+            fs::{OpenOptions, Permissions},
+            os::unix::fs::PermissionsExt,
+        };
+
+        let file = OpenOptions::new().create(true).write(true).open(path)?;
+
+        let permissions = Permissions::from_mode(0o640);
+        file.set_permissions(permissions)?;
+
+        Ok(file)
+    }
+
+    #[cfg(windows)]
+    {
+        File::create(path)
+    }
+}
+
+fn create_dir_750(path: &str) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
+
+        create_dir_all(path)?;
+
+        let permissions = Permissions::from_mode(0o750);
+        fs::set_permissions(path, permissions)?;
+    }
+
+    #[cfg(windows)]
+    {
+        create_dir(path)?
+    }
+
+    Ok(())
+}
