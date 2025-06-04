@@ -13,35 +13,29 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
 mod onnx {
     include!(concat!(env!("OUT_DIR"), "/onnx.rs"));
 }
 
 use ahash::{HashMap, HashMapExt};
+use anyhow::Result;
 use onnx::{
-    AttributeProto, GraphProto, ModelProto, SparseTensorProto, TensorProto,
-    attribute_proto::AttributeType::*,
+    AttributeProto, GraphProto, ModelProto, NodeProto, SparseTensorProto, TensorProto,
+    attribute_proto::{AttributeType, AttributeType::*},
 };
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
-use crate::{
-    AttrValue,
-    AttrValue::*,
-    Model, Node, SmartStringExt,
-    processors::onnx::onnx::{NodeProto, attribute_proto::AttributeType},
-};
+use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
 
-pub fn parse_onnx(path: &str) -> Option<Model> {
-    match parse_pb::<ModelProto>(path) {
-        Ok(model) => model.into(),
-        Err(_) => None,
-    }
+pub fn parse_onnx(path: &str) -> Result<Model> {
+    parse_pb::<ModelProto>(path).map(|m| m.into())
 }
 
-impl From<ModelProto> for Option<Model> {
+impl From<ModelProto> for Model {
     fn from(value: ModelProto) -> Self {
-        let Some(graph) = value.graph else { return None };
+        let Some(graph) = value.graph else { unreachable!() };
 
         let name = String::from(&graph.name);
         let mut nodes = HashMap::new();
@@ -135,14 +129,14 @@ impl From<ModelProto> for Option<Model> {
             detect_edges(op, ops, idx, &node_id, &mut edges);
         }
 
-        Some(Model {
+        Model {
             name: name.clone(),
             nodes,
             edges,
             parameters,
             subgraphes: HashMap::new(),
             nesting_map: HashMap::new(),
-        })
+        }
     }
 }
 

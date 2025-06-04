@@ -13,10 +13,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
 mod mindir {
     include!(concat!(env!("OUT_DIR"), "/mindir.rs"));
 }
 
+use anyhow::Result;
 use ahash::{HashMap, HashMapExt, HashSet, HashSetExt};
 use mindir::{
     AttributeProto, GraphProto, ModelProto, NodeProto, PrimitiveProto, TensorProto,
@@ -27,35 +29,30 @@ use smartstring::alias::String;
 use super::{TensorFormatter, format_tensors, parse_pb};
 use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt, StrExt};
 
-pub fn parse_mindir(path: &str) -> Option<Model> {
-    match parse_pb::<ModelProto>(path) {
-        Ok(model_proto) => model_proto.into(),
-        _ => None,
-    }
+pub fn parse_mindir(path: &str) -> Result<Model> {
+    parse_pb::<ModelProto>(path).map(|m| m.into())
 }
 
-impl From<ModelProto> for Option<Model> {
+impl From<ModelProto> for Model {
     fn from(model: ModelProto) -> Self {
-        if let Some(graph) = model.graph {
-            let name = String::from(graph.name());
+        let Some(graph) = model.graph else { unreachable!() };
 
-            let mut ctx = Context::new(name.clone());
+        let name = String::from(graph.name());
 
-            ctx.prepare(&model.primitives);
-            ctx.process_graph(graph);
-            ctx.detect_edges();
+        let mut ctx = Context::new(name.clone());
 
-            return Some(Model {
-                name: name.clone(),
-                nodes: ctx.nodes,
-                edges: ctx.edges,
-                parameters: ctx.parameters,
-                subgraphes: HashMap::new(),
-                nesting_map: HashMap::new(),
-            });
+        ctx.prepare(&model.primitives);
+        ctx.process_graph(graph);
+        ctx.detect_edges();
+
+        Model {
+            name: name.clone(),
+            nodes: ctx.nodes,
+            edges: ctx.edges,
+            parameters: ctx.parameters,
+            subgraphes: HashMap::new(),
+            nesting_map: HashMap::new(),
         }
-
-        None
     }
 }
 
