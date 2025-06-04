@@ -775,7 +775,7 @@ class MonitorConst:
     POST_PARAM = "param_updated"
 
     CSV_HEADER = ["vpp_stage", "name", "step"]
-    CSV_HEADER_XY = ["vpp_stage", "name", "step", "micro_step"]
+    CSV_HEADER_MICRO_STEP = ["vpp_stage", "name", "step", "micro_step"]
     OUTPUT_DIR_PATTERN = r"([\w-]{0,20})-rank(\d{1,5})-"
     ANOMALY_JSON = "anomaly.json"
     ANALYSE_JSON = "anomaly_analyse.json"
