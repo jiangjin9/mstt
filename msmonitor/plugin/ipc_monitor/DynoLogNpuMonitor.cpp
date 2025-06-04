@@ -43,6 +43,7 @@ bool DynoLogNpuMonitor::Init()
 
 ErrCode DynoLogNpuMonitor::DealMonitorReq(MsptiMonitorCfg& cmd)
 {
+    LOG(INFO) << "Deal monitor request";
     if (cmd.monitorStop) {
         if (msptiMonitor_.IsStarted()) {
             LOG(INFO) << "Stop mspti monitor thread successfully";
