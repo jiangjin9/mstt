@@ -25,7 +25,7 @@ from mindspore import nn, ops
 
 from msprobe.core.common.const import Const as CoreConst
 from msprobe.core.common.const import FileCheckConst
-from msprobe.core.common.file_utils import load_npy, save_json, remove_path, load_yaml
+from msprobe.core.common.file_utils import load_npy, save_json, remove_path, load_yaml, move_file
 from msprobe.mindspore.common.log import logger
 
 CONSTRUCT_FILE_NAME = "construct.json"
@@ -233,7 +233,7 @@ def rename_filename(path):
         if CoreConst.BACKWARD_PATTERN in filename:
             new_file_name = filename.replace(CoreConst.BACKWARD_PATTERN,
                                              CoreConst.BACKWARD_PATTERN + str(cell_index) + CoreConst.SEP)
-        os.rename(os.path.join(path, filename), os.path.join(path, new_file_name))
+        move_file(os.path.join(path, filename), os.path.join(path, new_file_name))
     logger.info("==========The rename_filename phase is Finished!==========")
 
 
@@ -351,7 +351,7 @@ def process_file(file_path):
             param_index = parts[-2].split(CoreConst.REPLACEMENT_CHARACTER)[0]
             pre_parts = CoreConst.SEP.join(parts[:-2])
             new_file_name = pre_parts + CoreConst.SEP + param_index + CoreConst.NUMPY_SUFFIX
-            os.rename(os.path.join(data_file_dir, data_file_name), os.path.join(data_file_dir, new_file_name))
+            move_file(os.path.join(data_file_dir, data_file_name), os.path.join(data_file_dir, new_file_name))
             logger.info(f"{data_file_name} is renamed to {new_file_name}")
         else:
             logger.warning(f"Failed to rename {data_file_name}.")
