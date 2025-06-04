@@ -60,7 +60,7 @@ class BasePrecisionDebugger:
     def check_input_params(config_path, task, dump_path, level):
         if not config_path:
             config_path = os.path.join(os.path.dirname(__file__),
-                                       "../../../../../../att_clone/debug/accuracy_tools/msprobe/config.json")
+                                       "../../config.json")
         if config_path is not None:
             if not isinstance(config_path, str):
                 raise MsprobeException(
@@ -133,7 +133,7 @@ class BasePrecisionDebugger:
     def parse_config_path(self, json_file_path, task):
         if not json_file_path:
             json_file_path = os.path.join(os.path.dirname(__file__),
-                                          "../../../../../../att_clone/debug/accuracy_tools/msprobe/config.json")
+                                          "../../config.json")
         json_config = load_json(json_file_path)
         common_config = CommonConfig(json_config)
         if task:
