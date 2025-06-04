@@ -121,6 +121,16 @@ class BaseRecipeAnalysis(ABC):
             else:
                 logger.error(f"Unknown dump data type: {type(data)}")
 
+    def append_data(self, data, file_name, table_name=None, index=True, custom_db_path=None):
+        if table_name:
+            result_db = custom_db_path if custom_db_path else os.path.join(self.output_path, file_name)
+            conn, cursor = DBManager.create_connect_db(result_db)
+            if isinstance(data, pd.DataFrame):
+                data.to_sql(table_name, conn, if_exists='append', index=index)
+            else:
+                logger.error(f"Unknown dump data type: {type(data)}")
+            DBManager.destroy_db_connect(conn, cursor)
+
     def create_notebook(self, filename, notebook_template_dir=None, replace_dict=None):
         if notebook_template_dir is None:
             template_path = os.path.dirname(__file__)
