@@ -69,7 +69,11 @@ class Service:
         self.ori_customer_func = {}
 
     def build_hook(self, module_type, name):
-        def pre_hook(api_or_module_name, module, args, kwargs=None):
+                
+        def pre_hook(module, args, kwargs=None):
+            api_or_module_name = name
+            if module_type == BaseScope.Module_Type_API:
+                api_or_module_name = name + str(HOOKModule.get_module_count(name)) + Const.SEP + Const.FORWARD
             kwargs = {} if kwargs is None else kwargs
 
             if module_type == BaseScope.Module_Type_Module or \
@@ -79,7 +83,6 @@ class Service:
 
             self.inner_switch = True
             module.forward_data_collected = True
-            HOOKModule.add_module_count(name)
             self.data_collector.update_api_or_module_name(api_or_module_name)
 
             if self.config.online_run_ut:
@@ -142,12 +145,17 @@ class Service:
                     # 记录当前模块的参数梯度信息已占位
                     self.params_grad_info[grad_name] = True
 
-        def forward_hook(api_or_module_name, module, args, kwargs_or_output, output_or_kwargs=None):
+        def forward_hook(module, args, kwargs_or_output, output_or_kwargs=None):
             if not self.should_execute_hook(module_type, module, True):
                 return None
             is_recompute = is_recomputation()
+            api_or_module_name = name
+            if module_type == BaseScope.Module_Type_API:
+                api_or_module_name = name + str(HOOKModule.get_module_count(name)) + Const.SEP + Const.FORWARD
             kwargs = kwargs_or_output if torch_version_above_or_equal_2 else {}
             output = output_or_kwargs if torch_version_above_or_equal_2 else kwargs_or_output
+
+            HOOKModule.add_module_count(name)
 
             self.inner_switch = True
             if self.config.online_run_ut:
@@ -207,9 +215,13 @@ class Service:
             self.inner_switch = False
             return output
 
-        def backward_hook(api_or_module_name, module, grad_input, grad_output):
+        def backward_hook(module, grad_input, grad_output):
             if not self.should_execute_hook(module_type, module, False):
                 return
+            api_or_module_name = name
+            if module_type == BaseScope.Module_Type_API:
+                api_or_module_name = name + str(HOOKModule.get_module_count(name) - 1) + Const.SEP + Const.FORWARD
+            api_or_module_name = replace_last_occurrence(api_or_module_name, Const.FORWARD, Const.BACKWARD)
             is_recompute = is_recomputation()
 
             self.inner_switch = True
@@ -232,13 +244,10 @@ class Service:
             self.inner_switch = False
 
         pid = os.getpid()
-        full_forward_name = name
-        if module_type == BaseScope.Module_Type_API:
-            full_forward_name = name + str(HOOKModule.get_module_count(name)) + Const.SEP + Const.FORWARD
-        full_backward_name = replace_last_occurrence(full_forward_name, Const.FORWARD, Const.BACKWARD)
-        pre_forward_hook_fn = functools.partial(pre_hook, full_forward_name)
-        forward_hook_fn = functools.partial(forward_hook, full_forward_name)
-        backward_hook_fn = functools.partial(backward_hook, full_backward_name)
+
+        pre_forward_hook_fn = pre_hook
+        forward_hook_fn = forward_hook
+        backward_hook_fn = backward_hook
 
         return pre_forward_hook_fn, forward_hook_fn, backward_hook_fn
 
