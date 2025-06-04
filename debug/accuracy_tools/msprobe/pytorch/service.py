@@ -319,6 +319,7 @@ class Service:
         if self.config.async_dump and self.config.task in [Const.STATISTICS, Const.TENSOR]:
             self.data_collector.data_processor.dump_async_data()
         self.data_collector.write_json()
+        self.reset_status()
 
     def step(self):
         if self.should_stop_service:

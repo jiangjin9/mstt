@@ -75,7 +75,7 @@ functional:
   - rrelu
   - rrelu_
   - logsigmoid
-  - gelu
+  # - gelu
   - hardshrink
   - tanhshrink
   - softsign
@@ -90,7 +90,7 @@ functional:
   - hardsigmoid
   - linear
   - bilinear
-  - silu
+  # - silu
   - hardswish
   - embedding
   - embedding_bag
