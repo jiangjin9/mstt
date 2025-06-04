@@ -87,7 +87,7 @@ class P2PPairing(BaseRecipeAnalysis):
             f"""
             UPDATE {self.TARGET_TABLE_NAME}
             SET {self.COL_NAME_P2P_CONNECTION_ID} = ?
-            WHERE {ProfilerTableConstant.OP_ID} = ?;""",
+            WHERE {ProfilerTableConstant.OP_NAME} = ?;""",
             [(row[self.COL_NAME_P2P_CONNECTION_ID], row[P2PPairingExport.CO_OP_NAME])
              for _, row in df_result.iterrows()]
         )
@@ -129,8 +129,7 @@ class P2PPairing(BaseRecipeAnalysis):
         def check_dst_rank_unique(group):
             return group[P2PPairingExport.DST_RANK].nunique() == 1
 
-        unique_dst_rank: pd.DataFrame = (df.groupby(P2PPairingExport.OP_NAME)
-                                         .apply(check_dst_rank_unique, include_groups=False))
+        unique_dst_rank: pd.DataFrame = (df.groupby(P2PPairingExport.OP_NAME).apply(check_dst_rank_unique))
 
         def get_dst_rank_value(group):
             if group[P2PPairingExport.DST_RANK].nunique() == 1:
@@ -138,7 +137,7 @@ class P2PPairing(BaseRecipeAnalysis):
             return np.nan
 
         dst_rank_value: pd.DataFrame = (df.groupby(P2PPairingExport.OP_NAME, group_keys=False).
-                                        apply(get_dst_rank_value, include_groups=False))
+                                        apply(get_dst_rank_value))
 
         df = df.copy()
         df[self.COL_NAME_IS_UNIQUE_VALUE] = df[P2PPairingExport.OP_NAME].map(unique_dst_rank)

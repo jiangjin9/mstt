@@ -29,10 +29,6 @@ logger = get_logger()
 
 
 class SlowRankPPStageAnalysis(BaseRecipeAnalysis):
-    TP_SIZE = "tensor_model_parallel_size"
-    PP_SIZE = "pipeline_model_parallel_size"
-    DP_SIZE = "data_parallel_size"
-
     def __init__(self, params):
         super().__init__(params)
         logger.info("SlowRank PPstage analysis init.")
@@ -124,58 +120,7 @@ class SlowRankPPStageAnalysis(BaseRecipeAnalysis):
                 rank_pp_stage_map[rank] = i
                 rank += 1
         return rank_pp_stage_map
-    
-    def load_distributed_args(self):
-        tp_size = self._extra_args.get("tp", None)
-        pp_size = self._extra_args.get("pp", None)
-        dp_size = self._extra_args.get("dp", None)
 
-        if tp_size and pp_size and dp_size:
-            if tp_size <= 0 or pp_size <= 0 or dp_size <= 0:
-                logger.error("Invalid distributed_args, tp pp dp < 0.")
-                return None
-            return {
-                self.TP_SIZE: tp_size,
-                self.DP_SIZE: dp_size,
-                self.PP_SIZE: pp_size,
-                }
-        else:
-            rank_id = list(self._data_map.keys())[0]
-            profiler_db_path = self._data_map[rank_id]
-            db_path = os.path.join(profiler_db_path, Constant.SINGLE_OUTPUT, f"ascend_pytorch_profiler_{rank_id}.db")
-            if os.path.exists(db_path):
-                try:
-                    service = DatabaseService(db_path)
-                    service.add_table_for_query("META_DATA", ["name", "value"])
-                    df = service.query_data().get("META_DATA", None)
-                    distributed_args = df.loc[df["name"] == "distributed_args", "value"]
-                    if distributed_args.empty:
-                        logger.error("Distributed args not in profiling files, please input manually.")
-                    else:
-                        distributed_args = json.loads(distributed_args.values[0])
-                except Exception as err:
-                    logger.error(err)
-                    logger.error("Distributed args not in profiling files, please input manually.")
-                    return None
-                
-                tp_size = distributed_args.get(self.TP_SIZE, 1)
-                pp_size = distributed_args.get(self.PP_SIZE, 1)
-                dp_size = distributed_args.get(self.DP_SIZE, 1)
-                if not isinstance(tp_size, int) or not isinstance(pp_size, int) or not isinstance(dp_size, int):
-                    logger.error("Invalid distributed_args in profiling files, please input manually.")
-                    return None
-                if tp_size <= 0 or pp_size <= 0 or dp_size <= 0:
-                    logger.error("Invalid distributed_args in profiling files, please input manually.")
-                    return None
-                return {
-                    self.TP_SIZE: tp_size,
-                    self.PP_SIZE: pp_size,
-                    self.DP_SIZE: dp_size,
-                }
-            
-            logger.error(f"Db_file: {db_path} not exist.")
-            return None
-            
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
         df = CommunicationTimeExport(profiler_db_path, analysis_class).read_export_db()
@@ -247,7 +192,7 @@ class SlowRankPPStageStepAnalysis:
                 max_time_dict[pp_idx][op_name] = max_time
                 mean_time_dict[pp_idx][op_name] = mean_time
                 count_dict[pp_idx][op_name] = len(ops)
-        
+
         analysis_result = pd.DataFrame(
             columns=[
                 "ppIdx", 
@@ -259,7 +204,7 @@ class SlowRankPPStageStepAnalysis:
                 "perpetratorRank"
                 ]
             )
-        
+
         for pp_idx in min_time_dict.keys():
             for op_name in min_time_dict[pp_idx].keys():
                 analysis_result.loc[len(analysis_result)] = [
@@ -277,14 +222,14 @@ class SlowRankPPStageStepAnalysis:
         vote_result.set_index(["rankId"], inplace=True)
 
         return analysis_result, vote_result
-    
+
     def analysis(self, pp_stage_rank_map):
         self.select_exclude_ranks()
         p2p_op_group, pp_op_group = self.grouping_pp_stage_ops(pp_stage_rank_map)
         p2p_analysis_result, p2p_vote_result = self.analysis_pp_stage(p2p_op_group)
         pp_analysis_result, pp_vote_result = self.analysis_pp_stage(pp_op_group)
         return p2p_analysis_result, p2p_vote_result, pp_analysis_result, pp_vote_result
-    
+
     def select_exclude_ranks(self):
         grouped_df = self.comm_ops.groupby("rank")
         for rank in grouped_df.groups.keys():
@@ -292,4 +237,3 @@ class SlowRankPPStageStepAnalysis:
             ops_num = ops_groupby_rank.groupby("opName").size().values
             if len(set(ops_num)) > 1:
                 self.exclude_ranks.append(rank)
-        

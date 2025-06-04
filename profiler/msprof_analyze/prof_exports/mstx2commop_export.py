@@ -16,19 +16,25 @@
 from msprof_analyze.prof_exports.base_stats_export import BaseStatsExport
 
 QUERY = """
-SELECT 
-    ta.startNs, 
-    ta.endNs, 
-    ta.connectionId, 
+SELECT
+    ta.startNs,
+    ta.endNs,
+    ta.connectionId,
     si.value
-from 
-    MSTX_EVENTS ms 
-JOIN 
-    TASK ta 
+FROM
+    MSTX_EVENTS ms
+JOIN
+    TASK ta
     ON ms.connectionId == ta.connectionId
-JOIN 
-    STRING_IDS si 
+JOIN
+    STRING_IDS si
     ON ms.message == si.id
+WHERE
+    si.value LIKE '%"streamId":%'
+    AND si.value LIKE '%"count":%'
+    AND si.value LIKE '%"dataType":%'
+    AND si.value LIKE '%"groupName":%'
+    AND si.value LIKE '%"opName":%'
     """
 
 

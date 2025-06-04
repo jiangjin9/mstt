@@ -91,6 +91,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
    | slow_rank                    | 集群场景通信算子快慢卡汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。输出交付件cluster_analysis.db中展示各个rank按照当前的快慢卡统计算法得出的快慢卡影响次数。                                                                                                                       |    |
    | p2p_pairing                  | 集群场景P2P算子生成全局关联索引，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。输出的关联索引会作为一个新的字段`opConnectionId`附在原性能数据ascend_pytorch_profiler_{rank_id}.db文件的`COMMUNICATION_OP`的表中。                                                                         | 否  |
    | filter_db                    | 基于ascend_pytorch_profiler_{rank_id}.db文件，提取通信类大算子数据，计算类关键函数和框架关键函数，节约90%+ 内存，促进快速全局分析。                                                                                                                                                          | 否  |
+   | pp_chart                     | 基于打点后的ascend_pytorch_profiler_{rank_id}.db文件，分析打点数据，还原pp流水图 | 否  |
    | 自定义分析参数                      | 与cann_api_sum、compute_op_sum、hccl_sum等参数功能类似，用户可自定义一套性能数据的分析规则，需要详细了解性能分析的开发人员，具体开发指导请参见“[自定义分析规则开发指导](#自定义分析规则开发指导)”。                                                                                                                          | 否  |
 
    --parallel_mode参数示例如下：
@@ -732,6 +733,74 @@ output_dir
 结果：
 
 会在集群数据的ascend_pytorch_profiler_{rank_id}.db的Communication_OP表中新增一列opConnectionId。 根据这个opConnectionId可以把不同rank的P2P算子连线。
+
+
+### pp_chart
+
+说明： 这个能力需要首先要使用轻量化打点在前反向前后打点，然后使用mstt进行处理，最后用MindStudio Insight进行显示。
+
+#### 打点
+
+以DualpipeV2为例，找到前反向代码，在dualpipev_schedules.py里面添加如下代码(仅为示例，需要注意这段代码添加的位置)：
+```
+import torch_npu
+def step_wrapper(func, msg: str):
+    def wrapper(*args, **kwargs):
+        new_msg = {"name": msg}
+        if msg = "forward_step_with_model_graph" and kwargs.get("extra_block_kwargs") is not None:
+            new_msg["name"] = "forward_backward_overlaping"
+        if "current_microbatch" in kwargs:
+            new_msg["current_microbatch"] = kwargs["current_microbatch"]
+        if msg == "WeightGradStore_pop" and len(WeightGradStore.cache) == 0:
+            mstx_state_step_range_id = None
+        else:
+            mstx_state_step_range_id = torch_npu.npu.mstx.range_start(str(new_msg), torch_npu.npu.current_stream())
+        out = func(*args, **kwargs)
+        if mstx_state_step_range_id is not None:
+            torch_npu.npu.mstx.range_end(mstx_state_step_range_id)
+            mstx_state_step_range_id = None
+        return out
+    return wrapper
+
+forward_step_with_model_graph = step_wrapper(forward_step_with_model_graph, "forward_step_with_model_graph")
+forward_step_no_model_graph = step_wrapper(forward_step_no_model_graph, "forward_step_no_model_graph")
+backward_step_with_model_graph = step_wrapper(backward_step_with_model_graph, "backward_step_with_model_graph")
+backward_step = step_wrapper(backward_step, "backward_step")
+WeightGradStore.pop = step_wrapper(WeightGradStore.pop, "WeightGradStore.pop")
+```
+
+同时，采集profiling数据时，需要添加metadata：
+
+```
+prof.add_metadata('pp_info', json.dumps(
+    {
+        'pp_type': 'dualpipev',
+        'microbatch_num': 10,
+    }
+))
+# microbatch_num需要替换成实际的值
+```
+
+#### StepTaskInfo
+
+说明：
+
+基于上一章节打点后的db格式的集群性能数据，进行处理，生成表格，供可视化显示
+
+格式：
+
+| 字段名 | 类型 | 含义 |
+| ------ | ---- | ---- |
+| name    | TEXT    | 前反向信息 |
+| startNs | INTEGER | 在device上开始时间 |
+| endNs   | INTEGER | 在device上结束时间 |
+| type    | INTEGER | 类型，不同类型显示不同颜色 |
+
+#### 通信
+
+当profiler_level设为Level_none时，COMMUNICATION_OP这个表不存在，需要使用mstx2commop这个分析能力将通信内置打点转换为通信算子，这样就会生成这个表。pp流水图也可以显示send和recv。
+
+有了COMMUNICATION_OP这个表，需要使用分析能力p2p_pairing。这样pp流水图也可以显示send和recv的连线，但是这个能力需要level1及以上。
 
 
 ## 附录
