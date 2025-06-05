@@ -18,6 +18,7 @@ mod onnx {
     include!("./gen.rs");
 }
 
+use anyhow::Result;
 use ahash::{HashMap, HashMapExt};
 use onnx::{
     AttributeProto, GraphProto, ModelProto, NodeProto, SparseTensorProto, TensorProto,
@@ -33,48 +34,39 @@ use crate::{
     Model, Node, SmartStringExt, Subgraph, Tensor,
 };
 
-pub fn parse_onnx_pbtxt(path: &str) -> Option<Model> {
-    match parse_pbtxt::<ModelProto>(path) {
-        Ok(model) => model.into(),
-        Err(_) => None,
-    }
+pub fn parse_onnx_pbtxt(path: &str) -> Result<Model> {
+    parse_pbtxt::<ModelProto>(path).map(|m| m.into())
 }
 
 /// ## Temporary Compatibility in `From<ModelProto>` Implementation
 ///
 /// The `Model` struct requires owning types (e.g., `String`, `Vec<u8>`) for long-term data integrity.
-impl From<ModelProto> for Option<Model> {
+impl From<ModelProto> for Model {
     fn from(value: ModelProto) -> Self {
-        if let Some(graph) = value.graph.0 {
-            let mut ctx = GraphParsingContext::new();
-            ctx.preprocess(&graph);
-            ctx.process_io();
-            ctx.process_graph(&graph);
-            ctx.attach_tensor();
+        let Some(graph) = value.graph.0 else { unreachable!() };
 
-            return Some(Model {
-                name: String::from(&graph.name),
-                nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
-                edges: ctx
-                    .edges
-                    .into_iter()
-                    .map(|(s, t)| (String::from(s), String::from(t)))
-                    .collect(),
-                parameters: HashMap::new(),
-                subgraphes: ctx
-                    .subgraphes
-                    .into_iter()
-                    .map(|k| (String::from(k), Subgraph { name: String::from(k) }))
-                    .collect(),
-                nesting_map: ctx
-                    .nesting_map
-                    .into_iter()
-                    .map(|(c, p)| (String::from(c), String::from(p)))
-                    .collect(),
-            });
-        }
+        let mut ctx = GraphParsingContext::new();
+        ctx.preprocess(&graph);
+        ctx.process_io();
+        ctx.process_graph(&graph);
+        ctx.attach_tensor();
 
-        None
+        return Model {
+            name: String::from(&graph.name),
+            nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
+            edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
+            parameters: HashMap::new(),
+            subgraphes: ctx
+                .subgraphes
+                .into_iter()
+                .map(|k| (String::from(k), Subgraph { name: String::from(k) }))
+                .collect(),
+            nesting_map: ctx
+                .nesting_map
+                .into_iter()
+                .map(|(c, p)| (String::from(c), String::from(p)))
+                .collect(),
+        };
     }
 }
 

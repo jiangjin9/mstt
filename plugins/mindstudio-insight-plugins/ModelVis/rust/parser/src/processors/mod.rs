@@ -13,11 +13,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
 use std::{
     fs::File,
-    io::{BufReader, Read, Result},
+    io::{BufReader, Read},
 };
 
+use anyhow::Result;
 use prost::Message;
 use smartstring::alias::String;
 

@@ -13,10 +13,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
 mod geir {
     include!(concat!(env!("OUT_DIR"), "/geir.rs"));
 }
 
+use anyhow::Result;
 use ahash::{HashMap, HashMapExt};
 use geir::{AttrDef, DataType, ModelDef, TensorDef, TensorDescriptor};
 use smartstring::alias::String;
@@ -24,55 +26,50 @@ use smartstring::alias::String;
 use super::{TensorFormatter, format_tensors, parse_pb};
 use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
 
-impl From<ModelDef> for Option<Model> {
+impl From<ModelDef> for Model {
     fn from(value: ModelDef) -> Self {
-        if let Some(graph) = value.graph.first() {
-            let name = String::from(&graph.name);
-            let mut nodes = HashMap::new();
-            let parameters = HashMap::new();
-            let ops = &graph.op;
-            for op in ops {
-                let name = String::from(&op.name);
-                let op_type = String::from(&op.r#type);
-                let mut attributes = HashMap::new();
-                let input = String::from_slice(&op.input_name);
-                for (name, attr) in &op.attr {
-                    if let Some(val) = parse_attr(attr) {
-                        attributes.insert(String::from(name), val);
-                    }
+        let Some(graph) = value.graph.first() else { unreachable!() };
+
+        let name = String::from(&graph.name);
+        let mut nodes = HashMap::new();
+        let parameters = HashMap::new();
+        let ops = &graph.op;
+        for op in ops {
+            let name = String::from(&op.name);
+            let op_type = String::from(&op.r#type);
+            let mut attributes = HashMap::new();
+            let input = String::from_slice(&op.input_name);
+            for (name, attr) in &op.attr {
+                if let Some(val) = parse_attr(attr) {
+                    attributes.insert(String::from(name), val);
                 }
-                let node = Node {
-                    name: name.clone(),
-                    opType: op_type,
-                    input,
-                    output: vec![],
-                    attributes,
-                    tensors: vec![],
-                    dynamic: false,
-                };
-
-                nodes.insert(name, node);
             }
-
-            return Some(Model {
+            let node = Node {
                 name: name.clone(),
-                nodes,
-                edges: vec![],
-                parameters,
-                subgraphes: HashMap::new(),
-                nesting_map: HashMap::new(),
-            });
+                opType: op_type,
+                input,
+                output: vec![],
+                attributes,
+                tensors: vec![],
+                dynamic: false,
+            };
+
+            nodes.insert(name, node);
         }
 
-        None
+        Model {
+            name: name.clone(),
+            nodes,
+            edges: vec![],
+            parameters,
+            subgraphes: HashMap::new(),
+            nesting_map: HashMap::new(),
+        }
     }
 }
 
-pub fn parse_geir(path: &str) -> Option<Model> {
-    match parse_pb::<ModelDef>(path) {
-        Ok(model) => model.into(),
-        Err(_) => None,
-    }
+pub fn parse_geir(path: &str) -> Result<Model> {
+    parse_pb::<ModelDef>(path).map(|m| m.into())
 }
 
 impl TensorFormatter for TensorDescriptor {
