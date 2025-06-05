@@ -18,13 +18,13 @@ import {
     dynamicNodesAtom, dynamicVisibleAtom,
     modelDataAtom,
     modelPathAtom,
-    nodesEdgesAtom, selectedNodeIdAtom,
-    subgraphsAtom, subgraphsVisibleAtom
+    nodesEdgesAtom,
+    subgraphsAtom, subgraphsVisibleAtom, useSelectionHistory
 } from "stores"
 import { workerCleanUp } from "worker-apis"
 
 export const useCleanup = (): VoidFunction => {
-    const setSelected = useSetAtom(selectedNodeIdAtom)
+    const history = useSelectionHistory()
     const setModelPath = useSetAtom(modelPathAtom)
     const setModelData = useSetAtom(modelDataAtom as any)
     const setNodesEdges = useSetAtom(nodesEdgesAtom as any)
@@ -36,7 +36,7 @@ export const useCleanup = (): VoidFunction => {
     return () => {
         workerCleanUp()
 
-        setSelected(undefined)
+        history.clear()
         setModelData(null)
         setNodesEdges(null)
         setModelPath(null)

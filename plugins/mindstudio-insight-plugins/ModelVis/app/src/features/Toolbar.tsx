@@ -13,12 +13,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import LanguageSwitch from "./LanguageSwitch"
+import Project from "./Project"
 import Search from "./Search"
+import ThemeSwitch from "./ThemeSwitch"
 
 export const Toolbar = () => <div
   className="h-12 shadow-sm dark:bg-dark-secondary dark:shadow-2xs dark:shadow-gray-500">
   <div
     className="inline-flex h-full w-full items-center justify-between pr-20 pl-12">
     <Search/>
+    <Project/>
+    <div className="inline-flex items-center space-x-6">
+      <ThemeSwitch/>
+      <LanguageSwitch/>
+    </div>
   </div>
 </div>

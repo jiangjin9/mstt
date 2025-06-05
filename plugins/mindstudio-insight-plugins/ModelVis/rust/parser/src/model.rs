@@ -25,6 +25,23 @@ pub struct Model {
     pub nodes: HashMap<String, Node>,
     pub edges: Vec<(String, String)>,
     pub parameters: HashMap<String, String>,
+    pub subgraphes: HashMap<String, Subgraph>,
+    pub nesting_map: HashMap<String, String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Subgraph {
+    pub(crate) name: String,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct Tensor {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    pub category: &'static str,
+    pub repr: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub location: String,
 }
 
 #[allow(non_snake_case)]
@@ -32,10 +49,15 @@ pub struct Model {
 pub struct Node {
     pub name: String,
     pub opType: String,
+    // #[serde(skip_serializing_if = "Vec::is_empty")]
     pub input: Vec<String>,
+    // #[serde(skip_serializing_if = "Vec::is_empty")]
     pub output: Vec<String>,
+    // #[serde(skip_serializing_if = "HashMap::is_empty")]
     pub attributes: HashMap<String, AttrValue>,
-    pub dynamic: bool
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tensors: Vec<Tensor>,
+    pub dynamic: bool,
 }
 
 #[derive(Debug)]
@@ -86,7 +108,7 @@ pub struct Edge {
 }
 
 impl Edge {
-    pub fn new(source: String, target: String) -> Self {
-        Self { source, target }
+    pub fn new(s: String, t: String) -> Self {
+        Self { source: s, target: t }
     }
 }

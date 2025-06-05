@@ -14,13 +14,16 @@
 // limitations under the License.
 
 import { useSetAtom } from "jotai"
-import { dynamicNodesAtom, searchResultAtom, selectedNodeIdAtom } from "./stores"
+import {
+    dynamicNodesAtom,
+    searchResultAtom, useSelectionHistory,
+} from "./stores"
 import WebWorker from "./worker"
 
 const useWorkerMessage = () => {
-    const setSelectedNodeId = useSetAtom(selectedNodeIdAtom)
     const setSearchResult = useSetAtom(searchResultAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
+    const { update, clear } = useSelectionHistory()
 
     WebWorker.onmessage = ({ data: payload }) => {
         switch (payload.type) {
@@ -28,9 +31,15 @@ const useWorkerMessage = () => {
                 setSearchResult(payload.nodes)
                 break
 
-            case "hit-test/ret":
-                setSelectedNodeId(payload.id)
+            case "hit-test/ret": {
+                const ret = payload?.data
+                if (ret?.id) update(ret.id)
+                else if (ret?.source) update({
+                    source: ret?.source, target: ret?.target
+                })
+                else clear()
                 break
+            }
 
             case "dynamic-nodes":
                 setDynamicNodes(payload.dynamicNodes)

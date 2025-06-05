@@ -25,10 +25,10 @@ type Props = {
   className?: string
 }
 
-export const Responsive = ({
+export function Responsive({
                              children,
                              className
-                           }: Props) => {
+                           }: Props) {
   const ref = useRef<HTMLDivElement>(null!)
 
   const [state, setState] = useState<WindowSize>({ width: 0, height: 0 })

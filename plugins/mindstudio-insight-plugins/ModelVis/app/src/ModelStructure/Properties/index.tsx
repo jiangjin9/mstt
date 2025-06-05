@@ -18,7 +18,7 @@ import { useAtomValue } from "jotai"
 import { joinCls } from "libs"
 import {
   modelDataAtom,
-  selectedAtom,
+  selectionAtom,
 } from "stores"
 import EdgeProperty from "./Edge"
 import Header from "./Header"
@@ -27,7 +27,7 @@ import PropertiesContext from "./context"
 
 const Properties = () => {
   const model = useAtomValue(modelDataAtom)
-  const current = useAtomValue(selectedAtom)
+  const current = useAtomValue(selectionAtom)
 
   const t = useI18n()
 

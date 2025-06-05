@@ -13,6 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+type Tensor = {
+    category: string
+    repr: string
+}
+
 type StringLike = {
     type: "string-like"
     value: string
@@ -49,6 +54,7 @@ type ModelNode = {
     input: string[]
     output: string[]
     opType: string
+    tensors: Tensor[]
     attributes: Record<string, AttrValue>
 }
 

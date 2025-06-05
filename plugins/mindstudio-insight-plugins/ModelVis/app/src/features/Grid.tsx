@@ -26,7 +26,7 @@ export const Grid = ({ width, height }: WindowSize) => {
   const theme = useAtomValue(themeAtom)
 
   useEffect(() => {
-    if (!gridVisible || !width || !height) return
+    if (!gridVisible || width < 100) return
 
     const ctx = ref.current.getContext("2d")!
     ctx.scale(devicePixelRatio, devicePixelRatio)

@@ -13,38 +13,31 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { invoke } from "@tauri-apps/api/core"
 import { useAtom, useSetAtom } from "jotai"
+import { toast } from "sonner"
 import {
+    dynamicVisibleAtom,
     loadingAtom,
     modelDataAtom,
     modelPathAtom,
     nodesEdgesAtom,
+    recentProjCache,
+    subgraphsVisibleAtom,
+    translateAtom, useSelectionHistory, useZoom
 } from "stores"
-import { toast } from "sonner"
-
-let baseURL: string
-
-export const setBaseURL = (url: string) => {
-    const [_, host] = url.split("://")
-    baseURL = `http://${host}`
-}
-
-const importFileReq = async (data: string): Promise<LayoutRet> => {
-    const res = await fetch(baseURL + "ModelVisual/Layout", {
-        body: data,
-        headers: {"Content-Type": "text/plain"},
-        method: "POST"
-    })
-
-    return res.json()
-}
 
 type LayoutNewPath = (path: string | null) => Promise<void>
 
 export const useNewPathForLayout = (): LayoutNewPath => {
     const [modelPath, setModelPath] = useAtom(modelPathAtom)
+    const history = useSelectionHistory()
     const setModelData = useSetAtom(<any>modelDataAtom)
     const setLayoutRet = useSetAtom(<any>nodesEdgesAtom)
+    const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
+    const setSubgraphsVisible = useSetAtom(subgraphsVisibleAtom)
+    const [translate, setTranslate] = useAtom(translateAtom)
+    const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
 
     return async (path: string | null) => {
@@ -58,17 +51,26 @@ export const useNewPathForLayout = (): LayoutNewPath => {
             model,
             nodes,
             edges
-        } = await importFileReq(path)
+        } = await invoke<LayoutRet>("layout_bin", {path})
         setLoading(false)
-
-        if (model) {
-            setModelData(model)
-            setLayoutRet({ nodes, edges })
-        }
 
         toast.success(`parse + transfer cost ${Math.round(performance.now() - start)}ms`, {
             richColors: true,
             closeButton: true
         })
+
+        if (model) {
+            history.clear()
+            setModelData(model)
+            setLayoutRet({nodes, edges})
+            setDynamicVisible(false)
+            setSubgraphsVisible(false)
+            if (translate.x !== 0 || translate.y !== 0) setTranslate({
+                x: 0,
+                y: 0
+            })
+            if (zoom !== 1) resetZoom()
+            recentProjCache.add(path)
+        }
     }
 }

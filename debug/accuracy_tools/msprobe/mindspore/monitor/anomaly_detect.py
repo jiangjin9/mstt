@@ -412,7 +412,7 @@ class CSVWriterWithAD(BaseWriterWithAD):
             new_line = name.split(MonitorConst.NAME_SEP) + metric_value
             new_line.insert(2, step)
             new_data.append(new_line)
-        new_data = pd.DataFrame(new_data).round(self.ndigits)
+        new_data = pd.DataFrame(new_data).round(self.ndigits).fillna("nan")
         write_df_to_csv(new_data, filepath, mode='a+', header=False)
         self.context_dict = defaultdict(list)
 
@@ -430,12 +430,12 @@ class CSVWriterWithAD(BaseWriterWithAD):
                 name += '.output'
         self.context_dict[name].append(scalar_value)
 
-    def write_metrics(self, op_list, metric_value, step, prefix='', need_explain=False):
+    def write_metrics(self, op_list, metric_value, step, prefix='', need_explain=False, **kwargs):
         need_explain = prefix == 'other'
         super().write_metrics(op_list, metric_value, step, prefix='', need_explain=need_explain)
 
-        if prefix in [MonitorConst.ACTV, MonitorConst.ACTVGRAD]:
-            self.header = MonitorConst.CSV_HEADER_XY + op_list
+        if prefix in [MonitorConst.ACTV, MonitorConst.ACTVGRAD] or kwargs.get("use_micro_step"):
+            self.header = MonitorConst.CSV_HEADER_MICRO_STEP + op_list
         else:
             self.header = MonitorConst.CSV_HEADER + op_list
         self.write_csv(prefix, step)

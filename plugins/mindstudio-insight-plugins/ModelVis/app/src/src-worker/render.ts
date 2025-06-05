@@ -67,7 +67,7 @@ const render = () => {
     const ex = (Width - TranslateX) / Zoom
     const ey = (Height - TranslateY) / Zoom
 
-    if (DisplaySubgraph) renderMaxSubgraphes()
+    if (DisplaySubgraph) renderMaxSubgraphs()
 
     renderNodes(Nodes, sx, sy, ex, ey)
     // When the zoom is too small, the edge is hard to see, so it is hidden
@@ -96,7 +96,7 @@ const renderSubgraph = (subgraph: string[]) => {
     Ctx.restore()
 }
 
-const renderMaxSubgraphes = () => MaxSubgraphs.forEach(renderSubgraph)
+const renderMaxSubgraphs = () => MaxSubgraphs.forEach(renderSubgraph)
 
 const MARGIN = 3
 const PADDING_X = 3

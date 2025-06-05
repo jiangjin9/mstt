@@ -124,8 +124,17 @@ macro_rules! impl_from_slice {
 /// The code duplication here is unavoidable because [`rustc`] needs to know the size of a type at compile time.
 /// Therefore, a unified `Float` type cannot be used, as `f32` (4 bytes) and `f64` (8 bytes) have different sizes.
 impl SmartStringExt for String {
+    impl_from_slice!(from_f32s, f32, from_f32);
+
+    impl_from_slice!(from_f64s, f64, from_f64);
+
+    impl_from_slice!(from_i64s, i64, from_i64);
+
     fn from_slice(origin: &[StdString]) -> Vec<String> {
-        origin.iter().map(|i| i.into()).collect()
+        origin
+            .iter()
+            .filter_map(|i| if i.is_empty() { None } else { Some(i.into()) })
+            .collect()
     }
 
     fn from_f32(value: f32) -> String {
@@ -162,10 +171,6 @@ impl SmartStringExt for String {
             Err(_) => String::from("InvalidUTF8Str"),
         }
     }
-
-    impl_from_slice!(from_f32s, f32, from_f32);
-    impl_from_slice!(from_f64s, f64, from_f64);
-    impl_from_slice!(from_i64s, i64, from_i64);
 
     fn from_2dvecu8(value: &Vec<Vec<u8>>) -> String {
         let mut ret = String::new();

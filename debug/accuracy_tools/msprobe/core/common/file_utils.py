@@ -624,8 +624,11 @@ def write_df_to_csv(data, filepath, mode="w", header=True, malicious_check=False
 def remove_path(path):
     if not os.path.exists(path):
         return
+    if os.path.islink(path):
+        logger.error(f"Failed to delete {path}, it is a symbolic link.")
+        raise RuntimeError("Delete file or directory failed.")
     try:
-        if os.path.islink(path) or os.path.isfile(path):
+        if os.path.isfile(path):
             os.remove(path)
         else:
             shutil.rmtree(path)
@@ -634,7 +637,7 @@ def remove_path(path):
         raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR) from err
     except Exception as e:
         logger.error("Failed to delete {}. Please check.".format(path))
-        raise RuntimeError(f"Delete {path} failed.") from e
+        raise RuntimeError("Delete file or directory failed.") from e
 
 
 def get_json_contents(file_path):
@@ -859,12 +862,14 @@ class SharedDict:
             if self._changed:
                 data = pickle.dumps(self._dict)
                 global_lock.acquire()
-                self._shm.buf[0:len(data)] = bytearray(data)
-                global_lock.release()
+                try:
+                    self._shm.buf[0:len(data)] = bytearray(data)
+                finally:
+                    global_lock.release()
             self._shm.close()
         except FileNotFoundError:
             name = self.get_shared_memory_name()
-            logger.warning(f'close shared memory {name} failed, shared memory has already been destroyed.')
+            logger.debug(f'close shared memory {name} failed, shared memory has already been destroyed.')
 
     def __setitem__(self, key, value):
         self._dict[key] = value
@@ -883,7 +888,7 @@ class SharedDict:
                 shm.unlink()
                 logger.debug(f'destroy shared memory, name: {name}')
             except FileNotFoundError:
-                logger.warning(f'destroy shared memory {name} failed, shared memory has already been destroyed.')
+                logger.debug(f'destroy shared memory {name} failed, shared memory has already been destroyed.')
 
     @classmethod
     def get_shared_memory_name(cls):
@@ -913,7 +918,7 @@ class SharedDict:
             try:
                 self._dict = SafeUnpickler(buff).load()
             except Exception as e:
-                logger.warning(f'shared dict is unreadable, reason: {e}, create new dict.')
+                logger.debug(f'shared dict is unreadable, reason: {e}, create new dict.')
                 self._dict = {}
                 self._changed = True
 

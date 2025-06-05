@@ -16,11 +16,11 @@
 import WebWorker from "worker"
 
 export const workerLayoutRs = (data: NodesEdges) =>
-    WebWorker.postMessage({ type: "rust-layout", data })
+    WebWorker.postMessage({type: "rust-layout", data})
 
 type MainThreadInitPayload = Omit<InitPayload, "type" | "devicePixelRatio">
 export const workerInit = (payload: MainThreadInitPayload) => {
-    const { offscreenCanvas, hlOffscreenCanvas, width, height, theme } = payload
+    const {offscreenCanvas, hlOffscreenCanvas, width, height, theme} = payload
 
     return WebWorker.postMessage(
         {
@@ -37,13 +37,24 @@ export const workerInit = (payload: MainThreadInitPayload) => {
 }
 
 export const workerNewProj = (data: NodesEdges) =>
-    WebWorker.postMessage({ type: "new-proj", data })
+    WebWorker.postMessage({type: "new-proj", data})
 
 export const workerTransform = (translate: Translate, zoom: number) =>
-    WebWorker.postMessage({ type: "transform", translate, zoom })
+    WebWorker.postMessage({type: "transform", translate, zoom})
+
+type MainThreadResizePayload = Omit<ResizePayload, "type">
+export const workerResize = (payload: MainThreadResizePayload) => {
+    WebWorker.postMessage(
+        {
+            type: "resize",
+            width: payload.width,
+            height: payload.height
+        }
+    )
+}
 
 export const workerToggleTheme = (theme: Theme) =>
-    WebWorker.postMessage({ type: "toggle-theme", theme })
+    WebWorker.postMessage({type: "toggle-theme", theme})
 
 /**
  * ## Why
@@ -68,22 +79,22 @@ export const workerToggleTheme = (theme: Theme) =>
  * Users don't expect to see thousands of results for any random input.
  */
 export const workerSearch = (query: string) =>
-    WebWorker.postMessage({ type: "search", query })
+    WebWorker.postMessage({type: "search", query})
 
 export const workerHitTest = (clientX: number, clientY: number) =>
-    WebWorker.postMessage({ type: "hit-test", clientX, clientY })
+    WebWorker.postMessage({type: "hit-test", clientX, clientY})
 
 export const workerHighlight = (target: RenderNode | RenderEdge) =>
-    WebWorker.postMessage({ type: "highlight", target })
+    WebWorker.postMessage({type: "highlight", target})
 
 export const workerToggleDynOp = (mark: boolean) =>
-    WebWorker.postMessage({ type: "toggle-dyn-op", mark })
+    WebWorker.postMessage({type: "toggle-dyn-op", mark})
 
 export const workerInitSubgraphs = (subgraphs: string[][]) =>
-    WebWorker.postMessage({ type: "init-subgraphs", subgraphs })
+    WebWorker.postMessage({type: "init-subgraphs", subgraphs})
 
 export const workerToggleSubgraphs = (display: boolean) =>
-    WebWorker.postMessage({ type: "toggle-subgraphs", display })
+    WebWorker.postMessage({type: "toggle-subgraphs", display})
 
 export const workerCleanUp = () =>
-    WebWorker.postMessage({ type: "destroy" })
+    WebWorker.postMessage({type: "destroy"})

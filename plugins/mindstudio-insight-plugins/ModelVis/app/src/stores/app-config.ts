@@ -14,7 +14,8 @@
 // limitations under the License.
 
 import { atom } from "jotai"
-import en from "locales/enUS.json"
+import en from "locales/en.json"
+import NativeWindow from "native"
 
 let initTheme: Theme
 const classList = document.documentElement.classList
@@ -23,16 +24,17 @@ const storedTheme = localStorage.getItem("theme")
 
 if (storedTheme === "dark" || systemPreferredDark) {
     classList.add("dark")
+    await NativeWindow.setTheme("dark")
     initTheme = "dark"
 } else initTheme = "light"
 
 export const themeAtom = atom<Theme>(initTheme)
 
 export const LangStore: Map<LangCode, LangPart> = new Map()
-LangStore.set("enUS", en)
+LangStore.set("en", en)
 
 export const langAtom = atom<AppLanguage>({
-    code: "enUS",
+    code: "en",
     content: en
 })
 
