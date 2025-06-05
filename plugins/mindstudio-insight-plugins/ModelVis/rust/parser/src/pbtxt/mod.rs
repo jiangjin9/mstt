@@ -14,7 +14,8 @@
 // limitations under the License.
 
 
-use std::{fs, io::Result};
+use std::{fs};
+use anyhow::Result;
 
 use protobuf::{MessageFull, text_format};
 use text_format::parse_from_str;
@@ -28,7 +29,7 @@ where
 {
     let content = fs::read_to_string(path)?;
 
-    let model: T = parse_from_str(&content).unwrap();
+    let model: T = parse_from_str(&content)?;
 
     Ok(model)
 }

@@ -15,7 +15,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
 pub mod model;
+
+use anyhow::{anyhow, Result};
 pub use model::*;
 
 mod processors;
@@ -31,18 +34,19 @@ pub mod str_ext;
 pub use str_ext::StrExt;
 
 pub mod string_ext;
-
 pub use string_ext::SmartStringExt;
+
+mod reader;
 
 pub type StdString = String;
 
-pub fn parse_bin(path: &str) -> Option<Model> {
+pub fn parse_bin(path: &str) -> Result<Model> {
     if path.ends_with(".pbtxt") { return parse_onnx_pbtxt(path) }
 
     match FileType::from(path) {
         ONNX => parse_onnx(path),
         MindIR => parse_mindir(path),
         GeIR => parse_geir(path),
-        Unsupported => unimplemented!(),
+        Unsupported => Err(anyhow!(format!("Unsupported FileType: {path:?}"))),
     }
 }
