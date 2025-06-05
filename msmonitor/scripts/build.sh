@@ -1,5 +1,8 @@
 #!/bin/bash
 set -e
+export BUILD_PROMETHEUS=0
+export BUILD_TENSORBOARD=1
+export USE_TENSORBOARD="OFF"
 
 check_gcc_version() {
     if ! command -v gcc >/dev/null 2>&1; then
@@ -51,7 +54,10 @@ update_and_checkout_submodule() {
     cd ./third_party/dynolog
     git checkout ${DYNLOG_COMMIT_ID}
 
-    git submodule add https://github.com/RustingSword/tensorboard_logger.git ./third_party/tensorboard_logger
+    if [ ${BUILD_TENSORBOARD} -ne 0]; then
+        git submodule add https://github.com/RustingSword/tensorboard_logger.git ./third_party/tensorboard_logger
+        USE_TENSORBOARD="ON"
+    fi
     git submodule update --init --recursive
     git commit -am "Add tensorboard_logger as submodule"
 
