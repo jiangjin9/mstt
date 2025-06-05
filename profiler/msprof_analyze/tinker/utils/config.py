@@ -183,7 +183,8 @@ def check_args(args: argparse.Namespace) -> argparse.Namespace:
     def check_args_none(args: argparse.Namespace):
         if args.mode == 'profile':
             return
-        if args.profiled_data_path is None:
+        # all模式下，自动去./profiled_data路径下寻找数据
+        if args.profiled_data_path is None and args.mode != 'all':
             raise ValueError("Missing required argument. Please provide --profiled_data_path when running script")
         if args.global_batch_size is None:
             raise ValueError("Missing required argument. Please provide --global_batch_size when running script")

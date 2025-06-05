@@ -25,7 +25,7 @@ except ImportError:
     try:
         from megatron.microbatches import build_num_microbatches_calculator, NumMicroBatchesCalculator
     except ImportError:
-        from megatron.core.num_microbatches_calculator import reconfigure_microbatch_calculator, \
+        from megatron.core.num_microbatches_calculator import build_num_microbatches_calculator, \
                   NumMicroBatchesCalculator
 
 _GLOBAL_NUM_MICROBATCHES_CALCULATOR = None  # type: Optional[NumMicroBatchesCalculator]
@@ -48,7 +48,7 @@ def _build_num_microbatches_calculator(args):
     modellink_version = os.getenv('ML_VERSION', "1.1")
     if modellink_version == "2.0.0":
         _GLOBAL_NUM_MICROBATCHES_CALCULATOR = ( 
-       reconfigure_microbatch_calculator(args.rank, args.rampup_batch_size, 
+       build_num_microbatches_calculator(args.rank, args.rampup_batch_size, 
                                          args.global_batch_size,  
                                          args.micro_batch_size,  
                                          args.data_parallel_size))

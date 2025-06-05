@@ -415,7 +415,7 @@ def run(args: argparse.Namespace):
     local_batch_size = dp * pred_profiled_args.mbs
     if args.global_batch_size % local_batch_size:
         raise ValueError("incorrect gbs={}, dp={}, mbs={}, the former must be divided into the latter two.".format(
-            args.global_batch_size, dp, args.mbs
+            args.global_batch_size, dp, args.micro_batch_size
         ))
     cost_model_args = dict(dp=dp, zero=args.zero, recompute=args.recompute)
     # 当前所有block统一cost_model_args，尤其是recompute

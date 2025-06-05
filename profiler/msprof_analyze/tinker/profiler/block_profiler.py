@@ -26,7 +26,6 @@ from typing import Dict, List, Optional
 import numpy as np
 import torch
 import torch_npu
-from torch_npu.contrib import transfer_to_npu
 from torch_npu.npu import amp
 
 # 选择引用的ModelLink版本
