@@ -55,7 +55,7 @@ class MindsproeHookManager(BaseHookManager):
             forward_hook=self._build_forward_hook(hook_type, full_forward_name, name, HOOKCell),
             forward_pre_hook=self._build_forward_pre_hook(hook_type, full_forward_name, name, HOOKCell),
             backward_hook=self._build_backward_hook(hook_type, full_backward_name, name, HOOKCell),
-            backward_pre_hook=self._build_backward_pre_hook(hook_type, full_backward_name, name, HOOKCell)
+            backward_pre_hook=self._build_backward_pre_hook(hook_type, full_backward_name)
         )
         return hookset
 
@@ -74,7 +74,7 @@ class MindsproeHookManager(BaseHookManager):
                     }
         return params_dict
 
-    def _build_backward_pre_hook(self, hook_type, name, hookCell):
+    def _build_backward_pre_hook(self, hook_type, name):
         def backward_pre_hook(module, grad_input):
             if self.config.level != Const.LEVEL_L2:
                 return
