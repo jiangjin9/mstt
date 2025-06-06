@@ -55,12 +55,7 @@ class Comparator:
         self.file_reader = file_reader
         self.mode_config = mode_config
         self.mapping_config = mapping_config
-
-        if self.mapping_config.data_mapping:
-            self.cross_frame = is_cross_framework
-        else:
-            self.cross_frame = (self.mapping_config.cell_mapping is not None or
-                                self.mapping_config.api_mapping is not None)
+        self.cross_frame = is_cross_framework
 
         self.mapping_dict = MappingDict(mapping_config)
 
@@ -410,7 +405,7 @@ class Match:
     def rename_api(op_name):
         """
         原api： {api_type}.{api_name}.{API调用次数}.{前向反向}.{input/output}.{参数序号}
-        rename后： {api_type}.{api_name}.{API调用次数}.{input/output}.{参数序号}
+        rename后： {api_type}.{api_name}.{前向反向}.{input/output}.{参数序号}
         """
         if Const.FORWARD not in op_name and Const.BACKWARD not in op_name:
             return op_name

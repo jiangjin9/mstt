@@ -1,16 +1,17 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-pub mod mining_strategy;
-pub mod gspan_mining;
 pub mod config;
+pub mod gspan_mining;
+pub mod mining_strategy;
+use smartstring::alias::String;
 
 use std::sync::mpsc::Receiver;
+
 use config::Config;
 
-use crate::gspan::result::JSONResult;
-
 use self::mining_strategy::MiningStrategy;
+use crate::gspan::result::JSONResult;
 
 pub struct MiningContext {
     strategy: Box<dyn MiningStrategy>,

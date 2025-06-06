@@ -4,9 +4,10 @@ version = "0.0.1"
 edition = "2024"
 
 [dependencies]
-mimalloc = {workspace = true}
+mimalloc = { workspace = true }
 smallvec = { version = "2.0.0-alpha.11", features = ["serde", "std"] }
-ahash = {workspace = true, features = ["serde"]}
+ahash = { workspace = true, features = ["serde"] }
+anyhow = { workspace = true }
 
 [dev-dependencies]
-perf = {path = "../perf"}
+perf = { path = "../perf" }
