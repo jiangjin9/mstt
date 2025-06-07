@@ -69,6 +69,9 @@ std::unique_ptr<Logger> getLogger(const std::string& scribe_category = "") {
   if (FLAGS_use_prometheus) {
     loggers.push_back(std::make_unique<PrometheusLogger>());
   }
+  if (!FLAGS_metric_log_dir.empty()) {
+    loggers.push_back(std::make_unique<DynologTensorBoardLogger>(FLAGS_metric_log_dir));
+  }
 #endif
   if (FLAGS_use_fbrelay) {
     loggers.push_back(std::make_unique<FBRelayLogger>());
@@ -81,9 +84,6 @@ std::unique_ptr<Logger> getLogger(const std::string& scribe_category = "") {
   }
   if (FLAGS_use_scuba && !scribe_category.empty()) {
     loggers.push_back(std::make_unique<ScubaLogger>(scribe_category));
-  }
-  if (!FLAGS_metric_log_dir.empty()) {
-    loggers.push_back(std::make_unique<DynologTensorBoardLogger>(FLAGS_metric_log_dir));
   }
   return std::make_unique<CompositeLogger>(std::move(loggers));
 }

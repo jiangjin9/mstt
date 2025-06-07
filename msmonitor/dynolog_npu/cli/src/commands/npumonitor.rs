@@ -1,4 +1,3 @@
-use rustls::{ClientConnection, StreamOwned};
 use std::net::TcpStream;
 
 use anyhow::Result;
@@ -31,7 +30,7 @@ MSPTI_ACTIVITY_KIND={}"#,
 }
 
 pub fn run_npumonitor(
-    mut client: StreamOwned<ClientConnection, TcpStream>,
+    client: TcpStream,
     config: NpuMonitorConfig,
 ) -> Result<()> {
     let config_str = config.config();
@@ -50,9 +49,9 @@ pub fn run_npumonitor(
         config_str
     );
 
-    utils::send_msg(&mut client, &request_json).expect("Error sending message to service");
+    utils::send_msg(&client, &request_json).expect("Error sending message to service");
 
-    let resp_str = utils::get_resp(&mut client).expect("Unable to decode output bytes");
+    let resp_str = utils::get_resp(&client).expect("Unable to decode output bytes");
 
     println!("response = {}", resp_str);
 
