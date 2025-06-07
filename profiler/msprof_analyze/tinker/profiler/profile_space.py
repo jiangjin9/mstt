@@ -205,7 +205,7 @@ class TinkerScripter:
     SP = None
     EP = None
 
-    def __init__(self, model, model_size, suffix, save_path, version, model_args):
+    def __init__(self, model, model_size, suffix, save_path, version, model_args, is_full_tune):
         self.model = model
         self.model_size = model_size
         self.profiler_script = f"{TINKER_DIR}/profiler/profile.sh"
@@ -213,6 +213,7 @@ class TinkerScripter:
         self.save_path = save_path
         self.version = version
         self.model_args = model_args
+        self.is_full_tune = '1' if is_full_tune else '0'
 
     @property
     def can_ep(self):
@@ -254,7 +255,7 @@ class TinkerScripter:
         model_size = extract_and_format_model_size(self.model_size)
         # 测量block内并行策略性能 tp sp ep
         command = ['bash', self.profiler_script, self.model, model_size, *config.cmd_text_list, str(max_mbs),
-                   self.save_path, self.suffix, self.version]
+                   self.save_path, self.suffix, self.version, self.is_full_tune]
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                    preexec_fn=os.setsid)
         mbs_limit = self.MAX_MBS
@@ -373,7 +374,8 @@ def run(args: argparse.Namespace):
     model_args = get_model_structure(args)
     # 自动生成adapter
     gen_block_adapter(hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
-    profiler = TinkerScripter(model_name, model_size, suffix, args.save_path, args.version, model_args)
+    profiler = TinkerScripter(model_name, model_size, suffix, args.save_path, args.version, model_args,
+                              args.is_full_tune)
     # 生成参数空间
     arg_space = profiler.get_arg_space()
     # 迭代获取config

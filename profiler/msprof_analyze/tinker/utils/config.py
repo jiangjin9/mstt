@@ -19,7 +19,7 @@ import argparse
 from functools import partial
 
 from tinker.utils.utils import extract_arg_value_from_json, check_path_exist, \
-     check_path_before_create, check_files_in_dir, check_file_suffix, project_root
+    check_path_before_create, check_files_in_dir, check_file_suffix, project_root
 from tinker.utils.logger import logger
 from tinker.utils.constant import InitialValues
 
@@ -70,6 +70,8 @@ def initialize_from_args(parser):
                         help='tinker mode, default value is all')
     parser.add_argument('-config', '--config_path', type=str, default=CONFIG_PATH,
                         help='path of parameter_config.json')
+    parser.add_argument('--is_full_tune', type=bool, default=False,
+                        help='is full parameter finetune')
     # 用户可能修改了config.json的路径
     args, unknown_args = parser.parse_known_args()
     config_path = args.config_path
@@ -118,7 +120,7 @@ def add_search_args(parser: argparse.ArgumentParser):
                               default=get_default_arg(modified_mode, "global_batch_size"),
                               help='global batch size, required')
     search_group.add_argument('-nodes', '--num_nodes', type=int, default=get_default_arg(modified_mode, "num_nodes"),
-                                help='number of nodes, required')
+                              help='number of nodes, required')
     search_group.add_argument('-n', '--num_npus_per_node', type=int,
                               default=get_default_arg(modified_mode, "num_npus_per_node"),
                               help='number of npus on single node, required')
@@ -209,8 +211,15 @@ def check_args(args: argparse.Namespace) -> argparse.Namespace:
             check_path_before_create(args.save_path)
             check_path_before_create(args.output_dir)
 
+    def check_post_train(args: argparse.Namespace):
+        if args.is_full_tune:
+            return
+        if "tune" in args.pretrain_script_path and "full" in args.pretrain_script_path and args.version == "2.0.0":
+            args.is_full_tune = True
+
     check_args_none(args)
     process_path(args)
     check_path_valid(args.mode)
+    check_post_train(args)
 
     return args

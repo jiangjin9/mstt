@@ -49,6 +49,7 @@ python /xxx/tinker/tinker_auto_parallel.py --mode all --config_path /xxx/tinker/
 
 - `--mode`：位置参数，推荐使用一键运行(all)功能，此外支持性能测量(profile)，策略寻优(search)，模拟仿真(simulate)三种模式
 - `--config`：位置参数，用于指定配置文件路径，默认配置文件位于tinker/parameter_config.json
+- `--is_full_tune`：布尔值，标记是否为全参微调任务，默认为False，程序会通过脚本路径中关键字`tune` `full`检测，自动赋值，用户无需感知
 
 【profile模式参数】
 
@@ -92,6 +93,8 @@ python /xxx/tinker/tinker_auto_parallel.py --mode all --config_path /xxx/tinker/
 2. 使能tinker工具时可选择在命令中指定相关参数，也可以选择直接将参数写入config.json中并指定为config参数对应的配置文件
 
 3. 一键运行模式需要profile模式参数和search模式参数，其余模式只需要对应参数
+
+4. 全参微调脚本使用时，确保脚本名称存在`tune` `full`关键字(如不符合则使能--is_full_tune参数）， 数据集请使用转换后的微调数据集，其余使用流程无变更
 
 【配置文件示例】
 

@@ -182,8 +182,8 @@ class TinkerProfiler:
                 continue
             if "mask" in input_name:
                 inputs[input_name] = (
-                    torch.rand(input_info.shape, requires_grad=input_info.requires_grad, device=input_info.device,
-                                dtype=input_info.dtype) < 0.5)
+                    torch.rand(input_info.shape, requires_grad=input_info.requires_grad,
+                               device=input_info.device) < 0.5)
             else:
                 inputs[input_name] = (
                     torch.rand(input_info.shape, requires_grad=input_info.requires_grad, device=input_info.device,

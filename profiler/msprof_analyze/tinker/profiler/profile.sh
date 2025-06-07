@@ -35,6 +35,7 @@ mbs_limit=${6:-65536}
 ep=${5:-0}
 
 export ML_VERSION=${9:-1.1}
+export IS_TUNE=${10:-0}
 
 SCRIPT_DIR=$(dirname "$(realpath "$0")")
 PROJECT_PATH=$(dirname $(dirname "$SCRIPT_DIR"))
