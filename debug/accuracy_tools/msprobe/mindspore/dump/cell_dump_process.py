@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 import mindspore as ms
 from mindspore import nn, ops
+from mindspore.ops.primitive import _run_op
 
 from msprobe.core.common.const import Const as CoreConst
 from msprobe.core.common.const import FileCheckConst
@@ -559,27 +560,6 @@ def generate_stack_info(path):
     logger.info(f"Stack data saved to {json_path}")
 
 
-def is_download_finished(directory, interval=3):
-    """
-    判断指定目录在一段时间后是否有数据被下载完成
-    :param directory: 指定目录的路径
-    :param interval: 检查的时间间隔（秒），默认为 3 秒
-    :return: 如有数据被下载完成返回 True，否则返回 False
-    """
-    # 检查目录是否存在
-    if not os.path.exists(directory):
-        logger.warning(f"The specified directory {directory} does not exist.")
-        return False
-    initial_modification_time = os.path.getmtime(directory)
-    time.sleep(interval)
-    current_modification_time = os.path.getmtime(directory)
-    # 比较初始和当前修改时间
-    if current_modification_time > initial_modification_time:
-        return False
-    else:
-        return True
-
-
 def process(dump_path):
     rank_id = os.environ.get('RANK_ID')
     rank_dir = DEFAULT_RANK_DIR
@@ -591,12 +571,16 @@ def process(dump_path):
         step_path = os.path.join(dump_path, step_dir)
         rank_path = os.path.join(step_path, rank_dir)
         npy_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
+
+        # 通过最后下发一个小tensor的dump，判断是否落盘结束
+        temp_tensor = ms.Tensor([1], dtype=ms.float32)
+        dump_finished_flag = "<tensordump-dump-finished>.npy"
+        flag_file_name = os.path.join(npy_path, dump_finished_flag)
+        _run_op(ops.TensorDump(), "TensorDump", (flag_file_name, temp_tensor))
+
         while True:
-            is_finished = is_download_finished(npy_path)
-            if not is_finished:
-                logger.info("There is data being downloaded in the specified directory, continue checking...")
-            else:
-                logger.info("There is no data being downloaded in the specified directory, Stop checking.")
+            if os.path.exists(flag_file_name):
+                remove_path(flag_file_name)
                 break
         logger.info("==========Start processing data that has already been stored on the disk!==========")
         rename_filename(path=npy_path)
