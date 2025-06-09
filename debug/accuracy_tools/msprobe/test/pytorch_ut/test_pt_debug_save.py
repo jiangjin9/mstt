@@ -39,3 +39,44 @@ class TestPytorchDebuggerSave(TestCase):
         task_config = BaseConfig(statistics_task_json)
         with patch.object(BasePrecisionDebugger, "parse_config_path", return_value=(common_config, task_config)):
             self.debugger = PrecisionDebugger()
+
+    def test_forward_and_backward(self):
+        def forward_func(x, y):
+            PrecisionDebugger.save(x, "x_tensor")
+            return x * y
+
+        x = torch.tensor([1.])
+        y = torch.tensor([2.])
+        x.requires_grad = True
+        y.requires_grad = True
+        result_json = {
+            "task": "statistics",
+            "level": "debug",
+            "framework": "pytorch",
+            "dump_data_dir": None,
+            "data": {
+                "x_tensor.0.debug": {
+                    "type": "torch.Tensor",
+                    "dtype": "torch.float32",
+                    "shape": torch.Size([1]),
+                    "requires_grad": True
+                },
+                "x_tensor_grad.0.debug": {
+                    "type": "torch.Tensor",
+                    "dtype": "torch.float32",
+                    "shape": torch.Size([1]),
+                    "requires_grad": False
+                }
+            }
+        }
+
+        loss = forward_func(x, y)
+        loss.backward()
+
+        result = self.debugger.service.data_collector.data_writer.cache_debug
+        # Remove 'tensor_stat_index' from all entries in the data dictionary
+        for key in result["data"]:
+            if 'tensor_stat_index' in result["data"][key]:
+                del result["data"][key]['tensor_stat_index']
+
+        self.assertEqual(result, result_json)

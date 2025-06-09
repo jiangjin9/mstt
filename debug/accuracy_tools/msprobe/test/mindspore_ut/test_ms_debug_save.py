@@ -41,3 +41,40 @@ class TestMindsporeDebuggerSave(TestCase):
         with patch.object(BasePrecisionDebugger, "parse_config_path", return_value=(common_config, task_config)), \
             patch("msprobe.mindspore.debugger.precision_debugger.set_register_backward_hook_functions"):
             self.debugger = PrecisionDebugger()
+
+    def test_forward_and_backward(self):
+        def forward_func(x, y):
+            PrecisionDebugger.save(x, "x_tensor")
+            return x * y
+        x = mindspore.Tensor([1.])
+        y = mindspore.Tensor([2.])
+        result_json = {
+            "task": "statistics",
+            "level": "debug",
+            "framework": "mindspore",
+            "dump_data_dir": None,
+            "data": {
+                "x_tensor.0.debug": {
+                    "type": "mindspore.Tensor",
+                    "dtype": "Float32",
+                    "shape": (1,)
+                },
+                "x_tensor_grad.0.debug": {
+                    "type": "mindspore.Tensor",
+                    "dtype": "Float32",
+                    "shape": (1,)
+                }
+            }
+        }
+
+
+        grad_fn = mindspore.value_and_grad(forward_func, (0, 1))
+        grad_fn(x, y)
+
+        result = self.debugger.service.data_collector.data_writer.cache_debug
+        # Remove 'tensor_stat_index' from all entries in the data dictionary
+        for key in result["data"]:
+            if 'tensor_stat_index' in result["data"][key]:
+                del result["data"][key]['tensor_stat_index']
+
+        self.assertEqual(result, result_json)

@@ -65,7 +65,7 @@ class DataWriter:
             for key in keys:  # 递归所有变量
                 value = data[key]
                 if key == Const.TENSOR_STAT_INDEX and isinstance(value, int):
-                    if value > 0:
+                    if value >= 0:
                         idx = value
                     else:
                         return
@@ -102,6 +102,7 @@ class DataWriter:
         self.cache_data = {}
         self.cache_stack = {}
         self.cache_construct = {}
+        self.cache_debug = {}
 
     def initialize_json_file(self, **kwargs):
         if self.debug_file_path and not self.cache_debug:
