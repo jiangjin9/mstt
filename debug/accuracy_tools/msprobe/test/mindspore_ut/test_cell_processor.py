@@ -26,6 +26,7 @@ from msprobe.core.data_dump.scope import ModuleRangeScope
 from msprobe.core.hook_manager import HookSet
 from msprobe.mindspore.cell_processor import CellProcessor, get_cell_construct
 from msprobe.mindspore.common.log import logger
+from msprobe.mindspore.dump.hook_cell.api_register import get_api_register
 
 
 class TestCellProcessor(unittest.TestCase):
@@ -34,6 +35,7 @@ class TestCellProcessor(unittest.TestCase):
         CellProcessor.reset_cell_stats()
         cls.scope = MagicMock(spec=ModuleRangeScope)
         cls.processor = CellProcessor(cls.scope)
+        get_api_register().restore_all_api()
 
     @classmethod
     def tearDownClass(cls):

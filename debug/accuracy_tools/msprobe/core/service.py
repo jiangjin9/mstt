@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 from abc import ABC, abstractmethod
 import copy
 from collections import defaultdict
@@ -86,7 +87,7 @@ class BaseService(ABC):
     @property
     def _need_tensor_data(self):
         """判断是否需要采集tensor数据"""
-        return (
+        return bool(
             self.config.task in self.data_collector.tasks_need_tensor_data or
             (self.config.task == Const.STATISTICS and self.config.tensor_list)
         )
@@ -162,16 +163,17 @@ class BaseService(ABC):
         if self._is_l2_level:
             return
         if self._is_online_run_ut:
-            self.__run_ut_dispatch(False)
+            self._run_ut_dispatch(False)
         self._process_async_dump()
         self.data_collector.write_json()
 
     def step(self):
         """通用step处理"""
-        if self._is_debug_level or self.should_stop_service:
+        if self.should_stop_service:
             return
         self._process_async_dump()
         self.data_collector.write_json()
+        self.currrent_step_first_debug_save = True
         self.loop += 1
         self._reset_status()
 

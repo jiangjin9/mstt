@@ -21,6 +21,7 @@ from mindspore.ops.operations import _inner_ops as inner
 
 from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import MsprobeException
+from msprobe.core.common.runtime import Runtime
 from msprobe.core.data_dump.scope import ModuleRangeScope, MixRangeScope, BaseScope
 from msprobe.mindspore.common.const import Const as MsConst
 from msprobe.mindspore.common.log import logger
@@ -32,7 +33,6 @@ from msprobe.mindspore.common.utils import (
 )
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
 from msprobe.mindspore.dump.graph_mode_cell_dump import GraphModeCellDump
-from msprobe.mindspore.runtime import Runtime
 
 
 def get_cell_construct(construct):
