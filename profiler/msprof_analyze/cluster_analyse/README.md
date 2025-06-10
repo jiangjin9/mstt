@@ -199,6 +199,48 @@ O列：TP Index，指集群数据按照并行策略切分后所属TP组的索引
 
   可使用jupyter notebook工具或MindStudio Insight工具打开，主要展示集群场景mstx打点信息，分为框架侧、CANN侧和Device侧三部分的打点信息。
 
+## moe2commop
+
+设置 -m moe2commop时，会更新以下表
+
+### COMMUNICATION_OP
+
+说明：
+
+把MOEDispatch和MOECombine通算融合算子的信息写入COMMUNICATION_OP表内，便于后续insight工具分析各张卡的算子通信占比，有助于识别推理模型decode阶段负载不均等问题。
+
+格式：
+   
+   | 字段名             | 类型      | 含义       |
+   |-----------------|---------|----------|
+   | --opName        | INTEGER | 算子名      |
+   | --startNs       | INTEGER | 算子执行开始时间 |
+   | --endNs         | INTEGER | 算子执行结束时间 |
+   | --connectionId  | INTEGER | 连接Id     |
+   | --groupName     | INTEGER | 通信域名     |
+   | --opId          | INTEGER | 算子Id     |
+   | --relay         | INTEGER | 延迟时间     |
+   | --retry         | INTEGER | 重试时间     |
+   | --dataType      | INTEGER | 数据类型     |
+   | --algType       | INTEGER | 算法类型     |
+   | --count         | INTEGER | 计数       |
+   | --opType        | INTEGER | 算子类型     |
+   | --waitNs        | INTEGER | 等待时间     |  
+ 
+### STRING_IDS
+
+说明：
+
+新增“MOE_group”字符串的记录，用于后续通信域的命名。
+
+格式：
+   
+   | 字段名     | 类型      | 含义       |
+   |---------|---------|----------|
+   | --id    | INTEGER | 字符串的序号id |
+   | --value | TEXT    | 字符串的实际值  |
+   
+
 ## 附录
 
 ### 自定义分析规则开发指导
