@@ -1,0 +1,14 @@
+AbsoluteThreshStandard:
+  - triton_unk_fused_repeat_5
+
+BinaryCompareStandard:
+  - test_triton
+
+ULPStandard:
+  - test_triton
+
+ThousandthStandard:
+  - test_triton
+
+AccumulativeErrorStandard:
+  - test_triton
