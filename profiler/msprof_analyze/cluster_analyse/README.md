@@ -40,7 +40,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 
 1. 参见《[性能工具](../README.md)》完成工具安装。建议安装最新版本。
 
- 将所有卡的数据拷贝并汇集到一个目录下，运行以下命令，在该目录下即可生成cluster_analysis_output文件夹。
+2. 将所有卡的数据拷贝并汇集到一个目录下，运行以下命令，在该目录下即可生成cluster_analysis_output文件夹。
 
    ```bash
    msprof-analyze cluster -d {cluster profiling data path} [-m mode] [-o output_path] [--data_simplification] [--force]
