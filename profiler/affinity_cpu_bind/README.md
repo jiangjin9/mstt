@@ -32,7 +32,7 @@ python3 bind_core.py -app="inference/train cmd"
 
 该方式会自动拉起训练或推理任务，检测任务进程，并实施绑核。
 
- - 手动拉起训练或推理任务后再执行绑核
+ - 手动拉起训练或推理任务后再执行绑核。
 ```bash
 python3 bind_core.py
 ```
