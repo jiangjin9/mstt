@@ -1,4 +1,4 @@
-# Pytorch Profiler
+# PyTorch Profiler
 
 ### Install & Build
 
