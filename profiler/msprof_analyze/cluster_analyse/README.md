@@ -40,7 +40,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
 
 1. 参见《[性能工具](../README.md)》完成工具安装。建议安装最新版本。
 
-2. 将所有卡的数据拷贝并汇集到一个目录下，运行以下命令，在该目录下即可生成cluster_analysis_output文件夹。
+ 将所有卡的数据拷贝并汇集到一个目录下，运行以下命令，在该目录下即可生成cluster_analysis_output文件夹。
 
    ```bash
    msprof-analyze cluster -d {cluster profiling data path} [-m mode] [-o output_path] [--data_simplification] [--force]
@@ -82,6 +82,7 @@ experimental_config = torch_npu.profiler._ExperimentalConfig(
    | freq_analysis        | 集群场景aicore frequency信息汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。打屏输出是否存在aicore存在空闲（频率为800MHz）、异常（频率不为1800MHz或800MHz）的现象。如果有，则在输出交付件cluster_analysis.db增加对应的卡和频率信息。 | 否       |
    | ep_load_balance       | 集群场景moe负载信息汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。输出交付件cluster_analysis.db增加EPTokensSummary, TopEPTokensInfo分析表格。 | 否       |
    | slow_rank            | 集群场景通信算子快慢卡汇总分析，输入性能数据需要基于ascend_pytorch_profiler_{rank_id}.db文件。输出交付件cluster_analysis.db中展示各个rank按照当前的快慢卡统计算法得出的快慢卡影响次数。
+   | moe2commop | 把MOEDispatch和MOECombine通算融合算子的信息写入COMMUNICATION_OP表内，便于后续insight工具分析各张卡的算子通信占比，有助于识别推理模型decode阶段负载不均等问题。                                          | 否       |
    | 自定义分析参数       | 与cann_api_sum、compute_op_sum、hccl_sum等参数功能类似，用户可自定义一套性能数据的分析规则，需要详细了解性能分析的开发人员，具体开发指导请参见“[自定义分析规则开发指导](#自定义分析规则开发指导)”。 | 否       |
    
    --parallel_mode参数示例如下：
@@ -198,48 +199,6 @@ O列：TP Index，指集群数据按照并行策略切分后所属TP组的索引
 - 数据解析模式为mstx_sum时生成，保存在cluster_analysis_output/MstxSum目录下。
 
   可使用jupyter notebook工具或MindStudio Insight工具打开，主要展示集群场景mstx打点信息，分为框架侧、CANN侧和Device侧三部分的打点信息。
-
-## moe2commop
-
-设置 -m moe2commop时，会更新以下表
-
-### COMMUNICATION_OP
-
-说明：
-
-把MOEDispatch和MOECombine通算融合算子的信息写入COMMUNICATION_OP表内，便于后续insight工具分析各张卡的算子通信占比，有助于识别推理模型decode阶段负载不均等问题。
-
-格式：
-   
-   | 字段名             | 类型      | 含义       |
-   |-----------------|---------|----------|
-   | --opName        | INTEGER | 算子名      |
-   | --startNs       | INTEGER | 算子执行开始时间 |
-   | --endNs         | INTEGER | 算子执行结束时间 |
-   | --connectionId  | INTEGER | 连接Id     |
-   | --groupName     | INTEGER | 通信域名     |
-   | --opId          | INTEGER | 算子Id     |
-   | --relay         | INTEGER | 延迟时间     |
-   | --retry         | INTEGER | 重试时间     |
-   | --dataType      | INTEGER | 数据类型     |
-   | --algType       | INTEGER | 算法类型     |
-   | --count         | INTEGER | 计数       |
-   | --opType        | INTEGER | 算子类型     |
-   | --waitNs        | INTEGER | 等待时间     |  
- 
-### STRING_IDS
-
-说明：
-
-新增“MOE_group”字符串的记录，用于后续通信域的命名。
-
-格式：
-   
-   | 字段名     | 类型      | 含义       |
-   |---------|---------|----------|
-   | --id    | INTEGER | 字符串的序号id |
-   | --value | TEXT    | 字符串的实际值  |
-   
 
 ## 附录
 
