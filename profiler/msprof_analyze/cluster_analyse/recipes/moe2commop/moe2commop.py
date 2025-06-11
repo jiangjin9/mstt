@@ -14,17 +14,18 @@
 # limitations under the License.
 
 import os
-import pandas as pd
+from pathlib import Path
 import shutil
 
-from pathlib import Path
+import pandas as pd
+
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
-from msprof_analyze.prof_common.path_manager import PathManager
 from msprof_analyze.prof_exports.moe2commop_export import Moe2CommopExport, MoeMaxCommOpIdExport, MoeMaxStringIdsExport
 
 logger = get_logger()
+
 
 class Moe2Commop(BaseRecipeAnalysis):
 
@@ -74,8 +75,8 @@ class Moe2Commop(BaseRecipeAnalysis):
 
         # 获取最大StringId
         try:
-            df_max_stringId = MoeMaxStringIdsExport(output_db_path, analysis_class).read_export_db()
-            new_id = int(df_max_stringId['max_id'].iloc[0]) + 1 if not df_max_stringId.empty else 1
+            df_max_string_id = MoeMaxStringIdsExport(output_db_path, analysis_class).read_export_db()
+            new_id = int(df_max_string_id['max_id'].iloc[0]) + 1 if not df_max_string_id.empty else 1
         except (KeyError, IndexError, ValueError) as e:
             logger.warning(f"Failed to get max string ID: {str(e)}")
             new_id = 1
@@ -104,11 +105,11 @@ class Moe2Commop(BaseRecipeAnalysis):
 
         # 获取最大opId
         try:
-            df_max_opId = MoeMaxCommOpIdExport(output_db_path, analysis_class).read_export_db()
-            new_opId = int(df_max_opId['max_opId'].iloc[0]) + 1 if not df_max_opId.empty else 1
+            df_max_op_id = MoeMaxCommOpIdExport(output_db_path, analysis_class).read_export_db()
+            new_op_id = int(df_max_op_id['max_opId'].iloc[0]) + 1 if not df_max_op_id.empty else 1
         except (KeyError, IndexError, ValueError) as e:
             logger.warning(f"Failed to get max communication op ID: {str(e)}")
-            new_opId = 1
+            new_op_id = 1
 
         # 构建结果DataFrame
         num_records = len(df)
@@ -118,7 +119,7 @@ class Moe2Commop(BaseRecipeAnalysis):
             'endNs': df['endNs'].astype(int),
             'connectionId': df['connectionId'].astype(int),
             'groupName': new_id,  # 用STRING_IDS表的字符串ID代替字符串
-            'opId': range(new_opId, new_opId + num_records),
+            'opId': range(new_op_id, new_op_id + num_records),
             'relay': self.DEFAULT_RELAY,
             'retry': self.DEFAULT_RETRY,
             'dataType': self.DEFAULT_DATA_TYPE,

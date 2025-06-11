@@ -48,17 +48,20 @@ FROM
     COMMUNICATION_OP
     """
 
+
 class Moe2CommopExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name, step_range={})
         self._query = QUERY_COMM_INFO
 
+
 class MoeMaxStringIdsExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name):
         super().__init__(db_path, recipe_name, step_range={})
         self._query = QUERY_MAX_STRING_ID
+
 
 class MoeMaxCommOpIdExport(BaseStatsExport):
 

@@ -128,7 +128,6 @@ class BaseRecipeAnalysis(ABC):
             if isinstance(data, pd.DataFrame):
                 try:
                     data.to_sql(table_name, conn, if_exists='append', index=index)
-                    #logger.info("Data written to database successfully")
                 except Exception as e:
                     logger.error(f"insert error: {e}")
             else:
