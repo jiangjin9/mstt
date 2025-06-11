@@ -64,7 +64,7 @@ class TestDistributedWrapper(unittest.TestCase):
 
     def test_get_distributed_ops(self):
         """测试获取分布式操作列表"""
-        with patch('msprobe.mindspore.monitor.distributed_wrapper.WrapDistributedOps', ['allreduce', 'broadcast']):
+        with patch('msprobe.mindspore.monitor.distributed.wrap_distributed.WrapDistributedOps', ['allreduce', 'broadcast']):
             ops = get_distributed_ops()
             self.assertIn('allreduce', ops)
             self.assertIn('broadcast', ops)
@@ -87,7 +87,7 @@ class TestDistributedWrapper(unittest.TestCase):
         self.assertTrue(stack_filter(valid_stack))
         
         # 测试黑名单堆栈
-        with patch('msprobe.mindspore.monitor.distributed_wrapper.StackBlackList', ['blacklisted']):
+        with patch('msprobe.mindspore.monitor.distributed.wrap_distributed.StackBlackList', ['blacklisted']):
             invalid_stack = "blacklisted/path.py[456] bad_function"
             self.assertFalse(stack_filter(invalid_stack))
 
@@ -152,7 +152,7 @@ class TestDistributedWrapper(unittest.TestCase):
             "file2.py[789] func2"
         ]
         
-        with patch('msprobe.mindspore.monitor.distributed_wrapper.get_callstack', return_value=mock_stack):
+        with patch('msprobe.mindspore.monitor.distributed.wrap_distributed.get_callstack', return_value=mock_stack):
             # 测试匹配目标行
             self.assertTrue(is_target_line(['target_file']))
             
@@ -195,7 +195,7 @@ class TestDistributedWrapper(unittest.TestCase):
         mock_monitor.module_rank_list = [0]
         mock_monitor.cc_logged_stack = MagicMock()
         
-        with patch('msprobe.mindspore.monitor.distributed_wrapper.get_rank', return_value=0):
+        with patch('msprobe.mindspore.monitor.distributed.wrap_distributed.get_rank', return_value=0):
             pre_hooks, hooks = create_hooks({}, mock_monitor)
             
             self.assertEqual(len(pre_hooks), 1)
