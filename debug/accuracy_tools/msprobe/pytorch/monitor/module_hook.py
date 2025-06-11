@@ -36,14 +36,21 @@ from msprobe.pytorch.common.utils import is_recomputation, is_float8_tensor
 from msprobe.pytorch.monitor.data_writers import SummaryWriterWithAD, CSVWriterWithAD, BaseWriterWithAD, WriterInput
 from msprobe.pytorch.monitor.distributed.wrap_distributed import api_register, create_hooks, op_aggregate, \
     get_process_group
-from msprobe.pytorch.monitor.features import get_sign_matches
+from msprobe.pytorch.monitor.features import get_sign_matches, cal_qkt
 from msprobe.pytorch.monitor.module_metric import get_metrics, get_summary_writer_tag_name, \
-    TensorMetrics, squash_param_name
+    TensorMetrics, squash_param_name, get_sr_metric, get_entropy_metric, \
+    get_avg_token_similarity_metric, get_norm_stability_metric
 from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory
 from msprobe.pytorch.monitor.utils import get_param_struct, validate_config, validate_ops, \
     get_output_base_dir, get_target_output_dir, chmod_tensorboard_dir, validate_set_monitor
 from msprobe.pytorch.monitor.visualizer import HeatmapVisualizer
 
+try:
+    from megatron.core import mpu
+except ImportError:
+    MPU_IMPORT = False
+else:
+    MPU_IMPORT = True
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if not torch_version_above_or_equal_2:
@@ -78,6 +85,23 @@ class ModuleHookContext:
     def reset(self):
         self.actv.clear()
         self.actvgrad.clear()
+
+
+class FeatureHookContext:
+    def __init__(self, module_name):
+        self.step = 0
+        self.micro_step = 0
+        self.attention_feature = {}
+        self.linear_feature = {}
+        self.token_feature = {}
+        self.norm_feature = {}
+        self.module_name = module_name
+
+    def reset(self):
+        self.attention_feature.clear()
+        self.linear_feature.clear()
+        self.token_feature.clear()
+        self.norm_feature.clear()
 
 
 start_step = 0
@@ -146,6 +170,20 @@ class GradContext:
         self.actv.clear()
 
 
+class ProxyContext:
+    def __init__(self):
+        self.gradient_per_sample = defaultdict(dict)
+        self.gradient_per_sample_metric = {}
+        self.global_gradient = {}
+        self.proxy = {}
+
+    def reset(self):
+        self.gradient_per_sample.clear()
+        self.gradient_per_sample_metric.clear()
+        self.global_gradient.clear()
+        self.proxy.clear()
+
+
 class TrainerMon:
     tensor_metrics = TensorMetrics()
 
@@ -169,6 +207,7 @@ class TrainerMon:
         self.unique_id = str(uuid.uuid4())[:8]
         self.output_base_dir = get_output_base_dir()
         time_tags = self.config.get("append_output", [])
+        self.grad_per_sample_hooked = False
         if dist.is_initialized():
             self.rank = dist.get_rank()
             if time_tags:
@@ -201,9 +240,11 @@ class TrainerMon:
         # TYPE3: 会随着训练中途config配置更新或监控状态改变而重置的变量
         self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
+        self.feature_hook_context_by_module = defaultdict(FeatureHookContext)
         self.optimizer_context = defaultdict(OptimizerContext)
         self.cc_context = defaultdict(CommunicationContext)
         self.grad_context = GradContext()
+        self.proxy_context = ProxyContext()
         self.handles = defaultdict(list)
         self.param2name = defaultdict(str)
         self.name2indices = defaultdict()
@@ -215,6 +256,7 @@ class TrainerMon:
         self.module_struct = defaultdict(dict)
         self.grad_accs = []
         self.weight_hooked = False
+        self.proxy_hooked = False
         self.optimizer_hooked = False
         self.param_registered = False
         self.struct_printed = False
@@ -287,11 +329,14 @@ class TrainerMon:
         self.ur_distribution = self.config.get('ur_distribution', False)
         self.mv_distribution = self.config.get("mv_distribution", False)
         self.wg_distribution = self.config.get("wg_distribution", False)
+        self.proxy_model = self.config.get("proxy_model", False)
         self.param_distribution = self.config.get("param_distribution", False)
         self.mg_direction = self.config.get('mg_direction', False)
         self.cc_distribution = self.config.get("cc_distribution", {})
         self.stack_info = self.config.get('stack_info', False)
         self.monitor_mbs_grad = self.config.get('monitor_mbs_grad', False)
+        self.recording_l2_features = self.config.get("recording_l2_features", False)
+        self.sa_order = self.config.get("sa_order", "s,b,h,d")
 
         if not self.cc_distribution.get('enable', False):
             self.cc_log_only = False
@@ -350,6 +395,10 @@ class TrainerMon:
             logger.info_on_rank_0("> momentum and variance of adam is not monitored. ")
         if not self.wg_distribution:
             logger.info_on_rank_0("> weight grad of specified module is not monitored. ")
+        if not self.proxy_model:
+            logger.info_on_rank_0("> proxy model of specified module is not monitored. ")
+        if not self.recording_l2_features:
+            logger.info_on_rank_0("> l2 features of specified module is not monitored. ")
         if not self.mg_direction:
             logger.info_on_rank_0('> grad and momentum direction will not be compared.')
         if not self.cc_distribution.get('enable', False):
@@ -401,6 +450,7 @@ class TrainerMon:
         self._register_param_name()
         self.hook_optimizer(optimizer)
         self._patch_grad_sync()
+        self._register_proxy_model_content()
         self.hook_modules()
         if self.cc_distribution.get('enable', False):
             self.handles['cc'] = api_register.initialize_hook(*create_hooks(context=self.cc_context, monitor=self))
@@ -485,6 +535,47 @@ class TrainerMon:
 
         return reduced_grad, unreduced_grad
 
+    def generate_proxy_metrics(self):
+        if not self.proxy_model:
+            return
+
+        grad_dict = {}
+        for param, name in self.param2name.items():
+            if self.duplicate_param.get(name, False):
+                continue
+            grad = param.main_grad if self.params_have_main_grad else param.grad
+            if grad is None:
+                logger.warning(f"grad is None: {name}, maybe something wrong happened.")
+                continue
+            key = get_summary_writer_tag_name(name, 'global_gradient', self.rank)
+            self.register_param_call_id("global_gradient_in_proxy_hook", key)
+            grad_dict[name] = grad
+
+        get_metrics(['norm'], grad_dict, self.eps, self.proxy_context.global_gradient)
+
+        if self.grad_per_sample_hooked:
+            for key, value in self.proxy_context.gradient_per_sample.items():
+                temp_dict = get_metrics(['norm'], grad_dict, value, self.eps)
+                self.proxy_context.gradient_per_sample_metric[key] = torch.stack(
+                    [value['norm'] for value in temp_dict.values()]).sum()
+        if self.proxy_context.gradient_per_sample_metric:
+            unreduced_norm = torch.stack([value for value in self.proxy_context.gradient_per_sample_metric.values()])
+            keys = [key for key in self.proxy_context.gradient_per_sample_metric.keys()]
+            rank = torch.distributed.get_rank(self.dp_group)
+            dp_list = [torch.empty_like(unreduced_norm)
+                       for _ in range(torch.distributed.get_world_size(group=self.dp_group))]
+            dp_list[rank] = unreduced_norm
+            torch.distributed.all_gather(dp_list, unreduced_norm, group=self.dp_group)
+            reduced_norm = torch.stack(dp_list).sum(dim=0)
+            reduced_gradient = dict(zip(keys, reduced_norm))
+            for key, item in self.proxy_context.global_gradient.items():
+                temp_reduced_norm = reduced_gradient.get(key, None)
+                if temp_reduced_norm is not None:
+                    self.proxy_context.proxy[key] = {}
+                    self.proxy_context.proxy[key]['proxy'] = temp_reduced_norm / item['norm']
+                else:
+                    logger.warning(f"reduced_norm is None: {key}, maybe something wrong happened.")
+
     def generate_xy_metrics(self):
         actv = {}
         for fwd_context in self.module_fwd_hook_context_by_module.values():
@@ -503,7 +594,7 @@ class TrainerMon:
             handle.remove()
         self.handles['xy'].clear()
         self.hook_modules()
-        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+        for fwd_context in self.module_fwd_hook_context_by_module.values():
             fwd_context.actv.clear()
 
     def write_adhoc_check(self, step):
@@ -513,7 +604,7 @@ class TrainerMon:
         stack_data = []
         header = ["module_name", "stack_info"]
         stack_data.append(header)
-        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+        for fwd_context in self.module_fwd_hook_context_by_module.values():
             stack_data.append([fwd_context.module_name, fwd_context.stack])
         filepath = os.path.join(self.tensorboard_dir, f'stack_info.csv')
         if not os.path.exists(filepath):
@@ -523,13 +614,32 @@ class TrainerMon:
     def write_xy_tb(self, step):
         if not self.xy_distribution:
             return
-        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+        for fwd_context in self.module_fwd_hook_context_by_module.values():
             if len(fwd_context.actv) == 0:
                 continue
             self.summary_writer.write_metrics(self.ops, fwd_context.actv, step, MonitorConst.ACTV)
             fwd_context.actv.clear()
         if self.grad_context.actv:
             self.summary_writer.write_metrics(self.ops, self.grad_context.actv, step, MonitorConst.ACTVGRAD)
+
+    def write_metrics_if_not_empty(self, features, metrics, step, hook_name):
+        if len(features) != 0:
+            self.summary_writer.write_metrics(metrics, features, step, hook_name, use_micro_step=True)
+            features.clear()
+
+    def write_features_tb(self, step):
+        if not self.recording_l2_features:
+            return
+        for context in self.feature_hook_context_by_module.values():
+            num_features = len(context.attention_feature) + len(context.linear_feature) + len(
+                context.token_feature) + len(context.norm_feature)
+            if num_features == 0:
+                continue
+            self.write_metrics_if_not_empty(context.attention_feature, ["entropy", "softmax_max"],
+                                            step, "attention_hook")
+            self.write_metrics_if_not_empty(context.linear_feature, ["sr", "kernel_norm"], step, "linear_hook")
+            self.write_metrics_if_not_empty(context.token_feature, ["token_similarity"], step, "token_hook")
+            self.write_metrics_if_not_empty(context.norm_feature, ["std_x", "jacobian"], step, "norm_hook")
 
     def write_param_tb(self, opt_context):
         if not self.param_distribution:
@@ -538,6 +648,11 @@ class TrainerMon:
         updated_param_metrics = {k: v for k, v in opt_context.param_metric.items() if MonitorConst.POST_PARAM in k}
         self.summary_writer.write_metrics(self.ops, param_metrics, opt_context.step, MonitorConst.PRE_PARAM)
         self.summary_writer.write_metrics(self.ops, updated_param_metrics, opt_context.step, MonitorConst.POST_PARAM)
+
+    def write_proxy_tb(self, step):
+        if not self.proxy_model:
+            return
+        self.summary_writer.write_metrics(['proxy'], self.proxy_context.proxy, step, 'proxy_model')
 
     def write_mv_tb(self, opt_context):
         if not self.mv_distribution:
@@ -593,6 +708,7 @@ class TrainerMon:
 
             self.generate_wgrad_metrics(grad_dict)
             self.generate_mv_metrics(context)
+            self.generate_proxy_metrics()
             self.generate_param_metrics(context, MonitorConst.PRE_PARAM)
 
             tbtag_tensor_map = {}
@@ -685,7 +801,9 @@ class TrainerMon:
                     if self.anomaly_data_factory:
                         self.anomaly_data_factory.set_call_id(self.param_name_call_id)
                     self.write_xy_tb(context.step)
+                    self.write_features_tb(context.step)
                     self.write_grad_tb(context.step)
+                    self.write_proxy_tb(context.step)
                     self.write_mv_tb(context)
                     self.write_param_tb(context)
                     self.write_adhoc_check(context.step)
@@ -755,7 +873,8 @@ class TrainerMon:
             vpp_stage = f'{vpp_stage}{MonitorConst.NAME_SEP}'
             targets = [x for x, _ in model_chunk.named_modules()] if self.print_struct else self.config[
                 'targets'].keys()
-            hooked_count += self._hook_module(targets, model_chunk, vpp_stage)
+            l2_target_names = self.config.get('l2_targets', '')
+            hooked_count += self._hook_module(targets, l2_target_names, model_chunk, vpp_stage)
 
         logger.info_on_rank_0(f"> {hooked_count} modules are monitored.")
 
@@ -796,12 +915,18 @@ class TrainerMon:
         for handle in self.handles['xy']:
             handle.remove()
         self.handles['xy'].clear()
+        for handle in self.handles['L2_features']:
+            handle.remove()
+        self.handles['L2_features'].clear()
         # 清空对应context缓存
-        for _, fwd_context in self.module_fwd_hook_context_by_module.items():
+        for fwd_context in self.module_fwd_hook_context_by_module.values():
             fwd_context.reset()
-        for _, bwd_context in self.module_bwd_hook_context_by_module.items():
+        for bwd_context in self.module_bwd_hook_context_by_module.values():
             bwd_context.reset()
+        for feature_context in self.feature_hook_context_by_module.values():
+            feature_context.reset()
         self.grad_context.reset()  # 权重梯度和激活值梯度都在这
+        self.proxy_context.reset()
 
         if self.origin_start_grad_sync:  # megatron
             try:
@@ -880,12 +1005,17 @@ class TrainerMon:
             logger.info(msg)
 
     def _save_module_struct(self):
-        save_module_struct = (not dist.is_initialized()
-                              or (self.module_rank_list and dist.get_rank() == min(self.module_rank_list))
-                              or (not self.module_rank_list and dist.get_rank() == 0))
-
+        if MPU_IMPORT:
+            pp_group = mpu.get_pipeline_model_parallel_group()
+            pp_group_list = torch.distributed.get_process_group_ranks(pp_group)
+            save_module_struct = not dist.is_initialized() or dist.get_rank() in pp_group_list
+        else:
+            save_module_struct = (not dist.is_initialized()
+                                  or (self.module_rank_list and dist.get_rank() == min(self.module_rank_list))
+                                  or (not self.module_rank_list and dist.get_rank() == 0))
         if save_module_struct:
-            module_struct_file = os.path.realpath(os.path.join(get_output_base_dir(), 'module_struct.json'))
+            module_struct_file = os.path.realpath(
+                os.path.join(get_output_base_dir(), f'{dist.get_rank()}_module_struct.json'))
             save_json(module_struct_file, self.module_struct, indent=2)
             logger.info(f"> save module struct to {module_struct_file}")
         self.struct_printed = True
@@ -942,10 +1072,23 @@ class TrainerMon:
             vpp_stage + module_name,
         ]:
             if pattern in targets:
-                return pattern
+                return vpp_stage + squash_param_name(module_name, self.squash_name)
         return ""
 
-    def _hook_module(self, target_names, module: torch.nn.Module, vpp_stage=''):
+    def _is_recording_module(self, module_name, l2_targets, vpp_stage):
+
+        if len(l2_targets) > 0:
+            for pattern in [
+                vpp_stage + squash_param_name(module_name, self.squash_name),
+                vpp_stage + module_name,
+            ]:
+                if pattern in l2_targets:
+                    return vpp_stage + squash_param_name(module_name, self.squash_name)
+            return ""
+        else:
+            raise NotImplementedError("If monitoring L2 features, the targets should be set specifically.")
+
+    def _hook_module(self, target_names, l2_target_names, module: torch.nn.Module, vpp_stage=''):
         if '_modules' not in module.__dict__:
             # nothing to hook
             return 0
@@ -1024,6 +1167,102 @@ class TrainerMon:
                 context.micro_step = 0
             return
 
+        def extract_attention_feature_hook(module, module_input, module_output, name):
+            if is_recomputation() or not module.training:
+                return
+
+            if module not in self.feature_hook_context_by_module:
+                self.feature_hook_context_by_module[module] = FeatureHookContext(name)
+            context: FeatureHookContext = self.feature_hook_context_by_module[module]
+
+            tbtag_tensor_map = {}
+            if len(module_input) < 2:
+                raise ValueError("the length of module_input should be greater than or equal to 2.")
+            q_h = module_input[0]
+            k_h = module_input[1]
+            qkt = cal_qkt(q_h, k_h, order=self.sa_order)
+            tbtag_tensor_map.update(
+                self.build_tbtag_tensor_map(f'{context.module_name}.attention',
+                                            f'{MonitorConst.NAME_SEP}{context.micro_step}', 'qkt', qkt)
+            )
+            get_entropy_metric(tbtag_tensor_map, self.eps, context.attention_feature)
+
+            context.micro_step += 1
+            if context.micro_step == self.micro_batch_number:
+                context.micro_step = 0
+                context.step += 1
+            return
+
+        def extract_linear_sr_hook(module, module_input, module_output, name):
+            if is_recomputation() or not module.training:
+                return
+
+            if module not in self.feature_hook_context_by_module:
+                self.feature_hook_context_by_module[module] = FeatureHookContext(name)
+            context: FeatureHookContext = self.feature_hook_context_by_module[module]
+
+            tbtag_tensor_map = {}
+
+            value = module.weight.data
+            tbtag_tensor_map.update(
+                self.build_tbtag_tensor_map(f'{context.module_name}.linear',
+                                            f'{MonitorConst.NAME_SEP}{context.micro_step}', 'sr', value)
+            )
+            get_sr_metric(tbtag_tensor_map, self.eps, context.linear_feature)
+
+            context.micro_step += 1
+            if context.micro_step == self.micro_batch_number:
+                context.micro_step = 0
+                context.step += 1
+            return
+
+        def extract_token_similarity(module, module_input, module_output, name):
+            if is_recomputation() or not module.training:
+                return
+
+            if module not in self.feature_hook_context_by_module:
+                self.feature_hook_context_by_module[module] = FeatureHookContext(name)
+            context: FeatureHookContext = self.feature_hook_context_by_module[module]
+
+            tbtag_tensor_map = {}
+
+            tbtag_tensor_map.update(
+                self.build_tbtag_tensor_map(f'{context.module_name}.token',
+                                            f'{MonitorConst.NAME_SEP}{context.micro_step}', 'avg_token_similarity',
+                                            module_output[0])
+            )
+            get_avg_token_similarity_metric(tbtag_tensor_map, self.eps, context.token_feature)
+
+            context.micro_step += 1
+            if context.micro_step == self.micro_batch_number:
+                context.micro_step = 0
+                context.step += 1
+            return
+
+        def detect_norm_stability(module, module_input, module_output, name):
+            if is_recomputation() or not module.training:
+                return
+
+            if module not in self.feature_hook_context_by_module:
+                self.feature_hook_context_by_module[module] = FeatureHookContext(name)
+            context: FeatureHookContext = self.feature_hook_context_by_module[module]
+
+            tbtag_tensor_map = {}
+            weight = module.weight
+
+            tbtag_tensor_map.update(
+                self.build_tbtag_tensor_map(f'{context.module_name}.layernorm',
+                                            f'{MonitorConst.NAME_SEP}{context.micro_step}', 'norm_similarity',
+                                            [(module_input[0], weight)])
+            )
+            get_norm_stabililty_metric(tbtag_tensor_map, self.eps, context.norm_feature)
+
+            context.micro_step += 1
+            if context.micro_step == self.micro_batch_number:
+                context.micro_step = 0
+                context.step += 1
+            return
+
         def stack_hook(module, args, kwargs, module_output, name):
             if module not in self.module_fwd_hook_context_by_module:
                 self.module_fwd_hook_context_by_module[module] = ModuleHookContext(name)
@@ -1055,6 +1294,28 @@ class TrainerMon:
                     self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
                 logger.info_on_rank_0(f"> {name} is monitored successfully")
                 hooked_count += 1
+        if self.recording_l2_features:
+            for module_name, submodule in module.named_modules():
+                func_map = {
+                    "attention_hook": extract_attention_feature_hook,
+                    "linear_hook": extract_linear_sr_hook,
+                    "token_hook": extract_token_similarity,
+                    "norm_hook": detect_norm_stability
+                }
+                hooks = ["attention_hook", "linear_hook", "token_hook", "norm_hook"]
+                for hook in hooks:
+                    if hook in l2_target_names:
+                        temp_names = l2_target_names["token_hook"]
+                        name = self._is_recording_module(module_name, temp_names, vpp_stage)
+                        if name:
+                            handle = submodule.register_forward_hook(partial(func_map[hook], name=name))
+                            print_feature_name = hook.split('_')[0]
+                            logger.info_on_rank_0(
+                                f'> {print_feature_name} features of {name} is monitored successfully')
+                            self.handles["L2_features"].append(handle)
+                            hooked_count += 1
+                continue
+
         return hooked_count
 
     def _patch_grad_sync(self):
@@ -1189,3 +1450,33 @@ class TrainerMon:
             self.handles['wgrads'].append(handle)
 
         self.weight_hooked = True
+
+    def _register_proxy_model_content(self):
+        if not self.proxy_model:
+            return
+        context = self.proxy_context
+
+        @torch.no_grad
+        def param_hook(*args, context_dict, param, key, name):
+            param.micro_step_count += 1
+            self.register_param_call_id("proxy_hook", key)
+            if self.params_have_main_grad:
+                context_dict[name][param.micro_step_count] = param.main_grad.clone()
+            else:
+                context[name][param.micro_step_count] = param.grad.clone()
+
+            if param.micro_step_count == self.micro_batch_number:
+                param.micro_step_count = 0
+
+        for param, name in self.param2name.items():
+            logger.info(f"grad_per_sample hook of {name} is registered successfully! ")
+            key = get_summary_writer_tag_name(name, "grad_per_sample", self.rank)
+            setattr(param, 'micro_step_count', 0)
+            param_tmp = param.expand_as(param)
+            grad_per_sample = param_tmp.grad_fn.next_functions[0][0]
+            handle = grad_per_sample.register_hook(
+                partial(param_hook, context_dict=context.gradient_per_sample, param=param, key=key, name=name))
+            self.grad_accs.append(grad_per_sample)
+            self.handles['wgrads'].append(handle)
+
+        self.grad_per_sample_hooked = True

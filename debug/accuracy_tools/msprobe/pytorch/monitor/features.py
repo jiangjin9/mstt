@@ -264,7 +264,7 @@ def layer_norm_jacobian(input_tensor, weight, eps=1e-10):
 
 
 @torch.no_grad
-def rms_norm_jacobin(input_tensor, weight, eps=1e-10):
+def rms_norm_jacobian(input_tensor, weight, eps=1e-10):
     try:
         check_tensor_dim(input_tensor, 2)
     except (TypeError, ValueError) as e:
