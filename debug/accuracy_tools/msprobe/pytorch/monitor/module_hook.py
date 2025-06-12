@@ -555,7 +555,7 @@ class TrainerMon:
 
         if self.grad_per_sample_hooked:
             for key, value in self.proxy_context.gradient_per_sample.items():
-                temp_dict = get_metrics(['norm'], grad_dict, value, self.eps)
+                temp_dict = get_metrics(['norm'], value, self.eps)
                 self.proxy_context.gradient_per_sample_metric[key] = torch.stack(
                     [value['norm'] for value in temp_dict.values()]).sum()
         if self.proxy_context.gradient_per_sample_metric:
@@ -1177,7 +1177,8 @@ class TrainerMon:
 
             tbtag_tensor_map = {}
             if len(module_input) < 2:
-                raise ValueError("the length of module_input should be greater than or equal to 2.")
+                raise ValueError("the length of module_input in attention hook's module "
+                                 "should be greater than or equal to 2.")
             q_h = module_input[0]
             k_h = module_input[1]
             qkt = cal_qkt(q_h, k_h, order=self.sa_order)
@@ -1255,7 +1256,7 @@ class TrainerMon:
                                             f'{MonitorConst.NAME_SEP}{context.micro_step}', 'norm_similarity',
                                             [(module_input[0], weight)])
             )
-            get_norm_stabililty_metric(tbtag_tensor_map, self.eps, context.norm_feature)
+            get_norm_stability_metric(tbtag_tensor_map, self.eps, context.norm_feature)
 
             context.micro_step += 1
             if context.micro_step == self.micro_batch_number:
@@ -1294,7 +1295,7 @@ class TrainerMon:
                     self.module_bwd_hook_context_by_module[submodule] = ModuleHookContext(name)
                 logger.info_on_rank_0(f"> {name} is monitored successfully")
                 hooked_count += 1
-        if self.recording_l2_features:
+        if not self.print_struct and self.recording_l2_features:
             for module_name, submodule in module.named_modules():
                 func_map = {
                     "attention_hook": extract_attention_feature_hook,
@@ -1305,7 +1306,7 @@ class TrainerMon:
                 hooks = ["attention_hook", "linear_hook", "token_hook", "norm_hook"]
                 for hook in hooks:
                     if hook in l2_target_names:
-                        temp_names = l2_target_names["token_hook"]
+                        temp_names = l2_target_names[hook]
                         name = self._is_recording_module(module_name, temp_names, vpp_stage)
                         if name:
                             handle = submodule.register_forward_hook(partial(func_map[hook], name=name))
@@ -1463,7 +1464,7 @@ class TrainerMon:
             if self.params_have_main_grad:
                 context_dict[name][param.micro_step_count] = param.main_grad.clone()
             else:
-                context[name][param.micro_step_count] = param.grad.clone()
+                context_dict[name][param.micro_step_count] = param.grad.clone()
 
             if param.micro_step_count == self.micro_batch_number:
                 param.micro_step_count = 0
