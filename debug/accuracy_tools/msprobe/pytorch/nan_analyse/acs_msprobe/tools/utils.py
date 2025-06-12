@@ -15,7 +15,30 @@
 import math
 import os
 
+from rich.logging import RichHandler
+from rich.panel import Panel
+from rich.table import Table
+from rich.progress import Progress, BarColum, TextColum, TimeElapsedColumn, TimeRemainingColumn
+
 from acs_msprobe.tools import const
+
+
+def get_progress_table_and_progress(total_len, title):
+    overall_progress = Progress(
+        TextColum("[progress.description]{task.description}"),
+        BarColum(),
+        TextColum("{task.completed}/{task.total}"),
+        TextColum("Elapsed time:"),
+        TimeElapsedColumn(),
+        TextColum("Remaining time:"),
+        TimeRemainingColumn(compact=True),
+        expand=True
+    )
+
+    overall_task = overall_progress.add_task(f"Total Rank {total_len}", total=total_len)
+    progress_table = Table.grid()
+    progress_table.add_row(Panel.fit(overall_progress, title=title, border_style="green"))
+    return progress_table, overall_progress, overall_task
 
 
 def get_current_rank(rank_info):
@@ -114,6 +137,10 @@ def is_all_close(bench, candidate, rel_tol=1e-5, abs_tol=1e-5):
         if not is_close(_banch, _candidate, rel_tol=rel_tol, abs_tol=abs_tol):
             return False
     return True
+
+
+def is_distributed_api(api_name):
+    return "Distributed" in api_name
 
 
 def load_variable(parameter, default, dtype):

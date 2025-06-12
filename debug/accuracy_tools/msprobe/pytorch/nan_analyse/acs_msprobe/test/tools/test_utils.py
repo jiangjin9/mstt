@@ -16,6 +16,10 @@
 import os
 import math
 import pytest
+
+from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+from rich.table import Table
+
 from unittest.mock import patch
 from acs_msprobe.tools.utils import (
     get_current_rank,
@@ -25,7 +29,8 @@ from acs_msprobe.tools.utils import (
     get_abs_err,
     is_close,
     is_all_close,
-    load_variable
+    load_variable,
+    get_progress_table_and_progress
 )
 
 
@@ -151,3 +156,75 @@ def test_load_variable():
     with patch.dict(os.environ, {"TEST_VAR": "3.14"}):
         assert load_variable("TEST_VAR", 0, float) == 3.14
         assert load_variable("TEST_VAR", 0, str) == "3.14"
+
+def test_get_progress_table_and_progress_basic():
+    """Test basic functionality with positive integer input"""
+    total_len = 10
+    title = "Test Progress"
+
+    progress_table, overall_progress, overall_task = get_progress_table_and_progress(total_len, title)
+
+    # Verify progress table structure
+    assert isinstance(progress_table, Table)
+    assert len(progress_table.rows) == 1
+
+    # Verify progress bar configuration
+    assert isinstance(overall_progress, Progress)
+    assert len(overall_progress.columns) == 6  # 6 columns in the progress bar
+    assert any(isinstance(col, BarColumn) for col in overall_progress.columns)
+    assert any(isinstance(col, TimeElapsedColumn) for col in overall_progress.columns)
+    assert any(isinstance(col, TimeRemainingColumn) for col in overall_progress.columns)
+
+    # Verify task configuration
+    assert overall_task in overall_progress.task_ids
+    task = overall_progress.tasks[overall_task]
+    assert task.description == f"Total Rank {total_len}"
+    assert task.total == total_len
+
+
+def test_get_progress_table_and_progress_zero_length():
+    """Test with zero length input"""
+    total_len = 0
+    title = "Zero Progress"
+
+    progress_table, overall_progress, overall_task = get_progress_table_and_progress(total_len, title)
+
+    assert overall_progress.tasks[overall_task].total == 0
+    assert overall_progress.tasks[overall_task].description == f"Total Rank {total_len}"
+
+
+def test_get_progress_table_and_progress_large_number():
+    """Test with very large number"""
+    total_len = 1000000
+    title = "Large Progress"
+
+    progress_table, overall_progress, overall_task = get_progress_table_and_progress(total_len, title)
+
+    assert overall_progress.tasks[overall_task].total == total_len
+    assert overall_progress.tasks[overall_task].description == f"Total Rank {total_len}"
+
+
+def test_get_progress_table_and_progress_empty_title():
+    """Test with empty title string"""
+    total_len = 5
+    title = ""
+
+    progress_table, overall_progress, overall_task = get_progress_table_and_progress(total_len, title)
+
+    assert isinstance(progress_table, Table)
+    assert len(progress_table.rows) == 1
+
+
+def test_get_progress_table_and_progress_invalid_input():
+    """Test with invalid input types"""
+    with pytest.raises(TypeError):
+        get_progress_table_and_progress("10", "Test")  # string length
+
+    with pytest.raises(TypeError):
+        get_progress_table_and_progress(10, 123)  # numeric title
+
+
+def test_get_progress_table_and_progress_negative_length():
+    """Test with negative length"""
+    with pytest.raises(ValueError):
+        get_progress_table_and_progress(-5, "Negative Progress")

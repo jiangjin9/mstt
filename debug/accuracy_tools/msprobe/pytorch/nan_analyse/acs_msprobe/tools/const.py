@@ -70,6 +70,10 @@ class DISTRIBUTEDENUM(enum.Enum):
     SEND = "send"
 
 
+class COMPUTEENUM(enum.Enum):
+    NORMAL_INPUT_ABNORMAL_OUTPUT = "normal_input_abnormal_output"
+
+
 DIST_MAPPING = OrderedDict(
     base_distributed_handler=[
         DISTRIBUTEDENUM.ALL_TO_ALL.value,
