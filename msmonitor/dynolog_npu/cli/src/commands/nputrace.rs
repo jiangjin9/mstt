@@ -11,6 +11,7 @@ pub enum NpuTraceTriggerConfig {
     },
     IterationBased {
         start_step: u64,
+        start: bool,
         iterations: i64,
     },
 }
@@ -27,12 +28,14 @@ impl NpuTraceTriggerConfig {
             ),
             NpuTraceTriggerConfig::IterationBased {
                 start_step,
+                start,
                 iterations,
             } => format!(
                 r#"PROFILE_START_ITERATION=0
 PROFILE_START_STEP={}
+PROFILE_START={}
 ACTIVITIES_ITERATIONS={}"#,
-                start_step, iterations
+                start_step, start, iterations
             ),
         }
     }
@@ -196,14 +199,16 @@ mod test {
 ACTIVITIES_DURATION_MSECS=1000"#
         );
 
-        let trigger_config = NpuTraceTriggerConfig::IterationBased {    
+        let trigger_config = NpuTraceTriggerConfig::IterationBased {
             profile_start_step: 1000,
+            profile_start: false,
             iterations: 1000,
         };
         assert_eq!(
             trigger_config.config(),
             r#"PROFILE_START_ITERATION=0
 PROFILE_START_STEP=1000
+PROFILE_START=false
 ACTIVITIES_ITERATIONS=1000"#
         );
     }
