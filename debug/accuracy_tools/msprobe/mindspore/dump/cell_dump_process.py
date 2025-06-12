@@ -801,8 +801,14 @@ def create_kbyk_json(dump_path, summary_mode, step):
     }
 
     create_directory(dump_path)
+    tmp_json_path = os.path.join(dump_path, "tmp.json")
     config_json_path = os.path.join(dump_path, "kernel_kbyk_dump.json")
-    save_json(config_json_path, config_json, indent=4)
+    save_json(tmp_json_path, config_json, indent=4)
+    while not os.path.exists(tmp_json_path):
+        logger.info(f"Waiting for {tmp_json_path} to be created...")
+        time.sleep(1)
+    if os.path.exists(tmp_json_path):
+        move_file(tmp_json_path, config_json_path)
     logger.info(config_json_path + " has been created.")
     return config_json_path
 
