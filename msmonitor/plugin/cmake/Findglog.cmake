@@ -14,7 +14,7 @@ download_opensource_pkg(${PKG_NAME}
 
 execute_process(
     WORKING_DIRECTORY ${DIR_NAME}
-    COMMAND cmake -S . -B build -G "Unix Makefiles" -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=${DIR_NAME}/install -DWITH_GFLAGS=OFF -DWITH_GTEST=OFF -DWITH_SYMBOLIZE=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    COMMAND cmake -S . -B build -G "Unix Makefiles" -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=${DIR_NAME}/install -DCMAKE_INSTALL_LIBDIR=${DIR_NAME}/install/lib64 -DWITH_GFLAGS=OFF -DWITH_GTEST=OFF -DWITH_SYMBOLIZE=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     RESULT_VARIABLE RESULT
 )
 if (NOT RESULT EQUAL 0)
@@ -30,7 +30,7 @@ if (NOT RESULT EQUAL 0)
     message(FATAL_ERROR "Failed to build glog. ${RESULT}")
 endif()
 
-file(GLOB GLOG_LIB "${DIR_NAME}/install/lib/libglog.a")
+file(GLOB GLOG_LIB "${DIR_NAME}/install/lib64/libglog.a")
 if (NOT GLOG_LIB)
     message(FATAL_ERROR "Failed to build glog.")
 endif()
