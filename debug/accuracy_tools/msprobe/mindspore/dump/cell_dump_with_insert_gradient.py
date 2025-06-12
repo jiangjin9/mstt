@@ -27,7 +27,7 @@ from mindspore import nn, ops
 from msprobe.core.common.const import Const as CoreConst
 from msprobe.core.common.const import FileCheckConst
 from msprobe.core.common.file_utils import (
-    load_npy, save_json, remove_path, load_yaml,
+    load_npy, save_json, remove_path, load_yaml, check_path_exists,
     create_directory, read_csv, write_df_to_csv, write_csv, move_file, move_directory)
 from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.dump.cell_dump_process import CellDumpConfig
@@ -795,6 +795,7 @@ def start(config: CellDumpConfig):
     if dump_task == CoreConst.STATISTICS:
         # 使能KBK dump
         config_json_path = create_kbyk_json(dump_path, summary_mode, step)
+        check_path_exists(config_json_path)
         os.environ["MINDSPORE_DUMP_CONFIG"] = config_json_path
 
         # 执行过程中跳过TensorDump算子
