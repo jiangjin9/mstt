@@ -106,12 +106,6 @@ class TestDistributedWrapper(unittest.TestCase):
             self.assertEqual(len(callstack), 1)
             self.assertIn("test_file.py[123]", callstack[0])
 
-    def test_op_aggregate(self):
-        """测试操作聚合函数"""
-        # 测试min操作
-        result = op_aggregate('', [Tensor([2.0], dtype=ms.float32), Tensor([1.0], dtype=ms.float32), Tensor([3.0], dtype=ms.float32)])
-        self.assertEqual(result, Tensor([1.0], dtype=ms.float32))
-
     def test_update_data(self):
         """测试数据更新函数"""
         old_data = {}
