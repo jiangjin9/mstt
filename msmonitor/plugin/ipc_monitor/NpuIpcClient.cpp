@@ -16,6 +16,7 @@ bool IpcClient::RegisterInstance(int32_t id)
         .pid = getpid(),
         .jobId = JOB_ID,
     };
+    string destName = DYNO_IPC_NAME
     std::unique_ptr<Message> message = Message::ConstructMessage<decltype(context)>(context, MSG_TYPE_CONTEXT);
     try {
         if (!SyncSendMessage(*message, DYNO_IPC_NAME)) {
