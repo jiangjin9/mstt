@@ -10,8 +10,8 @@
         "resetZoom": "Reset Zoom",
         "zoomOut": "ZoomOut",
         "center": "Center",
-        "displaySubgraphs": "Display SubGraphs",
-        "hideSubgraphs": "Hide SubGraphs",
+        "displaySubgraphPanel": "Display SubGraphs Panel",
+        "hideSubgraphPanel": "Hide SubGraphs Panel",
         "markDynOp": "Mark Dynamic Op",
         "unmarkDynOp": "Unmark Dynamic Op"
     },
@@ -28,5 +28,18 @@
         "new": "Open New Project",
         "close": "Close Project",
         "recent": "Recent Projects"
+    },
+    "subgraph": {
+        "minRepeatTimes": "Minimum Repetition: ",
+        "nodeInSubgraph": "Nodes Number: ",
+        "query": "Query",
+        "subgraph": "SubGraph",
+        "count": "Count",
+        "nodeCount": "Nodes Number",
+        "meanDuration": "Mean Duration(us)",
+        "totalDuration": "Total Duration(us)",
+        "paginationTotal": "Total {total} items",
+        "displaySubgraphs": "Display",
+        "hideSubgraphs": "Hide"
     }
 }

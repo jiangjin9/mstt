@@ -10,8 +10,8 @@
         "resetZoom": "重置缩放",
         "zoomOut": "放大",
         "center": "居中",
-        "displaySubgraphs": "标记重复子图",
-        "hideSubgraphs": "隐藏重复子图",
+        "displaySubgraphPanel": "显示重复子图配置看板",
+        "hideSubgraphPanel": "隐藏重复子图配置看板",
         "markDynOp": "添加动态算子标识",
         "unmarkDynOp": "去除动态算子标识"
     },
@@ -28,5 +28,18 @@
         "new": "打开新项目",
         "close": "关闭项目",
         "recent": "最近的项目"
+    },
+    "subgraph": {
+        "minRepeatTimes": "至少重复：",
+        "nodeInSubgraph": "子图中节点数量",
+        "query": "查询",
+        "subgraph": "子图",
+        "count": "出现次数",
+        "nodeCount": "节点数量",
+        "meanDuration": "平均耗时(us)",
+        "totalDuration": "总耗时(us)",
+        "paginationTotal": "总共{total}条",
+        "displaySubgraphs": "标记重复子图",
+        "hideSubgraphs": "隐藏重复子图"
     }
 }

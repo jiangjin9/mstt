@@ -47,6 +47,7 @@ impl From<Node> for ModelNode {
 pub fn subgraphs_bin(
     path: &str,
     min_inner_support: usize,
+    min_vertices: usize,
     max_vertices: usize,
 ) -> Result<Vec<JSONResult>> {
     let raw = parse_bin(path)?;
@@ -63,7 +64,7 @@ pub fn subgraphs_bin(
         OutType::JSON,
         1,
         min_inner_support,
-        2,
+        min_vertices,
         max_vertices,
     ) {
         Ok(config) => {
