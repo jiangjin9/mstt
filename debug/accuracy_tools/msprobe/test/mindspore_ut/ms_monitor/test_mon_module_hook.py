@@ -209,7 +209,7 @@ class TestTrainerMonWithRealNetwork:
         self.trainer = TrainerMon(self.config_file)
         self.trainer.set_monitor(self.net, self.opt)
 
-    def test_monitor_with_real_training_step(self):
+    def test_monitor_with_real_training_step_when_valid_then_pass(self):
         
         # Create test data
         data = Tensor(np.random.rand(1, 10, 2), ms.float32)
@@ -238,7 +238,7 @@ class TestTrainerMonWithRealNetwork:
         assert len(self.trainer.module_fwd_hook_context_by_module) > 0
         assert len(self.trainer.optimizer_context) > 0
 
-    def test_monitor_with_multiple_training_steps(self):
+    def test_monitor_with_multiple_training_steps_when_valid_then_pass(self):
         
         # Create test data
         data = Tensor(np.random.rand(1, 10, 2), ms.float32)
@@ -269,7 +269,7 @@ class TestTrainerMonWithRealNetwork:
             assert len(self.trainer.optimizer_context) > 0
             assert self.trainer.optimizer_context[self.opt].step == step + 1
 
-    def test_monitor_with_parameter_updates(self):
+    def test_monitor_with_parameter_updates_when_valid_then_pass(self):
         # Get initial parameters
         initial_params = [param.value() for param in self.net.get_parameters()]
 
@@ -302,7 +302,7 @@ class TestTrainerMonWithRealNetwork:
         for init_param, updated_param in zip(initial_params, updated_params):
             assert not np.array_equal(init_param.asnumpy(), updated_param.asnumpy())
 
-    def test_monitor_with_gradient_collection(self):
+    def test_monitor_with_gradient_collection_when_valid_then_pass(self):
         # Enable gradient monitoring
         self.trainer.wg_distribution = True
         self.monitor_mbs_grad = True
@@ -336,7 +336,7 @@ class TestTrainerMonWithRealNetwork:
         # Verify gradients were collected
         assert len(self.trainer.grad_context.post) > 0
 
-    def test_monitor_with_momentum_collection(self):
+    def test_monitor_with_momentum_collection_when_valid_then_pass(self):
         # Enable momentum monitoring
         self.trainer.mv_distribution = True
 
