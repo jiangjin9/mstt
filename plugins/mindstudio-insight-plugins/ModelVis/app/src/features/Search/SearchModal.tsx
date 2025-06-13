@@ -30,7 +30,7 @@ import {
   useEffect,
   useState
 } from "react"
-import { searchResultAtom, searchVisibleAtom, useZoom } from "stores"
+import { searchResultAtom, searchVisibleAtom, zoomAtom } from "stores"
 import { workerHighlight, workerSearch } from "worker-apis"
 
 type NodeProps = {
@@ -40,7 +40,7 @@ type NodeProps = {
 
 const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
   const { id, opType, x, y, width, height } = node
-  const { zoom } = useZoom()
+  const zoom = useAtomValue(zoomAtom)
 
   const scrollToOp = () => {
     startAnimation({

@@ -36,21 +36,26 @@ export const useLanguage = () => {
  * Because the translation rate of all languages is 100%,
  * it is guaranteed that the locale string will be returned.
  */
-const findPartForData = (contents: LangPart, parts: string[]): string => {
+const findPartForData = (contents: LangPart, parts: string[], params?: Record<string, string | number>): string => {
     let localed: LangPart | string = contents
 
     for (const part of parts) localed = localed?.[part]
+    if (params && typeof localed === 'string') {
+        Object.entries(params).forEach(([key, value]) => {
+            localed = localed.replaceAll(`{${key}}`, value)
+        })
+    }
 
     return localed
 }
 
-export type I18nFunc = (path: string) => string
+export type I18nFunc = (path: string, params?: Record<string, string | number>) => string
 
 export const useI18n = (): I18nFunc => {
     const language = useAtomValue(langAtom)
 
-    return (path: string) => {
+    return (path: string, params?: Record<string, string | number>) => {
         const parts = path.split(".")
-        return findPartForData(language.content, parts)
+        return findPartForData(language.content, parts, params)
     }
 }

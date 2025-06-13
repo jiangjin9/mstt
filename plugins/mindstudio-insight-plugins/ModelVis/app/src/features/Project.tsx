@@ -67,7 +67,7 @@ const Project = () => {
     {visible && <div
         ref={ref}
         className={joinCls(
-          "absolute top-full left-0 z-50 mt-3 h-fit w-fit min-w-full",
+          "absolute top-full left-0 z-100 mt-3 h-fit w-fit min-w-full",
           "rounded-md bg-white px-2.5 py-2 text-xs dark:bg-dark-light"
         )}
       >
