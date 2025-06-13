@@ -38,15 +38,15 @@ const Filter = (props: { onQuery: (repeat: number, min: number, max: number) => 
     switch (type) {
       case 'repeat':
         setRepeatTimes(Math.max(value, 1))
-        return
+        break
       case 'min':
         setMinNodes(Math.min(Math.max(value, 1), 10))
-        return
+        break
       case 'max':
         setMaxNodes(Math.min(Math.max(value, 1), 10))
-        return
+        break
       default:
-        return
+        break
     }
   }
 

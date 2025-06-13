@@ -50,16 +50,16 @@ const dedup = (graphs: SubgraphRet[]): SubgraphTableRow[] => {
       key: `${item.optype_struct}_${index}`,
       subgraph: item.optype_struct,
       count: nodes.length,
-      nodeCount: item.instances[0].node_num,
+      nodeCount: item.instances[0]?.node_num ?? 0,
       meanDuration: 0,
       totalDuration: 0,
       nodes
     }
-  }).filter(item => item.count > 0)
+  }).filter(item => item.count > 0 && item.nodeCount > 0)
 }
 
 const sortFn = (lhs: SubgraphRet, rhs: SubgraphRet) =>
-  rhs.instances[0].node_num - lhs.instances[0].node_num
+  (rhs.instances[0]?.node_num ?? 0) - (lhs.instances[0]?.node_num ?? 0)
 
 const sortedSubgraphs = (raw: SubgraphRet[]) => raw.sort(sortFn)
 
