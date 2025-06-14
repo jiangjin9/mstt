@@ -56,8 +56,8 @@ impl DFSCode {
         self.dfs_vec.get(index).unwrap()
     }
 
-    pub fn to_graph(&self, graph_id: usize, directed: bool) -> Graph {
-        let mut g = Graph::new(graph_id, directed);
+    pub fn to_graph(&self, graph_id: usize) -> Graph {
+        let mut g = Graph::new(graph_id);
         let mut edge_data = Vec::<(String, String, Option<String>)>::with_capacity(8);
         for it in &self.dfs_vec {
             let from_name = String::from(format!("{}", it.from));

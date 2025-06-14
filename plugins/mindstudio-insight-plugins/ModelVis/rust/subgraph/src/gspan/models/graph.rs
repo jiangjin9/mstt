@@ -27,18 +27,16 @@ pub struct Graph {
     pub id: usize,
     pub name: String,
     pub edge_size: usize,
-    pub directed: bool,
     pub vertices: Vec<Vertex>,
     pub vertex_name_label_map: HashMap<String, String>,
 }
 
 impl Graph {
-    pub fn new(id: usize, directed: bool) -> Graph {
+    pub fn new(id: usize) -> Graph {
         Graph {
             id,
             name: String::new(),
             edge_size: 0,
-            directed,
             vertices: Vec::with_capacity(32),
             vertex_name_label_map: HashMap::new(),
         }
@@ -123,64 +121,15 @@ impl Graph {
 }
 
 impl Graph {
-    pub fn graph_from_file(filename: &str, directed: bool) -> Result<Graph, GraphSetParseError> {
-        //读取文件内容
-        return match fs::read_to_string(filename) {
-            Ok(json_content) => Graph::graph_from_json_string(json_content.into(), directed),
-            Err(_) => Err(GraphSetParseError {
-                message: format!("Error reading file : {}", filename).into(),
-            }),
-        };
-    }
-
-    pub fn graph_from_json_string(
-        json_content: String,
-        directed: bool,
-    ) -> Result<Graph, GraphSetParseError> {
-        match serde_json::from_str::<ModelGraph>(&json_content) {
-            Ok(model_graph) => {
-                return Ok(Graph::graph_from_model_graph(model_graph, directed));
-            }
-            Err(e) => {
-                return Err(GraphSetParseError {
-                    message: format!("Error parsing json : {}", e.to_string()).into(),
-                });
-            }
-        }
-    }
-
-    pub fn graph_from_model_graph(model_graph: ModelGraph, directed: bool) -> Graph {
+    pub fn graph_from_model_graph(model_graph: ModelGraph) -> Graph {
         let node_map = model_graph.nodes;
-        let mut graph = Graph::new(0, directed);
+        let mut graph = Graph::new(0);
         graph.name = model_graph.name;
         for (_, val) in &node_map {
             graph.push_node(val);
         }
-        // for (_, val) in &node_map {
-        //     graph.build_edge_by_node(val);
-        // }
+       
         graph.build_edges_for_nodes(model_graph.edges);
         return graph;
-    }
-
-    pub fn to_str_repr(&self, support: Option<(usize, usize, usize, usize)>) -> String {
-        let mut lines: Vec<String> = Vec::new();
-        let mut g_rep = format!("t # {}", self.id.to_string());
-        if let Some(support) = support {
-            g_rep += &*format!(
-                " * btw({}) inn({}, {}) ttl({})",
-                support.0, support.1, support.2, support.3
-            );
-        }
-        lines.push(g_rep.into());
-        let mut edges: Vec<&Edge> = Vec::new();
-        for vertex in &self.vertices {
-            lines.push(vertex.to_str_repr());
-            edges.extend(vertex.edges.iter());
-        }
-        for edge in edges {
-            lines.push(edge.to_str_repr());
-        }
-        lines.join("\n").into()
     }
 }
