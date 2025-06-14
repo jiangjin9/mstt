@@ -27,6 +27,9 @@ use processors::*;
 mod pbtxt;
 use pbtxt::*;
 
+mod dot;
+use dot::*;
+
 mod dispatch;
 use dispatch::{FileType, FileType::*};
 
@@ -36,12 +39,15 @@ pub use str_ext::StrExt;
 pub mod string_ext;
 pub use string_ext::SmartStringExt;
 
-mod reader;
-
 pub type StdString = String;
 
 pub fn parse_bin(path: &str) -> Result<Model> {
     if path.ends_with(".pbtxt") { return parse_onnx_pbtxt(path) }
+
+    if path.ends_with(".dot") {
+        let content = read_dot(path)?;
+        return parse_dot(&content)
+    }
 
     match FileType::from(path) {
         ONNX => parse_onnx(path),
