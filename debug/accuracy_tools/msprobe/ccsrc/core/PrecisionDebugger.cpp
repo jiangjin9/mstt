@@ -19,7 +19,7 @@
 #include "base/ErrorInfos.hpp"
 #include "base/DebuggerConfig.hpp"
 #include "third_party/ACL/AclApi.hpp"
-#include "core/mindspore/MSAclDumper.h"
+#include "core/mindspore/MSAclDumper.hpp"
 #include "PrecisionDebugger.hpp"
 
 namespace MindStudioDebugger {
