@@ -259,6 +259,9 @@ class GraphConst:
     UNCERTAINTY_THRESHOLD = 1e-6
     REDUCE_OPERATIONS = ['reduce_scatter', 'all_reduce']
 
+    IGNORE_PRECISION_INDEX = {'empty', 'empty_like', 'empty_with_format', 'new_empty_strided', 'new_empty',
+                              'empty_strided'}
+
 
 def is_serializable(obj):
     """
