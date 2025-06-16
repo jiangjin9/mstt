@@ -36,6 +36,7 @@ import {
 import Control from "./Control"
 import Dynamic from "./Dynamic"
 import Properties from "./Properties"
+import Subgraph from "./Subgraph"
 
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
@@ -161,6 +162,7 @@ const ModelStructure = () =>
       <>
         <Grid {...props} />
         <ModelStructureComp {...props} />
+        <Subgraph/>
         <Properties/>
         <Control/>
         <SearchModal/>
