@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msprobe.mindspore.common.const import Const
+from msprobe.core.common.const import Const
 
 
 class Runtime:
@@ -21,3 +21,5 @@ class Runtime:
     rank_id: int = -1
     is_running: bool = False
     run_mode: str = Const.PYNATIVE_MODE
+    current_iter: int = 0
+    current_rank: None
