@@ -8,6 +8,7 @@ from msprobe.core.common.const import Const
 from msprobe.visualization.utils import GraphConst
 from msprobe.visualization.graph.node_op import NodeOp
 from msprobe.visualization.graph.graph import Graph
+from msprobe.core.common.exceptions import MsprobeException
 
 
 class TestGraphMerger(unittest.TestCase):
@@ -149,6 +150,30 @@ class TestBaseGraphMerger(unittest.TestCase):
 
         self.assertEqual(node0.rank, 0)
         self.assertEqual(node1.rank, 1)
+
+    def test_get_default_groups(self):
+        self.parallel_param.tp = 4
+        self.parallel_param.pp = 2
+        self.parallel_param.rank_size = 8
+        merger = BaseGraphMerger(self.build_graph_results, self.parallel_param, self.is_bench)
+        tp_groups, pp_groups = merger.get_default_groups()
+        self.assertEqual(tp_groups, [[0, 1, 2, 3], [4, 5, 6, 7]])
+        self.assertEqual(pp_groups, [[0, 4], [1, 5], [2, 6], [3, 7]])
+
+        self.parallel_param.tp = 2
+        self.parallel_param.pp = 2
+        self.parallel_param.rank_size = 8
+        merger = BaseGraphMerger(self.build_graph_results, self.parallel_param, self.is_bench)
+        tp_groups, pp_groups = merger.get_default_groups()
+        self.assertEqual(tp_groups, [[0, 1], [2, 3], [4, 5], [6, 7]])
+        self.assertEqual(pp_groups, [[0, 2], [1, 3], [4, 6], [5, 7]])
+
+        self.parallel_param.tp = 2
+        self.parallel_param.pp = 3
+        self.parallel_param.rank_size = 8
+        merger = BaseGraphMerger(self.build_graph_results, self.parallel_param, self.is_bench)
+        with self.assertRaises(MsprobeException):
+            merger.get_default_groups()
 
 
 class TestPPMerger(unittest.TestCase):
