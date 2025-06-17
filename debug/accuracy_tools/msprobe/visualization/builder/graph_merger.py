@@ -395,6 +395,7 @@ class PPMerger(BaseGraphMerger):
             logger.info('Unable to get pp groups based on Distributed Api, '
                         'generate pp groups using parallel param "rank_size", "tp" and "pp".')
             _, pp_groups = self.get_default_groups()
+        logger.info(f'{self.log_prefix} All pp groups is {pp_groups}.')
         return pp_groups
 
     def _merge_other_unique_nodes(self, main_graph, main_node, other_nodes):
@@ -658,6 +659,7 @@ class TPMerger(BaseGraphMerger):
             logger.info('Unable to get tp groups based on Distributed Api, '
                         'generate tp groups using parallel param "rank_size", "tp" and "pp".')
             tp_groups, _ = self.get_default_groups()
+        logger.info(f'{self.log_prefix} All tp groups is {tp_groups}.')
         return tp_groups
 
     def _handle_tp_matmul_reduce(self, node, other_graphs, tp_merge_mapping):
