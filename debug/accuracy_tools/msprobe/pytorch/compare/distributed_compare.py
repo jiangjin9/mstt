@@ -50,6 +50,6 @@ def compare_distributed(npu_dump_dir, bench_dump_dir, output_path, **kwargs):
             compare(input_param=dump_result_param, output_path=output_path, suffix=f'_{nr}', **kwargs)
         except CompareException as e:
             if e.code == CompareException.INVALID_DATA_ERROR:
-                logger.error(f"Invalid or missing 'data' in dump.json. Skipping rank{nr} comparison.")
+                logger.error(f"Invalid or missing 'data' in dump.json. Skipping {nr} comparison.")
             if e.code == CompareException.INVALID_TASK_ERROR:
-                logger.error(f"Invalid or missing 'task' in dump.json. Skipping rank{nr} comparison.")
+                logger.error(f"Invalid or missing 'task' in dump.json. Skipping {nr} comparison.")
