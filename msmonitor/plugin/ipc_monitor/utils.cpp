@@ -31,6 +31,7 @@
 #include <climits>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <pybind11/pybind11.h>
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -414,7 +415,16 @@ bool PathUtils::DirPathCheck(const std::string& path)
     return true;
 }
 
-bool CreateMsmonitorLogPath(std::string& path)
+int GetRankId()
+{
+    static int rankId = []() -> int {
+        pybind11::gil_scoped_acquire gil;
+        return pybind11::module::import("IPCMonitor.utils").attr("get_rank_id")().cast<int>();
+    }();
+    return rankId;
+}
+
+bool CreateMsmonitorLogPath(std::string &path)
 {
     const char* logPathEnvVal = getenv("MSMONITOR_LOG_PATH");
     std::string logPath;

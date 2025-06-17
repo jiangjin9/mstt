@@ -87,6 +87,7 @@ auto groupby(const Container& vec, KeyFunc keyFunc)
     return grouped;
 }
 
+int GetRankId();
 bool CreateMsmonitorLogPath(std::string& path);
 
 struct PathUtils {
