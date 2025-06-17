@@ -58,7 +58,8 @@ class GraphMerger:
 class BaseGraphMerger:
     def __init__(self, build_graph_results, parallel_param, is_bench):
         self.unmerged_module = [Const.CLIP_GRAD, Const.OPTIMIZER]
-        self.dtype_list = Const.TORCH_INT_DTYPE + Const.TORCH_FLOAT_DTYPE
+        self.dtype_list = Const.TORCH_INT_DTYPE + Const.TORCH_FLOAT_DTYPE + [Const.FLOAT16, Const.FLOAT32,
+                                                                             Const.BFLOAT16]
         self.build_graph_results = build_graph_results
         self.parallel_param = parallel_param
         self.is_bench = is_bench
@@ -222,6 +223,45 @@ class BaseGraphMerger:
             return False
         return True
 
+    def get_default_groups(self):
+        """
+        根据GPU总数、TP数、PP数初始化并行组
+
+        return:
+        tp_groups: 张量并行组列表，每个元素是一个包含组内rank的列表
+        pp_groups: 流水线并行组列表，每个元素是一个包含组内rank的列表
+        """
+        rank_size = self.parallel_param.rank_size
+        tp_size = self.parallel_param.tp
+        pp_size = self.parallel_param.pp
+
+        if rank_size % (tp_size * pp_size) != 0:
+            logger.error(f'{self.log_prefix} The parallel param "rank_size" must be divisible by "tp * pp"!')
+            raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+        dp_size = int(rank_size / tp_size / pp_size)
+
+        # 存储并行组信息
+        tp_groups = []
+        pp_groups = []
+
+        # 创建张量并行组
+        for dp_rank in range(dp_size):
+            for pp_rank in range(pp_size):
+                # 计算当前DP组和PP组组合下的TP组的第一个rank
+                base_rank = dp_rank * tp_size * pp_size + pp_rank * tp_size
+                group_ranks = [base_rank + tp_rank for tp_rank in range(tp_size)]
+                tp_groups.append(group_ranks)
+
+        # 创建流水线并行组
+        for dp_rank in range(dp_size):
+            for tp_rank in range(tp_size):
+                # 计算当前DP组和TP组组合下的PP组的第一个rank
+                base_rank = dp_rank * tp_size * pp_size + tp_rank
+                group_ranks = [base_rank + pp_rank * tp_size for pp_rank in range(pp_size)]
+                pp_groups.append(group_ranks)
+
+        return tp_groups, pp_groups
+
     def _add_all_nodes_rank(self):
         for result in self.build_graph_results:
             for node in result.graph.node_map.values():
@@ -352,15 +392,9 @@ class PPMerger(BaseGraphMerger):
                 p2p_mapping[rank] = pp_rank
         pp_groups = self._trace_p2p_mapping(p2p_mapping)
         if not pp_groups:
-            pp_groups.append([])
-        logger.info(f'{self.log_prefix} All pp groups is {pp_groups}.')
-        current_pp = len(pp_groups[0])
-        if current_pp == 0:
-            current_pp = 1
-        if current_pp != self.parallel_param.pp:
-            logger.error(f'{self.log_prefix} Get pp groups error, current "pp" value is {current_pp}, '
-                         f'but the parallel param "pp" you configured is {self.parallel_param.pp}.')
-            raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+            logger.info('Unable to get pp groups based on Distributed Api, '
+                        'generate pp groups using parallel param "rank_size", "tp" and "pp".')
+            _, pp_groups = self.get_default_groups()
         return pp_groups
 
     def _merge_other_unique_nodes(self, main_graph, main_node, other_nodes):
@@ -621,15 +655,9 @@ class TPMerger(BaseGraphMerger):
                         tp_groups.append(group_ranks)
                     break
         if not tp_groups:
-            tp_groups.append([])
-        logger.info(f'{self.log_prefix} All tp groups is {tp_groups}.')
-        current_tp = len(tp_groups[0])
-        if current_tp == 0:
-            current_tp = 1
-        if current_tp != self.parallel_param.tp:
-            logger.error(f'{self.log_prefix} Get tp groups error, current "tp" value is {current_tp}, '
-                         f'but the parallel param "tp" you configured is {self.parallel_param.tp}.')
-            raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
+            logger.info('Unable to get tp groups based on Distributed Api, '
+                        'generate tp groups using parallel param "rank_size", "tp" and "pp".')
+            tp_groups, _ = self.get_default_groups()
         return tp_groups
 
     def _handle_tp_matmul_reduce(self, node, other_graphs, tp_merge_mapping):
