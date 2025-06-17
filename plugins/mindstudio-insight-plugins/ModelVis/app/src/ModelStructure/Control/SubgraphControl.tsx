@@ -15,75 +15,25 @@
 
 import { useI18n } from "hooks"
 import SubgraphIcon from "icons/subgraph.svg?react"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useState } from "react"
-import {
-  loadingAtom,
-  modelPathAtom,
-  subgraphsAtom,
-  subgraphsVisibleAtom
-} from "stores"
+import { useAtom } from "jotai"
+import { subgraphPanelVisibleAtom } from "stores"
 import { Tooltip } from "ui"
-import { workerInitSubgraphs, workerToggleSubgraphs } from "worker-apis"
-
-/**
- * The current algorithm is flawed, results returned are duplicated,
- * and there are differences only in order
- * @param graphs Array of NodeId array
- */
-const dedup = (graphs: string[][]) => {
-  const seen = new Set<string>()
-
-  return graphs.filter(arr => {
-    const sorted = arr.toSorted()
-    const key = sorted.join("")
-    return seen.has(key) ? false : seen.add(key) && true
-  })
-}
-
-const sortFn = (lhs: SubgraphRet, rhs: SubgraphRet) =>
-  rhs.instances[0].node_num - lhs.instances[0].node_num
-
-const maxSubgraphs = (raw: SubgraphRet[]) => raw.sort(sortFn)[0].instances
-  .map(i => i.node_ids.map(n => n.nid))
 
 const SubgraphControl = () => {
-  const [flag, setFlag] = useState(false)
-  const [visible, setVisible] = useAtom(subgraphsVisibleAtom)
-  const setLoading = useSetAtom(loadingAtom)
-  const setSubgraphs = useSetAtom(subgraphsAtom as any)
-  const path = useAtomValue(modelPathAtom)
+  const [visible, setVisible] = useAtom(subgraphPanelVisibleAtom)
 
   const t = useI18n()
 
-  const i18nKey = visible ? "control.hideSubgraphs" : "control.displaySubgraphs"
+  const i18nKey = visible ? "control.hideSubgraphPanel" : "control.displaySubgraphPanel"
 
-  const initSubgraph = async () => {
-    setLoading(true)
-    const res = await mineSubgraph(
-      "mine_subgraph",
-      { path, min: 6, max: 10 }
-    )
-    setLoading(false)
-    const subgraphs = dedup(maxSubgraphs(res))
-    setSubgraphs(subgraphs)
-    workerInitSubgraphs(subgraphs)
-
-    setVisible(true)
-    setFlag(true)
-  }
-
-  const handleToggleSubgraph = async () => {
-    if (!flag) return initSubgraph()
-
-    workerToggleSubgraphs(!visible)
+  const handleToggleSubgraph = () => {
     setVisible(!visible)
   }
 
   return <button type="button" onClick={handleToggleSubgraph}>
     <Tooltip content={t(i18nKey)}
              className="inline-flex h-full items-center">
-      <SubgraphIcon className="mt-0.5 h-4 w-5"/>
+      <SubgraphIcon className="mt-0.5 h-4 w-5" style={{color: visible ? '#007AFF' : 'black'}}/>
     </Tooltip>
   </button>
 }

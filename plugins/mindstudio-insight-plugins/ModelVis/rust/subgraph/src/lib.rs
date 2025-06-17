@@ -2,6 +2,9 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 pub mod gspan;
+
+use anyhow::Result;
+
 pub use gspan::*;
 
 pub mod io;
@@ -44,8 +47,9 @@ impl From<Node> for ModelNode {
 pub fn subgraphs_bin(
     path: &str,
     min_inner_support: usize,
+    min_vertices: usize,
     max_vertices: usize,
-) -> Option<Vec<JSONResult>> {
+) -> Result<Vec<JSONResult>> {
     let raw = parse_bin(path)?;
     let model_graph = ModelGraph::from(raw);
 
@@ -60,16 +64,16 @@ pub fn subgraphs_bin(
         OutType::JSON,
         1,
         min_inner_support,
-        2,
+        min_vertices,
         max_vertices,
     ) {
         Ok(config) => {
             let result = gspan_mining.run(config);
-            Some(result)
+            Ok(result)
         }
-        Err(e) => {
+        e => {
             eprintln!("Failed to create config: {:?}", e);
-            None
+            unreachable!()
         }
     }
 }

@@ -29,6 +29,7 @@ pub enum OutSource<W: Write + Send + Sync + 'static> {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct JSONResult {
+    pub optype_struct: String,
     pub between_sup: usize,
     pub inner_min_sup: usize,
     pub inner_max_sup: usize,
@@ -103,6 +104,14 @@ impl MaxDFSCodeGraphResult {
         self.value
             .iter()
             .map(|v| {
+                let mut optype_struct = String::new();
+                if let Some(first) = v.1.iter().next() {
+                    if let Some(graph_id) = first.iter().next().map(|(gid, _)| *gid) {
+                        let g = v.0.to_graph(graph_id, false);
+                        optype_struct = g.vertices.iter()
+                            .map(|v| v.label.clone()).collect::<Vec<String>>().join(",").into();
+                    }
+                }
                 let instances =
                     v.1.iter()
                         .map(|set| {
@@ -114,6 +123,7 @@ impl MaxDFSCodeGraphResult {
                         })
                         .collect::<Vec<Instance>>();
                 return JSONResult {
+                    optype_struct,
                     between_sup: 0,
                     inner_min_sup: 0,
                     inner_max_sup: 0,
@@ -292,6 +302,7 @@ fn report_json(
     }
 
     let mut json_result = JSONResult {
+        optype_struct: String::new(),
         between_sup: sup,
         inner_min_sup: min_inner_sup,
         inner_max_sup: max_inner_sup,

@@ -1,7 +1,45 @@
 {
-    "theme": {
-        "light": "Light",
-        "dark": "Dark",
-        "system": "System"
+    "search": "Search",
+    "searchNodeEdge": "Search for nodes and edges",
+    "control": {
+        "showMinimap": "ShowMinimap",
+        "hideMinimap": "HideMinimap",
+        "showGrid": "ShowGrid",
+        "hideGrid": "HideGrid",
+        "zoomIn": "ZoomIn",
+        "resetZoom": "Reset Zoom",
+        "zoomOut": "ZoomOut",
+        "center": "Center",
+        "displaySubgraphPanel": "Display SubGraphs Panel",
+        "hideSubgraphPanel": "Hide SubGraphs Panel",
+        "markDynOp": "Mark Dynamic Op",
+        "unmarkDynOp": "Unmark Dynamic Op"
+    },
+    "panel": {
+        "node": "Node",
+        "type": "Type",
+        "name": "Name",
+        "attrs": "Attributes",
+        "inputs": "Inputs",
+        "outputs": "Outputs"
+    },
+    "dynamicNodes": "Dynamic Nodes",
+    "project": {
+        "new": "Open New Project",
+        "close": "Close Project",
+        "recent": "Recent Projects"
+    },
+    "subgraph": {
+        "minRepeatTimes": "Minimum Repetition: ",
+        "nodeInSubgraph": "Nodes Number: ",
+        "query": "Query",
+        "subgraph": "SubGraph",
+        "count": "Count",
+        "nodeCount": "Nodes Number",
+        "meanDuration": "Mean Duration(us)",
+        "totalDuration": "Total Duration(us)",
+        "paginationTotal": "Total {total} items",
+        "displaySubgraphs": "Display",
+        "hideSubgraphs": "Hide"
     }
 }

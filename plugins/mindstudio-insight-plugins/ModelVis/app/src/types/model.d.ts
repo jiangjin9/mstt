@@ -103,6 +103,17 @@ type SubgraphInstance = {
 }
 
 type SubgraphRet = {
+    optype_struct: string
     total: number
     instances: SubgraphInstance[]
+}
+
+type SubgraphTableRow = {
+    key: string
+    subgraph: string
+    count: number
+    nodeCount: number
+    meanDuration: number
+    totalDuration: number
+    nodes: string[][]
 }
