@@ -38,7 +38,7 @@ class DataNode:
         self.input_kwargs = op_data.get(Const.INPUT_KWARGS, {})
         self.outputs = op_data.get(Const.OUTPUT, {})
         self.sub_layer = kwargs.get('sub_layer', 0)
-        self.is_diff = op_data.get("is_same", False)
+        self.is_diff = not op_data.get("is_same", True)
 
     @staticmethod
     def find_complete_construct(construct_info, op_name):
