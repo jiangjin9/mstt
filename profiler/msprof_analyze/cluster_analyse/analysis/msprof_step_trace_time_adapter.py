@@ -12,8 +12,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import os
+import re
 
-from msprof_analyze.cluster_analyse.prof_bean.step_trace_time_bean import StepTraceTimeBean
 from msprof_analyze.prof_common.utils import convert_to_float
 from msprof_analyze.prof_common.file_manager import FileManager
 from msprof_analyze.cluster_analyse.common_func.time_range_calculator import RangeCaculator
@@ -44,6 +45,26 @@ class MsprofStepTraceTimeAdapter:
                       self.COMMUNICATION: 0, self.FREE: 0, self.STAGE: 0, self.BUBBLE: 0,
                       self.COMM_NOT_OVERLAP_EXCLUDE_RECEIVE: 0, self.PREPARE: 0}
 
+    @staticmethod
+    def find_msprof_json(path):
+        msprof_pattern = r'^msprof_\d{14}\.json$'
+        msprof_slice_pattern = r'^msprof_slice_\d{1}_\d{14}\.json$'
+        msprof_dict, msprof_slice_dict = {}, {}
+        for file_name in os.listdir(path):
+            if re.match(msprof_pattern, file_name):
+                timestamp = re.search(r"\d{14}", file_name).group()
+                msprof_dict.setdefault(timestamp, []).append(os.path.join(path, file_name))
+            elif re.match(msprof_slice_pattern, file_name):
+                timestamp = re.search(r"\d{14}", file_name).group()
+                msprof_slice_dict.setdefault(timestamp, []).append(os.path.join(path, file_name))
+        if msprof_dict:
+            max_timestamp = max(msprof_dict.keys())
+            return msprof_dict.get(max_timestamp)
+        if msprof_slice_dict:
+            max_timestamp = max(msprof_slice_dict.keys())
+            return msprof_slice_dict.get(max_timestamp)
+        return []
+
     def generate_step_trace_time_data(self):
         json_str = []
         for file_path in self.file_path:
@@ -63,7 +84,7 @@ class MsprofStepTraceTimeAdapter:
         self._data[self.OVERLAPPED] = self._data[self.COMMUNICATION] - self._data[self.COMM_NOT_OVERLAP]
         e2e_time = self._data[self.FREE] + self._data[self.COMPUTE] + self._data[self.COMM_NOT_OVERLAP]
         self._data[self.STAGE] = e2e_time - self._data[self.BUBBLE]
-        return [StepTraceTimeBean(self._data)]
+        return self._data
 
 
 class MsprofStepTraceTimeDBAdapter(MsprofStepTraceTimeAdapter):
@@ -100,12 +121,10 @@ class MsprofStepTraceTimeDBAdapter(MsprofStepTraceTimeAdapter):
         self._data[self.OVERLAPPED] = self._data[self.COMMUNICATION] - self._data[self.COMM_NOT_OVERLAP]
         e2e_time = self._data[self.FREE] + self._data[self.COMPUTE] + self._data[self.COMM_NOT_OVERLAP]
         self._data[self.STAGE] = e2e_time - self._data[self.BUBBLE]
-        return [[self._data[self.STEP], self._data[self.COMPUTE] / Constant.NS_TO_US,
-                 self._data[self.COMM_NOT_OVERLAP] / Constant.NS_TO_US, self._data[self.OVERLAPPED] / Constant.NS_TO_US,
-                 self._data[self.COMMUNICATION] / Constant.NS_TO_US, self._data[self.FREE] / Constant.NS_TO_US,
-                 self._data[self.STAGE] / Constant.NS_TO_US, self._data[self.BUBBLE] / Constant.NS_TO_US,
-                 self._data[self.COMM_NOT_OVERLAP_EXCLUDE_RECEIVE] / Constant.NS_TO_US,
-                 self._data[self.PREPARE] / Constant.NS_TO_US]]
+
+        # convert time unit, ns to us
+        self._data = {k: v / Constant.NS_TO_US if k != self.STEP else v for k, v in self._data.items()}
+        return self._data
 
     def _init_task_info_from_db(self):
         db_path = self.file_path.get(Constant.PROFILER_DB_PATH)

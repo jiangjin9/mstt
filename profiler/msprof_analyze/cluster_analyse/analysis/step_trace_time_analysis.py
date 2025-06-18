@@ -14,11 +14,13 @@
 # limitations under the License.
 import os
 import re
+import pandas as pd
 
+from msprof_analyze.cluster_analyse.analysis.step_trace_time_parser import StepTraceTimeParser
 from msprof_analyze.prof_common.db_manager import DBManager
 from msprof_analyze.cluster_analyse.common_func.utils import increase_shared_value
 from msprof_analyze.cluster_analyse.cluster_utils.parallel_strategy_calculator import ParallelStrategyCalculator
-from msprof_analyze.cluster_analyse.prof_bean.step_trace_time_bean import StepTraceTimeBean
+from msprof_analyze.cluster_analyse.prof_bean.step_trace_time_bean import StepTraceTimeData
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.file_manager import FileManager
 from msprof_analyze.prof_common.logger import get_logger
@@ -35,27 +37,19 @@ class StepTraceTimeAnalysis:
     CLUSTER_TRACE_TIME_TABLE = "ClusterStepTraceTime"
     PROFILER_METADATA_JSON = "profiler_metadata.json"
     PARALLEL_HEADERS = ["DP Index", "PP Index", "TP Index"]
-    STEP_TRACE_TIME_SQL = """
-    SELECT 
-        step, 
-        computing,communication_not_overlapped,
-        overlapped,
-        communication,
-        free,
-        stage,
-        bubble,
-        communication_not_overlapped_and_exclude_receive,
-        preparing
-    FROM {}
-    """
+    CLUSTER_CSV_HEADERS = ["Step", "Type", "Index", "Computing", "Communication(Not Overlapped)", "Overlapped",
+                           "Communication", "Free", "Stage", "Bubble",
+                           "Communication(Not Overlapped and Exclude Receive)", "Preparing"]
+    STANDARD_COLUMN_ORDER = ["Step", "Type", "Index", "Comp", "Comm_non_overlap", "Overlap", "Comm", "Free", "Stage",
+                             "Bubble", "Comm_non_overlap_excl_recv", "Prep"]
 
     def __init__(self, param: dict):
         self.collection_path = param.get(Constant.COLLECTION_PATH)
         self.cluster_analysis_output_path = param.get(Constant.CLUSTER_ANALYSIS_OUTPUT_PATH)
         self.data_map = param.get(Constant.DATA_MAP)
         self.communication_data_dict = param.get(Constant.COMM_DATA_DICT, {})
-        self.step_time_dict = {}
-        self.step_data_list = []
+        self.step_df = pd.DataFrame()
+        self.header_to_column_mapping = {}
         self.data_type = param.get(Constant.DATA_TYPE)
         self.data_simplification = param.get(Constant.DATA_SIMPLIFICATION)
         self.distributed_args = None
@@ -71,27 +65,8 @@ class StepTraceTimeAnalysis:
             ret.append(max(item))
         return ret
 
-    @staticmethod
-    def find_msprof_json(path):
-        msprof_pattern = r'^msprof_\d{14}\.json$'
-        msprof_slice_pattern = r'^msprof_slice_\d{1}_\d{14}\.json$'
-        msprof_dict, msprof_slice_dict = {}, {}
-        for file_name in os.listdir(path):
-            if re.match(msprof_pattern, file_name):
-                timestamp = re.search(r"\d{14}", file_name).group()
-                msprof_dict.setdefault(timestamp, []).append(os.path.join(path, file_name))
-            elif re.match(msprof_slice_pattern, file_name):
-                timestamp = re.search(r"\d{14}", file_name).group()
-                msprof_slice_dict.setdefault(timestamp, []).append(os.path.join(path, file_name))
-        if msprof_dict:
-            max_timestamp = max(msprof_dict.keys())
-            return msprof_dict.get(max_timestamp)
-        if msprof_slice_dict:
-            max_timestamp = max(msprof_slice_dict.keys())
-            return msprof_slice_dict.get(max_timestamp)
-        return []
-
     def run(self, completed_processes, lock):
+        self.load_distributed_args()
         self.load_step_trace_time_data()
         self.analyze_step_time()
         self.partition_ranks_data()
@@ -115,128 +90,109 @@ class StepTraceTimeAnalysis:
             self.distributed_args = None
             return
 
-        if len(parallelism_map) > len(self.step_time_dict):
+        step_df_ranks = self.step_df[self.step_df['Type'] == Constant.RANK]['Index'].unique().tolist()
+        if len(parallelism_map) > len(step_df_ranks):
             missing_rank_ids = [
                 rank_id
                 for rank_id in range(len(parallelism_map))
-                if rank_id not in self.step_time_dict
+                if rank_id not in step_df_ranks
             ]
             logger.warning("Step trace data length should equal to real rank numbers, but get step data length ="
                            "%s, real rank numbers = %s, maybe lost some rank ids = %s, please check your profiling "
-                           "data.", str(len(self.step_time_dict)), str(len(parallelism_map)), str(missing_rank_ids))
+                           "data.", str(len(step_df_ranks)), str(len(parallelism_map)), str(missing_rank_ids))
 
-        if len(parallelism_map) < len(self.step_time_dict):
+        if len(parallelism_map) < len(step_df_ranks):
             logger.error("Step trace data length should equal to real rank numbers, but get step data length = %s,"
                          " real rank numbers = %s, maybe parallel params in profiler_metadata.json is error, "
                          "please check your metadata data.",
-                         str(len(self.step_time_dict)), str(len(parallelism_map)))
+                         str(len(step_df_ranks)), str(len(parallelism_map)))
             self.distributed_args = None
             return
 
-        for step_data in self.step_data_list:
-            rank_id = step_data[2]
-            if isinstance(rank_id, int):
-                # type is rank, rank_id is int
-                step_data.extend(list(parallelism_map[rank_id])
-                                 if parallelism_map[rank_id] else ['NA'] * len(self.PARALLEL_HEADERS))
-            else:
-                # type is stage, rank_id is tuple
-                step_data.extend(['NA'] * len(self.PARALLEL_HEADERS))
+        # Add parallel strategy columns
+        for header in self.PARALLEL_HEADERS:
+            self.step_df[header] = 'NA'
+
+        # Update parallel strategy values for rank type rows
+        rank_mask = self.step_df['Type'] == Constant.RANK
+        for idx in self.step_df[rank_mask].index:
+            rank_id = self.step_df.loc[idx, 'Index']
+            if isinstance(rank_id, int) and rank_id in parallelism_map:
+                parallel_values = parallelism_map[rank_id]
+                if parallel_values:
+                    for header, value in zip(self.PARALLEL_HEADERS, parallel_values):
+                        self.step_df.loc[idx, header] = value
 
     def dump_data(self):
-        if not self.step_data_list:
+        if self.step_df.empty:
             logger.warning("Can't get step time info!")
             return
+        output_path = os.path.join(self.cluster_analysis_output_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
         if self.data_type == Constant.TEXT:
-            headers = self.get_headers()
-            FileManager.create_csv_file(self.cluster_analysis_output_path, self.step_data_list,
-                                        self.CLUSTER_TRACE_TIME_CSV, headers)
+            self._dump_text(output_path)
         else:
-            output_path = os.path.join(self.cluster_analysis_output_path, Constant.CLUSTER_ANALYSIS_OUTPUT)
-            result_db = os.path.join(output_path, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER)
-            DBManager.create_tables(result_db, self.CLUSTER_TRACE_TIME_TABLE)
-            column_len = DBManager.get_table_column_count(result_db, self.CLUSTER_TRACE_TIME_TABLE)
-            data_len = len(self.step_data_list[0])
-            if data_len < column_len:
-                for data in self.step_data_list:
-                    data.extend([0] * (column_len - data_len))
-            conn, cursor = DBManager.create_connect_db(result_db)
-            sql = "insert into {} values ({value})".format(self.CLUSTER_TRACE_TIME_TABLE,
-                                                           value="?," * (len(self.step_data_list[0]) - 1) + "?")
-            DBManager.executemany_sql(conn, sql, self.step_data_list)
-            DBManager.destroy_db_connect(conn, cursor)
+            self._dump_db(output_path)
 
     def load_step_trace_time_data(self):
-        for rank_id, profiling_dir_path in self.data_map.items():
+        if self.data_type == Constant.TEXT:
+            parser_method = StepTraceTimeParser.parse_from_msprof_db if self.is_msprof \
+                else StepTraceTimeParser.parse_from_step_trace_time_csv
+        else:  # DB case
+            if self.is_msprof:
+                parser_method = StepTraceTimeParser.parse_from_msprof_db
+            else:
+                parser_method = StepTraceTimeParser.parse_from_mindspore_db if self.is_mindspore \
+                    else StepTraceTimeParser.parse_from_analysis_db
+
+        step_trace_time = StepTraceTimeParser.process_cluster_data(self.data_map, parser_method)
+        self.step_df = step_trace_time.get_cluster_data()
+        self.step_df['Type'] = Constant.RANK
+        self.step_df = self.step_df.rename(columns={'Device_id': 'Index'})
+        self.header_to_column_mapping = step_trace_time.get_columns_mapping()
+
+    def load_distributed_args(self):
+        for _, profiling_dir_path in self.data_map.items():
             metadata_path = os.path.join(profiling_dir_path, self.PROFILER_METADATA_JSON)
-            if not self.distributed_args and os.path.exists(metadata_path):
+            if os.path.exists(metadata_path):
                 metadata = FileManager.read_json_file(metadata_path)
                 self.distributed_args = metadata.get(Constant.DISTRIBUTED_ARGS, None) if metadata else None
-            if self.data_type == Constant.TEXT:
-                if self.is_msprof:
-                    msprof_json = self.find_msprof_json(os.path.join(profiling_dir_path, "mindstudio_profiler_output"))
-                    self.step_time_dict[rank_id] = MsprofStepTraceTimeAdapter(
-                        msprof_json).generate_step_trace_time_data()
-                else:
-                    step_time_file = os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT, Constant.STEP_TIME_CSV)
-                    if os.path.exists(step_time_file):
-                        self.step_time_dict[rank_id] = FileManager.read_csv_file(step_time_file, StepTraceTimeBean)
-            else:
-                if self.is_msprof or self.is_mindspore:
-                    profiler_db = MsprofDataPreprocessor.get_msprof_profiler_db_path(profiling_dir_path) if \
-                        self.is_msprof else os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT,
-                                                         f"ascend_mindspore_profiler_{rank_id}.db")
-                    self.step_time_dict[rank_id] = MsprofStepTraceTimeDBAdapter(
-                        {Constant.PROFILER_DB_PATH: profiler_db}).generate_step_trace_time_data()
-                else:
-                    step_time_file = os.path.join(profiling_dir_path, Constant.SINGLE_OUTPUT,
-                                                  Constant.DB_COMMUNICATION_ANALYZER)
-                    if (os.path.exists(step_time_file) and
-                            DBManager.check_tables_in_db(step_time_file, Constant.TABLE_STEP_TRACE)):
-                        conn, cursor = DBManager.create_connect_db(step_time_file)
-                        sql = self.STEP_TRACE_TIME_SQL.format(Constant.TABLE_STEP_TRACE)
-                        data = DBManager.fetch_all_data(cursor, sql, is_dict=False)
-                        self.step_time_dict[rank_id] = data
-                        DBManager.destroy_db_connect(conn, cursor)
-            if not self.step_time_dict.get(rank_id):
-                logger.warning("Rank %s does not have a valid step_trace_time data in %s file.",
-                               str(rank_id), str(self.data_type))
+            if self.distributed_args:
+                return
 
     def analyze_step_time(self):
-        for rank_id, data_bean_list in self.step_time_dict.items():
-            for data_bean in data_bean_list:
-                if self.data_type == Constant.TEXT:
-                    self.step_data_list.append([data_bean.step, Constant.RANK, rank_id] + data_bean.row)
-                else:
-                    self.step_data_list.append([data_bean[0], Constant.RANK, rank_id] + list(data_bean[1:]))
-
+        # Process stage data
         stage_list = self.generate_stage_group_list()
         if not stage_list:
             return
-        step_group_dict = {}
-        for data_list in self.step_data_list:
-            stage_group = tuple()
-            for stage in stage_list:
-                if data_list[2] in stage:
-                    stage_group = tuple(stage)
-                    break
-            key = (data_list[0], stage_group)
-            step_group_dict.setdefault(key, []).append(data_list[3:])
 
-        for key, data_group_list in step_group_dict.items():
-            if self.data_type == Constant.TEXT:
-                self.step_data_list.append([key[0], Constant.STAGE, key[1]] + self.get_max_data_row(data_group_list))
+        # Group data by step and stage
+        stage_data = []
+        # Handle both None and numeric steps
+        for step in self.step_df['Step'].unique():
+            if pd.isna(step):
+                step_data = self.step_df[self.step_df['Step'].isna()]
             else:
-                index = "(" + ",".join(str(i) for i in key[1]) + ")"
-                self.step_data_list.append([key[0], Constant.STAGE, index] + self.get_max_data_row(data_group_list))
+                step_data = self.step_df[self.step_df['Step'] == step]
+            for stage in stage_list:
+                stage_ranks = set(stage)
+                stage_rows = step_data[step_data['Index'].isin(stage_ranks)]
+                if not stage_rows.empty:
+                    # Calculate max values for numeric columns excluding Step, Index, and Type
+                    exclude_cols = ['Step', 'Index', 'Type']
+                    max_cols = [col for col in self.step_df.columns if col not in exclude_cols]
+                    max_values = stage_rows[max_cols].max()
+                    stage_row = {'Step': step, 'Type': Constant.STAGE, 'Index': tuple(stage)}
+                    stage_row.update(max_values.to_dict())
+                    stage_data.append(stage_row)
+
+        # Add stage data to DataFrame
+        if stage_data:
+            stage_df = pd.DataFrame(stage_data)
+            self.step_df = pd.concat([self.step_df, stage_df], ignore_index=True)
 
     def get_headers(self):
-        if self.step_time_dict:
-            for rank in self.step_time_dict:
-                if self.step_time_dict.get(rank) and self.distributed_args:
-                    return self.step_time_dict[rank][0].all_headers + self.PARALLEL_HEADERS
-                elif self.step_time_dict.get(rank):
-                    return self.step_time_dict[rank][0].all_headers
+        if not self.step_df.empty:
+            return list(self.step_df.columns)
         return []
 
     def generate_stage_group_list(self):
@@ -251,3 +207,46 @@ class StepTraceTimeAnalysis:
         stage_analyzer = StageInfoAnalysis(params)
         stage_list = stage_analyzer.run()
         return stage_list
+
+    def _dump_text(self, output_path):
+        save_df = self.step_df.copy()
+        existing_columns = [col for col in self.STANDARD_COLUMN_ORDER if col in save_df.columns]
+        existing_columns.extend([col for col in self.PARALLEL_HEADERS if col in save_df.columns])
+        save_df = save_df[existing_columns]  # Reorder columns
+        try:
+            if self.header_to_column_mapping:
+                column_to_header = {v: k for k, v in self.header_to_column_mapping.items()}
+                save_df = save_df.rename(columns=column_to_header)
+            save_df.to_csv(os.path.join(output_path, self.CLUSTER_TRACE_TIME_CSV), index=False)
+        except Exception as err:
+            logger.error(f"Dump {self.CLUSTER_TRACE_TIME_CSV} failed, err: {err}")
+
+    def _dump_db(self, output_path):
+        save_df = self.step_df.copy()
+        # Process stage type Index for DB data
+        stage_mask = save_df['Type'] == Constant.STAGE
+        if stage_mask.any():
+            save_df.loc[stage_mask, 'Index'] = save_df.loc[stage_mask, 'Index'].apply(
+                lambda x: "(" + ",".join(str(i) for i in x) + ")" if isinstance(x, tuple) else x
+            )
+        # Reorder columns
+        existing_columns = [col for col in self.STANDARD_COLUMN_ORDER if col in save_df.columns]
+        existing_columns.extend([col for col in self.PARALLEL_HEADERS if col in save_df.columns])
+        save_df = save_df[existing_columns]
+
+        # Add missing parallel headers with None values
+        for col in self.PARALLEL_HEADERS:
+            if col not in save_df:
+                save_df[col] = None
+        result_db = os.path.join(output_path, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER)
+        try:
+            DBManager.create_tables(result_db, self.CLUSTER_TRACE_TIME_TABLE)
+            data = save_df.values.tolist()
+            conn, cursor = DBManager.create_connect_db(result_db)
+            sql = "insert into {} values ({value})".format(self.CLUSTER_TRACE_TIME_TABLE,
+                                                           value="?," * (len(save_df.columns) - 1) + "?")
+            DBManager.executemany_sql(conn, sql, data)
+        except Exception as err:
+            logger.error(f"Dump {self.CLUSTER_TRACE_TIME_TABLE} failed, err: {err}")
+        finally:
+            DBManager.destroy_db_connect(conn, cursor)

@@ -15,6 +15,8 @@
 
 import unittest
 
+import pandas as pd
+
 from msprof_analyze.cluster_analyse.analysis.step_trace_time_analysis import StepTraceTimeAnalysis
 from msprof_analyze.cluster_analyse.prof_bean.step_trace_time_bean import StepTraceTimeBean
 from msprof_analyze.prof_common.constant import Constant
@@ -44,38 +46,28 @@ class TestStepTraceTimeAnalysis(unittest.TestCase):
     def test_analyze_step_time_when_give_normal_expect_stage(self):
         check = StepTraceTimeAnalysis({})
         check.data_type = Constant.TEXT
-        check.step_time_dict = {
-            0: [
-                StepTraceTimeBean({"Step": 0, "time1": 1, "time2": 2}),
-                StepTraceTimeBean({"Step": 1, "time1": 1, "time2": 2}),
-            ],
-            1: [
-                StepTraceTimeBean({"Step": 0, "time1": 10, "time2": 20}),
-                StepTraceTimeBean({"Step": 1, "time1": 10, "time2": 20})
-            ]
-        }
+        step_time_data = [
+            {"Step": 0, "Type": "rank", "Index": 0, "time1": 1, "time2": 2},
+            {"Step": 1, "Type": "rank", "Index": 0, "time1": 1, "time2": 2},
+            {"Step": 0, "Type": "rank", "Index": 1, "time1": 10, "time2": 20},
+            {"Step": 1, "Type": "rank", "Index": 1, "time1": 10, "time2": 20}
+        ]
+        check.step_df = pd.DataFrame(step_time_data)
         check.communication_data_dict = {Constant.STAGE: [[0, 1]]}
         check.analyze_step_time()
-        self.assertIn([0, 'stage', (0, 1), 10.0, 20.0], check.step_data_list)
+        self.assertIn([0, 'stage', (0, 1), 10.0, 20.0], check.step_df.values.tolist())
 
     def test_analyze_step_time_when_given_none_step_expect_stage_and_rank_row(self):
         check = StepTraceTimeAnalysis({})
         check.data_type = Constant.TEXT
-        check.step_time_dict = {
-            0: [
-                StepTraceTimeBean({"Step": None, "time1": 1, "time2": 2})
-            ],
-            1: [
-                StepTraceTimeBean({"Step": None, "time1": 10, "time2": 20}),
-            ],
-            2: [
-                StepTraceTimeBean({"Step": None, "time1": 2, "time2": 3}),
-            ],
-            3: [
-                StepTraceTimeBean({"Step": None, "time1": 1, "time2": 1}),
-            ],
-        }
+        step_time_data = [
+            {"Step": None, "Type": "rank", "Index": 0, "time1": 1, "time2": 2},
+            {"Step": None, "Type": "rank", "Index": 1, "time1": 10, "time2": 20},
+            {"Step": None, "Type": "rank", "Index": 2, "time1": 2, "time2": 3},
+            {"Step": None, "Type": "rank", "Index": 3, "time1": 1, "time2": 1}
+        ]
+        check.step_df = pd.DataFrame(step_time_data)
         check.communication_data_dict = {Constant.STAGE: [[0, 1], [2, 3]]}
         check.analyze_step_time()
-        self.assertIn([None, 'stage', (2, 3), 2.0, 3.0], check.step_data_list)
-        self.assertIn([None, 'rank', 0, 1.0, 2.0], check.step_data_list)
+        self.assertIn([None, 'stage', (2, 3), 2.0, 3.0], check.step_df.values.tolist())
+        self.assertIn([None, 'rank', 0, 1.0, 2.0], check.step_df.values.tolist())

@@ -42,6 +42,26 @@ class MindsporeDataPreprocessor(DataPreprocessor):
                 return os.path.join(profiling_path, file_name)
         return ""
 
+    @classmethod
+    def get_mindspore_db(cls, profiling_path):
+        mindspore_db_pattern = r"^ascend_mindspore_profiler(?:_\d+)?\.db$"
+        mindspore_db_list = []
+
+        # Check if ASCEND_PROFILER_OUTPUT exists as subdirectory
+        possible_subdir = os.path.join(profiling_path, Constant.SINGLE_OUTPUT)
+        search_path = profiling_path
+        if os.path.isdir(possible_subdir):
+            search_path = possible_subdir
+
+        for file_name in os.listdir(search_path):
+            if re.match(mindspore_db_pattern, file_name):
+                mindspore_db_list.append(file_name)
+
+        if mindspore_db_list:
+            mindspore_db_list.sort()
+            return os.path.join(search_path, mindspore_db_list[-1])
+        return ""
+
     def get_data_map(self) -> dict:
         rank_id_map = defaultdict(list)
         for dir_name in self.path_list:
