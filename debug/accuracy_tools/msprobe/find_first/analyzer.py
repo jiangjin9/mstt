@@ -29,7 +29,7 @@ class DiffAnalyzer:
             if self._diff_nodes:
                 self._gen_analyze_info()
                 return
-        logger.info('Cannot find any anomaly node, no need to generate analyze file.')
+        logger.info('Cannot find any diff node, no need to generate analyze file.')
 
     """
     这里需要生成stack，但是直接用dict中自带就行，在op_items.NPU_Stack_Info中
@@ -52,7 +52,7 @@ class DiffAnalyzer:
             self._paths[rank] = RankPath(rank, dump_path, construct_path, stack_path)
 
     def _pre_analyze(self):
-        logger.info('Start searching anomaly node before communication.')
+        logger.info('Start searching diff node before communication.')
         for path in self._paths.values():
             dump_data = self._cache.load_json(path.dump_path)
             if not dump_data:
@@ -68,14 +68,14 @@ class DiffAnalyzer:
                     break
 
     def _analyze(self):
-        logger.info('Start searching anomaly node during communication.')
+        logger.info('Start searching diff node during communication.')
         self._rank_comm_nodes_dict = {rank: self._analyze_comm_nodes(rank) for rank in self._paths}
         self._connect_comm_nodes()
         self._pruning()
         self._search_first_diff()
 
     def _post_analyze(self):
-        logger.info('Start searching anomaly node after communication.')
+        logger.info('Start searching diff node after communication.')
         for nodes in self._after_comm_anomalies.values():
             if nodes:
                 self._diff_nodes.append(nodes[0])
@@ -191,7 +191,7 @@ class DiffAnalyzer:
     def _gen_analyze_info(self):
         if not os.path.exists(self._output_path):
             make_dir(self._output_path)
-        file_name = f'anomaly_analyze_{time.time_ns()}.json'
+        file_name = f'diff_analyze_{time.time_ns()}.json'
         result_file = os.path.join(self._output_path, file_name)
         result_content = defaultdict(list)
         for node in self._diff_nodes:
