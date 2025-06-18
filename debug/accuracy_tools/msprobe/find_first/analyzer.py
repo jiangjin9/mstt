@@ -47,9 +47,7 @@ class DiffAnalyzer:
             else:
                 rank = int(rank_str)
             dump_path = os.path.join(self._input_path, path, DiffAnalyseConst.DUMP_FILE)
-            construct_path = os.path.join(self._input_path, path, DiffAnalyseConst.CONSTRUCT_FILE)
-            stack_path = os.path.join(self._input_path, path, DiffAnalyseConst.STACK_FILE)
-            self._paths[rank] = RankPath(rank, dump_path, construct_path, stack_path)
+            self._paths[rank] = RankPath(rank, dump_path)
 
     def _pre_analyze(self):
         logger.info('Start searching diff node before communication.')

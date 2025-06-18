@@ -13,15 +13,10 @@ class RankPath:
     construct_path: str
     stack_path: str
 
-    def __init__(self, rank, dump_path, construct_path, stack_path):
+    def __init__(self, rank, dump_path):
         self.rank = rank
         check_file_or_directory_path(dump_path)
         self.dump_path = dump_path
-        check_file_or_directory_path(construct_path)
-        self.construct_path = construct_path
-        check_file_or_directory_path(stack_path)
-        self.stack_path = stack_path
-
 
 class FileCache:
     """

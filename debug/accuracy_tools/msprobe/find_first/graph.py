@@ -39,6 +39,7 @@ class DataNode:
         self.outputs = op_data.get(Const.OUTPUT, {})
         self.sub_layer = kwargs.get('sub_layer', 0)
         self.is_diff = not op_data.get("is_same", True)
+        self.stack = op_data.get("op_items")[0].get("NPU_Stack_Info")
 
     @staticmethod
     def find_complete_construct(construct_info, op_name):
@@ -59,8 +60,6 @@ class DataNode:
 
     def gen_node_info(self, path: RankPath):
         cache = FileCache()
-        construct = cache.load_json(path.construct_path)
-        stack = cache.load_json(path.stack_path)
         if Const.FORWARD in self.op_name:
             data_info_list = {Const.INPUT_ARGS: self.input_args, Const.INPUT_KWARGS: self.input_kwargs,
                               Const.OUTPUT: self.outputs}
@@ -68,8 +67,8 @@ class DataNode:
             data_info_list = {Const.INPUT: self.inputs, Const.OUTPUT: self.outputs}
         return {'op_name': self.op_name,
                 'data_info': data_info_list,
-                'construct_info': self.find_complete_construct(construct, self.op_name),
-                'stack_info': self.find_stack(stack)}
+                'construct_info': "None",
+                'stack_info': self.stack}
 
 
 class CommunicationNode:
