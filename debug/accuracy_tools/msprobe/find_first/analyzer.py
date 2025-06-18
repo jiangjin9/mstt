@@ -90,6 +90,35 @@ class DiffAnalyzer:
                 if not self._find_connection(conn_info, cur_node, searched_ranks, seen_nodes):
                     logger.info(f'Cannot find connected communication node for "{cur_node.node_id}".')
 
+    def _find_connection(self, conn_info, cur_node, searched_ranks, seen_nodes):
+        def connect():
+            seen_nodes.add(search_node.node_id)
+            if search_node.type == DiffAnalyseConst.DST:
+                cur_node.add_dst(search_node)
+            elif search_node.type == DiffAnalyseConst.SRC:
+                search_node.layer = cur_node.layer
+                search_node.add_dst(cur_node)
+            else:
+                cur_node.add_link(search_node)
+
+        found = cur_node.connected
+        for connected_rank in conn_info['ranks']:
+            if connected_rank in searched_ranks:
+                continue
+            tar_id_prefix = f'{connected_rank}.{conn_info["api"]}'
+            for search_id, search_node in self._rank_comm_nodes_dict[connected_rank].items():
+                if search_id in seen_nodes:
+                    continue
+                if not (search_id.startswith(tar_id_prefix) and search_node.type == conn_info.get('type')):
+                    continue
+                search_conn_ranks = search_node.find_connected_nodes().get('ranks')
+                if ((not search_conn_ranks and search_node.api not in DiffAnalyseConst.DIRECTED_API) or
+                    cur_node.rank in search_conn_ranks):  # 有些无向通信算子没有填ProcessGroup，默认连接所有rank
+                    connect()
+                    found = True
+                    break
+        return found
+
     def _analyze_comm_nodes(self, rank):
         path = self._paths[rank]
         data = self._cache.load_json(path.dump_path)
