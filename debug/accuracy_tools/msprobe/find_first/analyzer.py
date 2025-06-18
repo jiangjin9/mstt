@@ -6,8 +6,8 @@ from itertools import dropwhile, chain
 from msprobe.core.common.file_utils import check_file_or_directory_path, save_json, make_dir
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const
-from msprobe.find_first.utils import (RankPath, FileCache, is_communication_op, is_ignore_op, NanAnalyseConst,
-                                       analyze_anomaly_in_group)
+from msprobe.find_first.utils import (RankPath, FileCache, is_communication_op, is_ignore_op, DiffAnalyseConst,
+                                       analyze_diff_in_group)
 from msprobe.find_first.graph import DataNode, CommunicationNode
 
 
@@ -46,9 +46,9 @@ class DiffAnalyzer:
                 continue
             else:
                 rank = int(rank_str)
-            dump_path = os.path.join(self._input_path, path, NanAnalyseConst.DUMP_FILE)
-            construct_path = os.path.join(self._input_path, path, NanAnalyseConst.CONSTRUCT_FILE)
-            stack_path = os.path.join(self._input_path, path, NanAnalyseConst.STACK_FILE)
+            dump_path = os.path.join(self._input_path, path, DiffAnalyseConst.DUMP_FILE)
+            construct_path = os.path.join(self._input_path, path, DiffAnalyseConst.CONSTRUCT_FILE)
+            stack_path = os.path.join(self._input_path, path, DiffAnalyseConst.STACK_FILE)
             self._paths[rank] = RankPath(rank, dump_path, construct_path, stack_path)
 
     def _pre_analyze(self):
@@ -175,9 +175,9 @@ class DiffAnalyzer:
                     all_ids_in_groups.update(new_group)
             for group in groups:
                 seen_nodes.update(group)
-                self._anomaly_nodes.extend(analyze_anomaly_in_group([self._get_node_by_id(n_id) for n_id in group]))
-            if self._anomaly_nodes:
-                self._anomaly_nodes = [min(self._anomaly_nodes, key=lambda x: (x.layer, x.sub_layer))]
+                self._diff_nodes.extend(analyze_diff_in_group([self._get_node_by_id(n_id) for n_id in group]))
+            if self._diff_nodes:
+                self._diff_nodes = [min(self._diff_nodes, key=lambda x: (x.layer, x.sub_layer))]
                 return
 
     def _get_node_by_id(self, node_id):
@@ -187,3 +187,28 @@ class DiffAnalyzer:
             raise RuntimeError(f'invalid node_id {node_id}')
         rank = int(splits[0])
         return self._rank_comm_nodes_dict.get(rank, {}).get(node_id)
+
+    def _gen_analyze_info(self):
+        if not os.path.exists(self._output_path):
+            make_dir(self._output_path)
+        file_name = f'anomaly_analyze_{time.time_ns()}.json'
+        result_file = os.path.join(self._output_path, file_name)
+        result_content = defaultdict(list)
+        for node in self._diff_nodes:
+            result_content[f'rank_{node.rank}'].append(node.gen_node_info(self._paths[node.rank]))
+        save_json(result_file, result_content, 2)
+        logger.info(f"The analyze result is saved in: {result_file}")
+
+
+def _diff_analyze_parser(parser):
+    parser.add_argument("-i", "--input_path", dest="input_path", default="", type=str,
+                        help="<Required> The dump file path, over step level. eg: \"xxx/step_0/\".",
+                        required=True)
+    parser.add_argument("-o", "--output_path", dest="output_path", default="./output", type=str,
+                        help="<optional> The diff analyze result output file path.",
+                        required=False)
+
+
+def _run_diff_analyze(args):
+    check_file_or_directory_path(args.input_path, True)
+    DiffAnalyzer(args.input_path, args.output_path).analyze()
