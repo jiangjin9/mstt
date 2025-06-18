@@ -6,12 +6,12 @@ from itertools import dropwhile, chain
 from msprobe.core.common.file_utils import check_file_or_directory_path, save_json, make_dir
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const
-from msprobe.nan_analyze.utils import (RankPath, FileCache, is_communication_op, is_ignore_op, NanAnalyseConst,
+from msprobe.find_first.utils import (RankPath, FileCache, is_communication_op, is_ignore_op, NanAnalyseConst,
                                        analyze_anomaly_in_group)
 from msprobe.find_first.graph import DataNode, CommunicationNode
 
 
-class NanAnalyzer:
+class DiffAnalyzer:
     def __init__(self, input_path, output_path):
         self._input_path = input_path
         self._output_path = output_path
