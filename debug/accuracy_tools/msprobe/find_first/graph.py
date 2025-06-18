@@ -77,7 +77,7 @@ class CommunicationNode:
         self.node_id = node_id
         self.rank = rank
         self.data = data
-        self.is_diff = data.get('is_same', False)
+        self.is_diff = data.is_diff
         self.layer = layer
         op_name_split = self.data.op_name.split(Const.SEP)
         if len(op_name_split) < 4:
