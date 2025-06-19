@@ -16,7 +16,7 @@
 from dataclasses import dataclass
 from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
-from msprobe.nan_analyze.utils import FileCache, RankPath, is_ignore_op, check_item_anomaly, NanAnalyseConst
+from msprobe.find_first.utils import FileCache, RankPath, is_ignore_op, check_item_anomaly, DiffAnalyseConst
 
 
 @dataclass
@@ -131,15 +131,15 @@ class CommunicationNode:
         """
         根据 api/类型/入参/调用次数 确定相连接的node的op_name
         """
-        tar_api = NanAnalyseConst.P2P_API_MAPPING.get(self.api, self.api)
+        tar_api = DiffAnalyseConst.P2P_API_MAPPING.get(self.api, self.api)
         ranks = set()
-        for dst in [NanAnalyseConst.DST, NanAnalyseConst.DST_GROUP]:
-            if dst in self.data.input_kwargs:
+        for dst in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP]:
+            if dst in self.data.op_name:
                 dst_value = self.data.input_kwargs.get(dst)
                 if dst_value:
                     ranks.add(dst_value.get('value'))
                 break
-        for src in [NanAnalyseConst.SRC, NanAnalyseConst.SRC_GROUP]:
+        for src in [DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]:
             if src in self.data.input_kwargs:
                 src_value = self.data.input_kwargs.get(src)
                 if src_value:
@@ -153,24 +153,24 @@ class CommunicationNode:
         if group:
             ranks.update(group.get('group_ranks'))
         return {'ranks': ranks, 'api': f'Distributed.{tar_api}',
-                'type': NanAnalyseConst.OPPOSITE_DIR.get(self.type, NanAnalyseConst.LINK)}
+                'type': DiffAnalyseConst.OPPOSITE_DIR.get(self.type, DiffAnalyseConst.LINK)}
 
     def _resolve_type(self):
-        for src in [NanAnalyseConst.SRC, NanAnalyseConst.SRC_GROUP]:
+        for src in [DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]:
             if src in self.data.input_kwargs and self.data.input_kwargs[src]:
                 if self.data.input_kwargs[src].get('value') == self.rank:
-                    return NanAnalyseConst.SRC
+                    return DiffAnalyseConst.SRC
                 else:
-                    return NanAnalyseConst.DST
-        for dst in [NanAnalyseConst.DST, NanAnalyseConst.DST_GROUP]:
+                    return DiffAnalyseConst.DST
+        for dst in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP]:
             if dst in self.data.input_kwargs and self.data.input_kwargs[dst]:
                 if self.data.input_kwargs[dst].get('value') == self.rank:
-                    return NanAnalyseConst.DST
+                    return DiffAnalyseConst.DST
                 else:
-                    return NanAnalyseConst.SRC
-        if self.api in NanAnalyseConst.DIRECTED_API:
+                    return DiffAnalyseConst.SRC
+        if self.api in DiffAnalyseConst.DIRECTED_API:
             for item in self.data.input_args:
                 if item.get(Const.TYPE) == 'int':
-                    node_type = NanAnalyseConst.DIRECTED_API[self.api]
-                    return node_type if item.get('value') == self.rank else NanAnalyseConst.OPPOSITE_DIR[node_type]
-        return NanAnalyseConst.LINK
+                    node_type = DiffAnalyseConst.DIRECTED_API[self.api]
+                    return node_type if item.get('value') == self.rank else DiffAnalyseConst.OPPOSITE_DIR[node_type]
+        return DiffAnalyseConst.LINK
