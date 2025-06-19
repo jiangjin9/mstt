@@ -3,10 +3,13 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the root directory of this source tree.
 
+use std::net::TcpStream;
+
 use anyhow::Result;
 use serde_json::Value;
-use crate::DynoClient;
-use super::utils;
+
+#[path = "utils.rs"]
+mod utils;
 
 // This module contains the handling logic for dyno gputrace
 
@@ -92,7 +95,7 @@ impl GpuTraceConfig {
 
 /// Gputrace command triggers GPU profiling on pytorch apps
 pub fn run_gputrace(
-    mut client: DynoClient,
+    client: TcpStream,
     job_id: u64,
     pids: &str,
     process_limit: u32,
@@ -114,11 +117,11 @@ pub fn run_gputrace(
         kineto_config, job_id, pids, process_limit
     );
 
-    utils::send_msg(&mut client, &request_json)?;
+    utils::send_msg(&client, &request_json).expect("Error sending message to service");
 
-    let resp_str = utils::get_resp(&mut client)?;
+    let resp_str = utils::get_resp(&client).expect("Unable to decode output bytes");
 
-    println!("response = {}\n", resp_str);
+    println!("response = {}", resp_str);
 
     let resp_v: Value = serde_json::from_str(&resp_str)?;
     let processes = resp_v["processesMatched"].as_array().unwrap();

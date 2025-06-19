@@ -10,71 +10,54 @@
 #include <memory>
 #include <string>
 #include <thread>
-#include <gflags/gflags.h>
-#include <openssl/ssl.h>
 #include "dynolog/src/ServiceHandler.h"
 
-DECLARE_string(certs_dir);
-
 namespace dynolog {
+
 // This is a simple service built using UNIX Sockets
 // with remote procedure calls implemented via JSON string.
+
 class SimpleJsonServerBase {
-public:
-    explicit SimpleJsonServerBase(int port);
-    virtual ~SimpleJsonServerBase();
+ public:
+  explicit SimpleJsonServerBase(int port);
 
-    int getPort() const
-    {
-        return port_;
-    }
+  virtual ~SimpleJsonServerBase();
 
-    bool initSuccessful() const
-    {
-        return initSuccess_;
-    }
-    // spin up a new thread to process requets
-    void run();
+  int getPort() const {
+    return port_;
+  }
 
-    void stop()
-    {
-        run_ = 0;
-        thread_->join();
-    }
+  bool initSuccessful() const {
+    return initSuccess_;
+  }
+  // spin up a new thread to process requets
+  void run();
 
-    // synchronously processes a request
-    void processOne() noexcept;
+  void stop() {
+    run_ = 0;
+    thread_->join();
+  }
 
-protected:
-    void initSocket();
-    void init_openssl();
-    SSL_CTX *create_context();
-    void configure_context(SSL_CTX *ctx);
+  // synchronously processes a request
+  void processOne() noexcept;
 
-    // process requests in a loop
-    void loop() noexcept;
+ protected:
+  void initSocket();
 
-    // implement processing of request using the handler
-    virtual std::string processOneImpl(const std::string &request_str)
-    {
-        return "";
-    }
+  // process requests in a loop
+  void loop() noexcept;
 
-    void verify_certificate_version_and_algorithm(X509 *cert);
-    void verify_rsa_key_length(EVP_PKEY *pkey);
-    void verify_certificate_validity(X509 *cert);
-    void verify_certificate_extensions(X509 *cert);
-    void load_private_key(SSL_CTX *ctx, const std::string &server_key);
-    void load_and_verify_crl(SSL_CTX *ctx, const std::string &crl_file);
+  // implement processing of request using the handler
+  virtual std::string processOneImpl(const std::string& request_str) {
+    return "";
+  }
 
-    int port_;
-    int sock_fd_{-1};
-    bool initSuccess_{false};
+  int port_;
+  int sock_fd_{-1};
+  bool initSuccess_{false};
 
-    std::atomic<bool> run_{true};
-    std::unique_ptr<std::thread> thread_;
-
-    SSL_CTX *ctx_{nullptr};
+  std::atomic<bool> run_{true};
+  std::unique_ptr<std::thread> thread_;
 };
 
 } // namespace dynolog

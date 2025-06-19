@@ -3,13 +3,22 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the root directory of this source tree.
 
-use anyhow::Result;
-use crate::DynoClient;
-use super::utils;
+use std::net::TcpStream;
 
-pub fn run_status(mut client: DynoClient) -> Result<()> {
-    utils::send_msg(&mut client, r#"{"fn":"getStatus"}"#)?;
-    let resp_str = utils::get_resp(&mut client)?;
-    println!("{}", resp_str);
+use anyhow::Result;
+
+#[path = "utils.rs"]
+mod utils;
+
+// This module contains the handling logic for dyno status
+
+/// Get system info
+pub fn run_status(client: TcpStream) -> Result<()> {
+    utils::send_msg(&client, r#"{"fn":"getStatus"}"#).expect("Error sending message to service");
+
+    let resp_str = utils::get_resp(&client).expect("Unable to decode output bytes");
+
+    println!("response = {}", resp_str);
+
     Ok(())
 }
