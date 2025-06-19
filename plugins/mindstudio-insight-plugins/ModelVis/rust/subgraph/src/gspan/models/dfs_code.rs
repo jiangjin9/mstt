@@ -46,7 +46,7 @@ impl DFSCode {
     ) -> Option<DFS> {
         if !self.is_push_result {
             // 记录尽可能远的深度搜索的结果
-            // println!("pop {} {} {:?}", singleton.min_sup, singleton.inner_min_sup, singleton.out);
+          
             self.is_push_result = result.add_value(self, projected);
         }
         return self.dfs_vec.pop();

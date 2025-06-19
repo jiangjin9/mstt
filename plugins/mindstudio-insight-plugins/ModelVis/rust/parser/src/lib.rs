@@ -36,8 +36,6 @@ pub use str_ext::StrExt;
 pub mod string_ext;
 pub use string_ext::SmartStringExt;
 
-mod reader;
-
 pub type StdString = String;
 
 pub fn parse_bin(path: &str) -> Result<Model> {

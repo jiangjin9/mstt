@@ -29,10 +29,6 @@ impl Vertex {
         self.edges.push(edge);
     }
 
-    pub fn to_str_repr(&self) -> String {
-        vec!["v".to_string(), self.name.to_string(), self.label.to_string()].join(" ").into()
-    }
-
     pub fn from(node: &Node) -> Vertex {
         Vertex::new(node.name.clone(), Some(node.opType.clone()))
     }
