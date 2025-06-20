@@ -10,18 +10,14 @@ pub use gspan::*;
 pub mod io;
 pub use io::*;
 
-pub mod strategy;
-use parser::{Model, Node, parse_bin};
-use smartstring::alias::String;
-pub use strategy::*;
+use parser::{parse_bin, Model, Node};
 
 use crate::{
-    gspan::result::OutType,
     io::{model_graph::ModelGraph, node::Node as ModelNode},
     models::graph::Graph,
     result::JSONResult,
-    strategy::{config::Config, gspan_mining::GSpanMining, mining_strategy::MiningStrategy},
 };
+use crate::gspan::gspan::GSpan;
 
 impl From<Model> for ModelGraph {
     fn from(model: Model) -> Self {
@@ -53,27 +49,11 @@ pub fn subgraphs_bin(
     let raw = parse_bin(path)?;
     let model_graph = ModelGraph::from(raw);
 
-    let graph = Graph::graph_from_model_graph(model_graph, true);
+    let graph = Graph::from_model_graph(model_graph, true);
 
-    let gspan_mining = GSpanMining;
+    let gspan = GSpan::new(vec![graph], 1, min_inner_support, 2, max_vertices, true);
 
-    match Config::new_from_graphs(
-        vec![graph],
-        None,
-        None,
-        OutType::JSON,
-        1,
-        min_inner_support,
-        min_vertices,
-        max_vertices,
-    ) {
-        Ok(config) => {
-            let result = gspan_mining.run(config);
-            Ok(result)
-        }
-        e => {
-            eprintln!("Failed to create config: {:?}", e);
-            unreachable!()
-        }
-    }
+    let (_, result) = gspan.run();
+
+    Ok(result.get_result())
 }

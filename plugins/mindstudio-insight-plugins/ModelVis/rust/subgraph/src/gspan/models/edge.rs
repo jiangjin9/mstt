@@ -37,18 +37,6 @@ impl Edge {
             },
         }
     }
-
-    pub fn to_str_repr(&self) -> String {
-        vec![
-            "e".to_string(),
-            self.from.to_string(),
-            self.to.to_string(),
-            self.from_label.to_string(),
-            self.to_label.to_string(),
-            self.e_label.to_string(),
-        ]
-        .join(" ").into()
-    }
 }
 
 impl PartialEq for Edge {
