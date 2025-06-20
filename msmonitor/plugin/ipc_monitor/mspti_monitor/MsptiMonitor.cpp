@@ -19,6 +19,8 @@
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 #include <glog/logging.h>
+#include <regex>
+#include <fstream>
 
 #include "DynoLogNpuMonitor.h"
 #include "MetricManager.h"
@@ -55,7 +57,8 @@ void MsptiMonitor::Start()
         return;
     }
     start_.store(true);
-    metric::MetricManager::GetInstance()->Run();
+    // metric::MetricManager::GetInstance()->Run();
+    streamOutput.InitStreamOutput();
     LOG(INFO) << "MsptiMonitor start successfully";
 }
 
@@ -69,6 +72,7 @@ void MsptiMonitor::Stop()
     if (msptiActivityFlushAll(1) != MSPTI_SUCCESS) {
         LOG(WARNING) << "MsptiMonitor stop msptiActivityFlushAll failed";
     }
+    streamOutput.CloseStreamOutput();
     LOG(INFO) << "MsptiMonitor stop successfully";
 }
 
@@ -77,7 +81,7 @@ void MsptiMonitor::Uninit()
     if (!start_.load()) {
         return;
     }
-    metric::MetricManager::GetInstance()->Stop();
+    //metric::MetricManager::GetInstance()->Stop();
     start_.store(false);
     cv_.notify_one();
     Thread::Stop();
@@ -92,7 +96,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
         } else {
             LOG(ERROR) << "MsptiMonitor enableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
-        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind, true);
+        // metric::MetricManager::GetInstance()->EnableKindSwitch_(kind, true);
     }
 }
 
@@ -105,7 +109,7 @@ void MsptiMonitor::DisableActivity(msptiActivityKind kind)
         } else {
             LOG(ERROR) << "MsptiMonitor disableActivity failed, kind: " << static_cast<int32_t>(kind);
         }
-        metric::MetricManager::GetInstance()->EnableKindSwitch_(kind, false);
+        // metric::MetricManager::GetInstance()->EnableKindSwitch_(kind, false);
     }
 }
 
@@ -116,7 +120,7 @@ void MsptiMonitor::SetFlushInterval(uint32_t interval)
     if (start_.load()) {
         cv_.notify_one();
     }
-    metric::MetricManager::GetInstance()->SetReportInterval(interval);
+    // metric::MetricManager::GetInstance()->SetReportInterval(interval);
 }
 
 bool MsptiMonitor::IsStarted()
@@ -175,6 +179,7 @@ void MsptiMonitor::Run()
 }
 
 std::atomic<uint32_t> MsptiMonitor::allocCnt{0};
+StreamOutput MsptiMonitor::streamOutput{};
 
 void MsptiMonitor::BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumRecords)
 {
@@ -189,6 +194,7 @@ void MsptiMonitor::BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumR
         return;
     }
     uint8_t *pBuffer = ReinterpretConvert<uint8_t*>(MsptiMalloc(DEFAULT_BUFFER_SIZE, ALIGN_SIZE));
+
     if (pBuffer == nullptr) {
         *buffer = nullptr;
         *size = 0;
@@ -227,7 +233,11 @@ void MsptiMonitor::BufferConsume(msptiActivity *record)
     if (record == nullptr) {
         return;
     }
-    metric::MetricManager::GetInstance()->ConsumeMsptiData(record);
+    if (streamOutput.isStreamOutputMode()) {
+        streamOutput.StreamOutputRecord(record);
+    }
+    // metric::MetricManager::GetInstance()->ConsumeMsptiData(record);
 }
+
 } // namespace ipc_monitor
 } // namespace dynolog_npu

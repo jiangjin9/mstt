@@ -418,9 +418,31 @@ bool PathUtils::DirPathCheck(const std::string& path)
 int GetRankId()
 {
     static int rankId = []() -> int {
-        pybind11::gil_scoped_acquire gil;
-        return pybind11::module::import("IPCMonitor.utils").attr("get_rank_id")().cast<int>();
+        try {
+            pybind11::gil_scoped_acquire gil;
+            return pybind11::module::import("IPCMonitor.utils").attr("get_rank_id")().cast<int>();
+        } 
+        catch (const pybind11::error_already_set& e) {
+            LOG(ERROR) << "Python get rank id failed: ";
+            PyErr_Print();
+            
+            LOG(ERROR) << "C++ catched exception: " << e.what() << "\n";
+            
+            const int DEFAULT_RANK = -1;
+            LOG(ERROR) << "Default to rank ID: " << DEFAULT_RANK << std::endl;
+            
+            return DEFAULT_RANK;
+        }
+        catch (const std::exception& e) {
+            LOG(ERROR) << e.what() << "\n";
+            return -1;
+        }
+        catch (...) {
+            LOG(ERROR) << "Unknown Error!" << "\n";
+            return -1;
+        }
     }();
+    
     return rankId;
 }
 

@@ -55,6 +55,19 @@ public:
     {
         DynoLogNpuMonitor::GetInstance()->Finalize();
     }
+
+    void StartMsptiMonitor(int flush_interval = 30) {
+        auto monitor = DynoLogNpuMonitor::GetInstance();
+        monitor->msptiMonitor_.EnableActivity(MSPTI_ACTIVITY_KIND_KERNEL);
+        monitor->msptiMonitor_.SetFlushInterval(flush_interval);
+        monitor->msptiMonitor_.Start();
+    }
+
+    void StopMsptiMonitor() {
+        auto monitor = DynoLogNpuMonitor::GetInstance();
+        monitor->msptiMonitor_.Stop();
+    }
+
 private:
     MonitorBase *monitor_ = nullptr;
 };

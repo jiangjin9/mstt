@@ -20,8 +20,11 @@
 #include <condition_variable>
 #include <mutex>
 #include <set>
+#include <regex>
+#include <fstream>
 #include "mspti.h"
 #include "thread.h"
+#include "StreamOutput.h"
 
 
 namespace dynolog_npu {
@@ -44,6 +47,7 @@ private:
     static void BufferComplete(uint8_t *buffer, size_t size, size_t validSize);
     static void BufferConsume(msptiActivity *record);
     static std::atomic<uint32_t> allocCnt;
+    static StreamOutput streamOutput;
 
 private:
     void Run() override;

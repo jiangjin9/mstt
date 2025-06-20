@@ -37,3 +37,9 @@ class PyDynamicMonitorProxy:
 
     def finalize_dyno(self):
         ipcMonitor_C_module.finalize_dyno()
+
+    def start_mspti_monitor(self, flush_interval=30):
+        ipcMonitor_C_module.start_mspti_monitor(flush_interval)
+    
+    def stop_mspti_monitor(self):
+        ipcMonitor_C_module.stop_mspti_monitor()

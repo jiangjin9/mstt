@@ -44,12 +44,12 @@ public:
     {
         return &ipcClient_;
     }
+    MsptiMonitor msptiMonitor_;
 
 private:
     bool isInitialized_ = false;
     int32_t npuId_ = 0;
     IpcClient ipcClient_;
-    MsptiMonitor msptiMonitor_;
 };
 
 } // namespace ipc_monitor

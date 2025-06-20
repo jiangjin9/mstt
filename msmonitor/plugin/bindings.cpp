@@ -20,6 +20,7 @@
 namespace py = pybind11;
 
 
+
 PYBIND11_MODULE(IPCMonitor_C, m) {
     m.def("init_dyno", [](int npuId) -> bool {
         return dynolog_npu::ipc_monitor::PyDynamicMonitorProxy::GetInstance()->InitDyno(npuId);
@@ -32,5 +33,11 @@ PYBIND11_MODULE(IPCMonitor_C, m) {
     }, py::arg("config_map"));
     m.def("finalize_dyno", []() -> void {
         dynolog_npu::ipc_monitor::PyDynamicMonitorProxy::GetInstance()->FinalizeDyno();
+    });
+    m.def("start_mspti_monitor", [](int flush_interval) {
+        dynolog_npu::ipc_monitor::PyDynamicMonitorProxy::GetInstance()->StartMsptiMonitor(flush_interval);
+    });
+    m.def("stop_mspti_monitor", []() -> void {
+        dynolog_npu::ipc_monitor::PyDynamicMonitorProxy::GetInstance()->StopMsptiMonitor();
     });
 }
