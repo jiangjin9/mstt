@@ -34,15 +34,21 @@ pub fn inner_support(projected: &Projected) -> (usize, usize) {
 
     let mut unify_vertices_list: Vec<FxHashSet<String>> = vec![];
     for cur in projected.projections.iter() {
-        let set: FxHashSet<String> =
-            cur.get_vertex_names().iter().map(|f| format!("{}/{}", &f.0, &f.1).into()).collect();
+        let set: FxHashSet<String> = cur
+            .get_vertex_names()
+            .iter()
+            .map(|f| format!("{}/{}", &f.0, &f.1).into())
+            .collect();
         // 如果存在
         if unify_vertices_list.contains(&set) {
             continue;
         }
 
         unify_vertices_list.push(set);
-        count_map.entry(cur.gid).and_modify(|v| *v += 1).or_insert(1);
+        count_map
+            .entry(cur.gid)
+            .and_modify(|v| *v += 1)
+            .or_insert(1);
     }
 
     let mut min = usize::MAX;
@@ -59,7 +65,7 @@ pub fn inner_support(projected: &Projected) -> (usize, usize) {
 pub fn get_forward_edges<'a>(g: &Graph, v: &'a Vertex) -> Vec<&'a Edge> {
     let mut result: Vec<&Edge> = Vec::with_capacity(8);
     for edge in &v.edges {
-        if v.label <= g.vertex_name_label_map.get(&edge.to).unwrap().clone() {
+        if v.label <= g.key_opkey[edge.to] {
             result.push(edge);
         }
     }
@@ -75,38 +81,35 @@ pub fn get_backward<'a, 'b>(
     e2: &'a Edge,
     history: &'b History,
 ) -> Option<&'a Edge> {
-    if e1 == e2 {
+    if *e1 == *e2 {
         return None;
     }
     // 遍历从e2的终点出发的所有边
-    for edge in &g.find_vertex(&e2.to).unwrap().edges {
+    for edge in &g.get_vertex(e2.to)?.edges {
         if history.has_edge(&edge.id) || edge.to != e1.from {
             continue;
         }
         // 找到一个边的终点是e1的起点
         if e1.e_label < edge.e_label
             || (e1.e_label == edge.e_label
-                && g.vertex_name_label_map.get(&e1.to).unwrap()
-                    <= g.vertex_name_label_map.get(&e2.to).unwrap())
+                && g.key_opkey[&e1.to]
+                    <= g.key_opkey[&e2.to])
         {
             return Some(&edge);
         }
     }
-    return None;
+    None
 }
 
-// 获取图中最右下节点引出的所有 Forward 边
 pub fn get_forward_pure<'a, 'b>(
     g: &'a Graph,
     e: &'b Edge,
-    min_label: &str,
+    min_label: usize,
     history: &'b History,
 ) -> Vec<&'a Edge> {
     let mut result: Vec<&Edge> = Vec::with_capacity(8);
-    for edge in &g.find_vertex(&e.to).unwrap().edges {
-        if min_label > g.vertex_name_label_map.get(&edge.to).unwrap().as_str()
-            || history.has_vertex(&edge.to)
-        {
+    for edge in &g.get_vertex(e.to).unwrap().edges {
+        if min_label > g.key_opkey[&edge.to] || history.has_vertex(&edge.to) {
             continue;
         }
         result.push(&edge);
@@ -118,14 +121,14 @@ pub fn get_forward_pure<'a, 'b>(
 pub fn get_forward_rm_path<'a, 'b>(
     g: &'a Graph,
     e: &'b Edge,
-    min_label: &str,
+    min_label: usize,
     history: &'b History,
 ) -> Vec<&'a Edge> {
     let mut result: Vec<&Edge> = Vec::with_capacity(8);
-    let to_label = g.vertex_name_label_map.get(&e.to).unwrap().as_str();
+    let to_label = g.key_opkey[&e.to];
 
-    for edge in &g.find_vertex(&e.from).unwrap().edges {
-        let to_label_2 = g.vertex_name_label_map.get(&edge.to).unwrap().as_str();
+    for edge in &g.get_vertex(e.from).unwrap().edges {
+        let to_label_2 = g.key_opkey[&edge.to];
         if e.to == edge.to || min_label > to_label_2 || history.has_vertex(&edge.to) {
             continue;
         }
