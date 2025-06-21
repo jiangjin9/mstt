@@ -23,52 +23,48 @@ from msprobe.find_first.utils import FileCache, RankPath, is_ignore_op, check_it
 class DataNode:
     op_name: str
     rank: int
-    inputs: list
-    input_args: list
-    input_kwargs: dict
+    inputs: dict
     outputs: dict
+    op_data: list
+    is_same: bool
     layer: int = 0  # 和communication_node的layer保持一致
     sub_layer: int = 0  # 调用顺序，越小表示越先调用
 
     def __init__(self, op_name, rank, op_data, **kwargs):
         self.op_name = op_name
         self.rank = rank
-        self.inputs = op_data.get(Const.INPUT, [])
-        self.input_args = op_data.get(Const.INPUT_ARGS, [])
-        self.input_kwargs = op_data.get(Const.INPUT_KWARGS, {})
-        self.outputs = op_data.get(Const.OUTPUT, {})
+        self.stack = None
+        self.parse_data(op_data)
         self.sub_layer = kwargs.get('sub_layer', 0)
-        self.is_diff = not op_data.get("is_same", True)
-        self.stack = op_data.get("op_items")[0].get("NPU_Stack_Info")
+        self.is_diff = False
 
-    @staticmethod
-    def find_complete_construct(construct_info, op_name):
-        construct = [op_name]
-        seen = set(op_name)
-        while True:
-            op_name = construct_info.get(op_name)
-            if not op_name or op_name in seen:
-                return construct
-            construct.insert(0, op_name)
-            seen.add(op_name)
-
-    def find_stack(self, stack_info):
-        for item in stack_info.values():
+    def find_stack(self):
+        for item in self.stack.values():
             if len(item) >= 2 and self.op_name in item[0]:
                 return item[1]
         return {}
 
+    def parse_data(self, op_data):
+        self.is_diff = not op_data.get("is_same", True)
+        self.op_data = op_data.get("op_items") # 这里拿到的是比对column，是一个list，有若干行
+        for cmp_data in self.op_data:
+            name = cmp_data.get("NPU_Name")
+            metrics = {"NPU max": cmp_data.get("NPU max"), 
+                      "NPU min": cmp_data.get("NPU min"),
+                      "NPU mean": cmp_data.get("NPU mean")}
+            if cmp_data.get("NPU_Stack_Info") != "N/A" and not self.stack:
+                self.stack = cmp_data.get("NPU_Stack_Info")
+            if "input" in name:
+                self.inputs[name] = metrics
+            elif "output" in name:
+                self.outputs[name] = metrics
+
     def gen_node_info(self, path: RankPath):
-        cache = FileCache()
-        if Const.FORWARD in self.op_name:
-            data_info_list = {Const.INPUT_ARGS: self.input_args, Const.INPUT_KWARGS: self.input_kwargs,
-                              Const.OUTPUT: self.outputs}
-        else:
-            data_info_list = {Const.INPUT: self.inputs, Const.OUTPUT: self.outputs}
+        data_info_list = {Const.INPUT: self.inputs, Const.OUTPUT: self.outputs}
         return {'op_name': self.op_name,
                 'data_info': data_info_list,
                 'construct_info': "None",
-                'stack_info': self.stack}
+                'stack_info': self.find_stack()}
 
 
 class CommunicationNode:
@@ -133,44 +129,24 @@ class CommunicationNode:
         """
         tar_api = DiffAnalyseConst.P2P_API_MAPPING.get(self.api, self.api)
         ranks = set()
-        for dst in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP]:
-            if dst in self.data.op_name:
-                dst_value = self.data.input_kwargs.get(dst)
-                if dst_value:
-                    ranks.add(dst_value.get('value'))
-                break
-        for src in [DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]:
-            if src in self.data.input_kwargs:
-                src_value = self.data.input_kwargs.get(src)
-                if src_value:
-                    ranks.add(src_value.get('value'))
-                break
-        if not ranks:
-            for item in self.data.input_args:
-                if isinstance(item, dict) and item.get(Const.TYPE) == 'int':
-                    ranks.add(item.get('value'))
-        group = self.data.input_kwargs.get('group')
-        if group:
-            ranks.update(group.get('group_ranks'))
+        # 遍历DST和SRC相关的input，获取对应的rank值
+        # 遍历inputs获取所有rank值
+        for k, v in self.data.inputs:
+            if any(t in k for t in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP,
+                                  DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]):
+                if val := v.get("NPU max"):
+                    ranks.add(val)
+            elif k.endswith('.group'):
+                ranks.update(list(v.get('NPU max')))
+
         return {'ranks': ranks, 'api': f'Distributed.{tar_api}',
                 'type': DiffAnalyseConst.OPPOSITE_DIR.get(self.type, DiffAnalyseConst.LINK)}
 
     def _resolve_type(self):
-        for src in [DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]:
-            if src in self.data.input_kwargs and self.data.input_kwargs[src]:
-                if self.data.input_kwargs[src].get('value') == self.rank:
-                    return DiffAnalyseConst.SRC
-                else:
-                    return DiffAnalyseConst.DST
-        for dst in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP]:
-            if dst in self.data.input_kwargs and self.data.input_kwargs[dst]:
-                if self.data.input_kwargs[dst].get('value') == self.rank:
-                    return DiffAnalyseConst.DST
-                else:
-                    return DiffAnalyseConst.SRC
-        if self.api in DiffAnalyseConst.DIRECTED_API:
-            for item in self.data.input_args:
-                if item.get(Const.TYPE) == 'int':
-                    node_type = DiffAnalyseConst.DIRECTED_API[self.api]
-                    return node_type if item.get('value') == self.rank else DiffAnalyseConst.OPPOSITE_DIR[node_type]
+        # 遍历SRC和DST相关的输入，根据rank值判断节点类型
+        for prefix, node_type in [(DiffAnalyseConst.SRC, DiffAnalyseConst.SRC), 
+                                (DiffAnalyseConst.DST, DiffAnalyseConst.DST)]:
+            for k, v in self.data.inputs:
+                if prefix in k or f"{prefix}_GROUP" in k:
+                    return node_type if v.get("NPU max") == self.rank else DiffAnalyseConst.OPPOSITE_DIR[node_type]
         return DiffAnalyseConst.LINK
