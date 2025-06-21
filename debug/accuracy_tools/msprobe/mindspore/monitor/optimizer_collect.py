@@ -90,9 +90,6 @@ class OptimizerMon(object):
                 state_param = self.state.get(hp_param, {})
                 exp_avg = self.narrow_from_flatten(lp_param, state_param.get("exp_avg", None))
                 exp_avg_sq = self.narrow_from_flatten(lp_param, state_param.get("exp_avg_sq", None))
-                if exp_avg is None or exp_avg_sq is None:
-                    logger.warning(f"exp_avg or exp_avg_sq of {name} is None, skip calculation.")
-                    continue
                 if monitor.mv_distribution:
                     exp_avg_dict[name] = exp_avg
                     exp_avg_sq_dict[name] = exp_avg_sq
@@ -107,6 +104,9 @@ class OptimizerMon(object):
                         step = self.optim.param_groups[0]['step']  # AdamW from mindspeed
                     else:
                         logger.warning(f"step of {name} is None, maybe something wrong happened.")
+                        continue
+                    if exp_avg is None or exp_avg_sq is None:
+                        logger.warning(f"exp_avg or exp_avg_sq of {name} is None, skip calculation.")
                         continue
                     exp_avg_hat = exp_avg / (1 - self.optim.defaults['betas'][0] ** step)
                     exp_avg_sq_hat = exp_avg_sq / (1 - self.optim.defaults['betas'][1] ** step)
