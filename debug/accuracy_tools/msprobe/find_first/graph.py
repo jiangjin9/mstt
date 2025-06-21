@@ -16,7 +16,7 @@
 from dataclasses import dataclass
 from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
-from msprobe.find_first.utils import FileCache, RankPath, is_ignore_op, check_item_anomaly, DiffAnalyseConst
+from msprobe.find_first.utils import RankPath, DiffAnalyseConst
 
 
 @dataclass
