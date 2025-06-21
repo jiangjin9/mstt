@@ -34,6 +34,8 @@ class DataNode:
         self.op_name = op_name
         self.rank = rank
         self.stack = None
+        self.inputs = None
+        self.outputs = None
         self.parse_data(op_data)
         self.sub_layer = kwargs.get('sub_layer', 0)
         self.is_diff = False
@@ -48,7 +50,7 @@ class DataNode:
         self.is_diff = not op_data.get("is_same", True)
         self.op_data = op_data.get("op_items") # 这里拿到的是比对column，是一个list，有若干行
         for cmp_data in self.op_data:
-            name = cmp_data.get("NPU_Name")
+            name = cmp_data.get("NPU Name")
             metrics = {"NPU max": cmp_data.get("NPU max"), 
                       "NPU min": cmp_data.get("NPU min"),
                       "NPU mean": cmp_data.get("NPU mean")}
@@ -131,13 +133,16 @@ class CommunicationNode:
         ranks = set()
         # 遍历DST和SRC相关的input，获取对应的rank值
         # 遍历inputs获取所有rank值
-        for k, v in self.data.inputs:
+        for k, v in self.data.inputs.items():
             if any(t in k for t in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP,
                                   DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]):
-                if val := v.get("NPU max"):
+                if val := int(v.get("NPU max")):
                     ranks.add(val)
             elif k.endswith('.group'):
-                ranks.update(list(v.get('NPU max')))
+                val = v.get('NPU max')
+                if val and '[]' in val:
+                    val = [int(part) for part in val.strip('[]').split(',')]
+                    ranks.update(val)
 
         return {'ranks': ranks, 'api': f'Distributed.{tar_api}',
                 'type': DiffAnalyseConst.OPPOSITE_DIR.get(self.type, DiffAnalyseConst.LINK)}
@@ -146,7 +151,7 @@ class CommunicationNode:
         # 遍历SRC和DST相关的输入，根据rank值判断节点类型
         for prefix, node_type in [(DiffAnalyseConst.SRC, DiffAnalyseConst.SRC), 
                                 (DiffAnalyseConst.DST, DiffAnalyseConst.DST)]:
-            for k, v in self.data.inputs:
+            for k, v in self.data.inputs.items():
                 if prefix in k or f"{prefix}_GROUP" in k:
                     return node_type if v.get("NPU max") == self.rank else DiffAnalyseConst.OPPOSITE_DIR[node_type]
         return DiffAnalyseConst.LINK

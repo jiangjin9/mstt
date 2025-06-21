@@ -20,7 +20,7 @@ class DiffAnalyzer:
         self._diff_nodes = []  # 记录所有异常节点
         self._cache = FileCache()
         self._first_comm_nodes = {}  # 记录各rank下首个通信节点的node_id
-        self._after_comm_anomalies = {}  # 记录各rank下发生在通信节点之后的异常计算节点
+        self._after_comm_diffs = {}  # 记录各rank下发生在通信节点之后的异常计算节点
         self._rank_comm_nodes_dict = {}  # 记录各rank的通信节点
 
     def analyze(self):
@@ -74,7 +74,7 @@ class DiffAnalyzer:
 
     def _post_analyze(self):
         logger.info('Start searching diff node after communication.')
-        for nodes in self._after_comm_anomalies.values():
+        for nodes in self._after_comm_diffs.values():
             if nodes:
                 self._diff_nodes.append(nodes[0])
 
@@ -91,7 +91,7 @@ class DiffAnalyzer:
                     logger.info(f'Cannot find connected communication node for "{cur_node.node_id}".')
 
     def _find_connection(self, conn_info, cur_node, searched_ranks, seen_nodes):
-        def connect():
+        def connect(search_node):
             seen_nodes.add(search_node.node_id)
             if search_node.type == DiffAnalyseConst.DST:
                 cur_node.add_dst(search_node)
@@ -114,7 +114,7 @@ class DiffAnalyzer:
                 search_conn_ranks = search_node.find_connected_nodes().get('ranks')
                 if ((not search_conn_ranks and search_node.api not in DiffAnalyseConst.DIRECTED_API) or
                     cur_node.rank in search_conn_ranks):  # 有些无向通信算子没有填ProcessGroup，默认连接所有rank
-                    connect()
+                    connect(search_node)
                     found = True
                     break
         return found
@@ -146,7 +146,7 @@ class DiffAnalyzer:
                     compute_ops.append(data_node)
                 sub_layer += 1
         if compute_ops:
-            self._after_comm_anomalies[rank] = compute_ops
+            self._after_comm_diffs[rank] = compute_ops
         return communication_nodes
 
     def _pruning(self):
