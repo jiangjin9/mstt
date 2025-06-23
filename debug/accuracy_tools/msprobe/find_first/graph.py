@@ -34,14 +34,14 @@ class DataNode:
         self.op_name = op_name
         self.rank = rank
         self.stack = None
-        self.inputs = None
-        self.outputs = None
+        self.inputs = {}
+        self.outputs = {}
+        self.is_diff = False
         self.parse_data(op_data)
         self.sub_layer = kwargs.get('sub_layer', 0)
-        self.is_diff = False
 
     def find_stack(self):
-        for item in self.stack.values():
+        for item in self.stack:
             if len(item) >= 2 and self.op_name in item[0]:
                 return item[1]
         return {}
@@ -66,7 +66,7 @@ class DataNode:
         return {'op_name': self.op_name,
                 'data_info': data_info_list,
                 'construct_info': "None",
-                'stack_info': self.find_stack()}
+                'stack_info': self.stack}
 
 
 class CommunicationNode:
