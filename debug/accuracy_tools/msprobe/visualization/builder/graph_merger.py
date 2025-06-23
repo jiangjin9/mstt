@@ -100,7 +100,7 @@ class BaseGraphMerger:
                 return math.isinf(main_value) and math.isinf(other_value)
             else:
                 return diff < GraphConst.UNCERTAINTY_THRESHOLD if main_value == 0 else \
-                    diff / main_value < GraphConst.UNCERTAINTY_THRESHOLD
+                    abs(diff / main_value) < GraphConst.UNCERTAINTY_THRESHOLD
         else:
             return main_value == other_value
 
@@ -317,14 +317,16 @@ class PPMerger(BaseGraphMerger):
             other_nodes.append(other_node)
         if other_nodes:
             param_in, param_out = self.compare_node_param_data(main_node, other_nodes)
-            # 各个rank都有的forward模块，且输入一致，输出不一致，判定为模块内部包含被pp切分的模块，此模块的输出要使用最后一个rank的输出
-            if not param_in and param_out and Const.SEP + Const.FORWARD + Const.SEP in main_node.id:
-                main_node.output_data = other_nodes[-1].output_data
-            # 各个rank都有的backward模块，且输出一致，输入不一致，判定为模块内部包含被pp切分的模块，此模块的输入要使用最后一个rank的输入
-            elif param_in and not param_out and Const.SEP + Const.BACKWARD + Const.SEP in main_node.id:
-                main_node.input_data = other_nodes[-1].input_data
             # 各个rank都有的模块，且输入输出都不一致，且节点id符合正则，判定为被pp切分的模块，需要合并结构
-            elif param_in and param_out and self.LAYERS_PATTERN.search(main_node.id):
+            pp_merged_condition = param_in and param_out and self.LAYERS_PATTERN.search(main_node.id)
+            # backward可能没有output，是否要pp合并从对应的forward节点判断
+            if Const.SEP + Const.BACKWARD + Const.SEP in main_node.id:
+                f_node = main_graph.node_map.get(
+                    main_node.id.replace(Const.SEP + Const.BACKWARD + Const.SEP, Const.SEP + Const.FORWARD + Const.SEP))
+                if f_node and hasattr(f_node, 'is_pp_merged'):
+                    pp_merged_condition = True
+            if pp_merged_condition:
+                main_node.is_pp_merged = True
                 main_up_node = main_node.upnode
                 for other_node in other_nodes:
                     # pp切分中被切分的层在各rank的名称是一样的，这里给其他rank的同名层增加位置和rank标记
@@ -335,6 +337,12 @@ class PPMerger(BaseGraphMerger):
                     main_up_node.subnodes.append(other_node)
                 # 已找到被pp切分的模块节点，不再递归其内部
                 return
+            # 各个rank都有的forward模块，且输入一致，输出不一致，判定为模块内部包含被pp切分的模块，此模块的输出要使用最后一个rank的输出
+            elif not param_in and param_out and Const.SEP + Const.FORWARD + Const.SEP in main_node.id:
+                main_node.output_data = other_nodes[-1].output_data
+            # 各个rank都有的backward模块，且输出一致，输入不一致，判定为模块内部包含被pp切分的模块，此模块的输入要使用最后一个rank的输入
+            elif param_in and not param_out and Const.SEP + Const.BACKWARD + Const.SEP in main_node.id:
+                main_node.input_data = other_nodes[-1].input_data
             self._merge_other_unique_nodes(main_graph, main_node, other_nodes)
         for sub_node in main_node.subnodes:
             if sub_node.op == NodeOp.module:
