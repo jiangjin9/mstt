@@ -15,62 +15,55 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- * 
+ *
  * Modifications: Add visualization of PyTorch Ascend profiling.
  *--------------------------------------------------------------------------------------------*/
 
-import * as React from 'react'
-import { makeStyles } from '@material-ui/core/styles'
-import {
-  OperationTableData,
-  OperationTableDataInner,
-  TableMetadata
-} from '../../api'
-import { OperationGroupBy } from '../../constants/groupBy'
-import { attachId, getCommonOperationColumns } from './common'
-import { Table, TablePaginationConfig, TableProps } from 'antd'
-import { makeExpandIcon } from './ExpandIcon'
-import { CallStackTable } from './CallStackTable'
+import * as React from 'react';
+import { makeStyles } from '@material-ui/core/styles';
+import { OperationTableData, OperationTableDataInner, TableMetadata } from '../../api';
+import { OperationGroupBy } from '../../constants/groupBy';
+import { attachId, getCommonOperationColumns } from './common';
+import { Table, TableProps } from 'antd';
+import { makeExpandIcon } from './ExpandIcon';
+import { CallStackTable } from './CallStackTable';
 
 export interface IProps {
-  data: OperationTableData
-  run: string
-  worker: string
-  span: string
-  groupBy: OperationGroupBy
-  sortColumn: string
-  tooltips?: any
-  deviceTarget: string
+  data: OperationTableData;
+  run: string;
+  worker: string;
+  span: string;
+  groupBy: OperationGroupBy;
+  sortColumn: string;
+  tooltips?: any;
+  deviceTarget: string;
 }
 
 const useStyles = makeStyles((theme) => ({
   tooltip: {
-    whiteSpace: 'pre-wrap'
-  }
-}))
+    whiteSpace: 'pre-wrap',
+  },
+}));
 
-const rowExpandable = (record: OperationTableDataInner) => record.has_call_stack
-const expandIcon = makeExpandIcon<OperationTableDataInner>(
-  'View CallStack',
-  (record) => !record.has_call_stack
-)
-export const OperationTable = (props: IProps) => {
-  const { data, run, worker, span, groupBy, sortColumn, tooltips, deviceTarget } = props
-  const classes = useStyles(props)
+const rowExpandable = (record: OperationTableDataInner): boolean => record.has_call_stack;
+const expandIcon = makeExpandIcon<OperationTableDataInner>('View CallStack', (record) => !record.has_call_stack);
+export const OperationTable = (props: IProps): React.JSX.Element => {
+  const { data, run, worker, span, groupBy, sortColumn, tooltips, deviceTarget } = props;
+  const classes = useStyles(props);
 
-  const rows = React.useMemo(() => attachId(data), [data])
+  const rows = React.useMemo(() => attachId(data), [data]);
 
   const columns = React.useMemo(
     () => getCommonOperationColumns(rows, deviceTarget, sortColumn, tooltips, classes),
     [rows]
-  )
+  );
 
-  const [pageSize, setPageSize] = React.useState(30)
-  const onShowSizeChange = (current: number, size: number) => {
-    setPageSize(size)
-  }
+  const [pageSize, setPageSize] = React.useState(30);
+  const onShowSizeChange = (current: number, size: number): void => {
+    setPageSize(size);
+  };
 
-  const expandIconColumnIndex = columns.length
+  const expandIconColumnIndex = columns.length;
   const expandedRowRender = React.useCallback(
     (record: OperationTableDataInner) => (
       <CallStackTable
@@ -83,30 +76,30 @@ export const OperationTable = (props: IProps) => {
       />
     ),
     [run, worker, span, groupBy]
-  )
+  );
 
   const expandable: TableProps<OperationTableDataInner>['expandable'] = React.useMemo(
     () => ({
       expandIconColumnIndex,
       expandIcon,
       expandedRowRender,
-      rowExpandable
+      rowExpandable,
     }),
     [expandIconColumnIndex, expandedRowRender]
-  )
+  );
 
   return (
     <Table
-      size="small"
+      size='small'
       bordered
       columns={columns}
       dataSource={rows}
       pagination={{
         pageSize,
         pageSizeOptions: ['10', '20', '30', '50', '100'],
-        onShowSizeChange
+        onShowSizeChange,
       }}
       expandable={expandable}
     />
-  )
-}
+  );
+};

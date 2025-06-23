@@ -23,14 +23,15 @@ import math
 import os
 import time
 from contextlib import contextmanager
-from math import pow
 
 from . import consts
+
+predefined_logging_level = ('CRITICAL', 'ERROR', 'WARNING', 'INFO', 'DEBUG', 'NOTSET')
 
 
 def get_logging_level():
     log_level = os.environ.get('TORCH_PROFILER_LOG_LEVEL', 'INFO').upper()
-    if log_level not in logging._levelToName.values():
+    if log_level not in predefined_logging_level:
         log_level = logging.getLevelName(logging.INFO)
     return log_level
 
@@ -76,7 +77,6 @@ class Canonicalizer:
             input_time_metric='us',
             input_memory_metric='B'):
         # raw timestamp is in microsecond
-        # https://github.com/pytorch/pytorch/blob/v1.9.0/torch/csrc/autograd/profiler_kineto.cpp#L33
         time_metric_to_factor = {
             'us': 1,
             'ms': 1e3,
@@ -84,10 +84,10 @@ class Canonicalizer:
         }
         # raw memory is in bytes
         memory_metric_to_factor = {
-            'B':  pow(1024, 0),
-            'KB': pow(1024, 1),
-            'MB': pow(1024, 2),
-            'GB': pow(1024, 3),
+            'B':  math.pow(1024, 0),
+            'KB': math.pow(1024, 1),
+            'MB': math.pow(1024, 2),
+            'GB': math.pow(1024, 3),
         }
 
         # canonicalize the memory metric to a string
@@ -125,7 +125,7 @@ class DisplayRounder:
 
     def __init__(self, ndigits):
         self.ndigits = ndigits
-        self.precision = pow(10, -ndigits)
+        self.precision = math.pow(10, -ndigits)
 
     def __call__(self, v: float):
         _v = abs(v)
