@@ -86,6 +86,7 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
             if (!kernel->name) return "";
             
             std::string name = kernel->name;
+            LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
             if (name.find("MoeDistributeCombine") != 0 && 
                 name.find("MoeDistributeDispatch") != 0) {
                 return ""; 
@@ -107,15 +108,16 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     if (!streamOutputMode_.load() || !record) {
         return;
     }
-    
+    LOG(ERROR) << "[DEBUG-1-1][StreamOutput::StreamOutputRecord] Before GetRecordName";
     std::string kernelName = GetRecordName(record);
     if (kernelName.empty()) return;
-    
+    LOG(ERROR) << "[DEBUG][StreamOutput::StreamOutputRecord] After GetRecordName";
     std::lock_guard<std::mutex> lock(streamOutputMtx_);
     
     if (!streamOutputMode_.load()) return;
 
     if (!streamOutputFileCreated_) {
+        LOG(ERROR) << "[DEBUG-1-2][StreamOutput::StreamOutputRecord] Init output file";
         int pid = GetProcessId();
         int rankId = GetRankId();
 
@@ -163,8 +165,10 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
         streamOutputFileFd_ = fd;
         streamOutputFilePath_ = filePath;
         streamOutputFileCreated_ = true;
+        LOG(ERROR) << "[DEBUG-1-3][StreamOutput::StreamOutputRecord] output file created";
     }
     // 安全构建 JSON 对象
+    LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] Before writting into file";
     nlohmann::json j;
     switch (record->kind) {
         case MSPTI_ACTIVITY_KIND_KERNEL: {
@@ -200,6 +204,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     } catch (const std::exception& e) {
         LOG(ERROR) << "JSON dump failed: " << e.what();
     }
+    LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] After writting into file";
     
     // 错误处理
     if (streamOutputFile_.fail()) {
