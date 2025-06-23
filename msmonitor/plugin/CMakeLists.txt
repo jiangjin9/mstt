@@ -8,7 +8,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(pybind11 REQUIRED)
-find_package(Python REQUIRED COMPONENTS Interpreter Development)
 
 set(CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 set(ENV{PROJECT_ROOT_PATH} "${CMAKE_SOURCE_DIR}")
@@ -57,11 +56,16 @@ target_compile_options(IPCMonitor PRIVATE
     -fPIC
     -fstack-protector-all
     -ftrapv
-    $<$<NOT:$<STREQUAL:${CMAKE_BUILD_TYPE},Debug>>:-O2>
 )
-add_compile_options(-D_FORITFY_SOURCE=2 -O2)
 
 target_link_options(IPCMonitor PRIVATE
     -Wl,-z,relro,-z,now,-z,noexecstack
     -s
 )
+
+if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
+    add_compile_options(-O0 -g)
+    add_link_options(-O0 -g)
+else()
+    add_compile_options(-D_FORITFY_SOURCE=2 -O2)
+endif()
