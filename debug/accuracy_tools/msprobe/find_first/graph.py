@@ -16,6 +16,7 @@
 from dataclasses import dataclass
 from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
+from msprobe.core.common.const import CompareConst
 from msprobe.find_first.utils import RankPath, DiffAnalyseConst
 
 
@@ -50,12 +51,13 @@ class DataNode:
         self.is_diff = not op_data.get("is_same", True)
         self.op_data = op_data.get("op_items") # 这里拿到的是比对column，是一个list，有若干行
         for cmp_data in self.op_data:
-            name = cmp_data.get("NPU Name")
-            metrics = {"NPU max": cmp_data.get("NPU max"), 
-                      "NPU min": cmp_data.get("NPU min"),
-                      "NPU mean": cmp_data.get("NPU mean")}
-            if cmp_data.get("NPU_Stack_Info") != "N/A" and not self.stack:
-                self.stack = cmp_data.get("NPU_Stack_Info")
+            name = cmp_data.get(CompareConst.NPU_NAME)
+            metrics = {CompareConst.NPU_MAX: cmp_data.get(CompareConst.NPU_MAX),
+                      CompareConst.NPU_MIN: cmp_data.get(CompareConst.NPU_MIN),
+                      CompareConst.NPU_MEAN: cmp_data.get(CompareConst.NPU_MEAN),
+                      CompareConst.NPU_NORM: cmp_data.get(CompareConst.NPU_NORM)}
+            if cmp_data.get(CompareConst.STACK) != "N/A" and not self.stack:
+                self.stack = cmp_data.get(CompareConst.STACK)
             if "input" in name:
                 self.inputs[name] = metrics
             elif "output" in name:
@@ -65,7 +67,6 @@ class DataNode:
         data_info_list = {Const.INPUT: self.inputs, Const.OUTPUT: self.outputs}
         return {'op_name': self.op_name,
                 'data_info': data_info_list,
-                'construct_info': "None",
                 'stack_info': self.stack}
 
 
@@ -117,13 +118,17 @@ class CommunicationNode:
         for node in self.next_nodes.values():
             node.pre_node = None
         for node in self.dst_nodes.values():
-            node.src_nodes.pop(self.node_id)
+            if node.src_nodes:
+                node.src_nodes.pop(self.node_id)
         for node in self.src_nodes.values():
-            node.dst_nodes.pop(self.node_id)
+            if node.dst_nodes:
+                node.dst_nodes.pop(self.node_id)
         for node in self.link_nodes.values():
-            node.link_nodes.pop(self.node_id)
+            if node.link_nodes:
+                node.link_nodes.pop(self.node_id)
         if self.pre_node:
-            self.pre_node.next_nodes.pop(self.node_id)
+            if self.pre_node.next_nodes:
+                self.pre_node.next_nodes.pop(self.node_id)
 
     def find_connected_nodes(self):
         """
@@ -133,14 +138,18 @@ class CommunicationNode:
         ranks = set()
         # 遍历DST和SRC相关的input，获取对应的rank值
         # 遍历inputs获取所有rank值
-        for k, v in self.data.inputs.items():
-            if any(t in k for t in [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP,
-                                  DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]):
-                if val := int(v.get("NPU max")):
-                    ranks.add(val)
-            elif k.endswith('.group'):
-                val = v.get('NPU max')
-                if val and '[]' in val:
+        for input_name, v in self.data.inputs.items():
+            # 检查key是否包含DST/SRC相关标识
+            target_types = [DiffAnalyseConst.DST, DiffAnalyseConst.DST_GROUP,
+                          DiffAnalyseConst.SRC, DiffAnalyseConst.SRC_GROUP]
+            if any(keyword in input_name for keyword in target_types):
+                # 获取NPU_MAX值并转为整数
+                rank_val = int(v.get(CompareConst.NPU_MAX, 0))
+                if rank_val:
+                    ranks.add(rank_val)
+            elif input_name.endswith('.group'):
+                val = v.get(CompareConst.NPU_MAX)
+                if val and val.startswith('[') and val.endswith(']'):
                     val = [int(part) for part in val.strip('[]').split(',')]
                     ranks.update(val)
 
@@ -153,5 +162,6 @@ class CommunicationNode:
                                 (DiffAnalyseConst.DST, DiffAnalyseConst.DST)]:
             for k, v in self.data.inputs.items():
                 if prefix in k or f"{prefix}_GROUP" in k:
-                    return node_type if v.get("NPU max") == self.rank else DiffAnalyseConst.OPPOSITE_DIR[node_type]
+                    return node_type if v.get(CompareConst.NPU_MAX) == self.rank \
+                           else DiffAnalyseConst.OPPOSITE_DIR[node_type]
         return DiffAnalyseConst.LINK
