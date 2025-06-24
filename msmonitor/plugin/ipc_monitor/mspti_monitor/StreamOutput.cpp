@@ -87,17 +87,18 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
             
             std::string name = kernel->name;
             LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
-            if (name.find("MoeDistributeCombine") != 0 && 
-                name.find("MoeDistributeDispatch") != 0) {
-                return ""; 
+            if (name.find("groupedmatmul") != std::string::npos || name.find("GroupedMatmul") != std::string::npos) {
+                return "GroupedMatmul";
             }
-            // if (name.find("Concat") != 0) return "";
-            
-            size_t pos = name.find('_');
-            if (pos != std::string::npos) {
-                return name.substr(0, pos);
-            }
-            return name;
+            // if (name.find("MoeDistributeCombine") != 0 && 
+            //     name.find("MoeDistributeDispatch") != 0) {
+            //     return ""; 
+            // }
+            // size_t pos = name.find('_');
+            // if (pos != std::string::npos) {
+            //     return name.substr(0, pos);
+            // }
+            // return name;
         }
         default:
             return "";
@@ -173,7 +174,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     switch (record->kind) {
         case MSPTI_ACTIVITY_KIND_KERNEL: {
             auto kernel = reinterpret_cast<msptiActivityKernel*>(record);          
-            j["kind"] = "COMM";
+            j["kind"] = "kernel";
             j["start"] = static_cast<uint64_t>(kernel->start);
             j["end"] = static_cast<uint64_t>(kernel->end);
             j["name"] = kernelName;
@@ -190,7 +191,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
                 index = it->second;
             }
             j["index"] = index;            
-            j["master_ip"] = master_ip_;
+            // j["master_ip"] = master_ip_;
     
             break;
         }
