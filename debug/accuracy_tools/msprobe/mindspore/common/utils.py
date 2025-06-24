@@ -321,8 +321,7 @@ def has_kwargs_in_forward_hook():
         try:
             func_params = inspect.signature(nn.Cell.register_forward_hook).parameters
             kwargs_exist_in_forward_hook = 'with_kwargs' in func_params
+            return kwargs_exist_in_forward_hook
         except Exception:
             kwargs_exist_in_forward_hook = False
-        return kwargs_exist_in_forward_hook
-
-    return kwargs_exist_in_forward_hook
+    return False
