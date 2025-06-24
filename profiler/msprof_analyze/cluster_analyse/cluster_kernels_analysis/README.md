@@ -3,11 +3,11 @@
 cluster_op_summary_analysis.py脚本基于多卡性能数据的op_summary信息，统计并展示各卡中执行最快、最慢、均值和方差的TopN算子。
 
 ## 交附件
-### cluster_op_time_ analysis.csv
+### cluster_op_time_analysis.csv
 将算子以op_name、input_shape、input_size、output_shape进行分类，统计每一类算子，在不同节点（node）的不同卡（device）上，执行时间的最大、最小、方差、平均时间以及范围。
 ### xxx_info.html
 
-主要是各个特性（time和ratio）的html文件，以html方式展示top_n算子的箱线图。
+主要是各个特性（time和ratio）的html文件，以html方式展示TopN算子的箱线图。
 
 time和ratio表示AI Core和AI Vector Core算子性能指标中的耗时和占比字段。
 
@@ -50,12 +50,12 @@ time和ratio表示AI Core和AI Vector Core算子性能指标中的耗时和占�
 3. 运行脚本
 
    ```bash
-   python3 cluster_prof_info_analysis.py –d data_path -t type -n top_n
+   python3 cluster_prof_info_analysis.py –d <data_path> -t <type> -n <TopN>
    ```
 
      - -d：集群场景性能数据目录，输入node的上一级目录。
      - -t：获取分析信息结果文件类型，可取值：html、csv、all，默认html。
-     - -n：html分析独有，表示需要展示的是平均时间top_n的算子，默认10，配置超过30时需要一定时间。
+     - -n：html分析独有，表示需要展示的是平均时间TopN的算子，默认10，配置超过30时需要一定时间。
 
 异常情况处理：
 

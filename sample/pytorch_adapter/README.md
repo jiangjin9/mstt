@@ -39,7 +39,7 @@ python main.py
 
 1. 执行如下命令可以编译出软件包(setuptools可以支持多种方式，比如：build,install等，此处不一一展示)：
 ```
-pytorch setup.py bdist_wheel    # 编译出wheel包，在dist目录下
+python setup.py bdist_wheel    # 编译出wheel包，在dist目录下
 ```
 
 2. 到```dist```目录下用pip命令安装对应软件包。
