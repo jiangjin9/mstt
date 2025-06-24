@@ -140,8 +140,10 @@ class BaseHookManager(ABC):
             return
         return hook_fn
 
-    def _build_forward_pre_hook(self, hook_type, full_name, api_name):
+    def _build_forward_pre_hook(self, hook_type, full_name, api_name, HOOKCell):
         def forward_pre_hook(module, args, kwargs=None):
+            if hook_type == Const.API:
+                full_forward_name = api_name + str(HOOKCell.get_cell_count(api_name)) + Const.SEP + Const.FORWARD
             if hook_type == Const.MODULE:
                 return
             if not self._should_execute_hook(hook_type, module, True):
@@ -151,14 +153,14 @@ class BaseHookManager(ABC):
             with self._no_grad_context():
                 BaseHookManager.inner_switch = False
                 module.forward_data_collected = True
-                self._add_count(api_name)
+                # self._add_count(api_name)
                 module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=None)
-                self.data_collector.update_api_or_module_name(full_name)
+                self.data_collector.update_api_or_module_name(full_forward_name)
                 if getattr(self.config, "online_run_ut", False):
                     BaseHookManager.inner_switch = False
                     return
                 self.data_collector.forward_input_data_collect(
-                    full_name,
+                    full_forward_name,
                     module,
                     self._pid,
                     module_input_output,
@@ -167,31 +169,36 @@ class BaseHookManager(ABC):
                 BaseHookManager.inner_switch = False
         return forward_pre_hook
 
-    def _build_forward_hook(self, hook_type, full_name):
+    def _build_forward_hook(self, hook_type, full_name, api_name, HOOKCell):
         def forward_hook(module, args, kwargs_or_output, output_or_kwargs=None):
+            if hook_type == Const.API:
+                full_forward_name = api_name + str(HOOKCell.get_cell_count(api_name)) + Const.SEP + Const.FORWARD
+            else:
+                full_forward_name = full_name
+
             if not self._should_execute_hook(hook_type, module, True):
                 self._clear_input_kwargs(module)
                 return None
             kwargs, output = self._process_kwargs_and_output(module, hook_type, kwargs_or_output, output_or_kwargs)
             BaseHookManager.inner_switch = True
-            self.data_collector.update_api_or_module_name(full_name)
+            self.data_collector.update_api_or_module_name(full_forward_name)
             module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=output)
             with self._no_grad_context():
                 if getattr(self.config, "online_run_ut", False):
-                    if self.data_collector.scope and not self.data_collector.scope.check(full_name):
+                    if self.data_collector.scope and not self.data_collector.scope.check(full_forward_name):
                         return None
                     if self.attl_manager:
-                        self.attl_manager.attl_send(full_name, args, kwargs, output)
+                        self.attl_manager.attl_send(full_forward_name, args, kwargs, output)
                     BaseHookManager.inner_switch = False
                     return None
                 if hook_type == Const.MODULE:
                     params_dict = self._get_params_dict(module)
                     setattr(module_input_output, Const.PARAMS, params_dict)
                     if params_dict:
-                        self._register_param_hook(full_name, module, params_dict)
-                    self.data_collector.update_api_or_module_name(full_name)
+                        self._register_param_hook(full_forward_name, module, params_dict)
+                    self.data_collector.update_api_or_module_name(full_forward_name)
                     self.data_collector.forward_data_collect(
-                        full_name,
+                        full_forward_name,
                         module,
                         self._pid,
                         module_input_output,
@@ -199,8 +206,9 @@ class BaseHookManager(ABC):
                     )
                     self._init_params_grad_info(module, params_dict)
                 else:
+                    self._add_count(api_name)
                     self.data_collector.forward_output_data_collect(
-                        full_name,
+                        full_forward_name,
                         module,
                         self._pid,
                         module_input_output,
@@ -217,12 +225,20 @@ class BaseHookManager(ABC):
                 return output
         return forward_hook
 
-    def _build_backward_hook(self, hook_type, full_name):
+    def _build_backward_hook(self, hook_type, full_name, api_name, HOOKCell):
         def backward_hook(module, grad_input, grad_output):
+            if hook_type == Const.API:
+                full_backward_name = api_name + str(HOOKCell.get_cell_count(api_name) - 1 ) + Const.SEP + Const.BACKWARD
+            else:
+                full_backward_name = full_name
+
             if not self._should_execute_hook(hook_type, module, False):
                 return
+            if hook_type == Const.API:
+                HOOKCell.cell_count[api_name] = HOOKCell.cell_count[api_name] - 1
+
             BaseHookManager.inner_switch = True
-            self.data_collector.update_api_or_module_name(full_name)
+            self.data_collector.update_api_or_module_name(full_backward_name)
             if getattr(self.config, "online_run_ut", False):
                 BaseHookManager.inner_switch = False
                 return
@@ -232,7 +248,7 @@ class BaseHookManager(ABC):
             else:
                 module_input_output = ModuleBackwardInputsOutputs(grad_input=grad_input, grad_output=grad_output)
             self.data_collector.backward_data_collect(
-                    full_name,
+                    full_backward_name,
                     module,
                     self._pid,
                     module_input_output,
