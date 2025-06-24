@@ -1,14 +1,17 @@
 # PyTorch Profiler TensorBoard NPU Plugin
 
+### 下架说明
+本插件代码已不再维护，推荐使用[MindStudio Insight](https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/GUI_baseddevelopmenttool/msascendinsightug/)工具获取更为强大的调优体验。
+
 ### 介绍
 此工具是PyTorch profiling数据以及可视化的TensorBoard的插件。 \
-它支持将Ascend平台采集、解析的Pytorch Profiling数据可视化呈现，也兼容GPU数据采集、解析可视化，现已支持PyTorch 2.0GPU版本的profiling数据可视化。同时集成了精度比对的功能，支持查看loss曲线和比对两个网络的loss收敛趋势。
+它支持将Ascend平台采集、解析的Pytorch Profiling数据可视化呈现，也兼容GPU数据采集、解析可视化，支持PyTorch 2.0GPU版本的profiling数据可视化。同时集成了精度比对的功能，支持查看loss曲线和比对两个网络的loss收敛趋势。
 
 ### 快速安装说明
 * 相关依赖：
   pandas >= 1.0.0 ，tensorboard >= 2.11.0，protobuf <= 3.20.3
 * 安装方式
-  1. pip安装（推荐） \
+  1. pip安装（推荐）
     * 现本插件已经上传到pypi社区，用户可在python环境下直接通过以下pip指令进行安装：\
     `pip install torch-tb-profiler-ascend`
     * 也可在pypi社区上下载离线whl包，传输到无法访问公网的环境上离线安装使用。访问[下载链接](https://pypi.org/project/torch-tb-profiler-ascend/#files)选择whl包进行下载，之后便可使用指令安装（此处{version}为whl包实际版本）\
@@ -128,25 +131,37 @@
 
 ##### Kernel View
 
-  Kernel View展示算子在加速核上运行的详细信息。
+  Kernel View 展示算子在加速核上运行的详细信息。此视图包含两张饼图和两张表，可通过 Group By 切换表格数据：算子的详情表以及统计表。
+
+  * 上方为饼图，展示耗时最多的数个算子耗时比例信息（左侧饼图）和算子执行在各类加速核上耗时百分比（右侧饼图）
 
   ![Alt text](./docs/images/kernel_view.PNG)
 
-  * Calls: 算子调度的次数。
+  * 选择 Group By 为 All 时，展示算子详情表，部分字段说明如下：
 
-  * Accelerator Core: 计算核。
-
-  * Block Dim: Task运行切分数量，对应Task运行时核数。
+  | 字段名           | 说明                                   |
+  | ---------------- | -------------------------------------- |
+  | Step Id          | 标识在哪个 Step 采集的数据             |
+  | Name             | 运行在 npu 上的算子名称                |
+  | Type             | 算子类型                               |
+  | Accelerator Core | AI 加速核类型，包括 AI Core、AI CPU 等 |
+  | Start Time(us)   | 算子执行开始时间                       |
+  | Duration(us)     | 当前算子执行耗时                     |
+  | Wait Time(us)    | 算子执行等待时间                       |
+  | Block Dim        | 运行切分数量，对应任务执行时的核数     |
 
   ![Alt text](./docs/images/kernel_view_group_by_statistic.PNG)
 
-  * Accelerator Core Utilization: 算子执行在各类core上耗时百分比。
+  * 选择 Group By 为 Statistic 时，展示算子信息统计表，此表格展示各算子的执行统计信息，字段说明如下：
 
-  * Name: 运行在npu上的算子名称。
-
-  * Total Duration、 Max Duration、Avg Duration、Min Duration: 算子调用总耗时、最大耗时、平均耗时以及最小耗时。
-  
-  此视图包含两张饼图和两张表，可通过Group By切换表格数据：算子的详细表以及统计表。
+  | 字段名           | 说明  |
+  | ---------------- | -------|
+  | Name             | 运行在 npu 上的算子名称 |
+  | Calls            | 算子执行次数 |
+  | Total Duration(us) | 算子执行总时间 |
+  | Min Duration(us)  | 算子执行的最小时间 |
+  | Max Duration(us)  | 算子执行的最大时间 |
+  | Avg Duration(us)  | 算子执行平均时间  |
 
 ##### Trace View
 
@@ -162,7 +177,7 @@
 
   ![Alt text](./docs/images/trace_view_launch.PNG)
 
-  选择只展示async_nup，可以查看框架侧算子与昇腾硬件上执行的算子的关联关系。
+  选择只展示async_npu，可以查看框架侧算子与昇腾硬件上执行的算子的下发执行关系。
 
   ![Alt text](./docs/images/trace_view_npu_utilization.PNG)
 
@@ -268,7 +283,7 @@
 ###### 文件导入
   界面分为左侧边栏和右侧展示界面。点击左侧的Import Files或在左侧未勾选文件时点击右侧界面中心的Import Files字体，将会弹出系统文件资源管理窗，可以上传需要比对的模型网络训练日志文件。
 
-  <font color='red'>注：当前最多支持上传6个文件，单个文件大小不能超过50MB。</font>
+  **注：当前最多支持上传6个文件，单个文件大小不能超过50MB。**
   ![Alt text](./docs/images/accuracy.PNG)
 
 ###### 已上传文件操作
@@ -319,8 +334,8 @@
 
   * 比对方式有三种，通过Comparison Setting进行设定。
     * Comparison Normal：相同iteration，后选择文件的loss值减去先选择文件的loss值。
-    * Comparison Normal：相同iteration，两个文件的loss的差值的绝对值。
-    * Comparison Normal：相同iteration，两个文件的loss的差值的绝对值 / 先选择文件的loss值。
+    * Comparison Absolute：相同iteration，两个文件的loss的差值的绝对值。
+    * Comparison Relative：相同iteration，两个文件的loss的差值的绝对值 / 先选择文件的loss值。
 
 ### 公网URL说明
 
