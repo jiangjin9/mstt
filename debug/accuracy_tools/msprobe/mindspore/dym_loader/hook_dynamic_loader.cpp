@@ -23,13 +23,14 @@
 
 namespace py = pybind11;
 
-HookDynamicLoader &HookDynamicLoader::GetInstance() 
+HookDynamicLoader &HookDynamicLoader::GetInstance()
 {
     static HookDynamicLoader instance;
     return instance;
 }
 
-bool HookDynamicLoader::LoadFunction(void *handle, const std::string &functionName) {
+bool HookDynamicLoader::LoadFunction(void *handle, const std::string &functionName)
+{
     void *func = dlsym(handle, functionName.c_str());
     if (!func) {
         MS_LOG(WARNING) << "Could not load function: " << functionName << ", error: " << dlerror();
@@ -83,7 +84,7 @@ bool HookDynamicLoader::LoadLibrary()
     return true;
 }
 
-bool HookDynamicLoader::UnloadLibrary() 
+bool HookDynamicLoader::UnloadLibrary()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!handle_) {
@@ -103,8 +104,8 @@ void *HookDynamicLoader::GetHooker(const std::string &funcName)
     std::lock_guard<std::mutex> lock(mutex_);
     auto iter = funcMap_.find(funcName);
     if (iter == funcMap_.end()) {
-      MS_LOG(WARNING) << "Function not found: " << funcName;
-      return nullptr;
+        MS_LOG(WARNING) << "Function not found: " << funcName;
+        return nullptr;
     }
     return iter->second;
 }

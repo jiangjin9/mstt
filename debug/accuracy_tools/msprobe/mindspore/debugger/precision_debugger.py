@@ -20,7 +20,7 @@ import mindspore as ms
 from mindspore._c_expression import MSContext
 
 from msprobe.core.common.const import Const, MsgConst
-from msprobe.core.common.utils import check_token_range
+from msprobe.core.common.utils import check_token_range, ThreadSafe
 from msprobe.core.common.runtime import Runtime
 from msprobe.core.debugger.precision_debugger import BasePrecisionDebugger
 from msprobe.mindspore.cell_processor import CellProcessor
@@ -57,18 +57,14 @@ ConfigParameters = namedtuple("ConfigParameters", ["config_path", "task", "dump_
 
 class PrecisionDebugger(BasePrecisionDebugger):
 
-    def __new__(cls, config_path=None, task=None, dump_path=None,
-                level=None, step=None, opt=None):
-        if not cls._instance:
-            cls._instance = super().__new__(cls)
-            cls._instance.initialized = False
-            cls._instance.config = None
-            cls.service = None
-            cls.first_start = False
-        return cls._instance
-
-    def __init__(self, config_path=None, task=None, dump_path=None,
-                 level=None, step=None):
+    def __init__(
+            self,
+            config_path=None,
+            task=None,
+            dump_path=None,
+            level=None,
+            step=None
+    ):
         if self.initialized:
             return
         set_register_backward_hook_functions()
@@ -81,13 +77,12 @@ class PrecisionDebugger(BasePrecisionDebugger):
         self.common_config.dump_path = dump_path if dump_path else self.common_config.dump_path
         self.config = DebuggerConfig(self.common_config, self.task_config)
 
-        if self._need_msprobe_c() and _msprobe_c:
+        if self._is_kernel_dump() and _msprobe_c:
             os.environ["MS_HOOK_ENABLE"] = "on"
             _msprobe_c._PrecisionDebugger(framework="MindSpore", config_path=config_path)
 
         self.config.execution_mode = self._get_execution_mode()
         if self._need_service():
-            self.config.check_config_with_l2()
             self.service = MindsporeService(self.config)
 
         Runtime.step_count = 0
@@ -119,8 +114,6 @@ class PrecisionDebugger(BasePrecisionDebugger):
 
     @staticmethod
     def _is_graph_dump(config: DebuggerConfig):
-        if config.level != MsConst.KERNEL:
-            return False
         if not config.list:
             return True
         is_graph = any(item.startswith("name-regex") for item in config.list)
@@ -132,28 +125,23 @@ class PrecisionDebugger(BasePrecisionDebugger):
         instance = cls._get_instance()
         if instance is None:
             return
-        if cls._need_msprobe_c() and _msprobe_c:
-            _msprobe_c._PrecisionDebugger().start()
-        check_token_range(token_range)
-        instance.config.execution_mode = cls._get_execution_mode()
-        if cls._need_service():
-            if not instance.service:
-                instance.service = MindsporeService(instance.config)
-            instance.config.check_model(model, token_range)
-            instance.service.start(model, token_range)
+        if cls._is_kernel_dump():
+            cls._start_kernel_dump()
         else:
-            if not instance.first_start:
-                get_api_register().restore_all_api()
-                handler = TaskHandlerFactory.create(instance.config, model)
-                handler.handle()
-                if enable_dynamic_kbyk_dump:
-                    _set_init_iter(0)
-            if enable_dynamic_kbyk_dump:
-                is_valid_rank = (not instance.config.rank or Runtime.rank_id in instance.config.rank)
-                is_valid_step = (not instance.config.step or Runtime.step_count in instance.config.step)
-                if is_valid_rank and is_valid_step:
-                    _dump_start()
-            Runtime.is_running = True
+            check_token_range(token_range)
+            instance.config.execution_mode = cls._get_execution_mode()
+            if cls._need_service():
+                with ThreadSafe():
+                    if not instance.service:
+                        instance.service = MindsporeService(instance.config)
+                    instance.config.check_model(model, token_range)
+                    instance.service.start(model, token_range)
+            else:
+                if not instance.first_start:
+                    get_api_register().restore_all_api()
+                    handler = TaskHandlerFactory.create(instance.config, model)
+                    handler.handle()
+                Runtime.is_running = True
         instance.first_start = True
 
     @classmethod
@@ -165,14 +153,15 @@ class PrecisionDebugger(BasePrecisionDebugger):
         if instance.task == Const.GRAD_PROBE:
             instance.gm.stop()
         if instance.service:
-            instance.service.stop()
+            with ThreadSafe():
+                instance.service.stop()
         else:
             Runtime.is_running = False
         if enable_dynamic_kbyk_dump:
             _dump_stop()
-        if cls._need_msprobe_c() and _msprobe_c:
+        if cls._is_kernel_dump() and _msprobe_c:
             _msprobe_c._PrecisionDebugger().stop()
-    
+
     @classmethod
     def step(cls):
         instance = cls._get_instance()
@@ -180,12 +169,13 @@ class PrecisionDebugger(BasePrecisionDebugger):
             return
 
         if instance.service:
-            instance.service.step()
+            with ThreadSafe():
+                instance.service.step()
         if is_graph_mode_cell_dump_allowed(instance.config):
             GraphModeCellDump.step()
         if enable_dynamic_kbyk_dump:
             _dump_step(1)
-        if cls._need_msprobe_c() and _msprobe_c:
+        if cls._is_kernel_dump() and _msprobe_c:
             _msprobe_c._PrecisionDebugger().step()
 
         HOOKCell.cell_count = defaultdict(int)
@@ -193,6 +183,7 @@ class PrecisionDebugger(BasePrecisionDebugger):
         Runtime.step_count += 1
 
     @classmethod
+    @ThreadSafe.synchronized
     def monitor(cls, opt):
         instance = cls._instance
         if not instance:
@@ -202,6 +193,7 @@ class PrecisionDebugger(BasePrecisionDebugger):
         instance.gm.monitor(opt)
 
     @classmethod
+    @ThreadSafe.synchronized
     def save(cls, variable, name, save_backward=True):
         instance = cls._instance
         if not instance:
@@ -224,14 +216,41 @@ class PrecisionDebugger(BasePrecisionDebugger):
         instance = cls._instance
         if not instance:
             raise Exception(MsgConst.NOT_CREATED_INSTANCE)
+        if instance.config.level_ori == Const.LEVEL_L2:
+            return False
         if instance.config.execution_mode != MsConst.PYNATIVE_MODE:
             return False
         else:
-            return instance.config.task != Const.FREE_BENCHMARK and not instance._is_graph_dump(instance.config)
+            return instance.config.task != Const.FREE_BENCHMARK
 
     @classmethod
-    def _need_msprobe_c(cls):
+    def _is_kernel_dump(cls):
         instance = cls._instance
         if not instance:
             raise Exception(MsgConst.NOT_CREATED_INSTANCE)
         return instance.config.level_ori == Const.LEVEL_L2
+
+    @classmethod
+    def _start_kernel_dump(cls):
+        instance = cls._get_instance()
+        is_graph_config = cls._is_graph_dump(instance.config)
+        instance.config.check_config_with_l2(is_graph_config)
+        if not is_graph_config:
+            if not instance.service:
+                instance.service = MindsporeService(instance.config)
+            instance.service.start()
+        else:
+            if _msprobe_c:
+                _msprobe_c._PrecisionDebugger().start()
+            if not instance.first_start:
+                get_api_register().restore_all_api()
+                handlers = TaskHandlerFactory.create(instance.config)
+                for handler in handlers:
+                    handler.handle()
+                if enable_dynamic_kbyk_dump:
+                    _set_init_iter(0)
+            if enable_dynamic_kbyk_dump:
+                is_valid_rank = (not instance.config.rank or Runtime.rank_id in instance.config.rank)
+                is_valid_step = (not instance.config.step or Runtime.step_count in instance.config.step)
+                if is_valid_rank and is_valid_step:
+                    _dump_start()
