@@ -86,9 +86,32 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
             if (!kernel->name) return "";
             
             std::string name = kernel->name;
-            LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
+            // LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
             if (name.find("groupedmatmul") != std::string::npos || name.find("GroupedMatmul") != std::string::npos) {
-                return "GroupedMatmul";
+                // 根据kernelNameIndex_中的数量决定返回哪个名称
+                uint32_t dispatchCount = 0;
+                uint32_t combineCount = 0;
+                
+                auto dispatchIt = kernelNameIndex_.find("MoeDistributeDispatch");
+                if (dispatchIt != kernelNameIndex_.end()) {
+                    dispatchCount = dispatchIt->second + 1; // 因为索引从0开始，所以+1
+                }
+                
+                auto combineIt = kernelNameIndex_.find("MoeDistributeCombine");
+                if (combineIt != kernelNameIndex_.end()) {
+                    combineCount = combineIt->second + 1; // 因为索引从0开始，所以+1
+                }
+                
+                // 如果两个都没有，或者数量一样，返回MoeDistributeDispatch
+                if (dispatchCount == 0 && combineCount == 0) {
+                    return "MoeDistributeDispatch";
+                } else if (dispatchCount == combineCount) {
+                    return "MoeDistributeDispatch";
+                } else if (dispatchCount > combineCount) {
+                    return "MoeDistributeCombine";
+                } else {
+                    return "MoeDistributeDispatch";
+                }
             }
             // if (name.find("MoeDistributeCombine") != 0 && 
             //     name.find("MoeDistributeDispatch") != 0) {
@@ -109,16 +132,16 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     if (!streamOutputMode_.load() || !record) {
         return;
     }
-    LOG(ERROR) << "[DEBUG-1-1][StreamOutput::StreamOutputRecord] Before GetRecordName";
+    //LOG(ERROR) << "[DEBUG-1-1][StreamOutput::StreamOutputRecord] Before GetRecordName";
     std::string kernelName = GetRecordName(record);
     if (kernelName.empty()) return;
-    LOG(ERROR) << "[DEBUG][StreamOutput::StreamOutputRecord] After GetRecordName";
+    //LOG(ERROR) << "[DEBUG][StreamOutput::StreamOutputRecord] After GetRecordName";
     std::lock_guard<std::mutex> lock(streamOutputMtx_);
     
     if (!streamOutputMode_.load()) return;
 
     if (!streamOutputFileCreated_) {
-        LOG(ERROR) << "[DEBUG-1-2][StreamOutput::StreamOutputRecord] Init output file";
+        // LOG(ERROR) << "[DEBUG-1-2][StreamOutput::StreamOutputRecord] Init output file";
         int pid = GetProcessId();
         int rankId = GetRankId();
 
@@ -166,15 +189,15 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
         streamOutputFileFd_ = fd;
         streamOutputFilePath_ = filePath;
         streamOutputFileCreated_ = true;
-        LOG(ERROR) << "[DEBUG-1-3][StreamOutput::StreamOutputRecord] output file created";
+        // LOG(ERROR) << "[DEBUG-1-3][StreamOutput::StreamOutputRecord] output file created";
     }
     // 安全构建 JSON 对象
-    LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] Before writting into file";
+    // LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] Before writting into file";
     nlohmann::json j;
     switch (record->kind) {
         case MSPTI_ACTIVITY_KIND_KERNEL: {
             auto kernel = reinterpret_cast<msptiActivityKernel*>(record);          
-            j["kind"] = "kernel";
+            j["kind"] = "comm";
             j["start"] = static_cast<uint64_t>(kernel->start);
             j["end"] = static_cast<uint64_t>(kernel->end);
             j["name"] = kernelName;
@@ -187,8 +210,9 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
                 kernelNameIndex_[kernelName] = nextIndex_;
                 nextIndex_++;
             } else {
-                // 已知的 kernel name，使用已有索引
-                index = it->second;
+                // 已知的 kernel name，索引递增
+                index = it->second + 1;
+                kernelNameIndex_[kernelName] = index;
             }
             j["index"] = index;            
             // j["master_ip"] = master_ip_;
@@ -205,7 +229,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     } catch (const std::exception& e) {
         LOG(ERROR) << "JSON dump failed: " << e.what();
     }
-    LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] After writting into file";
+    //LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] After writting into file";
     
     // 错误处理
     if (streamOutputFile_.fail()) {
