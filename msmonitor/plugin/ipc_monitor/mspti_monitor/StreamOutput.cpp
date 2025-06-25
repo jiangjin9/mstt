@@ -215,7 +215,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
                 kernelNameIndex_[kernelName] = index;
             }
             j["index"] = index;            
-            // j["master_ip"] = master_ip_;
+            j["master_ip"] = master_ip_;
     
             break;
         }
