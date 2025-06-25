@@ -69,3 +69,23 @@ def compare_checkpoints(ckpt_path1, ckpt_path2, output_path) -> Dict:
     save_json(output_path, results, indent=4)
     logger.info(f"Comparison results written to {output_path}")
     return results
+
+
+def measure_checkpoints(ckpt_path, output_path) -> Dict:
+    """Compare weights between two checkpoints using cosine similarity and L2 distance.
+
+        Args:
+            ckpt_path (str): Path to first checkpoint directory
+            output_path (str): Path to save comparison results JSON file
+
+        Returns:
+            Dict: Dictionary containing metrics for each parameter. The dictionary has the following structure:
+                {
+                    "param_name": {
+                        "svd_entropy": float,  # Svd entropy of parameter tensors
+                    },
+                    ...
+                }
+        """
+    pass
+    return
