@@ -153,7 +153,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
         }
 
         char fileName[256] = {0};
-        snprintf(fileName, sizeof(fileName), "%s_%d_%d.jsonl", 
+        snprintf(fileName, sizeof(fileName), "msmonitor_%s_%d_%d.jsonl", 
                 hostname, rankId, pid);
         
         std::string filePath = streamOutputDir_ + "/" + fileName;
