@@ -51,7 +51,7 @@ pub fn subgraphs_bin(
 
     let graph = Graph::from_model_graph(model_graph, true);
 
-    let gspan = GSpan::new(vec![graph], 1, min_inner_support, 2, max_vertices, true);
+    let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
     let (_, result) = gspan.run();
 

@@ -18,6 +18,7 @@ import { joinCls } from 'libs'
 import { useState } from 'react'
 import { useAtomValue } from "jotai"
 import { subgraphsVisibleAtom } from "../../stores"
+import { toast } from "sonner";
 
 const commonInputNumberClass: string = joinCls(
   'h-8 w-12 pr-0.5 pl-1 text-sm mx-1',
@@ -51,6 +52,10 @@ const Filter = (props: { onQuery: (repeat: number, min: number, max: number) => 
   }
 
   const handleQuery = (): void => {
+    if (minNodes > maxNodes) {
+      toast.warning(t('subgraph.invalidQueryWarning'))
+      return
+    }
     props.onQuery(repeatTimes, minNodes, maxNodes)
   }
 

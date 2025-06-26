@@ -40,6 +40,7 @@
         "totalDuration": "Total Duration(us)",
         "paginationTotal": "Total {total} items",
         "displaySubgraphs": "Display",
-        "hideSubgraphs": "Hide"
+        "hideSubgraphs": "Hide",
+        "invalidQueryWarning": "Invalid Condition: The number of nodes on the left side cannot be greater than that on the right side"
     }
 }
