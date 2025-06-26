@@ -1,7 +1,6 @@
 import os
 import unittest
-from msprobe.visualization.utils import (load_json_file, load_data_json_file, str2float, check_directory_content,
-                                         GraphConst, SerializableArgs)
+from msprobe.visualization.utils import str2float, check_directory_content, GraphConst, SerializableArgs
 
 
 class TestMappingConfig(unittest.TestCase):
@@ -9,14 +8,6 @@ class TestMappingConfig(unittest.TestCase):
     def setUp(self):
         self.yaml_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "mapping.yaml")
         self.input = os.path.join(os.path.dirname(os.path.realpath(__file__)), "input")
-
-    def test_load_json_file(self):
-        result = load_json_file(self.yaml_path)
-        self.assertEqual(result, {})
-
-    def test_load_data_json_file(self):
-        result = load_data_json_file(self.yaml_path)
-        self.assertEqual(result, {})
 
     def test_str2float(self):
         result = str2float('23.4%')
