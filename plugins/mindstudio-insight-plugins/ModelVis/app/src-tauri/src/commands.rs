@@ -1,19 +1,13 @@
-use std::{
-    env::home_dir,
-    fs::{File, create_dir},
-    io::{BufReader, BufWriter},
-    path::Path,
-    time::Instant,
-};
+use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
 
 use ahash::{HashMap, HashMapExt};
-use anyhow::{Result, anyhow};
-use layout::{Graph, GraphEdge, GraphNode, Key, KeyCodecExt, layout};
-use parser::{Model, parse_bin};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use anyhow::Result;
+use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
+use parser::{parse_bin, Model};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
 use subgraph::{result::JSONResult, subgraphs_bin};
-use tauri::{AppHandle, Manager, Result as InvokeResult, path::BaseDirectory};
+use tauri::{path::BaseDirectory, AppHandle, Manager, Result as InvokeResult};
 use tauri_plugin_shell::ShellExt;
 
 #[allow(non_snake_case)]
@@ -201,7 +195,7 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
 
     let tmp_folder = home_dir().unwrap().join(".llm_visual");
     if !tmp_folder.exists() {
-        create_dir(&tmp_folder)?;
+        create_dir_750(&tmp_folder)?;
     }
     let dst = tmp_folder.join("rs.json");
     let s2 = Instant::now();
@@ -224,7 +218,7 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
 }
 
 fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
-    let file = File::create(path).unwrap();
+    let file = create_file_640(path).unwrap();
     let writer = BufWriter::new(file);
     serde_json::to_writer(writer, data).unwrap()
 }
@@ -317,4 +311,48 @@ pub fn mine_subgraph(path: &str, min_sup: usize, min: usize, max: usize) -> Invo
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
     src.map_err(|e| e.into())
+}
+
+fn create_file_640<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    #[cfg(unix)]
+    {
+        use std::{
+            fs::{OpenOptions, Permissions},
+            os::unix::fs::PermissionsExt,
+        };
+
+        let path = path.as_ref();
+        let file = OpenOptions::new().create(true).write(true).open(path)?;
+
+        let permissions = Permissions::from_mode(0o640);
+        file.set_permissions(permissions)?;
+
+        Ok(file)
+    }
+
+    #[cfg(windows)]
+    {
+        File::create(path)
+    }
+}
+
+fn create_dir_750<P: AsRef<Path>>(path: P) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
+
+        let path = path.as_ref();
+        create_dir_all(path)?;
+
+        let permissions = Permissions::from_mode(0o750);
+        fs::set_permissions(path, permissions)?;
+    }
+
+    #[cfg(windows)]
+    {
+        let path = path.as_ref();
+        create_dir(path)?
+    }
+
+    Ok(())
 }
