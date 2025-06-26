@@ -1,20 +1,19 @@
 use std::{
     env::home_dir,
-    error::Error,
-    fs::{create_dir, File},
+    fs::{File, create_dir},
     io::{BufReader, BufWriter},
     path::Path,
     time::Instant,
 };
 
 use ahash::{HashMap, HashMapExt};
-use anyhow::Result;
-use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
-use parser::{parse_bin, Model};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use anyhow::{Result, anyhow};
+use layout::{Graph, GraphEdge, GraphNode, Key, KeyCodecExt, layout};
+use parser::{Model, parse_bin};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use smartstring::alias::String;
 use subgraph::{result::JSONResult, subgraphs_bin};
-use tauri::{path::BaseDirectory, AppHandle, Manager, Result as InvokeResult};
+use tauri::{AppHandle, Manager, Result as InvokeResult, path::BaseDirectory};
 use tauri_plugin_shell::ShellExt;
 
 #[allow(non_snake_case)]
@@ -202,7 +201,7 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
 
     let tmp_folder = home_dir().unwrap().join(".llm_visual");
     if !tmp_folder.exists() {
-        create_dir_750(&tmp_folder)?;
+        create_dir(&tmp_folder)?;
     }
     let dst = tmp_folder.join("rs.json");
     let s2 = Instant::now();
@@ -217,15 +216,15 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
     println!("layout costs {:?}", s3.elapsed());
 
     let s4 = Instant::now();
-    let gen = tmp_folder.join("ts.json");
-    let js_ret: JSLayoutRet = read_from(&gen);
+    let g = tmp_folder.join("ts.json");
+    let js_ret: JSLayoutRet = read_from(&g);
     println!("decode costs {:?}", s4.elapsed());
 
     Ok(merge_ret(js_ret, model))
 }
 
 fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
-    let file = create_file_640(path).unwrap();
+    let file = File::create(path).unwrap();
     let writer = BufWriter::new(file);
     serde_json::to_writer(writer, data).unwrap()
 }
@@ -312,51 +311,10 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_subgraph(path: &str, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
-    wrap(subgraphs_bin(path, min, max))
+pub fn mine_subgraph(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+    wrap(subgraphs_bin(path, min_sup, min, max))
 }
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
     src.map_err(|e| e.into())
-}
-
-fn create_file_640(path: &str) -> io::Result<File> {
-    #[cfg(unix)]
-    {
-        use std::{
-            fs::{OpenOptions, Permissions},
-            os::unix::fs::PermissionsExt,
-        };
-
-        let file = OpenOptions::new().create(true).write(true).open(path)?;
-
-        let permissions = Permissions::from_mode(0o640);
-        file.set_permissions(permissions)?;
-
-        Ok(file)
-    }
-
-    #[cfg(windows)]
-    {
-        File::create(path)
-    }
-}
-
-fn create_dir_750(path: &str) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
-
-        create_dir_all(path)?;
-
-        let permissions = Permissions::from_mode(0o750);
-        fs::set_permissions(path, permissions)?;
-    }
-
-    #[cfg(windows)]
-    {
-        create_dir(path)?
-    }
-
-    Ok(())
 }
