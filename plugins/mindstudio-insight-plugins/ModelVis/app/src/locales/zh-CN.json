@@ -40,6 +40,7 @@
         "totalDuration": "总耗时(us)",
         "paginationTotal": "总共{total}条",
         "displaySubgraphs": "标记重复子图",
-        "hideSubgraphs": "隐藏重复子图"
+        "hideSubgraphs": "隐藏重复子图",
+        "invalidQueryWarning": "无效查询条件：子图中节点数量范围左侧不能大于右侧"
     }
 }
