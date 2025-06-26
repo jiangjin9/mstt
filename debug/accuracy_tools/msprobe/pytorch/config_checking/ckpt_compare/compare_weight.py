@@ -19,7 +19,7 @@ from tqdm import tqdm
 from msprobe.core.common.file_utils import save_json, check_file_or_directory_path
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.config_checking.ckpt_compare.megatron_loader import load_megatron_weights
-from msprobe.pytorch.config_checking.ckpt_compare.metrics import METRIC_FUNC
+from msprobe.pytorch.config_checking.ckpt_compare.metrics import METRIC_FUNC, MEASURING_FUNC
 
 
 def compare_checkpoints(ckpt_path1, ckpt_path2, output_path) -> Dict:
@@ -87,5 +87,31 @@ def measure_checkpoints(ckpt_path, output_path) -> Dict:
                     ...
                 }
         """
-    pass
-    return
+
+    # Load both checkpoints
+    check_file_or_directory_path(output_path)
+    weights = load_megatron_weights(ckpt_path)
+
+    # Initialize results dictionary
+    results = {}
+
+    for key in tqdm(weights):
+        tensor = weights[key]
+
+        results[key] = {}
+        for metric, func in MEASURING_FUNC.items():
+            try:
+                if metric == 'svd_entropy':
+                    entropy, s0 = func(tensor)
+                    results[key][metric] = entropy
+                    results[key]['max_singular_value'] = s0
+                else:
+                    results[key][metric] = func(tensor)
+            except Exception as e:
+                results[key][metric] = 'error'
+                logger.warning(f'Error when calculate {metric} for reason: {e}')
+
+    # Write results to JSON file
+    save_json(output_path, results, indent=4)
+    logger.info(f"Measure results written to {output_path}")
+    return results
