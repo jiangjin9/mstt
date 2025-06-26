@@ -53,19 +53,19 @@ void StreamOutput::CloseStreamOutput() {
         if (streamOutputFile_.is_open()) {
             streamOutputFile_.flush();
         }
-        
+
         // 解锁文件
         if (streamOutputFileFd_ != -1) {
             if (::flock(streamOutputFileFd_, LOCK_UN) == -1) {
                 LOG(ERROR) << "Failed to unlock file: " << strerror(errno);
             }
         }
-        
+
         // 关闭文件流
         if (streamOutputFile_.is_open()) {
             streamOutputFile_.close();
         }
-        
+
         // 关闭文件描述符
         if (streamOutputFileFd_ != -1) {
             if (::close(streamOutputFileFd_) == -1) {
@@ -73,7 +73,7 @@ void StreamOutput::CloseStreamOutput() {
             }
             streamOutputFileFd_ = -1;
         }
-        
+
         streamOutputFileCreated_ = false;
     }
 }
@@ -84,24 +84,40 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
         case MSPTI_ACTIVITY_KIND_KERNEL: {
             auto* kernel = reinterpret_cast<msptiActivityKernel*>(record);
             if (!kernel->name) return "";
-            
+
             std::string name = kernel->name;
-            // LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
-            if (name.find("groupedmatmul") != std::string::npos || name.find("GroupedMatmul") != std::string::npos) {
-                // 根据kernelNameIndex_中的数量决定返回哪个名称
+            if (name.empty()) {
+                LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] get empty kernel name";
+                return "";
+            }
+            std::string type = kernel->type;
+            if (type == "KERNEL_AICPU") {
+                auto it = streamTaskCache_.find(kernel->ds.streamId);
+                if (it == streamTaskCache_.end()) {
+                    streamTaskCache_[kernel->ds.streamId].insert(name);
+                    return "";
+                }
+                if (it->second.find(name) == it->second.end()) {
+                    it->second.insert(name);
+                    return "";
+                }
+                if (it->second.size() > 50) {
+                    return "";
+                }
+
                 uint32_t dispatchCount = 0;
                 uint32_t combineCount = 0;
-                
+
                 auto dispatchIt = kernelNameIndex_.find("MoeDistributeDispatch");
                 if (dispatchIt != kernelNameIndex_.end()) {
                     dispatchCount = dispatchIt->second + 1; // 因为索引从0开始，所以+1
                 }
-                
+
                 auto combineIt = kernelNameIndex_.find("MoeDistributeCombine");
                 if (combineIt != kernelNameIndex_.end()) {
                     combineCount = combineIt->second + 1; // 因为索引从0开始，所以+1
                 }
-                
+
                 // 如果两个都没有，或者数量一样，返回MoeDistributeDispatch
                 if (dispatchCount == 0 && combineCount == 0) {
                     return "MoeDistributeDispatch";
@@ -113,9 +129,36 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
                     return "MoeDistributeDispatch";
                 }
             }
-            // if (name.find("MoeDistributeCombine") != 0 && 
+            // LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
+            // if (name.find("groupedmatmul") != std::string::npos || name.find("GroupedMatmul") != std::string::npos) {
+            //     // 根据kernelNameIndex_中的数量决定返回哪个名称
+            //     uint32_t dispatchCount = 0;
+            //     uint32_t combineCount = 0;
+
+            //     auto dispatchIt = kernelNameIndex_.find("MoeDistributeDispatch");
+            //     if (dispatchIt != kernelNameIndex_.end()) {
+            //         dispatchCount = dispatchIt->second + 1; // 因为索引从0开始，所以+1
+            //     }
+
+            //     auto combineIt = kernelNameIndex_.find("MoeDistributeCombine");
+            //     if (combineIt != kernelNameIndex_.end()) {
+            //         combineCount = combineIt->second + 1; // 因为索引从0开始，所以+1
+            //     }
+
+            //     // 如果两个都没有，或者数量一样，返回MoeDistributeDispatch
+            //     if (dispatchCount == 0 && combineCount == 0) {
+            //         return "MoeDistributeDispatch";
+            //     } else if (dispatchCount == combineCount) {
+            //         return "MoeDistributeDispatch";
+            //     } else if (dispatchCount > combineCount) {
+            //         return "MoeDistributeCombine";
+            //     } else {
+            //         return "MoeDistributeDispatch";
+            //     }
+            // }
+            // if (name.find("MoeDistributeCombine") != 0 &&
             //     name.find("MoeDistributeDispatch") != 0) {
-            //     return ""; 
+            //     return "";
             // }
             // size_t pos = name.find('_');
             // if (pos != std::string::npos) {
@@ -137,7 +180,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     if (kernelName.empty()) return;
     //LOG(ERROR) << "[DEBUG][StreamOutput::StreamOutputRecord] After GetRecordName";
     std::lock_guard<std::mutex> lock(streamOutputMtx_);
-    
+
     if (!streamOutputMode_.load()) return;
 
     if (!streamOutputFileCreated_) {
@@ -153,11 +196,11 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
         }
 
         char fileName[256] = {0};
-        snprintf(fileName, sizeof(fileName), "msmonitor_%s_%d_%d.jsonl", 
+        snprintf(fileName, sizeof(fileName), "msmonitor_%s_%d_%d.jsonl",
                 hostname, rankId, pid);
-        
+
         std::string filePath = streamOutputDir_ + "/" + fileName;
-        
+
         // 打开文件描述符
         int fd = ::open(filePath.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd == -1) {
@@ -166,7 +209,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
             streamOutputMode_.store(false);
             return;
         }
-        
+
         // 设置文件锁
         if (::flock(fd, LOCK_EX | LOCK_NB) == -1) {
             LOG(ERROR) << "Failed to lock file: " << filePath
@@ -175,7 +218,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
             streamOutputMode_.store(false);
             return;
         }
-        
+
         // 将文件描述符关联到文件流
         streamOutputFile_.open(filePath, std::ios::out | std::ios::app);
         if (!streamOutputFile_.is_open()) {
@@ -185,7 +228,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
             streamOutputMode_.store(false);
             return;
         }
-        
+
         streamOutputFileFd_ = fd;
         streamOutputFilePath_ = filePath;
         streamOutputFileCreated_ = true;
@@ -196,12 +239,12 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     nlohmann::json j;
     switch (record->kind) {
         case MSPTI_ACTIVITY_KIND_KERNEL: {
-            auto kernel = reinterpret_cast<msptiActivityKernel*>(record);          
+            auto kernel = reinterpret_cast<msptiActivityKernel*>(record);
             j["kind"] = "comm";
             j["start"] = static_cast<uint64_t>(kernel->start);
             j["end"] = static_cast<uint64_t>(kernel->end);
             j["name"] = kernelName;
-            
+
             uint32_t index = 0;
             auto it = kernelNameIndex_.find(kernelName);
             if (it == kernelNameIndex_.end()) {
@@ -214,38 +257,38 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
                 index = it->second + 1;
                 kernelNameIndex_[kernelName] = index;
             }
-            j["index"] = index;            
+            j["index"] = index;
             j["master_ip"] = master_ip_;
-    
+
             break;
         }
         default: {
             break;
         }
     }
-    
+
     try {
         streamOutputFile_ << j.dump() << std::endl;
     } catch (const std::exception& e) {
         LOG(ERROR) << "JSON dump failed: " << e.what();
     }
     //LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] After writting into file";
-    
+
     // 错误处理
     if (streamOutputFile_.fail()) {
         LOG(ERROR) << "Write failed, disabling stream output";
-        
+
         // 清理资源
         if (streamOutputFileFd_ != -1) {
             ::flock(streamOutputFileFd_, LOCK_UN);
             ::close(streamOutputFileFd_);
             streamOutputFileFd_ = -1;
         }
-        
+
         if (streamOutputFile_.is_open()) {
             streamOutputFile_.close();
         }
-        
+
         streamOutputMode_.store(false);
         streamOutputFileCreated_ = false;
     }

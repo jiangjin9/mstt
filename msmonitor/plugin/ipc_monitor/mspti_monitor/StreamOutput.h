@@ -6,6 +6,8 @@
 #include <set>
 #include <regex>
 #include <fstream>
+#include <unordered_map>
+#include <unordered_set>
 #include "mspti.h"
 #include "thread.h"
 
@@ -16,14 +18,14 @@ public:
     void InitStreamOutput();
     void CloseStreamOutput();
     void StreamOutputRecord(msptiActivity *record);
-    
+
     bool isStreamOutputMode() const {
         return streamOutputMode_.load();
     }
-    
+
 private:
     std::string GetRecordName(msptiActivity *record);
-    
+
 private:
     std::atomic<bool> streamOutputMode_{false};
     bool streamOutputFileCreated_ = false;
@@ -37,6 +39,8 @@ private:
     std::unordered_map<std::string, uint32_t> kernelNameIndex_;
     uint32_t nextIndex_ = 0;
     std::string master_ip_;
+
+    std::unordered_map<uint16_t, std::unordered_set<std::string>> streamTaskCache_;
 };
 }
 }
