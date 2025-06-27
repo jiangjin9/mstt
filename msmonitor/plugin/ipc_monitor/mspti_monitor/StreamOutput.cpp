@@ -98,23 +98,23 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
             std::string type = kernel->type;
             // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
             if (type == "KERNEL_AICPU") {
-                LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
+                // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
                 auto it = streamTaskCache_.find(kernel->ds.streamId);
                 if (it == streamTaskCache_.end()) {
                     streamTaskCache_[kernel->ds.streamId].insert(name);
-                    LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name;
+                    // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name;
                     return "";
                 }
                 if (it->second.find(name) == it->second.end()) {
                     it->second.insert(name);
-                    LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", new name: " << name;
+                    // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", new name: " << name;
                     return "";
                 }
                 if (it->second.size() > 50) {
-                    LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << " size large than 50";
+                    // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << " size large than 50";
                     return "";
                 }
-                LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << ", size: " << it->second.size();
+                // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << ", size: " << it->second.size();
                 if(name == MoeDispatchTaskId) {
                     dispatchCnt.fetch_add(1);
                     return MoeDispatchName;
