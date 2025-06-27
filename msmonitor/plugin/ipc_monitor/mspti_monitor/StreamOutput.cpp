@@ -13,6 +13,11 @@
 namespace dynolog_npu {
 namespace ipc_monitor {
 
+const std::string MoeDispatchTaskId = "1";
+const std::string MoeDispatchName = "MoeDistributeDispatch";
+const std::string MoeCombineTaskId = "3";
+const std::string MoeCombineName = "MoeDistributeCombine";
+
 void StreamOutput::InitStreamOutput() {
     const char* outputPathEnv = std::getenv("MSMONITOR_OUTPUT_PATH");
     if (!outputPathEnv || std::strlen(outputPathEnv) == 0) {
@@ -91,43 +96,56 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
                 return "";
             }
             std::string type = kernel->type;
+            // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
             if (type == "KERNEL_AICPU") {
+                LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
                 auto it = streamTaskCache_.find(kernel->ds.streamId);
                 if (it == streamTaskCache_.end()) {
                     streamTaskCache_[kernel->ds.streamId].insert(name);
+                    LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name;
                     return "";
                 }
                 if (it->second.find(name) == it->second.end()) {
                     it->second.insert(name);
+                    LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", new name: " << name;
                     return "";
                 }
                 if (it->second.size() > 50) {
+                    LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << " size large than 50";
                     return "";
                 }
-
-                uint32_t dispatchCount = 0;
-                uint32_t combineCount = 0;
-
-                auto dispatchIt = kernelNameIndex_.find("MoeDistributeDispatch");
-                if (dispatchIt != kernelNameIndex_.end()) {
-                    dispatchCount = dispatchIt->second + 1; // 因为索引从0开始，所以+1
+                LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << ", size: " << it->second.size();
+                if(name == MoeDispatchTaskId) {
+                    dispatchCnt.fetch_add(1);
+                    return MoeDispatchName;
+                } else if(name == MoeCombineTaskId) {
+                    combineCnt.fetch_add(1);
+                    return MoeCombineName;
                 }
+                return "";
+                // uint32_t dispatchCount = 0;
+                // uint32_t combineCount = 0;
 
-                auto combineIt = kernelNameIndex_.find("MoeDistributeCombine");
-                if (combineIt != kernelNameIndex_.end()) {
-                    combineCount = combineIt->second + 1; // 因为索引从0开始，所以+1
-                }
+                // auto dispatchIt = kernelNameIndex_.find("MoeDistributeDispatch");
+                // if (dispatchIt != kernelNameIndex_.end()) {
+                //     dispatchCount = dispatchIt->second + 1; // 因为索引从0开始，所以+1
+                // }
 
-                // 如果两个都没有，或者数量一样，返回MoeDistributeDispatch
-                if (dispatchCount == 0 && combineCount == 0) {
-                    return "MoeDistributeDispatch";
-                } else if (dispatchCount == combineCount) {
-                    return "MoeDistributeDispatch";
-                } else if (dispatchCount > combineCount) {
-                    return "MoeDistributeCombine";
-                } else {
-                    return "MoeDistributeDispatch";
-                }
+                // auto combineIt = kernelNameIndex_.find("MoeDistributeCombine");
+                // if (combineIt != kernelNameIndex_.end()) {
+                //     combineCount = combineIt->second + 1; // 因为索引从0开始，所以+1
+                // }
+
+                // // 如果两个都没有，或者数量一样，返回MoeDistributeDispatch
+                // if (dispatchCount == 0 && combineCount == 0) {
+                //     return "MoeDistributeDispatch";
+                // } else if (dispatchCount == combineCount) {
+                //     return "MoeDistributeDispatch";
+                // } else if (dispatchCount > combineCount) {
+                //     return "MoeDistributeCombine";
+                // } else {
+                //     return "MoeDistributeDispatch";
+                // }
             }
             // LOG(ERROR) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name;
             // if (name.find("groupedmatmul") != std::string::npos || name.find("GroupedMatmul") != std::string::npos) {
@@ -245,19 +263,24 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
             j["end"] = static_cast<uint64_t>(kernel->end);
             j["name"] = kernelName;
 
-            uint32_t index = 0;
-            auto it = kernelNameIndex_.find(kernelName);
-            if (it == kernelNameIndex_.end()) {
-                // 新的 kernel name，分配新索引
-                index = nextIndex_;
-                kernelNameIndex_[kernelName] = nextIndex_;
-                nextIndex_++;
-            } else {
-                // 已知的 kernel name，索引递增
-                index = it->second + 1;
-                kernelNameIndex_[kernelName] = index;
+            // uint32_t index = 0;
+            // auto it = kernelNameIndex_.find(kernelName);
+            // if (it == kernelNameIndex_.end()) {
+            //     // 新的 kernel name，分配新索引
+            //     index = nextIndex_;
+            //     kernelNameIndex_[kernelName] = nextIndex_;
+            //     nextIndex_++;
+            // } else {
+            //     // 已知的 kernel name，索引递增
+            //     index = it->second + 1;
+            //     kernelNameIndex_[kernelName] = index;
+            // }
+            // j["index"] = index;
+            if (kernelName == MoeDispatchName) {
+                j["index"] = dispatchCnt.load();
+            } else if (kernelName == MoeCombineName) {
+                j["index"] = combineCnt.load();
             }
-            j["index"] = index;
             j["master_ip"] = master_ip_;
 
             break;

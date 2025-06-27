@@ -64,8 +64,8 @@ target_link_options(IPCMonitor PRIVATE
 )
 
 if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
-    add_compile_options(-O0 -g)
-    add_link_options(-O0 -g)
+    add_compile_options(-O0 -g3)
+    add_link_options(-O0 -g3)
 else()
     add_compile_options(-D_FORITFY_SOURCE=2 -O2)
 endif()

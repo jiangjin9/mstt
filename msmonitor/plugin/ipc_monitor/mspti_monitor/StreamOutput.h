@@ -41,6 +41,8 @@ private:
     std::string master_ip_;
 
     std::unordered_map<uint16_t, std::unordered_set<std::string>> streamTaskCache_;
+    std::atomic_uint64_t dispatchCnt{0};
+    std::atomic_uint64_t combineCnt{0};
 };
 }
 }
