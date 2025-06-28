@@ -17,7 +17,7 @@ import torch
 import types
 from torch._dynamo.convert_frame import convert_frame as _orig_convert_frame, Hooks
 from msprobe.pytorch.hook_module.api_register import get_api_register
-
+from msprobe.core.common.log import logger
 
 def wrap_jit_script_func():
     def patched_script(*args, **kwargs):
@@ -68,4 +68,7 @@ def wrap_compile_script_func():
 
 def wrap_script_func():
     wrap_jit_script_func()
-    wrap_compile_script_func()
+    try:
+        wrap_compile_script_func()
+    except Exception as e:
+        logger.warning(f"function wrap_compile_script_func fail: {e}")
