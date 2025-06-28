@@ -52,6 +52,8 @@ public:
 
     void DelFile(const std::string& file);
 
+    inline std::string GetTag() { return tag_; }
+
 private:
     std::string tag_;
     std::set<std::string> dataFiles_;
