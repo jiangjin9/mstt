@@ -61,7 +61,7 @@ def check_step_partition(step_partition):
 
 
 def check_data_type_list(data_type_list):
-    if data_type_list is None:
+    if data_type_list is None or data_type_list == []:
         logger.info(
             f"data_type_list is None, use default all_data_type_list: {all_data_type_list}")
         return
@@ -154,7 +154,7 @@ def process_single_rank(task, metric_id_dict, target_dict, step_partition_size, 
                 continue
             metric_id, stats = metric_info
 
-            for _, row in read_csv(file).iterrows():
+            for row_id, row in read_csv(file).iterrows():
                 name = row.get(MonitorConst.HEADER_NAME)
                 vpp_stage = int(row['vpp_stage'])
                 micro_step = int(row.get('micro_step', DEFAULT_INT_VALUE))
@@ -163,9 +163,17 @@ def process_single_rank(task, metric_id_dict, target_dict, step_partition_size, 
                     continue
 
                 step = int(row['step'])
-                data = [rank, step, target_id] + [
-                    float(row[stat]) if stat in row and row[stat] else None for stat in stats
-                ]
+                try:
+                    data = [rank, step, target_id] + [
+                        float(row[stat]) if stat in row else None for stat in stats
+                    ]
+                except ValueError as e:
+                    logger.error(
+                        "CSV float conversion failed | "
+                        f"file={file}:{row_id+2}| "
+                        f"error={str(e)} "
+                    )
+                    continue
 
                 # 计算表名
                 partition_start = (
@@ -480,7 +488,7 @@ def csv2db(config: CSV2DBConfig):
     db = MonitorDB(db_path, config.step_partition)
     try:
         db.import_data(target_output_dirs,
-                       config.data_type_list,
+                       config.data_type_list if config.data_type_list else all_data_type_list,
                        workers=config.process_num)
     finally:
         db.conn.close()

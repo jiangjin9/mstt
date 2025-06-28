@@ -185,7 +185,7 @@ class BaseGraphMerger:
         rank_results_mapping = {result.rank: result for result in self.build_graph_results}
         return [[rank_results_mapping.get(rank) for rank in ranks] for ranks in groups]
 
-    def compare_node_param_data(self, main_node, other_nodes):
+    def compare_node_param_data(self, main_node, other_nodes, compare_data=True):
         """
         当前节点与若干其他节点比较输入输出参数的数据是否一致，如果发现有不一致的参数，将参数暂存于列表中
         """
@@ -195,7 +195,7 @@ class BaseGraphMerger:
         for data_type, data_dict in data_types.items():
             main_data_dict = getattr(main_node, data_type)
             for key, main_param in main_data_dict.items():
-                same_flag = True
+                same_flag = compare_data
                 if main_param.get(Const.DTYPE) not in self.dtype_list:
                     continue
                 tp_need_merge_params = [main_param]
@@ -205,7 +205,7 @@ class BaseGraphMerger:
                     if other_param.get(Const.DTYPE) not in self.dtype_list:
                         break
                     tp_need_merge_params.append(other_param)
-                    if not self.compare_param_same(main_param, other_param, has_uncertainty=True):
+                    if compare_data and not self.compare_param_same(main_param, other_param, has_uncertainty=True):
                         same_flag = False
                 if not same_flag:
                     # {input.0: [{"Max": 0, "Min": 0, ...}, {"Max": 0.1, "Min": 0, ...}, ...]}
@@ -555,6 +555,7 @@ class TPMerger(BaseGraphMerger):
             'formula': lambda key, values: f'{NORM_INFO}{key} is: ({" + ".join([f"{v} ** 2" for v in values])}) ** 0.5'
         }
     }
+    TP_MERGED_INFO = f'This data is the merged data after tensor parallelism(TP), and the data is merged from rank '
 
     @staticmethod
     def _merge_params(tp_need_merge_param: dict):
@@ -620,6 +621,16 @@ class TPMerger(BaseGraphMerger):
 
         return other_nodes
 
+    @staticmethod
+    def _slice_list_at_id(node_list, target_id1, target_id2):
+        start_index, end_index = -1, -1
+        for index, node in enumerate(node_list):
+            if target_id1 in node.id:
+                start_index = index
+            elif target_id2 in node.id:
+                end_index = index
+        return [] if start_index == -1 or end_index == -1 else node_list[start_index:end_index + 1]
+
     def merge_graphs(self):
         results_groups = self.split_graph_results_by_groups(self.get_groups())
         results = []
@@ -647,11 +658,12 @@ class TPMerger(BaseGraphMerger):
                 ranks = [main_node.rank]
                 for other_node in other_nodes:
                     ranks.append(other_node.rank)
-                main_node.parallel_merge_info.append(f'This data is the merged data after tensor parallelism(TP), '
-                                                     f'and the data is merged from rank {ranks}.')
+                main_node.parallel_merge_info.append(f'{self.TP_MERGED_INFO}{ranks}.')
                 merge_info_in = self._merge_params(tp_need_merge_param_in)
                 merge_info_out = self._merge_params(tp_need_merge_param_out)
                 main_node.parallel_merge_info.extend(merge_info_in + merge_info_out)
+        for main_node in main_graph_result.graph.node_map.values():
+            self._merge_tp_megatron_column_row_parallel(main_node, graphs[1:], tp_merge_mapping)
         return [main_graph_result]
 
     def get_groups(self):
@@ -718,9 +730,7 @@ class TPMerger(BaseGraphMerger):
                     ranks = [matmul_node.rank]
                     for other_node in other_nodes:
                         ranks.append(other_node.rank)
-                    matmul_node.parallel_merge_info.append(
-                        f'This data is the merged data after tensor parallelism(TP), '
-                        f'and the data is merged from rank {ranks}.')
+                    matmul_node.parallel_merge_info.append(f'{self.TP_MERGED_INFO}{ranks}.')
                     merge_info_in = self._merge_params(tp_need_merge_param_in)
                     matmul_node.parallel_merge_info.extend(merge_info_in)
                 # matmul的output0替换为all_reduce/reduce_scatter的output0
@@ -732,6 +742,49 @@ class TPMerger(BaseGraphMerger):
                 matmul_node.parallel_merge_info.append(f'The output of this data is merged from {param_name}')
                 reduce_list.remove(reduce_node)
                 break
+
+    def _merge_tp_megatron_column_row_parallel(self, node, other_graphs, tp_merge_mapping):
+        if node.op != NodeOp.module or node.parallel_merge_info:
+            return
+        splits = node.id.split(Const.SEP)
+        if len(splits) < 4:
+            return
+        is_forward_with_column_parallel = splits[-2] == Const.FORWARD and 'ColumnParallelLinear' in splits[-3]
+        if not is_forward_with_column_parallel:
+            return
+        if not node.upnode:
+            return
+        # 获取[ColumnParallelLinear, RowParallelLinear]结构
+        nodes = self._slice_list_at_id(node.upnode.subnodes, node.id, 'RowParallelLinear')
+        if len(nodes) < 2:
+            return
+        stack = nodes[:]
+        while stack:
+            current_node = stack.pop()
+            stack.extend(reversed(current_node.subnodes))
+
+            if current_node.parallel_merge_info or current_node.id.startswith(Const.DISTRIBUTED):
+                continue
+
+            other_nodes = self._get_need_merge_node(current_node, other_graphs, tp_merge_mapping)
+            param_in, param_out = self.compare_node_param_data(current_node, other_nodes, False)
+
+            if param_in or param_out:
+                ranks = [current_node.rank]
+                for other_node in other_nodes:
+                    ranks.append(other_node.rank)
+                current_node.parallel_merge_info.append(f'{self.TP_MERGED_INFO}{ranks}.')
+                # ColumnParallelLinear层的输入、其中的matmul输入不需要合并
+                if current_node == nodes[0] or ('matmul' in current_node.id and current_node.upnode == nodes[0]):
+                    param_in.pop('input.0', None)
+                # RowParallelLinear层的输出、其中的matmul输出不需要合并, bias不需要合并
+                elif current_node == nodes[-1] or ('matmul' in current_node.id and current_node.upnode == nodes[-1]):
+                    param_out = {}
+                    param_in.pop('parameters.bias', None)
+
+                merge_info_in = self._merge_params(param_in)
+                merge_info_out = self._merge_params(param_out)
+                current_node.parallel_merge_info.extend(merge_info_in + merge_info_out)
 
 
 class NoParallelMerger(BaseGraphMerger):
