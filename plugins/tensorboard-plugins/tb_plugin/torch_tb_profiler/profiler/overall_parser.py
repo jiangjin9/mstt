@@ -23,8 +23,8 @@ class OverallParser(object):
         @classmethod
         def create_from_statistics(cls, statistics: 'OverallParser.Statistics', total_duration: int):
             costs = [0.] * len(ProfileRole)
-            for i in range(len(statistics.cost_ranges)):
-                costs[i] = get_ranges_sum(statistics.cost_ranges[i])
+            for i, cost_range in enumerate(statistics.cost_ranges):
+                costs[i] = get_ranges_sum(cost_range)
             costs[ProfileRole.Total] = total_duration
             return cls(costs)
 
@@ -58,8 +58,8 @@ class OverallParser(object):
         def intersection_with_step(self, step: Tuple[int, int]):
             cost_ranges: List[List[Tuple[int, int]]] = []
             step = [step]
-            for range in self.cost_ranges:
-                cost_ranges.append(intersection_ranges_lists(step, range))
+            for cost_range in self.cost_ranges:
+                cost_ranges.append(intersection_ranges_lists(step, cost_range))
 
             return OverallParser.Statistics(cost_ranges)
 
@@ -77,6 +77,9 @@ class OverallParser(object):
 
     def aggregate(self, steps: List[Tuple[int, int]], role_ranges: List[List[Tuple[int, int]]]):
         logger.debug('Overall, statistics')
+        if len(steps) <= 0:
+            logger.error('Invalid steps number of 0')
+            return
         global_stats = OverallParser.Statistics.create_from_range(steps, role_ranges)
         if role_ranges[ProfileRole.Kernel]:
             comm_comp_overlap = intersection_ranges_lists(
@@ -89,7 +92,7 @@ class OverallParser(object):
         for i, step in enumerate(steps):
             steps_stat = global_stats.intersection_with_step(step)
             self.steps_costs.append(OverallParser.Costs.create_from_statistics(steps_stat, step[1] - step[0]))
-            for cost_index in range(len(self.avg_costs.costs)):
+            for cost_index, _ in enumerate(self.avg_costs.costs):
                 self.avg_costs.costs[cost_index] += self.steps_costs[i].costs[cost_index]
 
             comm_costs = OverallParser.StepCommunicationCosts()
@@ -107,5 +110,5 @@ class OverallParser(object):
             self.communication_overlap.append(comm_costs)
 
         valid_steps = len(steps)
-        for i in range(len(self.avg_costs.costs)):
+        for i, _ in enumerate(self.avg_costs.costs):
             self.avg_costs.costs[i] /= valid_steps

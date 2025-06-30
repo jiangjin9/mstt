@@ -151,9 +151,10 @@ def check_compare_param(input_param, output_path, dump_mode, stack_mode):
 
 def check_configuration_param(stack_mode=False, auto_analyze=True, fuzzy_match=False, is_print_compare_log=True):
     arg_list = [stack_mode, auto_analyze, fuzzy_match, is_print_compare_log]
-    for arg in arg_list:
+    arg_names = ['stack_mode', 'auto_analyze', 'fuzzy_match', 'is_print_compare_log']
+    for arg, name in zip(arg_list, arg_names):
         if not isinstance(arg, bool):
-            logger.error(f"Invalid input parameter, {arg} which should be only bool type.")
+            logger.error(f"Invalid input parameter, {name} which should be only bool type.")
             raise CompareException(CompareException.INVALID_PARAM_ERROR)
 
 
@@ -533,14 +534,25 @@ def replace_last_occurrence(text, old, new):
 
 def load_stack_json(stack_path):
     stack_dict = load_json(stack_path)
+
+    if not isinstance(stack_dict, dict):
+        raise MsprobeException(
+            MsprobeException.INVALID_PARAM_ERROR,
+            "The format of the stack.json is incorrect, the outermost layer of stack.json should be a dict type."
+        )
+
     if not stack_dict.get(Const.NEW_STACK_FLAG):
         return stack_dict
 
     new_stack_dict = {}
     for stack_info in stack_dict.values():
-        if len(stack_info) != 2:
+        if not isinstance(stack_info, list) or len(stack_info) != 2:
             continue
+
         api_list, stack_str = stack_info
+        if not isinstance(api_list, list):
+            continue
+
         for api_name in api_list:
             new_stack_dict.update({api_name: stack_str})
     return new_stack_dict

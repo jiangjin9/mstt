@@ -1,11 +1,4 @@
-use std::{
-    env::home_dir,
-    error::Error,
-    fs::{create_dir, File},
-    io::{BufReader, BufWriter},
-    path::Path,
-    time::Instant,
-};
+use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
 
 use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
@@ -217,8 +210,8 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
     println!("layout costs {:?}", s3.elapsed());
 
     let s4 = Instant::now();
-    let gen = tmp_folder.join("ts.json");
-    let js_ret: JSLayoutRet = read_from(&gen);
+    let g = tmp_folder.join("ts.json");
+    let js_ret: JSLayoutRet = read_from(&g);
     println!("decode costs {:?}", s4.elapsed());
 
     Ok(merge_ret(js_ret, model))
@@ -312,15 +305,15 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_subgraph(path: &str, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
-    wrap(subgraphs_bin(path, min, max))
+pub fn mine_subgraph(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+    wrap(subgraphs_bin(path, min_sup, min, max))
 }
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
     src.map_err(|e| e.into())
 }
 
-fn create_file_640(path: &str) -> io::Result<File> {
+fn create_file_640<P: AsRef<Path>>(path: P) -> io::Result<File> {
     #[cfg(unix)]
     {
         use std::{
@@ -328,6 +321,7 @@ fn create_file_640(path: &str) -> io::Result<File> {
             os::unix::fs::PermissionsExt,
         };
 
+        let path = path.as_ref();
         let file = OpenOptions::new().create(true).write(true).open(path)?;
 
         let permissions = Permissions::from_mode(0o640);
@@ -342,11 +336,12 @@ fn create_file_640(path: &str) -> io::Result<File> {
     }
 }
 
-fn create_dir_750(path: &str) -> io::Result<()> {
+fn create_dir_750<P: AsRef<Path>>(path: P) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
 
+        let path = path.as_ref();
         create_dir_all(path)?;
 
         let permissions = Permissions::from_mode(0o750);
@@ -355,6 +350,7 @@ fn create_dir_750(path: &str) -> io::Result<()> {
 
     #[cfg(windows)]
     {
+        let path = path.as_ref();
         create_dir(path)?
     }
 
