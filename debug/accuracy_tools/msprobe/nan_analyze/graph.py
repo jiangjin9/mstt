@@ -16,8 +16,8 @@
 from dataclasses import dataclass
 from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
-from msprobe.nan_analyze.utils import FileCache, RankPath, is_ignore_op, check_item_anomaly, NanAnalyseConst
 from msprobe.core.common.exceptions import MsprobeException
+from msprobe.nan_analyze.utils import FileCache, RankPath, is_ignore_op, check_item_anomaly, NanAnalyseConst
 
 
 @dataclass
@@ -140,16 +140,24 @@ class CommunicationNode:
         for node in self.link_nodes.values():
             node.link_nodes.pop(self.node_id)
         if self.pre_node:
-            self.pre_node.next_nodes.pop(self.node_id)
+            self.pre_node.next_node = None
 
     def update_layer(self, layer):
         if layer == self.layer:
             return
+
+        def update_comm_layer(node):
+            nodes = set(node.src_nodes.values()) | set(node.dst_nodes.values()) | set(node.link_nodes.values())
+            for comm_node in nodes:
+                comm_node.update_layer(layer)
+
         self.layer = layer
+        update_comm_layer(self)
         next_node = self.next_node
         while next_node:
             layer += 1
             next_node.layer = layer
+            update_comm_layer(next_node)
             next_node = next_node.next_node
 
     def has_nan_inf(self):
