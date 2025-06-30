@@ -145,11 +145,19 @@ class CommunicationNode:
     def update_layer(self, layer):
         if layer == self.layer:
             return
+
+        def update_comm_layer(node):
+            nodes = set(node.src_nodes.values()) | set(node.dst_nodes.values()) | set(node.link_nodes.values())
+            for comm_node in nodes:
+                comm_node.update_layer(layer)
+
         self.layer = layer
+        update_comm_layer(self)
         next_node = self.next_node
         while next_node:
             layer += 1
             next_node.layer = layer
+            update_comm_layer(next_node)
             next_node = next_node.next_node
 
     def has_nan_inf(self):
