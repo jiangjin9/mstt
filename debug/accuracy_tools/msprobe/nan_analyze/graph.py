@@ -140,7 +140,7 @@ class CommunicationNode:
         for node in self.link_nodes.values():
             node.link_nodes.pop(self.node_id)
         if self.pre_node:
-            self.pre_node.next_nodes.pop(self.node_id)
+            self.pre_node.next_node = None
 
     def update_layer(self, layer):
         if layer == self.layer:
