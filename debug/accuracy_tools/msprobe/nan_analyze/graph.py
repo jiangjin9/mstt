@@ -105,7 +105,7 @@ class CommunicationNode:
         self.connected = False
 
     def __hash__(self):
-        return self.node_id
+        return hash(self.node_id)
 
     def __eq__(self, other):
         if not other:
