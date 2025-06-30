@@ -104,6 +104,16 @@ class CommunicationNode:
         self.type = self._resolve_type()
         self.connected = False
 
+    def __hash__(self):
+        return self.node_id
+
+    def __eq__(self, other):
+        if not other:
+            return False
+        if not isinstance(other, CommunicationNode):
+            return False
+        return self.node_id == other.node_id
+
     def add_next(self, node):
         self.next_node = node
         node.pre_node = self
@@ -142,23 +152,26 @@ class CommunicationNode:
         if self.pre_node:
             self.pre_node.next_node = None
 
-    def update_layer(self, layer):
-        if layer == self.layer:
+    def update_layer(self, top_layer):
+        if top_layer == self.layer:
             return
 
-        def update_comm_layer(node):
-            nodes = set(node.src_nodes.values()) | set(node.dst_nodes.values()) | set(node.link_nodes.values())
-            for comm_node in nodes:
-                comm_node.update_layer(layer)
+        seen_node = set()
+        queue = [(self, top_layer)]
 
-        self.layer = layer
-        update_comm_layer(self)
-        next_node = self.next_node
-        while next_node:
-            layer += 1
-            next_node.layer = layer
-            update_comm_layer(next_node)
-            next_node = next_node.next_node
+        def update_comm_layer(node, layer):
+            node.layer = layer
+
+        while queue:
+            cur_node, cur_layer = queue.pop(0)
+            update_comm_layer(cur_node, cur_layer)
+            seen_node.add(cur_node)
+            nodes_in_same_layer = set(cur_node.src_nodes.values()) | set(cur_node.dst_nodes.values()) | \
+                                  set(cur_node.link_nodes.values())
+            queue.extend([(node, cur_layer) for node in nodes_in_same_layer.difference(seen_node)])
+            if cur_node.next_node:
+                queue.append((cur_node.next_node, cur_layer + 1))
+
 
     def has_nan_inf(self):
         return self.input_has_nan_inf() or check_item_anomaly(self.data.outputs)
