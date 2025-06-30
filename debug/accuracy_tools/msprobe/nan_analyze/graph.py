@@ -99,13 +99,13 @@ class CommunicationNode:
         self.link_nodes = kwargs.get('link_nodes', {})
         self.dst_nodes = kwargs.get('dst_nodes', {})
         self.src_nodes = kwargs.get('src_nodes', {})
-        self.next_nodes = kwargs.get('next_nodes', {})
+        self.next_node = kwargs.get('next_node')
         self.compute_ops = kwargs.get('compute_ops', [])
         self.type = self._resolve_type()
         self.connected = False
 
     def add_next(self, node):
-        self.next_nodes[node.node_id] = node
+        self.next_node = node
         node.pre_node = self
         node.layer = self.layer + 1
         node.data.layer = node.layer
@@ -113,7 +113,9 @@ class CommunicationNode:
     def add_link(self, node):
         self.link_nodes[node.node_id] = node
         node.link_nodes[self.node_id] = self
-        node.layer = self.layer
+        layer = max(node.layer, self.layer)
+        self.update_layer(layer)
+        node.update_layer(layer)
         node.data.layer = node.layer
         self.connected = True
         node.connected = True
@@ -121,14 +123,16 @@ class CommunicationNode:
     def add_dst(self, node):
         self.dst_nodes[node.node_id] = node
         node.src_nodes[self.node_id] = self
-        node.layer = self.layer
+        layer = max(node.layer, self.layer)
+        self.update_layer(layer)
+        node.update_layer(layer)
         node.data.layer = node.layer
         self.connected = True
         node.connected = True
 
     def delete(self):
-        for node in self.next_nodes.values():
-            node.pre_node = None
+        if self.next_node:
+            self.next_node.pre_node = None
         for node in self.dst_nodes.values():
             node.src_nodes.pop(self.node_id)
         for node in self.src_nodes.values():
@@ -138,9 +142,19 @@ class CommunicationNode:
         if self.pre_node:
             self.pre_node.next_nodes.pop(self.node_id)
 
+    def update_layer(self, layer):
+        if layer == self.layer:
+            return
+        self.layer = layer
+        next_node = self.next_node
+        while next_node:
+            layer += 1
+            next_node.layer = layer
+            next_node = next_node.next_node
+
     def has_nan_inf(self):
         return self.input_has_nan_inf() or check_item_anomaly(self.data.outputs)
-    
+
     def input_has_nan_inf(self):
         return check_item_anomaly(self.data.input_args) or check_item_anomaly(self.data.input_kwargs)
 
