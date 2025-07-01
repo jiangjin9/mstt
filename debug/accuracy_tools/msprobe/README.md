@@ -161,7 +161,7 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 该工具主要适用于对比两个环境下可能影响训练精度的配置差异， 推荐在精度对比前使用。
 
-[PyTorch 训练前配置检查](./docs/31.config_checking.md)
+[训练前配置检查](./docs/31.config_check.md)
 
 ### 14 权重比对
 
