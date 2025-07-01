@@ -83,6 +83,7 @@ class NanAnalyzer:
         logger.info('Start searching anomaly node during communication.')
         self._rank_comm_nodes_dict = {rank: self._analyze_comm_nodes(rank) for rank in self._paths}
         self._connect_comm_nodes()
+        self._verify_layers()
         self._pruning()
         self._search_first_anomaly()
 
@@ -151,7 +152,6 @@ class NanAnalyzer:
             if search_node.type == NanAnalyseConst.DST:
                 cur_node.add_dst(search_node)
             elif search_node.type == NanAnalyseConst.SRC:
-                search_node.layer = cur_node.layer
                 search_node.add_dst(cur_node)
             else:
                 cur_node.add_link(search_node)
@@ -173,6 +173,25 @@ class NanAnalyzer:
                     found = True
                     break
         return found
+
+    def _verify_layers(self):
+        nodes_queues = {rank: list(nodes.values()) for rank, nodes in self._rank_comm_nodes_dict.items()}
+        cur_layer = 0
+        while any(nodes_queues.values()):
+            cur_batch = [nodes_queue.pop(0) for nodes_queue in nodes_queues.values() if nodes_queue]
+            for node in cur_batch:
+                relatives = {**node.src_nodes, **node.dst_nodes, **node.link_nodes}
+                max_layer = max([n.layer for n in relatives.values()] + [node.layer])
+                if max_layer != cur_layer or set(relatives.keys()).difference({n.node_id for n in cur_batch}):
+                    node.layer = max_layer
+                    rank = int(node.node_id.split(Const.SEP, 1)[0])
+                    nodes_queues[rank].insert(0, node)
+                else:
+                    node.layer = cur_layer
+                    node.data.layer = cur_layer
+                if node.next_node:
+                    node.next_node.layer = node.layer + 1
+            cur_layer += 1
 
     def _pruning(self):
         deleted_node_id = []

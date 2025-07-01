@@ -96,23 +96,13 @@ class CommunicationNode:
         self.api = op_name_split[1]
         self.call_cnt = op_name_split[2]
         self.pre_node = kwargs.get('pre_node')
+        self.next_node = kwargs.get('next_node')
         self.link_nodes = kwargs.get('link_nodes', {})
         self.dst_nodes = kwargs.get('dst_nodes', {})
         self.src_nodes = kwargs.get('src_nodes', {})
-        self.next_node = kwargs.get('next_node')
         self.compute_ops = kwargs.get('compute_ops', [])
         self.type = self._resolve_type()
         self.connected = False
-
-    def __hash__(self):
-        return hash(self.node_id)
-
-    def __eq__(self, other):
-        if not other:
-            return False
-        if not isinstance(other, CommunicationNode):
-            return False
-        return self.node_id == other.node_id
 
     def add_next(self, node):
         self.next_node = node
@@ -123,20 +113,12 @@ class CommunicationNode:
     def add_link(self, node):
         self.link_nodes[node.node_id] = node
         node.link_nodes[self.node_id] = self
-        layer = max(node.layer, self.layer)
-        self.update_layer(layer)
-        node.update_layer(layer)
-        node.data.layer = node.layer
         self.connected = True
         node.connected = True
 
     def add_dst(self, node):
         self.dst_nodes[node.node_id] = node
         node.src_nodes[self.node_id] = self
-        layer = max(node.layer, self.layer)
-        self.update_layer(layer)
-        node.update_layer(layer)
-        node.data.layer = node.layer
         self.connected = True
         node.connected = True
 
@@ -151,27 +133,6 @@ class CommunicationNode:
             node.link_nodes.pop(self.node_id)
         if self.pre_node:
             self.pre_node.next_node = None
-
-    def update_layer(self, top_layer):
-        if top_layer == self.layer:
-            return
-
-        seen_node = set()
-        queue = [(self, top_layer)]
-
-        def update_comm_layer(node, layer):
-            node.layer = layer
-
-        while queue:
-            cur_node, cur_layer = queue.pop(0)
-            update_comm_layer(cur_node, cur_layer)
-            seen_node.add(cur_node)
-            nodes_in_same_layer = set(cur_node.src_nodes.values()) | set(cur_node.dst_nodes.values()) | \
-                                  set(cur_node.link_nodes.values())
-            queue.extend([(node, cur_layer) for node in nodes_in_same_layer.difference(seen_node)])
-            if cur_node.next_node:
-                queue.append((cur_node.next_node, cur_layer + 1))
-
 
     def has_nan_inf(self):
         return self.input_has_nan_inf() or check_item_anomaly(self.data.outputs)
