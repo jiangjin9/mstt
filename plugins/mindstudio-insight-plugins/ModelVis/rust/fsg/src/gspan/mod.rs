@@ -5,3 +5,4 @@ pub mod gspan;
 pub mod misc;
 pub mod models;
 pub mod result;
+pub mod printer;

@@ -7,7 +7,7 @@ use crate::{
     context::Context, gspan::{
         misc::{is_inner_support_greater, support},
         models::{dfs_code::DFSCode, projected::Projected},
-    }, io::output::{Instance, NodeId, Structure}
+    }, io::output::{Instance, NodeId, Structure}, printer
 };
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
@@ -64,7 +64,12 @@ impl MaxDFSCodeGraphResult {
             return false;
         }
         let item = (dfs_code.clone(), projected.to_vertex_names_list());
-       
+        let edges_list = projected.to_edges_list();
+        let printer = printer::get_printer();
+        {
+            let mut p = printer.lock().unwrap();
+            p.write_result(sup, _min_inner_sup, max_inner_sup, self.value.len(), &item, edges_list);
+        }
         self.value.push(item);
         true
     }
@@ -102,5 +107,13 @@ impl MaxDFSCodeGraphResult {
                 };
             })
             .collect::<Vec<JSONResult>>()
+    }
+
+    pub fn get_value_len(&self) -> usize {
+        self.value.len()
+    }
+    
+    pub fn get_sum_subgraphs(&self) -> usize {
+        self.value.iter().map(|e| e.1.len()).sum()
     }
 }

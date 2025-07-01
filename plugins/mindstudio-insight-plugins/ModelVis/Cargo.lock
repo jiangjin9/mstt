@@ -1169,6 +1169,7 @@ name = "fsg"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "once_cell",
  "parser",
  "rustc-hash",
  "serde",
