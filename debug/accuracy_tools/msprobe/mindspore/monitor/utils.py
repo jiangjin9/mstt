@@ -327,3 +327,25 @@ def get_target_output_dir(monitor_path, time_start, time_end):
         if start_ok and end_ok:
             result[rank] = os.path.join(monitor_path, dirname)
     return result
+
+
+def is_skip_name(name: str) -> bool:
+    """
+    判断参数名是否需要跳过
+    Args:
+        name: 参数名称
+    Returns:
+        bool: 是否需要跳过该参数
+    """
+    skip_keywords = {'step', 'learning', 'lr'}
+    return any(keyword in name.lower() for keyword in skip_keywords)
+
+
+def flatten_grads(grads):
+    flattened = []
+    if isinstance(grads, (tuple, list)):
+        for g in grads:
+            flattened.extend(flatten_grads(g))
+    else:
+        flattened.append(grads)
+    return flattened
