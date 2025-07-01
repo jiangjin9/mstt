@@ -37,7 +37,8 @@ from tqdm import tqdm
 
 all_data_type_list = [
     "actv", "actv_grad", "exp_avg", "exp_avg_sq",
-    "grad_unreduced", "grad_reduced", "param_origin", "param_updated"
+    "grad_unreduced", "grad_reduced", "param_origin", "param_updated",
+    "linear_hook", "norm_hook", "proxy_model", "token_hook", "attention_hook"
 ]
 DEFAULT_INT_VALUE = 0
 MAX_PROCESS_NUM = 128
@@ -83,7 +84,7 @@ def update_with_order_dict(main_dict, new_list):
 def get_ordered_stats(stats):
     if not isinstance(stats, Iterable):
         return []
-    return [stat for stat in MonitorConst.OP_LIST if stat in stats]
+    return [stat for stat in MonitorConst.OP_MONVIS_SUPPORTED if stat in stats]
 
 
 def pre_scan_single_rank(rank, files):
@@ -106,7 +107,7 @@ def pre_scan_single_rank(rank, files):
         max_step = step_end if max_step < step_end else max_step
 
         data = read_csv(file_path)
-        stats = [k for k in data.keys() if k in MonitorConst.OP_LIST]
+        stats = [k for k in data.keys() if k in MonitorConst.OP_MONVIS_SUPPORTED]
         metric_stats[metric_name].update(stats)
 
         for _, row in data.iterrows():
