@@ -35,7 +35,7 @@ DEL_PARAM_IN_GPT_ARGS = [
     '--context-parallel-size ', '--num-layers-per-virtual-pipeline-stage ',
     '--use-distributed-optimizer ',
     '--overlap-param-gather ', '--num-layer-list ', '--load ', '--save ', '--recompute-granularity ',
-    '--recompute-method ', '--recompute-num-layers ', '--context-parallel-size ', '--context-parallel-algo ',
+    '--recompute-method ', '--recompute-num-layers ', '--context-parallel-algo ',
     '--ulysses-degree-in-cp ', '--cp-attention-mask-type ', '--use-cp-send-recv-overlap ',
     '--kv-head-repeat-before-uly-alltoall '
 ]
