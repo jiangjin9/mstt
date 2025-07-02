@@ -39,6 +39,7 @@ private:
     std::unordered_map<std::string, uint32_t> kernelNameIndex_;
     uint32_t nextIndex_ = 0;
     std::string master_ip_;
+    std::string ep_size_;
 
     std::unordered_map<uint16_t, std::unordered_set<std::string>> streamTaskCache_;
     std::atomic_uint64_t dispatchCnt{0};

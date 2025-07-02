@@ -43,6 +43,15 @@ void StreamOutput::InitStreamOutput() {
                      << "will use empty string for master_ip";
     }
 
+    const char* ep_size_env = std::getenv("EP_WORLD_SIZE");
+    if (ep_size_env) {
+        ep_size_ = ep_size_env;
+    } else {
+        ep_size_ = "";
+        LOG(WARNING) << "EP_WORLD_SIZE environment variable not set, "
+                     << "will use empty string for nranks";
+    }
+
     streamOutputDir_ = std::move(newDir);
     streamOutputMode_.store(true);
     streamOutputFileCreated_ = false;
@@ -282,6 +291,7 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
                 j["index"] = combineCnt.load();
             }
             j["master_ip"] = master_ip_;
+            j["nranks"] = ep_size_;
 
             break;
         }
