@@ -21,12 +21,12 @@ import {
   loadingAtom,
   modelPathAtom,
   subgraphPanelVisibleAtom,
-  subgraphsVisibleAtom
+  subgraphsVisibleAtom, themeAtom
 } from '../../stores'
 import { useAtom, useSetAtom } from 'jotai/index'
 import { invoke } from '@tauri-apps/api/core'
 import type { ColumnsType } from 'antd/es/table'
-import { Table } from 'antd'
+import { ConfigProvider, Table, theme } from 'antd'
 import { useState } from 'react'
 import { workerInitSubgraphs, workerToggleSubgraphs } from '../../worker-apis'
 
@@ -106,6 +106,8 @@ const Subgraph = () => {
   const [selectedRow, setSelectedRow] = useState<SubgraphTableRow | undefined>()
   const columns = getColumns(t)
 
+  const globalTheme = useAtomValue(themeAtom)
+
   const querySubgraph = async (repeat: number, min: number, max: number) => {
     setLoading(true)
     const res = await invoke<SubgraphRet[]>(
@@ -119,7 +121,7 @@ const Subgraph = () => {
 
   const toggleSubgraph = (): void => {
     setSubgraphVis(!subgraphVis)
-    workerToggleSubgraphs(!visible)
+    workerToggleSubgraphs(!subgraphVis)
     if (!subgraphVis) {
       workerInitSubgraphs(selectedRow?.nodes ?? [])
     }
@@ -145,21 +147,27 @@ const Subgraph = () => {
     style={{display: visible ? 'block' : 'none'}}
   >
     <Filter onQuery={querySubgraph} onToggle={toggleSubgraph}/>
-    <Table
-      size='small'
-      columns={columns}
-      dataSource={subgraphData}
-      onRow={onRow}
-      rowClassName={(record) => record.key === selectedRow?.key ? 'bg-blue-300' : ''}
-      pagination={{
-        className: '!my-2',
-        pageSizeOptions: ['10', '20', '50', '100'],
-        total: subgraphData.length,
-        showTotal: (total: number): string => t('subgraph.paginationTotal', {total: total}),
-        showSizeChanger: true,
-        showQuickJumper: true
+    <ConfigProvider
+      theme={{
+        algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm
       }}
-    />
+    >
+      <Table
+        size='small'
+        columns={columns}
+        dataSource={subgraphData}
+        onRow={onRow}
+        rowClassName={(record) => record.key === selectedRow?.key ? 'bg-blue-300' : ''}
+        pagination={{
+          className: '!my-2',
+          pageSizeOptions: ['10', '20', '50', '100'],
+          total: subgraphData.length,
+          showTotal: (total: number): string => t('subgraph.paginationTotal', {total: total}),
+          showSizeChanger: true,
+          showQuickJumper: true
+        }}
+      />
+    </ConfigProvider>
   </div>
 }
 

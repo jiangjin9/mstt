@@ -140,6 +140,7 @@ const handleResize = (payload: ResizePayload) => {
     HighlightCanvas.width = payload.width * DPR
     HighlightCanvas.height = payload.height * DPR
     HighlightCtx = HighlightCanvas.getContext("2d")
+    DisplaySubgraph = payload.subgraphVis
 
     rerender()
 }

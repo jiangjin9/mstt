@@ -33,7 +33,7 @@ const SubgraphControl = () => {
   return <button type="button" onClick={handleToggleSubgraph}>
     <Tooltip content={t(i18nKey)}
              className="inline-flex h-full items-center">
-      <SubgraphIcon className="mt-0.5 h-4 w-5" style={{color: visible ? '#007AFF' : 'black'}}/>
+      <SubgraphIcon className="mt-0.5 h-4 w-5" style={{color: visible ? '#007AFF' : undefined}}/>
     </Tooltip>
   </button>
 }

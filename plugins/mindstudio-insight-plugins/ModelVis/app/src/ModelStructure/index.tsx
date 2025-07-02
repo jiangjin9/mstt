@@ -24,12 +24,12 @@ import {
   useRef,
   useState
 } from "react"
-import { nodesEdgesAtom, themeAtom, translateAtom, useZoom } from "stores"
+import { nodesEdgesAtom, subgraphsVisibleAtom, themeAtom, translateAtom, useZoom } from "stores"
 import {
   workerHitTest,
   workerInit,
   workerLayoutRs,
-  workerNewProj,
+  workerNewProj, workerResize,
   workerToggleTheme,
   workerTransform
 } from "worker-apis"
@@ -46,6 +46,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [translate, setTranslate] = useAtom(translateAtom)
   const [zoom, zoomIn, zoomOut] = useZoom()
   const theme = useAtomValue(themeAtom)
+  const subgraphVis = useAtomValue(subgraphsVisibleAtom)
 
   const ref = useRef<HTMLCanvasElement>(null!)
   const hlRef = useRef<HTMLCanvasElement>(null!)
@@ -122,7 +123,13 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     } catch (_e) {
       workerNewProj(data)
     }
-  }, [width, data])
+  }, [data])
+
+  useEffect(() => {
+    if (!width || !height || !data) return
+
+    workerResize({ width, height, subgraphVis })
+  }, [width, height])
 
   useEffect(() => workerTransform(translate, zoom), [translate, zoom])
 
