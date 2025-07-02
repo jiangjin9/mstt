@@ -360,8 +360,8 @@ class Comparator:
                                                                          compare_column, npu_dtype)
             return status, compare_column, message
 
-    def _perform_comparison(self, api_name, input_data):
-        comparison_func = self.registry.get_comparison_function(api_name, None)
+    def _perform_comparison(self, api_name, input_data, dtype):
+        comparison_func = self.registry.get_comparison_function(api_name, dtype)
         comparison_func(input_data)
             
     def _compare_float_tensor(self, api_name, bench_output, device_output, compare_column, dtype):
@@ -371,7 +371,7 @@ class Comparator:
         rel_err_orign = get_rel_err_origin(abs_err, abs_bench_with_eps)
         input_data = CompareInput(bench_output, device_output, compare_column, dtype, rel_err_orign)
         if str(dtype) in BENCHMARK_COMPARE_SUPPORT_LIST:
-            self._perform_comparison(api_name, input_data)
+            self._perform_comparison(api_name, input_data, dtype)
         else:
             message += f"The data type {dtype} is not supported for new precision standard."
 

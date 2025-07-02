@@ -259,3 +259,31 @@ def get_attribute(module_name, attribute_name):
         logger.error(f"Failed to get attribute {attribute_name} from module {module_name}: {e}")
         raise CompareException(CompareException.INVALID_ATTRIBUTE_ERROR) from e
     return attribute
+
+
+def is_dtype_fp8(dtype):
+    """
+    Function Description:
+        Check if the data type is float8.
+    Parameter:
+        dtype: Data type.
+    Return:
+        True or False.
+    """
+    if dtype in [torch.float8_e4m3fn, torch.float8_e5m2]:
+        return True
+    return False
+
+
+def is_dtype_hif8(dtype):
+    """
+    Function Description:
+        Check if the data type is HiFloat8Tensor.
+    Parameter:
+        dtype: Data type.
+    Return:
+        True or False.
+    """
+    if str(dtype) == "<class 'torch_npu.utils.hif8_tensor.HiFloat8Tensor'>":
+        return True
+    return False

@@ -96,7 +96,8 @@ class StandardRegistry:
         The BINARY_COMPARE_UNSUPPORT_LIST should be defined and contain all data types that are not supported for 
         binary comparison.
         """
-        if dtype and dtype not in BINARY_COMPARE_UNSUPPORT_LIST:
+        
+        if dtype not in BINARY_COMPARE_UNSUPPORT_LIST:
             return CompareConst.BINARY_CONSISTENCY
         for name, category in self.api_standard_function_map.items():
             if api_name in category:

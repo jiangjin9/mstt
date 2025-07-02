@@ -154,7 +154,7 @@ class Const:
     STACK = "stack"
 
     ATEN = "Aten"
-    MODULE_WHITE_LIST = ["torch", "numpy"]
+    MODULE_WHITE_LIST = ["torch", "numpy", "torch_npu"]
 
     FUNC_SKIP_LIST = ["construct", "__call__"]
     FILE_SKIP_LIST = ["msprobe", "MindSpeed"]
