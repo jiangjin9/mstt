@@ -272,7 +272,7 @@ def is_dtype_fp8(dtype):
     """
     # 处理字符串类型的 dtype
     if isinstance(dtype, str):
-        return dtype in ["float8_e4m3fn", "float8_e5m2"]
+        return dtype in ["torch.float8_e4m3fn", "torch.float8_e5m2"]
     
     # 处理 torch.dtype 类型
     return dtype in [torch.float8_e4m3fn, torch.float8_e5m2]
