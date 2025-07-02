@@ -332,6 +332,7 @@ class Comparator:
     def _compare_torch_tensor(self, api_name, bench_output, device_output, compare_column):
         cpu_shape = bench_output.shape
         npu_shape = device_output.shape
+        
         npu_dtype = device_output.dtype
         if npu_dtype == torch.bfloat16:
             bench_output = bench_output.to(torch.float32)
