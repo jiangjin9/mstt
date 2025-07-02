@@ -272,7 +272,7 @@ def is_unsupported_api(api_name, is_overflow_check=False):
     return flag
 
 
-def fp8_to_fp32(x: torch.Tensor) -> torch.Tensor:
+def fp8_to_fp32(x):
     """
     将FP8格式的张量转换为FP32格式，保持原始FP8的表示范围
     使用纯PyTorch操作替代NumPy位运算
@@ -366,7 +366,7 @@ def fp8_to_fp32(x: torch.Tensor) -> torch.Tensor:
     else:
         raise ValueError(f"Unsupported dtype: {x.dtype}. Expected torch.float8_e4m3fn or torch.float8_e5m2.")
 
-def hif8_to_fp32(x: torch_npu.HiFloat8Tensor) -> torch.Tensor:
+def hif8_to_fp32(x):
     """
     将HiFloat8格式的张量转换为FP32格式，保持原始HiFloat8的表示范围
     使用纯PyTorch操作替代NumPy位运算    
