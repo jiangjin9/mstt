@@ -48,7 +48,8 @@ export const workerResize = (payload: MainThreadResizePayload) => {
         {
             type: "resize",
             width: payload.width,
-            height: payload.height
+            height: payload.height,
+            subgraphVis: payload.subgraphVis
         }
     )
 }

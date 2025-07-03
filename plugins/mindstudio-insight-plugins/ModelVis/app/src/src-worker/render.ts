@@ -67,7 +67,7 @@ const render = () => {
     const ex = (Width - TranslateX) / Zoom
     const ey = (Height - TranslateY) / Zoom
 
-    if (DisplaySubgraph) renderMaxSubgraphs()
+    if (DisplaySubgraph && MaxSubgraphs !== null) renderMaxSubgraphs()
 
     renderNodes(Nodes, sx, sy, ex, ey)
     // When the zoom is too small, the edge is hard to see, so it is hidden
