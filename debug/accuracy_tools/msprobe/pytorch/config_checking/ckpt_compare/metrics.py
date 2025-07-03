@@ -121,12 +121,12 @@ def svd_entropy(param):
     return entropy, s0
 
 
-def max_eigenvalue(input, num_iterations=3):
-    input = input.float()
-    in_features = input.shape[1]
-    u = torch.randn(in_features).to(input.device)
+def max_eigenvalue(tensor, num_iterations=3):
+    tensor = tensor.float()
+    in_features = tensor.shape[1]
+    u = torch.randn(in_features).to(tensor.device)
     u = u / u.norm()
-    input_seq = torch.matmul(input.T, input)
+    input_seq = torch.matmul(tensor.T, tensor)
     for _ in range(num_iterations):
         v = torch.matmul(input_seq, u)
         spectral_norm = torch.matmul(v.T, u)
