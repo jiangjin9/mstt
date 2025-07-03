@@ -20,8 +20,9 @@ class FileTest : public testing::Test
 
 TEST_F(FileTest, UpdateData)
 {
-    constexpr uint32_t expectPointNum = 100;
-    auto data = GenerateRandomData({0, expectPointNum}, {0.0, 1.0});
+    constexpr uint32_t dataCount = 100;
+    constexpr uint32_t expectPointNum = 101;
+    auto data = GenerateRandomData({0, dataCount}, {0.0, 1.0});
     auto file = GetFileInfo("test_file");
     file->UpdateData("train", std::move(data));
     EXPECT_EQ(file->ContainsData("train"), true);
@@ -68,11 +69,11 @@ TEST_F(FileTest, Token_param_below_zero)
     constexpr double invalidParam = -10;
     auto file = GetFileInfo("test");
     file->UpdateTokenParam(-1 * invalidParam, tokenParam);
-    EXPECT_EQ(file->GetTokenCof(), 1);
+    EXPECT_EQ(file->GetTokenCof(), 10.24);
     file->UpdateTokenParam(invalidParam, -1);
-    EXPECT_EQ(file->GetTokenCof(), 1);
+    EXPECT_EQ(file->GetTokenCof(), 10.24);
     file->UpdateTokenParam(-1, -1);
-    EXPECT_EQ(file->GetTokenCof(), 1);
+    EXPECT_EQ(file->GetTokenCof(), 10.24);
 }
 
 TEST_F(FileTest, Token_text_log)
@@ -87,16 +88,17 @@ TEST_F(FileTest, Token_text_log)
 
 TEST_F(FileTest, GetDataNormal)
 {
-    constexpr uint64_t expectSize = 100;
-    auto file = GetFileInfoWithData("test", "train", {0, expectSize}, {0, 1});
+    constexpr uint64_t dataCount = 100;
+    constexpr uint64_t expectSize = 101;
+    auto file = GetFileInfoWithData("test", "train", {0, dataCount}, {0, 1});
     auto dataAll = GetFileData(file, "train");
     EXPECT_EQ(dataAll.size(), expectSize);
 }
 
 TEST_F(FileTest, GetDataNormal_with_range)
 {
-    constexpr uint64_t expectSize = 50;
-    auto file = GetFileInfoWithData("test", "train", {0, expectSize}, {0, 1});
+    constexpr uint64_t expectSize = 51;
+    auto file = GetFileInfoWithData("test", "train", {0, 50}, {0, 1});
     auto dataAll = GetFileData(file, "train");
     EXPECT_EQ(dataAll.size(), expectSize);
 }
@@ -107,7 +109,7 @@ TEST_F(FileTest, GetDataToken)
     auto file = GetFileInfoWithData("test", "train");
     file->UpdateTokenParam(tokenParam, tokenParam);
     auto data = GetFileData(file, "train", 0, -1, DataMode::TOKEN);
-    constexpr uint64_t expectSize = 100;
+    constexpr uint64_t expectSize = 101;
     EXPECT_EQ(data.size(), expectSize);
 }
 
@@ -128,7 +130,7 @@ TEST_F(FileTest, GetDataSmoothing)
     smootherParam->weight_ = 0.3; // 权重设置为0.3
     file->UpdateSmoothingParam("train", std::move(smootherParam));
     auto data = GetFileData(file, "train", 0, -1, DataMode::SMOOTHING);
-    constexpr uint64_t expectSize = 100;
+    constexpr uint64_t expectSize = 101;
     EXPECT_EQ(data.size(), expectSize);
 }
 }

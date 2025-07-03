@@ -11,7 +11,7 @@ namespace Insight::UnitTest {
 class LineOpTest : public ::testing::Test
 {
 protected:
-    static void SetUpTestSuite()
+    void SetUp() override
     {
         auto file1 = ScalarVisuallyServer::Instance().AddFile("file1");
         auto file2 = ScalarVisuallyServer::Instance().AddFile("file2");
@@ -19,35 +19,38 @@ protected:
         ScalarVisuallyServer::Instance().UpdateGraph("train", "file2", GenerateRandomData({100, 200}, {2, 3}) );
     }
 
-    static void TearDownTestSuite()
+    void TearDown() override
     {
-        ScalarVisuallyServer::Instance().DelFile("file1");
-        ScalarVisuallyServer::Instance().DelFile("file2");
+        ScalarVisuallyServer::Instance().Reset();
     }
 
 };
 
 TEST_F(LineOpTest, BuildLineOp)
 {
-    std::string jsonStr = R"({                 {
-                     "type":"normal"
-                 },
-                 {
-                     "type": "token",
-                     "enable": true,
-                     "globalBatchSize": 0.0,
-                     "seqLength":0.0
-                 },
-                 {
-                     "type":"smoothing",
-                     "enable": true,
-                     "algorithm":"windowMedian",
-                     "windowSize": 20,
-                 }，)";
-    auto param = ParseJsonToStr(jsonStr);
+    std::string jsonStr = R"([
+  {
+    "type": "normal",
+    "enable": true
+  },
+  {
+    "type": "token",
+    "enable": true
+  },
+  {
+    "type": "smoothing",
+    "enable": true,
+    "algorithm": "",
+    "weight": 0
+  }
+])";
+    auto params = ParseJsonToStr(jsonStr);
+    EXPECT_TRUE(params.IsArray());
     LineBasicInfo info{"train", "test", 0, std::numeric_limits<uint64_t>::max()};
     std::unordered_map<LineType, std::shared_ptr<LineOp>> opsMap;
-    BuildLineOps(param, info, opsMap);
+    std::for_each(params.Begin(), params.End(), [&info, &opsMap](const auto& param) {
+        BuildLineOps(param, info, opsMap);
+    });
     EXPECT_NE(opsMap.find(LineType::NORMAL), opsMap.end());
     EXPECT_NE(opsMap.find(LineType::TOKEN), opsMap.end());
     EXPECT_NE(opsMap.find(LineType::SMOOTHING), opsMap.end());
