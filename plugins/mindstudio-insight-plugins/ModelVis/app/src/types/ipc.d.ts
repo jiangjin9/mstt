@@ -17,6 +17,7 @@ type ResizePayload = {
     type: "resize"
     width: number
     height: number
+    subgraphVis: boolean
 }
 
 type TransformPayload = {
