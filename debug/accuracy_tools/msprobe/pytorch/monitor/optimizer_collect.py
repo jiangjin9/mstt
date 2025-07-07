@@ -128,7 +128,7 @@ class OptimizerMon(object):
         self.state.update(state)
 
 
-class MixPrecisionOptimizerMon(OptimizerMon):
+class MegatronMixPrecisionOptimizerMon(OptimizerMon):
     """
     混合精度优化器监控类。在混合精度训练中监控和管理优化器。
     混合精度训练通过适当降低某些计算的精度来加速训练过程并减少内存消耗。
@@ -158,7 +158,7 @@ class MegatronChainedDistributedOptimizerMon(MegatronDistributedOptimizerMon):
             super().map_fp16_to_fp32_param(opt)
 
 
-class MegatronChainedMixPrecisionOptimizerMon(MixPrecisionOptimizerMon):
+class MegatronChainedMixPrecisionOptimizerMon(MegatronMixPrecisionOptimizerMon):
     def map_fp16_to_fp32_param(self, torch_opt):
         for opt in torch_opt.chained_optimizers:
             super().map_fp16_to_fp32_param(opt)
@@ -311,7 +311,7 @@ class DeepSpeedZeroOptimizerStage3Mon(DeepSpeedZeroOptimizerMon):
 class OptimizerMonFactory:
     _optimizer_mon_map = {
         "FP32Optimizer": OptimizerMon,
-        "Float16OptimizerWithFloat16Params": MixPrecisionOptimizerMon,
+        "Float16OptimizerWithFloat16Params": MegatronMixPrecisionOptimizerMon,
         "DistributedOptimizer": MegatronDistributedOptimizerMon,
         "SwapDistributedOptimizer": MegatronDistributedOptimizerMon,
         "ChainedDistributedOptimizer": MegatronChainedDistributedOptimizerMon,
