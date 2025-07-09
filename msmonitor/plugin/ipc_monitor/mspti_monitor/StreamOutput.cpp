@@ -13,9 +13,7 @@
 namespace dynolog_npu {
 namespace ipc_monitor {
 
-const std::string MoeDispatchTaskId = "1";
 const std::string MoeDispatchName = "MoeDistributeDispatch";
-const std::string MoeCombineTaskId = "3";
 const std::string MoeCombineName = "MoeDistributeCombine";
 
 void StreamOutput::InitStreamOutput() {
@@ -108,26 +106,36 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
             // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
             if (type == "KERNEL_AICPU") {
                 // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
+                uint32_t intName = 0;
+                if (!Str2Uint32(intName, name)) {
+                    LOG(WARNING) << "[DEBUG][StreamOutput::GetRecordName] get invalid task id: " << name;
+                    return "";
+                }
+                // unaging flag
+                if ((intName >> 16) == 1) {
+                    return "";
+                }
+                uint32_t taskId = intName & 0xFFFF;
                 auto it = streamTaskCache_.find(kernel->ds.streamId);
                 if (it == streamTaskCache_.end()) {
-                    streamTaskCache_[kernel->ds.streamId].insert(name);
+                    streamTaskCache_[kernel->ds.streamId].insert(taskId);
                     // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name;
                     return "";
                 }
-                if (it->second.find(name) == it->second.end()) {
-                    it->second.insert(name);
+                if (it->second.find(taskId) == it->second.end()) {
+                    it->second.insert(taskId);
                     // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", new name: " << name;
                     return "";
                 }
-                if (it->second.size() > 50) {
+                // if (it->second.size() > 50) {
                     // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << " size large than 50";
-                    return "";
-                }
+                    // return "";
+                // }
                 // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] stream id: " << kernel->ds.streamId << ", name: " << name << ", size: " << it->second.size();
-                if(name == MoeDispatchTaskId) {
+                if(dispatchCnt.load() <= combineCnt.load()) {
                     dispatchCnt.fetch_add(1);
                     return MoeDispatchName;
-                } else if(name == MoeCombineTaskId) {
+                } else {
                     combineCnt.fetch_add(1);
                     return MoeCombineName;
                 }
