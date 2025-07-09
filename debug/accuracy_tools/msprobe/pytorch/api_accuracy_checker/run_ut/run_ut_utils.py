@@ -23,9 +23,11 @@ try:
 except ImportError:
     current_device = "cuda"
     from torch.cuda.amp import autocast
+    IS_GPU = True
 else:
     current_device = "npu"
     from torch_npu.npu.amp import autocast
+    IS_GPU = False
 
 from msprobe.core.common.const import FileCheckConst, Const, CompareConst
 from msprobe.core.common.file_utils import FileChecker
