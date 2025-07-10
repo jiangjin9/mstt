@@ -380,7 +380,7 @@ def hif8_to_fp32(x):
     torch.Tensor: 转换后的FP32张量，保持原始HiFloat8的表示范围
     """
     requires_grad = x.requires_grad
-    x = x.cpu().numpy()
+    x = x.cpu().detach().numpy()
     x = np.array(x)  # 确保输入是numpy数组
     
     # 创建结果数组
