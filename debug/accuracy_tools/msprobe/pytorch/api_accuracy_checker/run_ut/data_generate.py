@@ -32,7 +32,7 @@ from msprobe.pytorch.api_accuracy_checker.common.utils import check_object_type,
     CompareException, get_module_and_atttribute_name, get_attribute, is_dtype_fp8, is_dtype_hif8
 from msprobe.core.common.file_utils import FileChecker, load_npy
 from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.common.utils import load_pt
+from msprobe.pytorch.common.utils import load_pt, is_hifloat8_tensor
 from msprobe.core.common.const import Const, FileCheckConst, CompareConst
 
 
@@ -86,7 +86,7 @@ def gen_data(info, api_name, need_grad, convert_type, real_data_path=None):
             temp_data = data * 1
             data = temp_data.type_as(data)
             data.retain_grad()
-            if is_dtype_fp8(origin_dtype):
+            if is_dtype_fp8(origin_dtype) and not is_hifloat8_tensor(data):
                 data = data.to(origin_dtype)
     elif data_type.startswith("numpy"):
         if data_type not in NUMPY_TYPE:
