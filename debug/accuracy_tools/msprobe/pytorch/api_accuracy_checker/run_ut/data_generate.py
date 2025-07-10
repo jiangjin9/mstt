@@ -32,7 +32,7 @@ from msprobe.pytorch.api_accuracy_checker.common.utils import check_object_type,
     CompareException, get_module_and_atttribute_name, get_attribute, is_dtype_fp8, is_dtype_hif8
 from msprobe.core.common.file_utils import FileChecker, load_npy
 from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.common.utils import load_pt
+from msprobe.pytorch.common.utils import load_pt, is_hifloat8_tensor
 from msprobe.core.common.const import Const, FileCheckConst, CompareConst
 
 
@@ -79,7 +79,10 @@ def gen_data(info, api_name, need_grad, convert_type, real_data_path=None):
         if api_name in hf_32_standard_api and data.dtype == torch.float32:
             data = fp32_to_hf32_to_fp32(data)
         if info.get('requires_grad') and need_grad:
-            origin_dtype = info.get('dtype')
+            if is_hifloat8_tensor(data):
+                origin_dtype = info.get('dtype')
+            else:
+                origin_dtype = data.dtype
             if is_dtype_fp8(origin_dtype):
                 data = data.to(torch.float32)
             data.requires_grad_(True)

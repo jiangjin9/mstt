@@ -379,6 +379,7 @@ def hif8_to_fp32(x):
     返回:
     torch.Tensor: 转换后的FP32张量，保持原始HiFloat8的表示范围
     """
+    requires_grad = x.requires_grad
     x = x.cpu().numpy()
     x = np.array(x)  # 确保输入是numpy数组
     
@@ -422,4 +423,7 @@ def hif8_to_fp32(x):
             else:               # 0-bit Mantissa
                 res[i, j] = s * (2.0 ** E)
     
-    return torch.from_numpy(res)
+    res = torch.from_numpy(res)
+    if requires_grad:
+        res = res.requires_grad_()
+    return res
