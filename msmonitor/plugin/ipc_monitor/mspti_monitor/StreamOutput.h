@@ -29,6 +29,7 @@ private:
 private:
     std::atomic<bool> streamOutputMode_{false};
     bool streamOutputFileCreated_ = false;
+    bool enable_output_ = true;
     std::string streamOutputDir_;
     // std::string kernelPatternStr_;
     // std::regex kernelPattern_;

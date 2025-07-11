@@ -50,6 +50,14 @@ void StreamOutput::InitStreamOutput() {
                      << "will use empty string for nranks";
     }
 
+    const char* disableDumpEnv = std::getenv("MSMONITOR_DISABLE_DUMP");
+    if (disableDumpEnv && strcasecmp(disableDumpEnv, "true") == 0) {
+        enable_output_ = false;
+        LOG(WARNING) << "MSMONITOR_DISABLE_DUMP is set to true, stream output will be disabled.";
+    } else {
+        enable_output_ = true;
+    }
+
     streamOutputDir_ = std::move(newDir);
     streamOutputMode_.store(true);
     streamOutputFileCreated_ = false;
@@ -108,7 +116,7 @@ std::string StreamOutput::GetRecordName(msptiActivity *record) {
                 // LOG(INFO) << "[DEBUG][StreamOutput::GetRecordName] kernel name: " << name << ", type: " << type << ", stream: " << kernel->ds.streamId;
                 uint32_t intName = 0;
                 if (!Str2Uint32(intName, name)) {
-                    LOG(WARNING) << "[DEBUG][StreamOutput::GetRecordName] get invalid task id: " << name;
+                    // LOG(WARNING) << "[DEBUG][StreamOutput::GetRecordName] get invalid task id: " << name;
                     return "";
                 }
                 // unaging flag
@@ -306,6 +314,10 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
         default: {
             break;
         }
+    }
+
+    if (!enable_output_) {
+        return;
     }
 
     try {
