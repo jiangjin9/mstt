@@ -2,6 +2,58 @@
 
 ## 安装方式
 
+### 下载包安装
+
+1. 压缩包下载
+| msmonitor版本 | 发布日期       | 下载链接                                                                                                                                            | 校验码                                                       |
+|------------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------| ------------------------------------------------------------ |
+| 8.1.0       | 2025-07-11 | [aarch64_8.1.0.zip](https://ptdbg.obs.cn-north-4.myhuaweicloud.com/profiler/msmonitor/8.1.0/aarch64_8.1.0.zip)             | ce136120c0288291cc0a7803b1efc8c8416c6105e9d54c17ccf2e2510869fada |
+|             | 2025-07-11 | [x86_8.1.0.zip](https://ptdbg.obs.cn-north-4.myhuaweicloud.com/profiler/msmonitor/8.1.0/x86_8.1.0.zip)             | 097d11c7994793b6389b19259269ceb3b6b7ac5ed77da3949b3f09da2103b7f2 |
+
+2. 包校验。
+
+   1. 根据以上下载链接下载包到Linux安装环境。
+
+   2. 进入zip包所在目录，执行如下命令。
+
+      ```
+      sha256sum {name}.zip
+      ```
+
+      {name}为zip包名称。
+
+      若回显呈现对应版本zip包一致的**校验码**，则表示下载了正确的性能工具zip安装包。示例如下：
+
+      ```bash
+      sha256sum aarch64_8.1.0.zip
+      ```
+
+3. 包安装(以x86为例)
+
+   1. 解压压缩包
+   ```bash
+   mkdir x86
+   unzip x86_8.1.0.zip -d x86
+   ```
+   
+   2. 进入目录
+   ```bash 
+   cd x86
+   ```
+   
+   3. 安装whl包
+   ```bash
+   pip install msmonitor_plugin-*-cp39-*.whl
+   ```
+   
+   4. 安装dynolog deb或rpm包
+   ```
+   rpm -ivh dynolog-*.rpm --nodeps
+   # deb包则为 dpkg -i --force-overwrite dynolog*.deb
+   ```
+
+### 源码安装
+
 ### 1. clone 代码
 
 ```bash
@@ -114,7 +166,9 @@ msmonitor-plugin wheel包提供IPCMonitor，MsptiMonitor等公共能力，使用
 
 ## 使用方式
 
-- **说明**：**NPU Monitor**功能和**Profiler trace dump** 功能不能**同时开启。
+- **说明**：
+- 1. **NPU Monitor**功能和**Profiler trace dump** 功能不能同时开启。
+- 2. **NPU Monitor**功能暂不支持图模式场景
 
 ### NPU Monitor功能
 NPU Monitor基于MSPTI/MSTX能力开发，实现了轻量级在线监控能力，能够用于性能问题的初步定位。
@@ -133,12 +187,12 @@ dyno --certs-dir <CERT_DIR> npu-monitor [SUBCOMMANDS]
 
 npu-monitor的SUBCOMMANDS（子命令）选项如下：
 
-| 子命令                   | 参数类型 | 说明                                                                                                                               | PyTorch支持 | MindSpore支持 |    是否必选     |
-|-----------------------|-------|----------------------------------------------------------------------------------------------------------------------------------|:---------:|:-----------:|:-----------:|
-| --npu-monitor-start   | action | 开启性能监控，设置参数后生效，默认不生效                                                                                                             | Y | Y | N |
-| --npu-monitor-stop    | action | 停止性能监控，设置参数后生效，默认不生效                                                                                                             | Y | Y | N |
-| --report-interval-s   | int | 性能监控数据上报周期，单位s，需要在启动时设置。默认值60                                                                                                    | Y | Y | N |
-| --mspti-activity-kind | String | 性能监控数据上报数据类型，可以设置单个或多个，多个类型以逗号分隔，每次设置时刷新全局上报类型。可选值范围[`Marker`, `Kernel`, `API`, `Hccl`, `Memory`, `MemSet`, `MemCpy`] , 默认值`Marker` | Y | Y | N |
+| 子命令                   | 参数类型 | 说明                                                                                                                                                  | PyTorch支持 | MindSpore支持 |    是否必选     |
+|-----------------------|-------|------------------------------------------------------------------------------------------------------------------------------------------------------|:---------:|:-----------:|:-----------:|
+| --npu-monitor-start   | action | 开启性能监控，设置参数后生效，默认不生效                                                                                                                                | Y | Y | N |
+| --npu-monitor-stop    | action | 停止性能监控，设置参数后生效，默认不生效                                                                                                                                | Y | Y | N |
+| --report-interval-s   | int | 性能监控数据上报周期，单位s，需要在启动时设置。默认值60                                                                                                                       | Y | Y | N |
+| --mspti-activity-kind | String | 性能监控数据上报数据类型，可以设置单个或多个，多个类型以逗号分隔，每次设置时刷新全局上报类型。可选值范围[`Marker`, `Kernel`, `API`, `Hccl`, `Memory`, `MemSet`, `MemCpy`, `Communication`] , 默认值`Marker` | Y | Y | N |
 
 - npu-monitor使用方法
 
@@ -153,13 +207,13 @@ sudo systemctl start dynolog
 # 方法2：命令行执行
 dynolog --enable-ipc-monitor --certs-dir /home/server_certs
 
-# 使用Prometheus上报数据需要指定参数：--use_prometheus
+# 使用Tensorboard上报数据需要指定参数：--metric_log_dir, 指定Tensorboard文件落盘文件
 # dynolog daemon的日志路径为：/var/log/dynolog.log
 ```
 
 Step 2：在训练任务拉起窗口使能dynolog环境变量
 ```bash
-export KINETO_USE_DAEMON=1
+export MSMONITOR_USE_DAEMON=1
 ```
 
 Step 3: 配置Msmonitor日志路径(可选，默认路径为当前目录下的msmonitor_log)
@@ -200,11 +254,20 @@ dyno --certs-dir /home/client_certs npu-monitor --npu-monitor-start --report-int
 dyno --certs-dir /home/client_certs --hostname x.x.x.x npu-monitor --npu-monitor-start --report-interval-s 30 --mspti-activity-kind Marker,Kernel
 ```
 
-Step6: 观测Prometheus上报数据
+Step6: 观测Tensorboard上报数据
 ```
-# Prometheus默认端口为8080
-curl 127.0.0.1:8080/metrics
+# Tensorboard存储数据路径在指定参数metric_log_dir下
+# 请确保安装了Tensorboard：
+
+pip install tensorboard
+
+# 然后运行：
+# metric_log_dir为启动守护进程时所指定参数
+tensorboard --logdir={metric_log_dir} 
+
+# 打开浏览器访问http://localhost:6006即可看到对应可视化图表, 其中6006为tensorboard默认端口
 ```
+> tensorboard 具体使用参数见https://github.com/tensorflow/tensorboard
 
 ### Profiler trace dump功能
 Profiler trace dump功能基于dynolog开发，实现类似于动态profiling的动态触发Ascend Pytorch Profiler采集profiling的功能。用户基于dyno CLI命令行可以动态触发指定节点的训练进程trace dump。
@@ -261,7 +324,7 @@ nputrace的SUBCOMMANDS（子命令）选项如下：
 | --duration-ms         | u64 | 采集的周期，单位毫秒，默认值500，dynolog原生参数                                                                                                                                                                                                     |     N     |      N      | N |
 | --iterations          | i64 | 采集总迭代数，默认值-1，dynolog原生参数，需与start-step参数同时指定                                                                                                                                                                                       |     Y     |      Y      |  Y |
 | --log-file            | String | 采集落盘的路径                                                                                                                                                                                                                           |     Y     |      Y      |  Y |
-| --start-step          | u64 | 开始采集的迭代数，默认值0                                                                                                                                                                                                                     |     Y     |      Y      | N  |
+| --start-step          | u64 | 开始采集的迭代数，默认值0                                                                                                                                                                                                                     |     Y     |      Y      | Y  |
 | --record-shapes       | action | 是否采集算子的InputShapes和InputTypes，设置参数采集，默认不采集                                                                                                                                                                                        |     Y     |      Y      |  N |
 | --profile-memory      | action | 是否采集算子内存信息，设置参数采集，默认不采集                                                                                                                                                                                                           |     Y     |      Y      | N |
 | --with-stack          | action | 是否采集Python调用栈，设置参数采集，默认不采集                                                                                                                                                                                                        |     Y     |      Y      | N |
@@ -303,7 +366,7 @@ dynolog --enable-ipc-monitor --certs-dir /home/server_certs
 
 Step 2：在训练任务拉起窗口使能dynolog环境变量
 ```bash
-export KINETO_USE_DAEMON=1
+export MSMONITOR_USE_DAEMON=1
 ```
 
 Step 3: 拉起训练任务
