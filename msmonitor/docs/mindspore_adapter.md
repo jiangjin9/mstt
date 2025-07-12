@@ -58,3 +58,8 @@ Step 5：使用dyno CLI使能trace dump或npu-monitor
 
 ### 2. 动态profiling call back方式
 该使能方式与动态profiling自定义for循环方式一致，唯一区别是将step()方法适配在step_begin、step_end回调函数中。
+
+### Q&A
+Q1. 使能dyno环境变量名在所有MindSpore版本中都为MSMONITOR_USE_DAEMON？
+
+A:使能dyno环境变量名并不是在所有MindSpore版本中都是MSMONITOR_USE_DAEMON，在MindSpore的2.7.0的发布版本（r2.7.rc1分支）中该名称为KINETO_USE_DAEMON。
