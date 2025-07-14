@@ -158,28 +158,14 @@ const useNodeInfo = (): UseNodeInfoType => {
     const benchstackInfo = benchNode?.stackData;
     const title = 'title';
     if (!isEmpty(npustackInfo)) {
-      stackInfo[nodeName] = safeJSONParse(npustackInfo.replace(/'/g, '"'))?.join('\n');
+      stackInfo[nodeName] = safeJSONParse(npustackInfo)?.join('\n');
     }
     if (!isEmpty(benchstackInfo)) {
-      stackInfo[benchNodeName] = safeJSONParse(benchstackInfo.replace(/'/g, '"')).join('\n');
+      stackInfo[benchNodeName] = safeJSONParse(benchstackInfo).join('\n');
     }
     if (!isEmpty(stackInfo)) {
       stackInfo[title] = 'stackInfo';
       detailData.push(stackInfo);
-    }
-    // 获取suggestions
-    const suggestion: Record<string, unknown> = {};
-    const npusuggestion = npuNode?.suggestions;
-    const benchsuggestion = benchNode?.suggestions;
-    if (!isEmpty(npusuggestion)) {
-      suggestion[nodeName] = converObjectToString(npusuggestion);
-    }
-    if (!isEmpty(benchsuggestion)) {
-      suggestion[benchNodeName] = converObjectToString(benchsuggestion);
-    }
-    if (!isEmpty(suggestion)) {
-      suggestion[title] = 'suggestions';
-      detailData.push(suggestion);
     }
     // 获取parallel_merge_info
     const parallelMergeInfo: Record<string, unknown> = {};
