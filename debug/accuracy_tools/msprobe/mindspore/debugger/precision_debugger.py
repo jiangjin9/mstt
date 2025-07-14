@@ -77,6 +77,9 @@ class PrecisionDebugger(BasePrecisionDebugger):
         self.common_config.dump_path = dump_path if dump_path else self.common_config.dump_path
         self.config = DebuggerConfig(self.common_config, self.task_config)
 
+        if self._is_kernel_dump() and not self.task_config.is_regex_valid:
+            raise ValueError('Illegal regular expressions exist in the list.')
+
         if self._is_kernel_dump() and _msprobe_c:
             os.environ["MS_HOOK_ENABLE"] = "on"
             _msprobe_c._PrecisionDebugger(framework="MindSpore", config_path=config_path)
