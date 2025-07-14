@@ -25,12 +25,19 @@ public:
 
 private:
     std::string GetRecordName(msptiActivity *record);
+    // 新增：重建输出文件的方法
+    bool ReopenStreamOutputFile();
 
 private:
     std::atomic<bool> streamOutputMode_{false};
     bool streamOutputFileCreated_ = false;
     bool enable_output_ = true;
     std::string streamOutputDir_;
+    
+    std::vector<std::string> buffer_;
+    size_t buffer_max_size_ = 100;
+    std::mutex buffer_mtx_;
+    void FlushBufferToFile();
     // std::string kernelPatternStr_;
     // std::regex kernelPattern_;
     std::mutex streamOutputMtx_;

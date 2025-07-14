@@ -16,6 +16,52 @@ namespace ipc_monitor {
 const std::string MoeDispatchName = "MoeDistributeDispatch";
 const std::string MoeCombineName = "MoeDistributeCombine";
 
+// 新增：重建输出文件的方法
+bool StreamOutput::ReopenStreamOutputFile() {
+    // 关闭旧文件
+    if (streamOutputFile_.is_open()) streamOutputFile_.close();
+    if (streamOutputFileFd_ != -1) {
+        ::flock(streamOutputFileFd_, LOCK_UN);
+        ::close(streamOutputFileFd_);
+        streamOutputFileFd_ = -1;
+    }
+    int pid = GetProcessId();
+    int rankId = GetRankId();
+    char hostname[256] = {0};
+    if (gethostname(hostname, sizeof(hostname)) != 0) {
+        strncpy(hostname, "unknown_host", sizeof(hostname)-1);
+        hostname[sizeof(hostname)-1] = '\0';
+        LOG(ERROR) << "Failed to get hostname, using default";
+    }
+    char fileName[256] = {0};
+    snprintf(fileName, sizeof(fileName), "msmonitor_%s_%d_%d.jsonl",
+            hostname, rankId, pid);
+    std::string filePath = streamOutputDir_ + "/" + fileName;
+    int fd = ::open(filePath.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd == -1) {
+        LOG(ERROR) << "Failed to open file: " << filePath
+                   << ", error: " << strerror(errno);
+        return false;
+    }
+    if (::flock(fd, LOCK_EX | LOCK_NB) == -1) {
+        LOG(ERROR) << "Failed to lock file: " << filePath
+                   << ", error: " << strerror(errno);
+        ::close(fd);
+        return false;
+    }
+    streamOutputFile_.open(filePath, std::ios::out | std::ios::app);
+    if (!streamOutputFile_.is_open()) {
+        LOG(ERROR) << "Failed to open file stream: " << filePath;
+        ::flock(fd, LOCK_UN);
+        ::close(fd);
+        return false;
+    }
+    streamOutputFileFd_ = fd;
+    streamOutputFilePath_ = filePath;
+    streamOutputFileCreated_ = true;
+    return true;
+}
+
 void StreamOutput::InitStreamOutput() {
     const char* outputPathEnv = std::getenv("MSMONITOR_OUTPUT_PATH");
     if (!outputPathEnv || std::strlen(outputPathEnv) == 0) {
@@ -58,6 +104,18 @@ void StreamOutput::InitStreamOutput() {
         enable_output_ = true;
     }
 
+    const char* bufferSizeEnv = std::getenv("MSMONITOR_OUTPUT_BUFFER_SIZE");
+    if (bufferSizeEnv) {
+        try {
+            size_t val = std::stoul(bufferSizeEnv);
+            if (val > 0) {
+                buffer_max_size_ = val;
+            }
+        } catch (...) {
+            LOG(WARNING) << "Invalid MSMONITOR_OUTPUT_BUFFER_SIZE, use default: " << buffer_max_size_;
+        }
+}
+
     streamOutputDir_ = std::move(newDir);
     streamOutputMode_.store(true);
     streamOutputFileCreated_ = false;
@@ -68,6 +126,12 @@ void StreamOutput::InitStreamOutput() {
 
 void StreamOutput::CloseStreamOutput() {
     std::lock_guard<std::mutex> lock(streamOutputMtx_);
+    {
+        std::lock_guard<std::mutex> buffer_lock(buffer_mtx_);
+        if (!buffer_.empty()) {
+            FlushBufferToFile();
+        }
+    }
     if (streamOutputFileCreated_) {
         // 先刷新缓冲区
         if (streamOutputFile_.is_open()) {
@@ -227,55 +291,10 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
     if (!streamOutputMode_.load()) return;
 
     if (!streamOutputFileCreated_) {
-        // LOG(ERROR) << "[DEBUG-1-2][StreamOutput::StreamOutputRecord] Init output file";
-        int pid = GetProcessId();
-        int rankId = GetRankId();
-
-        char hostname[256] = {0};
-        if (gethostname(hostname, sizeof(hostname)) != 0) {
-            strncpy(hostname, "unknown_host", sizeof(hostname)-1);
-            hostname[sizeof(hostname)-1] = '\0';
-            LOG(ERROR) << "Failed to get hostname, using default";
-        }
-
-        char fileName[256] = {0};
-        snprintf(fileName, sizeof(fileName), "msmonitor_%s_%d_%d.jsonl",
-                hostname, rankId, pid);
-
-        std::string filePath = streamOutputDir_ + "/" + fileName;
-
-        // 打开文件描述符
-        int fd = ::open(filePath.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
-        if (fd == -1) {
-            LOG(ERROR) << "Failed to open file: " << filePath
-                       << ", error: " << strerror(errno);
+        if (!ReopenStreamOutputFile()) {
             streamOutputMode_.store(false);
             return;
         }
-
-        // 设置文件锁
-        if (::flock(fd, LOCK_EX | LOCK_NB) == -1) {
-            LOG(ERROR) << "Failed to lock file: " << filePath
-                       << ", error: " << strerror(errno);
-            ::close(fd);
-            streamOutputMode_.store(false);
-            return;
-        }
-
-        // 将文件描述符关联到文件流
-        streamOutputFile_.open(filePath, std::ios::out | std::ios::app);
-        if (!streamOutputFile_.is_open()) {
-            LOG(ERROR) << "Failed to open file stream: " << filePath;
-            ::flock(fd, LOCK_UN);
-            ::close(fd);
-            streamOutputMode_.store(false);
-            return;
-        }
-
-        streamOutputFileFd_ = fd;
-        streamOutputFilePath_ = filePath;
-        streamOutputFileCreated_ = true;
-        // LOG(ERROR) << "[DEBUG-1-3][StreamOutput::StreamOutputRecord] output file created";
     }
     // 安全构建 JSON 对象
     // LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] Before writting into file";
@@ -320,30 +339,54 @@ void StreamOutput::StreamOutputRecord(msptiActivity *record) {
         return;
     }
 
-    try {
-        streamOutputFile_ << j.dump() << std::endl;
-    } catch (const std::exception& e) {
-        LOG(ERROR) << "JSON dump failed: " << e.what();
+    std::string json_str = j.dump();
+
+    {
+        std::lock_guard<std::mutex> lock(buffer_mtx_);
+        buffer_.push_back(std::move(json_str));
+        if (buffer_.size() >= buffer_max_size_) {
+            FlushBufferToFile();
+        }
     }
     //LOG(ERROR) << "[DEBUG-1-4][StreamOutput::StreamOutputRecord] After writting into file";
 
-    // 错误处理
+    // 错误处理：写入失败不清空buffer，只设置标志，等待下次FlushBufferToFile重试
     if (streamOutputFile_.fail()) {
-        LOG(ERROR) << "Write failed, disabling stream output";
-
-        // 清理资源
-        if (streamOutputFileFd_ != -1) {
-            ::flock(streamOutputFileFd_, LOCK_UN);
-            ::close(streamOutputFileFd_);
-            streamOutputFileFd_ = -1;
-        }
-
-        if (streamOutputFile_.is_open()) {
-            streamOutputFile_.close();
-        }
-
-        streamOutputMode_.store(false);
+        LOG(ERROR) << "Write failed, will retry on next flush.";
         streamOutputFileCreated_ = false;
+        streamOutputMode_.store(false);
+    }
+}
+
+void StreamOutput::FlushBufferToFile() {
+    if (!enable_output_) return;
+    if (buffer_.empty()) return;
+    int retry = 0, max_retry = 3;
+    while (retry < max_retry) {
+        if (!streamOutputFileCreated_) {
+            if (!ReopenStreamOutputFile()) {
+                retry++;
+                continue;
+            }
+        }
+        bool all_success = true;
+        for (const auto& line : buffer_) {
+            streamOutputFile_ << line << "\n";
+            if (streamOutputFile_.fail()) {
+                all_success = false;
+                break;
+            }
+        }
+        if (all_success) {
+            streamOutputFile_.flush();
+            buffer_.clear();
+            return;
+        } else {
+            LOG(ERROR) << "Write failed, try reopen file, retry=" << retry+1;
+            streamOutputFileCreated_ = false;
+            streamOutputMode_.store(false);
+            retry++;
+        }
     }
 }
 }
