@@ -383,45 +383,50 @@ def hif8_to_fp32(x):
     x = x.cpu().detach().numpy()
     x = np.array(x)  # 确保输入是numpy数组
     
-    # 创建结果数组
+    # 创建结果数组，保持与输入相同的形状
     res = np.zeros_like(x, dtype=np.float32)
     
-    # 获取矩阵形状并遍历每个元素
-    M, N = x.shape
-    for i in range(M):
-        for j in range(N):
-            z = x[i, j]
+    # 获取输入张量的所有维度
+    dimensions = x.shape
+    # 计算总元素数量
+    total_elements = np.prod(dimensions)
+    
+    # 遍历每个元素
+    for idx in range(total_elements):
+        # 将一维索引转换为多维索引
+        multi_indices = np.unravel_index(idx, dimensions)
+        z = x[multi_indices]
+        
+        # 处理特殊值
+        if np.isnan(z) or np.isinf(z):
+            res[multi_indices] = z
+            continue
             
-            # 处理特殊值
-            if np.isnan(z) or np.isinf(z):
-                res[i, j] = z
-                continue
+        # 提取符号位
+        s = 1.0 if z >= 0 else -1.0
+        tmp = abs(z)
+        
+        # 处理零值
+        if tmp == 0:
+            res[multi_indices] = 0.0
+            continue
             
-            # 提取符号位
-            s = 1.0 if z >= 0 else -1.0
-            tmp = abs(z)
-            
-            # 处理零值
-            if tmp == 0:
-                res[i, j] = 0.0
-                continue
-            
-            # 确定指数范围和尾数位数
-            E = np.floor(np.log2(tmp + 1e-100))  # 添加小常量避免log2(0)
-            absE = abs(E)
-            
-            # 根据指数范围确定尾数位数和还原规则
-            if absE <= 3:       # 3-bit Mantissa
-                mantissa = (tmp / (2.0 ** E)) * 8.0  # 还原尾数部分
-                res[i, j] = s * (mantissa / 8.0) * (2.0 ** E)
-            elif absE <= 7:     # 2-bit Mantissa
-                mantissa = (tmp / (2.0 ** E)) * 4.0
-                res[i, j] = s * (mantissa / 4.0) * (2.0 ** E)
-            elif absE <= 15:    # 1-bit Mantissa
-                mantissa = (tmp / (2.0 ** E)) * 2.0
-                res[i, j] = s * (mantissa / 2.0) * (2.0 ** E)
-            else:               # 0-bit Mantissa
-                res[i, j] = s * (2.0 ** E)
+        # 确定指数范围和尾数位数
+        E = np.floor(np.log2(tmp + 1e-100))  # 添加小常量避免log2(0)
+        absE = abs(E)
+        
+        # 根据指数范围确定尾数位数和还原规则
+        if absE <= 3:       # 3-bit Mantissa
+            mantissa = (tmp / (2.0 ** E)) * 8.0  # 还原尾数部分
+            res[multi_indices] = s * (mantissa / 8.0) * (2.0 ** E)
+        elif absE <= 7:     # 2-bit Mantissa
+            mantissa = (tmp / (2.0 ** E)) * 4.0
+            res[multi_indices] = s * (mantissa / 4.0) * (2.0 ** E)
+        elif absE <= 15:    # 1-bit Mantissa
+            mantissa = (tmp / (2.0 ** E)) * 2.0
+            res[multi_indices] = s * (mantissa / 2.0) * (2.0 ** E)
+        else:               # 0-bit Mantissa
+            res[multi_indices] = s * (2.0 ** E)
     
     res = torch.from_numpy(res)
     if requires_grad:
