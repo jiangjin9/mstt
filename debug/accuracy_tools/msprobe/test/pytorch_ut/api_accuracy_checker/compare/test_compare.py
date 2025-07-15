@@ -72,7 +72,7 @@ class TestCompare(unittest.TestCase):
     def test_compare_core_wrapper(self):
         dummy_input = torch.randn(100, 100)
         bench_out, npu_out = dummy_input, dummy_input
-        test_final_success, detailed_result_total = self.compare._compare_core_wrapper("api", bench_out, npu_out)
+        test_final_success, detailed_result_total = self.compare._compare_core_wrapper("api", bench_out, npu_out, False)
         actual_cosine_similarity = detailed_result_total[0][3]
         # 设置一个小的公差值
         tolerance = 1e-4
@@ -210,7 +210,7 @@ class TestCompare(unittest.TestCase):
         npu_output = torch.Tensor([1.0, 2.0, 3.0])
         compare_column = CompareColumn()
         status, compare_column, message = self.compare._compare_torch_tensor("api", cpu_output, npu_output,
-                                                                             compare_column)
+                                                                             compare_column, False)
         self.assertEqual(status, "pass")
 
     def test_compare_torch_tensor_bf16(self):
@@ -218,7 +218,7 @@ class TestCompare(unittest.TestCase):
         npu_output = torch.tensor([1.0, 2.0, 3.0], dtype=torch.bfloat16)
         compare_column = CompareColumn()
         status, compare_column, message = self.compare._compare_torch_tensor("api", cpu_output, npu_output,
-                                                                             compare_column)
+                                                                             compare_column, False)
         self.assertEqual(status, "pass")
 
     def test_compare_torch_tensor_different_shape(self):
@@ -226,7 +226,7 @@ class TestCompare(unittest.TestCase):
         npu_output = torch.Tensor([1.0, 2.0, 3.0])
         compare_column = CompareColumn()
         status, compare_column, message = self.compare._compare_torch_tensor("api", cpu_output, npu_output,
-                                                                             compare_column)
+                                                                             compare_column, False)
         self.assertEqual(status, "error")
 
     def test_compare_torch_tensor_different_dtype(self):
@@ -234,7 +234,7 @@ class TestCompare(unittest.TestCase):
         npu_output = torch.Tensor([1.0, 2.0, 3.0])
         compare_column = CompareColumn()
         status, compare_column, message = self.compare._compare_torch_tensor("api", cpu_output, npu_output,
-                                                                             compare_column)
+                                                                             compare_column, False)
         self.assertEqual(status, "error")
 
     def test_compare_torch_tensor_special_dtype(self):
@@ -242,7 +242,7 @@ class TestCompare(unittest.TestCase):
         npu_output = torch.Tensor([True, True, False])
         compare_column = CompareColumn()
         status, compare_column, message = self.compare._compare_torch_tensor("api", cpu_output, npu_output,
-                                                                             compare_column)
+                                                                             compare_column, False)
         self.assertEqual(status, "pass")
 
     def test_compare_builtin_type_pass_with_special_types(self):
