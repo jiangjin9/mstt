@@ -86,7 +86,7 @@ class TestCompare(unittest.TestCase):
         self.assertTrue(test_final_success)
 
         bench_out, npu_out = [dummy_input, dummy_input], [dummy_input, dummy_input]
-        test_final_success, detailed_result_total = self.compare._compare_core_wrapper("api", bench_out, npu_out)
+        test_final_success, detailed_result_total = self.compare._compare_core_wrapper("api", bench_out, npu_out, False)
         actual_cosine_similarity = detailed_result_total[0][3]
         self.assertTrue(np.isclose(actual_cosine_similarity, 1.0, atol=tolerance))
         actual_cosine_similarity = detailed_result_total[1][3]
