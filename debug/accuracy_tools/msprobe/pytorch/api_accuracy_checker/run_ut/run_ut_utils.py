@@ -65,7 +65,7 @@ class BackwardMessage:
 
 class UtDataInfo:
     def __init__(self, bench_grad, device_grad, device_output, bench_output, grad_in, in_fwd_data_list,
-                 backward_message, rank=0):
+                 backward_message, rank=0, is_fp8=False):
         self.bench_grad = bench_grad
         self.device_grad = device_grad
         self.device_output = device_output
@@ -74,6 +74,7 @@ class UtDataInfo:
         self.in_fwd_data_list = in_fwd_data_list
         self.backward_message = backward_message
         self.rank = rank
+        self.is_fp8 = is_fp8
 
 
 def get_validated_result_csv_path(result_csv_path, mode):

@@ -315,7 +315,8 @@ def run_torch_api(api_full_name, real_data_path, backward_content, api_info_dict
         out = safe_get_value(out, 0, "out")
         device_out = safe_get_value(device_out, 0, "device_out")
 
-    return UtDataInfo(bench_grad_out, device_grad_out, device_out, out, bench_grad, in_fwd_data_list, backward_message)
+    return UtDataInfo(bench_grad_out, device_grad_out, device_out, out, bench_grad, in_fwd_data_list, backward_message,
+                      rank=0, is_fp8=is_fp8)
 
 
 def run_torch_api_online(api_full_name, api_data, backward_content):
@@ -330,7 +331,7 @@ def run_torch_api_online(api_full_name, api_data, backward_content):
     device_exec_params = ExecParams(api_type, api_name, current_device, args, kwargs, False, None)
     device_out = exec_api(device_exec_params)
     device_out = move2device_exec(device_out, "cpu")
-    return UtDataInfo(None, None, out, device_out, None, in_fwd_data_list, None, rank=api_data.rank)
+    return UtDataInfo(None, None, out, device_out, None, in_fwd_data_list, None, rank=api_data.rank, is_fp8=False)
 
 
 def check_need_grad(api_info_dict):
