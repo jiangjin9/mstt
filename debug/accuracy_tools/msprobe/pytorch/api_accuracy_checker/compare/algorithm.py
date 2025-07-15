@@ -233,26 +233,26 @@ def get_ulp_err(bench_output, device_output, dtype):
 def calc_ulp_err_fp8(bench_output, device_output):
     # compute ulp error of FP8
     x = np.float64(bench_output)
-    H8 = np.float64(device_output)
+    hi_fp8 = np.float64(device_output)
 
-    EX = np.log2(abs(x) + 2**(-1000))
-    EX[EX < -22] = -22
-    E = np.floor(EX)  # Exponent
+    ex = np.log2(abs(x) + 2**(-1000))
+    ex[ex < -22] = -22
+    exponent = np.floor(ex)  # Exponent
 
-    Eabs = np.abs(E)
-    Wm = np.zeros_like(x)                       # Mantissa width Init
-    Wm[Eabs <= 15] = 1
-    Wm[Eabs <= 7 ] = 2
-    Wm[Eabs <= 3 ] = 3
-    ulp_err = (H8 - x) * 2 ** (-E + Wm)         # for Wm = 1~3
+    eabs = np.abs(exponent)
+    wm = np.zeros_like(x)                       # Mantissa width Init
+    wm[eabs <= 15] = 1
+    wm[eabs <= 7 ] = 2
+    wm[eabs <= 3 ] = 3
+    ulp_err = (hi_fp8 - x) * 2 ** (-exponent + wm)         # for wm = 1~3
 
-    S_EX = EX * np.where(x >= 0, 1, -1)         
-    EH = np.log2(abs(H8) + 2**(-1000))
+    s_ex = ex * np.where(x >= 0, 1, -1)         
+    eh = np.log2(abs(hi_fp8) + 2**(-1000))
     
-    S_EH = EH * np.where(H8 >= 0, 1, -1)
-    ulp_err1 = S_EH - S_EX                      # for Wm = 0
+    s_eh = eh * np.where(hi_fp8 >= 0, 1, -1)
+    ulp_err1 = s_eh - s_ex                      # for wm = 0
 
-    ulp_err[Wm == 0] = ulp_err1[Wm == 0]        # Merge 2 cases
+    ulp_err[wm == 0] = ulp_err1[wm == 0]        # Merge 2 cases
     return ulp_err
 
 

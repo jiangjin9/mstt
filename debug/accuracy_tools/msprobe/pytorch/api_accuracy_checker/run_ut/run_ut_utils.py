@@ -35,8 +35,7 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException
 from msprobe.pytorch.hook_module.api_register import ApiTemplate, get_api_register
 from msprobe.pytorch.hook_module.wrap_aten import AtenOPTemplate
-from msprobe.pytorch.common.utils import is_hifloat8_tensor
-from msprobe.pytorch.api_accuracy_checker.common.utils import is_dtype_fp8
+from msprobe.pytorch.api_accuracy_checker.common.utils import is_dtype_fp8, is_hifloat8_tensor
 
 
 hf_32_standard_api = ["conv1d", "conv2d"]
@@ -166,6 +165,7 @@ def raise_bench_data_dtype(api_name, arg, raise_dtype=None):
 
 def generate_device_params(input_args, input_kwargs, need_backward, api_name):
     is_fp8 = False
+    
     def recursive_arg_to_device(arg_in, to_detach, depth=0):
         nonlocal is_fp8
         if depth > Const.MAX_DEPTH:
@@ -369,6 +369,7 @@ def fp8_to_fp32(x):
     else:
         raise ValueError(f"Unsupported dtype: {x.dtype}. Expected torch.float8_e4m3fn or torch.float8_e5m2.")
 
+
 def hif8_to_fp32(x):
     """
     将HiFloat8格式的张量转换为FP32格式，保持原始HiFloat8的表示范围
@@ -413,21 +414,21 @@ def hif8_to_fp32(x):
             continue
             
         # 确定指数范围和尾数位数
-        E = np.floor(np.log2(tmp + 1e-100))  # 添加小常量避免log2(0)
-        absE = abs(E)
+        exponent = np.floor(np.log2(tmp + 1e-100))  # 添加小常量避免log2(0)
+        eabs = abs(exponent)
         
         # 根据指数范围确定尾数位数和还原规则
-        if absE <= 3:       # 3-bit Mantissa
-            mantissa = (tmp / (2.0 ** E)) * 8.0  # 还原尾数部分
-            res[multi_indices] = s * (mantissa / 8.0) * (2.0 ** E)
-        elif absE <= 7:     # 2-bit Mantissa
-            mantissa = (tmp / (2.0 ** E)) * 4.0
-            res[multi_indices] = s * (mantissa / 4.0) * (2.0 ** E)
-        elif absE <= 15:    # 1-bit Mantissa
-            mantissa = (tmp / (2.0 ** E)) * 2.0
-            res[multi_indices] = s * (mantissa / 2.0) * (2.0 ** E)
+        if eabs <= 3:       # 3-bit Mantissa
+            mantissa = (tmp / (2.0 ** exponent)) * 8.0  # 还原尾数部分
+            res[multi_indices] = s * (mantissa / 8.0) * (2.0 ** exponent)
+        elif eabs <= 7:     # 2-bit Mantissa
+            mantissa = (tmp / (2.0 ** exponent)) * 4.0
+            res[multi_indices] = s * (mantissa / 4.0) * (2.0 ** exponent)
+        elif eabs <= 15:    # 1-bit Mantissa
+            mantissa = (tmp / (2.0 ** exponent)) * 2.0
+            res[multi_indices] = s * (mantissa / 2.0) * (2.0 ** exponent)
         else:               # 0-bit Mantissa
-            res[multi_indices] = s * (2.0 ** E)
+            res[multi_indices] = s * (2.0 ** exponent)
     
     res = torch.from_numpy(res)
     if requires_grad:

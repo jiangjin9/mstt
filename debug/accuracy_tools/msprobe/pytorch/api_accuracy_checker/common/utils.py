@@ -311,3 +311,9 @@ def is_dtype_fp8_or_hif8(dtype):
         True if dtype is FP8 or HiFloat8, False otherwise.
     """
     return is_dtype_fp8(dtype) or is_dtype_hif8(dtype)
+
+
+def is_hifloat8_tensor(tensor):
+    if not IS_GPU and hasattr(torch_npu, "HiFloat8Tensor") and isinstance(tensor, torch_npu.HiFloat8Tensor):
+        return True
+    return False
