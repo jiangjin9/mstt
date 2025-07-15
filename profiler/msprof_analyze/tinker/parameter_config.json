@@ -30,7 +30,7 @@
       "simu_pp": 1,
       "simu_ep": 1,
       "simu_sp": 0,
-      "zero": 0,
+      "dist_opt": 0,
       "micro_batch_size": 1,
       "num_layer_list": null,
       "recompute": 0

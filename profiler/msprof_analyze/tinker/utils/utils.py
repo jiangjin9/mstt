@@ -163,26 +163,6 @@ def write_lines(final_res: list, dest_file: str):
         raise RuntimeError(f'write to file: {dest_file} failed.') from e
 
 
-def print_result(user_args, config_result_pair):
-    strategy, metric = config_result_pair
-    time_costs = [round(time_cost / 1000, 3) for time_cost in metric.time_costs]
-    mem_costs = [round(mem_cost, 2) for mem_cost in metric.mem_costs]
-    tokens_per_npu_per_sec = (user_args.seq_length * user_args.global_batch_size / user_args.num_npus /
-                              metric.time_cost * 1000000)
-    info_text = (f'token/npu/sec = {tokens_per_npu_per_sec:.1f}, time_cost = {metric.time_cost / 1000:.3f}, '
-                 f'mem_cost = {metric.mem_cost:.2f}, ')
-
-    value_dict = dict(tp=strategy.tp, pp=strategy.pp, dp=strategy.dp, sp=strategy.sp, ep=strategy.ep,
-                      zero=strategy.zero, mbs=strategy.mbs,
-                      num_layer_list=list(map(int, strategy.num_layers.split(','))), rc=strategy.rc,
-                      time_costs=time_costs, mem_costs=mem_costs)
-    # 先加后删
-    if not strategy.is_moe:
-        del value_dict['ep']
-    info_text += ', '.join([f'{k}={v}' for k, v in value_dict.items()])
-    logger.info(info_text)
-
-
 def load_infos(args):
     """读取前序流程保存的模型结构等信息，并保存到全局变量args中"""
     model_info = find_files(args.profiled_data_path, 'model_info*.json')
@@ -343,3 +323,31 @@ def check_files_in_dir(path: str):
     if os.path.isdir(path) and len(os.listdir(path)) == 0:
         logger.error(f'No files in {path}')
         raise Exception
+
+
+def convert_to_pp_stage_block_idx(num_layer_list: List[int], num_all_blocks_len: int):
+    """
+    格式转换
+    :param num_layer_list: 一种可能的划分方式, num_layer_list中的元素为每个stage的长度
+    :param num_all_blocks_len: 加上头尾blocks的长度
+    :return:
+    """
+    interval_layer_list = list()
+    start_num = 1
+    for stage_length in num_layer_list:
+        interval_layer_list.append((start_num, start_num + stage_length - 1))
+        start_num += stage_length
+    # 处理首尾
+    first_tuple = interval_layer_list[0]
+    interval_layer_list[0] = (0, first_tuple[1])
+    last_tuple = interval_layer_list[-1]
+    interval_layer_list[-1] = (last_tuple[0], num_all_blocks_len - 1)
+    return interval_layer_list
+
+
+def convert_to_num_layers(interval_layer_list):
+    num_layer_list = [interval[1] - interval[0] + 1 for interval in interval_layer_list]
+    num_layer_list[0] -= 1
+    num_layer_list[-1] -= 2
+    num_layers = ','.join(map(str, num_layer_list))
+    return num_layers

@@ -378,7 +378,7 @@ class TinkerProfiler:
             f_csv.writerow([])
 
     def update_micro_batch_size(self, new_mbs):
-        # todo 丑陋的刷新mbs方式
+        # TODO 丑陋的刷新mbs方式
         envs_dict = self.profile_args.__dict__
         envs_dict['mbs'] = new_mbs
         self.profile_args = self.profile_args.update_mbs(new_mbs)
@@ -537,7 +537,7 @@ def main():
     all_tasks_mbs = []
     # todo 当前基于传入配置profiling, model_prof_config 可以专注完成搜索范围指定的工作
     model_name = args.prof_model_name
-    # todo 待拓展单次拉起torchrun的profiling维度
+    # TODO 待拓展单次拉起torchrun的profiling维度
     model_prof_config = {"mbs": [1, 2, 4, 8]}
     model_size = args.prof_model_size
     if args.prof_mbs_list is None:

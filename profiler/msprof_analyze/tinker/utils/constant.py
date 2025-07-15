@@ -87,7 +87,7 @@ class SimulateParameter:
     simu_pp: int = 1
     simu_ep: int = 1
     simu_sp: int = 0
-    zero: int = 0
+    dist_opt: int = 0
     micro_batch_size: int = 1
     num_layer_list: list = None
     recompute: int = 0

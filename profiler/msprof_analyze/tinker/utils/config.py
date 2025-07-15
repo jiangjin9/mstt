@@ -148,8 +148,8 @@ def add_simulate_args(parser: argparse.ArgumentParser):
                                 help='expert parallel')
     simulate_group.add_argument('--simu_sp', type=int, default=get_simulate_arg("simu_sp"),
                                 help='sequence parallel')
-    simulate_group.add_argument('--zero', type=int, default=get_simulate_arg("zero"),
-                                help='mode of zero', choices=[0, 1])
+    simulate_group.add_argument('--dist_opt', type=int, default=get_simulate_arg("dist_opt"),
+                                help='mode of dist_opt', choices=[0, 1])
     simulate_group.add_argument('-mbs', '--micro_batch_size', type=int, default=get_simulate_arg("micro_batch_size"),
                                 help='micro batch size')
     simulate_group.add_argument('--num_layer_list', type=str, default=get_simulate_arg("num_layer_list"),

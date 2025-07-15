@@ -28,7 +28,7 @@ from profiler.msprof_analyze.tinker.utils.config import parse_args
 sys.path.append("/")
 
 from profiler.msprof_analyze.tinker.utils.utils import project_root, read_file
-from profiler.msprof_analyze.tinker.search import gen_modellink_plan
+from profiler.msprof_analyze.tinker.search import optimize
 from profiler.msprof_analyze.tinker.search.arguments import print_args
 
 Strategy = namedtuple('Strategy', ['tp', 'pp', 'dp', 'sp', 'zero', 'mbs', 'num_layer_list', 'rc'])
@@ -101,7 +101,7 @@ class TestGenModellinkPlan(unittest.TestCase):
                     os.path.join(ST_DATA_PATH, 'standard_profiled_data', 'llama2-7b'), '-output', save_path]
 
         patch = mock.patch('profiler.msprof_analyze.tinker.search.arguments.print_args').start()
-        gen_modellink_plan.run(parse_args())
+        optimize.run(parse_args())
         log_file_path = patch.call_args[0][0].log_file
         log_output = read_file(log_file_path)
 

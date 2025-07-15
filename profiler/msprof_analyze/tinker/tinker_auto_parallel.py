@@ -22,7 +22,7 @@ if tinker_parent_dir not in sys.path:
     sys.path.append(str(tinker_parent_dir))
 
 from tinker.profiler import profile_space
-from tinker.search import gen_modellink_plan, cost_model
+from tinker.search import optimize, cost_model
 from tinker.utils.config import parse_args, check_args
 
 
@@ -31,7 +31,7 @@ def main():
     args = parse_args()
     check_args(args)
     profile_space.run(args)
-    gen_modellink_plan.run(args)
+    optimize.run(args)
     cost_model.run(args)
 
 

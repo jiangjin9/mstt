@@ -80,7 +80,7 @@ python /xxx/tinker/tinker_auto_parallel.py --mode all --config_path /xxx/tinker/
 - `--simu_pp`: 指定pp值(可选，默认值1)
 - `--simu_ep`: 指定ep值(可选，默认值1)
 - `--simu_sp`: 指定sp值(可选，默认值0)
-- `--zero`: 指定ZeRO模式(0关或1开)
+- `--dist_opt`: 指定distributed optimizer(ZeRO)模式(0关或1开)
 - `-mbs`: 指定micro batch size
 - `--num_layer_list`: 模型分层列表，例如4,4,4,4
 - `--recompute`: 是否开启重计算(0关或1开)
