@@ -242,8 +242,8 @@ def calc_ulp_err_fp8(bench_output, device_output):
     eabs = np.abs(exponent)
     wm = np.zeros_like(x)                       # Mantissa width Init
     wm[eabs <= 15] = 1
-    wm[eabs <= 7 ] = 2
-    wm[eabs <= 3 ] = 3
+    wm[eabs <= 7] = 2
+    wm[eabs <= 3] = 3
     ulp_err = (hi_fp8 - x) * 2 ** (-exponent + wm)         # for wm = 1~3
 
     s_ex = ex * np.where(x >= 0, 1, -1)         
