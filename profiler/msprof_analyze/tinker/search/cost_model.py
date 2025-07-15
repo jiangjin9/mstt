@@ -27,10 +27,10 @@ from typing import Dict, List, Optional, Tuple, Union
 
 sys.path.append("./")
 
+from tinker.profiler.profile_classes import ProfileArgs
 from tinker.search.arguments import print_args, preprocess_args
 from tinker.search.data import TaskParam, ParallelStrategy, Metrics
 from tinker.utils.block_args import BlockArgs, BlockCost, DetailedInfo
-from tinker.utils.profile_args import ProfileArgs
 from tinker.utils.utils import load_infos, print_result
 from tinker.utils.logger import logger, init_log
 
@@ -68,14 +68,6 @@ class ProfiledData:
     def add_data(self, data: Tuple[float, ...], features: FeaturesType, block_name: str):
         self._block_data[features][block_name] = BlockCost(*data)
 
-    def add_data_from_csv(self, file_path: str, profile_args: ProfileArgs):
-        with open(file_path, 'r') as f:
-            src_data = csv.reader(f)
-            _ = next(src_data)  # 跳过表头
-            for row in src_data:
-                block_name = row[0]
-                data = tuple(float(data) for data in row[1:])
-                self.add_data(data, profile_args, block_name)
 
     def get_data_by_args(self, profiled_args: ProfileArgs):
         return self._block_data[profiled_args]
@@ -328,16 +320,21 @@ class TinkerCostModel:
 
     def _read_block_time(self, data_path: str):
         """基于profiler，生成searcher参数范围；或者直接基于每个tp sp mbs [ep]，去衍化dp pp zero"""
-        for file_path in glob.glob(os.path.join(data_path, '*.csv')):
-            # 获取文件名（不包括后缀）
-            filename_without_suffix = os.path.splitext(os.path.basename(file_path))[0]
-            # todo 尝试优化此处`p2p`硬编码
-            if "p2p" in filename_without_suffix:
-                continue
-            # 通过文件名获取对应并行策略
-            profile_args = ProfileArgs.new_from_file_name(filename_without_suffix)
-            self.profiled_data.add_data_from_csv(file_path, profile_args)
-        self._block_data_ready = True
+        file_path = os.path.join(data_path, 'profiled_data.csv')
+        try:
+            with open(file_path, 'r') as f:
+                data = csv.reader(f)
+                next(data, None)
+                for row in data:
+                    if all(not field.strip() for field in row):
+                        continue
+                    filename_without_suffix = row[0]
+                    block_name = row[1]
+                    data = tuple(float(data) for data in row[2:])
+                    profile_args = ProfileArgs.new_from_file_name(filename_without_suffix)
+                    self.profiled_data.add_data(data, profile_args, block_name)
+        except Exception as e:
+            raise RuntimeError(f'Load profiled data: {file_path} failed.') from e
 
     def _read_band_time(self, data_path):
         # todo 当前p2p.csv的表头在读取数据时无用，且囿于2的幂次，考虑优化

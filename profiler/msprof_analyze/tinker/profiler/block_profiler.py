@@ -34,9 +34,9 @@ from tinker.framework_adapter.modellink_adapter import get_adapter, ModelLinkAda
 from tinker.megatron_patch.arguments import get_num_layers
 from tinker.megatron_patch.microbatches import rebuild_num_microbatches_calculator
 from tinker.model.block_infos import get_model_block_infos, BlockInfo
+from tinker.profiler.profile_classes import ProfileArgs, InitTensorInfo
 from tinker.utils.logger import init_profile_log, profile_logger
 from tinker.utils.npu_timer import NPUTimer
-from tinker.utils.profile_args import ProfileArgs
 from tinker.utils.utils import byte_to_mb
 
 start_profiling_time = time.time()
@@ -76,9 +76,6 @@ class TinkerProfiler:
         self.bwd_timer = NPUTimer()
         self._set_vars()
 
-        # shapes for input tensors and extra tensors
-        self.input_shape_dict = {}  # type: Dict[str, Dict[str, List[int]]]
-        self.input_extra_dict = {}  # type: Dict[str, Dict[str, List[int]]]
         # size of inputs and outputs
         self.input_size_dict = {}
         self.output_size_dict = {}
@@ -115,7 +112,7 @@ class TinkerProfiler:
         return output_data, new_mem_reserved - mem_reserved, new_mem_allocated - mem_allocated, new_mem_reserved
 
     @staticmethod
-    def extract_input_tensors(tensors, InitTensorInfo):
+    def extract_input_tensors(tensors):
         res = {}
 
         for key, value in tensors.items():
@@ -199,11 +196,9 @@ class TinkerProfiler:
         output_grads = []
         # add one more dummy op for each output tensor
         for output_tensor in origin_outputs:
-            pool_op = torch.nn.Identity()  # exactly dummy，原本按tensor维度使用AdaptiveMaxPool2~1d，不确定是否影响
-            output_tensor_ = pool_op(output_tensor)
-            output_tensor_grad = torch.randn(output_tensor_.size(), requires_grad=False, device=self.DEVICE,
+            output_tensor_grad = torch.randn(output_tensor.size(), requires_grad=False, device=self.DEVICE,
                                              dtype=self.grad_type)
-            origin_grad = torch.autograd.grad(outputs=output_tensor_, grad_outputs=output_tensor_grad,
+            origin_grad = torch.autograd.grad(outputs=output_tensor, grad_outputs=output_tensor_grad,
                                               inputs=output_tensor,
                                               allow_unused=False, retain_graph=False)
             output_grads.append(origin_grad[0])
@@ -264,7 +259,6 @@ class TinkerProfiler:
 
         # 模拟loss grad
         origin_outputs, output_grads = self.get_outputs_and_grads(output_data)
-
         origin_outputs = sum([torch.mean(origin_output) for origin_output in origin_outputs])
         # 反向预热
         self.adapter.pre_time_profile_backward_step()
@@ -323,13 +317,10 @@ class TinkerProfiler:
         self.adapter.pre_mem_profile_backward_step()
         torch.cuda.synchronize()
 
-        if "embedding" in block_info.name:
+        backward_input_tensors = get_backward_input_tensors(block_info, input_data)
+        if backward_input_tensors is None:
             torch.autograd.backward(outputs, grad_tensors=output_grads, retain_graph=True)
         else:
-            backward_input_tensors = []
-            for input_name in input_data:
-                if input_data[input_name] is not None and input_data[input_name].requires_grad:
-                    backward_input_tensors.append(input_data[input_name])
             self.adapter.backward_step(backward_input_tensors, outputs, output_grads)
 
         mem_reserved_bwd = byte_to_mb(torch.cuda.memory_reserved())
@@ -356,7 +347,6 @@ class TinkerProfiler:
         # 2. 准备反向所需输出
         outputs, output_grads = self.get_outputs_and_grads(output_data)
         # 3. 将输出置为标量张量，以满足框架要求(Pseudo-deallocate (i.e., set to scalar) the output tensor's '.data' field.)
-        # todo 考虑封装并移入adapter deallocate_output_tensor
         outputs = sum([torch.mean(origin_output) for origin_output in outputs])
         # 4. 运行反向并测量时间
         if index >= self.args.prof_warmup_times:
@@ -371,15 +361,21 @@ class TinkerProfiler:
             return
         args = self.args
         profile_logger.info(f"====== PROFILING RESULTS ({self.profile_args.model}{self.profile_args.hint}) ======")
-        result_title = ["block_name", "forward-compute", "backward-compute", "input_size", "output_size", "weights",
+        result_title = ["config", "block_name", "forward-compute", "backward_compute", "input_size", "output_size",
+                        "weights",
                         "activations", "fwd_reserved", "bwd_reserved"]
-        with open(os.path.join(args.prof_path, self.profile_args.file_name), 'w') as f_result:
+        csv_path = os.path.join(args.prof_path, "profiled_data.csv")
+        csv_exists = os.path.isfile(csv_path)
+        with open(csv_path, 'a') as f_result:
             f_csv = csv.writer(f_result)
-            f_csv.writerow(result_title)
+            if not csv_exists:
+                f_csv.writerow(result_title)
             for block_info in block_list:
                 # fwd_time, bwd_time, input_size, output_size, weight_size, activations, reserved_fwd, reserved_bwd
-                datas = [block_info.name] + [f'{float(info):.3f}' for info in self.profiled_results[block_info.name]]
-                f_csv.writerow(datas)
+                data = [f'{float(info):.3f}' for info in self.profiled_results[block_info.name]]
+                row = [self.profile_args.file_name[:-4]] + [block_info.name] + data
+                f_csv.writerow(row)
+            f_csv.writerow([])
 
     def update_micro_batch_size(self, new_mbs):
         # todo 丑陋的刷新mbs方式
@@ -402,7 +398,6 @@ class TinkerProfiler:
 
     def update_tensor_map(self, block_infos: List[BlockInfo], mbs):
         forward_output = None
-        InitTensorInfo = namedtuple('InitTensorInfo', ['shape', 'requires_grad', 'device', 'dtype', 'element_size'])
         # 初始化
         if self.block_tensor_map is None:
             first_input = self._get_first_input()
@@ -414,8 +409,8 @@ class TinkerProfiler:
                 input_tensors = block_info.get_input_tensors(first_input, forward_output)
                 forward_output = wrapped_block(input_tensors)
 
-                extract_input_tensors_info = self.extract_input_tensors(input_tensors, InitTensorInfo)
-                extract_output_tensors_info = self.extract_input_tensors(forward_output, InitTensorInfo)
+                extract_input_tensors_info = self.extract_input_tensors(input_tensors)
+                extract_output_tensors_info = self.extract_input_tensors(forward_output)
                 block_tensor_map[block_info.name] = extract_input_tensors_info, extract_output_tensors_info
             self.block_tensor_map = block_tensor_map
             self.last_mbs = mbs
@@ -444,14 +439,14 @@ class TinkerProfiler:
         self.output_size_dict = {}
         self.profiled_results = {}
 
-    def run_profile(self, task, already_oom=False):
+    def run_profile(self, task_mbs, already_oom=False):
         args = self.args
         block_infos = get_model_block_infos(self.adapter)
         # 重新初始化，避免不同task间的影响；同时相较于原来的unique_name形式，节约了不少显存
         self.reset_params()
 
         try:
-            self.update_micro_batch_size(task["mbs"])
+            self.update_micro_batch_size(task_mbs)
         except AssertionError:
             traceback.print_exc()
             profile_logger.error(
@@ -459,7 +454,7 @@ class TinkerProfiler:
             return False
 
         # 遍历一轮block，自动生成block中的张量信息，供后续 get_inputs使用
-        self.update_tensor_map(block_infos, task["mbs"])
+        self.update_tensor_map(block_infos, task_mbs)
         # infer the data size according to block specs
 
         self.infer_data_size(block_infos)
@@ -539,7 +534,7 @@ def main():
     args = adapter.get_args()
     # get profiling tasks
     # "task"s are defined by unique {model, size, mbs} pairs
-    all_prof_tasks = []
+    all_tasks_mbs = []
     # todo 当前基于传入配置profiling, model_prof_config 可以专注完成搜索范围指定的工作
     model_name = args.prof_model_name
     # todo 待拓展单次拉起torchrun的profiling维度
@@ -553,16 +548,16 @@ def main():
         # 规避部分 mbs oom
         if mbs >= args.prof_mbs_limit:
             break
-        all_prof_tasks.append({"model": model_name, "size": model_size, "mbs": mbs})  # 一个prof_task的tp是固定的
+        all_tasks_mbs.append(mbs)  # 一个prof_task的tp是固定的
 
     oom_record = False
     # run profiling tasks
-    for prof_task in all_prof_tasks:
-        if prof_task["mbs"] >= args.prof_mbs_limit:
+    for task_mbs in all_tasks_mbs:
+        if task_mbs >= args.prof_mbs_limit:
             oom_record = True
-        run_well = tinker_profiler.run_profile(prof_task, oom_record)
+        run_well = tinker_profiler.run_profile(task_mbs, oom_record)
         if not run_well and not oom_record:
-            profile_logger.info(f"[Tinker-Profiler] OOM when mbs={prof_task['mbs']}")
+            profile_logger.info(f"[Tinker-Profiler] OOM when mbs={task_mbs}")
             oom_record = True
 
     end_profiling_time = time.time()

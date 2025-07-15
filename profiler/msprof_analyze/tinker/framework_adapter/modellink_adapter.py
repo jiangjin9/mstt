@@ -72,6 +72,10 @@ class ModelLinkAdapter(ABC):
     def pre_mem_profile_backward_step(self):
         pass
 
+    @abstractmethod
+    def deallocate_output_tensor(self, outputs, deallocate_outputs):
+        pass
+
 
 class ModelLinkAdapter11(ModelLinkAdapter):
 
@@ -141,6 +145,12 @@ class ModelLinkAdapter11(ModelLinkAdapter):
         args = self.get_args()
         args.model_type = ModelType.encoder_or_decoder
         return model_provider()
+
+    def deallocate_output_tensor(self, outputs, deallocate_outputs):
+        from megatron.core.pipeline_parallel import schedules
+        for _, origin_output in outputs.items():
+            schedules.deallocate_output_tensor(origin_output, deallocate_outputs)
+
 
 
 class ModelLinkAdapter10(ModelLinkAdapter11):

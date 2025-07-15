@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import List, Dict
 
 from tinker.utils.block_args import BlockArgs
-from tinker.utils.profile_args import ProfileArgs
+from tinker.profiler.profile_classes import ProfileArgs
 
 
 @dataclass(frozen=True)

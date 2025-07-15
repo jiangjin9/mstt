@@ -37,6 +37,10 @@ VERSION_ALIASES: Dict[str, Version] = {
     "1.0.RC3": Version.MindSpeed_LLM_1_0_rc3,
 }
 
+PYTHON_STANDARD_INDENT = ' ' * 4
+
+MODULE_NAME = 'genned_block_forward'
+
 
 def version_parse(version_str: str) -> Version:
     normalized_str = version_str.strip().upper()

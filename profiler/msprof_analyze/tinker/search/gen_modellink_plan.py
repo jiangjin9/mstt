@@ -31,7 +31,7 @@ from tinker.utils.logger import logger, init_log
 from tinker.search.cost_model import TinkerCostModel
 from tinker.search.arguments import print_args, preprocess_args
 from tinker.utils.convert_to_trainsh import convert_to_train_script
-from tinker.utils.profile_args import ProfileArgs
+from tinker.profiler.profile_classes import ProfileArgs
 
 MAX_FLOAT = 1.0e9
 PRECISION_REDUNDANCY = 1.0e-7

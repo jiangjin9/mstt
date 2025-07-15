@@ -16,7 +16,45 @@
 import re
 from dataclasses import dataclass, fields
 
-from tinker.profiler.profile_space import ScriptArgs
+import torch
+
+
+@dataclass(frozen=True)
+class ScriptArgs:
+    tp: int = 1
+    sp: int = 0
+    ep: int = 1
+
+    @property
+    def cmd_text_list(self):
+        return [str(value) for value in self.__dict__.values()]
+
+    def items(self):
+        return self.__dict__.items()
+
+    def is_legal(self, max_npu, args):
+        p_times = 1
+        for p in [self.tp, self.ep]:
+            if p > 1:
+                p_times *= p
+        illegal = [
+            max_npu % p_times,
+            self.tp == 1 and self.sp,
+            args.hidden_size % self.tp,
+            args.ffn_hidden_size % self.tp,
+            args.num_attention_heads % self.tp,
+            args.group_query_attention and args.num_query_groups % self.tp,
+            args.seq_length % self.tp and self.sp,
+            self.ep > 1 and not hasattr(args, 'num_experts')
+        ]
+        if not hasattr(args, 'num_experts'):
+            return not any(illegal)
+        # MoE
+        illegal.extend([
+            self.tp > 1 and not self.sp,
+            args.num_experts % self.ep,
+        ])
+        return not any(illegal)
 
 
 @dataclass(frozen=True)
@@ -77,3 +115,12 @@ class ProfileArgs(ScriptArgs):
                 continue
             text += f'{pre_split}{k}{post_split}{v}'
         return text
+
+
+@dataclass(frozen=True)
+class InitTensorInfo:
+    shape: torch.Size
+    requires_grad: bool
+    device: torch.device
+    dtype: torch.dtype
+    element_size: int

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import List, Dict
 
 from tinker.utils.logger import logger
-from tinker.utils.profile_args import ProfileArgs
+from tinker.profiler.profile_classes import ProfileArgs
 
 
 @dataclass

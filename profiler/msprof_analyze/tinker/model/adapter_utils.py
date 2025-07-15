@@ -27,10 +27,8 @@ from tinker.model.block_adapters import BlockAdapter, legacy_block_adapters, mco
 from tinker.utils.config import TINKER_DIR
 from tinker.utils.logger import logger
 from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx, get_lines, read_file, path_to_package
+from tinker.utils.constant import MODULE_NAME, PYTHON_STANDARD_INDENT
 
-PYTHON_STANDARD_INDENT = ' ' * 4
-
-MODULE_NAME = 'genned_block_forward'
 block_adapter_file_path = os.path.join(TINKER_DIR, f'model/{MODULE_NAME}.py')
 
 
