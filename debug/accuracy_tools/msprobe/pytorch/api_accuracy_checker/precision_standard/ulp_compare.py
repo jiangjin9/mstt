@@ -201,6 +201,8 @@ class UlpPrecisionCompare(BasePrecisionCompare):
             ulp_err_proportion_ratio = CompareConst.SPACE
             npu_ulp_err_proportion = self._get_and_convert_value(self.row_npu, 
                                                                  ApiPrecisionCompareColumn.ULP_ERR_PROPORTION, "NPU")
+            mean_ulp_err_inf_nan_consistency = True
+            ulp_err_proportion_ratio_inf_nan_consistency = True
         else:
             mean_ulp_err, mean_ulp_err_inf_nan_consistency, mean_ulp_err_message = self._compute_mean_ulp_err()
             compare_message += mean_ulp_err_message
