@@ -60,7 +60,7 @@ class TestCaseFactory:
         return cls._load_ut_cases('test_layout_hierarchy_controller/mock_compare_statis_graph.vis')
 
     @classmethod
-    def _load_ut_cases(cls, file_name):
+    def load_ut_cases(cls, file_name):
         """从JSON文件加载测试用例"""
         path = os.path.join(cls.UT_CASE_DIR, file_name)
         with open(path, 'r', encoding='utf-8') as f:
