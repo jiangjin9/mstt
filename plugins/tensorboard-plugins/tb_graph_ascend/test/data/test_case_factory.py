@@ -108,8 +108,8 @@ class TestCaseFactory:
         return cls._load_st_cases('mock_compare_resnet_data.vis')
 
     @classmethod
-    def _load_st_cases(cls, filename):
+    def load_st_cases(cls, file_name):
         """从JSON文件加载测试用例"""
-        path = os.path.join(cls.ST_CASE_DIR, filename)
+        path = os.path.join(cls.ST_CASE_DIR, file_name)
         with open(path, 'r', encoding='utf-8') as f:
             return json.load(f)
