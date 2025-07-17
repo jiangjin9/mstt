@@ -18,6 +18,7 @@ import threading
 from abc import ABC, abstractmethod
 from collections import defaultdict
 
+from msprobe.core.common.log import logger
 from msprobe.core.common.runtime import Runtime
 from msprobe.core.common.utils import Const, ThreadSafe
 from msprobe.core.data_dump.data_processor.base import (ModuleBackwardInputsOutputs, ModuleForwardInputsOutputs)
@@ -148,6 +149,11 @@ class BaseHookManager(ABC):
 
     def _build_forward_pre_hook(self, hook_type, full_name, api_name):
         def forward_pre_hook(module, args, kwargs=None):
+            """
+            为确保多线程场景下 L1 级别数据采集的正确性，每个封装后的 API 的 init 方法和 forward_pre_hook 需要确保在一个线程内连续完成，
+            因此在 API 的 init 方法执行 ThreadSafe.acquire() 加锁操作，
+            并且在 API 的 forward_pre_hook 方法执行 ThreadSafe.release() 释放锁操作。
+            """
             if hook_type == Const.MODULE:
                 return
 
@@ -156,25 +162,30 @@ class BaseHookManager(ABC):
                 ThreadSafe.release()
                 return
 
+            module.forward_data_collected = True
+            self._add_count(api_name)
+            if getattr(self.config, "online_run_ut", False):
+                ThreadSafe.release()
+                return
+
+            BaseHookManager.inner_switch[tid] = True
             if kwargs is None:
                 kwargs = module.msprobe_input_kwargs if hasattr(module, 'msprobe_input_kwargs') else {}
-            with self._no_grad_context():
-                BaseHookManager.inner_switch[tid] = False
-                module.forward_data_collected = True
-                self._add_count(api_name)
-                module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=None)
-                self.data_collector.update_api_or_module_name(full_name)
-                if getattr(self.config, "online_run_ut", False):
-                    BaseHookManager.inner_switch[tid] = False
-                    ThreadSafe.release()
-                    return
-                self.data_collector.forward_input_data_collect(
-                    full_name,
-                    module,
-                    self._pid,
-                    module_input_output,
-                    self._is_recompute
-                )
+            try:
+                with self._no_grad_context():
+                    module_input_output = ModuleForwardInputsOutputs(args=args, kwargs=kwargs, output=None)
+                    self.data_collector.update_api_or_module_name(full_name)
+                    self.data_collector.forward_input_data_collect(
+                        full_name,
+                        module,
+                        self._pid,
+                        module_input_output,
+                        self._is_recompute
+                    )
+            except Exception as e:
+                logger.error(f"The forward pre hook execution of the {full_name} API failed.")
+                raise e
+            finally:
                 BaseHookManager.inner_switch[tid] = False
                 ThreadSafe.release()
 
