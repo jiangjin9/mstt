@@ -25,39 +25,39 @@ class TestCaseFactory:
 
     @classmethod
     def get_process_task_add_cases(cls):
-        return cls._load_ut_cases('test_match_node_controller/process_task_add_case.json')
+        return cls.load_ut_cases('test_match_node_controller/process_task_add_case.json')
     
     @classmethod
     def get_process_task_delete_cases(cls):
-        return cls._load_ut_cases('test_match_node_controller/process_task_delete_case.json')
+        return cls.load_ut_cases('test_match_node_controller/process_task_delete_case.json')
     
     @classmethod
     def get_process_task_add_child_layer_cases(cls):
-        return cls._load_ut_cases('test_match_node_controller/process_task_add_child_layer.json')
+        return cls.load_ut_cases('test_match_node_controller/process_task_add_child_layer.json')
     
     @classmethod
     def get_process_task_delete_child_layer_cases(cls):
-        return cls._load_ut_cases('test_match_node_controller/process_task_delete_child_layer.json')
+        return cls.load_ut_cases('test_match_node_controller/process_task_delete_child_layer.json')
     
     @classmethod
     def get_process_task_add_child_layer_by_config_cases(cls):
-        return cls._load_ut_cases('test_match_node_controller/process_task_add_child_layer_by_config.json')
+        return cls.load_ut_cases('test_match_node_controller/process_task_add_child_layer_by_config.json')
 
     @classmethod
     def get_change_expand_state_cases(cls):
-        return cls._load_ut_cases('test_layout_hierarchy_controller/change_expand_state_case.json')
+        return cls.load_ut_cases('test_layout_hierarchy_controller/change_expand_state_case.json')
     
     @classmethod
     def get_update_hierarchy_data_cases(cls):
-        return cls._load_ut_cases('test_layout_hierarchy_controller/update_hierarchy_data_case.json')
+        return cls.load_ut_cases('test_layout_hierarchy_controller/update_hierarchy_data_case.json')
     
     @classmethod
     def load_single_graph_test_data(cls):
-        return cls._load_ut_cases('test_layout_hierarchy_controller/mock_single_statis_graph.vis')
+        return cls.load_ut_cases('test_layout_hierarchy_controller/mock_single_statis_graph.vis')
     
     @classmethod
     def load_compare_graph_test_data(cls):
-        return cls._load_ut_cases('test_layout_hierarchy_controller/mock_compare_statis_graph.vis')
+        return cls.load_ut_cases('test_layout_hierarchy_controller/mock_compare_statis_graph.vis')
 
     @classmethod
     def load_ut_cases(cls, file_name):
@@ -69,43 +69,43 @@ class TestCaseFactory:
     # ST
     @classmethod
     def get_load_graph_config_info_cases(cls):
-        return cls._load_st_cases('test_load_graph_config_info.json')
+        return cls.load_st_cases('test_load_graph_config_info.json')
     
     @classmethod
     def get_load_graph_all_node_list_cases(cls):
-        return cls._load_st_cases('test_load_graph_all_node_list.json')
+        return cls.load_st_cases('test_load_graph_all_node_list.json')
     
     @classmethod
     def get_change_node_expand_state_cases(cls):
-        return cls._load_st_cases('test_change_node_expand_state.json')
+        return cls.load_st_cases('test_change_node_expand_state.json')
     
     @classmethod
     def get_test_add_match_nodes_cases(cls):
-        return cls._load_st_cases('test_add_match_nodes.json')
+        return cls.load_st_cases('test_add_match_nodes.json')
     
     @classmethod
     def get_test_update_hierarchy_data_cases(cls):
-        return cls._load_st_cases('test_update_hierarchy_data.json')
+        return cls.load_st_cases('test_update_hierarchy_data.json')
     
     @classmethod
     def get_test_delete_match_nodes_cases(cls):
-        return cls._load_st_cases('test_delete_match_nodes.json')
+        return cls.load_st_cases('test_delete_match_nodes.json')
     
     @classmethod
     def get_test_get_node_info_cases(cls):
-        return cls._load_st_cases('test_get_node_info.json')
+        return cls.load_st_cases('test_get_node_info.json')
     
     @classmethod
     def get_test_add_match_nodes_by_config_cases(cls):
-        return cls._load_st_cases('test_add_match_nodes_by_config.json')
+        return cls.load_st_cases('test_add_match_nodes_by_config.json')
 
     @classmethod
     def get_test_update_colors_cases(cls):
-        return cls._load_st_cases('test_update_colors.json')
+        return cls.load_st_cases('test_update_colors.json')
 
     @classmethod
     def load_compare_resnet_test_data(cls):
-        return cls._load_st_cases('mock_compare_resnet_data.vis')
+        return cls.load_st_cases('mock_compare_resnet_data.vis')
 
     @classmethod
     def load_st_cases(cls, file_name):
