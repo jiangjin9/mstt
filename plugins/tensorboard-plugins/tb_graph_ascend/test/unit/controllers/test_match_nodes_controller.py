@@ -69,10 +69,8 @@ class TestMatchNodesController:
                              ids=lambda c: f"{c['case_id']}:{c['description']}")
     def test_process_task_add_child_layer_by_config(self, test_case):
         """测试根据配置文件添加子节点层功能"""
-        
         graph_data, match_node_links, task = test_case['input'].values()
         excepted = test_case['expected']
         actual = MatchNodesController.process_task_add_child_layer_by_config(graph_data, match_node_links, task)
-        print(test_case['case_id'], actual)
         assert actual == excepted
    
