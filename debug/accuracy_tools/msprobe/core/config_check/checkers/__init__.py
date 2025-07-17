@@ -15,13 +15,11 @@
 
 __all__ = ['BaseChecker', 'apply_patches']
 
-import msprobe.pytorch.config_checking.checkers.env_args_checker
-import msprobe.pytorch.config_checking.checkers.pip_checker
-import msprobe.pytorch.config_checking.checkers.dataset_checker
-import msprobe.pytorch.config_checking.checkers.weights_checker
-import msprobe.pytorch.config_checking.checkers.hyperparameter_checker
-import msprobe.pytorch.config_checking.checkers.random_checker
+import msprobe.core.config_check.checkers.env_args_checker
+import msprobe.core.config_check.checkers.pip_checker
+import msprobe.core.config_check.checkers.dataset_checker
+import msprobe.core.config_check.checkers.weights_checker
+import msprobe.core.config_check.checkers.hyperparameter_checker
+import msprobe.core.config_check.checkers.random_checker
 
-from msprobe.pytorch.config_checking.checkers.random_checker import apply_patches
-
-from msprobe.pytorch.config_checking.checkers.base_checker import BaseChecker
+from msprobe.core.config_check.checkers.base_checker import BaseChecker

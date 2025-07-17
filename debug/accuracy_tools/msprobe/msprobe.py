@@ -22,6 +22,8 @@ from msprobe.core.common.log import logger
 from msprobe.core.compare.utils import _compare_parser
 from msprobe.core.compare.compare_cli import compare_cli
 from msprobe.core.compare.merge_result.merge_result_cli import _merge_result_parser, merge_result_cli
+from msprobe.core.config_check.config_check_cli import _config_checking_parser, \
+            _run_config_checking_command
 
 
 def is_module_available(module_name):
@@ -51,13 +53,14 @@ def main():
     graph_service_cmd_parser = subparsers.add_parser('graph')
     op_generate_cmd_parser = subparsers.add_parser('op_generate')
     merge_result_parser = subparsers.add_parser('merge_result')
-    config_checking_parser = subparsers.add_parser('config_checking')
+    config_checking_parser = subparsers.add_parser('config_check')
     nan_analyze_parser = subparsers.add_parser('nan_analyze')
-    diff_analyze_parser = subparsers.add_parser('diff_analyze')
+    _config_checking_parser(config_checking_parser)
     _compare_parser(compare_cmd_parser)
     _merge_result_parser(merge_result_parser)
 
     is_torch_available = is_module_available("torch")
+
     if len(sys.argv) < 4:
         parser.print_help()
         sys.exit(0)
@@ -73,8 +76,6 @@ def main():
         from msprobe.visualization.graph_service import _pt_graph_service_parser, _pt_graph_service_command
         from msprobe.pytorch.api_accuracy_checker.generate_op_script.op_generator import _op_generator_parser, \
             _run_operator_generate_commond
-        from msprobe.pytorch.config_checking.config_checking import _config_checking_parser, \
-            _run_config_checking_command
         from msprobe.nan_analyze.analyzer import _nan_analyze_parser, _run_nan_analyze
         from msprobe.find_first.analyzer import _diff_analyze_parser, _run_diff_analyze
 
@@ -86,7 +87,6 @@ def main():
         _run_overflow_check_parser(run_overflow_check_cmd_parser)
         _pt_graph_service_parser(graph_service_cmd_parser)
         _op_generator_parser(op_generate_cmd_parser)
-        _config_checking_parser(config_checking_parser)
         _nan_analyze_parser(nan_analyze_parser)
         _diff_analyze_parser(diff_analyze_parser)
 
@@ -128,7 +128,7 @@ def main():
             compare_cli(args)
         elif sys.argv[3] == "merge_result":
             merge_result_cli(args)
-        elif sys.argv[3] == "config_checking":
+        elif sys.argv[3] == "config_check":
             _run_config_checking_command(args)
         elif sys.argv[3] == "nan_analyze":
             _run_nan_analyze(args)
@@ -154,6 +154,8 @@ def main():
         elif sys.argv[3] == "code_mapping":
             from msprobe.mindspore.code_mapping.main import code_mapping_main
             code_mapping_main(args)
+        elif sys.argv[3] == "config_check":
+            _run_config_checking_command(args)
 
 
 if __name__ == "__main__":

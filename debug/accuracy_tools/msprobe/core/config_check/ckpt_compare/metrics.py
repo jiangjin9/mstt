@@ -13,12 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import torch
-from torch.nn import functional as F
+import numpy as np
 
-from msprobe.pytorch.common.log import logger
+from msprobe.core.common.log import logger
+from msprobe.core.compare.npy_compare import CompareOps
 
-MAX_SLICE = 1000000
 
 
 def in_different_shape(a, b):
@@ -33,46 +32,37 @@ def l2_distance(a, b):
         return None
     if in_different_shape(a, b):
         return None
-    return (a - b).square().sum().sqrt().item()
+    return np.linalg.norm(a - b).item()
 
 
-def cos_sim(a, b, eps=1e-8):
+def cos_sim(a, b):
     if a is None or b is None:
-        return None
-    if a.dtype not in [torch.float64, torch.float32, torch.float16, torch.bfloat16]:
         return None
 
     if in_different_shape(a, b):
         return None
-    if a.dim() > 0:
+    if a.ndim > 0:
         a = a.flatten().squeeze()
         b = b.flatten().squeeze()
 
-    num_element = a.numel()
-    if num_element > MAX_SLICE:
-        logger.info(f'num parameters: {num_element}. Calculate cos by chunks')
-        n_batch = num_element // MAX_SLICE + 1
-        sim = 0
-        total_norm_a = eps
-        total_norm_b = eps
-        for i in range(n_batch):
-            slice_a = a[i * MAX_SLICE: min((i + 1) * MAX_SLICE, num_element)]
-            slice_b = b[i * MAX_SLICE: min((i + 1) * MAX_SLICE, num_element)]
-            slice_sim = (slice_a * slice_b).sum().item()
-            total_norm_a += (slice_a ** 2).sum().item()
-            total_norm_b += (slice_a ** 2).sum().item()
-            sim += slice_sim
-        sim = sim / total_norm_a ** 0.5 / total_norm_b ** 0.5
+    num = a.dot(b)
+    a_norm = np.linalg.norm(a)
+    b_norm = np.linalg.norm(b)
 
-    else:
-        sim = F.cosine_similarity(a, b, dim=0, eps=eps).item()
+    if a_norm == 0 and b_norm == 0:
+        return 1.
+    if a_norm == 0 or b_norm == 0:
+        logger.warning(f'One tensor norm is zero.')
+        return None
 
-    return sim
+    sim = num / (a_norm * b_norm)
+
+    return sim.item()
 
 
 def numel(a, b):
-    n1 = a.numel()
-    n2 = b.numel()
+    n1 = a.size
+    n2 = b.size
     if n1 != n2:
         logger.warning('parameters have different number of element')
         return (n1, n2)
@@ -80,11 +70,9 @@ def numel(a, b):
 
 
 def shape(a, b):
-    s1 = a.shape
-    s2 = b.shape
     if in_different_shape(a, b):
-        return [list(s1), list(s2)]
-    return list(s1)
+        return [list(a.shape), list(b.shape)]
+    return list(a.shape)
 
 
 METRIC_FUNC = {

@@ -16,10 +16,11 @@
 from typing import Dict
 from tqdm import tqdm
 
-from msprobe.core.common.file_utils import save_json, check_file_or_directory_path
-from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.config_checking.ckpt_compare.megatron_loader import load_megatron_weights
-from msprobe.pytorch.config_checking.ckpt_compare.metrics import METRIC_FUNC
+from msprobe.core.common.file_utils import save_json, check_path_before_create, check_path_not_exists
+from msprobe.core.common.log import logger
+from msprobe.core.config_check.ckpt_compare.megatron_loader import load_megatron_weights
+from msprobe.core.config_check.ckpt_compare.metrics import METRIC_FUNC
+
 
 
 def compare_checkpoints(ckpt_path1, ckpt_path2, output_path) -> Dict:
@@ -43,7 +44,8 @@ def compare_checkpoints(ckpt_path1, ckpt_path2, output_path) -> Dict:
     """
 
     # Load both checkpoints
-    check_file_or_directory_path(output_path)
+    check_path_before_create(output_path)
+    check_path_not_exists(output_path)
     weights1 = load_megatron_weights(ckpt_path1)
     weights2 = load_megatron_weights(ckpt_path2)
     
@@ -55,14 +57,15 @@ def compare_checkpoints(ckpt_path1, ckpt_path2, output_path) -> Dict:
     logger.warning(f'Parameters not in ckpt2: {set(weights1) - set(weights2)}')
     logger.warning(f'Parameters not in ckpt1: {set(weights2) - set(weights1)}')
     for key in tqdm(common):
-        tensor1 = weights1[key].float()
-        tensor2 = weights2[key].float()
+        tensor1 = weights1[key]
+        tensor2 = weights2[key]
         
         results[key] = {}
         for metric, func in METRIC_FUNC.items():
             try:
                 results[key][metric] = func(tensor1, tensor2)
             except Exception as e:
+                results[key][metric] = 'error'
                 logger.warning(f'Error when calculate {metric} for reason: {e}')
 
     # Write results to JSON file

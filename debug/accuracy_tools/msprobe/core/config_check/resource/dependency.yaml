@@ -13,26 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-HCCL_DETERMINISTIC:
-  - name: HCCL_DETERMINISTIC
-    default_value: False
-
-HCCL_ALGO: 
-  - name: HCCL_ALGO
-    default_value: None
-
-HCCL_INTRA_ROCE_ENABLE:
-  - name: HCCL_INTRA_ROCE_ENABLE
-    default_value: 0
-
-HCCL_INTRA_PICE_ENABLE:
-  - name: HCCL_INTRA_PICE_ENABLE
-    default_value: 1
-
-ASCEND_LAUNCH_BLOCKING:
-  - name: ASCEND_LAUNCH_BLOCKING
-    default_value: False
-
-ASCEND_RT_VISIBLE_DEVICE:
-  - name: ASCEND_RT_VISIBLE_DEVICE
-    default_value: None
+dependency:
+  - transformers
+  - deepspeed
+  - megatron
+  - numpy
+  - datasets
+  - peft
