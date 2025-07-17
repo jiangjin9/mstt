@@ -255,7 +255,7 @@
                         "DefaultModel",
                         "Module.fc.Linear.forward.0"
                     ],
-                    "precisionIndex": "NaN",
+                    "precisionIndex": 0.0,
                     "overflowLevel": "NaN",
                     "matchedDistributed": {}
                 },
