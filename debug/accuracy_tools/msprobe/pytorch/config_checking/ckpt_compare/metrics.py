@@ -15,10 +15,21 @@
 
 import torch
 from torch.nn import functional as F
-
+import numpy as np
 from msprobe.pytorch.common.log import logger
 
 MAX_SLICE = 1000000
+
+
+try:
+    import torch_npu
+except ImportError:
+    if torch.cuda.is_available():
+        device = torch.device('cuda')
+    else:
+        device = torch.device('cpu')
+else:
+    device = torch.device('npu')
 
 
 def in_different_shape(a, b):
@@ -87,9 +98,70 @@ def shape(a, b):
     return list(s1)
 
 
+def svd_entropy(param):
+    if isinstance(param, np.ndarray):
+        param = torch.from_numpy(param)
+    param = param.to(device)
+    if param.ndim == 2:
+        u, s, v = torch.svd_lowrank(param.float(), q=200)
+        p = s / torch.sum(s)
+        entropy = -torch.sum(p * torch.log2(p)).item()
+        s0 = s[0].item()
+    elif param.ndim == 3:
+        entropy = []
+        s0 = []
+        for i in range(param.shape[0]):
+            u, s, v = torch.svd_lowrank(param[i, ...].float(), q=200)
+            p = s / torch.sum(s)
+            entropy.append(-torch.sum(p * torch.log2(p)).item())
+            s0.append(s[0].item())
+    else:
+        entropy = float('nan')
+        s0 = float('nan')
+    return entropy, s0
+
+
+def max_eigenvalue(tensor, num_iterations=3):
+    tensor = tensor.float()
+    in_features = tensor.shape[1]
+    u = torch.randn(in_features).to(tensor.device)
+    u = u / u.norm()
+    input_seq = torch.matmul(tensor.T, tensor)
+    for _ in range(num_iterations):
+        v = torch.matmul(input_seq, u)
+        spectral_norm = torch.matmul(v.T, u)
+        u = v / v.norm()
+    return spectral_norm.sqrt()
+
+
+def stable_rank(param):
+    if isinstance(param, np.ndarray):
+        param = torch.from_numpy(param)
+    param = param.to(device)
+    if param.ndim == 2:
+        eig = max_eigenvalue(param)
+        f_norm = torch.norm(param, p='fro')
+        sr = (f_norm / eig).item()
+    elif param.ndim == 3:
+        sr = []
+        for i in range(param.shape[0]):
+            eig = max_eigenvalue(param[i, ...])
+            f_norm = torch.norm(param[i, ...], p='fro')
+            sr = (f_norm / eig).item()
+    else:
+        sr = float('nan')
+    return sr
+
+
 METRIC_FUNC = {
     'l2': l2_distance, 
     'cos': cos_sim, 
     'numel': numel, 
     'shape': shape
     }
+
+
+MEASURING_FUNC = {
+    'svd_entropy': svd_entropy,
+    'stable_rank': stable_rank
+}

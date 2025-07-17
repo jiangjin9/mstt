@@ -15,7 +15,7 @@
 
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.config_checking.config_checker import ConfigChecker
-from msprobe.pytorch.config_checking.ckpt_compare.compare_weight import compare_checkpoints
+from msprobe.pytorch.config_checking.ckpt_compare.compare_weight import compare_checkpoints, measure_checkpoints
 
 
 def pack(config_filepath):
@@ -29,7 +29,8 @@ def compare(bench_zip_path, cmp_zip_path, outpath):
 def _config_checking_parser(parser):
     parser.add_argument('-pack', '--pack', help='Pack a directory into a zip file')
     parser.add_argument('-c', '--compare', nargs=2, help='Compare two zip files or ckpt dir')
-    parser.add_argument('-s', '--ckpt-sim', default=False, action='store_true', 
+    parser.add_argument('-m', '--measure', nargs=1, help='Measure checkpoints using svd entropy')
+    parser.add_argument('-s', '--ckpt-sim', default=False, action='store_true',
                         help='Calculate the similarity of two ckpt')
     parser.add_argument('-o', '--output', help='output path, default is current directory')
 
@@ -44,6 +45,10 @@ def _run_config_checking_command(args):
         else:
             output_dirpath = args.output if args.output else "./config_check_result"
             compare(args.compare[0], args.compare[1], output_dirpath)
+    elif args.measure:
+        logger.info(f"Measure checkpoints")
+        output_path = args.output if args.output else "./ckpt_measure_out.json"
+        measure_checkpoints(args.measure[0], output_path)
     else:
         logger.error("The param is not correct, you need to give '-pack' for pack or '-c' for compare.")
         raise Exception("The param is not correct, you need to give '-pack' for pack or '-c' for compare.")
