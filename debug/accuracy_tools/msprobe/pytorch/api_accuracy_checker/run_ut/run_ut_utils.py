@@ -174,7 +174,7 @@ def generate_device_params(input_args, input_kwargs, need_backward, api_name):
         if isinstance(arg_in, (list, tuple)):
             return type(arg_in)(recursive_arg_to_device(arg, to_detach, depth=depth+1) for arg in arg_in)
         elif isinstance(arg_in, torch.Tensor):
-            if is_dtype_fp8(arg_in.dtype) or (not IS_GPU and isinstance(arg_in, torch_npu.HiFloat8Tensor)):
+            if is_dtype_fp8(arg_in.dtype) or is_hifloat8_tensor(arg_in):
                 is_fp8 = True
             if need_backward and arg_in.requires_grad:
                 arg_in = deal_detach(arg_in.clone(), to_detach).to(current_device).requires_grad_()
