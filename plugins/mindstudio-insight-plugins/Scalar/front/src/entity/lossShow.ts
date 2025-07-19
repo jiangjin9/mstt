@@ -102,7 +102,7 @@ export class LossShowInfo {
         if (!this.hasBaseData.includes(tag)) {
             this.hasBaseData.push(tag);
             this.showList[tag] = [file.path];
-            if (this.showTagList.length < 3) {
+            if (this.showTagList.length < 1) {
                 this.showTagList.push(tag);
             }
             return true;
