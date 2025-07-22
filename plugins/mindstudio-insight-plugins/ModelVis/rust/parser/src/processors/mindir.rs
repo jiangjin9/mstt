@@ -27,9 +27,13 @@ use mindir::{
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
-use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt, StrExt};
+use crate::{AttrValue, AttrValue::*, FlatModel, Model, Node, SmartStringExt, StrExt};
 
 pub fn parse_mindir(path: &str) -> Result<Model> {
+    parse_pb::<ModelProto>(path).map(|m| m.into())
+}
+
+pub fn parse_mindir_flat(path: &str) -> Result<FlatModel> {
     parse_pb::<ModelProto>(path).map(|m| m.into())
 }
 
@@ -50,7 +54,29 @@ impl From<ModelProto> for Model {
             nodes: ctx.nodes,
             edges: ctx.edges,
             parameters: ctx.parameters,
-            subgraphs: HashMap::new(),
+            subgraphes: HashMap::new(),
+        }
+    }
+}
+
+impl From<ModelProto> for FlatModel {
+    fn from(model: ModelProto) -> Self {
+        let Some(graph) = model.graph else { unreachable!() };
+
+        let name = String::from(graph.name());
+
+        let mut ctx = Context::new(name.clone());
+
+        ctx.prepare(&model.primitives);
+        ctx.process_graph(graph);
+        ctx.detect_edges();
+
+        FlatModel {
+            name: name.clone(),
+            nodes: ctx.nodes,
+            edges: ctx.edges,
+            parameters: ctx.parameters,
+            subgraphes: HashMap::new(),
             nesting_map: HashMap::new(),
         }
     }

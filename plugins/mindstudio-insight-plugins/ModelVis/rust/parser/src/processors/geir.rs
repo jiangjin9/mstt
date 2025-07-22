@@ -24,51 +24,80 @@ use geir::{AttrDef, DataType, ModelDef, TensorDef, TensorDescriptor};
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
-use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
+use crate::{AttrValue, AttrValue::*, FlatModel, Model, Node, SmartStringExt};
+use crate::processors::geir::geir::GraphDef;
 
 impl From<ModelDef> for Model {
     fn from(value: ModelDef) -> Self {
         let Some(graph) = value.graph.first() else { unreachable!() };
 
         let name = String::from(&graph.name);
-        let mut nodes = HashMap::new();
         let parameters = HashMap::new();
-        let ops = &graph.op;
-        for op in ops {
-            let name = String::from(&op.name);
-            let op_type = String::from(&op.r#type);
-            let mut attributes = HashMap::new();
-            let input = String::from_slice(&op.input_name);
-            for (name, attr) in &op.attr {
-                if let Some(val) = parse_attr(attr) {
-                    attributes.insert(String::from(name), val);
-                }
-            }
-            let node = Node {
-                name: name.clone(),
-                opType: op_type,
-                input,
-                output: vec![],
-                attributes,
-                tensors: vec![],
-                dynamic: false,
-            };
-
-            nodes.insert(name, node);
-        }
+        let nodes = generate_nodes(graph);
 
         Model {
             name: name.clone(),
             nodes,
             edges: vec![],
             parameters,
-            subgraphs: HashMap::new(),
+            subgraphes: HashMap::new(),
+        }
+    }
+}
+
+impl From<ModelDef> for FlatModel {
+    fn from(value: ModelDef) -> Self {
+        let Some(graph) = value.graph.first() else { unreachable!() };
+
+        let name = String::from(&graph.name);
+        let parameters = HashMap::new();
+        let nodes = generate_nodes(graph);
+
+        FlatModel {
+            name: name.clone(),
+            nodes,
+            edges: vec![],
+            parameters,
+            subgraphes: HashMap::new(),
             nesting_map: HashMap::new(),
         }
     }
 }
 
+fn generate_nodes(graph: &GraphDef) -> HashMap<String, Node> {
+    let mut nodes = HashMap::new();
+    let ops = &graph.op;
+    for op in ops {
+        let name = String::from(&op.name);
+        let op_type = String::from(&op.r#type);
+        let mut attributes = HashMap::new();
+        let input = String::from_slice(&op.input_name);
+        for (name, attr) in &op.attr {
+            if let Some(val) = parse_attr(attr) {
+                attributes.insert(String::from(name), val);
+            }
+        }
+        let node = Node {
+            name: name.clone(),
+            opType: op_type,
+            input,
+            output: vec![],
+            attributes,
+            tensors: vec![],
+            dynamic: false,
+        };
+
+        nodes.insert(name, node);
+    }
+
+    nodes
+}
+
 pub fn parse_geir(path: &str) -> Result<Model> {
+    parse_pb::<ModelDef>(path).map(|m| m.into())
+}
+
+pub fn parse_geir_flat(path: &str) -> Result<FlatModel> {
     parse_pb::<ModelDef>(path).map(|m| m.into())
 }
 

@@ -22,14 +22,17 @@ use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
 use onnx::{
     AttributeProto, GraphProto, ModelProto, NodeProto, SparseTensorProto, TensorProto,
-    attribute_proto::{AttributeType, AttributeType::*},
+    attribute_proto::{AttributeType::*},
 };
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
-use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
-
+use crate::{AttrValue, AttrValue::*, FlatModel, Model, Node, SmartStringExt};
 pub fn parse_onnx(path: &str) -> Result<Model> {
+    parse_pb::<ModelProto>(path).map(|m| m.into())
+}
+
+pub fn parse_onnx_flat(path: &str) -> Result<FlatModel> {
     parse_pb::<ModelProto>(path).map(|m| m.into())
 }
 
@@ -38,106 +41,130 @@ impl From<ModelProto> for Model {
         let Some(graph) = value.graph else { unreachable!() };
 
         let name = String::from(&graph.name);
-        let mut nodes = HashMap::new();
         let parameters = HashMap::new();
-        let ops = &graph.node;
-
-        let mut node_ids = Vec::new();
-        let mut edges = Vec::new();
-
-        let mut input_map = HashMap::new();
-        let mut output_map = HashMap::new();
-
-        for op in ops {
-            for i in &op.input {
-                input_map.entry(i).and_modify(|x| *x += 1).or_insert(1);
-            }
-
-            for o in &op.output {
-                output_map.entry(o).and_modify(|x| *x += 1).or_insert(1);
-            }
-        }
-
-        for (idx, op) in ops.iter().enumerate() {
-            let op_type = String::from(&op.op_type);
-            let constant = &op.op_type == "Constant"
-                && op.attribute.len() == 1
-                && op.input.len() == 0
-                && op.output.len() == 1
-                && input_map.get(&op.output[0]) == Some(&1)
-                && output_map.get(&op.output[0]) == Some(&1);
-
-            let attribute = if constant { op.attribute.first() } else { None };
-
-            if let Some(attribute) = attribute {
-                if &attribute.name == "value"
-                    && attribute.r#type() == Tensor
-                    && attribute.t.is_some()
-                {
-                    continue;
-                }
-
-                if &attribute.name == "sparse_value"
-                    && attribute.r#type() == SparseTensor
-                    && attribute.sparse_tensor.is_some()
-                {
-                    continue;
-                }
-            }
-
-            let node_id: String = format!("{}_{}", op_type, idx).into();
-            let input = String::from_slice(&op.input);
-            let output = String::from_slice(&op.output);
-
-            /// The repeated field is mapped to Vec<T> regardless of whether it
-            /// has a value or not.
-            /// However, sometimes the array is actually empty.
-            ///
-            /// ## Note
-            /// Neither HashMap::new nor Vec::new perform memory allocation.
-            /// Memory allocation only be performed when there are elements.
-            /// Therefore, if attrs is empty, there's actually only one if judgment,
-            /// so there's no need
-            /// to perform length judgment at the beginning.
-            let mut flag = false;
-            let mut dyn_shape = false;
-            let mut attributes = HashMap::new();
-            for attr in &op.attribute {
-                if let Some(value) = parse_attr(attr) {
-                    attributes.insert(String::from(&attr.name), value);
-                }
-
-                if !flag && is_dyn_shape(attr) {
-                    flag = true;
-                    dyn_shape = true
-                }
-            }
-
-            let node = Node {
-                name: node_id.clone(),
-                opType: op_type,
-                input,
-                output,
-                attributes,
-                tensors: vec![],
-                dynamic: dyn_shape,
-            };
-
-            nodes.insert(node_id.clone(), node);
-            node_ids.push(node_id.clone());
-
-            detect_edges(op, ops, idx, &node_id, &mut edges);
-        }
+        let (nodes, edges) = generate_nodes_edges(&graph);
 
         Model {
             name: name.clone(),
             nodes,
             edges,
             parameters,
-            subgraphs: HashMap::new(),
+            subgraphes: HashMap::new(),
+        }
+    }
+}
+
+impl From<ModelProto> for FlatModel {
+    fn from(value: ModelProto) -> Self {
+        let Some(graph) = value.graph else { unreachable!() };
+
+        let name = String::from(&graph.name);
+        let parameters = HashMap::new();
+        let (nodes, edges) = generate_nodes_edges(&graph);
+
+        FlatModel {
+            name: name.clone(),
+            nodes,
+            edges,
+            parameters,
+            subgraphes: HashMap::new(),
             nesting_map: HashMap::new(),
         }
     }
+}
+
+fn generate_nodes_edges(graph: &GraphProto) -> (HashMap<String, Node>, Vec<(String, String)>) {
+    let mut nodes = HashMap::new();
+    let ops = &graph.node;
+
+    let mut node_ids = Vec::new();
+    let mut edges = Vec::new();
+
+    let mut input_map = HashMap::new();
+    let mut output_map = HashMap::new();
+
+    for op in ops {
+        for i in &op.input {
+            input_map.entry(i).and_modify(|x| *x += 1).or_insert(1);
+        }
+
+        for o in &op.output {
+            output_map.entry(o).and_modify(|x| *x += 1).or_insert(1);
+        }
+    }
+
+    for (idx, op) in ops.iter().enumerate() {
+        let op_type = String::from(&op.op_type);
+        let constant = &op.op_type == "Constant"
+            && op.attribute.len() == 1
+            && op.input.len() == 0
+            && op.output.len() == 1
+            && input_map.get(&op.output[0]) == Some(&1)
+            && output_map.get(&op.output[0]) == Some(&1);
+
+        let attribute = if constant { op.attribute.first() } else { None };
+
+        if let Some(attribute) = attribute {
+            if &attribute.name == "value"
+                && attribute.r#type() == Tensor
+                && attribute.t.is_some()
+            {
+                continue;
+            }
+
+            if &attribute.name == "sparse_value"
+                && attribute.r#type() == SparseTensor
+                && attribute.sparse_tensor.is_some()
+            {
+                continue;
+            }
+        }
+
+        let node_id: String = format!("{}_{}", op_type, idx).into();
+        let input = String::from_slice(&op.input);
+        let output = String::from_slice(&op.output);
+
+        /// The repeated field is mapped to Vec<T> regardless of whether it
+        /// has a value or not.
+        /// However, sometimes the array is actually empty.
+        ///
+        /// ## Note
+        /// Neither HashMap::new nor Vec::new perform memory allocation.
+        /// Memory allocation only be performed when there are elements.
+        /// Therefore, if attrs is empty, there's actually only one if judgment,
+        /// so there's no need
+        /// to perform length judgment at the beginning.
+        let mut flag = false;
+        let mut dyn_shape = false;
+        let mut attributes = HashMap::new();
+        for attr in &op.attribute {
+            if let Some(value) = parse_attr(attr) {
+                attributes.insert(String::from(&attr.name), value);
+            }
+
+            if !flag && is_dyn_shape(attr) {
+                flag = true;
+                dyn_shape = true
+            }
+        }
+
+        let node = Node {
+            name: node_id.clone(),
+            opType: op_type,
+            input,
+            output,
+            attributes,
+            tensors: vec![],
+            dynamic: dyn_shape,
+        };
+
+        nodes.insert(node_id.clone(), node);
+        node_ids.push(node_id.clone());
+
+        detect_edges(op, ops, idx, &node_id, &mut edges);
+    }
+
+    (nodes, edges)
 }
 
 /// ## Note

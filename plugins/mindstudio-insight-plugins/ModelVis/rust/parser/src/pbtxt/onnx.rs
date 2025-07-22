@@ -28,20 +28,19 @@ use onnx::{
 use smartstring::alias::String;
 
 use super::parse_pbtxt;
-use crate::{
-    AttrValue,
-    AttrValue::{StringLike, TensorVal, TensorVals},
-    Model, Node, SmartStringExt, Subgraph, Tensor,
-};
-
+use crate::{AttrValue, AttrValue::{StringLike, TensorVal, TensorVals}, Model, Node, FlatModel, SmartStringExt, Subgraph, Tensor};
 pub fn parse_onnx_pbtxt(path: &str) -> Result<Model> {
+    parse_pbtxt::<ModelProto>(path).map(|m| m.into())
+}
+
+pub fn parse_onnx_pbtxt_flat(path: &str) -> Result<FlatModel> {
     parse_pbtxt::<ModelProto>(path).map(|m| m.into())
 }
 
 /// ## Temporary Compatibility in `From<ModelProto>` Implementation
 ///
 /// The `Model` struct requires owning types (e.g., `String`, `Vec<u8>`) for long-term data integrity.
-impl From<ModelProto> for Model {
+impl From<ModelProto> for FlatModel {
     fn from(value: ModelProto) -> Self {
         let Some(graph) = value.graph.0 else { unreachable!() };
 
@@ -51,7 +50,7 @@ impl From<ModelProto> for Model {
         ctx.process_graph(&graph);
         ctx.attach_tensor();
 
-        return Model {
+        return FlatModel {
             name: String::from(&graph.name),
             nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
             edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
@@ -68,6 +67,31 @@ impl From<ModelProto> for Model {
                 .collect(),
         };
     }
+}
+
+impl From<ModelProto> for Model {
+    fn from(value: ModelProto) -> Self {
+        let Some(graph) = value.graph.0 else { unreachable!() };
+
+        let mut ctx = RecursiveGraphParsingContext::new();
+        ctx.process_all(&graph);
+
+        transform_model(ctx)
+    }
+}
+
+fn transform_model(ctx: RecursiveGraphParsingContext) -> Model {
+    return Model {
+        name: String::from(ctx.name),
+        nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
+        edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
+        parameters: HashMap::new(),
+        subgraphes: ctx
+            .subgraphes
+            .into_iter()
+            .map(|k| (String::from(k.name), transform_model(*k)))
+            .collect(),
+    };
 }
 
 /// # Design Rationale: GraphParsingContext and Memory Management
@@ -223,6 +247,209 @@ impl<'a> GraphParsingContext<'a> {
                     self.nesting_map.insert(&subnode.name, name);
                     self.process_node(subnode);
                 }
+                return None;
+            }
+            SPARSE_TENSOR =>
+                value = StringLike(String::from_i64s(&attr.sparse_tensor.as_ref()?.dims)),
+            FLOATS => value = StringLike(String::from_f32s(&attr.floats)),
+            INTS => value = StringLike(String::from_i64s(&attr.ints)),
+            STRINGS => value = StringLike(String::from_2dvecu8(&attr.strings)),
+            TENSORS => value = format_tensors(&attr.tensors),
+            GRAPHS => unimplemented!(),
+            SPARSE_TENSORS => value = format_tensors(&attr.sparse_tensors),
+        };
+
+        Some(value)
+    }
+
+    fn handle_constant(&mut self, node: &'a NodeProto) -> bool {
+        let constant = self.is_constant_node(node);
+
+        let attribute = if constant { node.attribute.first() } else { None };
+
+        if let Some(attribute) = attribute {
+            if attribute.is_tensor() {
+                let tensor = Tensor::of(RawTensor::T(&*attribute.t));
+                let tgt = &node.output[0];
+
+                for raw_node in &self.raw_nodes {
+                    if raw_node.input.contains(tgt) {
+                        self.tensors.insert(&raw_node.name, tensor);
+                        break;
+                    }
+                }
+
+                return true;
+            }
+
+            if attribute.is_sparse_tensor() {
+                let tensor = Tensor::of(RawTensor::ST(&*attribute.sparse_tensor));
+                let tgt = &node.output[0];
+
+                for raw_node in &self.raw_nodes {
+                    if raw_node.input.contains(tgt) {
+                        self.tensors.insert(&raw_node.name, tensor);
+                        break;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        false
+    }
+
+    fn is_constant_node(&self, node: &NodeProto) -> bool {
+        node.op_type == "Constant"
+            && node.attribute.len() == 1
+            && node.input.len() == 0
+            && node.output.len() == 1
+            && self.input_count_map.get(node.output[0].as_str()) == Some(&1)
+            && self.output_count_map.get(node.output[0].as_str()) == Some(&1)
+    }
+
+    fn attach_tensor(&mut self) {
+        for (id, tensor) in &self.tensors {
+            if let Some(node) = self.nodes.get_mut(id) {
+                node.tensors.push(tensor.clone())
+            }
+        }
+    }
+}
+
+struct RecursiveGraphParsingContext<'a> {
+    name: &'a str,
+    raw_nodes: Vec<&'a NodeProto>,
+    nodes: HashMap<&'a str, Node>,
+    edges: Vec<(&'a str, &'a str)>,
+    tensors: HashMap<&'a str, Tensor>,
+    subgraphes: Vec<Box<RecursiveGraphParsingContext<'a>>>,
+    input_count_map: HashMap<&'a str, i32>,
+    output_count_map: HashMap<&'a str, i32>,
+}
+
+impl<'a> RecursiveGraphParsingContext<'a> {
+    fn new() -> Self {
+        Self {
+            name: "",
+            raw_nodes: vec![],
+            nodes: HashMap::new(),
+            edges: Vec::new(),
+            tensors: HashMap::new(),
+            subgraphes: vec![],
+            input_count_map: HashMap::new(),
+            output_count_map: HashMap::new(),
+        }
+    }
+
+    pub fn process_all(&mut self, graph: &'a GraphProto) {
+        self.name = &graph.name;
+        self.preprocess(&graph);
+        self.process_io();
+        self.process_graph(&graph);
+        self.attach_tensor();
+    }
+
+    /// 平铺所有非子图节点到 raw_nodes
+    fn preprocess(&mut self, g: &'a GraphProto) {
+        use AttributeType::*;
+
+        for node in &g.node {
+            self.raw_nodes.push(node);
+        }
+    }
+
+    fn process_io(&mut self) {
+        for raw_node in &self.raw_nodes {
+            for i in &raw_node.input {
+                self.input_count_map.entry(i).and_modify(|x| *x += 1).or_insert(1);
+            }
+
+            for o in &raw_node.output {
+                self.output_count_map.entry(o).and_modify(|x| *x += 1).or_insert(1);
+            }
+        }
+    }
+
+    fn process_graph(&mut self, graph: &'a GraphProto) {
+        for node in &graph.node {
+            self.process_node(node)
+        }
+    }
+
+    fn process_node(&mut self, node: &'a NodeProto) {
+        if self.handle_constant(node) {
+            return;
+        }
+
+        let mut dynamic = false;
+        let mut is_subgraph = false;
+        let mut attributes = HashMap::new();
+        for attr in &node.attribute {
+            if let Some(value) = self.process_attr(attr) {
+                attributes.insert(String::from(&attr.name), value);
+            } else {
+                is_subgraph = true
+            }
+
+            if attr.is_dyn_shape() {
+                dynamic = true
+            }
+        }
+
+        if !is_subgraph {
+            let name: &'a str = &node.name;
+            #[allow(non_snake_case)]
+            let opType = String::from(&node.op_type);
+            let input = String::from_slice(&node.input);
+            let output = String::from_slice(&node.output);
+
+            self.nodes.insert(
+                name,
+                Node {
+                    name: String::from(name),
+                    opType,
+                    input,
+                    output,
+                    attributes,
+                    dynamic,
+                    tensors: vec![],
+                },
+            );
+
+            self.collect_edges(node);
+        }
+    }
+
+    fn collect_edges(&mut self, node: &'a NodeProto) {
+        let name = &node.name;
+        for output in &node.output {
+            for rn in &self.raw_nodes {
+                if rn.input.contains(&output) && name != &rn.name {
+                    self.edges.push((name, &rn.name));
+                }
+            }
+        }
+    }
+
+    fn process_attr(&mut self, attr: &'a AttributeProto) -> Option<AttrValue> {
+        use AttributeType::*;
+
+        let discriminator: AttributeType = attr.type_.enum_value().unwrap_or_default();
+
+        let value: AttrValue;
+        match discriminator {
+            UNDEFINED => value = StringLike(String::from("")),
+            FLOAT => value = StringLike(String::from_f32(attr.f)),
+            INT => value = StringLike(String::from_i64(attr.i)),
+            STRING => value = StringLike(String::from_vecu8(&attr.s)),
+            TENSOR => value = TensorVal(TensorFormatter::fmt(attr.t.as_ref()?)),
+            GRAPH => {
+                let graph = attr.g.as_ref()?;
+                let mut ctx = RecursiveGraphParsingContext::new();
+                ctx.process_all(graph);
+                self.subgraphes.push(Box::from(ctx));
                 return None;
             }
             SPARSE_TENSOR =>

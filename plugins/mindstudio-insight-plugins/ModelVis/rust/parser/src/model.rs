@@ -25,7 +25,16 @@ pub struct Model {
     pub nodes: HashMap<String, Node>,
     pub edges: Vec<(String, String)>,
     pub parameters: HashMap<String, String>,
-    pub subgraphs: HashMap<String, Subgraph>,
+    pub subgraphes: HashMap<String, Model>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FlatModel {
+    pub name: String,
+    pub nodes: HashMap<String, Node>,
+    pub edges: Vec<(String, String)>,
+    pub parameters: HashMap<String, String>,
+    pub subgraphes: HashMap<String, Subgraph>,
     pub nesting_map: HashMap<String, String>,
 }
 
