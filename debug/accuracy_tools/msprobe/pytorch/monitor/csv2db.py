@@ -31,8 +31,8 @@ from msprobe.core.common.file_utils import (
     remove_path,
 )
 from msprobe.core.common.utils import is_int
+from msprobe.core.monitor.utils import get_target_output_dir
 from msprobe.pytorch.common.log import logger
-from msprobe.pytorch.monitor.utils import get_target_output_dir
 from tqdm import tqdm
 
 all_data_type_list = [
