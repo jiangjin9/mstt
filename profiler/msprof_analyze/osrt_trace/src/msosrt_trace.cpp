@@ -45,6 +45,7 @@ pid_t GetTid()
 
 const char* DUMP_FILE = "msosrt_trace_";
 char EXPORT_PATH[PATH_MAX];
+int64_t REALTIME_PRINT = 0;
 
 const size_t RECORD_LENGTH = 512 * 1024;    // Default number of trace data records
 struct {
@@ -52,7 +53,7 @@ struct {
     std::atomic<size_t> index_{0};
     bool is_full_ = false;
 
-    void recordData(const char* function, uint64_t start_time, uint64_t duration) 
+    void recordData(const char* function, uint64_t start_time, uint64_t duration)
     {
         size_t index = index_.load(std::memory_order_relaxed);
         if (index + 1 >= RECORD_LENGTH) {
@@ -105,7 +106,7 @@ void OSRTFunc::loadFunc()
     LOAD_FUNC(msync, MsyncFunc);
     LOAD_FUNC(mprotect, MprotectFunc);
     LOAD_FUNC(brk, BrkFunc);
-    
+
     LOAD_FUNC(pthread_mutex_lock, PthreadMutexLockFunc);
     LOAD_FUNC(pthread_mutex_timedlock, PthreadMutexTimedlockFunc);
     LOAD_FUNC(pthread_cond_signal, PthreadCondSignalFunc);
@@ -135,7 +136,12 @@ void OSRTFunc::recordFunc(uint64_t start_time, uint64_t duration, const char* na
     }
     if (UNLIKELY(duration >= threshold_)) {
         RECURSIVE = true;
-        OSRT_RECORD_QUEUE.recordData(name, start_time, duration);
+        if (REALTIME_PRINT) {
+            fprintf(stdout, "Pid: %" PRIdMAX ", Tid: %" PRIdMAX ", Function: %s, StartTime: %" PRIu64 ", Duration: %" PRIu64 "\n",
+                static_cast<long>(GetPid()), static_cast<long>(GetTid()), name, start_time, duration);
+        } else {
+            OSRT_RECORD_QUEUE.recordData(name, start_time, duration);
+        }
         RECURSIVE = false;
     }
 }
@@ -209,25 +215,32 @@ static void setup_trace()
         }
     }
 
-    const char* export_path_env_val = getenv("MSOSRT_EXPORT_PATH");
-    std::string dump_path;
-    if (export_path_env_val != nullptr) {
-        dump_path = export_path_env_val;
+    const char* realtime_print_env_val = getenv("MSOSRT_REALTIME_PRINT");
+    int64_t realtime_print = 0;
+    if (realtime_print_env_val != nullptr && str_to_i64(realtime_print_env_val, realtime_print) == 0) {
+        REALTIME_PRINT = realtime_print;
     }
-    if (dump_path.empty()) {
-        fprintf(stderr, "[WARNING] MSOSRT_EXPORT_PATH is not set, data will export to current working directory\n");
-        char cwd_path[PATH_MAX] = {0};
-        if (getcwd(cwd_path, PATH_MAX) != nullptr) {
-            dump_path = cwd_path;
+    if (!REALTIME_PRINT) {
+        const char* export_path_env_val = getenv("MSOSRT_EXPORT_PATH");
+        std::string dump_path;
+        if (export_path_env_val != nullptr) {
+            dump_path = export_path_env_val;
         }
-    }
-    std::string abs_path = PathUtils::RelativeToAbsPath(dump_path);
-    if (PathUtils::DirPathCheck(abs_path)) {
-        std::string real_path = PathUtils::RealPath(abs_path);
-        strncpy(EXPORT_PATH, real_path.c_str(), real_path.size() < PATH_MAX ? real_path.size() : PATH_MAX);
-        fprintf(stderr, "[INFO] MSOSRT result export path is: %s\n", real_path.c_str());
-    } else {
-        fprintf(stderr, "[ERROR] Invalid export path, data will not be exported.\n");
+        if (dump_path.empty()) {
+            fprintf(stderr, "[WARNING] MSOSRT_EXPORT_PATH is not set, data will export to current working directory\n");
+            char cwd_path[PATH_MAX] = {0};
+            if (getcwd(cwd_path, PATH_MAX) != nullptr) {
+                dump_path = cwd_path;
+            }
+        }
+        std::string abs_path = PathUtils::RelativeToAbsPath(dump_path);
+        if (PathUtils::DirPathCheck(abs_path)) {
+            std::string real_path = PathUtils::RealPath(abs_path);
+            strncpy(EXPORT_PATH, real_path.c_str(), real_path.size() < PATH_MAX ? real_path.size() : PATH_MAX);
+            fprintf(stderr, "[INFO] MSOSRT result export path is: %s\n", real_path.c_str());
+        } else {
+            fprintf(stderr, "[ERROR] Invalid export path, data will not be exported.\n");
+        }
     }
     RECURSIVE = false;
 }
