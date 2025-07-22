@@ -111,10 +111,10 @@ export const creatDataChart = (chartParam: ChartParam) => {
                     progressive: 0,
                     showSymbol: false,
                     lineStyle: {
-                        color: colorCallback(_item, '0.4'),
+                        color: colorCallback(_item, '0.2'),
                     },
                     itemStyle: {
-                        color: colorCallback(_item, '0.4'),
+                        color: colorCallback(_item, '0.2'),
                     },
                     markPoint: {
                         data: dateConfig[_item],
