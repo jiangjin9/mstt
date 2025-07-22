@@ -34,6 +34,20 @@ std::string KernelMetric::seriesToJson()
 void MetricKernelProcess::ConsumeMsptiData(msptiActivity *record)
 {
     msptiActivityKernel* kernel = ReinterpretConvert<msptiActivityKernel*>(record);
+    
+    // 打印 kernel 结构体信息
+    printf("=== Kernel Information ===\n");
+    printf("Activity Kind: %d\n", kernel->kind);
+    printf("Start Time: %lu\n", kernel->start);
+    printf("End Time: %lu\n", kernel->end);
+    printf("Device ID: %u\n", kernel->ds.deviceId);
+    printf("Stream ID: %u\n", kernel->ds.streamId);
+    printf("Correlation ID: %lu\n", kernel->correlationId);
+    printf("Type: %s\n", kernel->type ? kernel->type : "NULL");
+    printf("Name: %s\n", kernel->name ? kernel->name : "NULL");
+    printf("Duration: %lu ns\n", kernel->end - kernel->start);
+    printf("========================\n");
+    
     msptiActivityKernel* ptr = ReinterpretConvert<msptiActivityKernel*>(MsptiMalloc(sizeof(msptiActivityKernel), ALIGN_SIZE));
     if (ptr == nullptr || memcpy_s(ptr, sizeof(msptiActivityKernel), kernel, sizeof(msptiActivityKernel)) != EOK) {
         MsptiFree(ReinterpretConvert<uint8_t*>(ptr));
