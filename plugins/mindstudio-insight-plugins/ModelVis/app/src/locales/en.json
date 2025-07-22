@@ -10,8 +10,8 @@
         "resetZoom": "Reset Zoom",
         "zoomOut": "ZoomOut",
         "center": "Center",
-        "displaySubgraphPanel": "Display SubGraphs Panel",
-        "hideSubgraphPanel": "Hide SubGraphs Panel",
+        "displayFsgPanel": "Display FSG Panel",
+        "hideFsgPanel": "Hide FSG Panel",
         "markDynOp": "Mark Dynamic Op",
         "unmarkDynOp": "Unmark Dynamic Op"
     },
@@ -29,18 +29,18 @@
         "close": "Close Project",
         "recent": "Recent Projects"
     },
-    "subgraph": {
+    "fsg": {
         "minRepeatTimes": "Minimum Repetition: ",
-        "nodeInSubgraph": "Nodes Number: ",
+        "nodeInFsg": "Nodes Number: ",
         "query": "Query",
-        "subgraph": "SubGraph",
+        "fsg": "Structure",
         "count": "Count",
         "nodeCount": "Nodes Number",
         "meanDuration": "Mean Duration(us)",
         "totalDuration": "Total Duration(us)",
         "paginationTotal": "Total {total} items",
-        "displaySubgraphs": "Display",
-        "hideSubgraphs": "Hide",
+        "displayFsgs": "Display",
+        "hideFsgs": "Hide",
         "invalidQueryWarning": "Invalid Condition: The number of nodes on the left side cannot be greater than that on the right side"
     }
 }

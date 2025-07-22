@@ -134,7 +134,7 @@ impl From<ModelProto> for Model {
             nodes,
             edges,
             parameters,
-            subgraphes: HashMap::new(),
+            subgraphs: HashMap::new(),
             nesting_map: HashMap::new(),
         }
     }

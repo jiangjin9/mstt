@@ -28,12 +28,12 @@ import {
     Ctx,
     DYN_HEIGHT,
     DYN_WIDTH,
-    DisplaySubgraph,
+    DisplayFsg,
     Edges,
     GraphTheme,
     Height,
     MarkDynOp,
-    MaxSubgraphs,
+    MaxFsgs,
     Nodes,
     TranslateX,
     TranslateY,
@@ -67,7 +67,7 @@ const render = () => {
     const ex = (Width - TranslateX) / Zoom
     const ey = (Height - TranslateY) / Zoom
 
-    if (DisplaySubgraph && MaxSubgraphs !== null) renderMaxSubgraphs()
+    if (DisplayFsg && MaxFsgs !== null) renderMaxFsgs()
 
     renderNodes(Nodes, sx, sy, ex, ey)
     // When the zoom is too small, the edge is hard to see, so it is hidden
@@ -77,8 +77,8 @@ const render = () => {
     renderEdges(Edges, sx, sy, ex, ey)
 }
 
-const renderSubgraph = (subgraph: string[]) => {
-    const path = generatePath(subgraph)
+const renderFsg = (fsg: string[]) => {
+    const path = generatePath(fsg)
     Ctx.save()
     Ctx.lineWidth = 2
     Ctx.strokeStyle = GraphTheme === "dark" ? "#8D98D4" : "#6440B4"
@@ -96,7 +96,7 @@ const renderSubgraph = (subgraph: string[]) => {
     Ctx.restore()
 }
 
-const renderMaxSubgraphs = () => MaxSubgraphs.forEach(renderSubgraph)
+const renderMaxFsgs = () => MaxFsgs.forEach(renderFsg)
 
 const MARGIN = 3
 const PADDING_X = 3

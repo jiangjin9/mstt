@@ -23,7 +23,7 @@ import {
     modelPathAtom,
     nodesEdgesAtom,
     recentProjCache,
-    subgraphsVisibleAtom,
+    fsgVisibleAtom,
     translateAtom, useSelectionHistory, useZoom
 } from "stores"
 
@@ -35,7 +35,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const setModelData = useSetAtom(<any>modelDataAtom)
     const setLayoutRet = useSetAtom(<any>nodesEdgesAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
-    const setSubgraphsVisible = useSetAtom(subgraphsVisibleAtom)
+    const setFsgsVisible = useSetAtom(fsgVisibleAtom)
     const [translate, setTranslate] = useAtom(translateAtom)
     const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
@@ -64,7 +64,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
             setModelData(model)
             setLayoutRet({nodes, edges})
             setDynamicVisible(false)
-            setSubgraphsVisible(false)
+            setFsgsVisible(false)
             if (translate.x !== 0 || translate.y !== 0) setTranslate({
                 x: 0,
                 y: 0

@@ -24,7 +24,7 @@ import {
   useRef,
   useState
 } from "react"
-import { nodesEdgesAtom, subgraphsVisibleAtom, themeAtom, translateAtom, useZoom } from "stores"
+import { nodesEdgesAtom, fsgVisibleAtom, themeAtom, translateAtom, useZoom } from "stores"
 import {
   workerHitTest,
   workerInit,
@@ -36,7 +36,7 @@ import {
 import Control from "./Control"
 import Dynamic from "./Dynamic"
 import Properties from "./Properties"
-import Subgraph from "./Subgraph"
+import Fsg from "./Fsg"
 
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
@@ -46,7 +46,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [translate, setTranslate] = useAtom(translateAtom)
   const [zoom, zoomIn, zoomOut] = useZoom()
   const theme = useAtomValue(themeAtom)
-  const subgraphVis = useAtomValue(subgraphsVisibleAtom)
+  const fsgVis = useAtomValue(fsgVisibleAtom)
 
   const ref = useRef<HTMLCanvasElement>(null!)
   const hlRef = useRef<HTMLCanvasElement>(null!)
@@ -128,7 +128,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   useEffect(() => {
     if (!width || !height || !data) return
 
-    workerResize({ width, height, subgraphVis })
+    workerResize({ width, height, fsgVis })
   }, [width, height])
 
   useEffect(() => workerTransform(translate, zoom), [translate, zoom])
@@ -169,7 +169,7 @@ const ModelStructure = () =>
       <>
         <Grid {...props} />
         <ModelStructureComp {...props} />
-        <Subgraph/>
+        <Fsg/>
         <Properties/>
         <Control/>
         <SearchModal/>

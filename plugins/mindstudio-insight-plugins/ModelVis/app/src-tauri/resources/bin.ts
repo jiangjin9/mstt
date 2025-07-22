@@ -7,12 +7,12 @@ const RS_PATH = join(CACHE_FOLDER, "rs.json")
 
 const RsData = await Bun.file(RS_PATH).json()
 
-const {nodes: rawNodes, edges: rawEdges, subgraphes, nesting_map} = RsData
+const {nodes: rawNodes, edges: rawEdges, subgraphs, nesting_map} = RsData
 
 const nodes = []
 const edges = []
 
-for (const name of Object.keys(subgraphes)) {
+for (const name of Object.keys(subgraphs)) {
     nodes.push({
         v: name,
         opType: "subgraph"
