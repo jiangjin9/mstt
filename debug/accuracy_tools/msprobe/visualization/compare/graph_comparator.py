@@ -15,11 +15,11 @@
 
 import re
 from msprobe.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data, get_csv_df
-from msprobe.visualization.utils import GraphConst, load_json_file, load_data_json_file
+from msprobe.visualization.utils import GraphConst
 from msprobe.visualization.graph.graph import Graph, NodeOp
 from msprobe.visualization.compare.mode_adapter import ModeAdapter
 from msprobe.core.common.const import Const
-from msprobe.core.common.decorator import recursion_depth_decorator
+from msprobe.core.common.file_utils import load_json
 
 
 class GraphComparator:
@@ -129,9 +129,9 @@ class GraphComparator:
         self.output_path = output_path
         compare_mode = get_compare_mode(self.dump_path_param)
         self.ma = ModeAdapter(compare_mode)
-        self.data_n_dict = load_data_json_file(dump_path_param.get('npu_json_path'))
-        self.data_b_dict = load_data_json_file(dump_path_param.get('bench_json_path'))
-        self.stack_json_data = load_json_file(dump_path_param.get('stack_json_path'))
+        self.data_n_dict = load_json(dump_path_param.get('npu_json_path')).get(GraphConst.DATA_KEY, {})
+        self.data_b_dict = load_json(dump_path_param.get('bench_json_path')).get(GraphConst.DATA_KEY, {})
+        self.stack_json_data = load_json(dump_path_param.get('stack_json_path'))
 
     def _postcompare(self):
         self._handle_api_collection_index()

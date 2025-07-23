@@ -16,33 +16,10 @@
 import os
 import re
 import pickle
-import json
-from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.compare.utils import check_and_return_dir_contents
-
-
-def load_json_file(file_path):
-    """
-    加载json文件
-    """
-    try:
-        with FileOpen(file_path, 'r') as f:
-            file_dict = json.load(f)
-            if not isinstance(file_dict, dict):
-                return {}
-            return file_dict
-    except json.JSONDecodeError:
-        return {}
-
-
-def load_data_json_file(file_path):
-    """
-    加载dump.json中的data字段
-    """
-    return load_json_file(file_path).get(GraphConst.DATA_KEY, {})
 
 
 def str2float(percentage_str):
