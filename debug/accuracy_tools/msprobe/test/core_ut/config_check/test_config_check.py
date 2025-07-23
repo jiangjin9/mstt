@@ -17,11 +17,11 @@ from msprobe.core.config_check.checkers.weights_checker import WeightsChecker
 from msprobe.core.common.file_utils import read_xlsx
 from msprobe.core.common.framework_adapter import FmkAdp
 
-
 testdir = os.path.dirname(__file__)
 config_checking_dir = os.path.dirname(testdir)
 temp_dir = os.path.join(config_checking_dir, "temp")
 os.makedirs(temp_dir, exist_ok=True)
+ms.set_context(device_target="CPU")
 
 
 def seed_all(seed=1234, mode=False):
@@ -110,18 +110,15 @@ def train_test(seed, output_zip_path, shell_path, mock_env, mock_pip):
         optimizer = ms_nn.SGD(test_module.trainable_params(), learning_rate=1e-2)
         train_network = ms_nn.TrainOneStepCell(ms_nn.WithLossCell(test_module, loss_fun), optimizer)
         ConfigChecker(test_module, shell_path, output_zip_path, fmk="mindspore")
-        
+
         for input_data, label in ms_test_dataset:
             loss = train_network(input_data, label)
-
 
 
 class TestConfigChecker(unittest.TestCase):
     def tearDown(self):
         FmkAdp.set_fmk("pytorch")
-        return
         shutil.rmtree(temp_dir)
-        
 
     def test_all(self):
         train_test(1234, os.path.join(temp_dir, "config_check_pack1.zip"), [os.path.join(testdir, "cmp.sh")])
@@ -143,12 +140,12 @@ class TestConfigChecker(unittest.TestCase):
         total_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename))
         self.assertEqual(total_check_result.columns.tolist(), ConfigChecker.result_header)
         target_total_check_result = [
-            ['env', False],
-            ['pip', False],
-            ['dataset', False],
-            ['weights', False],
-            ['hyperparameters', False],
-            ['random', False]
+            ['env', "error"],
+            ['pip', "error"],
+            ['dataset', "error"],
+            ['weights', "error"],
+            ['hyperparameters', "error"],
+            ['random', "error"]
         ]
         self.assertEqual(total_check_result.values.tolist(), target_total_check_result)
 
@@ -160,7 +157,7 @@ class TestConfigChecker(unittest.TestCase):
         random_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename),
                                         sheet_name=RandomChecker.target_name_in_zip)
         self.assertEqual(random_check_result.columns.tolist(), RandomChecker.result_header)
-        self.assertEqual(len(random_check_result), 5)
+        self.assertEqual(len(random_check_result), 7)
 
         dataset_check_result = read_xlsx(os.path.join(compare_output_dir, ConfigChecker.result_filename),
                                          sheet_name=DatasetChecker.target_name_in_zip)
