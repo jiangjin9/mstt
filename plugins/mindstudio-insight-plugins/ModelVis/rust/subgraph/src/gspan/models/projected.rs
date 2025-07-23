@@ -2,7 +2,6 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use rustc_hash::FxHashSet;
-use smartstring::alias::String;
 
 use crate::gspan::models::{edge::Edge, prev_dfs::PrevDFS};
 // PrevDFS 链表节点的集合
@@ -27,7 +26,7 @@ impl<'a> Projected<'a> {
         self.projections.push(Box::new(new_pdfs));
     }
 
-    pub fn to_vertex_names_list(&self) -> Vec<FxHashSet<(usize, String)>> {
+    pub fn to_vertex_names_list(&self) -> Vec<FxHashSet<(usize, usize)>> {
         self.projections.iter().map(|p| p.get_vertex_names()).collect()
     }
 

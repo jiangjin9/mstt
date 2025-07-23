@@ -30,7 +30,7 @@ pub struct MaxDFSCodeGraphResult {
     inner_min_sup: usize,
     max_pat_min: usize, // Minimum number of vertices
     max_pat_max: usize, // Maximum number of vertices
-    value: Vec<(DFSCode, Vec<FxHashSet<(usize, String)>>)>,
+    value: Vec<(DFSCode, Vec<FxHashSet<(usize, usize)>>)>,
 }
 
 impl MaxDFSCodeGraphResult {
@@ -66,7 +66,6 @@ impl MaxDFSCodeGraphResult {
             return false;
         }
         let item = (dfs_code.clone(), projected.to_vertex_names_list());
-        let edges_list = projected.to_edges_list();
        
         self.value.push(item);
         true
@@ -81,7 +80,7 @@ impl MaxDFSCodeGraphResult {
                     if let Some(graph_id) = first.iter().next().map(|(gid, _)| *gid) {
                         let g = v.0.to_graph(graph_id, false);
                         optype_struct = g.vertices.iter()
-                            .map(|v| v.label.clone()).collect::<Vec<String>>().join(",").into();
+                            .map(|v| v.label.clone()).collect::<Vec<usize>>().join(",").into();
                     }
                 }
                 let instances =

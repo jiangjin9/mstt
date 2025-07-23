@@ -1,26 +1,23 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use crate::{gspan::models::edge::Edge, io::node::Node};
-use smartstring::alias::String;
+use std::marker::PointeeSized;
+use crate::gspan::models::edge::Edge;
 
 #[derive(Debug, Clone)]
 pub struct Vertex {
-    pub name: String,
-    pub label: String,
+    pub name: usize,
+    pub label: usize,
     pub edges: Vec<Edge>,
 }
 
 impl Vertex {
-    pub const NIL_V_LABEL: &str = "<NIL>";
+    pub const NIL_V_LABEL: usize = usize::MAX;
 
-    pub fn new(name: String, label: Option<String>) -> Vertex {
+    pub fn new(name: usize, label: usize) -> Vertex {
         Vertex {
             name,
-            label: match label {
-                None => String::new(),
-                Some(label) => label,
-            },
+            label,
             edges: Vec::with_capacity(8),
         }
     }
@@ -28,11 +25,9 @@ impl Vertex {
     pub fn push(&mut self, edge: Edge) {
         self.edges.push(edge);
     }
-
-    pub fn from(node: &Node) -> Vertex {
-        Vertex::new(node.name.clone(), Some(node.opType.clone()))
-    }
 }
+
+impl PointeeSized for Vertex {}
 
 impl PartialEq for Vertex {
     fn eq(&self, other: &Self) -> bool {
