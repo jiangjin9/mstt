@@ -40,7 +40,7 @@ impl From<Node> for ModelNode {
     }
 }
 
-pub fn subgraphs_bin(
+pub fn fsgs_bin(
     path: &str,
     min_inner_support: usize,
     min_vertices: usize,

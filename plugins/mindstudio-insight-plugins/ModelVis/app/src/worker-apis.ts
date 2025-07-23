@@ -49,7 +49,7 @@ export const workerResize = (payload: MainThreadResizePayload) => {
             type: "resize",
             width: payload.width,
             height: payload.height,
-            subgraphVis: payload.subgraphVis
+            fsgVis: payload.fsgVis
         }
     )
 }
@@ -91,11 +91,11 @@ export const workerHighlight = (target: RenderNode | RenderEdge) =>
 export const workerToggleDynOp = (mark: boolean) =>
     WebWorker.postMessage({type: "toggle-dyn-op", mark})
 
-export const workerInitSubgraphs = (subgraphs: string[][]) =>
-    WebWorker.postMessage({type: "init-subgraphs", subgraphs})
+export const workerInitFsgs = (fsgs: string[][]) =>
+    WebWorker.postMessage({type: "init-fsgs", fsgs})
 
-export const workerToggleSubgraphs = (display: boolean) =>
-    WebWorker.postMessage({type: "toggle-subgraphs", display})
+export const workerToggleFsgs = (display: boolean) =>
+    WebWorker.postMessage({type: "toggle-fsgs", display})
 
 export const workerCleanUp = () =>
     WebWorker.postMessage({type: "destroy"})

@@ -10,8 +10,8 @@
         "resetZoom": "重置缩放",
         "zoomOut": "放大",
         "center": "居中",
-        "displaySubgraphPanel": "显示重复子图配置看板",
-        "hideSubgraphPanel": "隐藏重复子图配置看板",
+        "displayFsgPanel": "显示重复结构配置看板",
+        "hideFsgPanel": "隐藏重复结构配置看板",
         "markDynOp": "添加动态算子标识",
         "unmarkDynOp": "去除动态算子标识"
     },
@@ -29,18 +29,18 @@
         "close": "关闭项目",
         "recent": "最近的项目"
     },
-    "subgraph": {
+    "fsg": {
         "minRepeatTimes": "至少重复：",
-        "nodeInSubgraph": "子图中节点数量",
+        "nodeInFsg": "结构中节点数量",
         "query": "查询",
-        "subgraph": "子图",
+        "fsg": "结构",
         "count": "出现次数",
         "nodeCount": "节点数量",
         "meanDuration": "平均耗时(us)",
         "totalDuration": "总耗时(us)",
         "paginationTotal": "总共{total}条",
-        "displaySubgraphs": "标记重复子图",
-        "hideSubgraphs": "隐藏重复子图",
-        "invalidQueryWarning": "无效查询条件：子图中节点数量范围左侧不能大于右侧"
+        "displayFsgs": "标记重复结构",
+        "hideFsgs": "隐藏重复结构",
+        "invalidQueryWarning": "无效查询条件：结构中节点数量范围左侧不能大于右侧"
     }
 }

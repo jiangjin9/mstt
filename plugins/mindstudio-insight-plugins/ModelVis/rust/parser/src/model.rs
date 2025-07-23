@@ -25,7 +25,7 @@ pub struct Model {
     pub nodes: HashMap<String, Node>,
     pub edges: Vec<(String, String)>,
     pub parameters: HashMap<String, String>,
-    pub subgraphes: HashMap<String, Subgraph>,
+    pub subgraphs: HashMap<String, Subgraph>,
     pub nesting_map: HashMap<String, String>,
 }
 

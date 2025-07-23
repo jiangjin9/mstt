@@ -18,7 +18,7 @@ import Divider from "./Divider"
 import DynOpMarkControl from "./DynOpMarkControl"
 import GridControl from "./GridControl"
 import MinimapControl from "./MinimapControl"
-import SubgraphControl from "./SubgraphControl"
+import FsgControl from "./FsgControl"
 import { TranslateControl, ZoomControl } from "./TransformControl"
 
 const Control = () => <div
@@ -35,7 +35,7 @@ const Control = () => <div
   <ZoomControl/>
   <Divider/>
   <TranslateControl/>
-  <SubgraphControl/>
+  <FsgControl/>
   <DynOpMarkControl/>
 </div>
 
