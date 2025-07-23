@@ -1,19 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-# Copyright (C) 2024-2025. Huawei Technologies Co., Ltd. All rights reserved.
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-"""
 import hashlib
 import os
 import sys
@@ -99,11 +83,11 @@ class TestPytorchDataProcessor(unittest.TestCase):
     def test_get_stat_info_int(self):
         tensor = torch.tensor([1, 2, 3], dtype=torch.int32)
         result = self.processor.get_stat_info(tensor)
+
         self.assertEqual(result.max, 3)
         self.assertEqual(result.min, 1)
         self.assertEqual(result.mean, 2)
         self.assertEqual(result.norm, torch.norm(tensor.float()).item())
-
 
     def test_get_stat_info_empty(self):
         tensor = torch.tensor([])
@@ -242,6 +226,7 @@ class TestPytorchDataProcessor(unittest.TestCase):
         class TestReduceOp:
             def __str__(self):
                 raise Exception("failed to convert str type")
+
         arg = TestReduceOp()
         self.processor._analyze_reduce_op(arg)
         mock_logger_warning.assert_called_with(
@@ -298,9 +283,9 @@ class TestPytorchDataProcessor(unittest.TestCase):
         expected = {"type": 'int8', "value": 1}
         self.assertEqual(result, expected)
 
-        numpy_element = np.complex128(1+2j)
+        numpy_element = np.complex128(1 + 2j)
         result = self.processor.analyze_single_element(numpy_element, [])
-        expected = {"type": 'complex128', "value": (1+2j)}
+        expected = {"type": 'complex128', "value": (1 + 2j)}
         self.assertEqual(result, expected)
 
     def test_analyze_single_element_tensor(self):
@@ -320,6 +305,32 @@ class TestPytorchDataProcessor(unittest.TestCase):
         expected_result = self.processor._analyze_builtin(Ellipsis)
         self.assertEqual(result, expected_result)
 
+    @patch.object(PytorchDataProcessor, 'get_md5_for_tensor')
+    def test_analyze_tensor(self, get_md5_for_tensor):
+        get_md5_for_tensor.return_value = 'mocked_md5'
+        tensor = torch.tensor([1.0, 2.0, 3.0])
+        self.config.summary_mode = 'md5'
+        self.config.async_dump = False
+        result = self.processor._analyze_tensor(tensor, 'suffix')
+        expected = {
+            'type': 'torch.Tensor',
+            'dtype': str(tensor.dtype),
+            'shape': tensor.shape,
+            'requires_grad': tensor.requires_grad,
+            'md5': 'mocked_md5'
+        }
+        result.pop('tensor_stat_index', None)
+        self.assertDictEqual(expected, result)
+
+    def test_analyze_tensor_with_empty_tensor(self):
+        tensor = torch.tensor([])
+        result = self.processor._analyze_tensor(tensor, 'suffix')
+
+        self.assertEqual(result['type'], "torch.Tensor")
+        self.assertEqual(result['dtype'], 'torch.float32')
+        self.assertEqual(result['shape'], torch.Size([0]))
+        self.assertEqual(result['requires_grad'], False)
+
 
 class TestTensorDataProcessor(unittest.TestCase):
 
@@ -330,6 +341,24 @@ class TestTensorDataProcessor(unittest.TestCase):
         self.data_writer.dump_tensor_data_dir = "./dump_data"
         self.processor.current_api_or_module_name = "test_api"
         self.processor.api_data_category = "input"
+
+    @patch('torch.save')
+    def test_analyze_tensor(self, mock_save):
+        self.config.framework = "pytorch"
+        self.config.async_dump = False
+        tensor = torch.tensor([1.0, 2.0, 3.0])
+        suffix = 'suffix'
+        result = self.processor._analyze_tensor(tensor, suffix)
+        mock_save.assert_called_once()
+        expected = {
+            'type': 'torch.Tensor',
+            'dtype': 'torch.float32',
+            'shape': tensor.shape,
+            'requires_grad': False,
+            'data_name': 'test_api.input.suffix.pt'
+        }
+        result.pop('tensor_stat_index', None)
+        self.assertEqual(expected, result)
 
 
 class TestOverflowCheckDataProcessor(unittest.TestCase):
@@ -346,6 +375,9 @@ class TestOverflowCheckDataProcessor(unittest.TestCase):
         sys.modules['torch_npu'] = Mock()
         sys.modules['torch_npu.npu'] = Mock()
         sys.modules['torch_npu.npu.utils'] = Mock()
+        self.tensor_json = {
+            'tensor_stat_index': 123  # 默认情况下 tensor_stat_index 存在
+        }
 
     def test_is_terminated(self):
         self.processor.overflow_nums = -1
@@ -360,7 +392,7 @@ class TestOverflowCheckDataProcessor(unittest.TestCase):
 
     def test_analyze_forward_input(self):
         with patch.object(BaseDataProcessor, "analyze_forward_input", return_value={"name": 1}):
-            api_info = self.processor.analyze_forward_input("name", "module","module_input_output")
+            api_info = self.processor.analyze_forward_input("name", "module", "module_input_output")
             self.assertEqual(self.processor.cached_api_info, {"name": 1})
             self.assertIsNone(api_info)
 
@@ -421,6 +453,57 @@ class TestOverflowCheckDataProcessor(unittest.TestCase):
         mock_gpu_device.return_value = True
         self.processor._is_support_inf_nan()
         self.assertTrue(self.processor.support_inf_nan)
+
+    def test_max_tensor_or_min_tensor_is_none(self):
+        # 让 get_buffer_values_max 和 get_buffer_values_min 返回 None
+        self.processor.data_writer.get_buffer_values_max.return_value = None
+        self.processor.data_writer.get_buffer_values_min.return_value = None
+
+        # 在该情况下应该直接返回，不做任何改变
+        self.processor._analyze_maybe_overflow_tensor(self.tensor_json)
+
+        # 确保 has_overflow 没有被设置
+        self.assertFalse(self.processor.has_overflow)
+
+    def test_tensor_is_inf_or_nan(self):
+        # 模拟 max_tensor 为 Inf
+        self.processor.data_writer.get_buffer_values_max.return_value = torch.tensor(float('inf'))
+        self.processor.data_writer.get_buffer_values_min.return_value = torch.tensor(1.0)
+
+        # 测试应该设置 has_overflow 为 True
+        self.processor._analyze_maybe_overflow_tensor(self.tensor_json)
+        self.assertTrue(self.processor.has_overflow)
+
+        # 模拟 min_tensor 为 NaN
+        self.processor.data_writer.get_buffer_values_max.return_value = torch.tensor(1.0)
+        self.processor.data_writer.get_buffer_values_min.return_value = torch.tensor(float('nan'))
+
+        # 测试应该设置 has_overflow 为 True
+        self.processor._analyze_maybe_overflow_tensor(self.tensor_json)
+        self.assertTrue(self.processor.has_overflow)
+
+    def test_normal_tensor(self):
+        # 模拟正常的 max_tensor 和 min_tensor
+        self.processor.data_writer.get_buffer_values_max.return_value = torch.tensor(1.0)
+        self.processor.data_writer.get_buffer_values_min.return_value = torch.tensor(-1.0)
+
+        # 在正常情况下不应该改变 has_overflow
+        self.processor._analyze_maybe_overflow_tensor(self.tensor_json)
+        self.assertFalse(self.processor.has_overflow)
+
+    @patch('msprobe.core.common.file_utils.path_len_exceeds_limit', return_value=False)
+    @patch.object(BaseDataProcessor, 'get_save_file_path',
+                  return_value=['test_api_name', 'test_api_name.0.forward.input.pt'])
+    def test_analyze_tensor(self, mock_path_len_exceeds_limit, _):
+        tensor = torch.tensor([1.0, 2.0, 3.0])
+        suffix = 'suffix'
+        expected = {'Max': 3.0, 'Min': 1.0, 'data_name': 'test_api_name'}
+        with patch.object(PytorchDataProcessor, '_analyze_tensor',
+                          return_value={'Max': 3.0, 'Min': 1.0}) as mock_super_analyze_tensor:
+            result = self.processor._analyze_tensor(tensor, suffix)
+            mock_super_analyze_tensor.assert_called_once_with(tensor, suffix)
+            mock_path_len_exceeds_limit.assert_called_once()
+            self.assertEqual(expected, result)
 
 
 class TestFreeBenchmarkDataProcessor(unittest.TestCase):

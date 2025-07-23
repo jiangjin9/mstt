@@ -55,6 +55,7 @@ class DebuggerConfig:
             self.td_config_path = "" if not task_config.td_config_path else task_config.td_config_path
         else:
             self.td_config_path = ""
+        self.precision = common_config.precision if common_config.precision else Const.DUMP_PRECISION_HIGH
         self.check()
         self._check_statistics_config(task_config)
         create_directory(self.dump_path)
