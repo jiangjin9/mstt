@@ -187,7 +187,7 @@ class UlpPrecisionCompare(BasePrecisionCompare):
         return CompareConst.ERROR, compare_message
 
     def _get_fp8_ulp_err_status(self, ulp_err_proportion):
-        _, ulp_err_proportion_threshold, _ =  StandardConfig.get_ulp_threshold(torch.float16)
+        _, ulp_err_proportion_threshold, _ = StandardConfig.get_ulp_threshold(torch.float16)
         if ulp_err_proportion < ulp_err_proportion_threshold:
             return CompareConst.PASS, ""
         compare_message = "ERROR: ULP误差不满足标准\n"
