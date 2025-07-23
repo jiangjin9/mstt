@@ -7,17 +7,10 @@ const RS_PATH = join(CACHE_FOLDER, "rs.json")
 
 const RsData = await Bun.file(RS_PATH).json()
 
-const {nodes: rawNodes, edges: rawEdges, subgraphs, nesting_map} = RsData
+const {nodes: rawNodes, edges: rawEdges} = RsData
 
 const nodes = []
 const edges = []
-
-for (const name of Object.keys(subgraphs)) {
-    nodes.push({
-        v: name,
-        opType: "subgraph"
-    })
-}
 
 for (const node of Object.values(rawNodes)) {
     const n = {
@@ -25,7 +18,7 @@ for (const node of Object.values(rawNodes)) {
         width: 100,
         height: 30,
         opType: node.opType,
-        parent: nesting_map[node.name] ?? null,
+        parent: null, // 图的父图，已不传多图嵌套的情况，因此始终为 null
     }
 
     if (node.tensors) n.tensors = node.tensors
