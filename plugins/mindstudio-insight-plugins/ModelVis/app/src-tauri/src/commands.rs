@@ -6,7 +6,7 @@ use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
 use parser::{parse_bin, Model};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
-use subgraph::{result::JSONResult, subgraphs_bin};
+use fsg::{result::JSONResult, fsgs_bin};
 use tauri::{path::BaseDirectory, AppHandle, Manager, Result as InvokeResult};
 use tauri_plugin_shell::ShellExt;
 
@@ -305,8 +305,8 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_subgraph(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
-    wrap(subgraphs_bin(path, min_sup, min, max))
+pub fn mine_fsg(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+    wrap(fsgs_bin(path, min_sup, min, max))
 }
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {

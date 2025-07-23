@@ -38,8 +38,8 @@ export let Edges: RenderEdge[] | null = null!
 export let VisibleNodes: RenderNode[] | null = null!
 export let VisibleEdges: RenderEdge[] | null = null!
 export let HighlightTarget: RenderNode | RenderEdge | null = null!
-export let MaxSubgraphs: string[][] = null!
-export let DisplaySubgraph = false
+export let MaxFsgs: string[][] = null!
+export let DisplayFsg = false
 export let MarkDynOp = false
 export let Width: number
 export let Height: number
@@ -117,8 +117,8 @@ const handleInit = (payload: InitPayload) => {
 const handleNewProj = (payload: NewProjectPayload) => {
     applyLayoutResul(payload.data)
     MarkDynOp = false
-    DisplaySubgraph = false
-    MaxSubgraphs = null
+    DisplayFsg = false
+    MaxFsgs = null
 
     HighlightTarget = null
     HighlightCtx.clearRect(0, 0, Width, Height)
@@ -140,7 +140,7 @@ const handleResize = (payload: ResizePayload) => {
     HighlightCanvas.width = payload.width * DPR
     HighlightCanvas.height = payload.height * DPR
     HighlightCtx = HighlightCanvas.getContext("2d")
-    DisplaySubgraph = payload.subgraphVis
+    DisplayFsg = payload.fsgVis
 
     rerender()
 }
@@ -255,15 +255,15 @@ const handleHighlight = (payload: HighlightPayload) => {
     highlight()
 }
 
-const handleInitSubgraphs = (payload: InitSubgraphsPayload) => {
-    MaxSubgraphs = payload.subgraphs
-    DisplaySubgraph = true
+const handleInitFsg = (payload: InitFsgsPayload) => {
+    MaxFsgs = payload.fsgs
+    DisplayFsg = true
 
     rerender()
 }
 
-const handleToggleSubgraph = (payload: ToggleSubgraphsPayload) => {
-    DisplaySubgraph = payload.display
+const handleToggleFsg = (payload: ToggleFsgsPayload) => {
+    DisplayFsg = payload.display
 
     rerender()
 }
@@ -284,8 +284,8 @@ const handleDestroy = () => {
     VisibleNodes = null
     VisibleEdges = null
     MarkDynOp = false
-    DisplaySubgraph = false
-    MaxSubgraphs = null
+    DisplayFsg = false
+    MaxFsgs = null
 }
 
 const Handlers: PayloadHandlers = {
@@ -298,8 +298,8 @@ const Handlers: PayloadHandlers = {
     "search": handleSearch,
     "hit-test": handleHitTest,
     "highlight": handleHighlight,
-    "init-subgraphs": handleInitSubgraphs,
-    "toggle-subgraphs": handleToggleSubgraph,
+    "init-fsgs": handleInitFsg,
+    "toggle-fsgs": handleToggleFsg,
     "toggle-dyn-op": handleToggleDynOp,
     "clear-highlight": handleClearHighlight,
     "destroy": handleDestroy

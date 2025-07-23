@@ -15,11 +15,11 @@
 
 import { Nodes } from "./worker"
 
-const collectPoints = (subgraph: string[]) => {
+const collectPoints = (fsg: string[]) => {
     const points: Point[] = []
 
     for (const { id, x, y, width, height } of Nodes) {
-        if (subgraph.includes(id)) {
+        if (fsg.includes(id)) {
             points.push({ x, y })
             points.push({ x: x + width, y })
             points.push({ x: x + width, y: y + height })
@@ -70,7 +70,7 @@ const isClockwise = (points: Point[], p: Point) => {
 const crossProduct = (o: Point, a: Point, b: Point) =>
     (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
 
-export const generatePath = (subgraph: string[]) => {
-    const points = collectPoints(subgraph)
+export const generatePath = (fsg: string[]) => {
+    const points = collectPoints(fsg)
     return convexHull(points)
 }
