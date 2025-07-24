@@ -17,7 +17,7 @@ import { useI18n } from 'hooks'
 import { joinCls } from 'libs'
 import { useState } from 'react'
 import { useAtomValue } from "jotai"
-import { subgraphsVisibleAtom } from "../../stores"
+import { fsgVisibleAtom } from "../../stores"
 import { toast } from "sonner";
 
 const commonInputNumberClass: string = joinCls(
@@ -32,7 +32,7 @@ const Filter = (props: { onQuery: (repeat: number, min: number, max: number) => 
   const [repeatTimes, setRepeatTimes] = useState<number>(2)
   const [minNodes, setMinNodes] = useState<number>(2)
   const [maxNodes, setMaxNodes] = useState<number>(8)
-  const visible = useAtomValue(subgraphsVisibleAtom)
+  const visible = useAtomValue(fsgVisibleAtom)
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>, type: string): void => {
     const value = parseInt((e.target as HTMLInputElement).value)
@@ -53,23 +53,23 @@ const Filter = (props: { onQuery: (repeat: number, min: number, max: number) => 
 
   const handleQuery = (): void => {
     if (minNodes > maxNodes) {
-      toast.warning(t('subgraph.invalidQueryWarning'))
+      toast.warning(t('fsg.invalidQueryWarning'))
       return
     }
     props.onQuery(repeatTimes, minNodes, maxNodes)
   }
 
-  const toggleSubgraphVis = (): void => {
+  const toggleFsgVis = (): void => {
     props.onToggle()
   }
 
   return <div className='h-10 py-2 w-full text-sm flex items-center'>
-      <span>{t('subgraph.minRepeatTimes')}</span>
+      <span>{t('fsg.minRepeatTimes')}</span>
       <input
         min={1} step={1} type='number' value={repeatTimes} className={commonInputNumberClass}
         onInput={(e) => handleInput(e, 'repeat')}
       />
-      <span>{t('subgraph.nodeInSubgraph')}</span>
+      <span>{t('fsg.nodeInFsg')}</span>
       <input
         max={10} min={1} step={1} type={'number'} value={minNodes} className={commonInputNumberClass}
         onInput={(e) => handleInput(e, 'min')}
@@ -81,11 +81,11 @@ const Filter = (props: { onQuery: (repeat: number, min: number, max: number) => 
       <button
         className={'inline-block h-6 w-12 bg-blue-500 text-white text-sm rounded-xs hover:bg-blue-400 mr-2'}
         onClick={handleQuery}
-      >{t('subgraph.query')}</button>
+      >{t('fsg.query')}</button>
       <button
         className={'inline-block h-6 w-24 bg-blue-500 text-white text-sm rounded-xs hover:bg-blue-400'}
-        onClick={toggleSubgraphVis}
-      >{ t(visible ? 'subgraph.hideSubgraphs' : 'subgraph.displaySubgraphs')}</button>
+        onClick={toggleFsgVis}
+      >{ t(visible ? 'fsg.hideFsgs' : 'fsg.displayFsgs')}</button>
   </div>
 }
 
