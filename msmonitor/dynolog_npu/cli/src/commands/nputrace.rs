@@ -53,6 +53,7 @@ pub struct NpuTraceOptions {
     pub l2_cache: bool,
     pub op_attr: bool,
     pub msprof_tx: bool,
+    pub mstx: bool,
     pub gc_detect_threshold: Option<f32>,
     pub data_simplification: String,
     pub export_type: String,
@@ -79,6 +80,7 @@ PROFILE_AIC_METRICS={}
 PROFILE_L2_CACHE={}
 PROFILE_OP_ATTR={}
 PROFILE_MSPROF_TX={}
+PROFILE_MSTX={}
 PROFILE_GC_DETECT_THRESHOLD={}
 PROFILE_DATA_SIMPLIFICATION={}
 PROFILE_EXPORT_TYPE={}
@@ -99,6 +101,7 @@ PROFILE_MSTX_DOMAIN_EXCLUDE={}"#,
             self.l2_cache,
             self.op_attr,
             self.msprof_tx,
+            self.mstx,
             self.gc_detect_threshold.map_or("None".to_string(), |v| v.to_string()),
             self.data_simplification,
             self.export_type,
@@ -229,6 +232,7 @@ ACTIVITIES_ITERATIONS=1000"#
                 l2_cache: true,
                 op_attr: true,
                 msprof_tx: true,
+                mstx: true,
                 gc_detect_threshold: 0.1,
                 data_simplification: "true",
                 export_type: "Text".to_string(),
@@ -256,6 +260,7 @@ PROFILE_AIC_METRICS=AiCoreNone
 PROFILE_L2_CACHE=true
 PROFILE_OP_ATTR=true
 PROFILE_MSPROF_TX=true
+PROFILE_MSTX=true
 PROFILE_GC_DETECT_THRESHOLD=0.1
 PROFILE_DATA_SIMPLIFICATION=true
 PROFILE_EXPORT_TYPE=Text
