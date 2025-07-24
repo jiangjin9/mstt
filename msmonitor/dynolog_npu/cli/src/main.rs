@@ -214,6 +214,8 @@ enum Command {
         /// Whether to enable MSTX.
         #[clap(long, action)]
         msprof_tx: bool,
+        #[clap(long, action)]
+        mstx: bool,
         /// GC detect threshold.
         #[clap(long)]
         gc_detect_threshold: Option<f32>,
@@ -730,6 +732,7 @@ fn main() -> Result<()> {
             l2_cache,
             op_attr,
             msprof_tx,
+            mstx,
             gc_detect_threshold,
             data_simplification,
             export_type,
@@ -764,6 +767,7 @@ fn main() -> Result<()> {
                 l2_cache,
                 op_attr,
                 msprof_tx,
+                mstx,
                 gc_detect_threshold,
                 data_simplification,
                 export_type,
