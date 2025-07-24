@@ -16,13 +16,18 @@ import os
 import re
 from abc import abstractmethod
 
+from msprof_analyze.prof_common.file_manager import FileManager
+
 
 class DataPreprocessor:
     PROFILER_INFO_HEAD = 'profiler_info_'
     PROFILER_INFO_EXTENSION = '.json'
+    PROFILER_METADATA_HEAD = 'profiler_metadata'
+    PROFILER_METADATA_EXTENSION = '.json'
 
-    def __init__(self, path_list: list):
+    def __init__(self, path_list: list, analysis_mode: str):
         self.path_list = path_list
+        self.analysis_mode = analysis_mode
         self.data_map = {}
 
     @property
@@ -51,3 +56,13 @@ class DataPreprocessor:
             if re.match(self.db_pattern, file_name):
                 return True
         return False
+
+    def get_task_roll(self, dir_name: str) -> str:
+        files = os.listdir(dir_name)
+        for file_name in files:
+            if file_name.startswith(self.PROFILER_METADATA_HEAD) and file_name.endswith(self.PROFILER_METADATA_EXTENSION):
+                config = FileManager.read_json_file(os.path.join(dir_name, file_name))
+                task_roll_str = config.get("roll")
+                if task_roll_str:
+                    return task_roll_str
+        return "default_roll"

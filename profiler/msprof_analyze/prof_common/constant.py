@@ -124,6 +124,7 @@ class Constant(object):
     DB_COMMUNICATION_ANALYZER = "analysis.db"
     DB_CLUSTER_COMMUNICATION_ANALYZER = "cluster_analysis.db"
     DB_MS_COMMUNICATION_ANALYZER = "communication_analyzer.db"
+    DB_RL_ANALYZER = "rl_analysis.db"
 
     # db tables
     TABLE_COMMUNICATION_GROUP = "CommunicationGroup"
@@ -437,10 +438,12 @@ class Constant(object):
     PARALLEL_MODE = "parallel_mode"
     MSPROF_ANALYZE_PATH = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
     RECIPES_PATH = os.path.join(MSPROF_ANALYZE_PATH, 'cluster_analyse', 'recipes')
+    MUTI_TASK_RECIPES = ["rl_analysis"]
 
     CONCURRENT_MODE = "concurrent"
     PROFILER_DB_PATH = "profiler_db_path"
     ANALYSIS_DB_PATH = "analysis_db_path"
+    ROLL = "roll"
     RANK_LIST = "rank_list"
     EXPORT_TYPE = "export_type"
     EXTRA_ARGS = "args"

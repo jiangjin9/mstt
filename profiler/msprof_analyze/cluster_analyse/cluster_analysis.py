@@ -81,10 +81,10 @@ class Interface:
                     ascend_ms_dirs.append(os.path.join(root, dir_name))
                 if dir_name.startswith(self.PROF):
                     prof_dirs.append(os.path.join(root, dir_name))
-        pytorch_processor = PytorchDataPreprocessor(ascend_pt_dirs)
+        pytorch_processor = PytorchDataPreprocessor(ascend_pt_dirs, self.analysis_mode)
         pt_data_map = pytorch_processor.get_data_map()
         pt_data_type = pytorch_processor.get_data_type()
-        ms_processor = MindsporeDataPreprocessor(ascend_ms_dirs)
+        ms_processor = MindsporeDataPreprocessor(ascend_ms_dirs, self.analysis_mode)
         ms_data_map = ms_processor.get_data_map()
         ms_data_type = ms_processor.get_data_type()
         if pt_data_map and ms_data_map:
@@ -95,7 +95,7 @@ class Interface:
         if ms_data_map:
             return {Constant.DATA_MAP: ms_data_map, Constant.DATA_TYPE: ms_data_type, Constant.IS_MSPROF: False,
                     Constant.IS_MINDSPORE: True}
-        msprof_processor = MsprofDataPreprocessor(prof_dirs)
+        msprof_processor = MsprofDataPreprocessor(prof_dirs, self.analysis_mode)
         prof_data_map = msprof_processor.get_data_map()
         prof_data_type = msprof_processor.get_data_type()
         return {Constant.DATA_MAP: prof_data_map, Constant.DATA_TYPE: prof_data_type, Constant.IS_MSPROF: True}

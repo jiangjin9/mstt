@@ -28,8 +28,8 @@ class MsprofDataPreprocessor(DataPreprocessor):
     DEVICE_PATTERN = r"device_\d{1,2}$"
     INFO_JSON_PATTERN = r"^info\.json\.\d{1,2}$"
 
-    def __init__(self, path_list: list):
-        super().__init__(path_list)
+    def __init__(self, path_list: list, analysis_mode: str):
+        super().__init__(path_list, analysis_mode)
         self.data_type = set()
 
     @property
