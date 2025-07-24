@@ -18,6 +18,9 @@ import csv
 import json
 
 import yaml
+import xlsxwriter
+import pandas as pd
+
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
 from msprof_analyze.prof_common.path_manager import PathManager
@@ -197,6 +200,76 @@ class FileManager:
         file_size = os.path.getsize(file_path)
         if not AdditionalArgsManager().force and file_size > limit_size:
             raise RuntimeError(f"The file({base_name}) size exceeds the preset max value.")
+    
+    @classmethod
+    def create_xlsx_by_dataframe(cls, df, excel_path, sheet_name, merge_columns=None, column_widths=None):
+        PathManager.check_path_writeable(os.path.dirname(excel_path))
+        writer = pd.ExcelWriter(excel_path, engine='xlsxwriter')
+        df.to_excel(writer, sheet_name=sheet_name, index=False)
+        workbook = writer.book
+        worksheet = writer.sheets[sheet_name]
+        
+        # Define header format
+        header_format = workbook.add_format({
+            'bold': True,
+            'align': 'center',
+            'valign': 'vcenter',
+            'bg_color': '#D7E4BC',
+            'border': 1
+        })
+
+        # Define merge format
+        merge_format = workbook.add_format({
+            'align': 'center',
+            'valign': 'vcenter',
+        })
+
+        for col_num, value in enumerate(df.columns.values):
+            worksheet.write(0, col_num, value, header_format)
+
+        # Set column widths if provided, otherwise use default
+        if column_widths:
+            for col, width in enumerate(column_widths):
+                if col < len(df.columns):
+                    worksheet.set_column(col, col, width)
+        else:
+            # Default column width
+            for col in range(len(df.columns)):
+                worksheet.set_column(col, col, 20)
+
+        worksheet.set_default_row(15)
+        worksheet.set_row(0, 30)
+
+        # Merge cells if specified
+        if merge_columns:
+            cls.__merge_duplicate_cells(df, worksheet, merge_columns, merge_format)
+
+        writer.close()
+        logger.info(f"Excel saved to: {excel_path}")
+
+    @classmethod
+    def __merge_duplicate_cells(cls, df, worksheet, columns_to_merge, merge_format):
+        """Merge consecutive duplicate cells in specified columns"""
+        for col in columns_to_merge:
+            if col not in df.columns:
+                logger.warning(f"Column '{col}' not found in DataFrame")
+                continue
+            col_idx = df.columns.get_loc(col)
+            current_value = None
+            start_row = 1
+            for i in range(len(df)):
+                excel_row = i + 1 
+                if df[col].iloc[i] == current_value:
+                    continue
+                else:
+                    if current_value is not None and excel_row > start_row:
+                        worksheet.merge_range(start_row, col_idx, excel_row - 1, col_idx, 
+                                            current_value, merge_format)
+                    current_value = df[col].iloc[i]
+                    start_row = excel_row
+            if current_value is not None and len(df) > start_row:
+                worksheet.merge_range(start_row, col_idx, len(df), col_idx, 
+                                    current_value, merge_format)
 
 
 def check_db_path_valid(path: str, is_create: bool = False, max_size: int = Constant.MAX_READ_DB_FILE_BYTES) -> bool:

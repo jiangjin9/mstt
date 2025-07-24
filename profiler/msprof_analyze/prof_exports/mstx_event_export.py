@@ -102,3 +102,33 @@ class MstxRangeExport(BaseStatsExport):
         super().__init__(db_path, recipe_name, step_range)
         filter_statement = "AND MSTX_EVENTS.startNs >= ? AND MSTX_EVENTS.startNs <= ?" if step_range else ""
         self._query = RANGE_QUERY.format(filter_statement)
+
+
+
+HOST_MSTX_QUERY = '''
+SELECT
+    MSG_IDS.value AS "msg",
+    DOMAIN_IDS.value AS "domain",
+    MSTX_EVENTS.startNs AS "cann_start_ts",
+    MSTX_EVENTS.endNs AS "cann_end_ts",
+    MSTX_EVENTS.globalTid AS "tid",
+    (SELECT hostUid FROM HOST_INFO LIMIT 1) AS "host_uid",
+    (SELECT id FROM NPU_INFO LIMIT 1) AS "device_id"
+FROM
+    MSTX_EVENTS
+LEFT JOIN
+    STRING_IDS AS MSG_IDS
+    ON MSTX_EVENTS.message = MSG_IDS.id
+LEFT JOIN
+    STRING_IDS AS DOMAIN_IDS
+    ON MSTX_EVENTS.domainId = DOMAIN_IDS.id
+ORDER BY
+    MSTX_EVENTS.startNs
+    '''
+
+
+class MstxHostExport(BaseStatsExport):
+
+    def __init__(self, db_path, recipe_name, step_range):
+        super().__init__(db_path, recipe_name, step_range)
+        self._query = HOST_MSTX_QUERY

@@ -26,8 +26,8 @@ logger = get_logger()
 
 class MindsporeDataPreprocessor(DataPreprocessor):
 
-    def __init__(self, path_list: list):
-        super().__init__(path_list)
+    def __init__(self, path_list: list, analysis_mode: str):
+        super().__init__(path_list, analysis_mode)
         self.data_type = set()
 
     @property

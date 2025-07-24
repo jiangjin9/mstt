@@ -261,3 +261,135 @@ def display_stats_optional_combobox(options, display_func, args, description="Op
         dropdown.value = options[0]
     elif len(options) == 1:
         display_func(options[0], args)
+
+
+def display_rl_timeline_chart(
+        events_df,
+        output_path=None,
+        selected_domains=None,
+        group_by_domain=None,
+        show_chart=False,
+):
+    """
+    Display RL timeline chart
+
+    Parameters:
+    events_df: Event data DataFrame
+    output_path: Output file path, if None then not saved
+    selected_domains: List of domains to display, if None then show all (excluding 'default')
+    group_by_domain: Communication domain to group data by, if None then no grouping
+    show_chart: Whether to display the chart (plt.show()), default False
+    """
+    try:
+        import matplotlib.pyplot as plt
+        import matplotlib.patches as patches
+        from matplotlib.colors import TABLEAU_COLORS
+        from tqdm import tqdm
+    except ImportError as e:
+        logger.error(f"Required libraries not available: {str(e)}")
+        return
+
+    if events_df is None or events_df.empty:
+        logger.error("No event data available, cannot generate chart")
+        return
+
+    # Handle selected domains (exclude 'default' by default)
+    if selected_domains is None:
+        selected_domains = [domain for domain in events_df['domain'].unique() if domain != 'default']
+    else:
+        selected_domains = [domain for domain in selected_domains]
+
+    filtered_events_df = events_df[events_df['domain'].isin(selected_domains)].copy()
+    if filtered_events_df.empty:
+        logger.error("No events found for selected domains")
+        return
+
+    # Normalize time
+    global_start_time = filtered_events_df['start_time_ms'].min()
+    filtered_events_df['normalized_start'] = filtered_events_df['start_time_ms'] - global_start_time
+
+    # Handle grouping by communication domain
+    if group_by_domain is not None and group_by_domain in filtered_events_df.columns:
+        filtered_events_df['file_key'] = filtered_events_df[group_by_domain].astype(str)
+    else:
+        filtered_events_df['file_key'] = (filtered_events_df['roll'].astype(str) + ' rank_' +
+                                          filtered_events_df['rank_id'].astype(str))
+
+    unique_domains = filtered_events_df['domain'].unique()
+
+    # todo：merge data by communication group
+
+    # Set font to Times New Roman and domain color
+    plt.rcParams['font.family'] = 'Times New Roman'
+    plt.rcParams['font.size'] = 12
+    tableau_colors = list(TABLEAU_COLORS)
+    colors = tableau_colors[:max(len(unique_domains), len(tableau_colors)-1)]
+    domain_colors = {}
+    for i, domain in enumerate(unique_domains):
+        base_color = colors[i % len(colors)]
+        domain_colors[domain] = base_color
+
+    # Create a mapping for y-positions with sub-rows for different domains
+    file_keys = filtered_events_df['file_key'].unique()
+
+    # For each file_key, determine the domains present and assign sub-rows
+    file_key_domains = {}
+    for key in file_keys:
+        domains_in_key = filtered_events_df[filtered_events_df['file_key'] == key]['domain'].unique()
+        file_key_domains[key] = {domain: i for i, domain in enumerate(sorted(domains_in_key))}
+
+    # Create mapping from (file_key, domain) to y-position
+    y_mapping = {}
+    current_y = 0
+    domain_height = 0.2
+    file_key_y_positions = {}
+    for key in sorted(file_keys):
+        domains = file_key_domains[key]
+        for domain, sub_row in domains.items():
+            y_mapping[(key, domain)] = current_y + sub_row*domain_height
+        file_key_y_positions[key] = current_y+len(domains)*domain_height/2
+        current_y += len(domains)*domain_height
+        current_y += domain_height*0.5
+
+    # Calculate chart height
+    fig, ax = plt.subplots(figsize=(16, current_y))
+
+    # Add progress bar for event processing
+    for _, event in tqdm(filtered_events_df.iterrows(), total=len(filtered_events_df), desc="Generating timeline"):
+        y_pos = y_mapping[(event['file_key'], event['domain'])]
+        rect = patches.Rectangle(
+            (event['normalized_start'], y_pos),
+            event['duration_ms'],
+            height=domain_height,
+            facecolor=domain_colors[event['domain']]
+        )
+        ax.add_patch(rect)
+
+    # Add legend
+    legend_elements = [patches.Patch(color=color, label=domain) for domain, color in domain_colors.items()]
+    ax.legend(handles=legend_elements, loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
+
+    # Set axes
+    max_time = filtered_events_df['normalized_start'].max() + filtered_events_df['duration_ms'].max()
+    ax.set_xlim(0, max_time)
+    ax.set_ylim(0, current_y)
+
+    # Set yticks
+    ax.set_yticks(list(file_key_y_positions.values()))
+    ax.set_yticklabels(list(file_key_y_positions.keys()))
+
+    ax.set_xlabel('Time (milliseconds)', fontsize=12)
+    ax.set_ylabel(f'{group_by_domain if group_by_domain else "ROLL - Rank"}', fontsize=12)
+    ax.set_title("RL Timeline thumbnail", fontsize=16, fontweight='bold', pad=20)
+
+    plt.tight_layout()
+
+    # Save or display chart
+    if output_path:
+        plt.savefig(output_path, bbox_inches='tight', dpi=96)
+        logger.error(f"Chart saved to {output_path}")
+
+    if show_chart:
+        plt.show()
+    else:
+        plt.close()
