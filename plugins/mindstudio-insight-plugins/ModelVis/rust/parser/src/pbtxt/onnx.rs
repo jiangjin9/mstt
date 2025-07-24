@@ -55,7 +55,7 @@ impl From<ModelProto> for FlatModel {
             nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
             edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
             parameters: HashMap::new(),
-            subgraphs: ctx
+            subgraphes: ctx
                 .subgraphs
                 .into_iter()
                 .map(|k| (String::from(k), Subgraph { name: String::from(k) }))
