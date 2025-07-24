@@ -3,12 +3,10 @@
  */
 use std::collections::HashMap;
 
+use crate::context::Context;
+use crate::gspan::models::{edge::Edge, vertex::Vertex};
+use parser::Model;
 use smartstring::alias::String;
-
-use crate::{
-    gspan::models::{edge::Edge, vertex::Vertex},
-    io::{model_graph::ModelGraph, node::Node},
-};
 
 #[derive(Debug, Clone)]
 pub struct Graph {
@@ -17,7 +15,7 @@ pub struct Graph {
     pub edge_size: usize,
     pub directed: bool,
     pub vertices: Vec<Vertex>,
-    pub vertex_name_label_map: HashMap<String, String>,
+    pub key_opkey: HashMap<usize, usize>,
 }
 
 impl Graph {
@@ -28,54 +26,53 @@ impl Graph {
             edge_size: 0,
             directed,
             vertices: Vec::with_capacity(32),
-            vertex_name_label_map: HashMap::new(),
+            key_opkey: HashMap::new(),
         }
     }
 
-    pub fn insert_vertex(&mut self, name: &str, label: &str) {
-        self.vertex_name_label_map.insert(name.into(), label.into());
-        let vertex = Vertex::new(name.into(), Some(label.into()));
+    pub fn insert_vertex(&mut self, name: usize, label: usize) {
+        self.key_opkey.insert(name, label);
+        let vertex = Vertex::new(name, label);
         self.vertices.push(vertex);
     }
 
-    pub fn build_edge(&mut self, data: Vec<(String, String, Option<String>)>) {
+    pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
         for (from, to, e_label) in data {
             if let Some(f_vertex) = self.vertices.iter_mut().find(|x| x.name == from) {
-                if let Some(to_label) = self.vertex_name_label_map.get(&to) {
+                if let Some(to_label) = self.key_opkey.get(&to) {
                     let edge =
                         Edge::new(from, to, f_vertex.label.clone(), to_label.clone(), e_label);
                     f_vertex.push(edge);
                     self.edge_size += 1;
-                } else {
-                    println!("Error: build_edge => {} 不存在 to_label.", to);
                 }
-            } else {
-                println!("Error: build_edge => {} 不存在 vertex.", from);
             }
         }
     }
 }
 
 impl Graph {
-    pub fn find_vertex(&self, name: &str) -> Option<&Vertex> {
+    pub fn get_vertex(&self, name: usize) -> Option<&Vertex> {
         self.vertices.iter().find(|x| x.name == name)
     }
 
-    fn push_node(&mut self, node: &Node) {
-        let vertex = Vertex::from(node);
-        self.vertex_name_label_map.insert(vertex.name.clone(), vertex.label.clone());
+    fn get_vertex_mut(&mut self, name: usize) -> Option<&mut Vertex> {
+        self.vertices.iter_mut().find(|x| x.name == name)
+    }
+
+    fn add_vertex(&mut self, name: usize, optype: usize) {
+        let vertex = Vertex::new(name, optype);
         self.vertices.push(vertex);
     }
 
-    fn build_edges_for_nodes(&mut self, edges: Vec<(String, String)>) {
+    fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
         for (from, to) in edges {
-            if let Some(f_vertex) = self.vertices.iter_mut().find(|x| x.name == from) {
-                if let Some(to_label) = self.vertex_name_label_map.get(&to) {
+            if let Some(f_vertex) = self.get_vertex_mut(ctx.name_key[from.as_str()]) {
+                if let Some(&to_label) = ctx.name_opkey.get(to.as_str()) {
                     let edge = Edge::new(
-                        from,
-                        to,
-                        f_vertex.label.clone(),
-                        to_label.clone(),
+                        ctx.name_key[from.as_str()],
+                        ctx.name_key[to.as_str()],
+                        f_vertex.label,
+                        to_label,
                         Some(Edge::NIL_E_LABEL.into()),
                     );
                     f_vertex.push(edge);
@@ -87,14 +84,17 @@ impl Graph {
 }
 
 impl Graph {
-    pub fn from_model_graph(model_graph: ModelGraph, directed: bool) -> Graph {
-        let node_map = model_graph.nodes;
+    pub fn from_model_graph(raw: &Model, ctx: &mut Context, directed: bool) -> Graph {
         let mut graph = Graph::new(0, directed);
-        graph.name = model_graph.name;
-        for (_, val) in &node_map {
-            graph.push_node(val);
+        graph.name = raw.name.clone();
+        for (id, val) in &raw.nodes {
+            let key = ctx.name_key[id.as_str()];
+            let opkey = ctx.op_opkey[val.opType.as_str()];
+            graph.key_opkey.insert(key, opkey);
+            graph.add_vertex(key, opkey);
         }
-        graph.build_edges_for_nodes(model_graph.edges);
-        return graph;
+        graph.build_edges(&raw.edges, ctx);
+
+        graph
     }
 }

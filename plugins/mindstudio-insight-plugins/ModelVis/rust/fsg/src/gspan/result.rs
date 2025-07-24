@@ -4,11 +4,10 @@
 use smartstring::alias::String;
 
 use crate::{
-    gspan::{
+    context::Context, gspan::{
         misc::{inner_support, support},
         models::{dfs_code::DFSCode, projected::Projected},
-    },
-    io::output::{Instance, NodeId, Structure},
+    }, io::output::{Instance, NodeId, Structure}
 };
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
@@ -30,7 +29,7 @@ pub struct MaxDFSCodeGraphResult {
     inner_min_sup: usize,
     max_pat_min: usize, // Minimum number of vertices
     max_pat_max: usize, // Maximum number of vertices
-    value: Vec<(DFSCode, Vec<FxHashSet<(usize, String)>>)>,
+    value: Vec<(DFSCode, Vec<FxHashSet<(usize, usize)>>)>,
 }
 
 impl MaxDFSCodeGraphResult {
@@ -66,13 +65,12 @@ impl MaxDFSCodeGraphResult {
             return false;
         }
         let item = (dfs_code.clone(), projected.to_vertex_names_list());
-        let edges_list = projected.to_edges_list();
        
         self.value.push(item);
         true
     }
 
-    pub fn get_result(&self) -> Vec<JSONResult> {
+    pub fn get_result(&self, ctx: &Context) -> Vec<JSONResult> {
         self.value
             .iter()
             .map(|v| {
@@ -81,7 +79,7 @@ impl MaxDFSCodeGraphResult {
                     if let Some(graph_id) = first.iter().next().map(|(gid, _)| *gid) {
                         let g = v.0.to_graph(graph_id, false);
                         optype_struct = g.vertices.iter()
-                            .map(|v| v.label.clone()).collect::<Vec<String>>().join(",").into();
+                            .map(|v| ctx.opkey_op[&v.label].clone()).collect::<Vec<String>>().join(",").into();
                     }
                 }
                 let instances =
@@ -89,7 +87,7 @@ impl MaxDFSCodeGraphResult {
                         .map(|set| {
                             let node_ids = set
                                 .iter()
-                                .map(|p| NodeId { gid: p.0, nid: p.1.clone() })
+                                .map(|p| NodeId { gid: p.0, nid: ctx.key_name[&p.1].clone() })
                                 .collect::<Vec<NodeId>>();
                             return Instance { node_num: node_ids.len(), node_ids, edges: vec![] };
                         })
