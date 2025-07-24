@@ -1,5 +1,5 @@
 use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
-
+use std::path::PathBuf;
 use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
 use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
@@ -7,11 +7,11 @@ use parser::{parse_bin, Model};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
 use fsg::{result::JSONResult, fsgs_bin};
-use tauri::{path::BaseDirectory, AppHandle, Manager, Result as InvokeResult};
+use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager, Result as InvokeResult};
 use tauri_plugin_shell::ShellExt;
 
 #[allow(non_snake_case)]
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct RenderNode {
     id: String,
     x: i32,
@@ -100,7 +100,7 @@ fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
     )
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct RenderEdge {
     x: i32,
     y: i32,
@@ -178,11 +178,14 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
     (nodes, edges)
 }
 
-#[derive(Serialize)]
+const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
+
+#[derive(Clone, Serialize)]
 pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
+    subgraphes: HashMap<String, LayoutRet>,
 }
 
 #[tauri::command]
@@ -204,17 +207,59 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
 
     let ts_path = script_path.to_str().unwrap();
 
+    let layout_ret = layout_recursive(&handle, &tmp_folder, model, ts_path).await;
+
+    Ok(layout_ret)
+}
+
+async fn layout_recursive(
+    handle: &AppHandle,
+    tmp_folder: &PathBuf,
+    model: Model,
+    ts_path: &str,
+) -> LayoutRet {
+    // 首先处理当前模型
+    let simple_model = Model {
+        name: model.name,
+        nodes: model.nodes,
+        edges: model.edges,
+        parameters: model.parameters,
+        subgraphes: HashMap::new(),
+    };
+
+    let mut layout_ret = layout_single_graph(handle, tmp_folder, simple_model, ts_path).await;
+
+    let mut subgraphes = HashMap::new();
+    // 递归处理每个子图
+    for (subgraph_name, subgraph_model) in model.subgraphes {
+        let subgraph_layout_ret = Box::pin(layout_recursive(handle, tmp_folder, subgraph_model, ts_path));
+        let subgraph_layout_ret = subgraph_layout_ret.await;
+        subgraphes.insert(subgraph_name, subgraph_layout_ret);
+    }
+
+    layout_ret.subgraphes = subgraphes;
+
+    layout_ret
+}
+
+
+async fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Model, ts_path: &str) -> LayoutRet {
     let s3 = Instant::now();
-    let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path]);
+    let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path, &model.name]);
     let _ = bun_command.output().await;
-    println!("layout costs {:?}", s3.elapsed());
+    println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
     let s4 = Instant::now();
     let g = tmp_folder.join("ts.json");
     let js_ret: JSLayoutRet = read_from(&g);
-    println!("decode costs {:?}", s4.elapsed());
+    println!("> e:{}, v:{}", js_ret.edges.len(), js_ret.nodes.len());
+    println!("decode costs {:?} {:?}", &model.name, s4.elapsed());
 
-    Ok(merge_ret(js_ret, model))
+    let result = merge_ret(js_ret, model);
+    // 发送单图解析结果事件到前端
+    handle.emit(PARSE_GRAPH_EVENT, result.clone()).unwrap();
+
+    result
 }
 
 fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
@@ -295,6 +340,7 @@ fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
         nodes: jsr.nodes.into_iter().collect(),
         edges: jsr.edges.into_iter().collect(),
         model,
+        subgraphes: HashMap::new(),
     }
 }
 
