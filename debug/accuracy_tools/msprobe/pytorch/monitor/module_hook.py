@@ -26,7 +26,7 @@ import pandas as pd
 from torch.utils.hooks import BackwardHook
 
 from msprobe.core.common.const import MonitorConst, Const
-from msprobe.core.common.file_utils import load_json, save_json
+from msprobe.core.common.file_utils import load_json, save_json, make_dir
 from msprobe.core.common.decorator import recursion_depth_decorator
 from msprobe.core.monitor.anomaly_processor import AnomalyScanner, AnomalyDataFactory, AnomalyDataWriter
 from msprobe.core.common.file_utils import write_df_to_csv
@@ -46,12 +46,6 @@ from msprobe.pytorch.monitor.module_metric import get_metrics, get_summary_write
 from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory
 from msprobe.pytorch.monitor.visualizer import HeatmapVisualizer
 
-try:
-    from megatron.core import mpu
-except ImportError:
-    MPU_IMPORT = False
-else:
-    MPU_IMPORT = True
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 if not torch_version_above_or_equal_2:
@@ -1006,19 +1000,11 @@ class TrainerMon:
             logger.info(msg)
 
     def _save_module_struct(self):
-        if MPU_IMPORT:
-            pp_group = mpu.get_pipeline_model_parallel_group()
-            pp_group_list = torch.distributed.get_process_group_ranks(pp_group)
-            save_module_struct = not dist.is_initialized() or dist.get_rank() in pp_group_list
-        else:
-            save_module_struct = (not dist.is_initialized()
-                                  or (self.module_rank_list and dist.get_rank() == min(self.module_rank_list))
-                                  or (not self.module_rank_list and dist.get_rank() == 0))
-        if save_module_struct:
-            module_struct_file = os.path.realpath(
-                os.path.join(get_output_base_dir(), f'{dist.get_rank()}_module_struct.json'))
-            save_json(module_struct_file, self.module_struct, indent=2)
-            logger.info(f"> save module struct to {module_struct_file}")
+        output_dir = os.path.join(get_output_base_dir(), 'module_struct', f'rank{self.rank}')
+        make_dir(output_dir)
+        module_struct_file = os.path.realpath(os.path.join(output_dir, 'module_struct.json'))
+        save_json(module_struct_file, self.module_struct, indent=2)
+        logger.info(f"> save module struct to {module_struct_file}")
         self.struct_printed = True
 
     def _is_target_param(self, param_name, param, prefix):
