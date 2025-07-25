@@ -57,3 +57,20 @@ pub fn fsgs_bin(
 
     Ok(result.get_result(&context))
 }
+
+pub fn fsgs_model(
+    model: &Model,
+    min_inner_support: usize,
+    min_vertices: usize,
+    max_vertices: usize,
+) -> Result<Vec<JSONResult>> {
+    let mut context = get_context(model);
+
+    let graph = Graph::from_model_graph(model, &mut context, true);
+
+    let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
+
+    let (_, result) = gspan.run();
+
+    Ok(result.get_result(&context))
+}
