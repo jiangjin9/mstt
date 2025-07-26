@@ -56,8 +56,8 @@ impl From<ModelProto> for Model {
             nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
             edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
             parameters: HashMap::new(),
-            subgraphes: ctx
-                .subgraphes
+            subgraphs: ctx
+                .subgraphs
                 .into_iter()
                 .map(|k| (String::from(k), Subgraph { name: String::from(k) }))
                 .collect(),
@@ -92,7 +92,7 @@ struct GraphParsingContext<'a> {
     nodes: HashMap<&'a str, Node>,
     edges: Vec<(&'a str, &'a str)>,
     tensors: HashMap<&'a str, Tensor>,
-    subgraphes: Vec<&'a str>,
+    subgraphs: Vec<&'a str>,
     input_count_map: HashMap<&'a str, i32>,
     output_count_map: HashMap<&'a str, i32>,
     nesting_map: HashMap<&'a str, &'a str>,
@@ -105,7 +105,7 @@ impl<'a> GraphParsingContext<'a> {
             nodes: HashMap::new(),
             edges: Vec::new(),
             tensors: HashMap::new(),
-            subgraphes: vec![],
+            subgraphs: vec![],
             input_count_map: HashMap::new(),
             output_count_map: HashMap::new(),
             nesting_map: HashMap::new(),
@@ -122,7 +122,7 @@ impl<'a> GraphParsingContext<'a> {
                 match attr.type_.enum_value_or_default() {
                     GRAPH =>
                         if let Some(graph) = attr.g.as_ref() {
-                            self.subgraphes.push(&node.name);
+                            self.subgraphs.push(&node.name);
                             self.preprocess(graph)
                         },
                     GRAPHS => attr.graphs.iter().for_each(|g| self.preprocess(g)),

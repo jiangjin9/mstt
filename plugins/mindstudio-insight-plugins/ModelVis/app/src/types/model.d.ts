@@ -97,20 +97,20 @@ type NodeId = {
     nid: string
 }
 
-type SubgraphInstance = {
+type FsgInstance = {
     node_num: number
     node_ids: NodeId[]
 }
 
-type SubgraphRet = {
+type FsgRet = {
     optype_struct: string
     total: number
-    instances: SubgraphInstance[]
+    instances: FsgInstance[]
 }
 
-type SubgraphTableRow = {
+type FsgTableRow = {
     key: string
-    subgraph: string
+    fsg: string
     count: number
     nodeCount: number
     meanDuration: number

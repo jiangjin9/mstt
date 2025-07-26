@@ -17,7 +17,7 @@ type ResizePayload = {
     type: "resize"
     width: number
     height: number
-    subgraphVis: boolean
+    fsgVis: boolean
 }
 
 type TransformPayload = {
@@ -53,13 +53,13 @@ type HighlightPayload = {
     target: RenderNode | RenderEdge
 }
 
-type InitSubgraphsPayload = {
-    type: "init-subgraphs"
-    subgraphs: string[][]
+type InitFsgsPayload = {
+    type: "init-fsgs"
+    fsgs: string[][]
 }
 
-type ToggleSubgraphsPayload = {
-    type: "toggle-subgraphs"
+type ToggleFsgsPayload = {
+    type: "toggle-fsgs"
     display: boolean
 }
 
@@ -86,8 +86,8 @@ type Payload =
     | SearchPayload
     | HitTestPayload
     | HighlightPayload
-    | InitSubgraphsPayload
-    | ToggleSubgraphsPayload
+    | InitFsgsPayload
+    | ToggleFsgsPayload
     | ToggleDynOpPayload
     | ClearHighlightPayload
     | DestroyPayload
