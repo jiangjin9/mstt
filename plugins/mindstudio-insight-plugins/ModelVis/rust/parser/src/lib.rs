@@ -48,14 +48,3 @@ pub fn parse_bin(path: &str) -> Result<Model> {
         Unsupported => Err(anyhow!(format!("Unsupported FileType: {path:?}"))),
     }
 }
-
-pub fn parse_bin_flat(path: &str) -> Result<FlatModel> {
-    if path.ends_with(".pbtxt") { return parse_onnx_pbtxt_flat(path) }
-
-    match FileType::from(path) {
-        ONNX => parse_onnx_flat(path),
-        MindIR => parse_mindir_flat(path),
-        GeIR => parse_geir_flat(path),
-        Unsupported => Err(anyhow!(format!("Unsupported FileType: {path:?}"))),
-    }
-}

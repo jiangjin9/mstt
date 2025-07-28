@@ -28,47 +28,14 @@ use onnx::{
 use smartstring::alias::String;
 
 use super::parse_pbtxt;
-use crate::{AttrValue, AttrValue::{StringLike, TensorVal, TensorVals}, Model, Node, FlatModel, SmartStringExt, Subgraph, Tensor};
+use crate::{AttrValue, AttrValue::{StringLike, TensorVal, TensorVals}, Model, Node, SmartStringExt, Subgraph, Tensor};
 pub fn parse_onnx_pbtxt(path: &str) -> Result<Model> {
-    parse_pbtxt::<ModelProto>(path).map(|m| m.into())
-}
-
-pub fn parse_onnx_pbtxt_flat(path: &str) -> Result<FlatModel> {
     parse_pbtxt::<ModelProto>(path).map(|m| m.into())
 }
 
 /// ## Temporary Compatibility in `From<ModelProto>` Implementation
 ///
 /// The `Model` struct requires owning types (e.g., `String`, `Vec<u8>`) for long-term data integrity.
-impl From<ModelProto> for FlatModel {
-    fn from(value: ModelProto) -> Self {
-        let Some(graph) = value.graph.0 else { unreachable!() };
-
-        let mut ctx = GraphParsingContext::new();
-        ctx.preprocess(&graph);
-        ctx.process_io();
-        ctx.process_graph(&graph);
-        ctx.attach_tensor();
-
-        return FlatModel {
-            name: String::from(&graph.name),
-            nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
-            edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
-            parameters: HashMap::new(),
-            subgraphes: ctx
-                .subgraphs
-                .into_iter()
-                .map(|k| (String::from(k), Subgraph { name: String::from(k) }))
-                .collect(),
-            nesting_map: ctx
-                .nesting_map
-                .into_iter()
-                .map(|(c, p)| (String::from(c), String::from(p)))
-                .collect(),
-        };
-    }
-}
-
 impl From<ModelProto> for Model {
     fn from(value: ModelProto) -> Self {
         let Some(graph) = value.graph.0 else { unreachable!() };

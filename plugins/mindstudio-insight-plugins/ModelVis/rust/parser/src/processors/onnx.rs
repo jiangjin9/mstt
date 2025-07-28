@@ -27,12 +27,8 @@ use onnx::{
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
-use crate::{AttrValue, AttrValue::*, FlatModel, Model, Node, SmartStringExt};
+use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
 pub fn parse_onnx(path: &str) -> Result<Model> {
-    parse_pb::<ModelProto>(path).map(|m| m.into())
-}
-
-pub fn parse_onnx_flat(path: &str) -> Result<FlatModel> {
     parse_pb::<ModelProto>(path).map(|m| m.into())
 }
 
@@ -50,25 +46,6 @@ impl From<ModelProto> for Model {
             edges,
             parameters,
             subgraphes: HashMap::new(),
-        }
-    }
-}
-
-impl From<ModelProto> for FlatModel {
-    fn from(value: ModelProto) -> Self {
-        let Some(graph) = value.graph else { unreachable!() };
-
-        let name = String::from(&graph.name);
-        let parameters = HashMap::new();
-        let (nodes, edges) = generate_nodes_edges(&graph);
-
-        FlatModel {
-            name: name.clone(),
-            nodes,
-            edges,
-            parameters,
-            subgraphes: HashMap::new(),
-            nesting_map: HashMap::new(),
         }
     }
 }
