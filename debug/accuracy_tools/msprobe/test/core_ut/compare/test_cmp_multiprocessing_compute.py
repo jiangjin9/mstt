@@ -23,7 +23,7 @@ o_data = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.i
            'torch.float32', 'torch.float32', [2, 2], [2, 2],
            'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported',
            1, 1, 1, 1, 1, 1, 1, 1,
-           'None', 'NPU does not have data file.', ['-1', '-1']]]
+           'None', 'Dump file: None not found or read failed.', ['-1', '-1']]]
 columns = CompareConst.COMPARE_RESULT_HEADER + ['Data_name']
 result_df = pd.DataFrame(data, columns=columns)
 o_result = pd.DataFrame(o_data, columns=columns)
@@ -103,7 +103,7 @@ class TestCompareRealData(unittest.TestCase):
         # index error
         with self.assertRaises(CompareException) as context:
             result = compare_real_data.read_dump_data(pd.DataFrame())
-        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
+        self.assertEqual(context.exception.code, CompareException.INVALID_KEY_ERROR)
 
     def test_save_cmp_result_success(self):
         file_reader = read_real_data
@@ -160,7 +160,7 @@ class TestCompareRealData(unittest.TestCase):
         input_param = {'npu_dump_data_dir': base_dir, 'bench_dump_data_dir': base_dir}
         result = compare_real_data.compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
         self.assertEqual(result, ['unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported',
-                                  'unsupported', 'NPU does not have data file.'])
+                                  'unsupported', 'Dump file: None not found or read failed.'])
 
         pt_name = 'Functional.linear.0.forward.input.0.pt'
         op_name_mapping_dict = {'Functional.linear.0.forward.input.0': [pt_name, pt_name]}
@@ -186,7 +186,7 @@ class TestCompareRealData(unittest.TestCase):
 
         result = compare_real_data.compare_by_op(npu_op_name, bench_op_name, op_name_mapping_dict, input_param)
         self.assertEqual(result, ['unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported',
-                                  'unsupported', 'NPU does not have data file.'])
+                                  'unsupported', 'Dump file: None not found or read failed.'])
 
     def test_compare_ops(self):
         generate_dump_json(base_dir3)
@@ -221,7 +221,7 @@ class TestCompareRealData(unittest.TestCase):
         o_data = [['Functional.linear.0.forward.input.0', 'Functional.linear.0.forward.input.0',
                    'torch.float32', 'torch.float32', [2, 2], [2, 2],
                    'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported',
-                   1, 1, 1, 1, 1, 1, 1, 1, 'None', 'NPU does not have data file.', ['-1', '-1']]]
+                   1, 1, 1, 1, 1, 1, 1, 1, 'None', 'Dump file: None not found or read failed.', ['-1', '-1']]]
         columns = CompareConst.COMPARE_RESULT_HEADER + ['Data_name']
         result_df = pd.DataFrame(data, columns=columns)
         o_result = pd.DataFrame(o_data, columns=columns)
@@ -234,4 +234,17 @@ class TestCompareRealData(unittest.TestCase):
         compare_real_data = CompareRealData(file_reader, mode_config, cross_frame)
 
         result = compare_real_data.do_multi_process(input_param, result_df)
+        self.assertTrue(result.equals(o_result))
+
+    def test_handle_multi_process(self):
+        file_reader = read_real_data
+        mode_config = ModeConfig(dump_mode=Const.ALL)
+        cross_frame = False
+        compare_real_data = CompareRealData(file_reader, mode_config, cross_frame)
+
+        func = compare_real_data.compare_ops
+        generate_dump_json(base_dir)
+        input_param = {'bench_json_path': os.path.join(base_dir, 'dump.json')}
+        lock = multiprocessing.Manager().RLock()
+        result = compare_real_data._handle_multi_process(func, input_param, result_df, lock)
         self.assertTrue(result.equals(o_result))
