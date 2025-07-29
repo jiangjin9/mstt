@@ -131,7 +131,7 @@ def load_parallel_param(input_param):
     config_b = parallel_merge.get('bench', {})
     return (ParallelParam(config_n.get('rank_size'), config_n.get('tp'), config_n.get('pp')),) if not config_b else \
         (ParallelParam(config_n.get('rank_size'), config_n.get('tp'), config_n.get('pp'), config_n.get('vpp', 1)),
-         ParallelParam(config_b.get('rank_size'), config_b.get('tp'), config_b.get('pp'), config_n.get('vpp', 1)))
+         ParallelParam(config_b.get('rank_size'), config_b.get('tp'), config_b.get('pp'), config_b.get('vpp', 1)))
 
 
 def validate_parallel_param(parallel_param, dump_path, log_prefix='[NPU]'):
