@@ -68,7 +68,7 @@ impl MaxDFSCodeGraphResult {
         let printer = printer::get_printer();
         {
             let mut p = printer.lock().unwrap();
-            p.write_result(sup, _min_inner_sup, max_inner_sup, self.value.len(), &item, edges_list);
+            p.write_result(sup, 0, 0, self.value.len(), &item, edges_list);
         }
         self.value.push(item);
         true
