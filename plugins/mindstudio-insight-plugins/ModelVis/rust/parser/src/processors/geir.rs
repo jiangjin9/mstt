@@ -25,15 +25,37 @@ use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
 use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
-use crate::processors::geir::geir::GraphDef;
 
 impl From<ModelDef> for Model {
     fn from(value: ModelDef) -> Self {
         let Some(graph) = value.graph.first() else { unreachable!() };
 
         let name = String::from(&graph.name);
+        let mut nodes = HashMap::new();
         let parameters = HashMap::new();
-        let nodes = generate_nodes(graph);
+        let ops = &graph.op;
+        for op in ops {
+            let name = String::from(&op.name);
+            let op_type = String::from(&op.r#type);
+            let mut attributes = HashMap::new();
+            let input = String::from_slice(&op.input_name);
+            for (name, attr) in &op.attr {
+                if let Some(val) = parse_attr(attr) {
+                    attributes.insert(String::from(name), val);
+                }
+            }
+            let node = Node {
+                name: name.clone(),
+                opType: op_type,
+                input,
+                output: vec![],
+                attributes,
+                tensors: vec![],
+                dynamic: false,
+            };
+
+            nodes.insert(name, node);
+        }
 
         Model {
             name: name.clone(),
@@ -43,35 +65,6 @@ impl From<ModelDef> for Model {
             subgraphes: HashMap::new(),
         }
     }
-}
-
-fn generate_nodes(graph: &GraphDef) -> HashMap<String, Node> {
-    let mut nodes = HashMap::new();
-    let ops = &graph.op;
-    for op in ops {
-        let name = String::from(&op.name);
-        let op_type = String::from(&op.r#type);
-        let mut attributes = HashMap::new();
-        let input = String::from_slice(&op.input_name);
-        for (name, attr) in &op.attr {
-            if let Some(val) = parse_attr(attr) {
-                attributes.insert(String::from(name), val);
-            }
-        }
-        let node = Node {
-            name: name.clone(),
-            opType: op_type,
-            input,
-            output: vec![],
-            attributes,
-            tensors: vec![],
-            dynamic: false,
-        };
-
-        nodes.insert(name, node);
-    }
-
-    nodes
 }
 
 pub fn parse_geir(path: &str) -> Result<Model> {
