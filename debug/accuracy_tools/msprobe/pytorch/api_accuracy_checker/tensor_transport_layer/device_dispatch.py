@@ -106,7 +106,7 @@ def online_precision_compare(api_data, device, common_config, api_precision_csv_
         cpu_args, cpu_kwargs = cpu_params.cpu_args, cpu_params.cpu_kwargs
         cpu_exec_params = ExecParams(api_type, api_name, Const.CPU_LOWERCASE, cpu_args, cpu_kwargs, False, None)
         cpu_out = exec_api(cpu_exec_params)
-        npu_data_info = UtDataInfo(None, None, npu_out, cpu_out, None, [], None, rank=api_data.rank)
+        npu_data_info = UtDataInfo(None, None, npu_out, cpu_out, None, [], None, rank=api_data.rank, is_fp8=False)
         npu_detail = compare.compare_output(api_full_name, npu_data_info, True)
         npu_data = pd.DataFrame(npu_detail, columns=DETAIL_TEST_ROWS[-1])
 
@@ -114,7 +114,7 @@ def online_precision_compare(api_data, device, common_config, api_precision_csv_
         api_data_gpu = move2target_device(api_data, device)  # args, kwargs -> gpu, result -> npu
         data_info = func(api_full_name, api_data_gpu, config.backward_content)
         gpu_out = data_info.bench_output
-        gpu_data_info = UtDataInfo(None, None, gpu_out, cpu_out, None, [], None, rank=api_data.rank)
+        gpu_data_info = UtDataInfo(None, None, gpu_out, cpu_out, None, [], None, rank=api_data.rank, is_fp8=False)
         gpu_detail = compare.compare_output(api_full_name, gpu_data_info, True)
         gpu_data = pd.DataFrame(gpu_detail, columns=DETAIL_TEST_ROWS[-1])
 

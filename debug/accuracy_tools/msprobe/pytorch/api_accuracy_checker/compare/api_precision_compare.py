@@ -175,6 +175,8 @@ def analyse_csv(npu_data, gpu_data, config):
         try:
             new_status = get_api_status(row_npu, row_gpu, api_name, compare_column, registry)
         except Exception as err:
+            import traceback
+            traceback.print_exc()
             logger.error(f"Get api status error: {str(err)}")
             compare_column.api_name = full_api_name_with_direction_status
             compare_column.compare_result = CompareConst.SKIP
@@ -249,9 +251,17 @@ def get_api_status(row_npu, row_gpu, api_name, compare_column, registry):
         compare_column.api_name = full_api_name_with_direction_status
         dtype = row_npu[ApiPrecisionCompareColumn.DEVICE_DTYPE]
         input_data = PrecisionCompareInput(row_npu, row_gpu, dtype, compare_column)
-        comparison_func = registry.get_comparison_function(api_name, dtype)
+        in_dtype = get_in_dtype(row_npu)
+        comparison_func = registry.get_comparison_function(api_name, dtype, in_dtype)
         new_status = comparison_func(input_data)
     return new_status
+
+
+def get_in_dtype(row_npu):
+    if row_npu[ApiPrecisionCompareColumn.REL_ERR_RATIO].isspace():
+        return "torch.float32"
+    else:
+        return "torch.float8_e4m3fn"
 
 
 def print_test_success(api_full_name, forward_result, backward_result):
@@ -459,3 +469,7 @@ def _api_precision_compare_parser(parser):
     parser.add_argument("-o", "--out_path", dest="out_path", default="", type=str,
                         help="<optional> The api precision compare task result out path.",
                         required=False)
+
+
+if __name__ == '__main__':
+    _api_precision_compare()
