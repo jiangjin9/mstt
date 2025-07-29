@@ -3,11 +3,12 @@ use std::path::PathBuf;
 use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
 use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
-use parser::{parse_bin, Model};
+use parser::{parse_bin, Model, StdString};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
 use fsg::{result::JSONResult, fsgs_bin};
 use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager, Result as InvokeResult};
+use tauri::async_runtime::spawn_blocking;
 use tauri_plugin_shell::ShellExt;
 
 #[allow(non_snake_case)]
@@ -188,8 +189,14 @@ pub struct LayoutRet {
     subgraphes: HashMap<String, LayoutRet>,
 }
 
+#[derive(Serialize)]
+pub struct GraphLayer {
+    name: String,
+    children: Vec<GraphLayer>
+}
+
 #[tauri::command]
-pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutRet> {
+pub fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<GraphLayer> {
     let script_path = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource)?;
 
     let s1 = Instant::now();
@@ -205,19 +212,41 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
     write_to_json(&model, dst);
     println!("encode costs {:?}", s2.elapsed());
 
-    let ts_path = script_path.to_str().unwrap();
+    // 计算子图层级结构
+    let layers = layer_recursive(&model);
 
-    let layout_ret = layout_recursive(&handle, &tmp_folder, model, ts_path).await;
+    // 异步 layout
+    let ts_path = script_path.to_str().unwrap().to_string();
+    spawn_blocking(move || {
+        // 在线程池中执行同步任务
+        layout_recursive(&handle, &tmp_folder, model, &ts_path)
+    });
 
-    Ok(layout_ret)
+    Ok(layers)
 }
 
-async fn layout_recursive(
+fn layer_recursive(model: &Model) -> GraphLayer {
+    if model.subgraphes.is_empty() {
+        GraphLayer {
+            name: model.name.clone(),
+            children: vec![],
+        }
+    } else {
+        GraphLayer {
+            name: model.name.clone(),
+            children: model.subgraphes.values()
+                .map(|graph| layer_recursive(graph))
+                .collect(),
+        }
+    }
+}
+
+fn layout_recursive(
     handle: &AppHandle,
     tmp_folder: &PathBuf,
     model: Model,
     ts_path: &str,
-) -> LayoutRet {
+) {
     // 首先处理当前模型
     let simple_model = Model {
         name: model.name,
@@ -227,26 +256,28 @@ async fn layout_recursive(
         subgraphes: HashMap::new(),
     };
 
-    let mut layout_ret = layout_single_graph(handle, tmp_folder, simple_model, ts_path).await;
+    layout_single_graph(handle, tmp_folder, simple_model, ts_path);
 
-    let mut subgraphes = HashMap::new();
     // 递归处理每个子图
-    for (subgraph_name, subgraph_model) in model.subgraphes {
-        let subgraph_layout_ret = Box::pin(layout_recursive(handle, tmp_folder, subgraph_model, ts_path));
-        let subgraph_layout_ret = subgraph_layout_ret.await;
-        subgraphes.insert(subgraph_name, subgraph_layout_ret);
+    for (_, subgraph_model) in model.subgraphes {
+        layout_recursive(handle, tmp_folder, subgraph_model, ts_path);
     }
-
-    layout_ret.subgraphes = subgraphes;
-
-    layout_ret
 }
 
 
-async fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Model, ts_path: &str) -> LayoutRet {
+fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Model, ts_path: &str) {
     let s3 = Instant::now();
+
+    // 直接使用 sidecar API
     let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path, &model.name]);
-    let _ = bun_command.output().await;
+
+    // 使用本地 Runtime 阻塞等待（安全）
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let output = rt.block_on(bun_command.output())
+        .expect("Failed to run bun");
+    if !output.status.success() {
+        panic!("Bun failed: {}", StdString::from_utf8_lossy(&output.stderr));
+    }
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
     let s4 = Instant::now();
@@ -257,9 +288,7 @@ async fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Mo
 
     let result = merge_ret(js_ret, model);
     // 发送单图解析结果事件到前端
-    handle.emit(PARSE_GRAPH_EVENT, result.clone()).unwrap();
-
-    result
+    handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
 }
 
 fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
