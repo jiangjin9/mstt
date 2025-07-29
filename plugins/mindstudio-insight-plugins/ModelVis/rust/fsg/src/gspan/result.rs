@@ -5,13 +5,12 @@ use smartstring::alias::String;
 
 use crate::{
     context::Context, gspan::{
-        misc::{inner_support, support},
+        misc::{is_inner_support_greater, support},
         models::{dfs_code::DFSCode, projected::Projected},
     }, io::output::{Instance, NodeId, Structure}
 };
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
-use crate::misc::is_inner_support_greater;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct JSONResult {

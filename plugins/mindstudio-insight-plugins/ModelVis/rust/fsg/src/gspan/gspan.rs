@@ -8,7 +8,7 @@ use smartstring::alias::String;
 
 use crate::gspan::{
     misc::{
-        get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, inner_support,
+        get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, is_inner_support_greater,
         support,
     },
     models::{
@@ -17,7 +17,6 @@ use crate::gspan::{
     },
     result::MaxDFSCodeGraphResult,
 };
-use crate::misc::is_inner_support_greater;
 
 pub struct GSpan {
     trans: Vec<Graph>,    // 图列表
