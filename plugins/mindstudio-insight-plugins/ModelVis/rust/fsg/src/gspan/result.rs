@@ -11,6 +11,7 @@ use crate::{
 };
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
+use crate::misc::is_inner_support_greater;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct JSONResult {
@@ -53,8 +54,7 @@ impl MaxDFSCodeGraphResult {
             return false;
         }
         // Check if the pattern is frequent enough, inner graph
-        let (_min_inner_sup, max_inner_sup) = inner_support(projected);
-        if max_inner_sup < self.inner_min_sup {
+        if !is_inner_support_greater(projected, self.inner_min_sup) {
             return false;
         }
         // Check if the dfs_code vertices.len in [max_pat_min, max_pat_max]

@@ -17,6 +17,7 @@ use crate::gspan::{
     },
     result::MaxDFSCodeGraphResult,
 };
+use crate::misc::is_inner_support_greater;
 
 pub struct GSpan {
     trans: Vec<Graph>,    // 图列表
@@ -284,8 +285,7 @@ impl GSpan {
             return true;
         }
         // Check if the pattern is frequent enough, within graphs
-        let (_min_inner_sup, max_inner_sup) = inner_support(projected);
-        if max_inner_sup < self.inner_min_sup {
+        if !is_inner_support_greater(projected, self.inner_min_sup) {
             return true;
         }
         // Check if the pattern is not min

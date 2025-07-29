@@ -26,6 +26,39 @@ pub fn support(projected: &Projected) -> usize {
     size
 }
 
+// 简单判断某个子图模式在单个图中的支持度是否大于 x
+// 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的相同图的数量
+// CORE：特殊处理，要去掉节点完全相同的投影情况
+pub fn is_inner_support_greater(projected: &Projected, x: usize) -> bool {
+    let mut count_map = HashMap::<usize, usize>::new();
+
+    let mut unify_vertices_set: FxHashSet<String> = HashSet::default();
+    for cur in projected.projections.iter() {
+        let mut vertices_str_list: Vec<String> = cur
+            .get_vertex_names()
+            .iter()
+            .map(|f| format!("{}/{}", &f.0, &f.1).into())
+            .collect();
+        vertices_str_list.sort();
+        let vertices_str = vertices_str_list.into_iter().collect::<String>();
+        // 如果存在
+        if unify_vertices_set.contains(&vertices_str) {
+            continue;
+        }
+
+        unify_vertices_set.insert(vertices_str);
+        count_map
+            .entry(cur.gid)
+            .and_modify(|v| *v += 1)
+            .or_insert(1);
+        if count_map.values().any(|num| *num >= x) {
+            return true;
+        }
+    }
+
+    false
+}
+
 // 计算某个子图模式在单个图中的支持度
 // 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的相同图的数量
 // CORE：特殊处理，要去掉节点完全相同的投影情况
