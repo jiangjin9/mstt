@@ -16,10 +16,10 @@
 from msprobe.core.common.log import logger
 from msprobe.mindspore.common.const import Const
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
-from msprobe.mindspore.exception_check.kernel_graph_exception_check import KernelGraphExceptionCheck
+from msprobe.mindspore.exception_dump.kernel_graph_exception_dump import KernelGraphExceptionDump
 
 
-class ExceptionCheckToolFactory:
+class ExceptionDumpToolFactory:
     tools = {
         Const.CELL: {
             Const.GRAPH_KBYK_MODE: None,
@@ -32,15 +32,15 @@ class ExceptionCheckToolFactory:
             Const.PYNATIVE_MODE: None
         },
         Const.KERNEL: {
-            Const.GRAPH_KBYK_MODE: KernelGraphExceptionCheck,
+            Const.GRAPH_KBYK_MODE: KernelGraphExceptionDump,
             Const.GRAPH_GE_MODE: None,
-            Const.PYNATIVE_MODE: KernelGraphExceptionCheck
+            Const.PYNATIVE_MODE: KernelGraphExceptionDump
         }
     }
 
     @staticmethod
     def create(config: DebuggerConfig):
-        tool = ExceptionCheckToolFactory.tools.get(config.level)
+        tool = ExceptionDumpToolFactory.tools.get(config.level)
         if not tool:
             raise Exception("Valid level is needed.")
         tool = tool.get(config.execution_mode)

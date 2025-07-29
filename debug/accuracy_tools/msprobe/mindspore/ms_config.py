@@ -78,7 +78,7 @@ class OverflowCheckConfig(BaseConfig):
         if self.check_mode and self.check_mode not in ["all", "aicore", "atomic"]:
             raise Exception("check_mode is invalid")
 
-class ExceptionCheckConfig(BaseConfig):
+class ExceptionDumpConfig(BaseConfig):
     def __init__(self, json_config):
         super().__init__(json_config)
         self.data_mode = ["all"]
@@ -142,7 +142,7 @@ TaskDict = {
     Const.FREE_BENCHMARK: FreeBenchmarkConfig,
     Const.GRAD_PROBE: GradProbeConfig,
     Const.STRUCTURE: StructureConfig,
-    Const.EXCEPTION_CHECK: ExceptionCheckConfig
+    Const.EXCEPTION_DUMP: ExceptionDumpConfig
 }
 
 

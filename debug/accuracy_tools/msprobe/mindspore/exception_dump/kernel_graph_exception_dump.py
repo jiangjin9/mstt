@@ -20,7 +20,7 @@ from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.debugger.debugger_config import DebuggerConfig
 
 
-class KernelGraphExceptionCheck:
+class KernelGraphExceptionDump:
     E2E_SETTINGS = "e2e_dump_settings"
 
     def __init__(self, config: DebuggerConfig):
@@ -30,7 +30,7 @@ class KernelGraphExceptionCheck:
         self.dump_json["common_dump_settings"]["path"] = ""
         self.dump_json["common_dump_settings"]["net_name"] = "Net"
         self.dump_json["common_dump_settings"]["iteration"] = "all"
-        self.dump_json["common_dump_settings"]["saved_data"] = "full"
+        self.dump_json["common_dump_settings"]["saved_data"] = "tensor"
         self.dump_json["common_dump_settings"]["input_output"] = 0
         self.dump_json["common_dump_settings"]["kernels"] = []
         self.dump_json["common_dump_settings"]["support_device"] = [0, 1, 2, 3, 4, 5, 6, 7]
