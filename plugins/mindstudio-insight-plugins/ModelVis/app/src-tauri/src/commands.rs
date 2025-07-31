@@ -390,7 +390,7 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 #[tauri::command]
 pub fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
     let mut model = parse_bin(&path)?;
-    let single_graph = if (model.name == name) {
+    let single_graph = if model.name == name {
         Model {
             name: model.name.clone(),
             nodes: model.nodes,
@@ -399,7 +399,7 @@ pub fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) 
             subgraphes: HashMap::new(),
         }
     } else {
-        recursive_get_single_graph(&mut model, &name, 0)?
+        recursive_get_single_graph(&mut model, name, 0)?
     };
     wrap(fsgs_model(&single_graph, min_sup, min, max))
 }
