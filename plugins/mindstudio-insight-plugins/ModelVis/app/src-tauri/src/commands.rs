@@ -388,9 +388,8 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_fsg(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+pub fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
     let mut model = parse_bin(&path)?;
-    let name = model.name.clone();
     let single_graph = if (model.name == name) {
         Model {
             name: model.name.clone(),
