@@ -192,7 +192,8 @@ pub struct LayoutRet {
 #[derive(Serialize)]
 pub struct GraphLayer {
     name: String,
-    children: Vec<GraphLayer>
+    paths: Vec<String>,
+    children: Vec<GraphLayer>,
 }
 
 #[tauri::command]
@@ -213,7 +214,8 @@ pub fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<GraphLayer> {
     println!("encode costs {:?}", s2.elapsed());
 
     // 计算子图层级结构
-    let layers = layer_recursive(&model);
+    let mut stack = vec![];
+    let layers = layer_recursive(&model, &mut stack);
 
     // 异步 layout
     let ts_path = script_path.to_str().unwrap().to_string();
@@ -225,20 +227,26 @@ pub fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<GraphLayer> {
     Ok(layers)
 }
 
-fn layer_recursive(model: &Model) -> GraphLayer {
-    if model.subgraphes.is_empty() {
+fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
+    let name = model.name.clone();
+    parent_list.push(name.clone());
+    let layer = if model.subgraphes.is_empty() {
         GraphLayer {
-            name: model.name.clone(),
+            name,
+            paths: parent_list.clone(),
             children: vec![],
         }
     } else {
         GraphLayer {
             name: model.name.clone(),
+            paths: parent_list.clone(),
             children: model.subgraphes.values()
-                .map(|graph| layer_recursive(graph))
+                .map(|graph| layer_recursive(graph, parent_list))
                 .collect(),
         }
-    }
+    };
+    parent_list.pop();
+    layer
 }
 
 fn layout_recursive(
