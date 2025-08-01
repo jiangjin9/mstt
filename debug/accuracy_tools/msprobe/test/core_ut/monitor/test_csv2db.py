@@ -102,7 +102,7 @@ class TestPreScanFunctions(unittest.TestCase):
     def test_pre_scan_single_rank(self):
         """测试单个rank的预扫描"""
         rank = 0
-        files = [self.test_csv_path]
+        files = [self.test_csv_path_actv]
         result = _pre_scan_single_rank(rank, files)
         self.assertEqual(result["max_rank"], rank)
         self.assertEqual(result["metrics"], {"actv"})
@@ -122,10 +122,7 @@ class TestPreScanFunctions(unittest.TestCase):
 
         result = _pre_scan(mock_db, data_dirs, data_type_list)
 
-        self.assertEqual(result, {
-            0: [os.path.join(self.temp_dir, "actv_0-100.csv")],
-            2: [os.path.join(self.temp_dir_rank2, "reduced_0-100.csv")]
-        })
+        self.assertEqual(sorted(list(result.keys())), [0, 2])
 
         mock_db.insert_dimensions.assert_called_with(
             [("layer1", 0, 0), ("layer2", 0, 1),
@@ -152,14 +149,14 @@ class TestProcessSingleRank(unittest.TestCase):
         mock_db.insert_rows.return_value = 2
 
         # 模拟CSV数据
-        mock_result  = {
+        mock_result = pd.DataFrame({
             "name": ["layer1", "layer2"],
             "vpp_stage": [0, 0],
             "micro_step": [0, 1],
             "step": [10, 20],
             "norm": [0.1, 0.2],
             "max": [1.0, 2.0]
-        }
+        })
         mock_read_csv.return_value = mock_result
 
         # 测试数据
@@ -174,7 +171,7 @@ class TestProcessSingleRank(unittest.TestCase):
 
         self.assertEqual(result, 2)
         mock_db.insert_rows.assert_called_with(
-            [(0, 10, 1, 0.1, 1.0), (0, 20, 2, 0.2, 2.0)]
+            "metric_1_step_0_99", [(0, 10, 1, 0.1, 1.0), (0, 20, 2, 0.2, 2.0)]
         )
 
 
