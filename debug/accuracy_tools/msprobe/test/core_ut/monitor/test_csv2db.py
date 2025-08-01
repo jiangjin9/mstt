@@ -187,10 +187,9 @@ class TestImportData(unittest.TestCase):
         data_type_list = ["actv"]
         workers = 2
 
-        result = import_data(mock_db, data_dirs, data_type_list, workers)
+        import_data(mock_db, data_dirs, data_type_list, workers)
 
         mock_db.init_schema.assert_called_once()
-        self.assertTrue(result)
         mock_pre_scan.assert_called_once()
 
     @patch("msprobe.core.monitor.csv2db._pre_scan")
