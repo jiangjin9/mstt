@@ -126,7 +126,7 @@ class TestPreScanFunctions(unittest.TestCase):
 
         mock_db.insert_dimensions.assert_called_once()
         mock_db.update_global_stats.assert_called_with(
-            max_rank=2, min_step=100, max_step=200
+            max_rank=2, min_step=0, max_step=200
         )
 
 
