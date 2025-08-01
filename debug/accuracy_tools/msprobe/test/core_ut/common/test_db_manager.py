@@ -80,8 +80,8 @@ class TestDBManager(unittest.TestCase):
     def test_insert_data_without_keys(self):
         """测试无列名的数据插入"""
         test_data = [
-            (3, "item3", 300),
-            (4, "item4", 400)
+            (3, "item3", 300, 333),
+            (4, "item4", 400, 333)
         ]
         
         inserted = self.db_manager.insert_data(

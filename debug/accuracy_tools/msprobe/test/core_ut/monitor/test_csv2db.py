@@ -65,12 +65,14 @@ class TestPreScanFunctions(unittest.TestCase):
         # 创建临时目录和测试CSV文件
         self.temp_dir = tempfile.mkdtemp()
         self.temp_dir_rank2 = tempfile.mkdtemp()
-        self.test_csv_path = os.path.join(self.temp_dir, "actv_0-100.csv")
-        self.test_csv_path_rank2 = os.path.join(
-            self.temp_dir_rank2, "actv_0-100.csv")
+        self.test_csv_path_actv = os.path.join(self.temp_dir, "actv_0-100.csv")
+        self.test_csv_path_rank2_grad = os.path.join(
+            self.temp_dir_rank2, "grad_reduced_100-200.csv")
+        self.test_csv_path_rank_inv = os.path.join(
+            self.temp_dir_rank2, "invalid_metric_100-200.csv")
 
         # 创建测试CSV数据
-        test_data = {
+        test_data_actv = {
             "name": ["layer1", "layer2"],
             "vpp_stage": [0, 0],
             "micro_step": [0, 1],
@@ -78,8 +80,20 @@ class TestPreScanFunctions(unittest.TestCase):
             "min": [0.1, 0.2],
             "max": [1.0, 2.0]
         }
-        df = pd.DataFrame(test_data)
-        df.to_csv(self.test_csv_path, index=False)
+        test_data_grad = {
+            "name": ["layer1_weight", "layer2_weight"],
+            "vpp_stage": [0, 0],
+            "micro_step": [0, 1],
+            "step": [10, 20],
+            "min": [0.1, 0.2],
+            "max": [1.0, 2.0]
+        }
+        df = pd.DataFrame(test_data_actv)
+        df.to_csv(self.test_csv_path_actv, index=False)
+        df = pd.DataFrame(test_data_grad)
+        df.to_csv(self.test_csv_path_rank2_grad, index=False)
+        df = pd.DataFrame(test_data_grad)
+        df.to_csv(self.test_csv_path_rank_inv, index=False)
 
     def tearDown(self):
         # 清理临时目录
@@ -94,40 +108,11 @@ class TestPreScanFunctions(unittest.TestCase):
         self.assertEqual(result["metrics"], {"actv"})
         self.assertEqual(result["min_step"], 0)
         self.assertEqual(result["max_step"], 100)
-        self.assertEqual(result["metric_stats"], {"actv": {"avg", "max"}})
+        self.assertEqual(result["metric_stats"], {"actv": {"min", "max"}})
         self.assertEqual(len(result["targets"]), 2)
 
-    @patch("msprobe.core.monitor.csv2db.ProcessPoolExecutor")
-    @patch("msprobe.core.monitor.csv2db._pre_scan_single_rank")
-    def test_pre_scan(self, mock_single_scan, mock_executor):
+    def test_pre_scan(self):
         """测试完整预扫描流程"""
-        # 模拟预扫描结果
-        mock_result_actv = {
-            'max_rank': 0,
-            'metrics': {"actv"},
-            'min_step': 0,
-            'max_step': 100,
-            'metric_stats': {"actv": {"norm", "max"}},
-            'targets': [("layer1", 0, 0), ("layer2", 0, 1)]
-        }
-        mock_result_grad = {
-            'max_rank': 1,
-            'metrics': {"grad_reduced", "invaild_metric"},
-            'min_step': 0,
-            'max_step': 200,
-            'metric_stats': {
-                "grad_reduced": {"norm", "max"},
-                "invaild_metric": {"norm", "max"}
-            },
-            'targets': [("layer1_weight", 0, 0), ("layer2_weight", 0, 1)]
-        }
-        mock_single_scan.side_effect = [mock_result_actv, mock_result_grad]
-
-        # 模拟ProcessPoolExecutor
-        mock_future = MagicMock()
-        mock_future.result.side_effect = [mock_result_actv, mock_result_grad]
-        mock_executor.return_value.__enter__.return_value.submit.return_value = mock_future
-
         # 模拟MonitorDB
         mock_db = MagicMock()
 
@@ -139,14 +124,14 @@ class TestPreScanFunctions(unittest.TestCase):
 
         self.assertEqual(result, {
             0: [os.path.join(self.temp_dir, "actv_0-100.csv")],
-            2: [os.path.join(self.temp_dir_rank2, "actv_0-100.csv")]
+            2: [os.path.join(self.temp_dir_rank2, "reduced_0-100.csv")]
         })
 
         mock_db.insert_dimensions.assert_called_with(
             [("layer1", 0, 0), ("layer2", 0, 1),
              ("layer1_weight", 0, 0), ("layer2_weight", 0, 1)],
             ["actv", "grad_reduced"],
-            {"actv": {"norm", "max"}, "grad_reduced": {"norm", "max"}},
+            {"actv": {"min", "max"}, "grad_reduced": {"min", "max"}},
             min_step=0, max_step=200
         )
         mock_db.update_global_stats.assert_called_with(
@@ -167,24 +152,14 @@ class TestProcessSingleRank(unittest.TestCase):
         mock_db.insert_rows.return_value = 2
 
         # 模拟CSV数据
-        mock_result = [
-            {
-                "name": "layer1",
-                "vpp_stage": 0,
-                "micro_step": 0,
-                "step": 10,
-                "norm": 0.1,
-                "max": 1.0
-            },
-            {
-                "name": "layer2",
-                "vpp_stage": 0,
-                "micro_step": 1,
-                "step": 20,
-                "norm": 0.2,
-                "max": 2.0
-            }
-        ]
+        mock_result  = {
+            "name": ["layer1", "layer2"],
+            "vpp_stage": [0, 0],
+            "micro_step": [0, 1],
+            "step": [10, 20],
+            "norm": [0.1, 0.2],
+            "max": [1.0, 2.0]
+        }
         mock_read_csv.return_value = mock_result
 
         # 测试数据
@@ -205,8 +180,7 @@ class TestProcessSingleRank(unittest.TestCase):
 
 class TestImportData(unittest.TestCase):
     @patch("msprobe.core.monitor.csv2db._pre_scan")
-    @patch("msprobe.core.monitor.csv2db.ProcessPoolExecutor")
-    def test_import_data_success(self, mock_executor, mock_pre_scan):
+    def test_import_data_success(self, mock_pre_scan):
         """测试数据导入成功场景"""
         # 模拟预扫描结果
         mock_pre_scan.return_value = {
@@ -214,13 +188,8 @@ class TestImportData(unittest.TestCase):
 
         # 模拟数据库
         mock_db = MagicMock()
-        mock_db.get_metric_mapping.return_value = {"actv": (1, ["avg", "max"])}
+        mock_db.get_metric_mapping.return_value = {"actv": (1, ["min", "max"])}
         mock_db.get_target_mapping.return_value = {("layer1", 0, 0): 1}
-
-        # 模拟进程池结果
-        mock_future = MagicMock()
-        mock_future.result.return_value = 10
-        mock_executor.return_value.__enter__.return_value.submit.return_value = mock_future
 
         # 测试数据
         data_dirs = {0: "dir0", 1: "dir1"}
@@ -252,7 +221,7 @@ class TestCSV2DBMain(unittest.TestCase):
     @patch("msprobe.core.monitor.csv2db.import_data")
     @patch("msprobe.core.monitor.csv2db.get_target_output_dir")
     @patch("msprobe.core.monitor.csv2db.create_directory")
-    def test_csv2db(self, mock_chmod, mock_create_dir, mock_get_dirs, mock_import):
+    def test_csv2db(self, mock_create_dir, mock_get_dirs, mock_import):
         """测试主函数csv2db"""
         # 模拟配置
         config = CSV2DBConfig(
