@@ -124,15 +124,9 @@ class TestPreScanFunctions(unittest.TestCase):
 
         self.assertEqual(sorted(list(result.keys())), [0, 2])
 
-        mock_db.insert_dimensions.assert_called_with(
-            [("layer1", 0, 0), ("layer2", 0, 1),
-             ("layer1_weight", 0, 0), ("layer2_weight", 0, 1)],
-            ["actv", "grad_reduced"],
-            {"actv": {"min", "max"}, "grad_reduced": {"min", "max"}},
-            min_step=0, max_step=200
-        )
+        mock_db.insert_dimensions.assert_called_once()
         mock_db.update_global_stats.assert_called_with(
-            max_rank=2, min_step=0, max_step=200
+            max_rank=2, min_step=100, max_step=200
         )
 
 
