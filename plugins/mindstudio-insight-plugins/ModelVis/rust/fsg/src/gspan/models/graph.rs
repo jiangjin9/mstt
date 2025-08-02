@@ -13,7 +13,7 @@ pub struct Graph {
     pub id: usize,
     pub name: String,
     pub edge_size: usize,
-    pub directed: bool,
+    pub directed: bool, // 默认为 false，没有方向的情况下，边(a,b)两个节点a,b都应该记录边(a,b)和(b,a)
     pub vertices: Vec<Vertex>,
     pub key_opkey: HashMap<usize, usize>,
 }
@@ -38,12 +38,24 @@ impl Graph {
 
     pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
         for (from, to, e_label) in data {
+            // 默认要 from 节点添加 (from, to) 的边
             if let Some(f_vertex) = self.vertices.iter_mut().find(|x| x.name == from) {
                 if let Some(to_label) = self.key_opkey.get(&to) {
                     let edge =
-                        Edge::new(from, to, f_vertex.label.clone(), to_label.clone(), e_label);
+                        Edge::new(from, to, f_vertex.label.clone(), to_label.clone(), e_label.clone());
                     f_vertex.push(edge);
                     self.edge_size += 1;
+                }
+            }
+            if !self.directed {
+                // 无向图，要 to 节点添加 (to, from) 的边
+                if let Some(t_vertex) = self.vertices.iter_mut().find(|x| x.name == to) {
+                    if let Some(from_label) = self.key_opkey.get(&from) {
+                        let edge =
+                            Edge::new(to, from, from_label.clone(), t_vertex.label.clone(), e_label);
+                        t_vertex.push(edge);
+                        // 不必重复添加 edge_size
+                    }
                 }
             }
         }
@@ -66,6 +78,7 @@ impl Graph {
 
     fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
         for (from, to) in edges {
+            // 默认要 from 节点添加 (from, to) 的边
             if let Some(f_vertex) = self.get_vertex_mut(ctx.name_key[from.as_str()]) {
                 if let Some(&to_label) = ctx.name_opkey.get(to.as_str()) {
                     let edge = Edge::new(
@@ -77,6 +90,22 @@ impl Graph {
                     );
                     f_vertex.push(edge);
                     self.edge_size += 1;
+                }
+            }
+            if !self.directed {
+                // 无向图，要 to 节点添加 (to, from) 的边
+                if let Some(t_vertex) = self.get_vertex_mut(ctx.name_key[to.as_str()]) {
+                    if let Some(&from_label) = ctx.name_opkey.get(from.as_str()) {
+                        let edge = Edge::new(
+                            ctx.name_key[to.as_str()],
+                            ctx.name_key[from.as_str()],
+                            from_label,
+                            t_vertex.label,
+                            Some(Edge::NIL_E_LABEL.into()),
+                        );
+                        t_vertex.push(edge);
+                        // 不必重复添加 edge_size
+                    }
                 }
             }
         }

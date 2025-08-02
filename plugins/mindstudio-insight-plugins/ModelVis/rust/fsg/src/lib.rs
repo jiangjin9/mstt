@@ -44,7 +44,9 @@ pub fn fsgs_bin(
     let model = parse_bin(path)?;
 
     let mut context = get_context(&model);
-
+    if !context.is_available() {
+        return Ok(vec![]);
+    }
     let graph = Graph::from_model_graph(&model, &mut context, true);
 
     // println!("{}, {}", context.key_name.len(), context.key_name[&0]);
@@ -65,6 +67,9 @@ pub fn fsgs_model(
     max_vertices: usize,
 ) -> Result<Vec<JSONResult>> {
     let mut context = get_context(model);
+    if !context.is_available() {
+        return Ok(vec![]);
+    }
 
     let graph = Graph::from_model_graph(model, &mut context, true);
 
