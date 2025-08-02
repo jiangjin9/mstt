@@ -11,3 +11,4 @@ once_cell = "1.18.0"
 smartstring = { workspace = true, features = ["serde"] }
 parser = { path = "../parser" }
 anyhow = { workspace = true }
+ahash = { workspace = true }
