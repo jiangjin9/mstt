@@ -28,6 +28,45 @@ pub struct GSpan {
     avoid_overlap: bool,  // 是否要防止找到的重复结构存在覆盖，默认为 true
 }
 
+fn start_edge_num(map: &BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>>) -> usize {
+    fn helper_2(map: &BTreeMap<usize, Projected>) -> usize {
+        map.values().len()
+    }
+
+    fn helper(map: &BTreeMap<String, BTreeMap<usize, Projected>>) -> usize {
+        map.values()
+            .map(|inner_map| helper_2(inner_map))
+            .reduce(|a, b| a + b)
+            .unwrap_or(0)
+    }
+
+    map.values()
+        .map(|inner_map| helper(inner_map))
+        .reduce(|a, b| a + b)
+        .unwrap_or(0)
+}
+
+fn max_projected_num(map: &BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>>) -> usize {
+    fn helper_2(map: &BTreeMap<usize, Projected>) -> usize {
+        map.values()
+            .map(|p| p.projections.len())
+            .reduce(|a, b| a + b)
+            .unwrap_or(0)
+    }
+
+    fn helper(map: &BTreeMap<String, BTreeMap<usize, Projected>>) -> usize {
+        map.values()
+            .map(|inner_map| helper_2(inner_map))
+            .reduce(|a, b| a + b)
+            .unwrap_or(0)
+    }
+
+    map.values()
+        .map(|inner_map| helper(inner_map))
+        .reduce(|a, b| a + b)
+        .unwrap_or(0)
+}
+
 impl GSpan {
     pub fn new(
         graphs: Vec<Graph>,
@@ -95,6 +134,9 @@ impl GSpan {
                 }
             }
         }
+        println!("initial edges: {}", start_edge_num(&root));
+        println!("all projected: {}", max_projected_num(&root));
+        let mut times = 0u32;
         let mut dfs_code = DFSCode::new();
         for (&from_label_key, from_label_value) in root.iter() {
             for (e_label_key, e_label_value) in from_label_value.iter() {
@@ -110,6 +152,8 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
+                    times += 1;
+                    println!("start mining..{}", times);
                     self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
                     dfs_code.pop_with_set_result(to_label_value, &mut result);
                 }
@@ -150,7 +194,9 @@ impl GSpan {
         next_gid: &mut usize,
         result: &mut MaxDFSCodeGraphResult,
     ) {
+        println!("mining ->{}", dfs_code.dfs_vec.len());
         if self.should_stop_mining(projected, dfs_code, next_gid) {
+            println!("mining <-{}", dfs_code.dfs_vec.len());
             return;
         }
 

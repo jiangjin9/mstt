@@ -75,16 +75,38 @@ pub fn fsgs_model(
     min_vertices: usize,
     max_vertices: usize,
 ) -> Result<Vec<JSONResult>> {
+    let now = Instant::now();
+    let alpha = now.elapsed().as_millis();
+    
     let mut context = get_context(model);
     if !context.is_available() {
         return Ok(vec![]);
     }
+    let printer = printer::get_printer();
+    {
+        let mut p = printer.lock().unwrap();
+        p.set_stream(BufWriter::new(File::create("output.txt").unwrap()));
+        p.write_context(&context);
+    }
 
     let graph = Graph::from_model_graph(model, &mut context, true);
+    let beta = now.elapsed().as_millis();
+    println!("Context key_name {}, opkey_op: {}", context.key_name.len(), context.opkey_op.len());
+    println!("Context Graph v: {}, e: {}", graph.vertices.len(), graph.edge_size);
+    println!("Context Took\t... {}ms", beta - alpha);
 
+    println!("Mining subgraphes..");
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
+    let (subgraphes, result) = gspan.run();
+    let delta = now.elapsed().as_millis();
+    println!("GSpan Took\t... {}ms", delta - beta);
 
-    let (_, result) = gspan.run();
-
+    println!("Found {} subgraphes", subgraphes);
+    println!(
+        "Found {}/{} subgraphes (Only Max)",
+        result.get_value_len(),
+        result.get_sum_subgraphs()
+    );
+    println!("Total Took\t... {}ms", delta);
     Ok(result.get_result(&context))
 }
