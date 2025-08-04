@@ -96,7 +96,7 @@ class PytorchDataProcessor(BaseDataProcessor):
 
 
     @staticmethod
-    def get_stat_info(data, async_dump=False, precision=Const.DUMP_PRECISION_HIGH):
+    def get_stat_info(data, async_dump=False, precision=Const.DUMP_PRECISION_LOW):
         tensor_stat = TensorStatInfo()
         if data.is_meta:
             return tensor_stat
