@@ -62,8 +62,7 @@ impl From<ModelDef> for Model {
             nodes,
             edges: vec![],
             parameters,
-            subgraphs: HashMap::new(),
-            nesting_map: HashMap::new(),
+            subgraphes: HashMap::new(),
         }
     }
 }
