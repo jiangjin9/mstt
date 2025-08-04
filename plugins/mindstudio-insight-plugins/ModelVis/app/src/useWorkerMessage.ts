@@ -13,16 +13,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import {
+    allGraphAtom, currentGraphAtom,
     dynamicNodesAtom,
-    searchResultAtom, useSelectionHistory,
+    searchResultAtom, subgraphesAtom, translateAtom, useSelectionHistory,
 } from "./stores"
 import WebWorker from "./worker"
+import { getSubgraph } from "./libs";
+import { useAtom } from "jotai/index";
+import { listen } from "@tauri-apps/api/event";
+
+const PARSE_GRAPH_EVENT = "parse_graph_success"
 
 const useWorkerMessage = () => {
     const setSearchResult = useSetAtom(searchResultAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
+    const allGraphs = useAtomValue(allGraphAtom)
+    const setCurrentGraph = useSetAtom(currentGraphAtom)
+    const [translate, setTranslate] = useAtom(translateAtom)
+    const [subgraphs, setSubGraphs] = useAtom(subgraphesAtom)
     const { update, clear } = useSelectionHistory()
 
     WebWorker.onmessage = ({ data: payload }) => {
@@ -33,7 +43,17 @@ const useWorkerMessage = () => {
 
             case "hit-test/ret": {
                 const ret = payload?.data
-                if (ret?.id) update(ret.id)
+                if (ret?.id) {
+                    const currentGraph = getSubgraph(allGraphs, ret.id)
+                    if (currentGraph) {
+                        setCurrentGraph(currentGraph)
+                        if (translate.x !== 0 || translate.y !== 0) {
+                            setTranslate({ x: 0, y: 0 })
+                        }
+                    } else {
+                        update(ret.id)
+                    }
+                }
                 else if (ret?.source) update({
                     source: ret?.source, target: ret?.target
                 })
@@ -46,6 +66,14 @@ const useWorkerMessage = () => {
                 break
         }
     }
+
+    listen<GraphData>(PARSE_GRAPH_EVENT, (event: any) => {
+        const { model } = event.payload
+        if (model?.name) {
+            subgraphs[model.name] = event.payload
+            setSubGraphs({ ...subgraphs })
+        }
+    })
 }
 
 export default useWorkerMessage

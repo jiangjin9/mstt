@@ -26,11 +26,11 @@ import { workerCleanUp } from "worker-apis"
 export const useCleanup = (): VoidFunction => {
     const history = useSelectionHistory()
     const setModelPath = useSetAtom(modelPathAtom)
-    const setModelData = useSetAtom(modelDataAtom as any)
-    const setNodesEdges = useSetAtom(nodesEdgesAtom as any)
-    const setDynamicNodes = useSetAtom(dynamicNodesAtom as any)
+    const setModelData = useSetAtom(modelDataAtom)
+    const setNodesEdges = useSetAtom(nodesEdgesAtom)
+    const setDynamicNodes = useSetAtom(dynamicNodesAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
-    const setFsgs = useSetAtom(fsgAtom as any)
+    const setFsgs = useSetAtom(fsgAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
 
     return () => {
@@ -42,7 +42,7 @@ export const useCleanup = (): VoidFunction => {
         setModelPath(null)
         setDynamicNodes(null)
         setDynamicVisible(false)
-        setFsgs(null)
+        setFsgs([])
         setFsgsVisible(false)
     }
 }
