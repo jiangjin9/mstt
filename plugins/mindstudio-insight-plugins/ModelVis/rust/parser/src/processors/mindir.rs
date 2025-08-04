@@ -50,8 +50,7 @@ impl From<ModelProto> for Model {
             nodes: ctx.nodes,
             edges: ctx.edges,
             parameters: ctx.parameters,
-            subgraphs: HashMap::new(),
-            nesting_map: HashMap::new(),
+            subgraphes: HashMap::new(),
         }
     }
 }

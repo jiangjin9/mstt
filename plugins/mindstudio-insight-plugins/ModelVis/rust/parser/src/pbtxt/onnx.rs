@@ -28,12 +28,7 @@ use onnx::{
 use smartstring::alias::String;
 
 use super::parse_pbtxt;
-use crate::{
-    AttrValue,
-    AttrValue::{StringLike, TensorVal, TensorVals},
-    Model, Node, SmartStringExt, Subgraph, Tensor,
-};
-
+use crate::{AttrValue, AttrValue::{StringLike, TensorVal, TensorVals}, Model, Node, SmartStringExt, Tensor};
 pub fn parse_onnx_pbtxt(path: &str) -> Result<Model> {
     parse_pbtxt::<ModelProto>(path).map(|m| m.into())
 }
@@ -45,29 +40,25 @@ impl From<ModelProto> for Model {
     fn from(value: ModelProto) -> Self {
         let Some(graph) = value.graph.0 else { unreachable!() };
 
-        let mut ctx = GraphParsingContext::new();
-        ctx.preprocess(&graph);
-        ctx.process_io();
-        ctx.process_graph(&graph);
-        ctx.attach_tensor();
+        let mut ctx = RecursiveGraphParsingContext::new();
+        ctx.process_all(&graph);
 
-        return Model {
-            name: String::from(&graph.name),
-            nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
-            edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
-            parameters: HashMap::new(),
-            subgraphs: ctx
-                .subgraphs
-                .into_iter()
-                .map(|k| (String::from(k), Subgraph { name: String::from(k) }))
-                .collect(),
-            nesting_map: ctx
-                .nesting_map
-                .into_iter()
-                .map(|(c, p)| (String::from(c), String::from(p)))
-                .collect(),
-        };
+        transform_model(ctx)
     }
+}
+
+fn transform_model(ctx: RecursiveGraphParsingContext) -> Model {
+    return Model {
+        name: String::from(ctx.name),
+        nodes: ctx.nodes.into_iter().map(|(k, v)| (String::from(k), v)).collect(),
+        edges: ctx.edges.into_iter().map(|(s, t)| (String::from(s), String::from(t))).collect(),
+        parameters: HashMap::new(),
+        subgraphes: ctx
+            .subgraphes
+            .into_iter()
+            .map(|k| (String::from(k.name), transform_model(*k)))
+            .collect(),
+    };
 }
 
 /// # Design Rationale: GraphParsingContext and Memory Management
@@ -87,48 +78,45 @@ impl From<ModelProto> for Model {
 /// - **Lifetime Alignment**:
 ///   All parsed elements share the same lifetime (`'a`) tied to the input `GraphProto`,
 ///   ensuring safe access without runtime overhead.
-struct GraphParsingContext<'a> {
+struct RecursiveGraphParsingContext<'a> {
+    name: &'a str,
     raw_nodes: Vec<&'a NodeProto>,
     nodes: HashMap<&'a str, Node>,
     edges: Vec<(&'a str, &'a str)>,
     tensors: HashMap<&'a str, Tensor>,
-    subgraphs: Vec<&'a str>,
+    subgraphes: Vec<Box<RecursiveGraphParsingContext<'a>>>,
     input_count_map: HashMap<&'a str, i32>,
     output_count_map: HashMap<&'a str, i32>,
-    nesting_map: HashMap<&'a str, &'a str>,
 }
 
-impl<'a> GraphParsingContext<'a> {
+impl<'a> RecursiveGraphParsingContext<'a> {
     fn new() -> Self {
         Self {
+            name: "",
             raw_nodes: vec![],
             nodes: HashMap::new(),
             edges: Vec::new(),
             tensors: HashMap::new(),
-            subgraphs: vec![],
+            subgraphes: vec![],
             input_count_map: HashMap::new(),
             output_count_map: HashMap::new(),
-            nesting_map: HashMap::new(),
         }
     }
 
+    pub fn process_all(&mut self, graph: &'a GraphProto) {
+        self.name = &graph.name;
+        self.preprocess(&graph);
+        self.process_io();
+        self.process_graph(&graph);
+        self.attach_tensor();
+    }
+
+    /// 平铺所有非子图节点到 raw_nodes
     fn preprocess(&mut self, g: &'a GraphProto) {
         use AttributeType::*;
 
         for node in &g.node {
             self.raw_nodes.push(node);
-
-            for attr in &node.attribute {
-                match attr.type_.enum_value_or_default() {
-                    GRAPH =>
-                        if let Some(graph) = attr.g.as_ref() {
-                            self.subgraphs.push(&node.name);
-                            self.preprocess(graph)
-                        },
-                    GRAPHS => attr.graphs.iter().for_each(|g| self.preprocess(g)),
-                    _ => {}
-                }
-            }
         }
     }
 
@@ -159,7 +147,7 @@ impl<'a> GraphParsingContext<'a> {
         let mut is_subgraph = false;
         let mut attributes = HashMap::new();
         for attr in &node.attribute {
-            if let Some(value) = self.process_attr(attr, &node.name) {
+            if let Some(value) = self.process_attr(attr) {
                 attributes.insert(String::from(&attr.name), value);
             } else {
                 is_subgraph = true
@@ -205,7 +193,7 @@ impl<'a> GraphParsingContext<'a> {
         }
     }
 
-    fn process_attr(&mut self, attr: &'a AttributeProto, name: &'a str) -> Option<AttrValue> {
+    fn process_attr(&mut self, attr: &'a AttributeProto) -> Option<AttrValue> {
         use AttributeType::*;
 
         let discriminator: AttributeType = attr.type_.enum_value().unwrap_or_default();
@@ -219,10 +207,9 @@ impl<'a> GraphParsingContext<'a> {
             TENSOR => value = TensorVal(TensorFormatter::fmt(attr.t.as_ref()?)),
             GRAPH => {
                 let graph = attr.g.as_ref()?;
-                for subnode in &graph.node {
-                    self.nesting_map.insert(&subnode.name, name);
-                    self.process_node(subnode);
-                }
+                let mut ctx = RecursiveGraphParsingContext::new();
+                ctx.process_all(graph);
+                self.subgraphes.push(Box::from(ctx));
                 return None;
             }
             SPARSE_TENSOR =>
