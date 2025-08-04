@@ -19,16 +19,6 @@ use crate::{
 };
 use crate::gspan::gspan::GSpan;
 
-// impl From<Node> for ModelNode {
-//     fn from(node: Node) -> Self {
-//         ModelNode {
-//             name: node.name.into(),
-//             opType: node.opType.into(),
-//             input: node.input.into_iter().map(|s| s.into()).collect(),
-//         }
-//     }
-// }
-
 fn get_context(model: &Model) -> Context {
     let mut ctx = Context::new();
     ctx.generate_context(model);
@@ -48,10 +38,6 @@ pub fn fsgs_bin(
         return Ok(vec![]);
     }
     let graph = Graph::from_model_graph(&model, &mut context, true);
-
-    // println!("{}, {}", context.key_name.len(), context.key_name[&0]);
-    // println!("{}, {}", context.opkey_op.len(), context.opkey_op[&0]);
-    // println!("{:?}", graph);
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
