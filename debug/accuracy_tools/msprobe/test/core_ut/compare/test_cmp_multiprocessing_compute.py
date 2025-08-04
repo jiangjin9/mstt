@@ -103,7 +103,7 @@ class TestCompareRealData(unittest.TestCase):
         # index error
         with self.assertRaises(CompareException) as context:
             result = compare_real_data.read_dump_data(pd.DataFrame())
-        self.assertEqual(context.exception.code, CompareException.INDEX_OUT_OF_BOUNDS_ERROR)
+        self.assertEqual(context.exception.code, CompareException.INVALID_KEY_ERROR)
 
     def test_save_cmp_result_success(self):
         file_reader = read_real_data
@@ -234,4 +234,17 @@ class TestCompareRealData(unittest.TestCase):
         compare_real_data = CompareRealData(file_reader, mode_config, cross_frame)
 
         result = compare_real_data.do_multi_process(input_param, result_df)
+        self.assertTrue(result.equals(o_result))
+
+    def test_handle_multi_process(self):
+        file_reader = read_real_data
+        mode_config = ModeConfig(dump_mode=Const.ALL)
+        cross_frame = False
+        compare_real_data = CompareRealData(file_reader, mode_config, cross_frame)
+
+        func = compare_real_data.compare_ops
+        generate_dump_json(base_dir)
+        input_param = {'bench_json_path': os.path.join(base_dir, 'dump.json')}
+        lock = multiprocessing.Manager().RLock()
+        result = compare_real_data._handle_multi_process(func, input_param, result_df, lock)
         self.assertTrue(result.equals(o_result))
