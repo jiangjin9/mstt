@@ -20,3 +20,4 @@ export * from "./throttle"
 export * from "./ring"
 export * from "./file-dialog"
 export * from "./join-cls"
+export * from './get-subgraph'

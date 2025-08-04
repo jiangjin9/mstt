@@ -19,12 +19,10 @@ import { toast } from "sonner"
 import {
     dynamicVisibleAtom,
     loadingAtom,
-    modelDataAtom,
     modelPathAtom,
-    nodesEdgesAtom,
     recentProjCache,
     fsgVisibleAtom,
-    translateAtom, useSelectionHistory, useZoom
+    translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom
 } from "stores"
 
 type LayoutNewPath = (path: string | null) => Promise<void>
@@ -32,8 +30,8 @@ type LayoutNewPath = (path: string | null) => Promise<void>
 export const useNewPathForLayout = (): LayoutNewPath => {
     const [modelPath, setModelPath] = useAtom(modelPathAtom)
     const history = useSelectionHistory()
-    const setModelData = useSetAtom(<any>modelDataAtom)
-    const setLayoutRet = useSetAtom(<any>nodesEdgesAtom)
+    const setCurrentGraphAtom = useSetAtom(currentGraphAtom)
+    const setAllGraphAtom = useSetAtom(<any>allGraphAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
     const [translate, setTranslate] = useAtom(translateAtom)
@@ -47,11 +45,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
 
         const start = performance.now()
         setLoading(true)
-        const {
-            model,
-            nodes,
-            edges
-        } = await invoke<LayoutRet>("layout_bin", {path})
+        const res = await invoke<LayoutRet>("layout_bin", {path})
         setLoading(false)
 
         toast.success(`parse + transfer cost ${Math.round(performance.now() - start)}ms`, {
@@ -59,10 +53,10 @@ export const useNewPathForLayout = (): LayoutNewPath => {
             closeButton: true
         })
 
-        if (model) {
+        if (res) {
             history.clear()
-            setModelData(model)
-            setLayoutRet({nodes, edges})
+            setCurrentGraphAtom(res)
+            setAllGraphAtom(res)
             setDynamicVisible(false)
             setFsgsVisible(false)
             if (translate.x !== 0 || translate.y !== 0) setTranslate({

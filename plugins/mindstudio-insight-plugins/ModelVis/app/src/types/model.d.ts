@@ -72,6 +72,7 @@ type RenderNode = BoundingRect & {
     id: string
     opType: string
     dynamic: boolean
+    completed?: boolean
 }
 
 type RenderEdge = BoundingRect & {
@@ -82,9 +83,19 @@ type RenderEdge = BoundingRect & {
 }
 
 type LayoutRet = {
-    model: ModelData,
+    children: LayoutRet[]
+    name: string
+    paths: string[]
+}
+
+type GraphData = {
+    model: ModelData
     nodes: RenderNode[]
     edges: RenderEdge[]
+}
+
+type Subgraphs = {
+    [name: string]: GraphData
 }
 
 type NodesEdges = {
