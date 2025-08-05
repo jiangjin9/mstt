@@ -16,15 +16,15 @@ from msprobe.core.monitor.csv2db import (
     import_data,
     csv2db,
     all_data_type_list,
-    MAX_PROCESS_NUM,
 )
+from msprobe.core.common.const import MonitorConst
 
 
 class TestCSV2DBValidations(unittest.TestCase):
     def test_validate_process_num_valid(self):
         """测试有效的进程数"""
         validate_process_num(1)
-        validate_process_num(MAX_PROCESS_NUM)
+        validate_process_num(MonitorConst.MAX_PROCESS_NUM)
 
     def test_validate_process_num_invalid(self):
         """测试无效的进程数"""
@@ -33,19 +33,21 @@ class TestCSV2DBValidations(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_process_num(-1)
         with self.assertRaises(ValueError):
-            validate_process_num(MAX_PROCESS_NUM + 1)
+            validate_process_num(MonitorConst.MAX_PROCESS_NUM + 1)
 
     def test_validate_step_partition_valid(self):
         """测试有效的step分区"""
-        validate_step_partition(1)
-        validate_step_partition(500)
+        validate_step_partition(MonitorConst.MIN_PARTITION)
+        validate_step_partition(MonitorConst.MAX_PARTITION)
 
     def test_validate_step_partition_invalid(self):
         """测试无效的step分区"""
         with self.assertRaises(ValueError):
-            validate_step_partition(0)
+            validate_step_partition(MonitorConst.MAX_PARTITION + 1)
         with self.assertRaises(ValueError):
-            validate_step_partition(-1)
+            validate_step_partition(MonitorConst.MIN_PARTITION - 1)
+        with self.assertRaises(TypeError):
+            validate_step_partition(500.0)
 
     def test_validate_data_type_list_valid(self):
         """测试有效的数据类型列表"""
