@@ -2,7 +2,6 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use rustc_hash::FxHashSet;
-use smartstring::alias::String;
 
 use crate::gspan::models::edge::Edge;
 
@@ -34,14 +33,14 @@ impl<'a> PrevDFS<'a> {
         }
     }
 
-    pub fn get_vertex_names(&self) -> FxHashSet<(usize, String)> {
-        let mut names: FxHashSet<(usize, String)> = FxHashSet::default();
+    pub fn get_vertex_names(&self) -> FxHashSet<(usize, usize)> {
+        let mut names: FxHashSet<(usize, usize)> = FxHashSet::default();
 
         let mut cur = self;
 
         loop {
-            names.insert((cur.gid.clone(), cur.edge.from.clone()));
-            names.insert((cur.gid.clone(), cur.edge.to.clone()));
+            names.insert((cur.gid.clone(), cur.edge.from));
+            names.insert((cur.gid.clone(), cur.edge.to));
 
             if let Some(prev) = &cur.prev {
                 cur = **prev;

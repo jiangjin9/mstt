@@ -11,18 +11,18 @@ use smartstring::alias::String;
 pub struct DFS {
     pub from: usize,
     pub to: usize,
-    pub from_label: String,
+    pub from_label: usize,
     pub e_label: String,
-    pub to_label: String,
+    pub to_label: usize,
 }
 
 impl DFS {
     pub fn from(
         from: usize,
         to: usize,
-        from_label: String,
+        from_label: usize,
         e_label: String,
-        to_label: String,
+        to_label: usize,
     ) -> DFS {
         DFS { from, to, from_label, e_label, to_label }
     }

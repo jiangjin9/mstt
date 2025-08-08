@@ -1,12 +1,12 @@
 use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
 use std::path::PathBuf;
 use ahash::{HashMap, HashMapExt};
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
 use parser::{parse_bin, Model, StdString};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
-use fsg::{result::JSONResult, fsgs_bin};
+use fsg::{result::JSONResult, fsgs_model};
 use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager, Result as InvokeResult};
 use tauri::async_runtime::spawn_blocking;
 use tauri_plugin_shell::ShellExt;
@@ -388,8 +388,41 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_fsg(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
-    wrap(fsgs_bin(path, min_sup, min, max))
+pub fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+    let mut model = parse_bin(&path)?;
+    let single_graph = if model.name == name {
+        Model {
+            name: model.name.clone(),
+            nodes: model.nodes,
+            edges: model.edges,
+            parameters: model.parameters,
+            subgraphes: HashMap::new(),
+        }
+    } else {
+        recursive_get_single_graph(&mut model, name, 0)?
+    };
+    wrap(fsgs_model(&single_graph, min_sup, min, max))
+}
+fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> Result<Model> {
+    if depth >= 10 {
+        return Err(anyhow!("Over depth 10!"));
+    }
+    if let Some(target) = model.subgraphes.get_mut(name) {
+        return Ok(Model {
+            name: target.name.clone(),
+            nodes: std::mem::take(&mut target.nodes),
+            edges: std::mem::take(&mut target.edges),
+            parameters: std::mem::take(&mut target.parameters),
+            subgraphes: HashMap::new(),
+        });
+    }
+    for (_, subgraph) in model.subgraphes.iter_mut() {
+        if let Ok(target) = recursive_get_single_graph(subgraph, name, depth + 1) {
+            return Ok(target);
+        }
+    }
+
+    Err(anyhow!("Subgraph with name '{}' not found", name))
 }
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
