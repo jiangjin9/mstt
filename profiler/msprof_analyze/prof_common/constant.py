@@ -141,9 +141,11 @@ class Constant(object):
     TABLE_STRING_IDS = "STRING_IDS"
     TABLE_TASK = "TASK"
     TABLE_TASK_MPU_INFO = "TASK_MPU_INFO"
+    TABLE_COMMUNICATION_SCHEDULE_TASK_INFO = "COMMUNICATION_SCHEDULE_TASK_INFO"
 
     # export_type
     NOTEBOOK = "notebook"
+    EXCEL = "excel"
 
     # db name
     DB_COMMUNICATION_ANALYZER = "analysis.db"
@@ -480,3 +482,6 @@ class Constant(object):
     UINT32_MASK = 0xffffffff
 
     INVALID_RANK_NUM = 4294967295
+
+    SQL_PLACEHOLDER_PATTERN = r"\?|\%s"
+
