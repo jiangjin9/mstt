@@ -480,3 +480,30 @@ class Constant(object):
     UINT32_MASK = 0xffffffff
 
     INVALID_RANK_NUM = 4294967295
+
+    SEND =                  "send"
+    RECEIVE =               "receive"
+
+    GLOBAL_ID =             "global id"
+    TS =                    "ts"
+    DUR =                   "dur"
+    INTERVAL =              "interval"
+    PP_STAGE =              "pp stage"
+    OP_TYPE =               "op type"
+    PROFILER_STEP =         "profiler step"
+    FORWARD_BACKWARD =      "forward or backward"
+    NORMAL_INTERVAL =       "anomaly detection"
+    NOTE =                  "note"
+    BATCH_ID =              "batch id"
+    MODEL_TRUNK_ID =        "model trunk id"
+
+    FORWARD =               "forward"
+    BACKWARD =              "backward"
+
+    NORMAL =                "normal"
+    ABNORMAL =              "abnormal"
+    EMPTY_LAYER =           "empty layers"
+    PP_GAP =                "gap"
+    PP_BUBBLE =             "bubble"
+
+    INTERVAL_MULTIPLE_THRESHOLD = 0.2
