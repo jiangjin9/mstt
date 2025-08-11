@@ -110,9 +110,8 @@ class ModuleStatistic(BaseRecipeAnalysis):
                 logger.warning(f"No module analysis result for rank {rank_id}, skipping dump data")
                 continue
             file_name = f"module_statistic_{rank_id}.xlsx"
-            file_path = os.path.join(self.output_path, file_name)
             try:
-                excel_utils.create_excel_writer(file_path, stat_df)
+                excel_utils.create_excel_writer(self.output_path, file_name, stat_df)
                 excel_utils.merge_duplicate_cells(columns_to_merge)
                 excel_utils.set_column_width(column_width_config)
                 excel_utils.set_row_height(0, 27)  # 标题行行高27
