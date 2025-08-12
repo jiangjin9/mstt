@@ -5,7 +5,7 @@
 
 ### 介绍
 此工具是PyTorch profiling数据以及可视化的TensorBoard的插件。 \
-它支持将Ascend平台采集、解析的Pytorch Profiling数据可视化呈现，也兼容GPU数据采集、解析可视化，支持PyTorch 2.0GPU版本的profiling数据可视化。同时集成了精度比对的功能，支持查看loss曲线和比对两个网络的loss收敛趋势。
+它支持将Ascend平台采集、解析的PyTorch Profiling数据可视化呈现，也兼容GPU数据采集、解析可视化，支持PyTorch 2.0GPU版本的profiling数据可视化。同时集成了精度比对的功能，支持查看loss曲线和比对两个网络的loss收敛趋势。
 
 ### 快速安装说明
 * 相关依赖：
@@ -39,7 +39,7 @@
                         `------operator_memory.csv`
 
 ### 启动方式
-  
+
 1. 启动TensorBoard
 
   `tensorboard --logdir=./samples`
@@ -77,12 +77,12 @@
 
 ##### Operator View
 
-  Operator View展示的是运行在host侧和device侧的Pytorch算子、计算算子的详细信息。
+  Operator View展示的是运行在host侧和device侧的PyTorch算子、计算算子的详细信息。
 
   ![Alt text](./docs/images/operator_view.PNG)
 
   Calls: 表示的是运行过程中此算子被调用的次数。
-  
+
   Input Shapes: shapes信息。
 
   Device Self Duration: 算子在device侧的耗时（除去子算子）。
@@ -168,7 +168,7 @@
 
 ##### Memory View
 
-  展示的是Pytorch Profiler执行过程中内存申请和释放的信息。
+  展示的是PyTorch Profiler执行过程中内存申请和释放的信息。
   主要包括两张折线图和两张表。可以在 'Device' 下拉框下选择要展示的NPU卡的内存使用信息。Group By可以切换总的内存使用和各个组件内存使用图表。
 
   * Operator
@@ -205,7 +205,7 @@
 
   Diff视图提供了Profiling数据比对功能。适用于同一网络不同迭代之间采集数据比对算子耗时情况，网络进行优化前后相同位置算子耗时情况比对、单机多卡不同卡之间采集数据比对以及相同网络不同硬件平台上运行性能情况比对等场景。
   ![Alt text](./docs/images/diff_view.png)
-  
+
   * 最上方为整体比对，以采集的step为周期比较两份数据各类算子的耗时情况以及累计耗时变化趋势。点击其中某块柱形，可以单点查看对应详情。
   
     ![Alt text](./docs/images/diff_detail.png)
@@ -222,7 +222,7 @@
 
   Distributed视图展示的是多卡采集数据情况，包括每张卡的计算、通信信息以及通信算子的详细信息，界面由两张柱状图和一个通信算子信息表构成，如下图。
   ![Alt text](./docs/images/distributed_view.PNG)
-  
+
   * 左侧柱状图呈现了每张卡计算和通信等项的耗时，各项定义如下：
 
   | 字段 | 含义 |
@@ -231,9 +231,9 @@
   | Communication | 通信时间：总通讯时间减去和计算重叠的时间。|
   | Overlapp      | 重叠时间：计算和通信重叠的时间。此项占比越大代表计算和通信的并行性越好，理想情况下计算和通信完全重叠。|
   | Other         | 除去计算和通信的其他部分耗时，包括初始化、数据加载等。|
-  
+
   * 右侧柱状图将通信时间分为数据传输时间和同步时间进行统计，定义如下：
-  
+
   | 字段 | 含义 |
   |------|------|
   | Data Transfer Time | 通信时间中实际的数据传输时间。     |
@@ -273,8 +273,8 @@
   ![Alt text](./docs/images/accuracy_file_operator.PNG)
 
   * 点击配置数据匹配条件图标后，出现匹配条件配置弹框，需要设置Loss Tag和Iteration Tag两个配置项，弹框内每个Tag都包含一个输入框。
-  ![Alt text](./docs/images/accuracy_config_modal.PNG) 
-  根据2个Tag的取值有如下3点匹配规则：
+    ![Alt text](./docs/images/accuracy_config_modal.PNG) 
+    根据2个Tag的取值有如下3点匹配规则：
     1. 匹配数据时将逐行读取文件，查找是否存在输入框内设定的文本，若找到该文本，若为Loss Tag则查找其后是否存在数字或以科学计数法表示的数字（忽略两者中间空格），若为Iteration Tag则查找其后是否存在整数（忽略两者中间空格）。
     2. 若存在多个匹配项，将第一项作为匹配值。
     3. 只有当Loss Tag和Iteration都存在匹配值时，该行的Iteration和Loss才会为有效数据。
@@ -291,27 +291,27 @@
     因此上方这张图中最终提取出的有效数据为区域1和区域2内的同一行数字的集合。
 
   * 点击导出CSV图标后，将导出找到的Iteration和Loss数据为csv文件。 \
-  ![Alt text](./docs/images/accuracy_csv.PNG)
+    ![Alt text](./docs/images/accuracy_csv.PNG)
 
   * 点击删除图标后，界面弹出确认删除框，确认后可移除该文件。
-  ![Alt text](./docs/images/accuracy_delete.PNG)
+    ![Alt text](./docs/images/accuracy_delete.PNG)
 
 ##### Loss数据看板
   已上传文件后，可在左侧侧边栏勾选该文件，右侧则会展示该文件的Loss数据看板，包含loss折线图和明细表格。
-  
+
   * 勾选单个文件时，Loss数据看板将会占满整个右侧展示界面。
-  ![Alt text](./docs/images/accuracy_single_file.PNG)
+    ![Alt text](./docs/images/accuracy_single_file.PNG)
 
   * 勾选两个以上文件时，右侧将会展示Loss数据看板和Loss比对看板。
-  ![Alt text](./docs/images/accuracy_multiple_files.PNG)
+    ![Alt text](./docs/images/accuracy_multiple_files.PNG)
 
   * Loss数据看板为全量展示，折线图内展示的是所有勾选文件的所有数据，表格内展示的同样为勾选文件的全量数据，若表格内iteration为某些文件独有，则其他文件该行显示为`NA`。
 
 ##### Loss比对看板
   当勾选文件为2个以上时，将展示Loss比对看板，Loss比对看板基于iteration取两份比对数据的交集进行展示。
-  
+
   * 在Comparison objects中选择两个文件，则展示该两个文件的比对信息。
-  ![Alt text](./docs/images/accuracy_loss_comparison.png)
+    ![Alt text](./docs/images/accuracy_loss_comparison.png)
 
   * 比对方式有三种，通过Comparison Setting进行设定。
     * Comparison Normal：相同iteration，后选择文件的loss值减去先选择文件的loss值。
