@@ -140,7 +140,6 @@ void TensorBoardLoggerManager::log(const MsptiMetricDesc& desc)
     if (!isValidMetric(desc)) {
         return;
     }
-
     auto device = desc.device_id_;
     // 读取tensorboardImpl，调用Log方法写入
     auto it = device_loggers_.find(device);
