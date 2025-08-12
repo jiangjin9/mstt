@@ -126,6 +126,7 @@ bool TensorBoardLoggerManager::isValidMetric(const MsptiMetricDesc &desc)
     if (it == validMetrics_.end() || !it->second.count(desc.metric_name_)) {
         return false;
     }
+
     return true;
 }
 
