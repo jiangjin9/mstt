@@ -66,11 +66,29 @@ pub fn group_times_by_op_type(operators: &Vec<Operator>) -> Vec<OperatorGroup> {
 
 impl Creator for Operator {
     fn create_by_row(row: &HashMap<&str, &str>) -> Result<Self, CreateError> {
-        todo!()
+        // 解析 duration
+        let duration_us = transform_f64(row.get(DURATION_KEY).unwrap())?;
+        // 解析 mte2_time
+        let mte2_time_us = transform_f64(row.get(MTE2_TIME_KEY).unwrap())?;
+        if duration_us < 0.0 || mte2_time_us < 0.0 {
+            return Err(CreateError::InvalidNumber);
+        }
+        Ok(Operator {
+            name: row.get(NAME_KEY).unwrap().to_string(),
+            op_type: row.get(TYPE_KEY).unwrap().to_string(),
+            duration_us,
+            mte2_time_us,
+        })
     }
 }
 
 /// 解析 string 转为 f64
 fn transform_f64(field: &str) -> Result<f64, CreateError> {
-    todo!()
+    let num = match field.parse::<f64>() {
+        Ok(d) => d,
+        Err(_) => {
+            return Err(CreateError::FailTransformNumber(field.to_string()))
+        }
+    };
+    Ok(num)
 }
