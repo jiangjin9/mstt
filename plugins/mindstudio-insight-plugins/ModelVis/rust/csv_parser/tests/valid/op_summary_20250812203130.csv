@@ -1,0 +1,4 @@
+Op Name,Op Type,Task Duration(us),aiv_mte2_time(us),
+conv2d,MatMul,120.0,20,
+relu,Active,30,3,
+matmul,MatMul,200,20
