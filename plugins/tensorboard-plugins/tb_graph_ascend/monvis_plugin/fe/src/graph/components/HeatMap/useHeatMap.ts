@@ -103,6 +103,7 @@ const useHeatMap = () => {
         textStyle: {
           color: '#666',
         },
+        calculable: true,
         itemWidth: 20,
         itemHeight: 800,
         precision: 12,

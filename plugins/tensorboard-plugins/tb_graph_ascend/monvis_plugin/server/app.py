@@ -37,7 +37,7 @@ class MonVis(base_plugin.TBPlugin):
  
         return {
             "/metrics": self.monvis_controller.request_metrics,
-            "/values": self.monvis_controller.request_values,
+            "/values": self.monvis_controller.request_values,     
             "/heatmap_data": self.monvis_controller.request_heatmap_data,
             "/trend": self.monvis_controller.request_trend_data,
             '/index.js': self.monvis_controller.static_file_route,
