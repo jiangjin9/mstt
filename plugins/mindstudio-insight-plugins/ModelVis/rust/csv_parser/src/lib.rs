@@ -19,7 +19,7 @@ pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> 
     todo!()
 }
 
-fn get_filename(path: &str) -> Result<String> {
+pub fn get_filename(path: &str) -> Result<String> {
     let path = Path::new(path);
     let file_name = match path.file_name() {
         Some(name) => name.to_string_lossy(),

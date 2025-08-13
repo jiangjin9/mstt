@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
     use std::env;
-    use csv_parser::{is_valid_csv, parse_csv};
+    use csv_parser::{get_filename, is_valid_csv, parse_operator_csv};
     
     #[test]
     fn test_valid_csv() {
@@ -11,11 +11,13 @@ mod tests {
         let filename = current_dir.join(r#"tests\valid\kernel_detail.csv"#);
         let path = filename.to_str().expect("Failed to convert path to string");
         println!("{}", path);
-        assert_eq!(is_valid_csv(path), true);
+        let name = get_filename(path).unwrap();
+        assert_eq!(is_valid_csv(&name), true);
     
         let filename = current_dir.join(r#"tests\valid\op_summary_20250812203130.csv"#);
         let path = filename.to_str().expect("Failed to convert path to string");
-        assert_eq!(is_valid_csv(path), true);
+        let name = get_filename(path).unwrap();
+        assert_eq!(is_valid_csv(&name), true);
     }
     
     #[test]
@@ -24,7 +26,8 @@ mod tests {
         let current_dir = env::current_dir().expect("Failed to get current directory");
         let filename = current_dir.join(r#"tests\invalid\kernel_detail.txt"#);
         let path = filename.to_str().expect("Failed to convert path to string");
-        assert_eq!(is_valid_csv(path), false);
+        let name = get_filename(path).unwrap();
+        assert_eq!(is_valid_csv(&name), false);
     }
     
     #[test]
@@ -33,7 +36,7 @@ mod tests {
         let current_dir = env::current_dir().expect("Failed to get current directory");
         let filename = current_dir.join(r#"tests\invalid\kernel_detail.csv"#);
         let path = filename.to_str().expect("Failed to convert path to string");
-        match parse_csv(path) {
+        match parse_operator_csv(path) {
             Ok(ops) => {
                 assert_eq!(14, ops.len());
             },
@@ -47,7 +50,7 @@ mod tests {
         let current_dir = env::current_dir().expect("Failed to get current directory");
         let filename = current_dir.join(r#"tests\invalid\kernel_detail.csv"#);
         let path = filename.to_str().expect("Failed to convert path to string");
-        let result = parse_csv(path);
+        let result = parse_operator_csv(path);
         assert!(result.is_err());
     }
 }
