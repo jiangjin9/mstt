@@ -15,7 +15,7 @@
 
 import { Grid, Responsive, SearchModal, type WindowSize } from "features"
 import { useAtom, useAtomValue } from "jotai"
-import { clsx, debounce } from "libs"
+import { clsx, debounce, getSubgraph, joinCls } from "libs"
 import {
   type MouseEvent,
   type WheelEvent,
@@ -24,7 +24,15 @@ import {
   useRef,
   useState
 } from "react"
-import { nodesEdgesAtom, fsgVisibleAtom, themeAtom, translateAtom, useZoom } from "stores"
+import {
+  nodesEdgesAtom,
+  fsgVisibleAtom,
+  themeAtom,
+  translateAtom,
+  useZoom,
+  currentGraphAtom,
+  allGraphAtom
+} from "stores"
 import {
   workerHitTest,
   workerInit,
@@ -163,12 +171,45 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   </>
 }
 
+const GraphPath = () => {
+  const [currentGraph, setCurrentGraph] = useAtom(currentGraphAtom)
+  const [translate, setTranslate] = useAtom(translateAtom)
+  const allGraphs = useAtomValue(allGraphAtom)
+  if (!currentGraph || !allGraphs || currentGraph.paths.length < 1) return null
+
+  const onClickPath = (graphName: string) => {
+    const targetGraph = getSubgraph(allGraphs, graphName)
+    if (targetGraph) {
+      setCurrentGraph(targetGraph)
+      if (translate.x !== 0 || translate.y !== 0) {
+        setTranslate({ x: 0, y: 0 })
+      }
+    }
+  }
+
+  return <div className={joinCls(
+    "absolute bottom-20 left-16 z-50 px-4 py-2.5",
+    "grid select-none gap-x-2 rounded-xl",
+    "auto-cols-min grid-flow-col content-center",
+    "bg-neutral-100 dark:bg-dark-light"
+  )}>
+    {currentGraph.paths.map(((item, index) =>
+      index === currentGraph.paths.length - 1 ?
+        <span key={index} className={"current-path-name"}>{item}</span> :
+        <>
+          <span key={index} className={"path-name"} onClick={() => onClickPath(item)}>{item}</span>
+          <span key={`${index}_divider`} className="mx-1 text-xl">/</span>
+        </>))}
+  </div>
+}
+
 const ModelStructure = () =>
   <Responsive className="relative h-full">
     {props => (
       <>
         <Grid {...props} />
         <ModelStructureComp {...props} />
+        <GraphPath/>
         <Fsg/>
         <Properties/>
         <Control/>

@@ -81,3 +81,14 @@ image {
 .dark .glass-effect {
     background: rgba(30, 41, 59, 0.7);
 }
+
+.path-name {
+    cursor: pointer;
+    &:hover {
+        color: #4096FF;
+    }
+}
+
+.current-path-name {
+    color: #1677FF;
+}

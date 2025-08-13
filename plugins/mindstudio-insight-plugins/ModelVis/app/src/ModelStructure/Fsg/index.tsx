@@ -21,7 +21,7 @@ import {
   loadingAtom,
   modelPathAtom,
   fsgPanelVisibleAtom,
-  fsgVisibleAtom, themeAtom
+  fsgVisibleAtom, themeAtom, currentGraphAtom
 } from '../../stores'
 import { useAtom, useSetAtom } from 'jotai/index'
 import { invoke } from '@tauri-apps/api/core'
@@ -104,6 +104,7 @@ const Fsg = () => {
   const path = useAtomValue(modelPathAtom)
   const [fsgData, setFsgData] = useState<FsgTableRow[]>([])
   const [selectedRow, setSelectedRow] = useState<FsgTableRow | undefined>()
+  const currentGraph = useAtomValue(currentGraphAtom)
   const columns = getColumns(t)
 
   const globalTheme = useAtomValue(themeAtom)
@@ -112,7 +113,7 @@ const Fsg = () => {
     setLoading(true)
     const res = await invoke<FsgRet[]>(
       'mine_fsg',
-      { path, minSup: repeat, min, max }
+      { path, minSup: repeat, min, max, name: currentGraph.name }
     )
     const fsgs = dedup(sortedFsgs(res))
     setFsgData(fsgs)

@@ -19,14 +19,13 @@ use smartstring::alias::String;
 
 use self::AttrValue::*;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct Model {
     pub name: String,
     pub nodes: HashMap<String, Node>,
     pub edges: Vec<(String, String)>,
     pub parameters: HashMap<String, String>,
-    pub subgraphs: HashMap<String, Subgraph>,
-    pub nesting_map: HashMap<String, String>,
+    pub subgraphes: HashMap<String, Model>,
 }
 
 #[derive(Debug, Serialize)]
@@ -45,7 +44,7 @@ pub struct Tensor {
 }
 
 #[allow(non_snake_case)]
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct Node {
     pub name: String,
     pub opType: String,
@@ -60,7 +59,7 @@ pub struct Node {
     pub dynamic: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum AttrValue {
     StringLike(String),
     StringLikeArray(Vec<String>),

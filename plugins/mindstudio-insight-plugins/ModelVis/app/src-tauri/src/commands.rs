@@ -1,17 +1,18 @@
 use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
-
+use std::path::PathBuf;
 use ahash::{HashMap, HashMapExt};
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
-use parser::{parse_bin, Model};
+use parser::{parse_bin, Model, StdString};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
-use fsg::{result::JSONResult, fsgs_bin};
-use tauri::{path::BaseDirectory, AppHandle, Manager, Result as InvokeResult};
+use fsg::{result::JSONResult, fsgs_model};
+use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager, Result as InvokeResult};
+use tauri::async_runtime::spawn_blocking;
 use tauri_plugin_shell::ShellExt;
 
 #[allow(non_snake_case)]
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct RenderNode {
     id: String,
     x: i32,
@@ -100,7 +101,7 @@ fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
     )
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct RenderEdge {
     x: i32,
     y: i32,
@@ -178,15 +179,25 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
     (nodes, edges)
 }
 
-#[derive(Serialize)]
+const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
+
+#[derive(Clone, Serialize)]
 pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
+    subgraphes: HashMap<String, LayoutRet>,
+}
+
+#[derive(Serialize)]
+pub struct GraphLayer {
+    name: String,
+    paths: Vec<String>,
+    children: Vec<GraphLayer>,
 }
 
 #[tauri::command]
-pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutRet> {
+pub fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<GraphLayer> {
     let script_path = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource)?;
 
     let s1 = Instant::now();
@@ -202,19 +213,90 @@ pub async fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<LayoutR
     write_to_json(&model, dst);
     println!("encode costs {:?}", s2.elapsed());
 
-    let ts_path = script_path.to_str().unwrap();
+    // 计算子图层级结构
+    let mut stack = vec![];
+    let layers = layer_recursive(&model, &mut stack);
 
+    // 异步 layout
+    let ts_path = script_path.to_str().unwrap().to_string();
+    spawn_blocking(move || {
+        // 在线程池中执行同步任务
+        layout_recursive(&handle, &tmp_folder, model, &ts_path)
+    });
+
+    Ok(layers)
+}
+
+fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
+    let name = model.name.clone();
+    parent_list.push(name.clone());
+    let layer = if model.subgraphes.is_empty() {
+        GraphLayer {
+            name,
+            paths: parent_list.clone(),
+            children: vec![],
+        }
+    } else {
+        GraphLayer {
+            name: model.name.clone(),
+            paths: parent_list.clone(),
+            children: model.subgraphes.values()
+                .map(|graph| layer_recursive(graph, parent_list))
+                .collect(),
+        }
+    };
+    parent_list.pop();
+    layer
+}
+
+fn layout_recursive(
+    handle: &AppHandle,
+    tmp_folder: &PathBuf,
+    model: Model,
+    ts_path: &str,
+) {
+    // 首先处理当前模型
+    let simple_model = Model {
+        name: model.name,
+        nodes: model.nodes,
+        edges: model.edges,
+        parameters: model.parameters,
+        subgraphes: HashMap::new(),
+    };
+
+    layout_single_graph(handle, tmp_folder, simple_model, ts_path);
+
+    // 递归处理每个子图
+    for (_, subgraph_model) in model.subgraphes {
+        layout_recursive(handle, tmp_folder, subgraph_model, ts_path);
+    }
+}
+
+
+fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Model, ts_path: &str) {
     let s3 = Instant::now();
-    let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path]);
-    let _ = bun_command.output().await;
-    println!("layout costs {:?}", s3.elapsed());
+
+    // 直接使用 sidecar API
+    let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path, &model.name]);
+
+    // 使用本地 Runtime 阻塞等待（安全）
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let output = rt.block_on(bun_command.output())
+        .expect("Failed to run bun");
+    if !output.status.success() {
+        panic!("Bun failed: {}", StdString::from_utf8_lossy(&output.stderr));
+    }
+    println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
     let s4 = Instant::now();
     let g = tmp_folder.join("ts.json");
     let js_ret: JSLayoutRet = read_from(&g);
-    println!("decode costs {:?}", s4.elapsed());
+    println!("> e:{}, v:{}", js_ret.edges.len(), js_ret.nodes.len());
+    println!("decode costs {:?} {:?}", &model.name, s4.elapsed());
 
-    Ok(merge_ret(js_ret, model))
+    let result = merge_ret(js_ret, model);
+    // 发送单图解析结果事件到前端
+    handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
 }
 
 fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
@@ -295,6 +377,7 @@ fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
         nodes: jsr.nodes.into_iter().collect(),
         edges: jsr.edges.into_iter().collect(),
         model,
+        subgraphes: HashMap::new(),
     }
 }
 
@@ -305,8 +388,41 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_fsg(path: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
-    wrap(fsgs_bin(path, min_sup, min, max))
+pub fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+    let mut model = parse_bin(&path)?;
+    let single_graph = if model.name == name {
+        Model {
+            name: model.name.clone(),
+            nodes: model.nodes,
+            edges: model.edges,
+            parameters: model.parameters,
+            subgraphes: HashMap::new(),
+        }
+    } else {
+        recursive_get_single_graph(&mut model, name, 0)?
+    };
+    wrap(fsgs_model(&single_graph, min_sup, min, max))
+}
+fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> Result<Model> {
+    if depth >= 10 {
+        return Err(anyhow!("Over depth 10!"));
+    }
+    if let Some(target) = model.subgraphes.get_mut(name) {
+        return Ok(Model {
+            name: target.name.clone(),
+            nodes: std::mem::take(&mut target.nodes),
+            edges: std::mem::take(&mut target.edges),
+            parameters: std::mem::take(&mut target.parameters),
+            subgraphes: HashMap::new(),
+        });
+    }
+    for (_, subgraph) in model.subgraphes.iter_mut() {
+        if let Ok(target) = recursive_get_single_graph(subgraph, name, depth + 1) {
+            return Ok(target);
+        }
+    }
+
+    Err(anyhow!("Subgraph with name '{}' not found", name))
 }
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
