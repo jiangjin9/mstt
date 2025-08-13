@@ -37,13 +37,17 @@ mod tests {
     fn test_parse_valid_csv() {
         // 获取当前工作目录
         let current_dir = env::current_dir().expect("Failed to get current directory");
-        let filename = current_dir.join(r#"tests\invalid\kernel_detail.csv"#);
+        let filename = current_dir.join(r#"tests\valid\kernel_detail.csv"#);
         let path = filename.to_str().expect("Failed to convert path to string");
         match parse_operator_csv(path) {
             Ok(ops) => {
-                assert_eq!(14, ops.len());
+                assert_eq!(ops.len(), 2);
+                assert_eq!(ops.get("MatMul").unwrap().duration_us, 160.0);
+                assert_eq!(ops.get("MatMul").unwrap().mte2_time_us, 20.0);
+                assert_eq!(ops.get("Active").unwrap().duration_us, 30.0);
+                assert_eq!(ops.get("Active").unwrap().mte2_time_us, 3.0);
             },
-            Err(err) => panic!("Error occurred while parsing ONNX model: {}", err),
+            Err(err) => panic!("Error occurred while parsing csv: {}", err),
         }
     }
     

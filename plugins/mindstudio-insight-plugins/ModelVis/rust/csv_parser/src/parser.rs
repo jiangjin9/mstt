@@ -87,6 +87,7 @@ where
         }
 
         if value_map.len() < col_len {
+            warnings.push(format!("第 {} 行取值失败: {:?}", row_count, value_map));
             continue;
         }
 

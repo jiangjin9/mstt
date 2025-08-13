@@ -1,7 +1,7 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::string::ToString;
 use serde::Serialize;
 use anyhow::Result;
@@ -32,36 +32,36 @@ pub struct Operator {
     pub mte2_time_us: f64, // 算子内存搬运时间
 }
 
-impl Default for Operator {
-    fn default() -> Self {
-        Operator {
-            name: "".to_string(),
-            op_type: "".to_string(),
-            duration_us: 0.0,
-            mte2_time_us: 0.0,
-        }
-    }
-}
-
 #[derive(Debug, Serialize)]
 pub struct OperatorGroup {
-    op_type: String,
-    duration_us: f64,
-    mte2_time_us: f64,
+    pub op_type: String,
+    pub duration_us: f64,
+    pub mte2_time_us: f64,
 }
 
-impl From<Operator> for OperatorGroup {
-    fn from(value: Operator) -> Self {
-        OperatorGroup {
-            op_type: value.op_type,
-            duration_us: value.duration_us,
-            mte2_time_us: value.mte2_time_us,
-        }
-    }
-}
+pub fn group_times_by_op_type(operators: &Vec<Operator>) -> HashMap<String, OperatorGroup> {
+    // 创建一个临时 HashMap 用于存储每种类型的操作符信息
+    let mut type_map: BTreeMap<String, (f64, f64, usize)> = BTreeMap::new();
 
-pub fn group_times_by_op_type(operators: &Vec<Operator>) -> Vec<OperatorGroup> {
-    vec![]
+    // 使用 fold 方法来累积数据
+    operators.iter().fold(&mut type_map, |map, operator| {
+        let duration = operator.duration_us;
+        let mte2_time = operator.mte2_time_us;
+        let entry = map.entry(operator.op_type.to_string()).or_insert((0.0, 0.0, 0));
+        entry.0 += duration;
+        entry.1 += mte2_time;
+        entry.2 += 1;
+        map
+    });
+
+    // 计算平均值并转换为 OperatorGroup
+    type_map.into_iter().map(|(op_type, (total_duration, total_mte2, count))| {
+        (op_type.clone(), OperatorGroup {
+            op_type,
+            duration_us: total_duration / count as f64,
+            mte2_time_us: total_mte2 / count as f64,
+        })
+    }).collect()
 }
 
 impl Creator for Operator {

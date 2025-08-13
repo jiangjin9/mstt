@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 use anyhow::{anyhow, Result};
-use crate::operator::{OperatorGroup, DURATION_KEY, MTE2_TIME_KEY, NAME_KEY, TYPE_KEY};
-use crate::parser::ValidHeaderField;
+use crate::operator::{group_times_by_op_type, OperatorGroup, DURATION_KEY, MTE2_TIME_KEY, NAME_KEY, TYPE_KEY};
+use crate::parser::{parse_operator, ValidHeaderField};
 
 pub mod operator;
 pub mod parser;
@@ -53,8 +53,14 @@ pub fn get_valid_fields(name: &str) -> Vec<ValidHeaderField> {
 }
 
 pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> {
-    let map = HashMap::new();
-    Ok(map)
+    let name = get_filename(path)?;
+    if !is_valid_csv(&name) {
+        return Err(anyhow!("非法的 csv 文件名: {}", &name));
+    }
+    let fields = get_valid_fields(&name);
+    let operators = parse_operator(path, fields)?;
+    
+    Ok(group_times_by_op_type(&operators))
 }
 
 pub fn get_filename(path: &str) -> Result<String> {
