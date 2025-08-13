@@ -275,6 +275,10 @@ class PytorchDataProcessor(BaseDataProcessor):
     def _analyze_and_save_tensor(self, tensor, suffix):
         dump_data_name, file_path = self.get_save_file_path(suffix)
         single_arg = PytorchDataProcessor._analyze_tensor(self, tensor, suffix)
+        if tensor.storage().data_ptr() == 0:
+            logger.debug("Collecting tensor data_ptr is 0, Skip.")
+            return single_arg
+
         single_arg.update({"data_name": dump_data_name})
         if self.config.async_dump:
             self._async_dump_cache[file_path] = tensor.clone().detach()
