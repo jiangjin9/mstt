@@ -1,3 +1,6 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 use std::collections::HashMap;
 use std::path::Path;
 use anyhow::{anyhow, Result};
