@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e
-export BUILD_PROMETHEUS=0
+export BUILD_PROMETHEUS=1
 export BUILD_TENSORBOARD=1
 export USE_TENSORBOARD="OFF"
 
