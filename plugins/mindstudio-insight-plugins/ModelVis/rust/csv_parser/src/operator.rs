@@ -1,7 +1,8 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
+use ahash::HashMap;
 use std::string::ToString;
 use serde::Serialize;
 use crate::parser::{OperatorFromKernelDetail, OperatorFromOpSummary};

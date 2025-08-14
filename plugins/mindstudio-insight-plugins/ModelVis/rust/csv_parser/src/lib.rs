@@ -1,7 +1,7 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashMap;
+use ahash::HashMap;
 use std::path::Path;
 use anyhow::{anyhow, Result};
 use crate::operator::{group_times_by_op_type, OperatorGroup};
