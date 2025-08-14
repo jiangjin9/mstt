@@ -27,7 +27,7 @@ class MonvisRepo:
         self.is_db_connected = self.db.is_connected()
 
     @classmethod
-    def get_module_name(self, row: Dict) -> str:
+    def get_module_name(cls, row: Dict) -> str:
         """Generate module name from row data."""
         return "_".join((
             str(row["target_id"]),
