@@ -126,5 +126,16 @@ type FsgTableRow = {
     nodeCount: number
     meanDuration: number
     totalDuration: number
+    meanMte2Time: number
+    totalMte2Time: number
     nodes: string[][]
+}
+
+type TimeType = 'avg_duration_us' | 'avg_mte2_time_us'
+type OpDuration = {
+    [key: string]: {
+        op_type: string
+        avg_duration_us: number
+        avg_mte2_time_us: number
+    }
 }

@@ -25,7 +25,7 @@ import TrashIcon from "icons/trash.svg?react"
 import XIcon from "icons/x.svg?react"
 import { useAtomValue, } from "jotai"
 import { joinCls, openDialog } from "libs"
-import { modelPathAtom, recentProjCache, } from "stores"
+import { modelPathAtom, recentProjCache } from "stores"
 
 const Project = () => {
   const { visible, open, close } = useVisible()
@@ -41,15 +41,13 @@ const Project = () => {
 
   const handleNewProject = async () => {
     const path = await openDialog()
-
-    await layoutNewPath(path)
-
     close()
+    await layoutNewPath(path)
   }
 
   const toggle = async (path: string) => {
-    await layoutNewPath(path)
     close()
+    await layoutNewPath(path)
   }
 
   return <div className="relative select-none">
@@ -65,40 +63,40 @@ const Project = () => {
     </button>
 
     {visible && <div
-        ref={ref}
-        className={joinCls(
-          "absolute top-full left-0 z-100 mt-3 h-fit w-fit min-w-full",
-          "rounded-md bg-white px-2.5 py-2 text-xs dark:bg-dark-light"
-        )}
+      ref={ref}
+      className={joinCls(
+        "absolute top-full left-0 z-100 mt-3 h-fit w-fit min-w-full",
+        "rounded-md bg-white px-2.5 py-2 text-xs dark:bg-dark-light"
+      )}
+    >
+      <button
+        type="button"
+        className="flex w-full items-center rounded-md px-3 py-2 hover:bg-cyan-100"
+        onClick={handleNewProject}
       >
-        <button
-          type="button"
-          className="flex w-full items-center rounded-md px-3 py-2 hover:bg-cyan-100"
-          onClick={handleNewProject}
-        >
-          <FolderIcon className="mr-5 h-5 w-5 dark:fill-white"/>
-          <span>{t("project.new")}</span>
-        </button>
+        <FolderIcon className="mr-5 h-5 w-5 dark:fill-white" />
+        <span>{t("project.new")}</span>
+      </button>
 
-        <button
-          type="button"
-          className={joinCls(
-            "flex w-full items-center rounded-md",
-            "px-3 py-2 hover:bg-cyan-100"
-          )}
-          onClick={cleanup}
-        >
-          <XIcon className="mr-5 h-4.5 w-4.5 dark:fill-white"/>
-          <span>{t("project.close")}</span>
-        </button>
+      <button
+        type="button"
+        className={joinCls(
+          "flex w-full items-center rounded-md",
+          "px-3 py-2 hover:bg-cyan-100"
+        )}
+        onClick={cleanup}
+      >
+        <XIcon className="mr-5 h-4.5 w-4.5 dark:fill-white" />
+        <span>{t("project.close")}</span>
+      </button>
 
-        <div className="my-2 h-px rounded-sm bg-white"/>
+      <div className="my-2 h-px rounded-sm bg-white" />
 
-        <h1 className="mb-2">{t("project.recent")}</h1>
-        {recentProjCache.items.map(p => (
-          <RecentProj key={p} path={p} toggle={toggle}/>
-        ))}
-      </div>
+      <h1 className="mb-2">{t("project.recent")}</h1>
+      {recentProjCache.items.map(p => (
+        <RecentProj key={p} path={p} toggle={toggle} />
+      ))}
+    </div>
     }
   </div>
 }
@@ -109,24 +107,34 @@ type ProjectLineProps = {
 }
 
 const RecentProj = ({ path, toggle }: ProjectLineProps) => {
-  const handleNew = () => toggle(path)
+  const cleanup = useCleanup()
 
+  const handleNew = () => toggle(path)
+  const curPath = useAtomValue(modelPathAtom)
+  const deletePro = () => {
+    recentProjCache.remove(path)
+    if (recentProjCache.items.length === 0) {
+      cleanup();
+    } else if (path === curPath) {
+      toggle(recentProjCache.items[0])
+    }
+  }
   return <div className="flex min-w-fit items-center justify-between">
     <button
       type="button"
       className="flex w-full rounded-md px-3 py-2 hover:bg-cyan-100"
       onClick={handleNew}
     >
-			<span
+      <span
         className={joinCls(
           "mr-4 inline-flex h-8 w-8 items-center justify-center",
           "rounded-md bg-orange-400 p-2 font-light text-lg"
         )}>
-				A
-			</span>
+        A
+      </span>
       <span className="mt-1">{path}</span>
     </button>
-    <TrashIcon role="button" className="h-6 w-6 fill-red-600 text-right"/>
+    <TrashIcon role="button" className="h-6 w-6 fill-red-600 text-right" onClick={deletePro} />
   </div>
 }
 

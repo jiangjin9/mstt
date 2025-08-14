@@ -22,7 +22,8 @@ import {
     modelPathAtom,
     recentProjCache,
     fsgVisibleAtom,
-    translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom
+    translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom,
+    fsgPanelVisibleAtom
 } from "stores"
 
 type LayoutNewPath = (path: string | null) => Promise<void>
@@ -33,6 +34,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const setCurrentGraphAtom = useSetAtom(currentGraphAtom)
     const setAllGraphAtom = useSetAtom(<any>allGraphAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
+    const setFsgPanelVisible = useSetAtom(fsgPanelVisibleAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
     const [translate, setTranslate] = useAtom(translateAtom)
     const [zoom, , resetZoom] = useZoom()
@@ -41,6 +43,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     return async (path: string | null) => {
         if (!path || path === modelPath) return
 
+        setFsgPanelVisible(false)
         setModelPath(path)
 
         const start = performance.now()
@@ -54,7 +57,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         })
 
         if (res) {
-            history.clear()
+            history.clear()    
             setCurrentGraphAtom(res)
             setAllGraphAtom(res)
             setDynamicVisible(false)
