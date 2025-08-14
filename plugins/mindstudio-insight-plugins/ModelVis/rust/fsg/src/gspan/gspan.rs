@@ -1,19 +1,14 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::{
-    collections::BTreeMap
-
-    ,
-    usize,
-};
+use std::collections::BTreeMap;
 
 use rustc_hash::FxHashSet;
 use smartstring::alias::String;
 
 use crate::gspan::{
     misc::{
-        get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, inner_support,
+        get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, is_inner_support_greater,
         support,
     },
     models::{
@@ -41,12 +36,17 @@ impl GSpan {
         max_pat_max: usize,
         directed: bool,
     ) -> GSpan {
-        GSpan { trans: graphs, min_sup, inner_min_sup, max_pat_min, max_pat_max, directed }
+        GSpan {
+            trans: graphs,
+            min_sup,
+            inner_min_sup,
+            max_pat_min,
+            max_pat_max,
+            directed,
+        }
     }
 
-    pub fn run(
-        &self,
-    ) -> (usize, MaxDFSCodeGraphResult) {
+    pub fn run(&self) -> (usize, MaxDFSCodeGraphResult) {
         // 0. Prepare the Result
         let mut result = MaxDFSCodeGraphResult::default();
         result.set_config(
@@ -56,12 +56,12 @@ impl GSpan {
             self.max_pat_max,
         );
 
-        // 1. Find single node frequent subgraph, if requested
+        // 1. Find single node frequent fsg, if requested
         let mut single_vertex_graph_map: BTreeMap<
             usize,
-            BTreeMap<String, (FxHashSet<String>, usize)>,
+            BTreeMap<usize, (FxHashSet<usize>, usize)>,
         > = BTreeMap::new();
-        let mut single_vertex_label_frequent_map: BTreeMap<String, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
+        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
         if self.max_pat_min <= 1 {
             self.find_frequent_single_vertex(
                 &mut single_vertex_graph_map,
@@ -69,18 +69,12 @@ impl GSpan {
             );
         }
 
-        // 2. Report the single vertex subgraphs
+        // 2. Report the single vertex fsgs
         let mut next_gid: usize = 0;
-
-        self.print_frequent_single_vertex(
-            &mut single_vertex_graph_map,
-            &mut single_vertex_label_frequent_map,
-            &mut next_gid,
-        );
 
         // 3. Subgraphs > Vertices
         // root: [from_label][e_label][to_label] -> Projected
-        let mut root: BTreeMap<String, BTreeMap<String, BTreeMap<String, Projected>>> =
+        let mut root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
         for g in &self.trans {
             for from in &g.vertices {
@@ -89,33 +83,28 @@ impl GSpan {
                     continue;
                 }
                 for edge in &edges {
-                    let key_1 = from.label.clone();
+                    let key_1 = from.label;
                     let root_1 = root.entry(key_1).or_default();
                     let key_2 = edge.e_label.clone();
                     let root_2 = root_1.entry(key_2).or_default();
-                    let key_3 = g.find_vertex(&edge.to).unwrap().label.clone();
+                    let key_3 = g.get_vertex(edge.to).unwrap().label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new());
                     root_3.push(g.id, edge, None);
                 }
             }
         }
         let mut dfs_code = DFSCode::new();
-        for (from_label_key, from_label_value) in root.iter() {
+        for (&from_label_key, from_label_value) in root.iter() {
             for (e_label_key, e_label_value) in from_label_value.iter() {
-                for (to_label_key, to_label_value) in e_label_value.iter() {
+                for (&to_label_key, to_label_value) in e_label_value.iter() {
                     dfs_code.push(
                         0,
                         1,
-                        from_label_key.clone(),
+                        from_label_key,
                         e_label_key.clone(),
-                        to_label_key.clone(),
+                        to_label_key,
                     );
-                    self.sub_mining(
-                        to_label_value,
-                        &mut dfs_code,
-                        &mut next_gid,
-                        &mut result,
-                    );
+                    self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
                     dfs_code.pop_with_set_result(to_label_value, &mut result);
                 }
             }
@@ -125,61 +114,26 @@ impl GSpan {
 
     fn find_frequent_single_vertex(
         &self,
-        single_vertex_graph_map: &mut BTreeMap<usize, BTreeMap<String, (FxHashSet<String>, usize)>>,
-        single_vertex_label_frequent_map: &mut BTreeMap<String, usize>,
+        single_vertex_graph_map: &mut BTreeMap<usize, BTreeMap<usize, (FxHashSet<usize>, usize)>>,
+        single_vertex_label_frequent_map: &mut BTreeMap<usize, usize>,
     ) {
         for graph in &self.trans {
             for vertex in &graph.vertices {
-                let key = &vertex.label;
+                let key = vertex.label;
                 let d = single_vertex_graph_map.entry(graph.id).or_default();
-                if d.get(key).is_none() {
+                if d.get(&key).is_none() {
                     single_vertex_label_frequent_map
-                        .entry(key.clone())
+                        .entry(key)
                         .and_modify(|f| *f += 1)
                         .or_insert(1);
                 }
-                d.entry(key.clone())
+                d.entry(key)
                     .and_modify(|v| {
-                        v.0.insert(vertex.name.clone());
+                        v.0.insert(vertex.name);
                         v.1 += 1;
                     })
-                    .or_insert(([vertex.name.clone()].iter().cloned().collect(), 1));
+                    .or_insert(([vertex.name].iter().copied().collect(), 1));
             }
-        }
-    }
-
-    fn print_frequent_single_vertex(
-        &self,
-        single_vertex_graph_map: &BTreeMap<usize, BTreeMap<String, (FxHashSet<String>, usize)>>,
-        single_vertex_label_frequent_map: &BTreeMap<String, usize>,
-        next_gid: &mut usize,
-    ) {
-        for (frequent_label, sup) in single_vertex_label_frequent_map.iter() {
-            // 判断图之间的支持度
-            if sup < &self.min_sup {
-                continue;
-            }
-
-            let mapped: Vec<(FxHashSet<String>, usize)> = single_vertex_graph_map
-                .iter()
-                .map(|entry| {
-                    entry.1.get(frequent_label).unwrap_or(&(FxHashSet::default(), 0)).clone()
-                })
-                .collect();
-
-            // 计算图内部最小、最大支持度
-            let mut min = usize::MAX;
-            let mut max = usize::MIN;
-            for (_, v) in mapped.iter() {
-                min = min.min(*v);
-                max = max.max(*v);
-            }
-
-            if max < self.inner_min_sup {
-                continue;
-            }
-            
-            *next_gid += 1;
         }
     }
 
@@ -199,11 +153,11 @@ impl GSpan {
          * mingt be its (n+1)-extension-graphs, hence we enumerate them all.
          */
         let min_rm_path = dfs_code.build_rm_path();
-        let min_label = dfs_code.get_dfs(0).from_label.clone();
-        let max_to_code = dfs_code.get_dfs(*min_rm_path.get(0).unwrap()).to.clone();
+        let min_label = dfs_code.get_dfs(0).from_label;
+        let max_to_code = dfs_code.get_dfs(min_rm_path[0]).to;
 
         let (new_fwd_root, new_bck_root) =
-            self.generate_next_root(projected, dfs_code, &min_rm_path, &min_label, max_to_code);
+            self.generate_next_root(projected, dfs_code, &min_rm_path, min_label, max_to_code);
 
         // Test all extended substructures..
         // .. backward
@@ -212,9 +166,9 @@ impl GSpan {
                 dfs_code.push(
                     max_to_code,
                     *to_key,
-                    Vertex::NIL_V_LABEL.into(),
+                    Vertex::NIL_V_LABEL,
                     e_label_key.clone(),
-                    Vertex::NIL_V_LABEL.into(),
+                    Vertex::NIL_V_LABEL,
                 );
                 self.sub_mining(e_label_value, dfs_code, next_gid, result);
                 dfs_code.pop_with_set_result(e_label_value, result);
@@ -223,13 +177,13 @@ impl GSpan {
         // .. forward
         for (from_key, from_value) in new_fwd_root.iter().rev() {
             for (e_label_key, e_label_value) in from_value.iter() {
-                for (to_label_key, to_label_value) in e_label_value.iter() {
+                for (&to_label_key, to_label_value) in e_label_value.iter() {
                     dfs_code.push(
                         *from_key,
                         max_to_code + 1,
-                        Vertex::NIL_V_LABEL.into(),
+                        Vertex::NIL_V_LABEL,
                         e_label_key.clone(),
-                        to_label_key.clone(),
+                        to_label_key,
                     );
                     self.sub_mining(to_label_value, dfs_code, next_gid, result);
                     dfs_code.pop_with_set_result(to_label_value, result);
@@ -243,14 +197,14 @@ impl GSpan {
         projected: &'a Projected<'a>,
         dfs_code: &DFSCode,
         min_rm_path: &Vec<usize>,
-        min_label: &str,
+        min_label: usize,
         max_to_code: usize,
     ) -> (
-        BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected<'a>>>>,
+        BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected<'a>>>>,
         BTreeMap<usize, BTreeMap<String, Projected<'a>>>,
     ) {
         // [from][e_label][to_label] -> Projected
-        let mut new_fwd_root: BTreeMap<usize, BTreeMap<String, BTreeMap<String, Projected>>> =
+        let mut new_fwd_root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
         // [to][e_label] -> Projected
         let mut new_bck_root: BTreeMap<usize, BTreeMap<String, Projected>> = BTreeMap::new();
@@ -264,12 +218,12 @@ impl GSpan {
             for i in (0..min_rm_path.len()).rev() {
                 let e = get_backward(
                     self.trans.get(gid).unwrap(),
-                    history.histories.get(*min_rm_path.get(i).unwrap()).unwrap(),
-                    history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(),
+                    history.histories.get(min_rm_path[i]).unwrap(),
+                    history.histories.get(min_rm_path[0]).unwrap(),
                     &history,
                 );
                 if let Some(e) = e {
-                    let key_1 = dfs_code.get_dfs(*min_rm_path.get(i).unwrap()).from;
+                    let key_1 = dfs_code.get_dfs(min_rm_path[i]).from;
                     let root_1 = new_bck_root.entry(key_1).or_default();
                     let key_2: &String = &e.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_insert(Projected::new());
@@ -278,28 +232,27 @@ impl GSpan {
             }
             // pure forward
             let edges: Vec<&Edge> = get_forward_pure(
-                self.trans.get(gid).unwrap(),
-                history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(),
-                &min_label,
+                &self.trans[gid],
+                history.histories[min_rm_path[0]],
+                min_label,
                 &history,
             );
             if !edges.is_empty() {
                 for it in &edges {
                     let root_1 = new_fwd_root.entry(max_to_code).or_default();
-                    let key_2: &String = &it.e_label;
+                    let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
-                    let key_3: &String =
-                        &self.trans.get(gid).unwrap().find_vertex(&it.to).unwrap().label;
-                    let root_3 = root_2.entry(key_3.clone()).or_insert(Projected::new());
+                    let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
+                    let root_3 = root_2.entry(key_3).or_insert(Projected::new());
                     root_3.push(gid, it, Some(&a_projected));
                 }
             }
             // backtracked forward
             for a_rm_path in min_rm_path {
                 let edges: Vec<&Edge> = get_forward_rm_path(
-                    self.trans.get(gid).unwrap(),
-                    history.histories.get(*a_rm_path).unwrap(),
-                    &min_label,
+                    &self.trans[gid],
+                    history.histories[*a_rm_path],
+                    min_label,
                     &history,
                 );
                 if edges.is_empty() {
@@ -308,11 +261,10 @@ impl GSpan {
                 for it in &edges {
                     let key_1 = dfs_code.get_dfs(*a_rm_path).from;
                     let root_1 = new_fwd_root.entry(key_1).or_default();
-                    let key_2: &String = &it.e_label;
+                    let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
-                    let key_3: &String =
-                        &self.trans.get(gid).unwrap().find_vertex(&it.to).unwrap().label;
-                    let root_3 = root_2.entry(key_3.clone()).or_insert(Projected::new());
+                    let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
+                    let root_3 = root_2.entry(key_3).or_insert(Projected::new());
                     root_3.push(gid, it, Some(&a_projected));
                 }
             }
@@ -332,8 +284,7 @@ impl GSpan {
             return true;
         }
         // Check if the pattern is frequent enough, within graphs
-        let (min_inner_sup, max_inner_sup) = inner_support(projected);
-        if max_inner_sup < self.inner_min_sup {
+        if !is_inner_support_greater(projected, self.inner_min_sup) {
             return true;
         }
         // Check if the pattern is not min
@@ -350,7 +301,7 @@ impl GSpan {
         if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
             return true;
         }
-        
+
         *next_gid += 1;
 
         false
@@ -371,18 +322,18 @@ impl GSpan {
 
         // [from_label][e_label][to_label] -> Projected
         // BTreeMap 在 Rust 中会自动根据键进行排序
-        let mut root: BTreeMap<String, BTreeMap<String, BTreeMap<String, Projected>>> =
+        let mut root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
 
         for from in &graph_is_min.vertices {
             let edges: Vec<&Edge> = get_forward_edges(&graph_is_min, from);
             for it in &edges {
-                let key_1 = &it.from_label;
-                let root_1 = root.entry(key_1.clone()).or_default();
+                let key_1 = it.from_label;
+                let root_1 = root.entry(key_1).or_default();
                 let key_2 = &it.e_label;
                 let root_2 = root_1.entry(key_2.clone()).or_default();
-                let key_3 = &it.to_label;
-                let root_3 = root_2.entry(key_3.clone()).or_insert(Projected::new());
+                let key_3 = it.to_label;
+                let root_3 = root_2.entry(key_3).or_insert(Projected::new());
                 // 创建初始化子图：一个 Edge 就是一个最小子图
                 root_3.push(graph_is_min.id, it, None);
             }
@@ -398,12 +349,17 @@ impl GSpan {
         dfs_code_is_min.push(
             0,
             1,
-            from_label_map_entry.0.clone(),
+            *from_label_map_entry.0,
             e_label_map_entry.0.clone(),
-            to_label_map_entry.0.clone(),
+            *to_label_map_entry.0,
         );
 
-        self.is_min_dfscode(to_label_map_value, dfs_code, &mut dfs_code_is_min, &graph_is_min)
+        self.is_min_dfscode(
+            to_label_map_value,
+            dfs_code,
+            &mut dfs_code_is_min,
+            &graph_is_min,
+        )
     }
 
     /**
@@ -419,7 +375,9 @@ impl GSpan {
         graph_is_min: &Graph,
     ) -> bool {
         let min_rm_path = dfs_code_is_min.build_rm_path();
-        let max_to_code = dfs_code_is_min.get_dfs(*min_rm_path.get(0).unwrap()).to.clone();
+        let max_to_code = dfs_code_is_min
+            .get_dfs(min_rm_path[0])
+            .to;
 
         {
             // backward 情况下是否最小: [e_label] -> Projected
@@ -431,12 +389,15 @@ impl GSpan {
                 dfs_code_is_min.push(
                     max_to_code,
                     new_to,
-                    Vertex::NIL_V_LABEL.into(),
+                    Vertex::NIL_V_LABEL,
                     e_label_map_entry.key().clone(),
-                    Vertex::NIL_V_LABEL.into(),
+                    Vertex::NIL_V_LABEL,
                 );
                 let len = dfs_code_is_min.dfs_vec.len();
-                if dfs_code.get_dfs(len - 1).ne(dfs_code_is_min.get_dfs(len - 1)) {
+                if dfs_code
+                    .get_dfs(len - 1)
+                    .ne(dfs_code_is_min.get_dfs(len - 1))
+                {
                     return false;
                 }
                 return self.is_min_dfscode(
@@ -455,7 +416,7 @@ impl GSpan {
                 dfs_code_is_min,
                 graph_is_min,
                 &min_rm_path,
-                &max_to_code,
+                max_to_code,
             );
 
             if let Some(root) = root {
@@ -464,13 +425,16 @@ impl GSpan {
                 dfs_code_is_min.push(
                     new_from,
                     max_to_code + 1,
-                    Vertex::NIL_V_LABEL.into(),
+                    Vertex::NIL_V_LABEL,
                     e_label_map_key.into(),
                     to_label_map_key.into(),
                 );
 
                 let len: usize = dfs_code_is_min.dfs_vec.len();
-                if dfs_code.get_dfs(len - 1).ne(dfs_code_is_min.get_dfs(len - 1)) {
+                if dfs_code
+                    .get_dfs(len - 1)
+                    .ne(dfs_code_is_min.get_dfs(len - 1))
+                {
                     return false;
                 }
                 return self.is_min_dfscode(
@@ -498,7 +462,7 @@ impl GSpan {
         for i in (1..min_rm_path.len()).rev() {
             root = self.generate_e_p_map(projected, graph_is_min, &min_rm_path, i);
             if root.is_some() {
-                new_to = dfs_code_is_min.get_dfs(*min_rm_path.get(i).unwrap()).from;
+                new_to = dfs_code_is_min.get_dfs(min_rm_path[i]).from;
                 break;
             }
         }
@@ -511,34 +475,36 @@ impl GSpan {
         dfs_code_is_min: &mut DFSCode,
         graph_is_min: &'a Graph,
         min_rm_path: &Vec<usize>,
-        max_to_code: &usize,
-    ) -> (Option<BTreeMap<String, BTreeMap<String, Projected<'a>>>>, usize) {
-        let min_label = dfs_code_is_min.get_dfs(0).from_label.clone();
+        max_to_code: usize,
+    ) -> (
+        Option<BTreeMap<String, BTreeMap<usize, Projected<'a>>>>,
+        usize,
+    ) {
+        let min_label = dfs_code_is_min.get_dfs(0).from_label;
 
         let mut new_from: usize = 0;
-        let mut root: Option<BTreeMap<String, BTreeMap<String, Projected>>> = self
+        let mut root: Option<BTreeMap<String, BTreeMap<usize, Projected>>> = self
             .generate_e_to_p_map(projected, graph_is_min, |history| {
-                let last_rm_path_edge =
-                    history.histories.get(*min_rm_path.get(0).unwrap()).unwrap();
-                get_forward_pure(graph_is_min, last_rm_path_edge, &min_label, &history)
+                let last_rm_path_edge = history.histories[min_rm_path[0]];
+                get_forward_pure(graph_is_min, last_rm_path_edge, min_label, &history)
             });
 
         if root.is_some() {
-            new_from = max_to_code.clone();
+            new_from = max_to_code;
         } else {
             // min_rm_path 是从大到小的 dfs_vec 索引
             for i in 0..min_rm_path.len() {
                 root = self.generate_e_to_p_map(projected, graph_is_min, |history| {
-                    let cur_rm_path_edge =
-                        history.histories.get(*min_rm_path.get(i).unwrap()).unwrap();
-                    get_forward_rm_path(graph_is_min, cur_rm_path_edge, &min_label, &history)
+                    let cur_rm_path_edge = history.histories[min_rm_path[i]];
+                    get_forward_rm_path(graph_is_min, cur_rm_path_edge, min_label, &history)
                 });
                 if root.is_some() {
-                    new_from = dfs_code_is_min.get_dfs(*min_rm_path.get(i).unwrap()).from;
+                    new_from = dfs_code_is_min.get_dfs(min_rm_path[i]).from;
                     break;
                 }
             }
         }
+
         (root, new_from)
     }
 
@@ -559,8 +525,8 @@ impl GSpan {
             // 获取最尾边重点到当前边起点的反向边
             let backward_edge = get_backward(
                 graph_is_min,
-                history.histories.get(*min_rm_path.get(i).unwrap()).unwrap(), // 路径当前边
-                history.histories.get(*min_rm_path.get(0).unwrap()).unwrap(), // 路径最尾边
+                history.histories[min_rm_path[i]], // 路径当前边
+                history.histories[min_rm_path[0]], // 路径最尾边
                 &history,
             );
             if let Some(backward_edge) = backward_edge {
@@ -578,12 +544,12 @@ impl GSpan {
         projected: &'a Projected,
         graph_is_min: &'a Graph,
         generate_edges: F,
-    ) -> Option<BTreeMap<String, BTreeMap<String, Projected<'a>>>>
+    ) -> Option<BTreeMap<String, BTreeMap<usize, Projected<'a>>>>
     where
         F: Fn(&History) -> Vec<&'a Edge>,
     {
         // [e_label][to_label] -> Projected
-        let mut root: BTreeMap<String, BTreeMap<String, Projected>> = BTreeMap::new();
+        let mut root: BTreeMap<String, BTreeMap<usize, Projected>> = BTreeMap::new();
 
         for cur in projected.projections.iter() {
             let history: History = History::build(cur);
@@ -592,8 +558,8 @@ impl GSpan {
                 for it in edges {
                     let key_1 = it.e_label.clone();
                     let root_1 = root.entry(key_1).or_default();
-                    let key_2 = graph_is_min.vertex_name_label_map.get(&it.to).unwrap();
-                    let root_2 = root_1.entry(key_2.clone()).or_insert(Projected::new());
+                    let key_2 = graph_is_min.key_opkey[&it.to];
+                    let root_2 = root_1.entry(key_2).or_insert(Projected::new());
                     root_2.push(0, it, Some(cur));
                 }
             }
@@ -603,12 +569,16 @@ impl GSpan {
 
     fn get_first_entry_of_e_to_p<'a>(
         &self,
-        root: &'a BTreeMap<String, BTreeMap<String, Projected>>,
-    ) -> (&'a str, &'a str, &'a Projected<'a>) {
+        root: &'a BTreeMap<String, BTreeMap<usize, Projected>>,
+    ) -> (&'a str, usize, &'a Projected<'a>) {
         let e_label_map_entry = root.first_key_value().unwrap();
         let e_label_map_value = e_label_map_entry.1;
         let to_label_map_entry = e_label_map_value.first_key_value().unwrap();
         let to_label_map_value = to_label_map_entry.1;
-        (e_label_map_entry.0, to_label_map_entry.0, to_label_map_value)
+        (
+            e_label_map_entry.0,
+            *to_label_map_entry.0,
+            to_label_map_value,
+        )
     }
 }

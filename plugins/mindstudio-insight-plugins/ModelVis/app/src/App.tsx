@@ -31,13 +31,13 @@ const App = () => {
     <Loading/>
     <Toaster position="bottom-right" closeButton richColors/>
     {modelPath
-        ? <>
-          <Toolbar/>
-          <div className="flex-1">
-            <ModelStructure/>
-          </div>
-        </>
-        : <FileUpload/>
+      ? <>
+        <Toolbar/>
+        <div className="flex-1">
+          <ModelStructure/>
+        </div>
+      </>
+      : <FileUpload/>
     }
   </div>
 }

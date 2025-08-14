@@ -153,22 +153,23 @@ const renderNodes = (
     const visibleNodes = []
 
     for (const node of nodes) {
-        const { opType, x, y, width, height, dynamic } = node
+        const { id, opType, x, y, width, height, dynamic } = node
 
         if (!intersects(node, sx, sy, ex, ey)) continue
-
+        visibleNodes.push(node)
         if (opType === "subgraph") {
             Ctx.save()
+            Ctx.fillText(id.length <= 20 ? id : `${id.substring(0, 16)}...`, x + width / 2, y + height / 2)
             Ctx.strokeStyle = "#00E5FF"
             Ctx.strokeRect(x, y, width, height)
+            Ctx.fillStyle = node.completed ? 'rgba(0, 255, 0, 0.5)' : 'rgba(255, 0, 0, 0.5)'
+            Ctx.fillRect(x, y, width, height)
             Ctx.restore()
             continue
         }
 
-        visibleNodes.push(node)
-
         Ctx.save()
-        Ctx.strokeStyle = getColor(node.opType)
+        Ctx.strokeStyle = getColor(opType)
         if (MarkDynOp && (dynamic || opType === "Concat")) renderNodeWithDynMark(node)
         else Ctx.fillText(opType, x + width / 2, y + height / 2)
 
