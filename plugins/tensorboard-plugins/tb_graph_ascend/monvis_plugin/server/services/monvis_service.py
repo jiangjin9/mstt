@@ -15,9 +15,9 @@
 # ==============================================================================
 
 import sqlite3
-from ..repositories.monvis_repo import MonvisRepo
 from tensorboard.util import tb_logging
 logger = tb_logging.get_logger()
+from ..repositories.monvis_repo import MonvisRepo
 
 
 class MonvisService():
@@ -73,7 +73,7 @@ class MonvisService():
             return {'success': False, 'error': f'internal error: {str(e)}'}
         
     def get_heatmap_data(self, metric, stat, dimension, value):
-        if not all([metric, stat , dimension in ['step', 'rank', 'module_name'], value]):
+        if not all([metric, stat, dimension in ['step', 'rank', 'module_name'], value]):
             return {
                 'success': False,
                 'error': 'Invalid parameters'

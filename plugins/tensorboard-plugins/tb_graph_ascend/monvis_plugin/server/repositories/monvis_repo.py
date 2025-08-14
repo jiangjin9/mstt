@@ -15,15 +15,15 @@
 # ==============================================================================
 
 import re
+from typing import Dict, List, Tuple, Optional
 from ..database.db_connection import DBConnection
-from typing import Dict, List, Any, Tuple, Set, Optional, Union
 
 
 class MonvisRepo:
 
     def __init__(self, log_dir):
         self.db = DBConnection(log_dir)
-        self.conn = self.db._initialize_db_connection()
+        self.conn = self.db.conn
         self.is_db_connected = self.db.is_connected()
 
     def query_metrics_stat(self) -> List[str]:
@@ -42,7 +42,7 @@ class MonvisRepo:
     def query_global_stats(self) -> Dict[str, int]:
         """Get global statistics from database."""
         query = "SELECT stat_name, stat_value FROM global_stats"
-        with self.conn as c:
+        with self.conn as c:             
             cursor = c.execute(query)
             rows = cursor.fetchall()
         return {row['stat_name']: row['stat_value'] for row in rows}
@@ -104,6 +104,7 @@ class MonvisRepo:
             cursor = c.execute(query, params)
         return [dict(row) for row in cursor]
     
+    @classmethod
     def get_module_name(self, row: Dict) -> str:
         """Generate module name from row data."""
         return "_".join((

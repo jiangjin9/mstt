@@ -18,9 +18,9 @@ import os
 import sqlite3
 
 from pathlib import Path
-from ..services.monvis_service import MonvisService
 from tensorboard.backend import http_util
 from werkzeug import wrappers, Response, exceptions
+from ..services.monvis_service import MonvisService
 
 
 class MonvisController:
@@ -57,10 +57,10 @@ class MonvisController:
         try:
             result = self.monvis_service.get_metrics_stat()
         except sqlite3.Error as e:
-            result = {'success': False, 'error':f"sqlite error: {str(e)}"}
+            result = {'success': False, 'error': f"sqlite error: {str(e)}"}
         except Exception as e:
             result = {'success': False, 'error': str(e)}
-        return  http_util.Respond(request, result, "application/json")
+        return http_util.Respond(request, result, "application/json")
     
     @wrappers.Request.application
     def request_values(self, request):

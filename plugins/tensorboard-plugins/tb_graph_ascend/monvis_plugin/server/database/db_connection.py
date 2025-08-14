@@ -23,17 +23,18 @@ class DBConnection:
     
     def __init__(self, db_path):
         self.db_path = db_path
-
-    def _initialize_db_connection(self) -> None:
-        """Initialize database connection."""
-        try:
-            self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
-            self.conn.row_factory = sqlite3.Row
-            return self.conn
-        except sqlite3.Error as e:
-            logger.error(f"Error connecting to database: {e}")
-            return None
+        self.conn = self._initialize_db_connection()
 
     def is_connected(self) -> bool:
         """Check if database is connected."""
         return self.conn is not None
+    
+    def _initialize_db_connection(self) -> None:
+        """Initialize database connection."""
+        try:
+            conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+            return conn
+        except sqlite3.Error as e:
+            logger.error(f"Error connecting to database: {e}")
+            return None
