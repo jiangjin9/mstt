@@ -36,6 +36,7 @@ DynoLogNpuMonitor::DynoLogNpuMonitor()
             fprintf(stderr, "Failed to create log path, log will not record\n");
         }
     }
+    msptiActivityDisableMarkerDomain("communication");  // 过滤内置通信打点数据
 }
 
 bool DynoLogNpuMonitor::Init()

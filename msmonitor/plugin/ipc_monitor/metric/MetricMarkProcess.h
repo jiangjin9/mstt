@@ -27,24 +27,33 @@ namespace metric {
 
 struct MarkMetric {
     std::string name;
-    std::string domain;
+    std::string sourceKind;
     uint64_t duration;
     uint64_t timestamp;
-    uint32_t deviceId;
+    uint32_t id1;
+    uint32_t id2;
 public:
     std::string seriesToJson();
 };
 
-struct RangeMarkData {
-    std::string domain;
-    uint64_t duration;
-    uint64_t start{0};
-    uint64_t end{0};
-    uint64_t deviceStart{0};
-    uint64_t deviceEnd{0};
-    uint32_t deviceId;
+union objectId {
+    struct {
+        uint32_t deviceId;
+        uint32_t streamId;
+    } ds;
+    struct {
+        uint32_t processId;
+        uint32_t threadId;
+    } pt;
 };
 
+struct RangeMarkData {
+    std::string name;
+    std::string sourceKind;
+    uint64_t start;
+    uint64_t end;
+    union objectId id;
+};
 
 class MetricMarkProcess : public MetricProcessBase {
 public:
@@ -55,7 +64,7 @@ public:
     void Clear() override;
 private:
     bool TransMarkData2Range(const std::vector<std::shared_ptr<msptiActivityMarker>>& markDatas,
-        RangeMarkData& rangemarkData);
+        std::vector<RangeMarkData>& rangemarkData);
 private:
     std::mutex dataMutex;
     std::unordered_map<uint64_t, std::shared_ptr<std::string>> domainMsg;
