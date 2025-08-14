@@ -26,6 +26,16 @@ class MonvisRepo:
         self.conn = self.db.conn
         self.is_db_connected = self.db.is_connected()
 
+    @classmethod
+    def get_module_name(self, row: Dict) -> str:
+        """Generate module name from row data."""
+        return "_".join((
+            str(row["target_id"]),
+            str(row["vpp_stage"]),
+            row["target_name"],
+            str(row["micro_step"])
+        ))
+
     def query_metrics_stat(self) -> List[str]:
         """Get all available metrics from database."""
         query = """
@@ -42,7 +52,7 @@ class MonvisRepo:
     def query_global_stats(self) -> Dict[str, int]:
         """Get global statistics from database."""
         query = "SELECT stat_name, stat_value FROM global_stats"
-        with self.conn as c:             
+        with self.conn as c: 
             cursor = c.execute(query)
             rows = cursor.fetchall()
         return {row['stat_name']: row['stat_value'] for row in rows}
@@ -104,12 +114,3 @@ class MonvisRepo:
             cursor = c.execute(query, params)
         return [dict(row) for row in cursor]
     
-    @classmethod
-    def get_module_name(self, row: Dict) -> str:
-        """Generate module name from row data."""
-        return "_".join((
-            str(row["target_id"]),
-            str(row["vpp_stage"]),
-            row["target_name"],
-            str(row["micro_step"])
-        ))

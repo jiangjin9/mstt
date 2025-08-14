@@ -14,10 +14,9 @@
 # limitations under the License.
 # ==============================================================================
 
-import sqlite3
 from tensorboard.util import tb_logging
-logger = tb_logging.get_logger()
 from ..repositories.monvis_repo import MonvisRepo
+logger = tb_logging.get_logger()
 
 
 class MonvisService():
