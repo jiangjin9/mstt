@@ -16,7 +16,6 @@
 import abc
 import math
 import multiprocessing
-import re
 from collections import namedtuple
 
 import numpy as np
@@ -28,8 +27,8 @@ from tqdm import tqdm
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.file_utils import save_workbook
 from msprobe.core.common.log import logger
-from msprobe.core.common.utils import get_header_index, safe_get_value
-from msprobe.core.compare.utils import table_value_is_valid, get_name_and_state, CompareException
+from msprobe.core.common.utils import get_header_index
+from msprobe.core.compare.utils import table_value_is_valid, gen_api_batches
 from msprobe.core.compare.config import ModeConfig
 
 
@@ -139,11 +138,24 @@ class CheckOverflow(HighlightCheck):
             add_highlight_row_info(color_columns.red, num, "maximum absolute error exceeds 1e+10")
 
 
+class CheckReqGradConsist(HighlightCheck):
+    """检查requires_grad是否一致"""
+
+    def apply(self, info, color_columns, dump_mode):
+        line, num = info
+        req_grad_consist_index = get_header_index(CompareConst.REQ_GRAD_CONSIST, dump_mode)
+        if not line[req_grad_consist_index]:
+            add_highlight_row_info(color_columns.yellow, num, "requires_grad is inconsistent")
+
+
 class HighlightRules:
     """高亮规则集合，用于检查API的误差"""
     # 适用于每行的规则
     basic_rules = {
         "check_overflow": CheckOverflow()
+    }
+    consist_rules = {
+        "check_req_grad_consist": CheckReqGradConsist()
     }
 
     # 用于比较输入和输出的规则
@@ -160,64 +172,9 @@ class HighlightRules:
     }
 
 
-class ApiBatch:
-    def __init__(self, api_name: str, start: int):
-        self.api_name = api_name
-        self.start = start
-        self.input_len = 1  # input的数量
-        self.params_end_index = start + 1  # params的结束index
-        self.output_end_index = start + 1  # output的结束index
-        self.params_grad_end_index = start + 1  # params_grad的结束index
-        # 内部state的标志("input", "output", "parameters", "parameters_grad"),
-        # 用于控制计算input_len, output_end_index, params_end_index, self.params_grad_end_index
-        self._state = Const.INPUT  # api_batch初始化为input
-
-    def set_state(self, state: str):
-        """设置当前状态"""
-        if state in {Const.INPUT, Const.OUTPUT, Const.KWARGS, Const.PARAMS, Const.PARAMS_GRAD}:
-            self._state = state
-        else:
-            raise ValueError(f"Invalid state: {state}")
-
-    def increment(self, state: str):
-        self.set_state(state)
-        if self._state == Const.INPUT or self._state == Const.KWARGS:
-            self.input_len += 1
-            self.params_end_index += 1
-            self.output_end_index += 1
-        if self._state == Const.PARAMS:
-            self.params_end_index += 1
-            self.output_end_index += 1
-        if self._state == Const.OUTPUT:
-            self.output_end_index += 1
-        self.params_grad_end_index += 1
-
-
 class HighLight:
     def __init__(self, mode_config: ModeConfig):
         self.mode_config = mode_config
-
-    @staticmethod
-    def api_batches_update(api_batches, api_name, state, index):
-        """
-        当一个api的所有item更新完后，input, output的索引范围：
-        input: [start: start+input_len]
-        output: [start+input_len: output_end_index]
-        params: [output_end_index: params_end_index]
-        """
-        if not api_batches:
-            api_batches.append(ApiBatch(api_name, index))
-        else:
-            api_batch = api_batches[-1]
-            if api_batch.api_name == api_name or (
-                    not re.search(Const.REGEX_FORWARD_BACKWARD, api_name) and api_name in api_batch.api_name):
-                try:
-                    api_batch.increment(state)
-                except ValueError as e:
-                    logger.error(f"api_batch: {api_batch} with invalid state, please check! {e}")
-                    raise CompareException(CompareException.INVALID_STATE_ERROR) from e
-            else:
-                api_batches.append(ApiBatch(api_name, index))
 
     @staticmethod
     def check_indices_numeric(api_items, indices: list):
@@ -232,7 +189,7 @@ class HighLight:
         if CompareConst.NPU_MD5 in result_df.columns:
             return
 
-        err_msg = result_df.get(CompareConst.ERROR_MESSAGE)
+        err_msg = result_df.get(CompareConst.ERROR_MESSAGE).copy()
         red_lines_num_set = highlight_dict.get('red_rows')
 
         for color in ['red', 'yellow']:
@@ -273,11 +230,7 @@ class HighLight:
     def find_compare_result_error_rows(self, result_df, highlight_dict):
         """将dataframe根据API分组，并找到有误差的算子用于高亮"""
         result = result_df.values
-        api_batches = []
-        for i, res_i in enumerate(result):
-            api_full_name = safe_get_value(res_i, 0, "res_i")
-            api_name, state = get_name_and_state(api_full_name)
-            self.api_batches_update(api_batches, api_name, state, i)
+        api_batches = gen_api_batches(result)
         with tqdm(total=len(api_batches), desc="API/Module Analyse Progress", unit="item", ncols=100) as progress_bar:
             for api_batch in api_batches:
                 self.find_error_rows(result[api_batch.start: api_batch.params_grad_end_index], api_batch,
@@ -328,6 +281,13 @@ class HighLight:
                 api_info = ApiInfo(api_input=api_in, api_output=api_out, num_pointer=index)
                 self.apply_comparison_rules(api_info, color_columns)
 
+        # 对单行API的输入或输出进行requires_grad是否一致判断
+        for i, line in enumerate(result):
+            index = api_batch_start + i
+            line_info = LineInfo(line_data=line, num_pointer=index)
+            for rule in HighlightRules.consist_rules.values():
+                rule.apply(line_info, color_columns, self.mode_config.dump_mode)
+
         red_lines_num_set = {x[0] for x in red_lines}
         yellow_lines_num_set = {x[0] for x in yellow_lines}
         highlight_dict.get('red_rows', set()).update(red_lines_num_set)
@@ -349,28 +309,19 @@ class HighLight:
 
         self.update_highlight_err_msg(result_df, highlight_dict)  # add highlight err_msg
 
-        wb = openpyxl.Workbook()
-        ws = wb.active
-
-        # write header
-        logger.info('Initializing Excel file.')
-
         self.handle_multi_process_malicious_value_check(self.df_malicious_value_check, result_df)
 
+        wb = openpyxl.Workbook()
+        ws = wb.active
         result_df_convert = result_df.applymap(self.compare_result_df_convert)
-
         for row in dataframe_to_rows(result_df_convert, index=False, header=True):
             ws.append(row)
 
         # 对可疑数据标色
         logger.info('Coloring Excel in progress.')
+        red_fill = PatternFill(start_color=CompareConst.RED, end_color=CompareConst.RED, fill_type="solid")
+        yellow_fill = PatternFill(start_color=CompareConst.YELLOW, end_color=CompareConst.YELLOW, fill_type="solid")
         col_len = len(result_df.columns)
-        red_fill = PatternFill(
-            start_color=CompareConst.RED, end_color=CompareConst.RED, fill_type="solid"
-        )
-        yellow_fill = PatternFill(
-            start_color=CompareConst.YELLOW, end_color=CompareConst.YELLOW, fill_type="solid",
-        )
         for i in highlight_dict.get("red_rows", []):
             for j in range(1, col_len + 1):
                 ws.cell(row=i + 2, column=j).fill = red_fill  # 2因为ws.cell中的row或column需要>=1,数据从第2行开始
@@ -378,7 +329,6 @@ class HighLight:
             for j in range(1, col_len + 1):
                 ws.cell(row=i + 2, column=j).fill = yellow_fill
 
-        logger.info('Saving Excel file to disk: %s' % file_path)
         save_workbook(wb, file_path)
 
     def handle_multi_process_malicious_value_check(self, func, result_df):

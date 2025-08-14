@@ -94,8 +94,8 @@ class CompareRealData:
     @staticmethod
     def read_dump_data(result_df):
         try:
-            npu_dump_name_list = result_df.iloc[0:, 0].tolist()
-            dump_tensor_pair_list = result_df.iloc[0:, -1].tolist()
+            npu_dump_name_list = result_df.loc[0:, CompareConst.NPU_NAME].tolist()
+            dump_tensor_pair_list = result_df.loc[0:, CompareConst.DATA_NAME].tolist()
             op_name_mapping_dict = {}
             for index, npu_dump_name in enumerate(npu_dump_name_list):
                 dump_tensor_pair = dump_tensor_pair_list[index]
@@ -104,9 +104,9 @@ class CompareRealData:
         except ValueError as e:
             logger.error('result dataframe is not found.')
             raise CompareException(CompareException.INVALID_DATA_ERROR) from e
-        except IndexError as e:
+        except KeyError as e:
             logger.error('result dataframe elements can not be access.')
-            raise CompareException(CompareException.INDEX_OUT_OF_BOUNDS_ERROR) from e
+            raise CompareException(CompareException.INVALID_KEY_ERROR) from e
 
     @staticmethod
     def _save_cmp_result(offset, result: ComparisonResult, result_df, lock):
@@ -136,7 +136,7 @@ class CompareRealData:
                     result.five_thousand_err_ratio_result)[i]
                 result_df.loc[process_index, CompareConst.ACCURACY] = (
                     check_accuracy(result.cos_result[i], result.max_err_result[i]))
-                result_df.loc[process_index, CompareConst.ERROR_MESSAGE] = result.err_msgs[i]
+                result_df.loc[process_index, CompareConst.ERROR_MESSAGE] += result.err_msgs[i]
             return result_df
         except ValueError as e:
             logger.error('result dataframe is not found.')
@@ -228,10 +228,11 @@ class CompareRealData:
                     logger.info(f"[{npu_op_name}] Compare result: {err_msg} ")
                 else:
                     logger.info(
-                        "[{}] Compare result: cosine {}, max_abs_err {}, max_relative_err {}, {}, \
-                        one_thousand_err_ratio {}, "
-                        "five_thousand_err_ratio {}".format(npu_op_name, cos_sim, max_abs_err, max_relative_err,
-                                                            err_msg, one_thousand_err_ratio, five_thousand_err_ratio))
+                        f"[{npu_op_name}] Compare result: cosine {cos_sim}, euc_dist {euc_dist}, "
+                        f"max_abs_err {max_abs_err}, max_relative_err {max_relative_err}, "
+                        f"one_thousand_err_ratio {one_thousand_err_ratio}, "
+                        f"five_thousand_err_ratio {five_thousand_err_ratio}, {err_msg}"
+                    )
             cos_result.append(cos_sim)
             euc_dist_result.append(euc_dist)
             max_err_result.append(max_abs_err)

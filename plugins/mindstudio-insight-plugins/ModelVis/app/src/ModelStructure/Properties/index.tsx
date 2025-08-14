@@ -31,7 +31,7 @@ const Properties = () => {
 
   const t = useI18n()
 
-  if (!current) return null
+  if (!current || !model) return null
 
   const isNode = typeof current === "string"
   const { nodes, parameters } = model

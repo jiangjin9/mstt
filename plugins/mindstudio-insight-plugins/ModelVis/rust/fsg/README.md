@@ -92,7 +92,7 @@ pub struct Graph {
 ```rust
 // 使用示例
 fn main() {
-  println!("gSpan Subgraph Mining");
+  println!("gSpan FSG Mining");
   println!("---------------------");
 
   let gspan_mining = GSpanMining;

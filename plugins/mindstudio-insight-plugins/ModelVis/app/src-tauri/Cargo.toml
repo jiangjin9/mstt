@@ -22,3 +22,4 @@ parser = { path = "../../rust/parser" }
 layout = { path = "../../rust/layout" }
 fsg = { path = "../../rust/fsg" }
 anyhow = { workspace = true }
+tokio = "1.45.0"

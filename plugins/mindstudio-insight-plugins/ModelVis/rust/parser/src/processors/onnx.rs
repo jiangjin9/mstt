@@ -22,13 +22,12 @@ use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
 use onnx::{
     AttributeProto, GraphProto, ModelProto, NodeProto, SparseTensorProto, TensorProto,
-    attribute_proto::{AttributeType, AttributeType::*},
+    attribute_proto::{AttributeType::*},
 };
 use smartstring::alias::String;
 
 use super::{TensorFormatter, format_tensors, parse_pb};
 use crate::{AttrValue, AttrValue::*, Model, Node, SmartStringExt};
-
 pub fn parse_onnx(path: &str) -> Result<Model> {
     parse_pb::<ModelProto>(path).map(|m| m.into())
 }
@@ -134,8 +133,7 @@ impl From<ModelProto> for Model {
             nodes,
             edges,
             parameters,
-            subgraphs: HashMap::new(),
-            nesting_map: HashMap::new(),
+            subgraphes: HashMap::new(),
         }
     }
 }

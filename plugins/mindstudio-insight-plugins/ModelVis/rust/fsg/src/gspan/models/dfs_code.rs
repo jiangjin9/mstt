@@ -1,9 +1,8 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashSet;
-use std::fmt::format;
 use smartstring::alias::String;
+use std::collections::HashSet;
 
 use super::projected::Projected;
 use crate::gspan::{
@@ -24,19 +23,23 @@ pub struct DFSCode {
 
 impl DFSCode {
     pub fn new() -> DFSCode {
-        DFSCode { is_push_result: false, dfs_vec: Vec::with_capacity(32) }
+        DFSCode {
+            is_push_result: false,
+            dfs_vec: Vec::with_capacity(32),
+        }
     }
 
     pub fn push(
         &mut self,
         from: usize,
         to: usize,
-        from_label: String,
+        from_label: usize,
         e_label: String,
-        to_label: String,
+        to_label: usize,
     ) {
         self.is_push_result = false;
-        self.dfs_vec.push(DFS::from(from, to, from_label, e_label, to_label));
+        self.dfs_vec
+            .push(DFS::from(from, to, from_label, e_label, to_label));
     }
 
     pub fn pop_with_set_result(
@@ -46,10 +49,10 @@ impl DFSCode {
     ) -> Option<DFS> {
         if !self.is_push_result {
             // 记录尽可能远的深度搜索的结果
-          
+
             self.is_push_result = result.add_value(self, projected);
         }
-        return self.dfs_vec.pop();
+        self.dfs_vec.pop()
     }
 
     pub fn get_dfs(&self, index: usize) -> &DFS {
@@ -58,19 +61,17 @@ impl DFSCode {
 
     pub fn to_graph(&self, graph_id: usize, directed: bool) -> Graph {
         let mut g = Graph::new(graph_id, directed);
-        let mut edge_data = Vec::<(String, String, Option<String>)>::with_capacity(8);
+        let mut edge_data = Vec::<(usize, usize, Option<String>)>::with_capacity(8);
         for it in &self.dfs_vec {
-            let from_name = String::from(format!("{}", it.from));
-            if it.from_label != "" && !g.vertex_name_label_map.contains_key(&from_name) {
-                g.insert_vertex(&from_name, &it.from_label);
+            if it.from_label != usize::MAX && !g.key_opkey.contains_key(&it.from) {
+                g.insert_vertex(it.from, it.from_label);
             }
-            let to_name = String::from(format!("{}", it.to));
-            if it.to_label != "" && !g.vertex_name_label_map.contains_key(&to_name) {
-                g.insert_vertex(&to_name, &it.to_label);
+            if it.to_label != usize::MAX && !g.key_opkey.contains_key(&it.to) {
+                g.insert_vertex(it.to, it.to_label);
             }
 
             // build_edge
-            edge_data.push((from_name, to_name, Some(it.e_label.clone())));
+            edge_data.push((it.from, it.to, Some(it.e_label.clone())));
         }
         g.build_edge(edge_data);
         g
@@ -82,7 +83,7 @@ impl DFSCode {
         let mut rm_path: Vec<usize> = Vec::new();
         let mut old_from = usize::MAX;
         for i in (0..self.dfs_vec.len()).rev() {
-            let dfs = self.dfs_vec.get(i).unwrap();
+            let dfs = &self.dfs_vec[i];
             if dfs.from < dfs.to && (rm_path.is_empty() || old_from == dfs.to) {
                 rm_path.push(i);
                 old_from = dfs.from;
