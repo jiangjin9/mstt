@@ -204,10 +204,18 @@ const Fsg = () => {
   const moveContainer: ResizerType['callback'] = (moveX, moveY) => {
     setLeft(oLeft => {
       const newLeft = oLeft + moveX
+      if (newLeft > window.innerWidth - 30) {
+        return window.innerWidth - 30
+      }
       return newLeft > 0 ? newLeft : 0
     })
     setTop(oTop => {
       const newTop = oTop + moveY
+      console.log(newTop, window.innerHeight);
+      
+      if (newTop > window.innerHeight - 80) {
+        return window.innerHeight - 80
+      }
       return newTop > 0 ? newTop : 0
     })
   }
