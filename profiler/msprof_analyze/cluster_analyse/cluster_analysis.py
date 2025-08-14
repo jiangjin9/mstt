@@ -140,7 +140,8 @@ def cluster_analysis_main():
     parser.add_argument('--force', action='store_true',
                         help="Indicates whether to skip file size verification and owner verification")
     parser.add_argument("--parallel_mode", type=str, help="context mode", default="concurrent")
-    parser.add_argument("--export_type", type=str, help="recipe export type", choices=["db", "notebook"], default="db")
+    parser.add_argument("--export_type", type=str, help="recipe export type", choices=["db", "notebook", "excel"],
+                        default="db")
     parser.add_argument("--rank_list", type=str, help="Rank id list", default='all')
 
     args, extra_args = parser.parse_known_args()

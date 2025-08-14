@@ -13,6 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import re
+from typing import List
+
 import pandas as pd
 
 from msprof_analyze.prof_common.db_manager import DBManager
@@ -28,19 +31,32 @@ class BaseStatsExport:
         self._db_path = db_path
         self._analysis_class = analysis_class
         self._query = None
+        self._param = None
         self.mode = Constant.ANALYSIS
 
     def get_query(self):
         return self._query
 
+    def set_params(self, param: List):
+        if not isinstance(param, List) or not param:
+            logger.error("Export param type must be List and not empty")
+            return
+        self._param = param
+
     def read_export_db(self):
         try:
+            if not self._db_path:
+                logger.error("db path is None.")
+                return None
             query = self.get_query()
             if query is None:
                 logger.error("query is None.")
                 return None
-            conn, cursor = DBManager.create_connect_db(self._db_path, self.mode)
-            data = pd.read_sql(query, conn)
+            conn, cursor = DBManager.create_connect_db(self._db_path, Constant.ANALYSIS)
+            if self._param is not None and re.search(Constant.SQL_PLACEHOLDER_PATTERN, query):
+                data = pd.read_sql(query, conn, params=self._param)
+            else:
+                data = pd.read_sql(query, conn)
             DBManager.destroy_db_connect(conn, cursor)
             return data
         except Exception as e:

@@ -32,7 +32,7 @@ context_settings['ignore_unknown_options'] = True
 @click.option('--data_simplification', is_flag=True, help='data simplification switch for db data')
 @click.option('--force', is_flag=True, help="Indicates whether to skip file size verification and owner verification")
 @click.option("--parallel_mode", type=str, help="context mode", default="concurrent")
-@click.option("--export_type", help="recipe export type", type=click.Choice(["db", "notebook"]), default="db")
+@click.option("--export_type", help="recipe export type", type=click.Choice(["db", "notebook", "excel"]), default="db")
 @click.option("--rank_list", type=str, help="Rank id list", default='all')
 @click.argument('args', nargs=-1)
 def cluster_cli(**kwargs) -> None:
