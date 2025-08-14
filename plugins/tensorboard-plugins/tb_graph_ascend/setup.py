@@ -16,7 +16,7 @@
 # --------------------------------------------------------------------------------------------#
 import setuptools
 
-VERSION = '9.1.2'
+VERSION = '9.1.0'
 INSTALL_REQUIRED = ["tensorboard >= 2.11.2"]
 
 setuptools.setup(
@@ -29,6 +29,7 @@ setuptools.setup(
     author="Ascend Team",
     author_email="pmail_mindstudio@huawei.com",
     packages=setuptools.find_packages(),
+    include_package_data=True,
     package_data={
         "graph_ascend": ["hierarchy_plugin/server/static/**"],
         "mon_vis": ["monvis_plugin/server/static/**"],
