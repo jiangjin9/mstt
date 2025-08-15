@@ -213,15 +213,13 @@ const Fsg = () => {
   const moveContainer: ResizerType['callback'] = (moveX, moveY) => {
     setLeft(oLeft => {
       const newLeft = oLeft + moveX
-      if (newLeft > window.innerWidth - 30) {
-        return window.innerWidth - 30
+      if (newLeft > window.innerWidth - 80) {
+        return window.innerWidth - 80
       }
       return newLeft > 0 ? newLeft : 0
     })
     setTop(oTop => {
       const newTop = oTop + moveY
-      console.log(newTop, window.innerHeight);
-
       if (newTop > window.innerHeight - 80) {
         return window.innerHeight - 80
       }
@@ -255,6 +253,10 @@ const Fsg = () => {
     opDuration = {}
     fsgDataCach = []
   }, [path])
+
+  useEffect(() => {
+    moveContainer(0, 0)
+  }, [window.innerHeight, window.innerWidth])
 
   return <div className={joinCls(
     'absolute z-50 p-2 min-w-[590px] rounded-2xl max-w-9/10 shadow-xl',
