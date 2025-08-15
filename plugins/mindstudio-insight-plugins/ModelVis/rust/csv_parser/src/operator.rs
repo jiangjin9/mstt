@@ -37,8 +37,8 @@ pub struct Operator {
 #[derive(Debug, Serialize)]
 pub struct OperatorGroup {
     pub op_type: String,
-    pub duration_us: f64,
-    pub mte2_time_us: f64,
+    pub avg_duration_us: f64,
+    pub avg_mte2_time_us: f64,
 }
 
 pub fn group_times_by_op_type(operators: &Vec<Operator>) -> HashMap<String, OperatorGroup> {
@@ -60,8 +60,8 @@ pub fn group_times_by_op_type(operators: &Vec<Operator>) -> HashMap<String, Oper
     type_map.into_iter().map(|(op_type, (total_duration, total_mte2, count))| {
         (op_type.clone(), OperatorGroup {
             op_type,
-            duration_us: total_duration / count as f64,
-            mte2_time_us: total_mte2 / count as f64,
+            avg_duration_us: total_duration / count as f64,
+            avg_mte2_time_us: total_mte2 / count as f64,
         })
     }).collect()
 }
