@@ -55,7 +55,7 @@ pub fn get_valid_fields(name: &str) -> Vec<ValidHeaderField> {
 pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> {
     let name = get_filename(path)?;
     if !is_valid_csv(&name) {
-        return Err(anyhow!("非法的 csv 文件名: {}", &name));
+        return Err(anyhow!("Invalid csv filename: {}", &name));
     }
     let fields = get_valid_fields(&name);
     let operators = parse_operator(path, fields)?;
@@ -67,7 +67,7 @@ pub fn get_filename(path: &str) -> Result<String> {
     let path = Path::new(path);
     let file_name = match path.file_name() {
         Some(name) => name.to_string_lossy(),
-        None => return Err(anyhow!("没有文件名: {}", path.display())),
+        None => return Err(anyhow!("No filename: {}", path.display())),
     };
 
     Ok(file_name.as_ref().to_string())

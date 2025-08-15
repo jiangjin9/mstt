@@ -15,23 +15,20 @@ pub struct ParseResult<T> {
 
 #[derive(Error, Debug)]
 pub enum ParseError {
-    #[error("CSV 格式错误: {0}")]
+    #[error("CSV format error: {0}")]
     CsvError(#[from] csv::Error),
 
-    #[error("IO 错误: {0}")]
+    #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
 
-    #[error("文件为空或无有效数据")]
+    #[error("File is empty or has invalid data")]
     EmptyData,
 
-    #[error("文件头为空")]
+    #[error("Header is empty")]
     EmptyHeader,
 
-    #[error("文件头格式错误，缺少需要的列: {0}")]
+    #[error("Header format error，missing required column: {0}")]
     InvalidHeader(String),
-
-    #[error("创建失败: {0}")]
-    CreateFail(String),
 }
 
 pub struct ValidHeaderField {
@@ -68,8 +65,8 @@ where
         let record = match result {
             Ok(rec) => rec,
             Err(e) => {
-                eprintln!("{}, {:?} 跳过非法 CSV 行", row_count, e);
-                warnings.push(format!("第 {} 行解析失败: {}", row_count, e));
+                eprintln!("Line {}, Skip illegal CSV lines: {}", row_count, e.to_string());
+                warnings.push(format!("Line {} parse fail", row_count));
                 continue;
             }
         };
@@ -87,14 +84,14 @@ where
         }
 
         if value_map.len() < col_len {
-            warnings.push(format!("第 {} 行取值失败: {:?}", row_count, value_map));
+            warnings.push(format!("Line {} get value fail", row_count));
             continue;
         }
 
         match creator(&value_map) {
             Ok(value) => rows.push(value),
             Err(e) => {
-                warnings.push(format!("第 {} 行创建失败: {}", row_count, e));
+                warnings.push(format!("Line {} create error: {}", row_count, e.to_string()));
                 continue;
             },
         };
@@ -122,7 +119,7 @@ fn get_header_index_map<R: std::io::Read>(csv_reader: &mut Reader<R>, fields: Ve
     // 尝试找到每个有效头部字段的索引
     for f in fields.iter() {
         let index = headers.iter().position(|h| h == f.h_field)
-            .ok_or(ParseError::InvalidHeader(f.h_field.to_string()))?;
+            .ok_or(ParseError::InvalidHeader(escape_special_chars(&f.h_field)))?;
         header_index.insert(f.h_key.to_string(), index);
     }
 
@@ -134,11 +131,44 @@ fn get_header_index_map<R: std::io::Read>(csv_reader: &mut Reader<R>, fields: Ve
 fn check_csv_injection(field: &str, row_count: usize, warnings: &mut Vec<String>) -> bool {
     if let Some(first_char) = field.chars().next() {
         if "=+@-".contains(first_char) {
-            eprintln!("{} 检测到潜在 CSV 公式注入，已过滤", field);
-            warnings.push(format!("第 {} 行解析失败: 公式 {}", row_count, field));
+            let e_field = escape_special_chars(field);
+            eprintln!("Potential CSV formula injection detected, filtered: {}", &e_field);
+            warnings.push(format!("Line {} parse fail: {}", row_count, &e_field));
             // 可选择跳过或转义
             return true;
         }
     }
     false
 }
+
+/// 处理字符串中的特殊符号，例如将 \n 替换为 \\n, \t 替换为 \\t 等
+///
+/// # 参数
+/// * `input` - 需要处理的原始字符串
+///
+/// # 返回值
+/// * 处理后的字符串
+pub fn escape_special_chars(input: &str) -> String {
+    let mut result = input.to_string();
+
+    // 特殊字符及其对应的转义序列
+    let special_chars = [
+        ("\n", "\\n"),
+        ("\t", "\\t"),
+        ("\r", "\\r"),
+        ("\"", "\\\""),
+        ("'", "\\'"),
+        ("\x08", "\\b"),  // \b
+        ("\x0c", "\\f"),  // \f
+        ("\x0b", "\\v"),  // \v
+        ("\\", "\\\\"),
+    ];
+
+    // 使用 for 循环遍历并替换所有特殊字符
+    for (char, escaped_char) in special_chars.iter() {
+        result = result.replace(*char, *escaped_char);
+    }
+
+    result
+}
+

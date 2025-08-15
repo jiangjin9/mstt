@@ -6,6 +6,8 @@ use std::string::ToString;
 use serde::Serialize;
 use anyhow::Result;
 use thiserror::Error;
+use crate::parser::escape_special_chars;
+
 pub const NAME_KEY: &str = "name";
 pub const TYPE_KEY: &str = "op_type";
 pub const DURATION_KEY: &str = "duration_us";
@@ -13,10 +15,10 @@ pub const MTE2_TIME_KEY: &str = "mte2_time_us";
 
 #[derive(Error, Debug)]
 pub enum CreateError {
-    #[error("转换数字失败: {0}")]
+    #[error("Transform number fail: {0}")]
     FailTransformNumber(String),
 
-    #[error("无效的数字")]
+    #[error("Invalid number")]
     InvalidNumber,
 }
 
@@ -87,7 +89,7 @@ fn transform_f64(field: &str) -> Result<f64, CreateError> {
     let num = match field.parse::<f64>() {
         Ok(d) => d,
         Err(_) => {
-            return Err(CreateError::FailTransformNumber(field.to_string()))
+            return Err(CreateError::FailTransformNumber(escape_special_chars(field)))
         }
     };
     Ok(num)
