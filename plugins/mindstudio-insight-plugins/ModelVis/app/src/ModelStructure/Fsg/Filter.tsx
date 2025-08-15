@@ -23,7 +23,7 @@ import { Button } from 'antd'
 
 const commonInputNumberClass: string = joinCls(
   'h-8 w-12 pr-0.5 pl-1 text-sm mx-1',
-  'select-none rounded-xs bg-white outline-none ring-1 ring-inset',
+  'rounded-xs bg-white outline-none ring-1 ring-inset',
   'ring-violet-300 transition-color duration-150 dark:ring-violet-50',
   'focus:bg-white focus:text-gray-600 dark:bg-dark-medium',
   'dark:focus:bg-dark-primary dark:focus:text-white'

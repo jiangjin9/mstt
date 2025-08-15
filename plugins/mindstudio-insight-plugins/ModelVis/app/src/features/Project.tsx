@@ -50,7 +50,7 @@ const Project = () => {
     await layoutNewPath(path)
   }
 
-  return <div className="relative select-none">
+  return <div className="relative">
     <button
       type="button"
       className={joinCls(

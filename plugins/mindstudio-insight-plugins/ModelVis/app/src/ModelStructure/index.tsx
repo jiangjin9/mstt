@@ -189,7 +189,7 @@ const GraphPath = () => {
 
   return <div className={joinCls(
     "absolute bottom-20 left-16 z-50 px-4 py-2.5",
-    "grid select-none gap-x-2 rounded-xl",
+    "grid gap-x-2 rounded-xl",
     "auto-cols-min grid-flow-col content-center",
     "bg-neutral-100 dark:bg-dark-light"
   )}>

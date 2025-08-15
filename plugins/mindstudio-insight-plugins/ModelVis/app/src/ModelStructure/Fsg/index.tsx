@@ -26,10 +26,10 @@ import { useAtom } from 'jotai/index'
 import { invoke } from '@tauri-apps/api/core'
 import type { ColumnsType } from 'antd/es/table'
 import { ConfigProvider, message, Table, theme } from 'antd'
-import { PushpinOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react'
 import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
 import { Resizer, type ResizerType } from 'ui/Resizer'
+import Pushpin from "icons/pushpin.svg?react"
 
 /**
  * The current algorithm is flawed, results returned are duplicated,
@@ -174,7 +174,10 @@ const Fsg = () => {
 
       opDuration = res
     } catch (err) {
-      message.error(typeof err === 'string' ? err : JSON.stringify(err))
+      message.error({
+        content: typeof err === 'string' ? err : JSON.stringify(err),
+        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
+      })
     }
     const fsgs = dedup(sortedFsgs(fsgDataCach))
     setFsgData(fsgs)
@@ -255,7 +258,7 @@ const Fsg = () => {
 
   return <div className={joinCls(
     'absolute z-50 p-2 min-w-[590px] rounded-2xl max-w-9/10 shadow-xl',
-    'backdrop-blur-sm overflow-hidden overflow-y-auto flex select-none',
+    'backdrop-blur-sm overflow-hidden overflow-y-auto flex',
     'border border-white/20 dark:border-slate-700/50',
   )}
     style={{ display: visible ? 'block' : 'none', width, top, left }}
@@ -263,8 +266,8 @@ const Fsg = () => {
   >
     <Resizer callback={changeWidth} />
     <div className='flex'>
-      <PushpinOutlined
-        className='cursor-pointer ml-1'
+      <Pushpin
+        className='cursor-pointer ml-1 h-[16px] w-[16px]'
         style={{ color: isLock ? '#1677FF' : '' }}
         onClick={() => setIsLock(oVal => !oVal)}
       />

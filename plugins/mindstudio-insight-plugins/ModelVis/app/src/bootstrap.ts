@@ -29,7 +29,12 @@ document.addEventListener(
     { passive: false }
 )
 document.addEventListener("contextmenu", e => e.preventDefault(), { passive: false })
-document.addEventListener("keydown", e => (e.ctrlKey || e.metaKey) && e.preventDefault(), {
+document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && ["c", "v"].includes(e.key.toLocaleLowerCase())) {
+        return
+    }
+    (e.ctrlKey || e.metaKey) && e.preventDefault()
+}, {
     passive: false
 })
 

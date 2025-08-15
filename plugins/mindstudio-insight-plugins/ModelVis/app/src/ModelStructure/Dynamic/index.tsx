@@ -31,7 +31,7 @@ const DynamicNodesBrowser = () => {
 
   return <div className={joinCls(
     "scrollbar absolute top-16 left-16 z-10 max-h-3/4 max-w-96",
-    "flex select-none flex-col gap-y-2 overflow-x-hidden rounded-xl",
+    "flex flex-col gap-y-2 overflow-x-hidden rounded-xl",
     "bg-neutral-100 px-4 py-2.5 dark:bg-dark-light"
   )}>
     <h2 className="text-center font-medium">{t("dynamicNodes")}</h2>
