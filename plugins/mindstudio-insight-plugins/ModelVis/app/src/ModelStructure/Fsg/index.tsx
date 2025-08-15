@@ -25,8 +25,8 @@ import {
 import { useAtom } from 'jotai/index'
 import { invoke } from '@tauri-apps/api/core'
 import type { ColumnsType } from 'antd/es/table'
-import { ConfigProvider, Table, theme } from 'antd'
-import { DragOutlined, PushpinOutlined } from '@ant-design/icons';
+import { ConfigProvider, message, Table, theme } from 'antd'
+import { PushpinOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react'
 import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
 import { Resizer, type ResizerType } from 'ui/Resizer'
@@ -173,7 +173,9 @@ const Fsg = () => {
       const res = await invoke<OpDuration>('analyze_duration', { path })
 
       opDuration = res
-    } catch { }
+    } catch (err) {
+      message.error(typeof err === 'string' ? err : JSON.stringify(err))
+    }
     const fsgs = dedup(sortedFsgs(fsgDataCach))
     setFsgData(fsgs)
     setLoading(false)
@@ -260,19 +262,18 @@ const Fsg = () => {
     ref={containerRef}
   >
     <Resizer callback={changeWidth} />
-    <div>
-      <div className='relative w-[16px] leading-[16px] inline-block'>
-        <DragOutlined />
-        <Resizer
-          callback={moveContainer}
-          style={{ width: '100%', height: '100%', left: 0, cursor: 'move' }}
-        />
-      </div>
+    <div className='flex'>
       <PushpinOutlined
         className='cursor-pointer ml-1'
         style={{ color: isLock ? '#1677FF' : '' }}
         onClick={() => setIsLock(oVal => !oVal)}
       />
+      <div className='relative flex-auto inline-block'>
+        <Resizer
+          callback={moveContainer}
+          style={{ width: '100%', height: '100%', left: 0, cursor: 'move' }}
+        />
+      </div>
     </div>
     <Filter onQuery={queryFsg} onToggle={toggleFsg} exportOpDuration={exportOpDuration} />
     <ConfigProvider
