@@ -91,6 +91,25 @@ class TestMindsporeDataProcessor(unittest.TestCase):
         self.assertIsNone(result.mean)
         self.assertIsNone(result.norm)
 
+    @patch.object(MindsporeDataProcessor, 'get_md5_for_tensor')
+    def test_analyze_tensor_hash(self, get_md5_for_tensor):
+        get_md5_for_tensor.return_value = "test_md5"
+        tensor = ms.Tensor(np.array([1, 2, 3], dtype=np.int32))
+        self.config.summary_mode = 'hash'
+        self.config.async_dump = False
+        suffix = "test_tensor"
+        expected_result = {
+            'type': 'mindspore.Tensor',
+            'dtype': 'Int32',
+            'shape': (3,)
+        }
+        result = self.processor._analyze_tensor(tensor, suffix)
+        # 删除不必要的字段
+        result.pop('tensor_stat_index', None)
+        result.pop('md5_index', None)
+
+        self.assertEqual(result, expected_result)
+
 
 class TestOverflowCheckDataProcessor(unittest.TestCase):
     def setUp(self):
@@ -216,3 +235,4 @@ class TestKernelDumpDataProcessor(unittest.TestCase):
         self.processor.enable_kernel_dump = False
         self.processor.reset_status()
         self.assertTrue(self.processor.enable_kernel_dump)
+
