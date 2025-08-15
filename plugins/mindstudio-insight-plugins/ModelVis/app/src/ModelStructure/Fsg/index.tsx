@@ -107,28 +107,32 @@ const getColumns = (t: I18nFunc): ColumnsType<FsgTableRow> => {
       title: t('fsg.meanDuration'),
       width: 155,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanDuration - b.meanDuration
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanDuration - b.meanDuration,
+      render: (value) => (value > 0 ? value : 'NA')
     },
     {
       dataIndex: 'totalDuration',
       title: t('fsg.totalDuration'),
       width: 150,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalDuration - b.totalDuration
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalDuration - b.totalDuration,
+      render: (value) => (value > 0 ? value : 'NA')
     },
     {
       dataIndex: 'meanMte2Time',
       title: t('fsg.meanMte2Time'),
       width: 165,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanMte2Time - b.meanMte2Time
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanMte2Time - b.meanMte2Time,
+      render: (value) => (value > 0 ? value : 'NA')
     },
     {
       dataIndex: 'totalMte2Time',
       title: t('fsg.totalMte2Time'),
       width: 160,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalMte2Time - b.totalMte2Time
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalMte2Time - b.totalMte2Time,
+      render: (value) => (value > 0 ? value : 'NA')
     }
   ]
 }
@@ -212,7 +216,7 @@ const Fsg = () => {
     setTop(oTop => {
       const newTop = oTop + moveY
       console.log(newTop, window.innerHeight);
-      
+
       if (newTop > window.innerHeight - 80) {
         return window.innerHeight - 80
       }
