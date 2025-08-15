@@ -1,5 +1,5 @@
 # -------------------------------------------------------------------------
-# Copyright (c) 2024, Huawei Technologies.
+# Copyright (c) 2025, Huawei Technologies.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -16,7 +16,7 @@
 # --------------------------------------------------------------------------------------------#
 import setuptools
 
-VERSION = '1.0.0'
+VERSION = '9.1.0'
 INSTALL_REQUIRED = ["tensorboard >= 2.11.2"]
 
 setuptools.setup(
@@ -29,12 +29,15 @@ setuptools.setup(
     author="Ascend Team",
     author_email="pmail_mindstudio@huawei.com",
     packages=setuptools.find_packages(),
+    include_package_data=True,
     package_data={
-        "server": ["static/**"],
+        "graph_ascend": ["hierarchy_plugin/server/static/**"],
+        "mon_vis": ["monvis_plugin/server/static/**"],
     },
     entry_points={
         "tensorboard_plugins": [
-            "graph_ascend = server.plugin:GraphsPlugin",
+            "graph_ascend = hierarchy_plugin.server.plugin:GraphsPluginLoader",
+            "mon_vis = monvis_plugin.server.app:MonVis",
         ],
     },
     python_requires=">=3.7",
