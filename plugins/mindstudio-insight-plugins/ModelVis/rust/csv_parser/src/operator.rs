@@ -6,7 +6,7 @@ use std::string::ToString;
 use serde::Serialize;
 use anyhow::Result;
 use thiserror::Error;
-use crate::parser::escape_special_chars;
+use crate::utils::escape_special_chars;
 
 pub const NAME_KEY: &str = "name";
 pub const TYPE_KEY: &str = "op_type";

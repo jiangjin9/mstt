@@ -6,9 +6,11 @@ use std::path::Path;
 use anyhow::{anyhow, Result};
 use crate::operator::{group_times_by_op_type, OperatorGroup, DURATION_KEY, MTE2_TIME_KEY, NAME_KEY, TYPE_KEY};
 use crate::parser::{parse_operator, ValidHeaderField};
+use crate::utils::check_file_safety;
 
 pub mod operator;
 pub mod parser;
+mod utils;
 
 pub fn is_valid_csv(name: &str) -> bool {
     // 情况1：精确匹配
@@ -53,9 +55,10 @@ pub fn get_valid_fields(name: &str) -> Vec<ValidHeaderField> {
 }
 
 pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> {
+    check_file_safety(path)?;
     let name = get_filename(path)?;
     if !is_valid_csv(&name) {
-        return Err(anyhow!("Invalid csv filename: {}", &name));
+        return Err(anyhow!("Invalid CSV filename: {}", &name));
     }
     let fields = get_valid_fields(&name);
     let operators = parse_operator(path, fields)?;
@@ -65,10 +68,9 @@ pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> 
 
 pub fn get_filename(path: &str) -> Result<String> {
     let path = Path::new(path);
-    let file_name = match path.file_name() {
-        Some(name) => name.to_string_lossy(),
-        None => return Err(anyhow!("No filename: {}", path.display())),
-    };
+    let file_name = path.file_name()
+        .ok_or_else(|| anyhow::anyhow!("No filename component in path: {}", path.display()))?;
 
-    Ok(file_name.as_ref().to_string())
+    // to_string_lossy() 返回 Cow<str>，直接调用 to_string() 即可
+    Ok(file_name.to_string_lossy().to_string())
 }
