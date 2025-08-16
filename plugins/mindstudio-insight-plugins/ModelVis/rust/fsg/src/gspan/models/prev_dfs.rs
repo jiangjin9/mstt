@@ -68,4 +68,20 @@ impl<'a> PrevDFS<'a> {
         }
         edges
     }
+    
+    pub fn overlaps(&self, set: &FxHashSet<(usize, usize)>) -> bool {
+        // 遍历第二个链表，检查是否有值在 set 中
+        if set.contains(&(self.gid, self.edge.id)) {
+            return true;
+        }
+        let mut current = &self.prev;
+        while let Some(node) = current {
+            if set.contains(&(node.gid, node.edge.id)) {
+                return true;
+            }
+            current = &node.prev;
+        }
+
+        false
+    }
 }
