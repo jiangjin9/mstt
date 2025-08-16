@@ -25,9 +25,12 @@ import TrashIcon from "icons/trash.svg?react"
 import XIcon from "icons/x.svg?react"
 import { useAtomValue, } from "jotai"
 import { joinCls, openDialog } from "libs"
-import { modelPathAtom, recentProjCache } from "stores"
+import { useEffect } from "react"
+import { modelPathAtom } from "stores"
+import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 
 const Project = () => {
+  const { recentProjectList } = useRecentProjectStorage();
   const { visible, open, close } = useVisible()
 
   const ref = useClickOutside<HTMLDivElement>(close)
@@ -93,7 +96,7 @@ const Project = () => {
       <div className="my-2 h-px rounded-sm bg-white" />
 
       <h1 className="mb-2">{t("project.recent")}</h1>
-      {recentProjCache.items.map(p => (
+      {recentProjectList.map(p => (
         <RecentProj key={p} path={p} toggle={toggle} />
       ))}
     </div>
@@ -106,17 +109,18 @@ type ProjectLineProps = {
   toggle: (newPath: string) => void
 }
 
-const RecentProj = ({ path, toggle }: ProjectLineProps) => {
+export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
+  const { recentProjectList, recentProjCacheRemove } = useRecentProjectStorage()
   const cleanup = useCleanup()
 
   const handleNew = () => toggle(path)
   const curPath = useAtomValue(modelPathAtom)
   const deletePro = () => {
-    recentProjCache.remove(path)
-    if (recentProjCache.items.length === 0) {
+    recentProjCacheRemove(path)
+    if (recentProjectList.length === 0) {
       cleanup();
     } else if (path === curPath) {
-      toggle(recentProjCache.items[0])
+      toggle(recentProjectList[0])
     }
   }
   return <div className="flex min-w-fit items-center justify-between">

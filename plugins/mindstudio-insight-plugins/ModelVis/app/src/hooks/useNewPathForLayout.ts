@@ -20,11 +20,11 @@ import {
     dynamicVisibleAtom,
     loadingAtom,
     modelPathAtom,
-    recentProjCache,
     fsgVisibleAtom,
     translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom,
     fsgPanelVisibleAtom
 } from "stores"
+import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 
 type LayoutNewPath = (path: string | null) => Promise<void>
 
@@ -39,6 +39,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const [translate, setTranslate] = useAtom(translateAtom)
     const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
+    const { recentProjCacheAdd } = useRecentProjectStorage()
 
     return async (path: string | null) => {
         if (!path || path === modelPath) return
@@ -67,7 +68,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
                 y: 0
             })
             if (zoom !== 1) resetZoom()
-            recentProjCache.add(path)
+            recentProjCacheAdd(path)
         }
     }
 }

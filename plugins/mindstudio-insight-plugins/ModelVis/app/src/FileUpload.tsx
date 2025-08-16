@@ -15,25 +15,36 @@
 
 import { useNewPathForLayout } from "hooks"
 import { openDialog } from "./libs"
+import { useRecentProjectStorage } from "stores/useRecentProjectStorage";
+import { RecentProj } from "features/Project";
 
 const FileUpload = () => {
+  const { recentProjectList } = useRecentProjectStorage();
   const layoutNewPath = useNewPathForLayout()
 
   const handleUpload = async () => {
     const path = await openDialog()
     await layoutNewPath(path)
   }
+  const toggle = async (path: string) => {
+    await layoutNewPath(path)
+  }
 
-  return <div
-    className="flex h-full items-center justify-center bg-white dark:bg-dark-secondary">
-    <button
-      type="button"
-      onClick={handleUpload}
-      className="rounded-lg border border-gray-500 px-10 py-3 dark:border-gray-200"
-    >
-      Upload
-    </button>
-  </div>
+  return <>
+    <div
+      className="flex h-full items-center justify-center bg-white dark:bg-dark-secondary">
+      <button
+        type="button"
+        onClick={handleUpload}
+        className="rounded-lg border border-gray-500 px-10 py-3 dark:border-gray-200"
+      >
+        Upload
+      </button>
+    </div>
+    {recentProjectList.map(p => (
+      <RecentProj key={p} path={p} toggle={toggle} />
+    ))}
+  </>
 }
 
 export default FileUpload

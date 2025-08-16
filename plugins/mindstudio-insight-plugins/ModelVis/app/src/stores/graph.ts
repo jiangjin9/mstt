@@ -50,4 +50,3 @@ export const useZoom = () => {
 
 export const searchVisibleAtom = atom<boolean>(false)
 
-export const recentProjCache = new RingCache(7)
