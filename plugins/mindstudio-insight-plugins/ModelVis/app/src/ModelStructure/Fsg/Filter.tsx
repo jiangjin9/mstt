@@ -15,9 +15,9 @@
 
 import { useI18n } from 'hooks'
 import { joinCls, openDialog } from 'libs'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAtomValue } from "jotai"
-import { fsgVisibleAtom } from "../../stores"
+import { fsgVisibleAtom, modelPathAtom } from "../../stores"
 import { toast } from "sonner";
 import { Button } from 'antd'
 
@@ -29,7 +29,7 @@ const commonInputNumberClass: string = joinCls(
   'dark:focus:bg-dark-primary dark:focus:text-white'
 )
 const Filter = (props: {
-  onQuery: (repeat: number, min: number, max: number) => void; onToggle: () => void;
+  onQuery: (repeat: number, min: number, max: number) => Promise<void>; onToggle: () => void;
   exportOpDuration: (path: string) => Promise<void>;
 }) => {
   const t = useI18n()
@@ -37,7 +37,9 @@ const Filter = (props: {
   const [minNodes, setMinNodes] = useState<number>(2)
   const [maxNodes, setMaxNodes] = useState<number>(8)
   const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
+  const [loadingQueryBtn, setLoadingQueryBtn] = useState<boolean>(false)
   const visible = useAtomValue(fsgVisibleAtom)
+  const path = useAtomValue(modelPathAtom)
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>, type: string): void => {
     const value = parseInt((e.target as HTMLInputElement).value)
@@ -56,12 +58,14 @@ const Filter = (props: {
     }
   }
 
-  const handleQuery = (): void => {
+  const handleQuery = async (): Promise<void> => {
     if (minNodes > maxNodes) {
       toast.warning(t('fsg.invalidQueryWarning'))
       return
     }
-    props.onQuery(repeatTimes, minNodes, maxNodes)
+    setLoadingQueryBtn(true)
+    await props.onQuery(repeatTimes, minNodes, maxNodes)
+    setLoadingQueryBtn(false)
   }
 
   const toggleFsgVis = (): void => {
@@ -79,6 +83,11 @@ const Filter = (props: {
     setLoadingExportBtn(false)
   }
 
+  useEffect(() => {
+    setLoadingQueryBtn(false)
+    setLoadingExportBtn(false)
+  }, [path])
+
   return <div className='h-10 py-2 w-full text-sm flex items-center'>
     <span>{t('fsg.minRepeatTimes')}</span>
     <input
@@ -94,7 +103,7 @@ const Filter = (props: {
     <input max={10} min={1} step={1} type={'number'} value={maxNodes} className={commonInputNumberClass}
       onInput={(e) => handleInput(e, 'max')}
     />
-    <Button type="primary" className="ml-1" onClick={handleQuery}>{t('fsg.query')}</Button>
+    <Button type="primary" className="ml-1" onClick={handleQuery} loading={loadingQueryBtn}>{t('fsg.query')}</Button>
     <Button type="primary" onClick={toggleFsgVis} className="ml-2">
       {t(visible ? 'fsg.hideFsgs' : 'fsg.displayFsgs')}
     </Button>

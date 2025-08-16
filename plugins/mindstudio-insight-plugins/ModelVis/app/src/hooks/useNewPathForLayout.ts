@@ -57,7 +57,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         })
 
         if (res) {
-            history.clear()    
+            history.clear()
             setCurrentGraphAtom(res)
             setAllGraphAtom(res)
             setDynamicVisible(false)

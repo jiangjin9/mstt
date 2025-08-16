@@ -158,14 +158,21 @@ const Fsg = () => {
 
   const queryFsg = async (repeat: number, min: number, max: number) => {
     setLoading(true)
-    const res = await invoke<FsgRet[]>(
-      'mine_fsg',
-      { path, minSup: repeat, min, max, name: currentGraph.name }
-    )
-    const fsgs = dedup(sortedFsgs(res))
-    setFsgData(fsgs)
+    try {
+      const res = await invoke<FsgRet[]>(
+        'mine_fsg',
+        { path, minSup: repeat, min, max, name: currentGraph.name }
+      )
+      const fsgs = dedup(sortedFsgs(res))
+      setFsgData(fsgs)
+      fsgDataCach = res
+    } catch (err) {
+      message.error({
+        content: typeof err === 'string' ? err : JSON.stringify(err),
+        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
+      })
+    }
     setLoading(false)
-    fsgDataCach = res
   }
   const exportOpDuration = async (path: string): Promise<void> => {
     setLoading(true)

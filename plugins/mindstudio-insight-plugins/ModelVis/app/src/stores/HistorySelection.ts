@@ -42,8 +42,12 @@ export const useSelectionHistory = () => {
     }
 
     const clear = () => {
-        setHistory([])
-        setIndex(-1)
+        if (history.length > 0) {
+            setHistory([])
+        }
+        if (index > -1) {
+            setIndex(-1)
+        }
     }
 
     const back = () => {
