@@ -23,7 +23,6 @@ import {
     useSelectionHistory,
 } from "./stores"
 import WebWorker from "./worker"
-import { getSubgraph } from "./libs";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
@@ -47,10 +46,9 @@ const useWorkerMessage = () => {
                 case "hit-test/ret": {
                     const ret = payload?.data
                     if (ret?.id) {
-                        const currentGraph = getSubgraph(payload.allGraphs, ret.id)
-                        if (currentGraph) {
-                            setCurrentGraph(currentGraph)
-                            setTranslate({ x: 0, y: 0 })
+                        if (payload.currentGraph) {
+                            setCurrentGraph(payload.currentGraph)
+                            setTranslate(payload.translate)
                         } else {
                             update(ret.id)
                         }

@@ -19,6 +19,7 @@ import { RingCache } from "libs"
 export const searchResultAtom = atom<RenderNode[]>()
 
 export const translateAtom = atom<Translate>({ x: 0, y: 0 })
+export const translateCacheAtom = atom<{[key:string]:Translate}>({})
 
 const ScaleInExpo = 0.96
 const ScaleUpExpo = 1.02
