@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 use anyhow::{anyhow, Result};
-use crate::operator::{group_times_by_op_type, OperatorGroup, DURATION_KEY, MTE2_TIME_KEY, NAME_KEY, TYPE_KEY};
-use crate::parser::{parse_operator, ValidHeaderField};
+use crate::operator::{group_times_by_op_type, OperatorGroup};
+use crate::parser::{parse_operator, ParseFile};
 use crate::utils::check_file_safety;
 
 pub mod operator;
@@ -37,21 +37,11 @@ pub fn is_valid_csv(name: &str) -> bool {
     all_digits(body)
 }
 
-pub fn get_valid_fields(name: &str) -> Vec<ValidHeaderField> {
+pub fn get_parse_file(name: &str) -> ParseFile {
     if name == "kernel_detail.csv" {
-        return vec![
-            ValidHeaderField { h_field: "Name".to_string(), h_key: NAME_KEY.to_string() },
-            ValidHeaderField { h_field: "Type".to_string(), h_key: TYPE_KEY.to_string() },
-            ValidHeaderField { h_field: "Duration(us)".to_string(), h_key: DURATION_KEY.to_string() },
-            ValidHeaderField { h_field: "aiv_mte2_time(us)".to_string(), h_key: MTE2_TIME_KEY.to_string() },
-        ];
+        return ParseFile::KernelDetail;
     }
-    vec![
-        ValidHeaderField { h_field: "Op Name".to_string(), h_key: NAME_KEY.to_string() },
-        ValidHeaderField { h_field: "Op Type".to_string(), h_key: TYPE_KEY.to_string() },
-        ValidHeaderField { h_field: "Task Duration(us)".to_string(), h_key: DURATION_KEY.to_string() },
-        ValidHeaderField { h_field: "aiv_mte2_time(us)".to_string(), h_key: MTE2_TIME_KEY.to_string() },
-    ]
+    ParseFile::OpSummary
 }
 
 pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> {
@@ -60,8 +50,8 @@ pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> 
     if !is_valid_csv(&name) {
         return Err(anyhow!("Invalid CSV filename: {}", &name));
     }
-    let fields = get_valid_fields(&name);
-    let operators = parse_operator(path, fields)?;
+    let file_type = get_parse_file(&name);
+    let operators = parse_operator(path, file_type)?;
     
     Ok(group_times_by_op_type(&operators))
 }

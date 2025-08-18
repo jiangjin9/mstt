@@ -4,27 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::string::ToString;
 use serde::Serialize;
-use anyhow::Result;
-use thiserror::Error;
-use crate::utils::escape_special_chars;
-
-pub const NAME_KEY: &str = "name";
-pub const TYPE_KEY: &str = "op_type";
-pub const DURATION_KEY: &str = "duration_us";
-pub const MTE2_TIME_KEY: &str = "mte2_time_us";
-
-#[derive(Error, Debug)]
-pub enum CreateError {
-    #[error("Transform number fail: {0}")]
-    FailTransformNumber(String),
-
-    #[error("Invalid number")]
-    InvalidNumber,
-}
-
-pub trait Creator {
-    fn create_by_row(row: &HashMap<&str, &str>) -> Result<Self, CreateError> where Self: Sized;
-}
+use crate::parser::{OperatorFromKernelDetail, OperatorFromOpSummary};
 
 #[derive(Debug, Serialize)]
 pub struct Operator {
@@ -66,31 +46,24 @@ pub fn group_times_by_op_type(operators: &Vec<Operator>) -> HashMap<String, Oper
     }).collect()
 }
 
-impl Creator for Operator {
-    fn create_by_row(row: &HashMap<&str, &str>) -> Result<Self, CreateError> {
-        // 解析 duration
-        let duration_us = transform_f64(row.get(DURATION_KEY).unwrap())?;
-        // 解析 mte2_time
-        let mte2_time_us = transform_f64(row.get(MTE2_TIME_KEY).unwrap())?;
-        if duration_us < 0.0 || mte2_time_us < 0.0 {
-            return Err(CreateError::InvalidNumber);
+impl From<OperatorFromKernelDetail> for Operator {
+    fn from(value: OperatorFromKernelDetail) -> Self {
+        Self {
+            name: value.name,
+            op_type: value.type_field,
+            duration_us: value.duration_us,
+            mte2_time_us: value.aiv_mte2_time_us,
         }
-        Ok(Operator {
-            name: row.get(NAME_KEY).unwrap().to_string(),
-            op_type: row.get(TYPE_KEY).unwrap().to_string(),
-            duration_us,
-            mte2_time_us,
-        })
     }
 }
 
-/// 解析 string 转为 f64
-fn transform_f64(field: &str) -> Result<f64, CreateError> {
-    let num = match field.parse::<f64>() {
-        Ok(d) => d,
-        Err(_) => {
-            return Err(CreateError::FailTransformNumber(escape_special_chars(field)))
+impl From<OperatorFromOpSummary> for Operator {
+    fn from(value: OperatorFromOpSummary) -> Self {
+        Self {
+            name: value.name,
+            op_type: value.type_field,
+            duration_us: value.duration_us,
+            mte2_time_us: value.aiv_mte2_time_us,
         }
-    };
-    Ok(num)
+    }
 }

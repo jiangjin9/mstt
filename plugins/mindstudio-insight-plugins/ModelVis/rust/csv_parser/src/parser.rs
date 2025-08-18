@@ -1,18 +1,64 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashMap;
+use std::fs::File;
 use std::io::BufReader;
 use csv::Reader;
-use serde::Serialize;
+use serde::Deserialize;
 use thiserror::Error;
-use crate::operator::{CreateError, Creator, Operator};
-use crate::utils::{check_csv_injection, escape_special_chars};
+use crate::operator::Operator;
+use crate::utils::check_csv_injection;
 
-#[derive(Debug, Serialize)]
-pub struct ParseResult<T> {
-    pub rows: Vec<T>,
-    pub warnings: Vec<String>,
+// 自定义解析函数：将字符串解析为 f64（自动提取数字，忽略单位）
+fn parse_micros_f64<'de, D>(deserializer: D) -> Result<f64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let s = String::deserialize(deserializer)?;
+    // 只保留数字、小数点、负号
+    let cleaned: String = s
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
+        .collect();
+
+    if cleaned.is_empty() {
+        return Err(serde::de::Error::custom("empty or invalid number"));
+    }
+
+    cleaned
+        .parse::<f64>()
+        .map_err(|_| serde::de::Error::custom("failed to parse as f64"))
+}
+
+// 设置来自 kernel_detail.csv 文件的解析
+#[derive(Debug, Deserialize)]
+pub struct OperatorFromKernelDetail {
+    #[serde(rename = "Name")]
+    pub name: String,
+
+    #[serde(rename = "Type")]
+    pub type_field: String,
+
+    #[serde(rename = "Duration(us)", deserialize_with = "parse_micros_f64")]
+    pub duration_us: f64,
+
+    #[serde(rename = "aiv_mte2_time(us)", deserialize_with = "parse_micros_f64")]
+    pub aiv_mte2_time_us: f64,
+}
+// 设置来自 op_summary_{时间戳}.csv 文件的解析
+#[derive(Debug, Deserialize)]
+pub struct OperatorFromOpSummary {
+    #[serde(rename = "Op Name")]
+    pub name: String,
+
+    #[serde(rename = "Op Type")]
+    pub type_field: String,
+
+    #[serde(rename = "Task Duration(us)", deserialize_with = "parse_micros_f64")]
+    pub duration_us: f64,
+
+    #[serde(rename = "aiv_mte2_time(us)", deserialize_with = "parse_micros_f64")]
+    pub aiv_mte2_time_us: f64,
 }
 
 #[derive(Error, Debug)]
@@ -25,107 +71,69 @@ pub enum ParseError {
 
     #[error("File is empty or has invalid data")]
     EmptyData,
-
-    #[error("Header is empty")]
-    EmptyHeader,
-
-    #[error("Header format error，missing required column: {0}")]
-    InvalidHeader(String),
 }
 
-pub struct ValidHeaderField {
-    pub h_field: String,
-    pub h_key: String,
+#[derive(Debug)]
+pub enum ParseFile {
+    KernelDetail,
+    OpSummary,
 }
 
-pub fn parse_operator(path: &str, parse_fields: Vec<ValidHeaderField>) -> Result<Vec<Operator>, ParseError> {
-    let file = std::fs::File::open(path)?;
+pub fn parse_operator(path: &str, parse_file: ParseFile) -> Result<Vec<Operator>, ParseError> {
+    let file = File::open(path)?;
     let reader = BufReader::new(file);
 
-    // 调用 parse_csv 函数解析 CSV 文件
-    let result = parse_csv(reader, parse_fields, Operator::create_by_row)?;
+    // 解析 CSV 文件
+    let result = match parse_file {
+        ParseFile::KernelDetail => {
+            parse_kernel_detail(reader)?
+        },
+        ParseFile::OpSummary => {
+            parse_op_summary(reader)?
+        },
+    };
 
-    Ok(result.rows) // 返回解析后的 Operator 列表
+    Ok(result) // 返回解析后的 Operator 列表
 }
 
-/// 从字节流中解析 CSV，返回算子列表与结构汇总
-pub fn parse_csv<R: std::io::Read, T, F>(reader: R, fields: Vec<ValidHeaderField>, creator: F)
-    -> Result<ParseResult<T>, ParseError>
-where
-    T: Creator,
-    F: Fn(&HashMap<&str, &str>) -> Result<T, CreateError> {
-    let mut csv_reader = Reader::from_reader(reader);
-    let mut rows = Vec::new();
-    let mut warnings = Vec::new();
-    let mut row_count = 0;
+pub fn parse_kernel_detail<R: std::io::Read>(reader: R) -> Result<Vec<Operator>, ParseError> {
+    let mut reader = Reader::from_reader(reader);
+    let mut operators = Vec::new();
 
-    let header_index_map = get_header_index_map(&mut csv_reader, fields)?;
-    let col_len = header_index_map.len();
-
-    for result in csv_reader.records() {
-        row_count += 1;
-        let record = match result {
-            Ok(rec) => rec,
-            Err(e) => {
-                eprintln!("Line {}, Skip illegal CSV lines: {}", row_count, e.to_string());
-                warnings.push(format!("Line {} parse fail", row_count));
-                continue;
-            }
-        };
-
-        let mut value_map = HashMap::new();
-
-        // 解析字段
-        for (k, v) in header_index_map.iter() {
-            let field = record.get(*v).unwrap_or("").trim();
-            // === 安全过滤：防止 CSV 注入（公式注入）===
-            if check_csv_injection(field, row_count, &mut warnings) {
-                break;
-            }
-            value_map.insert(k.as_str(), field);
-        }
-
-        if value_map.len() < col_len {
-            warnings.push(format!("Line {} get value fail", row_count));
+    for (row_count, result) in reader.deserialize().enumerate() {
+        let op_detail: OperatorFromKernelDetail = result?;
+        if check_csv_injection(&op_detail.name, row_count) ||
+            check_csv_injection(&op_detail.type_field, row_count) {
             continue;
         }
-
-        match creator(&value_map) {
-            Ok(value) => rows.push(value),
-            Err(e) => {
-                warnings.push(format!("Line {} create error: {}", row_count, e.to_string()));
-                continue;
-            },
-        };
+        let operator: Operator = op_detail.into(); // 转换
+        operators.push(operator);
     }
 
-    if rows.len() == 0 {
+    if operators.len() < 1 {
         return Err(ParseError::EmptyData);
     }
-
-    Ok(ParseResult {
-        rows,
-        warnings,
-    })
+    Ok(operators)
 }
 
-fn get_header_index_map<R: std::io::Read>(csv_reader: &mut Reader<R>, fields: Vec<ValidHeaderField>)
-    -> Result<HashMap<String, usize>, ParseError> {
-    if !csv_reader.has_headers() {
-        return Err(ParseError::EmptyHeader);
-    }
-    let headers = csv_reader.headers()?;
-    // 初始化配置结构体
-    let mut header_index = HashMap::new();
+pub fn parse_op_summary<R: std::io::Read>(reader: R) -> Result<Vec<Operator>, ParseError> {
+    let mut reader = Reader::from_reader(reader);
+    let mut operators = Vec::new();
 
-    // 尝试找到每个有效头部字段的索引
-    for f in fields.iter() {
-        let index = headers.iter().position(|h| h == f.h_field)
-            .ok_or(ParseError::InvalidHeader(escape_special_chars(&f.h_field)))?;
-        header_index.insert(f.h_key.to_string(), index);
+    for (row_count, result) in reader.deserialize().enumerate() {
+        let op_summary: OperatorFromOpSummary = result?;
+        if check_csv_injection(&op_summary.name, row_count) ||
+            check_csv_injection(&op_summary.type_field, row_count) {
+            continue;
+        }
+        let operator: Operator = op_summary.into(); // 转换
+        operators.push(operator);
     }
 
-    Ok(header_index)
+    if operators.len() < 1 {
+        return Err(ParseError::EmptyData);
+    }
+    Ok(operators)
 }
 
 
