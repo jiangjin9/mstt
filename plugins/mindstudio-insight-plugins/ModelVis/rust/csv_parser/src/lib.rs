@@ -6,7 +6,6 @@ use std::path::Path;
 use anyhow::{anyhow, Result};
 use crate::operator::{group_times_by_op_type, OperatorGroup};
 use crate::parser::{parse_operator, ParseFile};
-use crate::utils::check_file_safety;
 
 pub mod operator;
 pub mod parser;
@@ -45,7 +44,6 @@ pub fn get_parse_file(name: &str) -> ParseFile {
 }
 
 pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> {
-    check_file_safety(path)?;
     let name = get_filename(path)?;
     if !is_valid_csv(&name) {
         return Err(anyhow!("Invalid CSV filename: {}", &name));
