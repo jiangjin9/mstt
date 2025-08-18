@@ -128,6 +128,7 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
       type="button"
       className="flex w-full rounded-md px-3 py-2 hover:bg-cyan-100"
       onClick={handleNew}
+      title={path}
     >
       <span
         className={joinCls(
@@ -136,7 +137,7 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
         )}>
         A
       </span>
-      <span className="mt-1">{path}</span>
+      <span className="mt-1 truncate w-[340px]">{path}</span>
     </button>
     <TrashIcon role="button" className="h-6 w-6 fill-red-600 text-right" onClick={deletePro} />
   </div>
