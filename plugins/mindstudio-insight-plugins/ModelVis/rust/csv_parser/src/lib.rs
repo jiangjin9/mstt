@@ -17,23 +17,12 @@ pub fn is_valid_csv(name: &str) -> bool {
         return true;
     }
 
-    // 情况2：匹配 op_summary_YYYYMMDDHHMMSS.csv
-    if !name.starts_with("op_summary_") || !name.ends_with(".csv") {
+    // 情况2：匹配 op_summary{*}.csv
+    if !name.starts_with("op_summary") || !name.ends_with(".csv") {
         return false;
     }
 
-    // 去掉前缀和后缀
-    let body = &name["op_summary_".len()..name.len() - 4]; // 去掉 .csv
-
-    // 必须是 14 位：YYYYMMDDHHMMSS
-    if body.len() != 14 {
-        return false;
-    }
-    
-    // 检查是否全为数字
-    let all_digits = |s: &str| s.chars().all(|c| c.is_ascii_digit());
-
-    all_digits(body)
+    true
 }
 
 pub fn get_parse_file(name: &str) -> ParseFile {
