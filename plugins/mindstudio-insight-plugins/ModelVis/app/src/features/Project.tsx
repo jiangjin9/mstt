@@ -116,13 +116,18 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
   const handleNew = () => toggle(path)
   const curPath = useAtomValue(modelPathAtom)
   const deletePro = () => {
+    // 因为修改recentProjCache是异步操作，所以先判断之后的操作
+    const wasLastItem = recentProjectList.length === 1
+    const isCurrentPath = path === curPath
+
     recentProjCacheRemove(path)
-    if (recentProjectList.length === 0) {
-      cleanup();
-    } else if (path === curPath) {
+    if (wasLastItem) {
+      cleanup()
+    } else if (isCurrentPath) {
       toggle(recentProjectList[0])
     }
   }
+
   return <div className="flex min-w-fit items-center justify-between">
     <button
       type="button"

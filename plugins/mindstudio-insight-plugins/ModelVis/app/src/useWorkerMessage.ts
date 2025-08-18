@@ -13,11 +13,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useAtomValue, useSetAtom } from "jotai"
+import { useSetAtom } from "jotai"
 import {
-    allGraphAtom, currentGraphAtom,
+    currentGraphAtom,
     dynamicNodesAtom,
-    searchResultAtom, subgraphesAtom, translateAtom, useSelectionHistory,
+    searchResultAtom,
+    subgraphesAtom,
+    translateAtom,
+    useSelectionHistory,
 } from "./stores"
 import WebWorker from "./worker"
 import { getSubgraph } from "./libs";
@@ -29,7 +32,6 @@ const PARSE_GRAPH_EVENT = "parse_graph_success"
 const useWorkerMessage = () => {
     const setSearchResult = useSetAtom(searchResultAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
-    const allGraphs = useAtomValue(allGraphAtom)
     const setCurrentGraph = useSetAtom(currentGraphAtom)
     const setTranslate = useSetAtom(translateAtom)
     const setSubGraphs = useSetAtom(subgraphesAtom)
@@ -45,7 +47,7 @@ const useWorkerMessage = () => {
                 case "hit-test/ret": {
                     const ret = payload?.data
                     if (ret?.id) {
-                        const currentGraph = getSubgraph(allGraphs, ret.id)
+                        const currentGraph = getSubgraph(payload.allGraphs, ret.id)
                         if (currentGraph) {
                             setCurrentGraph(currentGraph)
                             setTranslate({ x: 0, y: 0 })
@@ -53,10 +55,10 @@ const useWorkerMessage = () => {
                             update(ret.id)
                         }
                     }
-                else if (ret?.source) update({
-                    source: ret?.source, target: ret?.target
-                })
-                else clear()
+                    else if (ret?.source) update({
+                        source: ret?.source, target: ret?.target
+                    })
+                    else clear()
                     break
                 }
 

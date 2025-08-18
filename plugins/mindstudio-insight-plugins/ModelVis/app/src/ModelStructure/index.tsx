@@ -49,6 +49,7 @@ import Fsg from "./Fsg"
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
   const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
+  const allGraphs = useAtomValue(allGraphAtom)
   const data = useAtomValue(nodesEdgesAtom)
 
   const [translate, setTranslate] = useAtom(translateAtom)
@@ -90,7 +91,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     const px = (clientX - bbox.left - translate.x) / zoom
     const py = (clientY - bbox.top - translate.y) / zoom
 
-    workerHitTest(px, py)
+    workerHitTest(px, py, allGraphs)
   }
 
   const handleWheel = debounce((ev: WheelEvent) => {

@@ -46,6 +46,7 @@ type HitTestPayload = {
     type: "hit-test"
     clientX: number
     clientY: number
+    allGraphs: LayoutRet
 }
 
 type HighlightPayload = {

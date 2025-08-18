@@ -216,10 +216,10 @@ const handleToggleTheme = (payload: ToggleThemePayload) => {
 }
 
 const handleHitTest = (payload: HitTestPayload) => {
-    const { clientX, clientY } = payload
+    const { clientX, clientY, allGraphs } = payload
 
     const data = hitTest(clientX, clientY)
-    self.postMessage({ type: "hit-test/ret", data })
+    self.postMessage({ type: "hit-test/ret", data, allGraphs })
 }
 
 const hitTest = (cx: number, cy: number) => {
