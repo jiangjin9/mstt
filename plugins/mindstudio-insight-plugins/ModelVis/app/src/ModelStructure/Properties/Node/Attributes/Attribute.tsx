@@ -16,14 +16,30 @@
 import { joinCls } from "libs"
 import { Tooltip } from "ui"
 
-type Props = AttrProps<"string-like" | "tensor-val">
+export const Attribute = ({ name, attr }: Props) => {
+  const { type, value } = attr
 
-const StringLike = ({name, value}: Props) => {
+  switch (type) {
+    case "string-like":
+    case "tensor-val":
+      return <StringLike name={name} value={value} />
+    case "string-like-array":
+      return <StringLikeArray name={name} value={value} />
+    case "tensor-vals":
+      return <TensorVals name={name} value={value} />
+    case "tensors-tuple":
+      return <TensorsTuple name={name} value={value} />
+    default:
+      break
+  }
+}
+
+const StringLike = ({ name, value }: StringLikeProps) => {
   const containerStyle = joinCls(
     "group relative overflow-hidden rounded-xl",
     "bg-gradient-to-br from-blue-500/10 to-purple-600/10 backdrop-blur-sm",
     "border border-blue-500/20 dark:border-purple-600/30",
-    "px-2 py-1.5"
+    "px-2 py-1.5 my-[5px]"
   )
 
   const nameLabelStyle = joinCls(
@@ -48,9 +64,9 @@ const StringLike = ({name, value}: Props) => {
         content={value || "EMPTY_STR"}
         className="w-full truncate"
       >
-          <span className={valueLabelStyle}>
-            {value || "EMPTY_STR"}
-          </span>
+        <span className={valueLabelStyle}>
+          {value || "EMPTY_STR"}
+        </span>
       </Tooltip>
     </div>
 
@@ -58,8 +74,57 @@ const StringLike = ({name, value}: Props) => {
       "absolute top-0 right-0 h-full w-1 opacity-0",
       "bg-gradient-to-b from-blue-500/60 to-purple-600/60",
       "transition-opacity duration-300 group-hover:opacity-100"
-    )}/>
+    )} />
   </div>
 }
 
-export default StringLike
+const StringLikeArray = ({ name, value }: AttrProps<"string-like-array">) =>
+  <div
+    className="flex justify-between my-[5px]">
+    <div className="w-24">
+      {name}
+    </div>
+
+    <div className="flex flex-1 flex-col">
+      {value.map((t, i) => <div key={t + i}>
+        {t}
+      </div>)}
+    </div>
+  </div>
+
+const TensorVals = ({ name, value }: AttrProps<"tensor-vals">) => <div
+  className="flex justify-between my-[5px]">
+  <div className="w-24">
+    {name}
+  </div>
+
+  <div className="flex flex-1 flex-col">
+    {value.map((t, i) => <div key={t + i}>
+      {t}
+    </div>)}
+  </div>
+</div>
+
+const TensorsTuple = ({ name, value }: AttrProps<"tensors-tuple">) => <div
+  className="flex justify-between my-[5px]">
+  <div className="w-24">
+    {name}
+  </div>
+
+  <div className="flex flex-1 flex-col">
+    {value.map((tensors, i) =>
+      <div key={i} className="flex pl-2">
+        <div className="font-medium text-gray-400">
+          -
+        </div>
+
+        {tensors.map((tensor, j) =>
+          <div key={j} className="ml-2 flex">
+            <div className="mr-1 h-1 w-1 self-center rounded-full bg-gray-500" />
+            <div>
+              {tensor}
+            </div>
+          </div>)}
+      </div>)}
+  </div>
+</div>

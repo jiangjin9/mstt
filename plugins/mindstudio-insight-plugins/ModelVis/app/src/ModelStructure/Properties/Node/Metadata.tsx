@@ -21,7 +21,7 @@ import PropertiesContext from "../context"
 type MetadataItemProps = {
   i18nKey: string
   value: string
-  tooltip: boolean
+  tooltip?: boolean
 }
 
 const MetadataItem = ({i18nKey, value, tooltip}: MetadataItemProps) => {

@@ -35,7 +35,7 @@ const App = () => {
   const [nodesEdges, setNodesEdges] = useAtom(nodesEdgesAtom)
   const currentGraph = useAtomValue(currentGraphAtom)
   const subgraphs = useAtomValue(subgraphesAtom)
-
+  
   useWorkerMessage()
 
   useEffect(() => {

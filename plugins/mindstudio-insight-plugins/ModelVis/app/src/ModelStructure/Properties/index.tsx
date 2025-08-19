@@ -50,17 +50,7 @@ const Properties = () => {
       "glass-effect border border-white/20 dark:border-slate-700/50",
     )}>
       <Header isNode={isNode}/>
-      <div
-        className="scrollbar-thin scrollbar-thumb-rounded-lg flex-1 overflow-y-auto pr-2"
-        style={{
-          scrollbarWidth: "thin",
-          scrollbarColor: "rgba(156, 163, 175, 0.5) transparent",
-        }}
-      >
-        <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800/50">
-          {content}
-        </div>
-      </div>
+      {content}
       <div className="h-2.5 bg-transparent"/>
     </div>
   </PropertiesContext.Provider>
