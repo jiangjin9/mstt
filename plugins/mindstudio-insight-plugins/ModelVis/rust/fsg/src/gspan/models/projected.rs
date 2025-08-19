@@ -13,17 +13,34 @@ use crate::gspan::models::{edge::Edge, prev_dfs::PrevDFS};
  */
 #[derive(Debug)]
 pub struct Projected<'a> {
+    avoid_overlap: bool,
     pub projections: Vec<Box<PrevDFS<'a>>>,
 }
 
 impl<'a> Projected<'a> {
-    pub fn new() -> Projected<'a> {
-        Projected { projections: Vec::with_capacity(32) }
+    pub fn new(avoid_overlap: bool) -> Projected<'a> {
+        Projected { avoid_overlap, projections: Vec::with_capacity(32) }
     }
 
     pub fn push(&mut self, id: usize, edge: &'a Edge, prev: Option<&'a PrevDFS<'a>>) {
         let new_pdfs = PrevDFS::new(id, edge, prev);
-        self.projections.push(Box::new(new_pdfs));
+        if self.avoid_overlap {
+            let mut set = FxHashSet::default();
+
+            set.insert((new_pdfs.gid, new_pdfs.edge.id));
+            // 将第一个链表的所有值放入 set
+            let mut current = &new_pdfs.prev;
+            while let Some(node) = current {
+                set.insert((node.gid, node.edge.id));
+                current = &node.prev;
+            }
+
+            if !self.projections.iter().any(|p| p.overlaps(&set)) {
+                self.projections.push(Box::new(new_pdfs));
+            }
+        } else {
+            self.projections.push(Box::new(new_pdfs));
+        }
     }
 
     pub fn to_vertex_names_list(&self) -> Vec<FxHashSet<(usize, usize)>> {

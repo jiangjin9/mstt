@@ -25,6 +25,7 @@ pub struct GSpan {
     max_pat_min: usize,   // Minimum number of patterns(vertices) to be output
     max_pat_max: usize,   // Maximum number of patterns(vertices) to be output
     directed: bool,       // 是否有向图
+    avoid_overlap: bool,  // 是否要防止找到的重复结构存在覆盖，默认为 true
 }
 
 impl GSpan {
@@ -43,6 +44,7 @@ impl GSpan {
             max_pat_min,
             max_pat_max,
             directed,
+            avoid_overlap: true, // 默认为 true
         }
     }
 
@@ -88,7 +90,7 @@ impl GSpan {
                     let key_2 = edge.e_label.clone();
                     let root_2 = root_1.entry(key_2).or_default();
                     let key_3 = g.get_vertex(edge.to).unwrap().label;
-                    let root_3 = root_2.entry(key_3).or_insert(Projected::new());
+                    let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(g.id, edge, None);
                 }
             }
@@ -97,6 +99,10 @@ impl GSpan {
         for (&from_label_key, from_label_value) in root.iter() {
             for (e_label_key, e_label_value) in from_label_value.iter() {
                 for (&to_label_key, to_label_value) in e_label_value.iter() {
+                    // 防止覆盖的情况下，如果初始结构只有一个，则在他基础上扩展来的子图都是覆盖的，因此过滤掉
+                    if self.avoid_overlap && to_label_value.projections.len() <= 1 {
+                        continue;
+                    }
                     dfs_code.push(
                         0,
                         1,
@@ -226,7 +232,7 @@ impl GSpan {
                     let key_1 = dfs_code.get_dfs(min_rm_path[i]).from;
                     let root_1 = new_bck_root.entry(key_1).or_default();
                     let key_2: &String = &e.e_label;
-                    let root_2 = root_1.entry(key_2.clone()).or_insert(Projected::new());
+                    let root_2 = root_1.entry(key_2.clone()).or_insert(Projected::new(self.avoid_overlap));
                     root_2.push(gid, e, Some(&a_projected));
                 }
             }
@@ -243,7 +249,7 @@ impl GSpan {
                     let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
                     let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
-                    let root_3 = root_2.entry(key_3).or_insert(Projected::new());
+                    let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(gid, it, Some(&a_projected));
                 }
             }
@@ -264,7 +270,7 @@ impl GSpan {
                     let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
                     let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
-                    let root_3 = root_2.entry(key_3).or_insert(Projected::new());
+                    let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(gid, it, Some(&a_projected));
                 }
             }
@@ -333,7 +339,7 @@ impl GSpan {
                 let key_2 = &it.e_label;
                 let root_2 = root_1.entry(key_2.clone()).or_default();
                 let key_3 = it.to_label;
-                let root_3 = root_2.entry(key_3).or_insert(Projected::new());
+                let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                 // 创建初始化子图：一个 Edge 就是一个最小子图
                 root_3.push(graph_is_min.id, it, None);
             }
@@ -531,7 +537,7 @@ impl GSpan {
             );
             if let Some(backward_edge) = backward_edge {
                 let key_1 = backward_edge.e_label.clone();
-                let root_1: &mut Projected = root.entry(key_1).or_insert(Projected::new());
+                let root_1: &mut Projected = root.entry(key_1).or_insert(Projected::new(self.avoid_overlap));
                 root_1.push(0, backward_edge, Some(cur));
             }
         }
@@ -559,7 +565,7 @@ impl GSpan {
                     let key_1 = it.e_label.clone();
                     let root_1 = root.entry(key_1).or_default();
                     let key_2 = graph_is_min.key_opkey[&it.to];
-                    let root_2 = root_1.entry(key_2).or_insert(Projected::new());
+                    let root_2 = root_1.entry(key_2).or_insert(Projected::new(self.avoid_overlap));
                     root_2.push(0, it, Some(cur));
                 }
             }
