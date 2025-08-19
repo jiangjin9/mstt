@@ -11,9 +11,11 @@ pub mod operator;
 pub mod parser;
 mod utils;
 
+const KERNEL_DETAIL_CSV: &str = "kernel_details.csv";
+
 pub fn is_valid_csv(name: &str) -> bool {
     // 情况1：精确匹配
-    if name == "kernel_detail.csv" {
+    if name == KERNEL_DETAIL_CSV {
         return true;
     }
 
@@ -26,7 +28,7 @@ pub fn is_valid_csv(name: &str) -> bool {
 }
 
 pub fn get_parse_file(name: &str) -> ParseFile {
-    if name == "kernel_detail.csv" {
+    if name == KERNEL_DETAIL_CSV {
         return ParseFile::KernelDetail;
     }
     ParseFile::OpSummary

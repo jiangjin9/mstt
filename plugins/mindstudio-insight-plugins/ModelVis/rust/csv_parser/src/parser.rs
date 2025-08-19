@@ -59,7 +59,7 @@ pub struct OperatorFromOpSummary {
     #[serde(rename = "Op Name")]
     pub name: String,
 
-    #[serde(rename = "Op Type")]
+    #[serde(rename = "OP Type")]
     pub type_field: String,
 
     #[serde(rename = "Task Duration(us)", deserialize_with = "parse_micros_f64")]

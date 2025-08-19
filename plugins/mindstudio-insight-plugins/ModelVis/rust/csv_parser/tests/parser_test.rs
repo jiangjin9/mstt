@@ -19,7 +19,7 @@ mod parser_tests {
 
     #[test]
     fn test_parse_valid_op_summary_csv() {
-        let csv_data = "Op Name,Op Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us),Other\nconv2d,MatMul,120.0,20,200,\nrelu,Active,30,3,4,\nmatmul,MatMul,200,20,40,";
+        let csv_data = "Op Name,OP Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us),Other\nconv2d,MatMul,120.0,20,200,\nrelu,Active,30,3,4,\nmatmul,MatMul,200,20,40,";
         let cursor = Cursor::new(csv_data);
         let result = parse_csv::<_, OperatorFromOpSummary>(cursor).unwrap();
         assert_eq!(result.len(), 3);
@@ -82,7 +82,7 @@ mod parser_tests {
 
     #[test]
     fn test_parse_with_blank_duration_op_summary_csv() {
-        let csv_data = "Op Name,Op Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)\nconv2d,MatMul,120.0,20,200\nrelu,Active,,3,4";
+        let csv_data = "Op Name,OP Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)\nconv2d,MatMul,120.0,20,200\nrelu,Active,,3,4";
         let cursor = Cursor::new(csv_data);
         let result = parse_csv::<_, OperatorFromOpSummary>(cursor);
         assert!(result.is_err());
@@ -91,7 +91,7 @@ mod parser_tests {
 
     #[test]
     fn test_parse_with_blank_name_op_summary_csv() {
-        let csv_data = "Op Name,Op Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)\n,MatMul,120.0,20,200\nrelu,Active,30,3,4";
+        let csv_data = "Op Name,OP Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)\n,MatMul,120.0,20,200\nrelu,Active,30,3,4";
         let cursor = Cursor::new(csv_data);
         let result = parse_csv::<_, OperatorFromOpSummary>(cursor).unwrap();
         assert_eq!(result[0].name, "relu");
@@ -99,7 +99,7 @@ mod parser_tests {
 
     #[test]
     fn test_csv_injection_filter() {
-        let csv_data = "Op Name,Op Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)\n=CMD|' /C calc'!A0,A,100,10,20\nsafe_op,Op,50,5,6";
+        let csv_data = "Op Name,OP Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)\n=CMD|' /C calc'!A0,A,100,10,20\nsafe_op,Op,50,5,6";
         let cursor = Cursor::new(csv_data);
         let result = parse_csv::<_, OperatorFromOpSummary>(cursor).unwrap();
         assert_eq!(result.len(), 1);
@@ -109,7 +109,7 @@ mod parser_tests {
 
     #[test]
     fn test_empty_csv() {
-        let csv_data = "Op Name,Op Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)"; // 无数据行
+        let csv_data = "Op Name,OP Type,Task Duration(us),aiv_mte2_time(us),aiv_mte3_time(us)"; // 无数据行
         let cursor = Cursor::new(csv_data);
         let result = parse_csv::<_, OperatorFromOpSummary>(cursor);
         assert!(result.is_err());
