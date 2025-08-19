@@ -13,17 +13,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-const TensorVals = ({ name, value }: AttrProps<"tensor-vals">) => <div
-  className="flex justify-between">
-  <div className="w-24">
-    {name}
-  </div>
+type AttrMap = {
+    [K in AttrValue["type"]]: Extract<AttrValue, { type: K }>
+}
 
-  <div className="flex flex-1 flex-col">
-    {value.map((t, i) => <div key={t + i}>
-      {t}
-    </div>)}
-  </div>
-</div>
+type AttrProps<T extends AttrValue["type"]> = {
+    name: string
+    value: AttrMap[T]["value"]
+}
 
-export default TensorVals
+type Props = {
+    name: string
+    attr: AttrValue
+}
+
+type StringLikeProps = AttrProps<"string-like" | "tensor-val">

@@ -24,7 +24,6 @@ import useWorkerMessage from "./useWorkerMessage"
 
 const App = () => {
   const modelPath = useAtomValue(modelPathAtom)
-
   useWorkerMessage()
 
   return <div className="flex h-screen w-screen flex-col">

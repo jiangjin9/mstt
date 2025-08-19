@@ -13,30 +13,80 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { joinCls } from "libs"
+import { Tooltip } from "ui"
 import { useContext } from "react"
 import PropertiesContext from "../context"
-import IoItem from "./IoItem"
+import Divider from "../Divider"
 
 type Props = {
   i18key: string
   data: string[]
 }
 
-const InputOutput = ({ i18key, data }: Props) => {
+type IoItemProps = {
+  id: string
+}
+
+export const getInputOutput = ({ i18key, data }: Props, renderList: JSX.Element[]) => {
   const { t } = useContext(PropertiesContext)
 
   const processed = data.filter(t => t.length)
 
-  if (!processed.length) return null
-
-  return <>
-    <h1 className="my-2.5 font-medium text-slate-600 text-sm dark:text-slate-400">{t(i18key)}</h1>
-    <div className="my-2">
-      <div className="flex flex-col gap-y-2">
-        {data.map(i => <IoItem key={i} id={i}/>)}
-      </div>
-    </div>
-  </>
+  if (!processed.length) {
+    return
+  }
+  renderList.push(<Divider />, <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400">{t(i18key)}</h1>)
+  data.map((i) => renderList.push(<IoItem key={i} id={i} />))
 }
 
-export default InputOutput
+
+const IoItem = ({ id }: IoItemProps) => {
+  const { nodes, parameters } = useContext(PropertiesContext)
+
+  const content = nodes[id]?.opType ?? parameters[id]
+
+  const containerStyle = joinCls(
+    "group relative overflow-hidden rounded-xl my-[5px]",
+    "bg-gradient-to-br from-blue-500/10 to-purple-600/10 backdrop-blur-sm",
+    "border border-blue-500/20 dark:border-purple-600/30",
+    "px-2 py-1.5 transition-all duration-200 hover:shadow-md",
+    "hover:bg-gradient-to-br hover:from-blue-500/15 hover:to-purple-600/15"
+  )
+
+  const idStyle = joinCls(
+    "font-mono text-xs text-blue-600 dark:text-blue-400",
+    "truncate max-w-[140px] transition-colors",
+    "group-hover:text-blue-800 dark:group-hover:text-blue-300"
+  )
+
+  const contentStyle = joinCls(
+    "font-mono text-xs text-purple-600 dark:text-purple-400",
+    "truncate max-w-[160px] px-2 py-0.5 rounded",
+    "bg-gradient-to-r from-purple-200/70 to-violet-200/70",
+    "dark:from-purple-900/40 dark:to-violet-900/40",
+    "group-hover:from-purple-300 group-hover:to-violet-300",
+    "dark:group-hover:from-purple-800 dark:group-hover:to-violet-800"
+  )
+
+  return <div className={containerStyle}>
+    <div className="flex items-center justify-between gap-3">
+      <Tooltip content={id} className="w-full truncate">
+        <span className={idStyle}>{id}</span>
+      </Tooltip>
+      {content && (
+        <Tooltip content={content} className="w-full truncate">
+          <span className={contentStyle}>{content}</span>
+        </Tooltip>
+      )}
+    </div>
+
+    <div
+      className={joinCls(
+        "absolute top-0 right-0 h-full w-0.5 bg-gradient-to-b from-blue-500/0",
+        "to-purple-600/0 transition-all duration-300 group-hover:w-1",
+        "group-hover:from-blue-500/60 group-hover:to-purple-600/60"
+      )}
+    />
+  </div>
+}

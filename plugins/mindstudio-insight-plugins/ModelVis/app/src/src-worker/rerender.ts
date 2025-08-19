@@ -24,7 +24,7 @@ import {
     Zoom
 } from "./worker"
 
-const rerender = () => {
+const rerender = async () => {
     Ctx.clearRect(0, 0, Width, Height)
     Ctx.resetTransform()
 
