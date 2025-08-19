@@ -1,5 +1,5 @@
 # TensorBoard 监控可视化插件
-一个用于可视化模型监控指标的TensorBoard插件，支持热力图和趋势图分析。项目文件中提供将CSV格式的监控数据导入SQLite数据库的脚本，然后使用可插件生成交互式可视化界面。
+一个用于可视化模型监控指标的TensorBoard插件，支持step、rank和moduleName指标的热力图和趋势图分析。项目文件中提供将CSV格式的监控数据导入SQLite数据库的脚本，然后使用可插件生成可视化交互式界面。
 
 ## 核心功能
 - **数据导入DB**：将monitor工具CSV文件转换为SQLite格式
@@ -26,11 +26,15 @@ graph LR
 ## 安装指南
 
 1. 克隆项目仓库
-git clone https://gitee.com/jiandaobao/MoniVis.git
+git clone https://gitee.com/ascend/mstt.git -b poc
 
-2. 安装插件包：
+2. 进入目录 `plugins/tensorboard-plugins/tb_graph_ascend` 下
 ```bash
-cd MoniVis
+cd monvis_plugin/fe
+// 安装前端依赖
+npm install --force
+// Windows系统
+npm run buildWin
 pip install -e .
 ```
 
