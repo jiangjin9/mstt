@@ -92,7 +92,6 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
 
   const handleMouseUpOrLeave = () => {
     setIsDragging(false)
-    isMoveRef.current = false
   }
 
   const handleClick = ({ clientX, clientY }: MouseEvent) => {
