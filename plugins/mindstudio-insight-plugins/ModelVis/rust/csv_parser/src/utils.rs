@@ -5,7 +5,6 @@ pub fn check_csv_injection(field: &str, row_count: usize) -> bool {
         if "=+@-".contains(first_char) {
             let e_field = escape_special_chars(field);
             eprintln!("Line {}, Potential CSV formula injection detected, filtered: {}", row_count, &e_field);
-            // 可选择跳过或转义
             return true;
         }
     }

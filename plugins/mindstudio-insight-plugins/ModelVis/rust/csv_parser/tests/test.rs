@@ -42,10 +42,10 @@ mod tests {
         match parse_operator_csv(path) {
             Ok(ops) => {
                 assert_eq!(ops.len(), 2);
-                assert_eq!(ops.get("MatMul").unwrap().avg_duration_us, 160.0);
-                assert_eq!(ops.get("MatMul").unwrap().avg_mte2_time_us, 20.0);
+                assert_eq!(ops.get("MatMul").unwrap().avg_duration_us, 120.0);
+                assert_eq!(ops.get("MatMul").unwrap().avg_memory_move_time_us, 23.0);
                 assert_eq!(ops.get("Active").unwrap().avg_duration_us, 30.0);
-                assert_eq!(ops.get("Active").unwrap().avg_mte2_time_us, 3.0);
+                assert_eq!(ops.get("Active").unwrap().avg_memory_move_time_us, 7.0);
             },
             Err(err) => panic!("Error occurred while parsing csv: {}", err),
         }

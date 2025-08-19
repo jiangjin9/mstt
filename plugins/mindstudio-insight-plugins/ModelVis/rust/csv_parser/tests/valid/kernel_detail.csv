@@ -1,4 +1,4 @@
-Name,Type,Duration(us),aiv_mte2_time(us),
-conv2d,MatMul,120.0,20,
-relu,Active,30,3,
-matmul,MatMul,200,20,
+Name,Type,Duration(us),aiv_mte2_time(us),aiv_mte3_time(us),
+conv2d,MatMul,120.0,20,3,
+relu,Active,30,3,4,
+matmul,MatMul,200,N/A,5,
