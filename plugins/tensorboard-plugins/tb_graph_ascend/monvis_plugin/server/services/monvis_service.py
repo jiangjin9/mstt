@@ -179,11 +179,12 @@ class MonvisService():
                         table, stat, "t.step = ? AND t.rank = ?", (
                             dim_x, dim_y)
                     )
-                    trend_data.extend(
-                        (row['target_id'], self.repo.query_trend_data(row), row[stat])
+                trend_data.extend(
+                        (row['target_id'], self.repo.get_module_name(row), row[stat])
                         for row in rows
                     )
-                dimensions, values = list(zip(*sorted(trend_data, key=lambda x: x[0])))[1:]
+                dimensions, values = list(zip(
+                    *sorted(trend_data, key=lambda x: x[0])))[1:]
             return {
                 'success': True,
                 'data': {
