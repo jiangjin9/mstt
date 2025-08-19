@@ -35,7 +35,7 @@ const App = () => {
   const [nodesEdges, setNodesEdges] = useAtom(nodesEdgesAtom)
   const currentGraph = useAtomValue(currentGraphAtom)
   const subgraphs = useAtomValue(subgraphesAtom)
-  
+
   useWorkerMessage()
 
   useEffect(() => {
@@ -72,16 +72,16 @@ const App = () => {
   }, [currentGraph, JSON.stringify(subgraphs)]);
 
   return <div className="flex h-screen w-screen flex-col">
-    <Loading/>
-    <Toaster position="bottom-right" closeButton richColors/>
+    <Loading />
+    <Toaster position="bottom-right" closeButton richColors />
     {modelPath
       ? <>
-        <Toolbar/>
+        <Toolbar />
         <div className="flex-1">
-          <ModelStructure/>
+          <ModelStructure />
         </div>
       </>
-      : <FileUpload/>
+      : <FileUpload />
     }
   </div>
 }

@@ -144,7 +144,7 @@ const Fsg = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<boolean>(false)
   const [width, setWidth] = useState<number>(690)
-  const [top, setTop] = useState<number>(5)
+  const [top, setTop] = useState<number>(60)
   const [left, setLeft] = useState<number>(10)
   const [isLock, setIsLock] = useState<boolean>(false)
   const [fsgVis, setFsgVis] = useAtom(fsgVisibleAtom)
@@ -227,6 +227,9 @@ const Fsg = () => {
     })
     setTop(oTop => {
       const newTop = oTop + moveY
+      if (newTop < 50) {
+        return 50
+      }
       if (newTop > window.innerHeight - 80) {
         return window.innerHeight - 80
       }
