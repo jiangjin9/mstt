@@ -19,6 +19,7 @@ import { isPointOnEdge } from "./is-point-on-edge"
 import { getNodeBounds } from "./libs"
 import render from "./render"
 import rerender from "./rerender"
+import { getSubgraph } from "../libs"
 
 /**
  * ## Explanation
@@ -216,11 +217,18 @@ const handleToggleTheme = (payload: ToggleThemePayload) => {
 }
 
 const handleHitTest = (payload: HitTestPayload) => {
-    const { clientX, clientY } = payload
+    const { clientX, clientY, allGraphs, translateCache } = payload
 
     const data = hitTest(clientX, clientY)
-    self.postMessage({ type: "hit-test/ret", data })
+    let currentGraph = null
+    let translate = { x: 0, y: 0 }
+    if (data?.id) {
+        currentGraph = getSubgraph(allGraphs, data.id)
+        translate = translateCache[currentGraph?.name] ?? { x: 0, y: 0 }
+    }
+    self.postMessage({ type: "hit-test/ret", data, currentGraph, translate })
 }
+
 
 const hitTest = (cx: number, cy: number) => {
     for (const node of VisibleNodes) {

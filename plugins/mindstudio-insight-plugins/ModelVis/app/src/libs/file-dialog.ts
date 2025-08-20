@@ -19,13 +19,17 @@ const EntryFilter: Record<string, DialogFilter> = {
     pb: {
         name: "pb format model",
         extensions: ["onnx", "mindir", "geir", "pbtxt"]
+    },
+    csv: {
+        name: "operator csv",
+        extensions: ["csv"]
     }
 }
 
-export const openDialog = () =>
+export const openDialog = (key: string = "pb") =>
     open({
         multiple: false,
         directory: false,
         canCreateDirectories: true,
-        filters: [EntryFilter.pb]
+        filters: [EntryFilter[key]]
     })
