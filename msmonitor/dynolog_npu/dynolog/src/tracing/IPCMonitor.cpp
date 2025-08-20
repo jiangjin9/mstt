@@ -26,13 +26,30 @@ const std::string kLibkinetoRequest = "req";
 const std::string kLibkinetoContext = "ctxt";
 const std::string kLibkinetoData = "data";
 
-IPCMonitor::IPCMonitor(const std::string& ipc_fabric_name)
+IPCMonitor::IPCMonitor(const std::string &exportPath, int32_t exportCnt, const std::string& ipc_fabric_name)
 {
     ipc_manager_ = FabricManager::factory(ipc_fabric_name);
     data_ipc_manager_ = FabricManager::factory(ipc_fabric_name + "_data");
     // below ensures singleton exists
     LOG(INFO) << "Kineto config manager : active processes = "
         << LibkinetoConfigManager::getInstance()->processCount("0");
+    if (!exportPath.empty()) {
+        exportPath_ = exportPath;
+        if (exportCnt <= 0) {
+            LOG(WARNING) << "Invalid export count, using default value of 10";
+            exportCnt = 10;
+        }
+        LOG(INFO) << "Exporting metrics to file : " << exportPath << ", export count: " << exportCnt;
+        loggerGenerator_ = std::make_unique<LoggerGenerator>(exportPath, exportCnt);
+        loggerGenerator_->start();
+    }
+}
+
+IPCMonitor::~IPCMonitor()
+{
+    if (loggerGenerator_) {
+        loggerGenerator_->stop();
+    }
 }
 
 void IPCMonitor::loop()
@@ -90,18 +107,21 @@ void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
 
 void IPCMonitor::LogData(const nlohmann::json& result)
 {
+    if (!exportPath_.empty()) {
+        return; // No logging if exportPath is set
+    }
     auto timestamp = result["timestamp"].get<uint64_t>();
     logger_->logUint("timestamp", timestamp);
     auto duration = result["duration"].get<uint64_t>();
     logger_->logUint("duration", duration);
-    auto deviceId = result["deviceId"].get<std::uint64_t>();
-    logger_->logStr("deviceId", std::to_string(deviceId));
-    auto kind = result["kind"].get<std::string>();
-    logger_->logStr("kind", kind);
-    if (result.contains("domain") && result["domain"].is_string()) {
-        auto domain = result["domain"].get<std::string>();
-        logger_->logStr("domain", domain);
-    }
+    auto id1 = result["id1"].get<uint64_t>();
+    logger_->logUint("id1", id1);
+    auto id2 = result["id2"].get<uint64_t>();
+    logger_->logUint("id2", id2);
+    auto name = result["name"].get<std::string>();
+    logger_->logStr("name", name);
+    auto sourceKind = result["sourceKind"].get<std::string>();
+    logger_->logStr("sourceKind", sourceKind);
     logger_->finalize();
 }
 
