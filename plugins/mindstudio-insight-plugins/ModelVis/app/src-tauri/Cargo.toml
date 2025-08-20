@@ -18,6 +18,7 @@ smartstring = { workspace = true }
 ahash = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+csv_parser = { path = "../../rust/csv_parser" }
 parser = { path = "../../rust/parser" }
 layout = { path = "../../rust/layout" }
 fsg = { path = "../../rust/fsg" }

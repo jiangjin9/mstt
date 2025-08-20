@@ -572,6 +572,7 @@ dependencies = [
 name = "csv_parser"
 version = "0.1.0"
 dependencies = [
+ "ahash",
  "anyhow",
  "csv",
  "serde",
@@ -4394,6 +4395,7 @@ version = "0.1.0"
 dependencies = [
  "ahash",
  "anyhow",
+ "csv_parser",
  "fsg",
  "layout",
  "parser",
