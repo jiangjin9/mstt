@@ -42,8 +42,8 @@
         "displayFsgs": "标记重复结构",
         "hideFsgs": "隐藏重复结构",
         "invalidQueryWarning": "无效查询条件：结构中节点数量范围左侧不能大于右侧",
-        "meanMte2Time": "Mte2平均时间(us)",
-        "totalMte2Time": "Mte2总时间(us)",
+        "meanMteTime": "Mte平均时间(us)",
+        "totalMteTime": "Mte总时间(us)",
         "importCSV": "导入CSV"
     }
 }

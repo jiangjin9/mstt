@@ -58,17 +58,17 @@ const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
     })
 
     const meanDuration = getOpStructAvgTime(item.optype_struct, 'avg_duration_us')
-    const meanMte2Time = getOpStructAvgTime(item.optype_struct, 'avg_mte2_time_us')
+    const meanMteTime = getOpStructAvgTime(item.optype_struct, 'avg_memory_move_time_us')
 
     return {
-      key: `${item.optype_struct}_${index}_${meanDuration}_${meanMte2Time}`,
+      key: `${item.optype_struct}_${index}_${meanDuration}_${meanMteTime}`,
       fsg: item.optype_struct,
       count: nodes.length,
       nodeCount: item.instances[0]?.node_num ?? 0,
       meanDuration,
       totalDuration: meanDuration * nodes.length,
-      meanMte2Time,
-      totalMte2Time: meanMte2Time * nodes.length,
+      meanMteTime,
+      totalMteTime: meanMteTime * nodes.length,
       nodes
     }
   }).filter(item => item.count > 0 && item.nodeCount > 0)
@@ -119,19 +119,19 @@ const getColumns = (t: I18nFunc): ColumnsType<FsgTableRow> => {
       render: (value) => (value > 0 ? value : 'NA')
     },
     {
-      dataIndex: 'meanMte2Time',
-      title: t('fsg.meanMte2Time'),
+      dataIndex: 'meanMteTime',
+      title: t('fsg.meanMteTime'),
       width: 165,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanMte2Time - b.meanMte2Time,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanMteTime - b.meanMteTime,
       render: (value) => (value > 0 ? value : 'NA')
     },
     {
-      dataIndex: 'totalMte2Time',
-      title: t('fsg.totalMte2Time'),
+      dataIndex: 'totalMteTime',
+      title: t('fsg.totalMteTime'),
       width: 160,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalMte2Time - b.totalMte2Time,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalMteTime - b.totalMteTime,
       render: (value) => (value > 0 ? value : 'NA')
     }
   ]

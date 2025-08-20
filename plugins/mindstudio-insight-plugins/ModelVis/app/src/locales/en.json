@@ -42,8 +42,8 @@
         "displayFsgs": "Display",
         "hideFsgs": "Hide",
         "invalidQueryWarning": "Invalid Condition: The number of nodes on the left side cannot be greater than that on the right side",
-        "meanMte2Time": "Mean Mte2 Time(us)",
-        "totalMte2Time": "Total Mte2 Time(us)",
+        "meanMteTime": "Mean Mte Time(us)",
+        "totalMteTime": "Total Mte Time(us)",
         "importCSV": "Import CSV"
     }
 }
