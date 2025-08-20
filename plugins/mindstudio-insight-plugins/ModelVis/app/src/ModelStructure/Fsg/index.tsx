@@ -137,6 +137,9 @@ const getColumns = (t: I18nFunc): ColumnsType<FsgTableRow> => {
   ]
 }
 
+const DEFAULT_TOP = 60
+const DEFAULT_MARGIN = 80
+
 const Fsg = () => {
   const [visible, setVisible] = useAtom(fsgPanelVisibleAtom)
   const t = useI18n()
@@ -144,7 +147,7 @@ const Fsg = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<boolean>(false)
   const [width, setWidth] = useState<number>(690)
-  const [top, setTop] = useState<number>(5)
+  const [top, setTop] = useState<number>(DEFAULT_TOP)
   const [left, setLeft] = useState<number>(10)
   const [isLock, setIsLock] = useState<boolean>(false)
   const [fsgVis, setFsgVis] = useAtom(fsgVisibleAtom)
@@ -220,15 +223,18 @@ const Fsg = () => {
   const moveContainer: ResizerType['callback'] = (moveX, moveY) => {
     setLeft(oLeft => {
       const newLeft = oLeft + moveX
-      if (newLeft > window.innerWidth - 80) {
-        return window.innerWidth - 80
+      if (newLeft > window.innerWidth - DEFAULT_MARGIN) {
+        return window.innerWidth - DEFAULT_MARGIN
       }
       return newLeft > 0 ? newLeft : 0
     })
     setTop(oTop => {
       const newTop = oTop + moveY
-      if (newTop > window.innerHeight - 80) {
-        return window.innerHeight - 80
+      if (newTop < DEFAULT_TOP) {
+        return DEFAULT_TOP
+      }
+      if (newTop > window.innerHeight - DEFAULT_MARGIN) {
+        return window.innerHeight - DEFAULT_MARGIN
       }
       return newTop > 0 ? newTop : 0
     })

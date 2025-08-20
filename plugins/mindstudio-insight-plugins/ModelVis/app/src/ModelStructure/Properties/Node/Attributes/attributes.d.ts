@@ -21,3 +21,10 @@ type AttrProps<T extends AttrValue["type"]> = {
     name: string
     value: AttrMap[T]["value"]
 }
+
+type Props = {
+    name: string
+    attr: AttrValue
+}
+
+type StringLikeProps = AttrProps<"string-like" | "tensor-val">

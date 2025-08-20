@@ -13,17 +13,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-const TensorVals = ({ name, value }: AttrProps<"tensor-vals">) => <div
-  className="flex justify-between">
-  <div className="w-24">
-    {name}
-  </div>
+import { useContext } from "react"
+import Divider from "../../Divider"
+import PropertiesContext from "../../context"
+import { Attribute } from "./Attribute"
 
-  <div className="flex flex-1 flex-col">
-    {value.map((t, i) => <div key={t + i}>
-      {t}
-    </div>)}
-  </div>
-</div>
+export const getAttributes = (attributes: [string, AttrValue][], renderList: JSX.Element[]) => {
+  const { t } = useContext(PropertiesContext)
 
-export default TensorVals
+  if (!attributes.length) {
+    return
+  }
+  renderList.push(<Divider />, <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400">{t("panel.attrs")}</h1>)
+  attributes.forEach(([name, attr]) => renderList.push(<Attribute key={name} name={name} attr={attr} />))
+}

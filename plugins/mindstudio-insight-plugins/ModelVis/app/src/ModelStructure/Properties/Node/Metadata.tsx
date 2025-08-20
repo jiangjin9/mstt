@@ -21,7 +21,7 @@ import PropertiesContext from "../context"
 type MetadataItemProps = {
   i18nKey: string
   value: string
-  tooltip: boolean
+  tooltip?: boolean
 }
 
 const MetadataItem = ({i18nKey, value, tooltip}: MetadataItemProps) => {
@@ -29,7 +29,8 @@ const MetadataItem = ({i18nKey, value, tooltip}: MetadataItemProps) => {
 
   const valueLabel = <div className={joinCls(
     "font-mono font-semibold text-slate-700 text-sm dark:text-slate-200",
-    "truncate rounded-lg bg-slate-100/50 px-2 py-1 dark:bg-slate-800/50"
+    "truncate rounded-lg bg-slate-100/50 px-2 py-1 dark:bg-slate-800/50",
+    "max-w-[200px] "
   )}>
     {value}
   </div>

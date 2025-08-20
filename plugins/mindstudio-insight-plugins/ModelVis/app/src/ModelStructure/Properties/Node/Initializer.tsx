@@ -15,23 +15,10 @@
 
 import Divider from "../Divider"
 
-type Props = {
-  data?: Tensor[]
+export const getInitializer = (data: Tensor[], renderList: JSX.Element[]) => {
+  if (!data) {
+    return
+  }
+  renderList.push(<Divider />, <div>Initializer</div>)
+  data.forEach((t, i) => renderList.push(<div key={i}>【{t.category}】{t.repr}</div>))
 }
-
-const Initializer = ({data}: Props) => {
-  if (!data) return null
-
-  return <>
-    <div>Initializer</div>
-    <div>
-      {data.map((t, i) => <div key={i}>
-        【{t.category}】{t.repr}
-      </div>)}
-    </div>
-
-    <Divider/>
-  </>
-}
-
-export default Initializer
