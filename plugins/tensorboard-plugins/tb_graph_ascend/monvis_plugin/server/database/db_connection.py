@@ -34,30 +34,8 @@ class DBConnection:
         self.db_path = db_path
         self.conn = self._initialize_db_connection()
 
-    def is_connected(self) -> bool:
-        """Check if database is connected."""
-        return self.conn is not None
-    
-    def _initialize_db_connection(self) -> None:
-        """Initialize database connection."""
-        try:
-            # 目录安全校验
-            directory = str(os.path.dirname(self.db_path))
-            success, error = self.safe_check_load_file_path(directory, True)
-            if not success:
-                raise PermissionError(error)
-            # 文件安全校验
-            success, error = self.safe_check_load_file_path(self.db_path)
-            if not success:
-                raise PermissionError(error)
-            conn = sqlite3.connect(self.db_path, check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            return conn
-        except sqlite3.Error as e:
-            logger.error(f"Error connecting to database: {e}")
-            return None
-
-    def bytes_to_human_readable(self, size_bytes, decimal_places=2):
+    @classmethod
+    def _bytes_to_human_readable(cls, size_bytes, decimal_places=2):
         """
         将字节大小转换为更易读的格式（如 KB、MB、GB 等）。
         
@@ -77,7 +55,30 @@ class DBConnection:
 
         return f"{size_bytes:.{decimal_places}f} {units[unit_index]}"
 
-    def safe_check_load_file_path(self, file_path, is_dir=False):
+    def is_connected(self) -> bool:
+        """Check if database is connected."""
+        return self.conn is not None
+    
+    def _initialize_db_connection(self) -> None:
+        """Initialize database connection."""
+        try:
+            # 目录安全校验
+            directory = str(os.path.dirname(self.db_path))
+            success, error = self._safe_check_load_file_path(directory, True)
+            if not success:
+                raise PermissionError(error)
+            # 文件安全校验
+            success, error = self._safe_check_load_file_path(self.db_path)
+            if not success:
+                raise PermissionError(error)
+            conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+            return conn
+        except sqlite3.Error as e:
+            logger.error(f"Error connecting to database: {e}")
+            return None
+
+    def _safe_check_load_file_path(self, file_path, is_dir=False):
         # 权限常量定义
         file_path = os.path.normpath(file_path)  # 标准化路径
         real_path = os.path.realpath(file_path)
@@ -105,8 +106,8 @@ class DBConnection:
                     f"Directory lacks read permission for others, there may be a risk of data tampering.")
             # 文件大小校验
             if not is_dir and os.path.getsize(file_path) > MAX_FILE_SIZE:
-                file_size = self.bytes_to_human_readable(os.path.getsize(file_path))
-                max_size = self.bytes_to_human_readable(MAX_FILE_SIZE)
+                file_size = self._bytes_to_human_readable(os.path.getsize(file_path))
+                max_size = self._bytes_to_human_readable(MAX_FILE_SIZE)
                 raise PermissionError(
                     f"File size exceeds limit ({file_size} > {max_size})")
             # 非windows系统下，属主检查
