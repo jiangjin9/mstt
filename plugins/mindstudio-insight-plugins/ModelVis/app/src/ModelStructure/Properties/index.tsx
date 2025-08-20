@@ -46,7 +46,7 @@ const Properties = () => {
     <div className={joinCls(
       "absolute top-16 right-16 z-50 max-h-3/4 w-64 sm:w-80",
       "rounded-2xl shadow-xl backdrop-blur-sm hover:shadow-2xl",
-      "flex select-none flex-col overflow-hidden transition-all duration-300",
+      "flex flex-col overflow-hidden transition-all duration-300",
       "glass-effect border border-white/20 dark:border-slate-700/50",
     )}>
       <Header isNode={isNode}/>

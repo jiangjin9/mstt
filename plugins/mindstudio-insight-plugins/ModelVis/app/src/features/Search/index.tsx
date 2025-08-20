@@ -38,7 +38,7 @@ const Search = () => {
   return <button
     type="button"
     className={joinCls(
-      "relative mr-6 flex w-40 select-none items-center rounded-md",
+      "relative mr-6 flex w-40 items-center rounded-md",
       "bg-gray-50 px-2.5 py-1.5 ring-indigo-300 transition-colors",
       "active:ring-2 active:ring-indigo-200 dark:bg-dark-light",
       "ring-1 dark:ring-indigo-100 dark:active:ring-indigo-50"

@@ -46,6 +46,8 @@ type HitTestPayload = {
     type: "hit-test"
     clientX: number
     clientY: number
+    allGraphs: LayoutRet
+    translateCache: {[key:string]:Translate}
 }
 
 type HighlightPayload = {

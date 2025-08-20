@@ -91,7 +91,7 @@ export const SearchModal = () => {
       ref={ref}
       className={joinCls(
           "-translate-x-1/2 fixed top-28 left-1/2 z-50 flex h-[55%]",
-          "w-full max-w-2xl select-none flex-col rounded-lg py-8 pr-3",
+          "w-full max-w-2xl flex-col rounded-lg py-8 pr-3",
           "bg-[#fcfcfc] pl-12 shadow-lg dark:bg-dark-secondary"
       )}
   >
@@ -104,7 +104,7 @@ export const SearchModal = () => {
           placeholder={t("searchNodeEdge")}
           className={joinCls(
               "h-12 w-full pr-3 pl-9 text-sm lg:h-14 lg:pl-12 lg:text-base",
-              "select-none rounded-lg bg-white outline-none ring-1 ring-inset",
+              "rounded-lg bg-white outline-none ring-1 ring-inset",
               "ring-violet-300 transition-color duration-150 dark:ring-violet-50",
               "focus:bg-white focus:text-gray-600 dark:bg-dark-medium",
               "dark:focus:bg-dark-primary dark:focus:text-white"

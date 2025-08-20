@@ -30,8 +30,8 @@
         "recent": "最近的项目"
     },
     "fsg": {
-        "minRepeatTimes": "至少重复：",
-        "nodeInFsg": "结构中节点数量",
+        "minRepeatTimes": "至少重复:",
+        "nodeInFsg": "结构中节点数量:",
         "query": "查询",
         "fsg": "结构",
         "count": "出现次数",
@@ -41,6 +41,9 @@
         "paginationTotal": "总共{total}条",
         "displayFsgs": "标记重复结构",
         "hideFsgs": "隐藏重复结构",
-        "invalidQueryWarning": "无效查询条件：结构中节点数量范围左侧不能大于右侧"
+        "invalidQueryWarning": "无效查询条件：结构中节点数量范围左侧不能大于右侧",
+        "meanMteTime": "Mte平均时间(us)",
+        "totalMteTime": "Mte总时间(us)",
+        "importCSV": "导入CSV"
     }
 }

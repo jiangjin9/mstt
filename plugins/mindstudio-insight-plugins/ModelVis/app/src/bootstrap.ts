@@ -14,14 +14,8 @@
 // limitations under the License.
 
 import { LogicalSize } from "@tauri-apps/api/dpi"
-import { once } from "@tauri-apps/api/event"
 import { currentMonitor, type Monitor } from "@tauri-apps/api/window"
 import NativeWindow from "./native"
-import { recentProjCache } from "./stores"
-
-await once("tauri://close-requested", () => {
-    localStorage.setItem("recentProj", JSON.stringify(recentProjCache.items))
-})
 
 document.addEventListener(
     "wheel",
@@ -29,7 +23,12 @@ document.addEventListener(
     { passive: false }
 )
 document.addEventListener("contextmenu", e => e.preventDefault(), { passive: false })
-document.addEventListener("keydown", e => (e.ctrlKey || e.metaKey) && e.preventDefault(), {
+document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && ["c", "v"].includes(e.key.toLocaleLowerCase())) {
+        return
+    }
+    (e.ctrlKey || e.metaKey) && e.preventDefault()
+}, {
     passive: false
 })
 

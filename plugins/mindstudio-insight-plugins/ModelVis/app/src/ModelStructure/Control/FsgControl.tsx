@@ -30,7 +30,7 @@ const FsgControl = () => {
     setVisible(!visible)
   }
 
-  return <button type="button" onClick={handleToggleFsg}>
+  return <button id="fsgControlBtn" type="button" onClick={handleToggleFsg}>
     <Tooltip content={t(i18nKey)}
              className="inline-flex h-full items-center">
       <FsgIcon className="mt-0.5 h-4 w-5" style={{color: visible ? '#007AFF' : undefined}}/>

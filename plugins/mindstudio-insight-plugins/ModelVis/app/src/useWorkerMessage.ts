@@ -13,67 +13,69 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useAtomValue, useSetAtom } from "jotai"
+import { useSetAtom } from "jotai"
 import {
-    allGraphAtom, currentGraphAtom,
+    currentGraphAtom,
     dynamicNodesAtom,
-    searchResultAtom, subgraphesAtom, translateAtom, useSelectionHistory,
+    searchResultAtom,
+    subgraphesAtom,
+    translateAtom,
+    useSelectionHistory,
 } from "./stores"
 import WebWorker from "./worker"
-import { getSubgraph } from "./libs";
-import { useAtom } from "jotai/index";
 import { listen } from "@tauri-apps/api/event";
+import { useEffect } from "react";
 
 const PARSE_GRAPH_EVENT = "parse_graph_success"
 
 const useWorkerMessage = () => {
     const setSearchResult = useSetAtom(searchResultAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
-    const allGraphs = useAtomValue(allGraphAtom)
     const setCurrentGraph = useSetAtom(currentGraphAtom)
-    const [translate, setTranslate] = useAtom(translateAtom)
-    const [subgraphs, setSubGraphs] = useAtom(subgraphesAtom)
+    const setTranslate = useSetAtom(translateAtom)
+    const setSubGraphs = useSetAtom(subgraphesAtom)
     const { update, clear } = useSelectionHistory()
 
-    WebWorker.onmessage = ({ data: payload }) => {
-        switch (payload.type) {
-            case "search/ret":
-                setSearchResult(payload.nodes)
-                break
+    useEffect(() => {
+        WebWorker.onmessage = ({ data: payload }) => {
+            switch (payload.type) {
+                case "search/ret":
+                    setSearchResult(payload.nodes)
+                    break
 
-            case "hit-test/ret": {
-                const ret = payload?.data
-                if (ret?.id) {
-                    const currentGraph = getSubgraph(allGraphs, ret.id)
-                    if (currentGraph) {
-                        setCurrentGraph(currentGraph)
-                        if (translate.x !== 0 || translate.y !== 0) {
-                            setTranslate({ x: 0, y: 0 })
+                case "hit-test/ret": {
+                    const ret = payload?.data
+                    if (ret?.id) {
+                        if (payload.currentGraph) {
+                            setCurrentGraph(payload.currentGraph)
+                            setTranslate(payload.translate)
+                        } else {
+                            update(ret.id)
                         }
-                    } else {
-                        update(ret.id)
                     }
+                    else if (ret?.source) update({
+                        source: ret?.source, target: ret?.target
+                    })
+                    else clear()
+                    break
                 }
-                else if (ret?.source) update({
-                    source: ret?.source, target: ret?.target
-                })
-                else clear()
-                break
+
+                case "dynamic-nodes":
+                    setDynamicNodes(payload.dynamicNodes)
+                    break
             }
-
-            case "dynamic-nodes":
-                setDynamicNodes(payload.dynamicNodes)
-                break
         }
-    }
 
-    listen<GraphData>(PARSE_GRAPH_EVENT, (event: any) => {
-        const { model } = event.payload
-        if (model?.name) {
-            subgraphs[model.name] = event.payload
-            setSubGraphs({ ...subgraphs })
-        }
-    })
+        listen<GraphData>(PARSE_GRAPH_EVENT, (event: any) => {
+            const { model } = event.payload
+            if (model?.name) {
+                setSubGraphs((oVal) => {
+                    oVal[model.name] = event.payload
+                    return { ...oVal }
+                })
+            }
+        })
+    }, [])
 }
 
 export default useWorkerMessage

@@ -31,7 +31,8 @@ import {
   translateAtom,
   useZoom,
   currentGraphAtom,
-  allGraphAtom
+  allGraphAtom,
+  translateCacheAtom
 } from "stores"
 import {
   workerHitTest,
@@ -45,13 +46,17 @@ import Control from "./Control"
 import Dynamic from "./Dynamic"
 import Properties from "./Properties"
 import Fsg from "./Fsg"
+import { isEqual } from "lodash"
 
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
+  const isMoveRef = useRef(false)
   const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
+  const allGraphs = useAtomValue(allGraphAtom)
   const data = useAtomValue(nodesEdgesAtom)
-
+  const currentGraph = useAtomValue(currentGraphAtom)
   const [translate, setTranslate] = useAtom(translateAtom)
+  const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
   const [zoom, zoomIn, zoomOut] = useZoom()
   const theme = useAtomValue(themeAtom)
   const fsgVis = useAtomValue(fsgVisibleAtom)
@@ -76,21 +81,33 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
 
     const translateX = clientX + origin.x
     const translateY = clientY + origin.y
-
-    setTranslate({ x: translateX, y: translateY })
+    const newTranslate = { x: translateX, y: translateY }
+    setTranslate((oldTranslate) => {
+      if (!isEqual(newTranslate, oldTranslate)) {
+        isMoveRef.current = true
+      }
+      return newTranslate
+    })
   }
 
   const handleMouseUpOrLeave = () => {
-    if (isDragging) setIsDragging(false)
+    setIsDragging(false)
   }
 
   const handleClick = ({ clientX, clientY }: MouseEvent) => {
-    if (isDragging) return
+    if (isDragging || isMoveRef.current) {
+      isMoveRef.current = false
+      return
+    }
+    setTranslateCache((oVal => {
+      oVal[currentGraph.name] = translate
+      return oVal
+    }))
 
     const px = (clientX - bbox.left - translate.x) / zoom
     const py = (clientY - bbox.top - translate.y) / zoom
 
-    workerHitTest(px, py)
+    workerHitTest(px, py, allGraphs, translateCache)
   }
 
   const handleWheel = debounce((ev: WheelEvent) => {
@@ -174,22 +191,25 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
 const GraphPath = () => {
   const [currentGraph, setCurrentGraph] = useAtom(currentGraphAtom)
   const [translate, setTranslate] = useAtom(translateAtom)
+  const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
   const allGraphs = useAtomValue(allGraphAtom)
   if (!currentGraph || !allGraphs || currentGraph.paths.length < 1) return null
 
   const onClickPath = (graphName: string) => {
     const targetGraph = getSubgraph(allGraphs, graphName)
     if (targetGraph) {
+      setTranslateCache((oVal => {
+        oVal[currentGraph.name] = translate
+        return oVal
+      }))
       setCurrentGraph(targetGraph)
-      if (translate.x !== 0 || translate.y !== 0) {
-        setTranslate({ x: 0, y: 0 })
-      }
+      setTranslate(translateCache[graphName] ?? { x: 0, y: 0 })
     }
   }
 
   return <div className={joinCls(
     "absolute bottom-20 left-16 z-50 px-4 py-2.5",
-    "grid select-none gap-x-2 rounded-xl",
+    "grid gap-x-2 rounded-xl",
     "auto-cols-min grid-flow-col content-center",
     "bg-neutral-100 dark:bg-dark-light"
   )}>
@@ -209,12 +229,12 @@ const ModelStructure = () =>
       <>
         <Grid {...props} />
         <ModelStructureComp {...props} />
-        <GraphPath/>
-        <Fsg/>
-        <Properties/>
-        <Control/>
-        <SearchModal/>
-        <Dynamic/>
+        <GraphPath />
+        <Fsg />
+        <Properties />
+        <Control />
+        <SearchModal />
+        <Dynamic />
       </>
     )}
   </Responsive>

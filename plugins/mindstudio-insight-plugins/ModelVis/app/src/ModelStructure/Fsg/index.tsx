@@ -18,23 +18,34 @@ import { useAtomValue } from 'jotai'
 import { joinCls } from 'libs'
 import Filter from './Filter'
 import {
-  loadingAtom,
   modelPathAtom,
   fsgPanelVisibleAtom,
   fsgVisibleAtom, themeAtom, currentGraphAtom
 } from '../../stores'
-import { useAtom, useSetAtom } from 'jotai/index'
+import { useAtom } from 'jotai/index'
 import { invoke } from '@tauri-apps/api/core'
 import type { ColumnsType } from 'antd/es/table'
-import { ConfigProvider, Table, theme } from 'antd'
-import { useEffect, useState } from 'react'
+import { ConfigProvider, message, Table, theme } from 'antd'
+import { useEffect, useRef, useState } from 'react'
 import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
+import { Resizer, type ResizerType } from 'ui/Resizer'
+import Pushpin from "icons/pushpin.svg?react"
 
 /**
  * The current algorithm is flawed, results returned are duplicated,
  * and there are differences only in order
  * @param graphs Array of NodeId array
  */
+let opDuration: OpDuration = {}
+let fsgDataCach: FsgRet[] = []
+
+const getOpStructAvgTime = (opStruct: string, type: TimeType): number => {
+  const opList = opStruct.split(',')
+  let avgTime = 0
+  opList.forEach(op => (avgTime += opDuration[op]?.[type] ?? 0))
+  return avgTime
+}
+
 const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
   const seen = new Set<string>()
   return graphs.map((item, index) => {
@@ -46,13 +57,18 @@ const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
       return seen.has(key) ? false : seen.add(key) && true
     })
 
+    const meanDuration = getOpStructAvgTime(item.optype_struct, 'avg_duration_us')
+    const meanMteTime = getOpStructAvgTime(item.optype_struct, 'avg_memory_move_time_us')
+
     return {
-      key: `${item.optype_struct}_${index}`,
+      key: `${item.optype_struct}_${index}_${meanDuration}_${meanMteTime}`,
       fsg: item.optype_struct,
       count: nodes.length,
       nodeCount: item.instances[0]?.node_num ?? 0,
-      meanDuration: 0,
-      totalDuration: 0,
+      meanDuration,
+      totalDuration: meanDuration * nodes.length,
+      meanMteTime,
+      totalMteTime: meanMteTime * nodes.length,
       nodes
     }
   }).filter(item => item.count > 0 && item.nodeCount > 0)
@@ -68,38 +84,69 @@ const getColumns = (t: I18nFunc): ColumnsType<FsgTableRow> => {
     {
       dataIndex: 'fsg',
       title: t('fsg.fsg'),
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg),
-      width: '50%',
-      ellipsis: true
+      width: 200,
+      ellipsis: true,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg)
     },
     {
       dataIndex: 'count',
       title: t('fsg.count'),
+      width: 90,
+      ellipsis: true,
       sorter: (a: FsgTableRow, b: FsgTableRow): number => a.count - b.count
     },
     {
       dataIndex: 'nodeCount',
       title: t('fsg.nodeCount'),
+      width: 130,
+      ellipsis: true,
       sorter: (a: FsgTableRow, b: FsgTableRow): number => a.nodeCount - b.nodeCount
     },
     {
       dataIndex: 'meanDuration',
       title: t('fsg.meanDuration'),
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanDuration - b.meanDuration
+      width: 155,
+      ellipsis: true,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanDuration - b.meanDuration,
+      render: (value) => (value > 0 ? value : 'NA')
     },
     {
       dataIndex: 'totalDuration',
       title: t('fsg.totalDuration'),
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalDuration - b.totalDuration
+      width: 150,
+      ellipsis: true,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalDuration - b.totalDuration,
+      render: (value) => (value > 0 ? value : 'NA')
+    },
+    {
+      dataIndex: 'meanMteTime',
+      title: t('fsg.meanMteTime'),
+      width: 165,
+      ellipsis: true,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanMteTime - b.meanMteTime,
+      render: (value) => (value > 0 ? value : 'NA')
+    },
+    {
+      dataIndex: 'totalMteTime',
+      title: t('fsg.totalMteTime'),
+      width: 160,
+      ellipsis: true,
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalMteTime - b.totalMteTime,
+      render: (value) => (value > 0 ? value : 'NA')
     }
   ]
 }
 
 const Fsg = () => {
-  const visible = useAtomValue(fsgPanelVisibleAtom)
+  const [visible, setVisible] = useAtom(fsgPanelVisibleAtom)
   const t = useI18n()
 
-  const setLoading = useSetAtom(loadingAtom)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [loading, setLoading] = useState<boolean>(false)
+  const [width, setWidth] = useState<number>(690)
+  const [top, setTop] = useState<number>(5)
+  const [left, setLeft] = useState<number>(10)
+  const [isLock, setIsLock] = useState<boolean>(false)
   const [fsgVis, setFsgVis] = useAtom(fsgVisibleAtom)
   const path = useAtomValue(modelPathAtom)
   const [fsgData, setFsgData] = useState<FsgTableRow[]>([])
@@ -111,11 +158,35 @@ const Fsg = () => {
 
   const queryFsg = async (repeat: number, min: number, max: number) => {
     setLoading(true)
-    const res = await invoke<FsgRet[]>(
-      'mine_fsg',
-      { path, minSup: repeat, min, max, name: currentGraph.name }
-    )
-    const fsgs = dedup(sortedFsgs(res))
+    try {
+      const res = await invoke<FsgRet[]>(
+        'mine_fsg',
+        { path, minSup: repeat, min, max, name: currentGraph.name }
+      )
+      const fsgs = dedup(sortedFsgs(res))
+      setFsgData(fsgs)
+      fsgDataCach = res
+    } catch (err) {
+      message.error({
+        content: typeof err === 'string' ? err : JSON.stringify(err),
+        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
+      })
+    }
+    setLoading(false)
+  }
+  const exportOpDuration = async (path: string): Promise<void> => {
+    setLoading(true)
+    try {
+      const res = await invoke<OpDuration>('analyze_duration', { path })
+
+      opDuration = res
+    } catch (err) {
+      message.error({
+        content: typeof err === 'string' ? err : JSON.stringify(err),
+        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
+      })
+    }
+    const fsgs = dedup(sortedFsgs(fsgDataCach))
     setFsgData(fsgs)
     setLoading(false)
   }
@@ -139,20 +210,84 @@ const Fsg = () => {
     }
   }
 
+  const changeWidth: ResizerType['callback'] = (value, _) => {
+    if (containerRef.current === null) {
+      return
+    }
+    setWidth(containerRef.current.offsetWidth + value)
+  }
+
+  const moveContainer: ResizerType['callback'] = (moveX, moveY) => {
+    setLeft(oLeft => {
+      const newLeft = oLeft + moveX
+      if (newLeft > window.innerWidth - 80) {
+        return window.innerWidth - 80
+      }
+      return newLeft > 0 ? newLeft : 0
+    })
+    setTop(oTop => {
+      const newTop = oTop + moveY
+      if (newTop > window.innerHeight - 80) {
+        return window.innerHeight - 80
+      }
+      return newTop > 0 ? newTop : 0
+    })
+  }
+
+  const mouseDown = (e: MouseEvent) => {
+    if (e === null) return
+    const isInside = containerRef.current?.contains(e.target as HTMLElement);
+    const isFsgControlBtn = document.getElementById("fsgControlBtn")?.contains(e.target as HTMLElement)
+    if (isFsgControlBtn) {
+      return
+    }
+    if (!isInside && !isLock) {
+      setVisible(false)
+    }
+  }
+
+  useEffect(() => {
+    document.addEventListener('mousedown', mouseDown);
+    return () => {
+      document.removeEventListener('mousedown', mouseDown)
+    }
+  }, [isLock])
+
   useEffect(() => {
     setFsgData([]);
+    setLoading(false);
     setSelectedRow(undefined);
-  }, [path]);
+    opDuration = {}
+    fsgDataCach = []
+  }, [path])
+
+  useEffect(() => {
+    moveContainer(0, 0)
+  }, [window.innerHeight, window.innerWidth])
 
   return <div className={joinCls(
-    'absolute top-8 left-10 z-50 min-w-[520px] max-h-3/4 max-w-1/2 p-2',
-    'rounded-2xl shadow-xl backdrop-blur-sm overflow-y-auto',
-    'flex select-none flex-col overflow-hidden transition-all duration-300',
-    'glass-effect border border-white/20 dark:border-slate-700/50',
+    'absolute z-50 p-2 min-w-[590px] rounded-2xl max-w-9/10 shadow-xl',
+    'backdrop-blur-sm overflow-hidden overflow-y-auto flex',
+    'border border-white/20 dark:border-slate-700/50',
   )}
-    style={{display: visible ? 'block' : 'none'}}
+    style={{ display: visible ? 'block' : 'none', width, top, left }}
+    ref={containerRef}
   >
-    <Filter onQuery={queryFsg} onToggle={toggleFsg}/>
+    <Resizer callback={changeWidth} />
+    <div className='flex'>
+      <Pushpin
+        className='cursor-pointer ml-1 h-[16px] w-[16px]'
+        style={{ color: isLock ? '#1677FF' : '' }}
+        onClick={() => setIsLock(oVal => !oVal)}
+      />
+      <div className='relative flex-auto inline-block'>
+        <Resizer
+          callback={moveContainer}
+          style={{ width: '100%', height: '100%', left: 0, cursor: 'move' }}
+        />
+      </div>
+    </div>
+    <Filter onQuery={queryFsg} onToggle={toggleFsg} exportOpDuration={exportOpDuration} />
     <ConfigProvider
       theme={{
         algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm
@@ -160,15 +295,19 @@ const Fsg = () => {
     >
       <Table
         size='small'
+        loading={loading}
         columns={columns}
         dataSource={fsgData}
         onRow={onRow}
+        showSorterTooltip={false}
+        virtual
+        scroll={{ scrollToFirstRowOnChange: true, y: 400 }}
         rowClassName={(record) => record.key === selectedRow?.key ? 'bg-blue-300' : ''}
         pagination={{
           className: '!my-2',
           pageSizeOptions: ['10', '20', '50', '100'],
           total: fsgData.length,
-          showTotal: (total: number): string => t('fsg.paginationTotal', {total: total}),
+          showTotal: (total: number): string => t('fsg.paginationTotal', { total: total }),
           showSizeChanger: true,
           showQuickJumper: true
         }}
