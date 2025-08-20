@@ -26,6 +26,7 @@ std::string CommunicationMetric::seriesToJson()
 {
     nlohmann::json jsonMsg;
     jsonMsg["kind"] = "Communication";
+    jsonMsg["name"] = commOpName;
     jsonMsg["deviceId"] = deviceId;
     jsonMsg["duration"] = duration;
     jsonMsg["timestamp"] = timestamp;
@@ -58,21 +59,13 @@ std::vector<CommunicationMetric> MetricCommunicationProcess::AggregatedData()
     if (copyRecords.empty()) {
         return {};
     }
-    std::unordered_map<uint32_t, std::vector<std::shared_ptr<msptiActivityCommunication>>> deviceId2CommunicationData =
-        groupby(copyRecords, [](const std::shared_ptr<msptiActivityCommunication>& data) -> std::uint32_t {
-            return data->ds.deviceId;
-        });
     std::vector<CommunicationMetric> ans;
-    auto curTimestamp = getCurrentTimestamp64();
-    for (auto& pair: deviceId2CommunicationData) {
-        CommunicationMetric communicationMetric{};
-        auto& communicationDatas = pair.second;
-        communicationMetric.duration = std::accumulate(communicationDatas.begin(), communicationDatas.end(), 0ULL,
-            [](uint64_t acc, std::shared_ptr<msptiActivityCommunication> communication) {
-                return acc + communication->end - communication->start;
-            });
-        communicationMetric.deviceId = pair.first;
-        communicationMetric.timestamp = curTimestamp;
+    CommunicationMetric communicationMetric{};
+    for (const auto& record : copyRecords) {
+        communicationMetric.commOpName = record->commName ? record->commName : "Unknown";
+        communicationMetric.duration = record->end - record->start;
+        communicationMetric.deviceId = record->ds.deviceId;
+        communicationMetric.timestamp = record->start;
         ans.emplace_back(communicationMetric);
     }
     return ans;

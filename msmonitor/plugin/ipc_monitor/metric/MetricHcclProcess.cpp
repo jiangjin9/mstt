@@ -26,6 +26,7 @@ std::string HcclMetric::seriesToJson()
 {
     nlohmann::json jsonMsg;
     jsonMsg["kind"] = "Hccl";
+    jsonMsg["name"] = hcclOpName;
     jsonMsg["deviceId"] = deviceId;
     jsonMsg["duration"] = duration;
     jsonMsg["timestamp"] = timestamp;
@@ -58,21 +59,13 @@ std::vector<HcclMetric> MetricHcclProcess::AggregatedData()
     if (copyRecords.empty()) {
         return {};
     }
-    std::unordered_map<uint32_t, std::vector<std::shared_ptr<msptiActivityHccl>>> deviceId2HcclData =
-        groupby(copyRecords, [](const std::shared_ptr<msptiActivityHccl>& data) -> std::uint32_t {
-            return data->ds.deviceId;
-        });
     std::vector<HcclMetric> ans;
-    auto curTimestamp = getCurrentTimestamp64();
-    for (auto& pair: deviceId2HcclData) {
-        HcclMetric hcclMetric{};
-        auto& hcclDatas = pair.second;
-        hcclMetric.duration = std::accumulate(hcclDatas.begin(), hcclDatas.end(), 0ULL,
-            [](uint64_t acc, std::shared_ptr<msptiActivityHccl> hccl) {
-                return acc + hccl->end - hccl->start;
-            });
-        hcclMetric.deviceId = pair.first;
-        hcclMetric.timestamp = curTimestamp;
+    HcclMetric hcclMetric{};
+    for (const auto& record : copyRecords) {
+        hcclMetric.hcclOpName = record->name ? record->name : "Unknown";
+        hcclMetric.duration = record->end - record->start;
+        hcclMetric.deviceId = record->ds.deviceId;
+        hcclMetric.timestamp = record->start;
         ans.emplace_back(hcclMetric);
     }
     return ans;

@@ -26,7 +26,7 @@ namespace ipc_monitor {
 namespace metric {
 
 struct CommunicationMetric {
-    std::string kindName;
+    std::string commOpName;
     uint64_t duration;
     uint64_t timestamp;
     uint32_t deviceId;

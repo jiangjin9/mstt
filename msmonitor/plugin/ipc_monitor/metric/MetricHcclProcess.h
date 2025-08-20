@@ -26,7 +26,7 @@ namespace ipc_monitor {
 namespace metric {
 
 struct HcclMetric {
-    std::string kindName;
+    std::string hcclOpName;
     uint64_t duration;
     uint64_t timestamp;
     uint32_t deviceId;
