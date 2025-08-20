@@ -13,11 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Divider from "../Divider"
-import Attributes from "./Attributes"
-import Initializer from "./Initializer"
-import InputOutput from "./InputOutput"
+import { getAttributes } from "./Attributes"
+import { getInitializer } from "./Initializer"
+import { getInputOutput } from "./InputOutput"
 import Metadata from "./Metadata"
+import { VirtualScroll } from "ui"
 
 type Props = {
   node: ModelNode
@@ -27,18 +27,17 @@ const NodeProperty = ({ node }: Props) => {
   if (!node) return null
 
   const attributes = Object.entries(node.attributes ?? {})
+  const renderList: JSX.Element[] = [<Metadata node={node} />]
 
-  const ioDivider = node.input.length > 0 && node.output.length > 0
+  getAttributes(attributes, renderList)
+  getInitializer(node.tensors, renderList)
+  getInputOutput({ i18key: "panel.inputs", data: node.input }, renderList)
+  getInputOutput({ i18key: "panel.outputs", data: node.output }, renderList)
 
-  return <>
-    <Metadata node={node}/>
-    <Divider/>
-    <Attributes attributes={attributes}/>
-    <Initializer data={node.tensors}/>
-    <InputOutput i18key="panel.inputs" data={node.input}/>
-    {ioDivider && <Divider/>}
-    <InputOutput i18key="panel.outputs" data={node.output}/>
-  </>
+  return <VirtualScroll
+      className="rounded-xl bg-white/80 p-4 dark:bg-slate-800/50 overflow-x-hidden w-[320px]"
+      items={renderList}
+    />
 }
 
 export default NodeProperty

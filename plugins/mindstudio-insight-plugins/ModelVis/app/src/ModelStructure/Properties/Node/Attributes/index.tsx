@@ -13,11 +13,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-type AttrMap = {
-    [K in AttrValue["type"]]: Extract<AttrValue, { type: K }>
-}
+import { useContext } from "react"
+import Divider from "../../Divider"
+import PropertiesContext from "../../context"
+import { Attribute } from "./Attribute"
 
-type AttrProps<T extends AttrValue["type"]> = {
-    name: string
-    value: AttrMap[T]["value"]
+export const getAttributes = (attributes: [string, AttrValue][], renderList: JSX.Element[]) => {
+  const { t } = useContext(PropertiesContext)
+
+  if (!attributes.length) {
+    return
+  }
+  renderList.push(<Divider />, <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400">{t("panel.attrs")}</h1>)
+  attributes.map(([name, attr]) => renderList.push(<Attribute key={name} name={name} attr={attr} />))
 }

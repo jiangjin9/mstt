@@ -203,20 +203,21 @@ const GraphPath = () => {
   </div>
 }
 
-const ModelStructure = () =>
+const ModelStructure = () => <>
   <Responsive className="relative h-full">
     {props => (
       <>
         <Grid {...props} />
         <ModelStructureComp {...props} />
-        <GraphPath/>
-        <Fsg/>
-        <Properties/>
-        <Control/>
-        <SearchModal/>
-        <Dynamic/>
       </>
     )}
   </Responsive>
+  <GraphPath />
+  <Fsg />
+  <Properties />
+  <Control />
+  <SearchModal />
+  <Dynamic />
+</>
 
 export default ModelStructure
