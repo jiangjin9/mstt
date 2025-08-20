@@ -19,6 +19,5 @@ ahash = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 parser = { path = "../../rust/parser" }
-layout = { path = "../../rust/layout" }
 subgraph = { path = "../../rust/subgraph" }
 anyhow = { workspace = true }
