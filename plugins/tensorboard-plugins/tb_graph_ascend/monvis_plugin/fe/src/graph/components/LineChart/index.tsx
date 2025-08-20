@@ -58,9 +58,10 @@ const LineChart = () => {
       },
     },
     grid: {
-      width: '90%',
-      top: '20%',
-      left: '5%',
+      top: 80,
+      bottom: 80,
+      left: 130,
+      right: 130,
     },
     tooltip: {
       trigger: 'axis',
