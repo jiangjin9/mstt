@@ -42,9 +42,7 @@ struct DotParsingContext {
     nodes: HashMap<String, Node>,
     edges: Vec<(String, String)>,
     graph_attributes: HashMap<String, String>,
-    subgraphs: HashMap<String, Subgraph>,
-    nesting_map: HashMap<String, String>,
-    current_subgraph: Option<String>,
+    subgraphs: HashMap<String, Model>,
 }
 
 impl DotParsingContext {
@@ -54,8 +52,6 @@ impl DotParsingContext {
             edges: Vec::new(),
             graph_attributes: HashMap::new(),
             subgraphs: HashMap::new(),
-            nesting_map: HashMap::new(),
-            current_subgraph: None,
         }
     }
 
@@ -66,7 +62,6 @@ impl DotParsingContext {
             edges: self.edges,
             parameters: self.graph_attributes,
             subgraphes: self.subgraphs,
-            nesting_map: self.nesting_map,
         }
     }
 
@@ -84,19 +79,16 @@ impl DotParsingContext {
 
     fn process_subgraph(&mut self, sg: &DotSubgraph) -> Result<()> {
         let name = plain_id(&sg.id)?;
+        
+        let mut ctx = DotParsingContext::new();
+        for stmt in &sg.stmts {
+            ctx.process_statement(stmt)?;
+        }
+        ctx.populate_node_connections();
 
         self.subgraphs
             .entry(name.clone())
-            .or_insert_with(|| Subgraph { name: name.clone() });
-
-        let prev_parent = self.current_subgraph.take();
-        self.current_subgraph = Some(name);
-
-        for stmt in &sg.stmts {
-            self.process_statement(stmt)?;
-        }
-
-        self.current_subgraph = prev_parent;
+            .or_insert_with(|| ctx.into_model(name));
 
         Ok(())
     }
@@ -134,10 +126,6 @@ impl DotParsingContext {
 
         self.nodes.insert(node_id.clone(), node);
 
-        if let Some(subgraph) = &self.current_subgraph {
-            self.nesting_map.insert(node_id, subgraph.clone());
-        }
-
         Ok(())
     }
 
@@ -153,10 +141,6 @@ impl DotParsingContext {
                 dynamic: false,
             };
             self.nodes.insert(node_id.clone(), node);
-
-            if let Some(subgraph) = &self.current_subgraph {
-                self.nesting_map.insert(node_id, subgraph.clone());
-            }
         }
     }
 
@@ -198,34 +182,30 @@ impl DotParsingContext {
     }
 
     fn process_attribute(&mut self, attr: &Attribute) -> Result<()> {
-        if self.current_subgraph.is_none() {
-            let key = plain_id(&attr.0)?;
-            if &key == "pos" {
-                return Ok(());
-            }
-
-            let value = plain_id(&attr.1)?;
-            self.graph_attributes.insert(key, value);
+        let key = plain_id(&attr.0)?;
+        if &key == "pos" {
+            return Ok(());
         }
+
+        let value = plain_id(&attr.1)?;
+        self.graph_attributes.insert(key, value);
         Ok(())
     }
 
     fn process_graph_attribute(&mut self, ga: &GraphAttributes) -> Result<()> {
-        if self.current_subgraph.is_none() {
-            let attributes = match ga {
-                GraphAttributes::Graph(attrs) => attrs,
-                _ => return Ok(()),
-            };
+        let attributes = match ga {
+            GraphAttributes::Graph(attrs) => attrs,
+            _ => return Ok(()),
+        };
 
-            for attr in attributes {
-                let key = plain_id(&attr.0)?;
-                if &key == "pos" || &key == "bb" || &key == "size" {
-                    continue;
-                }
-
-                let value = plain_id(&attr.1)?;
-                self.graph_attributes.insert(key, value);
+        for attr in attributes {
+            let key = plain_id(&attr.0)?;
+            if &key == "pos" || &key == "bb" || &key == "size" {
+                continue;
             }
+
+            let value = plain_id(&attr.1)?;
+            self.graph_attributes.insert(key, value);
         }
 
         Ok(())
