@@ -86,8 +86,8 @@ const StringLikeArray = ({ name, value }: AttrProps<"string-like-array">) =>
     </div>
 
     <div className="flex flex-1 flex-col">
-      {value.map((t, i) => <div key={t + i}>
-        {t}
+      {value.map((str, i) => <div key={`${str}_${i}`}>
+        {str}
       </div>)}
     </div>
   </div>
@@ -99,8 +99,8 @@ const TensorVals = ({ name, value }: AttrProps<"tensor-vals">) => <div
   </div>
 
   <div className="flex flex-1 flex-col">
-    {value.map((t, i) => <div key={t + i}>
-      {t}
+    {value.map((Tensor, i) => <div key={`${Tensor}_${i}`}>
+      {Tensor}
     </div>)}
   </div>
 </div>

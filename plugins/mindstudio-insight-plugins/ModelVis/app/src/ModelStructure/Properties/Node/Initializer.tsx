@@ -20,5 +20,5 @@ export const getInitializer = (data: Tensor[], renderList: JSX.Element[]) => {
     return
   }
   renderList.push(<Divider />, <div>Initializer</div>)
-  data.map((t, i) => renderList.push(<div key={i}>【{t.category}】{t.repr}</div>))
+  data.forEach((t, i) => renderList.push(<div key={i}>【{t.category}】{t.repr}</div>))
 }

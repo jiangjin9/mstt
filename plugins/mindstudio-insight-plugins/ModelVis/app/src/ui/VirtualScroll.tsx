@@ -42,7 +42,7 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
   const containerRef = useRef<HTMLDivElement>(null)
   const itemElementsRef = useRef<(HTMLDivElement | null)[]>([])
   const sizesRef = useRef<ItemSize[]>(items.map(() => ({ size: ESTIMATED_ITEM_HEIGHT, measured: false })))
-  const [height, setHeight] = useState(containerHeight || 400)
+  const [height, setHeight] = useState(containerHeight ?? 400)
   const [visibleRange, setVisibleRange] = useState({
     start: 0,
     end: Math.min(items.length, Math.ceil(height / ESTIMATED_ITEM_HEIGHT) + buffer * 2)
@@ -52,7 +52,7 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
   const getOffset = (index: number): number => {
     let offset = 0;
     for (let i = 0; i < index; i++) {
-      offset += sizesRef.current[i]?.size || ESTIMATED_ITEM_HEIGHT;
+      offset += sizesRef.current[i]?.size ?? ESTIMATED_ITEM_HEIGHT;
     }
     return offset;
   }
@@ -153,11 +153,8 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
       return
     }
     itemElementsRef.current[index] = el
-    // 立即尝试测量
-    if (measureItem(index)) {
-      // 可以考虑触发一次 re-render 或 updateVisibleRange
-    }
   }, [])
+
   useLayoutEffect(() => {
     const parent = containerRef.current?.parentElement
     if (parent === undefined || parent === null) {

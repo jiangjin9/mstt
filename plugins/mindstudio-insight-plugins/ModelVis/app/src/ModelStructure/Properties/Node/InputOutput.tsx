@@ -37,7 +37,7 @@ export const getInputOutput = ({ i18key, data }: Props, renderList: JSX.Element[
     return
   }
   renderList.push(<Divider />, <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400">{t(i18key)}</h1>)
-  data.map((i) => renderList.push(<IoItem key={i} id={i} />))
+  data.forEach((i) => renderList.push(<IoItem key={i} id={i} />))
 }
 
 
