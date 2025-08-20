@@ -246,7 +246,7 @@ const useHeatMap = () => {
           show: true,
           startValue: 0,
           endValue: 500,
-          bottom: 10,
+          bottom: 20,
           realtime: false,
         },
         {
