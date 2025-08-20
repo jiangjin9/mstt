@@ -16,6 +16,7 @@ itoa = "1.0.15"
 serde = { workspace = true, features = ["derive"] }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
+graphviz-rust = "0.9.3"
 
 [build-dependencies]
 prost-build = { version = "0.13.5" }
