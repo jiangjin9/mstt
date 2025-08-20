@@ -30,7 +30,7 @@ MindStudio Operator Debug VSCode Plugin插件[源码仓](https://gitee.com/ascen
 2.  IDE界面远程SSH登录算子开发环境，打开已编译的算子工程文件
 3.  安装[Hex Editor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.hexeditor)插件和[MindStudio Operator Debug VSCode Plugin](https://ascend-package.obs.cn-north-4.myhuaweicloud.com:443/mindstudio-operator-tools/MindStudio-Operator-Debug-VSCode-Plugin-0.0.1.vsix)插件
 
-* IDE界面插件市场界面离线本地安装
+* IDE界面插件市场离线本地安装
 ```
  - 插件.vsix文件上传linux环境
  - 展开IDE界面左侧边栏的插件菜单
@@ -79,7 +79,7 @@ MindStudio Operator Debug VSCode Plugin插件[源码仓](https://gitee.com/ascen
 * `environment` 包含自定义环境变量的对象数组，在加载完`environmentScripts`脚本中的环境变量后依次加载`environment`中的环境变量，格式需满足:`[{"name": "xxx", "value":"yyy"}]`
 
 #### 断点调试（设置/删除/禁用/启用断点）
-* 可以在算子程序行号显示处设置、删除、禁用、用断点，也可以在debug侧边工具栏中的底部断点工具栏执行相同操作。
+* 可以在算子程序行号显示处设置、删除、禁用、启用断点，也可以在debug侧边工具栏中的底部断点工具栏执行相同操作。
 
 #### 单步执行调试(逐行执行/内部执行/跳出函数)/继续/暂停/重启
 * 可以单击顶部调试工具栏上的图标控制程序，包括单步执行、步入、步出、继续、暂停、重启或停止程序的操作。
