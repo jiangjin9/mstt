@@ -1,33 +1,55 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashMap;
+use ahash::HashMap;
 use std::path::Path;
 use anyhow::{anyhow, Result};
-use crate::operator::{OperatorGroup, DURATION_KEY, MTE2_TIME_KEY, NAME_KEY, TYPE_KEY};
-use crate::parser::ValidHeaderField;
+use crate::operator::{group_times_by_op_type, OperatorGroup};
+use crate::parser::{parse_operator, ParseFile};
 
 pub mod operator;
 pub mod parser;
+mod utils;
+
+const KERNEL_DETAIL_CSV: &str = "kernel_details.csv";
 
 pub fn is_valid_csv(name: &str) -> bool {
-    todo!()
+    // 情况1：精确匹配
+    if name == KERNEL_DETAIL_CSV {
+        return true;
+    }
+
+    // 情况2：匹配 op_summary{*}.csv
+    if !name.starts_with("op_summary") || !name.ends_with(".csv") {
+        return false;
+    }
+
+    true
 }
 
-pub fn get_valid_fields(name: &str) -> Vec<ValidHeaderField> {
-    todo!()
+pub fn get_parse_file(name: &str) -> ParseFile {
+    if name == KERNEL_DETAIL_CSV {
+        return ParseFile::KernelDetail;
+    }
+    ParseFile::OpSummary
 }
 
 pub fn parse_operator_csv(path: &str) -> Result<HashMap<String, OperatorGroup>> {
-    todo!()
+    let name = get_filename(path)?;
+    if !is_valid_csv(&name) {
+        return Err(anyhow!("Invalid CSV filename: {}", &name));
+    }
+    let file_type = get_parse_file(&name);
+    let operators = parse_operator(path, file_type)?;
+    
+    Ok(group_times_by_op_type(&operators))
 }
 
 pub fn get_filename(path: &str) -> Result<String> {
     let path = Path::new(path);
-    let file_name = match path.file_name() {
-        Some(name) => name.to_string_lossy(),
-        None => return Err(anyhow!("没有文件名: {}", path.display())),
-    };
+    let file_name = path.file_name()
+        .ok_or_else(|| anyhow::anyhow!("No filename component in path: {}", path.display()))?;
 
-    Ok(file_name.as_ref().to_string())
+    // to_string_lossy() 返回 Cow<str>，直接调用 to_string() 即可
+    Ok(file_name.to_string_lossy().to_string())
 }

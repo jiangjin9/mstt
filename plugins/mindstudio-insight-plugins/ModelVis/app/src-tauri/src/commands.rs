@@ -10,6 +10,8 @@ use fsg::{result::JSONResult, fsgs_model};
 use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager, Result as InvokeResult};
 use tauri::async_runtime::spawn_blocking;
 use tauri_plugin_shell::ShellExt;
+use csv_parser::operator::OperatorGroup;
+use csv_parser::parse_operator_csv;
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -388,7 +390,7 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
     let mut model = parse_bin(&path)?;
     let single_graph = if model.name == name {
         Model {
@@ -423,6 +425,11 @@ fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> Re
     }
 
     Err(anyhow!("Subgraph with name '{}' not found", name))
+}
+
+#[tauri::command]
+pub async fn analyze_duration(path: &str) -> InvokeResult<HashMap<StdString, OperatorGroup>> {
+    wrap(parse_operator_csv(path))
 }
 
 fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
