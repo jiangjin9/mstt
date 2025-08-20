@@ -80,6 +80,9 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
 
   // 测量指定索引的元素高度
   const measureItem = (index: number) => {
+    if (index >= sizesRef.current.length) {
+      return false
+    }
     const ele = itemElementsRef.current[index]
     if (ele) {
       const actualHeight = ele.offsetHeight
