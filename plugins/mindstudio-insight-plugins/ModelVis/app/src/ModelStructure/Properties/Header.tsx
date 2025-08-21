@@ -18,7 +18,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react"
 import { useSelectionHistory } from "stores"
 
 type Props = {
-  isNode: boolean
+  isNode?: boolean
 }
 
 const Header = ({ isNode }: Props) => {
