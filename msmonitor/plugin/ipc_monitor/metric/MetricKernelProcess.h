@@ -25,6 +25,7 @@ namespace ipc_monitor {
 namespace metric {
 
 struct KernelMetric {
+    std::string kernelName;
     uint64_t duration;
     uint64_t timestamp;
     uint32_t deviceId;

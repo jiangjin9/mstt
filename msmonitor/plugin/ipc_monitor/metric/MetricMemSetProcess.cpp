@@ -25,6 +25,7 @@ std::string MemSetMetric::seriesToJson()
 {
     nlohmann::json jsonMsg;
     jsonMsg["kind"] = "MemSet";
+    jsonMsg["name"] = "MemSet";
     jsonMsg["deviceId"] = deviceId;
     jsonMsg["duration"] = duration;
     jsonMsg["timestamp"] = timestamp;
@@ -57,22 +58,13 @@ std::vector<MemSetMetric> MetricMemSetProcess::AggregatedData()
     if (copyRecords.empty()) {
         return {};
     }
-    std::unordered_map<uint32_t, std::vector<std::shared_ptr<msptiActivityMemset>>> deviceId2MemsetData =
-    groupby(copyRecords, [](const std::shared_ptr<msptiActivityMemset>& data) -> std::uint32_t {
-        return data->deviceId;
-    });
     std::vector<MemSetMetric> ans;
-    auto curTimestamp = getCurrentTimestamp64();
-    for (auto& pair: deviceId2MemsetData) {
+    for (const auto& record : copyRecords) {
         MemSetMetric memSetMetric{};
-        auto deviceId = pair.first;
-        auto& memSetDatas = pair.second;
-        memSetMetric.duration = std::accumulate(memSetDatas.begin(), memSetDatas.end(), 0ULL,
-            [](uint64_t acc, std::shared_ptr<msptiActivityMemset> memSet) {
-                return acc + memSet->end - memSet->start;
-            });
-        memSetMetric.deviceId = deviceId;
-        memSetMetric.timestamp = curTimestamp;
+        memSetMetric.name = "MemSet";
+        memSetMetric.duration = record->end - record->start;
+        memSetMetric.timestamp = record->start;
+        memSetMetric.deviceId = record->deviceId;
         ans.emplace_back(memSetMetric);
     }
     return ans;

@@ -28,6 +28,7 @@ std::string ApiMetric::seriesToJson()
 {
     nlohmann::json jsonMsg;
     jsonMsg["kind"] = "API";
+    jsonMsg["name"] = apiName;
     jsonMsg["deviceId"] = -1;
     jsonMsg["duration"] = duration;
     jsonMsg["timestamp"] = timestamp;
@@ -57,15 +58,19 @@ std::vector<ApiMetric> MetricApiProcess::AggregatedData()
         copyRecords = std::move(records);
         records.clear();
     }
+    if (copyRecords.empty()) {
+        return {};
+    }
+    std::vector<ApiMetric> ans;
     ApiMetric apiMetric{};
-    auto ans = std::accumulate(copyRecords.begin(), copyRecords.end(), 0ULL,
-        [](uint64_t acc, std::shared_ptr<msptiActivityApi> api) {
-                    return acc + api->end - api->start;
-                });
-    apiMetric.duration = ans;
-    apiMetric.deviceId = -1;
-    apiMetric.timestamp = getCurrentTimestamp64();
-    return {apiMetric};
+    for (const auto& record : copyRecords) {
+        apiMetric.apiName = record->name ? record->name : "Unknown";
+        apiMetric.duration = record->end - record->start;
+        apiMetric.timestamp = record->start;
+        apiMetric.deviceId = -1;
+        ans.emplace_back(apiMetric);
+    }
+    return ans;
 }
 
 void MetricApiProcess::SendProcessMessage()

@@ -25,6 +25,7 @@ std::string KernelMetric::seriesToJson()
 {
     nlohmann::json jsonMsg;
     jsonMsg["kind"] = "Kernel";
+    jsonMsg["name"] = kernelName;
     jsonMsg["deviceId"] = deviceId;
     jsonMsg["duration"] = duration;
     jsonMsg["timestamp"] = timestamp;
@@ -57,25 +58,15 @@ std::vector<KernelMetric> MetricKernelProcess::AggregatedData()
     if (copyRecords.empty()) {
         return {};
     }
-    std::unordered_map<uint32_t, std::vector<std::shared_ptr<msptiActivityKernel>>> deviceId2KernelData =
-        groupby(copyRecords, [](const std::shared_ptr<msptiActivityKernel>& data) -> std::uint32_t {
-            return data->ds.deviceId;
-        });
     std::vector<KernelMetric> ans;
-    auto curTimestamp = getCurrentTimestamp64();
-    for (auto& pair: deviceId2KernelData) {
-        auto deviceId = pair.first;
-        auto& kernelDatas = pair.second;
-        KernelMetric kernelMetric{};
-        kernelMetric.duration = std::accumulate(kernelDatas.begin(), kernelDatas.end(), 0ULL,
-            [](uint64_t acc, std::shared_ptr<msptiActivityKernel> kernel) {
-                return acc + kernel->end - kernel->start;
-            });
-        kernelMetric.deviceId = deviceId;
-        kernelMetric.timestamp = curTimestamp;
+    KernelMetric kernelMetric{};
+    for (const auto& record : copyRecords) {
+        kernelMetric.kernelName = record->name ? record->name : "Unknown";
+        kernelMetric.duration = record->end - record->start;
+        kernelMetric.deviceId = record->ds.deviceId;
+        kernelMetric.timestamp = record->start;
         ans.emplace_back(kernelMetric);
     }
-
     return ans;
 }
 
