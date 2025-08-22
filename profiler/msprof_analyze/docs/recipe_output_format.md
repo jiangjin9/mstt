@@ -6,6 +6,78 @@ msprof-analyze配置--mode参数时可分析并输出cluster_analysis.db交付�
 
 注意：部分分析能力不会生成cluster_analysis.db。
 
+
+### cluster_step_trace_time.csv
+
+数据解析模式为communication_matrix、communication_time或all时均生成。
+
+A列： Step数，是采集性能数据时设置的，一般来说集群性能数据采集一个step足够，如果采集多个step，需要先筛选一下。
+
+B列： Type，主要分两种，rank和stage, 和后面的index强相关，可以理解为一个是单卡rank，一个是rank group（pp 并行的stage），如果type为stage，则后面D-K列信息为rank group下的最大值。
+
+C列：Index，与type相关，表示卡号。
+
+D列：Computing， 此列统计计算时间。
+
+E列：Communication(Not Overlapped)，此列统计未被掩盖的通信耗时。
+
+F列：Overlapped，统计计算与通信重叠的耗时。
+
+G列：Communication，通信时间的全部耗时。
+
+H列：Free，空闲时间，指device侧既不在通信也不在计算的耗时，可能在做sdma拷贝或者空等。
+
+I列：Stage时间，I、J、K列属于pp并行时有效的数值，stage时间代表除receive算子时间外的时间。
+
+J列：Bubble时间，指receive时间的总和。
+
+K列：Communication（Not Overlapped and Exclude Receive）指剔除receive算子外的并且不被掩盖的通信时间。
+
+L列：Preparing，指迭代开始到首个计算或通信算子运行的时间。
+
+M列：DP Index，指集群数据按照并行策略切分后所属DP组的索引， 如果没有采集则不显示。
+
+N列：PP Index，指集群数据按照并行策略切分后所属PP组的索引，如果没有采集则不显示。
+
+O列：TP Index，指集群数据按照并行策略切分后所属TP组的索引，如果没有采集则不显示。
+
+**Tips**：先筛选B列type为stage， 看stage间是否有问题，再筛选B列type为rank，看rank是否有问题，根据以下几点排查。
+
+* 根据Computing的时间差异判断是否有慢卡，或者有负载不均衡的现象。
+
+* 根据Free统计是否有host bound或者分布不均现象。
+
+* 根据Communication（Not Overlapped and Exclude Receive）时间判断是否通信耗时占比过大。
+
+* 根据Bubble时间的占比和理论计算公式判断bubble设置是否合理，是否stage间有不均衡现象。
+
+以上时间理论上都应该处于持平状态，即最大值小于最小值5%，否则就可能出现慢卡。
+
+### cluster_communication_matrix.json
+
+数据解析模式为communication_matrix或all时生成。
+
+直接打开json（vscode或json查看器）, 搜索"Total", 会有多个搜索结果，一般来说链路带宽信息的结构：
+
+```bash
+{src_rank}-{dst_rank}: {
+    "Transport Type": "LOCAL",
+    "Transit Time(ms)": 0.02462,
+    "Transit Size(MB)": 16.777216,
+    "Bandwidth(GB/s)": 681.4466
+}
+```
+**Tips**：可以根据rank互联的带宽以及链路类型，判断是否有慢链路的问题。
+
+- "LOCAL"是片内拷贝，速度最高。
+- “HCCS”或“PCIE”是节点内片间拷贝，速度居中。
+- “RDMA”是节点间拷贝，速度最低。
+
+### cluster_communication.json
+
+数据解析模式为communication_time或all时生成。
+主要为通信耗时数据。
+
 ### compute_op_sum
 
 设置-m compute_op_sum时，会生成以下表。
