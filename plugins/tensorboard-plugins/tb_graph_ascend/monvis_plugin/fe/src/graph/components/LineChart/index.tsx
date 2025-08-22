@@ -50,7 +50,7 @@ const LineChart = () => {
     title: {
       text: `${metric} 分布图 (${heatMapXAxisName}: ${dimX || ' '} / ${heatMapYAxisName}: ${dimY || ' '}) `,
       left: 'center',
-      top: '2%',
+      top: 20,
       textStyle: {
         fontSize: 14,
         color: '#666',
@@ -58,9 +58,10 @@ const LineChart = () => {
       },
     },
     grid: {
-      width: '90%',
-      top: '20%',
-      left: '5%',
+      top: 80,
+      bottom: 80,
+      left: 140,
+      right: 140,
     },
     tooltip: {
       trigger: 'axis',

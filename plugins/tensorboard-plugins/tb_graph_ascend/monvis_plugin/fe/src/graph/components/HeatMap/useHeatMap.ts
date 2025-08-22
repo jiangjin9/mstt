@@ -184,10 +184,10 @@ const useHeatMap = () => {
       },
 
       grid: {
-        height: '80%',
-        width: '90%',
-        left: '5%',
-        top: '12%'
+        left: 120,
+        right: 30,
+        top: 100,
+        bottom: 70
       },
 
       xAxis: {
@@ -246,7 +246,7 @@ const useHeatMap = () => {
           show: true,
           startValue: 0,
           endValue: 500,
-          bottom: 30,
+          bottom: 20,
           realtime: false,
         },
         {
