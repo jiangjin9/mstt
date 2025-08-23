@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional
 
 
@@ -27,7 +27,7 @@ class MethodLocation:
     start_key_word: Optional[str]
     # 定位到整体方法后，实际提取部分的结束关键字
     end_key_word: Optional[str]
-    # 是否开启cut_mode模式
+    # 是否开启cut_mode模式,对中间变了的临时适配方法
     cut_mode: bool = False
 
 
@@ -87,7 +87,7 @@ legacy_block_adapters = [
     BlockAdapter(
         block_name='transformer_block',
         method_location=MethodLocation(
-            source_method_path=['modellink.model.transformer.parallel_transformer_forward',
+            source_method_path=['modellink_llm.legacy.model.transformer.parallel_transformer_forward',
                                 'megatron.model.transformer.ParallelTransformer',
                                 'megatron.legacy.model.transformer.ParallelTransformer'],
             start_key_word=None,
@@ -104,7 +104,7 @@ legacy_block_adapters = [
     BlockAdapter(
         block_name='final_norm',
         method_location=MethodLocation(
-            source_method_path=['modellink.model.transformer.parallel_transformer_forward',
+            source_method_path=['modellink_llm.legacy.model.transformer.parallel_transformer_forward',
                                 'megatron.model.transformer.ParallelTransformer',
                                 'megatron.legacy.model.transformer.ParallelTransformer'],
             start_key_word='self.final_norm',
@@ -119,7 +119,7 @@ legacy_block_adapters = [
     BlockAdapter(
         block_name='post_process',
         method_location=MethodLocation(
-            source_method_path=['modellink.model.gpt_model.GPTModel',
+            source_method_path=['modellink_llm.legacy.model.gpt_model.GPTModel',
                                'mindspeed_llm.legacy.model.gpt_model.GPTModel'],
             start_key_word='post_language_model_processing',
             end_key_word='fp16_lm_cross_entropy'
@@ -180,7 +180,7 @@ mcore_block_adapters = [
         block_name='post_process',
         method_location=MethodLocation(
             source_method_path=['modellink.core.models.gpt.gpt_model.gpt_model_forward'],
-            start_key_word='decoder_input is not None',
+            start_key_word='args = get_args()',
             end_key_word='return hidden_states',
             cut_mode=True
         ),
@@ -189,6 +189,12 @@ mcore_block_adapters = [
         module_path="",
         weight_param_module=['output_layer'],
         input_source=[ParamSource('hidden_states'),
+                      ParamSource('input_ids', from_forward=False),
+                      ParamSource('position_ids', from_forward=False),
+                      ParamSource('attention_mask', from_forward=False)
                       ParamSource('labels', from_forward=False)]
     )
 ]
+
+mcore_block_adapters_1_1_rc1 = [adapter for adaptor in mcore_block_adapters]
+mcore_block_adapters_1_1_rc1[3] = replace(mcore_block_adapters[3],method_location=replace(mcore_block_adapters[3].method_location,start_key_word='attention_mask)'))

@@ -17,14 +17,16 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 
+from tinker.utils.constant import Verison
+
 # MAJOR和MAJOR编号目前暂时跟随ModelLink， 如1.2指支持到1.0.RC2， PATCH版本随时更新
 PROFILER_VERSION_MAJOR = 1
 PROFILER_VERSION_MINOR = 3
-PROFILER_VERSION_PATCH = 3
+PROFILER_VERSION_PATCH = 'dsv3'
 
 OPTIMIZER_VERSION_MAJOR = 1
 OPTIMIZER_VERSION_MINOR = 3
-OPTIMIZER_VERSION_PATCH = 0
+OPTIMIZER_VERSION_PATCH = 'dsv3'
 
 
 def profiler_version():
@@ -51,5 +53,7 @@ def dump_task_info(dir_path, infos=None, cm=False):
     if infos:
         version_info.update(infos)
     os.makedirs(dir_path, exist_ok=True)
+    if isinstance(version_info['version'], Verison):
+        version_info['version'] = version_info['version'].value
     with open(os.path.join(dir_path, f'VERSION_{version}.json'), 'w') as version_file:
-        json.dump(version_info, version_file, indent=4)
+        json.dump(version_info, version_file, indent=4,ensure_ascii=False)

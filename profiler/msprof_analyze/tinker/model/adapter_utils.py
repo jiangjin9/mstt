@@ -19,17 +19,35 @@ import inspect
 import os
 import sys
 import textwrap
+from ctypes.macholib.framework import framework_info
 from typing import List, Tuple, Dict
 
 import astor
 
-from tinker.model.block_adapters import BlockAdapter, legacy_block_adapters, mcore_block_adapters
+from tinker.model.block_adapters import BlockAdapter, legacy_block_adapters, mcore_block_adapters, \
+    mcore_block_adapter_1_1_rc1
 from tinker.utils.config import TINKER_DIR
+from tinker.utils.constant import Version
 from tinker.utils.logger import logger
+from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx, get_lines, read_file, path_to_package, \
+    check_path_exit
+
+from profiler.msprof_analyze.setup import version
+from profiler.msprof_analyze.tinker.model.block_infos import get_block_adapters
 from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx, get_lines, read_file, path_to_package
 from tinker.utils.constant import MODULE_NAME, PYTHON_STANDARD_INDENT
 
+PYTHON_STANDARD_INDENT = ' ' * 4
+
+MODULE_NAME = 'genned_block_forward'
 block_adapter_file_path = os.path.join(TINKER_DIR, f'model/{MODULE_NAME}.py')
+
+def get_framework_path(version:str) ->str:
+    """临时方案"""
+    framework_path = os.path.join(project_root(), 'modellink-ref', f'modellink-{version}')
+    check_path_exit(framework_path)
+    return framework_path
+
 
 
 def find_source_code(location_list: List[List[str]]) -> Tuple[List[str], List]:
@@ -48,6 +66,7 @@ def find_source_code(location_list: List[List[str]]) -> Tuple[List[str], List]:
             class_or_method_name = location[last_dot_index + 1:]
             try:
                 # 动态导入包
+                logger.debug(f'trying to load package {location}')
                 module_obj = importlib.import_module(module_path)
                 class_or_method_obj = getattr(module_obj, class_or_method_name)
                 method_obj = getattr(class_or_method_obj, 'forward') if inspect.isclass(
@@ -222,16 +241,16 @@ def gen_block_adapter(use_mcore_models):
     :param use_mcore_models: 是否使用 mcore
     :return:
     """
-    package_path = os.getenv('ML_PATH', None)
+    package_path = get_framework_path(version)
     if not package_path:
-        raise RuntimeError("ML_PATH is not set")
+        raise RuntimeError(f'The version is not supported: {version}')
     if not os.path.exists(package_path):
         raise RuntimeError(f'The package path is not exist: {package_path}')
     # 这里特殊处理一下1.0 版本的patch，以防止后续 MethodLocation 导入报错
     logger.info('The package_path is: %s', package_path)
     sys.path.append(package_path)
     error_free_import()
-    block_adapters = mcore_block_adapters if use_mcore_models else legacy_block_adapters
+    block_adapters = get_block_adapters(version, use_mcore_models)
     source_method_paths = [adapter.source_method_path for adapter in block_adapters]
     method_forward_source_code_list, module_obj_list = find_source_code(source_method_paths)
     # 1 import 部分
@@ -262,6 +281,12 @@ def gen_block_adapter(use_mcore_models):
         raise
     write_lines(file_content.splitlines(), block_adapter_file_path)
 
+def get_block_adapters(version, use_mcore_models)
+    if use_mcore_models:
+        if version == Version.ML_2_0_0:
+            return mcore_block_adapters_1_1_rc1
+        return mcore_block_adapters
+    return legacy_block_adapters
 
 def find_used_top_func(import_code_str, method_forward_str, module_obj):
     """
@@ -279,9 +304,10 @@ def find_used_top_func(import_code_str, method_forward_str, module_obj):
     import_tracker = ImportTracker()
     import_tracker.visit(tree)
     # 3. 获取不在import中，且被forward使用的顶层方法
-    usage_finder = FuncUsageFinder(module_methods, import_tracker.imports)
-    usage_finder.visit(tree)
-    used_funcs_code = usage_finder.used_funcs_code
+    used_funcs_code = []
+    for name in module_methods:
+        if name not in import_tracker.imports:
+            used_funcs_code.append(module_methods.get(name))
     return used_funcs_code
 
 
@@ -401,7 +427,7 @@ def get_effective_part(block_adapter: BlockAdapter, source_code: str):
     else:
         end_line_idx = len(source_code.splitlines()) - 1
     if block_adapter.method_location.cut_mode:
-        target_code = cut_lines(source_code, start_line_idx, end_line_idx + 1)
+        target_code = cut_lines(source_code, start_line_idx + 1, end_line_idx + 1)
     else:
         target_code = get_lines(source_code, start_line_idx, end_line_idx + 1)
     return target_code

@@ -23,10 +23,11 @@ get_model: 用于生成单层模型实例
 
 import os
 from abc import ABC, abstractmethod
-from typing import Dict, Tuple, Type, Union
+from typing import Dict, Type
 
 import torch
 
+from tinker.utils.constant import Version, version_parse
 
 class ModelLinkAdapter(ABC):
     @abstractmethod
@@ -123,7 +124,8 @@ class ModelLinkAdapter11(ModelLinkAdapter):
     def pre_time_profile_backward_step(self):
         from megatron.core.pipeline_parallel import schedules
         from tinker.megatron_patch.schedules import custom_backward
-        self.original_custom_backward = schedules.custom_backward
+        if self.original_custom_backward is None:
+            self.original_custom_backward = schedules.custom_backward
         schedules.custom_backward = custom_backward
 
     def pre_mem_profile_backward_step(self):
@@ -141,10 +143,13 @@ class ModelLinkAdapter11(ModelLinkAdapter):
 
     def get_model(self):
         from megatron.core.enums import ModelType
+        from megatron.training import get_model
+        from megatron.training.utils import unwrap_model
         from pretrain_gpt import model_provider
         args = self.get_args()
         args.model_type = ModelType.encoder_or_decoder
-        return model_provider()
+        model = get_model(model_provider, args.model_type)[0]
+        return unwrap_model(model)
 
     def deallocate_output_tensor(self, outputs, deallocate_outputs):
         from megatron.core.pipeline_parallel import schedules
@@ -199,10 +204,21 @@ class ModelLinkAdapter100(ModelLinkAdapter11):
     """
     1.0.0相关接口
     """
-
+    def __init__(self):
+        super.__init__()
+        self.original_autograd = None
     def initialize(self):
         from modellink.training.initialize import initialize_megatron
         initialize_megatron()
+    def pre_time_profile_backward_step(self):
+        from megatron.core.pipeline_parallel import schedules
+        from tinker.megtron_patch.schedules import custom_backward
+        if self.original_custom_backward is None:
+            self.original_custom_backward = schedules.custom_backward
+        schedules.custom_backward = custom_backward
+    def pre_mem_profile_backward_step(self):
+        from megatron.core.pipeline_parallel import schedules
+        schedules.custom_backward = self.original_custom_backward
 
 
 class ModelLinkAdapter200(ModelLinkAdapter100):
@@ -211,6 +227,14 @@ class ModelLinkAdapter200(ModelLinkAdapter100):
     """
     pass
 
+
+version_map: Dict[str, Type[ModelLinkAdapter]] = {
+    '1.0': ModelLinkAdapter10,
+    '1.1': ModelLinkAdapter11,
+    '1.2': ModelLinkAdapter12,
+    '1.0.0': ModelLinkAdapter100,
+    '2.0.0': ModelLinkAdapter200
+}
 
 class ModelLinkAdapterTune200(ModelLinkAdapter100):
     """
@@ -233,7 +257,6 @@ version_map: Dict[str, Type[ModelLinkAdapter]] = {
     '1.0.0': ModelLinkAdapter100,
     '2.0.0': ModelLinkAdapter200
 }
-
 tune_version_map: Dict[str, Type[ModelLinkAdapter]] = {
     '2.0.0': ModelLinkAdapterTune200
 }

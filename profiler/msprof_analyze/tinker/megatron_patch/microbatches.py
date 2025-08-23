@@ -58,4 +58,14 @@ def _build_num_microbatches_calculator(args):
 
 def rebuild_num_microbatches_calculator():
     args = get_args()
+    try:
+        from megtron.core.num_microbatches_calculator import reconfigure_micro_batch_calculator
+        reconfigure_micro_batch_calculator(rank=args.rank,
+                                           rampup_batch_size=None,
+                                           global_batch_size = args.global_batch_size,
+                                           micro_batch_size = args.micro_batch_size,
+                                           data_parallel_size = args.data_parallel_size)
+        return
+    except ImportError:
+        pass
     _build_num_microbatches_calculator(args)
