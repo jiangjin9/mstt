@@ -19,8 +19,8 @@ namespace tracing {
 class IPCMonitor {
 public:
     using FabricManager = dynolog::ipcfabric::FabricManager;
-    IPCMonitor(const std::string& ipc_fabric_name = "dynolog");
-    virtual ~IPCMonitor() {}
+    IPCMonitor(const std::string &exportPath = "", const std::string& ipc_fabric_name = "dynolog");
+    virtual ~IPCMonitor();
 
     void loop();
     void dataLoop();
@@ -37,8 +37,12 @@ public:
     std::unique_ptr<ipcfabric::FabricManager> data_ipc_manager_;
     std::unique_ptr<Logger> logger_;
 
+    std::unique_ptr<LoggerGenerator> loggerGenerator_;
+
   // friend class test_case_name##_##test_name##_Test
     friend class IPCMonitorTest_LibkinetoRegisterAndOndemandTest_Test;
+private:
+    std::string exportPath_;
 };
 
 } // namespace tracing

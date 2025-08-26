@@ -31,12 +31,13 @@ constexpr size_t COMPLETE_RANGE_DATA_SIZE = 4;
 std::string MarkMetric::seriesToJson()
 {
     nlohmann::json jsonMsg;
-    jsonMsg["kind"] = "Marker";
-    jsonMsg["deviceId"] = deviceId;
-    jsonMsg["domain"] = domain;
     jsonMsg["name"] = name;
-    jsonMsg["duration"] = duration;
-    jsonMsg["timestamp"] = timestamp;
+    jsonMsg["pid"] = pid;
+    jsonMsg["did"] = deviceId;
+    jsonMsg["hst"] = start;
+    jsonMsg["hed"] = end;
+    jsonMsg["dst"] = devStart;
+    jsonMsg["ded"] = devEnd;
     return jsonMsg.dump();
 }
 
@@ -55,6 +56,7 @@ bool MetricMarkProcess::TransMarkData2Range(const std::vector<std::shared_ptr<ms
             } else {
                 rangemarkData.start = activityMarker->timestamp;
                 rangemarkData.name = activityMarker->name;
+                rangemarkData.pid = activityMarker->objectId.pt.processId;
             }
         }
         if (activityMarker->flag == MSPTI_ACTIVITY_FLAG_MARKER_END_WITH_DEVICE) {
@@ -65,15 +67,7 @@ bool MetricMarkProcess::TransMarkData2Range(const std::vector<std::shared_ptr<ms
             }
         }
     }
-    auto markId = markDatas[0]->id;
-    std::string domainName = "default";
-    auto it = domainMsg.find(markId);
-    if (it != domainMsg.end()) {
-        domainName = *it->second;
-    }
-    rangemarkData.domain = domainName;
     id2Marker.erase(markId);
-    domainMsg.erase(markId);
     return true;
 }
 
@@ -89,12 +83,6 @@ void MetricMarkProcess::ConsumeMsptiData(msptiActivity *record)
     {
         std::unique_lock<std::mutex> lock(dataMutex);
         records.emplace_back(std::move(tmp));
-        if (markerData->flag == MSPTI_ACTIVITY_FLAG_MARKER_START_WITH_DEVICE &&
-            markerData->sourceKind == MSPTI_ACTIVITY_SOURCE_KIND_HOST) {
-            std::string domainStr = markerData->domain;
-            auto markId = markerData->id;
-            domainMsg.emplace(markId, std::make_shared<std::string>(domainStr));
-        }
     }
 }
 
@@ -111,31 +99,23 @@ std::vector<MarkMetric> MetricMarkProcess::AggregatedData()
     }
     std::vector<RangeMarkData> rangeDatas;
     for (auto pair = id2Marker.rbegin(); pair != id2Marker.rend(); ++pair) {
-        auto markId = pair->first;
-        auto markDatas = pair->second;
         RangeMarkData rangeMark{};
-        if (TransMarkData2Range(markDatas, rangeMark)) {
+        if (TransMarkData2Range(pair->second, rangeMark)) {
             rangeDatas.emplace_back(rangeMark);
         }
     }
 
     std::vector<MarkMetric> ans;
-    MarkMetric hostMarkMetric{};
-    MarkMetric devMarkMetric{};
+    MarkMetric metric;
     for (const auto& data : rangeDatas) {
-        hostMarkMetric.name = data.name;
-        hostMarkMetric.domain = data.domain;
-        hostMarkMetric.deviceId = -1;
-        hostMarkMetric.duration = data.end - data.start;
-        hostMarkMetric.timestamp = data.start;
-        ans.emplace_back(hostMarkMetric);
-
-        devMarkMetric.name = data.name;
-        devMarkMetric.domain = data.domain;
-        devMarkMetric.deviceId = data.deviceId;
-        devMarkMetric.duration = data.deviceEnd - data.deviceStart;
-        devMarkMetric.timestamp = data.deviceStart;
-        ans.emplace_back(devMarkMetric);
+        metric.name = data.name;
+        metric.start = data.start;
+        metric.end = data.end;
+        metric.devStart = data.deviceStart;
+        metric.devEnd = data.deviceEnd;
+        metric.deviceId = data.deviceId;
+        metric.pid = data.pid;
+        ans.emplace_back(metric);
     }
     return ans;
 }
