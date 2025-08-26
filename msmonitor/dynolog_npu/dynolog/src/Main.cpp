@@ -33,6 +33,11 @@
 #include "dynolog/src/DynologTensorBoardLogger.h"
 #endif
 
+DEFINE_string(
+    export_path,
+    "",
+    "Path to export metrics. If empty, metrics will not be exported to file.");
+
 using namespace dynolog;
 using json = nlohmann::json;
 namespace hbt = facebook::hbt;
@@ -66,6 +71,11 @@ DEFINE_bool(
     false,
     "Enabled GPU monitorng, currently supports NVIDIA GPUs.");
 DEFINE_bool(enable_perf_monitor, false, "Enable heartbeat perf monitoring.");
+DEFINE_int32(
+    export_cnt,
+    40,
+    "Number of log entries to export in each log file."
+);
 
 std::unique_ptr<Logger> getLogger(const std::string& scribe_category = "")
 {
@@ -190,7 +200,7 @@ int main(int argc, char** argv)
 
     if (FLAGS_enable_ipc_monitor) {
     LOG(INFO) << "Starting IPC Monitor";
-    ipcmon = std::make_unique<tracing::IPCMonitor>();
+    ipcmon = std::make_unique<tracing::IPCMonitor>(FLAGS_export_path, FLAGS_export_cnt);
     ipcmon->setLogger(std::move(getLogger()));
     ipcmon_thread =
         std::make_unique<std::thread>([&ipcmon]() { ipcmon->loop(); });
