@@ -31,7 +31,7 @@ from torch_npu.npu import amp
 # 选择引用的ModelLink版本
 from tinker import megatron_patch
 from tinker.framework_adapter.modellink_adapter import get_adapter, ModelLinkAdapter
-from tinker.megatron_patch.arguments import get_num_layers,get_dense
+from tinker.megatron_patch.arguments import get_num_layers, get_dense
 from tinker.megatron_patch.microbatches import rebuild_num_microbatches_calculator
 from tinker.model.block_infos import get_model_block_infos, BlockInfo
 from tinker.profiler.profile_classes import ProfileArgs, InitTensorInfo
@@ -285,8 +285,7 @@ class TinkerProfiler:
         self.adapter.pre_time_profile_backward_step()
         # 同步所有rank
         torch.distributed.barrier()
-        #self.adapter.backward_step(backward_input_tensors, origin_outputs, output_grads)
-        self.adapter.custom_backward(origin_outputs,output_grads[0])
+        self.adapter.custom_backward(origin_outputs, output_grads[0])
         torch.distributed.barrier()
         # 额外跑一次对齐时间
         self.adapter.custom_backward(origin_outputs, output_grads[0])
@@ -498,13 +497,13 @@ class TinkerProfiler:
                                                           EXCEPTIONAL_VALUE, EXCEPTIONAL_VALUE, EXCEPTIONAL_VALUE]
                 continue
             run_times = 0
-            while self._should_run(block_info,run_times):
+            while self._should_run(block_info, run_times):
                 run_times += 1
                 oom = self._get_result(block_info, oom)
         self.dump_profiled_results(block_infos)
         return not oom
 
-    def  _get_result(self, block_info, oom):
+    def _get_result(self, block_info, oom):
 
         profile_logger.info(f"working on {block_info.dump_name}{self.profile_args.hint} ... ")
         try:
@@ -533,8 +532,8 @@ class TinkerProfiler:
                                                       allocated_fwd, reserved_fwd, reserved_bwd]
         return oom
 
-    def _should_run(self, block_info:BlockInfo, run_times: int):
-        should_modify = get_dense() and 'transformer' in block_info.name and run_times <2
+    def _should_run(self, block_info: BlockInfo, run_times: int):
+        should_modify = get_dense() and 'transformer' in block_info.name and run_times < 2
         if should_modify:
             #首次进入，先将layers搞成dense
             self._modify_transformer_layers(block_info, already_dense=run_times)
@@ -559,7 +558,7 @@ class TinkerProfiler:
         """此处使用modellink代码，需密切关注patch、变更情况"""
         return HeadInputTensor(self.adapter.get_head_input())
 
-    def _modify_transformer_layers(self,block_info:BlockInfo, already_dense):
+    def _modify_transformer_layers(self, block_info: BlockInfo, already_dense):
         if not already_dense:
             block_info.dump_name = 'transformer_dense'
             if self.origin_module is None:

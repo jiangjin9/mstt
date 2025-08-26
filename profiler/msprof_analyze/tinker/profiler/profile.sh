@@ -35,7 +35,7 @@ PROFILING_PATH=${5}
 #profiler 需要使用的训练框架版本信息
 export ML_VERSION=${6}
 TINKER_ARGS=${7}
-export IS_TUNE=${10:-0}
+export IS_TUNE=${8}
 #可调节的profiler超参，目前看取3-10和10-40无影响
 WARMUP_TIMES=3
 REPEAT_TIMES=10

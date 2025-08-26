@@ -79,7 +79,7 @@ class ScriptArgs:
     ep: int = 1
     cp: int = 1
     # --moe-tp-extend-ep:做的TP在MoE-mlp部分做EP，此处为01取值，1为开启，开启后实际EP = TP + EP
-    extend: int  =0
+    extend: int = 0
 
 
     @property
@@ -94,14 +94,14 @@ class ScriptArgs:
         p_times = 1
         for p in [self.tp, self.cp]:
             if p > 1:
-                p_times *=p
+                p_times *= p
         #若EP在CP中放不下，则要新增DP
         if self.cp % self.ep:
             if self.ep % self.cp:
                 p_times *= self.ep
             else:
                 p_times *= self.ep // self.cp
-        return  p_times
+        return p_times
 
     def items(self):
         return self.__dict__.items()
@@ -134,9 +134,9 @@ class ScriptArgs:
     def build_megtron_command_line_arguments(self, version, max_mbs, kv_repeat):
         result = [f'--tensor-model-parallel-size {self.tp}', f'--pipeline-model-parallel-size 1',
                   f'--distributed-timeout-minutes 5', f'--prof-mbs-limit {max_mbs}']
-        if self.ep > 1 :
+        if self.ep > 1:
             result.append(f'--expert-model-parallel-size {self.ep}')
-            #TODO 后续版本军科启用 --moe-alltoall-overlap-comm, 无法与gemm-gradient-accumulation-fusion 同时使用
+            # 后续版本均可启用 --moe-alltoall-overlap-comm, 无法与gemm-gradient-accumulation-fusion 同时使用
             if version == Version.ML_2_0_0 and self.tp == 1:
                 result.append(f'--moe-alltoall-overlap-comm')
         if self.sp:
@@ -149,7 +149,6 @@ class ScriptArgs:
                 result.append(f'--kv-head-repeat-before-uly-alltoall')
         if self.extend:
             result.append(f'--moe-tp-extend-ep')
-            #result.append('--moe-alltoall-overlap-comn')
         return '\n'.join(result)
 
 
@@ -248,7 +247,7 @@ class TinkerScripter:
     MAX_MBS = 2 ** 30
     MAX_NPU = 8
 
-    def __init__(self, model, model_size, suffix, args, model_args,is_full_tune):
+    def __init__(self, model, model_size, suffix, args, model_args, is_full_tune):
         self.model = model
         self.model_size = model_size
         self.profiler_script = f"{TINKER_DIR}/profiler/profile.sh"
@@ -315,13 +314,13 @@ class TinkerScripter:
             Feature(name="extend", range=extend_space, memory_impact=MemoryImpact.NEUTRAL),
         ], self.MAX_NPU, self.MAX_MBS, self.model_args)
 
-    def get_kv_repeat(self, config:ScriptArgs) -> bool:
+    def get_kv_repeat(self, config: ScriptArgs) -> bool:
         return self.model_args.group_query_attention and config.cp > self.model_args.num_query_groups
 
     def run_config(self, config: ScriptArgs, max_mbs: int) -> int:
         # 格式化model_size
         model_size = extract_and_format_model_size(self.model_size)
-        kv_repeat =  self.get_kv_repeat(config)
+        kv_repeat = self.get_kv_repeat(config)
         cmd_args_str = config.build_megtron_command_line_arguments(self.version, max_mbs, kv_repeat)
         # 测量block内并行策略性能 tp sp ep cp
         command = ['bash', self.profiler_script, self.model, model_size, config.exp_id, str(config.npu_used),
@@ -440,7 +439,7 @@ def run(args: argparse.Namespace):
     pre_log(pre_logging_text)
     model_args = get_model_structure(args)
     # 自动生成adapter
-    gen_block_adapter(args.version,hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
+    gen_block_adapter(args.version, hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
     profiler = TinkerScripter(model_name, model_size, suffix, args, model_args, args.is_full_tune)
     # 生成参数空间
     arg_space = profiler.get_arg_space()

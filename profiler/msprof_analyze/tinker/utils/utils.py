@@ -174,7 +174,7 @@ def print_result(user_args, config_result_pair):
 
     value_dict = dict(tp=strategy.tp, pp=strategy.pp, dp=strategy.dp, cp=strategy.cp, sp=strategy.sp, ep=strategy.ep,
                       extend=strategy.extend,
-                      zero=strategy.zero, mbs=strategy.mbs,recompute=strategy.rc,
+                      zero=strategy.zero, mbs=strategy.mbs, recompute=strategy.rc,
                       num_layer_list=list(map(int, strategy.num_layers.split(','))),
                       time_costs=time_costs, mem_costs=mem_costs)
     # 先加后删

@@ -29,6 +29,7 @@ import torch
 
 from tinker.utils.constant import Version, version_parse
 
+
 class ModelLinkAdapter(ABC):
     @abstractmethod
     def get_args(self):
@@ -207,15 +208,18 @@ class ModelLinkAdapter100(ModelLinkAdapter11):
     def __init__(self):
         super().__init__()
         self.original_autograd = None
+
     def initialize(self):
         from modellink.training.initialize import initialize_megatron
         initialize_megatron()
+
     def pre_time_profile_backward_step(self):
         from megatron.core.pipeline_parallel import schedules
         from tinker.megatron_patch.schedules import custom_backward
         if self.original_custom_backward is None:
             self.original_custom_backward = schedules.custom_backward
         schedules.custom_backward = custom_backward
+
     def pre_mem_profile_backward_step(self):
         from megatron.core.pipeline_parallel import schedules
         schedules.custom_backward = self.original_custom_backward
@@ -235,6 +239,7 @@ version_map: Dict[str, Type[ModelLinkAdapter]] = {
     '1.0.0': ModelLinkAdapter100,
     '2.0.0': ModelLinkAdapter200
 }
+
 
 class ModelLinkAdapterTune200(ModelLinkAdapter100):
     """

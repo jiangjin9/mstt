@@ -32,7 +32,7 @@ from tinker.search.arguments import print_args, preprocess_args
 from tinker.search.data import TaskParam, SearchArgs, ResultArgs, Metrics
 from tinker.search.process import ResultOutputHandler
 from tinker.utils.block_args import BlockArgs, BlockCost, DetailedInfo
-from tinker.utils.utils import load_infos, convert_to_pp_stage_block_idx,byte_to_mb
+from tinker.utils.utils import load_infos, convert_to_pp_stage_block_idx, byte_to_mb
 from tinker.utils.logger import logger, init_log
 
 FeaturesType = ProfileArgs
@@ -111,7 +111,8 @@ class TinkerCostModel:
         # 剔除transformer block块后的其余块个数
         self.num_procs_per_node = args.num_npus_per_node
         self.args = args
-        self.block_names = self._get_block_names()  #BlockName(*self.profiled_data.get_block_name())
+        # BlockName(*self.profiled_data.get_block_name())
+        self.block_names = self._get_block_names()
 
     @property
     def _data_ready(self):
@@ -233,7 +234,7 @@ class TinkerCostModel:
         block_data = data[block_name]
         return BlockArgs(self.args, profiled_args, block_data)
 
-    def set_seq_length_relate_mem(self, profile_args:ProfileArgs, block_list: List[BlockArgs]):
+    def set_seq_length_relate_mem(self, profile_args: ProfileArgs, block_list: List[BlockArgs]):
         if self.args.use_mcore_models:
             block_list1[1].attention_mask_mem = 4
         else:
@@ -241,15 +242,15 @@ class TinkerCostModel:
             for block in block_list[1:-2]:
                 block.attention_mask_mem = attention_mask_mem
         if profile_args.sp:
-            num_elements = self.args.seq_length *self.args.hiddensize * 2 /profile_args.cp
+            num_elements = self.args.seq_length * self.args.hiddensize * 2 /profile_args.cp
             block_list[1].attention_mask_mem = byte_to_mb(num_elements)
 
     def init_blocks(self, profile_args: ProfileArgs) -> List[BlockArgs]:
         """当前就是头处理 + 若干个block + 尾处理，调用时机确定 ProfileArgs 之后"""
         # 头处理块
         block_list: List[BlockArgs] = []
-        for block_name ,block_num in self.args.block_structure:
-            for i in range(block_num):
+        for block_name, block_num in self.args.block_structure:
+            for _ in range(block_num):
                 block_list.append(self.get_block_args(block_name, profile_args))
         #transformer block 注入仅使用一次的 与序列长度`seq_length`相关的内存占用
         self.set_seq_length_relate_mem(profile_args, block_list)
@@ -372,8 +373,9 @@ class TinkerCostModel:
         if self.inter_band is None and self.intra_band is None:
             raise RuntimeError("Intra bandwidth and intra bandwidth file are required.")
         self._band_data_ready = True
+
     def _get_block_names(self):
-        return [block_name for block_name,  block_num in self.args.block_structure]
+        return [block_name for block_name, block_num in self.args.block_structure]
 
 
 def convert_to_pp_stage_block_idx(num_layer_list: List[int], num_all_blocks_len: int):
@@ -408,7 +410,7 @@ def run(args: argparse.Namespace):
     # 1. 实例化CostModel
     cost_model = TinkerCostModel(args)
     # 2. 从观测数据中用户指定的仿真所需数据 args -> pred_profiled_args
-    pred_profiled_args = ProfileArgs(tp=args.simu_tp, sp=args.simu_sp, ep=args.simu_ep,cp=args.simu_cp,
+    pred_profiled_args = ProfileArgs(tp=args.simu_tp, sp=args.simu_sp, ep=args.simu_ep, cp=args.simu_cp,
                                      extend=args.simu_extend, mbs=args.micro_batch_size)
     # 3. 计算开销
     # 3.1 生成子图

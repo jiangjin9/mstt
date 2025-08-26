@@ -24,8 +24,10 @@ NUM_DENSE = 0
 def get_num_layers():
     return NUM_LAYERS
 
+
 def get_dense():
     return NUM_DENSE
+
 
 def extra_args_provider_decorator(extra_args_provider):
     @wraps(extra_args_provider)

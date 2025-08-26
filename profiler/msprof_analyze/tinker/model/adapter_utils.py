@@ -29,16 +29,18 @@ from tinker.model.block_adapters import BlockAdapter, legacy_block_adapters, mco
 from tinker.utils.config import TINKER_DIR
 from tinker.utils.constant import Version
 from tinker.utils.logger import logger
-from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx, get_lines, read_file, path_to_package, \
-    check_path_exist
+from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx,\
+                                get_lines, read_file, path_to_package, check_path_exist
 from tinker.utils.constant import MODULE_NAME, PYTHON_STANDARD_INDENT
+
 
 PYTHON_STANDARD_INDENT = ' ' * 4
 
 MODULE_NAME = 'genned_block_forward'
 block_adapter_file_path = os.path.join(TINKER_DIR, f'model/{MODULE_NAME}.py')
 
-def get_framework_path(version:str) ->str:
+
+def get_framework_path(version:str) -> str:
     """临时方案"""
     framework_path = os.path.join(project_root(), 'modellink-ref', f'modellink-{version}')
     check_path_exist(framework_path)
@@ -210,7 +212,7 @@ def get_module_methods(module_obj) -> Dict[str, str]:
         return {}
     methods: Dict[str, str] = {}
     for name, obj in inspect.getmembers(module_obj, inspect.isfunction):
-        if getattr(obj, "__module__", None) == module_obj.__name__L
+        if getattr(obj, "__module__", None) == module_obj.__name__:
             obj_file = inspect.getsourcefile(obj)
             if obj_file == module_file:
                 try:
@@ -219,15 +221,18 @@ def get_module_methods(module_obj) -> Dict[str, str]:
                     pass
     return methods
 
+
 class _CallNameCollector(ast.NodeVisitor):
     def __init__(self):
         self.called_names: Set[str] = set()
+
     def visit_Call(self, node: ast.Call):
         if isinstance(node.func, ast.Name):
             self.called_names.add(node.func.id)
         self.generic_visit(node)
 
-def collect_called_names(code:str) -> Set[str]:
+
+def collect_called_names(code: str) -> Set[str]:
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -254,7 +259,7 @@ def error_free_import():
         raise RuntimeError(f'No available patch framework')
 
 
-def gen_block_adapter(use_mcore_models):
+def gen_block_adapter(version, use_mcore_models):
     """
     从用户提供的版本以及是否启用mcore_model，动态生成适配每个版本的 block_adapter
     :param version: 版本号
@@ -301,12 +306,14 @@ def gen_block_adapter(use_mcore_models):
         raise
     write_lines(file_content.splitlines(), block_adapter_file_path)
 
+
 def get_block_adapters(version, use_mcore_models):
     if use_mcore_models:
         if version == Version.ML_2_0_0:
             return mcore_block_adapters_1_1_rc1
         return mcore_block_adapters
     return legacy_block_adapters
+
 
 def find_used_top_func(import_code_str, method_forward_str, module_obj):
     """

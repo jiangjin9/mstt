@@ -29,7 +29,7 @@ class Version(enum.Enum):
         return self.value
 
     @classmethod
-    def is_valid_value(cls,value: str) -> bool:
+    def is_valid_value(cls, value: str) -> bool:
         return value in cls._value2member_map_
 
 VERSION_ALIASES: Dict[str, Version] = {
