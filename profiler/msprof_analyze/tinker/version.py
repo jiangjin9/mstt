@@ -53,7 +53,7 @@ def dump_task_info(dir_path, infos=None, cm=False):
     if infos:
         version_info.update(infos)
     os.makedirs(dir_path, exist_ok=True)
-    version_tmp =  version_info.get('version')
+    version_tmp = version_info.get('version')
     if isinstance(version_tmp, Version):
         version_info['version'] = version_tmp.value
     with open(os.path.join(dir_path, f'VERSION_{version}.json'), 'w') as version_file:

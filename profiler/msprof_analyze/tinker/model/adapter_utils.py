@@ -40,7 +40,7 @@ MODULE_NAME = 'genned_block_forward'
 block_adapter_file_path = os.path.join(TINKER_DIR, f'model/{MODULE_NAME}.py')
 
 
-def get_framework_path(version:str) -> str:
+def get_framework_path(version: str) -> str:
     """临时方案"""
     framework_path = os.path.join(project_root(), 'modellink-ref', f'modellink-{version}')
     check_path_exist(framework_path)

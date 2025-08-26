@@ -111,7 +111,6 @@ class TinkerCostModel:
         # 剔除transformer block块后的其余块个数
         self.num_procs_per_node = args.num_npus_per_node
         self.args = args
-        # BlockName(*self.profiled_data.get_block_name())
         self.block_names = self._get_block_names()
 
     @property
@@ -242,7 +241,7 @@ class TinkerCostModel:
             for block in block_list[1:-2]:
                 block.attention_mask_mem = attention_mask_mem
         if profile_args.sp:
-            num_elements = self.args.seq_length * self.args.hiddensize * 2 /profile_args.cp
+            num_elements = self.args.seq_length * self.args.hiddensize * 2 / profile_args.cp
             block_list[1].attention_mask_mem = byte_to_mb(num_elements)
 
     def init_blocks(self, profile_args: ProfileArgs) -> List[BlockArgs]:
