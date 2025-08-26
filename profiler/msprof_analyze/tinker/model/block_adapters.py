@@ -191,10 +191,10 @@ mcore_block_adapters = [
         input_source=[ParamSource('hidden_states'),
                       ParamSource('input_ids', from_forward=False),
                       ParamSource('position_ids', from_forward=False),
-                      ParamSource('attention_mask', from_forward=False)
+                      ParamSource('attention_mask', from_forward=False),
                       ParamSource('labels', from_forward=False)]
     )
 ]
 
-mcore_block_adapters_1_1_rc1 = [adapter for adaptor in mcore_block_adapters]
+mcore_block_adapters_1_1_rc1 = [adapter for adapter in mcore_block_adapters]
 mcore_block_adapters_1_1_rc1[3] = replace(mcore_block_adapters[3],method_location=replace(mcore_block_adapters[3].method_location,start_key_word='attention_mask)'))

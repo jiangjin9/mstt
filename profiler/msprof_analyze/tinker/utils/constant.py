@@ -37,6 +37,7 @@ VERSION_ALIASES: Dict[str, Version] = {
     "1.0": Version.ML_1_0_rc1,
     "1.1": Version.ML_1_0_rc2,
     "1.2": Version.ML_1_0_rc3,
+    "2.0.0": Version.ML_2_0_0,
 }
 
 PYTHON_STANDARD_INDENT = ' ' * 4

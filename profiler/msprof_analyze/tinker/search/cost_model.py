@@ -242,7 +242,7 @@ class TinkerCostModel:
                 block.attention_mask_mem = attention_mask_mem
         if profile_args.sp:
             num_elements = self.args.seq_length *self.args.hiddensize * 2 /profile_args.cp
-            block_list[1].attention_mask_mem = byte_to_mb(num_elements
+            block_list[1].attention_mask_mem = byte_to_mb(num_elements)
 
     def init_blocks(self, profile_args: ProfileArgs) -> List[BlockArgs]:
         """当前就是头处理 + 若干个block + 尾处理，调用时机确定 ProfileArgs 之后"""
@@ -372,7 +372,7 @@ class TinkerCostModel:
         if self.inter_band is None and self.intra_band is None:
             raise RuntimeError("Intra bandwidth and intra bandwidth file are required.")
         self._band_data_ready = True
-    def _get_block_name(self):
+    def _get_block_names(self):
         return [block_name for block_name,  block_num in self.args.block_structure]
 
 

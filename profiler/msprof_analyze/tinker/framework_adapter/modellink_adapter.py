@@ -205,14 +205,14 @@ class ModelLinkAdapter100(ModelLinkAdapter11):
     1.0.0相关接口
     """
     def __init__(self):
-        super.__init__()
+        super().__init__()
         self.original_autograd = None
     def initialize(self):
         from modellink.training.initialize import initialize_megatron
         initialize_megatron()
     def pre_time_profile_backward_step(self):
         from megatron.core.pipeline_parallel import schedules
-        from tinker.megtron_patch.schedules import custom_backward
+        from tinker.megatron_patch.schedules import custom_backward
         if self.original_custom_backward is None:
             self.original_custom_backward = schedules.custom_backward
         schedules.custom_backward = custom_backward

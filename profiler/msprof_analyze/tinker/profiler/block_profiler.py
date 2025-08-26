@@ -423,7 +423,6 @@ class TinkerProfiler:
 
     def update_tensor_map(self, block_infos: List[BlockInfo], mbs):
         forward_output = None
-        InitTensorInfo = namedtuple('InitTensorInfo', ['shape', 'requires_grad', 'device', 'dtype', 'element_size'])
         # 初始化
         if self.block_tensor_map is None:
             first_input = self._get_first_input()
@@ -437,8 +436,8 @@ class TinkerProfiler:
                 torch.distributed.barrier()
                 forward_output = wrapped_block(input_tensors)
                 profile_logger.debug(f'[Tinker.Debug] tensor信息获取成功 - {block_info.name}')
-                extract_input_tensors_info = self.extract_input_tensors(input_tensors, InitTensorInfo)
-                extract_output_tensors_info = self.extract_input_tensors(forward_output, InitTensorInfo)
+                extract_input_tensors_info = self.extract_input_tensors(input_tensors)
+                extract_output_tensors_info = self.extract_input_tensors(forward_output)
                 block_tensor_map[block_info.name] = extract_input_tensors_info, extract_output_tensors_info
             self.block_tensor_map = block_tensor_map
             self.last_mbs = mbs
@@ -502,7 +501,7 @@ class TinkerProfiler:
             while self._should_run(block_info,run_times):
                 run_times += 1
                 oom = self._get_result(block_info, oom)
-        self.dump_profiled_results()
+        self.dump_profiled_results(block_infos)
         return not oom
 
     def  _get_result(self, block_info, oom):

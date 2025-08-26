@@ -31,6 +31,7 @@ from tinker.search.cost_model import TinkerCostModel
 from tinker.search.arguments import print_args, preprocess_args
 
 from tinker.utils.utils import read_file, load_infos, convert_to_num_layers
+from tinker.utils.constant import Version
 from tinker.utils.logger import logger, init_log
 
 MAX_FLOAT = 1.0e9
@@ -113,15 +114,21 @@ class TinkerOptimizer(Optimizer):
             if num_npus % profiled_args.tp:
                 continue
             # stage变量的搜索空间生成
-            pp_space = TinkerCostModel.get_pp_range(num_npus, args.num_layers, profiled_args)  # type: Iterator
-            dist_opt_space = [0] if isinstance(profiled_args.ep, int) and profiled_args.ep > 1 else [0, 1]
+            num_layers = sum(num_layer for _, num_layer in args.block_structure)
+            pp_space = TinkerCostModel.get_pp_range(num_npus, num_layers, profiled_args)  # type: Iterator
+            if isinstance(profiled_args.ep, int) and profiled_args.ep > 1 and args.version == Verison.ML_1_0_rc1:
+                dist_opt_space = [0]
+            else:
+                dist_opt_space = [0, 1]
             recompute_space = [0, 1]  # TODO 支持逐block重计算，当前使用统一full recompute
 
             # 生成任务队列
             for pp, dist_opt, recompute in itertools.product(pp_space, dist_opt_space, recompute_space):
-                dp = num_npus // pp // profiled_args.tp
+                dp = num_npus // pp // profiled_args.tp // profiled_args.cp
+                if profiled_args.ep >dp:
+                    continue
                 local_batch_size = dp * profiled_args.mbs
-                if args.global_batch_size % local_batch_size or dp == 1 and dist_opt:
+                if args.global_batch_size % local_batch_size or dp * profiled_args.cp == 1 and dist_opt:
                     continue
                 search_args = SearchArgs(
                     pp=pp,
@@ -130,7 +137,7 @@ class TinkerOptimizer(Optimizer):
                     dist_opt=dist_opt,
                     **profiled_args.__dict__  # 继承 profiled_args 的所有属性
                 )
-                blocks = self.cost_model.init_blocks(profiled_args, self.user_args.num_layers)
+                blocks = self.cost_model.init_blocks(profiled_args)
                 for block in blocks:
                     block.update_cost_model_args({
                         "dp": dp,

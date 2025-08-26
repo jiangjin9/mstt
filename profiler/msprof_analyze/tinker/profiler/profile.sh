@@ -20,25 +20,25 @@ if [[ $(pwd) == *"ma-user"* ]]; then
 fi
 
 # 1. 命令行入参校验 若异常则提示检查`profile_space.py`
-if [ "$#" -lt 7 ]; then
+if [ "$#" -lt 8 ]; then
     echo "Error: Script profile.sh requires at least 7 arguments, but get $# arguments"
     echo "       Supposed arguments: model_name model_size exp_id num_npu profiled_data_path ml_version profiled_args"
     echo "       Please check TinkerScripter.run_config() in profile_space.py"
     exit 1
 fi
 
-MODEL_NAME = ${1}
-MODEL_SIZE = ${2}
-EXP_ID = ${3}
-NPROC = ${4}
-PROFILING_PATH = ${5}
+MODEL_NAME=${1}
+MODEL_SIZE=${2}
+EXP_ID=${3}
+NPROC=${4}
+PROFILING_PATH=${5}
 #profiler 需要使用的训练框架版本信息
-export ML_VERSION =${6}
-TINKER_ARGS = ${7}
+export ML_VERSION=${6}
+TINKER_ARGS=${7}
 export IS_TUNE=${10:-0}
 #可调节的profiler超参，目前看取3-10和10-40无影响
-WARMUP_TIMES = 3
-REPEAT_TIMES =10
+WARMUP_TIMES=3
+REPEAT_TIMES=10
 
 echo "=====================================work on ${EXP_ID} ======================================="
 #2. 允许在其他路径使用tinker

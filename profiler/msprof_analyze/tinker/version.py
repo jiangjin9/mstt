@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 
-from tinker.utils.constant import Verison
+from tinker.utils.constant import Version
 
 # MAJOR和MAJOR编号目前暂时跟随ModelLink， 如1.2指支持到1.0.RC2， PATCH版本随时更新
 PROFILER_VERSION_MAJOR = 1
@@ -53,7 +53,7 @@ def dump_task_info(dir_path, infos=None, cm=False):
     if infos:
         version_info.update(infos)
     os.makedirs(dir_path, exist_ok=True)
-    if isinstance(version_info['version'], Verison):
+    if isinstance(version_info['version'], Version):
         version_info['version'] = version_info['version'].value
     with open(os.path.join(dir_path, f'VERSION_{version}.json'), 'w') as version_file:
         json.dump(version_info, version_file, indent=4,ensure_ascii=False)

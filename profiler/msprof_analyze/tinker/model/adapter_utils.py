@@ -20,21 +20,17 @@ import os
 import sys
 import textwrap
 from ctypes.macholib.framework import framework_info
-from typing import List, Tuple, Dict
+from typing import List, Tuple, Dict, Set
 
 import astor
 
 from tinker.model.block_adapters import BlockAdapter, legacy_block_adapters, mcore_block_adapters, \
-    mcore_block_adapter_1_1_rc1
+    mcore_block_adapters_1_1_rc1
 from tinker.utils.config import TINKER_DIR
 from tinker.utils.constant import Version
 from tinker.utils.logger import logger
 from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx, get_lines, read_file, path_to_package, \
-    check_path_exit
-
-from profiler.msprof_analyze.setup import version
-from profiler.msprof_analyze.tinker.model.block_infos import get_block_adapters
-from tinker.utils.utils import write_lines, project_root, find_keywords_line_idx, get_lines, read_file, path_to_package
+    check_path_exist
 from tinker.utils.constant import MODULE_NAME, PYTHON_STANDARD_INDENT
 
 PYTHON_STANDARD_INDENT = ' ' * 4
@@ -45,7 +41,7 @@ block_adapter_file_path = os.path.join(TINKER_DIR, f'model/{MODULE_NAME}.py')
 def get_framework_path(version:str) ->str:
     """临时方案"""
     framework_path = os.path.join(project_root(), 'modellink-ref', f'modellink-{version}')
-    check_path_exit(framework_path)
+    check_path_exist(framework_path)
     return framework_path
 
 
@@ -203,18 +199,42 @@ def get_import_code_str(module_obj_list):
     return '\n'.join(all_imports)
 
 
-def get_module_methods(module_obj):
+def get_module_methods(module_obj) -> Dict[str, str]:
     """
     获取模块对象所有方法和源码的组合
     :param module_obj: 模块对象
     :return:
     """
-    functions = {
-        name: inspect.getsource(getattr(module_obj, name))
-        for name in dir(module_obj)
-        if inspect.isfunction(getattr(module_obj, name))
-    }
-    return functions
+    module_file = inspect.getsourcefile(module_obj)
+    if not module_file:
+        return {}
+    methods: Dict[str, str] = {}
+    for name, obj in inspect.getmembers(module_obj, inspect.isfunction):
+        if getattr(obj, "__module__", None) == module_obj.__name__L
+            obj_file = inspect.getsourcefile(obj)
+            if obj_file == module_file:
+                try:
+                    methods[name] = inspect.getsource(obj)
+                except OSError:
+                    pass
+    return methods
+
+class _CallNameCollector(ast.NodeVisitor):
+    def __init__(self):
+        self.called_names: Set[str] = set()
+    def visit_Call(self, node: ast.Call):
+        if isinstance(node.func, ast.Name):
+            self.called_names.add(node.func.id)
+        self.generic_visit(node)
+
+def collect_called_names(code:str) -> Set[str]:
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return set()
+    visitor = _CallNameCollector()
+    visitor.visit(tree)
+    return visitor.called_names
 
 
 def error_free_import():
@@ -241,9 +261,9 @@ def gen_block_adapter(use_mcore_models):
     :param use_mcore_models: 是否使用 mcore
     :return:
     """
-    package_path = get_framework_path(version)
+    package_path = os.getenv('ML_PATH', None)
     if not package_path:
-        raise RuntimeError(f'The version is not supported: {version}')
+        raise RuntimeError("ML_PATH is not set")
     if not os.path.exists(package_path):
         raise RuntimeError(f'The package path is not exist: {package_path}')
     # 这里特殊处理一下1.0 版本的patch，以防止后续 MethodLocation 导入报错
@@ -281,7 +301,7 @@ def gen_block_adapter(use_mcore_models):
         raise
     write_lines(file_content.splitlines(), block_adapter_file_path)
 
-def get_block_adapters(version, use_mcore_models)
+def get_block_adapters(version, use_mcore_models):
     if use_mcore_models:
         if version == Version.ML_2_0_0:
             return mcore_block_adapters_1_1_rc1

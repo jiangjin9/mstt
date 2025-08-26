@@ -132,7 +132,7 @@ class ScriptArgs:
         return not any(illegal)
 
     def build_megtron_command_line_arguments(self, version, max_mbs, kv_repeat):
-        result = [f'--tensor-model-parallel-size {self.tp}', f'--pipeline-model-parallel-size 1'
+        result = [f'--tensor-model-parallel-size {self.tp}', f'--pipeline-model-parallel-size 1',
                   f'--distributed-timeout-minutes 5', f'--prof-mbs-limit {max_mbs}']
         if self.ep > 1 :
             result.append(f'--expert-model-parallel-size {self.ep}')
@@ -149,7 +149,7 @@ class ScriptArgs:
                 result.append(f'--kv-head-repeat-before-uly-alltoall')
         if self.extend:
             result.append(f'--moe-tp-extend-ep')
-            result.append('--moe-alltoall-overlap-comn')
+            #result.append('--moe-alltoall-overlap-comn')
         return '\n'.join(result)
 
 
@@ -271,7 +271,7 @@ class TinkerScripter:
 
     @property
     def can_extend(self):
-        return self.version in [Version.ML_2_0_0]
+        return self.version in [Version.ML_2_0_0] and self.can_ep
 
     @staticmethod
     def post_process(mbs_limit, oom, process, torchrun_failed):
@@ -325,7 +325,7 @@ class TinkerScripter:
         cmd_args_str = config.build_megtron_command_line_arguments(self.version, max_mbs, kv_repeat)
         # 测量block内并行策略性能 tp sp ep cp
         command = ['bash', self.profiler_script, self.model, model_size, config.exp_id, str(config.npu_used),
-                   self.profiler_data_path, self.version.value, cmd_args_str, self.is_full_tune]
+                   self.profiled_data_path, self.version.value, cmd_args_str, self.is_full_tune]
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                    preexec_fn=os.setsid)
         mbs_limit = self.MAX_MBS
@@ -387,7 +387,7 @@ def get_model_structure(args):
             setattr(model_args, key, True)
     model_args.group_query_attention = getattr(model_args, 'group_query_attention', False)
     model_args.num_query_groups = getattr(model_args, 'num_query_groups', 1)
-    model_args.num_query_groups = getattr(model_args, 'use_mcore_models', False)
+    model_args.use_mcore_models = getattr(model_args, 'use_mcore_models', False)
     if args.max_npu is None:
         TinkerScripter.MAX_NPU = model_args.nproc_per_node
     # 删除用于传递单节点卡数的属性，该属性并不是模型参数
@@ -440,7 +440,7 @@ def run(args: argparse.Namespace):
     pre_log(pre_logging_text)
     model_args = get_model_structure(args)
     # 自动生成adapter
-    gen_block_adapter(hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
+    gen_block_adapter(args.version,hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
     profiler = TinkerScripter(model_name, model_size, suffix, args, model_args, args.is_full_tune)
     # 生成参数空间
     arg_space = profiler.get_arg_space()
