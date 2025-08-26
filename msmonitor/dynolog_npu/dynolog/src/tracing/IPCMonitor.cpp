@@ -95,17 +95,11 @@ void IPCMonitor::LogData(const nlohmann::json& result)
     auto duration = result["duration"].get<uint64_t>();
     logger_->logUint("duration", duration);
     auto deviceId = result["deviceId"].get<std::uint64_t>();
-    logger_->logStr("deviceId", std::to_string(deviceId));
-    auto kind = result["kind"].get<std::string>();
-    logger_->logStr("kind", kind);
-    if (result.contains("domain") && result["domain"].is_string()) {
-        auto domain = result["domain"].get<std::string>();
-        logger_->logStr("domain", domain);
-    }
-    if (result.contains("name") && result["name"].is_string()) {
-        auto name = result["name"].get<std::string>();
-        logger_->logStr("name", name);
-    }
+    logger_->logUint("deviceId", deviceId);
+    auto name = result["name"].get<std::string>();
+    logger_->logStr("name", name);
+    auto sourceKind = result["sourceKind"].get<std::string>();
+    logger_->logStr("sourceKind", sourceKind);
     logger_->finalize();
 }
 
