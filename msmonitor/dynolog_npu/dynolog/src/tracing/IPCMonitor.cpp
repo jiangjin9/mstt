@@ -26,13 +26,30 @@ const std::string kLibkinetoRequest = "req";
 const std::string kLibkinetoContext = "ctxt";
 const std::string kLibkinetoData = "data";
 
-IPCMonitor::IPCMonitor(const std::string& ipc_fabric_name)
+IPCMonitor::IPCMonitor(const std::string &exportPath, int32_t exportCnt, const std::string& ipc_fabric_name)
 {
     ipc_manager_ = FabricManager::factory(ipc_fabric_name);
     data_ipc_manager_ = FabricManager::factory(ipc_fabric_name + "_data");
     // below ensures singleton exists
     LOG(INFO) << "Kineto config manager : active processes = "
         << LibkinetoConfigManager::getInstance()->processCount("0");
+    if (!exportPath.empty()) {
+        exportPath_ = exportPath;
+        if (exportCnt <= 0) {
+            LOG(WARNING) << "Invalid export count, using default value of 10";
+            exportCnt = 20;
+        }
+        LOG(INFO) << "Exporting metrics to file : " << exportPath << ", export count: " << exportCnt;
+        loggerGenerator_ = std::make_unique<LoggerGenerator>(exportPath, exportCnt);
+        loggerGenerator_->start();
+    }
+}
+
+IPCMonitor::~IPCMonitor()
+{
+    if (loggerGenerator_) {
+        loggerGenerator_->stop();
+    }
 }
 
 void IPCMonitor::loop()
@@ -90,6 +107,9 @@ void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
 
 void IPCMonitor::LogData(const nlohmann::json& result)
 {
+    if (!exportPath_.empty()) {
+        return; // No logging if exportPath is set
+    }
     auto timestamp = result["timestamp"].get<uint64_t>();
     logger_->logUint("timestamp", timestamp);
     auto duration = result["duration"].get<uint64_t>();
