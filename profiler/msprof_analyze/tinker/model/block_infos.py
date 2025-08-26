@@ -71,6 +71,7 @@ class BlockInfo:
         self.adapter: BlockAdapter = block_adapter
         # block名称，仅起到标识作用，从BlockAdapter中获取
         self.name: str = block_adapter.block_name
+        self.dump_name = self.name
         # block对应module，延时生成
         self.module: torch.nn.Module = self._get_module(model)
 

@@ -25,6 +25,8 @@ class ScriptArgs:
     tp: int = 1
     sp: int = 0
     ep: int = 1
+    cp: int = 1
+    extend: int = 0
 
     @property
     def cmd_text_list(self):

@@ -19,22 +19,25 @@ from typing import Dict
 
 
 class Version(enum.Enum):
-    MindSpeed_LLM_1_0_rc1 = "1.0"
-    MindSpeed_LLM_1_0_rc2 = "1.1"
-    MindSpeed_LLM_1_0_rc3 = "1.2"
+    ML_1_0_rc1 = "1.0.rc1"
+    ML_1_0_rc2 = "1.0.rc2"
+    ML_1_0_rc3 = "1.0.rc3"
+    ML_1_0_0 = "1.0.0"
+    ML_2_0_0 = "2.0.0"
 
     def __str__(self):
         return self.value
 
+    @classmethod
+    def is_valid_value(cls, value: str) -> bool:
+        return value in cls._value2member_map_
 
 VERSION_ALIASES: Dict[str, Version] = {
     # 映射标准化版本
-    "1.0": Version.MindSpeed_LLM_1_0_rc1,
-    "1.0.RC1": Version.MindSpeed_LLM_1_0_rc1,
-    "1.1": Version.MindSpeed_LLM_1_0_rc2,
-    "1.0.RC2": Version.MindSpeed_LLM_1_0_rc2,
-    "1.2": Version.MindSpeed_LLM_1_0_rc3,
-    "1.0.RC3": Version.MindSpeed_LLM_1_0_rc3,
+    "1.0": Version.ML_1_0_rc1,
+    "1.1": Version.ML_1_0_rc2,
+    "1.2": Version.ML_1_0_rc3,
+    "2.0.0": Version.ML_2_0_0,
 }
 
 PYTHON_STANDARD_INDENT = ' ' * 4
@@ -43,12 +46,14 @@ MODULE_NAME = 'genned_block_forward'
 
 
 def version_parse(version_str: str) -> Version:
-    normalized_str = version_str.strip().upper()
-    if normalized_str.startswith('V'):
+    normalized_str = version_str.strip().lower()
+    if normalized_str.startswith('v'):
         normalized_str = normalized_str[1:]
     if normalized_str not in VERSION_ALIASES:
-        raise ValueError(f"Unrecognized version: {version_str}, supported versions: {VERSION_ALIASES.keys()}")
-    return VERSION_ALIASES[normalized_str]
+        return VERSION_ALIASES[normalized_str]
+    if Version.is_valid_value(normalized_str):
+        return Version(normalized_str)
+    raise ValueError(f"Unrecognized version: {version_str}, supported versions: {VERSION_ALIASES.keys()}")
 
 
 @dataclass

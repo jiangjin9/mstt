@@ -31,7 +31,7 @@ from torch_npu.npu import amp
 # 选择引用的ModelLink版本
 from tinker import megatron_patch
 from tinker.framework_adapter.modellink_adapter import get_adapter, ModelLinkAdapter
-from tinker.megatron_patch.arguments import get_num_layers
+from tinker.megatron_patch.arguments import get_num_layers, get_dense
 from tinker.megatron_patch.microbatches import rebuild_num_microbatches_calculator
 from tinker.model.block_infos import get_model_block_infos, BlockInfo
 from tinker.profiler.profile_classes import ProfileArgs, InitTensorInfo
@@ -76,13 +76,18 @@ class TinkerProfiler:
         self.bwd_timer = NPUTimer()
         self._set_vars()
 
+        # shapes for input tensors and extra tensors
+        self.input_shape_dict = {}  # type: Dict[str, Dict[str, List[int]]]
+        self.input_extra_dict = {}  # type: Dict[str, Dict[str, List[int]]]
         # size of inputs and outputs
         self.input_size_dict = {}
         self.output_size_dict = {}
         self.activation_size_dict = {}
+        #使用dump_name访问
         self.weight_size_dict = {}
         self.last_mbs = None
         self.block_tensor_map = None
+        self.origin_module = None
 
     @staticmethod
     def calculate_data_size(tensors):
@@ -135,13 +140,29 @@ class TinkerProfiler:
         """
         return 'attention_mask' not in tensor_name and 'rotary_pos_emb' not in tensor_name and tensor_value is not None
 
+    @staticmethod
+    def _generate_block_strucure():
+        num_layers = get_num_layers()
+        num_dense = get_dense()
+        structure = [['embedding', 1]]
+        if num_dense:
+            structure.append(['transformer_dense', num_dense])
+            structure.append(['transformer_moe', num_layers - num_dense])
+        else:
+            structure.append(['transformer_block', num_layers - num_dense])
+        structure.append(['final_norm', 1])
+        structure.append(['post_process', 1])
+        return structure
+
     def dump_model_info(self):
         """
         在profile_data中保存seq_length等信息，供后续search等流程使用
         """
-        dump_args = ['seq_length', 'fp16', 'bf16']
-        dump_dict = {arg: getattr(self.args, arg) for arg in dump_args}
+        #search模块需要使用的args信息
+        dump_args = ['seq_length', 'fp16', 'bf16', 'use_mcore_models', 'hidden_size']
+        dump_dict = {arg: getattr(self.args, arg, None) for arg in dump_args}
         dump_dict['num_layers'] = get_num_layers()
+        dump_dict['block_structure'] = self._generate_block_strucure()
         dump_file_name = f'model_info_seq{self.args.seq_length}.json'
         dump_file_path = os.path.join(self.args.prof_path, dump_file_name)
         os.makedirs(os.path.dirname(dump_file_path), exist_ok=True)
@@ -155,13 +176,16 @@ class TinkerProfiler:
         :return:
         """
         for block_info in block_infos:
-            cur_input_tensors, cur_output_tensors = self.block_tensor_map[block_info.name]
-            block = block_info.get_block()
+            run_times = 0
+            while self._should_run(block_info, run_times):
+                run_times += 1
+                cur_input_tensors, cur_output_tensors = self.block_tensor_map[block_info.name]
+                block = block_info.get_block()
 
-            self.weight_size_dict[block_info.name] = np.prod(block.weight_size) * self.data_base
+                self.weight_size_dict[block_info.dump_name] = np.prod(block.weight_size) * self.data_base
 
-            self.input_size_dict[block_info.name] = self.calculate_data_size(cur_input_tensors)
-            self.output_size_dict[block_info.name] = self.calculate_data_size(cur_output_tensors)
+                self.input_size_dict[block_info.name] = self.calculate_data_size(cur_input_tensors)
+                self.output_size_dict[block_info.name] = self.calculate_data_size(cur_output_tensors)
 
     def get_inputs(self, block_name):
         """
@@ -216,10 +240,7 @@ class TinkerProfiler:
 
         # Profiling forward/backward computation time
 
-        # 让反向中保存计算图以支撑多次调用
-        self.adapter.pre_time_profile_backward_step()
-
-        if "post" in block_info.name:
+        if "post" in block_info.name or 'moe' in block_info.dump_name:
             # 需匹配梯度版本，1次前向 1次反向 交替进行
             for index in range(self.args.prof_repeat_times[0] + self.args.prof_warmup_times):
                 # 内存溢出得厉害，提个函数尝试规避下
@@ -264,7 +285,7 @@ class TinkerProfiler:
         self.adapter.pre_time_profile_backward_step()
         # 同步所有rank
         torch.distributed.barrier()
-        self.adapter.backward_step(backward_input_tensors, origin_outputs, output_grads)
+        self.adapter.custom_backward(origin_outputs, output_grads[0])
         torch.distributed.barrier()
         # 额外跑一次对齐时间
         self.adapter.custom_backward(origin_outputs, output_grads[0])
@@ -321,6 +342,10 @@ class TinkerProfiler:
         if backward_input_tensors is None:
             torch.autograd.backward(outputs, grad_tensors=output_grads, retain_graph=True)
         else:
+            backward_input_tensors = []
+            for input_name in input_data:
+                if input_data[input_name] is not None and input_data[input_name].requires_grad:
+                    backward_input_tensors.append(input_data[input_name])
             self.adapter.backward_step(backward_input_tensors, outputs, output_grads)
 
         mem_reserved_bwd = byte_to_mb(torch.cuda.memory_reserved())
@@ -361,8 +386,7 @@ class TinkerProfiler:
             return
         args = self.args
         profile_logger.info(f"====== PROFILING RESULTS ({self.profile_args.model}{self.profile_args.hint}) ======")
-        result_title = ["config", "block_name", "forward-compute", "backward_compute", "input_size", "output_size",
-                        "weights",
+        result_title = ["block_name", "forward-compute", "backward-compute", "input_size", "output_size", "weights",
                         "activations", "fwd_reserved", "bwd_reserved"]
         csv_path = os.path.join(args.prof_path, "profiled_data.csv")
         csv_exists = os.path.isfile(csv_path)
@@ -403,12 +427,14 @@ class TinkerProfiler:
             first_input = self._get_first_input()
             block_tensor_map = {}
             for block_info in block_infos:
+                profile_logger.debug(f'[Tinker.Debug] 准备update_tensor_map - {block_info.name}')
                 genned_block = block_info.get_block()
                 wrapped_block = self.adapter.wrap_block(genned_block)
                 # 拿到当前 block 的 input_tensors_info 和 input_extra_tensors_info
                 input_tensors = block_info.get_input_tensors(first_input, forward_output)
+                torch.distributed.barrier()
                 forward_output = wrapped_block(input_tensors)
-
+                profile_logger.debug(f'[Tinker.Debug] tensor信息获取成功 - {block_info.name}')
                 extract_input_tensors_info = self.extract_input_tensors(input_tensors)
                 extract_output_tensors_info = self.extract_input_tensors(forward_output)
                 block_tensor_map[block_info.name] = extract_input_tensors_info, extract_output_tensors_info
@@ -463,37 +489,56 @@ class TinkerProfiler:
         for block_info in block_infos:
             if oom:
                 # 因profile_space的日志监控会在block_profiler发生oom时kill进程，因此该处逻辑不会进行；但保留该处以防kill失败
-                profile_logger.info(f'[results] already oom, skip {block_info.name}')
-                self.profiled_results[block_info.name] = [EXCEPTIONAL_VALUE, EXCEPTIONAL_VALUE,
+                profile_logger.info(f'[results] already oom, skip {block_info.dump_name}')
+                self.profiled_results[block_info.dump_name] = [EXCEPTIONAL_VALUE, EXCEPTIONAL_VALUE,
                                                           self.input_size_dict[block_info.name],
                                                           self.output_size_dict[block_info.name],
-                                                          self.weight_size_dict[block_info.name],
+                                                          self.weight_size_dict[block_info.dump_name],
                                                           EXCEPTIONAL_VALUE, EXCEPTIONAL_VALUE, EXCEPTIONAL_VALUE]
                 continue
-            profile_logger.info(f"working on {block_info.name}{self.profile_args.hint} ... ")
-            try:
-                fwd_time, bwd_time, reserved_fwd, reserved_bwd, allocated_fwd = self.profile_block(block_info)
-            except RuntimeError as e:
-                if "NPU out of memory" in str(e):
-                    # OOM 没必要测试更大的mbs
-                    oom = True
-                    # break
-                profile_logger.error(f'RANK{torch.distributed.get_rank()}: {"-*/" * 20}')
-                profile_logger.error(e)
-                traceback.print_exc()
-                fwd_time = bwd_time = EXCEPTIONAL_VALUE
-                reserved_fwd = reserved_bwd = allocated_fwd = EXCEPTIONAL_VALUE
+            run_times = 0
+            while self._should_run(block_info, run_times):
+                run_times += 1
+                oom = self._get_result(block_info, oom)
+        self.dump_profiled_results(block_infos)
+        return not oom
+
+    def _get_result(self, block_info, oom):
+
+        profile_logger.info(f"working on {block_info.dump_name}{self.profile_args.hint} ... ")
+        try:
+            fwd_time, bwd_time, reserved_fwd, reserved_bwd, allocated_fwd = self.profile_block(block_info)
+        except RuntimeError as e:
+            if "NPU out of memory" in str(e):
+                # OOM 没必要测试更大的mbs
+                oom = True
+                # break
+
+            torch.distributed.barrier()
+            time.sleep(torch.distributed.get_rank() / 3)
+            profile_logger.error(f'RANK{torch.distributed.get_rank()}: {"-*/" * 20}')
+            profile_logger.error(e)
+            traceback.print_exc()
+            fwd_time = bwd_time = EXCEPTIONAL_VALUE
+            reserved_fwd = reserved_bwd = allocated_fwd = EXCEPTIONAL_VALUE
             profile_logger.info(f"[results] {block_info.name}: fwd_compute = {fwd_time:.2f} us, "
                                 f"bwd_compute = {bwd_time:.2f} us, fwd_allocated = {allocated_fwd:.1f} MB, "
                                 f"fwd_reserved = {reserved_fwd:.1f} MB, bwd_reserved = {reserved_bwd:.1f} MB.")
 
-            self.profiled_results[block_info.name] = [fwd_time, bwd_time,
+        self.profiled_results[block_info.name] = [fwd_time, bwd_time,
                                                       self.input_size_dict[block_info.name],
                                                       self.output_size_dict[block_info.name],
-                                                      self.weight_size_dict[block_info.name],
+                                                      self.weight_size_dict[block_info.dump_name],
                                                       allocated_fwd, reserved_fwd, reserved_bwd]
-        self.dump_profiled_results(block_infos)
-        return not oom
+        return oom
+
+    def _should_run(self, block_info: BlockInfo, run_times: int):
+        should_modify = get_dense() and 'transformer' in block_info.name and run_times < 2
+        if should_modify:
+            #首次进入，先将layers搞成dense
+            self._modify_transformer_layers(block_info, already_dense=run_times)
+        return not run_times or should_modify
+
 
     def _set_vars(self):
         self.args.iteration = 1
@@ -501,9 +546,9 @@ class TinkerProfiler:
             tp=self.args.tensor_model_parallel_size,
             sp=int(self.args.sequence_parallel),
             ep=self.args.expert_model_parallel_size,
+            cp=self.args.context_parallel_size,
+            extend=int(getattr(self.args, 'moe_tp_extend_ep', False)),
             mbs=1,
-            algo=0,
-            model=f'{self.args.prof_model_name}_{self.args.prof_model_size}'  # from cur_model_name
         )
         self.data_base = byte_to_mb(self.args.params_dtype.itemsize)  # from DATA_BASE
         # fp32存权重梯度
@@ -512,6 +557,16 @@ class TinkerProfiler:
     def _get_first_input(self):
         """此处使用modellink代码，需密切关注patch、变更情况"""
         return HeadInputTensor(self.adapter.get_head_input())
+
+    def _modify_transformer_layers(self, block_info: BlockInfo, already_dense):
+        if not already_dense:
+            block_info.dump_name = 'transformer_dense'
+            if self.origin_module is None:
+                self.origin_module = block_info.module.layers
+            block_info.module.layers = torch.nn.ModuleList(self.origin_module[0])
+        elif self.origin_module is not None:
+            block_info.dump_name = 'transformer_moe'
+            block_info.module.layers = torch.nn.ModuleList(self.origin_module[1])
 
 
 def get_backward_input_tensors(block_info, input_data):
@@ -532,6 +587,7 @@ def main():
     init_profile_log(logging.INFO)
     tinker_profiler = TinkerProfiler(adapter)
     args = adapter.get_args()
+    args.model_text = f'{args.prof_model_name}-{args.prof_model_size}'
     # get profiling tasks
     # "task"s are defined by unique {model, size, mbs} pairs
     all_tasks_mbs = []

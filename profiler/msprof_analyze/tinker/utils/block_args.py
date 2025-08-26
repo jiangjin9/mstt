@@ -139,6 +139,7 @@ class BlockArgs:
             if 'chatglm' in args.model_name:
                 args.bf16, args.fp16 = False, True
         self.bf16 = args.bf16
+        self.mcore = getattr(args, 'use_mcore_models', False)
 
     @property
     def max_reserved_mem(self):
@@ -179,7 +180,7 @@ class BlockArgs:
         input_mem = self.is_first * self.data.in_size
         activation_mem = self.data.in_size if self.recompute else self.data.act
 
-        dp_dist_opt = self.dp if self.dist_opt else 1
+        dp_dist_opt = self.dp * self.profile_args.cp if self.dist_opt else 1
 
         # memory 不同部分的计算
         # 初始: (2 + bf16 + 2 / dp_dist_opt) * W

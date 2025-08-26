@@ -37,10 +37,10 @@ DEL_PARAM_IN_GPT_ARGS = [
     '--overlap-param-gather ', '--num-layer-list ', '--load ', '--save ', '--recompute-granularity ',
     '--recompute-method ', '--recompute-num-layers ', '--context-parallel-size ', '--context-parallel-algo ',
     '--ulysses-degree-in-cp ', '--cp-attention-mask-type ', '--use-cp-send-recv-overlap ',
-    '--kv-head-repeat-before-uly-alltoall '
+    '--kv-head-repeat-before-uly-alltoall ', '--moe-tp-extend-ep'
 ]
 
-DEL_PARAM_IN_MOE_ARGS = ['--expert-parallel-size ']
+DEL_PARAM_IN_MOE_ARGS = ['--expert-model-parallel-size ']
 
 
 def replace_export(match):

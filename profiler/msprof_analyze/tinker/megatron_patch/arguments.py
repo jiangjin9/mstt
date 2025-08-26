@@ -17,11 +17,16 @@ from functools import wraps, partial
 from typing import Callable, Optional
 
 STORE_TRUE = 'store_true'
-NUM_LAYERS = None  # type: Optional[int]
+NUM_LAYERS = 0
+NUM_DENSE = 0
 
 
 def get_num_layers():
     return NUM_LAYERS
+
+
+def get_dense():
+    return NUM_DENSE
 
 
 def extra_args_provider_decorator(extra_args_provider):
@@ -40,10 +45,22 @@ def parse_args_decorator(parse_args):
     def wrapper(extra_args_provider=None, ignore_unknown_args=False):
         decorated_provider = extra_args_provider_decorator(extra_args_provider)
         args = parse_args(decorated_provider, ignore_unknown_args)
-        # 提取layers 然后置1
-        global NUM_LAYERS
-        NUM_LAYERS = args.num_layers
+        # layers相关置1操作
+        global NUM_LAYERS, NUM_DENSE
+        #noop分析
+        if hasattr(args, 'noop_layers'):
+            noop = args.noop_layers
+            if noop is not None:
+                NUM_LAYERS -= len(noop.split(','))
+                args.noop_layers = None
+        NUM_LAYERS += int(args.num_layers)
         args.num_layers = 1
+        if hasattr(args, 'first_k_dense_replace'):
+            num_dense = args.first_k_dense_replace
+            if num_dense is not None and num_dense > 0:
+                NUM_DENSE = int(num_dense)
+                args.first_k_dense_replace = 1
+                args.num_layers = 2
         return args
 
     return wrapper
@@ -84,13 +101,11 @@ def profile_args_wrapper(fn: Callable):
 def override_profile_args(args):
     args.data_parallel_size = args.world_size // (args.pipeline_model_parallel_size *
                                                   args.tensor_model_parallel_size * args.context_parallel_size)
+    if args.topk_group is not None and args.topk_group > args.expert_model_parallel_size:
+        args.topk_group = args.expert_model_parallel_size
     args.global_batch_size = args.data_parallel_size  # 此处仅用于通过validation
     args.micro_batch_size = 1
-    args.num_ops_in_each_stage = [1]
     args.virtual_pipeline_model_parallel_size = 1
-    args.model_parallel_size_of_each_op = [[args.tensor_model_parallel_size]]
-    args.data_parallel_size_of_each_op = [[1]]
     args.model_name = ""
-    args.resharding_stages = [True]
 
     return args

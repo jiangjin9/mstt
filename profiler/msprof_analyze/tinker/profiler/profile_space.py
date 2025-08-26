@@ -32,6 +32,7 @@ from tinker.profiler import gen_model_structure
 from tinker.profiler.profile_classes import ScriptArgs
 from tinker.model.adapter_utils import gen_block_adapter
 from tinker.utils.config import TINKER_DIR
+from tinker.utils.constant import Version
 from tinker.utils.logger import init_log, logger
 from tinker.utils.utils import extract_and_format_model_size
 from tinker.version import dump_task_info
@@ -68,6 +69,87 @@ class MemoryImpact:
         if v > v_base:
             return impact
         return cls._opposite(impact)
+
+
+@dataclass(frozen=True)
+class ScriptArgs:
+    tp: int = 1
+    sp: int = 0
+    #此EP指放在CP和DP上的EP
+    ep: int = 1
+    cp: int = 1
+    # --moe-tp-extend-ep:做的TP在MoE-mlp部分做EP，此处为01取值，1为开启，开启后实际EP = TP + EP
+    extend: int = 0
+
+
+    @property
+    def exp_id(self):
+        return '_'.join([f'{key}{value}' for key, value in self.__dict__.items()])
+
+    @property
+    def npu_used(self):
+        """
+        计算改组block内并行策略占用的卡数，用于约束检测和下发任务
+        """
+        p_times = 1
+        for p in [self.tp, self.cp]:
+            if p > 1:
+                p_times *= p
+        #若EP在CP中放不下，则要新增DP
+        if self.cp % self.ep:
+            if self.ep % self.cp:
+                p_times *= self.ep
+            else:
+                p_times *= self.ep // self.cp
+        return p_times
+
+    def items(self):
+        return self.__dict__.items()
+
+    def is_legal(self, max_npu, args):
+        illegal = [
+            max_npu % self.npu_used,
+            self.tp == 1 and self.sp,
+            args.hidden_size % self.tp,
+            args.ffn_hidden_size % self.tp,
+            args.num_attention_heads % self.tp,
+            #默认使用ulysses-CP 头数需能被TP*CP整除
+            args.num_attention_heads % (self.tp * self.cp),
+            args.group_query_attention and args.num_query_groups % self.tp,
+            args.seq_length % self.tp and self.sp,
+            args.seq_length % self.cp,
+            self.ep > 1 and not hasattr(args, 'num_experts')
+        ]
+        if not hasattr(args, 'num_experts'):
+            return not any(illegal)
+        # MoE
+        illegal.extend([
+            self.tp > 1 and not self.sp,
+            self.tp == 1 and self.extend,
+            self.extend and args.num_experts % (self.tp * self.ep),
+            args.num_experts % self.ep,
+        ])
+        return not any(illegal)
+
+    def build_megtron_command_line_arguments(self, version, max_mbs, kv_repeat):
+        result = [f'--tensor-model-parallel-size {self.tp}', f'--pipeline-model-parallel-size 1',
+                  f'--distributed-timeout-minutes 5', f'--prof-mbs-limit {max_mbs}']
+        if self.ep > 1:
+            result.append(f'--expert-model-parallel-size {self.ep}')
+            # 后续版本均可启用 --moe-alltoall-overlap-comm, 无法与gemm-gradient-accumulation-fusion 同时使用
+            if version == Version.ML_2_0_0 and self.tp == 1:
+                result.append(f'--moe-alltoall-overlap-comm')
+        if self.sp:
+            result.append(f'--sequence-parallel')
+        if self.cp > 1:
+            result.append(f'--context-parallel-size {self.cp}')
+            result.append(f'--context-parallel-algo ulysses_cp_algo')
+            result.append(f'--use-cp-send-recv-overlap')
+            if kv_repeat:
+                result.append(f'--kv-head-repeat-before-uly-alltoall')
+        if self.extend:
+            result.append(f'--moe-tp-extend-ep')
+        return '\n'.join(result)
 
 
 @dataclass
@@ -164,23 +246,31 @@ def pre_log(pre_logging_text):
 class TinkerScripter:
     MAX_MBS = 2 ** 30
     MAX_NPU = 8
-    TP = None
-    SP = None
-    EP = None
 
-    def __init__(self, model, model_size, suffix, save_path, version, model_args, is_full_tune):
+    def __init__(self, model, model_size, suffix, args, model_args, is_full_tune):
         self.model = model
         self.model_size = model_size
         self.profiler_script = f"{TINKER_DIR}/profiler/profile.sh"
         self.suffix = suffix
-        self.save_path = save_path
-        self.version = version
+        self.save_path = args.save_path
+        self.version = args.version
+        self.profiled_data_path = args.profiled_data_path
+        self.args = args
         self.model_args = model_args
         self.is_full_tune = '1' if is_full_tune else '0'
 
     @property
+    def can_cp(self):
+        return (self.version in [Version.ML_1_0_0, Version.ML_2_0_0, Version.ML_1_0_rc3]
+                and self.model_args.use_mcore_models)
+
+    @property
     def can_ep(self):
         return hasattr(self.model_args, 'num_experts')
+
+    @property
+    def can_extend(self):
+        return self.version in [Version.ML_2_0_0] and self.can_ep
 
     @staticmethod
     def post_process(mbs_limit, oom, process, torchrun_failed):
@@ -193,36 +283,52 @@ class TinkerScripter:
             logger.info(f"stderr: {stderr}")
         if process.returncode:
             if oom:
-                logger.info(f"profile内存溢出于{mbs_limit}，将裁剪剩余并行策略探索空间")
+                logger.info(f"profile因oom止步于{mbs_limit}，将裁剪剩余并行策略探索空间")
             elif torchrun_failed:
                 logger.warning(f"torchrun执行错误")
+                raise RuntimeError('Tinker 功能出现问题，Torchrun 运行失败')
             else:
                 logger.warning(f"脚本执行错误")
 
     @staticmethod
     def is_valid_value(value, space):
+        if isinstance(space, str):
+            return value in set(map(int, space.split(',')))
         return space is None or value in space
 
     def get_arg_space(self):
-        tp_space = [i for i in range(1, self.MAX_NPU + 1) if self.is_valid_value(i, self.TP)]
-        sp_space = [i for i in range(2) if self.is_valid_value(i, self.SP)]
-        ep_space = [i for i in range(1, self.MAX_NPU + 1)] if self.can_ep else [1]
+        tp_space = [i for i in range(1, self.MAX_NPU + 1) if self.is_valid_value(i, self.args.prof_tp)]
+        sp_space = [i for i in range(2) if self.is_valid_value(i, self.args.prof_sp)]
+        ep_space = [i for i in range(1, self.MAX_NPU + 1)
+                    if self.is_valid_value(i, self.args.prof_ep)] if self.can_ep else [1]
+        cp_space = [i for i in range(1, self.MAX_NPU + 1)
+                    if self.is_valid_value(i, self.args.prof_cp)] if self.can_cp else [1]
+        extend_space = [i for i in range(2)
+                    if self.is_valid_value(i, self.args.prof_extend)] if self.can_extend else [0]
         return ArgSpace([
             Feature(name="tp", range=tp_space, memory_impact=MemoryImpact.REDUCE),
             Feature(name="sp", range=sp_space, memory_impact=MemoryImpact.REDUCE),
             Feature(name="ep", range=ep_space, memory_impact=MemoryImpact.REDUCE),
+            #CP在开启kv_repeat时
+            Feature(name="cp", range=cp_space, memory_impact=MemoryImpact.REDUCE),
+            Feature(name="extend", range=extend_space, memory_impact=MemoryImpact.NEUTRAL),
         ], self.MAX_NPU, self.MAX_MBS, self.model_args)
+
+    def get_kv_repeat(self, config: ScriptArgs) -> bool:
+        return self.model_args.group_query_attention and config.cp > self.model_args.num_query_groups
 
     def run_config(self, config: ScriptArgs, max_mbs: int) -> int:
         # 格式化model_size
         model_size = extract_and_format_model_size(self.model_size)
-        # 测量block内并行策略性能 tp sp ep
-        command = ['bash', self.profiler_script, self.model, model_size, *config.cmd_text_list, str(max_mbs),
-                   self.save_path, self.suffix, self.version, self.is_full_tune]
+        kv_repeat = self.get_kv_repeat(config)
+        cmd_args_str = config.build_megtron_command_line_arguments(self.version, max_mbs, kv_repeat)
+        # 测量block内并行策略性能 tp sp ep cp
+        command = ['bash', self.profiler_script, self.model, model_size, config.exp_id, str(config.npu_used),
+                   self.profiled_data_path, self.version.value, cmd_args_str, self.is_full_tune]
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                    preexec_fn=os.setsid)
         mbs_limit = self.MAX_MBS
-        mbs_now = 1
+        mbs_done = 0
         torchrun_failed = False
         oom = False
         already_killed = False
@@ -243,18 +349,18 @@ class TinkerScripter:
                 logger.info(output)
 
                 # 随地记录mbs
-                if "mbs = " in output:
-                    mbs_now = int(re.search(r'mbs = (\d+)', output)[1])
+                if " [Tinker Info] mbs " in output:
+                    mbs_done = int(re.search(r'mbs (\d+)', output)[1])
 
                 # profile下爆显存，直接终止
                 if "NPU out of memory" in output and not already_killed:
-                    mbs_limit = mbs_now
+                    mbs_limit = mbs_done
                     os.killpg(os.getpgid(process.pid), signal.SIGTERM)
                     already_killed = True
-                    logger.info(f'OOM when mbs is {mbs_now}')
+                    logger.info(f'OOM when mbs is {mbs_done}')
                     oom = True
 
-                if "[Tinker-Profiler] OOM when mbs" in output:
+                if "[Tinker-Profiler] OOM when mbs" in output or "Available memory is insufficient" in output:
                     mbs_limit = int(re.search(r'\[Tinker-Profiler] OOM when mbs=(\d+)', output)[1])
 
             if '.py FAILED' in output and not already_killed:
@@ -265,7 +371,7 @@ class TinkerScripter:
         # 获取剩余的标准错误输出
         self.post_process(mbs_limit, oom, process, torchrun_failed)
 
-        return mbs_limit
+        return mbs_limit + 1
 
 
 def get_model_structure(args):
@@ -280,6 +386,7 @@ def get_model_structure(args):
             setattr(model_args, key, True)
     model_args.group_query_attention = getattr(model_args, 'group_query_attention', False)
     model_args.num_query_groups = getattr(model_args, 'num_query_groups', 1)
+    model_args.use_mcore_models = getattr(model_args, 'use_mcore_models', False)
     if args.max_npu is None:
         TinkerScripter.MAX_NPU = model_args.nproc_per_node
     # 删除用于传递单节点卡数的属性，该属性并不是模型参数
@@ -313,10 +420,6 @@ def run(args: argparse.Namespace):
     TinkerScripter.MAX_NPU = args.max_npu
     # (待改进)将TinkerScripter.MAX_MBS逻辑更换为可取的最大mbs取值（当前取不到）
     TinkerScripter.MAX_MBS = args.max_mbs + 1
-    if args.prof_tp is not None:
-        TinkerScripter.TP = set(map(int, args.prof_tp.split(',')))
-    if args.prof_sp is not None:
-        TinkerScripter.SP = set(map(int, args.prof_sp.split(',')))
 
     pre_logging_text = []
     tz = datetime.timezone(datetime.timedelta(hours=8))
@@ -336,9 +439,8 @@ def run(args: argparse.Namespace):
     pre_log(pre_logging_text)
     model_args = get_model_structure(args)
     # 自动生成adapter
-    gen_block_adapter(hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
-    profiler = TinkerScripter(model_name, model_size, suffix, args.save_path, args.version, model_args,
-                              args.is_full_tune)
+    gen_block_adapter(args.version, hasattr(model_args, 'use_mcore_models') and model_args.use_mcore_models)
+    profiler = TinkerScripter(model_name, model_size, suffix, args, model_args, args.is_full_tune)
     # 生成参数空间
     arg_space = profiler.get_arg_space()
     # 迭代获取config

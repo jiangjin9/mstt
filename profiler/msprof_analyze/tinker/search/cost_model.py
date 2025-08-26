@@ -32,7 +32,7 @@ from tinker.search.arguments import print_args, preprocess_args
 from tinker.search.data import TaskParam, SearchArgs, ResultArgs, Metrics
 from tinker.search.process import ResultOutputHandler
 from tinker.utils.block_args import BlockArgs, BlockCost, DetailedInfo
-from tinker.utils.utils import load_infos, convert_to_pp_stage_block_idx
+from tinker.utils.utils import load_infos, convert_to_pp_stage_block_idx, byte_to_mb
 from tinker.utils.logger import logger, init_log
 
 FeaturesType = ProfileArgs
@@ -54,6 +54,10 @@ class ProfiledData:
     def __init__(self):
         # 现在主要就用这玩意儿
         self._block_data = defaultdict(dict)  # type: Dict[FeaturesType, Dict[str, BlockCost]]
+
+    @property
+    def data_ready(self):
+        return bool(self._block_data)
 
     @staticmethod
     def _get_data(datas: ProfileDataType, features: FeaturesType, block_name="") -> Union[Dict, FixedValueDict, float]:
@@ -104,11 +108,10 @@ class TinkerCostModel:
         self.inter_band = None  # type: Optional[List[float]]
         self.intra_band = None  # type: Optional[List[float]]
         self._read_band_time(args.profiled_data_path)
-        self.block_names = BlockNames(*self.profiled_data.get_block_names())
         # 剔除transformer block块后的其余块个数
-        self.num_other_block = len(fields(self.block_names)) - 1
         self.num_procs_per_node = args.num_npus_per_node
         self.args = args
+        self.block_names = self._get_block_names()
 
     @property
     def _data_ready(self):
@@ -176,7 +179,7 @@ class TinkerCostModel:
     @staticmethod
     def get_pp_range(num_npus, num_layers, p_args: ProfileArgs):
         for pp in range(1, min(num_layers, num_npus) + 1):
-            if num_npus % (p_args.npu_used * pp) == 0 and num_npus // p_args.tp // pp >= p_args.ep:
+            if num_npus % (p_args.npu_used * pp) == 0 and num_npus // p_args.tp // p_args.cp // pp >= p_args.ep:
                 yield pp
 
     @staticmethod
@@ -230,19 +233,26 @@ class TinkerCostModel:
         block_data = data[block_name]
         return BlockArgs(self.args, profiled_args, block_data)
 
-    def init_blocks(self, profile_args: ProfileArgs, num_layers: int) -> List[BlockArgs]:
+    def set_seq_length_relate_mem(self, profile_args: ProfileArgs, block_list: List[BlockArgs]):
+        if self.args.use_mcore_models:
+            block_list1[1].attention_mask_mem = 4
+        else:
+            attention_mask_mem = byte_to_mb(self.args.seq_length * self.args.seq_length)
+            for block in block_list[1:-2]:
+                block.attention_mask_mem = attention_mask_mem
+        if profile_args.sp:
+            num_elements = self.args.seq_length * self.args.hiddensize * 2 / profile_args.cp
+            block_list[1].attention_mask_mem = byte_to_mb(num_elements)
+
+    def init_blocks(self, profile_args: ProfileArgs) -> List[BlockArgs]:
         """当前就是头处理 + 若干个block + 尾处理，调用时机确定 ProfileArgs 之后"""
         # 头处理块
-        block_list = [self.get_block_args(self.block_names.pre, profile_args)]  # type: List[BlockArgs]
-        # transformer block
-        block_list.extend([self.get_block_args(self.block_names.block, profile_args) for _ in range(num_layers)])
-        # 尾处理块
-        block_list.append(self.get_block_args(self.block_names.post1, profile_args))
-        block_list.append(self.get_block_args(self.block_names.post2, profile_args))
-        # transformer block 注入仅使用一次的 attention_mask 尺寸
-        attention_mask_mem = self.args.seq_length * self.args.seq_length / 1024.0 / 1024.0
-        for block in block_list[1:-2]:
-            block.attention_mask_mem = attention_mask_mem
+        block_list: List[BlockArgs] = []
+        for block_name, block_num in self.args.block_structure:
+            for _ in range(block_num):
+                block_list.append(self.get_block_args(block_name, profile_args))
+        #transformer block 注入仅使用一次的 与序列长度`seq_length`相关的内存占用
+        self.set_seq_length_relate_mem(profile_args, block_list)
         return block_list
 
     def get_stage_status(self, current_blocks, num_npu_before, is_first_stage, is_last_stage):
@@ -363,6 +373,29 @@ class TinkerCostModel:
             raise RuntimeError("Intra bandwidth and intra bandwidth file are required.")
         self._band_data_ready = True
 
+    def _get_block_names(self):
+        return [block_name for block_name, block_num in self.args.block_structure]
+
+
+def convert_to_pp_stage_block_idx(num_layer_list: List[int], num_all_blocks_len: int):
+    """
+    格式转换
+    :param num_layer_list: 一种可能的划分方式, num_layer_list中的元素为每个stage的长度
+    :param num_all_blocks_len: 加上头尾blocks的长度
+    :return:
+    """
+    interval_layer_list = list()
+    start_num = 1
+    for stage_length in num_layer_list:
+        interval_layer_list.append((start_num, start_num + stage_length - 1))
+        start_num += stage_length
+    # 处理首尾
+    first_tuple = interval_layer_list[0]
+    interval_layer_list[0] = (0, first_tuple[1])
+    last_tuple = interval_layer_list[-1]
+    interval_layer_list[-1] = (last_tuple[0], num_all_blocks_len - 1)
+    return interval_layer_list
+
 
 def run(args: argparse.Namespace):
     if args.mode != 'simulate':
@@ -376,10 +409,11 @@ def run(args: argparse.Namespace):
     # 1. 实例化CostModel
     cost_model = TinkerCostModel(args)
     # 2. 从观测数据中用户指定的仿真所需数据 args -> pred_profiled_args
-    pred_profiled_args = ProfileArgs(tp=args.simu_tp, sp=args.simu_sp, ep=args.simu_ep, mbs=args.micro_batch_size)
+    pred_profiled_args = ProfileArgs(tp=args.simu_tp, sp=args.simu_sp, ep=args.simu_ep, cp=args.simu_cp,
+                                     extend=args.simu_extend, mbs=args.micro_batch_size)
     # 3. 计算开销
     # 3.1 生成子图
-    pred_blocks = cost_model.init_blocks(pred_profiled_args, args.num_layers)
+    pred_blocks = cost_model.init_blocks(pred_profiled_args)
     # 3.2 校验所给策略有效性
     remainder = args.num_npus % (args.simu_pp * pred_profiled_args.tp)
     if remainder != 0:
@@ -388,9 +422,9 @@ def run(args: argparse.Namespace):
                 args.num_npus, args.simu_pp, pred_profiled_args.tp
             ))
     # 3.3 计算DP LBS，打包CostModel变量并刷新block
-    npu_used = pred_profiled_args.tp * args.simu_pp
+    npu_used = pred_profiled_args.tp * pred_profiled_args.cp * args.simu_pp
     if args.num_npus % npu_used:
-        raise ValueError("num_npus cannot be evenly divided by the parallel strategy, check tp pp")
+        raise ValueError("num_npus cannot be evenly divided by the parallel strategy, check tp cp pp")
     dp = args.num_npus // npu_used
     local_batch_size = dp * pred_profiled_args.mbs
     if args.global_batch_size % local_batch_size:

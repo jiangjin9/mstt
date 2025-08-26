@@ -163,12 +163,32 @@ def write_lines(final_res: list, dest_file: str):
         raise RuntimeError(f'write to file: {dest_file} failed.') from e
 
 
+def print_result(user_args, config_result_pair):
+    strategy, metric = config_result_pair
+    time_costs = [round(time_cost / 1000, 3) for time_cost in metric.time_costs]
+    mem_costs = [round(mem_cost, 2) for mem_cost in metric.mem_costs]
+    tokens_per_npu_per_sec = (user_args.seq_length * user_args.global_batch_size / user_args.num_npus /
+                              metric.time_cost * 1000000)
+    info_text = (f'token/npu/sec = {tokens_per_npu_per_sec:.1f}, time_cost = {metric.time_cost / 1000:.3f}, '
+                 f'mem_cost = {metric.mem_cost:.2f}, ')
+
+    value_dict = dict(tp=strategy.tp, pp=strategy.pp, dp=strategy.dp, cp=strategy.cp, sp=strategy.sp, ep=strategy.ep,
+                      extend=strategy.extend,
+                      zero=strategy.zero, mbs=strategy.mbs, recompute=strategy.rc,
+                      num_layer_list=list(map(int, strategy.num_layers.split(','))),
+                      time_costs=time_costs, mem_costs=mem_costs)
+    # 先加后删
+    if not strategy.is_moe:
+        del value_dict['ep']
+    info_text += ', '.join([f'{k}={v}' for k, v in value_dict.items()])
+    logger.info(info_text)
+
+
 def load_infos(args):
     """读取前序流程保存的模型结构等信息，并保存到全局变量args中"""
     model_info = find_files(args.profiled_data_path, 'model_info*.json')
     if not model_info:
-        logger.info('model_info未找到，seq_length取4096')
-        args.seq_length = 4096
+        raise RuntimeError('model_info未找到, Profiler阶段异常')
     else:
         with open(model_info, 'r') as file:
             data = json.load(file)
@@ -176,6 +196,8 @@ def load_infos(args):
             if k == 'num_layers' and v == 1:  # 留None 避免存下减层后脚本跑出来的num_layers: 1
                 continue
             setattr(args, k, v)
+        if not hasattr(args, "use_mcore_models"):
+            args.use_mcore_models = False
 
     # 记录使用测量数据基于的感知器版本
     task_info = find_files(args.profiled_data_path, 'VERSION*.json')
@@ -184,13 +206,16 @@ def load_infos(args):
             data = json.load(file)
         if 'version_profiler' not in data:
             args.version_profiler = data['version']
-            args.version_framework = Version.MindSpeed_LLM_1_0_rc3
+            args.version_framework = Version.ML_1_0_rc3
         else:
             args.version_profiler = data['version_profiler']
+            args.version_framework = Version.ML_1_0_rc3
         args.model_name = data.get('model_name')
         args.model_size = data.get('model_size')
         if args.pretrain_script_path_search is None:
             args.pretrain_script_path = data.get('pretrain_script_path')
+        if isinstance(args.version, str):
+            args.version = version_parse(args.version)
     args.version_optimizer = optimizer_version()
 
 

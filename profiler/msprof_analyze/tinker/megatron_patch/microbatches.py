@@ -35,14 +35,6 @@ def get_num_microbatches():
     return _GLOBAL_NUM_MICROBATCHES_CALCULATOR.get()
 
 
-def get_current_global_batch_size():
-    return _GLOBAL_NUM_MICROBATCHES_CALCULATOR.get_current_global_batch_size()
-
-
-def update_num_microbatches(consumed_samples, consistency_check=True):
-    _GLOBAL_NUM_MICROBATCHES_CALCULATOR.update(consumed_samples, consistency_check)
-
-
 def _build_num_microbatches_calculator(args):
     global _GLOBAL_NUM_MICROBATCHES_CALCULATOR
     modellink_version = os.getenv('ML_VERSION', "1.1")
@@ -56,6 +48,25 @@ def _build_num_microbatches_calculator(args):
         _GLOBAL_NUM_MICROBATCHES_CALCULATOR = build_num_microbatches_calculator(args)
 
 
+def get_current_global_batch_size():
+    return _GLOBAL_NUM_MICROBATCHES_CALCULATOR.get_current_global_batch_size()
+
+
 def rebuild_num_microbatches_calculator():
     args = get_args()
+    try:
+        from megtron.core.num_microbatches_calculator import reconfigure_micro_batch_calculator
+        reconfigure_micro_batch_calculator(rank=args.rank,
+                                           rampup_batch_size=None,
+                                           global_batch_size=args.global_batch_size,
+                                           micro_batch_size=args.micro_batch_size,
+                                           data_parallel_size=args.data_parallel_size)
+        return
+    except ImportError:
+        pass
     _build_num_microbatches_calculator(args)
+
+
+def update_num_microbatches(consumed_samples, consistency_check=True):
+    _GLOBAL_NUM_MICROBATCHES_CALCULATOR.update(consumed_samples, consistency_check)
+

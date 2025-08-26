@@ -19,6 +19,7 @@ import argparse
 from functools import partial
 import json
 
+from tinker.utils.constant import version_parse
 from tinker.utils.utils import extract_arg_value_from_json, check_path_exist, \
     check_path_before_create, check_files_in_dir, check_file_suffix, project_root
 from tinker.utils.logger import logger
@@ -26,7 +27,7 @@ from tinker.utils.constant import InitialValues
 
 TINKER_DIR = os.path.join(project_root(), 'tinker')
 CONFIG_PATH = os.path.join(TINKER_DIR, 'parameter_config.json')
-test_free_args = ['prof_tp', 'prof_sp', 'pretrain_script_path_search']
+test_free_args = ['prof_tp', 'prof_sp', 'prof_ep', 'prof_cp', 'prof_extend', 'pretrain_script_path_search']
 config_json_parameter = {}
 mode = "all"
 
@@ -96,8 +97,14 @@ def add_profile_args(parser: argparse.ArgumentParser):
                                help='directory to save profied data, default:`./profiled_data`')
     profile_group.add_argument('-tp', '--prof_tp', type=str, default=get_profile_arg("prof_tp"),
                                help='specify the TP-value for profiling, default for all TP')
+    profile_group.add_argument('-cp', '--prof_cp', type=str, default=get_profile_arg("prof_cp"),
+                               help='specify the ulysses CP-value for profiling, default for all TP')
     profile_group.add_argument('-sp', '--prof_sp', type=str, default=get_profile_arg("prof_sp"),
-                               help='specify the SP-value for profiling, default for all SP')
+                               help='specify the SP-value for profiling, default for both 0 & 1')
+    profile_group.add_argument('-ep', '--prof_ep', type=str, default=get_profile_arg("prof_sp"),
+                               help='specify the EP-value for profiling, default for all EP')
+    profile_group.add_argument('-extend', '--prof_extend', type=str, default=get_profile_arg("prof_sp"),
+                               help='specify the moe-tp-extend-ep for profiling, default for both 0 & 1')
     profile_group.add_argument('--max_mbs', type=int, default=get_profile_arg("max_mbs"),
                                help='specify the max mbs for profiling, default: 65536')
     profile_group.add_argument('-i', '--task_id', type=str, default=get_profile_arg("task_id"),
@@ -145,8 +152,12 @@ def add_simulate_args(parser: argparse.ArgumentParser):
                                 help='tensor parallel')
     simulate_group.add_argument('--simu_pp', type=int, default=get_simulate_arg("simu_pp"),
                                 help='pipeline parallel')
+    simulate_group.add_argument('--simu_cp', type=int, default=get_simulate_arg("simu_cp"),
+                                help='ulysses context parallel')
     simulate_group.add_argument('--simu_ep', type=int, default=get_simulate_arg("simu_ep"),
                                 help='expert parallel')
+    simulate_group.add_argument('--simu_extend', type=int, default=get_simulate_arg("simu_extend"),
+                                help='--moe-tp-extend-ep')
     simulate_group.add_argument('--simu_sp', type=int, default=get_simulate_arg("simu_sp"),
                                 help='sequence parallel')
     simulate_group.add_argument('--dist_opt', type=int, default=get_simulate_arg("dist_opt"),
@@ -240,6 +251,8 @@ def check_args(args: argparse.Namespace) -> argparse.Namespace:
             args.is_full_tune = True
 
     check_args_none(args)
+    if isinstance(args.version, str):
+        args.version = version_parse(args.version)
     process_path(args)
     check_layers(args)
     check_path_valid(args.mode)
