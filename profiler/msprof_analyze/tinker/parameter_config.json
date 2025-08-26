@@ -10,7 +10,7 @@
       "prof_cp": null,
       "prof_ep": null,
       "prof_extend": 0,
-      "max_mbs": 65536,
+      "max_mbs": 2,
       "task_id": "test",
       "max_npu": 8
     },
