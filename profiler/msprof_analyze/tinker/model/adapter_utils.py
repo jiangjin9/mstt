@@ -210,7 +210,7 @@ def get_module_methods(module_obj) -> Dict[str, str]:
         return {}
     methods: Dict[str, str] = {}
     for name, obj in inspect.getmembers(module_obj, inspect.isfunction):
-        if getattr(obj, "__module__", None) == module_obj.__name__L
+        if getattr(obj, "__module__", None) == module_obj.__name__:
             obj_file = inspect.getsourcefile(obj)
             if obj_file == module_file:
                 try:
@@ -254,7 +254,7 @@ def error_free_import():
         raise RuntimeError(f'No available patch framework')
 
 
-def gen_block_adapter(use_mcore_models):
+def gen_block_adapter(version,use_mcore_models):
     """
     从用户提供的版本以及是否启用mcore_model，动态生成适配每个版本的 block_adapter
     :param version: 版本号

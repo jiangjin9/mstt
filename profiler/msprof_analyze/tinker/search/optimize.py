@@ -116,7 +116,7 @@ class TinkerOptimizer(Optimizer):
             # stage变量的搜索空间生成
             num_layers = sum(num_layer for _, num_layer in args.block_structure)
             pp_space = TinkerCostModel.get_pp_range(num_npus, num_layers, profiled_args)  # type: Iterator
-            if isinstance(profiled_args.ep, int) and profiled_args.ep > 1 and args.version == Verison.ML_1_0_rc1:
+            if isinstance(profiled_args.ep, int) and profiled_args.ep > 1 and args.version == Version.ML_1_0_rc1:
                 dist_opt_space = [0]
             else:
                 dist_opt_space = [0, 1]
