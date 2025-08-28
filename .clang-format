@@ -1,0 +1,36 @@
+BasedOnStyle: LLVM
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+ColumnLimit: 120
+BreakBeforeBraces: Custom
+
+BraceWrapping:
+  AfterNamespace: false
+  AfterFunction: true
+  AfterClass: false
+  AfterControlStatement: false
+  BeforeCatch: false
+  BeforeElse: false
+  IndentBraces: false
+  SplitEmptyRecord: false
+  SplitEmptyFunction: false
+  AfterEnum: true
+
+AccessModifierOffset: -4
+IndentCaseLabels: true
+SpaceBeforeParens: ControlStatements
+
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: false
+
+BinPackParameters: false
+BinPackArguments: false
+
+NamespaceIndentation: All
+AllowAllArgumentsOnNextLine: true
+AllowAllParametersOfDeclarationOnNextLine: true
