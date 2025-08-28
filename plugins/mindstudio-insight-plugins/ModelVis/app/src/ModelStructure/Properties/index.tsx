@@ -24,23 +24,42 @@ import EdgeProperty from "./Edge"
 import Header from "./Header"
 import NodeProperty from "./Node"
 import PropertiesContext from "./context"
+import { useEffect, useState } from "react"
 
 const Properties = () => {
   const model = useAtomValue(modelDataAtom)
   const current = useAtomValue(selectionAtom)
-
   const t = useI18n()
+  const [isShow, setIsShow] = useState<boolean>(false)
+  const [propertyContent, setPropertyContent] = useState<JSX.Element>()
+  const [contextValue, setContextValue] = useState({ nodes: {}, parameters: {}, t })
 
-  if (!current || !model) return null
+  const initProperties = () => {
+    if (!current || !model) {
+      setIsShow(false)
+      return
+    }
 
-  const isNode = typeof current === "string"
-  const { nodes, parameters } = model
+    const isNode = typeof current === "string"
+    const { nodes, parameters } = model
 
-  const content = isNode
-    ? <NodeProperty node={nodes[current]}/>
-    : <EdgeProperty edge={current}/>
+    if (isNode && nodes[current] === undefined) {
+      setIsShow(false)
+      return
+    }
 
-  const contextValue = { nodes, parameters, t }
+    const content = isNode
+      ? <NodeProperty node={nodes[current]} />
+      : <EdgeProperty edge={current} />
+
+    setPropertyContent(content)
+    setContextValue({ nodes, parameters, t })
+    setIsShow(true)
+  }
+
+  useEffect(() => {
+    initProperties()
+  }, [model, current])
 
   return <PropertiesContext.Provider value={contextValue}>
     <div className={joinCls(
@@ -48,10 +67,12 @@ const Properties = () => {
       "rounded-2xl shadow-xl backdrop-blur-sm hover:shadow-2xl",
       "flex flex-col overflow-hidden transition-all duration-300",
       "glass-effect border border-white/20 dark:border-slate-700/50",
-    )}>
-      <Header isNode={isNode}/>
-      {content}
-      <div className="h-2.5 bg-transparent"/>
+    )}
+      style={{ display: isShow ? '' : 'none' }}
+    >
+      <Header />
+      {propertyContent}
+      <div className="h-2.5 bg-transparent" />
     </div>
   </PropertiesContext.Provider>
 }
