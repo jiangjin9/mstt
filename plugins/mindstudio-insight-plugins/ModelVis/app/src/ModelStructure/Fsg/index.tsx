@@ -30,6 +30,7 @@ import { useEffect, useRef, useState } from 'react'
 import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
 import { Resizer, type ResizerType } from 'ui/Resizer'
 import Pushpin from "icons/pushpin.svg?react"
+import { isEqual } from 'lodash'
 
 /**
  * The current algorithm is flawed, results returned are duplicated,
@@ -194,21 +195,16 @@ const Fsg = () => {
     setLoading(false)
   }
 
-  const toggleFsg = (): void => {
-    setFsgVis(!fsgVis)
-    workerToggleFsgs(!fsgVis)
-    if (!fsgVis) {
-      workerInitFsgs(selectedRow?.nodes ?? [])
-    }
-  }
-
   const onRow = (record: FsgTableRow) => {
     return {
       onClick: () => {
-        setSelectedRow(record)
-        if (fsgVis) {
-          workerInitFsgs(record.nodes)
+        if (isEqual(record, selectedRow)) {
+          setSelectedRow(undefined)
+          workerInitFsgs([])
+          return
         }
+        setSelectedRow(record)
+        workerInitFsgs(record.nodes)
       }
     }
   }
@@ -293,10 +289,15 @@ const Fsg = () => {
         />
       </div>
     </div>
-    <Filter onQuery={queryFsg} onToggle={toggleFsg} exportOpDuration={exportOpDuration} />
+    <Filter onQuery={queryFsg} exportOpDuration={exportOpDuration} />
     <ConfigProvider
       theme={{
-        algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm
+        algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
+        components: {
+          Table: {
+            rowHoverBg: '#69b1ff'
+          }
+        }
       }}
     >
       <Table
@@ -313,7 +314,7 @@ const Fsg = () => {
           className: '!my-2',
           pageSizeOptions: ['10', '20', '50', '100'],
           total: fsgData.length,
-          showTotal: (total: number): string => t('fsg.paginationTotal', { total: total }),
+          showTotal: (total: number): string => t('fsg.paginationTotal', { total }),
           showSizeChanger: true,
           showQuickJumper: true
         }}

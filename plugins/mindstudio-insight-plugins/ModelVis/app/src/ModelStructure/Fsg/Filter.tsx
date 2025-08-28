@@ -17,7 +17,7 @@ import { useI18n } from 'hooks'
 import { joinCls, openDialog } from 'libs'
 import { useEffect, useState } from 'react'
 import { useAtomValue } from "jotai"
-import { fsgVisibleAtom, modelPathAtom } from "../../stores"
+import { modelPathAtom } from "../../stores"
 import { toast } from "sonner";
 import { Button } from 'antd'
 
@@ -29,7 +29,7 @@ const commonInputNumberClass: string = joinCls(
   'dark:focus:bg-dark-primary dark:focus:text-white'
 )
 const Filter = (props: {
-  onQuery: (repeat: number, min: number, max: number) => Promise<void>; onToggle: () => void;
+  onQuery: (repeat: number, min: number, max: number) => Promise<void>;
   exportOpDuration: (path: string) => Promise<void>;
 }) => {
   const t = useI18n()
@@ -38,7 +38,6 @@ const Filter = (props: {
   const [maxNodes, setMaxNodes] = useState<number>(3)
   const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
   const [loadingQueryBtn, setLoadingQueryBtn] = useState<boolean>(false)
-  const visible = useAtomValue(fsgVisibleAtom)
   const path = useAtomValue(modelPathAtom)
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>, type: string): void => {
@@ -66,10 +65,6 @@ const Filter = (props: {
     setLoadingQueryBtn(true)
     await props.onQuery(repeatTimes, minNodes, maxNodes)
     setLoadingQueryBtn(false)
-  }
-
-  const toggleFsgVis = (): void => {
-    props.onToggle()
   }
 
   const exportCSV = async (): Promise<void> => {
@@ -104,9 +99,6 @@ const Filter = (props: {
       onInput={(e) => handleInput(e, 'max')}
     />
     <Button type="primary" className="ml-1" onClick={handleQuery} loading={loadingQueryBtn}>{t('fsg.query')}</Button>
-    <Button type="primary" onClick={toggleFsgVis} className="ml-2">
-      {t(visible ? 'fsg.hideFsgs' : 'fsg.displayFsgs')}
-    </Button>
     <Button type="primary" onClick={exportCSV} className="ml-2" loading={loadingExportBtn}>{t('fsg.importCSV')}</Button>
   </div>
 }
