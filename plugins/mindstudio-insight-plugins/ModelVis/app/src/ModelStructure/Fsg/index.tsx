@@ -85,7 +85,7 @@ const sortFn = (lhs: FsgRet, rhs: FsgRet) =>
 
 const sortedFsgs = (raw: FsgRet[]) => raw.sort(sortFn)
 
-const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void): ColumnsType<FsgTableRow> => {
+const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerInitFsgs: (nodes: string[][]) => void): ColumnsType<FsgTableRow> => {
   return [
     {
       dataIndex: 'fsg',
@@ -103,6 +103,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void): Column
                 if (record.fsgIndex > 0) {
                   record.fsgIndex--
                   jumpFsg(record)
+                  workerInitFsgs([record.nodes[record.fsgIndex]])
                 }
               }}
             />
@@ -112,6 +113,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void): Column
                 if (record.fsgIndex < record.nodes.length - 1) {
                   record.fsgIndex++
                   jumpFsg(record)
+                  workerInitFsgs([record.nodes[record.fsgIndex]])
                 }
               }}
             />
@@ -197,7 +199,7 @@ const Fsg = () => {
       }, 500)
     }
   }
-  const columns = getColumns(t, jumpFsg)
+  const columns = getColumns(t, jumpFsg, workerInitFsgs)
   const zoom = useAtomValue(zoomAtom)
   const startAnimation = useAnimatedTranslate()
   const data = useAtomValue(nodesEdgesAtom)
@@ -240,7 +242,7 @@ const Fsg = () => {
 
   const onRow = (record: FsgTableRow) => {
     return {
-      onClick: (e: Event) => {
+      onClick: (e: React.MouseEvent) => {
         const isJumpFsgIcon = document.getElementById(`jumpFsg_${record.fsg}`)?.contains(e.target as HTMLElement)
 
         if (isJumpFsgIcon) {
@@ -254,11 +256,10 @@ const Fsg = () => {
         }
         setSelectedRow(record)
         jumpFsg(record)
-        workerInitFsgs(record.nodes)
+        workerInitFsgs([record.nodes[record.fsgIndex]])
       }
     }
   }
-
 
   const changeWidth: ResizerType['callback'] = (value, _) => {
     if (containerRef.current === null) {
