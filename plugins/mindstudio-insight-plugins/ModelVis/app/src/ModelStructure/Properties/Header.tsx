@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { useI18n } from "hooks"
 import { joinCls } from "libs"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { useSelectionHistory } from "stores"
@@ -23,6 +24,7 @@ type Props = {
 
 const Header = ({ isNode }: Props) => {
   const { index, history, back, forward } = useSelectionHistory()
+  const t = useI18n()
 
   const backDisabled = index < 1
   const forwardDisabled = index >= history.length - 1
@@ -40,7 +42,7 @@ const Header = ({ isNode }: Props) => {
     onClick={back}
     className={btnCls}
   >
-    <ArrowLeft size={18}/>
+    <ArrowLeft size={18} />
   </button>
 
   const btnForward = <button
@@ -49,7 +51,7 @@ const Header = ({ isNode }: Props) => {
     onClick={forward}
     className={btnCls}
   >
-    <ArrowRight size={18}/>
+    <ArrowRight size={18} />
   </button>
 
   return <div
@@ -60,7 +62,7 @@ const Header = ({ isNode }: Props) => {
         "justify-self-auto font-medium text-lg",
         "text-slate-500 dark:text-slate-400"
       )}>
-      Properties
+      {t("panel.properties")}
     </div>
     {btnForward}
   </div>

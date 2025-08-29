@@ -14,6 +14,7 @@
 // limitations under the License.
 
 import { invoke } from "@tauri-apps/api/core"
+import { useI18n } from "hooks"
 import { useAtom, useSetAtom } from "jotai"
 import { toast } from "sonner"
 import {
@@ -40,6 +41,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
     const { recentProjCacheAdd } = useRecentProjectStorage()
+    const t = useI18n()
 
     return async (path: string | null) => {
         if (!path || path === modelPath) return
@@ -51,8 +53,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         setLoading(true)
         const res = await invoke<LayoutRet>("layout_bin", {path})
         setLoading(false)
-
-        toast.success(`parse + transfer cost ${Math.round(performance.now() - start)}ms`, {
+        toast.success(t("parseAndTransfer", {time:Math.round(performance.now() - start)}), {
             richColors: true,
             closeButton: true
         })
