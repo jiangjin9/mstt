@@ -13,14 +13,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { type I18nFunc, useI18n } from 'hooks'
+import { type I18nFunc, useAnimatedTranslate, useI18n } from 'hooks'
 import { useAtomValue } from 'jotai'
 import { joinCls } from 'libs'
 import Filter from './Filter'
 import {
   modelPathAtom,
   fsgPanelVisibleAtom,
-  fsgVisibleAtom, themeAtom, currentGraphAtom
+  themeAtom,
+  currentGraphAtom,
+  zoomAtom,
+  nodesEdgesAtom
 } from '../../stores'
 import { useAtom } from 'jotai/index'
 import { invoke } from '@tauri-apps/api/core'
@@ -30,6 +33,7 @@ import { useEffect, useRef, useState } from 'react'
 import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
 import { Resizer, type ResizerType } from 'ui/Resizer'
 import Pushpin from "icons/pushpin.svg?react"
+import UpIcon from "icons/up.svg?react"
 import { isEqual } from 'lodash'
 
 /**
@@ -70,7 +74,8 @@ const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
       totalDuration: meanDuration * nodes.length,
       meanMteTime,
       totalMteTime: meanMteTime * nodes.length,
-      nodes
+      nodes,
+      fsgIndex: 0,
     }
   }).filter(item => item.count > 0 && item.nodeCount > 0)
 }
@@ -80,14 +85,40 @@ const sortFn = (lhs: FsgRet, rhs: FsgRet) =>
 
 const sortedFsgs = (raw: FsgRet[]) => raw.sort(sortFn)
 
-const getColumns = (t: I18nFunc): ColumnsType<FsgTableRow> => {
+const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void): ColumnsType<FsgTableRow> => {
   return [
     {
       dataIndex: 'fsg',
       title: t('fsg.fsg'),
       width: 200,
       ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg)
+      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg),
+      render: (value, record) => {
+        return <div className='flex'>
+
+          <div id={`jumpFsg_${record.fsg}`} className='w-[16px]'>
+            <UpIcon
+              className='cursor-pointer ml-1 h-[12px] w-[12px] hover:text-blue-800'
+              onClick={() => {
+                if (record.fsgIndex > 0) {
+                  record.fsgIndex--
+                  jumpFsg(record)
+                }
+              }}
+            />
+            <UpIcon
+              className='cursor-pointer ml-1 h-[12px] w-[12px] hover:text-blue-800 rotate-180'
+              onClick={() => {
+                if (record.fsgIndex < record.nodes.length - 1) {
+                  record.fsgIndex++
+                  jumpFsg(record)
+                }
+              }}
+            />
+          </div>
+          {value}
+        </div>
+      }
     },
     {
       dataIndex: 'count',
@@ -151,13 +182,25 @@ const Fsg = () => {
   const [top, setTop] = useState<number>(DEFAULT_TOP)
   const [left, setLeft] = useState<number>(10)
   const [isLock, setIsLock] = useState<boolean>(false)
-  const [fsgVis, setFsgVis] = useAtom(fsgVisibleAtom)
   const path = useAtomValue(modelPathAtom)
   const [fsgData, setFsgData] = useState<FsgTableRow[]>([])
   const [selectedRow, setSelectedRow] = useState<FsgTableRow | undefined>()
   const currentGraph = useAtomValue(currentGraphAtom)
-  const columns = getColumns(t)
 
+  const jumpFsg = (record: FsgTableRow) => {
+    const { fsgIndex, nodes } = record
+    const firstNode = data?.nodes.find(node => (nodes[fsgIndex][0] === node.id))
+    if (firstNode !== undefined) {
+      startAnimation({
+        x: zoom * (innerWidth / 2 - firstNode.x - firstNode.width / 2),
+        y: zoom * (innerHeight / 4 - firstNode.y - firstNode.height / 2)
+      }, 500)
+    }
+  }
+  const columns = getColumns(t, jumpFsg)
+  const zoom = useAtomValue(zoomAtom)
+  const startAnimation = useAnimatedTranslate()
+  const data = useAtomValue(nodesEdgesAtom)
   const globalTheme = useAtomValue(themeAtom)
 
   const queryFsg = async (repeat: number, min: number, max: number) => {
@@ -197,17 +240,25 @@ const Fsg = () => {
 
   const onRow = (record: FsgTableRow) => {
     return {
-      onClick: () => {
+      onClick: (e: Event) => {
+        const isJumpFsgIcon = document.getElementById(`jumpFsg_${record.fsg}`)?.contains(e.target as HTMLElement)
+
+        if (isJumpFsgIcon) {
+          return
+        }
+
         if (isEqual(record, selectedRow)) {
           setSelectedRow(undefined)
-          workerInitFsgs([])
+          workerToggleFsgs(false)
           return
         }
         setSelectedRow(record)
+        jumpFsg(record)
         workerInitFsgs(record.nodes)
       }
     }
   }
+
 
   const changeWidth: ResizerType['callback'] = (value, _) => {
     if (containerRef.current === null) {

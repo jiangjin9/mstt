@@ -129,6 +129,7 @@ type FsgTableRow = {
     meanMteTime: number
     totalMteTime: number
     nodes: string[][]
+    fsgIndex: number
 }
 
 type TimeType = 'avg_duration_us' | 'avg_memory_move_time_us'
