@@ -1,0 +1,15 @@
+[package]
+name = "file-ext"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+libc.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = [
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Threading"
+]
