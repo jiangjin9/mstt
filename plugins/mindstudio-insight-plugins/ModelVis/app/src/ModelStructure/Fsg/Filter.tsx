@@ -17,9 +17,9 @@ import { useI18n } from 'hooks'
 import { joinCls, openDialog } from 'libs'
 import { useEffect, useState } from 'react'
 import { useAtomValue } from "jotai"
-import { fsgVisibleAtom, modelPathAtom } from "../../stores"
+import { modelPathAtom } from "../../stores"
 import { toast } from "sonner";
-import { Button } from 'antd'
+import { Button, Switch } from 'antd'
 
 const commonInputNumberClass: string = joinCls(
   'h-8 w-12 pr-0.5 pl-1 text-sm mx-1',
@@ -29,8 +29,10 @@ const commonInputNumberClass: string = joinCls(
   'dark:focus:bg-dark-primary dark:focus:text-white'
 )
 const Filter = (props: {
-  onQuery: (repeat: number, min: number, max: number) => Promise<void>; onToggle: () => void;
+  onQuery: (repeat: number, min: number, max: number) => Promise<void>;
   exportOpDuration: (path: string) => Promise<void>;
+  isFullDisplay: boolean;
+  setIsFullDisplay: (value: boolean) => void;
 }) => {
   const t = useI18n()
   const [repeatTimes, setRepeatTimes] = useState<number>(2)
@@ -38,7 +40,6 @@ const Filter = (props: {
   const [maxNodes, setMaxNodes] = useState<number>(3)
   const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
   const [loadingQueryBtn, setLoadingQueryBtn] = useState<boolean>(false)
-  const visible = useAtomValue(fsgVisibleAtom)
   const path = useAtomValue(modelPathAtom)
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>, type: string): void => {
@@ -68,10 +69,6 @@ const Filter = (props: {
     setLoadingQueryBtn(false)
   }
 
-  const toggleFsgVis = (): void => {
-    props.onToggle()
-  }
-
   const exportCSV = async (): Promise<void> => {
     const path = await openDialog('csv')
 
@@ -88,26 +85,31 @@ const Filter = (props: {
     setLoadingExportBtn(false)
   }, [path])
 
-  return <div className='h-10 py-2 w-full text-sm flex items-center'>
-    <span>{t('fsg.minRepeatTimes')}</span>
-    <input
-      min={1} step={1} type='number' value={repeatTimes} className={commonInputNumberClass}
-      onInput={(e) => handleInput(e, 'repeat')}
-    />
-    <span>{t('fsg.nodeInFsg')}</span>
-    <input
-      max={10} min={1} step={1} type={'number'} value={minNodes} className={commonInputNumberClass}
-      onInput={(e) => handleInput(e, 'min')}
-    />
-    ~
-    <input max={10} min={1} step={1} type={'number'} value={maxNodes} className={commonInputNumberClass}
-      onInput={(e) => handleInput(e, 'max')}
-    />
-    <Button type="primary" className="ml-1" onClick={handleQuery} loading={loadingQueryBtn}>{t('fsg.query')}</Button>
-    <Button type="primary" onClick={toggleFsgVis} className="ml-2">
-      {t(visible ? 'fsg.hideFsgs' : 'fsg.displayFsgs')}
-    </Button>
-    <Button type="primary" onClick={exportCSV} className="ml-2" loading={loadingExportBtn}>{t('fsg.importCSV')}</Button>
+  return <div className='py-2 w-full text-sm flex flex-wrap gap-y-2 items-center'>
+    <div>
+      <span>{t('fsg.minRepeatTimes')}</span>
+      <input
+        min={1} step={1} type='number' value={repeatTimes} className={commonInputNumberClass}
+        onInput={(e) => handleInput(e, 'repeat')}
+      />
+    </div>
+    <div className="mr-1">
+      <span>{t('fsg.nodeInFsg')}</span>
+      <input
+        max={10} min={1} step={1} type={'number'} value={minNodes} className={commonInputNumberClass}
+        onInput={(e) => handleInput(e, 'min')}
+      />
+      ~
+      <input max={10} min={1} step={1} type={'number'} value={maxNodes} className={commonInputNumberClass}
+        onInput={(e) => handleInput(e, 'max')}
+      />
+    </div>
+    <Button type="primary" onClick={handleQuery} className="mr-2" loading={loadingQueryBtn}>{t('fsg.query')}</Button>
+    <Button type="primary" onClick={exportCSV} className="mr-2" loading={loadingExportBtn}>{t('fsg.importCSV')}</Button>
+    <div>
+      <span>{t('fsg.allStructures')} </span>
+      <Switch size="small" value={props.isFullDisplay} onClick={(value) => props.setIsFullDisplay(value)} />
+    </div>
   </div>
 }
 

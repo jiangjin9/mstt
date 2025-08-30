@@ -13,205 +13,25 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { type I18nFunc, useI18n } from 'hooks'
-import { useAtomValue } from 'jotai'
 import { joinCls } from 'libs'
-import Filter from './Filter'
-import {
-  modelPathAtom,
-  fsgPanelVisibleAtom,
-  fsgVisibleAtom, themeAtom, currentGraphAtom
-} from '../../stores'
+import { fsgPanelVisibleAtom } from '../../stores'
 import { useAtom } from 'jotai/index'
-import { invoke } from '@tauri-apps/api/core'
-import type { ColumnsType } from 'antd/es/table'
-import { ConfigProvider, message, Table, theme } from 'antd'
 import { useEffect, useRef, useState } from 'react'
-import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
 import { Resizer, type ResizerType } from 'ui/Resizer'
 import Pushpin from "icons/pushpin.svg?react"
-
-/**
- * The current algorithm is flawed, results returned are duplicated,
- * and there are differences only in order
- * @param graphs Array of NodeId array
- */
-let opDuration: OpDuration = {}
-let fsgDataCach: FsgRet[] = []
-
-const getOpStructAvgTime = (opStruct: string, type: TimeType): number => {
-  const opList = opStruct.split(',')
-  let avgTime = 0
-  opList.forEach(op => (avgTime += opDuration[op]?.[type] ?? 0))
-  return avgTime
-}
-
-const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
-  const seen = new Set<string>()
-  return graphs.map((item, index) => {
-    const dup_nodes = item.instances.map(i => i.node_ids.map(n => n.nid))
-
-    const nodes = dup_nodes.filter(arr => {
-      const sorted = arr.toSorted()
-      const key = sorted.join('')
-      return seen.has(key) ? false : seen.add(key) && true
-    })
-
-    const meanDuration = getOpStructAvgTime(item.optype_struct, 'avg_duration_us')
-    const meanMteTime = getOpStructAvgTime(item.optype_struct, 'avg_memory_move_time_us')
-
-    return {
-      key: `${item.optype_struct}_${index}_${meanDuration}_${meanMteTime}`,
-      fsg: item.optype_struct,
-      count: nodes.length,
-      nodeCount: item.instances[0]?.node_num ?? 0,
-      meanDuration,
-      totalDuration: meanDuration * nodes.length,
-      meanMteTime,
-      totalMteTime: meanMteTime * nodes.length,
-      nodes
-    }
-  }).filter(item => item.count > 0 && item.nodeCount > 0)
-}
-
-const sortFn = (lhs: FsgRet, rhs: FsgRet) =>
-  (rhs.instances[0]?.node_num ?? 0) - (lhs.instances[0]?.node_num ?? 0)
-
-const sortedFsgs = (raw: FsgRet[]) => raw.sort(sortFn)
-
-const getColumns = (t: I18nFunc): ColumnsType<FsgTableRow> => {
-  return [
-    {
-      dataIndex: 'fsg',
-      title: t('fsg.fsg'),
-      width: 200,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg)
-    },
-    {
-      dataIndex: 'count',
-      title: t('fsg.count'),
-      width: 90,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.count - b.count
-    },
-    {
-      dataIndex: 'nodeCount',
-      title: t('fsg.nodeCount'),
-      width: 130,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.nodeCount - b.nodeCount
-    },
-    {
-      dataIndex: 'meanDuration',
-      title: t('fsg.meanDuration'),
-      width: 155,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanDuration - b.meanDuration,
-      render: (value) => (value > 0 ? value : 'NA')
-    },
-    {
-      dataIndex: 'totalDuration',
-      title: t('fsg.totalDuration'),
-      width: 150,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalDuration - b.totalDuration,
-      render: (value) => (value > 0 ? value : 'NA')
-    },
-    {
-      dataIndex: 'meanMteTime',
-      title: t('fsg.meanMteTime'),
-      width: 165,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.meanMteTime - b.meanMteTime,
-      render: (value) => (value > 0 ? value : 'NA')
-    },
-    {
-      dataIndex: 'totalMteTime',
-      title: t('fsg.totalMteTime'),
-      width: 160,
-      ellipsis: true,
-      sorter: (a: FsgTableRow, b: FsgTableRow): number => a.totalMteTime - b.totalMteTime,
-      render: (value) => (value > 0 ? value : 'NA')
-    }
-  ]
-}
+import { FsgTable } from './FsgTable'
 
 const DEFAULT_TOP = 60
 const DEFAULT_MARGIN = 80
 
 const Fsg = () => {
   const [visible, setVisible] = useAtom(fsgPanelVisibleAtom)
-  const t = useI18n()
 
   const containerRef = useRef<HTMLDivElement>(null)
-  const [loading, setLoading] = useState<boolean>(false)
   const [width, setWidth] = useState<number>(690)
   const [top, setTop] = useState<number>(DEFAULT_TOP)
   const [left, setLeft] = useState<number>(10)
   const [isLock, setIsLock] = useState<boolean>(false)
-  const [fsgVis, setFsgVis] = useAtom(fsgVisibleAtom)
-  const path = useAtomValue(modelPathAtom)
-  const [fsgData, setFsgData] = useState<FsgTableRow[]>([])
-  const [selectedRow, setSelectedRow] = useState<FsgTableRow | undefined>()
-  const currentGraph = useAtomValue(currentGraphAtom)
-  const columns = getColumns(t)
-
-  const globalTheme = useAtomValue(themeAtom)
-
-  const queryFsg = async (repeat: number, min: number, max: number) => {
-    setLoading(true)
-    try {
-      const res = await invoke<FsgRet[]>(
-        'mine_fsg',
-        { path, minSup: repeat, min, max, name: currentGraph.name }
-      )
-      const fsgs = dedup(sortedFsgs(res))
-      setFsgData(fsgs)
-      fsgDataCach = res
-    } catch (err) {
-      message.error({
-        content: typeof err === 'string' ? err : JSON.stringify(err),
-        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-      })
-    }
-    setLoading(false)
-  }
-  const exportOpDuration = async (path: string): Promise<void> => {
-    setLoading(true)
-    try {
-      const res = await invoke<OpDuration>('analyze_duration', { path })
-
-      opDuration = res
-    } catch (err) {
-      message.error({
-        content: typeof err === 'string' ? err : JSON.stringify(err),
-        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-      })
-    }
-    const fsgs = dedup(sortedFsgs(fsgDataCach))
-    setFsgData(fsgs)
-    setLoading(false)
-  }
-
-  const toggleFsg = (): void => {
-    setFsgVis(!fsgVis)
-    workerToggleFsgs(!fsgVis)
-    if (!fsgVis) {
-      workerInitFsgs(selectedRow?.nodes ?? [])
-    }
-  }
-
-  const onRow = (record: FsgTableRow) => {
-    return {
-      onClick: () => {
-        setSelectedRow(record)
-        if (fsgVis) {
-          workerInitFsgs(record.nodes)
-        }
-      }
-    }
-  }
 
   const changeWidth: ResizerType['callback'] = (value, _) => {
     if (containerRef.current === null) {
@@ -260,16 +80,14 @@ const Fsg = () => {
   }, [isLock])
 
   useEffect(() => {
-    setFsgData([]);
-    setLoading(false);
-    setSelectedRow(undefined);
-    opDuration = {}
-    fsgDataCach = []
-  }, [path])
-
-  useEffect(() => {
-    moveContainer(0, 0)
-  }, [window.innerHeight, window.innerWidth])
+    const handleResize = () => {
+      moveContainer(0, 0)
+    };
+    window.addEventListener('resize', handleResize)
+    return () => {
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [])
 
   return <div className={joinCls(
     'absolute z-50 p-2 min-w-[590px] rounded-2xl max-w-9/10 shadow-xl',
@@ -293,32 +111,7 @@ const Fsg = () => {
         />
       </div>
     </div>
-    <Filter onQuery={queryFsg} onToggle={toggleFsg} exportOpDuration={exportOpDuration} />
-    <ConfigProvider
-      theme={{
-        algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm
-      }}
-    >
-      <Table
-        size='small'
-        loading={loading}
-        columns={columns}
-        dataSource={fsgData}
-        onRow={onRow}
-        showSorterTooltip={false}
-        virtual
-        scroll={{ scrollToFirstRowOnChange: true, y: 400 }}
-        rowClassName={(record) => record.key === selectedRow?.key ? 'bg-blue-300' : ''}
-        pagination={{
-          className: '!my-2',
-          pageSizeOptions: ['10', '20', '50', '100'],
-          total: fsgData.length,
-          showTotal: (total: number): string => t('fsg.paginationTotal', { total: total }),
-          showSizeChanger: true,
-          showQuickJumper: true
-        }}
-      />
-    </ConfigProvider>
+    <FsgTable />
   </div>
 }
 
