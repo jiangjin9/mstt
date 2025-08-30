@@ -44,6 +44,7 @@
         "invalidQueryWarning": "Invalid Condition: The number of nodes on the left side cannot be greater than that on the right side",
         "meanMteTime": "Mean Mte Time(us)",
         "totalMteTime": "Total Mte Time(us)",
-        "importCSV": "Import CSV"
+        "importCSV": "Import CSV",
+        "allStructures": "All Structures"
     }
 }

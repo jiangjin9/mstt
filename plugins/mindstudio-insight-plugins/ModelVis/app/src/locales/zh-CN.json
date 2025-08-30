@@ -44,6 +44,7 @@
         "invalidQueryWarning": "无效查询条件：结构中节点数量范围左侧不能大于右侧",
         "meanMteTime": "Mte平均时间(us)",
         "totalMteTime": "Mte总时间(us)",
-        "importCSV": "导入CSV"
+        "importCSV": "导入CSV",
+        "allStructures": "全部结构"
     }
 }
