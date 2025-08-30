@@ -28,14 +28,16 @@ const MinZoomRatio = 0.1
 
 export const zoomAtom = atom(1)
 
-export const zoomInAtom = atom(null, (get, set) => {
+export const zoomInAtom = atom(null, (get, set, param?: { offsetX: number, offsetY: number }) => {
     const translate = get(translateAtom);
 
     if (get(zoomAtom) > MinZoomRatio) {
         const scaleChange = -0.04
-        const offsetX = window.innerWidth / 2 - translate.x
-        const offsetY = window.innerHeight / 2 - translate.y
+        const offsetX = param?.offsetX ?? window.innerWidth / 2 - translate.x
+        const offsetY = param?.offsetY ?? window.innerHeight / 2 - translate.y
 
+        // When zooming, the mouse position is used as transformOrigin,
+        // so translate needs to be updated.
         set(translateAtom, {
             x: translate.x - offsetX * scaleChange,
             y: translate.y - offsetY * scaleChange
@@ -48,15 +50,16 @@ export const resetZoomAtom = atom(null, (get, set) => {
     if (get(zoomAtom) !== 1) set(zoomAtom, _ => 1)
 })
 
-export const zoomOutAtom = atom(null, (get, set) => {
+export const zoomOutAtom = atom(null, (get, set, param?: { offsetX: number, offsetY: number }) => {
     const translate = get(translateAtom);
-
 
     if (get(zoomAtom) < MaxZoomRatio) {
         const scaleChange = 0.02
-        const offsetX = window.innerWidth / 2 - translate.x
-        const offsetY = window.innerHeight / 2 - translate.y
+        const offsetX = param?.offsetX ?? window.innerWidth / 2 - translate.x
+        const offsetY = param?.offsetY ?? window.innerHeight / 2 - translate.y
 
+        // When zooming, the mouse position is used as transformOrigin,
+        // so translate needs to be updated.
         set(translateAtom, {
             x: translate.x - offsetX * scaleChange,
             y: translate.y - offsetY * scaleChange

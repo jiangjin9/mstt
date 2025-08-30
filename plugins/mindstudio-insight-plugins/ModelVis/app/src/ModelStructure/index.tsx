@@ -114,18 +114,10 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     const { clientX, clientY, deltaY, ctrlKey, metaKey } = ev
 
     if (ctrlKey || metaKey) {
-      const scaleChange = deltaY > 0 ? -0.04 : 0.02
       const offsetX = clientX - translate.x
       const offsetY = clientY - translate.y
 
-      // When zooming, the mouse position is used as transformOrigin,
-      // so translate needs to be updated.
-      setTranslate({
-        x: translate.x - offsetX * scaleChange,
-        y: translate.y - offsetY * scaleChange
-      })
-
-      deltaY > 0 ? zoomIn() : zoomOut()
+      deltaY > 0 ? zoomIn({ offsetX, offsetY }) : zoomOut({ offsetX, offsetY })
     } else
       setTranslate({
         x: translate.x,
