@@ -1,17 +1,19 @@
 use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
 use std::path::PathBuf;
 use ahash::{HashMap, HashMapExt};
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
 use parser::{parse_bin, Model, StdString};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use smartstring::alias::String;
 use fsg::{result::JSONResult, fsgs_model};
-use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager, Result as InvokeResult};
+use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager};
 use tauri::async_runtime::spawn_blocking;
 use tauri_plugin_shell::ShellExt;
 use csv_parser::operator::OperatorGroup;
 use csv_parser::parse_operator_csv;
+use path_validator::{FileErrorKind, FileExt};
+use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -199,10 +201,11 @@ pub struct GraphLayer {
 }
 
 #[tauri::command]
-pub fn layout_bin(handle: AppHandle, path: String) -> InvokeResult<GraphLayer> {
+pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
     let script_path = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource)?;
 
     let s1 = Instant::now();
+    check_path(&path)?;
     let model = parse_bin(&path)?;
     println!("parse costs {:?}", s1.elapsed());
 
@@ -390,7 +393,8 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
 }
 
 #[tauri::command]
-pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> InvokeResult<Vec<JSONResult>> {
+pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> AppResult<Vec<JSONResult>> {
+    check_path(&path)?;
     let mut model = parse_bin(&path)?;
     let single_graph = if model.name == name {
         Model {
@@ -405,9 +409,9 @@ pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: u
     };
     wrap(fsgs_model(&single_graph, min_sup, min, max))
 }
-fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> Result<Model> {
+fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> AppResult<Model> {
     if depth >= 10 {
-        return Err(anyhow!("Over depth 10!"));
+        return Err(FSGErrorEnum::OverDepth10.into());
     }
     if let Some(target) = model.subgraphes.get_mut(name) {
         return Ok(Model {
@@ -424,15 +428,16 @@ fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> Re
         }
     }
 
-    Err(anyhow!("Subgraph with name '{}' not found", name))
+    Err(FSGErrorEnum::NoSuchSubgraph(name.to_string()).into())
 }
 
 #[tauri::command]
-pub async fn analyze_duration(path: &str) -> InvokeResult<HashMap<StdString, OperatorGroup>> {
+pub async fn analyze_duration(path: &str) -> AppResult<HashMap<StdString, OperatorGroup>> {
+    check_path(path)?;
     wrap(parse_operator_csv(path))
 }
 
-fn wrap<T>(src: Result<T>) -> InvokeResult<T> {
+fn wrap<T>(src: Result<T>) -> AppResult<T> {
     src.map_err(|e| e.into())
 }
 
@@ -478,4 +483,11 @@ fn create_dir_750<P: AsRef<Path>>(path: P) -> io::Result<()> {
     }
 
     Ok(())
+}
+fn check_path(path: &str) -> AppResult<()> {
+    let result = FileExt::validate(path);
+    match result {
+        FileErrorKind::ErrorNone => Ok(()),
+        other => Err(convert_error(other)),
+    }
 }

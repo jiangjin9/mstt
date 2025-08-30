@@ -9,18 +9,21 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.0.5", features = [] }
+build_errors = { path = "../../rust/build_errors" }
 
 [dependencies]
 tauri = { version = "2.5.1", features = ["unstable", "devtools"] }
 tauri-plugin-dialog = "2.2.1"
 tauri-plugin-shell = "2.2.1"
+tokio = { version = "1.45.0", features = ["sync", "macros"] }
 smartstring = { workspace = true }
 ahash = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+path_validator = { path = "../../rust/path-validator" }
 csv_parser = { path = "../../rust/csv_parser" }
 parser = { path = "../../rust/parser" }
 layout = { path = "../../rust/layout" }
 fsg = { path = "../../rust/fsg" }
-anyhow = { workspace = true }
-tokio = "1.45.0"
+build_errors = { path = "../../rust/build_errors" }

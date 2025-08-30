@@ -1,3 +1,6 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 //! ### Logging Unimplemented
 //! Many error handling in the current module should be logged,
 //! and since the log module has not yet been completed,
@@ -23,7 +26,7 @@ use windows::{
 
 use self::FileErrorKind::*;
 
-enum FileErrorKind<'a> {
+pub enum FileErrorKind<'a> {
     ErrorNone,
     InvalidFileName(&'a str),
     NoSuchFile(&'a str),
@@ -35,10 +38,10 @@ enum FileErrorKind<'a> {
     BadFile(&'a str),
 }
 
-struct FileExt;
+pub struct FileExt;
 
 impl FileExt {
-    fn validate(path: &str) -> FileErrorKind {
+    pub fn validate(path: &str) -> FileErrorKind {
         let mut metadata = fs::metadata(path);
 
         match metadata {

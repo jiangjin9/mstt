@@ -1,0 +1,56 @@
+# 文件模块错误码
+meta:
+  source_type: FileErrorEnum
+  target_variant: File
+  start: 1000
+  end: 1999
+
+# 错误定义
+errors:
+  InvalidFileName:
+    code: 1101
+    en: "Invalid file name: {}"
+    zh: "文件名无效: {}"
+    fields: [path]
+
+  NoSuchFile:
+    code: 1102
+    en: "File not found: {}"
+    zh: "文件未找到: {}"
+    fields: [path]
+
+  DirNotSupported:
+    code: 1103
+    en: "Directory not supported: {}"
+    zh: "目录不被支持: {}"
+    fields: [path]
+
+  UnknownError:
+    code: 1104
+    en: "Unknown error: {}"
+    zh: "未知错误: {}"
+    fields: [error]
+
+  UnsupportedFIleType:
+    code: 1105
+    en: "Unsupported file type: {}"
+    zh: "不支持的文件类型: {}"
+    fields: [path]
+
+  BadPermission:
+    code: 1106
+    en: "Bad permission: {}"
+    zh: "文件权限错误: {}"
+    fields: [path]
+
+  InconsistentOwner:
+    code: 1107
+    en: "Inconsistent owner: {}"
+    zh: "所有者不一致: {}"
+    fields: [path]
+
+  BadFile:
+    code: 1108
+    en: "Bad file: {}"
+    zh: "坏文件: {}"
+    fields: [path]

@@ -1,4 +1,5 @@
 mod commands;
+mod errors;
 
 use commands::{layout_bin, mine_fsg, analyze_duration};
 
