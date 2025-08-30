@@ -80,8 +80,14 @@ const Fsg = () => {
   }, [isLock])
 
   useEffect(() => {
-    moveContainer(0, 0)
-  }, [window.innerHeight, window.innerWidth])
+    const handleResize = () => {
+      moveContainer(0, 0)
+    };
+    window.addEventListener('resize', handleResize)
+    return () => {
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [])
 
   return <div className={joinCls(
     'absolute z-50 p-2 min-w-[590px] rounded-2xl max-w-9/10 shadow-xl',
