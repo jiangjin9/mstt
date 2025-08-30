@@ -27,24 +27,24 @@ export const ZoomControl = () => {
   const t = useI18n()
 
   return <>
-    <button type="button" onClick={zoomIn}>
+    <button type="button" onClick={() => zoomIn()}>
       <Tooltip content={t("control.zoomIn")}
-               className="inline-flex h-full items-center">
-        <ZoomInIcon className="h-5 w-5"/>
+        className="inline-flex h-full items-center">
+        <ZoomInIcon className="h-5 w-5" />
       </Tooltip>
     </button>
 
     <button type="button" className="w-12 text-center" onClick={resetZoom}>
       <Tooltip content={t("control.resetZoom")}>
         <NumberFlow value={Math.round(zoom * 100)}
-                    transformTiming={{ duration: 300 }}/>%
+          transformTiming={{ duration: 300 }} />%
       </Tooltip>
     </button>
 
-    <button type="button" onClick={zoomOut}>
+    <button type="button" onClick={() => zoomOut()}>
       <Tooltip content={t("control.zoomOut")}
-               className="inline-flex h-full items-center">
-        <ZoomOutIcon className="h-5 w-5"/>
+        className="inline-flex h-full items-center">
+        <ZoomOutIcon className="h-5 w-5" />
       </Tooltip>
     </button>
   </>
@@ -64,8 +64,8 @@ export const TranslateControl = () => {
 
   return <button type="button" onClick={handleCenter}>
     <Tooltip content={t("control.center")}
-             className="inline-flex h-full items-center">
-      <CenterIcon className="h-5 w-5"/>
+      className="inline-flex h-full items-center">
+      <CenterIcon className="h-5 w-5" />
     </Tooltip>
   </button>
 }
