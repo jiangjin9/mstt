@@ -41,7 +41,7 @@ const FileUpload = () => {
         >
           Upload
         </button>
-        <div>
+        <div className="w-full max-w-lg mx-auto">
           {recentProjectList.map(p => (
             <RecentProj key={p} path={p} toggle={toggle} />
           ))}
