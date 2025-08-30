@@ -69,8 +69,9 @@ const Project = () => {
     {visible && <div
       ref={ref}
       className={joinCls(
-        "absolute top-full left-0 z-100 mt-3 h-fit max-w-full",
-        "rounded-md bg-white px-2.5 py-2 text-xs dark:bg-dark-light"
+        "absolute top-full z-100 mt-3 h-fit",
+        "rounded-md bg-white px-2.5 py-2 text-xs dark:bg-dark-light",
+        "max-w-[800px] w-full left-1/2 -translate-x-1/2"
       )}
     >
       <button
@@ -132,15 +133,15 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
   return <div className="flex w-full items-center justify-between min-w-0">
     <button
       type="button"
-      className="flex w-full rounded-md px-3 py-2 hover:bg-cyan-100 flex-1 min-w-0"
+      className="flex w-full rounded-md px-3 py-2 hover:bg-cyan-100 flex-1 min-w-0 items-center"
       onClick={handleNew}
       title={path}
     >
       <span
-        className="mr-4 inline-flex h-8 w-8 rounded-md bg-orange-400 p-2 font-light text-lg">
+        className="mr-4 inline-flex h-8 w-8 items-center justify-center rounded-md bg-orange-400 p-2 font-light text-lg">
         A
       </span>
-      <span className="mt-1 truncate">{path}</span>
+      <span className="mt-1 truncate flex-1 text-left">{path}</span>
     </button>
     <TrashIcon role="button" className="h-6 w-6 fill-red-600 text-right" onClick={deletePro} />
   </div>
