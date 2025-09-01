@@ -8,20 +8,13 @@
 
 #![feature(io_error_more)]
 
-use std::{fs, fs::Metadata, io::ErrorKind};
+use std::{fs, io::ErrorKind};
 
 #[cfg(windows)]
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree},
-        Security::{
-            Authorization::{GetNamedSecurityInfoA, SE_FILE_OBJECT},
-            EqualSid, GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
-            TOKEN_QUERY, TOKEN_USER, TokenUser,
-        },
-        System::Threading::{GetCurrentProcess, OpenProcessToken},
+        Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree},
     },
-    core::PCSTR,
 };
 
 use self::FileErrorKind::*;
@@ -65,11 +58,6 @@ impl FileExt {
                     }
                 }
 
-                #[cfg(windows)]
-                if !check_owner(path) {
-                    return InconsistentOwner(path);
-                }
-
                 #[cfg(unix)]
                 if !check_owner(meta) {
                     return InconsistentOwner(path);
@@ -95,68 +83,6 @@ fn check_owner(meta: &Metadata) -> bool {
     let euid = unsafe { libc::geteuid() };
 
     uid == euid
-}
-
-#[cfg(windows)]
-fn check_owner(path: &str) -> bool {
-    use std::ptr::null_mut;
-
-    unsafe {
-        let psd: *mut PSECURITY_DESCRIPTOR = null_mut();
-        let psid_owner: *mut PSID = null_mut();
-
-        if GetNamedSecurityInfoA(
-            PCSTR(path.as_ptr()),
-            SE_FILE_OBJECT,
-            OWNER_SECURITY_INFORMATION,
-            Some(psid_owner),
-            None,
-            None,
-            None,
-            psd,
-        ) != ERROR_SUCCESS
-        {
-            return false;
-        }
-
-        let mut token_handle = HANDLE::default();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token_handle).is_err() {
-            return false;
-        }
-
-        let mut token_info_len = 0;
-        if GetTokenInformation(token_handle, TokenUser, None, 0, &mut token_info_len).is_err() {
-            return false;
-        }
-
-        let token_user = libc::malloc(token_info_len as usize);
-
-        if GetTokenInformation(
-            token_handle,
-            TokenUser,
-            Some(token_user),
-            token_info_len,
-            &mut token_info_len,
-        )
-        .is_err()
-        {
-            libc::free(token_user);
-            local_free_rs(psd);
-            close_handle_rs(token_handle);
-
-            return false;
-        }
-
-        let process_sid = (*(token_user as *mut TOKEN_USER)).User.Sid;
-
-        let res = EqualSid(*psd.cast(), process_sid).is_ok();
-
-        libc::free(token_user);
-        local_free_rs(psd);
-        close_handle_rs(token_handle);
-
-        res
-    }
 }
 
 #[cfg(windows)]
