@@ -27,7 +27,7 @@
         "target": "Target",
         "properties": "Properties"
     },
-    "dynamicNodes": "Dynamic Nodes",
+    "dynamicOperator": "Dynamic Operator",
     "project": {
         "new": "Open New Project",
         "close": "Close Project",

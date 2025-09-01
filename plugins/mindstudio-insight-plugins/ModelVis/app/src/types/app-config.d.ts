@@ -28,3 +28,13 @@ type AppLanguage = {
     code: LangCode
     content: LangPart
 }
+
+type RequestError = {
+    [key: string]: {
+        code: number,
+        message_en: string,
+        message_cn: string,
+        backtrace?: string,
+
+    }
+}

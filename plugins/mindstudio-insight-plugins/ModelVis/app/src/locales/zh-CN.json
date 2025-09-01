@@ -27,7 +27,7 @@
         "target": "目标",
         "properties": "属性"
     },
-    "dynamicNodes": "动态算子",
+    "dynamicOperator": "动态算子",
     "project": {
         "new": "打开新项目",
         "close": "关闭项目",
