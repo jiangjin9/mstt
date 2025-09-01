@@ -1,0 +1,13 @@
+[package]
+name = "build_errors"
+version = "0.1.0"
+edition = "2024"
+description = "Codegen for error enums from YAML"
+
+[lib]
+proc-macro = false  # 我们不是 proc-macro，是 build-dep
+
+[dependencies]
+serde_yaml = "0.9.34"
+serde = { workspace = true, features = ["derive"] }
+anyhow = { workspace = true }
