@@ -14,10 +14,8 @@
 // limitations under the License.
 
 export * from "./clsx"
-export * from "./timing"
 export * from "./debounce"
 export * from "./throttle"
 export * from "./ring"
 export * from "./file-dialog"
-export * from "./join-cls"
-export * from './get-subgraph'
+export * from "./get-subgraph"

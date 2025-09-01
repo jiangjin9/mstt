@@ -114,7 +114,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
               }}
             />
           </div>
-          <div className='min-w-0 truncate ml-1'>
+          <div className='min-w-0 truncate ml-1' title={value}>
             {value}
           </div>
         </div>

@@ -18,7 +18,7 @@ import { createRoot } from "react-dom/client"
 import App from "./App"
 import "styles/index.css"
 import "./bootstrap"
-import WorkerMessage  from "ModelStructure/common/WorkerMessage"
+import WorkerMessage from "ModelStructure/common/WorkerMessage"
 import GraphData from "ModelStructure/common/GraphData"
 
 const root = createRoot(document.getElementById("root") as HTMLDivElement)
