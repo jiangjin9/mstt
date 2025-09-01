@@ -23,7 +23,8 @@ import {
     modelPathAtom,
     fsgVisibleAtom,
     translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom,
-    fsgPanelVisibleAtom
+    fsgPanelVisibleAtom,
+    subgraphesAtom,
 } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 
@@ -40,6 +41,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const [translate, setTranslate] = useAtom(translateAtom)
     const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
+    const setSubgraphs = useSetAtom(subgraphesAtom)
     const { recentProjCacheAdd } = useRecentProjectStorage()
     const t = useI18n()
     const { error } = useMessage()
@@ -68,6 +70,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
 
         if (res) {
             history.clear()
+            setSubgraphs({})
             setCurrentGraphAtom(res)
             setAllGraphAtom(res)
             setDynamicVisible(false)
