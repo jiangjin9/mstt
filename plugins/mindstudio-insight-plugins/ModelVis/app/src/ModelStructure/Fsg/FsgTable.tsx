@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { type I18nFunc, useAnimatedTranslate, useI18n } from 'hooks'
+import { type I18nFunc, useAnimatedTranslate, useI18n, useMessage } from 'hooks'
 import { useAtomValue } from 'jotai'
 import Filter from './Filter'
 import {
@@ -25,7 +25,7 @@ import {
 } from '../../stores'
 import { invoke } from '@tauri-apps/api/core'
 import type { ColumnsType } from 'antd/es/table'
-import { ConfigProvider, message, Table, theme } from 'antd'
+import { ConfigProvider, Table, theme } from 'antd'
 import { useEffect, useState } from 'react'
 import { workerInitFsgs, workerToggleFsgs } from '../../worker-apis'
 import UpIcon from "icons/up.svg?react"
@@ -175,6 +175,7 @@ export const FsgTable = () => {
   const [selectedRow, setSelectedRow] = useState<FsgTableRow | undefined>()
   const currentGraph = useAtomValue(currentGraphAtom)
   const path = useAtomValue(modelPathAtom)
+  const { error } = useMessage()
 
   const jumpFsg = (record: FsgTableRow) => {
     const { fsgIndex, nodes } = record
@@ -202,10 +203,7 @@ export const FsgTable = () => {
       setFsgData(fsgs)
       fsgDataCach = res
     } catch (err) {
-      message.error({
-        content: typeof err === 'string' ? err : JSON.stringify(err),
-        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-      })
+      error(err as RequestError)
     }
     setLoading(false)
   }
@@ -216,10 +214,7 @@ export const FsgTable = () => {
 
       opDuration = res
     } catch (err) {
-      message.error({
-        content: typeof err === 'string' ? err : JSON.stringify(err),
-        className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-      })
+      error(err as RequestError)
     }
     const fsgs = dedup(sortedFsgs(fsgDataCach))
     setFsgData(fsgs)

@@ -67,7 +67,7 @@ const Metadata = ({node}: Props) => {
       "border border-slate-200/70 dark:border-slate-700/60",
       "rounded-xl p-3 backdrop-blur-sm"
     )}>
-      <MetadataItem i18nKey="panel.type" value={opType}/>
+      <MetadataItem i18nKey="panel.operator" value={opType}/>
       <MetadataItem i18nKey="panel.name" value={name} tooltip/>
     </div>
   </div>

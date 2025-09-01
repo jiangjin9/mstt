@@ -20,23 +20,30 @@ import FileUpload from "./FileUpload"
 import ModelStructure from "./ModelStructure"
 import { Toolbar } from "./features"
 import { Loading } from "./ui"
+import { ConfigProvider } from "antd"
+import enUS from "antd/locale/en_US"
+import zhCN from "antd/locale/zh_CN"
+import { useLanguage } from "hooks"
 
 const App = () => {
   const modelPath = useAtomValue(modelPathAtom)
+  const [appLanguage] = useLanguage()
 
-  return <div className="flex h-screen w-screen flex-col">
-    <Loading />
-    <Toaster position="bottom-right" closeButton richColors />
-    {modelPath
-      ? <>
-        <Toolbar />
-        <div className="flex-1">
-          <ModelStructure />
-        </div>
-      </>
-      : <FileUpload />
-    }
-  </div>
+  return <ConfigProvider locale={appLanguage.code === "en" ? enUS : zhCN}>
+    <div className="flex h-screen w-screen flex-col">
+      <Loading />
+      <Toaster position="bottom-right" closeButton richColors />
+      {modelPath
+        ? <>
+          <Toolbar />
+          <div className="flex-1">
+            <ModelStructure />
+          </div>
+        </>
+        : <FileUpload />
+      }
+    </div>
+  </ConfigProvider>
 }
 
 export default App
