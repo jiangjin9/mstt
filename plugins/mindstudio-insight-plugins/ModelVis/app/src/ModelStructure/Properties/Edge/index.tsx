@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { useI18n } from "hooks"
 import { joinCls } from "libs"
 import { useSelectionHistory } from "stores"
 
@@ -25,10 +26,11 @@ type Props = {
 
 const EdgeProperty = ({ edge: { source, target } }: Props) => {
   const history = useSelectionHistory()
+  const t = useI18n()
 
   const groupCls = joinCls(
-      "group flex items-center gap-2 rounded-lg px-3 py-2.5",
-      "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50"
+    "group flex items-center gap-2 rounded-lg px-3 py-2.5",
+    "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50"
   )
 
   const nameLabelCls = "font-medium text-slate-600 text-sm dark:text-slate-400"
@@ -41,35 +43,35 @@ const EdgeProperty = ({ edge: { source, target } }: Props) => {
 
   return <>
     <div
-        className={"mb-2 " + groupCls}
-        onClick={navigateToSource}
+      className={"mb-2 " + groupCls}
+      onClick={navigateToSource}
     >
       <span
-          className={nameLabelCls}>
-        Source:
+        className={nameLabelCls}>
+        {t("panel.source")}:
       </span>
       <span
-          className={
-              valueLabelCls +
-              " group-hover:text-blue-500 dark:group-hover:text-blue-400"
-          }>
+        className={
+          valueLabelCls +
+          " group-hover:text-blue-500 dark:group-hover:text-blue-400"
+        }>
         {source}
       </span>
     </div>
 
     <div
-        className={groupCls}
-        onClick={navigateToTarget}
+      className={groupCls}
+      onClick={navigateToTarget}
     >
-        <span
-            className={nameLabelCls}>
-          Target:
-        </span>
       <span
-          className={
-              valueLabelCls +
-              " group-hover:text-emerald-500 dark:group-hover:text-emerald-400"
-          }>
+        className={nameLabelCls}>
+        {t("panel.target")}:
+      </span>
+      <span
+        className={
+          valueLabelCls +
+          " group-hover:text-emerald-500 dark:group-hover:text-emerald-400"
+        }>
         {target}
       </span>
     </div>

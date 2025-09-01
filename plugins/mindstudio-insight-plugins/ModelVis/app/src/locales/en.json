@@ -1,6 +1,7 @@
 {
     "search": "Search",
     "searchNodeEdge": "Search for nodes and edges",
+    "parseAndTransfer": "parse + transfer cost {time}ms",
     "control": {
         "showMinimap": "ShowMinimap",
         "hideMinimap": "HideMinimap",
@@ -17,13 +18,16 @@
     },
     "panel": {
         "node": "Node",
-        "type": "Type",
+        "operator": "Operator",
         "name": "Name",
         "attrs": "Attributes",
         "inputs": "Inputs",
-        "outputs": "Outputs"
+        "outputs": "Outputs",
+        "source": "Source",
+        "target": "Target",
+        "properties": "Properties"
     },
-    "dynamicNodes": "Dynamic Nodes",
+    "dynamicOperator": "Dynamic Operator",
     "project": {
         "new": "Open New Project",
         "close": "Close Project",
