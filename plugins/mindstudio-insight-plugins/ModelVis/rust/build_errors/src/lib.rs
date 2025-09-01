@@ -49,15 +49,6 @@ pub fn generate_error_modules(input_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-// 可选：提供一个宏，用于引入所有
-#[macro_export]
-macro_rules! include_all_errors {
-    () => {
-        // 包含 build.rs 生成的“宏调用文件”
-        include!(concat!(env!("OUT_DIR"), "/generated_errors/", "/include_all_generated.rs"));
-    };
-}
-
 // 通用宏：引入单个模块
 #[macro_export]
 macro_rules! include_error_module {

@@ -10,9 +10,6 @@ pub fn generate(modules: &ModuleMap) -> Result<(), std::io::Error> {
     let file_name = &format!("{}/{}", &prefix, ERROR_FILE);
     let out_dir = Path::new(file_name);
     fs::create_dir_all(out_dir)?;
-
-    let mut mod_lines = vec![];
-
     for (module_name, module) in modules {
         let file_path = out_dir.join(format!("{}.rs", module_name));
         let mut content = String::new();
@@ -69,16 +66,7 @@ pub fn generate(modules: &ModuleMap) -> Result<(), std::io::Error> {
 
         fs::write(&file_path, content)?;
         println!("✅ 生成: {}", file_path.display());
-        mod_lines.push(module_name.as_str());
     }
 
-    let mut include_code = String::new();
-    include_code += "// Auto-generated - DO NOT EDIT\n";
-    include_code += "use build_errors::include_error_module;\n\n";
-    for name in mod_lines {
-        include_code += &format!("include_error_module!({});\n", name);
-    }
-    fs::write(out_dir.join("include_all_generated.rs"), include_code)?;
-    println!("✅ 生成: {}", out_dir.join("include_all_generated.rs").display());
     Ok(())
 }
