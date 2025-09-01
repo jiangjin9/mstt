@@ -83,6 +83,9 @@ const Filter = (props: {
   useEffect(() => {
     setLoadingQueryBtn(false)
     setLoadingExportBtn(false)
+    setRepeatTimes(2)
+    setMinNodes(2)
+    setMaxNodes(3)
   }, [path])
 
   return <div className='py-2 w-full text-sm flex flex-wrap gap-y-2 items-center'>

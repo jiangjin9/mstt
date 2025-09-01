@@ -20,13 +20,16 @@ import ThemeSwitch from "./ThemeSwitch"
 
 export const Toolbar = () => <div
   className="h-12 shadow-sm dark:bg-dark-secondary dark:shadow-2xs dark:shadow-gray-500">
-  <div
-    className="inline-flex h-full w-full items-center justify-between pr-20 pl-12">
-    <Search/>
-    <Project/>
-    <div className="inline-flex items-center space-x-6">
-      <ThemeSwitch/>
-      <LanguageSwitch/>
+  <div className="inline-flex h-full w-full items-center justify-between pr-10 pl-10 gap-x-[20px]">
+    <div className="w-[160px]">
+      <Search />
+    </div>
+    <div className="flex-1 text-center flex min-w-[200px]">
+      <Project />
+    </div>
+    <div className="inline-flex items-center space-x-6 w-[70px]">
+      <ThemeSwitch />
+      <LanguageSwitch />
     </div>
   </div>
-</div>
+</div >
