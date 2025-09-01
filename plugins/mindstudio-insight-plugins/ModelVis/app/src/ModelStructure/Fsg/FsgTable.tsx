@@ -85,7 +85,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
       ellipsis: true,
       sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg),
       render: (value, record) => {
-        return <div className='flex'>
+        return <div className='flex w-full'>
           <div id={`jumpFsg_${record.fsg}`} className='w-[16px]'>
             <UpIcon
               className={clsx(
@@ -114,7 +114,9 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
               }}
             />
           </div>
-          {value}
+          <div className='min-w-0 truncate ml-1'>
+            {value}
+          </div>
         </div>
       }
     },
