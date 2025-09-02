@@ -50,5 +50,9 @@
         "totalMteTime": "Mte总时间(us)",
         "importCSV": "导入CSV",
         "allStructures": "全部结构"
+    },
+    "copy": {
+        "success": "复制成功！",
+        "error": "复制失败"
     }
 }

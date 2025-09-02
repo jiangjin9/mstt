@@ -44,7 +44,7 @@ const StringLike = ({ name, value }: StringLikeProps) => {
 
   const nameLabelStyle = joinCls(
     "font-mono text-sm font-medium text-blue-600 dark:text-blue-400",
-    "truncate max-w-[120px]"
+    "truncate max-w-[120px] copy cursor-pointer"
   )
 
   const valueLabelStyle = joinCls(
@@ -52,7 +52,7 @@ const StringLike = ({ name, value }: StringLikeProps) => {
     "truncate min-w-[180px] max-w-[180px] px-2 py-1 rounded-lg",
     "bg-gradient-to-r from-purple-200/70 to-violet-200/70",
     "dark:from-purple-900/40 dark:to-violet-900/40",
-    "transition-opacity duration-200"
+    "transition-opacity duration-200 copy cursor-pointer"
   )
 
   return <div className={containerStyle}>
@@ -81,11 +81,11 @@ const StringLike = ({ name, value }: StringLikeProps) => {
 const StringLikeArray = ({ name, value }: AttrProps<"string-like-array">) =>
   <div
     className="flex justify-between my-[5px]">
-    <div className="w-24">
+    <div className="w-24 copy cursor-pointer">
       {name}
     </div>
 
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col copy cursor-pointer">
       {value.map((str, i) => <div key={`${str}_${i}`}>
         {str}
       </div>)}
@@ -94,11 +94,11 @@ const StringLikeArray = ({ name, value }: AttrProps<"string-like-array">) =>
 
 const TensorVals = ({ name, value }: AttrProps<"tensor-vals">) => <div
   className="flex justify-between my-[5px]">
-  <div className="w-24">
+  <div className="w-24 copy cursor-pointer">
     {name}
   </div>
 
-  <div className="flex flex-1 flex-col">
+  <div className="flex flex-1 flex-col copy cursor-pointer">
     {value.map((Tensor, i) => <div key={`${Tensor}_${i}`}>
       {Tensor}
     </div>)}
@@ -107,11 +107,11 @@ const TensorVals = ({ name, value }: AttrProps<"tensor-vals">) => <div
 
 const TensorsTuple = ({ name, value }: AttrProps<"tensors-tuple">) => <div
   className="flex justify-between my-[5px]">
-  <div className="w-24">
+  <div className="w-24 copy cursor-pointer">
     {name}
   </div>
 
-  <div className="flex flex-1 flex-col">
+  <div className="flex flex-1 flex-col copy cursor-pointer">
     {value.map((tensors, i) =>
       <div key={i} className="flex pl-2">
         <div className="font-medium text-gray-400">
