@@ -47,7 +47,7 @@ const getColor = (name: string): string => {
     let category: OperatorCategory = "Unknown"
 
     for (const [c, list] of Object.entries(opCategories)) {
-        if (list.includes(name)) category = c
+        if (list.includes(name)) category = c as OperatorCategory
     }
 
     const index = GraphTheme === "dark" ? 1 : 0

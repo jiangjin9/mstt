@@ -36,7 +36,7 @@ const DynOpMarkControl = () => {
   }
 
   return <>
-    <Divider/>
+    <Divider />
     <button type="button" onClick={handleDynOpMark}>
       <Tooltip
         content={t(i18nKey)}

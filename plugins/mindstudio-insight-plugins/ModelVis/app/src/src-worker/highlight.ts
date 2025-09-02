@@ -43,14 +43,14 @@ const highlight = () => {
 }
 
 const highlightNode = () => {
-    const {x, y, width, height} = HighlightTarget
+    const { x, y, width, height } = HighlightTarget
 
     HighlightCtx.strokeRect(x, y, width, height)
     HighlightCtx.fillRect(x, y, width, height)
 }
 
 const highlightEdge = () => {
-    const {path} = HighlightTarget
+    const { path } = HighlightTarget as RenderEdge
 
     const path2d = new Path2D(path)
     HighlightCtx.stroke(path2d)

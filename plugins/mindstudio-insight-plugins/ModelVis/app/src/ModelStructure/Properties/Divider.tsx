@@ -14,7 +14,6 @@
 // limitations under the License.
 
 const Divider = () => <div
-  className="my-2.5 h-px bg-gradient-to-r from-transparent via-slate-300 to-transparent dark:via-slate-700"/>
-
+  className="my-2.5 h-px bg-gradient-to-r from-transparent via-slate-300 to-transparent dark:via-slate-700" />
 
 export default Divider

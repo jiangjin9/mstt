@@ -49,3 +49,5 @@ export const clsx = (...classes: ClassValue[]): string =>
         .flatMap(c => (c ? toVal(c) : []))
         .filter(Boolean)
         .join(" ")
+
+export const joinCls = (...cls: string[]) => cls.join(" ")
