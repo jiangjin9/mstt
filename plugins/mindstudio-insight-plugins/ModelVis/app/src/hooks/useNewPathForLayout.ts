@@ -54,6 +54,12 @@ export const useNewPathForLayout = (): LayoutNewPath => {
 
         const start = performance.now()
         setLoading(true)
+        history.clear()
+        setSubgraphs({})
+        setCurrentGraphAtom({ children: [], name: '', paths: [] })
+        setAllGraphAtom({ children: [], name: '', paths: [] })
+        setDynamicVisible(false)
+        setFsgsVisible(false)
         let res
         try {
             res = await invoke<LayoutRet>("layout_bin", { path })
@@ -69,12 +75,9 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         })
 
         if (res) {
-            history.clear()
-            setSubgraphs({})
             setCurrentGraphAtom(res)
             setAllGraphAtom(res)
-            setDynamicVisible(false)
-            setFsgsVisible(false)
+
             if (translate.x !== 0 || translate.y !== 0) setTranslate({
                 x: 0,
                 y: 0
