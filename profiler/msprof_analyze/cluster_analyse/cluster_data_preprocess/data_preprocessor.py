@@ -15,13 +15,17 @@
 import os
 from abc import abstractmethod
 
+from msprof_analyze.prof_common.file_manager import FileManager
+
 
 class DataPreprocessor:
     PROFILER_INFO_HEAD = 'profiler_info_'
     PROFILER_INFO_EXTENSION = '.json'
+    PROFILER_METADATA_JSON = 'profiler_metadata.json'
 
-    def __init__(self, path_list: list):
+    def __init__(self, path_list: list, analysis_mode: str):
         self.path_list = path_list
+        self.analysis_mode = analysis_mode
         self.data_map = {}
 
     @abstractmethod
@@ -39,3 +43,13 @@ class DataPreprocessor:
                     rank_id = -1
                 return rank_id
         return -1
+
+    def get_task_roll(self, dir_name: str) -> str:
+        files = os.listdir(dir_name)
+        for file_name in files:
+            if file_name == self.PROFILER_METADATA_JSON:
+                config = FileManager.read_json_file(os.path.join(dir_name, file_name))
+                task_roll_str = config.get("roll")
+                if task_roll_str:
+                    return task_roll_str
+        return "default_roll"

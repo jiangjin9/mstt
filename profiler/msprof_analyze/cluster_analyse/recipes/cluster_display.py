@@ -15,13 +15,16 @@
 import logging
 
 import math
+from tqdm import tqdm
 import matplotlib.pyplot as plt
+import matplotlib.patches as patches
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from matplotlib.colors import TABLEAU_COLORS
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
-from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore
+from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore  
 
 logger = logging.getLogger("cluster_display")
 
@@ -325,3 +328,184 @@ def display_transmittime_bar(slowlinkops_df, ratio_set=0.05, optype='hcom_allGat
 
     plot_data(data_tt, 'Transmit Time Distribution', 'Time (ns)')
     plot_data(data_ttzscore, 'Z-Score of Transmit Time Distribution', 'Z-Score')
+
+
+class RLAnalysisChart:
+    """
+    A class for generating various charts and visualizations for RL analysis.
+    """
+    
+    def __init__(self, events_df, selected_domains=None):
+        """
+        Initialize the RLAnalysisChart with event data.
+        
+        Parameters:
+        events_df: Event data DataFrame
+        selected_domains: List of domains to display, if None then show all (excluding 'default')
+        """
+        # Validate input data
+        if events_df is None or events_df.empty:
+            logger.error("No event data available")
+            raise ValueError("events_df cannot be None or empty")
+
+        self.events_df = events_df
+
+        # Handle selected domains (exclude 'default' by default)
+        if selected_domains is None:
+            self.selected_domains = [domain for domain in events_df['domain'].unique() if domain != 'default']
+        else:
+            self.selected_domains = [domain for domain in selected_domains]
+
+        self.filtered_events_df = self.events_df[self.events_df['domain'].isin(self.selected_domains)].copy()
+        if self.filtered_events_df.empty:
+            logger.error("No events found for selected domains")
+            raise ValueError("No events found for selected domains")
+
+        global_start_time = self.filtered_events_df['start_time_ms'].min()
+        self.filtered_events_df['normalized_start'] = self.filtered_events_df['start_time_ms'] - global_start_time
+
+        # Initialize domain colors
+        self._initialize_domain_colors()
+
+    def plot_timeline_thumbnail(self, 
+                                output_path=None, 
+                                show_chart=False,
+                                chart_title="RL Timeline thumbnail",
+                                domain_height=0.2,
+                                dpi=96,
+                                group_by_communication_group_rank=None):
+        """
+        Plot timeline thumbnail chart.
+        
+        Parameters:
+        output_path: Output file path, if None then not saved
+        show_chart: Whether to display the chart
+        chart_title: Title of the chart
+        domain_height: Height of each domain segment
+        dpi: DPI for saved image
+        group_by_communication_group_rank: Communication group to group data by
+        """
+        # Prepare data with communication grouping
+        if group_by_communication_group_rank is not None:
+            data_df = self._group_data_by_communication_group_rank(group_by_communication_group_rank)
+            data_df['file_key'] = (data_df['roll'].astype(str) + "_" + data_df['extracted_group'].astype(str)
+        )
+        else:
+            data_df = self.filtered_events_df.copy()
+            data_df['file_key'] = (data_df['roll'].astype(str) + ' rank_' + data_df['rank_id'].astype(str))
+
+        # Set font to Times New Roman
+        plt.rcParams['font.family'] = 'Times New Roman'
+        plt.rcParams['font.size'] = 12
+
+        # Create y-position mapping
+        file_keys = data_df['file_key'].unique()
+
+        # For each file_key, determine the domains present and assign sub-rows
+        file_key_domains = {}
+        for key in file_keys:
+            domains_in_key = data_df[data_df['file_key'] == key]['domain'].unique()
+            file_key_domains[key] = {domain: i for i, domain in enumerate(sorted(domains_in_key))}
+
+        # Create mapping from (file_key, domain) to y-position
+        y_mapping = {}
+        current_y = 0
+        file_key_y_positions = {}
+
+        for key in sorted(file_keys):
+            domains = file_key_domains[key]
+            for domain, sub_row in domains.items():
+                y_mapping[(key, domain)] = current_y + sub_row * domain_height
+            file_key_y_positions[key] = current_y + len(domains) * domain_height / 2
+            current_y += len(domains) * domain_height
+            current_y += domain_height * 0.5
+
+        # Calculate chart height
+        fig, ax = plt.subplots(figsize=(16, current_y))
+
+        # Add progress bar for event processing
+        for _, event in tqdm(data_df.iterrows(), total=len(data_df), desc="Generating timeline"):
+            key = (event['file_key'], event['domain'])
+            y_pos = y_mapping.get(key)
+            if y_pos is None:
+                logger.warning(f"Missing y-position mapping for key: {key}")
+                continue
+
+            rect = patches.Rectangle(
+                (event['normalized_start'], y_pos),
+                event['duration_ms'],
+                height=domain_height,
+                facecolor=self.domain_colors.get(event['domain'], 'gray')
+            )
+            ax.add_patch(rect)
+
+        # Add legend
+        legend_elements = [patches.Patch(color=color, label=domain) 
+                          for domain, color in self.domain_colors.items()]
+        ax.legend(handles=legend_elements, loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
+
+        # Set axes
+        max_time = data_df['normalized_start'].max() + data_df['duration_ms'].max()
+        ax.set_xlim(0, max_time)
+        ax.set_ylim(0, current_y)
+
+        # Set yticks
+        ax.set_yticks(list(file_key_y_positions.values()))
+        ax.set_yticklabels(list(file_key_y_positions.keys()))
+
+        # Set labels and title
+        ax.set_xlabel("Time (milliseconds)", fontsize=12)
+        ax.set_title(chart_title, fontsize=16, fontweight='bold', pad=20)
+
+        plt.tight_layout()
+
+        # Save or display chart
+        if output_path:
+            plt.savefig(output_path, bbox_inches='tight', dpi=dpi)
+            logger.info(f"Chart saved to {output_path}")
+
+        if show_chart:
+            plt.show()
+        else:
+            plt.close()
+
+    def _initialize_domain_colors(self):
+        """Initialize color mapping for domains."""
+        unique_domains = self.filtered_events_df['domain'].unique()
+        tableau_colors = list(TABLEAU_COLORS)
+        colors = tableau_colors[:max(len(unique_domains), len(tableau_colors) - 1)]
+
+        self.domain_colors = {}
+        for i, domain in enumerate(unique_domains):
+            base_color = colors[i % len(colors)]
+            self.domain_colors[domain] = base_color
+
+    def _group_data_by_communication_group_rank(self, group_by_communication_group_rank):
+        """
+        Prepare data grouped by communication group rank.
+
+        Parameters:
+        group_by_communication_group_rank: Communication group to group data by
+
+        Returns:
+        DataFrame with communication grouping applied
+        """
+        def extract_group(group_str, prefix):
+            group_list = group_str.split(",")
+            for group in group_list:
+                if group.startswith(prefix):
+                    return group
+            return None
+
+        # Apply communication grouping
+        self.filtered_events_df['extracted_group'] = self.filtered_events_df['communication_group'].apply(
+            lambda x: extract_group(x, group_by_communication_group_rank)
+        )
+
+        grouped_df = self.filtered_events_df[self.filtered_events_df['extracted_group'].notna()].copy()
+
+        if grouped_df.empty:
+            logger.warning(f"No events found for communication group: {group_by_communication_group_rank}")
+            return grouped_df
+
+        return grouped_df
