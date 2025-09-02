@@ -59,7 +59,7 @@ const Properties = () => {
 
   useEffect(() => {
     initProperties()
-  }, [model, current, t])
+  }, [model, current])
 
   return <PropertiesContext.Provider value={contextValue}>
     <div className={joinCls(
