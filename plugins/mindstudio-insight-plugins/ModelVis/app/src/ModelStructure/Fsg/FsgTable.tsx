@@ -274,6 +274,7 @@ export const FsgTable = () => {
       }}
     >
       <Table
+        key={path}
         size='small'
         loading={loading}
         columns={columns}
