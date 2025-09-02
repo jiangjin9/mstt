@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useI18n } from "hooks"
+import { useI18n, useLanguage } from "hooks"
 import { useAtomValue } from "jotai"
 import { joinCls } from "libs"
 import {
@@ -33,7 +33,8 @@ const Properties = () => {
   const [isShow, setIsShow] = useState<boolean>(false)
   const [propertyContent, setPropertyContent] = useState<JSX.Element>()
   const [contextValue, setContextValue] = useState({ nodes: {}, parameters: {}, t })
-
+  const [appLanguage] = useLanguage()
+  
   const initProperties = () => {
     if (!current || !model) {
       setIsShow(false)
@@ -59,7 +60,7 @@ const Properties = () => {
 
   useEffect(() => {
     initProperties()
-  }, [model, current])
+  }, [model, current, appLanguage.code])
 
   return <PropertiesContext.Provider value={contextValue}>
     <div className={joinCls(
