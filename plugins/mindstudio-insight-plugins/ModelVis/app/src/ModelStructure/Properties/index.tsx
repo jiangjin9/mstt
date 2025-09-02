@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useI18n } from "hooks"
+import { useCopyToClipboard, useI18n, useLanguage } from "hooks"
 import { useAtomValue } from "jotai"
 import { joinCls } from "libs"
 import {
@@ -30,9 +30,11 @@ const Properties = () => {
   const model = useAtomValue(modelDataAtom)
   const current = useAtomValue(selectionAtom)
   const t = useI18n()
+  const { copyToClipboard } = useCopyToClipboard()
   const [isShow, setIsShow] = useState<boolean>(false)
   const [propertyContent, setPropertyContent] = useState<JSX.Element>()
   const [contextValue, setContextValue] = useState({ nodes: {}, parameters: {}, t })
+  const [appLanguage] = useLanguage()
 
   const initProperties = () => {
     if (!current || !model) {
@@ -57,9 +59,16 @@ const Properties = () => {
     setIsShow(true)
   }
 
+  const clickHandle = async (e: React.MouseEvent) => {
+    const dom = e.target as HTMLElement
+    if (dom.classList.contains('copy')) {
+      copyToClipboard(dom.innerText.trim())
+    }
+  }
+
   useEffect(() => {
     initProperties()
-  }, [model, current, t])
+  }, [model, current, appLanguage.code])
 
   return <PropertiesContext.Provider value={contextValue}>
     <div className={joinCls(
@@ -69,6 +78,7 @@ const Properties = () => {
       "glass-effect border border-white/20 dark:border-slate-700/50",
     )}
       style={{ display: isShow ? '' : 'none' }}
+      onClick={clickHandle}
     >
       <Header />
       {propertyContent}
