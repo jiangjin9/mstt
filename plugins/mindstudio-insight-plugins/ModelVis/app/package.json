@@ -9,7 +9,7 @@
 		"preview": "rsbuild preview",
 		"tauri-dev": "tauri dev",
 		"tauri-release": "tauri build",
-		"tauri-icon": "tauri icon app.png"
+		"tauri-icon": "tauri icon app.svg"
 	},
 	"lint-staged": {
 		"*.{ts,mjs,d.ts,tsx,json,jsonc}": [
