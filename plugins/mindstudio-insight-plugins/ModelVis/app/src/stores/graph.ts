@@ -14,7 +14,6 @@
 // limitations under the License.
 
 import { atom, useAtomValue, useSetAtom } from "jotai"
-import { RingCache } from "libs"
 
 export const searchResultAtom = atom<RenderNode[]>()
 

@@ -30,7 +30,7 @@ const GridControl = () => {
     <Tooltip
       content={t(gridVisible ? "control.hideGrid" : "control.showGrid")}
       className="inline-flex h-full items-center">
-      <GridIcon className="h-4 w-h"/>
+      <GridIcon className="h-4 w-h" />
     </Tooltip>
   </button>
 }

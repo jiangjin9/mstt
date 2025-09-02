@@ -24,8 +24,8 @@ type MetadataItemProps = {
   tooltip?: boolean
 }
 
-const MetadataItem = ({i18nKey, value, tooltip}: MetadataItemProps) => {
-  const {t} = useContext(PropertiesContext)
+const MetadataItem = ({ i18nKey, value, tooltip }: MetadataItemProps) => {
+  const { t } = useContext(PropertiesContext)
 
   const valueLabel = <div className={joinCls(
     "font-mono font-semibold text-slate-700 text-sm dark:text-slate-200",
@@ -54,8 +54,8 @@ type Props = {
   node: ModelNode
 }
 
-const Metadata = ({node}: Props) => {
-  const {t} = useContext(PropertiesContext)
+const Metadata = ({ node }: Props) => {
+  const { t } = useContext(PropertiesContext)
 
   const opType = node.opType
   const name = node.output?.[0]?.split(":")[0] ?? opType
@@ -67,8 +67,8 @@ const Metadata = ({node}: Props) => {
       "border border-slate-200/70 dark:border-slate-700/60",
       "rounded-xl p-3 backdrop-blur-sm"
     )}>
-      <MetadataItem i18nKey="panel.operator" value={opType}/>
-      <MetadataItem i18nKey="panel.name" value={name} tooltip/>
+      <MetadataItem i18nKey="panel.operator" value={opType} />
+      <MetadataItem i18nKey="panel.name" value={name} tooltip />
     </div>
   </div>
 }

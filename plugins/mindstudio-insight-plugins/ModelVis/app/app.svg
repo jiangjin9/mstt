@@ -1,0 +1,79 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    xmlns:xlink="http://www.w3.org/1999/xlink">
+    <defs>
+        <clipPath id="clip_path">
+            <rect id="canvas" width="32" height="32" fill="#FFFFFF" fill-opacity="0" />
+        </clipPath>
+
+        <linearGradient x1="15.999998" y1="-0.5" x2="15.999998" y2="30.99999" id="paint_linear_1" gradientUnits="userSpaceOnUse">
+            <stop offset="0.055671" stop-color="#22a2ef" />
+            <stop offset="0.707199" stop-color="#196fd1" />
+            <stop offset="1" stop-color="#175cb3" />
+        </linearGradient>
+
+        <linearGradient x1="25.000002" y1="8.5476" x2="42.357128" y2="9.269821" id="paint_linear_2" gradientUnits="userSpaceOnUse">
+            <stop offset="0.000992" stop-color="#006AB5" />
+            <stop offset="1" stop-color="#4EBBF6" />
+        </linearGradient>
+
+        <linearGradient x1="5.142858" y1="17.119068" x2="12.857147" y2="17.841291" id="paint_linear_3" gradientUnits="userSpaceOnUse">
+            <stop offset="0.000992" stop-color="#006AB5" />
+            <stop offset="1" stop-color="#4EBBF6" />
+        </linearGradient>
+
+        <linearGradient x1="16.857136" y1="4.428568" x2="16.428566" y2="22.857132" id="paint_linear_4" gradientUnits="userSpaceOnUse">
+            <stop offset="0.000992" stop-color="#006AB5" />
+            <stop offset="0.376608" stop-color="#4EBEF5" />
+            <stop offset="0.684155" stop-color="#4EBBF6" />
+            <stop offset="1" stop-color="#55E5EB" />
+        </linearGradient>
+
+        <linearGradient x1="16" y1="9.499983" x2="16" y2="15.999985" id="paint_linear_5" gradientUnits="userSpaceOnUse">
+            <stop offset="0.000992" stop-color="#006AB5" />
+            <stop offset="0.376608" stop-color="#4EBEF5" />
+            <stop offset="1" stop-color="#55E5EB" />
+        </linearGradient>
+    </defs>
+    <rect x="1" y="1" rx="4" width="30" height="30" fill="url(#paint_linear_1)" fill-opacity="1" stroke-width="1" stroke="#0f4b93" />
+    <g clip-path="url(#clip_path)" style="scale: 0.9; transform-origin: center;">
+        <line x1="26.285713" y1="8.714279" x2="26.285713" y2="24.142838" stroke="url(#paint_linear_2)" stroke-opacity="1" stroke-width="2" />
+        <line x1="5.714287" y1="17.285736" x2="5.714287" y2="24.142883" stroke="url(#paint_linear_3)" stroke-opacity="1" stroke-width="2" />
+
+        <path d="M26.28 8.71L16 24.14L5.71 8.71" stroke="url(#paint_linear_4)" stroke-opacity="1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        <path d="M19.42 8.71L16 14.71L12.57 8.71" stroke="url(#paint_linear_5)" stroke-opacity="1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+
+        <circle cx="26.286430" cy="23.714996" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="26.286430" cy="23.714996" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="16.000717" cy="23.714996" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="16.000717" cy="23.714996" r="1.4" fill="#55E5EB" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="5.715004" cy="23.714996" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="5.715004" cy="23.714996" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="5.715004" cy="17.285706" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="5.715004" cy="17.285706" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="5.715004" cy="8.714279" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="5.715004" cy="8.714279" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="26.286430" cy="8.714279" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="26.286430" cy="8.714279" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="12.571426" cy="8.714279" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="12.571426" cy="8.714279" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="19.428574" cy="8.714279" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="19.428574" cy="8.714279" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <circle cx="16.0000015" cy="14.614279" r="2" fill="#FFFFFF" fill-opacity="1" />
+        <circle cx="16.0000015" cy="14.614279" r="1.4" fill="#4EBBF6" stroke-opacity="1" stroke-width="0.75" />
+
+        <!-- <path d="M14.28 14.35C14.28 13.41 15.05 12.64 16 12.64C16.94 12.64 17.71 13.41 17.71 14.35C17.71 15.3 16.94 16.07 16 16.07C15.05 16.07 14.28 15.3 14.28 14.35Z" fill="#FFFFFF" fill-opacity="1" fill-rulr="evenodd" />
+        <path d="M16 12.64C15.05 12.64 14.28 13.41 14.28 14.35C14.28 15.3 15.05 16.07 16 16.07C16.94 16.07 17.71 15.3 17.71 14.35C17.71 13.41 16.94 12.64 16 12.64ZM15.77 13.41Q15.88 13.39 16 13.39Q16.11 13.39 16.22 13.41Q16.3 13.34 16.37 13.46Q16.45 13.5 16.52 13.54Q16.6 13.6 16.68 13.67Q16.75 13.74 16.81 13.83Q16.85 13.9 16.88 13.98Q16.91 14.05 16.93 14.12Q16.96 14.24 16.96 14.35Q16.96 14.47 16.93 14.58Q16.91 14.66 16.88 14.73Q16.85 14.8 16.81 14.87Q16.75 14.96 16.68 15.03Q16.6 15.11 16.52 15.16Q16.45 15.21 16.37 15.24Q16.3 15.27 16.22
+        15.29Q16.11 15.32 16 15.32Q15.88 15.32 15.77 15.29Q15.69 15.27 15.62 15.24Q15.54 15.21 15.47 15.16Q15.39 15.11 15.31 15.03Q15.24 14.96 15.18 14.87Q15.14 14.8 15.11 14.73Q15.88 14.66 15.06 14.58Q15.03 14.47 15.03 14.35Q15.03 14.24 15.06 14.12Q15.08 14.05 15.11 13.98Q15.14 13.9 15.18 13.83Q15.24 13.74 15.31 13.67Q15.39 13.6 15.47 13.54Q15.54 13.5 15.62 13.46Q15.69 13.34 15.77 13.41Z" fill="#4EBBF6" fill-opacity="1" fill-rulr="evenodd" /> -->
+
+    </g>
+
+</svg>

@@ -32,8 +32,8 @@ const FsgControl = () => {
 
   return <button id="fsgControlBtn" type="button" onClick={handleToggleFsg}>
     <Tooltip content={t(i18nKey)}
-             className="inline-flex h-full items-center">
-      <FsgIcon className="mt-0.5 h-4 w-5" style={{color: visible ? '#007AFF' : undefined}}/>
+      className="inline-flex h-full items-center">
+      <FsgIcon className="mt-0.5 h-4 w-5" style={{ color: visible ? '#007AFF' : undefined }} />
     </Tooltip>
   </button>
 }
