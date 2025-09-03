@@ -14,6 +14,7 @@ use csv_parser::operator::OperatorGroup;
 use csv_parser::parse_operator_csv;
 use path_validator::{FileErrorKind, FileExt};
 use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
+use crate::errors::app_error::AppError;
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -202,8 +203,18 @@ pub struct GraphLayer {
 
 #[tauri::command]
 pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
-    let script_path = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource)?;
-
+    let resolve_result = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource);
+    let script_path;
+    match resolve_result {
+        Ok(p) => { script_path = p }
+        Err(error) => { return Err(AppError::Anyhow {
+            code: 9999, // 通用内部错误码
+            message_en: "An internal error occurred".to_string(),
+            message_cn: "发生内部错误".to_string(),
+            backtrace: error.to_string(),
+        }); }
+    }
+    
     let s1 = Instant::now();
     check_path(&path)?;
     let model = parse_bin(&path)?;
@@ -211,7 +222,16 @@ pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
 
     let tmp_folder = home_dir().unwrap().join(".llm_visual");
     if !tmp_folder.exists() {
-        create_dir_750(&tmp_folder)?;
+        let result = create_dir_750(&tmp_folder);
+        match result {
+            Ok(_) => { /* do nothing */ }
+            Err(error) => { return Err(AppError::Anyhow {
+                code: 9999, // 通用内部错误码
+                message_en: "An internal error occurred".to_string(),
+                message_cn: "发生内部错误".to_string(),
+                backtrace: error.to_string(),
+            }); }
+        }
     }
     let dst = tmp_folder.join("rs.json");
     let s2 = Instant::now();
