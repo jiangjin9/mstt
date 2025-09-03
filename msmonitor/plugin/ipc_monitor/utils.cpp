@@ -420,16 +420,16 @@ int GetRankId()
         try {
             pybind11::gil_scoped_acquire gil;
             return pybind11::module::import("IPCMonitor.utils").attr("get_rank_id")().cast<int>();
-        } 
+        }
         catch (const pybind11::error_already_set& e) {
             LOG(ERROR) << "Python get rank id failed: ";
             PyErr_Print();
-            
+
             LOG(ERROR) << "C++ catched exception: " << e.what() << "\n";
-            
+
             const int DEFAULT_RANK = -1;
             LOG(ERROR) << "Default to rank ID: " << DEFAULT_RANK << std::endl;
-            
+
             return DEFAULT_RANK;
         }
         catch (const std::exception& e) {
@@ -441,13 +441,14 @@ int GetRankId()
             return -1;
         }
     }();
-    
+
     return rankId;
 }
 
 bool CreateMsmonitorLogPath(std::string &path)
 {
-    const char* logPathEnvVal = getenv("MSMONITOR_LOG_PATH");
+    // const char* logPathEnvVal = getenv("MSMONITOR_LOG_PATH");
+    const char* logPathEnvVal = getenv("MSMONITOR_OUTPUT_PATH");
     std::string logPath;
     if (logPathEnvVal != nullptr) {
         logPath = logPathEnvVal;
@@ -462,7 +463,7 @@ bool CreateMsmonitorLogPath(std::string &path)
         fprintf(stderr, "[ERROR] Failed to get msmonitor log path.\n");
         return false;
     }
-    logPath = logPath + "/msmonitor_log";
+    // logPath = logPath + "/msmonitor_log";
     std::string absPath = PathUtils::RelativeToAbsPath(logPath);
     if (PathUtils::DirPathCheck(absPath)) {
         std::string realPath = PathUtils::RealPath(absPath);
@@ -475,6 +476,26 @@ bool CreateMsmonitorLogPath(std::string &path)
         fprintf(stderr, "[ERROR] LOG_PATH: %s of Msmonitor is invalid.\n", absPath.c_str());
     }
     return false;
+}
+
+int GetLogLevel()
+{
+    static const std::map<std::string, int> logLevelMap = {
+        {"0", google::GLOG_INFO},
+        {"1", google::GLOG_WARNING},
+        {"2", google::GLOG_ERROR},
+        {"3", google::GLOG_FATAL}
+    };
+    const char* logLevelEnvVal = getenv("MSMONITOR_LOG_LEVEL");
+    if (logLevelEnvVal == nullptr) {
+        return google::GLOG_WARNING;
+    }
+    std::string logLevelStr = logLevelEnvVal;
+    auto it = logLevelMap.find(logLevelStr);
+    if (it == logLevelMap.end()) {
+        return google::GLOG_WARNING;
+    }
+    return it->second;
 }
 } // namespace ipc_monitor
 } // namespace dynolog_npu

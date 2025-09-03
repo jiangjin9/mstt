@@ -89,6 +89,7 @@ auto groupby(const Container& vec, KeyFunc keyFunc)
 
 int GetRankId();
 bool CreateMsmonitorLogPath(std::string& path);
+int GetLogLevel();
 
 struct PathUtils {
     static bool IsFileExist(const std::string &path);
