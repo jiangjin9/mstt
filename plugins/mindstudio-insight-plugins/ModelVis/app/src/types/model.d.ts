@@ -51,6 +51,7 @@ type AttrValue =
     | TensorsTuple
 
 type ModelNode = {
+    name?: string
     input: string[]
     output: string[]
     opType: string

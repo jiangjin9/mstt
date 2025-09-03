@@ -58,7 +58,12 @@ const Metadata = ({ node }: Props) => {
   const { t } = useContext(PropertiesContext)
 
   const opType = node.opType
-  const name = node.output?.[0]?.split(":")[0] ?? opType
+  const split = node.output?.[0]?.split(":");
+  const name = node.output.length === 0
+      ? opType
+      : split?.length > 1
+          ? split[0]
+          : node.name ?? opType;
 
   return <div className="space-y-3">
     <div className={joinCls(
