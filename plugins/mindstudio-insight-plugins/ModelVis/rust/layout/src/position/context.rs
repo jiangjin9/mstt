@@ -1,27 +1,11 @@
-// Copyright (c) 2025, Huawei Technologies Co., Ltd.
-// All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0  (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
+use ahash::{HashMap, HashSet};
 use std::{
     ops,
     ops::{Index, IndexMut},
 };
 
-use ahash::HashMap;
-
 use self::{Direction::*, Horizontal::*, Vertical::*};
-use crate::Key;
+use crate::NodeKey;
 
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Horizontal {
@@ -43,8 +27,8 @@ pub(super) enum Direction {
     BottomRight,
 }
 
-impl From<usize> for Direction {
-    fn from(value: usize) -> Self {
+impl From<u32> for Direction {
+    fn from(value: u32) -> Self {
         match value {
             0 => TopLeft,
             1 => TopRight,
@@ -71,16 +55,17 @@ impl ops::Add<Horizontal> for Vertical {
 impl Direction {
     pub(super) fn horizon(self) -> Horizontal {
         match self {
-            TopLeft | TopRight => Left,
-            BottomLeft | BottomRight => Right,
+            TopLeft | BottomLeft => Left,
+            TopRight | BottomRight => Right,
         }
     }
 }
 
-type DirectionMap = [HashMap<Key, f32>; 4];
+pub(super) type DirectionAlignment = HashMap<NodeKey, f32>;
+pub(super) type Alignments = [DirectionAlignment; 4];
 
-impl Index<Direction> for DirectionMap {
-    type Output = HashMap<Key, f32>;
+impl Index<Direction> for Alignments {
+    type Output = DirectionAlignment;
 
     fn index(&self, index: Direction) -> &Self::Output {
         match index {
@@ -92,7 +77,7 @@ impl Index<Direction> for DirectionMap {
     }
 }
 
-impl IndexMut<Direction> for DirectionMap {
+impl IndexMut<Direction> for Alignments {
     fn index_mut(&mut self, index: Direction) -> &mut Self::Output {
         match index {
             TopLeft => &mut self[0],
@@ -103,11 +88,13 @@ impl IndexMut<Direction> for DirectionMap {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(super) struct Context {
-    pub conflicts: HashMap<Key, Vec<Key>>,
-    pub direction_map: DirectionMap,
-    pub root: HashMap<Key, Key>,
-    pub align: HashMap<Key, Key>,
-    pub balanced: HashMap<Key, f32>
+    pub conflicts: HashMap<NodeKey, HashSet<NodeKey>>,
+    pub alignments: Alignments,
+    pub root: HashMap<NodeKey, NodeKey>,
+    pub align: HashMap<NodeKey, NodeKey>,
+    pub layering: Vec<Vec<NodeKey>>,
+    pub rev_outer: bool,
+    pub rev_inner: bool,
 }
