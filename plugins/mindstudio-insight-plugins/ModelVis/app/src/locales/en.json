@@ -50,5 +50,9 @@
         "totalMteTime": "Total Mte Time(us)",
         "importCSV": "Import CSV",
         "allStructures": "All Structures"
+    },
+    "copy": {
+        "success": "Copy Successful!",
+        "error": "Copy Failed"
     }
 }

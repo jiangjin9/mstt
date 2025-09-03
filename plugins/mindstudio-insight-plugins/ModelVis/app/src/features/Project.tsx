@@ -129,6 +129,9 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
       toggle(recentProjectList[0])
     }
   }
+  const getFileType = (path:string)=> {
+    return path.split(".").pop()?.[0].toUpperCase() ?? "A"
+  }
 
   return <div className="flex w-full items-center justify-between min-w-0">
     <button
@@ -139,7 +142,7 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
     >
       <span
         className="mr-4 inline-flex h-8 w-8 items-center justify-center rounded-md bg-orange-400 p-2 font-light text-lg">
-        A
+        {getFileType(path)}
       </span>
       <span className="mt-1 truncate flex-1 text-left">{path}</span>
     </button>

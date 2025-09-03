@@ -240,7 +240,7 @@ export const FsgTable = () => {
         }
         setSelectedRow(record)
         jumpFsg(record)
-        workerInitFsgs([record.nodes[record.fsgIndex]])
+        workerInitFsgs(isFullDisplay ? record.nodes : [record.nodes[record.fsgIndex]])
       }
     }
   }
@@ -274,6 +274,7 @@ export const FsgTable = () => {
       }}
     >
       <Table
+        key={path}
         size='small'
         loading={loading}
         columns={columns}

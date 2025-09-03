@@ -57,7 +57,8 @@ const IoItem = ({ id }: IoItemProps) => {
   const idStyle = joinCls(
     "font-mono text-xs text-blue-600 dark:text-blue-400",
     "truncate max-w-[140px] transition-colors",
-    "group-hover:text-blue-800 dark:group-hover:text-blue-300"
+    "group-hover:text-blue-800 dark:group-hover:text-blue-300",
+    "copy cursor-pointer"
   )
 
   const contentStyle = joinCls(
@@ -66,7 +67,8 @@ const IoItem = ({ id }: IoItemProps) => {
     "bg-gradient-to-r from-purple-200/70 to-violet-200/70",
     "dark:from-purple-900/40 dark:to-violet-900/40",
     "group-hover:from-purple-300 group-hover:to-violet-300",
-    "dark:group-hover:from-purple-800 dark:group-hover:to-violet-800"
+    "dark:group-hover:from-purple-800 dark:group-hover:to-violet-800",
+    "copy cursor-pointer"
   )
 
   return <div className={containerStyle}>

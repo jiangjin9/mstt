@@ -36,30 +36,37 @@ type ItemSize = {
   measured: boolean // 是否已测量
 }
 
-const ESTIMATED_ITEM_HEIGHT = 20;
+const ESTIMATED_ITEM_HEIGHT = 20
 
 export const VirtualScroll = ({ items, containerHeight, buffer = 10, className = '' }: VirtualScrollProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemElementsRef = useRef<(HTMLDivElement | null)[]>([])
   const sizesRef = useRef<ItemSize[]>(items.map(() => ({ size: ESTIMATED_ITEM_HEIGHT, measured: false })))
   const [height, setHeight] = useState(containerHeight ?? 400)
+  const [totalHeight, setTotalHeight] = useState(0)
   const [visibleRange, setVisibleRange] = useState({
     start: 0,
     end: Math.min(items.length, Math.ceil(height / ESTIMATED_ITEM_HEIGHT) + buffer * 2)
   })
 
   // 获取累计偏移量（用于 transform 和定位）
-  const getOffset = (index: number): number => {
-    let offset = 0;
+  const getOffset = useCallback((index: number): number => {
+    let offset = 0
     for (let i = 0; i < index; i++) {
-      offset += sizesRef.current[i]?.size ?? ESTIMATED_ITEM_HEIGHT;
+      offset += sizesRef.current[i]?.size ?? ESTIMATED_ITEM_HEIGHT
     }
-    return offset;
-  }
+    return offset
+  }, [])
 
   // 总高度 = 所有 item 高度之和
-  const getTotalHeight = useCallback((): number => {
-    return getOffset(items.length)
+  const updateTotalHeight = useCallback(() => {
+    const newTotal = getOffset(items.length)
+    setTotalHeight(prev => {
+      if (Math.abs(newTotal - prev) > 0.1) {
+        return newTotal
+      }
+      return prev
+    })
   }, [items, getOffset])
 
   // 二分查找：找到第一个 `offset >= target` 的索引
@@ -67,8 +74,8 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
     let start = 0
     let end = items.length
     while (start < end) {
-      const mid = Math.floor((start + end) / 2);
-      const midOffset = getOffset(mid);
+      const mid = Math.floor((start + end) / 2)
+      const midOffset = getOffset(mid)
       if (midOffset < target) {
         start = mid + 1
       } else {
@@ -76,24 +83,26 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
       }
     }
     return start
-  }, [items, getOffset])
+  },
+    [items, getOffset]
+  )
 
   // 测量指定索引的元素高度
-  const measureItem = (index: number) => {
-    if (index >= sizesRef.current.length) {
+  const measureItem = useCallback((index: number): boolean => {
+    if (index < 0 || index >= items.length) {
       return false
     }
     const ele = itemElementsRef.current[index]
     if (ele) {
       const actualHeight = ele.offsetHeight
       const current = sizesRef.current[index]
-      if (!current.measured || current.size !== actualHeight) { // 高度变化
+      if (!current.measured || Math.abs(current.size - actualHeight) > 0.1) {
         sizesRef.current[index] = { size: actualHeight, measured: true }
         return true
       }
     }
     return false
-  }
+  }, [items])
 
   // 更新可见范围
   const updateVisibleRange = useCallback(() => {
@@ -105,19 +114,15 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
     const scrollTop = container.scrollTop
     const containerHeight = container.clientHeight
 
-    // 找到第一个在视口内的项
     const start = Math.max(0, findIndex(scrollTop) - buffer)
-    // 找到最后一个在视口内的项
     const end = Math.min(items.length, findIndex(scrollTop + containerHeight) + buffer)
 
-    setVisibleRange({ start, end })
+    setVisibleRange(prev => (prev.start !== start || prev.end !== end ? { start, end } : prev))
   }, [items, buffer, findIndex])
 
   // 滚动处理
   const handleScroll = useCallback(() => {
-    requestAnimationFrame(() => {
-      updateVisibleRange()
-    })
+    requestAnimationFrame(updateVisibleRange)
   }, [updateVisibleRange])
 
   // 初始渲染 & 滚动监听
@@ -135,7 +140,8 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
 
     // 如果有高度更新，重新计算可见范围
     if (didUpdate) {
-      updateVisibleRange()
+      updateTotalHeight()
+      requestAnimationFrame(updateVisibleRange)
     }
 
     container.addEventListener('scroll', handleScroll, { passive: true })
@@ -145,30 +151,21 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
     return () => {
       container.removeEventListener('scroll', handleScroll)
     }
-  }, [visibleRange.start, visibleRange.end, handleScroll, updateVisibleRange])
+  }, [visibleRange, handleScroll, measureItem, updateTotalHeight, updateVisibleRange])
 
-  // 动态设置 ref 并测量
-  const setItemRef = useCallback((el: HTMLDivElement | null, index: number) => {
-    if (el === null) {
-      return
-    }
-    itemElementsRef.current[index] = el
-  }, [])
-
+  // 监听父容器尺寸变化
   useLayoutEffect(() => {
     const parent = containerRef.current?.parentElement
     if (parent === undefined || parent === null) {
       return
     }
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (let entry of entries) {
+    const resizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
         const newHeight = entry.contentRect.height
-        if (newHeight !== height) {
+        if (Math.abs(newHeight - height) > 1) {
           setHeight(newHeight)
-          requestAnimationFrame(() => {
-            updateVisibleRange()
-          })
+          requestAnimationFrame(updateVisibleRange)
         }
       }
     })
@@ -183,15 +180,27 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
     }
   }, [updateVisibleRange])
 
+  // items 变化时重置测量数据
   useEffect(() => {
-    const container = containerRef.current
-    if (!container) {
-      return
-    }
+    // 重置尺寸测量
+    sizesRef.current = items.map(() => ({ size: ESTIMATED_ITEM_HEIGHT, measured: false }))
+    updateTotalHeight()
+
+    // 重置可见范围
+    setVisibleRange({
+      start: 0,
+      end: Math.min(items.length, Math.ceil(height / ESTIMATED_ITEM_HEIGHT) + buffer * 2),
+    })
 
     // 滚动到顶部
-    container.scrollTop = 0
-  }, [items])
+    const container = containerRef.current
+    if (container) container.scrollTop = 0
+  }, [items, height, buffer, updateTotalHeight])
+
+  // 设置 ref
+  const setItemRef = useCallback((el: HTMLDivElement | null, index: number) => {
+    itemElementsRef.current[index] = el
+  }, [])
 
   const { start, end } = visibleRange
   const visibleItems = items.slice(start, end)
@@ -200,37 +209,34 @@ export const VirtualScroll = ({ items, containerHeight, buffer = 10, className =
   return (<div
     ref={containerRef}
     className={clsx(
-      "virtual-scroll-container overflow-y-auto relativetouch-pan-y ",
-      "touch-pinch-zoom", className
+      "virtual-scroll-container overflow-y-auto relative touch-pan-y",
+      "touch-pinch-zoom",className
     )}
     style={{
       height,
-      contain: 'strict',
+      contain: "strict",
       scrollbarWidth: "thin",
       scrollbarColor: "rgba(156, 163, 175, 0.5) transparent",
     }}
   >
     {/* 占位，撑起总高度 */}
-    <div style={{ height: getTotalHeight(), position: 'relative' }}>
+    <div style={{ height: totalHeight, position: 'relative' }}>
       {/* 可见项容器 */}
       <div
         className="absolute top-0 left-0 w-full will-change-transform"
         style={{ transform: `translateY(${startOffset}px)` }}
       >
         {visibleItems.map((item, index) => {
-          const globalIndex = start + index;
+          const globalIndex = start + index
           return (
             <div
               key={globalIndex}
               ref={(el) => setItemRef(el, globalIndex)}
-              style={{
-                contain: 'layout',
-                overflowAnchor: 'none',
-              }}
+              style={{ contain: "layout" }}
             >
               {item}
             </div>
-          );
+          )
         })}
       </div>
     </div>
