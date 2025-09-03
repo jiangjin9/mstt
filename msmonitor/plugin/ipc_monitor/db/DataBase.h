@@ -31,7 +31,7 @@ public:
     virtual ~Database() = default;
     void SetDBName(std::string dbName) { dbName_ = std::move(dbName); }
     std::string GetDBName() const { return dbName_; }
-    TableColumns GetTableCols(const std::string &tableName);
+    const TableColumns& GetTableCols(const std::string &tableName);
 protected:
     std::string dbName_;
     std::unordered_map<std::string, TableColumns> tableColumns_;
