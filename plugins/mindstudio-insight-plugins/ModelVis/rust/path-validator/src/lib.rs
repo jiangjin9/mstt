@@ -10,13 +10,6 @@
 
 use std::{fs, io::ErrorKind};
 
-#[cfg(windows)]
-use windows::{
-    Win32::{
-        Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree},
-    },
-};
-
 use self::FileErrorKind::*;
 
 pub enum FileErrorKind<'a> {
@@ -83,22 +76,4 @@ fn check_owner(meta: &Metadata) -> bool {
     let euid = unsafe { libc::geteuid() };
 
     uid == euid
-}
-
-#[cfg(windows)]
-fn local_free_rs<T>(ptr: *mut T) {
-    if !ptr.is_null() {
-        unsafe {
-            LocalFree(Some(HLOCAL(ptr.cast())));
-        }
-    }
-}
-
-#[cfg(windows)]
-fn close_handle_rs(handle: HANDLE) {
-    unsafe {
-        if CloseHandle(handle).is_err() {
-            unimplemented!()
-        }
-    }
 }

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use ahash::HashMap;
+use ahash::{HashMap, HashSet};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 use smartstring::alias::String;
 
@@ -26,11 +26,8 @@ pub struct Model {
     pub edges: Vec<(String, String)>,
     pub parameters: HashMap<String, String>,
     pub subgraphes: HashMap<String, Model>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Subgraph {
-    pub(crate) name: String,
+    // 当 subgraph 在主图中显示时，将这种 subgraph 称为 Cluster
+    pub clusters: HashMap<String, HashSet<String>>, // 图节点的嵌套关系 parent -> Set<node>（当子图选择平铺时使用）
 }
 
 #[derive(Debug, Serialize, Clone)]

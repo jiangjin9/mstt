@@ -63,6 +63,7 @@ impl From<ModelDef> for Model {
             edges: vec![],
             parameters,
             subgraphes: HashMap::new(),
+            clusters: HashMap::new(),
         }
     }
 }

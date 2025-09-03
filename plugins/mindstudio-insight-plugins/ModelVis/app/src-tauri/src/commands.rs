@@ -38,15 +38,6 @@ impl RenderNode {
 
         Self { id, x, y, width, height, opType: op_type }
     }
-
-    fn new_dagre(id: String, node: &GraphNode, op_type: String) -> Self {
-        let x = (node.x - node.width / 2.0).round() as i32;
-        let y = (node.y - node.height / 2.0).round() as i32;
-        let width = node.width as i32;
-        let height = node.height as i32;
-
-        Self { id, x, y, width, height, opType: op_type }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -171,6 +162,17 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
         g.set_node(key, Some(GraphNode::of(0.0, 0.0, 100.0, 30.0)));
     }
 
+    for (parent, nodes) in &model.clusters {
+        name_key.insert(parent.clone(), counter);
+        key_name.insert(counter, parent.clone());
+        g.set_node(counter, Some(GraphNode::of(0.0, 0.0, 1.0, 1.0)));
+        for node in nodes {
+            let key = name_key[node];
+            g.set_parent(&key, Some(counter));
+        }
+        counter += 1;
+    }
+
     layout(&mut g);
 
     let mut nodes = Vec::with_capacity(g.nodes.len());
@@ -178,7 +180,11 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
 
     for (id, node) in g.nodes.iter() {
         let node_id = &key_name[id];
-        let op_type = model.nodes[node_id].opType.clone();
+        let op_type = if model.nodes.contains_key(node_id) {
+            model.nodes[node_id].opType.clone()
+        } else {
+            "subgraph".parse().unwrap()
+        };
         let node = RenderNode::new(node_id.clone(), node, op_type);
         nodes.push(node);
     }
@@ -299,6 +305,7 @@ fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicB
             edges: current_model.edges,
             parameters: current_model.parameters,
             subgraphes: HashMap::new(),
+            clusters: current_model.clusters,
         };
 
         layout_single_graph(handle, simple_model);
@@ -338,6 +345,7 @@ pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: u
             edges: model.edges,
             parameters: model.parameters,
             subgraphes: HashMap::new(),
+            clusters: model.clusters,
         }
     } else {
         recursive_get_single_graph(&mut model, name, 0)?
@@ -355,6 +363,7 @@ fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> Ap
             edges: std::mem::take(&mut target.edges),
             parameters: std::mem::take(&mut target.parameters),
             subgraphes: HashMap::new(),
+            clusters: std::mem::take(&mut target.clusters),
         });
     }
     for (_, subgraph) in model.subgraphes.iter_mut() {
