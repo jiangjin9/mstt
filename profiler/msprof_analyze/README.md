@@ -194,6 +194,12 @@ msprof-analyze -m [feature_option] -d <profiling_path> [global_option] [analyze_
 | slow_link | 集群慢链路异常分析 | -  |
 | slow_rank_pp_stage | pp stage通信对比分析 | -  |
 
+#### 强化学习类特性
+
+| 分析能力    | 介绍                                     | 介绍链接 |
+|---------|----------------------------------------|-----|
+| rl_analysis | 强化学习场景性能分析，提供多阶段mstx打点数据汇总、可视化timeline缩略图等能力。 | [link](./docs/features/rl_analysis.md)  |
+
 #### Host下发类特性
 
 | 分析能力    | 介绍                                     | 介绍链接 |

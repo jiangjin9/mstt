@@ -31,7 +31,9 @@ logger = get_logger()
 
 class RlAnalysis(BaseRecipeAnalysis):
     """Reinforcement Learning Profiling Data Analysis Recipe"""
-    
+    # RL Constant
+    ROLL = "roll"
+
     # db table name
     TABLE_RL_EVENTS = "RlEvents"
 
@@ -118,9 +120,11 @@ class RlAnalysis(BaseRecipeAnalysis):
             logger.warning("No valid data collected from any rank")
             return
 
-        self.events_summary = []
-        for events in reduce_results:
-            self.events_summary.extend(events)
+        self.events_summary = [
+            event
+            for events in reduce_results
+            for event in events
+        ]
 
         roll_rank_to_comm_groups = {}
         for event in self.events_summary:
@@ -196,7 +200,7 @@ class RlAnalysis(BaseRecipeAnalysis):
         """Collect RL performance data from a single rank"""
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
         rank_id = data_map.get(Constant.RANK_ID)
-        roll = data_map.get(Constant.ROLL)
+        roll = data_map.get(RlAnalysis.ROLL)
 
         if not profiler_db_path:
             logger.warning(f"Rank {rank_id}: profiler_db_path not found")
@@ -207,12 +211,13 @@ class RlAnalysis(BaseRecipeAnalysis):
     def _get_rank_db_with_roll(self):
         """Get database path information for all ranks"""
         if self._rank_list != 'all':
-            logger.warning("RL analysis currently only supports processing all ranks")
+            logger.error("RL analysis currently only supports processing all ranks")
+            return []
         rank_ids_with_roll = list(self._data_map.keys())
         db_paths = []
         for roll, rank_id in rank_ids_with_roll:
             rank_path = self._data_map[(roll, rank_id)]
-            db_path_dict = {Constant.RANK_ID: rank_id, Constant.ROLL: roll, Constant.PROFILER_DB_PATH: ""}
+            db_path_dict = {Constant.RANK_ID: rank_id, RlAnalysis.ROLL: roll, Constant.PROFILER_DB_PATH: ""}
             profiler_db_path = self._get_profiler_db_path(rank_id, rank_path)
             if os.path.exists(profiler_db_path):
                 db_path_dict[Constant.PROFILER_DB_PATH] = profiler_db_path
