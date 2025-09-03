@@ -78,12 +78,21 @@ void StreamOutput::InitStreamOutput() {
         return;
     }
 
-    const char* master_ip_env = std::getenv("MASTER_IP");
+    // const char* master_ip_env = std::getenv("MASTER_IP");
+    // if (master_ip_env) {
+    //     master_ip_ = master_ip_env;
+    // } else {
+    //     master_ip_ = "";
+    //     LOG(WARNING) << "MASTER_IP environment variable not set, "
+    //                  << "will use empty string for master_ip";
+    // }
+
+    const char* master_ip_env = std::getenv("MODEL_INSTANCE_NAME");
     if (master_ip_env) {
         master_ip_ = master_ip_env;
     } else {
         master_ip_ = "";
-        LOG(WARNING) << "MASTER_IP environment variable not set, "
+        LOG(WARNING) << "MODEL_INSTANCE_NAME environment variable not set, "
                      << "will use empty string for master_ip";
     }
 
@@ -114,7 +123,7 @@ void StreamOutput::InitStreamOutput() {
         } catch (...) {
             LOG(WARNING) << "Invalid MSMONITOR_OUTPUT_BUFFER_SIZE, use default: " << buffer_max_size_;
         }
-}
+    }
 
     streamOutputDir_ = std::move(newDir);
     streamOutputMode_.store(true);

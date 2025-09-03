@@ -202,14 +202,14 @@ void MsptiMonitor::BufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumR
         *buffer = pBuffer;
         *size = DEFAULT_BUFFER_SIZE;
         allocCnt++;
-        LOG(INFO) << "MsptiMonitor BufferRequest, size: " << *size;
+        // LOG(INFO) << "MsptiMonitor BufferRequest, size: " << *size;
     }
 }
 
 void MsptiMonitor::BufferComplete(uint8_t *buffer, size_t size, size_t validSize)
 {
     if (validSize > 0 && buffer != nullptr) {
-        LOG(INFO) << "MsptiMonitor BufferComplete, size: " << size << ", validSize: " << validSize;
+        // LOG(INFO) << "MsptiMonitor BufferComplete, size: " << size << ", validSize: " << validSize;
         msptiActivity *record = nullptr;
         msptiResult status = MSPTI_SUCCESS;
         do {

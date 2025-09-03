@@ -26,11 +26,13 @@ DynoLogNpuMonitor::DynoLogNpuMonitor()
     // init glog
     if (!google::IsGoogleLoggingInitialized()) {
         std::string logPath;
+        int logLevel = GetLogLevel();
+        google::SetStderrLogging(logLevel);
         if (CreateMsmonitorLogPath(logPath)) {
             fprintf(stderr, "[INFO] [%d] Msmonitor log will record to %s\n", GetProcessId(), logPath.c_str());
             logPath = logPath + "/msmonitor_";
             google::InitGoogleLogging("MsMonitor");
-            google::SetLogDestination(google::GLOG_INFO, logPath.c_str());
+            google::SetLogDestination(logLevel, logPath.c_str());
             google::SetLogFilenameExtension(".log");
         } else {
             fprintf(stderr, "Failed to create log path, log will not record\n");
