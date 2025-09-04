@@ -16,16 +16,25 @@ use std::time::Instant;
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
 use path_validator::{FileErrorKind, FileExt};
+use crate::convex_hull::{compute_subgraph_polygons, Polygon};
 use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct RenderNode {
+pub(crate) struct RenderNode {
     id: String,
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) width: i32,
+    pub(crate) height: i32,
+    opType: String,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RenderPolygon {
+    id: String,
+    points: Polygon,
     opType: String,
 }
 
@@ -137,7 +146,7 @@ impl RenderEdge {
     }
 }
 
-fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
+fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderPolygon>) {
     let mut g = LayoutGraph::default();
 
     let mut counter: NodeKey = 0;
@@ -162,31 +171,34 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
         g.set_node(key, Some(GraphNode::of(0.0, 0.0, 100.0, 30.0)));
     }
 
-    for (parent, nodes) in &model.clusters {
-        name_key.insert(parent.clone(), counter);
-        key_name.insert(counter, parent.clone());
-        g.set_node(counter, Some(GraphNode::of(0.0, 0.0, 1.0, 1.0)));
-        for node in nodes {
-            let key = name_key[node];
-            g.set_parent(&key, Some(counter));
-        }
-        counter += 1;
-    }
-
     layout(&mut g);
 
     let mut nodes = Vec::with_capacity(g.nodes.len());
     let mut edges = Vec::with_capacity(g.edges.len());
 
+    let mut subgraph_map: HashMap<String, Vec<RenderNode>> = HashMap::new();
+    
     for (id, node) in g.nodes.iter() {
         let node_id = &key_name[id];
-        let op_type = if model.nodes.contains_key(node_id) {
-            model.nodes[node_id].opType.clone()
-        } else {
-            "subgraph".parse().unwrap()
-        };
+        let op_type = model.nodes[node_id].opType.clone();
         let node = RenderNode::new(node_id.clone(), node, op_type);
+        for (parent, nodes) in &model.clusters {
+            if nodes.contains(node_id) {
+                subgraph_map.entry(parent.clone()).or_insert_with(Vec::new).push(node.clone());
+            }
+        } 
         nodes.push(node);
+    }
+    
+    println!("{:?}", subgraph_map);
+    let mut clusters = Vec::with_capacity(model.clusters.len());
+    for (parent, hull) in compute_subgraph_polygons(&subgraph_map) {
+        println!("{:?}", &hull);
+        clusters.push(RenderPolygon {
+            id: parent,
+            points: hull,
+            opType: "subgraph".into(),
+        });
     }
 
     for (&id, edge) in g.edges.iter() {
@@ -197,7 +209,7 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
         edges.push(edge);
     }
 
-    (nodes, edges)
+    (nodes, edges, clusters)
 }
 
 const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
@@ -207,6 +219,7 @@ pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
+    clusters: Vec<RenderPolygon>,
 }
 
 #[derive(Serialize)]
@@ -321,7 +334,7 @@ fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicB
 fn layout_single_graph(handle: &AppHandle, model: Model) {
     let s3 = Instant::now();
 
-    let (nodes, edges) = layout_model(&model);
+    let (nodes, edges, clusters) = layout_model(&model);
     println!("> v:{}, e:{}", nodes.len(), edges.len());
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
@@ -329,6 +342,7 @@ fn layout_single_graph(handle: &AppHandle, model: Model) {
         model,
         nodes,
         edges,
+        clusters,
     };
     // 发送单图解析结果事件到前端
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();

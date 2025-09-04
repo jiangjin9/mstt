@@ -1,5 +1,6 @@
 mod commands;
 mod errors;
+mod convex_hull;
 
 use tauri::async_runtime;
 use tokio::runtime::Builder;
