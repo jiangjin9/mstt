@@ -190,10 +190,8 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderP
         nodes.push(node);
     }
     
-    println!("{:?}", subgraph_map);
     let mut clusters = Vec::with_capacity(model.clusters.len());
     for (parent, hull) in compute_subgraph_polygons(&subgraph_map) {
-        println!("{:?}", &hull);
         clusters.push(RenderPolygon {
             id: parent,
             points: hull,

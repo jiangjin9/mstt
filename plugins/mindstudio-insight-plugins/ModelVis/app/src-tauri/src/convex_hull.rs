@@ -3,10 +3,6 @@ use ahash::{HashMap, HashMapExt};
 use serde::{Deserialize, Serialize};
 use crate::commands::RenderNode;
 
-// 占位类型
-#[derive(Debug, Clone, Copy)] pub struct Dummy;
-#[derive(Debug, Clone, Copy)] pub enum RankLimit { Min, Max }
-
 // 2D 点
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[derive(PartialEq)]
@@ -23,7 +19,7 @@ pub fn compute_subgraph_polygons(
     subgraph_map: &HashMap<String, Vec<RenderNode>>,
 ) -> HashMap<String, Polygon> {
     let mut result = HashMap::new();
-    let padding = 2.0;
+    let padding = 6.0;
 
     for (key, nodes) in subgraph_map {
         if nodes.is_empty() {
