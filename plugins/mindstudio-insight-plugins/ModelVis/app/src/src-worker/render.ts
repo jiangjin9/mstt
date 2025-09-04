@@ -25,6 +25,7 @@ import opCategories, {
     type OperatorCategory
 } from "./op-category.ts"
 import {
+    Clusters,
     Ctx,
     DYN_HEIGHT,
     DYN_WIDTH,
@@ -70,6 +71,7 @@ const render = () => {
     if (DisplayFsg && MaxFsgs !== null) renderMaxFsgs()
 
     renderNodes(Nodes, sx, sy, ex, ey)
+    renderClusters()
     // When the zoom is too small, the edge is hard to see, so it is hidden
     // directly when the zoom is less than 0.3. In addition, the thumbnail
     // function is also very important.
@@ -181,6 +183,29 @@ const renderNodes = (
 
     setVisibleNodes(visibleNodes)
 }
+
+const renderCluster = (cluster: Clusters) => {
+    const { id, points } = cluster
+    const color = GraphTheme === "dark" ? "#f8f8f8" : "#333333"
+    Ctx.save()
+    Ctx.lineWidth = 1
+    Ctx.strokeStyle = color
+    Ctx.beginPath()
+    Ctx.moveTo(points[0].x, points[0].y)
+
+    for (let i = 1; i < points.length; i++)
+        Ctx.lineTo(points[i].x, points[i].y)
+    Ctx.lineTo(points[0].x, points[0].y)
+    Ctx.closePath()
+    Ctx.stroke()
+    Ctx.textAlign = "left"
+    Ctx.fillStyle = color
+    Ctx.fillText(id, points[0].x, points[0].y - 10)
+    Ctx.textAlign = "center"
+    Ctx.restore()
+
+}
+const renderClusters = () => Clusters.map(renderCluster)
 
 /**
  * The Dynamic OP Mark is a small rectangle with a blue background and white text

@@ -36,6 +36,7 @@ let HighlightCanvas: OffscreenCanvas | null = null!
 export let HighlightCtx: OffscreenCanvasRenderingContext2D | null = null!
 export let Nodes: RenderNode[] | null = null!
 export let Edges: RenderEdge[] | null = null!
+export let Clusters: Clusters[] | null = null!
 export let VisibleNodes: RenderNode[] | null = null!
 export let VisibleEdges: RenderEdge[] | null = null!
 export let HighlightTarget: RenderNode | RenderEdge | null = null!
@@ -63,9 +64,10 @@ export const setVisibleNodes = (newVal: RenderNode[]) => (VisibleNodes = newVal)
 export const setVisibleEdges = (newVal: RenderEdge[]) => (VisibleEdges = newVal)
 
 const applyLayoutResul = (data: NodesEdges) => {
-    const { nodes, edges } = data
+    const { nodes, edges, clusters } = data
     Nodes = nodes
     Edges = edges
+    Clusters = clusters
 
     const dynamicNodes: RenderNode[] = []
     for (const node of Nodes) {

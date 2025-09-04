@@ -88,10 +88,17 @@ type LayoutRet = {
     paths: string[]
 }
 
+type Clusters = {
+    id: string
+    opType:string
+    points:Array<{ x: number; y: number }>
+}
+
 type GraphData = {
     model: ModelData
     nodes: RenderNode[]
     edges: RenderEdge[]
+    clusters: Clusters[]
 }
 
 type Subgraphs = {
@@ -101,6 +108,7 @@ type Subgraphs = {
 type NodesEdges = {
     nodes: RenderNode[]
     edges: RenderEdge[]
+    clusters: Clusters[]
 }
 
 type NodeId = {
