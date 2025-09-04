@@ -62,6 +62,7 @@ bool DynoLogNpuMonitor::Init()
 ErrCode DynoLogNpuMonitor::DealMonitorReq(MsptiMonitorCfg& cmd)
 {
     auto msptiMonitor = MsptiMonitor::GetInstance();
+
     if (cmd.monitorStop) {
         if (msptiMonitor->IsStarted()) {
             LOG(INFO) << "Stop mspti monitor thread successfully";
