@@ -28,6 +28,7 @@ import msprobe.mindspore.dump.cell_dump_process as cellDumperWithDumpGradient
 import msprobe.mindspore.dump.cell_dump_with_insert_gradient as cellDumperWithInsertGradient
 
 tensordump_flag = True
+DEFAULT_RANK_DIR = "rank0"
 try:
     from mindspore._c_expression import _tensordump_set_step
 except ImportError:
@@ -61,11 +62,20 @@ class GraphModeCellDump:
         self.set_step()
 
     @staticmethod
-    def step():
+    def step(dump_path, step_list, task):
         # 更新TensorDump Step
         if GraphModeCellDump.task == CoreConst.TENSOR:
             hal.synchronize()
             temp_tensor = ms.Tensor([1], dtype=ms.float32)
+            rank_id = os.environ.get('RANK_ID')
+            rank_dir = DEFAULT_RANK_DIR
+            # 单卡场景下的判断逻辑
+            if rank_id is not None:
+                rank_dir = CoreConst.RANK + str(rank_id)
+
+            # 保存相对路径，不要使用绝对路径，但是可能在多卡环境下发生问题
+            save_file_flag = f"{dump_path}/dump_flag/{rank_dir}/step_{Runtime.step_count}"
+            _run_op(ops.TensorDump(), "TensorDump", (save_file_flag, temp_tensor))
             step_flag = "<tensordump-update-step>"
             _run_op(ops.TensorDump(), "TensorDump", (step_flag, temp_tensor))
             ops.tensordump(step_flag, temp_tensor)
@@ -78,6 +88,11 @@ class GraphModeCellDump:
                     "please use the latest version package of MindSpore."
                 )
             _dump_step(1)
+        # 需要更新一个其他同步策略
+        if task == CoreConst.TENSOR:
+            cellDumperWithDumpGradient.process_step(dump_path, Runtime.step_count, step_list)
+        if task == CoreConst.STATISTICS:
+            cellDumperWithDumpGradient.process_statistics_step(dump_path, Runtime.step_count, step_list)
 
     def check_config(self, strict):
         if not self.net:
@@ -127,6 +142,7 @@ class GraphModeCellDump:
         else:
             dump_path = self.dump_path
 
+        # 将函数打包成一个对象
         cell_dumper = cellDumperWithDumpGradient
 
         if self.execution_mode == Const.PYNATIVE_MODE:
