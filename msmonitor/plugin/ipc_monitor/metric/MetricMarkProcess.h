@@ -27,23 +27,25 @@ namespace metric {
 
 struct MarkMetric {
     std::string name;
-    std::string domain;
-    uint64_t duration;
-    uint64_t timestamp;
+    uint64_t start{0};
+    uint64_t end{0};
+    uint64_t devStart;
+    uint64_t devEnd;
     uint32_t deviceId;
+    uint32_t pid;
+
 public:
     std::string seriesToJson();
 };
 
 struct RangeMarkData {
     std::string name;
-    std::string domain;
-    uint64_t duration;
     uint64_t start{0};
     uint64_t end{0};
     uint64_t deviceStart{0};
     uint64_t deviceEnd{0};
     uint32_t deviceId;
+    uint32_t pid;
 };
 
 
