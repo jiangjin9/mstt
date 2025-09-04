@@ -208,9 +208,9 @@ pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
     match resolve_result {
         Ok(p) => { script_path = p }
         Err(error) => { return Err(AppError::Anyhow {
-            code: 9999, // 通用内部错误码
-            message_en: "An internal error occurred".to_string(),
-            message_cn: "发生内部错误".to_string(),
+            code: 9999, // 临时使用通用内部错误码
+            message_en: "Load resources fail".to_string(),
+            message_cn: "加载资源失败".to_string(),
             backtrace: error.to_string(),
         }); }
     }
@@ -226,9 +226,9 @@ pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
         match result {
             Ok(_) => { /* do nothing */ }
             Err(error) => { return Err(AppError::Anyhow {
-                code: 9999, // 通用内部错误码
-                message_en: "An internal error occurred".to_string(),
-                message_cn: "发生内部错误".to_string(),
+                code: 9999, // 临时使用通用内部错误码
+                message_en: "Create .llm_visual directory fail".to_string(),
+                message_cn: "创建 .llm_visual 文件夹失败".to_string(),
                 backtrace: error.to_string(),
             }); }
         }
