@@ -59,7 +59,11 @@ const GraphData = () => {
       })
       if (!modelData || !nodesEdges || JSON.stringify(currentGraphData.nodes) !== JSON.stringify(nodesEdges.nodes)) {
         setModelData(cloneDeep(currentGraphData.model))
-        setNodesEdges({ nodes: cloneDeep(currentGraphData.nodes), edges: cloneDeep(currentGraphData.edges) });
+        setNodesEdges({ 
+          nodes: cloneDeep(currentGraphData.nodes), 
+          edges: cloneDeep(currentGraphData.edges), 
+          clusters: cloneDeep(currentGraphData.clusters),
+        });
       }
     }
   }, [currentGraph, JSON.stringify(subgraphs)]);
