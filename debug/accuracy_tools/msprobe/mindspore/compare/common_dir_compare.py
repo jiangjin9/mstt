@@ -29,7 +29,7 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.utils import CompareException
 from msprobe.core.common.exceptions import FileCheckException
 from msprobe.core.common.file_utils import check_file_or_directory_path, write_df_to_csv, create_directory, \
-    check_path_before_create, load_npy
+                                           check_path_before_create, load_npy
 from msprobe.core.common.const import CompareConst
 from msprobe.core.compare.npy_compare import compare_ops_apply
 from msprobe.core.compare.multiprocessing_compute import check_accuracy
@@ -39,11 +39,11 @@ from msprobe.mindspore.compare.utils import check_name_map_dict
 def common_dir_compare(input_params: Dict, output_dir: str) -> Optional[pd.DataFrame]:
     """
     高级目录比对函数，完全镜像输入目录结构
-
+    
     Args:
         input_params: 包含npu_path和bench_path的字典
         output_dir: 输出根目录
-
+        
     Returns:
         当输入目录是平铺npy文件时返回DataFrame，否则返回None
     """
@@ -52,7 +52,7 @@ def common_dir_compare(input_params: Dict, output_dir: str) -> Optional[pd.DataF
     name_map_dict = input_params.get('map_dict', {})
     check_name_map_dict(name_map_dict)
     file_tree = build_mirror_file_tree(npu_root, bench_root)
-
+    
     # 处理文件比对
     with ProcessPoolExecutor() as executor:
         results = list(tqdm(
@@ -69,29 +69,29 @@ def common_dir_compare(input_params: Dict, output_dir: str) -> Optional[pd.DataF
 def process_directory_pair(item: Tuple[Path, Tuple[Path, Path]], name_map_dict: Dict, output_dir: str):
     """
     处理一个目录对
-
+    
     Args:
         item: (相对路径, (npu目录, bench目录))元组
         output_dir: 输出根目录
-
+        
     Returns:
         比对结果的DataFrame（仅平铺结构时返回）
     """
     rel_path, (npu_dir, bench_dir) = item
-
+    
     # 创建镜像输出目录
     output_path = Path(output_dir) / rel_path
     create_directory(output_path)
-
+    
     # 生成文件映射
     npu_files = find_npy_files(npu_dir)
     bench_files = find_npy_files(bench_dir)
     map_dict = generate_map_dict(npu_files, bench_files, name_map_dict)
-
+    
     if not map_dict:
         logger.warning(f"No file pairs found in {rel_path}")
         return None
-
+    
     # 执行比对
     result_df = do_multi_process(process_chunk, map_dict)
     check_path_before_create(output_path)
@@ -105,16 +105,16 @@ def process_directory_pair(item: Tuple[Path, Tuple[Path, Path]], name_map_dict: 
 def build_mirror_file_tree(npu_root: Path, bench_root: Path) -> Dict[Path, Tuple[Path, Path]]:
     """
     构建镜像文件树，键为相对路径，值为(npu_path, bench_path)元组
-
+    
     Args:
         npu_root: NPU数据根目录
         bench_root: 基准数据根目录
-
+        
     Returns:
         文件树字典
     """
     file_tree = {}
-
+    
     # 遍历NPU目录构建树结构
     # 使用os.walk遍历目录,限制深度为10层
     for root, dirs, files in os.walk(npu_root):
@@ -123,23 +123,23 @@ def build_mirror_file_tree(npu_root: Path, bench_root: Path) -> Dict[Path, Tuple
         if depth > 10:
             dirs.clear()  # 清空dirs列表以阻止继续递归
             continue
-
+            
         # 检查当前目录下是否有npy文件
         if any(f.endswith('.npy') for f in files):
             # 获取相对路径
             dir_path = Path(root).relative_to(npu_root)
             npu_dir_pair = os.path.join(npu_root, dir_path)
             bench_dir_pair = os.path.join(bench_root, dir_path)
-
+            
             try:
                 check_file_or_directory_path(bench_dir_pair, isdir=True)
             except FileCheckException:
                 continue
-
+                
             # 添加到文件树
             if dir_path not in file_tree:
                 file_tree[dir_path] = (npu_dir_pair, bench_dir_pair)
-
+    
     return file_tree
 
 
@@ -162,13 +162,13 @@ def find_npy_files(directory):
                 file_name = base_name[0]
 
                 logger.info(f"Generating file info for file: {file}")
-
+                
                 # 使用一致的分割逻辑
                 file_ele = file_name.split('_')
-
+                
                 if len(file_ele) < 2:
                     continue
-
+                    
                 key = '_'.join(file_ele[:-2])
                 if key:
                     # 文件的完整路径
@@ -212,14 +212,14 @@ def do_multi_process(func, map_dict):
         df_chunks = [result_df]
         process_num = 1
     logger.info(f"Using {process_num} processes with chunk size {df_chunk_size}")
-
+    
     # 分割字典
     map_chunks = split_dict(map_dict, df_chunk_size)
-
+    
     # 创建结果列表和进程池
     results = []
     pool = multiprocessing.Pool(process_num)
-
+    
     progress_bar = tqdm(total=len(result_df), desc="API/Module Item Compare Process", unit="row", ncols=100)
 
     def update_progress(size, progress_lock, extra_param=None):
@@ -228,35 +228,30 @@ def do_multi_process(func, map_dict):
 
     def err_call(args):
         logger.error('multiprocess compare failed! Reason: {}'.format(args))
-        try:
-            pool.close()
-        except OSError as e:
-            logger.error(f'pool terminate failed: {str(e)}')
 
     results = []
-    try:
-        # 提交任务到进程池
-        for process_idx, (df_chunk, map_chunk) in enumerate(zip(df_chunks, map_chunks)):
-            start_idx = df_chunk_size * process_idx
-            result = pool.apply_async(
-                func,
-                args=(df_chunk, start_idx, map_chunk, lock),
-                error_callback=err_call,
-                callback=partial(update_progress, len(map_chunk), lock)
-            )
-            results.append(result)
 
-        final_results = [r.get() for r in results]
-        # 等待所有任务完成
-        pool.close()
-        pool.join()
-        return pd.concat(final_results, ignore_index=True)
+    # 提交任务到进程池
+    for process_idx, (df_chunk, map_chunk) in enumerate(zip(df_chunks, map_chunks)):
+        start_idx = df_chunk_size * process_idx
+        result = pool.apply_async(
+            func,
+            args=(df_chunk, start_idx, map_chunk, lock),
+            error_callback=err_call,
+            callback=partial(update_progress, len(map_chunk), lock)
+        )
+        results.append(result)
+    pool.close()
+
+    try:
+        final_results = [r.get(timeout=3600) for r in results]
     except Exception as e:
-        logger.error(f"\nMain process error: {str(e)}")
+        logger.error(f"Task failed with exception: {e}")
         pool.terminate()
         return pd.DataFrame({})
-    finally:
-        pool.close()
+    # 等待所有任务完成
+    pool.join()
+    return pd.concat(final_results, ignore_index=True)
 
 
 def initialize_result_df(total_size):
