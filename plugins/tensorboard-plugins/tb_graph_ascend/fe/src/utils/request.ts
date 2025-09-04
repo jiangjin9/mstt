@@ -29,11 +29,11 @@ interface ApiResponse<T = any> {
 }
 export default async function request<T = any>(options: RequestOptions): Promise<ApiResponse<T>> {
   const { url, method = 'GET', data = null, params = null, headers = {}, timeout = 60000 * 3 } = options;
-
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const timeoutId = setTimeout(() => controller.abort(), timeout);
   try {
-    const controller = new AbortController();
-    const signal = controller.signal;
-    const timeoutId = setTimeout(() => controller.abort(), timeout);
+
     const response: AxiosResponse<T> = await axios({
       url,
       method,
@@ -57,6 +57,7 @@ export default async function request<T = any>(options: RequestOptions): Promise
       };
     }
   } catch (error) {
+    clearTimeout(timeoutId);
     if (axios.isAxiosError(error)) {
       const axiosError = error as AxiosError;
       if (axiosError.code === 'ECONNABORTED') {

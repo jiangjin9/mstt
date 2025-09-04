@@ -110,7 +110,7 @@ class Hierarchy:
             except Exception as e:
                 logger.error(f"Failed to expand parent node {parent_node_name}: {e}")
                 break
-            if parent_node_name == self.root_name:
+            if parent_node_name == self.root_name or not parent_node_name:
                 break
             parent_node_name = graph.get('node', {}).get(parent_node_name, {}).get("upnode")
             parent_node = self.current_hierarchy.get(parent_node_name)
