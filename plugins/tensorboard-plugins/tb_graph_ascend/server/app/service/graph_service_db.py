@@ -241,15 +241,15 @@ class DbGraphService(GraphServiceStrategy):
             return {'success': False, 'error': '匹配节点失败', 'data': None}
 
     def add_match_nodes_by_config(self, config_file_name, meta_data):
+        if not self.conn:
+            return {'success': False, 'error': 'database connection not init'}
+        result = {}
+        rank = meta_data.get('rank')
+        step = meta_data.get('step')
+        if rank is None or step is None:
+            return {'success': False, 'error': 'rank or step is null'}
+        task = self.config_info.get('task')
         try:
-            if not self.conn:
-                return {'success': False, 'error': 'database connection not init'}
-            result = {}
-            rank = meta_data.get('rank')
-            step = meta_data.get('step')
-            if rank is None or step is None:
-                return {'success': False, 'error': 'rank or step is null'}
-            task = self.config_info.get('task')
             match_node_links, error = GraphUtils.safe_load_data(meta_data.get('run'), config_file_name)
             graph_data = self.repo.query_matched_nodes_info_by_config(match_node_links, rank, step)
             if error:
