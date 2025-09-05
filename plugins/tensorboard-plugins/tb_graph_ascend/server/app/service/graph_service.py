@@ -98,7 +98,7 @@ class GraphService:
                 json_data = GraphUtils.safe_json_loads(buffer)
                 yield f"data: {json.dumps({'progress': 99, 'status': 'loading'})}\n\n"
             except json.JSONDecodeError as e:
-                yield f"data: {json.dumps({'progress': current_progress, 'error': str(e)})}\n\n"
+                yield f"data: {json.dumps({'progress': current_progress, 'error': '文件读取错误'})}\n\n"
 
         if json_data is not None:  # 验证存储
             GraphState.set_global_value('current_file_data', json_data)
@@ -112,7 +112,7 @@ class GraphService:
     def load_graph_config_info(run, tag):
         graph_data, error_message = GraphUtils.get_graph_data({'run': run, 'tag': tag})
         if error_message or not graph_data:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
         config = {}
         try:
             # 读取全局信息,tag层面
@@ -149,7 +149,7 @@ class GraphService:
     def load_graph_all_node_list(run, tag, micro_step):
         graph_data, error_message = GraphUtils.get_graph_data({'run': run, 'tag': tag})
         if error_message or not graph_data:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
         result = {}
         try:
             if not graph_data.get(NPU):
@@ -197,13 +197,13 @@ class GraphService:
                 return {'success': True, 'data': result}
         except Exception as e:
             logger.error('获取节点列表失败:' + str(e))
-            return {'success': False, 'error': '获取节点列表失败:' + str(e)}
+            return {'success': False, 'error': '获取节点列表失败'}
 
     @staticmethod
     def change_node_expand_state(node_info, meta_data):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message or not graph_data:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
         graph_type = node_info.get('nodeType')
         node_name = node_info.get('nodeName')
         micro_step = meta_data.get('microStep')
@@ -241,7 +241,7 @@ class GraphService:
     def get_node_info(node_info, meta_data):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
         try:
             graph_type = node_info.get('nodeType')
             node_name = node_info.get('nodeName')
@@ -263,13 +263,13 @@ class GraphService:
             return {'success': True, 'data': result}
         except Exception as e:
             logger.error('获取节点信息失败:' + str(e))
-            return {'success': False, 'error': '获取节点信息失败:' + str(e), 'data': None}
+            return {'success': False, 'error': '获取节点信息失败', 'data': None}
 
     @staticmethod
     def add_match_nodes(npu_node_name, bench_node_name, meta_data, is_match_children):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
         task = graph_data.get('task')
         result = {}
         try:
@@ -293,7 +293,7 @@ class GraphService:
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported) '}
         except Exception as e:
-            return {'success': False, '操作失败': str(e), 'data': None}
+            return {'success': False, 'error': '操作失败', 'data': None}
 
     @staticmethod
     def add_match_nodes_by_config(config_file, meta_data):
@@ -318,7 +318,7 @@ class GraphService:
     def delete_match_nodes(npu_node_name, bench_node_name, meta_data, is_unmatch_children):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
         task = graph_data.get('task')
         result = {}
         try:
@@ -341,7 +341,7 @@ class GraphService:
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported) '}
         except Exception as e:
-            return {'success': False, '操作失败': str(e), 'data': None}
+            return {'success': False, 'error': '操作失败', 'data': None}
 
     @staticmethod
     def update_colors(run, colors):
@@ -361,13 +361,13 @@ class GraphService:
             GraphUtils.safe_save_data(first_file_data, run, f"{first_run_tag}.vis")
             return {'success': True, 'error': None, 'data': {}}
         except Exception as e:
-            return {'success': False, 'error': str(e), 'data': None}
+            return {'success': False, 'error': '颜色更新失败', 'data': None}
 
     @staticmethod
     def save_data(meta_data):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': '读取文件失败'}
 
         run = meta_data.get('run')
         tag = meta_data.get('tag')
