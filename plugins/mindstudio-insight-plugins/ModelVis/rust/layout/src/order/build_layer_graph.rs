@@ -1,100 +1,61 @@
-//! Constructs a graph that can be used to sort a layer of nodes.
-//! The graph contains all base and subgraph nodes from the request
-//! layer in their original hierarchy and any edges
-//! that are incident on these nodes and is of the type
-//! requested by the "relationship" parameter.
-//!
-//! Nodes from the requested rank that don't have parents are assigned a root
-//! node in the output graph, which is set in the root graph attribute.
-//! This makes it easy to walk the hierarchy of movable nodes during ordering.
-//!
-//! Pre-conditions:
-//!
-//! 1. Input graph is a DAG
-//! 2. Base nodes in the input graph have rank attribute
-//! 3. Subgraph nodes in the input graph have minRank and maxRank attributes
-//! 4. Edges have an assigned weight
-//!
-//! Post-conditions:
-//!
-//! 1. The Output graph has all nodes in the movable rank with preserved
-//! hierarchy.
-//! 2. Root nodes in the movable layer are made children of the node
-//! indicated by the root attribute of the graph.
-//! 3. Non-movable nodes incident on movable nodes, selected by the
-//! relationship parameter, are included in the graph without a hierarchy.
-//! 4. Edges incident on movable nodes, selected by the relationship
-//! parameter, are added to the output graph.
-//! 5. The weights for copied edges are aggregated as needed, since the output
-//! graph isn't a multi-graph.
+use ahash::HashMap;
 
-use crate::{unique_key, Graph, GraphEdge, GraphNode, Key};
+use super::{LayerGraph, LayerGraphEdge, LayerGraphNode};
+use crate::{EdgeKey, LayoutGraph, NodeKey, order::layer_graph::Border, unique_id};
 
-#[allow(dead_code)]
-#[derive(Debug, Copy, Clone, PartialEq)]
-pub(super) enum EdgeRelation {
-    In,
-    Out,
-}
-
-impl Graph {
-    pub(super) fn build_layer_graph(&mut self, rank: i32, relation: EdgeRelation) -> Graph {
+impl LayoutGraph {
+    pub(super) fn build_layer_graph(
+        &self,
+        rank: i32,
+        rank_cache: &HashMap<i32, Vec<(NodeKey, usize, bool)>>,
+        in_edges: bool,
+    ) -> LayerGraph {
         let root = self.create_root_node();
-        let mut lg = Graph::new(true, false);
-        lg.root = Some(root);
+        let mut lg = LayerGraph::new();
+        lg.root = root;
 
-        for (&key, &node) in &self.nodes {
-            if node.is_in_rank(Some(rank)) {
-                lg.set_node(key, Some(node));
-                lg.set_layer_parent(key, self.parent(&key), root);
+        for (key, order, has_limit) in &rank_cache[&rank] {
+            let parent = self.parent(key).copied().unwrap_or(root);
+            lg.set_node(
+                *key,
+                Some(LayerGraphNode { order: *order, border: None }),
+            );
 
-                self.process_relations(&mut lg, key, relation);
+            lg.set_parent(key, parent);
+
+            match in_edges {
+                true => self.process_edges(self.in_edges_iter(key), key, &mut lg),
+                false => self.process_edges(self.out_edges_iter(key), key, &mut lg),
+            };
+
+            if *has_limit {
+                let border = &self.node_borders[key];
+                let (bl, br) = (border.left[&rank], border.right[&rank]);
+                let graph_node = LayerGraphNode { order: 0, border: Some(Border::new(bl, br)) };
+                lg.set_node(*key, Some(graph_node));
             }
         }
 
         lg
     }
 
-    fn set_layer_parent(&mut self, key: Key, parent: Option<Key>, root: Key) {
-        match parent {
-            Some(p) => self.set_parent(key, Some(p)),
-            _ => self.set_parent(key, Some(root)),
-        };
-    }
-
-    fn process_relations(&self, lg: &mut Graph, key: Key, relation: EdgeRelation) -> Option<()> {
-        let edges = match relation {
-            EdgeRelation::In => &self.in_map[&key],
-            EdgeRelation::Out => &self.out_map[&key],
-        };
-        for &edge in edges {
-            let source = if edge.source == key { edge.target } else { edge.source };
-            let weight = lg.edge(source, key).and_then(|e| e.weight).unwrap_or(0.0);
-            let new_weight = self.edge1(edge)?.weight.unwrap_or(0.0) + weight;
-            lg.set_edge(
-                source,
-                key,
-                Some(GraphEdge { weight: Some(new_weight), ..Default::default() }),
-            );
-        }
-
-        None
-    }
-
-    fn create_root_node(&self) -> Key {
-        loop {
-            let key = unique_key();
-
-            if !self.has_node(&key) {
-                return key;
-            }
+    fn process_edges<I>(&self, iter: I, key: &NodeKey, lg: &mut LayerGraph)
+    where
+        I: Iterator<Item = EdgeKey>,
+    {
+        for ek in iter {
+            let u = if ek.source == *key { ek.target } else { ek.source };
+            let ge = LayerGraphEdge { weight: self.edges[&ek].weight };
+            lg.set_edge(u, *key, ge);
         }
     }
-}
 
-impl GraphNode {
-    #[inline]
-    fn is_in_rank(&self, rank: Option<i32>) -> bool {
-        self.rank == rank || self.min_rank <= rank && rank <= self.max_rank
+    fn create_root_node(&self) -> NodeKey {
+        let mut v = unique_id();
+        while self.has_node(&v) {
+            v = unique_id();
+        }
+
+        v
     }
 }

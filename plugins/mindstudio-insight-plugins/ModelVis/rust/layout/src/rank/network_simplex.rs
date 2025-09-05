@@ -1,224 +1,274 @@
-// Copyright (c) 2025, Huawei Technologies Co., Ltd.
-// All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0  (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
-use std::mem;
-
 use ahash::{HashSet, HashSetExt};
 
-use crate::{Edge, Graph, GraphEdge, GraphNode, Key, EMPTY_KEY};
+use super::{TightGraph, TightGraphEdge, TightGraphNode, feasible_tree};
+use crate::{EMPTY_NODEKEY, EdgeKey, NodeKey, RankGraph};
 
-impl Graph {
-    pub(super) fn network_simplex(&mut self) {
-        self.simplify_ref();
-        self.longest_path();
+pub fn network_simplex(g: &mut RankGraph) {
+    g.longest_path();
 
-        let mut t: Graph = self.feasible_tree();
-        init_low_lim_values(&mut t);
-        init_cut_values(&mut t, self);
+    let mut t: TightGraph = feasible_tree(g);
+    init_low_lim_values(&mut t, None);
+    init_cut_values(&mut t, g);
 
-        while let Some(e) = leave_edge(&t) {
-            if let Some(f) = enter_edge(&t, &self, e) {
-                exchange_edges(&mut t, self, e, f);
+    let mut e;
+    let mut f;
+    while {
+        e = leave_edge(&t);
+        e.is_some()
+    } {
+        f = enter_edge(&t, &g, &e.unwrap());
+        if f.is_some() {
+            exchange_edges(&mut t, g, &e.unwrap(), f.unwrap());
+        }
+    }
+}
+
+fn init_cut_values(t: &mut TightGraph, g: &mut RankGraph) {
+    let node_ids = g.nodes();
+    let vs = postorder(g, &node_ids);
+    for node_id in vs.iter().skip(1) {
+        assign_cut_value(t, g, node_id);
+    }
+}
+
+fn assign_cut_value(t: &mut TightGraph, g: &mut RankGraph, child: &NodeKey) {
+    let cut_value = calc_cut_value(t, g, child);
+
+    if let Some(node) = t.node_mut(child) {
+        let parent = node.parent.unwrap_or(EMPTY_NODEKEY);
+
+        if let Some(edge) = t.edge_mut(&child, &parent) {
+            edge.cut_value = Some(cut_value);
+        }
+    }
+}
+
+fn calc_cut_value(t: &mut TightGraph, g: &mut RankGraph, child: &NodeKey) -> f32 {
+    // The accumulated cut value for the edge between this node and its parent
+    let mut cut_value = 0.0;
+    let child_lab_ = t.node_mut(child);
+    if let Some(child_lab) = child_lab_ {
+        let parent = child_lab.parent.unwrap_or(EMPTY_NODEKEY);
+        // True if the child is on the tail end of the edge in the directed graph
+        let mut child_is_tail = true;
+        // The graph's view of the tree edge we're inspecting
+        let mut graph_edge = g.edge_mut(child, &parent);
+
+        if graph_edge.is_none() {
+            child_is_tail = false;
+            graph_edge = g.edge_mut(&parent, &child);
+        }
+
+        cut_value = graph_edge.map(|e| e.weight).unwrap_or(0.0);
+        let edge_objs = g.node_edges(child);
+        for e in edge_objs {
+            let is_out_edge = &e.source == child;
+            let other = if is_out_edge { e.target } else { e.source };
+
+            if other != parent {
+                let points_to_head = is_out_edge == child_is_tail;
+                let other_weight = g.edge1(&e).map(|e| e.weight).unwrap_or(0.0);
+
+                cut_value += if points_to_head { other_weight } else { -other_weight };
+
+                if t.has_edge(child, &other) {
+                    let out_cut_value =
+                        t.edge(&child, &other).and_then(|e| e.cut_value).unwrap_or(0.0);
+                    cut_value += if points_to_head { -out_cut_value } else { out_cut_value }
+                }
             }
-        }
-    }
-
-    fn simplify_ref(&mut self) {
-        for edge in self.edge_values.values_mut() {
-            edge.weight.get_or_insert(0.0);
-            edge.minlen.get_or_insert(1);
-        }
-    }
-}
-
-fn init_cut_values(t: &mut Graph, g: &mut Graph) {
-    let keys = g.postorder(&g.nodes());
-    for &key in keys.iter().skip(1) {
-        assign_cut_value(t, g, key);
-    }
-}
-
-fn assign_cut_value(t: &mut Graph, g: &mut Graph, child: Key) {
-    let cutvalue = calc_cut_value(t, g, child);
-    if let Some(node) = t.node_mut(&child) {
-        let parent = node.parent.unwrap_or(EMPTY_KEY);
-        if let Some(edge) = t.edge_mut(child, parent) {
-            edge.cutvalue = Some(cutvalue);
-        }
-    }
-}
-
-fn calc_cut_value(t: &mut Graph, g: &mut Graph, child: Key) -> f32 {
-    let Some(node) = t.node_mut(&child) else { return 0.0 };
-
-    let parent = node.parent.unwrap_or(EMPTY_KEY);
-    let mut child_is_tail = true;
-    let mut graph_edge = g.edge_mut(child, parent);
-
-    if graph_edge.is_none() {
-        child_is_tail = false;
-        graph_edge = g.edge_mut(parent, child);
-    }
-
-    let mut cut_value = graph_edge.and_then(|e| e.weight).unwrap_or(0.0);
-
-    for edge in g.node_edges(&child) {
-        let is_out_edge = edge.source == child;
-        let other = if is_out_edge { edge.target } else { edge.source };
-
-        if other == parent {
-            continue;
-        }
-
-        let points_to_head = is_out_edge == child_is_tail;
-        let other_weight = g.edge1(edge).and_then(|e| e.weight).unwrap_or(0.0);
-
-        cut_value += if points_to_head { other_weight } else { -other_weight };
-
-        if is_tree_edge(t, child, other) {
-            let out_cut_value = t.edge(child, other).and_then(|e| e.cutvalue).unwrap_or(0.0);
-            cut_value += if points_to_head { -out_cut_value } else { out_cut_value }
         }
     }
 
     cut_value
 }
 
-fn init_low_lim_values(tree: &mut Graph) {
-    let root = tree.nodes().first().copied().unwrap_or(EMPTY_KEY);
-    let mut visited: HashSet<Key> = HashSet::new();
-    assign_low_lim(tree, &mut visited, 1, root);
+fn init_low_lim_values(tree: &mut TightGraph, root_: Option<NodeKey>) {
+    let root = match root_ {
+        Some(r) => r,
+        None => tree.next_node(),
+    };
+
+    let mut visited = HashSet::new();
+    dfs_assign_low_lim(tree, &mut visited, 1, &root, None);
 }
 
-fn assign_low_lim(
-    tree: &mut Graph,
-    visited: &mut HashSet<Key>,
-    mut next_lim: usize,
-    start_key: Key,
+fn dfs_assign_low_lim(
+    tree: &mut TightGraph,
+    visited: &mut HashSet<NodeKey>,
+    next_lim_: usize,
+    v: &NodeKey,
+    parent: Option<&NodeKey>,
 ) -> usize {
-    let mut stack: Vec<(Key, usize, Option<Key>)> = vec![(start_key, next_lim, None)];
+    let low = next_lim_;
+    let mut next_lim = next_lim_;
 
-    while let Some((k, low, parent)) = stack.pop() {
-        if !visited.insert(k) {
-            continue;
+    visited.insert(*v);
+    let neighbors = tree.neighbors(v);
+
+    for w in neighbors {
+        if !visited.contains(&w) {
+            next_lim = dfs_assign_low_lim(tree, visited, next_lim, &w, Some(v));
         }
+    }
 
-        let neighbors = tree.neighbors(&k);
-        let unvisited_neighbors =
-            neighbors.into_iter().filter(|w| !visited.contains(w)).collect::<Vec<_>>();
+    if let Some(node) = tree.node_mut(v) {
+        node.low = Some(low);
+        node.lim = Some(next_lim);
+        next_lim += 1;
 
-        if !unvisited_neighbors.is_empty() {
-            stack.push((k, low, parent));
-
-            for t in unvisited_neighbors {
-                stack.push((t, next_lim, Some(k)));
-            }
+        if parent.is_some() {
+            node.parent = Some(parent.cloned().unwrap());
         } else {
-            if let Some(node) = tree.node_mut(&k) {
-                node.low = Some(low);
-                node.lim = Some(next_lim);
-                next_lim += 1;
-
-                node.parent = parent;
-            }
+            node.parent = None;
         }
     }
 
     next_lim
 }
 
-fn leave_edge(tree: &Graph) -> Option<Edge> {
+fn leave_edge(tree: &TightGraph) -> Option<EdgeKey> {
     tree.edges
-        .values()
-        .find(|&&edge_obj| tree.edge1(edge_obj).map(|e| e.cutvalue) < Some(Some(0.0)))
-        .copied()
+        .iter()
+        .find(|(ek, edge)| edge.cut_value.unwrap_or(0.0) < 0.0)
+        .map(|(&ek, _)| ek)
 }
 
-fn enter_edge(t: &Graph, g: &Graph, edge: Edge) -> Option<Edge> {
-    let mut source = edge.source;
-    let mut target = edge.target;
+fn enter_edge(t: &TightGraph, g: &RankGraph, edge: &EdgeKey) -> Option<EdgeKey> {
+    let mut v = edge.source;
+    let mut w = edge.target;
 
-    if !g.has_edge(source, target) {
-        mem::swap(&mut source, &mut target);
+    if !g.has_edge(&v, &w) {
+        v = edge.target;
+        w = edge.source;
     }
 
-    let source_node = t.node(&source);
-    let target_node = t.node(&target);
-    let mut tail_node = source_node;
+    let v_label = t.node(&v).copied().unwrap_or_default();
+    let w_label = t.node(&w).copied().unwrap_or_default();
+    let mut tail_label = &v_label;
     let mut flip = false;
 
-    if source_node?.lim > target_node?.lim {
-        tail_node = target_node;
+    if v_label.lim > w_label.lim {
+        tail_label = &w_label;
         flip = true;
     }
 
-    g.edges
-        .values()
-        .filter(|edge_obj| {
-            let v_node = t.node(&edge_obj.source);
-            let w_node = t.node(&edge_obj.target);
-            flip == is_descendant(v_node, tail_node) && flip != is_descendant(w_node, tail_node)
-        })
-        .min_by_key(|&&e| g.slack(e))
-        .copied()
+    let edge_objs = g.edges();
+    let candidates = edge_objs.iter().filter(|edge_obj| {
+        let v_node = t.node(&edge_obj.source).copied().unwrap_or_default();
+        let w_node = t.node(&edge_obj.target).copied().unwrap_or_default();
+        flip == is_descendant(&v_node, tail_label) && flip != is_descendant(&w_node, tail_label)
+    });
+
+    candidates.min_by_key(|e| g.slack(e)).copied()
 }
 
-fn exchange_edges(t: &mut Graph, g: &mut Graph, e: Edge, f: Edge) {
-    t.remove_edge(e.source, e.target);
-    t.set_edge(f.source, f.target, Some(GraphEdge::default()));
-    init_low_lim_values(t);
+fn exchange_edges(t: &mut TightGraph, g: &mut RankGraph, e: &EdgeKey, f: EdgeKey) {
+    let v = e.source;
+    let w = e.target;
+    t.remove_edge(&v, &w);
+    t.set_edge(f.source, f.target, TightGraphEdge::default());
+    init_low_lim_values(t, None);
     init_cut_values(t, g);
     update_ranks(t, g);
 }
 
-fn update_ranks(t: &mut Graph, g: &mut Graph) {
+fn update_ranks(t: &mut TightGraph, g: &mut RankGraph) {
     let root = t
         .nodes
         .keys()
-        .find(|k| !g.node(k).map_or(true, |n| n.parent.is_none()))
+        .find(|k| g.node(k).and_then(|n| n.parent).is_none())
         .copied()
-        .unwrap_or(EMPTY_KEY);
-    let keys = t.preorder(&vec![root]);
-    for &k in keys.iter().skip(1) {
-        let parent = t.node(&k).and_then(|n| n.parent).unwrap_or(EMPTY_KEY);
-        let mut edge = g.edge(k, parent);
+        .unwrap_or(EMPTY_NODEKEY);
+    let keys = preorder(t, &vec![root]);
+
+    for key in keys.iter().skip(1) {
+        let parent = t.node(&key).and_then(|n| n.parent).unwrap_or(EMPTY_NODEKEY);
+        let mut edge = g.edge(&key, &parent);
         let mut flipped = false;
         if edge.is_none() {
-            edge = g.edge(parent, k);
+            edge = g.edge(&parent, &key);
             flipped = true;
         }
 
-        let mut minlen = edge.and_then(|e| e.minlen).unwrap_or(0);
-        if !flipped {
-            minlen = -minlen
-        }
+        let minlen = if flipped {
+            edge.map(|e| e.min_len).unwrap_or(0.0)
+        } else {
+            -edge.map(|e| e.min_len).unwrap_or(0.0)
+        };
 
         let parent_rank = g.node(&parent).and_then(|n| n.rank).unwrap_or(0);
-        if let Some(node) = g.node_mut(&k) {
-            node.rank = Some(parent_rank + (minlen));
+
+        if let Some(node) = g.node_mut(&key) {
+            node.rank = Some(parent_rank + (minlen as i32));
         }
     }
 }
 
-#[inline]
-fn is_tree_edge(tree: &Graph, source: Key, target: Key) -> bool {
-    tree.has_edge(source, target)
+fn is_descendant(v_label: &TightGraphNode, root_label: &TightGraphNode) -> bool {
+    let low = root_label.low;
+    let v_lim = v_label.lim;
+    let root_lim = root_label.lim;
+    low <= v_lim && v_lim <= root_lim
 }
 
-fn is_descendant(node: Option<&GraphNode>, root_node: Option<&GraphNode>) -> bool {
-    let root_node = root_node.unwrap();
-    let lim = node.unwrap().lim;
-    root_node.low <= lim && lim <= root_node.lim
+fn postorder(g: &mut RankGraph, vs: &Vec<NodeKey>) -> Vec<NodeKey> {
+    let mut acc = vec![];
+    let mut visited = HashSet::new();
+    for v in vs.iter() {
+        let mut stack = vec![(*v, false)];
+        while stack.len() > 0 {
+            let curr_ = stack.pop();
+            if curr_.is_none() {
+                continue;
+            }
+            let curr = curr_.unwrap();
+            if curr.1 {
+                acc.push(curr.0);
+            } else {
+                if !visited.contains(&curr.0) {
+                    visited.insert(curr.0);
+                    stack.push((curr.0, true));
+
+                    let _navigation_nodes = g.neighbors(&curr.0);
+                    let mut idx = _navigation_nodes.len();
+                    while idx > 0 {
+                        let nav_node = _navigation_nodes[idx - 1];
+                        stack.push((nav_node, false));
+                        idx -= 1;
+                    }
+                }
+            }
+        }
+    }
+
+    acc
+}
+
+fn preorder(g: &mut TightGraph, vs: &Vec<NodeKey>) -> Vec<NodeKey> {
+    let mut acc = vec![];
+    let mut visited = HashSet::new();
+    for &v in vs {
+        let mut stack = vec![v];
+        while stack.len() > 0 {
+            let curr_ = stack.pop();
+            if curr_.is_none() {
+                continue;
+            }
+            let curr = curr_.unwrap();
+            if !visited.contains(&curr) {
+                visited.insert(curr);
+                acc.push(curr);
+
+                let _navigation_nodes = g.neighbors(&curr);
+                let mut idx = _navigation_nodes.len() as i32;
+                while idx >= 0 {
+                    stack.push(_navigation_nodes[idx as usize]);
+                    idx -= 1;
+                }
+            }
+        }
+    }
+
+    acc
 }

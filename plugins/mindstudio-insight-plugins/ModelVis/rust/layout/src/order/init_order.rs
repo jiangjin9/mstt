@@ -1,47 +1,45 @@
-//! ### Gansner et al., "A Technique for Drawing Directed Graphs"
-//! Assigns an initial order value for each node by performing a DFS search
-//! starting from nodes in the first rank.
-//! Nodes are assigned an order in their rank as they're first visited.
-//!
-//! Returns a layering matrix with an array per layer and each layer sorted by
-//! the order of its nodes.
-
 use ahash::{HashSet, HashSetExt};
 
-use crate::{Graph, Key};
+use crate::{LayoutGraph, NodeKey};
 
-impl Graph {
-    pub(super) fn init_order(&self) -> Option<Vec<Vec<Key>>> {
-        let mut visited: HashSet<Key> = HashSet::new();
-        let mut simple_nodes: Vec<Key> =
+impl LayoutGraph {
+    pub(super) fn init_order(&self) -> Vec<Vec<NodeKey>> {
+        let mut visited = HashSet::new();
+        let mut simple_nodes: Vec<NodeKey> =
             self.nodes.keys().filter(|k| self.children(k).is_empty()).copied().collect();
+        let max_rank = simple_nodes.iter().map(|k| self.nodes[k].rank.unwrap_or(0)).max().unwrap_or(0);
+        let mut layers: Vec<Vec<NodeKey>> = (0..=max_rank).map(|_| vec![]).collect();
 
-        let mut max_rank = 0;
-        for id in &simple_nodes {
-            if let Some(rank) = self.nodes[id].rank {
-                max_rank = max_rank.max(rank)
+        fn dfs(
+            key: NodeKey,
+            g: &LayoutGraph,
+            visited: &mut HashSet<NodeKey>,
+            layers: &mut Vec<Vec<NodeKey>>,
+        ) {
+            if visited.contains(&key) {
+                return;
+            }
+
+            visited.insert(key);
+            let node = &g.nodes[&key];
+            let node_rank = node.rank.unwrap_or(0) as usize;
+            if layers.get(node_rank).is_none() {
+                layers.insert(node_rank, vec![]);
+            }
+            let layer: &mut Vec<NodeKey> = &mut layers[node_rank];
+            layer.push(key);
+
+            for sv in g.successors(&key) {
+                dfs(sv, g, visited, layers)
             }
         }
 
-        let mut layers: Vec<Vec<Key>> = vec![Vec::new(); max_rank as usize + 1];
+        simple_nodes.sort_by_key(|k| self.nodes[k].rank);
 
-        simple_nodes.sort_by_key(|id| Some(self.nodes[id].rank?));
-
-        for id in simple_nodes {
-            let mut stack = vec![id];
-
-            while let Some(id) = stack.pop() {
-                if !visited.insert(id) {
-                    continue;
-                }
-
-                let rank = self.nodes[&id].rank? as usize;
-                layers[rank].push(id);
-
-                stack.extend(self.successors(&id));
-            }
+        for v in simple_nodes {
+            dfs(v, self, &mut visited, &mut layers);
         }
 
-        Some(layers)
+        layers
     }
 }

@@ -1,77 +1,81 @@
-//! ### Algorithm derived from Barth et al., "Bilayer Cross Counting"
-//! A function that takes a layering (an array of layers, each with an array of
-//! ordered nodes) and a graph and returns a weighted crossing count.
-//!
-//! Pre-Conditions:
-//!
-//! 1. Input graph must be non-multigraph, directed, and include only simple edges.
-//! 2. Edges in the input graph must have assigned weights.
-//!
-//! Post-Conditions:
-//!
-//! 1. The graph and layering matrix are left unchanged.
+use ahash::{HashMap, HashMapExt};
 
-use ahash::HashMap;
+use crate::{LayoutGraph, NodeKey};
 
-use crate::{Graph, Key};
-
-impl Graph {
-    pub fn cross_count(&mut self, matrix: &mut [Vec<Key>]) -> usize {
-        let mut count = 0;
-
-        /// Sort all the edges between the north and south layers by their position
-        /// in the north layer and then the south.
-        /// Map these edges to the position of their head in the south layer.
-        for idx in 1..matrix.len() {
-            let north_idx = idx - 1;
-            let south_idx = idx;
-
-            let south_layer = &matrix[south_idx];
-            let south_pos: HashMap<Key, usize> =
-                south_layer.iter().enumerate().map(|(idx, val)| (*val, idx)).collect();
-
-            let mut south_entries: Vec<(usize, usize)> = matrix[north_idx]
-                .iter()
-                .flat_map(|k| {
-                    self.out_map[k]
-                        .iter()
-                        .map(|&e| {
-                            let pos = south_pos[&e.target];
-                            let weight = self.edge1(e).unwrap().weight.unwrap();
-                            (pos, weight as usize)
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .collect();
-
-            south_entries.sort_by_key(|e| e.0);
-
-            let mut first_index = south_layer.len().next_power_of_two();
-
-            let tree_size = 2 * first_index - 1;
-            first_index -= 1;
-
-            let mut tree = vec![0; tree_size];
-            let mut c = 0;
-
-            for &(f, s) in &south_entries {
-                let mut idx = f + first_index;
-                tree[idx] += s;
-
-                let mut weight_sum = 0;
-                while idx > 0 {
-                    if idx % 2 != 0 {
-                        weight_sum += tree[idx + 1];
-                    }
-                    idx = (idx - 1) >> 1;
-                    tree[idx] += s;
-                }
-                c += s * weight_sum;
-            }
-
-            count += c
+impl LayoutGraph {
+    pub(super) fn cross_count(&mut self, layering: &mut Vec<Vec<NodeKey>>) -> usize {
+        let mut cc = 0;
+        let mut i = 1;
+        while i < layering.len() {
+            cc += self.two_layer_cross_count(layering, i - 1, i);
+            i += 1;
         }
 
-        count
+        cc
+    }
+
+    fn two_layer_cross_count(
+        &mut self,
+        layering: &mut Vec<Vec<NodeKey>>,
+        north_idx: usize,
+        south_idx: usize,
+    ) -> usize {
+        let mut south_pos = HashMap::new();
+        let south_layer = layering.get(south_idx).cloned().unwrap_or(vec![]);
+        south_layer.iter().enumerate().for_each(|(idx, &val)| {
+            south_pos.insert(val, idx);
+        });
+
+        // (pos, weight)
+        let south_entries: Vec<(usize, f32)> = layering
+            .get(north_idx)
+            .cloned()
+            .unwrap_or(vec![])
+            .into_iter()
+            .map(|v| -> Vec<(usize, f32)> {
+                let mut out_edges: Vec<(usize, f32)> = self
+                    .out_edges(&v)
+                    .into_iter()
+                    .map(|e| {
+                        let pos = south_pos.get(&e.target).copied().unwrap_or(0);
+                        (pos, self.edges[&e].weight)
+                    })
+                    .collect();
+                out_edges.sort_by_key(|(i, _)| *i);
+
+                out_edges
+            })
+            .collect::<Vec<Vec<(usize, f32)>>>()
+            .concat();
+
+        // Build the accumulator tree
+        let mut first_index = 1;
+        while first_index < south_layer.len() {
+            first_index <<= 1;
+        }
+
+        let tree_size = 2 * first_index - 1;
+        first_index -= 1;
+
+        let mut tree: Vec<usize> = vec![0; tree_size];
+
+        // Calculate the weighted crossings
+        let mut cc = 0;
+        south_entries.iter().for_each(|entry| {
+            let mut idx = entry.0 + first_index;
+            tree[idx] += entry.1 as usize;
+
+            let mut weight_sum: usize = 0;
+            while idx > 0 {
+                if idx % 2 != 0 {
+                    weight_sum += tree[idx + 1];
+                }
+                idx = (idx - 1) >> 1;
+                tree[idx] += entry.1 as usize;
+            }
+            cc += entry.1 as usize * weight_sum;
+        });
+
+        cc
     }
 }

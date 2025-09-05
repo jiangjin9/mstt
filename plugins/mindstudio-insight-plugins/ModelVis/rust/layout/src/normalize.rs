@@ -1,96 +1,78 @@
-// Copyright (c) 2025, Huawei Technologies Co., Ltd.
-// All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0  (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+use std::mem;
 
+use ahash::{HashMap, HashMapExt};
 use smallvec::smallvec;
 
-use crate::{Dummy, Dummy::EdgeProxy, Edge, Graph, GraphEdge, GraphNode, Point, EMPTY_KEY};
+use crate::{Dummy, DummyChain, EdgeKey, GraphEdge, GraphNode, LayoutGraph};
 
-impl Graph {
-    pub(super) fn normalize(&mut self) {
-        self.dummy_chains = Some(vec![]);
-        for edge in self.edges() {
-            self.normalize_edge(edge);
-        }
-    }
+impl LayoutGraph {
+    pub(super) fn normalize_run(&mut self) {
+        let edges: Vec<EdgeKey> = self.edges.keys().copied().collect();
 
-    fn normalize_edge(&mut self, e: Edge) -> Option<()> {
-        let mut s = e.source;
-        let t = e.target;
-        let mut s_rank = self.node(&s)?.rank?;
-        let t_rank = self.node(&t)?.rank?;
+        let dummy_chains_ptr = &mut self.dummy_chains as *mut Vec<DummyChain>;
 
-        let edge = self.edge_mut1(e)?;
-        edge.points = Some(smallvec![]);
-        let weight = edge.weight;
-        let rank = edge.rank.unwrap_or(0);
+        unsafe {
+            let dummy_chains_mut = &mut *dummy_chains_ptr;
+            let mut idx = 0;
 
-        self.remove_edge1(e);
+            for ek in edges {
+                let mut current = ek.source;
+                let target = ek.target;
+                let mut source_rank = self.node(&current).and_then(|n| n.rank).unwrap_or(0);
+                let target_rank = self.node(&target).and_then(|n| n.rank).unwrap_or(0);
 
-        let mut i = 0;
-        s_rank += 1;
-        while s_rank < t_rank {
-            let mut dummy_node =
-                GraphNode { edge: Some(e), rank: Some(s_rank), ..GraphNode::default() };
-            if s_rank == rank {
-                dummy_node.dummy = Some(EdgeProxy);
-            }
-            let dummy_id = self.add_dummy_node(Dummy::Edge, dummy_node);
-            let dummy_edge = GraphEdge { weight, ..GraphEdge::default() };
-            self.set_edge(s, dummy_id, Some(dummy_edge));
-            if i == 0 {
-                let dummy_chains = &mut self.dummy_chains;
-                dummy_chains.get_or_insert(vec![]).push(dummy_id);
-            }
-            s = dummy_id;
-            i += 1;
-            s_rank += 1;
-        }
-
-        let graph_edge = GraphEdge { weight, ..GraphEdge::default() };
-        self.set_edge(s, t, Some(graph_edge));
-
-        None
-    }
-
-    pub(super) fn denormalize(&mut self) -> Option<()> {
-        if let Some(dummy_chains) = self.dummy_chains.clone() {
-            for &dummy_id in &dummy_chains {
-                let Some(mut node) = self.node(&dummy_id).copied() else {
+                if target_rank == source_rank + 1 {
                     continue;
-                };
-
-                let edge_obj = node.edge?;
-                let mut prev_edge = self
-                    .edge1(edge_obj)
-                    .cloned()
-                    .unwrap_or(GraphEdge { points: Some(smallvec![]), ..GraphEdge::default() });
-                let mut curr_dummy = dummy_id;
-                while node.dummy.is_some() {
-                    let new_dummy =
-                        self.successors(&curr_dummy).first().copied().unwrap_or(EMPTY_KEY);
-                    self.remove_node(&curr_dummy);
-                    prev_edge.points.as_mut()?.push(Point::of(node.x, node.y));
-
-                    curr_dummy = new_dummy;
-                    node = self.node(&curr_dummy).cloned()?;
                 }
 
-                self.set_edge1(edge_obj, Some(prev_edge));
+                let mut ge = self.remove_edge(&ek.source, &ek.target).unwrap();
+                ge.points = Some(smallvec!());
+                let weight = ge.weight;
+
+                dummy_chains_mut.push(DummyChain::with_capacity(
+                    (target_rank - source_rank) as usize,
+                    ek,
+                    ge,
+                ));
+                let dummy_chain_mut = &mut dummy_chains_mut[idx];
+                idx += 1;
+
+                source_rank += 1;
+                while source_rank < target_rank {
+                    let mut dummy_node = GraphNode::default();
+                    dummy_node.rank = Some(source_rank);
+                    let dummy = self.add_dummy_node(Dummy::Edge, dummy_node);
+                    let dummy_edge = GraphEdge::with_weight(weight);
+                    self.add_dummy_edge(current, dummy, dummy_edge);
+                    dummy_chain_mut.chain.push_back(dummy);
+                    current = dummy;
+                    source_rank += 1;
+                }
+
+                let graph_edge = GraphEdge::with_weight(weight);
+                self.set_edge(current, target, Some(graph_edge));
             }
         }
+    }
 
-        None
+    pub(super) fn normalize_undo(&mut self) {
+        let dummy_chains = mem::take(&mut self.dummy_chains);
+
+        let graph_ptr = self as *mut LayoutGraph;
+
+        unsafe {
+            let graph_mut = &mut *graph_ptr;
+
+            for DummyChain { chain, ek, mut edge } in dummy_chains {
+                let points = edge.points.as_mut().unwrap();
+
+                for key in chain {
+                    let point = self.remove_dummy(&key);
+                    points.push(point);
+                }
+
+                self.set_edge(ek.source, ek.target, Some(edge));
+            }
+        }
     }
 }
