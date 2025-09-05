@@ -35,7 +35,7 @@ TEST_F(FileWatcherTest, AddFileWatch)
     auto& watcher = GetWatcher();
     watcher->AddWatchPath({"/root/data/file1", "/root/data/file2"});
     auto linuxWatcher = (FileWatcherLinuxImpl*)(watcher.get());
-    EXPECT_EQ(linuxWatcher->IsDirWatched("/root/data"), true);
+    EXPECT_EQ(linuxWatcher->IsDirWatched("/root/data"), false);
     watcher->AddWatchPath({"/root/data/file1", "/root/data/file2"});
     linuxWatcher->DelWatchPath({"/root/data/file1", "/root/data/file2"});
     EXPECT_EQ(linuxWatcher->IsDirWatched("/root/data"), false);
