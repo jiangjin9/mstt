@@ -23,20 +23,19 @@ mstt包括精度工具（msprobe）和性能工具（msprof-analyze），分析�
 
 [MindStudio Probe（msprobe，MindStudio 精度调试工具）](./debug/accuracy_tools/msprobe)。
 
+## [性能工具](./profiler)
 
-### [性能工具](https://gitee.com/ascend/mstt/tree/master/profiler)
+[msprof-analyze（MindStudio Profiler Analyze 性能分析工具）](./profiler/msprof_analyze/)
 
-1. [compare_tools（性能比对工具）](https://gitee.com/ascend/mstt/tree/master/profiler/compare_tools)
+基于采集的性能数据进行分析，识别AI作业中的性能瓶颈。
 
-   提供NPU与GPU性能拆解功能以及算子、通信、内存性能的比对功能。
-
-2. [cluster_analyse（集群分析工具）](https://gitee.com/ascend/mstt/tree/master/profiler/cluster_analyse)
-
-   提供多机多卡的集群分析能力（基于通信域的通信分析和迭代耗时分析）, 当前需要配合MindStudio Insight的集群分析功能使用。
-
-3. [affinity_cpu_bind (亲和性cpu绑核工具) ](https://gitee.com/ascend/mstt/tree/master/profiler/affinity_cpu_bind)
+ [affinity_cpu_bind (亲和性cpu绑核工具) ](./profiler/affinity_cpu_bind)
 
    提供亲和性CPU绑核能力，改善host_bound调度问题。
+
+[msMonitor](./msmonitor)
+
+   MindStudio一站式在线监控工具。
 
 ### [Tensorboard](https://gitee.com/ascend/mstt/tree/master/plugins/tensorboard-plugins/tb_plugin)
 

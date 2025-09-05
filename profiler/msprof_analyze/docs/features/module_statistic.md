@@ -1,4 +1,4 @@
-# 模型结构拆解指南
+# module_statistic 模型结构拆解指南
 
 ## 简介
 
@@ -33,12 +33,12 @@ msprof-analyze cluster -m module_statistic -d ./result --export_type excel
 参数说明：  
 * `-d`: 集群性能数据路径
 * `--export_type`: 导出类型设置，可选db, excel
-* 其余参数：与cluster集群分析功能支持的参数一致，详见[参数列表](../../cluster_analyse/README.md)
+* 其余参数：参考msprof-analyze调用参数指导,详见[参数说明](../../README.md#参数说明)
 
 ### 输出说明
 输出结果体现模型层级，算子调用顺序，NPU上执行的Kernel以及统计时间
 * `export_type`设置为`excel`时，每张卡生成独立的module_statistic_{rank_id}.csv文件，如下图所示：  
-![vllm_module_statistic](img/vllm_module_statistic.png)
+![vllm_module_statistic](../source/img/vllm_module_statistic.png)
 
 * `export_type`设置为`db`时，结果统一保存到 cluster_analysis.db 的 ModuleAnalysisStatistic，字段说明如下：  
   

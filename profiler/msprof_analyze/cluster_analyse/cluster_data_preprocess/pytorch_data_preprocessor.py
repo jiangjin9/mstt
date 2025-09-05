@@ -25,14 +25,15 @@ logger = get_logger()
 
 class PytorchDataPreprocessor(DataPreprocessor):
 
-    def __init__(self, path_list: list):
-        super().__init__(path_list)
+    def __init__(self, path_list: list, analysis_mode: str = ""):
+        super().__init__(path_list, analysis_mode)
         self.data_type = set()
 
     def get_data_map(self) -> dict:
         rank_id_map = defaultdict(list)
         for dir_name in self.path_list:
             rank_id = self.get_rank_id(dir_name)
+            task_roll = self.get_task_roll(dir_name)
             if rank_id < 0:
                 logger.error("fail to get rankid or rankid invalid.")
                 continue
@@ -46,12 +47,15 @@ class PytorchDataPreprocessor(DataPreprocessor):
                         self.data_type.add(Constant.DB if Constant.DB in export_type else Constant.TEXT)
                     else:
                         self.data_type.add(export_type)
+            if self.analysis_mode in Constant.MUTI_TASK_RECIPES and task_roll:
+                rank_id_map[(task_roll, rank_id)].append(dir_name)
+                continue
             rank_id_map[rank_id].append(dir_name)
 
         try:
-            for (rank_id, dir_list) in rank_id_map.items():
+            for (map_key, dir_list) in rank_id_map.items():
                 dir_list.sort(key=lambda x: x.split('_')[-3])
-                self.data_map[rank_id] = dir_list[0]
+                self.data_map[map_key] = dir_list[0]
         except Exception as e:
             raise RuntimeError("Found invalid directory name!") from e
         return self.data_map

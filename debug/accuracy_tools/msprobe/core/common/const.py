@@ -73,6 +73,7 @@ class Const:
     ONLINE_DUMP_MODE = [ALL, LIST, AUTO, OFF]
     SUMMARY = "summary"
     MD5 = "md5"
+    HASH = "hash"
     VALUE = "value"
     SUMMARY_MODE = ["statistics", "md5"]
 
@@ -393,6 +394,8 @@ class Const:
     CONFIG_CHECK_PASS = "pass"
     CONFIG_CHECK_WARNING = "warning"
     CONFIG_CHECK_ERROR = "error"
+
+    MIX_DUMP_NAMES = {'graph', 'pynative'}
 
 
 class CompareConst:

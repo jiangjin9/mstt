@@ -237,6 +237,9 @@ class BaseRecipeAnalysis(ABC):
             logger.warning(f"Invalid Rank id : [{','.join(invalid_rank_id)}].")
         return db_paths
 
+    def _get_profiler_db_path(self, rank_id, data_path):
+        return os.path.join(data_path, Constant.SINGLE_OUTPUT, f"ascend_pytorch_profiler_{rank_id}.db")
+
     def _mapper_func(self, data_map, analysis_class):
         """
         Extract the profiling data required for cluster analysis from each device, and then aggregate the

@@ -76,10 +76,10 @@ class Interface:
                     ascend_pt_dirs.append(os.path.join(root, dir_name))
                 if dir_name.endswith(self.ASCEND_MS):
                     ascend_ms_dirs.append(os.path.join(root, dir_name))
-        pytorch_processor = PytorchDataPreprocessor(ascend_pt_dirs)
+        pytorch_processor = PytorchDataPreprocessor(ascend_pt_dirs, self.analysis_mode)
         pt_data_map = pytorch_processor.get_data_map()
         data_type = pytorch_processor.get_data_type()
-        ms_data_map = MindsporeDataPreprocessor(ascend_ms_dirs).get_data_map()
+        ms_data_map = MindsporeDataPreprocessor(ascend_ms_dirs, self.analysis_mode).get_data_map()
         if pt_data_map and ms_data_map:
             logger.error("Can not analyze pytorch and mindspore meantime.")
             return []
