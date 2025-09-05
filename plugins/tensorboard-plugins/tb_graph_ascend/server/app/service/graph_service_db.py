@@ -259,7 +259,8 @@ class DbGraphService(GraphServiceStrategy):
                 match_result = MatchNodesController.process_task_add_child_layer_by_config(graph_data,
                                                                                            match_node_links, task)
                 result = self._generate_matched_result(match_result, rank, step)
-                result['data']['matchResult'] = [item.get('success', False) for item in match_result]
+                if result.get('data'):
+                    result['data']['matchResult'] = [item.get('success', False) for item in match_result]
                 return result
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported)'}
