@@ -212,7 +212,7 @@ class DbGraphService(GraphServiceStrategy):
             return {'success': True, 'data': result}
         except Exception as e:
             logger.error('get node info failed:' + str(e))
-            return {'success': False, 'error': '获取节点信息失败' , 'data': None}
+            return {'success': False, 'error': '获取节点信息失败', 'data': None}
 
     def add_match_nodes(self, npu_node_name, bench_node_name, meta_data, is_match_children):
         try:
@@ -259,7 +259,7 @@ class DbGraphService(GraphServiceStrategy):
                 match_result = MatchNodesController.process_task_add_child_layer_by_config(graph_data,
                                                                                            match_node_links, task)
                 result = self._generate_matched_result(match_result, rank, step)
-                result['data']['matchResult'] = [item.get('success') for item in match_result]
+                result['data']['matchResult'] = [item.get('success', False) for item in match_result]
                 return result
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported)'}
@@ -293,7 +293,7 @@ class DbGraphService(GraphServiceStrategy):
                 return {'success': False, 'error': '任务类型不支持(Task type not supported) '}
         except Exception as e:
             logger.error('delete_match_nodes error: {}'.format(e))
-            return {'success': False, 'error':'删除匹配节点失败', 'data': None}
+            return {'success': False, 'error': '删除匹配节点失败', 'data': None}
     
     def update_precision_error(self, meta_data, filter_value):
         try:
