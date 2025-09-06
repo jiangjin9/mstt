@@ -119,6 +119,7 @@ std::vector<MarkMetric> MetricMarkProcess::AggregatedData()
         }
     }
 
+
     std::vector<MarkMetric> ans;
     MarkMetric hostMarkMetric{};
     MarkMetric devMarkMetric{};
