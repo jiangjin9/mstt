@@ -142,3 +142,25 @@ mssanitizer ./*.fatbin  # 默认进行memcheck检查
         └── trace.json                          # 算子所有核的流水图
     ```
 4. 更多指标信息请参考算子开发工具使用手册。
+
+### 性能建模
+用户可参照sample/mskpp_sample中的参考案例，根据实际用户算子的数学逻辑，编写算子dsl语言的Python脚本，
+即可对昇腾算子进行理论性能建模，获得算子的极限性能参考
+
+1. 编写算子dsl语言的Python脚本，并执行，以sample/mskpp_sample中的vec_softmax为例
+   ```
+   cd ./sample/mskpp_sample/
+   python3 softmax.py
+   ```
+2. 执行完成后，在sample/mskpp_sample目录下生成如下生成件：
+    ```
+    [WorkSpace]
+    ├── Pipe_Statistic.csv                      # 以Pipe维度统计cycle耗时
+    └── Instruction_Statistic.csv               # 以指令维度统计cycle耗时
+    ├── trace.json                              # 理想流水图
+    └── instruction_cycle_consumption.html      # 当安装plotly三方库后，可生成该文件，输出各指令、Pipe的耗时比例
+    ```
+
+
+近期还会新增对GM相关的核外内存搬运指令地精细化建模，进一步提高GM核外搬运Pipe的理论耗时精准度，并对外展示L2Cache命中率的情况，
+敬请期待~
