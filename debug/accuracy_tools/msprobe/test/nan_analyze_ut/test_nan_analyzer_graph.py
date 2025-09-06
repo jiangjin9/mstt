@@ -37,7 +37,7 @@ class TestCommunicationNode(unittest.TestCase):
         comm_node_0.add_next(comm_node_1)
         self.assertEqual(comm_node_0.layer + 1, comm_node_1.layer)
         self.assertTrue(comm_node_0 is comm_node_1.pre_node)
-        self.assertTrue(comm_node_1.node_id in comm_node_0.next_nodes)
+        self.assertTrue(comm_node_0.next_node is comm_node_1)
 
     def test_add_link(self):
         op_name = 'Distributed.all_gather.0.forward'
@@ -67,7 +67,7 @@ class TestCommunicationNode(unittest.TestCase):
         comm_node_0.add_dst(comm_node_1)
         comm_node_0.delete()
         self.assertFalse(comm_node_1.src_nodes)
-        self.assertFalse(comm_node_2.next_nodes)
+        self.assertFalse(comm_node_2.next_node)
 
     def test_has_nan_inf(self):
         op_name = 'Distributed.broadcast.0.forward'
