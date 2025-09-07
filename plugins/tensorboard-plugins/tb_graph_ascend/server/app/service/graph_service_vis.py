@@ -28,8 +28,6 @@ from ..utils.global_state import NPU_PREFIX, BENCH_PREFIX, NPU, BENCH, SINGLE
 from ..utils.global_state import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
 
 logger = tb_logging.get_logger()
-
-
 class JsonGraphService(GraphServiceStrategy):
 
     def __init__(self, run_path, tag):
