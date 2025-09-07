@@ -23,7 +23,7 @@ from msprobe.core.common.utils import get_real_step_or_rank
 
 class CommonConfig:
     def __init__(self, json_config):
-        self.task = json_config.get('task')
+        self.task = json_co312nfig.get('task')
         self.dump_path = json_config.get('dump_path')
         self.rank = get_real_step_or_rank(json_config.get('rank'), Const.RANK)
         self.step = get_real_step_or_rank(json_config.get('step'), Const.STEP)
