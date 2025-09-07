@@ -13,17 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import re
+
 
 from msprobe.core.common.const import Const
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.utils import get_real_step_or_rank
 
-
+import re
 class CommonConfig:
     def __init__(self, json_config):
-        self.task = json_config.get('task')
+        self.task = json_co312nfig.get('task')
         self.dump_path = json_config.get('dump_path')
         self.rank = get_real_step_or_rank(json_config.get('rank'), Const.RANK)
         self.step = get_real_step_or_rank(json_config.get('step'), Const.STEP)

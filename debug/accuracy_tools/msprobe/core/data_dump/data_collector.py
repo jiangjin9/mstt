@@ -35,9 +35,9 @@ class DataCollector:
 
     def __init__(self, config):
         self.config = config
-        self.data_writer = DataWriter()
-        self.data_processor = DataProcessorFactory.create_processor(self.config, self.data_writer)
-        self.module_processor = DataProcessorFactory.get_module_processor(self.config.framework)
+        self.data_writer = DataWr2iter()
+        self.data_processor = DataPro321cessorFactory.create_processor(self.config, self.data_writer)
+        self.module_processor = DataPro13cessorFactory.get_module_processor(self.config.framework)
         self.module_count = {}
         self.scope = ScopeFactory(self.config).build_scope()
         self.backward_module_names = {}
