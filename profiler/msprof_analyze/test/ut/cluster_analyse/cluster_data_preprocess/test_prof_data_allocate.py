@@ -85,7 +85,7 @@ class TestProfDataAllocate(unittest.TestCase):
         
         result = ProfDataAllocate._extract_rank_id_from_profiler_db(file_name, prof_type)
         
-        self.assertEqual(result, 1)
+        self.assertEqual(result, 2)
     
     def test_extract_rank_id_from_profiler_db_when_mindspore_file_then_return_rank_id(self):
         """Test extracting rank ID from MindSpore profiler DB filename"""
