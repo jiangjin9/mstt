@@ -41,6 +41,7 @@ class JsonGraphService(GraphServiceStrategy):
         run_path = runs.get(self.run)
         buffer = ""
         read_bytes = 0
+        print('test test')
         chunk_size = 1024 * 1024 * 60  # 缓冲区
         json_data = None  # 最终存储的变量
         file_path = os.path.join(run_path, f"{self.tag}.vis")

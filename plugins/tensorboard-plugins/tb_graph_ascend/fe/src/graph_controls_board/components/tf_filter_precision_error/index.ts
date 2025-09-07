@@ -60,6 +60,7 @@ class TfFilterPrecisionError extends PolymerElement {
     @observe('filterDialogOpened')
     _onFlterDialogOpened = () => {
         if (this.filterDialogOpened) {
+            console.log('test test');
             this.set('lastFilterValue', this.filterValue);
         }
 
