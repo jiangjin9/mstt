@@ -98,8 +98,8 @@ class GraphView:
     @staticmethod
     @wrappers.Request.application
     def change_node_expand_state(request):
-        node_info = GraphUtils.safe_json_loads(request.args.get("nodeInfo"))
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        node_info = GraphUtils.safe_get_request_data(request, 'nodeInfo')
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         hierarchy = GraphService.change_node_expand_state(node_info, meta_data)
         return http_util.Respond(request, json.dumps(hierarchy), "application/json")
 
@@ -115,8 +115,8 @@ class GraphView:
     @staticmethod
     @wrappers.Request.application
     def get_node_info(request):
-        node_info = GraphUtils.safe_json_loads(request.args.get("nodeInfo"))
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        node_info = GraphUtils.safe_get_request_data(request, 'nodeInfo')
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         node_detail = GraphService.get_node_info(node_info, meta_data)
         return http_util.Respond(request, json.dumps(node_detail), "application/json")
 
@@ -125,7 +125,7 @@ class GraphView:
     @wrappers.Request.application
     def add_match_nodes_by_config(request):
         config_file = request.args.get("configFile")
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         match_result = GraphService.add_match_nodes_by_config(config_file, meta_data)
         return http_util.Respond(request, json.dumps(match_result), "application/json")
 
@@ -135,7 +135,7 @@ class GraphView:
     def add_match_nodes(request):
         npu_node_name = request.args.get("npuNodeName")
         bench_node_name = request.args.get("benchNodeName")
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         is_match_children = GraphUtils.safe_json_loads(request.args.get("isMatchChildren"))
         match_result = GraphService.add_match_nodes(npu_node_name, bench_node_name, meta_data, is_match_children)
         return http_util.Respond(request, json.dumps(match_result), "application/json")
@@ -146,7 +146,7 @@ class GraphView:
     def delete_match_nodes(request):
         npu_node_name = request.args.get("npuNodeName")
         bench_node_name = request.args.get("benchNodeName")
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         is_unmatch_children = GraphUtils.safe_json_loads(request.args.get("isUnMatchChildren"))
         match_result = GraphService.delete_match_nodes(npu_node_name, bench_node_name, meta_data, is_unmatch_children)
         return http_util.Respond(request, json.dumps(match_result), "application/json")
@@ -155,7 +155,7 @@ class GraphView:
     @staticmethod
     @wrappers.Request.application
     def save_data(request):
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         save_result = GraphService.save_data(meta_data)
         return http_util.Respond(request, json.dumps(save_result), "application/json")
 
@@ -172,6 +172,6 @@ class GraphView:
     @staticmethod
     @wrappers.Request.application
     def save_matched_relations(request):
-        meta_data = GraphUtils.safe_json_loads(request.args.get("metaData"))
+        meta_data = GraphUtils.safe_get_request_data(request, 'metaData')
         save_result = GraphService.save_matched_relations(meta_data)
         return http_util.Respond(request, json.dumps(save_result), "application/json")
