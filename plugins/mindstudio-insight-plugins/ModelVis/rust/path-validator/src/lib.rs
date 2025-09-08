@@ -8,7 +8,7 @@
 
 #![feature(io_error_more)]
 
-use std::{fs, io::ErrorKind};
+use std::{fs, fs::Metadata, io::ErrorKind};
 
 use self::FileErrorKind::*;
 
