@@ -143,7 +143,7 @@ class GraphUtils:
             return default_value
 
     @staticmethod
-    def safe_get_request_data(request, data_type='nodeInfo', default_value=None):
+    def safe_get_request_data(request, data_type, default_value=None):
         """
         安全获取并验证请求中的JSON数据
 
