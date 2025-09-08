@@ -13,7 +13,7 @@
         "windows": [
             {
                 "label": "main",
-                "title": "Model Visual",
+                "title": "ModelVis",
                 "visible": false
             }
         ],
@@ -22,6 +22,9 @@
         }
     },
     "bundle": {
+        "copyright": "Copyright © 2024-2025 Huawei Technologies Co., Ltd. All Rights Reserved.",
+        "publisher": "Huawei Technologies CO.,Ltd.",
+        "resources": ["LICENSE"],
         "windows": {
             "nsis": {
                 "installerIcon": "icons/icon.ico"
@@ -38,6 +41,7 @@
             "icons/128x128@2x.png",
             "icons/icon.icns",
             "icons/icon.ico"
-        ]
+        ],
+        "licenseFile": "LICENSE"
     }
 }
