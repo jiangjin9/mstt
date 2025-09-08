@@ -1,20 +1,22 @@
-use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
-use std::path::PathBuf;
+use crate::LayoutCancelHandle;
 use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
-use layout::{layout, Graph, GraphEdge, GraphNode, Key, KeyCodecExt};
-use parser::{parse_bin, Model, StdString};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use smartstring::alias::String;
-use fsg::{result::JSONResult, fsgs_model};
-use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager};
-use tauri::async_runtime::spawn_blocking;
-use tauri_plugin_shell::ShellExt;
 use csv_parser::operator::OperatorGroup;
 use csv_parser::parse_operator_csv;
+use fsg::fsgs_model;
+use fsg::result::JSONResult;
+use layout::{layout, GraphEdge, GraphNode, LayoutGraph, NodeKey};
+use parser::{parse_bin, Model, StdString};
+use serde::{Deserialize, Serialize};
+use smartstring::alias::String;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Instant;
+use tauri::{async_runtime, AppHandle, Emitter};
+use tokio::sync::oneshot;
 use path_validator::{FileErrorKind, FileExt};
 use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
-use crate::errors::app_error::AppError;
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +31,15 @@ struct RenderNode {
 
 impl RenderNode {
     fn new(id: String, node: &GraphNode, op_type: String) -> Self {
+        let x = (node.x - node.width / 2.0).round() as i32;
+        let y = (node.y - node.height / 2.0).round() as i32;
+        let width = node.width as i32;
+        let height = node.height as i32;
+
+        Self { id, x, y, width, height, opType: op_type }
+    }
+
+    fn new_dagre(id: String, node: &GraphNode, op_type: String) -> Self {
         let x = (node.x - node.width / 2.0).round() as i32;
         let y = (node.y - node.height / 2.0).round() as i32;
         let width = node.width as i32;
@@ -136,9 +147,9 @@ impl RenderEdge {
 }
 
 fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
-    let mut g = Graph::default();
+    let mut g = LayoutGraph::default();
 
-    let mut counter: Key = 0;
+    let mut counter: NodeKey = 0;
 
     let mut name_key = HashMap::new();
     let mut key_name = HashMap::new();
@@ -150,8 +161,8 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
     }
 
     for (source, target) in &model.edges {
-        if let (Some(&s), Some(&t)) = (name_key.get(source), name_key.get(target)) {
-            g.set_edge(s, t, Some(GraphEdge::of(s, t)));
+        if let (Some(s), Some(t)) = (name_key.get(source), name_key.get(target)) {
+            g.set_edge(*s, *t, Some(GraphEdge::default()));
         }
     }
 
@@ -163,19 +174,18 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
     layout(&mut g);
 
     let mut nodes = Vec::with_capacity(g.nodes.len());
-    let mut edges = Vec::with_capacity(g.edge_values.len());
+    let mut edges = Vec::with_capacity(g.edges.len());
 
-    for (id, node) in &g.nodes {
+    for (id, node) in g.nodes.iter() {
         let node_id = &key_name[id];
         let op_type = model.nodes[node_id].opType.clone();
         let node = RenderNode::new(node_id.clone(), node, op_type);
         nodes.push(node);
     }
 
-    for (&id, edge) in &g.edge_values {
-        let (s, t) = id.decode();
-        let source = key_name[&s].clone();
-        let target = key_name[&t].clone();
+    for (&id, edge) in g.edges.iter() {
+        let source = key_name[&id.source].clone();
+        let target = key_name[&id.target].clone();
 
         let edge = RenderEdge::new(source, target, edge);
         edges.push(edge);
@@ -191,7 +201,6 @@ pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
-    subgraphes: HashMap<String, LayoutRet>,
 }
 
 #[derive(Serialize)]
@@ -199,57 +208,6 @@ pub struct GraphLayer {
     name: String,
     paths: Vec<String>,
     children: Vec<GraphLayer>,
-}
-
-#[tauri::command]
-pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
-    let resolve_result = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource);
-    let script_path;
-    match resolve_result {
-        Ok(p) => { script_path = p }
-        Err(error) => { return Err(AppError::Anyhow {
-            code: 9999, // 临时使用通用内部错误码
-            message_en: "Load resources fail".to_string(),
-            message_cn: "加载资源失败".to_string(),
-            backtrace: error.to_string(),
-        }); }
-    }
-    
-    let s1 = Instant::now();
-    check_path(&path)?;
-    let model = parse_bin(&path)?;
-    println!("parse costs {:?}", s1.elapsed());
-
-    let tmp_folder = home_dir().unwrap().join(".llm_visual");
-    if !tmp_folder.exists() {
-        let result = create_dir_750(&tmp_folder);
-        match result {
-            Ok(_) => { /* do nothing */ }
-            Err(error) => { return Err(AppError::Anyhow {
-                code: 9999, // 临时使用通用内部错误码
-                message_en: "Create .llm_visual directory fail".to_string(),
-                message_cn: "创建 .llm_visual 文件夹失败".to_string(),
-                backtrace: error.to_string(),
-            }); }
-        }
-    }
-    let dst = tmp_folder.join("rs.json");
-    let s2 = Instant::now();
-    write_to_json(&model, dst);
-    println!("encode costs {:?}", s2.elapsed());
-
-    // 计算子图层级结构
-    let mut stack = vec![];
-    let layers = layer_recursive(&model, &mut stack);
-
-    // 异步 layout
-    let ts_path = script_path.to_str().unwrap().to_string();
-    spawn_blocking(move || {
-        // 在线程池中执行同步任务
-        layout_recursive(&handle, &tmp_folder, model, &ts_path)
-    });
-
-    Ok(layers)
 }
 
 fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
@@ -274,142 +232,99 @@ fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
     layer
 }
 
-fn layout_recursive(
-    handle: &AppHandle,
-    tmp_folder: &PathBuf,
-    model: Model,
-    ts_path: &str,
-) {
-    // 首先处理当前模型
-    let simple_model = Model {
-        name: model.name,
-        nodes: model.nodes,
-        edges: model.edges,
-        parameters: model.parameters,
-        subgraphes: HashMap::new(),
-    };
-
-    layout_single_graph(handle, tmp_folder, simple_model, ts_path);
-
-    // 递归处理每个子图
-    for (_, subgraph_model) in model.subgraphes {
-        layout_recursive(handle, tmp_folder, subgraph_model, ts_path);
+#[tauri::command]
+pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::State<'_, LayoutCancelHandle>)
+    -> AppResult<GraphLayer> {
+    // 1. 取消之前的 layout 任务
+    {
+        let mut guard = cancel_handle.sender.lock().await;
+        if let Some(sender) = guard.take() {
+            let _ = sender.send(()); // 触发取消
+        }
     }
+
+    // 2. 创建新的取消通道
+    let (cancel_sender, cancel_receiver) = oneshot::channel::<()>();
+
+    // 3. 保存新 sender，用于后续取消
+    {
+        let mut guard = cancel_handle.sender.lock().await;
+        *guard = Some(cancel_sender);
+    }
+
+    let s1 = Instant::now();
+    check_path(&path)?;
+    let model = parse_bin(&path)?;
+    println!("parse costs {:?}", s1.elapsed());
+
+    // 计算子图层级结构
+    let mut stack = vec![];
+    let layers = layer_recursive(&model, &mut stack);
+
+    async_runtime::spawn(async move {
+        let is_cancelled = Arc::new(AtomicBool::new(false));
+        let is_cancelled_clone = is_cancelled.clone();
+
+        let task = async_runtime::spawn_blocking(move || {
+            layout_iterative(&handle, model, &is_cancelled_clone);
+        });
+
+        tokio::select! {
+            _ = cancel_receiver => {
+                is_cancelled.store(true, Ordering::Relaxed);
+            }
+            _ = task => {
+                // do nothing
+            }
+        }
+    });
+
+    Ok(layers)
 }
 
+fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicBool>) {
+    let mut to_process = VecDeque::new();
+    to_process.push_back(model);
 
-fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Model, ts_path: &str) {
+    while let Some(current_model) = to_process.pop_front() {
+        if is_cancelled.load(Ordering::Relaxed) {
+            println!("layout 中止");
+            return;
+        }
+
+        // 首先处理当前模型
+        let simple_model = Model {
+            name: current_model.name,
+            nodes: current_model.nodes,
+            edges: current_model.edges,
+            parameters: current_model.parameters,
+            subgraphes: HashMap::new(),
+        };
+
+        layout_single_graph(handle, simple_model);
+
+        // 将子图添加到待处理队列
+        for (_, subgraph_model) in current_model.subgraphes {
+            to_process.push_back(subgraph_model);
+        }
+    }
+    println!("layout 完成");
+}
+
+fn layout_single_graph(handle: &AppHandle, model: Model) {
     let s3 = Instant::now();
 
-    // 直接使用 sidecar API
-    let bun_command = handle.shell().sidecar("bun").unwrap().args([ts_path, &model.name]);
-
-    // 使用本地 Runtime 阻塞等待（安全）
-    let rt = tokio::runtime::Runtime::new().unwrap();
-    let output = rt.block_on(bun_command.output())
-        .expect("Failed to run bun");
-    if !output.status.success() {
-        panic!("Bun failed: {}", StdString::from_utf8_lossy(&output.stderr));
-    }
+    let (nodes, edges) = layout_model(&model);
+    println!("> v:{}, e:{}", nodes.len(), edges.len());
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
-    let s4 = Instant::now();
-    let g = tmp_folder.join("ts.json");
-    let js_ret: JSLayoutRet = read_from(&g);
-    println!("> e:{}, v:{}", js_ret.edges.len(), js_ret.nodes.len());
-    println!("decode costs {:?} {:?}", &model.name, s4.elapsed());
-
-    let result = merge_ret(js_ret, model);
+    let result = LayoutRet {
+        model,
+        nodes,
+        edges,
+    };
     // 发送单图解析结果事件到前端
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
-}
-
-fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
-    let file = create_file_640(path).unwrap();
-    let writer = BufWriter::new(file);
-    serde_json::to_writer(writer, data).unwrap()
-}
-
-#[derive(Debug, Deserialize)]
-struct JSEdge {
-    source: String,
-    target: String,
-    points: Vec<Point>,
-}
-
-impl From<JSEdge> for RenderEdge {
-    fn from(value: JSEdge) -> Self {
-        let (x, y, width, height) = calc_edge_bounding(&value.points);
-        let path = line_curve(&value.points);
-
-        Self {
-            source: value.source,
-            target: value.target,
-            points: value.points,
-            x,
-            y,
-            width,
-            height,
-            path,
-        }
-    }
-}
-
-impl FromIterator<JSEdge> for Vec<RenderEdge> {
-    fn from_iter<T: IntoIterator<Item = JSEdge>>(iter: T) -> Self {
-        iter.into_iter().map(|j| RenderEdge::from(j)).collect()
-    }
-}
-
-#[allow(non_snake_case)]
-#[derive(Debug, Deserialize)]
-struct JSNode {
-    id: String,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    opType: String,
-}
-
-impl From<JSNode> for RenderNode {
-    fn from(value: JSNode) -> Self {
-        Self {
-            id: value.id,
-            x: value.x.round() as i32,
-            y: value.y.round() as i32,
-            width: value.width.round() as i32,
-            height: value.height.round() as i32,
-            opType: value.opType,
-        }
-    }
-}
-
-impl FromIterator<JSNode> for Vec<RenderNode> {
-    fn from_iter<T: IntoIterator<Item = JSNode>>(iter: T) -> Self {
-        iter.into_iter().map(|j| RenderNode::from(j)).collect()
-    }
-}
-
-#[derive(Debug, Deserialize)]
-struct JSLayoutRet {
-    nodes: Vec<JSNode>,
-    edges: Vec<JSEdge>,
-}
-
-fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
-    LayoutRet {
-        nodes: jsr.nodes.into_iter().collect(),
-        edges: jsr.edges.into_iter().collect(),
-        model,
-        subgraphes: HashMap::new(),
-    }
-}
-
-fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
-    let file = File::open(path).unwrap();
-    let reader = BufReader::new(file);
-    serde_json::from_reader::<_, T>(reader).unwrap()
 }
 
 #[tauri::command]
@@ -461,49 +376,6 @@ fn wrap<T>(src: Result<T>) -> AppResult<T> {
     src.map_err(|e| e.into())
 }
 
-fn create_file_640<P: AsRef<Path>>(path: P) -> io::Result<File> {
-    #[cfg(unix)]
-    {
-        use std::{
-            fs::{OpenOptions, Permissions},
-            os::unix::fs::PermissionsExt,
-        };
-
-        let path = path.as_ref();
-        let file = OpenOptions::new().create(true).write(true).open(path)?;
-
-        let permissions = Permissions::from_mode(0o640);
-        file.set_permissions(permissions)?;
-
-        Ok(file)
-    }
-
-    #[cfg(windows)]
-    {
-        File::create(path)
-    }
-}
-
-fn create_dir_750<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
-
-        let path = path.as_ref();
-        create_dir_all(path)?;
-
-        let permissions = Permissions::from_mode(0o750);
-        fs::set_permissions(path, permissions)?;
-    }
-
-    #[cfg(windows)]
-    {
-        let path = path.as_ref();
-        create_dir(path)?
-    }
-
-    Ok(())
-}
 fn check_path(path: &str) -> AppResult<()> {
     let result = FileExt::validate(path);
     match result {

@@ -1,70 +1,83 @@
-// Copyright (c) 2025, Huawei Technologies Co., Ltd.
-// All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0  (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+use crate::{EdgeKey, NodeKey, RankGraph};
+use crate::rank::tight_graph::{TightGraphEdge, TightGraphNode};
+use super::TightGraph;
 
-use crate::{Edge, Graph, GraphEdge, GraphNode, Key, EMPTY_KEY};
+pub(super) fn feasible_tree(g: &mut RankGraph) -> TightGraph {
+    let mut t = TightGraph::default();
 
-impl Graph {
-    pub(super) fn feasible_tree(&mut self) -> Graph {
-        let mut t: Graph = Graph::new(false, false);
+    let start = g.next_node();
+    let size = g.nodes.len();
+    t.set_node(start, Some(TightGraphNode::default()));
 
-        let start = self.nodes().first().copied().unwrap_or(EMPTY_KEY);
-        let size = self.nodes.len();
-        t.set_node(start, Some(GraphNode::default()));
-
-        while tight_tree(&mut t, self) < size {
-            if let Some(edge) = find_min_stack_edge(&t, self) {
-                let delta =
-                    if t.has_node(&edge.source) { self.slack(edge) } else { -self.slack(edge) };
-                shift_ranks(&t, self, delta);
+    let mut edge: Option<EdgeKey> = None;
+    let mut delta: Option<i32> = None;
+    while tight_tree(&mut t, g) < size {
+        edge = find_min_stack_edge(&t, g);
+        if let Some(edge_) = edge {
+            if t.has_node(&edge_.source) {
+                delta = Some(g.slack(&edge_));
+            } else {
+                delta = Some(-1 * g.slack(&edge_));
             }
+            shift_ranks(&t, g, delta.unwrap_or(0));
         }
-
-        t
     }
+
+    t
 }
 
-fn tight_tree(t: &mut Graph, g: &Graph) -> usize {
-    let mut stack: Vec<Key> = t.nodes();
-
-    while let Some(curr) = stack.pop() {
-        for edge in g.node_edges(&curr) {
-            let source = edge.source;
-            let key = if curr == source { edge.target } else { edge.source };
-            if !t.has_node(&key) && g.slack(edge) == 0 {
-                t.set_node(key, Some(GraphNode::default()));
-                t.set_edge_undirected(curr, key, Some(GraphEdge::default()));
-                stack.push(key);
+fn tight_tree(t: &mut TightGraph, g: &RankGraph) -> usize {
+    fn dfs(v: &NodeKey, t: &mut TightGraph, g: &RankGraph) {
+        let node_edges = g.node_edges(v);
+        for node_edge in node_edges {
+            let edge_v = node_edge.source;
+            let mut _w: Option<&NodeKey> = None;
+            if v == &edge_v {
+                _w = Some(&node_edge.target);
+            } else {
+                _w = Some(&edge_v);
+            }
+            let w = _w.unwrap().clone();
+            if !t.has_node(&w) && g.slack(&node_edge) == 0 {
+                t.set_node(w, Some(TightGraphNode::default()));
+                t.set_edge(*v, w, TightGraphEdge::default());
+                dfs(&w, t, g);
             }
         }
     }
 
+    let nodes = t.nodes();
+    for node_id in nodes.into_iter() {
+        dfs(&node_id, t, g);
+    }
     t.nodes.len()
 }
 
-fn find_min_stack_edge(t: &Graph, g: &Graph) -> Option<Edge> {
-    g.edges
-        .values()
-        .filter_map(|&e| (t.has_node(&e.source) != t.has_node(&e.target)).then(|| (e, g.slack(e))))
-        .min_by_key(|(_, slack)| *slack)
-        .map(|(e, _)| e)
+fn find_min_stack_edge(t: &TightGraph, g: &RankGraph) -> Option<EdgeKey> {
+    let edges = g.edges();
+    let result = edges
+        .iter()
+        .map(|e| {
+            let mut e_: Option<i32> = None;
+            if t.has_node(&e.source) != t.has_node(&e.target) {
+                e_ = Some(g.slack( e));
+            }
+            (e, e_)
+        })
+        .filter(|(e, e_)| e_.is_some())
+        .min_by(|(e1, e1_), (e2, e2_)| {
+            return e1_.unwrap().cmp(&e2_.unwrap());
+        });
+
+    if result.is_some() { Some(result.unwrap().0.clone()) } else { None }
 }
 
-fn shift_ranks(t: &Graph, g: &mut Graph, delta: i32) {
-    for node_id in t.nodes.keys() {
-        if let Some(node) = g.node_mut(node_id) {
-            node.rank = Some(node.rank.unwrap_or(0).wrapping_add(delta));
+fn shift_ranks(t: &TightGraph, g: &mut RankGraph, delta: i32) {
+    let nodes = t.nodes();
+    for node_id in nodes {
+        let node_ = g.node_mut(&node_id);
+        if let Some(node) = node_ {
+            node.rank = Some(node.rank.unwrap_or(0) + delta);
         }
     }
 }

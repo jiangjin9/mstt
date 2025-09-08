@@ -1,231 +1,168 @@
-//! ### Idea from Sander's "Layout of Compound Directed Graphs."
-//!
-//! A nesting graph creates dummy nodes for the tops and bottoms of subgraphs,
-//! adds appropriate edges to ensure that all cluster nodes are placed between
-//! these boundaries, and ensures that the graph is connected.
-//!
-//! In addition, through the use of the minlen property, that nodes
-//! and subgraph border nodes to not end up on the same rank.
-//!
-//! Pre-Conditions:
-//!
-//!    1. Input graph is a DAG
-//!    2. Nodes in the input graph has a minlen attribute
-//!
-//! Post-Conditions:
-//!
-//!    1. The Input graph is connected.
-//!    2. Dummy nodes are added for the tops and bottoms of subgraphs.
-//!    3. The minlen attribute for nodes is adjusted to ensure nodes do not
-//!       get placed on the same rank as subgraph border nodes.
-
-// Copyright (c) 2025, Huawei Technologies Co., Ltd.
-// All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0  (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+use std::mem;
 
 use ahash::{HashMap, HashMapExt};
 
-use crate::{
-    Dummy::{Border, Root},
-    EMPTY_ROOT, Graph, GraphEdge, GraphNode, Key,
-};
+use crate::{Dummy, GRAPH_NODE, GraphEdge, GraphNode, LayoutGraph, NodeKey, keyof};
 
-impl Graph {
-    pub(super) fn nesting_run(&mut self) {
-        let root = self.init_nesting();
-        let node_sep = self.calculate_node_sep();
-        self.adjust_edge_minlen(node_sep);
-        self.process_children(root, node_sep);
-        self.config.node_rank_factor = node_sep as f32;
-    }
-
-    pub(super) fn nesting_cleanup(&mut self) {
-        if let Some(root) = &self.nesting_root.clone() {
-            self.remove_node(root);
-        }
-        self.nesting_root = None;
-
-        for edge in self.edges() {
-            if let Some(ge) = self.edge1(edge) {
-                ge.nesting.then(|| self.remove_edge1(edge));
+impl LayoutGraph {
+    pub(super) fn nesting_graph_run(&mut self) {
+        let graph_node = GraphNode::default();
+        let root = self.add_dummy_node(Dummy::Root, graph_node);
+        let depths = self.tree_depths();
+        let mut height: usize = 0;
+        for depth in depths.values() {
+            if depth > &height {
+                height = depth.to_owned();
             }
         }
-    }
-
-    fn init_nesting(&mut self) -> Key {
-        let root = self.add_dummy_node(Root, GraphNode::default());
-        self.nesting_root = Some(root);
-        root
-    }
-
-    fn calculate_node_sep(&self) -> i32 {
-        let (_, max_height) = self.tree_depths();
-        (2 * max_height + 1) as i32
-    }
-
-    fn adjust_edge_minlen(&mut self, node_sep: i32) {
-        for edge in self.edge_values.values_mut() {
-            edge.minlen = Some(edge.minlen.unwrap() * node_sep);
+        if height > 0 {
+            height -= 1;
         }
-    }
 
-    fn process_children(&mut self, root: Key, node_sep: i32) {
+        let node_sep = (2 * height + 1) as f32;
+        self.config.nesting_root = Some(root);
+
+        // Multiply minlen by nodeSep to align nodes on non-border ranks.
+
+        for edge in self.edges.values_mut() {
+            edge.min_len *= node_sep
+        }
+
+        // Calculate a weight that is sufficient to keep subgraphs vertically compact
         let weight = self.sum_weights() + 1.0;
-        let mut stack: Vec<Key> = self.children(&EMPTY_ROOT).into_iter().collect();
 
-        let (depths, max_height) = self.tree_depths();
+        // Create border nodes and link them up
+        let children = self.children(&GRAPH_NODE);
+        for child_id in children {
+            self.dfs(root, node_sep, weight, height, &depths, child_id);
+        }
 
-        while let Some(key) = stack.pop() {
-            if self.children(&key).is_empty() {
-                if key != root {
-                    self.set_edge(root, key, Some(GraphEdge::with_minlen(node_sep)));
-                }
-                continue;
+        // Save the multiplier for node layers for later removal of empty border
+        // layers.
+        self.config.node_rank_factor = Some(node_sep);
+    }
+
+    fn tree_depth_dfs(
+        &mut self,
+        node_id: NodeKey,
+        depth: usize,
+        depths: &mut HashMap<NodeKey, usize>,
+    ) {
+        let children = self.children(&node_id);
+        for child_id in children {
+            // recursion for child node ids
+            self.tree_depth_dfs(child_id, depth + 1, depths);
+        }
+        // setting for current node
+        depths.insert(node_id, depth);
+    }
+
+    fn tree_depths(&mut self) -> HashMap<NodeKey, usize> {
+        let mut depths = HashMap::new();
+
+        // processing root nodes
+        for node_id in self.children(&GRAPH_NODE) {
+            self.tree_depth_dfs(node_id, 1, &mut depths);
+        }
+        depths
+    }
+
+    fn dfs(
+        &mut self,
+        root: NodeKey,
+        node_sep: f32,
+        weight: f32,
+        height: usize,
+        depths: &HashMap<NodeKey, usize>,
+        node_id: NodeKey,
+    ) {
+        let children = self.children(&node_id);
+        if children.is_empty() {
+            if node_id != root {
+                let mut graph_edge = GraphEdge::default();
+                graph_edge.min_len = node_sep;
+                graph_edge.weight = 0.0;
+                self.set_edge(root, node_id, Some(graph_edge));
+            }
+            return;
+        }
+
+        let top = self.add_dummy_node(Dummy::Border, GraphNode::default());
+        let bottom = self.add_dummy_node(Dummy::Border, GraphNode::default());
+
+        self.set_parent(&top, Some(node_id));
+        self.set_parent(&bottom, Some(node_id));
+
+        if let Some(border) = self.node_borders.get_mut(&node_id) {
+            border.top = Some(top);
+            border.bottom = Some(bottom);
+        }
+
+        for child_id in children.into_iter() {
+            self.dfs(root, node_sep, weight, height, depths, child_id);
+
+            let Some(border) = self.node_borders.get(&child_id) else { continue };
+
+            let border_top = border.top;
+            let border_bottom = border.bottom;
+
+            let mut child_top = child_id;
+            let mut child_bottom = child_id;
+            let mut this_weight: f32 = weight;
+            let mut minlen: usize = 1;
+
+            if let Some(border_top) = border_top {
+                child_top = border_top;
+                this_weight = 2.0 * weight;
+            }
+            if let Some(border_bottom) = border_bottom {
+                child_bottom = border_bottom;
             }
 
-            let (top, bottom) = self.link_border_nodes(key);
-            self.update_node_borders(key, top, bottom);
-
-            for k in self.children(&key) {
-                let (child_top, child_bottom, this_weight) = self.nodes[&k].top_bottom(k, weight);
-                let minlen =
-                    if child_top == child_bottom { max_height - depths[&k] + 1 } else { 1 };
-                self.add_border_edge(minlen, this_weight, top, bottom, child_top, child_bottom);
-                stack.push(k);
+            if child_top == child_bottom {
+                minlen = height - depths.get(&node_id).copied().unwrap_or(0) + 1;
             }
 
-            if self.parent(&key).is_none() {
-                self.set_edge(
-                    root,
-                    top,
-                    Some(GraphEdge::with_minlen_nesting(depths[&key] + max_height)),
-                );
-            }
-        }
-    }
+            let ct =
+                GraphEdge { min_len: minlen as f32, weight: this_weight, ..GraphEdge::default() };
+            self.nesting_edges.push(keyof(top, child_top));
+            self.set_edge(top, child_top, Some(ct));
 
-    fn link_border_nodes(&mut self, key: Key) -> (Key, Key) {
-        let top = self.add_border_node();
-        let bottom = self.add_border_node();
-        self.set_parent(top, Some(key));
-        self.set_parent(bottom, Some(key));
-        (top, bottom)
-    }
-
-    fn update_node_borders(&mut self, key: Key, top: Key, bottom: Key) {
-        if let Some(node) = self.node_mut(&key) {
-            node.border_top = Some(top);
-            node.border_bottom = Some(bottom);
-        }
-    }
-}
-
-impl GraphEdge {
-    fn with_minlen(minlen: i32) -> Self {
-        GraphEdge { minlen: Some(minlen), weight: Some(0.0), ..GraphEdge::default() }
-    }
-
-    fn with_minlen_nesting(minlen: usize) -> Self {
-        GraphEdge {
-            minlen: Some(minlen as i32),
-            weight: Some(0.0),
-            nesting: true,
-            ..GraphEdge::default()
-        }
-    }
-}
-
-impl Graph {
-    fn tree_depths(&self) -> (HashMap<Key, usize>, usize) {
-        let mut depths: HashMap<Key, usize> = HashMap::new();
-        let mut stack: Vec<(Key, usize)> = Vec::new();
-        let mut max_depth: usize = 0;
-
-        for node_id in self.children(&EMPTY_ROOT) {
-            stack.push((node_id, 1));
+            let cb =
+                GraphEdge { min_len: minlen as f32, weight: this_weight, ..GraphEdge::default() };
+            self.nesting_edges.push(keyof(child_bottom, bottom));
+            self.set_edge(child_bottom, bottom, Some(cb));
         }
 
-        while let Some((node_id, depth)) = stack.pop() {
-            for child_id in self.children(&node_id) {
-                stack.push((child_id, depth + 1));
-            }
-            depths.insert(node_id, depth);
-            max_depth = max_depth.max(depth);
+        if self.parent(&node_id).is_none() {
+            let mut graph_edge = GraphEdge::default();
+            graph_edge.min_len = (depths.get(&node_id).copied().unwrap_or(0) + height) as f32;
+            graph_edge.weight = 0.0;
+            self.nesting_edges.push(keyof(root, top));
+            self.set_edge(root, top, Some(graph_edge));
         }
-
-        if max_depth > 0 {
-            max_depth -= 1;
-        }
-
-        (depths, max_depth)
     }
 
     fn sum_weights(&self) -> f32 {
-        let mut sum_weight: f32 = 0.0;
+        self.edges.values().map(|e| e.weight).sum()
+    }
 
-        for edge in self.edge_values.values() {
-            if let Some(weight) = edge.weight {
-                sum_weight += weight;
+    pub(super) fn nesting_graph_cleanup(&mut self) {
+        if let Some(nr) = self.config.nesting_root {
+            self.remove_node(&nr);
+        }
+        self.config.nesting_root = None;
+
+        let self_ptr = self as *mut LayoutGraph;
+
+        unsafe {
+            let self_mut = &mut *self_ptr;
+
+            for ek in mem::take(&mut self.nesting_edges) {
+                if let Some(edge) = self.edges.get(&ek) {
+                    self_mut.remove_edge(&ek.source, &ek.target);
+                }
             }
         }
-
-        sum_weight
-    }
-}
-
-impl Graph {
-    fn add_border_node(&mut self) -> Key {
-        self.add_dummy_node(Border, GraphNode::default())
-    }
-
-    fn add_border_edge(
-        &mut self,
-        minlen: usize,
-        weight: f32,
-        top: Key,
-        bottom: Key,
-        child_top: Key,
-        child_bottom: Key,
-    ) {
-        let top_edge = GraphEdge {
-            minlen: Some(minlen as i32),
-            weight: Some(weight),
-            nesting: true,
-            ..GraphEdge::default()
-        };
-        self.set_edge(top, child_top, Some(top_edge));
-
-        let bottom_edge = GraphEdge {
-            minlen: Some(minlen as i32),
-            weight: Some(weight),
-            nesting: true,
-            ..GraphEdge::default()
-        };
-        self.set_edge(child_bottom, bottom, Some(bottom_edge));
-    }
-}
-
-impl GraphNode {
-    fn top_bottom(&self, key: Key, weight: f32) -> (Key, Key, f32) {
-        let (top, this_weight) = if let Some(border_top) = self.border_top {
-            (border_top, 2.0 * weight)
-        } else {
-            (key, weight)
-        };
-
-        let bottom = if let Some(border_bottom) = self.border_bottom { border_bottom } else { key };
-
-        (top, bottom, this_weight)
     }
 }
