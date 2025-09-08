@@ -143,62 +143,61 @@ class GraphUtils:
             return default_value
 
     @staticmethod
-    def safe_get_node_info(request, default_value=None):
-        node_info = request.args.get('nodeInfo')
+    def safe_get_request_data(request, data_type='nodeInfo', default_value=None):
+        """
+        安全获取并验证请求中的JSON数据
+
+        Args:
+            request: Flask请求对象
+            data_type: 数据类型，'nodeInfo' 或 'metaData'
+            default_value: 解析失败时返回的默认值
+        
+        Returns:
+            dict: 解析并处理后的数据字典，或默认值
+        """
+        # 定义不同数据类型的必要字段
+        required_fields_map = {
+            'nodeInfo': ["nodeName", "nodeType"],
+            'metaData': ["tag", "run"]
+        }
+
+        # 获取对应的必要字段
+        required_fields = required_fields_map.get(data_type)
+        if not required_fields:
+            logger.error(f"Unsupported data type: {data_type}")
+            return default_value
+
+        # 从请求参数中获取数据
+        data_str = request.args.get(data_type)
+        if data_str is None:
+            logger.error(f"{data_type} parameter is missing in request")
+            return default_value
+
         try:
-            node_info_str = str(node_info)
-            # 验证必要字段是否存在
-            required_fields = ["nodeName", "nodeType"]
-            for field in required_fields:
-                if field not in node_info:
-                    logger.error(f"Field {field} is missing in nodeInfo.")
-                    return default_value
+            data_str = str(data_str)
             # 安全解析JSON
-            parsed_info = GraphUtils.safe_json_loads(node_info_str)
+            parsed_data = GraphUtils.safe_json_loads(data_str)
+
+            # 验证必要字段是否存在
+            for field in required_fields:
+                if field not in parsed_data:
+                    logger.error(f"Field {field} is missing in {data_type}.")
+                    return default_value
             # 特殊字符过滤/转义
             sanitized = {}
-            for key, value in parsed_info.items():
+            for key, value in parsed_data.items():
                 if isinstance(value, str):
                     # HTML转义
                     sanitized[key] = html.escape(value)
                 else:
                     sanitized[key] = value
             return sanitized
-        except json.JSONDecodeError:
-            logger.error("NodeInfo parameter is not in valid JSON format.")
-            return default_value
-        except Exception as e:
-            logger.error(f"An error occurred while parsing the nodeInfo parameter: {str(e)}")
-            return default_value
-
-    @staticmethod
-    def safe_get_meta_data(request, default_value=None):
-        meta_data = request.args.get('metaData')
-        try:
-            meta_data_str = str(meta_data)
-            # 验证必要字段是否存在
-            required_fields = ["tag", "run"]
-            for field in required_fields:
-                if field not in meta_data:
-                    logger.error(f"Field {field} is missing in metadata.")
-                    return default_value
-            # 安全解析JSON
-            parsed_info = GraphUtils.safe_json_loads(meta_data_str)
-            # 特殊字符过滤/转义
-            sanitized = {}
-            for key, value in parsed_info.items():
-                if isinstance(value, str):
-                    #HTML转义
-                    sanitized[key] = html.escape(value)
-                else:
-                    sanitized[key] = value
-            return sanitized
 
         except json.JSONDecodeError:
-            logger.error("MetaData parameter is not in valid JSON format.")
+            logger.error(f"{data_type} parameter is not in valid JSON format.")
             return default_value
         except Exception as e:
-            logger.error(f"An error occurred while parsing the metatdata parameter: {str(e)}")
+            logger.error(f"An error occurred while parsing the {data_type} parameter: {str(e)}")
             return default_value
 
     @staticmethod   
