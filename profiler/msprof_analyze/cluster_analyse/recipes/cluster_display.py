@@ -24,7 +24,8 @@ import plotly.graph_objects as go
 from matplotlib.colors import TABLEAU_COLORS
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
-from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore  
+from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore
+import os  
 
 logger = logging.getLogger("cluster_display")
 
@@ -509,3 +510,321 @@ class RLAnalysisChart:
             return grouped_df
 
         return grouped_df
+
+
+class DPAnalysisDisplay:
+    '''Display plots for DP analysis results'''
+    DEFAULT_DPI = 150
+    DEFAULT_MARKER_SIZE = 4
+    DEFAULT_LINE_WIDTH = 1.5
+    KEY_LINE_STYLE = '--'
+    KEY_LINE_WIDTH = 2.0
+    KEY_LINE_ALPHA = 0.8
+    ARROW_Y_PERCENT = 0.85
+    ARROW_TEXT_OFFSET = 0.02
+    COLOR_EARLIEST = '#D62728'  # red
+    COLOR_LATEST = '#1F77B4'    # blue
+    COLOR_GLOBAL_EARLIEST = '#FF7F0E'  # orange
+    COLOR_GLOBAL_LATEST = '#2CA02C'    # green
+    FALLBACK_COLOR = '#7F7F7F'  # gray
+
+    def __init__(self, df: pd.DataFrame, output_path: str = None):
+        self._validate_input_df(df)
+        self.df = df
+        self.unique_ranks = sorted(self.df['RankId'].unique())
+        if len(self.unique_ranks) < 2:
+            raise ValueError("At least two ranks are required for DP analysis visualization.")
+        self.output_path = output_path
+        self.rank_color_map = self._init_rank_colors()
+        self.rank_step_stats = self._calc_rank_step_stats()
+        self.metrics_dict = self._calc_rank_metrics()
+        logger.info("DP analysis visualization initialized successfully.")
+
+    def _validate_input_df(self, df: pd.DataFrame):
+        '''Validate input DataFrame structure'''
+        required_columns = ['RankId', 'StepId', 'StartTimeMs', 'EndTimeMs', 'DurationMs', 'OutTokens']
+        missing_columns = [col for col in required_columns if col not in df.columns]
+        if missing_columns:
+            raise ValueError(f"Input DataFrame is missing required columns: {', '.join(missing_columns)}")
+    
+    def _init_rank_colors(self):
+        '''Initialize a color map for ranks'''
+        colors = list(TABLEAU_COLORS.values())
+        rank_color_map = {}
+        for i, rank in enumerate(self.unique_ranks):
+            rank_color_map[rank] = colors[i % len(colors)]
+        return rank_color_map
+    
+    def _calc_rank_step_stats(self):
+        '''Calculate step statistics per rank'''
+        rank_stats = self.df.groupby('RankId')['StepId'].agg(
+            MinStep='min', 
+            MaxStep='max', 
+            StepCount = 'count'
+        ).reset_index()
+        return rank_stats
+    
+    def _get_y_bounds(self, token_series: pd.Series):
+        '''Get y-axis bounds with some padding'''
+        y_min = max(0, token_series.min() * 0.9)
+        y_max = token_series.max() * 1.1
+        return y_min, y_max
+
+    def get_rank_color(self, rank_id):
+        '''Get color for a given rank'''
+        return self.rank_color_map.get(rank_id, self.FALLBACK_COLOR)
+    
+    def plot_out_tokens_step(self,
+                            show_chart: bool = False,
+                            chart_title: str = 'OutTokens Variation Over Steps',
+                            dpi: int = DEFAULT_DPI,
+                            marker_size: int = DEFAULT_MARKER_SIZE,
+                            line_width: float = DEFAULT_LINE_WIDTH):
+        '''plot main chart of out tokens vs step id'''
+        #1. get key steps for annotations(earliest and latest steps)
+        earliest_rank = self.rank_step_stats.loc[self.rank_step_stats['MaxStep'].idxmin()]
+        latest_rank = self.rank_step_stats.loc[self.rank_step_stats['MaxStep'].idxmax()]
+        earliest_step, latest_step = int(earliest_rank['MaxStep']), int(latest_rank['MaxStep'])
+        step_diff = latest_step - earliest_step
+        #2. basic plot configuration
+        plt.rcParams.update({
+            'font.size': 12,'axes.titlesize': 14,'axes.labelsize': 12,
+            'legend.fontsize': 10,'figure.titlesize': 16,'xtick.labelsize': 9,
+            'ytick.labelsize': 9,'figure.facecolor': 'white'
+        })
+        fig, ax = plt.subplots(figsize=(16, 10), dpi=dpi)
+        y_min, y_max = self._get_y_bounds(self.df['OutTokens'])
+        unique_steps = sorted(self.df['StepId'].unique())
+        
+        #3. plot trends for each rank
+        for rank in tqdm(self.unique_ranks, desc="Plotting ranks"):
+            rank_df = self.df[self.df['RankId'] == rank].sort_values(by='StepId')
+            max_step = int(self.rank_step_stats[self.rank_step_stats['RankId'] == rank]['MaxStep'].iloc[0])
+            ax.plot(
+                rank_df['StepId'], rank_df['OutTokens'], 
+                label=f'Rank {rank} (MaxStep={max_step})', color=self.get_rank_color(rank),
+                marker='o', markersize=marker_size, linewidth=line_width,
+                alpha=0.8, zorder=5
+            )
+        
+        #4. plot vertical lines for earliest and latest steps
+        def add_key_line(step: int, label: str, color: str, is_earliest: bool):
+            ax.axvline(
+                x=step, color=color, linestyle=self.KEY_LINE_STYLE, 
+                linewidth=self.KEY_LINE_WIDTH, alpha=self.KEY_LINE_ALPHA,
+                label=label, zorder=6
+            )
+            ax.text(
+                step, y_max * 0.95, label, 
+                color=color, fontsize=9, fontweight='bold',
+                ha='right' if is_earliest else 'left', va='center'
+            )
+        
+        add_key_line(earliest_step, f'Earliest End Step: {earliest_step}', self.COLOR_EARLIEST, True)
+        add_key_line(latest_step, f'Latest End Step: {latest_step}', self.COLOR_LATEST, False)
+        
+        #5. plot mark points for earliest and latest steps
+        def mark_key_point(rank_stats: pd.Series, is_earliest: bool):
+            rank_id = int(rank_stats['RankId'])
+            step_id = int(rank_stats['MaxStep'])
+            out_tokens = self.df[(self.df['RankId'] == rank_id) & (self.df['StepId'] == step_id)]['OutTokens'].values[0]
+            
+            color = self.COLOR_GLOBAL_EARLIEST if is_earliest else self.COLOR_GLOBAL_LATEST
+            marker = 'o' if is_earliest else 'X'
+            label = 'Earliest End Step' if is_earliest else 'Latest End Step'
+            
+            ax.plot(
+                step_id, out_tokens, marker=marker, color=color, markersize=12,
+                markeredgecolor='white', markeredgewidth=2, label=label, zorder=10
+            )
+
+            bubble_rate = self.metrics_dict[rank_id]['bubble_rate']
+            throughput = self.metrics_dict[rank_id]['throughput']
+            annot_text = (f'Rank {rank_id}\nStep {step_id}\nBubbleRate {bubble_rate}%\nThroughput {throughput}tokens/s')
+            x_offset = -4 if is_earliest else 4
+            ax.annotate(
+                annot_text, xy=(step_id, out_tokens), 
+                xytext=(step_id + x_offset, out_tokens + y_max * 0.05),
+                textcoords='data', fontsize=9, color=color, ha='right' if is_earliest else 'left',
+                arrowprops=dict(arrowstyle='->', color=color, lw=1.2, alpha=0.8),
+                bbox=dict(boxstyle='round,pad=0.3', fc='white', ec=color, lw=1),
+                zorder=10
+            )
+        
+        mark_key_point(earliest_rank, is_earliest=True)
+        mark_key_point(latest_rank, is_earliest=False)
+        
+        #6. plot step difference arrow
+        if step_diff > 0:
+            arrow_y = y_min + (y_max - y_min) * self.ARROW_Y_PERCENT
+            text_y = arrow_y - (y_max - y_min) * self.ARROW_TEXT_OFFSET
+            
+            ax.annotate(
+                '', xy=(latest_step, arrow_y), xytext=(earliest_step, arrow_y),
+                arrowprops=dict(arrowstyle='<->', color=self.FALLBACK_COLOR, 
+                                linewidth=2.0, alpha=0.8, shrinkA=0, shrinkB=0),
+                zorder=9
+            )
+            
+            ax.text(
+                (earliest_step + latest_step) / 2, text_y,
+                f'Step Difference: {step_diff}', 
+                fontsize=10, fontweight='bold', color=self.FALLBACK_COLOR,
+                bbox=dict(boxstyle='round,pad=0.3', fc='white', alpha=0.95, ec=self.FALLBACK_COLOR, lw=1),
+                ha='center', va='top', zorder=9
+            )
+        
+        #7. plot final configuration
+        ax.set_title(chart_title, fontsize=16, fontweight='bold', pad=20)
+        ax.set_xlabel('Step ID', fontsize=14, labelpad=15)
+        ax.set_ylabel('Output Tokens', fontsize=14, labelpad=15)
+        ax.legend(loc='upper left', fontsize=10)
+        ax.set_ylim(y_min, y_max)
+        
+        tick_interval = max(1, math.ceil(len(unique_steps) // 20)) if len(unique_steps) > 40 else 1
+        ax.set_xticks(unique_steps[::tick_interval])
+        ax.tick_params(axis='x', rotation=45)
+        
+        ax.legend(loc='center left', bbox_to_anchor=(1.01, 0.5), fontsize=10, framealpha=0.9, ncol=1, frameon=True)
+        ax.grid(True, linestyle='-', alpha=0.3, linewidth=0.5)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        
+        #8. save or show chart
+        plt.tight_layout()
+        plt.subplots_adjust(right=0.85)
+        plt.savefig(self.output_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+        if show_chart:
+            plt.show()
+        plt.close(fig)
+        logger.info(f"OutTokens vs Steps chart saved to {self.output_path}")
+        
+    def plot_rank_subplots(self,
+                        show_chart: bool = False, 
+                        dpi: int = DEFAULT_DPI,
+                        marker_size: int = DEFAULT_MARKER_SIZE,
+                        line_width: float = DEFAULT_LINE_WIDTH,
+                        ncols: int = 2):
+        '''plot sub charts for each rank'''
+        global_earliest_step = int(self.rank_step_stats['MaxStep'].min())
+        global_latest_step = int(self.rank_step_stats['MaxStep'].max())
+        
+        #1. subplot layout configuration
+        nrows = math.ceil(len(self.unique_ranks) / ncols)
+        fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=(10 * ncols, 6 * nrows), squeeze=False, dpi=dpi)
+        fig.suptitle(
+            f'Output Tokens Variation Per Rank (Earliest End Step: {global_earliest_step}, Latest End Step: {global_latest_step})', 
+            fontsize=16, fontweight='bold', y=0.98
+        )
+        
+        #2. basic style configuration
+        plt.rcParams.update({
+            "font.size": 9, "axes.titlesize": 12, "axes.labelsize": 10,
+            "legend.fontsize": 8, "xtick.labelsize": 8,"ytick.labelsize": 8, 
+            "figure.facecolor": "white"
+        })
+        
+        #3. Iterate over ranks to plot each subplot
+        for idx, rank in enumerate(tqdm(self.unique_ranks, desc="Plotting Subplots")):
+            row, col = divmod(idx, ncols)
+            ax = axes[row][col]
+            rank_df = self.df[self.df['RankId'] == rank].sort_values(by='StepId')
+            step_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
+            rank_min_step, rank_max_step = int(step_stats['MinStep']), int(step_stats['MaxStep'])
+            step_count = int(step_stats['StepCount'])
+            y_min, y_max = self._get_y_bounds(rank_df['OutTokens'])
+            unique_steps = sorted(rank_df['StepId'].unique())
+            
+            # Plot line and markers
+            ax.plot(
+                rank_df['StepId'], rank_df['OutTokens'], 
+                label=f'Rank {rank} (Steps: {step_count})',
+                color=self.get_rank_color(rank),
+                marker='o', markersize=marker_size, linewidth=line_width,
+                alpha=0.8, zorder=5
+            )
+            
+            ax.axvline(
+                x=global_earliest_step, color=self.COLOR_EARLIEST, linestyle=self.KEY_LINE_STYLE,
+                linewidth=self.KEY_LINE_WIDTH, alpha=self.KEY_LINE_ALPHA,
+                label=f'Global Earliest End\nStep: {global_earliest_step}', zorder=6
+            )
+            ax.axvline(
+                x=global_latest_step, color=self.COLOR_LATEST, linestyle=self.KEY_LINE_STYLE,
+                linewidth=self.KEY_LINE_WIDTH, alpha=self.KEY_LINE_ALPHA,
+                label=f'Global Latest End\nStep: {global_latest_step}', zorder=6
+            )
+            
+            metrics = self.metrics_dict[rank]
+            metrics_text = (
+                f'Performance Metrics:\n'
+                f'Bubble Rate: {metrics["bubble_rate"]}%\n'
+                f'Throughput: {metrics["throughput"]} tokens/s\n'
+                f"Total Duration: {metrics['duration']} s\n"
+            )
+            
+            ax.text(
+                x=1.05, y=0.5, s=metrics_text, 
+                fontsize=8, color='#D32F2F', fontweight='bold',
+                transform=ax.transAxes, va='center', ha='left', 
+                bbox=dict(boxstyle='round,pad=0.4', fc='white', ec='#BDBDBD', alpha=0.9),
+                zorder=10
+            )
+            
+            ax.legend(loc='upper right', bbox_to_anchor=(0.99, 0.99), framealpha=0.95, frameon=True)
+            ax.set_xlabel('Step ID', labelpad=6)
+            ax.set_ylabel('Output Tokens', labelpad=6)
+            ax.set_title(f'Rank {rank} Trend', fontweight='bold', pad=8)
+            ax.set_ylim(y_min, y_max)
+            
+            tick_interval = max(1, math.ceil(len(unique_steps) // 20)) if len(unique_steps) > 40 else 1
+            ax.set_xticks(unique_steps[::tick_interval])
+            ax.tick_params(axis='x', rotation=45)
+            
+            ax.grid(True, linestyle='-', alpha=0.3, linewidth=0.5)
+            ax.spines['top'].set_visible(False)
+            ax.spines['right'].set_visible(False)
+        
+        #4. hide unused subplots
+        for idx in range(len(self.unique_ranks), nrows * ncols):
+            fig.delaxes(axes[idx // ncols][idx % ncols])
+
+        #5. save or show chart
+        subplot_path = os.path.splitext(self.output_path)[0] + '_subplots.png'
+        plt.tight_layout()
+        plt.subplots_adjust(top=0.93, hspace=0.45, wspace=0.35)
+        plt.savefig(subplot_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+        if show_chart:
+            plt.show()
+        plt.close(fig)
+        logger.info(f"Rank subplots chart saved to {subplot_path}")
+    
+    def _calc_rank_metrics(self):
+        '''
+        Calculate performance metrics for each rank
+        Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
+        Throughput = total_out_tokens / total_duration_seconds
+        Duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
+        '''
+        metrics_dict = {}
+        global_max_step = int(self.rank_step_stats['MaxStep'].max())
+        for rank in self.unique_ranks:
+            rank_df = self.df[self.df['RankId'] == rank]
+            rank_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
+            rank_min_step, rank_max_step = int(rank_stats['MinStep']), int(rank_stats['MaxStep'])
+            rank_min_start_time = rank_df[rank_df['StepId'] == rank_min_step]['StartTimeMs'].values[0]
+            rank_max_end_time = rank_df[rank_df['StepId'] == rank_max_step]['EndTimeMs'].values[0]
+            total_out_tokens = rank_df['OutTokens'].sum()
+            total_duration_seconds = (rank_max_end_time - rank_min_start_time) / 1000.0
+            
+            bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
+            throughput = round(total_out_tokens / total_duration_seconds, 2) if total_duration_seconds > 0 else 0.0
+            duration = round(total_duration_seconds, 2)
+            
+            metrics_dict[rank] = {
+                'bubble_rate': bubble_rate,
+                'throughput': throughput,
+                'duration': duration
+            }
+            
+        return metrics_dict
