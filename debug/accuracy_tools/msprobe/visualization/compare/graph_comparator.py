@@ -95,12 +95,13 @@ class GraphComparator:
                 # 真实数据比对只会得到基本信息，并没有精度指标，需要调用多进程对比接口
                 self._get_and_add_result(node_n, node_b)
             node_list.extend(node_n.subnodes)
+
         node_list = [node_root]
         while node_list:
             compare_single_node(node_list.pop(0))
 
     def _compare_nodes_fuzzy(self, node_root, check_shape=True):
-        def compare_single_node_fuzzy(node_n):
+        def compare_single_nodes_fuzzy(node_n):
             if node_n.op != NodeOp.function_api:
                 # 模块经过模糊匹配
                 node_b, ancestors_n, ancestors_b = Graph.fuzzy_match(node_n, self.graph_b.node_map.get(node_n.id),
@@ -122,7 +123,7 @@ class GraphComparator:
 
         node_list = [node_root]
         while node_list:
-            compare_single_node_fuzzy(node_list.pop(0))
+            compare_single_nodes_fuzzy(node_list.pop(0))
 
     def _parse_param(self, dump_path_param, output_path):
         self.dump_path_param = dump_path_param

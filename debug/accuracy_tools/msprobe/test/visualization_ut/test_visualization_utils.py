@@ -43,13 +43,14 @@ class TestMappingConfig(unittest.TestCase):
                 self.a = a
                 self.b = b
                 self.c = c
-
         input_args1 = TmpArgs('a', 123, [1, 2, 3])
         serializable_args1 = SerializableArgs(input_args1)
         self.assertEqual(serializable_args1.__dict__, input_args1.__dict__)
         input_args2 = TmpArgs('a', 123, lambda x: print(x))
         serializable_args2 = SerializableArgs(input_args2)
         self.assertNotEqual(serializable_args2.__dict__, input_args2.__dict__)
+
+
 
 
 if __name__ == '__main__':
