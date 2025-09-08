@@ -102,6 +102,7 @@ bool DynologTensorBoardLogger::validateLogDir(const std::string& path)
         LOG(ERROR) << "Error: Path is not owned by current user";
         return false;
     }
+
     return true;
 }
 
