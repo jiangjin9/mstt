@@ -1,0 +1,69 @@
+{
+  "name": "Single Graph",
+  "nodes": {
+    "node_6": {
+      "name": "node_6",
+      "opType": "ADD",
+      "input": []
+    },
+    "node_9": {
+      "name": "node_9",
+      "opType": "SUBTRACT",
+      "input": ["node_2"]
+    },
+    "node_7": {
+      "name": "node_7",
+      "opType": "SUBTRACT",
+      "input": []
+    },
+    "node_3": {
+      "name": "node_3",
+      "opType": "SUBTRACT",
+      "input": []
+    },
+    "node_4": {
+      "name": "node_4",
+      "opType": "ADD",
+      "input": ["node_3"]
+    },
+    "node_1": {
+      "name": "node_1",
+      "opType": "ADD",
+      "input": ["node_9","node_2"]
+    },
+    "node_8": {
+      "name": "node_8",
+      "opType": "ADD",
+      "input": ["node_2"]
+    },
+    "node_2": {
+      "name": "node_2",
+      "opType": "ADD",
+      "input": ["node_8","node_0","node_6"]
+    },
+    "node_5": {
+      "name": "node_5",
+      "opType": "SUBTRACT",
+      "input": []
+    },
+    "node_0": {
+      "name": "node_0",
+      "opType": "MULTIPLY",
+      "input": ["node_8"]
+    }
+  },
+  "edges": [
+    ["node_2", "node_9"],
+    ["node_3", "node_4"],
+    ["node_9", "node_1"],
+    ["node_2", "node_1"],
+    ["node_2", "node_8"],
+    ["node_8", "node_2"],
+    ["node_0", "node_2"],
+    ["node_6", "node_2"],
+    ["node_8", "node_0"]
+  ],
+  "parameters": {
+    
+  }
+}
