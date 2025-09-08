@@ -1,4 +1,4 @@
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -102,3 +102,33 @@ class MstxRangeExport(BaseStatsExport):
         super().__init__(db_path, recipe_name, step_range)
         filter_statement = "AND MSTX_EVENTS.startNs >= ? AND MSTX_EVENTS.startNs <= ?" if step_range else ""
         self._query = RANGE_QUERY.format(filter_statement)
+
+
+DP_QUERY = '''
+SELECT
+    MSG_IDS.value AS "msg",
+    MSTX_EVENTS.startNs AS "cann_ts",
+    TASK.startNs AS "device_ts",
+    MSTX_EVENTS.globalTid AS "tid"
+FROM
+    MSTX_EVENTS
+LEFT JOIN
+    TASK
+    ON MSTX_EVENTS.connectionId = TASK.connectionId
+LEFT JOIN
+    STRING_IDS AS MSG_IDS
+    ON MSTX_EVENTS.message = MSG_IDS.id
+LEFT JOIN
+    ENUM_MSTX_EVENT_TYPE
+    ON MSTX_EVENTS.eventType = ENUM_MSTX_EVENT_TYPE.id
+WHERE
+    MSTX_EVENTS.eventType = 0
+ORDER BY
+    MSTX_EVENTS.startNs
+    '''
+
+class MstxDPMarkExport(BaseStatsExport):
+
+    def __init__(self, db_path, recipe_name, step_range):
+        super().__init__(db_path, recipe_name, step_range)
+        self._query = DP_QUERY
