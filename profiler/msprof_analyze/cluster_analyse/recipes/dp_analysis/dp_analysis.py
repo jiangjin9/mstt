@@ -27,8 +27,8 @@ logger = get_logger()
 def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
     """
     marker数据预处理,解析msg字段中的json内容并展开为多列
-    msg字段示例: {"tid_range":0,"running_reqs":1,"waiting_reqs":0,"gpu_cache_usage":0.0,"out_tokens":16}
-    解析后会添加tid_range, running_reqs, waiting_reqs, gpu_cache_usage, out_tokens等列
+    msg字段示例: {"running_reqs":1,"waiting_reqs":0,"gpu_cache_usage":0.0,"out_tokens":16}
+    解析后会添加running_reqs, waiting_reqs, gpu_cache_usage, out_tokens列
     """
     if 'msg' not in mark_df.columns:
         logger.error("No 'msg' column found in marker data.")
@@ -78,6 +78,7 @@ class DPAnalysis(BaseRecipeAnalysis):
     #save files name
     EVENT_SUMMARY_FILE = "dp_event_summary.csv"
     EVENT_PLOTS_FILE = "dp_event_plot.png"
+    EVENT_SUBPLOTS_FILE = "dp_event_subplots.png"
     
     def __init__(self, params):
         super().__init__(params)
@@ -94,6 +95,7 @@ class DPAnalysis(BaseRecipeAnalysis):
         self.reducer_func(mapper_res)
         self.generate_dp_plots()
         self.generate_dp_subplots()
+        self.get_summary_csv()
         if self._export_type == Constant.DB:
             self.save_db()
         else:
@@ -105,6 +107,9 @@ class DPAnalysis(BaseRecipeAnalysis):
             logger.error("No data from mapper to reducer.")
             return
         mapper_res = list(filter(lambda x: x is not None, mapper_res))
+        if not mapper_res:
+            logger.error("All data from mapper are None after filtering.")
+            return
         self.dp_events = pd.concat(mapper_res)
     
     def _mapper_func(self, data_map, analysis_class):
@@ -118,23 +123,22 @@ class DPAnalysis(BaseRecipeAnalysis):
     def parse_dp_mstx_events(self, profiler_db_path, analysis_class, rank_id, step_range):
         '''parse dp mstx events from db'''
         # export marker data
-        mark_df = MstxDPMarkExport(profiler_db_path, analysis_class, step_range=None).read_export_db()
+        mark_df = MstxDPMarkExport(profiler_db_path, analysis_class, step_range).read_export_db()
         # export range data
         range_df = MstxRangeExport(profiler_db_path, analysis_class, step_range).read_export_db()
         
-        mstx_info = []
-        
         if mark_df is None or mark_df.empty:
             logger.warning(f"No marker data found for rank {rank_id}.")
-            return mstx_info
+            return
         
         if range_df is None or range_df.empty:
             logger.warning(f"No range data found for rank {rank_id}.")
-            return mstx_info
-        
+            return
+
         if len(mark_df) != len(range_df):
             logger.error(f"Marker and range data length mismatch for rank {rank_id}.")
             raise ValueError("Marker and range data length must be equal.")
+        
         range_df_id = range_df.copy()
         range_df_id['rank_id'] = rank_id
         range_df_id['step_id'] = range_df_id.index
@@ -143,6 +147,10 @@ class DPAnalysis(BaseRecipeAnalysis):
         
         suffixes = ('_marker', '_range')
         merged_df = pd.merge(processed_range_df, processed_mark_df, left_index=True, right_index=True, how='inner', suffixes=suffixes)
+        if len(merged_df) != len(processed_range_df) or len(merged_df) != len(processed_mark_df):
+            logger.warning(f"Data loss during merge for rank {rank_id}. "
+                f"Original: {len(processed_range_df)}, Merged: {len(merged_df)}")
+            
         formatted_df = format_columns(merged_df)
         return formatted_df
     
@@ -160,8 +168,7 @@ class DPAnalysis(BaseRecipeAnalysis):
             logger.warning("No DP events data to plot.")
             return
         output_path = os.path.join(self.output_path, self.EVENT_PLOTS_FILE)
-        display = DPAnalysisDisplay(self.dp_events, output_path)
-        display.plot_out_tokens_step()
+        DPAnalysisDisplay(self.dp_events).plot_out_tokens_step(output_path)
         logger.info(f"DP event plots saved to {output_path}.")
     
     def generate_dp_subplots(self):
@@ -169,7 +176,15 @@ class DPAnalysis(BaseRecipeAnalysis):
         if self.dp_events is None or self.dp_events.empty:
             logger.warning("No DP events data to plot.")
             return
-        output_path = os.path.join(self.output_path, self.EVENT_PLOTS_FILE)
-        display = DPAnalysisDisplay(self.dp_events, output_path)
-        display.plot_rank_subplots(ncols=1)
+        output_path = os.path.join(self.output_path, self.EVENT_SUBPLOTS_FILE)
+        DPAnalysisDisplay(self.dp_events).plot_rank_subplots(output_path, ncols=1)
         logger.info(f"DP event subplots saved to {output_path}.")
+    
+    def get_summary_csv(self):
+        '''get summary csv path'''
+        if self.dp_events is None or self.dp_events.empty:
+            logger.warning("No DP events data to save.")
+            return
+        output_path = os.path.join(self.output_path, self.EVENT_SUMMARY_FILE)
+        self.dump_data(self.dp_events, output_path, index=False)
+        logger.info(f"DP event summary CSV saved to {output_path}.")

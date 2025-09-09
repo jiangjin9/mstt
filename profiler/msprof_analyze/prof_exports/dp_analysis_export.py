@@ -14,7 +14,6 @@
 # limitations under the License.
 
 from msprof_analyze.prof_exports.base_stats_export import BaseStatsExport
-from msprof_analyze.prof_common.constant import Constant
 
 RANGE_QUERY = '''
 SELECT
@@ -32,14 +31,16 @@ LEFT JOIN
 LEFT JOIN
     STRING_IDS AS MSG_IDS
     ON MSTX_EVENTS.message = MSG_IDS.id
+LEFT JOIN
+    ENUM_MSTX_EVENT_TYPE AS EVENT_TYPE
+    ON MSTX_EVENTS.eventType = EVENT_TYPE.id
 WHERE
-    MSTX_EVENTS.eventType = 2 {}
+    EVENT_TYPE.name = 'start/end'
 AND
     MSTX_EVENTS.connectionId != 4294967295
 ORDER BY
     MSTX_EVENTS.startNs
     '''
-
 
 class MstxRangeExport(BaseStatsExport):
 
@@ -49,7 +50,7 @@ class MstxRangeExport(BaseStatsExport):
         self._query = RANGE_QUERY.format(filter_statement)
 
 
-DP_QUERY = '''
+MARK_QUERY = '''
 SELECT
     MSG_IDS.value AS "msg",
     MSTX_EVENTS.startNs AS "cann_ts",
@@ -64,10 +65,10 @@ LEFT JOIN
     STRING_IDS AS MSG_IDS
     ON MSTX_EVENTS.message = MSG_IDS.id
 LEFT JOIN
-    ENUM_MSTX_EVENT_TYPE
-    ON MSTX_EVENTS.eventType = ENUM_MSTX_EVENT_TYPE.id
+    ENUM_MSTX_EVENT_TYPE AS EVENT_TYPE
+    ON MSTX_EVENTS.eventType = EVENT_TYPE.id
 WHERE
-    MSTX_EVENTS.eventType = 0
+    EVENT_TYPE.name = 'marker'
 ORDER BY
     MSTX_EVENTS.startNs
     '''
@@ -76,4 +77,4 @@ class MstxDPMarkExport(BaseStatsExport):
 
     def __init__(self, db_path, recipe_name, step_range):
         super().__init__(db_path, recipe_name, step_range)
-        self._query = DP_QUERY
+        self._query = MARK_QUERY

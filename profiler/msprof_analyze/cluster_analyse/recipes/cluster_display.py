@@ -1,4 +1,4 @@
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -12,9 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import os 
 import logging
-
 import math
+
 from tqdm import tqdm
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -25,7 +26,7 @@ from matplotlib.colors import TABLEAU_COLORS
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
 from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore
-import os  
+ 
 
 logger = logging.getLogger("cluster_display")
 
@@ -138,7 +139,7 @@ def display_stats_per_operation(df, x=None, box=True, scatter=True, table=True, 
 
 
 def display_duration_boxplots(figs, stats_df: pd.DataFrame, orientation="v", title=None,
-                              x_title="Names", y_title="Time", legend_title="Legend"):
+                            x_title="Names", y_title="Time", legend_title="Legend"):
     mean_ds = stats_df.get("Mean(Us)", None)
     min_ds = stats_df.get("Min(Us)", None)
     max_ds = stats_df.get("Max(Us)", None)
@@ -175,7 +176,7 @@ def display_boxplot(figs, x_axis, min_ds, q1_ds, median_ds, q3_ds, max_ds, mean_
 
 
 def display_graph(figs, x_axis, y_axes, title=None,
-                  x_title=None, y_title=None, legend_title="Legend"):
+                x_title=None, y_title=None, legend_title="Legend"):
     if isinstance(y_axes, pd.DataFrame):
         data = y_axes.set_index(x_axis)
     elif isinstance(y_axes, dict):
@@ -442,7 +443,7 @@ class RLAnalysisChart:
 
         # Add legend
         legend_elements = [patches.Patch(color=color, label=domain) 
-                          for domain, color in self.domain_colors.items()]
+                        for domain, color in self.domain_colors.items()]
         ax.legend(handles=legend_elements, loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
 
         # Set axes
@@ -511,23 +512,8 @@ class RLAnalysisChart:
 
         return grouped_df
 
-
 class DPAnalysisDisplay:
     '''Display plots for DP analysis results'''
-    DEFAULT_DPI = 150
-    DEFAULT_MARKER_SIZE = 4
-    DEFAULT_LINE_WIDTH = 1.5
-    KEY_LINE_STYLE = '--'
-    KEY_LINE_WIDTH = 2.0
-    KEY_LINE_ALPHA = 0.8
-    ARROW_Y_PERCENT = 0.85
-    ARROW_TEXT_OFFSET = 0.02
-    COLOR_EARLIEST = '#D62728'  # red
-    COLOR_LATEST = '#1F77B4'    # blue
-    COLOR_GLOBAL_EARLIEST = '#FF7F0E'  # orange
-    COLOR_GLOBAL_LATEST = '#2CA02C'    # green
-    FALLBACK_COLOR = '#7F7F7F'  # gray
-
     def __init__(self, df: pd.DataFrame, output_path: str = None):
         self._validate_input_df(df)
         self.df = df
@@ -570,16 +556,17 @@ class DPAnalysisDisplay:
         y_max = token_series.max() * 1.1
         return y_min, y_max
 
-    def get_rank_color(self, rank_id):
+    def _get_rank_color(self, rank_id):
         '''Get color for a given rank'''
-        return self.rank_color_map.get(rank_id, self.FALLBACK_COLOR)
+        return self.rank_color_map.get(rank_id, '#7F7F7F')  # default gray if not found
     
     def plot_out_tokens_step(self,
+                            output_path: str = None,
                             show_chart: bool = False,
                             chart_title: str = 'OutTokens Variation Over Steps',
-                            dpi: int = DEFAULT_DPI,
-                            marker_size: int = DEFAULT_MARKER_SIZE,
-                            line_width: float = DEFAULT_LINE_WIDTH):
+                            dpi: int = 150,
+                            marker_size: int = 4,
+                            line_width: float = 1.5):
         '''plot main chart of out tokens vs step id'''
         #1. get key steps for annotations(earliest and latest steps)
         earliest_rank = self.rank_step_stats.loc[self.rank_step_stats['MaxStep'].idxmin()]
@@ -602,7 +589,7 @@ class DPAnalysisDisplay:
             max_step = int(self.rank_step_stats[self.rank_step_stats['RankId'] == rank]['MaxStep'].iloc[0])
             ax.plot(
                 rank_df['StepId'], rank_df['OutTokens'], 
-                label=f'Rank {rank} (MaxStep={max_step})', color=self.get_rank_color(rank),
+                label=f'Rank {rank} (MaxStep={max_step})', color=self._get_rank_color(rank),
                 marker='o', markersize=marker_size, linewidth=line_width,
                 alpha=0.8, zorder=5
             )
@@ -610,8 +597,8 @@ class DPAnalysisDisplay:
         #4. plot vertical lines for earliest and latest steps
         def add_key_line(step: int, label: str, color: str, is_earliest: bool):
             ax.axvline(
-                x=step, color=color, linestyle=self.KEY_LINE_STYLE, 
-                linewidth=self.KEY_LINE_WIDTH, alpha=self.KEY_LINE_ALPHA,
+                x=step, color=color, linestyle='--', 
+                linewidth=2.0, alpha=0.8,
                 label=label, zorder=6
             )
             ax.text(
@@ -620,17 +607,17 @@ class DPAnalysisDisplay:
                 ha='right' if is_earliest else 'left', va='center'
             )
         
-        add_key_line(earliest_step, f'Earliest End Step: {earliest_step}', self.COLOR_EARLIEST, True)
-        add_key_line(latest_step, f'Latest End Step: {latest_step}', self.COLOR_LATEST, False)
-        
+        add_key_line(earliest_step, f'Earliest End Step: {earliest_step}', '#D62728', True)
+        add_key_line(latest_step, f'Latest End Step: {latest_step}', '#1F77B4', False)
+
         #5. plot mark points for earliest and latest steps
         def mark_key_point(rank_stats: pd.Series, is_earliest: bool):
             rank_id = int(rank_stats['RankId'])
             step_id = int(rank_stats['MaxStep'])
             out_tokens = self.df[(self.df['RankId'] == rank_id) & (self.df['StepId'] == step_id)]['OutTokens'].values[0]
             
-            color = self.COLOR_GLOBAL_EARLIEST if is_earliest else self.COLOR_GLOBAL_LATEST
-            marker = 'o' if is_earliest else 'X'
+            color = '#FF7F0E' if is_earliest else '#2CA02C'
+            marker = 'o' if is_earliest else 's'
             label = 'Earliest End Step' if is_earliest else 'Latest End Step'
             
             ax.plot(
@@ -656,12 +643,12 @@ class DPAnalysisDisplay:
         
         #6. plot step difference arrow
         if step_diff > 0:
-            arrow_y = y_min + (y_max - y_min) * self.ARROW_Y_PERCENT
-            text_y = arrow_y - (y_max - y_min) * self.ARROW_TEXT_OFFSET
-            
+            arrow_y = y_min + (y_max - y_min) * 0.85
+            text_y = arrow_y - (y_max - y_min) * 0.02
+
             ax.annotate(
                 '', xy=(latest_step, arrow_y), xytext=(earliest_step, arrow_y),
-                arrowprops=dict(arrowstyle='<->', color=self.FALLBACK_COLOR, 
+                arrowprops=dict(arrowstyle='<->', color='#7F7F7F', 
                                 linewidth=2.0, alpha=0.8, shrinkA=0, shrinkB=0),
                 zorder=9
             )
@@ -669,8 +656,8 @@ class DPAnalysisDisplay:
             ax.text(
                 (earliest_step + latest_step) / 2, text_y,
                 f'Step Difference: {step_diff}', 
-                fontsize=10, fontweight='bold', color=self.FALLBACK_COLOR,
-                bbox=dict(boxstyle='round,pad=0.3', fc='white', alpha=0.95, ec=self.FALLBACK_COLOR, lw=1),
+                fontsize=10, fontweight='bold', color='#7F7F7F',
+                bbox=dict(boxstyle='round,pad=0.3', fc='white', alpha=0.95, ec='#7F7F7F', lw=1),
                 ha='center', va='top', zorder=9
             )
         
@@ -678,6 +665,7 @@ class DPAnalysisDisplay:
         ax.set_title(chart_title, fontsize=16, fontweight='bold', pad=20)
         ax.set_xlabel('Step ID', fontsize=14, labelpad=15)
         ax.set_ylabel('Output Tokens', fontsize=14, labelpad=15)
+        
         ax.legend(loc='upper left', fontsize=10)
         ax.set_ylim(y_min, y_max)
         
@@ -693,18 +681,20 @@ class DPAnalysisDisplay:
         #8. save or show chart
         plt.tight_layout()
         plt.subplots_adjust(right=0.85)
-        plt.savefig(self.output_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+        if output_path:
+            plt.savefig(output_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+            logger.info(f"OutTokens vs Steps chart saved to {output_path}")
         if show_chart:
             plt.show()
         plt.close(fig)
-        logger.info(f"OutTokens vs Steps chart saved to {self.output_path}")
         
     def plot_rank_subplots(self,
-                        show_chart: bool = False, 
-                        dpi: int = DEFAULT_DPI,
-                        marker_size: int = DEFAULT_MARKER_SIZE,
-                        line_width: float = DEFAULT_LINE_WIDTH,
-                        ncols: int = 2):
+                            output_path: str = None,
+                            show_chart: bool = False, 
+                            dpi: int = 150,
+                            marker_size: int = 4,
+                            line_width: float = 1.5,
+                            ncols: int = 2):
         '''plot sub charts for each rank'''
         global_earliest_step = int(self.rank_step_stats['MaxStep'].min())
         global_latest_step = int(self.rank_step_stats['MaxStep'].max())
@@ -730,7 +720,6 @@ class DPAnalysisDisplay:
             ax = axes[row][col]
             rank_df = self.df[self.df['RankId'] == rank].sort_values(by='StepId')
             step_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
-            rank_min_step, rank_max_step = int(step_stats['MinStep']), int(step_stats['MaxStep'])
             step_count = int(step_stats['StepCount'])
             y_min, y_max = self._get_y_bounds(rank_df['OutTokens'])
             unique_steps = sorted(rank_df['StepId'].unique())
@@ -739,19 +728,19 @@ class DPAnalysisDisplay:
             ax.plot(
                 rank_df['StepId'], rank_df['OutTokens'], 
                 label=f'Rank {rank} (Steps: {step_count})',
-                color=self.get_rank_color(rank),
+                color=self._get_rank_color(rank),
                 marker='o', markersize=marker_size, linewidth=line_width,
                 alpha=0.8, zorder=5
             )
             
             ax.axvline(
-                x=global_earliest_step, color=self.COLOR_EARLIEST, linestyle=self.KEY_LINE_STYLE,
-                linewidth=self.KEY_LINE_WIDTH, alpha=self.KEY_LINE_ALPHA,
+                x=global_earliest_step, color='#D62728', linestyle='--',
+                linewidth=2.0, alpha=0.8,
                 label=f'Global Earliest End\nStep: {global_earliest_step}', zorder=6
             )
             ax.axvline(
-                x=global_latest_step, color=self.COLOR_LATEST, linestyle=self.KEY_LINE_STYLE,
-                linewidth=self.KEY_LINE_WIDTH, alpha=self.KEY_LINE_ALPHA,
+                x=global_latest_step, color='#1F77B4', linestyle='--',
+                linewidth=2.0, alpha=0.8,
                 label=f'Global Latest End\nStep: {global_latest_step}', zorder=6
             )
             
@@ -790,14 +779,14 @@ class DPAnalysisDisplay:
             fig.delaxes(axes[idx // ncols][idx % ncols])
 
         #5. save or show chart
-        subplot_path = os.path.splitext(self.output_path)[0] + '_subplots.png'
         plt.tight_layout()
         plt.subplots_adjust(top=0.93, hspace=0.45, wspace=0.35)
-        plt.savefig(subplot_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+        if output_path:
+            plt.savefig(output_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+            logger.info(f"Rank subplots chart saved to {output_path}")
         if show_chart:
             plt.show()
         plt.close(fig)
-        logger.info(f"Rank subplots chart saved to {subplot_path}")
     
     def _calc_rank_metrics(self):
         '''
