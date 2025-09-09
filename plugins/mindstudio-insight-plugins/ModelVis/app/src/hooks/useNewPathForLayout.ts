@@ -25,6 +25,7 @@ import {
     translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom,
     fsgPanelVisibleAtom,
     subgraphesAtom,
+    dynamicNodesAtom,
 } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 
@@ -36,6 +37,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const setCurrentGraphAtom = useSetAtom(currentGraphAtom)
     const setAllGraphAtom = useSetAtom(<any>allGraphAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
+    const setDynamicNodes = useSetAtom(dynamicNodesAtom)
     const setFsgPanelVisible = useSetAtom(fsgPanelVisibleAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
     const [translate, setTranslate] = useAtom(translateAtom)
@@ -59,6 +61,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         setCurrentGraphAtom({ children: [], name: '', paths: [] })
         setAllGraphAtom({ children: [], name: '', paths: [] })
         setDynamicVisible(false)
+        setDynamicNodes(null)
         setFsgsVisible(false)
         let res
         try {
