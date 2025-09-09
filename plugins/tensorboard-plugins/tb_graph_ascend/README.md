@@ -8,7 +8,7 @@
 
 ### 1. 相关依赖
 
-  `python >= 3.7 ，tensorboard >= 2.11.2
+  `python >= 3.8 ，tensorboard >= 2.11.2
 
 ### 2. 安装方式
 
@@ -25,10 +25,10 @@
 
 #### 2.2 从源代码安装
 
-1. 从仓库下载源码并切换到 master 分支:
+1. 从仓库下载源码并切换到 TR5 分支:
 
     ```
-    git clone https://gitee.com/ascend/mstt.git -b master
+    git clone https://gitcode.com/Ascend/mstt.git -b br_release_MindStudio_8.1.RC1_TR5_20260623
     ```
 
 2. 进入目录 `plugins/tensorboard-plugins/tb_graph_ascend` 下
@@ -146,7 +146,7 @@
 
 打开本工具时，本工具会对logdir目录下的vis文件以及其父目录进行安全检查，如果存在安全风险，本工具会展示如下提示信息，询问用户是否继续执行，用户选择继续执行后，可以操作未通过安全检查的文件和目录，用户需要自行承担操作风险。如果用户选择不继续执行，则用户只能操作通过安全检查的文件。
 
-![输入图片说明](./doc/images/saFe_warning.png)
+![输入图片说明](./doc/images/safe_warning.png)
 #### 4.1.2 TensorBoard版本说明
 满足[相关依赖](#1-相关依赖)中要求的 TensorBoard 版本皆可正常使用本插件功能，但为 TensorBoard 本身安全风险考虑，建议使用最新版本 TensorBoard 。
 #### 4.1.3 远程查看数据
