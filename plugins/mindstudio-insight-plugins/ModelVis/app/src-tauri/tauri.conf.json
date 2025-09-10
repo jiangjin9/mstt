@@ -1,8 +1,8 @@
 {
     "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-    "productName": "LLMVisual",
-    "version": "0.1.0",
-    "identifier": "ascend.mindstudio",
+    "productName": "ModelVis",
+    "version": "1.0.0",
+    "identifier": "ModelVis",
     "build": {
         "beforeDevCommand": "bun run dev",
         "devUrl": "http://localhost:3000",
@@ -13,7 +13,7 @@
         "windows": [
             {
                 "label": "main",
-                "title": "LLM Visual",
+                "title": "ModelVis",
                 "visible": false
             }
         ],
@@ -22,9 +22,16 @@
         }
     },
     "bundle": {
+        "copyright": "Copyright © 2024-2025 Huawei Technologies Co., Ltd. All Rights Reserved.",
+        "publisher": "Huawei Technologies CO.,Ltd.",
+        "windows": {
+            "nsis": {
+                "installerIcon": "icons/icon.ico"
+            }
+        },
         "active": true,
         "targets": [
-            "msi",
+            "nsis",
             "dmg"
         ],
         "icon": [
@@ -34,10 +41,12 @@
             "icons/icon.icns",
             "icons/icon.ico"
         ],
+        "licenseFile": "LICENSE",
         "externalBin": [
             "bin/bun"
         ],
         "resources": [
+            "LICENSE",
             "resources/*"
         ]
     }
