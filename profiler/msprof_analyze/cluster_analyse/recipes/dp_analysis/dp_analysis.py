@@ -13,8 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
-import pandas as pd
 import json
+
+import pandas as pd
 
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
@@ -23,6 +24,7 @@ from msprof_analyze.prof_exports.dp_analysis_export import MstxDPMarkExport, Mst
 from msprof_analyze.cluster_analyse.recipes.cluster_display import DPAnalysisDisplay
 
 logger = get_logger()
+
 
 def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -44,6 +46,7 @@ def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
 
     return mark_df
 
+
 def process_range_data(range_df: pd.DataFrame) -> pd.DataFrame:
     """range数据预处理,添加start_time_ms, end_time_ms, duration_ms等列"""
     NS_TO_MS = Constant.NS_TO_US * Constant.US_TO_MS
@@ -51,6 +54,7 @@ def process_range_data(range_df: pd.DataFrame) -> pd.DataFrame:
     range_df['end_time_ms'] = range_df['cann_end_ts'] / NS_TO_MS
     range_df['duration_ms'] = range_df['end_time_ms'] - range_df['start_time_ms']
     return range_df
+
 
 def format_columns(df: pd.DataFrame) -> pd.DataFrame:
     """格式化列名并筛选目标列"""
@@ -71,6 +75,7 @@ def format_columns(df: pd.DataFrame) -> pd.DataFrame:
     formated_df = filtered_df.rename(rename_columns, axis='columns')
     return formated_df
 
+
 class DPAnalysis(BaseRecipeAnalysis):
     '''数据并行分析'''
     #save db name
@@ -88,6 +93,13 @@ class DPAnalysis(BaseRecipeAnalysis):
     @property
     def base_dir(self):
         return os.path.basename(os.path.dirname(__file__))
+    
+    def _mapper_func(self, data_map, analysis_class):
+        '''collect data from a single rank'''
+        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        rank_id = data_map.get(Constant.RANK_ID)
+        mapper_res = self.parse_dp_mstx_events(profiler_db_path, analysis_class, rank_id)
+        return mapper_res
     
     def run(self, context):
         '''main entry point of the analysis'''
@@ -112,20 +124,12 @@ class DPAnalysis(BaseRecipeAnalysis):
             return
         self.dp_events = pd.concat(mapper_res)
     
-    def _mapper_func(self, data_map, analysis_class):
-        '''collect data from a single rank'''
-        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
-        rank_id = data_map.get(Constant.RANK_ID)
-        step_range = data_map.get(Constant.STEP_RANGE)
-        mapper_res = self.parse_dp_mstx_events(profiler_db_path, analysis_class, rank_id, step_range)
-        return mapper_res
-    
-    def parse_dp_mstx_events(self, profiler_db_path, analysis_class, rank_id, step_range):
+    def parse_dp_mstx_events(self, profiler_db_path, analysis_class, rank_id):
         '''parse dp mstx events from db'''
         # export marker data
-        mark_df = MstxDPMarkExport(profiler_db_path, analysis_class, step_range).read_export_db()
+        mark_df = MstxDPMarkExport(profiler_db_path, analysis_class).read_export_db()
         # export range data
-        range_df = MstxRangeExport(profiler_db_path, analysis_class, step_range).read_export_db()
+        range_df = MstxRangeExport(profiler_db_path, analysis_class).read_export_db()
         
         if mark_df is None or mark_df.empty:
             logger.warning(f"No marker data found for rank {rank_id}.")
@@ -146,7 +150,14 @@ class DPAnalysis(BaseRecipeAnalysis):
         processed_mark_df = process_marker_data(mark_df)
         
         suffixes = ('_marker', '_range')
-        merged_df = pd.merge(processed_range_df, processed_mark_df, left_index=True, right_index=True, how='inner', suffixes=suffixes)
+        merged_df = pd.merge(
+            processed_range_df,
+            processed_mark_df, 
+            left_index=True, 
+            right_index=True, 
+            how='inner', 
+            suffixes=suffixes
+            )
         if len(merged_df) != len(processed_range_df) or len(merged_df) != len(processed_mark_df):
             logger.warning(f"Data loss during merge for rank {rank_id}. "
                 f"Original: {len(processed_range_df)}, Merged: {len(merged_df)}")

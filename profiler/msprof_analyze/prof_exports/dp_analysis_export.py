@@ -42,12 +42,12 @@ ORDER BY
     MSTX_EVENTS.startNs
     '''
 
+
 class MstxRangeExport(BaseStatsExport):
 
-    def __init__(self, db_path, recipe_name, step_range):
-        super().__init__(db_path, recipe_name, step_range)
-        filter_statement = "AND MSTX_EVENTS.startNs >= ? AND MSTX_EVENTS.startNs <= ?" if step_range else ""
-        self._query = RANGE_QUERY.format(filter_statement)
+    def __init__(self, db_path, recipe_name):
+        super().__init__(db_path, recipe_name)
+        self._query = RANGE_QUERY
 
 
 MARK_QUERY = '''
@@ -73,8 +73,9 @@ ORDER BY
     MSTX_EVENTS.startNs
     '''
 
+
 class MstxDPMarkExport(BaseStatsExport):
 
-    def __init__(self, db_path, recipe_name, step_range):
-        super().__init__(db_path, recipe_name, step_range)
+    def __init__(self, db_path, recipe_name):
+        super().__init__(db_path, recipe_name)
         self._query = MARK_QUERY

@@ -26,7 +26,6 @@ from matplotlib.colors import TABLEAU_COLORS
 from IPython.display import display, HTML
 from ipywidgets import Dropdown, fixed, interact
 from msprof_analyze.cluster_analyse.common_func.utils import calculate_zscore
- 
 
 logger = logging.getLogger("cluster_display")
 
@@ -512,10 +511,11 @@ class RLAnalysisChart:
 
         return grouped_df
 
+
 class DPAnalysisDisplay:
     '''Display plots for DP analysis results'''
     def __init__(self, df: pd.DataFrame, output_path: str = None):
-        self._validate_input_df(df)
+        DPAnalysisDisplay._validate_input_df(df)
         self.df = df
         self.unique_ranks = sorted(self.df['RankId'].unique())
         if len(self.unique_ranks) < 2:
@@ -526,12 +526,20 @@ class DPAnalysisDisplay:
         self.metrics_dict = self._calc_rank_metrics()
         logger.info("DP analysis visualization initialized successfully.")
 
-    def _validate_input_df(self, df: pd.DataFrame):
+    @staticmethod
+    def _validate_input_df(df: pd.DataFrame):
         '''Validate input DataFrame structure'''
         required_columns = ['RankId', 'StepId', 'StartTimeMs', 'EndTimeMs', 'DurationMs', 'OutTokens']
         missing_columns = [col for col in required_columns if col not in df.columns]
         if missing_columns:
             raise ValueError(f"Input DataFrame is missing required columns: {', '.join(missing_columns)}")
+    
+    @staticmethod
+    def _get_y_bounds(token_series: pd.Series):
+        '''Get y-axis bounds with some padding'''
+        y_min = max(0, token_series.min() * 0.9)
+        y_max = token_series.max() * 1.1
+        return y_min, y_max
     
     def _init_rank_colors(self):
         '''Initialize a color map for ranks'''
@@ -546,15 +554,41 @@ class DPAnalysisDisplay:
         rank_stats = self.df.groupby('RankId')['StepId'].agg(
             MinStep='min', 
             MaxStep='max', 
-            StepCount = 'count'
+            StepCount='count'
         ).reset_index()
         return rank_stats
     
-    def _get_y_bounds(self, token_series: pd.Series):
-        '''Get y-axis bounds with some padding'''
-        y_min = max(0, token_series.min() * 0.9)
-        y_max = token_series.max() * 1.1
-        return y_min, y_max
+    def _calc_rank_metrics(self):
+        '''
+        Calculate performance metrics for each rank
+        Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
+        Throughput = total_out_tokens / total_duration_seconds
+        Duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
+        '''
+        metrics_dict = {}
+        global_max_step = int(self.rank_step_stats['MaxStep'].max())
+        for rank in self.unique_ranks:
+            rank_df = self.df[self.df['RankId'] == rank]
+            rank_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
+            rank_min_step, rank_max_step = int(rank_stats['MinStep']), int(rank_stats['MaxStep'])
+            rank_min_start_time = rank_df[rank_df['StepId'] == rank_min_step]['StartTimeMs'].values[0]
+            rank_max_end_time = rank_df[rank_df['StepId'] == rank_max_step]['EndTimeMs'].values[0]
+            total_out_tokens = rank_df['OutTokens'].sum()
+            total_duration_seconds = (rank_max_end_time - rank_min_start_time) / 1000.0
+            
+            bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
+            throughput = round(total_out_tokens / total_duration_seconds, 2) if total_duration_seconds > 0 else 0.0
+            duration = round(total_duration_seconds, 2)
+            
+            metrics_dict[rank] = {
+                'bubble_rate': bubble_rate,
+                'throughput': throughput,
+                'duration': duration
+            }
+            
+        return metrics_dict
+    
+    
 
     def _get_rank_color(self, rank_id):
         '''Get color for a given rank'''
@@ -575,12 +609,12 @@ class DPAnalysisDisplay:
         step_diff = latest_step - earliest_step
         #2. basic plot configuration
         plt.rcParams.update({
-            'font.size': 12,'axes.titlesize': 14,'axes.labelsize': 12,
-            'legend.fontsize': 10,'figure.titlesize': 16,'xtick.labelsize': 9,
-            'ytick.labelsize': 9,'figure.facecolor': 'white'
+            'font.size': 12, 'axes.titlesize': 14, 'axes.labelsize': 12,
+            'legend.fontsize': 10, 'figure.titlesize': 16, 'xtick.labelsize': 9,
+            'ytick.labelsize': 9, 'figure.facecolor': 'white'
         })
         fig, ax = plt.subplots(figsize=(16, 10), dpi=dpi)
-        y_min, y_max = self._get_y_bounds(self.df['OutTokens'])
+        y_min, y_max = DPAnalysisDisplay._get_y_bounds(self.df['OutTokens'])
         unique_steps = sorted(self.df['StepId'].unique())
         
         #3. plot trends for each rank
@@ -703,14 +737,15 @@ class DPAnalysisDisplay:
         nrows = math.ceil(len(self.unique_ranks) / ncols)
         fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=(10 * ncols, 6 * nrows), squeeze=False, dpi=dpi)
         fig.suptitle(
-            f'Output Tokens Variation Per Rank (Earliest End Step: {global_earliest_step}, Latest End Step: {global_latest_step})', 
+            f'Output Tokens Variation Per Rank (Earliest End Step: {global_earliest_step}, '
+            f'Latest End Step: {global_latest_step})', 
             fontsize=16, fontweight='bold', y=0.98
         )
         
         #2. basic style configuration
         plt.rcParams.update({
             "font.size": 9, "axes.titlesize": 12, "axes.labelsize": 10,
-            "legend.fontsize": 8, "xtick.labelsize": 8,"ytick.labelsize": 8, 
+            "legend.fontsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, 
             "figure.facecolor": "white"
         })
         
@@ -721,7 +756,7 @@ class DPAnalysisDisplay:
             rank_df = self.df[self.df['RankId'] == rank].sort_values(by='StepId')
             step_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
             step_count = int(step_stats['StepCount'])
-            y_min, y_max = self._get_y_bounds(rank_df['OutTokens'])
+            y_min, y_max = DPAnalysisDisplay._get_y_bounds(rank_df['OutTokens'])
             unique_steps = sorted(rank_df['StepId'].unique())
             
             # Plot line and markers
@@ -787,33 +822,3 @@ class DPAnalysisDisplay:
         if show_chart:
             plt.show()
         plt.close(fig)
-    
-    def _calc_rank_metrics(self):
-        '''
-        Calculate performance metrics for each rank
-        Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
-        Throughput = total_out_tokens / total_duration_seconds
-        Duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
-        '''
-        metrics_dict = {}
-        global_max_step = int(self.rank_step_stats['MaxStep'].max())
-        for rank in self.unique_ranks:
-            rank_df = self.df[self.df['RankId'] == rank]
-            rank_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
-            rank_min_step, rank_max_step = int(rank_stats['MinStep']), int(rank_stats['MaxStep'])
-            rank_min_start_time = rank_df[rank_df['StepId'] == rank_min_step]['StartTimeMs'].values[0]
-            rank_max_end_time = rank_df[rank_df['StepId'] == rank_max_step]['EndTimeMs'].values[0]
-            total_out_tokens = rank_df['OutTokens'].sum()
-            total_duration_seconds = (rank_max_end_time - rank_min_start_time) / 1000.0
-            
-            bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
-            throughput = round(total_out_tokens / total_duration_seconds, 2) if total_duration_seconds > 0 else 0.0
-            duration = round(total_duration_seconds, 2)
-            
-            metrics_dict[rank] = {
-                'bubble_rate': bubble_rate,
-                'throughput': throughput,
-                'duration': duration
-            }
-            
-        return metrics_dict
