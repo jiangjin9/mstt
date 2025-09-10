@@ -66,6 +66,28 @@ bool IpcClient::SendNpuStatus(int32_t status, const std::string& msgType)
     return true;
 }
 
+bool IpcClient::SendRankStatus()
+{
+    NpuRankStatus rankStatus{
+        .rankId = GetRankId(),
+        .pid = GetProcessId(),
+        .jobId = JOB_ID,
+    };
+    std::unique_ptr<Message> message = Message::ConstructMessage<decltype(rankStatus)>(rankStatus,
+        MSG_TYPE_RANK_STATUS);
+    try {
+        if (!SyncSendMessage(*message, DYNO_IPC_NAME)) {
+            LOG(WARNING) << "Failed to send npu rank status for pid " << rankStatus.pid << " with dyno";
+            return false;
+        }
+    } catch (const std::exception &e) {
+        LOG(WARNING) << "Error when SyncSendMessage: " << e.what();
+        return false;
+    }
+    LOG(INFO) << "Send npu rank status for pid " << rankStatus.pid << " for dynolog success!";
+    return true;
+}
+
 std::string IpcClient::IpcClientNpuConfig()
 {
     auto size = pids_.size();
