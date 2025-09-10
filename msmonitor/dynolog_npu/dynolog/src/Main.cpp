@@ -33,6 +33,11 @@
 #include "dynolog/src/DynologTensorBoardLogger.h"
 #endif
 
+DEFINE_string(
+    export_path,
+    "",
+    "Path to export metrics. If empty, metrics will not be exported to file.");
+
 using namespace dynolog;
 using json = nlohmann::json;
 namespace hbt = facebook::hbt;
@@ -191,6 +196,9 @@ int main(int argc, char** argv)
     if (FLAGS_enable_ipc_monitor) {
     LOG(INFO) << "Starting IPC Monitor";
     ipcmon = std::make_shared<tracing::IPCMonitor>();
+    if (!ipcmon->CreateExportPath(FLAGS_export_path)) {
+        return -1;
+    }
     ipcmon->setLogger(std::move(getLogger()));
     ipcmon_thread =
         std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
