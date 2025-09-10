@@ -173,61 +173,66 @@ void gpu_monitor_loop(std::shared_ptr<gpumon::DcgmGroupInfo> dcgm)
 
 int main(int argc, char** argv)
 {
-    gflags::ParseCommandLineFlags(&argc, &argv, true);
-    FLAGS_logtostderr = 1;
-    google::InitGoogleLogging(argv[0]);
+    try {
+        gflags::ParseCommandLineFlags(&argc, &argv, true);
+        FLAGS_logtostderr = 1;
+        google::InitGoogleLogging(argv[0]);
 
-    LOG(INFO) << "Starting Ascend Extension for dynolog, version = " DYNOLOG_VERSION
-        << ", build git-hash = " DYNOLOG_GIT_REV;
+        LOG(INFO) << "Starting Ascend Extension for dynolog, version = " DYNOLOG_VERSION
+                << ", build git-hash = " DYNOLOG_GIT_REV;
 
-    std::shared_ptr<gpumon::DcgmGroupInfo> dcgm;
+        std::shared_ptr<gpumon::DcgmGroupInfo> dcgm;
 
-    std::shared_ptr<tracing::IPCMonitor> ipcmon;
-    std::unique_ptr<std::thread> ipcmon_thread;
-    std::unique_ptr<std::thread> data_ipcmon_thread;
-    std::unique_ptr<std::thread> gpumon_thread;
-    std::unique_ptr<std::thread> pm_thread;
+        std::shared_ptr<tracing::IPCMonitor> ipcmon;
+        std::unique_ptr<std::thread> ipcmon_thread;
+        std::unique_ptr<std::thread> data_ipcmon_thread;
+        std::unique_ptr<std::thread> gpumon_thread;
+        std::unique_ptr<std::thread> pm_thread;
 
-    if (FLAGS_enable_ipc_monitor) {
-    LOG(INFO) << "Starting IPC Monitor";
-    ipcmon = std::make_shared<tracing::IPCMonitor>();
-    ipcmon->setLogger(std::move(getLogger()));
-    ipcmon_thread =
-        std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
-    data_ipcmon_thread =
-        std::make_unique<std::thread>([ipcmon]() { ipcmon->dataLoop(); });
+        if (FLAGS_enable_ipc_monitor) {
+            LOG(INFO) << "Starting IPC Monitor";
+            ipcmon = std::make_shared<tracing::IPCMonitor>();
+            ipcmon->setLogger(std::move(getLogger()));
+            ipcmon_thread =
+                    std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
+            data_ipcmon_thread =
+                    std::make_unique<std::thread>([ipcmon]() { ipcmon->dataLoop(); });
+        }
+
+        if (FLAGS_enable_gpu_monitor) {
+            dcgm = gpumon::DcgmGroupInfo::factory(
+                    gpumon::FLAGS_dcgm_fields, FLAGS_dcgm_reporting_interval_s * 1000);
+            gpumon_thread = std::make_unique<std::thread>(gpu_monitor_loop, dcgm);
+        }
+        std::thread km_thread{kernel_monitor_loop};
+        if (FLAGS_enable_perf_monitor) {
+            pm_thread = std::make_unique<std::thread>(perf_monitor_loop);
+        }
+
+        // setup service
+        auto handler = std::make_shared<ServiceHandler>(dcgm);
+
+        // use simple json RPC server for now
+        // In the current scenario, the process can only be terminated and all threads closed using Ctrl+C.
+        auto server = setup_server(handler);
+        server->run();
+
+        if (km_thread.joinable()) {
+            km_thread.join();
+        }
+
+        if (pm_thread && pm_thread->joinable()) {
+            pm_thread->join();
+        }
+        if (gpumon_thread && gpumon_thread->joinable()) {
+            gpumon_thread->join();
+        }
+
+        server->stop();
+    } catch (const std::exception& e) {
+        LOG(ERROR) << "Run failed: " << e.what();
+        exit(1);
     }
-
-    if (FLAGS_enable_gpu_monitor) {
-    dcgm = gpumon::DcgmGroupInfo::factory(
-        gpumon::FLAGS_dcgm_fields, FLAGS_dcgm_reporting_interval_s * 1000);
-    gpumon_thread = std::make_unique<std::thread>(gpu_monitor_loop, dcgm);
-    }
-    std::thread km_thread{kernel_monitor_loop};
-    if (FLAGS_enable_perf_monitor) {
-    pm_thread = std::make_unique<std::thread>(perf_monitor_loop);
-    }
-
-    // setup service
-    auto handler = std::make_shared<ServiceHandler>(dcgm);
-
-    // use simple json RPC server for now
-    // In the current scenario, the process can only be terminated and all threads closed using Ctrl+C.
-    auto server = setup_server(handler);
-    server->run();
-
-    if (km_thread.joinable()) {
-    km_thread.join();
-    }
-
-    if (pm_thread && pm_thread->joinable()) {
-    pm_thread->join();
-    }
-    if (gpumon_thread && gpumon_thread->joinable()) {
-    gpumon_thread->join();
-    }
-
-    server->stop();
 
     return 0;
 }
