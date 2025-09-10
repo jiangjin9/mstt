@@ -171,63 +171,87 @@ void gpu_monitor_loop(std::shared_ptr<gpumon::DcgmGroupInfo> dcgm)
     }
 }
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
     gflags::ParseCommandLineFlags(&argc, &argv, true);
     FLAGS_logtostderr = 1;
     google::InitGoogleLogging(argv[0]);
-
     LOG(INFO) << "Starting Ascend Extension for dynolog, version = " DYNOLOG_VERSION
-        << ", build git-hash = " DYNOLOG_GIT_REV;
+            << ", build git-hash = " DYNOLOG_GIT_REV;
 
+    // 定义所有资源（线程、句柄等）
     std::shared_ptr<gpumon::DcgmGroupInfo> dcgm;
-
     std::shared_ptr<tracing::IPCMonitor> ipcmon;
     std::unique_ptr<std::thread> ipcmon_thread;
     std::unique_ptr<std::thread> data_ipcmon_thread;
     std::unique_ptr<std::thread> gpumon_thread;
     std::unique_ptr<std::thread> pm_thread;
+    std::thread km_thread;
+    std::unique_ptr<SimpleJsonServer<ServiceHandler>> server;
 
-    if (FLAGS_enable_ipc_monitor) {
-    LOG(INFO) << "Starting IPC Monitor";
-    ipcmon = std::make_shared<tracing::IPCMonitor>();
-    ipcmon->setLogger(std::move(getLogger()));
-    ipcmon_thread =
-        std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
-    data_ipcmon_thread =
-        std::make_unique<std::thread>([ipcmon]() { ipcmon->dataLoop(); });
+    try {
+        // 初始化线程和资源
+        if (FLAGS_enable_ipc_monitor) {
+            LOG(INFO) << "Starting IPC Monitor";
+            ipcmon = std::make_shared<tracing::IPCMonitor>();
+            ipcmon->setLogger(std::move(getLogger()));
+            ipcmon_thread = std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
+            data_ipcmon_thread = std::make_unique<std::thread>([ipcmon]() { ipcmon->dataLoop(); });
+        }
+        if (FLAGS_enable_gpu_monitor) {
+            dcgm = gpumon::DcgmGroupInfo::factory(
+                    gpumon::FLAGS_dcgm_fields, FLAGS_dcgm_reporting_interval_s * 1000);
+            gpumon_thread = std::make_unique<std::thread>(gpu_monitor_loop, dcgm);
+        }
+        km_thread = std::thread{kernel_monitor_loop};
+        if (FLAGS_enable_perf_monitor) {
+            pm_thread = std::make_unique<std::thread>(perf_monitor_loop);
+        }
+
+        // 构造 server（可能抛出异常）
+        auto handler = std::make_shared<ServiceHandler>(dcgm);
+        server = setup_server(handler);  // 可能抛出异常
+        server->run();  // 阻塞运行
+
+    } catch (const std::exception& e) {
+        LOG(ERROR) << "Fatal error: " << e.what();
+
+        // 1. 停止 server（如果已创建）
+        if (server) {
+            server->stop();
+        }
+
+        // 2. 终止所有线程
+        if (ipcmon_thread && ipcmon_thread->joinable()) {
+            ipcmon_thread->join();
+        }
+        if (data_ipcmon_thread && data_ipcmon_thread->joinable()) {
+            data_ipcmon_thread->join();
+        }
+        if (gpumon_thread && gpumon_thread->joinable()) {
+            gpumon_thread->join();
+        }
+        if (pm_thread && pm_thread->joinable()) {
+            pm_thread->join();
+        }
+        if (km_thread.joinable()) {
+            km_thread.join();
+        }
+
+        return 1;  // 非零退出码表示错误
     }
 
-    if (FLAGS_enable_gpu_monitor) {
-    dcgm = gpumon::DcgmGroupInfo::factory(
-        gpumon::FLAGS_dcgm_fields, FLAGS_dcgm_reporting_interval_s * 1000);
-    gpumon_thread = std::make_unique<std::thread>(gpu_monitor_loop, dcgm);
-    }
-    std::thread km_thread{kernel_monitor_loop};
-    if (FLAGS_enable_perf_monitor) {
-    pm_thread = std::make_unique<std::thread>(perf_monitor_loop);
-    }
-
-    // setup service
-    auto handler = std::make_shared<ServiceHandler>(dcgm);
-
-    // use simple json RPC server for now
-    // In the current scenario, the process can only be terminated and all threads closed using Ctrl+C.
-    auto server = setup_server(handler);
-    server->run();
-
+    // 正常退出逻辑
     if (km_thread.joinable()) {
-    km_thread.join();
+        km_thread.join();
     }
-
     if (pm_thread && pm_thread->joinable()) {
-    pm_thread->join();
+        pm_thread->join();
     }
     if (gpumon_thread && gpumon_thread->joinable()) {
-    gpumon_thread->join();
+        gpumon_thread->join();
     }
-
-    server->stop();
-
+    if (server) {
+        server->stop();
+    }
     return 0;
 }
