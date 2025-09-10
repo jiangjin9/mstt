@@ -36,6 +36,7 @@ const std::string MSG_TYPE_REQUEST = "req";
 const std::string MSG_TYPE_CONTEXT = "ctxt";
 const std::string MSG_TYPE_TRACE_STATUS = "npuTraceStatus";
 const std::string MSG_TYPE_MONITOR_STATUS = "npuMonitorStatus";
+const std::string MSG_TYPE_RANK_STATUS = "npuRankStatus";
 const std::string MSG_TYPE_DATA = "data";
 
 struct NpuRequest {
@@ -53,6 +54,12 @@ struct NpuContext {
 
 struct NpuStatus {
     int32_t status;
+    pid_t pid;
+    int64_t jobId;
+};
+
+struct NpuRankStatus {
+    int32_t rankId;
     pid_t pid;
     int64_t jobId;
 };
@@ -144,6 +151,7 @@ public:
     bool Init();
     bool RegisterInstance(int32_t npu);
     bool SendNpuStatus(int32_t npuTraceStatus, const std::string& msgType);
+    bool SendRankStatus();
     std::string IpcClientNpuConfig();
     bool SyncSendMessage(const Message &message, const std::string &destName, int numRetry = 10,
         int seepTimeUs = 10000);

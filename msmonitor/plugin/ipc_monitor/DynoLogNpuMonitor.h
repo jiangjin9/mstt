@@ -46,6 +46,9 @@ public:
     }
 
 private:
+    void SendRankStatusMsg();
+
+private:
     bool isInitialized_ = false;
     int32_t npuId_ = 0;
     IpcClient ipcClient_;
