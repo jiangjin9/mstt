@@ -171,14 +171,14 @@ void gpu_monitor_loop(std::shared_ptr<gpumon::DcgmGroupInfo> dcgm)
     }
 }
 
-int main(int argc, char** argv)
+void run()
 {
     gflags::ParseCommandLineFlags(&argc, &argv, true);
     FLAGS_logtostderr = 1;
     google::InitGoogleLogging(argv[0]);
 
     LOG(INFO) << "Starting Ascend Extension for dynolog, version = " DYNOLOG_VERSION
-        << ", build git-hash = " DYNOLOG_GIT_REV;
+            << ", build git-hash = " DYNOLOG_GIT_REV;
 
     std::shared_ptr<gpumon::DcgmGroupInfo> dcgm;
 
@@ -189,23 +189,23 @@ int main(int argc, char** argv)
     std::unique_ptr<std::thread> pm_thread;
 
     if (FLAGS_enable_ipc_monitor) {
-    LOG(INFO) << "Starting IPC Monitor";
-    ipcmon = std::make_shared<tracing::IPCMonitor>();
-    ipcmon->setLogger(std::move(getLogger()));
-    ipcmon_thread =
-        std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
-    data_ipcmon_thread =
-        std::make_unique<std::thread>([ipcmon]() { ipcmon->dataLoop(); });
+        LOG(INFO) << "Starting IPC Monitor";
+        ipcmon = std::make_shared<tracing::IPCMonitor>();
+        ipcmon->setLogger(std::move(getLogger()));
+        ipcmon_thread =
+                std::make_unique<std::thread>([ipcmon]() { ipcmon->loop(); });
+        data_ipcmon_thread =
+                std::make_unique<std::thread>([ipcmon]() { ipcmon->dataLoop(); });
     }
 
     if (FLAGS_enable_gpu_monitor) {
-    dcgm = gpumon::DcgmGroupInfo::factory(
-        gpumon::FLAGS_dcgm_fields, FLAGS_dcgm_reporting_interval_s * 1000);
-    gpumon_thread = std::make_unique<std::thread>(gpu_monitor_loop, dcgm);
+        dcgm = gpumon::DcgmGroupInfo::factory(
+                gpumon::FLAGS_dcgm_fields, FLAGS_dcgm_reporting_interval_s * 1000);
+        gpumon_thread = std::make_unique<std::thread>(gpu_monitor_loop, dcgm);
     }
     std::thread km_thread{kernel_monitor_loop};
     if (FLAGS_enable_perf_monitor) {
-    pm_thread = std::make_unique<std::thread>(perf_monitor_loop);
+        pm_thread = std::make_unique<std::thread>(perf_monitor_loop);
     }
 
     // setup service
@@ -217,17 +217,26 @@ int main(int argc, char** argv)
     server->run();
 
     if (km_thread.joinable()) {
-    km_thread.join();
+        km_thread.join();
     }
 
     if (pm_thread && pm_thread->joinable()) {
-    pm_thread->join();
+        pm_thread->join();
     }
     if (gpumon_thread && gpumon_thread->joinable()) {
-    gpumon_thread->join();
+        gpumon_thread->join();
     }
 
     server->stop();
+}
+
+int main(int argc, char** argv)
+{
+    try {
+        run();
+    } catch (const std::exception& e) {
+        LOG(ERROR) << "Run failed: " << e.what();
+    }
 
     return 0;
 }
