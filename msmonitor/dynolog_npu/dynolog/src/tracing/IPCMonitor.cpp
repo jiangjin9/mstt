@@ -14,6 +14,11 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <fcntl.h>
+#include <libgen.h>
+#include <climits>
+#include <sys/types.h>
+#include <sys/stat.h>
 #include "dynolog/src/LibkinetoConfigManager.h"
 #include "dynolog/src/ipcfabric/Utils.h"
 
@@ -25,6 +30,9 @@ constexpr int kDataMsgSleepUs = 1000;
 const std::string kLibkinetoRequest = "req";
 const std::string kLibkinetoContext = "ctxt";
 const std::string kLibkinetoData = "data";
+const mode_t DATA_FILE_AUTHORITY = 0640;
+const mode_t DATA_DIR_AUTHORITY = 0750;
+const uint64_t ns_to_ms = 1000000;
 
 IPCMonitor::IPCMonitor(const std::string& ipc_fabric_name)
 {
@@ -33,6 +41,82 @@ IPCMonitor::IPCMonitor(const std::string& ipc_fabric_name)
     // below ensures singleton exists
     LOG(INFO) << "Kineto config manager : active processes = "
         << LibkinetoConfigManager::getInstance()->processCount("0");
+}
+
+IPCMonitor::~IPCMonitor()
+{
+    if (loggerGenerator_) {
+        loggerGenerator_->Stop();
+    }
+}
+
+std::string IPCMonitor::DirName(const std::string &path)
+{
+    std::string tmpPath = std::string(path.begin(), path.end());
+    CHAR_PTR cPath = dirname(const_cast<CHAR_PTR>(tmpPath.data()));
+    return cPath ? std::string(cPath) : "";
+}
+
+bool IPCMonitor::IsFileExist(const std::string &path)
+{
+    return access(path.c_str(), F_OK) == 0;
+}
+
+bool IPCMonitor::IsDir(const std::string &path)
+{
+    struct stat st{};
+    int ret = stat(path.c_str(), &st);
+    if (ret != 0) {
+        return false;
+    }
+    return S_ISDIR(st.st_mode);
+}
+
+bool IPCMonitor::CreateDir(const std::string &path)
+{
+    if (IsFileExist(path)) {
+        return IsDir(path);
+    }
+    size_t pos = 0;
+    while ((pos = path.find_first_of('/', pos)) != std::string::npos) {
+        std::string subPath = path.substr(0, pos++);
+        if (IsFileExist(subPath)) {
+            if (IsDir(subPath)) {
+                continue;
+            } else {
+                return false;
+            }
+        }
+        if (mkdir(subPath.c_str(), DATA_DIR_AUTHORITY) != 0) {
+            if (errno != EEXIST) {
+                return false;
+            }
+        }
+    }
+    auto ret = mkdir(path.c_str(), DATA_DIR_AUTHORITY);
+    return (ret == 0 || errno == EEXIST);
+}
+
+bool IPCMonitor::CreateExportPath(const std::string &path)
+{
+    if (path.empty() || path.size() >= PATH_MAX) {
+        LOG(ERROR) << "Export path to save data is invalid! Please input a valid path.";
+        return false;
+    }
+    if (!CreateDir(DirName(path))) {
+        LOG(ERROR) << "Create dir failed, path: " << DirName(path);
+        return false;
+    }
+    int fd = open(path.c_str(), O_CREAT | O_WRONLY | O_TRUNC, DATA_FILE_AUTHORITY);
+    if (fd < 0 || close(fd) != 0) {
+        LOG(ERROR) << "Create file failed, path: " << path << ", errno: " << errno;
+        return false;
+    }
+    LOG(INFO) << "Create export path successfully, path: " << path;
+    exportPath_ = path;
+    loggerGenerator_ = std::make_unique<ExportLogger>(exportPath_);
+    loggerGenerator_->Start();
+    return true;
 }
 
 void IPCMonitor::loop()
@@ -102,23 +186,29 @@ void tracing::IPCMonitor::setLogger(std::unique_ptr<Logger> logger)
 
 void IPCMonitor::LogData(const nlohmann::json& result)
 {
-    auto timestamp = result["timestamp"].get<uint64_t>();
-    logger_->logUint("timestamp", timestamp);
-    auto duration = result["duration"].get<uint64_t>();
-    logger_->logUint("duration", duration);
-    auto deviceId = result["deviceId"].get<std::uint64_t>();
-    logger_->logStr("deviceId", std::to_string(deviceId));
-    auto kind = result["kind"].get<std::string>();
-    logger_->logStr("kind", kind);
-    if (result.contains("domain") && result["domain"].is_string()) {
-        auto domain = result["domain"].get<std::string>();
-        logger_->logStr("domain", domain);
-    }
-    if (result.contains("name") && result["name"].is_string()) {
+    if (!exportPath_.empty()) {
+        struct MarkerData data;
+        data.name = result["name"].get<std::string>();
+        data.pid = result["pid"].get<uint32_t>();
+        data.deviceId = result["did"].get<uint32_t>();
+        data.start = result["hst"].get<uint64_t>() / ns_to_ms;
+        data.end = result["hed"].get<uint64_t>() / ns_to_ms;
+        data.deviceStart = result["dst"].get<uint64_t>() / ns_to_ms;
+        data.deviceEnd = result["ded"].get<uint64_t>() / ns_to_ms;
+        loggerGenerator_->Push(data);
+    } else {
+        auto timestamp = result["timestamp"].get<uint64_t>();
+        logger_->logUint("timestamp", timestamp);
+        auto duration = result["duration"].get<uint64_t>();
+        logger_->logUint("duration", duration);
+        auto deviceId = result["deviceId"].get<std::uint64_t>();
+        logger_->logUint("deviceId", deviceId);
         auto name = result["name"].get<std::string>();
         logger_->logStr("name", name);
+        auto sourceKind = result["sourceKind"].get<std::string>();
+        logger_->logStr("sourceKind", sourceKind);
+        logger_->finalize();
     }
-    logger_->finalize();
 }
 
 void IPCMonitor::processDataMsg(std::unique_ptr<ipcfabric::Message> msg)
