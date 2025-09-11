@@ -54,10 +54,6 @@ MIN_RELATIVE_ERR = "1"
 MEAN_RELATIVE_ERR = "2"
 NORM_RELATIVE_ERR = "3"
 
-# 语言切换
-zh_CN = "zh-CN"
-en_US = "en"
-
 
 class GraphState:
     # 模块级全局变量
@@ -107,7 +103,6 @@ class GraphState:
             'runs': {},
             'update_precision_cache': {},
             'all_node_info_cache': {},
-            'lang':zh_CN
         }
 
     @staticmethod

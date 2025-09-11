@@ -23,7 +23,6 @@ from ..service import ServiceFactory, GraphServiceStrategy
 from ..utils.file_check_wrapper import check_file_type
 from ..utils.graph_utils import GraphUtils
 from ..utils.global_state import DataType
-from ..utils.i18n import language as t
 
 
 class GraphView:
@@ -69,7 +68,6 @@ class GraphView:
             'tag': request.args.get('tag'),
             'type': request.args.get('type'),
         }
-        lang = request.args.get('lang')
         strategy = GraphView._get_strategy(meta_data)
         if meta_data.get('type') == DataType.DB.value:
             result = strategy.load_graph_data()
@@ -85,7 +83,7 @@ class GraphView:
                 }
             )
         else: 
-            return http_util.Respond(request, {'success': False, 'message': t.get(lang).get('typeError')}, "application/json")
+            return http_util.Respond(request, {'success': False, 'message': 'type error'}, "application/json")
 
     # 获取当前图数据配置信息
     @staticmethod
@@ -115,7 +113,6 @@ class GraphView:
     # 根据精度误差搜索节点
     @staticmethod
     @wrappers.Request.application
-    @check_file_type
     def search_node(request):
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'))
         meta_data = data.get("metaData")

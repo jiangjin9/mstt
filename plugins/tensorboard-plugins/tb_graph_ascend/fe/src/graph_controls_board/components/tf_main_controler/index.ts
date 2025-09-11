@@ -147,13 +147,12 @@ class MainController extends PolymerElement {
     }
     const { type, tags } = this.metaDir[this.selectedRun];
     this.set('tags', tags);
-    const selection: SelectionType = {
+    const selection = {
       ...this.selection,
       run: this.selectedRun,
       tag: tags[0],
       microStep: -1,
-      type,
-      lang: 'zh-CN'
+      type
     };
     const isDBType = type == DB_TYPE;
     this.set('selection', selection);

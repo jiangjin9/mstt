@@ -36,7 +36,6 @@ import './components/tf_manual_match/index';
 import './components/tf_color_select/index';
 import './components/tf_linkage_search_combox/index';
 import type { MetaDirType, MinimapVis } from './type';
-import type { SelectionType } from '../graph_ascend/type';
 
 @customElement('graph-controls-board')
 class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
@@ -300,7 +299,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   isSingleGraph = false;
 
   @property({ type: Object, notify: true })
-  selection: SelectionType = {} as SelectionType;
+  selection: Selection = {} as Selection;
 
   // 全量节点数据，支撑各种节点的搜索
   @property({ type: Object })
@@ -351,8 +350,6 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       const t = this.t;
       this.set('t', null);
       this.set('t', t);
-      const selection = { ...this.selection, lang: currentLang }
-      this.set('selection', selection);
 
     });
   }
