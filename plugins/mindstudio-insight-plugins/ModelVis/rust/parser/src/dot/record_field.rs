@@ -77,11 +77,13 @@ fn unescape_dot_string(s: &str) -> Result<String> {
     while let Some(c) = chars.next() {
         if c == '\\' {
             match chars.next() {
-                Some('n') => result.push('\n'),
+                Some('n') | Some('l') => result.push('\n'),
                 Some('t') => result.push('\t'),
                 Some('r') => result.push('\r'),
                 Some('\\') => result.push('\\'),
                 Some('"') => result.push('"'),
+                Some('{') => result.push('{'),
+                Some('}') => result.push('}'),
                 Some(c) => {
                     result.push('\\');
                     result.push(c);
