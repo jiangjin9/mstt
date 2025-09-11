@@ -17,10 +17,11 @@ from tensorboard.backend import http_util
 from werkzeug.wrappers.request import Request
 
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import DataType
+from ..utils.global_state import GraphState, zh_CN
 
 
 def check_file_type(func):
+
     def wrapper(*args, **kwargs):
         if len(args) <= 0:
             raise RuntimeError('Illegal function call, at least 1 parameter is required but got 0')
@@ -32,8 +33,8 @@ def check_file_type(func):
         if meta_data is None or not isinstance(meta_data, dict):
             result['error'] = 'The query parameter “metaData” and its sub-items must exist and must be a dictionary.'
             return http_util.Respond(request, result, "application/json")
+        GraphState.set_global_value('lang', meta_data.get('lang', zh_CN))
         result = {'success': False, 'error': ''}
-
         return func(*args, **kwargs)
 
     return wrapper
