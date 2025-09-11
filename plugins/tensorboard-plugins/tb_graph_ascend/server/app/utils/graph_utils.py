@@ -188,7 +188,7 @@ class GraphUtils:
                 return default_value
                 
             # 验证必要字段是否存在
-            required_fields = ["tag", "microStep", "run", "type"]
+            required_fields = ["tag", "microStep", "run", "type", 'lang']
             for field in required_fields:
                 if field not in meta_data:
                     logger.error(f"Field {field} is missing in metadata.")
