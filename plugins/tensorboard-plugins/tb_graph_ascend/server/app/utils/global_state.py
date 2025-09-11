@@ -55,6 +55,10 @@ MIN_RELATIVE_ERR = "1"
 MEAN_RELATIVE_ERR = "2"
 NORM_RELATIVE_ERR = "3"
 
+# 语言切换
+zh_CN = "zh-CN"
+en_US = "en"
+
 
 class GraphState:
     # 模块级全局变量

@@ -23,7 +23,7 @@ from ..service import ServiceFactory, GraphServiceStrategy
 from ..utils.file_check_wrapper import check_file_type
 from ..utils.graph_utils import GraphUtils
 from ..utils.global_state import DataType
-from build.lib.server.app.utils.global_state import GraphState
+from ..utils.global_state import GraphState
 
 
 class GraphView:
@@ -116,6 +116,7 @@ class GraphView:
     # 根据精度误差搜索节点
     @staticmethod
     @wrappers.Request.application
+    @check_file_type
     def search_node(request):
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'))
         meta_data = data.get("metaData")
