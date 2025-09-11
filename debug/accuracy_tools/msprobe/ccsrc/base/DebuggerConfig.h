@@ -25,7 +25,7 @@
 #include <set>
 #include <stdexcept>
 #include <nlohmann/json.hpp>
-
+#include <queue>
 #include "include/Macro.h"
 
 namespace MindStudioDebugger {
