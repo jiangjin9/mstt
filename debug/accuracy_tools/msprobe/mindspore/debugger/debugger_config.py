@@ -54,6 +54,11 @@ class DebuggerConfig:
         self.precision = common_config.precision if common_config.precision else Const.DUMP_PRECISION_LOW
         self.check()
         self._check_statistics_config(task_config)
+        # 若存在且是目录，直接删除整个目录（包括内容）并进行重建
+        if os.path.exists(self.dump_path):
+            if os.path.isdir(self.dump_path):
+                import shutil
+                shutil.rmtree(self.dump_path)
         create_directory(self.dump_path)
 
         if self.task == Const.FREE_BENCHMARK:
