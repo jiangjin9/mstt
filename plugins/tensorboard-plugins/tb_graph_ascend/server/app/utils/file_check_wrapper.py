@@ -32,7 +32,7 @@ def check_file_type(func):
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
             meta_data = GraphUtils.safe_get_meta_data(data)
             # s设置语言
-            GraphState.set_global_value('lang', meta_data)
+            GraphState.set_global_value('lang', meta_data.get('lang', 'zh-CN'))
             result = {'success': False, 'error': ''}
             if meta_data is None or not isinstance(meta_data, dict):
                 result['error'] = GraphState.t('metaDataError')

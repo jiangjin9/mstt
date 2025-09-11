@@ -16,7 +16,7 @@
 
 # 全局常量
 from enum import Enum
-from .i18n import language, zh
+from .i18n import zh
 
 ADD_MATCH_KEYS = [
     'MaxAbsErr',
@@ -54,10 +54,6 @@ MAX_RELATIVE_ERR = "0"
 MIN_RELATIVE_ERR = "1"
 MEAN_RELATIVE_ERR = "2"
 NORM_RELATIVE_ERR = "3"
-
-# 语言切换
-zh_CN = "zh-CN"
-en_US = "en"
 
 
 class GraphState:
@@ -125,11 +121,6 @@ class GraphState:
         获取全局变量的值
         """
         return GraphState._state.get(key, default)
-
-    @staticmethod
-    def t(key):
-        lang = GraphState.get_global_value('lang', zh)
-        return language.get(lang).get(key, '')
 
     @staticmethod
     def reset_global_state():
