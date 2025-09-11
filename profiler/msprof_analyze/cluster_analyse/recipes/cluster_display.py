@@ -514,13 +514,12 @@ class RLAnalysisChart:
 
 class DPAnalysisDisplay:
     '''Display plots for DP analysis results'''
-    def __init__(self, df: pd.DataFrame, output_path: str = None):
+    def __init__(self, df: pd.DataFrame):
         DPAnalysisDisplay._validate_input_df(df)
         self.df = df
         self.unique_ranks = sorted(self.df['RankId'].unique())
         if len(self.unique_ranks) < 2:
             raise ValueError("At least two ranks are required for DP analysis visualization.")
-        self.output_path = output_path
         self.rank_color_map = self._init_rank_colors()
         self.rank_step_stats = self._calc_rank_step_stats()
         self.metrics_dict = self._calc_rank_metrics()
