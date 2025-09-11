@@ -32,7 +32,8 @@ import {
   useZoom,
   currentGraphAtom,
   allGraphAtom,
-  translateCacheAtom
+  translateCacheAtom,
+  searchVisibleAtom
 } from "stores"
 import {
   workerHitTest,
@@ -47,16 +48,18 @@ import Dynamic from "./Dynamic"
 import Properties from "./Properties"
 import Fsg from "./Fsg"
 import { isEqual } from "lodash"
+import { Thumbnail } from "./Canvas/Thumbnail"
 
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
-  const isMoveRef = useRef(false)
+  const isNotClickRef = useRef(false)
   const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
   const allGraphs = useAtomValue(allGraphAtom)
   const data = useAtomValue(nodesEdgesAtom)
   const currentGraph = useAtomValue(currentGraphAtom)
   const [translate, setTranslate] = useAtom(translateAtom)
   const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
+  const searchVisible = useAtomValue(searchVisibleAtom)
   const [zoom, zoomIn, zoomOut] = useZoom()
   const theme = useAtomValue(themeAtom)
   const fsgVis = useAtomValue(fsgVisibleAtom)
@@ -72,6 +75,10 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   }, [ref, width, height])
 
   const handleMouseDown = ({ clientX, clientY }: MouseEvent) => {
+    if (searchVisible) {
+      isNotClickRef.current = true
+      return
+    }
     setIsDragging(true)
     setOrigin({ x: translate.x - clientX, y: translate.y - clientY })
   }
@@ -84,7 +91,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     const newTranslate = { x: translateX, y: translateY }
     setTranslate((oldTranslate) => {
       if (!isEqual(newTranslate, oldTranslate)) {
-        isMoveRef.current = true
+        isNotClickRef.current = true
       }
       return newTranslate
     })
@@ -95,8 +102,8 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   }
 
   const handleClick = ({ clientX, clientY }: MouseEvent) => {
-    if (isDragging || isMoveRef.current) {
-      isMoveRef.current = false
+    if (isDragging || isNotClickRef.current) {
+      isNotClickRef.current = false
       return
     }
     setTranslateCache((oVal => {
@@ -230,6 +237,7 @@ const ModelStructure = () => <>
   <Control />
   <SearchModal />
   <Dynamic />
+  <Thumbnail />
 </>
 
 export default ModelStructure

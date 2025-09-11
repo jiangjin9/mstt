@@ -15,21 +15,21 @@
 
 import { useI18n } from "hooks"
 import SearchIcon from "icons/search.svg?react"
-import { useAtom } from "jotai"
+import { useSetAtom } from "jotai"
 import { joinCls } from "libs"
 import { useEffect } from "react"
 import { searchVisibleAtom } from "stores"
 
 const Search = () => {
-  const [visible, setVisible] = useAtom(searchVisibleAtom)
+  const setSearchVisible = useSetAtom(searchVisibleAtom)
 
   const t = useI18n()
 
-  const handleClick = () => setVisible(true)
+  const handleClick = () => setSearchVisible(true)
 
   useEffect(() => {
     const handleCtrlK = (e: KeyboardEvent) =>
-      (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !visible && setVisible(true)
+      (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && setSearchVisible(oVal=>!oVal)
     document.addEventListener("keydown", handleCtrlK)
 
     return () => document.removeEventListener("keydown", handleCtrlK)

@@ -29,8 +29,7 @@ const Control = () => <div
     "bg-neutral-100 dark:bg-dark-light"
   )}
 >
-  {/* 缩略图还未实现，暂时隐藏 */}
-  {/* <MinimapControl/> */}
+  <MinimapControl/>
   <GridControl/>
   <Divider/>
   <ZoomControl/>

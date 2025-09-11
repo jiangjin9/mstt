@@ -15,15 +15,22 @@
 
 import { useI18n } from "hooks"
 import MinimapIcon from "icons/minimap.svg?react"
+import { useSetAtom } from "jotai"
+import { showThumbnailAtom } from "stores"
 import { Tooltip } from "ui"
 
 const MinimapControl = () => {
   const t = useI18n()
+  const setShowThumbnail = useSetAtom(showThumbnailAtom)
+
+  const handleClick = () => {
+    setShowThumbnail(oVal => !oVal)
+  }
 
   return <button type="button">
     <Tooltip content={t("control.showMinimap")}
-             className="inline-flex h-full items-center">
-      <MinimapIcon className="mb-0.5 h-4.5 w-4.5"/>
+      className="inline-flex h-full items-center">
+      <MinimapIcon className="mb-0.5 h-4.5 w-4.5" onClick={handleClick} />
     </Tooltip>
   </button>
 }
