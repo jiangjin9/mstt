@@ -19,6 +19,7 @@ import {
     dynamicNodesAtom,
     searchResultAtom,
     subgraphesAtom,
+    thumbnailInfoAtom,
     translateAtom,
     useSelectionHistory,
 } from "./stores"
@@ -34,6 +35,7 @@ const useWorkerMessage = () => {
     const setCurrentGraph = useSetAtom(currentGraphAtom)
     const setTranslate = useSetAtom(translateAtom)
     const setSubGraphs = useSetAtom(subgraphesAtom)
+    const setThumbnailInfo = useSetAtom(thumbnailInfoAtom)
     const { update, clear } = useSelectionHistory()
 
     useEffect(() => {
@@ -63,6 +65,11 @@ const useWorkerMessage = () => {
                 case "dynamic-nodes":
                     setDynamicNodes(payload.dynamicNodes)
                     break
+
+                case "thumbnail/info":
+                    setThumbnailInfo(payload.thumbnailInfo)
+                    break
+
             }
         }
 

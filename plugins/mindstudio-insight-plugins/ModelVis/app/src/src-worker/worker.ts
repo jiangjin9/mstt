@@ -17,7 +17,7 @@ import FuzzySearch from "./fuzzy-search"
 import highlight from "./highlight"
 import { isPointOnEdge } from "./is-point-on-edge"
 import { getNodeBounds } from "./libs"
-import render from "./render"
+import { render, renderThumbnail, renderThumbnailRect } from "./render"
 import rerender from "./rerender"
 import { getSubgraph } from "../libs"
 
@@ -31,6 +31,10 @@ import { getSubgraph } from "../libs"
  * Moreover, encapsulating it into a class only hides the global variables.
  */
 let Canvas: OffscreenCanvas | null = null!
+export let ThumbnailCtx: OffscreenCanvasRenderingContext2D | null = null!
+let ThumbnailCanvas: OffscreenCanvas | null = null!
+export let RectCtx: OffscreenCanvasRenderingContext2D | null = null!
+let RectCanvas: OffscreenCanvas | null = null!
 export let Ctx: OffscreenCanvasRenderingContext2D | null = null!
 let HighlightCanvas: OffscreenCanvas | null = null!
 export let HighlightCtx: OffscreenCanvasRenderingContext2D | null = null!
@@ -90,6 +94,19 @@ const setupFontAndQuality = () => {
 }
 
 const handleRustLayout = (payload: RustLayoutPayload) => applyLayoutResul(payload.data)
+
+const handleThumbnailCanvasInit = (payload: InitThumbnailCanvas) => {
+    ThumbnailCanvas = ThumbnailCanvas ?? payload.thumbnailCanvas
+    ThumbnailCtx = ThumbnailCanvas.getContext("2d")!
+
+    RectCanvas = RectCanvas ?? payload.rectCanvas
+    RectCtx = RectCanvas.getContext("2d")!
+}
+
+const handleDrawThumbnail = () => {
+    renderThumbnail()
+    renderThumbnailRect()
+}
 
 const handleInit = (payload: InitPayload) => {
     Canvas = payload.offscreenCanvas
@@ -300,6 +317,8 @@ const handleDestroy = () => {
 
 const Handlers: PayloadHandlers = {
     "rust-layout": handleRustLayout,
+    "thumbnailCanvasInit": handleThumbnailCanvasInit,
+    "drawThumbnail": handleDrawThumbnail,
     "init": handleInit,
     "new-proj": handleNewProj,
     "resize": handleResize,

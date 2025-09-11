@@ -90,8 +90,8 @@ type LayoutRet = {
 
 type Clusters = {
     id: string
-    opType:string
-    points:Array<{ x: number; y: number }>
+    opType: string
+    points: Array<{ x: number; y: number }>
 }
 
 type GraphData = {
@@ -147,4 +147,12 @@ type OpDuration = {
         avg_duration_us: number
         avg_memory_move_time_us: number
     }
+}
+
+type ThumbnailInfo = {
+    thumbWidth: number
+    thumbHeight: number
+    translateX: number
+    translateY: number
+    scale: number
 }
