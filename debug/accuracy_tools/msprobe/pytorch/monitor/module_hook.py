@@ -1247,6 +1247,9 @@ class TrainerMon:
                     grad_clip = handle.flat_param.grad[start:end + 1]
                     grad = grad_clip.reshape(local_shape)
                     total_name = f"{flat_prefix}{MonitorConst.FSDP_FLAT_SEP}{local_name}"
+                    if total_name not in self.origin2squash:
+                        logger.warning(f"{total_name} not in model.named_parameters(), skip.")
+                        continue
                     tag = self.name2tag.get(self.origin2squash[total_name], {}).get(MonitorConst.PRE_GRAD)
                     if tag is None:
                         continue
