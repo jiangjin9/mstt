@@ -14,7 +14,7 @@
 # limitations under the License.
 
 import os
-
+import glob
 import mindspore as ms
 from mindspore import hal, ops, Tensor
 from mindspore.ops.primitive import _run_op
@@ -72,7 +72,13 @@ class GraphModeCellDump:
             
             if rank_id is not None:
                 rank_dir = CoreConst.RANK + str(rank_id)
-
+            # 确保dump前目录下不存在flag文件
+            flag_dir = os.path.join(dump_path, "dump_flag", rank_dir)
+            prefix = f"step_{Runtime.step_count}"
+            matching_files = glob.glob(os.path.join(flag_dir, f"{prefix}*"))
+            # 同时存在多个step_10, step_100，只需要删除第一个
+            if matching_files:
+                os.remove(matching_files[0])
             save_file_flag = f"{dump_path}/dump_flag/{rank_dir}/step_{Runtime.step_count}"
             _run_op(ops.TensorDump(), "TensorDump", (save_file_flag, temp_tensor))
             step_flag = "<tensordump-update-step>"

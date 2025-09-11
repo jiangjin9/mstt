@@ -49,6 +49,8 @@ KEY_OUTPUT = CoreConst.OUTPUT
 KEY_DUMP_TENSOR_DATA = "dump_tensor_data/"
 KEY_STATISTIC_CSV = "statistic.csv"
 KEY_TD_FLAG = "td_flag"
+# 设置落盘文件检测超时时间
+TIMEOUT = 1200
 td = ops.TensorDump()
 if (ms.__version__ >= "2.5.0"):
     td_in = ops.TensorDump("in")
@@ -614,6 +616,7 @@ def process_step(dump_path, step, step_list):
     rank_path = os.path.join(step_path, rank_dir)
     npy_path = os.path.join(rank_path, CoreConst.DUMP_TENSOR_DATA)
     save_finish_flag = f"step_{step}"
+    start_time = time.time() 
     while True:
         flag_path = os.path.join(dump_path, "dump_flag", rank_dir)
         is_finished = is_download_finished(flag_path, save_finish_flag)
@@ -622,6 +625,10 @@ def process_step(dump_path, step, step_list):
         else:
             logger.info("There is no data being downloaded in the specified directory, Stop checking.")
             break
+        elapsed_time = time.time() - start_time
+        if elapsed_time > TIMEOUT:
+            logger.error(f"Check timed out after {TIMEOUT} seconds. Exiting.")
+            sys.exit(1)
     logger.info(f"==========Start processing step_{step}'s data that has already been stored on the disk!==========")
     rename_filename(path=npy_path)
     generate_construct(npy_path)
