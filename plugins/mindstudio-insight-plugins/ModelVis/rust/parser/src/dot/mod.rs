@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub mod record_field;
 
 use std::{
     fs::File,
@@ -28,6 +29,10 @@ use graphviz_rust::dot_structures::{
 use smartstring::alias::String;
 
 use crate::{AttrValue, Model, Node, StdString};
+use crate::dot::record_field::{parse_record_label, record_to_structured};
+
+static IGNORE_NODE_ATTRS: [&'static str; 7] = ["pos", "fillcolor", "fontcolor", "height", "rects",
+    "style", "width"];
 
 pub fn read_dot(path: &str) -> Result<StdString> {
     let file = File::open(path)?;
@@ -98,26 +103,42 @@ impl DotParsingContext {
     fn process_node(&mut self, n: &DotNode) -> Result<()> {
         let node_id = plain_id(&n.id.0)?;
 
-        let mut op_type: String = if let Some(pos) = node_id.find('_') {
+        let op_type: String = if let Some(pos) = node_id.rfind('_') {
             &node_id[0..pos]
         } else {
             &node_id
         }.to_string().into();
         let mut attributes = HashMap::new();
+        let mut is_record = false;
+        let mut label_raw: String = String::new();
 
         for attr in &n.attributes {
             let key = plain_id(&attr.0)?;
-            if &key == "pos" {
-                return Ok(());
+            if IGNORE_NODE_ATTRS.contains(&key.as_str()) {
+                continue;
             }
-
             let value = plain_id(&attr.1)?;
-
-            if key == "label" {
-                op_type = value.clone();
+            // shape=record 是记录式节点，label 将会是：label="{{Name=a|Age=b}|{Math=c|Physics=d|Chem=e}|Grade=f}"
+            if key == "shape" && value == "record" {
+                is_record = true;
+                continue;
             }
+            if key != "label" {
+                attributes.insert(key, AttrValue::StringLike(value));
+                continue;
+            }
+            label_raw = value;
+        }
 
-            attributes.insert(key, AttrValue::StringLike(value));
+        if is_record {
+            // 解析 label 的值
+            let records = parse_record_label(label_raw.as_str())?;
+            let structured = record_to_structured(&records)?;
+            for kv in structured.into_iter() {
+                attributes.insert(kv.key, AttrValue::StringLike(kv.value));
+            }
+        } else {
+            attributes.insert("label".parse()?, AttrValue::StringLike(label_raw));
         }
 
         let node = Node {
@@ -249,7 +270,14 @@ impl DotParsingContext {
 fn plain_id(id: &Id) -> Result<String> {
     match id {
         Id::Plain(p) => Ok(String::from(p)),
-        Id::Escaped(_e) => Ok(String::new()),
+        Id::Escaped(s) => {
+            let s = s.trim();
+            if s.starts_with('"') && s.ends_with('"') && s.len() >= 2 {
+                Ok(String::from(&s[1..s.len() - 1]))
+            } else {
+                Ok(String::from(s))
+            }
+        },
         _ => Err(anyhow!(format!("Only Plaint Text id is supported, actual: {id}"))),
     }
 }

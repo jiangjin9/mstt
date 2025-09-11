@@ -27,7 +27,7 @@ use processors::*;
 mod pbtxt;
 use pbtxt::*;
 
-mod dot;
+pub mod dot;
 use dot::*;
 
 mod dispatch;
