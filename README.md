@@ -1,3 +1,4 @@
+# 通知: 本项目已经正式迁移至 [Gitcode](https://gitcode.com/Ascend) 平台
 # 🚨 重要通知
 
 **1. Ascend Training Tools 更名为 MindStudio Training Tools (mstt)。**
