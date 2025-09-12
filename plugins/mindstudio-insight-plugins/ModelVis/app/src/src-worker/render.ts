@@ -91,8 +91,17 @@ const CANVAS_MAX_LENGTH = 16384
 const THUMBNAIL_PADDING = 5
 const computeThumbnailBox = () => {
     // 计算所有节点的包围盒
-    let minX = Infinity, minY = Infinity
-    let maxX = -Infinity, maxY = -Infinity
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    // 如果 nodes 为空，赋0，避免后续出现异常
+    if (Nodes.length < 1) {
+        minX = 0
+        minY = 0
+        maxX = 0
+        maxY = 0
+    }
     for (const node of Nodes) {
         minX = Math.min(minX, node.x)
         minY = Math.min(minY, node.y)
