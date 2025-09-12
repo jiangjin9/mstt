@@ -30,8 +30,6 @@ export const Toolbar = () => <div
     <div className="inline-flex items-center space-x-6 w-[160px]">
       <div className="flex-1 text-center"><ThemeSwitch /></div>
       <div className="flex-1 text-center"><LanguageSwitch /></div>
-      
-      
     </div>
   </div>
 </div >

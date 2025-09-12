@@ -36,6 +36,8 @@ import {
     MarkDynOp,
     MaxFsgs,
     Nodes,
+    RectCtx,
+    ThumbnailCtx,
     TranslateX,
     TranslateY,
     Width,
@@ -62,7 +64,7 @@ const getColor = (name: string): string => {
  * the state of ctx may be switched. It needs to be changed to add it to a rendering queue,
  * and then classify the rendering tasks and render them in batches.
  */
-const render = () => {
+export const render = () => {
     const sx = -TranslateX / Zoom
     const sy = -TranslateY / Zoom
     const ex = (Width - TranslateX) / Zoom
@@ -72,11 +74,144 @@ const render = () => {
 
     renderNodes(Nodes, sx, sy, ex, ey)
     renderClusters()
+    renderThumbnailRect()
     // When the zoom is too small, the edge is hard to see, so it is hidden
     // directly when the zoom is less than 0.3. In addition, the thumbnail
     // function is also very important.
     if (Zoom < 0.11) return
     renderEdges(Edges, sx, sy, ex, ey)
+}
+
+let thumbnailInfo: ThumbnailInfo | null = null;
+
+const THUMBNAIL_MIN_WIDTH = 200
+const THUMBNAIL_MIN_HEIGHT = 300
+const THUMBNAIL_MAGNIFICATION = 20
+const CANVAS_MAX_LENGTH = 16384
+const THUMBNAIL_PADDING = 5
+const computeThumbnailBox = () => {
+    // 计算所有节点的包围盒
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    // 如果 nodes 为空，赋0，避免后续出现异常
+    if (Nodes.length < 1) {
+        minX = 0
+        minY = 0
+        maxX = 0
+        maxY = 0
+    }
+    for (const node of Nodes) {
+        minX = Math.min(minX, node.x)
+        minY = Math.min(minY, node.y)
+        maxX = Math.max(maxX, node.x + node.width)
+        maxY = Math.max(maxY, node.y + node.height)
+    }
+    const contentWidth = Math.max(1, maxX - minX)
+    const contentHeight = Math.max(1, maxY - minY)
+
+    const canvasWidth = Math.max(THUMBNAIL_MIN_WIDTH, contentWidth / THUMBNAIL_MAGNIFICATION)
+    const canvasHeight = Math.max(THUMBNAIL_MIN_HEIGHT, contentHeight / THUMBNAIL_MAGNIFICATION)
+
+    const thumbWidth = Math.min(CANVAS_MAX_LENGTH, canvasWidth)
+    const thumbHeight = Math.min(CANVAS_MAX_LENGTH, canvasHeight)
+
+    // 计算缩放比例
+    const scaleX = (thumbWidth - 2 * THUMBNAIL_PADDING) / contentWidth
+    const scaleY = (thumbHeight - 2 * THUMBNAIL_PADDING) / contentHeight
+    const scale = Math.min(scaleX, scaleY, 0.05) // 控制最大缩放
+
+    // 计算居中偏移
+    const availableWidth = thumbWidth - 2 * THUMBNAIL_PADDING
+    const availableHeight = thumbHeight - 2 * THUMBNAIL_PADDING
+
+    const scaledW = contentWidth * scale
+    const scaledH = contentHeight * scale
+
+    const translateX = (availableWidth - scaledW) / 2 + THUMBNAIL_PADDING - minX * scale
+    const translateY = (availableHeight - scaledH) / 2 + THUMBNAIL_PADDING - minY * scale
+
+    thumbnailInfo = { thumbWidth, thumbHeight, translateX, translateY, scale }
+    self.postMessage({ type: "thumbnail/info", thumbnailInfo })
+    return { thumbWidth, thumbHeight, scale, translateX, translateY }
+}
+
+export const renderThumbnail = () => {
+    if (ThumbnailCtx === null || Nodes === null || Nodes.length === 0) {
+        return
+    }
+
+    const { thumbWidth, thumbHeight, scale, translateX, translateY } = computeThumbnailBox()
+
+    ThumbnailCtx.canvas.width = thumbWidth
+    ThumbnailCtx.canvas.height = thumbHeight
+    ThumbnailCtx.clearRect(0, 0, thumbWidth, thumbHeight)
+    ThumbnailCtx.save()
+    ThumbnailCtx.translate(translateX, translateY)
+    ThumbnailCtx.scale(scale, scale)
+
+    // 绘制所有节点
+    ThumbnailCtx.save()
+    ThumbnailCtx.lineWidth = 2 / scale
+    for (const node of Nodes) {
+        ThumbnailCtx.strokeStyle = getColor(node.opType) ?? "#00E5FF"
+        ThumbnailCtx.strokeRect(node.x, node.y, node.width, node.height)
+    }
+    ThumbnailCtx.restore()
+    ThumbnailCtx.restore()
+}
+
+export const renderThumbnailRect = () => {
+    if (RectCtx === null || Nodes === null || Nodes.length === 0 || thumbnailInfo === null) {
+        return
+    }
+    const { thumbWidth, thumbHeight, translateX, translateY, scale } = thumbnailInfo
+
+    RectCtx.canvas.width = thumbWidth
+    RectCtx.canvas.height = thumbHeight
+    RectCtx.clearRect(0, 0, thumbWidth, thumbHeight)
+    RectCtx.save()
+    RectCtx.translate(translateX, translateY)
+    RectCtx.scale(scale, scale)
+
+    // 绘制视窗框
+    RectCtx.save()
+    const sx = -TranslateX / Zoom
+    const sy = -TranslateY / Zoom
+    const ex = (Width - TranslateX) / Zoom
+    const ey = (Height - TranslateY) / Zoom
+
+    const viewportWidth = ex - sx
+    const viewportHeight = ey - sy
+
+    if (viewportWidth > 0 && viewportHeight > 0) {
+        // 视窗框在缩略图上的坐标
+        const thumbViewportX = sx
+        const thumbViewportY = sy
+        const thumbViewportW = viewportWidth
+        const thumbViewportH = viewportHeight
+
+        RectCtx.strokeStyle = "#FF5353"
+        RectCtx.lineWidth = 1 / scale
+
+        drowLine(RectCtx, thumbViewportX, 0 - translateY / scale, thumbViewportX, thumbHeight / scale) // 左竖线
+        drowLine(RectCtx, 0 - translateX / scale, thumbViewportY, thumbWidth / scale, thumbViewportY) // 上横线
+        drowLine(RectCtx, thumbViewportX + thumbViewportW, 0 - translateY / scale, thumbViewportX + thumbViewportW, thumbHeight / scale) // 右竖线
+        drowLine(RectCtx, 0 - translateX / scale, thumbViewportY + thumbViewportH, thumbWidth / scale, thumbViewportY + thumbViewportH) // 下横线
+        // 区域填充
+        RectCtx.fillStyle = "rgba(255, 83, 83, 0.1)"
+        RectCtx.fillRect(thumbViewportX, thumbViewportY, thumbViewportW, thumbViewportH)
+    }
+    RectCtx.restore()
+    RectCtx.restore()
+}
+
+const drowLine = (ctx: OffscreenCanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) => {
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
 }
 
 const renderFsg = (fsg: string[]) => {
@@ -310,5 +445,3 @@ const intersects = (node: BoundingRect, sx: number, sy: number, ex: number, ey: 
 
     return x1 >= sx && x0 <= ex && y0 <= ey && y1 >= sy
 }
-
-export default render
