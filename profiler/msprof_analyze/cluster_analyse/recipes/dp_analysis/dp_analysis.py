@@ -36,13 +36,18 @@ def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
         logger.error("No 'msg' column found in marker data.")
         raise ValueError("No 'msg' column found in marker data.")
     # 解析msg字段中的json内容
+    parsed_data = []
     for idx, row in enumerate(mark_df.itertuples(index=False)):
         try:
             msg_json = json.loads(row.msg)
-            for key, value in msg_json.items():
-                mark_df.at[idx, key] = value
+            parsed_data.append(msg_json)
         except json.JSONDecodeError as e:
             logger.warning(f"Failed to parse JSON in row {idx}: {e}")
+
+    # 将解析后的数据转换为DataFrame并与原始DataFrame合并
+    if parsed_data:
+        parsed_df = pd.DataFrame(parsed_data)
+        mark_df = pd.concat([mark_df.reset_index(drop=True), parsed_df], axis=1)
 
     return mark_df
 
@@ -105,6 +110,9 @@ class DPAnalysis(BaseRecipeAnalysis):
         '''main entry point of the analysis'''
         mapper_res = self.mapper_func(context)
         self.reducer_func(mapper_res)
+        if self.dp_events is None or self.dp_events.empty:
+            logger.error("No DP events data to save.")
+            raise ValueError("No DP events data to save.")
         self.generate_dp_plots()
         self.generate_dp_subplots()
         self.get_summary_csv()
@@ -167,35 +175,23 @@ class DPAnalysis(BaseRecipeAnalysis):
     
     def save_db(self):
         '''save analysis results to db'''
-        if self.dp_events is None or self.dp_events.empty:
-            logger.warning("No DP events data to save.")
-            return
         self.dump_data(self.dp_events, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_DB_NAME)
         logger.info(f"DP events data saved to table {self.TABLE_DB_NAME} in database.")
     
     def generate_dp_plots(self):
         '''generate dp analysis plots'''
-        if self.dp_events is None or self.dp_events.empty:
-            logger.warning("No DP events data to plot.")
-            return
         output_path = os.path.join(self.output_path, self.EVENT_PLOTS_FILE)
         DPAnalysisDisplay(self.dp_events).plot_out_tokens_step(output_path)
         logger.info(f"DP event plots saved to {output_path}.")
     
     def generate_dp_subplots(self):
         '''generate dp analysis subplots'''
-        if self.dp_events is None or self.dp_events.empty:
-            logger.warning("No DP events data to plot.")
-            return
         output_path = os.path.join(self.output_path, self.EVENT_SUBPLOTS_FILE)
         DPAnalysisDisplay(self.dp_events).plot_rank_subplots(output_path, ncols=1)
         logger.info(f"DP event subplots saved to {output_path}.")
     
     def get_summary_csv(self):
         '''get summary csv path'''
-        if self.dp_events is None or self.dp_events.empty:
-            logger.warning("No DP events data to save.")
-            return
         output_path = os.path.join(self.output_path, self.EVENT_SUMMARY_FILE)
         self.dump_data(self.dp_events, output_path, index=False)
         logger.info(f"DP event summary CSV saved to {output_path}.")
