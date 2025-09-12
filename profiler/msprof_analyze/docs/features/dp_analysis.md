@@ -90,7 +90,7 @@ msprof-analyze cluster -m dp_analysis -d ./your_profiling_path -o ./your_save_pa
 
 | 文件名                | 说明                       |
 | --------------------- | -------------------------- |
-| cluster_analysis.db   | mstx打点数据dp文件         |
+| cluster_analysis.db   | mstx打点数据db文件         |
 | dp_event_summary.csv  | mstx打点数据csv文件        |
 | dp_event_plots.png    | 所有DP域并发量变化趋势图   |
 | dp_event_subplots.png | 每个DP域并发量变化趋势子图 |
