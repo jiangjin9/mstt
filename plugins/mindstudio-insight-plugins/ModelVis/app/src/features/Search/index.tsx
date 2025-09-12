@@ -29,7 +29,7 @@ const Search = () => {
 
   useEffect(() => {
     const handleCtrlK = (e: KeyboardEvent) =>
-      (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && setSearchVisible(oVal=>!oVal)
+      (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && setSearchVisible(oVal => !oVal)
     document.addEventListener("keydown", handleCtrlK)
 
     return () => document.removeEventListener("keydown", handleCtrlK)
