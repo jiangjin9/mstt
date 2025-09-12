@@ -29,7 +29,7 @@ use graphviz_rust::dot_structures::{
 use smartstring::alias::String;
 
 use crate::{AttrValue, Model, Node, StdString};
-use crate::dot::record_field::{parse_record_label, record_to_structured};
+use crate::dot::record_field::parse_record_label;
 
 static IGNORE_NODE_ATTRS: [&'static str; 7] = ["pos", "fillcolor", "fontcolor", "height", "rects",
     "style", "width"];
@@ -132,13 +132,12 @@ impl DotParsingContext {
 
         if is_record {
             // 解析 label 的值
-            let records = parse_record_label(label_raw.as_str())?;
-            let structured = record_to_structured(&records)?;
+            let structured = parse_record_label(label_raw.as_str())?;
             for kv in structured.into_iter() {
                 attributes.insert(kv.key, AttrValue::StringLike(kv.value));
             }
         } else {
-            attributes.insert("label".parse()?, AttrValue::StringLike(label_raw));
+            attributes.insert(String::from("label"), AttrValue::StringLike(label_raw));
         }
 
         let node = Node {
