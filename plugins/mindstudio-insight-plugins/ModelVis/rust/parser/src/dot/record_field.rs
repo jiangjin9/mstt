@@ -14,6 +14,7 @@ pub enum RecordField {
     KeyedField(KeyValue), // 支持 key=value
     NestedRecord(Vec<RecordField>),
 }
+const MAX_DEPTH: usize = 5;
 
 impl RecordField {
     fn new_keyed(key: &str, value: &str) -> Self {
@@ -29,12 +30,16 @@ impl RecordField {
 }
 
 /// 解析 record label，支持 { } | \\ 和 key=value，包括嵌套
-pub fn parse_record_label(label: &str) -> Result<RecordField> {
+pub fn parse_record_label(label: &str) -> Result<Vec<KeyValue>> {
     let trimmed = label.trim();
-    parse_field(trimmed)
+    let records = parse_field(trimmed, 0)?;
+    record_to_structured(&records, 0)
 }
 
-fn parse_field(field: &str) -> Result<RecordField> {
+fn parse_field(field: &str, depth: usize) -> Result<RecordField> {
+    if depth > MAX_DEPTH {
+        return Err(anyhow!("Dot label has too deep nesting, depth > {}", MAX_DEPTH));
+    }
     if field.starts_with('{') && field.ends_with('}') {
         // 如果是嵌套记录，则递归解析
         let inner = extract_outer_braces(field)?;
@@ -42,7 +47,7 @@ fn parse_field(field: &str) -> Result<RecordField> {
 
         let mut nested_fields = Vec::new();
         for part in parts {
-            let nested_field = parse_field(part.trim())?;
+            let nested_field = parse_field(part.trim(), depth + 1)?;
             nested_fields.push(nested_field);
         }
 
@@ -100,12 +105,15 @@ fn unescape_dot_string(s: &str) -> Result<String> {
     Ok(result)
 }
 
-pub fn record_to_structured(record: &RecordField) -> Result<Vec<KeyValue>> {
+fn record_to_structured(record: &RecordField, depth: usize) -> Result<Vec<KeyValue>> {
+    if depth > MAX_DEPTH {
+        return Err(anyhow!("Dot label has too deep nesting, depth > {}", MAX_DEPTH));
+    }
     match record {
         RecordField::NestedRecord(fields) => {
             let mut result = Vec::new();
             for field in fields {
-                let structured = record_to_structured(field)?;
+                let structured = record_to_structured(field, depth + 1)?;
                 result.extend(structured);
             }
             Ok(result)
