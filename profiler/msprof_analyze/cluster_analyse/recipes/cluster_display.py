@@ -540,59 +540,6 @@ class DPAnalysisDisplay:
         y_max = token_series.max() * 1.1
         return y_min, y_max
     
-    def _init_rank_colors(self):
-        '''Initialize a color map for ranks'''
-        colors = list(TABLEAU_COLORS.values())
-        rank_color_map = {}
-        for i, rank in enumerate(self.unique_ranks):
-            rank_color_map[rank] = colors[i % len(colors)]
-        return rank_color_map
-    
-    def _calc_rank_step_stats(self):
-        '''Calculate step statistics per rank'''
-        rank_stats = self.df.groupby('RankId')['StepId'].agg(
-            MinStep='min', 
-            MaxStep='max', 
-            StepCount='count'
-        ).reset_index()
-        return rank_stats
-    
-    def _calc_rank_metrics(self):
-        '''
-        Calculate performance metrics for each rank
-        Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
-        Throughput = total_out_tokens / total_duration_seconds
-        Duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
-        '''
-        metrics_dict = {}
-        global_max_step = int(self.rank_step_stats['MaxStep'].max())
-        for rank in self.unique_ranks:
-            rank_df = self.df[self.df['RankId'] == rank]
-            rank_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
-            rank_min_step, rank_max_step = int(rank_stats['MinStep']), int(rank_stats['MaxStep'])
-            rank_min_start_time = rank_df[rank_df['StepId'] == rank_min_step]['StartTimeMs'].values[0]
-            rank_max_end_time = rank_df[rank_df['StepId'] == rank_max_step]['EndTimeMs'].values[0]
-            total_out_tokens = rank_df['OutTokens'].sum()
-            total_duration_seconds = (rank_max_end_time - rank_min_start_time) / 1000.0
-            
-            bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
-            throughput = round(total_out_tokens / total_duration_seconds, 2) if total_duration_seconds > 0 else 0.0
-            duration = round(total_duration_seconds, 2)
-            
-            metrics_dict[rank] = {
-                'bubble_rate': bubble_rate,
-                'throughput': throughput,
-                'duration': duration
-            }
-            
-        return metrics_dict
-    
-    
-
-    def _get_rank_color(self, rank_id):
-        '''Get color for a given rank'''
-        return self.rank_color_map.get(rank_id, '#7F7F7F')  # default gray if not found
-    
     def plot_out_tokens_step(self,
                             output_path: str = None,
                             show_chart: bool = False,
@@ -821,3 +768,54 @@ class DPAnalysisDisplay:
         if show_chart:
             plt.show()
         plt.close(fig)
+    
+    def _init_rank_colors(self):
+        '''Initialize a color map for ranks'''
+        colors = list(TABLEAU_COLORS.values())
+        rank_color_map = {}
+        for i, rank in enumerate(self.unique_ranks):
+            rank_color_map[rank] = colors[i % len(colors)]
+        return rank_color_map
+    
+    def _calc_rank_step_stats(self):
+        '''Calculate step statistics per rank'''
+        rank_stats = self.df.groupby('RankId')['StepId'].agg(
+            MinStep='min', 
+            MaxStep='max', 
+            StepCount='count'
+        ).reset_index()
+        return rank_stats
+    
+    def _calc_rank_metrics(self):
+        '''
+        Calculate performance metrics for each rank
+        Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
+        Throughput = total_out_tokens / total_duration_seconds
+        Duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
+        '''
+        metrics_dict = {}
+        global_max_step = int(self.rank_step_stats['MaxStep'].max())
+        for rank in self.unique_ranks:
+            rank_df = self.df[self.df['RankId'] == rank]
+            rank_stats = self.rank_step_stats[self.rank_step_stats['RankId'] == rank].iloc[0]
+            rank_min_step, rank_max_step = int(rank_stats['MinStep']), int(rank_stats['MaxStep'])
+            rank_min_start_time = rank_df[rank_df['StepId'] == rank_min_step]['StartTimeMs'].values[0]
+            rank_max_end_time = rank_df[rank_df['StepId'] == rank_max_step]['EndTimeMs'].values[0]
+            total_out_tokens = rank_df['OutTokens'].sum()
+            total_duration_seconds = (rank_max_end_time - rank_min_start_time) / 1000.0
+            
+            bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
+            throughput = round(total_out_tokens / total_duration_seconds, 2) if total_duration_seconds > 0 else 0.0
+            duration = round(total_duration_seconds, 2)
+            
+            metrics_dict[rank] = {
+                'bubble_rate': bubble_rate,
+                'throughput': throughput,
+                'duration': duration
+            }
+            
+        return metrics_dict
+    
+    def _get_rank_color(self, rank_id):
+        '''Get color for a given rank'''
+        return self.rank_color_map.get(rank_id, '#7F7F7F')  # default gray if not found

@@ -99,13 +99,6 @@ class DPAnalysis(BaseRecipeAnalysis):
     def base_dir(self):
         return os.path.basename(os.path.dirname(__file__))
     
-    def _mapper_func(self, data_map, analysis_class):
-        '''collect data from a single rank'''
-        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
-        rank_id = data_map.get(Constant.RANK_ID)
-        mapper_res = self.parse_dp_mstx_events(profiler_db_path, analysis_class, rank_id)
-        return mapper_res
-    
     def run(self, context):
         '''main entry point of the analysis'''
         mapper_res = self.mapper_func(context)
@@ -195,3 +188,10 @@ class DPAnalysis(BaseRecipeAnalysis):
         output_path = os.path.join(self.output_path, self.EVENT_SUMMARY_FILE)
         self.dump_data(self.dp_events, output_path, index=False)
         logger.info(f"DP event summary CSV saved to {output_path}.")
+    
+    def _mapper_func(self, data_map, analysis_class):
+        '''collect data from a single rank'''
+        profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
+        rank_id = data_map.get(Constant.RANK_ID)
+        mapper_res = self.parse_dp_mstx_events(profiler_db_path, analysis_class, rank_id)
+        return mapper_res
