@@ -1,7 +1,18 @@
-// Copyright (c) Meta Platforms, Inc. and affiliates.
-//
-// This source code is licensed under the MIT license found in the
-// LICENSE file in the root directory of this source tree.
+/*
+ * Copyright (C) 2025-2025. Huawei Technologies Co., Ltd. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 #include "dynolog/src/rpc/SimpleJsonServer.h"
 #include <arpa/inet.h>
@@ -310,15 +321,15 @@ void SimpleJsonServerBase::run()
 
 void SimpleJsonServerBase::init_openssl()
 {
-    #if OPENSSL_VERSION_NUMBER >= 0x10100000L
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
     // OpenSSL 1.1.0+ (包括3.0+)
     OPENSSL_init_ssl(OPENSSL_INIT_LOAD_SSL_STRINGS |
                      OPENSSL_INIT_LOAD_CRYPTO_STRINGS, NULL);
-    #else
+#else
     // OpenSSL 1.0.x 及更早版本
     SSL_load_error_strings();
     OpenSSL_add_ssl_algorithms();
-    #endif
+#endif
 }
 
 SSL_CTX* SimpleJsonServerBase::create_context()
@@ -455,7 +466,7 @@ int get_password_with_stars(char* buf, size_t bufsize)
                 fflush(stdout);
             }
         } else {
-            secure_buf[idx++] = static_cast<char> (ch);
+            secure_buf[idx++] = static_cast<char>(ch);
             printf("*");
             fflush(stdout);
         }
