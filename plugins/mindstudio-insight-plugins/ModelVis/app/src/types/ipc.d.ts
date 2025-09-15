@@ -13,6 +13,12 @@ type InitPayload = {
     devicePixelRatio: number
 }
 
+type InitThumbnailCanvas = {
+    type: "thumbnailCanvasInit"
+    thumbnailCanvas: OffscreenCanvas
+    rectCanvas: OffscreenCanvas
+}
+
 type ResizePayload = {
     type: "resize"
     width: number
@@ -93,6 +99,7 @@ type Payload =
     | ToggleDynOpPayload
     | ClearHighlightPayload
     | DestroyPayload
+    | thumbnailCanvasInit
 
 type PayloadHandlers = {
     [K in Payload["type"]]: (payload: Extract<Payload, { type: K }>) => void

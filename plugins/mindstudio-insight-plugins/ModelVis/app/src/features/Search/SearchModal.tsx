@@ -95,8 +95,6 @@ export const SearchModal = () => {
     setQuery("")
   }, [path])
 
-  if (!visible) return <></>
-
   return <div
     ref={ref}
     className={joinCls(
@@ -104,6 +102,7 @@ export const SearchModal = () => {
       "w-full max-w-2xl flex-col rounded-lg py-8 pr-3",
       "bg-[#fcfcfc] pl-12 shadow-lg dark:bg-dark-secondary"
     )}
+    style={{ display: visible ? "" : "none" }}
   >
     <div className="relative mb-8">
       <input

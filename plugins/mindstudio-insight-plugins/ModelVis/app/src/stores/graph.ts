@@ -78,3 +78,6 @@ export const useZoom = () => {
 
 export const searchVisibleAtom = atom<boolean>(false)
 
+export const showThumbnailAtom = atom<boolean>(false)
+
+export const thumbnailInfoAtom = atom<ThumbnailInfo | null>(null)
