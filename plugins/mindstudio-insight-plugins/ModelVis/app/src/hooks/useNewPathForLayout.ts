@@ -26,6 +26,7 @@ import {
     fsgPanelVisibleAtom,
     subgraphesAtom,
     dynamicNodesAtom,
+    showThumbnailAtom,
 } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 
@@ -40,6 +41,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
     const setFsgPanelVisible = useSetAtom(fsgPanelVisibleAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
+    const setShowThumbnailAtom = useSetAtom(showThumbnailAtom)
     const [translate, setTranslate] = useAtom(translateAtom)
     const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
@@ -63,7 +65,9 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         setDynamicVisible(false)
         setDynamicNodes(null)
         setFsgsVisible(false)
-        let res
+        setShowThumbnailAtom(false)
+
+        let res = null
         try {
             res = await invoke<LayoutRet>("layout_bin", { path })
         } catch (err) {
@@ -77,7 +81,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
             closeButton: true
         })
 
-        if (res) {
+        if (res !== null) {
             setCurrentGraphAtom(res)
             setAllGraphAtom(res)
 

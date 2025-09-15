@@ -36,6 +36,23 @@ export const workerInit = (payload: MainThreadInitPayload) => {
     )
 }
 
+export const thumbnailCanvasInit = (payload: Omit<InitThumbnailCanvas, "type">) => {
+    const { thumbnailCanvas, rectCanvas } = payload
+
+    return WebWorker.postMessage(
+        {
+            type: "thumbnailCanvasInit",
+            thumbnailCanvas,
+            rectCanvas
+        },
+        [thumbnailCanvas, rectCanvas]
+    )
+}
+
+export const drawThumbnail = () => {
+    return WebWorker.postMessage({ type: "drawThumbnail" })
+}
+
 export const workerNewProj = (data: NodesEdges) =>
     WebWorker.postMessage({ type: "new-proj", data })
 
