@@ -26,6 +26,7 @@ import torch
 import torch.distributed as dist
 import pandas as pd
 from torch.utils.hooks import BackwardHook
+from torch.distributed.fsdp import FullyShardedDataParallel as FSDP
 
 from msprobe.core.common.const import MonitorConst, Const
 from msprobe.core.common.file_utils import load_json, save_json, make_dir
@@ -948,7 +949,7 @@ class TrainerMon:
         return False
 
     def _register_chunk(self, model_chunk, prefix):
-        if isinstance(model_chunk, torch.distributed.fsdp.FullyShardedDataParallel):
+        if isinstance(model_chunk, FSDP):
             if not model_chunk._use_orig_params:
                 raise ValueError("Only Support fsdp1 with use_orig_params=True")
             self.fsdp_wrapped_module = True
