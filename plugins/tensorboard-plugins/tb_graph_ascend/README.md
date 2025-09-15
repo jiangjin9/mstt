@@ -22,6 +22,13 @@
     ```
     pip install tb-graph_ascend_{version}-py3-none-any.whl
     ```
+  - 请注意：使用离线下载安装时请务必进行完整性校验
+
+    方法1：如下图中1所示 根据安装包提供的哈希值手动对比，进行完整性校验。
+
+    放法2：如下图中2所示 根据pip提供的能力在安装的过程中进行完整性校验。[网页链接](https://pip.pypa.io/en/stable/topics/secure-installs/#hash-checking-mode)
+  
+  ![输入图片说明](./doc/images/integrity_check.png)
 
 #### 2.2 从源代码安装
 
