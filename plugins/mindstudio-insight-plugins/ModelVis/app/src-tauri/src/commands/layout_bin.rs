@@ -1,12 +1,10 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 use crate::LayoutCancelHandle;
 use ahash::{HashMap, HashMapExt};
-use anyhow::Result;
-use csv_parser::operator::OperatorGroup;
-use csv_parser::parse_operator_csv;
-use fsg::fsgs_model;
-use fsg::result::JSONResult;
 use layout::{layout, GraphEdge, GraphNode, LayoutGraph, NodeKey};
-use parser::{parse_bin, Model, StdString};
+use parser::{parse_bin, Model};
 use serde::{Deserialize, Serialize};
 use smartstring::alias::String;
 use std::collections::VecDeque;
@@ -15,18 +13,18 @@ use std::sync::Arc;
 use std::time::Instant;
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
-use path_validator::{FileErrorKind, FileExt};
-use crate::convex_hull::{compute_subgraph_polygons, Polygon};
-use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
+use crate::commands::utils::check_path;
+use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
+use crate::errors::app_error::AppResult;
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct RenderNode {
+pub struct RenderNode {
     id: String,
-    pub(crate) x: i32,
-    pub(crate) y: i32,
-    pub(crate) width: i32,
-    pub(crate) height: i32,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
     opType: String,
 }
 
@@ -177,7 +175,7 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderP
     let mut edges = Vec::with_capacity(g.edges.len());
 
     let mut subgraph_map: HashMap<String, Vec<RenderNode>> = HashMap::new();
-    
+
     for (id, node) in g.nodes.iter() {
         let node_id = &key_name[id];
         let op_type = model.nodes[node_id].opType.clone();
@@ -186,10 +184,10 @@ fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderP
             if nodes.contains(node_id) {
                 subgraph_map.entry(parent.clone()).or_insert_with(Vec::new).push(node.clone());
             }
-        } 
+        }
         nodes.push(node);
     }
-    
+
     let mut clusters = Vec::with_capacity(model.clusters.len());
     for (parent, hull) in compute_subgraph_polygons(&subgraph_map) {
         clusters.push(RenderPolygon {
@@ -251,7 +249,7 @@ fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
 
 #[tauri::command]
 pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::State<'_, LayoutCancelHandle>)
-    -> AppResult<GraphLayer> {
+                        -> AppResult<GraphLayer> {
     // 1. 取消之前的 layout 任务
     {
         let mut guard = cancel_handle.sender.lock().await;
@@ -344,63 +342,4 @@ fn layout_single_graph(handle: &AppHandle, model: Model) {
     };
     // 发送单图解析结果事件到前端
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
-}
-
-#[tauri::command]
-pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> AppResult<Vec<JSONResult>> {
-    check_path(&path)?;
-    let mut model = parse_bin(&path)?;
-    let single_graph = if model.name == name {
-        Model {
-            name: model.name.clone(),
-            nodes: model.nodes,
-            edges: model.edges,
-            parameters: model.parameters,
-            subgraphes: HashMap::new(),
-            clusters: model.clusters,
-        }
-    } else {
-        recursive_get_single_graph(&mut model, name, 0)?
-    };
-    wrap(fsgs_model(&single_graph, min_sup, min, max))
-}
-fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> AppResult<Model> {
-    if depth >= 10 {
-        return Err(FSGErrorEnum::OverDepth10.into());
-    }
-    if let Some(target) = model.subgraphes.get_mut(name) {
-        return Ok(Model {
-            name: target.name.clone(),
-            nodes: std::mem::take(&mut target.nodes),
-            edges: std::mem::take(&mut target.edges),
-            parameters: std::mem::take(&mut target.parameters),
-            subgraphes: HashMap::new(),
-            clusters: std::mem::take(&mut target.clusters),
-        });
-    }
-    for (_, subgraph) in model.subgraphes.iter_mut() {
-        if let Ok(target) = recursive_get_single_graph(subgraph, name, depth + 1) {
-            return Ok(target);
-        }
-    }
-
-    Err(FSGErrorEnum::NoSuchSubgraph(name.to_string()).into())
-}
-
-#[tauri::command]
-pub async fn analyze_duration(path: &str) -> AppResult<HashMap<StdString, OperatorGroup>> {
-    check_path(path)?;
-    wrap(parse_operator_csv(path))
-}
-
-fn wrap<T>(src: Result<T>) -> AppResult<T> {
-    src.map_err(|e| e.into())
-}
-
-fn check_path(path: &str) -> AppResult<()> {
-    let result = FileExt::validate(path);
-    match result {
-        FileErrorKind::ErrorNone => Ok(()),
-        other => Err(convert_error(other)),
-    }
 }

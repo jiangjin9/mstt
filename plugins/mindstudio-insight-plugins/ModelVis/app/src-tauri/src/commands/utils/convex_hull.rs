@@ -1,7 +1,10 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 use smartstring::alias::String;
 use ahash::{HashMap, HashMapExt};
 use serde::{Deserialize, Serialize};
-use crate::commands::RenderNode;
+use crate::commands::layout_bin::RenderNode;
 
 // 2D 点
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
