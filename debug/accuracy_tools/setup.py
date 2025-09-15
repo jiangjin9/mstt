@@ -20,6 +20,7 @@ import subprocess
 import platform
 import sys
 import setuptools
+import os
 
 INSTALL_REQUIRED = [
     "wheel",
@@ -61,6 +62,8 @@ if platform.system() != "Linux":
 mod_list_range = {"adump", }
 mod_list = []
 for i, arg in enumerate(sys.argv):
+    if arg == "--no-check":
+        os.environ["INSTALL_WITHOUT_CHECK"] = 1
     if arg.startswith("--include-mod"):
         if arg.startswith("--include-mod="):
             mod_list = arg[len("--include-mod="):].split(',')
