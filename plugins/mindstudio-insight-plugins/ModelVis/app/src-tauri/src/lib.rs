@@ -1,12 +1,12 @@
 mod commands;
 mod errors;
-mod convex_hull;
-mod elk;
 
 use tauri::async_runtime;
 use tokio::runtime::Builder;
 use tokio::sync::{oneshot, Mutex};
-use commands::{layout_bin, mine_fsg, analyze_duration};
+use crate::commands::analyze_duration::analyze_duration;
+use crate::commands::layout_bin::layout_bin;
+use crate::commands::mine_fsg::mine_fsg;
 
 // layout_bin 专用：取消令牌（用于中断正在运行的任务）
 pub struct LayoutCancelHandle {

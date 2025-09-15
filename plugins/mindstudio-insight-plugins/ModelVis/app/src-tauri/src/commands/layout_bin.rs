@@ -1,11 +1,9 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 use crate::LayoutCancelHandle;
 use ahash::{HashMap, HashMapExt};
-use anyhow::Result;
-use csv_parser::operator::OperatorGroup;
-use csv_parser::parse_operator_csv;
-use fsg::fsgs_model;
-use fsg::result::JSONResult;
-use parser::{parse_bin, Model, StdString};
+use parser::{parse_bin, Model};
 use serde::{Deserialize, Serialize};
 use smartstring::alias::String;
 use std::collections::VecDeque;
@@ -14,9 +12,9 @@ use std::sync::Arc;
 use std::time::Instant;
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
-use path_validator::{FileErrorKind, FileExt};
-use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
-use crate::elk::{elk_to_js_layout, model_to_elk, run_elk_layout};
+use crate::commands::utils::check_path;
+use crate::errors::app_error::AppResult;
+use crate::commands::utils::elk::{elk_to_js_layout, model_to_elk, run_elk_layout, JSEdge, JSLayoutRet, JSNode, Point};
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -28,10 +26,24 @@ pub(crate) struct RenderNode {
     pub(crate) height: i32,
     opType: String,
 }
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub(crate) struct Point {
-    x: f32,
-    y: f32,
+
+impl From<JSNode> for RenderNode {
+    fn from(value: JSNode) -> Self {
+        Self {
+            id: value.id,
+            x: value.x.round() as i32,
+            y: value.y.round() as i32,
+            width: value.width.round() as i32,
+            height: value.height.round() as i32,
+            opType: value.opType,
+        }
+    }
+}
+
+impl FromIterator<JSNode> for Vec<RenderNode> {
+    fn from_iter<T: IntoIterator<Item = JSNode>>(iter: T) -> Self {
+        iter.into_iter().map(|j| RenderNode::from(j)).collect()
+    }
 }
 
 fn line_curve(points: &[Point]) -> String {
@@ -84,6 +96,30 @@ struct RenderEdge {
     path: String,
 }
 
+impl From<JSEdge> for RenderEdge {
+    fn from(value: JSEdge) -> Self {
+        let (x, y, width, height) = calc_edge_bounding(&value.points);
+        let path = line_curve(&value.points);
+
+        Self {
+            source: value.source,
+            target: value.target,
+            points: value.points,
+            x,
+            y,
+            width,
+            height,
+            path,
+        }
+    }
+}
+
+impl FromIterator<JSEdge> for Vec<RenderEdge> {
+    fn from_iter<T: IntoIterator<Item = JSEdge>>(iter: T) -> Self {
+        iter.into_iter().map(|j| RenderEdge::from(j)).collect()
+    }
+}
+
 const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
 
 #[derive(Clone, Serialize)]
@@ -93,6 +129,16 @@ pub struct LayoutRet {
     edges: Vec<RenderEdge>,
     subgraphes: HashMap<String, LayoutRet>,
     clusters: Vec<String>,
+}
+
+fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
+    LayoutRet {
+        nodes: jsr.nodes.into_iter().collect(),
+        edges: jsr.edges.into_iter().collect(),
+        model,
+        subgraphes: HashMap::new(),
+        clusters: vec![],
+    }
 }
 
 #[derive(Serialize)]
@@ -222,140 +268,4 @@ async fn layout_single_graph(handle: &AppHandle, model: Model) {
     // 4. 合并 emit
     let result = merge_ret(js_ret, model);
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub(crate) struct JSEdge {
-    pub(crate) source: String,
-    pub(crate) target: String,
-    pub(crate) points: Vec<Point>,
-}
-
-impl From<JSEdge> for RenderEdge {
-    fn from(value: JSEdge) -> Self {
-        let (x, y, width, height) = calc_edge_bounding(&value.points);
-        let path = line_curve(&value.points);
-
-        Self {
-            source: value.source,
-            target: value.target,
-            points: value.points,
-            x,
-            y,
-            width,
-            height,
-            path,
-        }
-    }
-}
-
-impl FromIterator<JSEdge> for Vec<RenderEdge> {
-    fn from_iter<T: IntoIterator<Item = JSEdge>>(iter: T) -> Self {
-        iter.into_iter().map(|j| RenderEdge::from(j)).collect()
-    }
-}
-
-#[allow(non_snake_case)]
-#[derive(Debug, Deserialize, Serialize)]
-pub(crate) struct JSNode {
-    pub(crate) id: String,
-    pub(crate) x: f32,
-    pub(crate) y: f32,
-    pub(crate) width: f32,
-    pub(crate) height: f32,
-    pub(crate) opType: String,
-}
-
-impl From<JSNode> for RenderNode {
-    fn from(value: JSNode) -> Self {
-        Self {
-            id: value.id,
-            x: value.x.round() as i32,
-            y: value.y.round() as i32,
-            width: value.width.round() as i32,
-            height: value.height.round() as i32,
-            opType: value.opType,
-        }
-    }
-}
-
-impl FromIterator<JSNode> for Vec<RenderNode> {
-    fn from_iter<T: IntoIterator<Item = JSNode>>(iter: T) -> Self {
-        iter.into_iter().map(|j| RenderNode::from(j)).collect()
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub(crate) struct JSLayoutRet {
-    pub(crate) nodes: Vec<JSNode>,
-    pub(crate) edges: Vec<JSEdge>,
-}
-
-fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
-    LayoutRet {
-        nodes: jsr.nodes.into_iter().collect(),
-        edges: jsr.edges.into_iter().collect(),
-        model,
-        subgraphes: HashMap::new(),
-        clusters: vec![],
-    }
-}
-
-#[tauri::command]
-pub async fn mine_fsg(path: &str, name: &str, min_sup: usize, min: usize, max: usize) -> AppResult<Vec<JSONResult>> {
-    check_path(&path)?;
-    let mut model = parse_bin(&path)?;
-    let single_graph = if model.name == name {
-        Model {
-            name: model.name.clone(),
-            nodes: model.nodes,
-            edges: model.edges,
-            parameters: model.parameters,
-            subgraphes: HashMap::new(),
-            clusters: model.clusters,
-        }
-    } else {
-        recursive_get_single_graph(&mut model, name, 0)?
-    };
-    wrap(fsgs_model(&single_graph, min_sup, min, max))
-}
-fn recursive_get_single_graph(model: &mut Model, name: &str, depth: usize) -> AppResult<Model> {
-    if depth >= 10 {
-        return Err(FSGErrorEnum::OverDepth10.into());
-    }
-    if let Some(target) = model.subgraphes.get_mut(name) {
-        return Ok(Model {
-            name: target.name.clone(),
-            nodes: std::mem::take(&mut target.nodes),
-            edges: std::mem::take(&mut target.edges),
-            parameters: std::mem::take(&mut target.parameters),
-            subgraphes: HashMap::new(),
-            clusters: std::mem::take(&mut target.clusters),
-        });
-    }
-    for (_, subgraph) in model.subgraphes.iter_mut() {
-        if let Ok(target) = recursive_get_single_graph(subgraph, name, depth + 1) {
-            return Ok(target);
-        }
-    }
-
-    Err(FSGErrorEnum::NoSuchSubgraph(name.to_string()).into())
-}
-
-#[tauri::command]
-pub async fn analyze_duration(path: &str) -> AppResult<HashMap<StdString, OperatorGroup>> {
-    check_path(path)?;
-    wrap(parse_operator_csv(path))
-}
-
-fn wrap<T>(src: Result<T>) -> AppResult<T> {
-    src.map_err(|e| e.into())
-}
-
-fn check_path(path: &str) -> AppResult<()> {
-    let result = FileExt::validate(path);
-    match result {
-        FileErrorKind::ErrorNone => Ok(()),
-        other => Err(convert_error(other)),
-    }
 }

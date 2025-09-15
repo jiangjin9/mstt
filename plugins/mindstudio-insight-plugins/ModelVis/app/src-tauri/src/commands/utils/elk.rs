@@ -14,8 +14,37 @@ use tauri::AppHandle;
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
-use crate::commands::{JSEdge, JSLayoutRet, JSNode, Point};
 pub type StdString = std::string::String;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub(crate) struct Point {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub(crate) struct JSEdge {
+    pub(crate) source: String,
+    pub(crate) target: String,
+    pub(crate) points: Vec<Point>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Deserialize, Serialize)]
+pub(crate) struct JSNode {
+    pub(crate) id: String,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) opType: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub(crate) struct JSLayoutRet {
+    pub(crate) nodes: Vec<JSNode>,
+    pub(crate) edges: Vec<JSEdge>,
+}
 
 #[derive(Debug, Deserialize)]
 struct ElkOutput {
