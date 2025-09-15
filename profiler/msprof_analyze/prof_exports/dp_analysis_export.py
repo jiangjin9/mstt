@@ -34,8 +34,12 @@ LEFT JOIN
 LEFT JOIN
     ENUM_MSTX_EVENT_TYPE AS EVENT_TYPE
     ON MSTX_EVENTS.eventType = EVENT_TYPE.id
+LEFT JOIN
+    STRING_IDS AS DOMAIN_IDS
+    ON MSTX_EVENTS.domainId = DOMAIN_IDS.id
 WHERE
     EVENT_TYPE.name = 'start/end'
+    AND DOMAIN_IDS.value = 'step_process'
 AND
     MSTX_EVENTS.connectionId != 4294967295
 ORDER BY
@@ -67,8 +71,12 @@ LEFT JOIN
 LEFT JOIN
     ENUM_MSTX_EVENT_TYPE AS EVENT_TYPE
     ON MSTX_EVENTS.eventType = EVENT_TYPE.id
+LEFT JOIN
+    STRING_IDS AS DOMAIN_IDS
+    ON MSTX_EVENTS.domainId = DOMAIN_IDS.id
 WHERE
     EVENT_TYPE.name = 'marker'
+    AND DOMAIN_IDS.value = 'step_process'
 ORDER BY
     MSTX_EVENTS.startNs
     '''
