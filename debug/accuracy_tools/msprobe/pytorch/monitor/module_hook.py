@@ -911,7 +911,8 @@ class TrainerMon:
 
     def _register_chunk(self, model_chunk, prefix):
         if isinstance(model_chunk, torch.distributed.fsdp.FullyShardedDataParallel):
-            assert model_chunk._use_orig_params == True, "Only Support fsdp1 with use_orig_params=True"
+            if not model_chunk._use_orig_params:
+                raise ValueError("Only Support fsdp1 with use_orig_params=True")
             self.fsdp_wrapped_module = True
         for (param_name, param) in model_chunk.named_parameters():
             if not param.requires_grad:
