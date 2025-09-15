@@ -32,7 +32,8 @@ bool IpcClient::RegisterInstance(int32_t npu)
         .jobId = JOB_ID,
     };
     std::unique_ptr<Message> message = Message::ConstructMessage<decltype(context)>(context, MSG_TYPE_CONTEXT);
-    try {
+    try
+    {
         if (!SyncSendMessage(*message, DYNO_IPC_NAME)) {
             LOG(WARNING) << "Failed to send register ctxt for pid " << context.pid << " with dyno";
             return false;
@@ -81,7 +82,7 @@ std::string IpcClient::IpcClientNpuConfig()
         req->pids[i] = pids_[i];
     }
     std::unique_ptr<Message> message;
-    try{
+    try {
         message = Message::ConstructMessage<NpuRequest, int32_t>(*req, MSG_TYPE_REQUEST, size);
     }
     catch (const std::exception &e) {
