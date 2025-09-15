@@ -184,9 +184,9 @@ class DbGraphService(GraphServiceStrategy):
             hierarchy = LayoutHierarchyModel.update_hierarchy_data(graph_type)
             return {'success': True, 'data': hierarchy}
         else:
-            return {'success': False, 'error': GraphUtils.t('graphTypeError') }
+            return {'success': False, 'error': GraphUtils.t('graphTypeError')}
 
-    def get_node_info(self, node_info, meta_data)        :
+    def get_node_info(self, node_info, meta_data):
         try:
             if not self.conn:
                 return {'success': False, 'error': GraphUtils.t('dbInitError')}

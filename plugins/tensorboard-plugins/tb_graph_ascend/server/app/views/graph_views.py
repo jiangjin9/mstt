@@ -86,7 +86,8 @@ class GraphView:
                 }
             )
         else: 
-            return http_util.Respond(request, {'success': False, 'error': GraphState.t('typeError')}, "application/json")
+            result = {'success': False, 'error': GraphState.t('typeError')}
+            return http_util.Respond(request, result, "application/json")
 
     # 获取当前图数据配置信息
     @staticmethod
