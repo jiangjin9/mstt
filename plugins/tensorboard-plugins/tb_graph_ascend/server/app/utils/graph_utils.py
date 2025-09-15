@@ -24,7 +24,7 @@ from functools import cmp_to_key
 from pathlib import Path
 from tensorboard.util import tb_logging
 from .global_state import GraphState, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
-from .i18n import language, zh
+from .i18n import language, ZH_CN
 
 logger = tb_logging.get_logger()
 FILE_PATH_MAX_LENGTH = 4096
@@ -34,7 +34,7 @@ class GraphUtils:
 
     @staticmethod
     def t(key):
-        lang = GraphState.get_global_value('lang', zh)
+        lang = GraphState.get_global_value('lang', ZH_CN)
         return language.get(lang).get(key, '')
 
     @staticmethod

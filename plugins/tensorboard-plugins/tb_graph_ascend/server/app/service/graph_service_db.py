@@ -60,7 +60,7 @@ class DbGraphService(GraphServiceStrategy):
     def load_graph_all_node_list(self, meta_data):
         try:
             if not self.conn:
-                return {'success': False, 'error':GraphUtils.t('dbInitError')}
+                return {'success': False, 'error': GraphUtils.t('dbInitError')}
             rank = meta_data.get('rank')
             step = meta_data.get('step')
             micro_step = meta_data.get('microStep')
@@ -186,7 +186,7 @@ class DbGraphService(GraphServiceStrategy):
         else:
             return {'success': False, 'error': GraphUtils.t('graphTypeError') }
 
-    def get_node_info(self, node_info, meta_data):
+    def get_node_info(self, node_info, meta_data)        :
         try:
             if not self.conn:
                 return {'success': False, 'error': GraphUtils.t('dbInitError')}
@@ -247,13 +247,13 @@ class DbGraphService(GraphServiceStrategy):
         rank = meta_data.get('rank')
         step = meta_data.get('step')
         if rank is None or step is None:
-            return {'success': False, 'error':GraphUtils.t('rankStepNullError')}
+            return {'success': False, 'error': GraphUtils.t('rankStepNullError')}
         task = self.config_info.get('task')
         try:
             match_node_links, error = GraphUtils.safe_load_data(meta_data.get('run'), config_file_name)
             graph_data = self.repo.query_matched_nodes_info_by_config(match_node_links, rank, step)
             if error:
-                return {'success': False, 'error':GraphUtils.t('loadConfigError')}
+                return {'success': False, 'error': GraphUtils.t('loadConfigFileError')}
             # 根据任务类型计算误差
             if task == 'md5' or task == 'summary':
                 match_result = MatchNodesController.process_task_add_child_layer_by_config(graph_data,
