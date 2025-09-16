@@ -15,9 +15,9 @@
 import os 
 import logging
 import math
+from dataclasses import dataclass
 
 from tqdm import tqdm
-from dataclasses import dataclass
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import numpy as np
@@ -519,6 +519,7 @@ class PlotConfig:
     dpi: int = 150
     marker_size: int = 4
     line_width: float = 1.5
+
 
 class DPAnalysisDisplay:
     '''Display plots for DP analysis results'''
