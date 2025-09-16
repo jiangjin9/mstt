@@ -50,8 +50,6 @@ export const escapeHTML = (input: string): string => {
     '\'': '&#39;',
     '/': '&#x2F;',
   };
-  console.log(input.replace(/[&<>"'/]/g, match => htmlEscapeMap[match as keyof typeof htmlEscapeMap]));
-
   return input.replace(/[&<>"'/]/g, match => htmlEscapeMap[match as keyof typeof htmlEscapeMap]);
 };
 
