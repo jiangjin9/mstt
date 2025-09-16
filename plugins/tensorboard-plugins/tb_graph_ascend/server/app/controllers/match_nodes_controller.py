@@ -31,7 +31,8 @@ class MatchNodesController:
 
     @staticmethod
     def process_task_add(graph_data, npu_node_name, bench_node_name, task):
-        result = {}
+        if not all([graph_data, npu_node_name, bench_node_name, task]):
+            return {'success': False, 'error': '参数错误'}
         if task == 'md5':
             result = MatchNodesController.process_md5_task_add(graph_data, npu_node_name, bench_node_name)
         elif task == 'summary':
@@ -45,7 +46,8 @@ class MatchNodesController:
 
     @staticmethod
     def process_task_delete(graph_data, npu_node_name, bench_node_name, task):
-        result = {}
+        if not all([graph_data, npu_node_name, bench_node_name, task]):
+            return {'success': False, 'error': '参数错误'}
         if task == 'md5':
             result = MatchNodesController.process_md5_task_delete(graph_data, npu_node_name, bench_node_name)
         elif task == 'summary':
