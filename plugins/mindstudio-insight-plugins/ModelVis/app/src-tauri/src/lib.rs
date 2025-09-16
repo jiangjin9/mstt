@@ -1,4 +1,4 @@
-mod commands;
+pub mod commands;
 mod errors;
 
 use tauri::async_runtime;

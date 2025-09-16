@@ -14,13 +14,9 @@ use tauri::AppHandle;
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
-pub type StdString = std::string::String;
+use crate::commands::Point;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub(crate) struct Point {
-    pub(crate) x: f32,
-    pub(crate) y: f32,
-}
+pub type StdString = std::string::String;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct JSEdge {

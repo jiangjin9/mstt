@@ -4,26 +4,30 @@
 use crate::LayoutCancelHandle;
 use ahash::{HashMap, HashMapExt};
 use parser::{parse_bin, Model};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use smartstring::alias::String;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
+use bincode::{Decode, Encode};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
+use crate::commands::Point;
 use crate::commands::utils::check_path;
 use crate::errors::app_error::AppResult;
-use crate::commands::utils::elk::{elk_to_js_layout, model_to_elk, run_elk_layout, JSEdge, JSLayoutRet, JSNode, Point};
+use crate::commands::utils::elk::{elk_to_js_layout, model_to_elk, run_elk_layout, JSEdge, JSLayoutRet, JSNode};
 
 #[allow(non_snake_case)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct RenderNode {
+#[derive(Debug, Clone, Serialize, Encode, Decode)]
+pub struct RenderNode {
+    #[bincode(with_serde)]
     id: String,
-    pub(crate) x: i32,
-    pub(crate) y: i32,
-    pub(crate) width: i32,
-    pub(crate) height: i32,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    #[bincode(with_serde)]
     opType: String,
 }
 
@@ -84,15 +88,18 @@ fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
     )
 }
 
-#[derive(Clone, Serialize)]
-struct RenderEdge {
+#[derive(Clone, Serialize, Encode, Decode, Debug)]
+pub struct RenderEdge {
     x: i32,
     y: i32,
     width: i32,
     height: i32,
+    #[bincode(with_serde)]
     source: String,
+    #[bincode(with_serde)]
     target: String,
     points: Vec<Point>,
+    #[bincode(with_serde)]
     path: String,
 }
 
@@ -127,7 +134,6 @@ pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
-    subgraphes: HashMap<String, LayoutRet>,
     clusters: Vec<String>,
 }
 
@@ -136,7 +142,6 @@ fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
         nodes: jsr.nodes.into_iter().collect(),
         edges: jsr.edges.into_iter().collect(),
         model,
-        subgraphes: HashMap::new(),
         clusters: vec![],
     }
 }
