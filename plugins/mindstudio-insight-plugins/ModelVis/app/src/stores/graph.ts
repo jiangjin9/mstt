@@ -46,7 +46,23 @@ export const zoomInAtom = atom(null, (get, set, param?: { offsetX: number, offse
 })
 
 export const resetZoomAtom = atom(null, (get, set) => {
-    if (get(zoomAtom) !== 1) set(zoomAtom, _ => 1)
+    const translate = get(translateAtom);
+    const zoom = get(zoomAtom);
+
+    if (get(zoomAtom) !== 1) {
+        const { innerWidth, innerHeight } = window
+
+    // 计算当前屏幕中心
+    const CenterX = (innerWidth / 2 - translate.x) / zoom
+    const CenterY = (innerHeight / 2 - translate.y) / zoom
+
+    // 计算zoom=1时需要的 translate
+    const newTranslateX = innerWidth / 2 - CenterX
+    const newTranslateY = innerHeight / 2 - CenterY
+
+    set(translateAtom, { x: newTranslateX, y: newTranslateY })
+    set(zoomAtom, 1)
+    }
 })
 
 export const zoomOutAtom = atom(null, (get, set, param?: { offsetX: number, offsetY: number }) => {

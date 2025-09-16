@@ -184,8 +184,8 @@ export const FsgTable = () => {
     const firstNode = data?.nodes.find(node => (nodes[fsgIndex][0] === node.id))
     if (firstNode !== undefined) {
       startAnimation({
-        x: zoom * (innerWidth / 2 - firstNode.x - firstNode.width / 2),
-        y: zoom * (innerHeight / 4 - firstNode.y - firstNode.height / 2)
+        x: innerWidth / 2 - (firstNode.x + firstNode.width / 2) * zoom,
+        y: innerHeight / 4 - (firstNode.y + firstNode.height / 2) * zoom
       }, 500)
     }
   }

@@ -18,7 +18,8 @@ import { useAnimatedTranslate, useI18n } from "hooks"
 import CenterIcon from "icons/center.svg?react"
 import ZoomInIcon from "icons/zoom-in.svg?react"
 import ZoomOutIcon from "icons/zoom-out.svg?react"
-import { useZoom } from "stores"
+import { useAtomValue } from "jotai"
+import { nodesEdgesAtom, useZoom } from "stores"
 import { Tooltip } from "ui"
 
 export const ZoomControl = () => {
@@ -59,9 +60,19 @@ export const ZoomControl = () => {
 export const TranslateControl = () => {
   const startAnimation = useAnimatedTranslate()
   const t = useI18n()
+  const data = useAtomValue(nodesEdgesAtom)
+  const [zoom] = useZoom()
 
-  const handleCenter = () => startAnimation({ x: 2, y: 2 }, 300)
-
+  const handleCenter = () => {
+    if (data === null || data.nodes.length < 1) {
+      return
+    }
+    const firstNode = data.nodes[0]
+    startAnimation({
+      x: innerWidth / 2 - (firstNode.x + firstNode.width / 2) * zoom,
+      y: innerHeight / 4 - (firstNode.y + firstNode.height / 2) * zoom
+    }, 500)
+  }
   return <button type="button" onClick={handleCenter}>
     <Tooltip content={t("control.center")}
       className="inline-flex h-full items-center">
