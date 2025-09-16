@@ -24,12 +24,18 @@ from functools import cmp_to_key
 from pathlib import Path
 from tensorboard.util import tb_logging
 from .global_state import GraphState, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
+from .i18n import language, ZH_CN
 
 logger = tb_logging.get_logger()
 FILE_PATH_MAX_LENGTH = 4096
 
 
 class GraphUtils:
+
+    @staticmethod
+    def t(key):
+        lang = GraphState.get_global_value('lang', ZH_CN)
+        return language.get(lang).get(key, '')
 
     @staticmethod
     def get_graph_data(meta_data):
@@ -47,7 +53,7 @@ class GraphUtils:
             else:
                 json_data, error_message = GraphUtils.safe_load_data(run, f"{tag}.vis", False)
                 if error_message:
-                    return None, error_message
+                    return None, 'Error: fail to get graph data'
                 GraphState.set_global_value('current_file_data', json_data)
                 GraphState.set_global_value('current_tag', tag)
                 GraphState.set_global_value('current_run', run)
@@ -132,14 +138,11 @@ class GraphUtils:
         """
         # 类型检查
         if not isinstance(json_str, str):
-            logger.error("Input is not a string.")
             return default_value
 
         # 长度限制
         if len(json_str) > MAX_FILE_SIZE:
-            logger.error(f"Input length exceeds {MAX_FILE_SIZE} characters.")
             return default_value
-
         try:
             result = json.loads(json_str)
             return result
@@ -191,7 +194,7 @@ class GraphUtils:
                 return default_value
                 
             # 验证必要字段是否存在
-            required_fields = ["tag", "microStep", "run", "type"]
+            required_fields = ["tag", "microStep", "run", "type", 'lang']
             for field in required_fields:
                 if field not in meta_data:
                     logger.error(f"Field {field} is missing in metadata.")
