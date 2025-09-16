@@ -66,7 +66,7 @@ const GraphData = () => {
         });
       }
     }
-  }, [currentGraph, JSON.stringify(subgraphs)]);
+  }, [currentGraph, subgraphs]);
 
   return <></>
 }
