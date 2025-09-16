@@ -7,16 +7,19 @@ use parser::{parse_bin, Model};
 use serde::Serialize;
 use smartstring::alias::String;
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 use bincode::{Decode, Encode};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
 use crate::commands::Point;
+use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
+                                    load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 use crate::commands::utils::check_path;
 use crate::errors::app_error::AppResult;
-use crate::commands::utils::elk::{layout_by_elk, JSEdge, JSLayoutRet, JSNode};
+use crate::commands::utils::elk::{layout_by_elk, JSEdge, JSNode};
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Encode, Decode)]
@@ -134,16 +137,7 @@ pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
-    clusters: Vec<String>,
-}
-
-fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
-    LayoutRet {
-        nodes: jsr.nodes.into_iter().collect(),
-        edges: jsr.edges.into_iter().collect(),
-        model,
-        clusters: vec![],
-    }
+    clusters: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -204,12 +198,13 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
     let mut stack = vec![];
     let layers = layer_recursive(&model, &mut stack);
 
+    let graph_dir = get_graph_cache_dir(path.as_str())?;
     async_runtime::spawn(async move {
         let is_cancelled = Arc::new(AtomicBool::new(false));
         let is_cancelled_clone = is_cancelled.clone();
 
         let task = async_runtime::spawn(async move {
-            layout_iterative(&handle, model, &is_cancelled_clone).await;
+            layout_iterative(&handle, graph_dir, model, &is_cancelled_clone).await;
         });
 
         tokio::select! {
@@ -225,14 +220,13 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
     Ok(layers)
 }
 
-async fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicBool>) {
+async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_cancelled: &Arc<AtomicBool>) {
     let mut to_process = VecDeque::new();
     to_process.push_back(model);
 
     while let Some(current_model) = to_process.pop_front() {
         if is_cancelled.load(Ordering::Relaxed) {
             println!("layout 中止");
-            return;
         }
 
         // 首先处理当前模型
@@ -245,7 +239,9 @@ async fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<A
             clusters: current_model.clusters,
         };
 
-        layout_single_graph(handle, simple_model).await;
+        let cache_path = get_subgraph_layout_cache_path(&path, &simple_model.name);
+        layout_single_graph(handle, cache_path, simple_model).await
+            .expect("Error: layout_single_graph failed!");
 
         // 将子图添加到待处理队列
         for (_, subgraph_model) in current_model.subgraphes {
@@ -255,14 +251,35 @@ async fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<A
     println!("layout 完成");
 }
 
-async fn layout_single_graph(handle: &AppHandle, model: Model) {
+async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Model) -> AppResult<()> {
     let s3 = Instant::now();
 
-    let js_ret = layout_by_elk(&handle, &model).await;
+    let loaded = load_subgraph_layout(&cache_path)?;
+    let (nodes, edges, clusters) = if let Some(cache) = loaded {
+        (cache.nodes, cache.edges, cache.clusters)
+    } else {
+        let (nodes, edges, clusters) = if model.nodes.len() > 0 {
+            let js_ret = layout_by_elk(&handle, &model).await;
+            let nodes = js_ret.nodes.into_iter().collect();
+            let edges = js_ret.edges.into_iter().collect();
+            (nodes, edges, vec![])
+        } else {
+            (vec![], vec![], vec![])
+        };
+        let cache = LayoutCacheEntry { nodes, edges, clusters, create_at: SystemTime::now() };
+        save_subgraph_layout(&cache_path, &cache)?;
+        (cache.nodes, cache.edges, cache.clusters)
+    };
+    println!("> v:{}, e:{}", nodes.len(), edges.len());
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
-    println!("> e:{}, v:{}", js_ret.edges.len(), js_ret.nodes.len());
-    // 合并 emit
-    let result = merge_ret(js_ret, model);
+
+    let result = LayoutRet {
+        model,
+        nodes,
+        edges,
+        clusters,
+    };
 
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
+    Ok(())
 }
