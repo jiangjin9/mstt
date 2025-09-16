@@ -17,6 +17,7 @@ import logging
 import math
 
 from tqdm import tqdm
+from dataclasses import dataclass
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import numpy as np
@@ -512,11 +513,19 @@ class RLAnalysisChart:
         return grouped_df
 
 
+@dataclass
+class PlotConfig:
+    show_chart: bool = False
+    dpi: int = 150
+    marker_size: int = 4
+    line_width: float = 1.5
+
 class DPAnalysisDisplay:
     '''Display plots for DP analysis results'''
     def __init__(self, df: pd.DataFrame):
         DPAnalysisDisplay._validate_input_df(df)
         self.df = df
+        self.config = PlotConfig()
         self.unique_ranks = sorted(self.df['RankId'].unique())
         if len(self.unique_ranks) < 2:
             raise ValueError("At least two ranks are required for DP analysis visualization.")
@@ -542,11 +551,7 @@ class DPAnalysisDisplay:
     
     def plot_out_tokens_step(self,
                             output_path: str = None,
-                            show_chart: bool = False,
-                            chart_title: str = 'OutTokens Variation Over Steps',
-                            dpi: int = 150,
-                            marker_size: int = 4,
-                            line_width: float = 1.5):
+                            chart_title: str = 'OutTokens Variation Over Steps'):
         '''plot main chart of out tokens vs step id'''
         #1. get key steps for annotations(earliest and latest steps)
         earliest_rank = self.rank_step_stats.loc[self.rank_step_stats['MaxStep'].idxmin()]
@@ -559,7 +564,7 @@ class DPAnalysisDisplay:
             'legend.fontsize': 10, 'figure.titlesize': 16, 'xtick.labelsize': 9,
             'ytick.labelsize': 9, 'figure.facecolor': 'white'
         })
-        fig, ax = plt.subplots(figsize=(16, 10), dpi=dpi)
+        fig, ax = plt.subplots(figsize=(16, 10), dpi=self.config.dpi)
         y_min, y_max = DPAnalysisDisplay._get_y_bounds(self.df['OutTokens'])
         unique_steps = sorted(self.df['StepId'].unique())
         
@@ -570,7 +575,7 @@ class DPAnalysisDisplay:
             ax.plot(
                 rank_df['StepId'], rank_df['OutTokens'], 
                 label=f'Rank {rank} (MaxStep={max_step})', color=self._get_rank_color(rank),
-                marker='o', markersize=marker_size, linewidth=line_width,
+                marker='o', markersize=self.config.marker_size, linewidth=self.config.line_width,
                 alpha=0.8, zorder=5
             )
         
@@ -662,18 +667,14 @@ class DPAnalysisDisplay:
         plt.tight_layout()
         plt.subplots_adjust(right=0.85)
         if output_path:
-            plt.savefig(output_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+            plt.savefig(output_path, dpi=self.config.dpi, bbox_inches='tight', facecolor='white')
             logger.info(f"OutTokens vs Steps chart saved to {output_path}")
-        if show_chart:
+        if self.config.show_chart:
             plt.show()
         plt.close(fig)
         
     def plot_rank_subplots(self,
                             output_path: str = None,
-                            show_chart: bool = False, 
-                            dpi: int = 150,
-                            marker_size: int = 4,
-                            line_width: float = 1.5,
                             ncols: int = 2):
         '''plot sub charts for each rank'''
         global_earliest_step = int(self.rank_step_stats['MaxStep'].min())
@@ -681,7 +682,13 @@ class DPAnalysisDisplay:
         
         #1. subplot layout configuration
         nrows = math.ceil(len(self.unique_ranks) / ncols)
-        fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=(10 * ncols, 6 * nrows), squeeze=False, dpi=dpi)
+        fig, axes = plt.subplots(
+            nrows=nrows, 
+            ncols=ncols, 
+            figsize=(10 * ncols, 6 * nrows), 
+            squeeze=False, 
+            dpi=self.config.dpi
+            )
         fig.suptitle(
             f'Output Tokens Variation Per Rank (Earliest End Step: {global_earliest_step}, '
             f'Latest End Step: {global_latest_step})', 
@@ -710,7 +717,7 @@ class DPAnalysisDisplay:
                 rank_df['StepId'], rank_df['OutTokens'], 
                 label=f'Rank {rank} (Steps: {step_count})',
                 color=self._get_rank_color(rank),
-                marker='o', markersize=marker_size, linewidth=line_width,
+                marker='o', markersize=self.config.marker_size, linewidth=self.config.line_width,
                 alpha=0.8, zorder=5
             )
             
@@ -763,9 +770,9 @@ class DPAnalysisDisplay:
         plt.tight_layout()
         plt.subplots_adjust(top=0.93, hspace=0.45, wspace=0.35)
         if output_path:
-            plt.savefig(output_path, dpi=dpi, bbox_inches='tight', facecolor='white')
+            plt.savefig(output_path, dpi=self.config.dpi, bbox_inches='tight', facecolor='white')
             logger.info(f"Rank subplots chart saved to {output_path}")
-        if show_chart:
+        if self.config.show_chart:
             plt.show()
         plt.close(fig)
     
