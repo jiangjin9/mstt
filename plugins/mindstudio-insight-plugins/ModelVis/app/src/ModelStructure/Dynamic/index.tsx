@@ -16,7 +16,7 @@
 import { type StartAnimFunc, useAnimatedTranslate, useI18n } from "hooks"
 import { useAtomValue } from "jotai"
 import { joinCls } from "libs"
-import { dynamicNodesAtom, dynamicVisibleAtom } from "stores"
+import { dynamicNodesAtom, dynamicVisibleAtom, zoomAtom } from "stores"
 import { workerHighlight } from "worker-apis"
 
 const DynamicNodesBrowser = () => {
@@ -51,11 +51,12 @@ type Props = {
 
 const DynamicNodeCandidate = ({ node, startAnimation }: Props) => {
   const { id, opType, x, y, width, height } = node
+  const zoom = useAtomValue(zoomAtom)
 
   const handleClick = () => {
     startAnimation({
-      x: innerWidth / 2 - x - width / 2,
-      y: innerHeight / 2 - y - height / 2
+      x: innerWidth / 2 - (x + width / 2) * zoom,
+      y: innerHeight / 2 - (y + height / 2) * zoom
     }, 500)
     workerHighlight(node)
   }
