@@ -182,6 +182,7 @@ void IPCMonitor::registerLibkinetoContext(
         LOG(ERROR) << "Fabric Manager not initialized";
         return;
     }
+
     ipcfabric::LibkinetoContext* ctxt =
         (ipcfabric::LibkinetoContext*)msg->buf.get();
     int32_t size = -1;
