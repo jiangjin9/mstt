@@ -102,8 +102,8 @@ class LibkinetoConfigManager {
   std::thread* managerThread_{nullptr};
   std::atomic_bool stopFlag_{false};
   std::condition_variable managerCondVar_;
-  int32_t npuTraceStatus_ = 0;
-  int32_t npuMonitorStatus_ = 0;
+  int32_t npuTraceStatus_ = 1;
+  int32_t npuMonitorStatus_ = 1;
   // mutable std::mutex mutex_; TODO make private again
 };
 
