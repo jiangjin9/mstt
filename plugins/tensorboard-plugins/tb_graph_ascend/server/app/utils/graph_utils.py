@@ -272,7 +272,7 @@ class GraphUtils:
     def safe_save_data(data, run_name, tag):
         runs = GraphState.get_global_value('runs', {})
         run = runs.get(run_name) or run_name
-        if run is None or tag is None:
+        if not run  or not tag:
             error_message = 'The query parameters "run" and "tag" are required'
             return None, error_message
         try:
