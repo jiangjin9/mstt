@@ -21,8 +21,6 @@ from werkzeug import wrappers, Response, exceptions
 from tensorboard.backend import http_util
 from ..service.graph_service import GraphService
 from ..utils.graph_utils import GraphUtils
-from pathlib import Path
-from urllib.parse import unquote
 
 
 class GraphView:
