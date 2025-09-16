@@ -56,7 +56,6 @@ public:
     constexpr static size_t addressMaxLen = 108 - 2; // Max unix socket path length
     explicit NpuIpcEndPoint(const std::string &addressName)
     {
-        socketFd = socket(AF_UNIX, SOCK_DGRAM, 0);
         if (socketFd == -1) {
             throw std::runtime_error(std::strerror(errno) + IPC_ERROR(ErrCode::PARAM));
         }
@@ -183,7 +182,7 @@ public:
     }
 
 protected:
-    fileDesT socketFd;
+    fileDesT socketFd = socket(AF_UNIX, SOCK_DGRAM, 0);
     size_t SetSocketAdress(const std::string &srcSocket, struct sockaddr_un &destSocket)
     {
         if (srcSocket.size() > addressMaxLen) {
