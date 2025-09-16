@@ -28,14 +28,13 @@ logger = get_logger()
 
 def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
     """
-    marker数据预处理,解析msg字段中的json内容并展开为多列
-    msg字段示例: {"running_reqs":1,"waiting_reqs":0,"gpu_cache_usage":0.0,"out_tokens":16}
-    解析后会添加running_reqs, waiting_reqs, gpu_cache_usage, out_tokens列
+    Extract the msg field containing JSON strings and parse them into separate columns.
+    msg: {"running_reqs":1,"waiting_reqs":0,"gpu_cache_usage":0.0,"out_tokens":16}
     """
     if 'msg' not in mark_df.columns:
         logger.error("No 'msg' column found in marker data.")
         raise ValueError("No 'msg' column found in marker data.")
-    # 解析msg字段中的json内容
+    # Parse each JSON string into key-value pairs
     parsed_data = []
     for idx, row in enumerate(mark_df.itertuples(index=False)):
         try:
@@ -44,7 +43,7 @@ def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
         except json.JSONDecodeError as e:
             logger.warning(f"Failed to parse JSON in row {idx}: {e}")
 
-    # 将解析后的数据转换为DataFrame并与原始DataFrame合并
+    # Convert the parsed data into DataFrame and merge it with the original DataFrame
     if parsed_data:
         parsed_df = pd.DataFrame(parsed_data)
         mark_df = pd.concat([mark_df.reset_index(drop=True), parsed_df], axis=1)
@@ -53,16 +52,16 @@ def process_marker_data(mark_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def process_range_data(range_df: pd.DataFrame) -> pd.DataFrame:
-    """range数据预处理,添加start_time_ms, end_time_ms, duration_ms等列"""
-    NS_TO_MS = Constant.NS_TO_US * Constant.US_TO_MS
-    range_df['start_time_ms'] = range_df['cann_start_ts'] / NS_TO_MS
-    range_df['end_time_ms'] = range_df['cann_end_ts'] / NS_TO_MS
+    """Preprocess range data by adding time-related columns."""
+    ns_to_ms = Constant.NS_TO_US * Constant.US_TO_MS
+    range_df['start_time_ms'] = range_df['cann_start_ts'] / ns_to_ms
+    range_df['end_time_ms'] = range_df['cann_end_ts'] / ns_to_ms
     range_df['duration_ms'] = range_df['end_time_ms'] - range_df['start_time_ms']
     return range_df
 
 
 def format_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """格式化列名并筛选目标列"""
+    """Format column names and filter the DataFrame to keep only target columns."""
     rename_columns = {
         'tid_range': 'Tid',
         'rank_id': 'RankId',
@@ -82,7 +81,7 @@ def format_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 class DPAnalysis(BaseRecipeAnalysis):
-    '''数据并行分析'''
+    '''DP analysis class'''
     #save db name
     TABLE_DB_NAME = "DPAnalysis"
     #save files name
@@ -133,23 +132,25 @@ class DPAnalysis(BaseRecipeAnalysis):
         range_df = MstxRangeExport(profiler_db_path, analysis_class).read_export_db()
         
         if mark_df is None or mark_df.empty:
-            logger.warning(f"No marker data found for rank {rank_id}.")
-            return
+            logger.error(f"No marker data found for rank {rank_id}.")
+            raise ValueError("Marker data is required for DP analysis.")
         
         if range_df is None or range_df.empty:
-            logger.warning(f"No range data found for rank {rank_id}.")
-            return
+            logger.error(f"No range data found for rank {rank_id}.")
+            raise ValueError("Range data is required for DP analysis.")
 
         if len(mark_df) != len(range_df):
             logger.error(f"Marker and range data length mismatch for rank {rank_id}.")
             raise ValueError("Marker and range data length must be equal.")
         
+        # process and merge data
         range_df_id = range_df.copy()
         range_df_id['rank_id'] = rank_id
         range_df_id['step_id'] = range_df_id.index
         processed_range_df = process_range_data(range_df_id)
         processed_mark_df = process_marker_data(mark_df)
         
+        # merge processed range and marker DataFrames on index for duplicate columns
         suffixes = ('_marker', '_range')
         merged_df = pd.merge(
             processed_range_df,
@@ -162,7 +163,8 @@ class DPAnalysis(BaseRecipeAnalysis):
         if len(merged_df) != len(processed_range_df) or len(merged_df) != len(processed_mark_df):
             logger.warning(f"Data loss during merge for rank {rank_id}. "
                 f"Original: {len(processed_range_df)}, Merged: {len(merged_df)}")
-            
+        
+        # format columns    
         formatted_df = format_columns(merged_df)
         return formatted_df
     
