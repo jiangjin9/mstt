@@ -43,8 +43,22 @@ class GraphView:
             mimetype = 'application/octet-stream'
         current_dir = Path(__file__).resolve().parent
         server_dir = current_dir.parent.parent
-        filepath = server_dir / "static" / filename
+        dir_path = (server_dir / "static").resolve()
+        filepath = (server_dir / "static" / filename).resolve()  # resolve() 规范化路径
         try:
+            if not filepath.is_relative_to(dir_path):
+                raise exceptions.NotFound('404 Not Found')
+            # 检查文件是否存在且是文件（不是目录）
+            if not filepath.is_file():
+                raise exceptions.NotFound('404 Not Found')
+            # 目录安全校验
+            success, error = GraphUtils.safe_check_load_file_path(dir_path, True)
+            if not success:
+                raise PermissionError(error)
+            # 文件安全校验
+            success, error = GraphUtils.safe_check_load_file_path(filepath)
+            if not success:
+                raise PermissionError(error)
             with open(filepath, 'rb') as infile:
                 contents = infile.read()
         except IOError as e:
