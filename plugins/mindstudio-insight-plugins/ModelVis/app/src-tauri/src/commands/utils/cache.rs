@@ -64,10 +64,9 @@ fn calculate_blake3_checksum<P: AsRef<Path>>(path: P) -> Result<String> {
     Ok(format!("{}", hash)) // 返回 64 字符十六进制字符串
 }
 
-/// 获取子图缓存文件的完整路径
-fn get_subgraph_cache_path<P: AsRef<Path>>(
+/// 获取图的缓存文件的完整路径
+pub fn get_graph_cache_dir<P: AsRef<Path>>(
     graph_file_path: P,
-    subgraph_id: &str,
 ) -> AppResult<PathBuf> {
     let cache_root = graph_file_path.as_ref()
         .parent().unwrap_or_else(|| Path::new(".")).join("cache");
@@ -78,25 +77,25 @@ fn get_subgraph_cache_path<P: AsRef<Path>>(
     fs::create_dir_all(&dir_path)
         .map_err(|e| anyhow!("create cache dir failed! {}", e))?;
 
-    let cache_file = dir_path.join(format!("layout_{}.bin", subgraph_id));
-    Ok(cache_file)
+    Ok(dir_path)
+}
+
+pub fn get_subgraph_layout_cache_path(graph_dir: &PathBuf, subgraph_id: &str) -> PathBuf {
+    graph_dir.join(format!("layout_{}.bin", subgraph_id))
 }
 
 /// 保存子图布局到缓存文件
-pub fn save_subgraph_layout<P: AsRef<Path>>(
-    graph_file_path: P,
-    subgraph_id: &str,
+pub fn save_subgraph_layout(
+    cache_path: &PathBuf,
     layout: &LayoutCacheEntry,
 ) -> Result<()> {
-    let cache_path = get_subgraph_cache_path(graph_file_path, subgraph_id)?;
-
     {
         let mut file = OpenOptions::new()
             .write(true)     // 允许写入
             .create(true)    // 不存在时创建
             .truncate(true)  // 存在时清空（覆盖）
             .open(&cache_path)?;
-    
+
         bincode::encode_into_std_write(layout, &mut file, bincode::config::standard())?;
     }
 
@@ -104,12 +103,9 @@ pub fn save_subgraph_layout<P: AsRef<Path>>(
 }
 
 /// 尝试加载子图布局（如果文件不存在，返回 None）
-pub fn load_subgraph_layout<P: AsRef<Path>>(
-    graph_file_path: P,
-    subgraph_id: &str,
+pub fn load_subgraph_layout(
+    cache_path: &PathBuf,
 ) -> Result<Option<LayoutCacheEntry>> {
-    let cache_path = get_subgraph_cache_path(graph_file_path, subgraph_id)?;
-
     if !cache_path.exists() {
         return Ok(None);
     }
@@ -117,6 +113,6 @@ pub fn load_subgraph_layout<P: AsRef<Path>>(
     let mut file = File::open(&cache_path)?;
     let layout: LayoutCacheEntry = bincode::decode_from_std_read(&mut file, bincode::config::standard())?;
     drop(file);
-    
+
     Ok(Some(layout))
 }

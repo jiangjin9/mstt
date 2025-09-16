@@ -7,7 +7,7 @@ pub mod cache_tests {
     use std::time::SystemTime;
     use parser::parse_bin;
     use visualization_lib::commands::layout_bin::{RenderEdge, RenderNode};
-    use visualization_lib::commands::utils::cache::{load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
+    use visualization_lib::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path, load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 
     #[test]
     fn serialize_test() {
@@ -47,9 +47,11 @@ pub mod cache_tests {
             create_at: SystemTime::now(),
         };
 
-        save_subgraph_layout(path, name, &result).unwrap();
+        let graph_dir = get_graph_cache_dir(path).unwrap();
+        let cache_file = get_subgraph_layout_cache_path(&graph_dir, name);
+        save_subgraph_layout(&cache_file, &result).unwrap();
 
-        let cache = load_subgraph_layout(path, &model.name).unwrap();
+        let cache = load_subgraph_layout(&cache_file).unwrap();
         if let Some(cache) = cache {
             println!("> decode v:{}, e:{}", cache.nodes.len(), cache.edges.len());
             // 比较 nodes
