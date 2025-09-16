@@ -3,11 +3,12 @@
  */
 use smartstring::alias::String;
 use ahash::{HashMap, HashMapExt};
+use bincode::{Decode, Encode};
 use serde::{Deserialize, Serialize};
 use crate::commands::layout_bin::RenderNode;
 
 // 2D 点
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Encode, Decode)]
 #[derive(PartialEq)]
 pub struct Point {
     pub x: f32,

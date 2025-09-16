@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
+use bincode::{Decode, Encode};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
 use crate::commands::utils::check_path;
@@ -18,21 +19,25 @@ use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
 use crate::errors::app_error::AppResult;
 
 #[allow(non_snake_case)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Encode, Decode)]
 pub struct RenderNode {
+    #[bincode(with_serde)]
     id: String,
     pub x: i32,
     pub y: i32,
     pub width: i32,
     pub height: i32,
+    #[bincode(with_serde)]
     opType: String,
 }
 
 #[allow(non_snake_case)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RenderPolygon {
+#[derive(Debug, Clone, Serialize, Encode, Decode)]
+pub struct RenderPolygon {
+    #[bincode(with_serde)]
     id: String,
     points: Polygon,
+    #[bincode(with_serde)]
     opType: String,
 }
 
@@ -47,7 +52,7 @@ impl RenderNode {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Encode, Decode)]
 struct Point {
     x: f32,
     y: f32,
@@ -115,15 +120,18 @@ fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
     )
 }
 
-#[derive(Clone, Serialize)]
-struct RenderEdge {
+#[derive(Clone, Serialize, Encode, Decode, Debug)]
+pub struct RenderEdge {
     x: i32,
     y: i32,
     width: i32,
     height: i32,
+    #[bincode(with_serde)]
     source: String,
+    #[bincode(with_serde)]
     target: String,
     points: Vec<Point>,
+    #[bincode(with_serde)]
     path: String,
 }
 
@@ -144,7 +152,7 @@ impl RenderEdge {
     }
 }
 
-fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderPolygon>) {
+pub fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderPolygon>) {
     let mut g = LayoutGraph::default();
 
     let mut counter: NodeKey = 0;

@@ -6,6 +6,7 @@ use crate::errors::app_error::AppResult;
 use crate::errors::convert::convert_error;
 
 pub mod convex_hull;
+pub mod cache;
 
 pub fn wrap<T>(src: anyhow::Result<T>) -> AppResult<T> {
     src.map_err(|e| e.into())
