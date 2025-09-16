@@ -49,8 +49,8 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
 
   const scrollToOp = () => {
     startAnimation({
-      x: zoom * (innerWidth / 2 - x - width / 2),
-      y: zoom * (innerHeight / 2 - y - height / 2)
+      x: innerWidth / 2 - (x + width / 2) * zoom,
+      y: innerHeight / 2 - (y + height / 2) * zoom
     }, 500)
     workerHighlight(node)
   }
