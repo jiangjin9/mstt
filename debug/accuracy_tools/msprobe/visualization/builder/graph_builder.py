@@ -14,6 +14,7 @@
 # limitations under the License.
 
 import re
+import copy
 from dataclasses import dataclass
 
 from msprobe.core.common.const import Const
@@ -58,6 +59,7 @@ class GraphBuilder:
         GraphBuilder._init_nodes(graph, construct_dict, data_dict, stack_dict)
         GraphBuilder._collect_apis_between_modules(graph)
         GraphBuilder._add_parameters_grad(graph, data_dict)
+        GraphBuilder._handle_recompute(graph)
         return graph
 
     @staticmethod
@@ -274,6 +276,76 @@ class GraphBuilder:
                 input_data, output_data = get_input_output(node_data, parameters_grad_node_id)
                 # 更新数据
                 graph.get_node(parameters_grad_node_id).set_input_output(input_data, output_data)
+
+    @staticmethod
+    def _handle_recompute(graph):
+        node_id_list = [node.id for node in graph.root.subnodes]
+        recompute_ids = GraphBuilder._get_recompute_ids(node_id_list)
+        if not recompute_ids:
+            return
+        id_prefixes = set(recompute_ids.values())
+        no_recompute_ids = GraphBuilder._get_no_recompute_ids(graph, id_prefixes)
+        if not no_recompute_ids:
+            return
+        no_recompute_ids_b = copy.deepcopy(no_recompute_ids)
+
+        for node_id, id_prefix in recompute_ids.items():
+            if id_prefix not in no_recompute_ids:
+                continue
+            node_list = no_recompute_ids.get(id_prefix) if GraphBuilder.forward_pattern.search(node_id) else \
+                no_recompute_ids_b.get(id_prefix)
+            if not node_list:
+                continue
+            no_recompute_node = node_list.pop()
+            recompute_node = graph.node_map.get(node_id)
+            if not recompute_node:
+                continue
+            # 通过非重计算forward节点的父节点，找到对应的backward父节点
+            new_up_node = graph.node_map.get(
+                GraphBuilder.forward_pattern.sub(r".backward.\2", no_recompute_node.upnode.id))
+            if not new_up_node:
+                continue
+            recompute_node.upnode = new_up_node
+            graph.root.subnodes.remove(recompute_node)
+            new_up_node.subnodes.append(recompute_node)
+
+    @staticmethod
+    def _get_recompute_ids(node_id_list: list):
+        """
+        找到graph首层的重计算层，通过命名判断，并返回node_id和node_id前缀
+
+        example:
+        {Module.0.module.decoder.layers.0.TransformerLayer.forward.4: Module.0.module.decoder.layers.0.TransformerLayer}
+        """
+        recompute_ids = {}
+        for node_id in node_id_list:
+            id_split = node_id.split(Const.SEP)
+            # 非重计算首层节点命名必然是：Module/Cell.{number(可选)}.module_name.class_name.forward/backward.number
+            if len(id_split) > 6 or (len(id_split) == 6 and not id_split[1].isdigit()):
+                prefix = Const.SEP.join(id_split[:-2])
+                id_split[-2] = Const.BACKWARD if id_split[-2] == Const.FORWARD else Const.FORWARD
+                if Const.SEP.join(id_split) in node_id_list:
+                    recompute_ids[node_id] = prefix
+        return recompute_ids
+
+    @staticmethod
+    def _get_no_recompute_ids(graph, recompute_id_prefixes):
+        """
+        寻找与重计算层id前缀相同的非重计算forward层，按顺序排列，重计算层按照顺序使用非重计算forward层的父节点对应的backward节点
+        """
+        no_recompute_ids = {}
+        for node_id, node in graph.node_map.items():
+            if NodeOp.get_node_op(node_id) == NodeOp.module and GraphBuilder.forward_pattern.search(node_id):
+                if not node.upnode or node.upnode.id == graph.root.id:
+                    continue
+                id_prefix = GraphBuilder.forward_pattern.sub('', node_id)
+                if id_prefix not in recompute_id_prefixes:
+                    continue
+                no_recompute_ids.setdefault(id_prefix, []).append(node)
+        for node_list in no_recompute_ids.values():
+            # 方便按顺序pop弹出
+            node_list.reverse()
+        return no_recompute_ids
 
 
 class GraphExportConfig:
