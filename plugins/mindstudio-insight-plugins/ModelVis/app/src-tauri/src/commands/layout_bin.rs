@@ -8,12 +8,15 @@ use parser::{parse_bin, Model};
 use serde::{Deserialize, Serialize};
 use smartstring::alias::String;
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 use bincode::{Decode, Encode};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
+use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
+                                    load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 use crate::commands::utils::check_path;
 use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
 use crate::errors::app_error::AppResult;
@@ -284,12 +287,14 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
     let mut stack = vec![];
     let layers = layer_recursive(&model, &mut stack);
 
+    let graph_dir = get_graph_cache_dir(path.as_str())?;
     async_runtime::spawn(async move {
         let is_cancelled = Arc::new(AtomicBool::new(false));
         let is_cancelled_clone = is_cancelled.clone();
 
         let task = async_runtime::spawn_blocking(move || {
-            layout_iterative(&handle, model, &is_cancelled_clone);
+            layout_iterative(&handle, graph_dir, model, &is_cancelled_clone)
+                .expect("Error: layout_iterative failed!");
         });
 
         tokio::select! {
@@ -305,14 +310,15 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
     Ok(layers)
 }
 
-fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicBool>) {
+fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_cancelled: &Arc<AtomicBool>)
+-> AppResult<()> {
     let mut to_process = VecDeque::new();
     to_process.push_back(model);
 
     while let Some(current_model) = to_process.pop_front() {
         if is_cancelled.load(Ordering::Relaxed) {
             println!("layout 中止");
-            return;
+            return Ok(());
         }
 
         // 首先处理当前模型
@@ -325,7 +331,8 @@ fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicB
             clusters: current_model.clusters,
         };
 
-        layout_single_graph(handle, simple_model);
+        let cache_path = get_subgraph_layout_cache_path(&path, &simple_model.name);
+        layout_single_graph(handle, cache_path, simple_model)?;
 
         // 将子图添加到待处理队列
         for (_, subgraph_model) in current_model.subgraphes {
@@ -333,12 +340,25 @@ fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicB
         }
     }
     println!("layout 完成");
+    Ok(())
 }
 
-fn layout_single_graph(handle: &AppHandle, model: Model) {
+fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Model) -> AppResult<()> {
     let s3 = Instant::now();
 
-    let (nodes, edges, clusters) = layout_model(&model);
+    let loaded = load_subgraph_layout(&cache_path)?;
+    let (nodes, edges, clusters) = if let Some(cache) = loaded {
+        (cache.nodes, cache.edges, cache.clusters)
+    } else {
+        let (nodes, edges, clusters) = if model.nodes.len() > 0 {
+            layout_model(&model)
+        } else {
+            (vec![], vec![], vec![])
+        };
+        let cache = LayoutCacheEntry { nodes, edges, clusters, create_at: SystemTime::now() };
+        save_subgraph_layout(&cache_path, &cache)?;
+        (cache.nodes, cache.edges, cache.clusters)
+    };
     println!("> v:{}, e:{}", nodes.len(), edges.len());
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
@@ -350,4 +370,5 @@ fn layout_single_graph(handle: &AppHandle, model: Model) {
     };
     // 发送单图解析结果事件到前端
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
+    Ok(())
 }
