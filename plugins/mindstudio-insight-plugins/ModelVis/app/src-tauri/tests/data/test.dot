@@ -1,0 +1,25 @@
+digraph	test {
+	graph [];
+	A [
+            pos=royalblue,label="{name=A|op_code=op2}",shape=record
+        ];
+	_B_1 [
+            fillcolor=royalblue,label="{name=B_1|op_code=op2}",shape=record
+        ];
+	C [
+            fontcolor=royalblue,label="{name=C|op_code=op2}",shape=record
+        ];
+	A -> _B_1
+	_B_1 -> C
+	subgraph cluster_op2 {
+		A_2 [
+            height=royalblue,label="{name=A_2|op_code=op2}",shape=record
+        ];
+		B_2 [
+            rects=royalblue,label="{name=B_2|op_code=op2}",shape=record
+        ];
+		A_2 -> B_2
+	}
+	_B_1 -> A_2
+	B_2 -> C
+}
