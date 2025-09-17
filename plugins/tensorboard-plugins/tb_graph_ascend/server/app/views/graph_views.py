@@ -266,6 +266,13 @@ class GraphView:
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
         meta_data = data.get('metaData')
         colors = GraphUtils.safe_json_loads(data.get('colors'))
+        success, error_msg, colors = GraphUtils.validate_colors_param(colors)
+        if not success:
+            result = {
+                'success': False,
+                'message': error_msg
+            }
+            return http_util.Respond(request, json.dumps(result), "application/json")
         strategy = GraphView._get_strategy(meta_data, no_tag=True)
         update_result = strategy.update_colors(colors)
         return http_util.Respond(request, json.dumps(update_result), "application/json")
