@@ -545,3 +545,87 @@ class GraphUtils:
                 logger.error(f'Error: File run:"{run}, tag:{tag}" is not accessible. Error: {error}')
                 return
             run_tag_pairs.setdefault(run_name, []).append(tag)
+            
+    @staticmethod
+    def is_safe_string(s: str, max_length=4096):
+        """
+        安全检查字符串是否包含恶意内容（XSS 防护）
+        """
+        if not isinstance(s, str):
+            return False
+
+        # 1. 长度限制（字符数，非字节）
+        if len(s) > max_length:
+            return False
+
+        # 2. 转换为小写用于检测
+        s_lower = s.lower().strip()
+
+        # 3. 黑名单关键词（常见 XSS 向量）
+        dangerous_patterns = [
+            '<script', '<img', '<svg', '<iframe', '<video', '<audio',
+            'javascript:', 'vbscript:', 'data:text/html',
+            'onload=', 'onerror=', 'onmouseover=', 'onclick=',
+            'eval(', 'alert(', 'document.cookie', 'document.location',
+            'window.location', 'innerHTML', 'outerHTML', 'document.write'
+        ]
+
+        if any(pattern in s_lower for pattern in dangerous_patterns):
+            return False
+
+        return True
+
+    @staticmethod
+    def validate_colors_param(colors_json: str):
+        # 合法颜色正则：#FFFFFF 格式，不区分大小写
+        """
+        校验 colors 参数
+        返回: (是否合法, 错误信息, 解析后的数据)
+        """
+        # 1. 长度限制
+        if len(colors_json) > 4096:
+            return False, "colors 参数过长", {}
+
+        try:
+            data = GraphUtils.safe_json_loads(colors_json)
+        except json.JSONDecodeError as e:
+            return False, f"JSON 解析失败", {}
+
+        if not isinstance(data, dict):
+            return False, "colors 必须是一个对象", {}
+
+        if len(data) == 0:
+            return False, "colors 不能为空", {}
+
+        for key, value in data.items():
+            # 2. 校验颜色键
+            if not re.compile(r'^#[0-9A-Fa-f]{6}$').match(key):
+                return False, f"非法颜色键: {key}", {}
+
+            if not isinstance(value, dict):
+                return False, f"颜色值必须是对象: {key}", {}
+
+            if 'value' not in value:
+                return False, f"缺少 value 字段: {key}", {}
+
+            # 3. 校验 value 字段
+            val = value['value']
+            if isinstance(val, list):
+                if len(val) != 2:
+                    return False, f"value 必须是长度为2的数组: {key}", {}
+                if not all(isinstance(x, (int, float)) for x in val):
+                    return False, f"value 数组必须是数字: {key}", {}
+                if val[0] >= val[1]:
+                    return False, f"value 区间无效（左 >= 右）: {key}", {}
+            elif isinstance(val, str):
+                if val not in ["无匹配节点", "N/A", "unknown"]:
+                    return False, f"不支持的 value 字符串值: {val}", {}
+            else:
+                return False, f"value 必须是数字数组或字符串: {key}", {}
+
+            # 4. 校验 description
+            desc = value.get('description', '')
+            if not GraphUtils.is_safe_string(desc, 4096):
+                return False, f"description 包含恶意内容或格式错误: {key}", {}
+
+        return True, None, data

@@ -164,7 +164,13 @@ class GraphView:
     @wrappers.Request.application
     def update_colors(request):
         run = request.args.get('run')
-        colors = GraphUtils.safe_json_loads(request.args.get('colors'))
+        success, error_msg, colors = GraphUtils.validate_colors_param(request.args.get('colors'))
+        if not success:
+            result = {
+                'success': False,
+                'message': error_msg
+            }
+            return http_util.Respond(request, json.dumps(result), "application/json")
         update_result = GraphService.update_colors(run, colors)
         return http_util.Respond(request, json.dumps(update_result), "application/json")
 
