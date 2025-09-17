@@ -328,7 +328,7 @@ class GraphUtils:
             file_path = os.path.join(run_dir, tag)
             # 安全验证：基础路径校验
             if not GraphUtils.is_relative_to(file_path, safe_base_dir):
-                raise ValueError(f"Path out of bounds: {file_path}")
+                raise ValueError(f"PThe path may not be within a secure directory: {file_path}")
             # 目录安全校验
             success, error = GraphUtils.safe_check_load_file_path(run_dir, True)
             if not success:
@@ -348,7 +348,7 @@ class GraphUtils:
             return None, "File is not a valid JSON file!"
         except Exception as e:
             logger.error(f'Error: File "{file_path}" is not accessible. Error: {e}')
-            return None, e
+            return None, 'failed to load file'
 
     @staticmethod
     def safe_check_save_file_path(file_path, is_dir=False):
