@@ -589,7 +589,7 @@ class GraphUtils:
         try:
             data = GraphUtils.safe_json_loads(colors_json)
         except json.JSONDecodeError as e:
-            return False, f"JSON 解析失败: {str(e)}", {}
+            return False, f"JSON 解析失败", {}
 
         if not isinstance(data, dict):
             return False, "colors 必须是一个对象", {}
@@ -628,4 +628,4 @@ class GraphUtils:
             if not GraphUtils.is_safe_string(desc):
                 return False, f"description 包含恶意内容或格式错误: {key}", {}
 
-        return True, data
+        return True, None, data
