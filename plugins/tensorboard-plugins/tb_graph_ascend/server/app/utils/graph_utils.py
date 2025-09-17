@@ -547,7 +547,7 @@ class GraphUtils:
             run_tag_pairs.setdefault(run_name, []).append(tag)
             
     @staticmethod
-    def is_safe_string(s: str, max_length: int=1024) -> bool:
+    def is_safe_string(s: str, max_length: int=4096):
         """
         安全检查字符串是否包含恶意内容（XSS 防护）
         """
@@ -578,7 +578,6 @@ class GraphUtils:
     @staticmethod
     def validate_colors_param(colors_json: str):
         # 合法颜色正则：#FFFFFF 格式，不区分大小写
-        COLOR_PATTERN = re.compile(r'^#[0-9A-Fa-f]{6}$')
         """
         校验 colors 参数
         返回: (是否合法, 错误信息, 解析后的数据)
@@ -600,7 +599,7 @@ class GraphUtils:
 
         for key, value in data.items():
             # 2. 校验颜色键
-            if not COLOR_PATTERN.match(key):
+            if not re.compile(r'^#[0-9A-Fa-f]{6}$').match(key):
                 return False, f"非法颜色键: {key}", {}
 
             if not isinstance(value, dict):
