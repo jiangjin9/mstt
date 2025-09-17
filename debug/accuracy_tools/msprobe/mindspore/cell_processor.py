@@ -23,6 +23,7 @@ from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.runtime import Runtime
 from msprobe.core.data_dump.scope import ModuleRangeScope, MixRangeScope, BaseScope
+from msprobe.core.common.megatron_utils import wrap_megatron_step, get_micro_step, is_megatron
 from msprobe.mindspore.common.const import Const as MsConst
 from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.common.utils import (
@@ -42,6 +43,28 @@ def get_cell_construct(construct):
             setattr(self, 'msprobe_input_kwargs', kwargs)
         return construct(self, *args, **kwargs)
     return _construct
+
+
+def patch_schedules_step():
+    try:
+        from mindspeed.mindspore.core.pipeline_parallel import schedules
+        schedules.forward_step = wrap_megatron_step(schedules.forward_step)
+        schedules.backward_step = wrap_megatron_step(schedules.backward_step, is_forward=False)
+        logger.info_on_rank_0("Patch mindspeed.mindspore method success.")
+    except ImportError:
+        logger.info_on_rank_0("No mindspeed.mindspore find.")
+    except Exception as e:
+        logger.info_on_rank_0(f"Patch mindspeed.mindspore method failed, detail:{str(e)}")
+
+    try:
+        from megatron.core.pipeline_parallel import schedules
+        schedules.forward_step = wrap_megatron_step(schedules.forward_step)
+        schedules.backward_step = wrap_megatron_step(schedules.backward_step, is_forward=False)
+        logger.info_on_rank_0("Patch megatron method success.")
+    except ImportError:
+        logger.info_on_rank_0("No megatron find.")
+    except Exception as e:
+        logger.info_on_rank_0(f"Patch megatron method failed, detail:{str(e)}")
 
 
 class CellProcessor:
@@ -78,6 +101,8 @@ class CellProcessor:
         if not models:
             raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR,
                                    'The model cannot be None, when level is "L0" or "mix"')
+
+        patch_schedules_step()
 
         is_registered = False
         model_type = Const.MODULE if is_mindtorch() else Const.CELL
@@ -244,17 +269,22 @@ class CellProcessor:
 
     def set_construct_info_in_pre_hook(self, full_name):
         if self.cell_stack:
-            CellProcessor.module_node[full_name] = self.cell_stack[-1]
+            CellProcessor.module_node[full_name] = self.cell_stack[-1] if not is_megatron() \
+                else [self.cell_stack[-1], get_micro_step()]
         else:
-            CellProcessor.module_node[full_name] = None
+            CellProcessor.module_node[full_name] = None if not is_megatron() else [None, get_micro_step()]
         CellProcessor.cell_stack.append(full_name)
-        CellProcessor.api_parent_node = full_name
+        CellProcessor.api_parent_node = full_name if not is_megatron() else [full_name, get_micro_step()]
         if self.scope:
             self.scope.begin_module(full_name)
 
     def set_construct_info_in_hook(self, full_name):
         if self.cell_stack:
             CellProcessor.cell_stack.pop()
-        CellProcessor.api_parent_node = CellProcessor.cell_stack[-1] if self.cell_stack else None
+        if self.cell_stack:
+            CellProcessor.api_parent_node = CellProcessor.cell_stack[-1] if not is_megatron() else \
+                [CellProcessor.cell_stack[-1], get_micro_step()]
+        else:
+            CellProcessor.api_parent_node = None if not is_megatron() else [None, get_micro_step()]
         if self.scope:
             self.scope.end_module(full_name)
