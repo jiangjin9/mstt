@@ -628,7 +628,9 @@ class DPAnalysisDisplay:
 
             bubble_rate = self.metrics_dict[rank_id]['bubble_rate']
             throughput = self.metrics_dict[rank_id]['throughput']
-            annot_text = (f'Rank {rank_id}\nStep {step_id}\nBubble Rate {bubble_rate}%\nThroughput {throughput}tokens/s')
+            annot_text = (
+                f'Rank {rank_id}\nStep {step_id}\nBubble Rate {bubble_rate}%\nThroughput {throughput}tokens/s'
+            )
             x_offset = -4 if is_earliest else 4
             ax.annotate(
                 annot_text, xy=(step_id, out_tokens), 
