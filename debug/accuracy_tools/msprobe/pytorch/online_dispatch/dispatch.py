@@ -39,6 +39,7 @@ from msprobe.pytorch.online_dispatch.utils import get_callstack, data_to_cpu, ge
 from msprobe.pytorch.online_dispatch.compare import Comparator
 from msprobe.core.common.utils import check_str_param, safe_get_value
 
+child_global_lock = None
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
 DETAILS_FILE_NAME = "accuracy_checking_details_" + current_time + ".csv"
@@ -98,11 +99,6 @@ class PtdbgDispatch(TorchDispatchMode):
             logger.info(f'Main pid:{os.getpid()} device:{self.device_id} dump_list:{self.dump_api_list} '
                         f'dump_mode:{self.dump_mode} cpu_path[{self.root_cpu_path}], npu_path[{self.root_npu_path}], '
                         f'process[{process_num}]')
-
-    @staticmethod
-    def _init_child_process(lock):
-        global child_global_lock
-        child_global_lock = lock
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         super().__exit__(exc_type, exc_val, exc_tb)
@@ -235,6 +231,11 @@ class PtdbgDispatch(TorchDispatchMode):
             else:
                 logger.error("can not get correct function please set process_num=0")
         return npu_out
+
+    @staticmethod
+    def _init_child_process(lock):
+        global child_global_lock
+        child_global_lock = lock
 
     @staticmethod
     def check_fun(func, run_param):
