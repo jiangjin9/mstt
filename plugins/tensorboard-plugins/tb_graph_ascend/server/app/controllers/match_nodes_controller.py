@@ -142,23 +142,16 @@ class MatchNodesController:
             splited_subnode_name = subnode_name.split('.')
             if len(splited_subnode_name) < 4:
                 return ""
-            elif not splited_subnode_name[-4].isdigit():
-                return splited_subnode_name[-4]
-            elif len(splited_subnode_name) > 4:
-                return splited_subnode_name[-5]
-            else:
-                return ""
+            module_name = splited_subnode_name[-4] if not splited_subnode_name[-4].isdigit() else splited_subnode_name[
+                -5]
+            return module_name
 
         def extract_api_name(subnode_name):
             splited_subnode_name = subnode_name.split('.')
             if len(splited_subnode_name) < 2:
                 return ""
-            elif not splited_subnode_name[-2].isdigit():
-                return splited_subnode_name[-2]
-            elif len(splited_subnode_name) > 2:
-                return splited_subnode_name[-3]
-            else:
-                return ""
+            api_name = splited_subnode_name[-2] if not splited_subnode_name[-2].isdigit() else splited_subnode_name[-3]
+            return api_name
 
         npu_subnodes = npu_nodes.get(npu_node_name, {}).get('subnodes', [])
         bench_subnodes = bench_nodes.get(bench_node_name, {}).get('subnodes', [])
