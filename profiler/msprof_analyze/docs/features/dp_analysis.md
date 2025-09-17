@@ -104,18 +104,19 @@ msprof-analyze cluster -m dp_analysis -d ./your_profiling_path -o ./your_save_pa
    ![img](../source/img/dp_database.png)
 
    **字段说明**：
+
    | 字段          | 说明                          |
-| ------------- | ----------------------------- |
-| Tid           | 进程标识                      |
-| RankId        | NPU标识                       |
-| StepId        | 推理步数标识                  |
-| StartTimeMs   | step开始时间戳，单位为ms      |
-| EndTimeMs     | step结束时间戳，单位为ms      |
-| DurationMs    | step持续时长                  |
-| RunningReqs   | 在调度器running队列中的请求数 |
-| WaitingReqs   | 在调度器waiting队列中的请求数 |
-| GPUCacheUsage | 当前GPU/NPU cache利用率       |
-| OutTokens     | step生成token数量             |
+   | ------------- | ----------------------------- |
+   | Tid           | 进程标识                      |
+   | RankId        | NPU标识                       |
+   | StepId        | 推理步数标识                  |
+   | StartTimeMs   | step开始时间戳，单位为ms      |
+   | EndTimeMs     | step结束时间戳，单位为ms      |
+   | DurationMs    | step持续时长                  |
+   | RunningReqs   | 在调度器running队列中的请求数 |
+   | WaitingReqs   | 在调度器waiting队列中的请求数 |
+   | GPUCacheUsage | 当前GPU/NPU cache利用率       |
+   | OutTokens     | step生成token数量             |
 
 1. 可视化样例展示：
 
