@@ -573,10 +573,6 @@ class GraphUtils:
         if any(pattern in s_lower for pattern in dangerous_patterns):
             return False
 
-        # 4. 正则检测 HTML 标签（更严格）
-        if re.search(r'<[a-zA-Z][\s\S]*?>', s_lower):
-            return False
-
         return True
 
     @staticmethod
