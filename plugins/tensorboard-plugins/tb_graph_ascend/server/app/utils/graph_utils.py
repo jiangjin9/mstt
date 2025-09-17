@@ -328,7 +328,7 @@ class GraphUtils:
             file_path = os.path.join(run_dir, tag)
             # 安全验证：基础路径校验
             if not GraphUtils.is_relative_to(file_path, safe_base_dir):
-                raise ValueError(f"Path out of bounds: {file_path}")
+                raise ValueError(f"Path out of safe bounds: {file_path}")
             # 目录安全校验
             success, error = GraphUtils.safe_check_load_file_path(run_dir, True)
             if not success:
