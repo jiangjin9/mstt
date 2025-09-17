@@ -547,7 +547,7 @@ class GraphUtils:
             run_tag_pairs.setdefault(run_name, []).append(tag)
             
     @staticmethod
-    def is_safe_string(s: str, max_length: int=4096):
+    def is_safe_string(s: str, max_length=4096):
         """
         安全检查字符串是否包含恶意内容（XSS 防护）
         """
@@ -625,7 +625,7 @@ class GraphUtils:
 
             # 4. 校验 description
             desc = value.get('description', '')
-            if not GraphUtils.is_safe_string(desc):
+            if not GraphUtils.is_safe_string(desc, 4096):
                 return False, f"description 包含恶意内容或格式错误: {key}", {}
 
         return True, None, data
