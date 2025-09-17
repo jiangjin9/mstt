@@ -587,7 +587,7 @@ class GraphUtils:
             return False, "colors 参数过长", {}
 
         try:
-            data = json.loads(colors_json)
+            data = GraphUtils.safe_json_loads(colors_json)
         except json.JSONDecodeError as e:
             return False, f"JSON 解析失败: {str(e)}", {}
 
