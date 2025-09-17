@@ -233,11 +233,6 @@ class PtdbgDispatch(TorchDispatchMode):
         return npu_out
 
     @staticmethod
-    def _init_child_process(lock):
-        global child_global_lock
-        child_global_lock = lock
-
-    @staticmethod
     def check_fun(func, run_param):
         if hasattr(torch.ops.aten, run_param.aten_api):
             aten_func = getattr(torch.ops.aten, run_param.aten_api)
@@ -247,6 +242,11 @@ class PtdbgDispatch(TorchDispatchMode):
                     run_param.func_namespace = "aten"
                     return True
         return False
+
+    @staticmethod
+    def _init_child_process(lock):
+        global child_global_lock
+        child_global_lock = lock
 
     def get_dir_name(self, tag):
         # guarantee file uniqueness
