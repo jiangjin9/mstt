@@ -55,7 +55,9 @@ class MatchNodesController:
 
     @staticmethod
     def process_task_delete(graph_data, npu_node_name, bench_node_name, task):
-        result = {}
+
+        opposite_npu_node_name = GraphUtils.get_opposite_node_name(npu_node_name)
+        opposite_bench_node_name = GraphUtils.get_opposite_node_name(bench_node_name)
         if task == 'md5':
             match_result = MatchNodesController.process_md5_task_delete(graph_data, npu_node_name, bench_node_name)
             opposite_result = MatchNodesController.process_md5_task_delete(graph_data, opposite_npu_node_name,
