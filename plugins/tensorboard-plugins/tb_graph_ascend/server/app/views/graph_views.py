@@ -32,20 +32,35 @@ class GraphView:
         filename = os.path.basename(request.path)
         extension = os.path.splitext(filename)[1]
         if extension == '.html':
-            mimetype = 'text/html'
+            content_type = 'text/html'
         elif extension == '.js':
-            mimetype = 'application/javascript'
+            content_type = 'application/javascript'
         else:
-            mimetype = 'application/octet-stream'
-        current_dir = Path(__file__).resolve().parent
-        server_dir = current_dir.parent.parent
-        filepath = server_dir / "static" / filename
+            content_type = 'application/octet-stream'
+
         try:
+            current_dir = Path(__file__).resolve().parent
+            server_dir = current_dir.parent.parent
+            dir_path = (server_dir / "static").resolve()
+            filepath = (server_dir / "static" / filename).resolve()  # resolve() 规范化路径
+            if not filepath.is_relative_to(dir_path):
+                raise exceptions.NotFound('404 Not Found')
+            # 检查文件是否存在且是文件（不是目录）
+            if not filepath.is_file():
+                raise exceptions.NotFound('404 Not Found')
+            # 目录安全校验
+            success, error = GraphUtils.safe_check_load_file_path(dir_path, True)
+            if not success:
+                raise PermissionError(error)
+            # 文件安全校验
+            success, error = GraphUtils.safe_check_load_file_path(filepath)
+            if not success:
+                raise PermissionError(error)
             with open(filepath, 'rb') as infile:
                 contents = infile.read()
         except IOError as e:
             raise exceptions.NotFound('404 Not Found') from e
-        return Response(contents, content_type=mimetype, headers={"X-Content-Type-Options": "nosniff"})
+        return Response(contents, content_type=content_type, headers={"X-Content-Type-Options": "nosniff"})
 
     @staticmethod
     @wrappers.Request.application

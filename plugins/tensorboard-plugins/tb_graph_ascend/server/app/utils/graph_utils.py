@@ -280,7 +280,7 @@ class GraphUtils:
     def safe_save_data(data, run_name, tag):
         runs = GraphState.get_global_value('runs', {})
         run = runs.get(run_name) or run_name
-        if run is None or tag is None:
+        if not run or not tag:
             error_message = 'The query parameters "run" and "tag" are required'
             return None, error_message
         try:
@@ -319,12 +319,16 @@ class GraphUtils:
     def safe_load_data(run_name, tag, only_check=False):
         runs = GraphState.get_global_value('runs', {})
         run_dir = runs.get(str(run_name)) or run_name
+        safe_base_dir = GraphState.get_global_value('logdir')
         """Load a single .vis file from a given directory based on the tag."""
         if run_dir is None or tag is None:
             error_message = 'The query parameters "run" and "tag" are required'
             return None, error_message
         try:
             file_path = os.path.join(run_dir, tag)
+            # 安全验证：基础路径校验
+            if not GraphUtils.is_relative_to(file_path, safe_base_dir):
+                raise ValueError(f"PThe path may not be within a secure directory: {file_path}")
             # 目录安全校验
             success, error = GraphUtils.safe_check_load_file_path(run_dir, True)
             if not success:
@@ -344,7 +348,7 @@ class GraphUtils:
             return None, "File is not a valid JSON file!"
         except Exception as e:
             logger.error(f'Error: File "{file_path}" is not accessible. Error: {e}')
-            return None, e
+            return None, 'failed to load file'
 
     @staticmethod
     def safe_check_save_file_path(file_path, is_dir=False):
@@ -355,9 +359,6 @@ class GraphUtils:
             # 安全验证：路径长度检查
             if len(file_path) > FILE_PATH_MAX_LENGTH:
                 raise PermissionError(f"Path length exceeds limit")
-            # 安全验证：基础路径校验
-            if not GraphUtils.is_relative_to(file_path, safe_base_dir):
-                raise ValueError(f"Path out of bounds: {file_path}")
             if not is_dir and not os.path.exists(file_path):
                 return True, None
             st = os.stat(file_path)
@@ -394,15 +395,11 @@ class GraphUtils:
         # 权限常量定义
         file_path = os.path.normpath(file_path)  # 标准化路径
         real_path = os.path.realpath(file_path)
-        safe_base_dir = GraphState.get_global_value('logdir')
         st = os.stat(real_path)
         try:
             # 安全验证：路径长度检查
             if len(real_path) > FILE_PATH_MAX_LENGTH:
                 raise PermissionError(f"Path length exceeds limit")
-            # 安全验证：路径归属检查（防止越界访问）
-            if not GraphUtils.is_relative_to(file_path, safe_base_dir):
-                raise PermissionError(f"Path out of bounds")
             # 安全检查：文件存在性验证
             if not os.path.exists(real_path):
                 raise FileNotFoundError(f"File does not exist")

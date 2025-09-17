@@ -72,9 +72,13 @@ class GraphService:
         read_bytes = 0
         chunk_size = 1024 * 1024 * 60  # 缓冲区
         json_data = None  # 最终存储的变量
+        _, error = GraphUtils.safe_load_data(run, f"{tag}.vis", True)
+        if error:
+            return {'success': False, 'error': '文件存在安全问题，读取文件失败'}
+        
         file_path = os.path.join(run, f"{tag}.vis")
         file_path = os.path.normpath(file_path)  # 标准化路径
-        file_size = os.path.getsize(file_path)
+        file_size = os.path.getsize(file_path)            
         with open(file_path, 'r', encoding='utf-8') as f:
             while True:
                 chunk = f.read(chunk_size)
