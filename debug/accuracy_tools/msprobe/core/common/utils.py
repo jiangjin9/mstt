@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from msprobe.core.common.file_utils import (FileOpen, check_file_or_directory_path, load_json)
+from msprobe.core.common.file_utils import (FileOpen, check_file_or_directory_path, load_json, load_construct_json)
 from msprobe.core.common.const import Const, CompareConst
 from msprobe.core.common.log import logger
 from msprobe.core.common.exceptions import MsprobeException
@@ -283,7 +283,7 @@ def get_stack_construct_by_dump_json_path(dump_json_path):
         raise CompareException(CompareException.INVALID_PATH_ERROR)
 
     stack = load_json(stack_json)
-    construct = load_json(construct_json)
+    construct, _ = load_construct_json(construct_json)
     return stack, construct
 
 
