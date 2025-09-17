@@ -550,6 +550,21 @@ class DPAnalysisDisplay:
         y_max = token_series.max() * 1.1
         return y_min, y_max
     
+    @staticmethod
+    def _validate_output_path(output_path: str):
+        '''Validate output path'''
+        if os.path.islink(output_path):
+            raise ValueError(f"Output path cannot be a symbolic link:{output_path}")
+        dir_name = os.path.dirname(output_path)
+        if dir_name and not os.path.exists(dir_name):
+            try:
+                os.makedirs(dir_name, exist_ok=True)
+            except OSError as e:
+                raise OSError(f"Failed to create directory {dir_name}: {str(e)}") from e
+        if os.path.exists(output_path):
+            if not os.path.isfile(output_path):
+                raise ValueError(f"Output path exists but is not a file: {output_path}")
+            
     def plot_out_tokens_step(self,
                             output_path: str = None,
                             chart_title: str = 'OutTokens Variation Over Steps'):
@@ -613,7 +628,7 @@ class DPAnalysisDisplay:
 
             bubble_rate = self.metrics_dict[rank_id]['bubble_rate']
             throughput = self.metrics_dict[rank_id]['throughput']
-            annot_text = (f'Rank {rank_id}\nStep {step_id}\nBubbleRate {bubble_rate}%\nThroughput {throughput}tokens/s')
+            annot_text = (f'Rank {rank_id}\nStep {step_id}\nBubble Rate {bubble_rate}%\nThroughput {throughput}tokens/s')
             x_offset = -4 if is_earliest else 4
             ax.annotate(
                 annot_text, xy=(step_id, out_tokens), 
@@ -668,6 +683,7 @@ class DPAnalysisDisplay:
         plt.tight_layout()
         plt.subplots_adjust(right=0.85)
         if output_path:
+            DPAnalysisDisplay._validate_output_path(output_path)  # Validate output path if provided
             plt.savefig(output_path, dpi=self.config.dpi, bbox_inches='tight', facecolor='white')
             logger.info(f"OutTokens vs Steps chart saved to {output_path}")
         if self.config.show_chart:
@@ -682,7 +698,10 @@ class DPAnalysisDisplay:
         global_latest_step = int(self.rank_step_stats['MaxStep'].max())
         
         #1. subplot layout configuration
-        nrows = math.ceil(len(self.unique_ranks) / ncols)
+        if ncols <= 0:
+            raise ValueError("ncols must be a positive integer.")
+        else:
+            nrows = math.ceil(len(self.unique_ranks) / ncols)
         fig, axes = plt.subplots(
             nrows=nrows, 
             ncols=ncols, 
@@ -771,6 +790,7 @@ class DPAnalysisDisplay:
         plt.tight_layout()
         plt.subplots_adjust(top=0.93, hspace=0.45, wspace=0.35)
         if output_path:
+            DPAnalysisDisplay._validate_output_path(output_path)  # Validate output path if provided
             plt.savefig(output_path, dpi=self.config.dpi, bbox_inches='tight', facecolor='white')
             logger.info(f"Rank subplots chart saved to {output_path}")
         if self.config.show_chart:
@@ -797,9 +817,9 @@ class DPAnalysisDisplay:
     def _calc_rank_metrics(self):
         '''
         Calculate performance metrics for each rank
-        Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
-        Throughput = total_out_tokens / total_duration_seconds
-        Duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
+        bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
+        throughput = total_out_tokens / total_duration_seconds
+        duration = (rank_max_end_time - rank_min_start_time) / 1000 (in seconds)
         '''
         metrics_dict = {}
         global_max_step = int(self.rank_step_stats['MaxStep'].max())
@@ -812,7 +832,10 @@ class DPAnalysisDisplay:
             total_out_tokens = rank_df['OutTokens'].sum()
             total_duration_seconds = (rank_max_end_time - rank_min_start_time) / 1000.0
             
-            bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
+            if global_max_step == 0:
+                bubble_rate = 0.0
+            else:
+                bubble_rate = round((global_max_step - rank_max_step) / global_max_step * 100, 2)
             throughput = round(total_out_tokens / total_duration_seconds, 2) if total_duration_seconds > 0 else 0.0
             duration = round(total_duration_seconds, 2)
             

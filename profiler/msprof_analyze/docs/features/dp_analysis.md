@@ -103,9 +103,21 @@ msprof-analyze cluster -m dp_analysis -d ./your_profiling_path -o ./your_save_pa
 
    ![img](../source/img/dp_database.png)
 
-   **字段说明**：`RankId`标识NPU，`StepId`标识推理过程中的一步，`StartTimeMs`、`EndTimeMs`和`DurationMs`表示每一个step的开始时间、结束时间以及持续时长，`RunningReqs`和`WaitingReqs`表示当前调度器在running队列中的请求数和在waiting队列中的请求数，`GPUCacheUsage`表示当前卡的cache利用率，`OutTokens`表示当前step生成的tokens数量
+   **字段说明**：
+   | 字段          | 说明                          |
+| ------------- | ----------------------------- |
+| Tid           | 进程标识                      |
+| RankId        | NPU标识                       |
+| StepId        | 推理步数标识                  |
+| StartTimeMs   | step开始时间戳，单位为ms      |
+| EndTimeMs     | step结束时间戳，单位为ms      |
+| DurationMs    | step持续时长                  |
+| RunningReqs   | 在调度器running队列中的请求数 |
+| WaitingReqs   | 在调度器waiting队列中的请求数 |
+| GPUCacheUsage | 当前GPU/NPU cache利用率       |
+| OutTokens     | step生成token数量             |
 
-2. 可视化样例展示：
+1. 可视化样例展示：
 
    ![img](../source/img/dp_analysis_plot1.png)
 
@@ -115,10 +127,10 @@ msprof-analyze cluster -m dp_analysis -d ./your_profiling_path -o ./your_save_pa
 
 **指标说明**：这里定义了两个性能指标方便定量定义负载不均衡情况
 
-- 空泡率（Bubble rate）表示当前实例空等比例，数值越高表示空等时间越长
-- 吞吐量（Throughput）表示模型在整个推理阶段每秒平均输出token数量，数值越高表示处理速度越快
+- 空泡率（bubble_rate）表示当前实例空等比例，数值越高表示空等时间越长
+- 吞吐量（throughput）表示模型在整个推理阶段每秒平均输出token数量，数值越高表示处理速度越快
 
 ```
-Bubble rate = (global_max_step - rank_max_step) / global_max_step * 100%
-Throughput = total_out_tokens / total_duration_seconds
+bubble_rate = (global_max_step - rank_max_step) / global_max_step * 100%
+throughput = total_out_tokens / total_duration_seconds
 ```
