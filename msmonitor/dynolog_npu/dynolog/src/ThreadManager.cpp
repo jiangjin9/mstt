@@ -39,6 +39,11 @@
 #include "dynolog/src/DynologTensorBoardLogger.h"
 #endif
 
+DEFINE_string(
+    export_path,
+    "",
+    "Path to export metrics. If empty, metrics will not be exported to file.");
+
 namespace dynolog {
 namespace hbt = facebook::hbt;
 
@@ -175,6 +180,9 @@ void ThreadManager::start_threads()
     if (FLAGS_enable_ipc_monitor) {
         LOG(INFO) << "Starting IPC Monitor";
         ipcmon_ = std::make_shared<tracing::IPCMonitor>();
+        if (!ipcmon->CreateExportPath(FLAGS_export_path)) {
+            return -1;
+        }
         ipcmon_->setLogger(std::move(getLogger()));
         ipcmon_thread_ = std::make_unique<std::thread>([this]() { this->ipcmon_->loop(); });
         data_ipcmon_thread_ = std::make_unique<std::thread>([this]() { this->ipcmon_->dataLoop(); });
