@@ -141,6 +141,7 @@ std::string SimpleJsonServer<TServiceHandler>::processOneImpl(const std::string&
 
     if (request["fn"] == "getStatus") {
         response["status"] = handler_->getStatus();
+        response["rank0"] = LibkinetoConfigManager::getInstance()->getNpuRank0Status();
     } else if (request["fn"] == "getVersion") {
         response["version"] = handler_->getVersion();
     } else if (request["fn"] == "setKinetOnDemandRequest") {

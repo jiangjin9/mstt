@@ -357,6 +357,16 @@ void LibkinetoConfigManager::updateNpuStatus(
     }
 }
 
+void LibkinetoConfigManager::updateNpuRank0Status(
+    const std::string& jobId,
+    int32_t pid,
+    int32_t rankId) {
+  // jobId, pid为预留参数，目前无用
+  if (rankId == 0) {
+    rank0Status_.store(1);
+  }
+}
+
 int32_t LibkinetoConfigManager::getNpuTraceStatus()
 {
     std::lock_guard<std::mutex> guard(mutex_);
@@ -367,6 +377,11 @@ int32_t LibkinetoConfigManager::getNpuMonitorStatus()
 {
     std::lock_guard<std::mutex> guard(mutex_);
     return npuMonitorStatus_;
+}
+
+int32_t LibkinetoConfigManager::getNpuRank0Status()
+{
+  return rank0Status_.load();
 }
 
 } // namespace dynolog
