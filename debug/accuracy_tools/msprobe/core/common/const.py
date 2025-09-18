@@ -405,6 +405,8 @@ class Const:
 
     MIX_DUMP_NAMES = {'graph', 'pynative'}
 
+    MEGATRON_MICRO_STEP_NUMBER = 'megatron_micro_step_number'
+
 
 class CompareConst:
     """
@@ -425,6 +427,8 @@ class CompareConst:
     NPU_MIN = "NPU min"
     NPU_MEAN = "NPU mean"
     NPU_NORM = "NPU l2norm"
+    NPU_P2POP_PEER = "NPU P2POp peer"
+
     BENCH_MAX = "Bench max"
     BENCH_MIN = "Bench min"
     BENCH_MEAN = "Bench mean"
@@ -823,6 +827,7 @@ class MonitorConst:
     ACTV_OUT = "output"
     ACTVGRAD_IN = "input_grad"
     ACTVGRAD_OUT = "output_grad"
+    FSDP_FLAT_SEP = "_fsdp_wrapped_module."
     # used for tasks
     ACTV = "actv"
     ACTVGRAD = "actv_grad"
