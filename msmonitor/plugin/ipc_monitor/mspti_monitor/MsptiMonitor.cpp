@@ -64,7 +64,7 @@ void MsptiMonitor::Start()
     start_.store(true);
     dataProcessor_->SetReportInterval(flushInterval_);
     dataProcessor_->Run();
-    LOG(INFO) << "MsptiMonitor start successfully";
+    LOG(ERROR) << "MsptiMonitor start successfully";
 }
 
 void MsptiMonitor::Stop()
@@ -78,7 +78,7 @@ void MsptiMonitor::Stop()
         LOG(WARNING) << "MsptiMonitor stop msptiActivityFlushAll failed";
     }
     Uninit();
-    LOG(INFO) << "MsptiMonitor stop successfully";
+    LOG(ERROR) << "MsptiMonitor stop successfully";
 }
 
 void MsptiMonitor::Uninit()
@@ -120,6 +120,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
 {
     if (MSPTI_ACTIVITY_KIND_INVALID < kind && kind < MSPTI_ACTIVITY_KIND_COUNT) {
         std::lock_guard<std::mutex> lock(activityMtx_);
+            LOG(INFO) << "Enable activity kind: " << static_cast<int32_t>(kind);
         if (msptiActivityEnable(kind) == MSPTI_SUCCESS) {
             enabledActivities_.insert(kind);
         } else {
@@ -135,6 +136,7 @@ void MsptiMonitor::DisableActivity(msptiActivityKind kind)
 {
     if (MSPTI_ACTIVITY_KIND_INVALID < kind && kind < MSPTI_ACTIVITY_KIND_COUNT) {
         std::lock_guard<std::mutex> lock(activityMtx_);
+        LOG(INFO) << "Disable activity kind: " << static_cast<int32_t>(kind);
         if (msptiActivityDisable(kind) == MSPTI_SUCCESS) {
             enabledActivities_.erase(kind);
         } else {
