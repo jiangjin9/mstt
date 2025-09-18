@@ -478,21 +478,22 @@ class MatchNodesController:
             mean_diff_rel = abs(mean_diff_abs / (bench_mean if bench_mean != 0 else 1))
 
             # 将结果记录到字典中
-            result[npu_node_name + '.' + npu_data_keys[len(result)]] = dict(
-                zip(
-                    ADD_MATCH_KEYS,
-                    [
-                        max_diff_abs,
-                        min_diff_abs,
-                        mean_diff_abs,
-                        norm_diff_abs,
-                        max_diff_rel,
-                        min_diff_rel,
-                        mean_diff_rel,
-                        norm_diff_rel,
-                    ],
+            if len(npu_data_keys) > len(result):
+                result[npu_node_name + '.' + npu_data_keys[len(result)]] = dict(
+                    zip(
+                        ADD_MATCH_KEYS,
+                        [
+                            max_diff_abs,
+                            min_diff_abs,
+                            mean_diff_abs,
+                            norm_diff_abs,
+                            max_diff_rel,
+                            min_diff_rel,
+                            mean_diff_rel,
+                            norm_diff_rel,
+                        ],
+                    )
                 )
-            )
 
         return result
 

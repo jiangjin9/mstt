@@ -84,7 +84,7 @@ class GraphServiceStrategy(ABC):
                         meta_dir.get(run).get('tags').append(tag)
         meta_dir = GraphUtils.sort_data(meta_dir)
         for run, value in meta_dir.items():
-            first_run_tags[run] = value.get('tags')[0]
+            first_run_tags[run] = value.get('tags')[0] if value.get('tags') else ''
         GraphState.set_global_value('runs', runs)
         GraphState.set_global_value('first_run_tags', first_run_tags)
         result = {
