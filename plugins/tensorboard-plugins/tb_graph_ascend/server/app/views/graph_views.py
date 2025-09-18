@@ -85,6 +85,7 @@ class GraphView:
             'type': request.args.get('type'),
         }
         lang = request.args.get('lang')
+        
         GraphState.set_global_value('lang', lang)
         strategy = GraphView._get_strategy(meta_data)
         if meta_data.get('type') == DataType.DB.value:
@@ -101,7 +102,7 @@ class GraphView:
                 }
             )
         else: 
-            result = {'success': False, 'error': GraphState.t('typeError')}
+            result = {'success': False, 'error': GraphUtils.t('typeError')}
             return http_util.Respond(request, result, "application/json")
 
     # 获取当前图数据配置信息
@@ -146,7 +147,7 @@ class GraphView:
         else:
             result = {
                 'success': False,
-                'error': GraphState.t('searchTypeError')
+                'error': GraphUtils.t('searchTypeError')
             }
         return http_util.Respond(request, result, "application/json") 
     
@@ -172,8 +173,7 @@ class GraphView:
         result = {'success': False, 'error': ''}
         meta_data = data.get('metaData')
         if node_info is None or not isinstance(node_info, dict):
-            result['error'] = GraphState.t('nodeInfoError') 
-   
+            result['error'] = GraphUtils.t('nodeInfoError') 
         strategy = GraphView._get_strategy(meta_data)
         hierarchy = strategy.change_node_expand_state(node_info, meta_data)
         return http_util.Respond(request, json.dumps(hierarchy), "application/json")
@@ -200,7 +200,7 @@ class GraphView:
         result = {'success': False, 'error': ''}
         meta_data = data.get('metaData')
         if node_info is None or not isinstance(node_info, dict):
-            result['error'] = GraphState.t('nodeInfoError') 
+            result['error'] = GraphUtils.t('nodeInfoError') 
             return http_util.Respond(request, result, "application/json")
         
         strategy = GraphView._get_strategy(meta_data)

@@ -120,6 +120,7 @@ class JsonGraphService(GraphServiceStrategy):
             config_files = GraphUtils.find_config_files(run_name)
             config['matchedConfigFiles'] = config_files or []
             config['task'] = graph_data.get('task')
+            GraphState.set_global_value("config_info", config)
             return {'success': True, 'data': config}
         except Exception as e:
             return {'success': False, 'error': '获取配置信息失败,请检查目录中第一个文件'}

@@ -49,6 +49,8 @@ class DbGraphService(GraphServiceStrategy):
     def load_graph_config_info(self):
         try:
             self.config_info = self.repo.query_config_info()
+            GraphState.set_global_value("config_info", self.config_info)
+            
             # 读取目录下配置文件列表
             modify_matched_files = GraphUtils.find_config_files(self.run)
             self.config_info['matchedConfigFiles'] = modify_matched_files or []

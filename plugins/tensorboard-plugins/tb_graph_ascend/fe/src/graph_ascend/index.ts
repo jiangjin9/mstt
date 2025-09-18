@@ -311,7 +311,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             this.eventSource = null;
         }
 
-        this.eventSource = new EventSource(`loadGraphData?run=${metaData.run}&tag=${metaData.tag}&type=${metaData.type}`);
+        this.eventSource = new EventSource(`loadGraphData?run=${metaData.run}&tag=${metaData.tag}&type=${metaData.type}&lang=${metaData.lang}`);
         this.eventSource.onmessage = async (e) => {
             const data = safeJSONParse(e.data);
             if (data?.error) {

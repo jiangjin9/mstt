@@ -23,7 +23,7 @@ import sys
 from functools import cmp_to_key
 from pathlib import Path
 from tensorboard.util import tb_logging
-from .global_state import GraphState, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
+from .global_state import DataType, GraphState, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
 from .i18n import language, ZH_CN
 
 logger = tb_logging.get_logger()
@@ -200,6 +200,25 @@ class GraphUtils:
                     logger.error(f"Field {field} is missing in metadata.")
                     return default_value
                 
+            config_info = GraphState.get_global_value('config_info', {})
+            microStep = meta_data.get('microStep')
+
+            # 验证非必要字段如果存在,进行范围限制
+            if config_info.get('microSteps'):
+                if int(microStep) != -1 and int(microStep) not in list(range(config_info.get('microSteps'))):
+                    logger.error(f"Field microStep {microStep} is not in config_info.")
+                    return default_value
+            if meta_data.get('type') == DataType.DB.value and config_info:
+                rank = meta_data.get('rank')
+                step = meta_data.get('step')
+                if config_info.get('ranks'):
+                    if rank not in config_info.get('ranks'):
+                        logger.error(f"Field rank {rank} is not in config_info.")
+                        return default_value
+                if config_info.get('steps'):
+                    if step not in config_info.get('steps'):
+                        logger.error(f"Field step {step} is not in config_info.")
+                        return default_value
             return meta_data
             
         except json.JSONDecodeError:

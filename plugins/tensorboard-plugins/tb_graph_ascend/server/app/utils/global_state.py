@@ -73,6 +73,7 @@ class GraphState:
             "manualMatchNodes": {},
             
         },
+        'config_info':{},  # 全局的配置信息
         'first_run_tags': {},
         'runs': {},
         'update_precision_cache': {},  # {node_name{precision，...}}，方便查询精度，提高性能
@@ -86,7 +87,6 @@ class GraphState:
         """
         初始化全局变量的默认值
         """
-        global _state
         GraphState._state = {
             'logdir': '',
             'current_tag': '',
@@ -102,6 +102,7 @@ class GraphState:
                 "manualMatchNodes": {},
                 
             },
+            'config_info':{},  # 全局的配置信息
             'first_run_tags': {},
             'runs': {},
             'update_precision_cache': {},
