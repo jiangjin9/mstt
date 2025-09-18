@@ -22,6 +22,7 @@
 #include "DynoLogNpuMonitor.h"
 #include "NpuIpcClient.h"
 #include "mspti.h"
+#include "utils.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -30,6 +31,10 @@ class MetricProcessBase {
 public:
     void SendMessage(std::string message)
     {
+        if (GetRankId() != 1) {  // only rank 1 send message
+            LOG(WARNING) << "Only rank 1 can send message, current rank id is " << GetRankId();
+            return;
+        }
         if (message.empty()) {
             LOG(ERROR) << "SendMessage message is empty";
             return;
