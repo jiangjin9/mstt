@@ -59,12 +59,12 @@ class Hierarchy:
         if node_type == MODULE:
             if len(splited_subnode_name) < 4:
                 return node_name
-            elif  not splited_subnode_name[-4].isdigit():
+            elif not splited_subnode_name[-4].isdigit():
                 splited_label = splited_subnode_name[-4:]
             elif len(splited_subnode_name) > 4:
                 splited_label = splited_subnode_name[-5:]
             else:
-                 return node_name
+                return node_name
         # 在展开层级时，将父级层级名称相关去除，仅保留API子节点本身名称信息，
         # 如 Module.layer1.1.ApiList.1 中的父级名称Module.layer1.1去除，仅保留子级的ApiList.1
         # 如 Module.layer1.1.ApiList.0.1 中的父级名称Module.layer1.1去除，仅保留子级的ApiList.0.1
@@ -76,7 +76,7 @@ class Hierarchy:
             elif len(splited_subnode_name) > 2:
                 splited_label = splited_subnode_name[-3:]
             else:
-                 return node_name
+                return node_name
         return ('.').join(splited_label)
 
     def update_graph_data(self, node_name, graph):
