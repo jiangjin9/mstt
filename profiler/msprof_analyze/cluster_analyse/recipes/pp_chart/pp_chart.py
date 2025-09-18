@@ -57,7 +57,7 @@ class PPChart(BaseRecipeAnalysis):
         self.pp_stage_mstx_num = defaultdict(int)
         self.micro_batch_num = None
         self.pp_type = None
-        self.distributed_args = self.load_distributed_args()
+        self.distributed_args = None
         self.load_pp_info()
 
     @property
@@ -95,6 +95,10 @@ class PPChart(BaseRecipeAnalysis):
         return schedule_all_stages
 
     def calculate_micro_batch_id_for_dualpipev(self):
+        self.distributed_args = self.load_distributed_args()
+        if not self.distributed_args:
+            logger.warning("The parallel strategy is lost.")
+            return
         pp_size = self.distributed_args.get(self.PP_SIZE)
         if self.micro_batch_num is None or self.micro_batch_num < pp_size * 2:
             logger.error("The micro_batch_num is less than pp_size * 2, please set it to a larger value.")
@@ -264,9 +268,7 @@ class PPChart(BaseRecipeAnalysis):
             return
         if not self.run_mstx2commop_recipe(context) or not self.run_p2p_pairing_recipe(context):
             return
-        if self.distributed_args is None:
-            logger.warning("The parallel strategy is lost.")
-        if self.pp_type == "dualpipev":
+        if self.pp_type == "dualpipev" and self._prof_type != Constant.MSMONITOR:
             self.calculate_micro_batch_id_for_dualpipev()
             res = self.mapper_func_for_dualpipev(context)  # 忽略返回值
         else:
