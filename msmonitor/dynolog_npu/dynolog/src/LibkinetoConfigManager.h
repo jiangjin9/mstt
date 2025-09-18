@@ -22,6 +22,7 @@ namespace dynolog {
 
 const std::string kLibkinetoTraceStatus = "npuTraceStatus";
 const std::string kLibkinetoMonitorStatus = "npuMonitorStatus";
+const std::string kLibkinetoRankStatus = "npuRankStatus";
 
 class LibkinetoConfigManager {
 public:
@@ -51,8 +52,10 @@ public:
         int32_t limit);
 
     void updateNpuStatus(const std::string& jobId, int32_t pid, int32_t status, const std::string& msgType);
+    void updateNpuRank0Status(const std::string& jobId, int32_t pid, int32_t rankId);
     int32_t getNpuTraceStatus();
     int32_t getNpuMonitorStatus();
+    int32_t getNpuRank0Status();
 
     // Return the number of active libkineto processes
     // with the given Chronos / Tangram Job Id
@@ -105,6 +108,7 @@ private:
     std::condition_variable managerCondVar_;
     int32_t npuTraceStatus_ = 0;
     int32_t npuMonitorStatus_ = 0;
+    std::atomic<int32_t> rank0Status_ = 0;
 };
 
 } // namespace dynolog

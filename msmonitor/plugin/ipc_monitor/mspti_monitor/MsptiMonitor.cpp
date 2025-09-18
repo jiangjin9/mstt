@@ -120,6 +120,7 @@ void MsptiMonitor::EnableActivity(msptiActivityKind kind)
 {
     if (MSPTI_ACTIVITY_KIND_INVALID < kind && kind < MSPTI_ACTIVITY_KIND_COUNT) {
         std::lock_guard<std::mutex> lock(activityMtx_);
+            LOG(INFO) << "Enable activity kind: " << static_cast<int32_t>(kind);
         if (msptiActivityEnable(kind) == MSPTI_SUCCESS) {
             enabledActivities_.insert(kind);
         } else {
@@ -135,6 +136,7 @@ void MsptiMonitor::DisableActivity(msptiActivityKind kind)
 {
     if (MSPTI_ACTIVITY_KIND_INVALID < kind && kind < MSPTI_ACTIVITY_KIND_COUNT) {
         std::lock_guard<std::mutex> lock(activityMtx_);
+        LOG(INFO) << "Disable activity kind: " << static_cast<int32_t>(kind);
         if (msptiActivityDisable(kind) == MSPTI_SUCCESS) {
             enabledActivities_.erase(kind);
         } else {
