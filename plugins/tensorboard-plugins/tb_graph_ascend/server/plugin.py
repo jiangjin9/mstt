@@ -23,7 +23,8 @@ from tensorboard.util import tb_logging
 
 from .app.views.graph_views import GraphView
 from .app.utils.graph_utils import GraphUtils
-from .app.utils.global_state import GraphState, Extension
+from .app.utils.global_state import GraphState
+from .app.utils.constant import Extension
 
 logger = tb_logging.get_logger()
 

@@ -15,7 +15,7 @@
 # ==============================================================================
 
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import ADD_MATCH_KEYS, MODULE, NPU, BENCH
+from ..utils.constant import ADD_MATCH_KEYS, MODULE, NPU, BENCH
 from ..utils.global_state import GraphState
 
 
@@ -165,6 +165,7 @@ class MatchNodesController:
                 return split_subnode_name[-3]
             else:
                 return ""
+
         npu_subnodes = npu_nodes.get(npu_node_name, {}).get('subnodes', [])
         bench_subnodes = bench_nodes.get(bench_node_name, {}).get('subnodes', [])
         # 如果当前节点，也就是第一个节点匹配成功，就尝试匹配子节点

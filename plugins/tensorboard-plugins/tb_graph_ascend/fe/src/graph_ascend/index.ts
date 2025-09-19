@@ -95,10 +95,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         <vaadin-confirm-dialog
           id="safe-dialog"
           header="您尝试访问的文件或路径未通过系统的安全校验"
-          cancel-button-visible
-          confirm-text="取消"
           opened="[[safeDialogOpened]]"
-          cancel="[[onSafeDialogCancel]]"
         >
         <div class='file-list-error'>
             <p> <vaadin-icon id="safe-warning" icon="vaadin:warning"></vaadin-icon>请知悉以下风险：</p>

@@ -22,7 +22,7 @@ from tensorboard.backend import http_util
 from ..service import ServiceFactory, GraphServiceStrategy
 from ..utils.file_check_wrapper import check_file_type
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import DataType
+from ..utils.constant import DataType
 from ..utils.global_state import GraphState
 
 

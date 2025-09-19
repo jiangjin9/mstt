@@ -18,7 +18,8 @@ from abc import ABC, abstractmethod
 
 from tensorboard.util import tb_logging
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import GraphState, NPU, BENCH, Extension, DataType
+from ..utils.global_state import GraphState
+from ..utils.constant import Extension, DataType
 
 logger = tb_logging.get_logger()
 DB_EXT = Extension.DB.value

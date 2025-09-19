@@ -16,7 +16,7 @@
 # ==============================================================================
 from tensorboard.util import tb_logging
 from ..utils.global_state import GraphState
-from ..utils.global_state import NPU_PREFIX, BENCH_PREFIX, NPU, SINGLE, UNEXPAND_NODE, MODULE, DataType
+from ..utils.constant import NPU_PREFIX, BENCH_PREFIX, NPU, SINGLE, UNEXPAND_NODE, MODULE, DataType
 
 logger = tb_logging.get_logger()
 

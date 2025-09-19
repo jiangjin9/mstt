@@ -23,7 +23,8 @@ import sys
 from functools import cmp_to_key
 from pathlib import Path
 from tensorboard.util import tb_logging
-from .global_state import DataType, GraphState, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
+from .global_state import GraphState
+from .constant import DataType, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
 from .i18n import language, ZH_CN
 
 logger = tb_logging.get_logger()
@@ -410,30 +411,42 @@ class GraphUtils:
         try:
             # 安全验证：路径长度检查
             if len(real_path) > FILE_PATH_MAX_LENGTH:
-                raise PermissionError(f"Path length exceeds limit")
+                raise PermissionError(
+                    f"Path is too long (max {FILE_PATH_MAX_LENGTH} characters). Please use a shorter path."
+                )
             # 安全检查：文件存在性验证
             if not os.path.exists(real_path):
-                raise FileNotFoundError(f"File does not exist")
+                raise FileNotFoundError(f"File or directory does not exist,please check the path and ensure it exists.")
             # 安全验证：禁止符号链接文件
             if os.path.islink(file_path):
-                raise PermissionError(f"Detected symbolic link file")
+                raise PermissionError(f"Symbolic links are not allowed,Use a real file path instead.")
             # 安全验证：文件类型检查（防御TOCTOU攻击）
             # 文件类型
             if not is_dir and not os.path.isfile(real_path):
-                raise PermissionError(f"Path is not a regular file")
+                raise PermissionError(
+                    f"Path is not a regular file."
+                     "make sure the path points to a valid file (not a directory or device)."
+                )
             # 目录类型
             if is_dir and not Path(real_path).is_dir():
-                raise PermissionError(f"Directory does not exist")
+                raise PermissionError(
+                    f"Expected a directory, but it does not exist or is not a directory."
+                     "Please check the path and ensure it is a valid directory."
+                )
             # 可读性检查
             if not st.st_mode & stat.S_IRUSR:
                 raise PermissionError(
-                    f"Directory lacks read permission for others, there may be a risk of data tampering.")
+                    f"Current user lacks read permission on file or directory"
+                     "Run 'chmod u+r \"<path>\"' to grant read access"
+                )
             # 文件大小校验
             if not is_dir and os.path.getsize(file_path) > MAX_FILE_SIZE:
                 file_size = GraphUtils.bytes_to_human_readable(os.path.getsize(file_path))
                 max_size = GraphUtils.bytes_to_human_readable(MAX_FILE_SIZE)
                 raise PermissionError(
-                    f"File size exceeds limit ({file_size} > {max_size})")
+                    f"File size exceeds limit ({file_size} > {max_size})."
+                     "reduce file size or adjust MAX_FILE_SIZE if needed"
+                )
             # 非windows系统下，属主检查
             if os.name != 'nt':
                 current_uid = os.getuid() 
@@ -442,10 +455,16 @@ class GraphUtils:
                     return True, None
                 # 属主检查
                 if st.st_uid != current_uid:
-                    raise PermissionError(f"Directory is not owned by the current user")
+                    raise PermissionError(
+                        f"File or directory is not owned by current user,"
+                         "Run 'chown <user> \"<path>\"' to fix ownership."
+                    )
                 # group和其他用户不可写检查
                 if st.st_mode & PERM_GROUP_WRITE or st.st_mode & PERM_OTHER_WRITE:
-                    raise PermissionError(f"Directory has group or other write permission")
+                    raise PermissionError(
+                        f"File has insecure permissions: group or others have write access. "
+                         "Run 'chmod go-w \"<path>\"' to remove write permissions for group and others."
+                    )
             return True, None
         except Exception as e:
             logger.error(e)

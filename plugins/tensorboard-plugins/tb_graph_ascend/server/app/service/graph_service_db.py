@@ -20,10 +20,11 @@ from .graph_service_base import GraphServiceStrategy
 from ..repositories.graph_repo_db import GraphRepoDB
 from ..utils.global_state import GraphState
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import NPU, BENCH, SINGLE
+
 from ..model.layout_hierarchy_model import LayoutHierarchyModel
 from ..model.match_nodes_model import MatchNodesController
-from ..utils.global_state import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
+from ..utils.constant import NPU, BENCH, SINGLE
+from ..utils.constant import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
 
 logger = tb_logging.get_logger()
 
