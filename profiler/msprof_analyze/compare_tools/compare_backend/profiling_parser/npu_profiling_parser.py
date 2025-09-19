@@ -73,7 +73,7 @@ class NPUProfilingParser(BaseProfilingParser):
         return Constant.PROFILING_PATH
 
     @staticmethod
-    def __calculate_uncovered_comm_range(comm_events, uncovered_comm_events):
+    def __calculate_uncovered_comm_range(comm_events, uncovered_comm_events): #todo
         class Event:
             def __init__(self, start_time, end_time):
                 self.start_time = start_time
@@ -101,7 +101,7 @@ class NPUProfilingParser(BaseProfilingParser):
         return uncovered_comm_range
 
     @staticmethod
-    def __calculate_overlap_time_with_uncovered_communication(uncovered_communication_events: list, events: list):
+    def __calculate_overlap_time_with_uncovered_communication(uncovered_communication_events: list, events: list): #todo
         overlap_time = 0
         events.sort(key=lambda x: x.start_time)
         index = 0
@@ -215,7 +215,7 @@ class NPUProfilingParser(BaseProfilingParser):
                                                       Constant.ALLOCATION_TIME: data.allocation_time,
                                                       Constant.RELEASE_TIME: data.release_time})
 
-    def _update_kernel_dict(self):
+    def _update_kernel_dict(self):  # todo
         kernel_details = []
         if self._path_level != Constant.TRACE_PATH:
             kernel_details = self._read_csv_data(self._kernel_detail_path, KernelDetailsBean)
