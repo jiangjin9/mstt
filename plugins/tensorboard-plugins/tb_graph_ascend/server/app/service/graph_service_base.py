@@ -37,7 +37,7 @@ class GraphServiceStrategy(ABC):
         self.tag = tag
 
     @staticmethod
-    def load_meta_dir(is_safe_check):
+    def load_meta_dir():
         """
         Scan logdir for directories containing .vis(.db) files. If the directory contains .vis.db files,
         it is considered a db type and the .vis files are ignored. Otherwise, it is considered a json type.
@@ -54,7 +54,7 @@ class GraphServiceStrategy(ABC):
                 if file.endswith(DB_EXT):
                     tag = file[:-len(DB_EXT)]
                     _, error = GraphUtils.safe_load_data(run_abs, file, True)
-                    if error and is_safe_check:
+                    if error:
                         error_list.append({
                             'run': run,
                             'tag': tag,
@@ -69,7 +69,7 @@ class GraphServiceStrategy(ABC):
                 if file.endswith(JSON_EXT):
                     tag = os.path.splitext(file)[0]
                     _, error = GraphUtils.safe_load_data(run_abs, file, True)
-                    if error and is_safe_check:
+                    if error:
                         error_list.append({
                             'run': run,
                             'tag': tag,

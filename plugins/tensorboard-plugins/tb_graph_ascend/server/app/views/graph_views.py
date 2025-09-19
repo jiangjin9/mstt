@@ -70,7 +70,7 @@ class GraphView:
     @wrappers.Request.application
     def load_meta_dir(request):
         """Scan logdir for directories containing .vis files, modified to return a tuple of (run, tag)."""
-        result = GraphServiceStrategy.load_meta_dir(True)
+        result = GraphServiceStrategy.load_meta_dir()
         response = http_util.Respond(request, result, "application/json")
         return response
 
