@@ -212,11 +212,11 @@ class GraphUtils:
             if meta_data.get('type') == DataType.DB.value and config_info:
                 rank = meta_data.get('rank')
                 step = meta_data.get('step')
-                if config_info.get('ranks'):
+                if config_info.get('ranks') and rank:
                     if rank not in config_info.get('ranks'):
                         logger.error(f"Field rank {rank} is not in config_info.")
                         return default_value
-                if config_info.get('steps'):
+                if config_info.get('steps') and step:
                     if step not in config_info.get('steps'):
                         logger.error(f"Field step {step} is not in config_info.")
                         return default_value
