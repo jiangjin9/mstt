@@ -24,7 +24,7 @@ from ..utils.global_state import GraphState
 from ..utils.graph_utils import GraphUtils
 from ..model.layout_hierarchy_model import LayoutHierarchyModel
 from ..model.match_nodes_model import MatchNodesController
-from ..utils.constant import NPU_PREFIX, BENCH_PREFIX, NPU, BENCH, SINGLE
+from ..utils.constant import NPU_PREFIX, BENCH_PREFIX, NPU, BENCH, SINGLE, UN_MATCHED_VALUE
 from ..utils.constant import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
 
 logger = tb_logging.get_logger()
@@ -214,10 +214,10 @@ class JsonGraphService(GraphServiceStrategy):
             return {'success': False, 'error': str(error_message)}
      
         precision = []
-        is_filter_unmatch_nodes = True if '无匹配节点' in values else False
+        is_filter_unmatch_nodes = True if UN_MATCHED_VALUE in values else False
         try:
             if is_filter_unmatch_nodes:
-                values.remove('无匹配节点')
+                values.remove(UN_MATCHED_VALUE)
             # 单图
             if not graph_data.get(NPU):
                 node_list = GraphUtils.split_graph_data_by_microstep(graph_data.get('node', {}),

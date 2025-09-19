@@ -29,7 +29,9 @@ MAX_FILE_SIZE = 15 * 1024 * 1024 * 1024  # 最大文件大小限制
 NPU_PREFIX = 'N___'
 BENCH_PREFIX = 'B___'
 FILE_NAME_REGEX = r'^[a-zA-Z0-9_\-\.]+$'  # 文件名正则表达式
-
+COLOR_PATTERN = r'^#[0-9A-Fa-f]{6}$'
+# 未匹配节点值
+UN_MATCHED_VALUE = -1
 # 图类型
 NPU = 'NPU'
 BENCH = 'Bench'

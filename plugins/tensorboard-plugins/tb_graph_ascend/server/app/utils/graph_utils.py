@@ -24,7 +24,7 @@ from functools import cmp_to_key
 from pathlib import Path
 from tensorboard.util import tb_logging
 from .global_state import GraphState
-from .constant import DataType, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE
+from .constant import DataType, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP_WRITE, PERM_OTHER_WRITE, COLOR_PATTERN
 from .i18n import language, ZH_CN
 
 logger = tb_logging.get_logger()
@@ -202,12 +202,12 @@ class GraphUtils:
                     return default_value
                 
             config_info = GraphState.get_global_value('config_info', {})
-            microStep = meta_data.get('microStep')
+            micro_step = meta_data.get('microStep')
 
             # 验证非必要字段如果存在,进行范围限制
             if config_info.get('microSteps'):
-                if int(microStep) != -1 and int(microStep) not in list(range(config_info.get('microSteps'))):
-                    logger.error(f"Field microStep {microStep} is not in config_info.")
+                if int(micro_step) != -1 and int(micro_step) not in list(range(config_info.get('microSteps'))):
+                    logger.error(f"Field microStep {micro_step} is not in config_info.")
                     return default_value
             if meta_data.get('type') == DataType.DB.value and config_info:
                 rank = meta_data.get('rank')
@@ -560,7 +560,7 @@ class GraphUtils:
         return sorted_data
             
     @staticmethod
-    def is_safe_string(s: str, max_length: int=1024) -> bool:
+    def is_safe_string(s: str) -> bool:
         """
         安全检查字符串是否包含恶意内容（XSS 防护）
         """
@@ -568,7 +568,7 @@ class GraphUtils:
             return False
 
         # 1. 长度限制（字符数，非字节）
-        if len(s) > max_length:
+        if len(s) > FILE_PATH_MAX_LENGTH:
             return False
 
         # 2. 转换为小写用于检测
@@ -591,29 +591,21 @@ class GraphUtils:
     @staticmethod
     def validate_colors_param(colors_json: str):
         # 合法颜色正则：#FFFFFF 格式，不区分大小写
-        COLOR_PATTERN = re.compile(r'^#[0-9A-Fa-f]{6}$')
+    
         """
         校验 colors 参数
         返回: (是否合法, 错误信息, 解析后的数据)
         """
-        # 1. 长度限制
-        if len(colors_json) > 4096:
-            return False, "colors 参数过长", {}
 
-        try:
-            data = json.loads(colors_json)
-        except json.JSONDecodeError as e:
-            return False, f"JSON 解析失败", {}
-
-        if not isinstance(data, dict):
+        if not isinstance(colors_json, dict):
             return False, "colors 必须是一个对象", {}
 
-        if len(data) == 0:
+        if len(colors_json) == 0:
             return False, "colors 不能为空", {}
 
-        for key, value in data.items():
+        for key, value in colors_json.items():
             # 2. 校验颜色键
-            if not COLOR_PATTERN.match(key):
+            if not re.match(COLOR_PATTERN, key):
                 return False, f"非法颜色键: {key}", {}
 
             if not isinstance(value, dict):
@@ -632,7 +624,7 @@ class GraphUtils:
                 if val[0] >= val[1]:
                     return False, f"value 区间无效（左 >= 右）: {key}", {}
             elif isinstance(val, str):
-                if val not in ["无匹配节点", "N/A", "unknown"]:
+                if val not in ["无匹配节点", "N/A", "No matching nodes"]:
                     return False, f"不支持的 value 字符串值: {val}", {}
             else:
                 return False, f"value 必须是数字数组或字符串: {key}", {}
@@ -642,4 +634,4 @@ class GraphUtils:
             if not GraphUtils.is_safe_string(desc):
                 return False, f"description 包含恶意内容或格式错误: {key}", {}
 
-        return True, None, data
+        return True, None, colors_json

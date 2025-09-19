@@ -269,7 +269,7 @@ class GraphView:
         if not success:
             result = {
                 'success': False,
-                'message': error_msg
+                'error': error_msg
             }
             return http_util.Respond(request, json.dumps(result), "application/json")
         strategy = GraphView._get_strategy(meta_data, no_tag=True)

@@ -23,7 +23,7 @@ from ..utils.graph_utils import GraphUtils
 
 from ..model.layout_hierarchy_model import LayoutHierarchyModel
 from ..model.match_nodes_model import MatchNodesController
-from ..utils.constant import NPU, BENCH, SINGLE
+from ..utils.constant import NPU, BENCH, SINGLE, UN_MATCHED_VALUE
 from ..utils.constant import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
 
 logger = tb_logging.get_logger()
@@ -140,9 +140,9 @@ class DbGraphService(GraphServiceStrategy):
             micro_step = meta_data.get('microStep')
             if rank is None or step is None or micro_step is None:
                 return {'success': False, 'error': GraphUtils.t('rankStepNullError')}
-            is_filter_unmatch_nodes = True if '无匹配节点' in values else False
+            is_filter_unmatch_nodes = True if UN_MATCHED_VALUE in values else False
             if is_filter_unmatch_nodes:
-                values.remove('无匹配节点')
+                values.remove(UN_MATCHED_VALUE)
           
             update_precision_cache = GraphState.get_global_value("update_precision_cache", {})
             node_name_list = []
