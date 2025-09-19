@@ -41,7 +41,6 @@ class GraphServiceStrategy(ABC):
         Scan logdir for directories containing .vis(.db) files. If the directory contains .vis.db files,
         it is considered a db type and the .vis files are ignored. Otherwise, it is considered a json type.
         """
-        GraphState.set_global_value('is_safe_check', is_safe_check)
         logdir = GraphState.get_global_value('logdir')
         runs = GraphState.get_global_value('runs', {})
         first_run_tags = GraphState.get_global_value('first_run_tags', {})

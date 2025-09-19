@@ -51,7 +51,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         GraphState.set_global_value('logdir', self.logdir)
 
     def get_plugin_apps(self):
-        return {
+        return {     
             '/index.js': GraphView.static_file_route,
             '/index.html': GraphView.static_file_route,
             "/load_meta_dir": GraphView.load_meta_dir,
