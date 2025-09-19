@@ -98,7 +98,7 @@ class MainController extends PolymerElement {
     }
     const runs = Object.keys(this.metaDir);
     this.set('runs', runs);
-    this.set('selectedRun', runs[0]);
+    this.set('selectedRun', runs?.[0]);
   }
 
   @observe('selectedRun')
@@ -108,14 +108,14 @@ class MainController extends PolymerElement {
     }
     const tags = this.metaDir[this.selectedRun];
     this.set('tags', tags);
-    this.set('selectedTag', tags[0]);
+    this.set('selectedTag', tags?.[0]);
     const selection = {
       ...this.selection,
       run: this.selectedRun,
-      tag: tags[0],
+      tag: tags?.[0],
       microStep: -1,
     };
-    this.set('selectedTag', tags[0]);
+    this.set('selectedTag', tags?.[0]);
     this.set('selectedMicroStep', -1);
     this.set('selection', selection);
   }
