@@ -118,6 +118,11 @@ std::string DynoLogNpuMonitor::Poll()
 
 void DynoLogNpuMonitor::EnableMsptiMonitor(std::unordered_map<std::string, std::string>& cfg_map)
 {
+    static bool flag = false;
+    if (!flag) {
+        flag = true;
+        SendRankStatusMsg();
+    }
     auto cmd = InputParser::GetInstance()->DynoLogGetOpts(cfg_map);
     if (cmd.isMonitor) {
         auto ans = DealMonitorReq(cmd);
@@ -140,6 +145,16 @@ void DynoLogNpuMonitor::UpdateNpuStatus(int32_t status, const std::string& msgTy
         LOG(INFO) << "Send NPU status successfully";
     } else {
         LOG(WARNING) << "Send NPU status failed";
+    }
+}
+
+void DynoLogNpuMonitor::SendRankStatusMsg()
+{
+    bool res = ipcClient_.SendRankStatus();
+    if (res) {
+        LOG(INFO) << "Send npu rank status successfully";
+    } else {
+        LOG(WARNING) << "Send npu rank status failed";
     }
 }
 } // namespace ipc_monitor
