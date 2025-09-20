@@ -71,7 +71,7 @@ class Hierarchy:
         if int(node_type) == MODULE:
             if len(splited_subnode_name) < 4:
                 return node_name
-            elif  not splited_subnode_name[-4].isdigit():
+            elif not splited_subnode_name[-4].isdigit():
                 splited_label = splited_subnode_name[-4:]
             elif len(splited_subnode_name) > 4:
                 splited_label = splited_subnode_name[-5:]

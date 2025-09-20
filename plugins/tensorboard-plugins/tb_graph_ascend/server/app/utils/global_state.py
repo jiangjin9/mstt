@@ -64,7 +64,7 @@ class GraphState:
                 "manualMatchNodes": {},
                 
             },
-            'config_info':{},  # 全局的配置信息
+            'config_info': {},  # 全局的配置信息
             'first_run_tags': {},
             'runs': {},
             'update_precision_cache': {},
