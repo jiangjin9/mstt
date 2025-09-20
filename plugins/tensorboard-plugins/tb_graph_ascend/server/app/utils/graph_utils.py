@@ -140,7 +140,6 @@ class GraphUtils:
         # 类型检查
         if not isinstance(json_str, str):
             return default_value
-
         # 长度限制
         if len(json_str) > MAX_FILE_SIZE:
             return default_value
@@ -156,25 +155,20 @@ class GraphUtils:
 
     @staticmethod
     def safe_get_node_info(data, default_value=None):
-   
         node_info = data.get('nodeInfo')
-        
         try:
             # 长度限制 - 检查字典转为字符串后的长度
             node_info_str = str(node_info)
             if len(node_info_str) > MAX_FILE_SIZE:
                 logger.error(f"Input length exceeds {MAX_FILE_SIZE} characters.")
                 return default_value
-
             # 验证必要字段是否存在
             required_fields = ["nodeName", "nodeType"]
             for field in required_fields:
                 if field not in node_info:
                     logger.error(f"Field {field} is missing in metadata.")
                     return default_value
-                
             return node_info
-            
         except json.JSONDecodeError:
             logger.error("NodeInfo parameter is not in valid JSON format.")
             return default_value
@@ -184,26 +178,21 @@ class GraphUtils:
 
     @staticmethod
     def safe_get_meta_data(data, default_value=None):
-   
         meta_data = data.get('metaData')
-        
         try:
             # 长度限制
             meta_data_str = str(meta_data)
             if len(meta_data_str) > MAX_FILE_SIZE:
                 logger.error(f"Input length exceeds {MAX_FILE_SIZE} characters.")
                 return default_value
-                
             # 验证必要字段是否存在
             required_fields = ["tag", "microStep", "run", "type", 'lang']
             for field in required_fields:
                 if field not in meta_data:
                     logger.error(f"Field {field} is missing in metadata.")
                     return default_value
-                
             config_info = GraphState.get_global_value('config_info', {})
             micro_step = meta_data.get('microStep')
-
             # 验证非必要字段如果存在,进行范围限制
             if config_info.get('microSteps'):
                 if int(micro_step) != -1 and int(micro_step) not in list(range(config_info.get('microSteps'))):
