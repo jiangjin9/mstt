@@ -142,16 +142,23 @@ class MatchNodesController:
             splited_subnode_name = subnode_name.split('.')
             if len(splited_subnode_name) < 4:
                 return ""
-            module_name = splited_subnode_name[-4] if not splited_subnode_name[-4].isdigit() else splited_subnode_name[
-                -5]
-            return module_name
+            elif not splited_subnode_name[-4].isdigit():
+                return splited_subnode_name[-4]
+            elif len(splited_subnode_name) > 4:
+                return splited_subnode_name[-5]
+            else:
+                return ""
 
         def extract_api_name(subnode_name):
             splited_subnode_name = subnode_name.split('.')
             if len(splited_subnode_name) < 2:
                 return ""
-            api_name = splited_subnode_name[-2] if not splited_subnode_name[-2].isdigit() else splited_subnode_name[-3]
-            return api_name
+            elif not splited_subnode_name[-2].isdigit():
+                return splited_subnode_name[-2]
+            elif len(splited_subnode_name) > 2:
+                return splited_subnode_name[-3]
+            else:
+                return ""
 
         npu_subnodes = npu_nodes.get(npu_node_name, {}).get('subnodes', [])
         bench_subnodes = bench_nodes.get(bench_node_name, {}).get('subnodes', [])
@@ -389,21 +396,22 @@ class MatchNodesController:
             mean_diff_rel = abs(mean_diff_abs / (bench_mean if bench_mean != 0 else 1))
 
             # 将结果记录到字典中
-            result[npu_node_name + '.' + npu_data_keys[len(result)]] = dict(
-                zip(
-                    ADD_MATCH_KEYS,
-                    [
-                        max_diff_abs,
-                        min_diff_abs,
-                        mean_diff_abs,
-                        norm_diff_abs,
-                        max_diff_rel,
-                        min_diff_rel,
-                        mean_diff_rel,
-                        norm_diff_rel,
-                    ],
+            if len(npu_data_keys) > len(result):
+                result[npu_node_name + '.' + npu_data_keys[len(result)]] = dict(
+                    zip(
+                        ADD_MATCH_KEYS,
+                        [
+                            max_diff_abs,
+                            min_diff_abs,
+                            mean_diff_abs,
+                            norm_diff_abs,
+                            max_diff_rel,
+                            min_diff_rel,
+                            mean_diff_rel,
+                            norm_diff_rel,
+                        ],
+                    )
                 )
-            )
 
         return result
 

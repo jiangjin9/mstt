@@ -43,7 +43,7 @@ class GraphView:
             server_dir = current_dir.parent.parent
             dir_path = (server_dir / "static").resolve()
             filepath = (server_dir / "static" / filename).resolve()  # resolve() 规范化路径
-            if not filepath.is_relative_to(dir_path):
+            if not GraphUtils.is_relative_to(filepath, dir_path):
                 raise exceptions.NotFound('404 Not Found')
             # 检查文件是否存在且是文件（不是目录）
             if not filepath.is_file():

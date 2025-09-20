@@ -55,7 +55,7 @@ class GraphService:
                     meta_dir.setdefault(run, []).append(tag)
         meta_dir = GraphUtils.sort_data(meta_dir)
         for run, tags in meta_dir.items():
-            first_run_tags[run] = tags[0]
+            first_run_tags[run] = tags[0] if tags else None
         GraphState.set_global_value('runs', runs)
         GraphState.set_global_value('first_run_tags', first_run_tags)
         result = {
@@ -355,6 +355,8 @@ class GraphService:
             first_run_tags = GraphState.get_global_value("first_run_tags")
             config_data_run = config_data.get(run, {})
             first_run_tag = first_run_tags.get(run)
+            if not first_run_tag:
+                return {'success': False, 'error': '获取配置信息失败,请检查目录中第一个文件'}
             first_file_data, error = GraphUtils.safe_load_data(run, f"{first_run_tag}.vis")
             if error:
                 return {'success': False, 'error': '获取配置信息失败,请检查目录中第一个文件'}
