@@ -274,6 +274,9 @@ enum Command {
         /// Log file for NPU monitor.
         #[clap(long, default_value = "")]
         log_file: String,
+        /// Export type for NPU monitor.
+        #[clap(long, value_parser = ["DB", "Jsonl"], default_value = "DB")]
+        export_type: String,
     },
     /// Pause dcgm profiling. This enables running tools like Nsight compute and avoids conflicts.
     DcgmPause {
@@ -807,13 +810,15 @@ fn main() -> Result<()> {
             report_interval_s,
             mspti_activity_kind,
             log_file,
+            export_type,
         } => {
             let npu_mon_config = NpuMonitorConfig {
                 npu_monitor_start,
                 npu_monitor_stop,
                 report_interval_s,
                 mspti_activity_kind,
-                log_file
+                log_file,
+                export_type
             };
             npumonitor::run_npumonitor(client, npu_mon_config)
         }
