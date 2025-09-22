@@ -37,7 +37,9 @@ class PyDynamicMonitorProxy:
 
     @classmethod
     def enable_dyno_npu_monitor(cls, config_map: dict):
-        if str(config_map.get("NPU_MONITOR_STOP")).lower() in ("true", "1"):
+        is_start = str(config_map.get("NPU_MONITOR_START")).lower() in ("true", "1")
+        is_stop = str(config_map.get("NPU_MONITOR_STOP")).lower() in ("true", "1")
+        if is_stop or is_start:
             ipcMonitor_C_module.set_cluster_config_data({"parallel_group_info": get_parallel_group_info()})
         ipcMonitor_C_module.enable_dyno_npu_monitor(config_map)
 
