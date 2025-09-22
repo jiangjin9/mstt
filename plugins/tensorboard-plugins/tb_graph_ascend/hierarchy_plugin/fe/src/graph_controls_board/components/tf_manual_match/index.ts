@@ -24,11 +24,14 @@ import { isEmpty } from 'lodash';
 import { Notification } from '@vaadin/notification';
 import { PolymerElement, html } from '@polymer/polymer';
 import { customElement, property, observe } from '@polymer/decorators';
-import { NPU_PREFIX, BENCH_PREFIX } from '../../../common/constant';
+import { NPU_PREFIX, BENCH_PREFIX, DB_TYPE } from '../../../common/constant';
 import useMatched from './useMatched';
-import type { UseMatchedType } from '../../type';
-
 import '../tf_search_combox/index';
+import i18next from '../../../common/i18n'
+import type { UseMatchedType } from '../../type';
+import type { SelectionType } from '../../../graph_ascend/type';
+
+
 @customElement('tf-manual-match')
 class Legend extends PolymerElement {
   // 定义模板
@@ -67,12 +70,14 @@ class Legend extends PolymerElement {
       .match-checkbox {
         font-size: 14px;
       }
+
       .vaadin-details-title {
         font-size: 14px;
         color: #333333;
         font-weight: 600;
         margin-bottom: 0;
       }
+
       .vaadin-details vaadin-details-summary {
         font-size: 15px;
         color: #333333;
@@ -97,7 +102,7 @@ class Legend extends PolymerElement {
         position: absolute;
         font-size: 10px;
         top: 14px;
-        left: 122px;
+        left: var(--question-config-left, 120px);
       }
       .button-wrapper {
         position: relative;
@@ -125,10 +130,10 @@ class Legend extends PolymerElement {
         cursor: pointer;
       }
     </style>
-    <vaadin-details class="vaadin-details" summary="节点匹配" opened>
+    <vaadin-details class="vaadin-details" summary="[[t('node_match')]]" opened>
       <div class="warning">
         <vaadin-combo-box
-          label="选择匹配配置文件"
+          label="[[t('select_match_config_file')]]"
           items="[[matchedConfigFiles]]"
           value="{{selectedConfigFile}}"
           on-change="_addMatchedNodesLinkByConfigFile"
@@ -136,7 +141,7 @@ class Legend extends PolymerElement {
         <vaadin-icon id="question" icon="vaadin:question-circle"></vaadin-icon>
         <vaadin-tooltip
           for="question"
-          text="选择对应配置文件，会读取匹配节点信息，并将对应节点进行匹配。"
+          text="[[t('select_match_config_file_desc')]]"
           position="end"
         ></vaadin-tooltip>
       </div>
@@ -146,14 +151,14 @@ class Legend extends PolymerElement {
       <div class="unmatched-node">
         <p class="vaadin-details-title">未匹配节点</p>
         <tf-search-combox
-          label="调试侧([[npuUnMatchedNodes.length]])"
+          label="[[t('debug')]]([[npuUnMatchedNodes.length]])"
           items="[[npuUnMatchedNodes]]"
           selected-value="{{selectedNpuUnMatchedNode}}"
           on-select-change="[[_changeNpuUnMatchedNode]]"
           is-compare-graph="[[isCompareGraph]]"
         ></tf-search-combox>
         <tf-search-combox
-          label="标杆侧([[benchUnMatchedNodes.length]])"
+          label="[[t('bench')]]([[benchUnMatchedNodes.length]])"
           items="[[benchUnMatchedNodes]]"
           selected-value="{{selectedBenchUnMatchedNode}}"
           on-select-change="[[_changeBenchUnMatchedNode]]"
@@ -206,31 +211,39 @@ class Legend extends PolymerElement {
           text="手动匹配结束后，点击保存匹配节点信息，会将已匹配的节点对应关系保存到配置文件中，不会持久原始文件，如果是初次保存，会新建一个文件，文件名称为：[当前文件名].vis.config。"
           position="end"
         ></vaadin-tooltip>
-        <vaadin-button
-          class="save-button"
-          theme="primary contrast small"
-          on-click="_saveMatchedNodesLink"
-          disabled="[[saveLoading]]"
-          >保存</vaadin-button
-        >
-        <vaadin-icon id="match-save" icon="vaadin:question-circle"></vaadin-icon>
-        <vaadin-tooltip
-          for="match-save"
-          text="注意：匹配结束后需要点击保存按钮，将操作后数据更新到文件中，否则操作无效"
-          position="end"
-        ></vaadin-tooltip>
-        <template is="dom-if" if="[[saveLoading]]">
-          <vaadin-progress-bar indeterminate></vaadin-progress-bar>
+        <template is="dom-if" if="[[!isDBType]]">
+          <vaadin-button
+            class="save-button"
+            theme="primary contrast small"
+            on-click="_saveMatchedNodesLink"
+            disabled="[[saveLoading]]"
+            >保存</vaadin-button
+          >
+          <vaadin-icon id="match-save" icon="vaadin:question-circle"></vaadin-icon>
+          <vaadin-tooltip
+            for="match-save"
+            text="注意：匹配结束后需要点击保存按钮，将操作后数据更新到文件中，否则操作无效"
+            position="end"
+          ></vaadin-tooltip>
+          <template is="dom-if" if="[[saveLoading]]">
+            <vaadin-progress-bar indeterminate></vaadin-progress-bar>
+          </template>
         </template>
       </div>
     </vaadin-details>
   `;
 
   @property({ type: Object })
-  unmatched: any = [];
+  t: Function = () => '';
 
   @property({ type: Object })
-  selection: any;
+  unmatched: any = [];
+
+  @property({ type: Boolean })
+  isDBType = false;
+
+  @property({ type: Object })
+  selection: SelectionType = {} as SelectionType;
 
   @property({ type: Boolean })
   isCompareGraph: boolean = true;
@@ -299,6 +312,22 @@ class Legend extends PolymerElement {
   npuMatchedNodeList = {};
   benchMatchedNodeList = {};
 
+  @observe('selection')
+  _observeSelection(): void {
+    this.set('isDBType', this.selection?.type == DB_TYPE);
+  }
+
+
+
+  @observe('t')
+  _observeT(): void {
+    if (this.t) {
+      this.updateStyles({
+        '--question-config-left': i18next.language === 'zh-CN' ? '120px' : '162px',
+      });
+    }
+  }
+
   @observe('unmatched')
   _observeUnmatchedNode(): void {
     this.set('npuUnMatchedNodes', this.unmatched.npuNodeList || []);
@@ -308,7 +337,7 @@ class Legend extends PolymerElement {
   }
 
   @observe('npuMatchNodes', 'benchMatchNodes')
-  _observeSelection(): void {
+  _observeMatchNodes(): void {
     if (!this.isCompareGraph) {
       return;
     }
@@ -434,7 +463,7 @@ class Legend extends PolymerElement {
       const benchUnMatchNodes = data?.benchUnMatchNodes || [];
       // 更新节点之间的匹配关系,更新匹配精度,节点重新上色
       const updateHierarchyData = new CustomEvent('updateHierarchyData', { bubbles: true, composed: true });
-      const porcessedNodeNum = Math.abs(npuUnMatchNodes?.length - this.npuUnMatchedNodes?.length);
+      const processedNodeNum = Math.abs(npuUnMatchNodes?.length - this.npuUnMatchedNodes?.length);
       this.dispatchEvent(updateHierarchyData);
       // 更新匹配关系
       this.npuMatchedNodeList = npuMatchNodes;
@@ -451,13 +480,13 @@ class Legend extends PolymerElement {
       // 已匹配列表清空选中的节点
       this.set('selectedNpuMatchedNode', '');
       this.set('selectedBenchMatchedNode', '');
-      Notification.show(`取消成功：取消节点数 ${porcessedNodeNum} 个,对应节点状态已更新`, {
+      Notification.show(`取消成功：取消节点数 ${processedNodeNum} 个,对应节点状态已更新`, {
         position: 'middle',
         duration: 4000,
         theme: 'success',
       });
     } else {
-      Notification.show(`取消匹配失败`, {
+      Notification.show(`取消匹配失败: ${error}`, {
         position: 'middle',
         duration: 3000,
         theme: 'error',
@@ -484,16 +513,16 @@ class Legend extends PolymerElement {
     );
     this.set('matchConfigLoading', false);
     if (success) {
-      const matchReslut = data?.matchReslut || [];
+      const matchResult = data?.matchResult || [];
       const npuMatchNodes = data?.npuMatchNodes || {};
       const benchMatchNodes = data?.benchMatchNodes || {};
       const npuUnMatchNodes = data?.npuUnMatchNodes;
       const benchUnMatchNodes = data?.benchUnMatchNodes;
       // 更新节点之间的匹配关系,更新匹配精度,节点重新上色
       const updateHierarchyData = new CustomEvent('updateHierarchyData', { bubbles: true, composed: true });
-      const porcessedNodeNum = matchReslut?.length;
-      const matchSuccessNum = matchReslut?.filter(Boolean).length;
-      const matchFailedNum = porcessedNodeNum - matchSuccessNum;
+      const processedNodeNum = matchResult?.length;
+      const matchSuccessNum = matchResult?.filter(Boolean).length;
+      const matchFailedNum = processedNodeNum - matchSuccessNum;
       // 更新匹配关系
       this.npuMatchedNodeList = npuMatchNodes;
       this.benchMatchedNodeList = benchMatchNodes;
@@ -505,7 +534,7 @@ class Legend extends PolymerElement {
       this.set('npuUnMatchedNodes', npuUnMatchNodes);
       this.set('benchUnMatchedNodes', benchUnMatchNodes);
       Notification.show(
-        `匹配成功：匹配节点数 ${porcessedNodeNum} 个，其中成功 ${matchSuccessNum} 个，失败 ${matchFailedNum} 个`,
+        `匹配成功：匹配节点数 ${processedNodeNum} 个，其中成功 ${matchSuccessNum} 个，失败 ${matchFailedNum} 个`,
         {
           position: 'middle',
           duration: 4000,
@@ -555,7 +584,7 @@ class Legend extends PolymerElement {
       const benchUnMatchNodes = data?.benchUnMatchNodes || [];
       // 更新节点之间的匹配关系,更新匹配精度,节点重新上色
       const updateHierarchyData = new CustomEvent('updateHierarchyData', { bubbles: true, composed: true });
-      const porcessedNodeNum = Math.abs(npuUnMatchNodes?.length - this.npuUnMatchedNodes.length);
+      const processedNodeNum = Math.abs(npuUnMatchNodes?.length - this.npuUnMatchedNodes.length);
       // 更新匹配关系
       this.npuMatchedNodeList = npuMatchNodes;
       this.benchMatchedNodeList = benchMatchNodes;
@@ -572,7 +601,7 @@ class Legend extends PolymerElement {
       // 未匹配列表清空选中的节点
       this.set('selectedNpuUnMatchedNode', '');
       this.set('selectedBenchUnMatchedNode', '');
-      Notification.show(`匹配成功：匹配节点数 ${porcessedNodeNum} 个,对应节点状态已更新`, {
+      Notification.show(`匹配成功：匹配节点数 ${processedNodeNum} 个,对应节点状态已更新`, {
         position: 'middle',
         duration: 4000,
         theme: 'success',

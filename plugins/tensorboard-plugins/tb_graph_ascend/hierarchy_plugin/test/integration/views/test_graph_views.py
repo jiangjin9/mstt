@@ -22,9 +22,9 @@ import pytest
 
 from werkzeug.wrappers import Request
 from werkzeug.test import EnvironBuilder
-from ...data.test_case_factory import TestCaseFactory
-from ....server.app.utils.global_state import GraphState
-from ....server.app.views.graph_views import GraphView
+from data.test_case_factory import TestCaseFactory
+from server.app.utils.global_state import GraphState
+from server.app.views.graph_views import GraphView
 
 
 @pytest.mark.integration

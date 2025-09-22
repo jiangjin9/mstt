@@ -15,9 +15,9 @@
 # ==============================================================================
 
 import pytest
-from ...data.test_case_factory import TestCaseFactory
-from ....server.app.utils.global_state import SINGLE
-from ....server.app.controllers.layout_hierarchy_controller import LayoutHierarchyController
+from data.test_case_factory import TestCaseFactory
+from server.app.utils.global_state import SINGLE
+from server.app.controllers.layout_hierarchy_controller import LayoutHierarchyController
 
 
 @pytest.mark.unit

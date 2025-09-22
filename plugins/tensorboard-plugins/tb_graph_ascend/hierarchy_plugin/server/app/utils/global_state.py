@@ -15,36 +15,8 @@
 # ==============================================================================
 
 # 全局常量
-ADD_MATCH_KEYS = [
-    'MaxAbsErr',
-    'MinAbsErr',
-    'MeanAbsErr',
-    'NormAbsErr',
-    'MaxRelativeErr',
-    'MinRelativeErr',
-    'MeanRelativeErr',
-    'NormRelativeErr',
-]
-MAX_FILE_SIZE = 3 * 1024 * 1024 * 1024  # 最大文件大小限制
-NPU_PREFIX = 'N___'
-BENCH_PREFIX = 'B___'
-FILE_NAME_REGEX = r'^[a-zA-Z0-9_\-\.]+$'  # 文件名正则表达式
-# 图类型
-NPU = 'NPU'
-BENCH = 'Bench'
-SINGLE = 'Single'
-# 前端节点类型
-EXPAND_MODULE = 0
-UNEXPAND_NODE = 1
-# 权限码
-PERM_GROUP_WRITE = 0o020
-PERM_OTHER_WRITE = 0o002
 
-# 后端节点类型
-MODULE = 0
-API = 1
-MULTI_COLLECTION = 8
-API_LIST = 9
+from .i18n import ZH_CN
 
 
 class GraphState:
@@ -53,7 +25,6 @@ class GraphState:
         'logdir': '',
         'current_tag': '',
         'current_run': '',
-        'current_file_path': '',
         'current_file_data': {},
         'current_hierarchy': {},
         'config_data': {
@@ -65,8 +36,12 @@ class GraphState:
             "manualMatchNodes": {},
             
         },
+        'config_info': {},  # 全局的配置信息
         'first_run_tags': {},
         'runs': {},
+        'update_precision_cache': {},  # {node_name{precision，...}}，方便查询精度，提高性能
+        'all_node_info_cache': {},  # {rank_step_micro_step:{node_name:node_info,...}}，方便查询节点信息，提高性能
+        'lang': ZH_CN,
     }
 
     @staticmethod
@@ -74,12 +49,10 @@ class GraphState:
         """
         初始化全局变量的默认值
         """
-        global _state
         GraphState._state = {
             'logdir': '',
             'current_tag': '',
             'current_run': '',
-            'current_file_path': '',
             'current_file_data': {},
             'current_hierarchy': {},
             'config_data': {
@@ -91,8 +64,12 @@ class GraphState:
                 "manualMatchNodes": {},
                 
             },
+            'config_info': {},  # 全局的配置信息
             'first_run_tags': {},
             'runs': {},
+            'update_precision_cache': {},
+            'all_node_info_cache': {},
+            'lang': ZH_CN,
         }
 
     @staticmethod
@@ -115,3 +92,4 @@ class GraphState:
         重置所有全局变量为默认值
         """
         GraphState.init_defaults()
+

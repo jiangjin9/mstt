@@ -15,8 +15,8 @@
 # ==============================================================================
 
 import pytest
-from ..server.app.utils.global_state import GraphState
-from .data.test_case_factory import TestCaseFactory
+from server.app.utils.global_state import GraphState
+from data.test_case_factory import TestCaseFactory
 
 
 @pytest.fixture(scope="function", autouse=True)
@@ -25,7 +25,7 @@ def reset_global_state(request):
     # 执行测试
     yield
     # 恢复原始状态
-    if request.module.__name__ != "hierarchy_plugin.test.integration.views.test_graph_views":
+    if request.module.__name__ != "test_graph_views":
         GraphState.init_defaults()
 
 

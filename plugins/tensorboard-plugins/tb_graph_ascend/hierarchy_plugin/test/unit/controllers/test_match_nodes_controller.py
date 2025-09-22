@@ -16,9 +16,9 @@
 
 import pytest
 
-from ....server.app.controllers.match_nodes_controller import MatchNodesController
-from ....server.app.utils.global_state import GraphState
-from ...data.test_case_factory import TestCaseFactory
+from server.app.controllers.match_nodes_controller import MatchNodesController
+from server.app.utils.global_state import GraphState
+from data.test_case_factory import TestCaseFactory
 
 
 @pytest.mark.unit

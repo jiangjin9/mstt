@@ -15,7 +15,7 @@
 # ==============================================================================
 
 import pytest
-from ....server.app.utils.graph_utils import GraphUtils
+from server.app.utils.graph_utils import GraphUtils
 
 
 class TestGraphUtils:

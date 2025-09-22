@@ -20,6 +20,9 @@ export const BENCH_PREFIX = 'B___';
 // 未匹配节点颜色
 export const UNMATCHED_COLOR = '#C7C7C7';
 
+export const JSON_TYPE = 'json'
+export const DB_TYPE = 'db'
+
 // 双图下单个图形的最小宽度
 export const MIN_GRAPG_WIDTH = 200;
 
@@ -44,7 +47,7 @@ export enum NODE_TYPE {
 // 渲染信息
 export const DURATION_TIME = 160; // 动画时间
 export const SELECTED_STROKE_COLOR = 'rgb(31, 63, 207)'; // 选中节点颜色
-export const BENCH_NODE_COLOR = 'rgb(236, 235, 235)'; // 基准模型节点颜色
+export const BENCH_NODE_COLOR = 'rgba(255, 255, 255, 1)'; // 基准模型节点颜色
 export const BENCH_STROKE_COLOR = 'rgb(161, 161, 161)'; // 基准模型边框颜色
 export const NO_MATCHED_NODE_COLOR = 'rgb(199, 199, 199)'; // 未匹配节点颜色
 export const BASE_NODE_COLOR = 'rgb(255, 255, 255)'; // 基准节点颜色，没有精度信息、API、FUSION的填充色
@@ -78,11 +81,3 @@ export const PREFIX_MAP = {
   NPU: NPU_PREFIX,
   Bench: BENCH_PREFIX,
 };
-
-export const PRECISION_DESC = {
-  "summary": "节点中调试侧和标杆侧输出的统计量相对误差，值越大精度差距越大，颜色标记越深,相对误差指标（RelativeErr）：| (调试值 - 标杆值) / 标杆值 |",
-
-  "all": "节点中所有输入的最小双千指标和所有输出的最小双千分之一指标的差值，反映了双千指标的下降情况，值越大精度差距越大，颜色标记越深，双千分之一精度指标（One Thousandth Err Ratio）：Tensor中的元素逐个与对应的标杆数据对比，相对误差小于千分之一的比例占总元素个数的比例，比例越接近1越好",
-
-  "md5": "节点中任意输入输出的md5值不同则标记为红色"
-}
