@@ -302,17 +302,14 @@ class GraphUtils:
             if not success:
                 raise PermissionError(error)
             # 尝试写入文件
-            with open(file_path, "w", encoding="utf-8") as f:
-                fcntl.flock(f.fileno(), fcntl.LOCK_EX)  # 排他锁
-                try:
-                    # 2. 获取进程内线程锁（防止同一进程内多线程竞争）
-                    with _thread_local_lock:
-                        json.dump(data, f, ensure_ascii=False, indent=4)
-                        f.flush()  # 强制将缓冲区内容写入操作系统
-                        os.fsync(f.fileno())  # 强制将缓冲区内容写入磁盘
-                finally:
-                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)  # 释放文件锁
-            os.chmod(file_path, 0o640)
+          
+            # 获取进程内线程锁（防止同一进程内多线程竞争）
+            with _thread_local_lock:
+                with open(file_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=4)
+                    f.flush()  # 强制将缓冲区内容写入操作系统
+                    os.fsync(f.fileno())  # 强制将缓冲区内容写入磁盘
+                os.chmod(file_path, 0o640)
             # 最终校验（防御TOCTOU攻击）
             if os.path.islink(file_path):
                 raise RuntimeError("The file has been replaced with a symbolic link")
@@ -353,13 +350,8 @@ class GraphUtils:
             if only_check:
                 return True, None
             # 尝试解析 JSON 文件,校验文件内容是否合理
-            with open(file_path, 'r', encoding='utf-8') as f:
-                fcntl.flock(f.fileno(), fcntl.LOCK_SH)  # 共享锁
-                try:
-                    with _thread_local_lock:
-                        return json.load(f)
-                finally:
-                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)  # 释放文件锁
+            with _thread_local_lock:
+                with open(file_path, 'r', encoding='utf-8') as f:
                     return json.load(f), None
         except json.JSONDecodeError:
             logger.error(f'Error: File "{file_path}" is not a valid JSON file!')
