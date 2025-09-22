@@ -20,7 +20,7 @@ import os
 import json
 import re
 import stat
-import sys
+import threading
 from functools import cmp_to_key
 from pathlib import Path
 from tensorboard.util import tb_logging
@@ -28,6 +28,9 @@ from .global_state import GraphState, FILE_NAME_REGEX, MAX_FILE_SIZE, PERM_GROUP
 
 logger = tb_logging.get_logger()
 FILE_PATH_MAX_LENGTH = 4096
+
+# 创建一个全局锁
+_thread_local_lock = threading.Lock()
 
 
 class GraphUtils:
@@ -298,9 +301,14 @@ class GraphUtils:
             if not success:
                 raise PermissionError(error)
             # 尝试写入文件
-            with open(file_path, "w", encoding="utf-8") as file:
-                json.dump(data, file, ensure_ascii=False, indent=4)
-            os.chmod(file_path, 0o640)
+          
+            # 获取进程内线程锁（防止同一进程内多线程竞争）
+            with _thread_local_lock:
+                with open(file_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=4)
+                    f.flush()  # 强制将缓冲区内容写入操作系统
+                    os.fsync(f.fileno())  # 强制将缓冲区内容写入磁盘
+                os.chmod(file_path, 0o640)
             # 最终校验（防御TOCTOU攻击）
             if os.path.islink(file_path):
                 raise RuntimeError("The file has been replaced with a symbolic link")
@@ -341,8 +349,9 @@ class GraphUtils:
             if only_check:
                 return True, None
             # 尝试解析 JSON 文件,校验文件内容是否合理
-            with open(file_path, 'r', encoding='utf-8') as f:
-                return json.load(f), None
+            with _thread_local_lock:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    return json.load(f), None
         except json.JSONDecodeError:
             logger.error(f'Error: File "{file_path}" is not a valid JSON file!')
             return None, "File is not a valid JSON file!"
