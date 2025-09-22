@@ -20,7 +20,6 @@ import os
 import json
 import re
 import stat
-import fcntl
 import threading
 from functools import cmp_to_key
 from pathlib import Path
