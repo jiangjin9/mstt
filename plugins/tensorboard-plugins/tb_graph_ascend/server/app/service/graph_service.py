@@ -47,7 +47,7 @@ class GraphService:
                 'data': meta_dir,
                 'error': error_list
             }
-            return {'success': False, 'error':error_list }
+            return {'success': False, 'error': error_list}
         for root, _, files in GraphUtils.walk_with_max_depth(logdir, 2):
             for file in files:
                 if file.endswith('.vis'):  # check for .vis extension
