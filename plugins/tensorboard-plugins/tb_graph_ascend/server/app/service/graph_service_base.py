@@ -70,7 +70,7 @@ class GraphServiceStrategy(ABC):
                         error_list.append({
                             'run': run,
                             'tag': tag,
-                            'info': f'Error: {str(error)   }'
+                            'info': f'Error: {str(error)}'
                         })
                         logger.error(f'Error: File run:"{run_abs},tag:{tag}" is not accessible. Error: {error}')
                         continue
