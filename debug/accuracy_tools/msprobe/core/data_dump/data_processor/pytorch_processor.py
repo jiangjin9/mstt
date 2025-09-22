@@ -48,6 +48,13 @@ class TensorHandler:
         self.has_dtensor = hasattr(dist, "tensor") and hasattr(dist.tensor, "DTensor")
         self.has_fake_tensor = hasattr(torch, "_subclasses") and hasattr(torch._subclasses, "fake_tensor")
 
+    @staticmethod
+    def free_tensor(tensor, tensor_name):
+        try:
+            tensor.untyped_storage().resize_(0)
+        except Exception as e:
+            logger.warning(f"Failed to free tensor: {tensor_name}, the detail info: {e}.")
+
     def is_dtensor(self, tensor):
         return self.has_dtensor and isinstance(tensor, torch.distributed.tensor.DTensor)
 
@@ -103,6 +110,7 @@ class TensorHandler:
             return
         saved_tensor = common_tensor.clone().contiguous().detach()
         save_pt(saved_tensor, file_path)
+        self.free_tensor(saved_tensor, file_path)
 
 
 class PytorchDataProcessor(BaseDataProcessor):
