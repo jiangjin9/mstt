@@ -29,14 +29,15 @@ MindStudio Debug VSCode Plugin基于[msdebug上板调试算子工具](https://ww
 ### 功能
 
 #### 软件包下载和完整性校验
-1. （推荐）从插件市场直接在线安装
+1. 从插件市场直接在线安装
 2. 若软件包从插件市场下载后计划后续本地安装，安装前建议进行完整性校验：
 ```bash
 sha256sum Ascend.MindStudio-Debug-VSCode-Plugin-{version}.vsix # 验证vsix包，若校验码一致，则vsix包在下载中没有受损
 ```
 
+最新软件包下载地址：[MindStudio-Debug-VSCode-Plugin Releases](https://gitcode.com/Ascend/mstt/tree/vscode_plugin/plugins/mindstudio-vscode-plugins/mindstudio-debug-vscode-plugin/releases)
 
-|版本|发布日期|下载链接|校验码|
+|历史版本|发布日期|下载链接|校验码|
 |:--:|:--:|:--:|:--:|
 | 1.0.5 | 2025.04.03 | [Ascend.MindStudio-Debug-VSCode-Plugin-1.0.5.vsix](https://marketplace.rnd.huawei.com/detail?identifier=MindStudio-Debug-VSCode-Plugin) | b895ae941dfd468548b307b96fcfc7a0245f1e8f99515afeb8d3bc4f62360fa6 |
 | 1.0.3 | 2025.04.03 | [Ascend.MindStudio-Debug-VSCode-Plugin-1.0.3.vsix](https://marketplace.rnd.huawei.com/detail?identifier=MindStudio-Debug-VSCode-Plugin) | 0902cd170c9327704afa6aba8c4f75631877b96763f068c10d1da0e0a6abc408 |
