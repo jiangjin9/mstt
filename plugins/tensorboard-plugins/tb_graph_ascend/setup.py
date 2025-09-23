@@ -36,7 +36,7 @@ setuptools.setup(
     },
     entry_points={
         "tensorboard_plugins": [
-            "graph_ascend = hierarchy_plugin.server.plugin:GraphsPlugin",
+            "graph_ascend = hierarchy_plugin.server.plugin:GraphsPluginLoader",
             "mon_vis = monvis_plugin.server.app:MonVis",
         ],
     },
