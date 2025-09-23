@@ -17,6 +17,7 @@ import os
 import re
 import json
 import pickle
+import time
 from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.log import logger
@@ -63,7 +64,7 @@ def get_step_or_rank_int(x: str, is_rank=False):
     """
     获取字符串rank{int}或者step{int}中的int值，如果x=rank或step，返回0
     """
-    if x in [Const.RANK, Const.STEP]:
+    if x in [Const.RANK, Const.STEP] or x is None:
         return 0
     description = Const.RANK if is_rank else Const.STEP
     try:
@@ -287,6 +288,10 @@ class GraphConst:
                               'empty_strided'}
     VPP_CHUNK_0 = '0'
 
+    PBAR_TOTAL = 100
+    DEL_TASK_ID = 'del_task_id'
+    POST_PROCESS_DB = 'post_process_db'
+
 
 def is_serializable(obj):
     """
@@ -300,6 +305,47 @@ def is_serializable(obj):
     except Exception as e:
         logger.error('Unexpected error occurred while pickling obj.')
         raise RuntimeError('Unexpected error occurred while pickling obj.') from e
+
+
+def monitor_progress(progress_queue, pbar, all_task_ids=None, total_tasks=None, total=100):
+    """监控所有任务进度（包括等待中的），取最小值更新总进度"""
+    task_progress = {task_id: 0 for task_id in all_task_ids} if all_task_ids else {}
+    if task_progress:
+        # 卡99%，剩余的1%给db后处理函数
+        task_progress[GraphConst.POST_PROCESS_DB] = total - 1
+    all_complete = False
+
+    while not all_complete:
+        # 从队列获取进度更新
+        while not progress_queue.empty():
+            task_id, progress = progress_queue.get()
+            if task_id == GraphConst.DEL_TASK_ID:
+                del task_progress[progress]
+            else:
+                task_progress[task_id] = progress
+
+        if task_progress:
+            # 区分已开始的任务（进度>0）和等待中的任务（进度=0）
+            started_tasks = [p for p in task_progress.values() if p > 0]
+            started_tasks_len = len(started_tasks)
+            if GraphConst.POST_PROCESS_DB in task_progress:
+                started_tasks_len -= 1
+
+            # 计算当前总进度：
+            current_progress = min(started_tasks) if started_tasks else 0
+
+            pbar.n = current_progress
+            if total_tasks is not None:
+                pbar.set_description(f"Overall Progress（Waiting：{total_tasks - started_tasks_len}）")
+            pbar.refresh()
+            # 检查是否所有任务都已完成
+            all_complete = all(p == total for p in task_progress.values())
+            # 降低检查频率
+            time.sleep(0.1)
+
+    pbar.n = total
+    pbar.set_description("All tasks completed")
+    pbar.refresh()
 
 
 class SerializableArgs:

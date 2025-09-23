@@ -132,7 +132,7 @@ def create_insert_sql_from_dict(table_name, columns_dict, ignore_insert=False):
     return sql
 
 
-def to_db(db_path, create_table_sql, insert_sql, data, db_insert_size=1000):
+def to_db(db_path, create_table_sql, insert_sql, data, db_insert_size=10, pbar_info=None):
     if not os.path.exists(db_path):
         check_path_before_create(db_path)
     else:
@@ -144,17 +144,38 @@ def to_db(db_path, create_table_sql, insert_sql, data, db_insert_size=1000):
         logger.error(f"Unable to create database connection: {e}")
         raise RuntimeError("Unable to create database connection") from e
 
+    total_data = len(data)
+    commited_data = 0
     try:
         cursor = conn.cursor()
         cursor.execute(create_table_sql)
-        if len(data) == 1:
+        if total_data == 1:
             cursor.execute(insert_sql, data[0])
             conn.commit()
         else:
-            for i in range(0, len(data), db_insert_size):
+            for i in range(0, total_data, db_insert_size):
                 batch = data[i:i + db_insert_size]
                 cursor.executemany(insert_sql, batch)
                 conn.commit()
+
+                if pbar_info:
+                    commited_data += len(batch)
+                    progress = (commited_data * 100 // total_data) // pbar_info.stage_total
+                    stage_progress = pbar_info.stage_progress
+                    if pbar_info.is_compare:
+                        stage_progress = pbar_info.stage_progress * 3 if pbar_info.is_first_to_db else \
+                            pbar_info.stage_progress * 4
+                    progress += stage_progress
+                    if pbar_info.step:
+                        progress += GraphConst.PBAR_TOTAL * pbar_info.step
+                    if pbar_info.pbar is not None:
+                        if progress == pbar_info.total:
+                            # 卡99%，剩余的1%给db后处理函数
+                            progress -= 1
+                        pbar_info.pbar.n = progress
+                        pbar_info.pbar.refresh()
+                    elif pbar_info.progress_queue is not None:
+                        pbar_info.progress_queue.put((pbar_info.task_id, progress))
     except sqlite3.Error as e:
         logger.error(f"An sqlite3 error occurred: {e}")
         raise RuntimeError("An sqlite3 error occurred") from e
@@ -193,12 +214,18 @@ def add_table_index(db_path):
         conn.close()
 
 
-def post_process_db(db_path):
+def post_process_db(db_path, pbar_info=None):
     add_table_index(db_path)
     change_mode(db_path, FileCheckConst.DATA_FILE_AUTHORITY)
+    if pbar_info:
+        if pbar_info.progress_queue is not None:
+            pbar_info.progress_queue.put((GraphConst.POST_PROCESS_DB, pbar_info.total))
+        elif pbar_info.pbar is not None:
+            pbar_info.pbar.n = pbar_info.total
+            pbar_info.pbar.refresh()
 
 
-def node_to_db(graph, db_name):
+def node_to_db(graph, db_name, pbar_info):
     create_table_sql = create_table_sql_from_dict('tb_nodes', node_columns)
     insert_sql = create_insert_sql_from_dict('tb_nodes', node_columns)
     data = []
@@ -218,7 +245,7 @@ def node_to_db(graph, db_name):
                      json.dumps(format_node_data(node.input_data, node.id, graph.compare_mode)),
                      json.dumps(format_node_data(node.output_data, node.id, graph.compare_mode)),
                      graph.data_source, graph.data_path, graph.step, graph.rank))
-    to_db(db_name, create_table_sql, insert_sql, data)
+    to_db(db_name, create_table_sql, insert_sql, data, pbar_info=pbar_info)
     stack_to_db(stack_dict, db_name)
 
 

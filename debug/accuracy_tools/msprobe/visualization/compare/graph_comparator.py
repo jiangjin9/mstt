@@ -25,7 +25,7 @@ from msprobe.core.common.decorator import recursion_depth_decorator
 class GraphComparator:
     MAX_DEPTH = 1000
 
-    def __init__(self, graphs, dump_path_param, args, is_cross_framework, mapping_dict=None):
+    def __init__(self, graphs, dump_path_param, args, is_cross_framework, mapping_dict=None, pbar_info=None):
         self.graph_n = graphs[0]
         self.graph_b = graphs[1]
         self._parse_param(dump_path_param, args.output_path)
@@ -37,6 +37,7 @@ class GraphComparator:
         self.is_cross_framework = is_cross_framework
         self.parallel_merge = args.parallel_merge if hasattr(args, 'parallel_merge') else False
         self.rank_pattern = re.compile(r"_rank\d+")
+        self.pbar_info = pbar_info
 
     def compare(self):
         """
@@ -96,9 +97,21 @@ class GraphComparator:
                 self._get_and_add_result(node_n, node_b)
             node_list.extend(node_n.subnodes)
 
+        total = 0
         node_list = [node_root]
         while node_list:
             compare_single_node(node_list.pop(0))
+            total += 1
+            if self.pbar_info:
+                progress = (total * 100 // len(self.graph_n.node_map)) // self.pbar_info.stage_total + \
+                           self.pbar_info.stage_progress * 2
+                if self.pbar_info.step:
+                    progress += GraphConst.PBAR_TOTAL * self.pbar_info.step
+                if self.pbar_info.pbar is not None:
+                    self.pbar_info.pbar.n = progress
+                    self.pbar_info.pbar.refresh()
+                elif self.pbar_info.progress_queue is not None:
+                    self.pbar_info.progress_queue.put((self.pbar_info.task_id, progress))
 
     def _compare_nodes_fuzzy(self, node_root, check_shape=True):
         def compare_single_nodes_fuzzy(node_n):
@@ -121,9 +134,21 @@ class GraphComparator:
                             self._process_matched_nodes(api_node_n, api_node_b, ancestors_n, ancestors_b)
             node_list.extend(node_n.subnodes)
 
+        total = 0
         node_list = [node_root]
         while node_list:
             compare_single_nodes_fuzzy(node_list.pop(0))
+            total += 1
+            if self.pbar_info:
+                progress = (total * 100 // len(self.graph_n.node_map)) // self.pbar_info.stage_total + \
+                           self.pbar_info.stage_progress * 2
+                if self.pbar_info.step:
+                    progress += GraphConst.PBAR_TOTAL * self.pbar_info.step
+                if self.pbar_info.pbar is not None:
+                    self.pbar_info.pbar.n = progress
+                    self.pbar_info.pbar.refresh()
+                elif self.pbar_info.progress_queue is not None:
+                    self.pbar_info.progress_queue.put((self.pbar_info.task_id, progress))
 
     def _parse_param(self, dump_path_param, output_path):
         self.dump_path_param = dump_path_param
