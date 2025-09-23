@@ -29,8 +29,6 @@ class Const:
 
     ipv4_pattern = "([1-9]?\d|1\d{2}|2[0-4]\d|25[0-5])(\.([1-9]?\d|1\d{2}|2[0-4]\d|25[0-5])){3}$"
     SEP = "."
-    COLON = ":"
-    DOUBLE_SLASH = "//"
     REGEX_PREFIX_MAX_LENGTH = 20
     REGEX_PREFIX_PATTERN = r"^[a-zA-Z0-9_-]+$"
     REGEX_FORWARD_BACKWARD = r'\.(forward|backward)\.'
@@ -56,9 +54,12 @@ class Const:
     SIX_SEGMENT = 6
     SEVEN_SEGMENT = 7
 
-    MAX_DEPTH = 10
+    MAX_DEPTH = 400
     CPU_QUARTER = 4
-    DUMP_MAX_DEPTH = 50
+    DUMP_MAX_DEPTH = 400
+
+    EXTERN_INPUT_LIST_MAX_LEN = 100
+    MAX_PROCESS_NUM = 128
 
     # dump mode
     ALL = "all"
@@ -115,9 +116,10 @@ class Const:
     RUN_UT = "run_ut"
     GRAD_PROBE = "grad_probe"
     STRUCTURE = "structure"
+    EXCEPTION_DUMP = "exception_dump"
     DUMP_PRECISION_HIGH = "high"
     DUMP_PRECISION_LOW = "low"
-    TASK_LIST = [TENSOR, STATISTICS, OVERFLOW_CHECK, FREE_BENCHMARK, RUN_UT, GRAD_PROBE, STRUCTURE]
+    TASK_LIST = [TENSOR, STATISTICS, OVERFLOW_CHECK, FREE_BENCHMARK, RUN_UT, GRAD_PROBE, STRUCTURE, EXCEPTION_DUMP]
     DUMP_DATA_COLLECTION_LIST = [STATISTICS, TENSOR, STRUCTURE]
     DUMP_DATA_MODE_LIST = [ALL, INPUT, OUTPUT, FORWARD, BACKWARD]
     DUMP_PRECISION_LIST = [DUMP_PRECISION_LOW, DUMP_PRECISION_HIGH]
@@ -182,7 +184,6 @@ class Const:
     LEFT_MOVE_INDEX = -1
     RIGHT_MOVE_INDEX = 1
     LAST_INDEX = -1
-    MAX_TRAVERSAL_DEPTH = 5
 
     TOP_LAYER = "TopLayer"
     CELL = "Cell"
@@ -259,6 +260,7 @@ class Const:
     # 分隔符常量
     SCOPE_SEPARATOR = "/"
     REPLACEMENT_CHARACTER = "_"
+    PIPE_SEPARATOR = "|"
 
     FORWARD_PATTERN = SEP + FORWARD + SEP
     BACKWARD_PATTERN = SEP + BACKWARD + SEP
@@ -269,7 +271,13 @@ class Const:
 
     TENSOR_STAT_LEN = 2
 
+    TENSOR_TYPE = "torch.Tensor"
+    DTENSOR_TYPE = "torch.distributed.tensor.DTensor"
+    FAKE_TENSOR_TYPE = "torch._subclasses.fake_tensor.FakeTensor"
+
     SUPPORT_API_FILE_NAME = "support_wrap_ops.yaml"
+
+    API_ATTR_LIST = ["__name__", "default"]
 
     PT_API_TYPE_FUNCTIONAL = "functional"
     PT_API_TYPE_TENSOR = "tensor"
@@ -419,6 +427,8 @@ class CompareConst:
     NPU_MIN = "NPU min"
     NPU_MEAN = "NPU mean"
     NPU_NORM = "NPU l2norm"
+    NPU_P2POP_PEER = "NPU P2POp peer"
+
     BENCH_MAX = "Bench max"
     BENCH_MIN = "Bench min"
     BENCH_MEAN = "Bench mean"
@@ -697,7 +707,8 @@ class FileCheckConst:
     IR_SUFFIX = ".ir"
     ZIP_SUFFIX = ".zip"
     SHELL_SUFFIX = ".sh"
-    DB_SUFFIX = ".db"
+    LOG_SUFFIX = ".log"
+    DB_SUFFIX = '.db'
     MAX_PKL_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
     MAX_NUMPY_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
     MAX_JSON_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
@@ -710,6 +721,7 @@ class FileCheckConst:
     MAX_FILE_IN_ZIP_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
     MAX_FILE_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
     COMMOM_FILE_SIZE = 1048576  # 1 * 1024 * 1024
+    MAX_LOG_SIZE = 10737418240  # 1 * 1024 * 1024 * 1024
     MAX_DB_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
     DIR = "dir"
     FILE = "file"
@@ -725,6 +737,7 @@ class FileCheckConst:
         YAML_SUFFIX: MAX_YAML_SIZE,
         IR_SUFFIX: MAX_IR_SIZE,
         ZIP_SUFFIX: MAX_ZIP_SIZE,
+        LOG_SUFFIX: MAX_LOG_SIZE,
         DB_SUFFIX: MAX_DB_SIZE
     }
     CSV_BLACK_LIST = r'^[＋－＝％＠\+\-=%@]|;[＋－＝％＠\+\-=%@]'
@@ -801,6 +814,8 @@ class MonitorConst:
     )
     DEEPSPEED_ZERO_OPT_FILTER = "DeepSpeedZeroOptimizer"
     RULE_NAME = ['AnomalyTurbulence', 'AnomalyNan']
+    L2_HOOKS = ["linear_hook", "attention_hook"]
+    SA_ORDERS = ["s,b,h,d", "b,s,h,d"]
 
     SLICE_SIZE = 20480
     # used for name
@@ -818,14 +833,13 @@ class MonitorConst:
     ACTVGRAD = "actv_grad"
     POST_GRAD = "post_grad"
     PRE_GRAD = "pre_grad"
+    PRE_PARAM = "param_origin"
+    POST_PARAM = "param_updated"
     ACC_GRAD = "acc_grad"
     PREFIX_POST = "post"
     PREFIX_PRE = "pre"
     EXP_AVG = "exp_avg"
     EXP_AVG_SQ = "exp_avg_sq"
-    PARAM = "param"
-    PRE_PARAM = "param_origin"
-    POST_PARAM = "param_updated"
 
     CSV_HEADER = ["vpp_stage", "name", "step"]
     CSV_HEADER_MICRO_STEP = ["vpp_stage", "name", "step", "micro_step"]
@@ -836,7 +850,6 @@ class MonitorConst:
     CSV = "csv"
     API = "api"
     HEADER_NAME = 'name'
-
     MAX_NDIGITS = 20
 
     DEFAULT_STAGE = -1
@@ -847,9 +860,6 @@ class MonitorConst:
     BACKWARD_KEY = [ACTVGRAD, PRE_GRAD, POST_GRAD, ACC_GRAD]
     OPTIMIZER_KEY = [EXP_AVG, EXP_AVG_SQ]
 
-    CAL_SIM_SEQ_LENGTH = 1024
-    CAL_SIM_H_CHUNK_RATIO = 4
-
     TRAIN_STAGE = {}
     for key in FORWARD_KEY:
         TRAIN_STAGE[key] = FORWARD_STAGE
@@ -858,64 +868,11 @@ class MonitorConst:
     for key in OPTIMIZER_KEY:
         TRAIN_STAGE[key] = OPTIMIZER_STAGE
 
-
-class DistributedCheckConst:
-    API_FULL_NAME = "api_full_name"
-    API_NAME = "api_name"
-    GROUP = "group"
-    GROUP_RANKS = "group_ranks"
-    GROUP_INDEX = "group_index"
-    SRC = "src"
-    SRC_INDEX = "src_index"
-    OP = "op"
-    SCATTER_LIST = "scatter_list"
-    TORCH_PROCESS_GROUP = "torch.ProcessGroup"
-    ALL_ARGS = "all_args"
-    ALL_KWARGS = "all_kwargs"
-    RESULT_FILE_PATH = "result_file_path"
-    BENCHMARK_RESULT = "benchmark_result"
-    MASTER_IP = "master_ip"
-    MASTER_PORT = "master_port"
-    WORLD_SIZE = "world_size"
-    HCCL = "hccl"
-    TCP = "tcp"
-    BROADCAST = "broadcast"
-    REDUCE = "reduce"
-    ALL_REDUCE = "all_reduce"
-    SCATTER = "scatter"
-    GATHER = "gather"
-    ALL_GATHER = "all_gather"
-    ALL_TO_ALL = "all_to_all"
-    ALL_TO_ALL_SINGLE = "all_to_all_single"
-    BROADCAST_SRC_INDEX = 1
-    FIRST_TENSOR_INDEX = 0
-    MAX_CUMSUM_CHECK_NUM = 1000
-
-    REDOPTYPE_SUM = "RedOpType.SUM"
-    REDOPTYPE_PRODUCT = "RedOpType.PRODUCT"
-    REDOPTYPE_MIN = "RedOpType.MIN"
-    REDOPTYPE_MAX = "RedOpType.MAX"
-    REDOPTYPE_BAND = "RedOpType.BAND"
-    REDOPTYPE_BOR = "RedOpType.BOR"
-    REDOPTYPE_BXOR = "RedOpType.BXOR"
-
-    API_ARGS_INDEX = {
-        "broadcast": {
-            "group": 2,
-            "src": 1
-        },
-        "reduce": {
-            "op": 2,
-            "dst": 1
-        },
-        "all_reduce": {
-            "reduce_op": 2
-        },
-        "scatter": {
-            "src": 2,
-            "scatter_list": 1
-        },
-        "gather": {
-            "dst": 2
-        }
-    }
+    # csv2db
+    DEFAULT_INT_VALUE = 0
+    MAX_PROCESS_NUM = 128
+    CSV_FILE_PATTERN = r"_(\d+)-(\d+)\.csv"
+    BATCH_SIZE = 10000
+    MAX_PARTITION = 10_000_000
+    MIN_PARTITION = 10
+    

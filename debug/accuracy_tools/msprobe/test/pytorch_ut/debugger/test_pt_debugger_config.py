@@ -35,17 +35,6 @@ class TestDebuggerConfig(unittest.TestCase):
         self.assertEqual(debugger.handler_type, "check")
         self.assertTrue(debugger.preheat_config["if_preheat"])
 
-    def test_online_run_ut_initialization(self):
-        self.task_config.online_run_ut = True
-        self.task_config.nfs_path = "./nfs_path"
-        self.task_config.tls_path = "./tls_path"
-        self.task_config.host = "localhost"
-        self.task_config.port = 8080
-
-        debugger = DebuggerConfig(self.common_config, self.task_config, Const.TENSOR, None, None)
-        self.assertTrue(debugger.online_run_ut)
-        self.assertEqual(debugger.nfs_path, "./nfs_path")
-        self.assertEqual(debugger.port, 8080)
 
     def test_check_kwargs_with_invalid_task(self):
         self.common_config.task = "invalid_task"
@@ -70,6 +59,14 @@ class TestDebuggerConfig(unittest.TestCase):
         with self.assertRaises(MsprobeException) as context:
             DebuggerConfig(self.common_config, self.task_config, None, None, None)
         self.assertIn(f"The parameters async_dump should be bool.", str(context.exception))
+
+    def test_check_kwargs_with_async_dump_and_debug(self):
+        self.common_config.async_dump = True
+        self.common_config.task = Const.TENSOR
+        self.common_config.level = Const.LEVEL_DEBUG
+        self.task_config.list = ["linear"]
+        config = DebuggerConfig(self.common_config, self.task_config, None, None, None)
+        self.assertEqual(config.list, [])
 
     def test_check_kwargs_with_async_dump_and_not_debug(self):
         self.common_config.async_dump = True
@@ -186,6 +183,16 @@ class TestDebuggerConfig(unittest.TestCase):
         delattr(self.task_config, "tensor_list")
 
         debugger = DebuggerConfig(self.common_config, self.task_config, None, None, None)
+        debugger._check_statistics_config(self.task_config)
+        self.assertEqual(debugger.tensor_list, [])
+
+    def test_check_statistics_config_debug_level(self):
+        self.common_config.dump_path = "./dump_path"
+        self.common_config.task = Const.STATISTICS
+        self.common_config.level = Const.DEBUG
+
+        debugger = DebuggerConfig(self.common_config, self.task_config, None, None, None)
+        self.task_config.tensor_list = ["Functional.conv2d"]
         debugger._check_statistics_config(self.task_config)
         self.assertEqual(debugger.tensor_list, [])
 

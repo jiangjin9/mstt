@@ -96,19 +96,13 @@ class TestPrecisionDebugger(unittest.TestCase):
             self.assertTrue(Handler.called)
 
     def test_stop_step(self):
-        class MockConfig:
-            def __init__(self):
-                self.task = Const.TENSOR
-                self.execution_mode = None
-                self.level = None
-                self.level_ori = Const.LEVEL_L1
-
         class MockPrecisionDebugger:
             def __init__(self):
                 self.task = Const.TENSOR
                 self.service = None
-                self.config = MockConfig()
-
+                self.config = MagicMock()
+                self.config.level_ori = MagicMock()
+                self.config.level_ori.return_value = Const.LEVEL_L1
         PrecisionDebugger._instance = None
         with self.assertRaises(Exception) as context:
             PrecisionDebugger.stop()

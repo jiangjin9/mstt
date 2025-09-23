@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 from msprobe.nan_analyze.graph import CommunicationNode, DataNode
 from msprobe.nan_analyze.utils import RankPath
+
 from msprobe.core.common.exceptions import MsprobeException
 from test_nan_analyzer import DumpDataBuilder, gen_normal_dump_json, MockedFileCache, json_dict, gen_stack_json, do_nothing
 

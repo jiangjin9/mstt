@@ -16,11 +16,11 @@
 
 #include <cstring>
 
-#include "base/ErrorInfos.hpp"
-#include "base/DebuggerConfig.hpp"
-#include "third_party/ACL/AclApi.hpp"
-#include "core/mindspore/MSAclDumper.hpp"
-#include "PrecisionDebugger.hpp"
+#include "base/ErrorInfosManager.h"
+#include "base/DebuggerConfig.h"
+#include "third_party/ACL/AclApi.h"
+#include "core/mindspore/MSAclDumper.h"
+#include "PrecisionDebugger.h"
 
 namespace MindStudioDebugger {
 
@@ -125,7 +125,7 @@ void PrecisionDebugger::Stop()
     }
 
     enable = false;
-    CALL_ACL_API(aclrtSynchronizeDevice);
+    CALL_ACL_API(AclrtSynchronizeDevice);
 
     for (auto task : subDebuggers) {
         task->OnStop();

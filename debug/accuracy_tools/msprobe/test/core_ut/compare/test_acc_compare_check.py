@@ -69,7 +69,6 @@ op_name = 'Functional.conv2d.0.backward.input.0'
 
 
 class TestUtilsMethods(unittest.TestCase):
-
     def test_check_dump_json_str(self):
         with self.assertRaises(CompareException) as context:
             check_dump_json_str(op_data, op_name)
@@ -81,7 +80,7 @@ class TestUtilsMethods(unittest.TestCase):
         self.assertEqual(context.exception.code, CompareException.INVALID_CHAR_ERROR)
 
     def test_check_json_key_value_max_depth(self):
-        result = check_json_key_value(input_output, op_name, depth=11)
+        result = check_json_key_value(input_output, op_name, depth=401)
         self.assertEqual(result, None)
 
     def test_valid_key_value_type_shape(self):

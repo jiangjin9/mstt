@@ -23,7 +23,14 @@
 namespace dynolog_npu {
 namespace ipc_monitor {
 
-class PyDynamicMonitorProxy {
+enum RunningState: int32_t {
+    INIT = 0,
+    FINALIZE = 1
+};
+
+class PyDynamicMonitorProxy : public Singleton<PyDynamicMonitorProxy> {
+    friend class Singleton<PyDynamicMonitorProxy>;
+
 public:
     PyDynamicMonitorProxy() = default;
     bool InitDyno(int npuId)
@@ -32,6 +39,10 @@ public:
             monitor_ = DynoLogNpuMonitor::GetInstance();
             monitor_->SetNpuId(npuId);
             bool res = monitor_->Init();
+            if (res) {
+                DynoLogNpuMonitor::GetInstance()->UpdateNpuStatus(RunningState::INIT, MSG_TYPE_TRACE_STATUS);
+                DynoLogNpuMonitor::GetInstance()->UpdateNpuStatus(RunningState::INIT, MSG_TYPE_MONITOR_STATUS);
+            }
             return res;
         } catch (const std::exception &e) {
             LOG(ERROR) << "Error when init dyno " << e.what();
@@ -52,6 +63,21 @@ public:
     void FinalizeDyno()
     {
         DynoLogNpuMonitor::GetInstance()->Finalize();
+        DynoLogNpuMonitor::GetInstance()->UpdateNpuStatus(RunningState::FINALIZE, MSG_TYPE_TRACE_STATUS);
+        DynoLogNpuMonitor::GetInstance()->UpdateNpuStatus(RunningState::FINALIZE, MSG_TYPE_MONITOR_STATUS);
+    }
+
+    void UpdateProfilerStatus(std::unordered_map<std::string, std::string>& status)
+    {
+        int32_t npuTraceStatus = 0;
+        auto it = status.find("profiler_status");
+        if (it != status.end() && !it->second.empty()) {
+            Str2Int32(npuTraceStatus, it->second);
+        } else {
+            LOG(ERROR) << "Missing key 'profiler_status'.";
+            return;
+        }
+        DynoLogNpuMonitor::GetInstance()->UpdateNpuStatus(npuTraceStatus, MSG_TYPE_TRACE_STATUS);
     }
 private:
     MonitorBase *monitor_ = nullptr;

@@ -108,6 +108,7 @@ class ApiRegistry:
                 if args[0] in PENDING_ASYNC_CC_BY_HANDLE:
                     store_func = PENDING_ASYNC_CC_BY_HANDLE.pop(args[0])
                     store_func()
+
             return wrapped_wait
 
         dist.Work.wait = wrapped_wait(dist.Work)
@@ -272,7 +273,7 @@ def create_hooks(context, monitor):
     RANK = dist.get_rank()
     if dist.is_initialized() and RANK not in monitor.module_rank_list and monitor.module_rank_list != []:
         return [pre_hooks, hooks]
-    
+
     if monitor.cc_log_only:
         pre_hooks.append(cc_log_hook)
         return [pre_hooks, hooks]

@@ -34,11 +34,6 @@ def get_mean(x: torch.tensor):
 
 
 @torch.no_grad()
-def get_mean(x: torch.tensor):
-    return torch.mean(x)
-
-
-@torch.no_grad()
 def get_norm(x: torch.tensor):
     return torch.norm(x.to(torch.float64), p=2)
 
@@ -174,6 +169,7 @@ def cal_entropy(qk_tensor, mask=None):
     qk_tensor = qk_tensor - torch.amax(qk_tensor, dim=1, keepdim=True)
     qk_tensor = qk_tensor.masked_fill(mask == 0, float('-inf'))
     softmax_qkt = torch.nn.functional.softmax(qk_tensor.float(), dim=1)
+    # softmax取QK矩阵最大值
     softmax_max = torch.mean(torch.amax(softmax_qkt, dim=1))
     entropy = torch.mean(-torch.nansum(softmax_qkt *
                          torch.log(softmax_qkt), dim=1))
@@ -209,165 +205,3 @@ def cal_stable_rank(weight: torch.Tensor):
         return torch.tensor(0), torch.tensor(0)
     f_norm = torch.norm(weight, p="fro")
     return f_norm / eig, eig
-
-
-@torch.no_grad()
-def cal_svd_entropy(weight: torch.Tensor, k=50):
-    epsilon = 1e-10
-    if isinstance(weight, torch.Tensor):
-        _, s, _ = torch.svd_lowrank(weight.float(), q=k)
-        s_sum = torch.sum(s)
-        if s_sum.item() == 0:
-            return torch.tensor(0)
-        p = s / torch.sum(s)
-        entropy = -torch.sum(p * torch.log2(p + epsilon))
-    else:
-        logger.warning("Calculate SVD entropy failed: Weight is not a tensor")
-        entropy = torch.tensor(0)
-    return entropy
-
-
-@torch.no_grad()
-def cal_avg_token_similarity(input_sequence: torch.Tensor):
-    try:
-        check_tensor_dim(input_sequence, 2)
-    except (TypeError, ValueError) as e:
-        logger.warning(f"Calculate avg token similarity failed: {e}")
-        return torch.tensor(0)
-    cos_sim_matrix = torch.nn.functional.cosine_similarity(
-        input_sequence.unsqueeze(0), input_sequence.unsqueeze(1), dim=-1)
-    abs_cos_sim_matrix = torch.abs(cos_sim_matrix)
-    avg_abs_cos_sim = abs_cos_sim_matrix.mean()
-    return avg_abs_cos_sim
-
-
-@torch.no_grad()
-def layer_norm_jacobian(input_tensor, weight, eps=1e-10):
-    """
-    :param input: input tensor to layer-norm operator, and should be as shape [1, D].
-    :param weight: 1-d weight tensor.
-    :param eps: default is 1e-5
-    """
-    try:
-        check_tensor_dim(input_tensor, 2)
-    except (TypeError, ValueError) as e:
-        logger.warning(f"Calculate layer norm jacobian failed: {e}")
-        return torch.tensor(0), torch.tensor(0)
-    x = input_tensor.clone()
-    x = x.detach()
-    x = x.to(dtype=torch.float32)
-    device = x.device
-    dim = x.shape[-1]
-    diag = torch.eye(dim).to(device=device)
-    ones = torch.ones(dim, 1).to(device=device)
-    matrix_a = (1 / dim) * torch.mm(ones, ones.T)
-    y = torch.mm(x.float(), diag - matrix_a)
-    std_y = torch.std(y)
-    jacobian_matrix = (1 / (std_y + eps)) * ((diag - matrix_a) @
-                                      (diag - (torch.mm(y.T, y) / (std_y * std_y * dim + eps))))
-    return std_y, max_eigenvalue(weight * jacobian_matrix)
-
-
-@torch.no_grad
-def rms_norm_jacobian(input_tensor, weight, eps=1e-10):
-    try:
-        check_tensor_dim(input_tensor, 2)
-    except (TypeError, ValueError) as e:
-        logger.warning(f"Calculate rms norm jacobian failed: {e}")
-        return torch.tensor(0), torch.tensor(0)
-    x = input_tensor.clone()
-    x = x.detach()
-    x = x.to(dtype=torch.float32)
-    device = x.device
-    std_x = torch.std(x)
-    dim = x.shape[-1]
-    diag = torch.eye(dim).to(device=device)
-    jacobian_matrix = (1 / (std_x + eps)) * \
-        (diag - (torch.mm(x.T, x) / (std_x * std_x * dim + eps)))
-    return std_x, max_eigenvalue(weight * jacobian_matrix)
-
-
-@torch.no_grad()
-def cal_avg_token_similarity_chunk(input_sequence: torch.Tensor, chunk_size=256):
-    try:
-        check_tensor_dim(input_sequence, 2)
-        if input_sequence.dim() != 2:
-            raise ValueError(
-                f"Tensor must be with 2 dimensions. "
-                f"Got shape: {tuple(input_sequence.shape)} "
-                f"with {input_sequence.dim()} dims."
-            )
-    except (TypeError, ValueError) as e:
-        logger.warning(f"Calculate rms norm jacobian failed: {e}")
-        return torch.tensor(0)
-
-    device = input_sequence.device
-    n_dim, _ = input_sequence.shape
-
-    epsilon = 1e-10
-    norms = torch.norm(input_sequence, dim=1, keepdim=True)
-    normalized = input_sequence / (norms + epsilon)
-
-    sum_abs = 0.0
-    count = 0
-
-    for start_i in range(0, n_dim, chunk_size):
-        end_i = min(start_i + chunk_size, n_dim)
-
-        sub_a = normalized[start_i:end_i, :]
-        sub_sim = sub_a.mm(normalized.t())
-
-        sum_abs += torch.sum(torch.abs(sub_sim)).item()
-        count += sub_sim.numel()
-    if count != 0:
-        avg_abs_cos_sim = sum_abs / count
-        return torch.tensor(avg_abs_cos_sim, device=device)
-    return torch.tensor(0, device=device)
-
-
-@torch.no_grad()
-def cal_kl_divergence(input_tensor, output_tensor):
-    device = input_tensor.device
-    data1 = input_tensor.flatten().to(dtype=torch.float32, device=device)
-    data2 = output_tensor.flatten().to(dtype=torch.float32, device=device)
-
-    min_val = torch.min(torch.min(data1), torch.min(data2))
-    max_val = torch.max(torch.max(data1), torch.max(data2))
-    if min_val == max_val:
-        logger.warning(
-            f"Calculate kl divergence failed: min_val equal to max_val")
-        return torch.tensor(0), torch.tensor(0)
-
-    bins = 100
-    epsilon = 1e-10
-    bin_edges = torch.linspace(min_val, max_val, steps=bins + 1, device=device)
-    bin_width = bin_edges[-1] - bin_edges[0]
-
-    def compute_hist(data):
-        idx = ((data - bin_edges[0]) / bin_width).floor().long()
-        idx = torch.clamp(idx, 0, bins - 1)
-        hist = torch.bincount(idx, minlength=bins).float()
-        return hist / (hist.sum() + epsilon)
-
-    hist1 = compute_hist(data1)
-    hist2 = compute_hist(data2)
-
-    kl_div = torch.sum(
-        hist1 * torch.log((hist1 + epsilon) / (hist2 + epsilon)))
-    return kl_div
-
-
-@torch.no_grad()
-def cal_dist_diff(input_tensor, output_tensor):
-    device = input_tensor.device
-    x = input_tensor.flatten().to(dtype=torch.float32, device=device)
-    y = output_tensor.flatten().to(dtype=torch.float32, device=device)
-
-    mean_diff = torch.abs(x.mean() - y.mean())
-    std_diff = torch.abs(x.std(unbiased=False) - y.std(unbiased=False))
-
-    n_dim = min(x.numel(), y.numel())
-    x_sorted = torch.sort(x[:n_dim])[0]
-    y_sorted = torch.sort(y[:n_dim])[0]
-    wasserstein_1 = torch.mean(torch.abs(x_sorted - y_sorted))
-    return wasserstein_1, mean_diff, std_diff

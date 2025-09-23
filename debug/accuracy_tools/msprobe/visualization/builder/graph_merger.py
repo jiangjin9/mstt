@@ -188,6 +188,10 @@ class BaseGraphMerger:
     def compare_node_param_data(self, main_node, other_nodes, compare_data=True):
         """
         当前节点与若干其他节点比较输入输出参数的数据是否一致，如果发现有不一致的参数，将参数暂存于列表中
+        :param main_node: 当前节点
+        :param other_nodes: 其他节点列表
+        :param compare_data: 是否进行数据比对，如果compare_data=False则直接认为数据不一致
+        :return: 输入不一致的参数dict，输出不一致的参数dict，两个dict都为空列表代表两个节点的输入输出完全一致
         """
         if not other_nodes:
             return {}, {}
@@ -431,9 +435,12 @@ class PPMerger(BaseGraphMerger):
                         index += 1
                     if self.MARK_PATTERN.search(item.id):
                         item.pp_index = index
+
                 for item in new_sub_nodes2:
                     self._update_node_id(main_graph, item)
+
                 node.upnode.subnodes = new_sub_nodes
+
             stack.extend(node.subnodes)
 
     def _add_node_to_main_graph(self, main_graph: Graph, node: BaseNode):
@@ -533,6 +540,7 @@ class TPMerger(BaseGraphMerger):
         """
         合并tp切分的各rank参数统计值
         tp_need_merge_param: {input.0: [{"Max": 0, "Min": 0, ...}, {"Max": 0.1, "Min": 0, ...}, ...]}
+        return: 计算详情
         """
         merge_info = []
         for key, param_list in tp_need_merge_param.items():

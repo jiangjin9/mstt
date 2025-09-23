@@ -14,7 +14,6 @@
 # limitations under the License.
 
 from msprobe.core.common.const import Const
-from msprobe.core.common.file_utils import load_json
 from msprobe.core.common.utils import is_int
 from msprobe.core.common_config import BaseConfig, CommonConfig
 from msprobe.core.grad_probe.constant import level_adp
@@ -28,7 +27,6 @@ class TensorConfig(BaseConfig):
         super().__init__(json_config)
         self.check_mode = None
         self.file_format = json_config.get("file_format")
-        self.td_config_path = json_config.get("td_config_path")
         self.check_config()
         self._check_summary_mode()
         self._check_config()
@@ -82,6 +80,12 @@ class OverflowCheckConfig(BaseConfig):
             raise Exception("check_mode is invalid")
 
 
+class ExceptionDumpConfig(BaseConfig):
+    def __init__(self, json_config):
+        super().__init__(json_config)
+        self.data_mode = ["all"]
+
+
 class FreeBenchmarkConfig(BaseConfig):
     def __init__(self, task_config):
         super().__init__(task_config)
@@ -131,7 +135,8 @@ TaskDict = {
     Const.OVERFLOW_CHECK: OverflowCheckConfig,
     Const.FREE_BENCHMARK: FreeBenchmarkConfig,
     Const.GRAD_PROBE: GradProbeConfig,
-    Const.STRUCTURE: StructureConfig
+    Const.STRUCTURE: StructureConfig,
+    Const.EXCEPTION_DUMP: ExceptionDumpConfig
 }
 
 

@@ -16,9 +16,9 @@
 
 #include <Python.h>
 
-#include "PrecisionDebuggerIfPython.hpp"
-#include "CPythonAgent.hpp"
-#include "ACLDump.hpp"
+#include "PrecisionDebuggerIfPython.h"
+#include "CPythonAgent.h"
+#include "ACLDump.h"
 
 namespace MindStudioDebugger {
 
@@ -27,7 +27,7 @@ PyDoc_STRVAR(MsProbeCModuleDoc,
 class _PrecisionDebugger: PrecisionDebugger in CXX \n\
 class _DebuggerConfig: Configuration data of PrecisionDebugger \n\
 class CPythonAgent: Used for front-end and back-end code interactions \n\
- \n\
+    \n\
 ...");
 
 static struct PyModuleDef g_MsProbeCModule = {
@@ -58,7 +58,6 @@ PyMODINIT_FUNC PyInit__msprobe_c(void)
         Py_DECREF(m);
         return nullptr;
     }
-    Py_INCREF(precisionDebugger);
 
     PyObject* cpyAgent = MindStudioDebugger::GetCPythonAgentModule();
     if (cpyAgent == nullptr) {
@@ -71,11 +70,17 @@ PyMODINIT_FUNC PyInit__msprobe_c(void)
         Py_DECREF(m);
         return nullptr;
     }
-    Py_INCREF(cpyAgent);
 
     PyMethodDef* dumpmethods = MindStudioDebugger::GetDumpMethods();
     for (PyMethodDef* method = dumpmethods; method->ml_name != nullptr; ++method) {
-        if (PyModule_AddObject(m, method->ml_name, PyCFunction_New(method, nullptr)) < 0) {
+        PyObject* func = PyCFunction_New(method, nullptr);
+        if (func == nullptr) {
+            PyErr_SetString(PyExc_ImportError, "Failed to create dump method.");
+            Py_DECREF(m);
+            return nullptr;
+        }
+        if (PyModule_AddObject(m, method->ml_name, func) < 0) {
+            Py_DECREF(func); // 释放未被模块接管的方法对象
             PyErr_SetString(PyExc_ImportError, "Failed to bind dump method.");
             Py_DECREF(m);
             return nullptr;

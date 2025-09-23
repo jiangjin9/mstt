@@ -14,12 +14,14 @@
 # limitations under the License.
 
 
-__version__ = '1.3.0'
+__version__ = '8.2.0'
 
+import os
 import subprocess
 import platform
 import sys
 import setuptools
+
 
 INSTALL_REQUIRED = [
     "wheel",
@@ -62,6 +64,9 @@ mod_list_range = {"adump", }
 mod_list = []
 for i, arg in enumerate(sys.argv):
     if arg.startswith("--include-mod"):
+        if "--no-check" in sys.argv:
+            os.environ["INSTALL_WITHOUT_CHECK"] = "1"
+            sys.argv.remove("--no-check")
         if arg.startswith("--include-mod="):
             mod_list = arg[len("--include-mod="):].split(',')
             sys.argv.remove(arg)

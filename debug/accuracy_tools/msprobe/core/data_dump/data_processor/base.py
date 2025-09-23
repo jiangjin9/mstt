@@ -236,6 +236,7 @@ class BaseDataProcessor:
                     "Norm": np.linalg.norm(ndarray).item()
                 }
         except Exception as e:
+            # 决定打印内容或切片
             logger.warning(f"Error analyzing ndarray stats: {e}")
 
         # 最后一次性更新

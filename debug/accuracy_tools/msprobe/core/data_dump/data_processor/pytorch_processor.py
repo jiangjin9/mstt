@@ -13,11 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import ctypes
 import os
 import zlib
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from typing import List
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import torch
@@ -25,11 +27,10 @@ from torch import distributed as dist
 from torch.distributed.distributed_c10d import _get_default_group
 
 from msprobe.core.common.const import Const
-from msprobe.core.common.exceptions import MsprobeException
-from msprobe.core.common.file_utils import path_len_exceeds_limit
-from msprobe.core.common.log import logger
-from msprobe.core.common.utils import convert_tuple
 from msprobe.core.common.decorator import recursion_depth_decorator
+from msprobe.core.common.exceptions import MsprobeException
+from msprobe.core.common.log import logger
+from msprobe.core.common.utils import convert_tuple, is_int
 from msprobe.core.data_dump.data_processor.base import BaseDataProcessor, ModuleBackwardInputsOutputs, \
     ModuleForwardInputsOutputs, TensorStatInfo
 from msprobe.pytorch.common.utils import save_pt
@@ -40,6 +41,68 @@ try:
     import torch_npu
 except ImportError:
     is_gpu = True
+
+
+class TensorHandler:
+    def __init__(self):
+        self.has_dtensor = hasattr(dist, "tensor") and hasattr(dist.tensor, "DTensor")
+        self.has_fake_tensor = hasattr(torch, "_subclasses") and hasattr(torch._subclasses, "fake_tensor")
+
+    def is_dtensor(self, tensor):
+        return self.has_dtensor and isinstance(tensor, torch.distributed.tensor.DTensor)
+
+    def is_fake_tensor(self, tensor):
+        return self.has_fake_tensor and isinstance(tensor, torch._subclasses.fake_tensor.FakeTensor)
+
+    def is_empty_data(self, tensor):
+        return tensor.is_meta or self.is_fake_tensor(tensor)
+
+    def convert_common_tensor(self, tensor):
+        if self.is_dtensor(tensor):
+            return tensor.to_local()
+        if self.is_fake_tensor(tensor):
+            logger.debug("FakeTensor cannot be converted to torch.Tensor type.")
+            return tensor
+        return tensor
+
+    def get_tensor_type(self, tensor):
+        if self.is_dtensor(tensor):
+            return Const.DTENSOR_TYPE
+        if self.is_fake_tensor(tensor):
+            return Const.FAKE_TENSOR_TYPE
+        return Const.TENSOR_TYPE
+
+    def get_dtensor_info(self, tensor):
+        dtensor_info = {}
+        if not self.is_dtensor(tensor):
+            return dtensor_info
+        if hasattr(tensor, "device_mesh") and tensor.device_mesh:
+            dtensor_info.update({"device_mesh": tensor.device_mesh.mesh.tolist()})
+
+        placements = []
+        if hasattr(tensor, "placements") and isinstance(tensor.placements, Iterable):
+            for placement in tensor.placements:
+                if placement.is_shard() and is_int(placement.dim):
+                    placements.append({"Shard": {"dim": placement.dim}})
+                    continue
+                if placement.is_replicate():
+                    placements.append({"Replicate": {}})
+                    continue
+                if placement.is_partial() and isinstance(placement.reduce_op, str):
+                    placements.append({"Partial": {"reduce_op": placement.reduce_op}})
+        dtensor_info.update({"placements": placements})
+        return dtensor_info
+
+    def save_tensor(self, tensor, file_path):
+        common_tensor = self.convert_common_tensor(tensor)
+        if self.is_empty_data(common_tensor):
+            logger.debug(f"Saving fake tensor or meta tensor is not supported, the current tensor is {file_path}.")
+            return
+        if common_tensor.untyped_storage().data_ptr() == 0:
+            logger.debug(f"Saving null-pointer tensor is not supported, the current tensor is {file_path}.")
+            return
+        saved_tensor = common_tensor.clone().contiguous().detach()
+        save_pt(saved_tensor, file_path)
 
 
 class PytorchDataProcessor(BaseDataProcessor):
@@ -67,12 +130,8 @@ class PytorchDataProcessor(BaseDataProcessor):
             "dtype": self.analyze_dtype_in_kwargs
         }
         self._async_dump_cache = {}
+        self.tensor_handler = TensorHandler()
         self._crc_executor = ThreadPoolExecutor(max_workers=os.cpu_count() // 2)
-
-
-    @staticmethod
-    def compute_crc32_bytes(tensor_bytes):
-        return f"{zlib.crc32(tensor_bytes):08x}"
 
     @staticmethod
     def get_md5_for_tensor(x):
@@ -81,6 +140,64 @@ class PytorchDataProcessor(BaseDataProcessor):
         tensor_bytes = x.cpu().detach().numpy().tobytes()
         crc32_hash = zlib.crc32(tensor_bytes)
         return f"{crc32_hash:08x}"
+
+    @staticmethod
+    def tensor_bytes_view_cpu(t: torch.Tensor):
+        """
+        返回 t 在当前 dtype 下的原始字节视图（优先零拷贝）。
+        需保证：t 已在 CPU 且是 contiguous。
+        可能返回 memoryview 或 bytes（兜底拷贝）或者 转为numpy，均可被 zlib.crc32 接受。
+        """
+
+        nbytes = t.numel() * t.element_size()
+        byte_offset = t.storage_offset() * t.element_size()
+
+        if nbytes == 0:
+            return memoryview(b"")
+
+        storage = t.untyped_storage()
+
+        # ctypes 指针构造 memoryview（零拷贝 FFI）
+        try:
+            addr = storage.data_ptr() + byte_offset
+            buf = (ctypes.c_ubyte * nbytes).from_address(addr)
+            mv3 = memoryview(buf)
+
+            return mv3
+        except Exception as e1:
+            logger.warning(f"path_A_failed: {e1}.")
+
+        try:
+            data = ctypes.string_at(storage.data_ptr() + byte_offset, nbytes)
+
+            return data  # bytes 也可直接用于 zlib.crc32
+        except Exception as e2:
+            logger.warning(f"path_B_failed: {e2}.")
+
+        try:
+            if t.dtype == torch.bfloat16:
+                t = t.float()
+            data = t.numpy()
+
+            return data
+        except Exception as e3:
+            logger.warning(f"path_C_failed: {e3}.")
+            return memoryview(b"")
+
+    @staticmethod
+    def compute_crc32_from_tensor(t: torch.Tensor) -> str:
+        """
+        直接对 Tensor 原始字节做 CRC32。
+        :
+        - "raw": 保持 bfloat16 原始 16bit 字节（推荐，避免升精/增容）
+        """
+
+        # 取得字节视图（含多级回退），然后做 CRC
+        mv = PytorchDataProcessor.tensor_bytes_view_cpu(t)
+
+        crc = zlib.crc32(mv)
+
+        return f"{crc:08x}"
 
     @staticmethod
     def analyze_device_in_kwargs(element):
@@ -102,56 +219,6 @@ class PytorchDataProcessor(BaseDataProcessor):
     def analyze_dtype_in_kwargs(element):
         return {"type": "torch.dtype", "value": str(element)}
 
-
-    @staticmethod
-    def get_stat_info(data, async_dump=False, precision=Const.DUMP_PRECISION_LOW):
-        tensor_stat = TensorStatInfo()
-        if data.is_meta:
-            return tensor_stat
-        data_clone = data.detach()
-        if not data_clone.numel() or not data_clone.data_ptr():
-            return tensor_stat
-        if torch.is_complex(data_clone):
-            if async_dump:
-                logger.warning("Async dump do not support complex data!")
-                return tensor_stat
-            data_np = data_clone.cpu().numpy()
-            data_abs = np.abs(data_np)
-            tensor_stat.max = np.max(data_abs).item()
-            tensor_stat.min = np.min(data_abs).item()
-            tensor_stat.mean = np.mean(data_abs).item()
-        elif data_clone.dtype == torch.bool:
-            tensor_stat.max = torch.any(data_clone)
-            tensor_stat.min = torch.all(data_clone)
-        elif not data_clone.shape:
-            tensor_stat.max = tensor_stat.min = tensor_stat.mean = tensor_stat.norm = data_clone.clone()
-        else:
-            if (precision == Const.DUMP_PRECISION_HIGH or data_clone.dtype == torch.float64
-                    or not data_clone.is_floating_point()):
-                data_clone = data_clone.float()
-            tensor_stat.max = torch.max(data_clone)
-            tensor_stat.min = torch.min(data_clone)
-            tensor_stat.mean = torch.mean(data_clone)
-            tensor_stat.norm = torch.norm(data_clone)
-        return tensor_stat
-
-    @staticmethod
-    def handle_tensor_extremum_nan_inf(tensor, operator):
-        data_clone = tensor.detach()
-        data_nan = torch.isnan(data_clone)
-        if int(torch.sum(data_nan)) == data_clone.numel():
-            return float('nan')
-
-        finite_mask = torch.isfinite(data_clone)
-        if int(torch.sum(finite_mask)) > 0:
-            finite_values = data_clone[finite_mask]
-            return torch.max(finite_values).item() if operator == 'max' else \
-                torch.min(finite_values).item()
-        else:
-            data_no_nan = data_clone[~data_nan]
-            return torch.max(data_no_nan).item() if operator == 'max' else \
-                torch.min(data_no_nan).item()
-
     @staticmethod
     def process_group_hash(arg):
         group_ranks = dist.get_process_group_ranks(arg)
@@ -165,7 +232,7 @@ class PytorchDataProcessor(BaseDataProcessor):
 
     @staticmethod
     def _analyze_torch_size(arg):
-        return {"type": "torch.Size", "value": list(arg)}
+        return {"type": "torch.Size", "value": [int(x) for x in list(arg)]}
 
     @staticmethod
     def _analyze_memory_format(arg):
@@ -198,9 +265,40 @@ class PytorchDataProcessor(BaseDataProcessor):
     def get_special_types(cls):
         return super().get_special_types() + cls.pytorch_special_type
 
+    def get_stat_info(self, data, async_dump=False, precision=Const.DUMP_PRECISION_LOW):
+        tensor_stat = TensorStatInfo()
+        if self.tensor_handler.is_empty_data(data):
+            return tensor_stat
+        data_clone = data.detach()
+        if not data_clone.numel() or not data_clone.data_ptr():
+            return tensor_stat
+        if torch.is_complex(data_clone):
+            if async_dump:
+                logger.warning("Async dump do not support complex data!")
+                return tensor_stat
+            data_np = data_clone.cpu().numpy()
+            data_abs = np.abs(data_np)
+            tensor_stat.max = np.max(data_abs).item()
+            tensor_stat.min = np.min(data_abs).item()
+            tensor_stat.mean = np.mean(data_abs).item()
+        elif data_clone.dtype == torch.bool:
+            tensor_stat.max = torch.any(data_clone)
+            tensor_stat.min = torch.all(data_clone)
+        elif not data_clone.shape:
+            tensor_stat.max = tensor_stat.min = tensor_stat.mean = tensor_stat.norm = data_clone.clone()
+        else:
+            if (precision == Const.DUMP_PRECISION_HIGH or data_clone.dtype == torch.float64
+                    or not data_clone.is_floating_point()):
+                data_clone = data_clone.float()
+            tensor_stat.max = torch.max(data_clone)
+            tensor_stat.min = torch.min(data_clone)
+            tensor_stat.mean = torch.mean(data_clone)
+            tensor_stat.norm = torch.norm(data_clone)
+        return tensor_stat
+
     def dump_async_data(self):
         for file_path, tensor in self._async_dump_cache.items():
-            save_pt(tensor.contiguous(), file_path)
+            self.tensor_handler.save_tensor(tensor, file_path)
         self._async_dump_cache.clear()
 
     def analyze_single_element(self, element, suffix_stack):
@@ -240,11 +338,12 @@ class PytorchDataProcessor(BaseDataProcessor):
         return p2pop_info
 
     def _analyze_tensor(self, tensor, suffix):
-        tensor_stat = self.get_stat_info(tensor, self.config.async_dump, self.config.precision)
+        common_tensor = self.tensor_handler.convert_common_tensor(tensor)
+        tensor_stat = self.get_stat_info(common_tensor, self.config.async_dump, self.config.precision)
         tensor_json = {}
-        tensor_json.update({'type': 'torch.Tensor'})
-        tensor_json.update({'dtype': str(tensor.dtype)})
-        tensor_json.update({"shape": tensor.shape})
+        tensor_json.update({'type': self.tensor_handler.get_tensor_type(tensor)})
+        tensor_json.update({'dtype': str(common_tensor.dtype)})
+        tensor_json.update({"shape": common_tensor.shape})
 
         stat_values = [
             tensor_stat.max,
@@ -256,40 +355,64 @@ class PytorchDataProcessor(BaseDataProcessor):
 
         tensor_json.update({Const.TENSOR_STAT_INDEX: placeholder_index})
         tensor_json.update({"requires_grad": tensor.requires_grad})
+        if self.tensor_handler.is_dtensor(tensor):
+            dtensor_info = self.tensor_handler.get_dtensor_info(tensor)
+            tensor_json.update(dtensor_info)
 
         if self.config.summary_mode == Const.MD5 and not self.config.async_dump:
-            # 拷贝并搬到 CPU
-            if tensor.dtype == torch.bfloat16:
-                tensor = tensor.float()
-            tensor_bytes = tensor.cpu().detach().numpy().tobytes()
+            tensor_md5 = None
+            if not self.tensor_handler.is_empty_data(tensor):
+                t_cpu = common_tensor
 
-            future = self._crc_executor.submit(
-                PytorchDataProcessor.compute_crc32_bytes,
-                tensor_bytes
-            )
+                # 根据设备类型做同步，确保数据已准备好
+                if t_cpu.device.type == "cuda":
+                    t_cpu = t_cpu.to("cpu", non_blocking=True)
+                    torch.cuda.synchronize()
+                    # 先异步搬运再进行同步可以显著提升性能
+                elif t_cpu.device.type == "npu":
+                    t_cpu = t_cpu.to("cpu", non_blocking=True)
+                    torch.npu.synchronize()
 
-            crc_placeholder = self.data_writer.append_crc32_to_buffer(future)
-            tensor_json[Const.MD5_INDEX] = crc_placeholder
+                t_cpu = t_cpu.detach()
+                if not t_cpu.is_contiguous():
+                    t_cpu = t_cpu.contiguous()
+
+                future = self._crc_executor.submit(
+                    PytorchDataProcessor.compute_crc32_from_tensor,
+                    t_cpu
+                )
+
+                crc_placeholder = self.data_writer.append_crc32_to_buffer(future)
+                tensor_json[Const.MD5_INDEX] = crc_placeholder
+            else:
+                logger.debug(
+                    "Calculating the md5 value of fake tensor or meta tensor is not supported, "
+                    f"the current api/module name is {self.current_api_or_module_name}."
+                )
+                tensor_json.update({Const.MD5: tensor_md5})
         return tensor_json
 
     def _analyze_and_save_tensor(self, tensor, suffix):
         dump_data_name, file_path = self.get_save_file_path(suffix)
         single_arg = PytorchDataProcessor._analyze_tensor(self, tensor, suffix)
-        if tensor.storage().data_ptr() == 0:
-            logger.debug("Collecting tensor data_ptr is 0, Skip.")
+        common_tensor = self.tensor_handler.convert_common_tensor(tensor)
+        if self.tensor_handler.is_empty_data(common_tensor):
+            logger.debug(f"Saving fake tensor or meta tensor is not supported, the current tensor is {file_path}.")
+            return single_arg
+        if common_tensor.untyped_storage().data_ptr() == 0:
+            logger.debug(f"Saving null-pointer tensor is not supported, the current tensor is {file_path}.")
             return single_arg
 
         single_arg.update({"data_name": dump_data_name})
         if self.config.async_dump:
-            self._async_dump_cache[file_path] = tensor.clone().detach()
+            self._async_dump_cache[file_path] = common_tensor.clone().detach()
         else:
-            saved_tensor = tensor.clone().contiguous().detach()
-            save_pt(saved_tensor, file_path)
+            self.tensor_handler.save_tensor(common_tensor, file_path)
         return single_arg
 
     def _analyze_and_save_ndarray(self, ndarray, suffix):
         dump_data_name, file_path = self.get_save_file_path(suffix)
-        save_pt(torch.tensor(ndarray), file_path)
+        self.tensor_handler.save_tensor(torch.tensor(ndarray), file_path)
         ndarray_json = PytorchDataProcessor._analyze_ndarray(ndarray, suffix)
         ndarray_json.update({"data_name": dump_data_name})
         return ndarray_json
@@ -380,7 +503,7 @@ class OverflowCheckDataProcessor(PytorchDataProcessor):
             self._analyze_maybe_overflow_flag()
         if self.has_overflow:
             for file_path, tensor in self.cached_tensors_and_file_paths.items():
-                save_pt(tensor.clone().contiguous().detach(), file_path)
+                self.tensor_handler.save_tensor(tensor, file_path)
             self.real_overflow_nums += 1
             if self.overflow_nums != -1 and self.real_overflow_nums >= self.overflow_nums:
                 logger.info(f"[{Const.TOOL_NAME}] Reached the preset overflow times, "
@@ -425,10 +548,7 @@ class OverflowCheckDataProcessor(PytorchDataProcessor):
 
     def _analyze_tensor(self, tensor, suffix):
         dump_data_name, file_path = self.get_save_file_path(suffix)
-        if not path_len_exceeds_limit(file_path):
-            self.cached_tensors_and_file_paths.update({file_path: tensor})
-        else:
-            logger.warning(f'The file path {file_path} length exceeds limit.')
+        self.cached_tensors_and_file_paths.update({file_path: tensor})
         single_arg = super()._analyze_tensor(tensor, suffix)
         single_arg.update({"data_name": dump_data_name})
         if not self.has_overflow and self.support_inf_nan:

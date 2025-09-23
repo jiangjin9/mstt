@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "include/Macro.hpp"
-#include "base/ErrorInfos.hpp"
-#include "MindSporeTrigger.hpp"
-#include "MSAclDumper.hpp"
+#include "include/Macro.h"
+#include "base/ErrorInfosManager.h"
+#include "MSAclDumper.h"
+#include "MindSporeTrigger.h"
 
 namespace MindStudioDebugger {
 
@@ -27,7 +27,7 @@ void MindSporeTrigger::TriggerOnStepBegin(uint32_t device, uint32_t /* curStep *
 {
     DEBUG_FUNC_TRACE();
     CleanErrorInfoCache();
-
+    
     MSAclDumper::GetInstance().OnStepBegin(device, args);
 
     stepBeginFlag = true;

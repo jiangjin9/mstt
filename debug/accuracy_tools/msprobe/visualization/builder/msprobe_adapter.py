@@ -21,7 +21,7 @@ from msprobe.core.compare.utils import read_op, merge_tensor, get_accuracy, make
 from msprobe.core.common.utils import set_dump_path, get_dump_mode
 from msprobe.visualization.utils import GraphConst
 from msprobe.core.common.const import Const
-from msprobe.core.common.file_utils import load_json
+
 
 # 用于将节点名字解析成对应的NodeOp的规则
 op_patterns = [
@@ -68,31 +68,6 @@ def run_real_data(dump_path_param, csv_path, framework, is_cross_frame=False):
     else:
         from msprobe.mindspore.compare.ms_compare import read_real_data
         return CompareRealData(read_real_data, mode_config, is_cross_frame).do_multi_process(dump_path_param, csv_path)
-
-
-def run_real_data_single(op_names, op_name_mapping_dict, input_param, framework, is_cross_frame=False):
-    """
-    单进程运行生成真实数据
-    Args:
-        op_names: [npu_op_name, bench_op_name], excel中的NPU_Name和Bench_Name，例如：Functional.conv2d.0.forward.input.3.0
-        op_name_mapping_dict: op_name和npy或pt文件的映射关系
-        input_param: npu_json_path/bench_json_path/stack_json_path等参数
-        framework: 框架类型, pytorch或mindspore
-        is_cross_frame: 是否进行跨框架比对，仅支持mindspore比pytorch, 其中pytorch为标杆
-    """
-    if not isinstance(op_names, list) or len(op_names) != 2:
-        return []
-    mode_config = ModeConfig(stack_mode=False, auto_analyze=True, fuzzy_match=False, dump_mode=Const.ALL)
-    set_dump_path(input_param)
-
-    if framework == Const.PT_FRAMEWORK:
-        from msprobe.pytorch.compare.pt_compare import PTComparator
-        return PTComparator(mode_config).compare_by_op(op_names[0], op_names[1], op_name_mapping_dict, input_param)
-    else:
-        from msprobe.mindspore.compare.ms_compare import MSComparator, MappingConfig
-        ms_comparator = MSComparator(mode_config, MappingConfig())
-        ms_comparator.cross_frame = is_cross_frame
-        return ms_comparator.compare_by_op(op_names[0], op_names[1], op_name_mapping_dict, input_param)
 
 
 def get_input_output(node_data, node_id):
@@ -171,38 +146,12 @@ def format_node_data(data_dict, node_id=None, compare_mode=None):
     return data_dict
 
 
-def compare_node_by_dump_data(node_ids, data_dicts, stack_json_data, compare_mode):
+def compare_node(node_n, node_b, compare_mode):
     """
     调用acc_compare.py中的get_accuracy获得精度对比指标
     真实数据对比模式无法获得精度对比指标，需要调用多进程比对接口
     Returns: 包含参数信息和对比指标（真实数据对比模式除外）的list
     """
-    merge_n = _parse_node_by_dump_data(node_ids[0], data_dicts[0], stack_json_data, compare_mode)
-    merge_b = _parse_node_by_dump_data(node_ids[1], data_dicts[1], stack_json_data, compare_mode)
-    result = []
-    dump_mode = GraphConst.GRAPHCOMPARE_MODE_TO_DUMP_MODE_TO_MAPPING.get(compare_mode)
-    get_accuracy(result, merge_n, merge_b, dump_mode)
-    return result
-
-
-def _parse_node_by_dump_data(node_id, data_dict, stack_json_data, compare_mode):
-    """
-    转换节点，使其能够作为acc_compare.py中的get_accuracy的入参
-    """
-    dump_mode = GraphConst.GRAPHCOMPARE_MODE_TO_DUMP_MODE_TO_MAPPING.get(compare_mode)
-    op_parsed_list = read_op(data_dict.get(node_id, {}), node_id)
-    if node_id in stack_json_data:
-        op_parsed_list.append(
-            {'full_op_name': node_id, 'full_info': stack_json_data[node_id]})
-    else:
-        op_parsed_list.append({'full_op_name': node_id, 'full_info': None})
-    result = merge_tensor(op_parsed_list, dump_mode)
-    if not result:
-        result['op_name'] = []
-    return result
-
-
-def compare_node(node_n, node_b, compare_mode):
     dump_mode = GraphConst.GRAPHCOMPARE_MODE_TO_DUMP_MODE_TO_MAPPING.get(compare_mode)
     merge_n = _parse_node(node_n, dump_mode)
     merge_b = _parse_node(node_b, dump_mode)
@@ -212,6 +161,9 @@ def compare_node(node_n, node_b, compare_mode):
 
 
 def _parse_node(node, dump_mode):
+    """
+    转换节点，使其能够作为acc_compare.py中的get_accuracy的入参
+    """
     op_parsed_list = []
     op_parsed_list.extend(node.input_data.values())
     op_parsed_list.extend(node.output_data.values())
