@@ -274,6 +274,7 @@ class Const:
     TENSOR_TYPE = "torch.Tensor"
     DTENSOR_TYPE = "torch.distributed.tensor.DTensor"
     FAKE_TENSOR_TYPE = "torch._subclasses.fake_tensor.FakeTensor"
+    AC_TENSOR_TYPE = "torch.distributed._functional_collectives.AsyncCollectiveTensor"
 
     SUPPORT_API_FILE_NAME = "support_wrap_ops.yaml"
 
@@ -404,6 +405,8 @@ class Const:
     CONFIG_CHECK_ERROR = "error"
 
     MIX_DUMP_NAMES = {'graph', 'pynative'}
+
+    MEGATRON_MICRO_STEP_NUMBER = 'megatron_micro_step_number'
 
 
 class CompareConst:
