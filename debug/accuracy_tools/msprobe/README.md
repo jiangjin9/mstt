@@ -84,7 +84,7 @@ msprobe 通过在训练脚本中添加 PrecisionDebugger 接口的方式对 API 
 
 精度预检旨在昇腾 NPU 上扫描训练模型中的所有 API 进行 API 复现，给出精度情况的诊断和分析。对应 config.json 中的 "run_ut" task。
 
-PyTorch 场景的[离线预检](./docs/07.accuracy_checker_PyTorch.md)和[在线预检](./docs/08.accuracy_checker_online_PyTorch.md)
+PyTorch 场景的[离线预检](./docs/07.accuracy_checker_PyTorch.md)
 
 MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.md)
 
@@ -140,6 +140,8 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 [PyTorch 单算子API自动生成脚本](./docs/23.generate_operator_PyTorch.md)
 
+[MindSpore 单算子API自动生成脚本](./docs/33.generate_operator_MindSpore.md)
+
 ### 11 数码关联
 
 该功能只支持 MindSpore 静态图场景，用于将IR图与dump数据进行关联，获取dump数据和代码调用栈的关联关系。
@@ -157,7 +159,7 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 [MSAdapter 场景的溢出检测](./docs/30.overflow_check_MSAdapter.md)
 
-### 13 训练前配置检查
+### 13 训练检查
 
 该工具主要包括：
 
@@ -169,17 +171,20 @@ MindSpore 动态图场景的[离线预检](./docs/09.accuracy_checker_MindSpore.
 
 [checkpoint比对](./docs/32.ckpt_compare.md)
 
-### 14 权重比对
+### 14 强化学习数据采集
 
-权重比对功能用于训练过程中保存的checkpoint，计算对应参数间的余弦相似度、欧式距离等指标。当前支持pytorch下megatron/mindspeed不同模型并行策略下的权重互相比对。
+主要能力：
 
-[Megatron权重比对](./docs/32.checkpoint_compare.md)
+灵活采集强化学习中重要关键过程数据，并支持比对。
+
+[强化学习数据采集](./docs/34.RL_collect.md)
 
 ### 15 整网首个溢出节点分析
 
 多rank场景下通过dump数据找到首个出现Nan或Inf的节点。
 
-[PyTorch 场景整网首个溢出节点分析](./docs/33.nan_analyze)
+[PyTorch 场景整网首个溢出节点分析](./docs/35.nan_analyze.md)
+
 
 ## 📑 补充材料
 

@@ -66,13 +66,6 @@ class Comparator:
         self.save_path_list = [result_csv_path]
         self.detail_save_path_list = [details_csv_path]
 
-        if config and config.online_config.is_online:
-            self.save_path_str = result_csv_path.replace(".csv", "_rank{}.csv")
-            self.detail_save_path_str = details_csv_path.replace(".csv", "_rank{}.csv")
-            self.save_path_list = [self.save_path_str.format(rank) for rank in config.online_config.rank_list]
-            self.detail_save_path_list = \
-                [self.detail_save_path_str.format(rank) for rank in config.online_config.rank_list]
-
         self.registry = self._register_compare_func()
 
         if not is_continue_run_ut:
@@ -166,6 +159,19 @@ class Comparator:
         accumulative_error_compare = AccumulativeErrorCompare(input_data)
         accumulative_error_compare.compare()
 
+    def write_csv_title(self):
+        summary_test_rows = [
+            [self.COLUMN_API_NAME, 
+             self.COLUMN_FORWARD_SUCCESS,
+             self.COLUMN_BACKWARD_SUCCESS,
+             "Message"]
+            ]
+        for save_path, detail_save_path in zip(self.save_path_list, self.detail_save_path_list):
+            if not os.path.exists(save_path):
+                write_csv(summary_test_rows, save_path)
+            if not os.path.exists(detail_save_path):
+                write_csv(DETAIL_TEST_ROWS, detail_save_path)
+
     @recursion_depth_decorator("compare_core")
     def _compare_core(self, api_name, bench_output, device_output):
         compare_column = CompareColumn()
@@ -200,20 +206,7 @@ class Comparator:
             message = "Unexpected output type in compare_core: {}".format(type(bench_output))
 
         return status, compare_column, message
-
-    def write_csv_title(self):
-        summary_test_rows = [
-            [self.COLUMN_API_NAME, 
-             self.COLUMN_FORWARD_SUCCESS,
-             self.COLUMN_BACKWARD_SUCCESS,
-             "Message"]
-            ]
-        for save_path, detail_save_path in zip(self.save_path_list, self.detail_save_path_list):
-            if not os.path.exists(save_path):
-                write_csv(summary_test_rows, save_path)
-            if not os.path.exists(detail_save_path):
-                write_csv(DETAIL_TEST_ROWS, detail_save_path)
-
+    
     def write_summary_csv(self, test_result):
         test_rows = []
         try:
@@ -245,9 +238,8 @@ class Comparator:
         self.write_detail_csv(args)
 
 
-    def compare_output(self, full_api_name, data_info, is_online=False):
+    def compare_output(self, full_api_name, data_info):
         """Get compare result and write to result and detail csv.
-        is_online: bool, default False. True: called by online api precision compare, only compare without write to csv.
         """
         _, api_name = extract_basic_api_segments(full_api_name)
         if not api_name:
@@ -280,9 +272,7 @@ class Comparator:
                                  fwd_compare_alg_results,
                                  bwd_compare_alg_results,
                                  data_info.rank)
-        if is_online:
-            # get run_ut compare detail
-            return self._get_run_ut_detail(result_info)
+
         self.record_results(result_info)
         return fwd_success_status == CompareConst.PASS, bwd_success_status == CompareConst.PASS \
                or bwd_success_status == CompareConst.SPACE

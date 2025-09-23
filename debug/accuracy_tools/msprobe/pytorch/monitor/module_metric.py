@@ -16,10 +16,8 @@ import re
 
 import torch
 
-from msprobe.core.common.const import MonitorConst
-from msprobe.pytorch.monitor.features import get_max, get_min, get_zeros, get_nans, get_norm, get_mean, cal_entropy, \
-    cal_stable_rank, rms_norm_jacobian, layer_norm_jacobian, cal_kl_divergence, cal_avg_token_similarity_chunk, \
-    cal_dist_diff
+from msprobe.pytorch.monitor.features import get_max, get_min, get_zeros, get_nans, get_norm, get_mean
+from msprobe.pytorch.monitor.features import cal_entropy, cal_stable_rank
 from msprobe.pytorch.monitor.utils import get_nan_tensor
 
 
@@ -190,7 +188,7 @@ def get_metrics(ops, tag2tensor, eps, out_dict=None):
     return out_dict
 
 
-def get_sr_metric(tag2tensor, eps, out_dict=None):
+def get_sr_metric(tag2tensor, out_dict=None):
     if out_dict is None:
         out_dict = {}
     for tag, tensor in tag2tensor.items():
@@ -203,7 +201,7 @@ def get_sr_metric(tag2tensor, eps, out_dict=None):
         out_dict[tag]['kernel_norm'] = eig
 
 
-def get_entropy_metric(tag2tensor, eps, out_dict=None):
+def get_entropy_metric(tag2tensor, out_dict=None):
     if out_dict is None:
         out_dict = {}
     for tag, tensor in tag2tensor.items():
@@ -212,78 +210,3 @@ def get_entropy_metric(tag2tensor, eps, out_dict=None):
         entropy, softmax_max = cal_entropy(tensor)
         out_dict[tag]['entropy'] = entropy
         out_dict[tag]['softmax_max'] = softmax_max
-
-
-def get_avg_token_similarity_metric(tag2tensor, eps, out_dict=None):
-    if out_dict is None:
-        out_dict = {}
-    for tag, tensor in tag2tensor.items():
-        if "avg" not in tag:
-            continue
-        if tag not in out_dict:
-            out_dict[tag] = {}
-
-        if tensor.dim() == 2:
-            cal_tensor = tensor
-        elif tensor.dim() == 3:
-            cal_tensor = tensor[:MonitorConst.CAL_SIM_SEQ_LENGTH, 0,
-                         :tensor.shape[-1] // MonitorConst.CAL_SIM_H_CHUNK_RATIO]
-        avg_token_similarity = cal_avg_token_similarity_chunk(cal_tensor)
-        out_dict[tag]['avg_token_similarity'] = avg_token_similarity
-
-
-def get_norm_stability_metric(tag2tensor, eps=1e-8, out_dict=None):
-    if out_dict is None:
-        out_dict = {}
-    for tag, tensor in tag2tensor.items():
-        if tag not in out_dict:
-            out_dict[tag] = {}
-        input_tensor, weight = tensor
-        if input_tensor.dim() == 2:
-            cal_tensor = input_tensor[:, :].mean(dim=0, keepdim=True)
-        elif input_tensor.dim() == 3:
-            cal_tensor = input_tensor[:, 0, :].mean(dim=0, keepdim=True)
-        std_x, jacobian = rms_norm_jacobian(cal_tensor, weight, eps)
-
-        out_dict[tag]['std_x'] = std_x
-        out_dict[tag]['jacobian'] = torch.log(jacobian)
-
-
-def get_kl_divergence_metric(tag2tensor, eps, out_dict=None):
-    if out_dict is None:
-        out_dict = {}
-
-    for tag, tensor in tag2tensor.items():
-        if "kl_divergence" not in tag:
-            continue
-        if tag not in out_dict:
-            out_dict[tag] = {}
-
-        input_tensor, output_tensor = tensor
-        kl_divergence = cal_kl_divergence(input_tensor[:MonitorConst.CAL_SIM_SEQ_LENGTH, 0,
-                                          :input_tensor.shape[-1] // MonitorConst.CAL_SIM_H_CHUNK_RATIO],
-                                          output_tensor[:MonitorConst.CAL_SIM_SEQ_LENGTH, 0,
-                                          :output_tensor.shape[-1] // MonitorConst.CAL_SIM_H_CHUNK_RATIO])
-        out_dict[tag]['kl_divergence'] = kl_divergence
-
-
-def get_dict_diff_metric(tag2tensor, eps, out_dict=None):
-    if out_dict is None:
-        out_dict = {}
-
-    for tag, tensor in tag2tensor.items():
-        if "dict" not in tag:
-            continue
-        if tag not in out_dict:
-            out_dict[tag] = {}
-
-        input_tensor, output_tensor = tensor
-        wasserstein_1, mean_diff, std_diff = cal_dist_diff(
-            input_tensor[:MonitorConst.CAL_SIM_SEQ_LENGTH, 0,
-            :input_tensor.shape[-1] // MonitorConst.CAL_SIM_H_CHUNK_RATIO],
-            output_tensor[:MonitorConst.CAL_SIM_SEQ_LENGTH, 0,
-            :output_tensor.shape[-1] // MonitorConst.CAL_SIM_H_CHUNK_RATIO]
-        )
-        out_dict[tag]['wasserstein_1'] = wasserstein_1
-        out_dict[tag]['mean_diff'] = mean_diff
-        out_dict[tag]['std_diff'] = std_diff

@@ -12,7 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 import atexit
 import csv
 import fcntl
@@ -172,6 +171,12 @@ def check_path_length(path, name_length=None):
 def check_path_exists(path):
     if not os.path.exists(path):
         logger.error('The file path %s does not exist.' % path)
+        raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR)
+
+
+def check_path_not_exists(path):
+    if os.path.exists(path):
+        logger.error('The file path %s already exist.' % path)
         raise FileCheckException(FileCheckException.ILLEGAL_PATH_ERROR)
 
 
@@ -531,6 +536,20 @@ def save_excel(path, data):
     change_mode(path, FileCheckConst.DATA_FILE_AUTHORITY)
 
 
+def move_directory(src_path, dst_path):
+    check_file_or_directory_path(src_path, isdir=True)
+    check_path_before_create(dst_path)
+    try:
+        if os.path.exists(dst_path):
+            logger.warning(f"The destination directory {dst_path} already exists, it will be removed.")
+            shutil.rmtree(dst_path)
+        shutil.move(src_path, dst_path)
+    except Exception as e:
+        logger.error(f"move directory {src_path} to {dst_path} failed")
+        raise RuntimeError(f"move directory {src_path} to {dst_path} failed") from e
+    change_mode(dst_path, FileCheckConst.DATA_DIR_AUTHORITY)
+
+
 def move_file(src_path, dst_path):
     check_file_or_directory_path(src_path)
     check_path_before_create(dst_path)
@@ -775,6 +794,13 @@ def create_file_with_content(data, filepath):
     change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
 
 
+def check_file_whether_exist_or_not(filepath):
+    if os.path.exists(filepath):
+        check_file_or_directory_path(filepath)
+    else:
+        check_path_before_create(filepath)
+
+
 def add_file_to_zip(zip_file_path, file_path, arc_path=None):
     """
     Add a file to a ZIP archive, if zip does not exist, create one.
@@ -783,12 +809,13 @@ def add_file_to_zip(zip_file_path, file_path, arc_path=None):
     :param file_path: Path to the file to add
     :param arc_path: Optional path inside the ZIP archive where the file should be added
     """
+    check_file_or_directory_path(file_path)
     check_file_suffix(zip_file_path, FileCheckConst.ZIP_SUFFIX)
+    check_file_whether_exist_or_not(zip_file_path)
     check_file_size(file_path, FileCheckConst.MAX_FILE_IN_ZIP_SIZE)
     zip_size = os.path.getsize(zip_file_path) if os.path.exists(zip_file_path) else 0
     if zip_size + os.path.getsize(file_path) > FileCheckConst.MAX_ZIP_SIZE:
         raise RuntimeError(f"ZIP file size exceeds the limit of {FileCheckConst.MAX_ZIP_SIZE} bytes")
-    check_path_before_create(zip_file_path)
     try:
         proc_lock.acquire()
         with zipfile.ZipFile(zip_file_path, 'a') as zip_file:
@@ -810,21 +837,22 @@ def create_file_in_zip(zip_file_path, file_name, content):
     :param content: Content to write to the file
     """
     check_file_suffix(zip_file_path, FileCheckConst.ZIP_SUFFIX)
-    check_path_before_create(zip_file_path)
+    check_file_whether_exist_or_not(zip_file_path)
     zip_size = os.path.getsize(zip_file_path) if os.path.exists(zip_file_path) else 0
     if zip_size + sys.getsizeof(content) > FileCheckConst.MAX_ZIP_SIZE:
         raise RuntimeError(f"ZIP file size exceeds the limit of {FileCheckConst.MAX_ZIP_SIZE} bytes")
     try:
-        proc_lock.acquire()
-        with zipfile.ZipFile(zip_file_path, 'a') as zip_file:
-            zip_info = zipfile.ZipInfo(file_name)
-            zip_info.compress_type = zipfile.ZIP_DEFLATED
-            zip_file.writestr(zip_info, content)
+        with open(zip_file_path, 'a+') as f:  # 必须用 'a+' 模式才能 flock
+            # 2. 获取排他锁（阻塞直到成功）
+            fcntl.flock(f, fcntl.LOCK_EX)  # LOCK_EX: 独占锁
+            with zipfile.ZipFile(zip_file_path, 'a') as zip_file:
+                zip_info = zipfile.ZipInfo(file_name)
+                zip_info.compress_type = zipfile.ZIP_DEFLATED
+                zip_file.writestr(zip_info, content)
+            fcntl.flock(f, fcntl.LOCK_UN)
     except Exception as e:
         logger.error(f'Save content to file "{os.path.basename(zip_file_path)}" failed.')
         raise RuntimeError(f"Save content to file {os.path.basename(zip_file_path)} failed.") from e
-    finally:
-        proc_lock.release()
     change_mode(zip_file_path, FileCheckConst.DATA_FILE_AUTHORITY)
 
 
@@ -836,6 +864,8 @@ def extract_zip(zip_file_path, extract_dir):
     :param extract_dir: Directory to extract the contents to
     """
     check_file_suffix(zip_file_path, FileCheckConst.ZIP_SUFFIX)
+    check_file_or_directory_path(zip_file_path)
+    create_directory(extract_dir)
     try:
         proc_lock.acquire()
         check_zip_file(zip_file_path)
@@ -844,8 +874,12 @@ def extract_zip(zip_file_path, extract_dir):
         raise RuntimeError(f"Save content to file {os.path.basename(zip_file_path)} failed.") from e
     finally:
         proc_lock.release()
-    with zipfile.ZipFile(zip_file_path, 'r') as zip_file:
-        zip_file.extractall(extract_dir)
+    try:
+        with zipfile.ZipFile(zip_file_path, 'r') as zip_file:
+            zip_file.extractall(extract_dir)
+    except Exception as e:
+        raise RuntimeError(f"extract zip file {os.path.basename(zip_file_path)} failed") from e
+    recursive_chmod(extract_dir)
 
 
 def split_zip_file_path(zip_file_path):
@@ -922,6 +956,7 @@ class SharedDict:
             self._shm = shared_memory.SharedMemory(create=False, name=name)
         except FileNotFoundError:
             try:
+                # 共享内存空间增加至5M
                 self._shm = shared_memory.SharedMemory(create=True, name=name, size=1024 * 1024 * 5)
                 data = pickle.dumps({})
                 self._shm.buf[0:len(data)] = bytearray(data)

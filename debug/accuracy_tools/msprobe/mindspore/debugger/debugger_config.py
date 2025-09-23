@@ -51,10 +51,6 @@ class DebuggerConfig:
         self.device_stat_precision_mode = task_config.device_stat_precision_mode \
             if hasattr(task_config, 'device_stat_precision_mode') else None
         self.async_dump = common_config.async_dump if common_config.async_dump else False
-        if hasattr(task_config, 'td_config_path'):
-            self.td_config_path = "" if not task_config.td_config_path else task_config.td_config_path
-        else:
-            self.td_config_path = ""
         self.precision = common_config.precision if common_config.precision else Const.DUMP_PRECISION_LOW
         self.check()
         self._check_statistics_config(task_config)

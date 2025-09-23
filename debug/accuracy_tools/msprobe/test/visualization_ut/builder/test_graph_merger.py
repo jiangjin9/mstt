@@ -1,18 +1,3 @@
-# Copyright (c) 2024-2025, Huawei Technologies Co., Ltd.
-# All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0  (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 import unittest
 from unittest.mock import patch, MagicMock, call
 from msprobe.visualization.builder.graph_merger import (
@@ -153,6 +138,19 @@ class TestBaseGraphMerger(unittest.TestCase):
         param2[Const.MAX] = 2
         self.assertFalse(self.merger.compare_param_same(param1, param2))
 
+    def test_add_all_nodes_rank(self):
+        graph0, graph1 = MagicMock(), MagicMock()
+        node0, node1 = MagicMock(), MagicMock()
+        graph0.node_map.values.return_value = [node0]
+        graph1.node_map.values.return_value = [node1]
+        self.build_graph_results[0].graph = graph0
+        self.build_graph_results[1].graph = graph1
+
+        self.merger._add_all_nodes_rank()
+
+        self.assertEqual(node0.rank, 0)
+        self.assertEqual(node1.rank, 1)
+
     def test_get_default_groups(self):
         self.parallel_param.tp = 4
         self.parallel_param.pp = 2
@@ -176,19 +174,6 @@ class TestBaseGraphMerger(unittest.TestCase):
         merger = BaseGraphMerger(self.build_graph_results, self.parallel_param, self.is_bench)
         with self.assertRaises(MsprobeException):
             merger.get_default_groups()
-
-    def test_add_all_nodes_rank(self):
-        graph0, graph1 = MagicMock(), MagicMock()
-        node0, node1 = MagicMock(), MagicMock()
-        graph0.node_map.values.return_value = [node0]
-        graph1.node_map.values.return_value = [node1]
-        self.build_graph_results[0].graph = graph0
-        self.build_graph_results[1].graph = graph1
-
-        self.merger._add_all_nodes_rank()
-
-        self.assertEqual(node0.rank, 0)
-        self.assertEqual(node1.rank, 1)
 
 
 class TestPPMerger(unittest.TestCase):

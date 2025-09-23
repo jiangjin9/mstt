@@ -22,7 +22,6 @@ from msprobe.core.common.log import logger
 class NodeOp(Enum):
     module = 0
     function_api = 1
-    multi_collection = 8
     api_collection = 9
 
     @staticmethod

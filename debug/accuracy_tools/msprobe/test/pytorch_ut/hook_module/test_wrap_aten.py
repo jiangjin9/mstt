@@ -17,7 +17,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import torch
-
 from msprobe.core.hook_manager import HookSet
 from msprobe.pytorch.function_factory import npu_custom_grad_functions
 from msprobe.pytorch.hook_module.wrap_aten import (

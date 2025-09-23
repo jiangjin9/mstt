@@ -1,11 +1,12 @@
-# 变更通知
+# 🚨 重要通知
 
-原Ascend Training Tools工具更名为MindStudio Training Tools，MindStudio训练工具链。变更计划如下：
+**1. Ascend Training Tools 更名为 MindStudio Training Tools (mstt)。**
 
-1. 2024.06.25本代码仓名称变更为mstt。
-2. 2024.07.04 URL变更为[https://gitee.com/ascend/mstt](https://gitee.com/ascend/mstt)，原始URL仍然可用，但建议使用新URL。
+**2. 本代码仓 URL 变更为 [https://gitee.com/ascend/mstt](https://gitee.com/ascend/mstt)，原 URL 仍然可用（2024.07.04 ）。**
 
-# MindStudio Training Tools
+---
+
+# 🧰 MindStudio Training Tools
 
 ![Build Status](https://img.shields.io/badge/build-passing-brightgreen)
 ![Commit Activity](https://img.shields.io/badge/commit%20activity-high-red)
@@ -29,49 +30,35 @@ mstt包括精度工具（msprobe）和性能工具（msprof-analyze），分析�
 
 基于采集的性能数据进行分析，识别AI作业中的性能瓶颈。
 
- [affinity_cpu_bind (亲和性cpu绑核工具) ](./profiler/affinity_cpu_bind)
+[bind_core](./profiler/affinity_cpu_bind)
 
-   提供亲和性CPU绑核能力，改善host_bound调度问题。
+   绑核脚本，支持非侵入修改工程代码，实现一键式绑核功能。
 
 [msMonitor](./msmonitor)
 
    MindStudio一站式在线监控工具。
 
-### [Tensorboard](https://gitee.com/ascend/mstt/tree/master/plugins/tensorboard-plugins/tb_plugin)
+## [Tensorboard](./plugins/tensorboard-plugins/tb_graph_ascend)
+Tensorboard 支持模型结构进行分级可视化展示的插件 tb-graph-ascend。
 
-Tensorboard支持NPU性能数据可视化插件PyTorch Profiler TensorBoard NPU Plugin。
-
-支持将Ascend平台采集、解析的Pytorch Profiling数据可视化呈现，也兼容GPU数据采集、解析可视化。
+可将模型的层级关系、精度数据进行可视化，并支持将调试模型和标杆模型进行分视图展示和关联比对，方便用户快速定位精度问题。
 
 ## 分支维护策略
 
-MindStudio Training Tools工具版本分支的维护阶段如下：
+1. MindStudio Training Tools 工具版本分支的维护阶段如下：
 
-| **状态**            | **时间** | **说明**                                         |
-| ------------------- | -------- | ------------------------------------------------ |
-| 计划                | 1—3 个月 | 计划特性                                         |
-| 开发                | 3个月    | 开发特性                                         |
-| 维护                | 6—12个月 | 合入所有已解决的问题并发布版本                   |
-| 无维护              | 0—3 个月 | 合入所有已解决的问题，无专职维护人员，无版本发布 |
-| 生命周期终止（EOL） | N/A      | 分支不再接受任何修改                             |
+   | **状态**            | **时间** | **说明**                                         |
+   | ------------------- | -------- | ------------------------------------------------ |
+   | 计划                | 1—3 个月 | 计划特性                                         |
+   | 开发                | 3个月    | 开发特性                                         |
+   | 维护                | 6—12个月 | 合入所有已解决的问题并发布版本                   |
+   | 无维护              | 0—3 个月 | 合入所有已解决的问题，无专职维护人员，无版本发布 |
+   | 生命周期终止（EOL） | N/A      | 分支不再接受任何修改                             |
 
-## 现有分支的维护状态
+2. MindStudio Training Tools 分支版本号命名规则如下：
 
-MindStudio Training Tools分支版本号命名规则如下：
+   mstt 仓每年发布 4 个版本，每个版本都将对应一个分支；以 v6.0 为例，其将对应 v6.0.RC1、v6.0.RC2、v6.0.RC3 以及 v6.0.0 四个版本，在仓库中将存在与之对应的分支。
 
-mstt仓每年发布4个版本，每个版本都将对应一个分支；以v6.0为例，其将对应v6.0.RC1、v6.0.RC2、v6.0.RC3以及v6.0.0四个版本，在仓库中将存在与之对应的分支。
-
-| **分支**      | **状态** | **发布日期** | **后续状态**               | **EOL日期** |
-| ------------- | -------- | ------------ | ------------------------ | ----------- |
-| **v6.0.0** | 维护     | 2023/12/12   | 预计2024/12/12起无维护    |             |
-
-##  参与贡献
-
-1. Fork 本仓库
-2. 新建 xxx 分支
-3. 提交代码
-4. 新建 Pull Request
-
-##  版本过渡提示
-
-当前版本预检和ptdbg维护到2024/09/30，准备于2024/09/30下线，相关目录mstt/debug/accuracy_tools/api_accuracy_checker和mstt/debug/accuracy_tools/ptdbg_ascend将于2024/09/30删除。新版本的预检和ptdbg已经合到mstt/debug/accuracy_tools/atat目录下。
+   | **分支**      | **状态** | **发布日期** | **后续状态**               | **EOL日期** |
+   | ------------- | -------- | ------------ | ------------------------ | ----------- |
+   | **v6.0.0** | 维护     | 2023.12.12   | 预计 2024.12.12 起无维护    |             |

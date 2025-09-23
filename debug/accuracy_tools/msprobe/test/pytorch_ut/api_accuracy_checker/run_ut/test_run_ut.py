@@ -2,6 +2,7 @@
 import os
 import copy
 import shutil
+import tempfile
 import unittest
 from unittest.mock import patch, DEFAULT
 from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import *
@@ -242,78 +243,45 @@ class TestRunUtMethods(unittest.TestCase):
         result = need_to_backward(grad_index, out)
         self.assertTrue(result)
 
+    def test_check_need_grad_given_out_kwarg_then_return_false(self):
+        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import check_need_grad
 
+        api_info_dict = {"input_kwargs": {"out": True}}
+        result = check_need_grad(api_info_dict)
+        self.assertFalse(result)
 
-class TestRunUtOnlineConfig(unittest.TestCase):
+    def test_check_need_grad_given_no_out_kwarg_then_return_true(self):
+        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import check_need_grad
 
-    def test_checked_online_config(self):
-        class OnlineConfigClass:
-            is_online = True
-            rank_list = [0, 1]
-            nfs_path = ""
-            tls_path = ""
-            host = "127.0.0.1"
-            port = 12345
+        api_info_dict = {"input_kwargs": {}}
+        result = check_need_grad(api_info_dict)
+        self.assertTrue(result)
 
-        online_config = OnlineConfigClass()
-        res = checked_online_config(online_config)
-        self.assertIsNone(res)
+    def test_preprocess_forward_content_given_duplicate_apis_then_filter(self):
+        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import preprocess_forward_content
 
-        # test is_online
-        online_config.is_online = "True"
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), f"is_online must be bool type")
-        online_config.is_online = True
+        forward_content = {
+            "torch.add_1": {"input_args": [{"value": 1}], "input_kwargs": {}},
+            "torch.add_2": {"input_args": [{"value": 1}], "input_kwargs": {}},
+            "torch.sub": {"input_args": [{"value": 2}], "input_kwargs": {}}
+        }
 
-        # test rank_list
-        online_config.rank_list = "1234"
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), f"rank_list must be a list")
-        online_config.rank_list = ["1", "2"]
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), f"All elements in rank_list must be integers")
-        online_config.rank_list = [1, 2]
+        result = preprocess_forward_content(forward_content)
 
-        # test nfs_path
-        online_config.nfs_path = "./nfs_path"
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), "[msprobe] 非法文件路径： ")
-        online_config.nfs_path = ""
+        self.assertEqual(len(result), 2)  # One duplicate should be removed
 
-        # test tls_path
-        online_config.tls_path = "./tls_path"
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), "[msprobe] 非法文件路径： ")
+    def test_initialize_save_error_data_given_valid_path_then_return_path(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.test_dir = self.temp_dir.name
 
-        os.makedirs(online_config.tls_path)
-        with open(os.path.join(online_config.tls_path, "server.key"), 'w') as file:
-            file.write("1")
-        with open(os.path.join(online_config.tls_path, "server.crt"), 'w') as file:
-            file.write("1")
-        with open(os.path.join(online_config.tls_path, "ca.crt"), 'w') as file:
-            file.write("1")
-        checked_online_config(online_config)
-        shutil.rmtree(online_config.tls_path)
-        online_config.tls_path = ""
+        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import initialize_save_error_data
 
-        # test host
-        online_config.host = "invalid_host"
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), f"host: {online_config.host} is invalid.")
-        online_config.host = "127.0.0.1"
+        error_data_path = os.path.join(self.test_dir, "error_data")
+        result = initialize_save_error_data(error_data_path)
 
-        # test port
-        online_config.port = -1
-        with self.assertRaises(Exception) as context:
-            checked_online_config(online_config)
-        self.assertIn(str(context.exception), f"port: {online_config.port} is invalid, port range 0-65535.")
-        online_config.port = 6123
+        self.assertTrue(os.path.exists(result))
+        self.assertIn("ut_error_data", result)
+        self.temp_dir.cleanup()
 
 
 if __name__ == '__main__':

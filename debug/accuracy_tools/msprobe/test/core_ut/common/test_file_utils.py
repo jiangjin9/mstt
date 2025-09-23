@@ -247,7 +247,7 @@ class TestFileOperations:
             save_yaml(str(self.yaml_file), test_data)
             mock_file.assert_called_once_with(str(self.yaml_file), 'w', encoding='utf-8')
             assert mock_flock.call_count == 2
-            mock_dump.assert_called_once_with(test_data, mock_file(), sort_keys=False)
+            mock_dump.assert_called_once_with(test_data, mock_file(), sort_keys=False)\
 
     def test_save_excel_tiny(self):
         df = pd.DataFrame({'col1': [1, 2], 'col2': [3, 4]})

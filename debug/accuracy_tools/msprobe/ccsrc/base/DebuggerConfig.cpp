@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024-2024. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright (C) 2024-2025. Huawei Technologies Co., Ltd. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,15 +16,17 @@
 
 #include <map>
 #include <fstream>
+#include <sstream>
 #include <cstring>
 #include <numeric>
+#include <re2/re2.h>
 
-#include "include/ErrorCode.hpp"
-#include "include/Macro.hpp"
-#include "utils/FileUtils.hpp"
-#include "base/ErrorInfos.hpp"
-#include "DebuggerConfigFieldMap.hpp"
-#include "DebuggerConfig.hpp"
+#include "include/ErrorCode.h"
+#include "include/Macro.h"
+#include "utils/FileUtils.h"
+#include "base/ErrorInfosManager.h"
+#include "DebuggerConfigFieldMap.h"
+#include "DebuggerConfig.h"
 
 namespace MindStudioDebugger {
 
@@ -51,8 +53,12 @@ DebuggerErrno ParseJsonBaseObj2Var(const nlohmann::json& content, const std::str
 }
 
 template<typename T>
-DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content, const std::string& field,
-                                const std::map<int32_t, std::string>& enum2name, T& output, bool mandatory = false) {
+DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content,
+                                      const std::string& field,
+                                      const std::map<int32_t, std::string>& enum2name,
+                                      T& output,
+                                      bool mandatory = false)
+{
     DebuggerErrno ret;
     std::string value;
 
@@ -66,7 +72,7 @@ DebuggerErrno ParseJsonStringAndTrans(const nlohmann::json& content, const std::
     }
 
     int32_t enumId = GetEnumIdFromName(enum2name, value);
-    if (enumId == debuggerInvalidEnum) {
+    if (enumId == DEBUGGER_INVALID_ENUM) {
         return DebuggerErrno::ERROR_UNKNOWN_VALUE;
     }
 
@@ -94,7 +100,7 @@ static bool DebuggerCfgParseUIntRangeGetBorder(const std::string& exp, uint32_t&
 {
     if (std::count(exp.begin(), exp.end(), '-') != 1) {
         LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
-                    "When using a range expression, it should be formatted as \"a-b\".");
+                  "When using a range expression, it should be formatted as \"a-b\".");
         return false;
     }
     std::istringstream iss(exp);
@@ -102,12 +108,12 @@ static bool DebuggerCfgParseUIntRangeGetBorder(const std::string& exp, uint32_t&
     iss >> left >> dash >> right;
     if (iss.fail() || dash != '-') {
         LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
-                    "When using a range expression, it should be formatted as \"a-b\".");
+                  "When using a range expression, it should be formatted as \"a-b\".");
         return false;
     }
     if (left >= right) {
         LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
-                    "When using a range expression, the left border should be smaller than the right.");
+                  "When using a range expression, the left border should be smaller than the right.");
         return false;
     }
     return true;
@@ -137,7 +143,8 @@ void DebuggerCfgParseUIntRange(const nlohmann::json& content, const std::string&
             realLen++;
         } else if (element.is_string()) {
             std::string exp = element.get<std::string>();
-            uint32_t begin, end;
+            uint32_t begin;
+            uint32_t end;
             if (!DebuggerCfgParseUIntRangeGetBorder(exp, begin, end)) {
                 LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT, "Failed to parse " + name + ".");
                 return;
@@ -155,7 +162,7 @@ void DebuggerCfgParseUIntRange(const nlohmann::json& content, const std::string&
     constexpr uint32_t maxEleNum = 65536;
     if (realLen > maxEleNum) {
         LOG_ERROR(DebuggerErrno::ERROR_INVALID_FORMAT,
-                    "When using a range expression in " + name + ", maximum of 65536 elements can be expressed.");
+                  "When using a range expression in " + name + ", maximum of 65536 elements can be expressed.");
         return;
     }
 
@@ -177,9 +184,9 @@ void CommonCfgParseTasks(const nlohmann::json& content, std::vector<DebuggerTask
     std::string taskName;
     DebuggerErrno ret;
 
-    ret = ParseJsonBaseObj2Var<std::string>(content, kTask, taskName, true);
+    ret = ParseJsonBaseObj2Var<std::string>(content, TASK, taskName, true);
     if (ret == DebuggerErrno::ERROR_FIELD_NOT_EXISTS) {
-        ret = ParseJsonBaseObj2Var<std::vector<std::string>>(content, kTasks, taskNameList, true);
+        ret = ParseJsonBaseObj2Var<std::vector<std::string>>(content, TASKS, taskNameList, true);
     } else {
         taskNameList.emplace_back(taskName);
     }
@@ -190,8 +197,8 @@ void CommonCfgParseTasks(const nlohmann::json& content, std::vector<DebuggerTask
     }
 
     for (auto& ele : taskNameList) {
-        int32_t enumId = GetEnumIdFromName(TaskTypeEnum2Name, ele);
-        if (enumId == debuggerInvalidEnum) {
+        int32_t enumId = GetEnumIdFromName(TASK_TYPE_ENUM_2_NAME, ele);
+        if (enumId == DEBUGGER_INVALID_ENUM) {
             LOG_WARNING(DebuggerErrno::ERROR_UNKNOWN_VALUE, "Task " + ele + " is unknown.");
             continue;
         }
@@ -202,19 +209,24 @@ void CommonCfgParseTasks(const nlohmann::json& content, std::vector<DebuggerTask
     return;
 }
 
-constexpr char kRegexPrefix[] = "name-regex(";
-constexpr char kRegexSuffix[] = ")";
-constexpr size_t kRegexPrefixLen = sizeof(kRegexPrefix) - 1;
-constexpr size_t kRegexSuffixLen = sizeof(kRegexSuffix) - 1;
+constexpr char REGEX_PREFIX[] = "name-regex(";
+constexpr char REGEX_SUFFIX[] = ")";
+constexpr size_t REGEX_PREFIX_LEN = sizeof(REGEX_PREFIX) - 1;
+constexpr size_t REGEX_SUFFIX_LEN = sizeof(REGEX_SUFFIX) - 1;
+constexpr size_t REGEX_INDEX = REGEX_PREFIX_LEN - 1;
 
 void KernelListMatcher::Parse(const std::vector<std::string>& expressions)
 {
     for (auto& expression : expressions) {
         size_t len = expression.size();
-        if (strncmp(expression.c_str(), kRegexPrefix, kRegexPrefixLen) == 0 &&
-            strncmp(expression.c_str() + (len - kRegexSuffixLen), kRegexSuffix, kRegexSuffixLen) == 0) {
-            /* name-regex(xxx)表示正则表达式*/
-            regexList.emplace_back(expression.substr(kRegexPrefixLen, len - kRegexPrefixLen - kRegexSuffixLen));
+        if (len < REGEX_SUFFIX_LEN) {
+            LOG_WARNING(DebuggerErrno::ERROR_INVALID_VALUE, "Invalid expression when kernal match, too short: " + expression);
+            continue;
+        }
+        if (strncmp(expression.c_str(), REGEX_PREFIX, REGEX_PREFIX_LEN) == 0 &&
+            strncmp(expression.c_str() + (len - REGEX_SUFFIX_LEN), REGEX_SUFFIX, REGEX_SUFFIX_LEN) == 0) {
+            /* name-regex(xxx)表示正则表达式 */
+            regexList.emplace_back(expression.substr(REGEX_INDEX, len - REGEX_INDEX));
         } else {
             /* 否则认为是full scope name */
             fullNameList.emplace_back(expression);
@@ -226,15 +238,19 @@ std::vector<std::string> KernelListMatcher::GenRealKernelList(const char** fullK
 {
     std::vector<std::string> output;
     /* 返回空列表表示全部dump，返回一个空字符串表示没有匹配上的，都不dump */
-    if (this->empty() || fullKernelList == nullptr) {
+    if (this->Empty() || fullKernelList == nullptr) {
         return output;
     }
     output = fullNameList;
 
-    for (auto& reg : regexList) {
-        for (const char** ss = fullKernelList; *ss != nullptr; ++ss) {
-            if (std::regex_search(*ss, reg)) {
-                output.emplace_back(*ss);
+    for (auto& pattern : regexList) {
+        re2::RE2 reg(pattern, re2::RE2::Quiet);
+        if (reg.ok()) {
+            for (const char** ss = fullKernelList; *ss != nullptr; ++ss) {
+                std::string ret;
+                if (re2::RE2::FullMatch(*ss, reg, &ret)) {
+                    output.emplace_back(*ss);
+                }
             }
         }
     }
@@ -254,34 +270,38 @@ void CommonCfg::Parse(const nlohmann::json& content)
         return;
     }
 
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kOutputPath, outputPath);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, OUTPUT_PATH, outputPath);
     outputPath = FileUtils::GetAbsPath(outputPath);
-    DebuggerCfgParseUIntRange(content, kRank, rank);
-    DebuggerCfgParseUIntRange(content, kStep, step);
-    PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, kLevel, DebuggerLevelEnum2Name, level);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kSeed, seed);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kIsDeterministic, isDeterministic);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kEnableDataloader, enableDataloader);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kAclConfig, aclConfig);
+    DebuggerCfgParseUIntRange(content, RANK, rank);
+    DebuggerCfgParseUIntRange(content, STEP, step);
+    PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, LEVEL, DEBUGGER_LEVEL_ENUM_2_NAME, level);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, SEED, seed);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, IS_DETERMINISTIC, isDeterministic);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, ENABLE_DATALOADER, enableDataloader);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, ACL_CONFIG, aclConfig);
 }
 
 void DebuggerCfgParseDataMode(const nlohmann::json& content, DebuggerDataDirection& direction, DebuggerDataInOut& inout)
 {
     std::vector<std::string> buf;
-    bool fw, bw, in, out, all;
+    bool fw;
+    bool bw;
+    bool in;
+    bool out;
+    bool all;
 
     direction = DebuggerDataDirection::DIRECTION_BOTH;
     inout = DebuggerDataInOut::INOUT_BOTH;
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kDataMode, buf);
-    all = static_cast<bool>(std::find(buf.begin(), buf.end(), kDataModeAll) != buf.end());
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, DATA_MODE, buf);
+    all = static_cast<bool>(std::find(buf.begin(), buf.end(), DATA_MODE_ALL) != buf.end());
     if (buf.empty() || all) {
         return;
     }
 
-    fw = static_cast<bool>(std::find(buf.begin(), buf.end(), kDirectionForward) != buf.end());
-    bw = static_cast<bool>(std::find(buf.begin(), buf.end(), kDirectionBackward) != buf.end());
-    in = static_cast<bool>(std::find(buf.begin(), buf.end(), kInOutInput) != buf.end());
-    out = static_cast<bool>(std::find(buf.begin(), buf.end(), kInOutOutput) != buf.end());
+    fw = static_cast<bool>(std::find(buf.begin(), buf.end(), DIRECTION_FORWARD) != buf.end());
+    bw = static_cast<bool>(std::find(buf.begin(), buf.end(), DIRECTION_BACKWARD) != buf.end());
+    in = static_cast<bool>(std::find(buf.begin(), buf.end(), INOUT_INPUT) != buf.end());
+    out = static_cast<bool>(std::find(buf.begin(), buf.end(), INOUT_OUTPUT) != buf.end());
 
     /* 互补项都配或都不配都表示both，因此关注不同的场景就行 */
     if (fw != bw) {
@@ -305,18 +325,18 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
 {
     /* 老规则支持"statistics"或"md5"，新规则支持"max"/"min"/"l2norm"/"md5"组合，此处兼容 */
     DebuggerErrno ret;
-    std::string mode = kStatistics;
+    std::string mode = STATISTICS;
     std::vector<std::string> modeListName;
 
     /* 若无该字段，认为是statistic，因此这里给mode设个默认值 */
-    ret = ParseJsonBaseObj2Var<std::string>(content, kSummaryMode, mode);
+    ret = ParseJsonBaseObj2Var<std::string>(content, SUMMARY_MODE, mode);
     if (ret == DebuggerErrno::OK) {
-        if (mode == kStatistics) {
+        if (mode == STATISTICS) {
             summaryOption.push_back(DebuggerSummaryOption::MAX);
             summaryOption.push_back(DebuggerSummaryOption::MIN);
             summaryOption.push_back(DebuggerSummaryOption::MEAN);
             summaryOption.push_back(DebuggerSummaryOption::L2NORM);
-        } else if (mode == kMd5) {
+        } else if (mode == MD5) {
             summaryOption.push_back(DebuggerSummaryOption::MD5);
         } else {
             LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE, "Summary mode " + mode + " is unknown.");
@@ -324,7 +344,7 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
         return;
     }
 
-    ret = ParseJsonBaseObj2Var<std::vector<std::string>>(content, kSummaryMode, modeListName);
+    ret = ParseJsonBaseObj2Var<std::vector<std::string>>(content, SUMMARY_MODE, modeListName);
     if (ret != DebuggerErrno::OK) {
         LOG_ERROR(ret, "Value of field summary_mode should be string or list.");
         return;
@@ -340,8 +360,8 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
     }
 
     for (auto& ele : modeListName) {
-        int32_t enumId = GetEnumIdFromName(SummaryOptionEnum2Name, ele);
-        if (enumId == debuggerInvalidEnum) {
+        int32_t enumId = GetEnumIdFromName(SUMMARY_OPTION_ENUM_2_NAME, ele);
+        if (enumId == DEBUGGER_INVALID_ENUM) {
             LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE, "Summary mode " + ele + " is unknown.");
             return;
         }
@@ -354,11 +374,11 @@ void StatisticsCfgParseSummary(const nlohmann::json& content, std::vector<Debugg
 void StatisticsCfg::Parse(const nlohmann::json& content)
 {
     std::vector<std::string> filter;
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kScope, scope);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kList, filter);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, SCOPE, scope);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, LIST, filter);
     filter.erase(std::remove_if(filter.begin(), filter.end(),
                                 [](const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }),
-                                filter.end());
+                 filter.end());
     list = std::move(filter);
     if (DebuggerConfig::GetInstance().GetDebugLevel() == DebuggerLevel::L2) {
         matcher.Parse(list);
@@ -370,24 +390,24 @@ void StatisticsCfg::Parse(const nlohmann::json& content)
 void DumpTensorCfg::Parse(const nlohmann::json& content)
 {
     std::vector<std::string> filter;
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kScope, scope);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kList, filter);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, SCOPE, scope);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, LIST, filter);
     filter.erase(std::remove_if(filter.begin(), filter.end(),
                                 [](const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }),
-                                filter.end());
+                 filter.end());
     list = std::move(filter);
     if (DebuggerConfig::GetInstance().GetDebugLevel() == DebuggerLevel::L2) {
         matcher.Parse(list);
     }
     DebuggerCfgParseDataMode(content, direction, inout);
-    PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, kFileFormat, DumpFileFormatEnum2Name, fileFormat);
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kBackwardInput, backwardInput);
+    PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, FILE_FORMAT, DUMP_FILE_FORMAT_ENUM_2_NAME, fileFormat);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, BACKWARD_INPUT, backwardInput);
 }
 
 void OverflowCheckCfg::Parse(const nlohmann::json& content)
 {
-    PARSE_OPTIONAL_FIELD_CHECK_RET(content, kOverflowNums, overflowNums);
-    PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, kCheckMode, OpCheckLevelEnum2Name, checkMode);
+    PARSE_OPTIONAL_FIELD_CHECK_RET(content, OVERFLOW_NUMS, overflowNums);
+    PARSE_OPTIONAL_FIELD_TRANS_CHECK_RET(content, CHECK_MODE, OP_CHECK_LEVEL_ENUM_2_NAME, checkMode);
 }
 
 void DebuggerConfig::Reset()
@@ -426,14 +446,14 @@ void DebuggerConfig::Parse()
             iter = content.find(name);                            \
             if (iter != content.end()) {                          \
                 member = std::make_shared<basetype>();            \
-                member->Parse(*(iter));                             \
+                ((member)->Parse(*(iter)));                             \
             }                                                     \
         }                                                         \
     } while (0)
 
-    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_STATISTICS, kTaskStatistics, statisticCfg, StatisticsCfg);
-    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_TENSOR, kTaskDumpTensor, dumpTensorCfg, DumpTensorCfg);
-    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_OVERFLOW_CHECK, kTaskOverflowCheck, overflowCheckCfg, OverflowCheckCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_STATISTICS, TASK_STATISTICS, statisticCfg, StatisticsCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_DUMP_TENSOR, TASK_DUMP_TENSOR, dumpTensorCfg, DumpTensorCfg);
+    PARSE_SUBTASK_CONFIG(DebuggerTaskType::TASK_OVERFLOW_CHECK, TASK_OVERFLOW_CHECK, overflowCheckCfg, OverflowCheckCfg);
 
 #undef PARSE_SUBTASK_CONFIG
     return;
@@ -458,8 +478,8 @@ int32_t DebuggerConfig::LoadConfig(const std::string& framework, const std::stri
         return -1;
     }
 
-    int32_t enumId = GetEnumIdFromName(FrameworkEnum2Name, framework);
-    if (enumId == debuggerInvalidEnum) {
+    int32_t enumId = GetEnumIdFromName(FRAMEWORK_ENUM_2_NAME, framework);
+    if (enumId == DEBUGGER_INVALID_ENUM) {
         LOG_ERROR(DebuggerErrno::ERROR_UNKNOWN_VALUE, "Unknown framework " + framework +  ".");
         return -1;
     }

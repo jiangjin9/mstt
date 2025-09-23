@@ -90,7 +90,7 @@ class KernelKbykDump:
 
         self.dump_json[KernelKbykDump.COMMON_SETTINGS] = common_set
         self.dump_json[KernelKbykDump.E2E_SETTINGS] = e2e_set
-    
+
     @staticmethod
     def _process_hash(value):
         if ms_version <= "2.7.0" and (value == Const.HASH or value == Const.MD5):

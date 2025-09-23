@@ -20,12 +20,13 @@ from difflib import SequenceMatcher
 from typing import Union, List, Dict, Any
 import pandas as pd
 
+from msprobe.core.common.utils import check_extern_input_list
 from msprobe.core.config_check.checkers.base_checker import BaseChecker
 from msprobe.core.config_check.config_checker import register_checker_item
 from msprobe.core.config_check.utils.utils import compare_dict, config_checking_print, update_dict, process_pass_check
 from msprobe.core.config_check.utils.hyperparameter_parser import ParserFactory
-from msprobe.core.common.file_utils import (os_walk_for_files, create_file_in_zip, load_json, create_file_with_list,
-                                            FileOpen, load_yaml)
+from msprobe.core.common.file_utils import (check_file_or_directory_path, create_file_in_zip, load_json,
+                                            load_yaml)
 from msprobe.core.common.const import Const
 
 
@@ -33,6 +34,20 @@ dirpath = os.path.dirname(__file__)
 hyperparameters_path = os.path.join(dirpath, "../resource/hyperparameter.yaml")
 parameter_name_mapping = load_yaml(os.path.realpath(hyperparameters_path))
 hyperparameters_dict = {}
+
+
+def refine_json_keys(json_dcit):
+    new_dict = {}
+    for key in json_dcit.keys():
+        new_key = key.split(Const.SEP)[-1].replace("-", "_")
+        new_dict[new_key] = key 
+    return new_dict       
+
+
+def to_str_if_number(value):
+    if isinstance(value, (int, float)):
+        return str(value)
+    return value
 
 
 @register_checker_item("hyperparameter")
@@ -47,13 +62,13 @@ class HyperparameterChecker(BaseChecker):
         output_zip_path = pack_input.output_zip_path
 
         if shell_path:
-            if not isinstance(shell_path, list):
-                raise TypeError("shell_path should be a list of file paths.")
+            check_extern_input_list(shell_path)
 
             hyperparameters = {}
             parser_factory = ParserFactory()
             for script_path in shell_path:
                 if os.path.isfile(script_path):
+                    check_file_or_directory_path(script_path)
                     parser = parser_factory.get_parser(os.path.splitext(script_path)[1])
                     update_dict(hyperparameters, parser.run(os.path.realpath(script_path)))
                 else:
@@ -91,13 +106,17 @@ class HyperparameterChecker(BaseChecker):
     @staticmethod
     def compare_param(bench_params, cmp_params, file_name):
         all_diffs = []
-        bench_param_names = bench_params.keys()
-        for bench_param_name in bench_param_names:
+        bench_params_refined = refine_json_keys(bench_params)
+        cmp_params_refined = refine_json_keys(cmp_params)
+
+        for bench_param_name in bench_params_refined.keys():
             matched_cmp_param_name, matched_with = HyperparameterChecker._fuzzy_match_parameter(bench_param_name,
-                                                                                                cmp_params)
-            bench_param_value = bench_params[bench_param_name]
+                                                                                                cmp_params_refined)
+            matched_cmp_param_name = cmp_params_refined.get(matched_cmp_param_name)
+            bench_param_name = bench_params_refined.get(bench_param_name)
+            bench_param_value = to_str_if_number(bench_params[bench_param_name])
             if matched_cmp_param_name:
-                cmp_param_value = cmp_params[matched_cmp_param_name]
+                cmp_param_value = to_str_if_number(cmp_params[matched_cmp_param_name])
                 if bench_param_value != cmp_param_value:
                     all_diffs.append(
                         [file_name, bench_param_name, matched_cmp_param_name, bench_param_value, cmp_param_value,

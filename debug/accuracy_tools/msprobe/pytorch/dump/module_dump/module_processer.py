@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import threading
 import sys
 from collections import OrderedDict
 
@@ -21,8 +22,9 @@ from torch.utils.hooks import BackwardHook, RemovableHandle
 
 from msprobe.core.common.const import Const
 from msprobe.core.common.runtime import Runtime
-from msprobe.core.data_dump.scope import BaseScope, ModuleRangeScope, MixRangeScope
+from msprobe.core.common.utils import ModuleQueue, ThreadSafe
 from msprobe.core.common.megatron_utils import wrap_megatron_step, get_micro_step, is_megatron
+from msprobe.core.data_dump.scope import BaseScope, ModuleRangeScope, MixRangeScope
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import is_torch_nn_module, register_forward_pre_hook
 from msprobe.pytorch.dump.module_dump.hook_wrapper import wrap_setup_input_output_hook
@@ -39,6 +41,7 @@ def wrap_megatron_deallocate(func):
             out.data = torch.empty((1,), device=out.device, dtype=out.dtype, )
             return func(out_clone, deallocate_pipeline_outputs)
         return func(out, deallocate_pipeline_outputs)
+
     return wrapper_func
 
 
@@ -59,15 +62,15 @@ def wrap_forward_with_hook_safety(module):
                 hook_fn = list(module._forward_hooks.values())[0]
                 hook_fn(module, args, kwargs, exception_output)
             raise e
-
     if torch_version_above_or_equal_2:
         module.forward = wrapped_forward
 
 
 class ModuleProcesser:
+    module_queue = ModuleQueue()
     module_count = {}
-    module_stack = []
-    api_parent_node = ""
+    module_stack = {}
+    api_parent_node = {}
     module_node = {}
     module_bw_hook_kernels = {}
     module_with_backward_hook = {}
@@ -127,9 +130,10 @@ class ModuleProcesser:
 
     @classmethod
     def reset_module_stats(cls):
+        cls.module_queue = ModuleQueue()
         cls.module_count = {}
-        cls.module_stack = []
-        cls.api_parent_node = ""
+        cls.module_stack = {}
+        cls.api_parent_node = {}
         cls.module_node = {}
         cls.module_bw_hook_kernels = {}
         cls.enable_module_dump = False
@@ -169,6 +173,7 @@ class ModuleProcesser:
                 register_forward_pre_hook(module, forward_pre_hook)
 
     def build_module_hook(self, module_name, build_data_hook):
+        @ThreadSafe.synchronized
         def forward_pre_hook(module, args, kwargs=None):
             if kwargs is None:
                 kwargs = {}
@@ -199,15 +204,19 @@ class ModuleProcesser:
             hook_set = build_data_hook(BaseScope.Module_Type_Module, full_forward_name)
 
             def get_backward_pre_hook(full_backward_name):
+                @ThreadSafe.synchronized
                 def backward_pre_hook_fn(module, grad_output):
                     self.set_construct_info_in_pre_hook(full_backward_name)
+
                 return backward_pre_hook_fn
 
             def get_backward_hook(backward_data_hook, full_backward_name):
+                @ThreadSafe.synchronized
                 def backward_hook_fn(module, grad_input, grad_output):
                     new_output = backward_data_hook(module, grad_input, grad_output)
                     self.set_construct_info_in_hook(full_backward_name, is_forward=False)
                     return new_output
+
                 return backward_hook_fn
 
             if not ModuleProcesser.module_with_backward_hook.get(module_name):
@@ -221,6 +230,7 @@ class ModuleProcesser:
                 args = bw_hook.setup_input_hook(args)
             return (args, kwargs) if torch_version_above_or_equal_2 else args
 
+        @ThreadSafe.synchronized
         def forward_hook(module, args, kwargs_or_output, output_or_kwargs=None):
             if hasattr(module, 'msprobe_module_dump') and not self.enable_module_dump:
                 return output_or_kwargs if torch_version_above_or_equal_2 else kwargs_or_output
@@ -246,28 +256,37 @@ class ModuleProcesser:
         return forward_pre_hook
 
     def set_construct_info_in_pre_hook(self, full_name):
-        if self.module_stack:
-            ModuleProcesser.module_node[full_name] = self.module_stack[-1] if not is_megatron() else \
-                [self.module_stack[-1], get_micro_step()]
+        tid = threading.get_ident()
+        if tid not in self.module_stack:
+            ModuleProcesser.module_stack[tid] = []
+
+        if self.module_stack[tid]:
+            ModuleProcesser.module_node[full_name] = self.module_stack[tid][-1] if not is_megatron() \
+                else [self.module_stack[tid][-1], get_micro_step()]
         else:
-            ModuleProcesser.module_node[full_name] = None if not is_megatron() else [None, get_micro_step()]
-        ModuleProcesser.module_stack.append(full_name)
-        ModuleProcesser.api_parent_node = full_name if not is_megatron() else [full_name, get_micro_step()]
+            parent_name = ModuleProcesser.module_queue.find_last(full_name)
+            ModuleProcesser.module_node[full_name] = parent_name if not is_megatron() \
+                else [parent_name, get_micro_step()]
+
+        ModuleProcesser.module_queue.add_name(full_name)
+        ModuleProcesser.module_stack[tid].append(full_name)
+        ModuleProcesser.api_parent_node[tid] = full_name if not is_megatron() else [full_name, get_micro_step()]
         if self.scope:
             self.scope.begin_module(full_name)
 
     def set_construct_info_in_hook(self, full_name, is_forward=True):
+        tid = threading.get_ident()
         if torch_version_above_or_equal_2 or is_forward:
-            if self.module_stack:
-                ModuleProcesser.module_stack.pop()
-            if self.module_stack:
-                ModuleProcesser.api_parent_node = ModuleProcesser.module_stack[-1] if not is_megatron() else \
-                    [ModuleProcesser.module_stack[-1], get_micro_step()]
-            else:
-                ModuleProcesser.api_parent_node = None if not is_megatron() else [None, get_micro_step()]
+            ModuleProcesser.module_queue.remove_name(full_name)
+            ModuleProcesser.api_parent_node[tid] = None if not is_megatron() else [None, get_micro_step()]
+            if self.module_stack.get(tid):
+                ModuleProcesser.module_stack[tid].pop()
+            if self.module_stack.get(tid):
+                ModuleProcesser.api_parent_node[tid] = ModuleProcesser.module_stack[tid][-1] if not is_megatron() \
+                    else [ModuleProcesser.module_stack[tid][-1], get_micro_step()]
             if self.scope:
                 self.scope.end_module(full_name)
         else:
             if self.scope:
                 self.scope.begin_module(full_name)
-            ModuleProcesser.api_parent_node = full_name if not is_megatron() else [full_name, get_micro_step()]
+            ModuleProcesser.api_parent_node[tid] = full_name if not is_megatron() else [full_name, get_micro_step()]

@@ -13,16 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import concurrent
+import copy
 import csv
 import os
-import copy
 import threading
+import traceback
+from datetime import datetime, timezone, timedelta
 
-import concurrent
 from msprobe.core.common.const import Const, FileCheckConst
-from msprobe.core.common.file_utils import change_mode, FileOpen, save_json, load_json
-from msprobe.core.common.log import logger
 from msprobe.core.common.decorator import recursion_depth_decorator
+from msprobe.core.common.file_utils import change_mode, FileOpen, save_json, check_path_before_create
+from msprobe.core.common.log import logger
 
 lock = threading.Lock()
 
@@ -36,7 +38,9 @@ class DataWriter:
         self.free_benchmark_file_path = None
         self.dump_tensor_data_dir = None
         self.debug_file_path = None
+        self.dump_error_info_path = None
         self.flush_size = 1000
+        self.md5_flush_size = 5000
         self.larger_flush_size = 20000
         self.cache_data = {}
         self.cache_stack = {}
@@ -46,6 +50,7 @@ class DataWriter:
         self._error_log_initialized = False
         self._cache_logged_error_types = set()
         self.crc32_stack_list = []
+        self.data_updated = False
 
     @staticmethod
     def write_data_to_csv(result: list, result_header: tuple, file_path: str):
@@ -57,12 +62,32 @@ class DataWriter:
             spawn_writer = csv.writer(csv_file)
             if not is_exists:
                 spawn_writer.writerow(result_header)
-            spawn_writer.writerows([result,])
+            spawn_writer.writerows([result, ])
         is_new_file = not is_exists
         if is_new_file:
             change_mode(file_path, FileCheckConst.DATA_FILE_AUTHORITY)
 
-    @recursion_depth_decorator("JsonWriter: DataWriter._replace_stat_placeholders", max_depth=Const.DUMP_MAX_DEPTH)
+    @recursion_depth_decorator("JsonWriter: DataWriter._replace_crc32_placeholders")
+    def _replace_crc32_placeholders(self, data, crc32_results):
+        """
+        遍历 JSON 结构，将所有 md5_index 占位符替换成真实的 CRC32
+        """
+        if isinstance(data, dict):
+            for k, v in list(data.items()):
+                if k == Const.MD5_INDEX and isinstance(v, int):
+                    idx = v
+                    # 防越界
+                    crc = crc32_results[idx] if idx < len(crc32_results) else None
+                    # 删除占位符，改成真实字段
+                    del data[k]
+                    data[Const.MD5] = crc
+                else:
+                    self._replace_crc32_placeholders(v, crc32_results)
+        elif isinstance(data, (list, tuple)):
+            for item in data:
+                self._replace_crc32_placeholders(item, crc32_results)
+
+    @recursion_depth_decorator("JsonWriter: DataWriter._replace_stat_placeholders")
     def _replace_stat_placeholders(self, data, stat_result):
         if isinstance(data, dict):
             keys = list(data.keys())  # 获取当前所有键
@@ -74,15 +99,15 @@ class DataWriter:
                     else:
                         return
                     stat_values = stat_result[idx] if idx < len(stat_result) else [None] * 4
-                    # 构建新字段并删除旧键
+
                     new_entries = {
-                        "type": data["type"],
-                        "dtype": data["dtype"],
-                        "shape": data["shape"],
-                        "Max": stat_values[0],
-                        "Min": stat_values[1],
-                        "Mean": stat_values[2],
-                        "Norm": stat_values[3]
+                        Const.TYPE: data["type"],
+                        Const.DTYPE: data["dtype"],
+                        Const.SHAPE: data["shape"],
+                        Const.MAX: stat_values[0],
+                        Const.MIN: stat_values[1],
+                        Const.MEAN: stat_values[2],
+                        Const.NORM: stat_values[3],
                     }
                     del data[key]
 
@@ -107,6 +132,7 @@ class DataWriter:
         self.cache_stack = {}
         self.cache_construct = {}
         self.cache_debug = {}
+        self._cache_logged_error_types = set()
 
     def append_crc32_to_buffer(self, future: concurrent.futures.Future) -> int:
         """
@@ -150,9 +176,11 @@ class DataWriter:
         self.dump_tensor_data_dir = dump_path_aggregation.dump_tensor_data_dir
         self.free_benchmark_file_path = dump_path_aggregation.free_benchmark_file_path
         self.debug_file_path = dump_path_aggregation.debug_file_path
+        self.dump_error_info_path = dump_path_aggregation.dump_error_info_path
 
     def flush_data_periodically(self):
         dump_data = self.cache_data.get(Const.DATA)
+
         if not dump_data or not isinstance(dump_data, dict):
             return
 
@@ -164,13 +192,43 @@ class DataWriter:
         summary_mode = getattr(cfg, "summary_mode", None)
 
         if summary_mode == Const.MD5:
-            threshold = self.flush_size
+            threshold = self.md5_flush_size
         else:
             threshold = self.flush_size if length < self.larger_flush_size else self.larger_flush_size
 
         if length % threshold == 0:
             self.write_json()
 
+    def write_error_log(self, message: str, error_type: str):
+        """
+        写错误日志：
+          - 第一次调用时以 'w' 模式清空文件，之后都用 'a' 模式追加
+          - 添加时间戳
+          - 在 message 后写入当前的调用栈（方便追踪日志来源）
+        """
+        # 如果同类型错误已经记录过，跳过
+        if error_type in self._cache_logged_error_types:
+            return
+        # 否则添加到已记录集合，并继续写日志
+        self._cache_logged_error_types.add(error_type)
+
+        try:
+            mode = "w" if not self._error_log_initialized else "a"
+            self._error_log_initialized = True
+
+            check_path_before_create(self.dump_error_info_path)
+
+            with FileOpen(self.dump_error_info_path, mode) as f:
+                cst_timezone = timezone(timedelta(hours=8), name="CST")
+                timestamp = datetime.now(cst_timezone).strftime("%Y-%m-%d %H:%M:%S %z")
+                f.write(f"[{timestamp}] {message}\n")
+                f.write("Call stack (most recent call last):\n")
+
+                f.write("".join(traceback.format_stack()[:-1]))  # 去掉自己这一层
+                f.write("\n")
+        except Exception as e:
+            # 如果连写日志都失败了，就打印到 stderr
+            logger.warning(f"[FallbackError] Failed to write error log: {e}")
 
     def update_data(self, new_data):
         with lock:
@@ -182,6 +240,7 @@ class DataWriter:
                 logger.warning(f"The dump data({dump_data}) should be a dict.")
                 return
 
+            self.data_updated = True
             key = next(iter(new_data.keys()))
             if key in dump_data:
                 dump_data.get(key).update(new_data.get(key))
@@ -190,6 +249,7 @@ class DataWriter:
 
     def update_stack(self, name, stack_data):
         with lock:
+            self.data_updated = True
             api_list = self.cache_stack.get(stack_data)
             if api_list is None:
                 self.cache_stack.update({stack_data: [name]})
@@ -198,10 +258,12 @@ class DataWriter:
 
     def update_construct(self, new_data):
         with lock:
+            self.data_updated = True
             self.cache_construct.update(new_data)
 
     def update_debug(self, new_data):
         with lock:
+            self.data_updated = True
             self.cache_debug['data'].update(new_data)
 
     def write_data_json(self, file_path):
@@ -268,16 +330,20 @@ class DataWriter:
             stat_result = self.flush_stat_stack()
             # 遍历 cache_data，将占位符替换为最终统计值
             if stat_result:
+                self.data_updated = True
                 self._replace_stat_placeholders(self.cache_data, stat_result)
                 if self.cache_debug:
                     self._replace_stat_placeholders(self.cache_debug, stat_result)
 
-            # 2) 再 flush CRC32
             crc32_result = self.flush_crc32_stack()
             if crc32_result:
+                self.data_updated = True
                 self._replace_crc32_placeholders(self.cache_data, crc32_result)
                 if self.cache_debug:
                     self._replace_crc32_placeholders(self.cache_debug, crc32_result)
+
+            if not self.data_updated:
+                return
 
             if self.cache_data:
                 self.write_data_json(self.dump_file_path)
@@ -287,22 +353,4 @@ class DataWriter:
                 self.write_construct_info_json(self.construct_file_path)
             if self.cache_debug:
                 self.write_debug_info_json(self.debug_file_path)
-
-    def _replace_crc32_placeholders(self, data, crc32_results):
-        """
-        遍历 JSON 结构，将所有 md5_index 占位符替换成真实的 CRC32
-        """
-        if isinstance(data, dict):
-            for k, v in list(data.items()):
-                if k == Const.MD5_INDEX and isinstance(v, int):
-                    idx = v
-                    # 防越界
-                    crc = crc32_results[idx] if idx < len(crc32_results) else None
-                    # 删除占位符，改成真实字段
-                    del data[k]
-                    data[Const.MD5] = crc
-                else:
-                    self._replace_crc32_placeholders(v, crc32_results)
-        elif isinstance(data, (list, tuple)):
-            for item in data:
-                self._replace_crc32_placeholders(item, crc32_results)
+            self.data_updated = False
