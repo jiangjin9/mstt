@@ -39,8 +39,8 @@ impl<'a> PrevDFS<'a> {
         let mut cur = self;
 
         loop {
-            names.insert((cur.gid.clone(), cur.edge.from));
-            names.insert((cur.gid.clone(), cur.edge.to));
+            names.insert((cur.gid, cur.edge.from));
+            names.insert((cur.gid, cur.edge.to));
 
             if let Some(prev) = &cur.prev {
                 cur = **prev;
