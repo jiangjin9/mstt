@@ -364,6 +364,8 @@ class JsonGraphService(GraphServiceStrategy):
         match_node_links, error = GraphUtils.safe_load_data(meta_data.get('run'), config_file_name)
         if error:
             return {'success': False, 'error': '读取配置文件失败'}
+        if not match_node_links:
+            return {'success': False, 'error': GraphUtils.t('matchNodeLinksNullError')}
         task = graph_data.get('task')
         try:
             # 根据任务类型计算误差
