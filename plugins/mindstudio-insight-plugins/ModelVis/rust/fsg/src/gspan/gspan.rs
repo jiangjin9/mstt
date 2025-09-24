@@ -242,7 +242,7 @@ impl GSpan {
         // Enumerate all possible one edge extensions of the current substructure.
         for a_projected in projected.projections.iter() {
             let gid = a_projected.gid;
-            let history = History::build(a_projected);
+            let history = History::build(self.trans.get(gid).unwrap(), a_projected);
 
             // backward
             for i in (0..min_rm_path.len()).rev() {
@@ -548,7 +548,7 @@ impl GSpan {
         // 遍历产物 子图
         for cur in projected.projections.iter() {
             let cur = &**cur;
-            let history: History = History::build(cur);
+            let history: History = History::build(graph_is_min, cur);
             // 获取最尾边重点到当前边起点的反向边
             let backward_edge = get_backward(
                 graph_is_min,
@@ -579,7 +579,7 @@ impl GSpan {
         let mut root: BTreeMap<String, BTreeMap<usize, Projected>> = BTreeMap::new();
 
         for cur in projected.projections.iter() {
-            let history: History = History::build(cur);
+            let history: History = History::build(graph_is_min, cur);
             let edges = generate_edges(&history);
             if !edges.is_empty() {
                 for it in edges {

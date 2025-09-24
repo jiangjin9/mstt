@@ -48,9 +48,9 @@ impl Context {
                     self.name_key.insert(id.clone(), idx);
                     self.key_name.insert(idx, id);
                 }
-                for (idx, opType) in l_vec.into_iter().enumerate() {
-                    self.op_opkey.insert(opType.clone(), idx);
-                    self.opkey_op.insert(idx, opType);
+                for (idx, op_type) in l_vec.into_iter().enumerate() {
+                    self.op_opkey.insert(op_type.clone(), idx);
+                    self.opkey_op.insert(idx, op_type);
                 }
             }
             Err(err) => {
