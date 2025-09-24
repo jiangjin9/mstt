@@ -16,6 +16,7 @@
 import { invoke } from "@tauri-apps/api/core"
 import { useI18n, useMessage } from "hooks"
 import { useAtom, useSetAtom } from "jotai"
+import { useEffect } from "react"
 import { toast } from "sonner"
 import {
     dynamicVisibleAtom,
@@ -46,9 +47,21 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const [zoom, , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
     const setSubgraphs = useSetAtom(subgraphesAtom)
-    const { recentProjCacheAdd } = useRecentProjectStorage()
+    const { recentProjectList, recentProjCacheAdd } = useRecentProjectStorage()
     const t = useI18n()
     const { error } = useMessage()
+
+    const updateCache = async () => {
+        try {
+            await invoke<LayoutRet>("update_active_cache_list", { activePaths: recentProjectList })
+        } catch (err) {
+            error(err as RequestError)
+        }
+    }
+
+    useEffect(()=>{
+        updateCache()
+    },[])
 
     return async (path: string | null) => {
         if (!path || path === modelPath) return
