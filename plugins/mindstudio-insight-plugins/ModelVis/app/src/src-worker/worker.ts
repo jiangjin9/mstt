@@ -313,6 +313,13 @@ const handleDestroy = () => {
     MarkDynOp = false
     DisplayFsg = false
     MaxFsgs = null
+    TranslateX = 0
+    TranslateY = 0
+
+    ThumbnailCanvas = null
+    ThumbnailCtx = null
+    RectCanvas = null
+    RectCtx = null
 }
 
 const Handlers: PayloadHandlers = {
