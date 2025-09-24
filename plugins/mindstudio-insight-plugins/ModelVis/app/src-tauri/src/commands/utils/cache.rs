@@ -64,12 +64,42 @@ fn calculate_blake3_checksum<P: AsRef<Path>>(path: P) -> Result<String> {
     Ok(format!("{}", hash)) // 返回 64 字符十六进制字符串
 }
 
+/// 获取缓存目录
+pub fn get_cache_root<P: AsRef<Path>>(
+    graph_file_path: P,
+) -> PathBuf {
+    graph_file_path.as_ref()
+        .parent().unwrap_or_else(|| Path::new(".")).join("cache")
+}
+
+pub fn scan_cache_directory<P: AsRef<Path>>(cache_dir: P) -> AppResult<Vec<(String, PathBuf)>> {
+    if !cache_dir.as_ref().exists() {
+        return Ok(Vec::new()); // 目录不存在，返回空列表
+    }
+
+    let mut entries = Vec::new();
+
+    for entry in fs::read_dir(cache_dir.as_ref())
+        .map_err(|e| anyhow!(format!("Cannot read cache dir {}: {}", cache_dir.as_ref().display(), e)))?
+    {
+        let entry = entry.map_err(|e| anyhow!(format!("Fail to read entry: {}", e)))?;
+        let path = entry.path();
+
+        if path.is_dir() {
+            if let Some(dir_name) = path.file_name().and_then(|s| s.to_str()) {
+                entries.push((dir_name.to_string(), path));
+            }
+        }
+    }
+
+    Ok(entries)
+}
+
 /// 获取图的缓存文件的完整路径
 pub fn get_graph_cache_dir<P: AsRef<Path>>(
     graph_file_path: P,
 ) -> AppResult<PathBuf> {
-    let cache_root = graph_file_path.as_ref()
-        .parent().unwrap_or_else(|| Path::new(".")).join("cache");
+    let cache_root = get_cache_root(&graph_file_path);
     let dirname = generate_cache_dirname(&graph_file_path)?;
     let dir_path = cache_root.join(dirname);
 

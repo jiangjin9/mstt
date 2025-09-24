@@ -7,6 +7,7 @@ use tokio::sync::{oneshot, Mutex};
 use crate::commands::analyze_duration::analyze_duration;
 use crate::commands::layout_bin::layout_bin;
 use crate::commands::mine_fsg::mine_fsg;
+use crate::commands::update_active_cache_list::update_active_cache_list;
 
 // layout_bin 专用：取消令牌（用于中断正在运行的任务）
 pub struct LayoutCancelHandle {
@@ -32,7 +33,8 @@ pub fn run() {
         .manage(LayoutCancelHandle {
             sender: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![layout_bin, mine_fsg, analyze_duration])
+        .invoke_handler(tauri::generate_handler![layout_bin, mine_fsg, analyze_duration,
+            update_active_cache_list])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
