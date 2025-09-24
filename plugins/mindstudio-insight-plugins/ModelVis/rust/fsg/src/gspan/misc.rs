@@ -121,7 +121,7 @@ pub fn get_backward<'a, 'b>(
     }
     // 遍历从e2的终点出发的所有边
     for edge in &g.get_vertex(e2.to)?.edges {
-        if history.has_edge(&edge.id) || edge.to != e1.from {
+        if history.has_edge(edge.id) || edge.to != e1.from {
             continue;
         }
         // 找到一个边的终点是e1的起点
@@ -142,7 +142,7 @@ pub fn get_forward_pure<'a, 'b>(
 ) -> Vec<&'a Edge> {
     let mut result: Vec<&Edge> = Vec::with_capacity(8);
     for edge in &g.get_vertex(e.to).unwrap().edges {
-        if min_label > g.key_opkey[&edge.to] || history.has_vertex(&edge.to) {
+        if min_label > g.key_opkey[&edge.to] || history.has_vertex(edge.to) {
             continue;
         }
         result.push(&edge);
@@ -162,7 +162,7 @@ pub fn get_forward_rm_path<'a, 'b>(
 
     for edge in &g.get_vertex(e.from).unwrap().edges {
         let to_label_2 = g.key_opkey[&edge.to];
-        if e.to == edge.to || min_label > to_label_2 || history.has_vertex(&edge.to) {
+        if e.to == edge.to || min_label > to_label_2 || history.has_vertex(edge.to) {
             continue;
         }
         if (e.e_label == edge.e_label && to_label <= to_label_2) || e.e_label < edge.e_label {
