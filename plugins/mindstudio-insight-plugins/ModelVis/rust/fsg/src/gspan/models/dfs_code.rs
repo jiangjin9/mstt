@@ -1,8 +1,8 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
+use std::cmp::max;
 use smartstring::alias::String;
-use std::collections::HashSet;
 
 use super::projected::Projected;
 use crate::gspan::{
@@ -92,12 +92,12 @@ impl DFSCode {
         rm_path
     }
 
+    /// 加速运算 node 数
     pub fn count_node(&self) -> usize {
-        let mut count = HashSet::new();
+        let mut node_count: usize = 0;
         for dfs in &self.dfs_vec {
-            count.insert(&dfs.from);
-            count.insert(&dfs.to);
+            node_count = max(node_count, max(dfs.from, dfs.to) + 1);
         }
-        count.len()
+        node_count
     }
 }
