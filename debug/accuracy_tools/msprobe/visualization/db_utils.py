@@ -20,7 +20,7 @@ import re
 from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import change_mode, check_path_before_create, FileChecker
 from msprobe.core.common.const import FileCheckConst
-from msprobe.visualization.utils import GraphConst
+from msprobe.visualization.utils import GraphConst, update_shared_dict, update_pbar_info
 from msprobe.visualization.builder.msprobe_adapter import format_node_data
 
 TEXT_PRIMARY_KEY = 'TEXT PRIMARY KEY'
@@ -28,6 +28,7 @@ TEXT_NOT_NULL = 'TEXT NOT NULL'
 INTEGER_NOT_NULL = 'INTEGER NOT NULL'
 TEXT = 'TEXT'
 INTEGER = 'INTEGER'
+DB_INSERT_SIZE = 1000
 
 node_columns = {
     'id': TEXT_PRIMARY_KEY,
@@ -132,7 +133,7 @@ def create_insert_sql_from_dict(table_name, columns_dict, ignore_insert=False):
     return sql
 
 
-def to_db(db_path, create_table_sql, insert_sql, data, db_insert_size=10, pbar_info=None):
+def to_db(db_path, create_table_sql, insert_sql, data, pbar_info=None):
     if not os.path.exists(db_path):
         check_path_before_create(db_path)
     else:
@@ -146,6 +147,9 @@ def to_db(db_path, create_table_sql, insert_sql, data, db_insert_size=10, pbar_i
 
     total_data = len(data)
     commited_data = 0
+
+    if pbar_info:
+        update_shared_dict(pbar_info.current_stage_dict, pbar_info.task_id, 1)
     try:
         cursor = conn.cursor()
         cursor.execute(create_table_sql)
@@ -153,29 +157,15 @@ def to_db(db_path, create_table_sql, insert_sql, data, db_insert_size=10, pbar_i
             cursor.execute(insert_sql, data[0])
             conn.commit()
         else:
-            for i in range(0, total_data, db_insert_size):
-                batch = data[i:i + db_insert_size]
+            for i in range(0, total_data, DB_INSERT_SIZE):
+                batch = data[i:i + DB_INSERT_SIZE]
                 cursor.executemany(insert_sql, batch)
                 conn.commit()
 
                 if pbar_info:
                     commited_data += len(batch)
-                    progress = (commited_data * 100 // total_data) // pbar_info.stage_total
-                    stage_progress = pbar_info.stage_progress
-                    if pbar_info.is_compare:
-                        stage_progress = pbar_info.stage_progress * 3 if pbar_info.is_first_to_db else \
-                            pbar_info.stage_progress * 4
-                    progress += stage_progress
-                    if pbar_info.step:
-                        progress += GraphConst.PBAR_TOTAL * pbar_info.step
-                    if pbar_info.pbar is not None:
-                        if progress == pbar_info.total:
-                            # 卡99%，剩余的1%给db后处理函数
-                            progress -= 1
-                        pbar_info.pbar.n = progress
-                        pbar_info.pbar.refresh()
-                    elif pbar_info.progress_queue is not None:
-                        pbar_info.progress_queue.put((pbar_info.task_id, progress))
+                    update_pbar_info(pbar_info, commited_data, total_data)
+
     except sqlite3.Error as e:
         logger.error(f"An sqlite3 error occurred: {e}")
         raise RuntimeError("An sqlite3 error occurred") from e
@@ -219,7 +209,8 @@ def post_process_db(db_path, pbar_info=None):
     change_mode(db_path, FileCheckConst.DATA_FILE_AUTHORITY)
     if pbar_info:
         if pbar_info.progress_queue is not None:
-            pbar_info.progress_queue.put((GraphConst.POST_PROCESS_DB, pbar_info.total))
+            pbar_info.progress_queue.put(
+                (GraphConst.POST_PROCESS_DB, pbar_info.total, pbar_info.current_stage_dict.get(pbar_info.task_id)))
         elif pbar_info.pbar is not None:
             pbar_info.pbar.n = pbar_info.total
             pbar_info.pbar.refresh()
