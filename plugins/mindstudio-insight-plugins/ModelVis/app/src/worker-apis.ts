@@ -15,8 +15,12 @@
 
 import WebWorker from "worker"
 
-export const workerLayoutRs = (data: NodesEdges) =>
-    WebWorker.postMessage({ type: "rust-layout", data })
+export const workerLayoutRs = (data: NodesEdges) =>{
+    const {edges}= data;
+    const edgeList = edges.map(edge=>({...edge,points:edge.points.splice(0,2)}))
+    WebWorker.postMessage({ type: "rust-layout", data:{...data,edges:edgeList} })
+
+}
 
 type MainThreadInitPayload = Omit<InitPayload, "type" | "devicePixelRatio">
 export const workerInit = (payload: MainThreadInitPayload) => {

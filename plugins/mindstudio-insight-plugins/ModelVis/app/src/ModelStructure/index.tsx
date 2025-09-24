@@ -49,6 +49,7 @@ import Properties from "./Properties"
 import Fsg from "./Fsg"
 import { isEqual } from "lodash"
 import { Thumbnail } from "./Canvas/Thumbnail"
+import { loadImageAndJSON } from "libs/atlas"
 
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
@@ -132,7 +133,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
       })
   }, 8)
 
-  useEffect(() => {
+  const initCanvas = async () => {
     if (!width || !data) return
 
     const canvas = ref.current
@@ -147,6 +148,9 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     } catch (_e) {
       workerNewProj(data)
     }
+  }
+  useEffect(() => {
+    initCanvas()
   }, [data])
 
   useEffect(() => {
