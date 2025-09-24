@@ -24,7 +24,7 @@ from msprobe.core.common.log import logger
 from msprobe.visualization.builder.msprobe_adapter import get_input_output
 from msprobe.visualization.graph.graph import Graph
 from msprobe.visualization.graph.node_op import NodeOp
-from msprobe.visualization.utils import GraphConst
+from msprobe.visualization.utils import GraphConst, update_shared_dict, update_pbar_info
 from msprobe.visualization.db_utils import node_to_db, config_to_db
 
 
@@ -72,8 +72,6 @@ class GraphBuilder:
         config.graph_n.compare_mode = config.compare_mode
         node_to_db(config.graph_n, filename, pbar_info)
         if config.graph_b:
-            if pbar_info:
-                pbar_info.is_first_to_db = False
             config.graph_b.data_source = GraphConst.JSON_BENCH_KEY
             config.graph_b.step = config.step
             config.graph_b.rank = config.rank
@@ -139,6 +137,8 @@ class GraphBuilder:
 
     @staticmethod
     def _init_nodes(graph, construct_dict, data_dict, stack_dict, pbar_info=None):
+        if pbar_info:
+            update_shared_dict(pbar_info.current_stage_dict, pbar_info.task_id, 1)
         for i, (subnode_id, upnode_id) in enumerate(construct_dict.items()):
             upnode_id = GraphBuilder._handle_backward_inplace(construct_dict, subnode_id, upnode_id) if upnode_id \
                 else GraphBuilder._handle_backward_upnode_missing(construct_dict, subnode_id, upnode_id)
@@ -151,16 +151,7 @@ class GraphBuilder:
             GraphBuilder._create_or_get_node(graph, [data_dict, stack_dict], node_op, subnode_id, upnode)
 
             if pbar_info:
-                progress = ((i + 1) * 100 // len(construct_dict)) // pbar_info.stage_total
-                if not pbar_info.is_first_build:
-                    progress += pbar_info.stage_progress
-                if pbar_info.step:
-                    progress += GraphConst.PBAR_TOTAL * pbar_info.step
-                if pbar_info.pbar is not None:
-                    pbar_info.pbar.n = progress
-                    pbar_info.pbar.refresh()
-                elif pbar_info.progress_queue is not None:
-                    pbar_info.progress_queue.put((pbar_info.task_id, progress))
+                update_pbar_info(pbar_info, i + 1, len(construct_dict))
 
 
     @staticmethod
