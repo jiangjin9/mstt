@@ -1,7 +1,6 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::sync::atomic::{AtomicUsize, Ordering};
 use smartstring::alias::String;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -15,18 +14,18 @@ pub struct Edge {
 }
 
 impl Edge {
-    pub const NIL_E_LABEL: &'static str = "<NIL>";
+    pub const NIL_E_LABEL: &'static str = "E";
 
     pub fn new(
+        id: usize,
         from: usize,
         to: usize,
         from_label: usize,
         to_label: usize,
         e_label: Option<String>,
     ) -> Edge {
-        static COUNTER: AtomicUsize = AtomicUsize::new(1);
         Edge {
-            id: COUNTER.fetch_add(1, Ordering::Relaxed),
+            id,
             from,
             to,
             from_label,
