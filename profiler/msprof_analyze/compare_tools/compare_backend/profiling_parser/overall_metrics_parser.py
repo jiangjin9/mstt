@@ -12,6 +12,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import copy
+
 from msprof_analyze.prof_common.db_manager import DBManager
 from msprof_analyze.compare_tools.compare_backend.compare_bean.origin_data_bean.db_data_bean.framework_api_bean import \
     FrameworkApiBean
@@ -76,7 +78,7 @@ class OverallMetricsParser:
             return []
 
         intervals.sort(key=lambda x: x[0])
-        merged = [intervals[0]]
+        merged = [copy.deepcopy(intervals[0])]
         for current in intervals[1:]:
             # 获取合并列表中最后一个区间的结束位置
             last_merged_end = merged[-1][1]
@@ -240,7 +242,7 @@ class OverallMetricsParser:
                 else:
                     self.npu_db_parser.result_data.overall_metrics.update_fa_fwd_vector_info(kernel.dur)
         elif cpu_op.is_conv_for_cpu_op():
-            if self.npu_db_parser.is_backward(cpu_op):
+            if cpu_op.is_bwd_for_cpu_op():
                 if kernel.is_cube_kernel_cat(self.pmu_data):
                     self.npu_db_parser.result_data.overall_metrics.update_conv_bwd_cube_info(kernel.dur)
                 else:
