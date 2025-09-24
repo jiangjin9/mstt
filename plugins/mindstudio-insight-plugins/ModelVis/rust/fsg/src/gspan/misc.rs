@@ -125,10 +125,8 @@ pub fn get_backward<'a, 'b>(
             continue;
         }
         // 找到一个边的终点是e1的起点
-        if e1.e_label < edge.e_label
-            || (e1.e_label == edge.e_label
-                && g.key_opkey[&e1.to]
-                    <= g.key_opkey[&e2.to])
+        if (e1.e_label == edge.e_label && g.key_opkey[&e1.to] <= g.key_opkey[&e2.to]) ||
+            e1.e_label < edge.e_label
         {
             return Some(&edge);
         }
@@ -167,7 +165,7 @@ pub fn get_forward_rm_path<'a, 'b>(
         if e.to == edge.to || min_label > to_label_2 || history.has_vertex(&edge.to) {
             continue;
         }
-        if e.e_label < edge.e_label || (e.e_label == edge.e_label && to_label <= to_label_2) {
+        if (e.e_label == edge.e_label && to_label <= to_label_2) || e.e_label < edge.e_label {
             result.push(&edge);
         }
     }
