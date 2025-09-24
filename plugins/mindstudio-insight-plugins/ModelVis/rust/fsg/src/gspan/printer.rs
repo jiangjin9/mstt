@@ -77,7 +77,7 @@ impl Printer {
         max_inner_sup: usize,
         id: usize,
         item: &(DFSCode, Vec<FxHashSet<(usize, usize)>>),
-        edges_list: Vec<Vec<&Edge>>,
+        edges_list: &mut Vec<Vec<&Edge>>,
     ) {
         if let Some(out_type) = &self.out_type {
             match out_type {
@@ -146,27 +146,42 @@ fn report_txt(
     min_inner_sup: usize,
     max_inner_sup: usize,
     item: &(DFSCode, Vec<FxHashSet<(usize, usize)>>),
-    edges_list: Vec<Vec<&Edge>>,
+    edges_list: &mut Vec<Vec<&Edge>>,
 ) -> String {
     let mut lines: Vec<String> = vec![];
 
-    let g = item.0.to_graph(id, false);
+    let g = item.0.to_graph(id, true);
     let total = item.1.len();
     lines.push("\n".to_string());
     lines.push(graph_to_str_repr(&g, Some((sup, min_inner_sup, max_inner_sup, total))));
     lines.push("\n".to_string());
 
-    for (index, line) in item.1.iter().enumerate() {
+    let mut sorted = Vec::with_capacity(item.1.len());
+    for (idx, s) in item.1.iter().enumerate() {
+        let mut v: Vec<usize> = s.iter().map(|x| x.1).collect();
+        v.sort_unstable();
+        sorted.push((idx, v));
+    }
+    sorted.sort_unstable_by(|a, b| a.1.cmp(&b.1));
+    for (index, line) in sorted.into_iter() {
         let vertex_content = line
             .iter()
-            .map(|l| format!("{}/k:{}", l.0, &l.1))
+            .map(|l| format!("k:{}", l))
             .collect::<Vec<String>>()
             .join(", ");
         lines.push(format!("${}| {}\n", line.len(), vertex_content));
-
+        
+        edges_list[index].sort_unstable_by_key(|&e| e.id);
         let edge_content = edges_list[index]
             .iter()
-            .map(|e| format!(" e| k:{}/o:{}-{}-k:{}/o:{}", &e.from, &e.from_label, &e.e_label, &e.to, &e.to_label))
+            .map(|&e| {
+                let (f, fl, t, tl) = if e.from < e.to {
+                    (&e.from, &e.from_label, &e.to, &e.to_label)
+                } else {
+                    (&e.to, &e.to_label, &e.from, &e.from_label)
+                };
+                format!(" e| k:{}/o:{}-{}-k:{}/o:{}", f, fl, e.e_label, t, tl)
+            })
             .collect::<Vec<String>>()
             .join("\n");
         lines.push(edge_content);

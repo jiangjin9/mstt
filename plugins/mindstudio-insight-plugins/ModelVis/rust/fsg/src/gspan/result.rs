@@ -64,11 +64,11 @@ impl MaxDFSCodeGraphResult {
             return false;
         }
         let item = (dfs_code.clone(), projected.to_vertex_names_list());
-        let edges_list = projected.to_edges_list();
+        let mut edges_list = projected.to_edges_list();
         let printer = printer::get_printer();
         {
             let mut p = printer.lock().unwrap();
-            p.write_result(sup, 0, 0, self.value.len(), &item, edges_list);
+            p.write_result(sup, 0, 0, self.value.len(), &item, &mut edges_list);
         }
         self.value.push(item);
         true
@@ -81,7 +81,7 @@ impl MaxDFSCodeGraphResult {
                 let mut optype_struct = String::new();
                 if let Some(first) = v.1.iter().next() {
                     if let Some(graph_id) = first.iter().next().map(|(gid, _)| *gid) {
-                        let g = v.0.to_graph(graph_id, false);
+                        let g = v.0.to_graph(graph_id, true);
                         optype_struct = g.vertices.iter()
                             .map(|v| ctx.opkey_op[&v.label].clone()).collect::<Vec<String>>().join(",").into();
                     }
