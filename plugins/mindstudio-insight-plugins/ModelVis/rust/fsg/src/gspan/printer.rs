@@ -48,18 +48,12 @@ impl Printer {
     pub fn write_context(&mut self, ctx: &Context) {
         if let Some(out) = &mut self.out {
             out.write("key_name:\n".as_bytes()).expect("ERR: Context Stream");
-            let mut vec1: Vec<_> = ctx.key_name.clone().into_iter().collect();
-            // 根据 key 排序
-            vec1.sort_by(|a, b| a.0.cmp(&b.0));
-            for (key, name) in &vec1 {
-                writeln!(out, "k:{}\t{}", key, name).expect("ERR: Context Stream");
+            for key in 0..ctx.key_name.len() {
+                writeln!(out, "k:{}\t{}", key, ctx.key_name[&key]).expect("ERR: Context Stream");
             }
             out.write("opkey_op:\n".as_bytes()).expect("ERR: Context Stream");
-            let mut vec2: Vec<_> = ctx.opkey_op.clone().into_iter().collect();
-            // 根据 key 排序
-            vec2.sort_by(|a, b| a.0.cmp(&b.0));
-            for (opkey, op) in &vec2 {
-                writeln!(out, "o:{}\t{}", opkey, op).expect("ERR: Context Stream");
+            for opkey in 0..ctx.opkey_op.len() {
+                writeln!(out, "o:{}\t{}", opkey, ctx.opkey_op[&opkey]).expect("ERR: Context Stream");
             }
             out.write("---------\n".as_bytes()).expect("ERR: Context Stream");
 
