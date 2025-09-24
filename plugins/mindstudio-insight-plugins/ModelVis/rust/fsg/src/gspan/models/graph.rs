@@ -38,26 +38,30 @@ impl Graph {
 
     pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
         for (from, to, e_label) in data {
+            // label 小的节点为 from
+            // label 大的节点为 to
             // 默认要 from 节点添加 (from, to) 的边
-            if let Some(f_vertex) = self.vertices.iter_mut().find(|x| x.name == from) {
-                if let Some(to_label) = self.key_opkey.get(&to) {
-                    let edge =
-                        Edge::new(from, to, f_vertex.label.clone(), to_label.clone(), e_label.clone());
-                    f_vertex.push(edge);
-                    self.edge_size += 1;
-                }
-            }
+            let f_label = self.get_vertex(from).unwrap().label;
+            let t_label = self.get_vertex(to).unwrap().label;
+            
+            let (small_label, large_label, small_id, large_id) =
+                if f_label < t_label {
+                    (f_label, t_label, from, to)
+                } else {
+                    (t_label, f_label, to, from)
+                };
+            
+            let edge =
+                Edge::new(self.edge_size, small_id, large_id, small_label, large_label, e_label.clone());
+            
+            self.get_vertex_mut(small_id).unwrap().push(edge);
+            
             if !self.directed {
-                // 无向图，要 to 节点添加 (to, from) 的边
-                if let Some(t_vertex) = self.vertices.iter_mut().find(|x| x.name == to) {
-                    if let Some(from_label) = self.key_opkey.get(&from) {
-                        let edge =
-                            Edge::new(to, from, from_label.clone(), t_vertex.label.clone(), e_label);
-                        t_vertex.push(edge);
-                        // 不必重复添加 edge_size
-                    }
-                }
+                let reverse_edge =
+                    Edge::new(self.edge_size, large_id, small_id, large_label, small_label, e_label);
+                self.get_vertex_mut(large_id).unwrap().push(reverse_edge);
             }
+            self.edge_size += 1;
         }
     }
 }
@@ -78,36 +82,32 @@ impl Graph {
 
     fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
         for (from, to) in edges {
+            // label 小的节点为 from
+            // label 大的节点为 to
             // 默认要 from 节点添加 (from, to) 的边
-            if let Some(f_vertex) = self.get_vertex_mut(ctx.name_key[from.as_str()]) {
-                if let Some(&to_label) = ctx.name_opkey.get(to.as_str()) {
-                    let edge = Edge::new(
-                        ctx.name_key[from.as_str()],
-                        ctx.name_key[to.as_str()],
-                        f_vertex.label,
-                        to_label,
-                        Some(Edge::NIL_E_LABEL.into()),
-                    );
-                    f_vertex.push(edge);
-                    self.edge_size += 1;
-                }
-            }
+            let f_id = ctx.name_key[from.as_str()];
+            let t_id = ctx.name_key[to.as_str()];
+            let f_label = self.get_vertex(f_id).unwrap().label;
+            let t_label = self.get_vertex(t_id).unwrap().label;
+
+            let (small_label, large_label, small_id, large_id) =
+                if f_label < t_label {
+                    (f_label, t_label, f_id, t_id)
+                } else {
+                    (t_label, f_label, t_id, f_id)
+                };
+
+            let edge =
+                Edge::new(self.edge_size, small_id, large_id, small_label, large_label, Some(Edge::NIL_E_LABEL.into()));
+
+            self.get_vertex_mut(small_id).unwrap().push(edge);
+
             if !self.directed {
-                // 无向图，要 to 节点添加 (to, from) 的边
-                if let Some(t_vertex) = self.get_vertex_mut(ctx.name_key[to.as_str()]) {
-                    if let Some(&from_label) = ctx.name_opkey.get(from.as_str()) {
-                        let edge = Edge::new(
-                            ctx.name_key[to.as_str()],
-                            ctx.name_key[from.as_str()],
-                            from_label,
-                            t_vertex.label,
-                            Some(Edge::NIL_E_LABEL.into()),
-                        );
-                        t_vertex.push(edge);
-                        // 不必重复添加 edge_size
-                    }
-                }
+                let reverse_edge =
+                    Edge::new(self.edge_size, large_id, small_id, large_label, small_label, Some(Edge::NIL_E_LABEL.into()));
+                self.get_vertex_mut(large_id).unwrap().push(reverse_edge);
             }
+            self.edge_size += 1;
         }
     }
 }
@@ -122,7 +122,9 @@ impl Graph {
             graph.key_opkey.insert(key, opkey);
             graph.add_vertex(key, opkey);
         }
-        graph.build_edges(&raw.edges, ctx);
+        let mut edges = raw.edges.clone();
+        edges.sort_unstable();
+        graph.build_edges(&edges, ctx);
 
         graph
     }
