@@ -64,7 +64,7 @@ static std::string generateTraceId(int32_t pid)
 LibkinetoConfigManager::LibkinetoConfigManager()
 {
     managerThread_ = new std::thread(&LibkinetoConfigManager::start, this);
-    if (managerThread_ == nullptr) {
+    if (!managerThread_) {
         LOG(ERROR) << "LibkinetoConfigManager managerThread_ new buffer failed.";
     }
 }
