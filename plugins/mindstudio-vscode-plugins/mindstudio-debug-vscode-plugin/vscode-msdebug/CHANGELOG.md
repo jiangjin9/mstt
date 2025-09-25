@@ -10,8 +10,10 @@ All notable changes to the "MindStudio Debug VSCode Plugin" extension will be do
 
 ### Fixed
 
-- 调试命令行打印冗余日志
+- 移除调试命令行打印冗余日志
 - 优化对配置参数的路径校验
+- 优化了coredump调试功能信息布局
+- 优化了异常表达式导致的右下角弹窗
 
 ## [v1.0.5] - 2025-05-14
 
