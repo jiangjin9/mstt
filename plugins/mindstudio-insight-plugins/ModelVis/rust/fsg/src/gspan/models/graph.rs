@@ -1,8 +1,7 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashMap;
-
+use std::collections::{HashMap, HashSet};
 use crate::context::Context;
 use crate::gspan::models::{edge::Edge, vertex::Vertex};
 use parser::Model;
@@ -38,28 +37,18 @@ impl Graph {
 
     pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
         for (from, to, e_label) in data {
-            // label 小的节点为 from
-            // label 大的节点为 to
             // 默认要 from 节点添加 (from, to) 的边
             let f_label = self.get_vertex(from).unwrap().label;
             let t_label = self.get_vertex(to).unwrap().label;
-
-            let (small_label, large_label, small_id, large_id) =
-                if f_label < t_label {
-                    (f_label, t_label, from, to)
-                } else {
-                    (t_label, f_label, to, from)
-                };
-
             let edge =
-                Edge::new(self.edge_size, small_id, large_id, small_label, large_label, e_label.clone());
+                Edge::new(self.edge_size, from, to, f_label, t_label, e_label.clone());
 
-            self.get_vertex_mut(small_id).unwrap().push(edge);
-
+            self.get_vertex_mut(from).unwrap().push(edge);
+            
             if !self.directed {
                 let reverse_edge =
-                    Edge::new(self.edge_size, large_id, small_id, large_label, small_label, e_label);
-                self.get_vertex_mut(large_id).unwrap().push(reverse_edge);
+                    Edge::new(self.edge_size, to, from, t_label, f_label, e_label);
+                self.get_vertex_mut(to).unwrap().push(reverse_edge);
             }
             self.edge_size += 1;
         }
@@ -87,25 +76,18 @@ impl Graph {
             // 默认要 from 节点添加 (from, to) 的边
             let f_id = ctx.name_key[from.as_str()];
             let t_id = ctx.name_key[to.as_str()];
-            let f_label = self.get_vertex(f_id).unwrap().label;
-            let t_label = self.get_vertex(t_id).unwrap().label;
-
-            let (small_label, large_label, small_id, large_id) =
-                if f_label < t_label {
-                    (f_label, t_label, f_id, t_id)
-                } else {
-                    (t_label, f_label, t_id, f_id)
-                };
+            let f_label = self.key_opkey[&f_id];
+            let t_label = self.key_opkey[&t_id];
 
             let edge =
-                Edge::new(self.edge_size, small_id, large_id, small_label, large_label, Some(Edge::NIL_E_LABEL.into()));
+                Edge::new(self.edge_size, f_id, t_id, f_label, t_label, Some(Edge::NIL_E_LABEL.into()));
 
-            self.get_vertex_mut(small_id).unwrap().push(edge);
+            self.get_vertex_mut(f_id).unwrap().push(edge);
 
             if !self.directed {
                 let reverse_edge =
-                    Edge::new(self.edge_size, large_id, small_id, large_label, small_label, Some(Edge::NIL_E_LABEL.into()));
-                self.get_vertex_mut(large_id).unwrap().push(reverse_edge);
+                    Edge::new(self.edge_size, t_id, f_id, t_label, f_label, Some(Edge::NIL_E_LABEL.into()));
+                self.get_vertex_mut(t_id).unwrap().push(reverse_edge);
             }
             self.edge_size += 1;
         }

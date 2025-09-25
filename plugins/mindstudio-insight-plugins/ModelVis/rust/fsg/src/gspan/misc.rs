@@ -1,11 +1,7 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::{HashMap, HashSet};
-
 use rustc_hash::FxHashSet;
-use smartstring::alias::String;
-
 use crate::gspan::models::{
     edge::Edge, graph::Graph, history::History, projected::Projected, vertex::Vertex,
 };
@@ -26,74 +22,28 @@ pub fn support(projected: &Projected) -> usize {
     size
 }
 
-// 简单判断某个子图模式在单个图中的支持度是否大于 x
-// 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的相同图的数量
-// CORE：特殊处理，要去掉节点完全相同的投影情况
+/// 简单判断某个子图模式在单个图中的支持度是否大于 x
+/// 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的相同图的数量
+/// CORE：特殊处理，要去掉节点完全相同的投影情况
+/// 在同一个 DFS 模式下，结构是固定的（比如只包含两条边），所以：
+/// - 如果两个嵌入对应同一个 DFS 模式（即同一个子图结构），且顶点集合相同，
+/// - 那么它们使用的边 ID 集合也应相同（因为模式定义了哪些边存在）
 pub fn is_inner_support_greater(projected: &Projected, x: usize) -> bool {
-    let mut count_map = HashMap::<usize, usize>::new();
-
-    let mut unify_vertices_set: FxHashSet<String> = HashSet::default();
+    let mut unify_set = FxHashSet::default();
     for cur in projected.projections.iter() {
-        let mut vertices_str_list: Vec<String> = cur
-            .get_vertex_names()
-            .iter()
-            .map(|f| format!("{}/{}", &f.0, &f.1).into())
-            .collect();
-        vertices_str_list.sort();
-        let vertices_str = vertices_str_list.into_iter().collect::<String>();
-        // 如果存在
-        if unify_vertices_set.contains(&vertices_str) {
-            continue;
+        // 预估边数（gSpan 子图通常 ≤ 10 个节点）
+        let edges = cur.get_edges();
+        let mut vec = Vec::with_capacity(edges.len());
+        for e in edges {
+            vec.push(e.id);
         }
-
-        unify_vertices_set.insert(vertices_str);
-        count_map
-            .entry(cur.gid)
-            .and_modify(|v| *v += 1)
-            .or_insert(1);
-        if count_map.values().any(|num| *num >= x) {
+        vec.sort_unstable();
+        if unify_set.insert(vec) && unify_set.len() >= x {
             return true;
         }
     }
 
     false
-}
-
-// 计算某个子图模式在单个图中的支持度
-// 计算 projected 内的 PrevDFS 的实值个数，即 projected 中所表示的子图模式出现过的相同图的数量
-// CORE：特殊处理，要去掉节点完全相同的投影情况
-pub fn inner_support(projected: &Projected) -> (usize, usize) {
-    let mut count_map = HashMap::<usize, usize>::new();
-
-    let mut unify_vertices_set: FxHashSet<String> = HashSet::default();
-    for cur in projected.projections.iter() {
-        let mut vertices_str_list: Vec<String> = cur
-            .get_vertex_names()
-            .iter()
-            .map(|f| format!("{}/{}", &f.0, &f.1).into())
-            .collect();
-        vertices_str_list.sort();
-        let vertices_str = vertices_str_list.into_iter().collect::<String>();
-        // 如果存在
-        if unify_vertices_set.contains(&vertices_str) {
-            continue;
-        }
-
-        unify_vertices_set.insert(vertices_str);
-        count_map
-            .entry(cur.gid)
-            .and_modify(|v| *v += 1)
-            .or_insert(1);
-    }
-
-    let mut min = usize::MAX;
-    let mut max = usize::MIN;
-    for (_, v) in count_map.iter() {
-        min = if min > *v { *v } else { min };
-        max = if max < *v { *v } else { max };
-    }
-
-    (min, max)
 }
 
 // 获取图中某节点引出的有效边（from.label <= to.label）, 用于构造 DFSCode
