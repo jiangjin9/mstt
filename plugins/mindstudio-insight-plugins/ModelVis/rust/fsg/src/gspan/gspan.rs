@@ -180,7 +180,7 @@ impl GSpan {
 
         /*
          * We just outputted a frequent sub-graph. As it is frequent enough, so
-         * mingt be its (n+1)-extension-graphs, hence we enumerate them all.
+         * might be its (n+1)-extension-graphs, hence we enumerate them all.
          */
         let min_rm_path = dfs_code.build_rm_path();
         let min_label = dfs_code.get_dfs(0).from_label;
@@ -242,12 +242,12 @@ impl GSpan {
         // Enumerate all possible one edge extensions of the current substructure.
         for a_projected in projected.projections.iter() {
             let gid = a_projected.gid;
-            let history = History::build(self.trans.get(gid).unwrap(), a_projected);
+            let history = History::build(&self.trans[gid], a_projected);
 
             // backward
             for i in (0..min_rm_path.len()).rev() {
                 let e = get_backward(
-                    self.trans.get(gid).unwrap(),
+                    &self.trans[gid],
                     history.histories.get(min_rm_path[i]).unwrap(),
                     history.histories.get(min_rm_path[0]).unwrap(),
                     &history,
@@ -302,16 +302,17 @@ impl GSpan {
         (new_fwd_root, new_bck_root)
     }
 
+    /// 停止挖掘函数，其中的支持度算法使用单图模式，如果是多图情况需要用下方的函数
+    /// // Check if the pattern is frequent enough, between graphs
+    /// let sup: usize = support(projected);
+    /// if sup < self.min_sup {
+    ///     return true;
+    /// }
     fn should_stop_mining(
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
     ) -> bool {
-        // Check if the pattern is frequent enough, between graphs
-        let sup: usize = support(projected);
-        if sup < self.min_sup {
-            return true;
-        }
         // Check if the pattern is frequent enough, within graphs
         if !is_inner_support_greater(projected, self.inner_min_sup) {
             return true;
@@ -392,7 +393,7 @@ impl GSpan {
     /**
      * 根据当前的 DFSCode 序列重构出图
      * 以边序列遍历方式递归构造这幅图的最小 min-DFSCode
-     * 每一步递归过程都对 DFSCode 序列合 min-DFSCode 序列进行对比，一旦有某个 DFSCode 不同，那么这个 DFSCode 就不是最小的，可以剪枝
+     * 每一步递归过程都对 DFSCode 序列和 min-DFSCode 序列进行对比，一旦有某个 DFSCode 不同，那么这个 DFSCode 就不是最小的，可以剪枝
      */
     fn is_min_dfscode(
         &self,
