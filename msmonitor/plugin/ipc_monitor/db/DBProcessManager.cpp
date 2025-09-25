@@ -155,11 +155,18 @@ void DBProcessManager::ExecuteTask()
 bool DBProcessManager::CheckAndInitDB()
 {
     std::lock_guard<std::mutex> lock(dbMutex_);
+    if (uint64IdMap_.empty()) {
+        return true;
+    }
+    auto dbPath = GetMsmonitorDbPath(savePath_);
+    if (!PathUtils::IsFileExist(dbPath) && !PathUtils::CreateFile(dbPath)) {
+        LOG(ERROR) << "DBProcessManager create db failed";
+        return false;
+    }
     if (msMonitorDB_.database == nullptr || msMonitorDB_.dbRunner == nullptr) {
         std::shared_ptr<MsMonitorDB> msMonitorDB{nullptr};
         MakeSharedPtr(msMonitorDB);
         msMonitorDB_.database = msMonitorDB;
-        auto dbPath = GetMsmonitorDbPath(savePath_);
         LOG(INFO) << "msMonitor db will be save to " << dbPath;
         return msMonitorDB_.database != nullptr && msMonitorDB_.ConstructDBRunner(dbPath);
     }
