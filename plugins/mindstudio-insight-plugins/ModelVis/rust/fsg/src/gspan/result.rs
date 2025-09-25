@@ -5,7 +5,6 @@ use smartstring::alias::String;
 
 use crate::{
     context::Context, gspan::{
-        misc::{is_inner_support_greater, support},
         models::{dfs_code::DFSCode, projected::Projected},
     }, io::output::{Instance, NodeId, Structure}, printer
 };
@@ -47,19 +46,6 @@ impl MaxDFSCodeGraphResult {
     }
 
     pub fn add_value(&mut self, dfs_code: &DFSCode, projected: &Projected) -> bool {
-        // Check if the pattern is frequent enough, between graphs
-        let sup: usize = support(projected);
-        if sup < self.min_sup {
-            return false;
-        }
-        // Check if the pattern is frequent enough, inner graph
-        if !is_inner_support_greater(projected, self.inner_min_sup) {
-            return false;
-        }
-        // Check if the dfs_code vertices.len in [max_pat_min, max_pat_max]
-        if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
-            return false;
-        }
         if self.max_pat_min > 0 && dfs_code.count_node() < self.max_pat_min {
             return false;
         }
@@ -68,7 +54,7 @@ impl MaxDFSCodeGraphResult {
         let printer = printer::get_printer();
         {
             let mut p = printer.lock().unwrap();
-            p.write_result(sup, 0, 0, self.value.len(), &item, &mut edges_list);
+            p.write_result(0, 0, 0, self.value.len(), &item, &mut edges_list);
         }
         self.value.push(item);
         true
