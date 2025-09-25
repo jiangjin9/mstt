@@ -51,17 +51,17 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const t = useI18n()
     const { error } = useMessage()
 
-    const updateCache = async () => {
-        try {
-            await invoke<LayoutRet>("update_active_cache_list", { activePaths: recentProjectList })
-        } catch (err) {
-            error(err as RequestError)
-        }
-    }
+    // const updateCache = async () => {
+    //     try {
+    //         await invoke<LayoutRet>("update_active_cache_list", { activePaths: recentProjectList })
+    //     } catch (err) {
+    //         error(err as RequestError)
+    //     }
+    // }
 
-    useEffect(()=>{
-        updateCache()
-    },[])
+    // useEffect(()=>{
+    //     updateCache()
+    // },[])
 
     return async (path: string | null) => {
         if (!path || path === modelPath) return

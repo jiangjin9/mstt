@@ -17,11 +17,17 @@ import { getSubgraph } from "libs";
 import { GraphRenderer } from "./core/GraphRenderer";
 import { DefaultStyle } from "./styles/DefaultStyle";
 import { getNodeBounds } from "src-worker/libs";
+import FuzzySearch from "src-worker/fuzzy-search";
 
 let graphRenderer: GraphRenderer = null;
 let renderData: NodesEdges;
 let transform = { x: 0, y: 0, scale: 1 }
 let viewport;
+
+const fuzzy = new FuzzySearch({
+    keys: ["id", "opType"],
+    threshold: 0.6
+})
 
 const handleRustLayout = (payload: RustLayoutPayload) => {
     renderData = payload.data;
@@ -36,7 +42,7 @@ const handleRustLayout = (payload: RustLayoutPayload) => {
     //     dynamicNodes
     // })
 
-    // fuzzy.setCollection(Nodes)
+    fuzzy.setCollection(renderData.nodes)
 }
 
 const handleInit = async (payload: InitPayload) => {
@@ -59,6 +65,9 @@ const handleResize = (payload: ResizePayload) => {
 }
 
 const render = () => {
+    if (graphRenderer === null) {
+        return
+    }
     const layerData = { ...renderData };
     const renderOptions: RenderOptions = {
         transform,
@@ -68,11 +77,8 @@ const render = () => {
 }
 
 const handleTransform = (payload: TransformPayload) => {
-
     const { translate, zoom } = payload
-
     transform = { ...translate, scale: zoom }
-
     render()
 }
 
@@ -115,6 +121,9 @@ const hitTest = (cx: number, cy: number) => {
     // HighlightTarget = null
 }
 
+const handleSearch = (payload: SearchPayload) =>
+    self.postMessage({ type: "search/ret", nodes: fuzzy.search(payload.query) })
+
 const Handlers: PayloadHandlers = {
     "rust-layout": handleRustLayout,
 
@@ -123,6 +132,7 @@ const Handlers: PayloadHandlers = {
     "resize": handleResize,
     "transform": handleTransform,
     "hit-test": handleHitTest,
+    "search": handleSearch,
 }
 
 /**

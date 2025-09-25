@@ -2,7 +2,7 @@ import { Program } from "./Program";
 import { Edge } from "../types";
 export class EdgeProgram extends Program {
     private sampleCount: number;
-    private maxVertices = 200000;
+    private maxVertices = 1000000;
     constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount: number = 4) {
         super(device, format, uniformBindGroupLayout);
         this.sampleCount = sampleCount;

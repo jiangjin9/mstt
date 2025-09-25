@@ -2,7 +2,7 @@ import { Program } from "./Program";
 import { Node } from "../types";
 export class NodeProgram extends Program {
     private sampleCount: number;
-    private maxNodes = 100000;
+    private maxNodes = 1000000;
     constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount: number = 4) {
         super(device, format, uniformBindGroupLayout);
         this.sampleCount = sampleCount;

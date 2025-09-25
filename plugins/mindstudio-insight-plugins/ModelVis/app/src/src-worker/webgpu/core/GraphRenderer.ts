@@ -1,9 +1,9 @@
 import { GraphStyle, RenderOptions, LayerData } from "../types";
 import { Painter } from "./Painter";
 export class GraphRenderer {
-    private canvas: HTMLCanvasElement;
+    private canvas: OffscreenCanvas;
     private painter!: Painter;
-    constructor(canvas: HTMLCanvasElement) {
+    constructor(canvas: OffscreenCanvas) {
         this.canvas = canvas;
     }
     async initialize() {

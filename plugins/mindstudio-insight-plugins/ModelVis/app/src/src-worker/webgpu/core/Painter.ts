@@ -8,7 +8,7 @@ import { packUniforms2D } from "./uniforms";
 export class Painter {
     private device!: GPUDevice;
     private context!: GPUCanvasContext;
-    private canvas: HTMLCanvasElement;
+    private canvas: OffscreenCanvas;
     private programManager!: ProgramManager;
     private layers: Map<string, Layer> = new Map();
     private uniformBuffer!: GPUBuffer;
@@ -20,7 +20,7 @@ export class Painter {
     private depthTexture: GPUTexture | null = null;
     private depthWidth = 0;
     private depthHeight = 0;
-    constructor(canvas: HTMLCanvasElement) {
+    constructor(canvas: OffscreenCanvas) {
         this.canvas = canvas;
     }
     private ensureDepthTexture(width: number, height: number) {
@@ -42,7 +42,11 @@ export class Painter {
     }
     async initialize() {
         const adapter = await navigator.gpu.requestAdapter();
-        this.device = await adapter.requestDevice();
+        this.device = await adapter.requestDevice({
+            requiredLimits: {
+                maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize
+            }
+        });
         this.context = this.canvas.getContext("webgpu")!;
         this.format = (navigator as any).gpu.getPreferredCanvasFormat();
         this.context.configure({
