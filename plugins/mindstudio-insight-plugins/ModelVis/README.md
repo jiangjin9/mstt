@@ -2,7 +2,7 @@
 
 ## 一、介绍
 ModelVis 是一个跨平台的桌面应用程序，专为可视化AI大模型的图结构数据而设计。
-它支持多种文件格式，包括 ONNX、MindIR、GEIR、PBTXT (以 protobuf 格式序列化) 和 DOT 文件类型，并允许用户深入探索和理解复杂的神经网络架构。
+它支持多种文件格式，包括 ONNX、MindIR、GEIR、PBTXT (以 protobuf 格式序列化) 文件类型和 PyTorch 开启调试时导出的调试图 DOT 文件，并允许用户深入探索和理解复杂的神经网络架构。
 
 ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](https://netron.app/) 的启发，具有更好的性能。
 
@@ -18,7 +18,7 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 
 ## 二、安装教程
 
-请访问 [Releases](https://gitcode.com/hummel_mao/mstt/releases) 页面下载适用于您操作系统的安装包。按照安装向导完成安装过程。
+请访问 [Releases(临时)](https://gitcode.com/hummel_mao/mstt/releases) 页面下载适用于您操作系统的安装包。按照安装向导完成安装过程。
 
 - __MacOS 版本：__ Ventura 13.5 及以上
 - __Windows 版本：__ Win 10 及以上
