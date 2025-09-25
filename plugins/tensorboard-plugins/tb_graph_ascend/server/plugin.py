@@ -78,7 +78,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         def _is_vis(path, file_name):
             return os.path.isfile(path) and (file_name.endswith(DB_EXT) or file_name.endswith(JSON_EXT))
         
-        _, error = GraphUtils.safe_check_load_file_path(content_path, True)
+        _, error = GraphUtils.safe_check_load_file_path(self.logdir, True)
         if error:
             return False
         for content in os.listdir(self.logdir):
