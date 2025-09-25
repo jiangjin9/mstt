@@ -15,6 +15,7 @@
  */
 
 #include "db/Connection.h"
+#include <sys/stat.h>
 #include "utils.h"
 
 namespace {
@@ -32,7 +33,9 @@ namespace ipc_monitor {
 namespace db {
 Connection::Connection(const std::string &path)
 {
+    mode_t old_mask = umask(0027);
     auto rc = sqlite3_open(path.c_str(), &db_);
+    umask(old_mask);
     if (rc != SQLITE_OK) {
         LOG(ERROR) << "Open database failed: " << rc << ", msg: " << sqlite3_errmsg(db_);
         sqlite3_close_v2(db_);
