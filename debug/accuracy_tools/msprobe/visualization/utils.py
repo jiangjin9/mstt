@@ -17,6 +17,7 @@ import os
 import re
 import json
 import pickle
+import time
 from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.log import logger
@@ -63,7 +64,7 @@ def get_step_or_rank_int(x: str, is_rank=False):
     """
     获取字符串rank{int}或者step{int}中的int值，如果x=rank或step，返回0
     """
-    if x in [Const.RANK, Const.STEP]:
+    if x in [Const.RANK, Const.STEP] or x is None:
         return 0
     description = Const.RANK if is_rank else Const.STEP
     try:
@@ -287,6 +288,11 @@ class GraphConst:
                               'empty_strided'}
     VPP_CHUNK_0 = '0'
 
+    PBAR_TOTAL = 100
+    DEL_TASK_ID = 'del_task_id'
+    POST_PROCESS_DB = 'post_process_db'
+    BAR_FORMAT = "{l_bar}{bar}| {percentage:3.0f}% [{elapsed}<{remaining}, {rate_fmt}] "
+
 
 def is_serializable(obj):
     """
@@ -300,6 +306,76 @@ def is_serializable(obj):
     except Exception as e:
         logger.error('Unexpected error occurred while pickling obj.')
         raise RuntimeError('Unexpected error occurred while pickling obj.') from e
+
+
+def monitor_progress(pbar_info, pbar, all_task_ids, total_tasks):
+    """监控所有任务进度（包括等待中的），取最小值更新总进度"""
+    task_progress = {task_id: 0 for task_id in all_task_ids}
+    task_stage = 1
+    # 总进度卡99%，剩余的1%给db后处理函数
+    task_progress[GraphConst.POST_PROCESS_DB] = pbar_info.total - 1
+    all_complete = False
+
+    while not all_complete:
+        # 从队列获取进度更新
+        while not pbar_info.progress_queue.empty():
+            task_id, progress, current_stage = pbar_info.progress_queue.get()
+            if task_id == GraphConst.DEL_TASK_ID and progress in task_progress:
+                del task_progress[progress]
+                total_tasks -= 1
+            else:
+                task_progress[task_id] = progress
+            if current_stage and task_stage != current_stage:
+                task_stage = current_stage
+
+        stage_progress = pbar_info.stage_progress * (task_stage - 1)
+        # 区分已开始的任务（进度>stage_progress）和等待中的任务（进度=stage_progress）
+        started_tasks = [p for p in task_progress.values() if p > stage_progress]
+        started_tasks_len = len(started_tasks)
+        if GraphConst.POST_PROCESS_DB in task_progress:
+            started_tasks_len -= 1
+
+        # 计算当前总进度：
+        current_progress = min(started_tasks) if started_tasks_len > 0 else 0
+
+        pbar.n = current_progress
+        pbar.set_description(
+            f"[Graph] Overall Progress（Total Stage/Current Stage: {task_stage}/{pbar_info.stage_total}, "
+            f"Process Waiting：{total_tasks - started_tasks_len}）"
+        )
+        pbar.refresh()
+        # 检查是否所有任务都已完成, 或者数据库后处理是否完成
+        all_complete = all(p == pbar_info.total for p in task_progress.values()) or \
+                       task_progress.get(GraphConst.POST_PROCESS_DB) == pbar_info.total
+        # 降低检查频率
+        time.sleep(0.1)
+
+    pbar.n = pbar_info.total
+    pbar.set_description("[Graph] All tasks completed")
+    pbar.refresh()
+
+
+def update_shared_dict(shared_dict, key, value):
+    """
+    进程函数，根据键添加或更新共享字典
+    """
+    if key in shared_dict:
+        shared_dict[key] += value
+    else:
+        shared_dict[key] = value
+
+
+def update_pbar_info(pbar_info, current_data, total_data):
+    progress = (current_data * pbar_info.total // total_data) // pbar_info.stage_total
+    progress += (pbar_info.stage_progress * (pbar_info.current_stage_dict.get(pbar_info.task_id) - 1))
+    if pbar_info.pbar is not None:
+        if progress == pbar_info.total:
+            # 卡99%，剩余的1%给db后处理函数
+            progress -= 1
+        pbar_info.pbar.n = progress
+        pbar_info.pbar.refresh()
+    elif pbar_info.progress_queue is not None:
+        pbar_info.progress_queue.put((pbar_info.task_id, progress, pbar_info.current_stage_dict.get(pbar_info.task_id)))
 
 
 class SerializableArgs:

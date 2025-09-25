@@ -15,17 +15,17 @@
 
 import re
 from msprobe.visualization.builder.msprobe_adapter import compare_node, get_compare_mode, run_real_data, get_csv_df
-from msprobe.visualization.utils import GraphConst, load_json_file, load_data_json_file
+from msprobe.visualization.utils import GraphConst, load_json_file, load_data_json_file, update_shared_dict, \
+    update_pbar_info
 from msprobe.visualization.graph.graph import Graph, NodeOp
 from msprobe.visualization.compare.mode_adapter import ModeAdapter
 from msprobe.core.common.const import Const
-from msprobe.core.common.decorator import recursion_depth_decorator
 
 
 class GraphComparator:
     MAX_DEPTH = 1000
 
-    def __init__(self, graphs, dump_path_param, args, is_cross_framework, mapping_dict=None):
+    def __init__(self, graphs, dump_path_param, args, is_cross_framework, mapping_dict=None, pbar_info=None):
         self.graph_n = graphs[0]
         self.graph_b = graphs[1]
         self._parse_param(dump_path_param, args.output_path)
@@ -37,6 +37,7 @@ class GraphComparator:
         self.is_cross_framework = is_cross_framework
         self.parallel_merge = args.parallel_merge if hasattr(args, 'parallel_merge') else False
         self.rank_pattern = re.compile(r"_rank\d+")
+        self.pbar_info = pbar_info
 
     def compare(self):
         """
@@ -78,6 +79,7 @@ class GraphComparator:
         遍历NPU树中的节点，如果在Bench中找到具有相同名称的节点，检查他们的祖先和参数信息，检查一致则及逆行精度数据对比
         这里采用先序遍历，好处在于当这个节点被比较时，他的先序已经被匹配，这可以为后续的模糊匹配提供重要信息
         """
+
         def compare_single_node(node_n):
             if self.layer_mapping:
                 node_b, ancestors_n, ancestors_b = Graph.mapping_match(node_n, self.graph_b, self.mapping_dict)
@@ -96,9 +98,15 @@ class GraphComparator:
                 self._get_and_add_result(node_n, node_b)
             node_list.extend(node_n.subnodes)
 
+        if self.pbar_info:
+            update_shared_dict(self.pbar_info.current_stage_dict, self.pbar_info.task_id, 1)
+        total = 0
         node_list = [node_root]
         while node_list:
             compare_single_node(node_list.pop(0))
+            total += 1
+            if self.pbar_info:
+                update_pbar_info(self.pbar_info, total, len(self.graph_n.node_map))
 
     def _compare_nodes_fuzzy(self, node_root, check_shape=True):
         def compare_single_nodes_fuzzy(node_n):
@@ -121,9 +129,15 @@ class GraphComparator:
                             self._process_matched_nodes(api_node_n, api_node_b, ancestors_n, ancestors_b)
             node_list.extend(node_n.subnodes)
 
+        if self.pbar_info:
+            update_shared_dict(self.pbar_info.current_stage_dict, self.pbar_info.task_id, 1)
+        total = 0
         node_list = [node_root]
         while node_list:
             compare_single_nodes_fuzzy(node_list.pop(0))
+            total += 1
+            if self.pbar_info:
+                update_pbar_info(self.pbar_info, total, len(self.graph_n.node_map))
 
     def _parse_param(self, dump_path_param, output_path):
         self.dump_path_param = dump_path_param
@@ -150,6 +164,7 @@ class GraphComparator:
         api集合的指标, md5模式使用集合中所有api最小的指标，statistics和tensor模式使用集合中所有api最大的指标
         md5模式下指标为0代表最差，statistics和tensor模式下指标为1代表最差
         """
+
         def handle_api_collection_index(api_collection_node):
             precision_index = GraphConst.MAX_INDEX_KEY if self.ma.compare_mode == GraphConst.MD5_COMPARE \
                 else GraphConst.MIN_INDEX_KEY
