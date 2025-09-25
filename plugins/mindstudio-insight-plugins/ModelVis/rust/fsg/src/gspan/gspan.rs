@@ -9,7 +9,6 @@ use smartstring::alias::String;
 use crate::gspan::{
     misc::{
         get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, is_inner_support_greater,
-        support,
     },
     models::{
         dfs_code::DFSCode, edge::Edge, graph::Graph, history::History, projected::Projected,
@@ -59,12 +58,13 @@ impl GSpan {
         );
 
         // 1. Find single node frequent fsg, if requested
-        let mut single_vertex_graph_map: BTreeMap<
-            usize,
-            BTreeMap<usize, (FxHashSet<usize>, usize)>,
-        > = BTreeMap::new();
-        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
+        // FIXME: 待处理 == 1 时，result 应如何加入 single_vertex_frequent_map, single_vertex_label_frequent_map,
         if self.max_pat_min <= 1 {
+            let mut single_vertex_graph_map: BTreeMap<
+                usize,
+                BTreeMap<usize, (FxHashSet<usize>, usize)>,
+            > = BTreeMap::new();
+            let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
             self.find_frequent_single_vertex(
                 &mut single_vertex_graph_map,
                 &mut single_vertex_label_frequent_map,
@@ -110,8 +110,8 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
-                    self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
-                    dfs_code.pop_with_set_result(to_label_value, &mut result);
+                    let should_record = self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
+                    dfs_code.pop_with_set_result(to_label_value, &mut result, should_record);
                 }
             }
         }
@@ -143,20 +143,23 @@ impl GSpan {
         }
     }
 
+    /// 挖掘算法，如果是停止挖掘，则说明结果不符合要求，返回 false
+    /// 如果函数正常完成，则说明结构符合要求，返回 true
     fn sub_mining(
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
         next_gid: &mut usize,
         result: &mut MaxDFSCodeGraphResult,
-    ) {
-        if self.should_stop_mining(projected, dfs_code, next_gid) {
-            return;
+    ) -> bool {
+        if self.should_stop_mining(projected, dfs_code) {
+            return false;
         }
+        *next_gid += 1;
 
         /*
          * We just outputted a frequent sub-graph. As it is frequent enough, so
-         * mingt be its (n+1)-extension-graphs, hence we enumerate them all.
+         * might be its (n+1)-extension-graphs, hence we enumerate them all.
          */
         let min_rm_path = dfs_code.build_rm_path();
         let min_label = dfs_code.get_dfs(0).from_label;
@@ -176,8 +179,8 @@ impl GSpan {
                     e_label_key.clone(),
                     Vertex::NIL_V_LABEL,
                 );
-                self.sub_mining(e_label_value, dfs_code, next_gid, result);
-                dfs_code.pop_with_set_result(e_label_value, result);
+                let should_record = self.sub_mining(e_label_value, dfs_code, next_gid, result);
+                dfs_code.pop_with_set_result(e_label_value, result, should_record);
             }
         }
         // .. forward
@@ -191,11 +194,12 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
-                    self.sub_mining(to_label_value, dfs_code, next_gid, result);
-                    dfs_code.pop_with_set_result(to_label_value, result);
+                    let should_record = self.sub_mining(to_label_value, dfs_code, next_gid, result);
+                    dfs_code.pop_with_set_result(to_label_value, result, should_record);
                 }
             }
         }
+        true
     }
 
     pub fn generate_next_root<'a>(
@@ -218,12 +222,12 @@ impl GSpan {
         // Enumerate all possible one edge extensions of the current substructure.
         for a_projected in projected.projections.iter() {
             let gid = a_projected.gid;
-            let history = History::build(self.trans.get(gid).unwrap(), a_projected);
+            let history = History::build(&self.trans[gid], a_projected);
 
             // backward
             for i in (0..min_rm_path.len()).rev() {
                 let e = get_backward(
-                    self.trans.get(gid).unwrap(),
+                    &self.trans[gid],
                     history.histories.get(min_rm_path[i]).unwrap(),
                     history.histories.get(min_rm_path[0]).unwrap(),
                     &history,
@@ -278,17 +282,17 @@ impl GSpan {
         (new_fwd_root, new_bck_root)
     }
 
+    /// 停止挖掘函数，其中的支持度算法使用单图模式，如果是多图情况需要用下方的函数
+    /// // Check if the pattern is frequent enough, between graphs
+    /// let sup: usize = support(projected);
+    /// if sup < self.min_sup {
+    ///     return true;
+    /// }
     fn should_stop_mining(
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
-        next_gid: &mut usize,
     ) -> bool {
-        // Check if the pattern is frequent enough, between graphs
-        let sup: usize = support(projected);
-        if sup < self.min_sup {
-            return true;
-        }
         // Check if the pattern is frequent enough, within graphs
         if !is_inner_support_greater(projected, self.inner_min_sup) {
             return true;
@@ -307,8 +311,6 @@ impl GSpan {
         if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
             return true;
         }
-
-        *next_gid += 1;
 
         false
     }
@@ -371,7 +373,7 @@ impl GSpan {
     /**
      * 根据当前的 DFSCode 序列重构出图
      * 以边序列遍历方式递归构造这幅图的最小 min-DFSCode
-     * 每一步递归过程都对 DFSCode 序列合 min-DFSCode 序列进行对比，一旦有某个 DFSCode 不同，那么这个 DFSCode 就不是最小的，可以剪枝
+     * 每一步递归过程都对 DFSCode 序列和 min-DFSCode 序列进行对比，一旦有某个 DFSCode 不同，那么这个 DFSCode 就不是最小的，可以剪枝
      */
     fn is_min_dfscode(
         &self,
