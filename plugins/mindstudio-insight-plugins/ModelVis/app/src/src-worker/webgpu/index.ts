@@ -13,12 +13,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { getSubgraph } from "libs";
 import { GraphRenderer } from "./core/GraphRenderer";
 import { DefaultStyle } from "./styles/DefaultStyle";
+import { getNodeBounds } from "src-worker/libs";
 
 let graphRenderer: GraphRenderer = null;
 let renderData: NodesEdges;
 let transform = { x: 0, y: 0, scale: 1 }
+let viewport;
 
 const handleRustLayout = (payload: RustLayoutPayload) => {
     renderData = payload.data;
@@ -38,27 +41,80 @@ const handleRustLayout = (payload: RustLayoutPayload) => {
 
 const handleInit = async (payload: InitPayload) => {
     const { offscreenCanvas, width, height } = payload;
+    viewport = { width, height }
     graphRenderer = new GraphRenderer(offscreenCanvas);
     await graphRenderer.initialize();
+    render()
+}
+
+const handleNewProj = (payload: NewProjectPayload) => {
+    renderData = payload.data;
+    render()
+}
+
+const handleResize = (payload: ResizePayload) => {
+    const { width, height } = payload;
+    viewport = { width, height }
+    render()
+}
+
+const render = () => {
     const layerData = { ...renderData };
     const renderOptions: RenderOptions = {
         transform,
-        viewport: { width, height }
+        viewport
     };
     graphRenderer.render(DefaultStyle, layerData, renderOptions);
 }
 
-const handleNewProj = (payload) => {
+const handleTransform = (payload: TransformPayload) => {
 
+    const { translate, zoom } = payload
+
+    transform = { ...translate, scale: zoom }
+
+    render()
 }
 
-const handleResize = (payload) => {
+const handleHitTest = (payload: HitTestPayload) => {
+    const { clientX, clientY, allGraphs, translateCache } = payload
 
+    const data = hitTest(clientX, clientY)
+    let currentGraph = null
+    let translate = { x: 0, y: 0 }
+    if (data?.id) {
+        currentGraph = getSubgraph(allGraphs, data.id)
+        translate = translateCache[currentGraph?.name] ?? { x: 0, y: 0 }
+    }
+    self.postMessage({ type: "hit-test/ret", data, currentGraph, translate })
 }
 
-const handleTransform = (payload) => {
 
+const hitTest = (cx: number, cy: number) => {
+    for (const node of renderData.nodes) {
+        const [x0, x1, y0, y1] = getNodeBounds(node)
+
+        if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) {
+            // HighlightTarget = node
+            // highlight()
+            return {
+                type: "node", id: node.id
+            }
+        }
+    }
+
+    for (const edge of renderData.edges) if (isPointOnEdge(cx, cy, edge.points)) {
+        // HighlightTarget = edge
+        // highlight()
+        return {
+            type: "edge", source: edge.source, target: edge.target
+        }
+    }
+
+    // HighlightCtx.clearRect(0, 0, Width, Height)
+    // HighlightTarget = null
 }
+
 const Handlers: PayloadHandlers = {
     "rust-layout": handleRustLayout,
 
@@ -66,6 +122,7 @@ const Handlers: PayloadHandlers = {
     "new-proj": handleNewProj,
     "resize": handleResize,
     "transform": handleTransform,
+    "hit-test": handleHitTest,
 }
 
 /**

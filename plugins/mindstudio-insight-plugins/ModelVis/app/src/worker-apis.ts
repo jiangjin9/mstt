@@ -15,10 +15,13 @@
 
 import WebWorker from "worker"
 
-export const workerLayoutRs = (data: NodesEdges) =>{
-    const {edges}= data;
-    const edgeList = edges.map(edge=>({...edge,points:edge.points.splice(0,2)}))
+export const workerLayoutRs = (data: NodesEdges) => {
+    console.log('data', data);
+    
+    const { edges } = data;
+    const edgeList = edges.map(edge => ({ ...edge, points: [edge.points[0],edge.points[edge.points.length-1]] }))
     WebWorker.postMessage({ type: "rust-layout", data:{...data,edges:edgeList} })
+    // WebWorker.postMessage({ type: "rust-layout", data })
 
 }
 

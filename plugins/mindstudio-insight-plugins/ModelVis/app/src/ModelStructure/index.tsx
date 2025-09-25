@@ -133,7 +133,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
       })
   }, 8)
 
-  const initCanvas = async () => {
+  useEffect(() => {
     if (!width || !data) return
 
     const canvas = ref.current
@@ -148,9 +148,6 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     } catch (_e) {
       workerNewProj(data)
     }
-  }
-  useEffect(() => {
-    initCanvas()
   }, [data])
 
   useEffect(() => {

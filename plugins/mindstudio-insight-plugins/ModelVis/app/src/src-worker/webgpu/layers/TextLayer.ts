@@ -63,7 +63,7 @@ export class TextLayer extends Layer {
         let nodeId = 0;
         for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i];
-            const label = n.text ?? "";
+            const label = n.opType ?? "";
             if (label.length === 0)
                 continue;
             const cx = n.x + n.width / 2;
