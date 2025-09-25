@@ -14,6 +14,7 @@ export class EdgeLayer extends Layer {
     private finalizeBindGroup?: GPUBindGroup;
     private gpuCapacity: number = 0;
     private cullWGSize: number = 128;
+    private edgeWidth: number = 2;
 
     constructor(device: GPUDevice, private edgeProgram: EdgeProgram, private uniformBuffer: GPUBuffer) {
         super(device);
@@ -69,7 +70,7 @@ export class EdgeLayer extends Layer {
             if (pts.length < 2)
                 continue;
             const c = this.parseColor(e.color);
-            const w = e.width || 2;
+            const w = this.edgeWidth;
             for (let k = 0; k < pts.length - 1; k++) {
                 const p0 = pts[k];
                 const p1 = pts[k + 1];
