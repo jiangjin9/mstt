@@ -18,6 +18,7 @@ import re
 import json
 import pickle
 import time
+import threading
 from msprobe.core.common.file_utils import FileOpen
 from msprobe.core.common.const import CompareConst, Const
 from msprobe.core.common.log import logger
@@ -291,6 +292,7 @@ class GraphConst:
     PBAR_TOTAL = 100
     DEL_TASK_ID = 'del_task_id'
     POST_PROCESS_DB = 'post_process_db'
+    CURRENT_STAGE = 'current_stage'
     BAR_FORMAT = "{l_bar}{bar}| {percentage:3.0f}% [{elapsed}<{remaining}, {rate_fmt}] "
 
 
@@ -308,49 +310,49 @@ def is_serializable(obj):
         raise RuntimeError('Unexpected error occurred while pickling obj.') from e
 
 
-def monitor_progress(pbar_info, pbar, all_task_ids, total_tasks):
+class ProcessInfo:
+    current_progress = 0
+    total_stage = 1
+    current_stage = 1
+    process_waiting = 0
+
+
+def monitor_progress(pbar_info, pbar, all_task_ids):
     """监控所有任务进度（包括等待中的），取最小值更新总进度"""
-    task_progress = {task_id: 0 for task_id in all_task_ids}
-    task_stage = 1
+    ProcessInfo.total_stage = pbar_info.stage_total
+    task_progress = pbar_info.progress_dict
+    for task_id in all_task_ids:
+        task_progress[task_id] = 0
     # 总进度卡99%，剩余的1%给db后处理函数
     task_progress[GraphConst.POST_PROCESS_DB] = pbar_info.total - 1
+    task_progress[GraphConst.CURRENT_STAGE] = 1
     all_complete = False
 
     while not all_complete:
-        # 从队列获取进度更新
-        while not pbar_info.progress_queue.empty():
-            task_id, progress, current_stage = pbar_info.progress_queue.get()
-            if task_id == GraphConst.DEL_TASK_ID and progress in task_progress:
-                del task_progress[progress]
-                total_tasks -= 1
-            else:
-                task_progress[task_id] = progress
-            if current_stage and task_stage != current_stage:
-                task_stage = current_stage
-
-        stage_progress = pbar_info.stage_progress * (task_stage - 1)
+        current_stage = task_progress.get(GraphConst.CURRENT_STAGE)
+        stage_progress = pbar_info.stage_progress * (current_stage - 1)
         # 区分已开始的任务（进度>stage_progress）和等待中的任务（进度=stage_progress）
-        started_tasks = [p for p in task_progress.values() if p > stage_progress]
+        started_tasks = [p for k, p in task_progress.items() if p > stage_progress and k != GraphConst.CURRENT_STAGE]
         started_tasks_len = len(started_tasks)
         if GraphConst.POST_PROCESS_DB in task_progress:
             started_tasks_len -= 1
 
         # 计算当前总进度：
         current_progress = min(started_tasks) if started_tasks_len > 0 else 0
-
+        ProcessInfo.current_progress = current_progress // pbar_info.step_total
         pbar.n = current_progress
         pbar.set_description(
-            f"[Graph] Overall Progress（Total Stage/Current Stage: {task_stage}/{pbar_info.stage_total}, "
-            f"Process Waiting：{total_tasks - started_tasks_len}）"
+            f"[Graph] Overall Progress（Total Stage/Current Stage: {pbar_info.stage_total}/{current_stage}, "
+            f"Process Waiting：{len(task_progress) - 2 - started_tasks_len}）"
         )
         pbar.refresh()
-        # 检查是否所有任务都已完成, 或者数据库后处理是否完成
-        all_complete = all(p == pbar_info.total for p in task_progress.values()) or \
-                       task_progress.get(GraphConst.POST_PROCESS_DB) == pbar_info.total
+        # 检查是否所有任务都已完成: 数据库后处理是否完成
+        all_complete = task_progress.get(GraphConst.POST_PROCESS_DB) == pbar_info.total
         # 降低检查频率
         time.sleep(0.1)
 
     pbar.n = pbar_info.total
+    ProcessInfo.current_progress = pbar_info.total // pbar_info.step_total
     pbar.set_description("[Graph] All tasks completed")
     pbar.refresh()
 
@@ -374,8 +376,20 @@ def update_pbar_info(pbar_info, current_data, total_data):
             progress -= 1
         pbar_info.pbar.n = progress
         pbar_info.pbar.refresh()
-    elif pbar_info.progress_queue is not None:
-        pbar_info.progress_queue.put((pbar_info.task_id, progress, pbar_info.current_stage_dict.get(pbar_info.task_id)))
+        ProcessInfo.current_progress = progress
+    elif pbar_info.progress_dict is not None:
+        pbar_info.progress_dict[pbar_info.task_id] = progress
+        pbar_info.progress_dict[GraphConst.CURRENT_STAGE] = pbar_info.current_stage_dict.get(pbar_info.task_id)
+
+
+def post_process_db_pbar(pbar_info):
+    if pbar_info.progress_dict is not None:
+        pbar_info.progress_dict[GraphConst.POST_PROCESS_DB] = pbar_info.total
+        pbar_info.progress_dict[GraphConst.CURRENT_STAGE] = pbar_info.current_stage_dict.get(pbar_info.task_id)
+    elif pbar_info.pbar is not None:
+        pbar_info.pbar.n = pbar_info.total
+        pbar_info.pbar.refresh()
+        ProcessInfo.current_progress = pbar_info.total
 
 
 class SerializableArgs:
