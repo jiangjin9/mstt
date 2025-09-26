@@ -20,7 +20,7 @@ import re
 from msprobe.core.common.log import logger
 from msprobe.core.common.file_utils import change_mode, check_path_before_create, FileChecker
 from msprobe.core.common.const import FileCheckConst
-from msprobe.visualization.utils import GraphConst, update_shared_dict, update_pbar_info
+from msprobe.visualization.utils import GraphConst, update_shared_dict, update_pbar_info, post_process_db_pbar
 from msprobe.visualization.builder.msprobe_adapter import format_node_data
 
 TEXT_PRIMARY_KEY = 'TEXT PRIMARY KEY'
@@ -208,12 +208,7 @@ def post_process_db(db_path, pbar_info=None):
     add_table_index(db_path)
     change_mode(db_path, FileCheckConst.DATA_FILE_AUTHORITY)
     if pbar_info:
-        if pbar_info.progress_queue is not None:
-            pbar_info.progress_queue.put(
-                (GraphConst.POST_PROCESS_DB, pbar_info.total, pbar_info.current_stage_dict.get(pbar_info.task_id)))
-        elif pbar_info.pbar is not None:
-            pbar_info.pbar.n = pbar_info.total
-            pbar_info.pbar.refresh()
+        post_process_db_pbar(pbar_info)
 
 
 def node_to_db(graph, db_name, pbar_info=None):
