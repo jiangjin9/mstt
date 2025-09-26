@@ -454,7 +454,9 @@ def _compare_graph_ranks_parallel(input_param, args, step=None, pbar_info=None):
             diff_ranks = list(set(ranks_n) - set([f'{Const.RANK}{result.rank}' for result in build_graph_results_n]))
             for rank in diff_ranks:
                 # graph合并到一些rank中，剩余的rank作为task_id不再需要
-                pbar_info.progress_queue.put((GraphConst.DEL_TASK_ID, rank, ''))
+                if rank in pbar_info.progress_dict:
+                    del pbar_info.progress_dict[rank]
+
         # 3.并行图比对和输出
         export_res_task_list = []
         create_directory(args.output_path)
@@ -494,15 +496,26 @@ def _graph_service_parser(parser):
                         help="<Optional> Whether to perform a fuzzy match on the api name.", required=False)
 
 
-def _graph_service_command(args):
+def _parse_args(args):
     input_param = load_json(args.input_path)
+    args.input_param = input_param
     npu_path = input_param.get("npu_path")
     bench_path = input_param.get("bench_path")
     args.parallel_merge = check_whether_parallel_merge(input_param)
     args.parallel_params = load_parallel_param(input_param) if args.parallel_merge else None
     check_file_or_directory_path(npu_path, isdir=True)
+    args.npu_path = npu_path
+    args.bench_path = None
     if bench_path:
         check_file_or_directory_path(bench_path, isdir=True)
+        args.bench_path = bench_path
+    return args
+
+
+def _graph_service_command(args):
+    npu_path = args.npu_path
+    bench_path = args.bench_path
+    input_param = args.input_param
     if check_file_type(npu_path) == FileCheckConst.DIR and not bench_path:
         content = check_directory_content(npu_path)
         if content == GraphConst.RANKS:
@@ -529,37 +542,38 @@ def _graph_service_command(args):
 
 def _build_graph_ranks_with_pbar(npu_path, args):
     manager = Manager()
-    progress_queue = manager.Queue()
-    pbar_info = PbarInfo(progress_queue=progress_queue)
+    progress_dict = manager.dict()
+    pbar_info = PbarInfo(progress_dict=progress_dict)
     ranks = check_and_return_dir_contents(npu_path, Const.RANK)
     with tqdm(total=pbar_info.total, bar_format=GraphConst.BAR_FORMAT) as pbar:
         monitor_thread = threading.Thread(
             target=monitor_progress,
-            args=(pbar_info, pbar, ranks, len(ranks)),
-            daemon=True
+            args=(pbar_info, pbar, ranks)
         )
         monitor_thread.start()
         _build_graph_ranks(npu_path, args, pbar_info=pbar_info)
         post_process_db(os.path.join(args.output_path, build_output_db_name), pbar_info=pbar_info)
-        monitor_thread.join()
+        # 避免一些未知情况阻塞主进程
+        monitor_thread.join(timeout=5)
+        pbar_info.stop_monitor = True
 
 
 def _build_graph_steps_with_pbar(npu_path, args):
     manager = Manager()
-    progress_queue = manager.Queue()
+    progress_dict = manager.dict()
     steps = check_and_return_dir_contents(npu_path, Const.STEP)
     ranks = check_and_return_dir_contents(os.path.join(npu_path, steps[0]), Const.RANK)
-    pbar_info = PbarInfo(progress_queue=progress_queue, step_total=len(steps))
+    pbar_info = PbarInfo(progress_dict=progress_dict, step_total=len(steps))
     with tqdm(total=pbar_info.total, bar_format=GraphConst.BAR_FORMAT) as pbar:
         monitor_thread = threading.Thread(
             target=monitor_progress,
-            args=(pbar_info, pbar, ranks, len(ranks)),
-            daemon=True
+            args=(pbar_info, pbar, ranks)
         )
         monitor_thread.start()
         _build_graph_steps(npu_path, args, pbar_info=pbar_info)
         post_process_db(os.path.join(args.output_path, build_output_db_name), pbar_info=pbar_info)
-        monitor_thread.join()
+        monitor_thread.join(timeout=5)
+        pbar_info.stop_monitor = True
 
 
 def _build_graph_with_pbar(npu_path, args):
@@ -576,14 +590,13 @@ def _build_graph_with_pbar(npu_path, args):
 
 def _compare_graph_ranks_with_pbar(input_param, args):
     manager = Manager()
-    progress_queue = manager.Queue()
+    progress_dict = manager.dict()
     ranks = check_and_return_dir_contents(input_param.get("npu_path"), Const.RANK)
-    pbar_info = PbarInfo(progress_queue=progress_queue, stage_total=5)
+    pbar_info = PbarInfo(progress_dict=progress_dict, stage_total=5)
     with tqdm(total=pbar_info.total, bar_format=GraphConst.BAR_FORMAT) as pbar:
         monitor_thread = threading.Thread(
             target=monitor_progress,
-            args=(pbar_info, pbar, ranks, len(ranks)),
-            daemon=True
+            args=(pbar_info, pbar, ranks)
         )
         monitor_thread.start()
         if args.parallel_merge:
@@ -591,26 +604,27 @@ def _compare_graph_ranks_with_pbar(input_param, args):
         else:
             _compare_graph_ranks(input_param, args, pbar_info=pbar_info)
         post_process_db(os.path.join(args.output_path, compare_output_db_name), pbar_info=pbar_info)
-        monitor_thread.join()
+        monitor_thread.join(timeout=5)
+        pbar_info.stop_monitor = True
 
 
 def _compare_graph_steps_with_pbar(input_param, args):
     manager = Manager()
-    progress_queue = manager.Queue()
+    progress_dict = manager.dict()
     npu_path = input_param.get("npu_path")
     steps = check_and_return_dir_contents(npu_path, Const.STEP)
     ranks = check_and_return_dir_contents(os.path.join(npu_path, steps[0]), Const.RANK)
-    pbar_info = PbarInfo(progress_queue=progress_queue, stage_total=5, step_total=len(steps))
+    pbar_info = PbarInfo(progress_dict=progress_dict, stage_total=5, step_total=len(steps))
     with tqdm(total=pbar_info.total, bar_format=GraphConst.BAR_FORMAT) as pbar:
         monitor_thread = threading.Thread(
             target=monitor_progress,
-            args=(pbar_info, pbar, ranks, len(ranks)),
-            daemon=True
+            args=(pbar_info, pbar, ranks)
         )
         monitor_thread.start()
         _compare_graph_steps(input_param, args, pbar_info=pbar_info)
         post_process_db(os.path.join(args.output_path, compare_output_db_name), pbar_info=pbar_info)
-        monitor_thread.join()
+        monitor_thread.join(timeout=5)
+        pbar_info.stop_monitor = True
 
 
 def _compare_graph_with_pbar(input_param, args):
@@ -630,6 +644,7 @@ def _pt_graph_service_parser(parser):
 
 
 def _pt_graph_service_command(args):
+    args = _parse_args(args)
     _graph_service_command(args)
 
 
@@ -638,6 +653,7 @@ def _ms_graph_service_parser(parser):
 
 
 def _ms_graph_service_command(args):
+    args = _parse_args(args)
     _graph_service_command(args)
 
 
@@ -660,9 +676,9 @@ class BuildGraphResult:
 
 
 class PbarInfo:
-    def __init__(self, pbar=None, progress_queue=None, task_id='', step=0, step_total=1, stage_total=2):
+    def __init__(self, pbar=None, progress_dict=None, task_id='', step=0, step_total=1, stage_total=2):
         self.pbar = pbar
-        self.progress_queue = progress_queue
+        self.progress_dict = progress_dict
         self.task_id = task_id
         self.step = step
         self.step_total = step_total
@@ -670,10 +686,11 @@ class PbarInfo:
         self.stage_total = stage_total * step_total  # 有几个阶段
         self.current_stage_dict = Manager().dict()  # 当前阶段，进程共享
         self.stage_progress = self.total // self.stage_total  # 每个阶段的最大进度
+        self.stop_monitor = False
 
     def __deepcopy__(self, memo):
         new_obj = PbarInfo()
-        new_obj.progress_queue = self.progress_queue
+        new_obj.progress_dict = self.progress_dict
         new_obj.task_id = self.task_id
         new_obj.step = self.step
         new_obj.step_total = self.step_total
@@ -681,4 +698,5 @@ class PbarInfo:
         new_obj.current_stage_dict = self.current_stage_dict
         new_obj.stage_progress = self.stage_progress
         new_obj.total = self.total
+        new_obj.stop_monitor = self.stop_monitor
         return new_obj
