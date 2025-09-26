@@ -1,10 +1,26 @@
-# 📖 msprobe 使用手册
+# 📖 msprobe
 
 ![version](https://img.shields.io/badge/version-1.0.4-blueviolet)
 ![python](https://img.shields.io/badge/python-3.8|3.9|3.10-blue)
 ![platform](https://img.shields.io/badge/platform-Linux-yellow)
 
-**msprobe** 是 MindStudio Training Tools 工具链下精度调试部分的工具包。主要包括精度预检、溢出检测和精度比对等功能，目前适配 [PyTorch](https://pytorch.org/) 和 [MindSpore](https://www.mindspore.cn/) 框架。这些子工具侧重不同的训练场景，可以定位模型训练中的精度问题。
+## 最新消息
+
+- [2025.12.30]：msprobe工具从mstt仓中独立，当前代码仓链接为xxx。
+
+## 简介
+
+**msprobe** 是模型开发流程中精度调试部分的工具包。主要包括精度预检、溢出检测和精度比对等功能。
+
+## [版本说明]()
+
+介绍msprobe工具的版本配套说明和特性变更。
+
+## [环境部署](./docs/01.installation.md)
+
+介绍msprobe工具的安装指南。
+
+## 快速入门
 
 为方便使用，本工具提供了统一、简易的程序接口：**PrecisionDebugger**。以 PyTorch 框架为例，通过以下示例模板和 **config.json** 可以轻松使用各种功能。
 
@@ -31,44 +47,14 @@ debugger.step() # 在训练循环的最后需要重置工具，非循环场景�
 ```shell
 export MSPROBE_LOG_LEVEL={x}
 ```
-**config.json** 的配置要求和各功能具体的使用指导详见后续章节。
-
-## 环境和依赖
-
-- 硬件环境请参见《[昇腾产品形态说明](https://www.hiascend.com/document/detail/zh/canncommercial/80RC22/quickstart/quickstart/quickstart_18_0002.html)》。
-- 软件环境请参见《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/80RC22/softwareinst/instg/instg_0000.html?Mode=PmIns&OS=Ubuntu&Software=cannToolKit)》安装昇腾设备开发或运行环境，即toolkit软件包。
-
-以上环境依赖请根据实际环境选择适配的版本。
-
-## 版本配套说明
-
-- msprobe支持AscendPyTorch 1.11.0或更高版本，支持的PyTorch和CANN以及PyTorch和python软件版本配套关系请参见《[Ascend Extension for PyTorch插件](https://gitcode.com/Ascend/pytorch)》。
-- msprobe支持MindSpore 2.4.0或更高版本，支持的MindSpore和CANN以及MindSpore和python软件版本配套关系请参见《[MindSpore版本发布列表](https://www.mindspore.cn/versions)》。
-- msprobe支持MSAdapter 2.1.0。
-- msprobe支持的固件驱动版本与配套CANN软件支持的固件驱动版本相同，开发者可通过“[昇腾社区-固件与驱动](https://www.hiascend.com/hardware/firmware-drivers/community?product=2&model=28&cann=8.0.RC3.alpha003&driver=1.0.25.alpha)”页面根据产品型号与CANN软件版本获取配套的固件与驱动。
+完整快速入门示例请参见《训练场景快速入门》中的[模型精度调试](https://www.hiascend.com/document/detail/zh/mindstudio/81RC1/msquickstart/atlasquick_train_0004.html)。
 
 
-## 🚨 工具限制与注意事项
+## 🚨 [工具限制与注意事项]()
 
-**1. Pytorch 框架下，工具暂不支持 Fully Sharded Data Parallel(FSDP)。**
+介绍msprobe工具的适用场景和当前版本的局限性。
 
-**2. 工具读写的所有路径，如config_path、dump_path等，只允许包含大小写字母、数字、下划线、斜杠、点和短横线。**
-
-## ⚙️ 安装
-
-请参见[安装指导说明](./docs/01.installation.md)。
-
-## 🌟 新版本特性
-
-请参见[特性变更说明](./docs/01.installation.md#特性变更说明)。
-
-## 🛠️ config.json [介绍](./docs/02.config_introduction.md) 和 [示例](./docs/03.config_examples.md)
-
-## 🧰 主要功能
-
-### 0 用前必看
-
-使用工具前，建议先浏览[**工具功能模块简介、适用场景和当前版本局限性**](./docs/25.tool_function_introduction.md)，了解功能特性。
+## 🧰 功能介绍
 
 ### 1 数据采集
 
