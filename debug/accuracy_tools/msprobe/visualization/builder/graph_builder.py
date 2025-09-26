@@ -137,9 +137,11 @@ class GraphBuilder:
 
     @staticmethod
     def _init_nodes(graph, construct_dict, data_dict, stack_dict, pbar_info=None):
+        import time
         if pbar_info:
             update_shared_dict(pbar_info.current_stage_dict, pbar_info.task_id, 1)
         for i, (subnode_id, upnode_id) in enumerate(construct_dict.items()):
+            time.sleep(0.1)
             upnode_id = GraphBuilder._handle_backward_inplace(construct_dict, subnode_id, upnode_id) if upnode_id \
                 else GraphBuilder._handle_backward_upnode_missing(construct_dict, subnode_id, upnode_id)
             if upnode_id:

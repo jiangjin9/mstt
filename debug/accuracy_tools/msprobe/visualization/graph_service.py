@@ -494,15 +494,27 @@ def _graph_service_parser(parser):
                         help="<Optional> Whether to perform a fuzzy match on the api name.", required=False)
 
 
-def _graph_service_command(args):
+def _parse_args(args):
     input_param = load_json(args.input_path)
+    args.input_param = input_param
     npu_path = input_param.get("npu_path")
     bench_path = input_param.get("bench_path")
     args.parallel_merge = check_whether_parallel_merge(input_param)
     args.parallel_params = load_parallel_param(input_param) if args.parallel_merge else None
     check_file_or_directory_path(npu_path, isdir=True)
+    args.npu_path = npu_path
+    args.bench_path = None
     if bench_path:
         check_file_or_directory_path(bench_path, isdir=True)
+        args.bench_path = bench_path
+    return args
+
+
+def _graph_service_command(args):
+    npu_path = args.npu_path
+    bench_path = args.bench_path
+    input_param = args.input_param
+    print(input_param)
     if check_file_type(npu_path) == FileCheckConst.DIR and not bench_path:
         content = check_directory_content(npu_path)
         if content == GraphConst.RANKS:
@@ -630,6 +642,7 @@ def _pt_graph_service_parser(parser):
 
 
 def _pt_graph_service_command(args):
+    args = _parse_args(args)
     _graph_service_command(args)
 
 
@@ -638,6 +651,7 @@ def _ms_graph_service_parser(parser):
 
 
 def _ms_graph_service_command(args):
+    args = _parse_args(args)
     _graph_service_command(args)
 
 
