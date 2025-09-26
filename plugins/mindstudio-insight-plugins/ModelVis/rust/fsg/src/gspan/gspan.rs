@@ -96,8 +96,6 @@ impl GSpan {
                 }
             }
         }
-        println!("initial edges: {}", start_edge_num(&root));
-        println!("all projected: {}", max_projected_num(&root));
 
         // === 并行化首层扩展 ===
         let initial_tasks: Vec<_> = root
@@ -155,7 +153,7 @@ impl GSpan {
         single_vertex_graph_map: &mut BTreeMap<usize, BTreeMap<usize, (FxHashSet<usize>, usize)>>,
         single_vertex_label_frequent_map: &mut BTreeMap<usize, usize>,
     ) {
-        for graph in &self.trans {
+        for graph in self.trans.iter() {
             for vertex in &graph.vertices {
                 let key = vertex.label;
                 let d = single_vertex_graph_map.entry(graph.id).or_default();
