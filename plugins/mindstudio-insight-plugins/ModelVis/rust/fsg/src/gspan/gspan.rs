@@ -110,7 +110,7 @@ impl GSpan {
                                 !(self.avoid_overlap && to_label_value.projections.len() <= 1)
                             })
                             .map(move |(to_label_key, to_label_value)| {
-                                (from_label_key, e_label_key, to_label_key, to_label_value)
+                                (from_label_key, e_label_key.clone(), to_label_key, to_label_value)
                             })
                     })
             })
