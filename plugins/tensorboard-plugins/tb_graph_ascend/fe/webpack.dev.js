@@ -33,7 +33,7 @@ module.exports = {
 
   devServer: {
     static: {
-      directory: path.join(__dirname, 'dist'), // ✅ 正确
+      directory: path.join(__dirname, 'dist'),
     },
     compress: false,
     proxy: [
@@ -70,19 +70,8 @@ module.exports = {
       },
     },
 
-    // ❌ 错误：https 和 http2 直接写在顶层是无效的
-    // https: false,
-    // http2: false,
-
-    // ✅ 正确：使用 server 字段配置协议
     server: {
       type: 'http', // 可选: 'http' | 'https' | 'http2'
-      // 如果你想启用 HTTPS，改为 'https' 并提供证书：
-      // type: 'https',
-      // options: {
-      //   key: fs.readFileSync('./ssl/server.key'),
-      //   cert: fs.readFileSync('./ssl/server.crt'),
-      // }
     },
 
     hot: true,
