@@ -108,5 +108,9 @@ class TestFusibleOperatorChecker(unittest.TestCase):
         self.assertTrue(result.page_dict)
 
 
+    def test_check_fusible_operator_should_return_when_check_tasks_failed(self):
+        profiling_dataset = MagicMock()
+        self.checker.check_fusible_operator(profiling_dataset)
+
 if __name__ == '__main__':
     unittest.main()
