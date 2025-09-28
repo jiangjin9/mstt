@@ -83,11 +83,17 @@ class GraphsPlugin(base_plugin.TBPlugin):
 
     def is_active(self):
         """The graphs plugin is active if any run has a graph."""
+        _, error = GraphUtils.safe_check_load_file_path(self.logdir, True)
+        if error:
+            return False
         for content in os.listdir(self.logdir):
             content_path = os.path.join(self.logdir, content)
             if os.path.isfile(content_path) and content.endswith('.vis'):
                 return True
             if os.path.isdir(content_path):
+                _, error = GraphUtils.safe_check_load_file_path(content_path, True)
+                if error:
+                    continue
                 for file in os.listdir(content_path):
                     if os.path.isfile(os.path.join(content_path, file)) and file.endswith('.vis'):
                         return True
