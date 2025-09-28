@@ -81,7 +81,12 @@ pub fn get_graph_cache_dir<P: AsRef<Path>>(
 }
 
 pub fn get_subgraph_layout_cache_path(graph_dir: &PathBuf, subgraph_id: &str) -> PathBuf {
-    graph_dir.join(format!("layout_{}.bin", subgraph_id))
+    let hash = blake3::hash(subgraph_id.as_bytes());
+    let filename = format!("layout_{}.bin", hash.to_hex());
+    let path = graph_dir.join(filename);
+
+    debug_assert!(path.starts_with(graph_dir));
+    path
 }
 
 /// 保存子图布局到缓存文件
