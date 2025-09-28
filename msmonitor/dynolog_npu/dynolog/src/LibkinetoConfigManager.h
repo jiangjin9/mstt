@@ -32,7 +32,7 @@ public:
         registerLibkinetoContext(const std::string& jobId, int32_t pid, int32_t gpu);
     static std::shared_ptr<LibkinetoConfigManager> getInstance();
 
-    std::string getBaseConfig() 
+    std::string getBaseConfig()
     {
         std::lock_guard<std::mutex> guard(mutex_);
         return baseConfig_;
@@ -100,7 +100,7 @@ private:
     void refreshBaseConfig();
 
     std::string baseConfig_;
-    std::thread* managerThread_{ nullptr };
+    std::thread managerThread_;
     std::atomic_bool stopFlag_{ false };
     std::condition_variable managerCondVar_;
     int32_t npuTraceStatus_ = 0;
