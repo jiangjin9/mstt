@@ -69,6 +69,9 @@ const useWorkerMessage = () => {
                 case "thumbnail/info":
                     setThumbnailInfo(payload.thumbnailInfo)
                     break
+                case "print":
+                    console.log(payload.data)
+                    break
 
             }
         }

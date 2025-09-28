@@ -43,6 +43,39 @@ export class EdgeLayer extends Layer {
         return;
     }
 
+    private bezierSegmentsFromPoints(points: { x: number; y: number }[]) {
+        const segments: any[] = [];
+
+        if (points.length < 2) return segments;
+
+        if (points.length === 2) {
+            segments.push({ p0: points[0], c1: points[0], c2: points[1], p1: points[1] });
+        } else if (points.length === 3) {
+            const [p0, q1, p1] = points;
+            const c1 = { x: (2 / 3) * q1.x + (1 / 3) * p0.x, y: (2 / 3) * q1.y + (1 / 3) * p0.y };
+            const c2 = { x: (2 / 3) * q1.x + (1 / 3) * p1.x, y: (2 / 3) * q1.y + (1 / 3) * p1.y };
+            segments.push({ p0, c1, c2, p1 });
+        } else {
+            for (let i = 0; i <= points.length - 4; i += 3) {
+                const p0 = points[i];
+                const c1 = points[i + 1];
+                const c2 = points[i + 2];
+                const p1 = points[i + 3];
+                segments.push({ p0, c1, c2, p1 });
+                if (i + 4 >= points.length) break;
+            }
+            const lastIndex = points.indexOf(segments[segments.length - 1].p1 as any);
+            if (lastIndex < points.length - 1) {
+                const remaining = points.slice(lastIndex);
+                if (remaining.length >= 2) {
+                    const subSegments = this.bezierSegmentsFromPoints(remaining);
+                    segments.push(...subSegments);
+                }
+            }
+        }
+        return segments;
+    }
+
     prepareGPUCull(data: LayerData, style: LayerStyle, options: RenderOptions) {
         const edges = data.edges || [];
         if (edges.length === 0)
@@ -66,15 +99,13 @@ export class EdgeLayer extends Layer {
         let cursor = 0;
         for (let i = 0; i < edges.length; i++) {
             const e = edges[i];
-            const pts = e.points || [];
-            if (pts.length < 2)
-                continue;
+            const pts = this.bezierSegmentsFromPoints(e.points)
+            self.postMessage({ type: 'print', data: pts })
             const c = this.parseColor(e.color);
             const w = this.edgeWidth;
-            for (let k = 0; k < pts.length - 1; k++) {
-                const p0 = pts[k];
-                const p1 = pts[k + 1];
-                const o = cursor * 10;
+            for (let k = 0; k < pts.length; k++) {
+                const { p0, p1, c1, c2 } = pts[k];
+                const o = cursor * 14;
                 packed[o + 0] = p0.x;
                 packed[o + 1] = p0.y;
                 packed[o + 2] = p1.x;
@@ -84,13 +115,17 @@ export class EdgeLayer extends Layer {
                 packed[o + 6] = c[2];
                 packed[o + 7] = c[3];
                 packed[o + 8] = w;
-                packed[o + 9] = 0;
+                packed[o + 9] = k === pts.length - 1 ? 1 : 0;
+                packed[o + 10] = c1.x;
+                packed[o + 11] = c1.y;
+                packed[o + 12] = c2.x;
+                packed[o + 13] = c2.y;
                 cursor++;
             }
         }
         this.device.queue.writeBuffer(this.edgeDataBuffer!, 0, packed);
         const u32 = new Uint32Array(4);
-        u32[0] = 6;
+        u32[0] = 128;
         u32[1] = 0;
         u32[2] = segCount >>> 0;
         u32[3] = 0;
@@ -210,12 +245,14 @@ export class EdgeLayer extends Layer {
         let N = args.firstVertex; // edge count passed via firstVertex
         if (i >= N) { return; }
 
-        let baseIn = i * 10u;
+        let baseIn = i * 14u;
         let p0 = vec2<f32>(edgesIn.data[baseIn + 0u], edgesIn.data[baseIn + 1u]);
         let p1 = vec2<f32>(edgesIn.data[baseIn + 2u], edgesIn.data[baseIn + 3u]);
         let col = vec4<f32>(edgesIn.data[baseIn + 4u], edgesIn.data[baseIn + 5u], edgesIn.data[baseIn + 6u], edgesIn.data[baseIn + 7u]);
         let widthWorld = edgesIn.data[baseIn + 8u];
         let kind = edgesIn.data[baseIn + 9u];
+        let c1 = vec2<f32>(edgesIn.data[baseIn + 10u], edgesIn.data[baseIn + 11u]);
+        let c2 = vec2<f32>(edgesIn.data[baseIn + 12u], edgesIn.data[baseIn + 13u]);
 
         let s = maxScaleFrom(uniforms.transform);
         let widthPx = clamp(widthWorld * s, 0.5, 64.0);
@@ -223,7 +260,7 @@ export class EdgeLayer extends Layer {
         if (!lineIntersectsScreen(p0, p1, widthPx)) { return; }
 
         let idx = atomicAdd(&counter.value, 1u);
-        let base = idx * 10u;
+        let base = idx * 14u;
         instances.data[base + 0u] = p0.x;
         instances.data[base + 1u] = p0.y;
         instances.data[base + 2u] = p1.x;
@@ -233,7 +270,11 @@ export class EdgeLayer extends Layer {
         instances.data[base + 6u] = col.z;
         instances.data[base + 7u] = col.w;
         instances.data[base + 8u] = widthPx;
-        instances.data[base + 9u] = kind; // 目前恒为 line
+        instances.data[base + 9u] = kind;
+        instances.data[base + 10u] = c1.x;
+        instances.data[base + 11u] = c1.y;
+        instances.data[base + 12u] = c2.x;
+        instances.data[base + 13u] = c2.y;
       }
     `;
         const finalizeWGSL = `
@@ -244,7 +285,7 @@ export class EdgeLayer extends Layer {
       @compute @workgroup_size(1)
       fn set_args() {
         let count = atomicLoad(&counter.value);
-        args.vertexCount = 6u;
+        args.vertexCount = 128u;
         args.instanceCount = count;
         args.firstVertex = 0u;
         args.firstInstance = 0u;

@@ -2,7 +2,7 @@ import { Program } from "./Program";
 import { Edge } from "../types";
 export class EdgeProgram extends Program {
     private sampleCount: number;
-    private maxVertices = 1000000;
+    private maxVertices = 500000;
     constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount: number = 4) {
         super(device, format, uniformBindGroupLayout);
         this.sampleCount = sampleCount;
@@ -22,7 +22,7 @@ export class EdgeProgram extends Program {
                 entryPoint: "vs_main",
                 buffers: [
                     {
-                        arrayStride: 10 * 4,
+                        arrayStride: 14 * 4,
                         stepMode: "instance",
                         attributes: [
                             { shaderLocation: 0, offset: 0, format: "float32x2" },
@@ -30,6 +30,8 @@ export class EdgeProgram extends Program {
                             { shaderLocation: 2, offset: 16, format: "float32x4" },
                             { shaderLocation: 3, offset: 32, format: "float32" },
                             { shaderLocation: 4, offset: 36, format: "float32" },
+                            { shaderLocation: 5, offset: 40, format: "float32x2" },
+                            { shaderLocation: 6, offset: 48, format: "float32x2" },
                         ],
                     },
                 ],
@@ -40,7 +42,7 @@ export class EdgeProgram extends Program {
                 targets: [{ format: this.format }],
             },
             primitive: {
-                topology: "triangle-list",
+                topology: "triangle-strip",
             },
             multisample: { count: this.sampleCount },
             depthStencil: {
@@ -76,66 +78,83 @@ export class EdgeProgram extends Program {
 
       @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 
+      fn cubicBezier(t: f32, p0: vec2f, c1: vec2f, c2: vec2f, p1: vec2f) -> vec2f {
+        let u = 1.0 - t;
+        let tt = t * t;
+        let uu = u * u;
+        let uuu = uu * u;
+        let ttt = tt * t;
+        return uuu * p0 + 3.0 * uu * t * c1 + 3.0 * u * tt * c2 + ttt * p1;
+      }
+
+      fn derivative(t: f32, p0: vec2f, c1: vec2f, c2: vec2f, p1: vec2f) -> vec2f {
+        let u = 1.0 - t;
+        let uu = u * u;
+        let t2 = t * t;
+        return 3.0 * (uu * (c1 - p0) + 2.0 * u * t * (c2 - c1) + t2 * (p1 - c2));
+      }
+
       @vertex
       fn vs_main(
-        @builtin(vertex_index) vid: u32,
+        @builtin(vertex_index) vertex_index: u32,
         @location(0) p0: vec2<f32>,
         @location(1) p1: vec2<f32>,
         @location(2) inColor: vec4<f32>,
         @location(3) width: f32, // 屏幕像素宽度（已经是像素，无需再乘缩放）
         @location(4) kind: f32,
+        @location(5) c1: vec2<f32>,
+        @location(6) c2: vec2<f32>,
       ) -> VSOut {
         // 将端点变换到屏幕空间（像素）
         let p0s = (uniforms.transform * vec3<f32>(p0, 1.0)).xy;
         let p1s = (uniforms.transform * vec3<f32>(p1, 1.0)).xy;
-        let dir = p1s - p0s;
-        let len = max(length(dir), 1e-6);
-        let n = dir / len;
-        // width 已经是像素宽度
-        let widthPx = max(width, 0.5);
-        let perpS = vec2<f32>(-n.y, n.x) * (widthPx * 0.5);
+        let c1s = (uniforms.transform * vec3<f32>(c1, 1.0)).xy;
+        let c2s = (uniforms.transform * vec3<f32>(c2, 1.0)).xy;
 
-        // 端点向前后各延长，减小分段之间的缝隙
-        let extend = widthPx; // 约等于线宽
-        let p0e = p0s - n * extend;
-        let p1e = p1s + n * extend;
+        let numSegments = 64.0;
+        let vertexInPair = vertex_index % 2;
+        let segmentIdx = vertex_index / 2;
+        let t = f32(segmentIdx) / (numSegments - 1.0);
 
-        var posS: vec2<f32>;
+        let pos = cubicBezier(t, p0s, c1s, c2s, p1s);
+        let tangent = derivative(t, p0s, c1s, c2s, p1s);
+        let tangentLength = length(tangent);
+        let safeTangent = select(tangent, vec2f(1.0, 0.0), tangentLength < 1e-5);
+        let normal = normalize(vec2f(-safeTangent.y, safeTangent.x));
+        let offset = normal * width * 0.5;
+        var finalPos = pos;
 
-        // IMPORTANT: vertex_index 不会在实例间重置，因此要取模到 [0..5]
-        let idx: u32 = vid % 6u;
+        let isLastTriangleStrip = vertex_index >= 122u;
+        let shouldDrawArrow = kind == 1;
 
-        if (kind < 0.5) {
-          // line quad in screen space: 6 vertices
-          switch (idx) {
-            case 0u: { posS = p0e + perpS; }
-            case 1u: { posS = p0e - perpS; }
-            case 2u: { posS = p1e + perpS; }
-            case 3u: { posS = p0e - perpS; }
-            case 4u: { posS = p1e - perpS; }
-            default: { posS = p1e + perpS; }
-          }
+        if (isLastTriangleStrip && shouldDrawArrow) {
+            let finalDir = normalize(p1s - c2s);
+            let finalNormal = vec2f(-finalDir.y, finalDir.x);
+            let arrowAngle = 30.0 * 3.1415926535 / 180.0;
+            let arrowLength = width * 8.0;
+
+            let wing1Dir = normalize(cos(arrowAngle) * finalDir + sin(arrowAngle) * finalNormal);
+            let wing2Dir = normalize(cos(arrowAngle) * finalDir - sin(arrowAngle) * finalNormal);
+
+            switch (vertex_index) {
+              case 122u: { finalPos = p1s; break; }
+              case 123u: { finalPos = p1s - arrowLength * wing1Dir; break; }
+              case 124u: { finalPos = p1s; break; }
+              case 125u: { finalPos = p1s - arrowLength * wing2Dir; break; }
+              case 126u: { finalPos = p1s - arrowLength * wing1Dir; break; }
+              case 127u: { finalPos = p1s - arrowLength * wing2Dir; break; }
+              default: { finalPos = pos; }
+            }
         } else {
-          // arrow head in screen space (6 verts with degenerate second tri)
-          let arrowLen = widthPx * 6.0;
-          let arrowW = widthPx * 3.0;
-          let tip = p1s;
-          let base = p1s - n * arrowLen;
-          let wdir = vec2<f32>(-n.y, n.x);
-          let left = base - wdir * arrowW;
-          let right = base + wdir * arrowW;
-          switch (idx) {
-            case 0u: { posS = tip; }
-            case 1u: { posS = left; }
-            case 2u: { posS = right; }
-            case 3u: { posS = right; }
-            case 4u: { posS = right; }
-            default: { posS = right; }
-          }
+            if (vertexInPair == 0) {
+              finalPos += offset;
+            }
+            else {
+              finalPos -= offset;
+            }
         }
 
-        let clip_pos = (posS / uniforms.resolution) * 2.0 - 1.0;
-
+        let clip_pos = (finalPos / uniforms.resolution) * 2.0 - 1.0;
         var out: VSOut;
         out.position = vec4<f32>(clip_pos.x, -clip_pos.y, 0.0, 1.0);
         out.color = inColor;
