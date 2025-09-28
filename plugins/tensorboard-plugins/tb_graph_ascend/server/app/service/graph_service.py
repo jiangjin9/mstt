@@ -87,10 +87,11 @@ class GraphService:
         _, error = GraphUtils.safe_load_data(run, f"{tag}.vis", True)
         if error:
             return {'success': False, 'error': '文件存在安全问题，读取文件失败'}
-        
         file_path = os.path.join(run, f"{tag}.vis")
         file_path = os.path.normpath(file_path)  # 标准化路径
-        file_size = os.path.getsize(file_path)            
+        file_size = os.path.getsize(file_path)
+        if file_size == 0:
+            return {'success': False, 'error': '文件为空'}                
         with open(file_path, 'r', encoding='utf-8') as f:
             while True:
                 chunk = f.read(chunk_size)
