@@ -450,7 +450,7 @@ def get_header_index(header_name, dump_mode):
 
 
 def convert_tuple(data):
-    return data if isinstance(data, tuple) else (data,)
+    return data if isinstance(data, (tuple, list)) else (data,)
 
 
 def check_op_str_pattern_valid(string, op_name=None, stack=False):
