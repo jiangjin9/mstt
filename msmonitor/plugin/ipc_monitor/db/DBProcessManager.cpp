@@ -252,14 +252,15 @@ bool DBProcessManager::SaveRankDeviceData()
     if (msMonitorDB_.dbRunner->CheckTableExists(TABLE_RANK_DEVICE_MAP)) {
         return true;
     }
-    if (deviceSet_.empty()) {
-        return false;
-    }
     auto rankId = GetRankId();
-    std::vector<std::tuple<int32_t, uint32_t>> rankDeviceData;
-    rankDeviceData.reserve(deviceSet_.size());
-    for (auto deviceId : deviceSet_) {
-        rankDeviceData.emplace_back(rankId, deviceId);
+    std::vector<std::tuple<int32_t, int32_t>> rankDeviceData;
+    if (deviceSet_.empty()) {
+        rankDeviceData.emplace_back(rankId, -1);
+    } else {
+        rankDeviceData.reserve(deviceSet_.size());
+        for (auto deviceId : deviceSet_) {
+            rankDeviceData.emplace_back(rankId, static_cast<int32_t>(deviceId));
+        }
     }
     if (!InsertDataToDB(rankDeviceData, TABLE_RANK_DEVICE_MAP, msMonitorDB_)) {
         LOG(ERROR) << "DBProcessManager insert rank device map data failed";
@@ -273,13 +274,14 @@ bool DBProcessManager::SaveNpuInfoData()
     if (msMonitorDB_.dbRunner->CheckTableExists(TABLE_NPU_INFO)) {
         return true;
     }
+    std::vector<std::tuple<int32_t, std::string>> npuInfoData;
     if (deviceSet_.empty()) {
-        return false;
-    }
-    std::vector<std::tuple<uint32_t, std::string>> npuInfoData;
-    npuInfoData.reserve(deviceSet_.size());
-    for (auto deviceId : deviceSet_) {
-        npuInfoData.emplace_back(deviceId, UNKNOWN);
+        npuInfoData.emplace_back(-1, UNKNOWN);
+    } else {
+        npuInfoData.reserve(deviceSet_.size());
+        for (auto deviceId : deviceSet_) {
+            npuInfoData.emplace_back(static_cast<int32_t>(deviceId), UNKNOWN);
+        }
     }
     if (!InsertDataToDB(npuInfoData, TABLE_NPU_INFO, msMonitorDB_)) {
         LOG(ERROR) << "DBProcessManager insert npu info data failed";
