@@ -10,3 +10,4 @@ rustc-hash = "1.1.0"
 smartstring = { workspace = true, features = ["serde"] }
 parser = { path = "../parser" }
 anyhow = { workspace = true }
+rayon = "1.10"

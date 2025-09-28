@@ -64,7 +64,7 @@ impl MaxDFSCodeGraphResult {
             return false;
         }
         let item = (dfs_code.clone(), projected.to_vertex_names_list());
-       
+
         self.value.push(item);
         true
     }
@@ -102,5 +102,17 @@ impl MaxDFSCodeGraphResult {
                 };
             })
             .collect::<Vec<JSONResult>>()
+    }
+
+    pub fn get_value_len(&self) -> usize {
+        self.value.len()
+    }
+
+    pub fn get_sum_subgraphs(&self) -> usize {
+        self.value.iter().map(|e| e.1.len()).sum()
+    }
+
+    pub fn merge(&mut self, other: MaxDFSCodeGraphResult) {
+        self.value.extend(other.value);
     }
 }

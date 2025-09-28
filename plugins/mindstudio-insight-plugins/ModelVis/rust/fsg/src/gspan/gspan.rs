@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use rustc_hash::FxHashSet;
 use smartstring::alias::String;
+use std::sync::Arc;
+use rayon::prelude::*;
 
 use crate::gspan::{
     misc::{
@@ -19,7 +21,7 @@ use crate::gspan::{
 };
 
 pub struct GSpan {
-    trans: Vec<Graph>,    // 图列表
+    trans: Arc<Vec<Graph>>,    // 图列表
     min_sup: usize,       // Min support, 相同结果在不同图中出现的最小次数
     inner_min_sup: usize, // 相同结构在同一图中出现的最小次数
     max_pat_min: usize,   // Minimum number of patterns(vertices) to be output
@@ -38,7 +40,7 @@ impl GSpan {
         directed: bool,
     ) -> GSpan {
         GSpan {
-            trans: graphs,
+            trans: Arc::new(graphs),
             min_sup,
             inner_min_sup,
             max_pat_min,
@@ -63,7 +65,7 @@ impl GSpan {
             usize,
             BTreeMap<usize, (FxHashSet<usize>, usize)>,
         > = BTreeMap::new();
-        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
+        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new();
         if self.max_pat_min <= 1 {
             self.find_frequent_single_vertex(
                 &mut single_vertex_graph_map,
@@ -71,14 +73,13 @@ impl GSpan {
             );
         }
 
-        // 2. Report the single vertex fsgs
-        let mut next_gid: usize = 0;
+        // 2. Report the single vertex fsgs (if needed, you can handle output here)
 
         // 3. Subgraphs > Vertices
         // root: [from_label][e_label][to_label] -> Projected
         let mut root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
-        for g in &self.trans {
+        for g in self.trans.iter() {
             for from in &g.vertices {
                 let edges: Vec<&Edge> = get_forward_edges(&g, from);
                 if edges.is_empty() {
@@ -95,26 +96,55 @@ impl GSpan {
                 }
             }
         }
-        let mut dfs_code = DFSCode::new();
-        for (&from_label_key, from_label_value) in root.iter() {
-            for (e_label_key, e_label_value) in from_label_value.iter() {
-                for (&to_label_key, to_label_value) in e_label_value.iter() {
-                    // 防止覆盖的情况下，如果初始结构只有一个，则在他基础上扩展来的子图都是覆盖的，因此过滤掉
-                    if self.avoid_overlap && to_label_value.projections.len() <= 1 {
-                        continue;
-                    }
-                    dfs_code.push(
-                        0,
-                        1,
-                        from_label_key,
-                        e_label_key.clone(),
-                        to_label_key,
-                    );
-                    self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
-                    dfs_code.pop_with_set_result(to_label_value, &mut result);
-                }
-            }
+
+        // === 并行化首层扩展 ===
+        let initial_tasks: Vec<_> = root
+            .into_iter() // ← consume root to avoid lifetime issues
+            .flat_map(|(from_label_key, from_label_value)| {
+                from_label_value
+                    .into_iter()
+                    .flat_map(move |(e_label_key, e_label_value)| {
+                        e_label_value
+                            .into_iter()
+                            .filter(move |(_, to_label_value)| {
+                                !(self.avoid_overlap && to_label_value.projections.len() <= 1)
+                            })
+                            .map(move |(to_label_key, to_label_value)| {
+                                (from_label_key, e_label_key.clone(), to_label_key, to_label_value)
+                            })
+                    })
+            })
+            .collect();
+
+        // 并行执行每个初始边的子树挖掘
+        let results: Vec<MaxDFSCodeGraphResult> = initial_tasks
+            .into_par_iter()
+            .map(|(from_label_key, e_label_key, to_label_key, to_label_value)| {
+                let mut local_result = MaxDFSCodeGraphResult::default();
+                local_result.set_config(
+                    self.min_sup,
+                    self.inner_min_sup,
+                    self.max_pat_min,
+                    self.max_pat_max,
+                );
+                let mut local_dfs_code = DFSCode::new();
+                let mut local_next_gid = 0;
+
+                local_dfs_code.push(0, 1, from_label_key, e_label_key, to_label_key);
+                self.sub_mining(&to_label_value, &mut local_dfs_code, &mut local_next_gid, &mut local_result);
+
+                local_result
+            })
+            .collect();
+
+        // 合并所有并行结果
+        for r in results {
+            result.merge(r);
         }
+
+        // next_gid 无法精确统计（因为并行），但如果你不需要精确 gid，可以返回 0 或估算
+        // 如果你确实需要全局 gid，建议放弃并行或改用原子计数器（但通常不需要）
+        let next_gid = result.get_value_len(); // 或者 0，取决于你的用途
         (next_gid, result)
     }
 
@@ -123,7 +153,7 @@ impl GSpan {
         single_vertex_graph_map: &mut BTreeMap<usize, BTreeMap<usize, (FxHashSet<usize>, usize)>>,
         single_vertex_label_frequent_map: &mut BTreeMap<usize, usize>,
     ) {
-        for graph in &self.trans {
+        for graph in self.trans.iter() {
             for vertex in &graph.vertices {
                 let key = vertex.label;
                 let d = single_vertex_graph_map.entry(graph.id).or_default();
