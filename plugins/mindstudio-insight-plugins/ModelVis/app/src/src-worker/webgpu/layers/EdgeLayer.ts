@@ -82,47 +82,45 @@ export class EdgeLayer extends Layer {
             return;
         if (options.transform.scale < 0.4)
             return;
-        let segCount = 0;
-        for (let i = 0; i < edges.length; i++) {
-            const pts = edges[i].points || [];
-            if (pts.length >= 2)
-                segCount += (pts.length - 1);
+        const allSegments = [];
+        for (const edge of edges) {
+            const segments = this.bezierSegmentsFromPoints(edge.points);
+            for (let i = 0; i < segments.length; i++) {
+                allSegments.push({
+                    ...segments[i],
+                    kind: i === segments.length - 1
+                });
+            }
         }
-        segCount = Math.max(1, segCount);
+        const segCount = Math.max(1, allSegments.length);
+
         if (!this.gpuInstanceBuffer || this.gpuCapacity < segCount) {
             this.createOrResizeGpuBuffers(segCount);
         }
         if (!this.cullPipeline || !this.finalizePipeline) {
             this.buildComputePipelines();
         }
-        const packed = new Float32Array(segCount * 10);
-        let cursor = 0;
-        for (let i = 0; i < edges.length; i++) {
-            const e = edges[i];
-            const pts = this.bezierSegmentsFromPoints(e.points)
-            self.postMessage({ type: 'print', data: pts })
-            const c = this.parseColor(e.color);
-            const w = this.edgeWidth;
-            for (let k = 0; k < pts.length; k++) {
-                const { p0, p1, c1, c2 } = pts[k];
-                const o = cursor * 14;
-                packed[o + 0] = p0.x;
-                packed[o + 1] = p0.y;
-                packed[o + 2] = p1.x;
-                packed[o + 3] = p1.y;
-                packed[o + 4] = c[0];
-                packed[o + 5] = c[1];
-                packed[o + 6] = c[2];
-                packed[o + 7] = c[3];
-                packed[o + 8] = w;
-                packed[o + 9] = k === pts.length - 1 ? 1 : 0;
-                packed[o + 10] = c1.x;
-                packed[o + 11] = c1.y;
-                packed[o + 12] = c2.x;
-                packed[o + 13] = c2.y;
-                cursor++;
-            }
-        }
+        const c = this.parseColor();
+        const w = this.edgeWidth;
+        const packed = new Float32Array(segCount * 14);
+        allSegments.forEach((item, index) => {
+            const { p0, p1, c1, c2, kind } = item;
+            const o = index * 14;
+            packed[o + 0] = p0.x;
+            packed[o + 1] = p0.y;
+            packed[o + 2] = p1.x;
+            packed[o + 3] = p1.y;
+            packed[o + 4] = c[0];
+            packed[o + 5] = c[1];
+            packed[o + 6] = c[2];
+            packed[o + 7] = c[3];
+            packed[o + 8] = w;
+            packed[o + 9] = kind ? 1 : 0;
+            packed[o + 10] = c1.x;
+            packed[o + 11] = c1.y;
+            packed[o + 12] = c2.x;
+            packed[o + 13] = c2.y;
+        })
         this.device.queue.writeBuffer(this.edgeDataBuffer!, 0, packed);
         const u32 = new Uint32Array(4);
         u32[0] = 128;
@@ -168,7 +166,7 @@ export class EdgeLayer extends Layer {
     }
 
     private createOrResizeGpuBuffers(capacity: number) {
-        const inBytes = capacity * 10 * 4;
+        const inBytes = capacity * 14 * 4;
         if (!this.edgeDataBuffer || this.gpuCapacity < capacity) {
             this.edgeDataBuffer?.destroy();
             this.edgeDataBuffer = this.device.createBuffer({
@@ -177,7 +175,7 @@ export class EdgeLayer extends Layer {
                 usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
             });
         }
-        const instanceBytes = capacity * 10 * 4;
+        const instanceBytes = capacity * 14 * 4;
         if (!this.gpuInstanceBuffer || this.gpuCapacity < capacity) {
             this.gpuInstanceBuffer?.destroy();
             this.gpuInstanceBuffer = this.device.createBuffer({

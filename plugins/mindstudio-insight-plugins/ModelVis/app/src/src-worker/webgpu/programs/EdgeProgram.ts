@@ -8,7 +8,7 @@ export class EdgeProgram extends Program {
         this.sampleCount = sampleCount;
     }
     async initialize(): Promise<void> {
-        this.vertexBuffer = this.createVertexBuffer(this.maxVertices * 10 * 4, "Edge Instance Buffer");
+        this.vertexBuffer = this.createVertexBuffer(this.maxVertices * 14 * 4, "Edge Instance Buffer");
         const shaderModule = this.createShaderModule("Edge Shader", this.getShaderCode());
         const pipelineLayout = this.device.createPipelineLayout({
             label: "Edge Pipeline Layout",
