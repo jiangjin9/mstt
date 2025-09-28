@@ -47,7 +47,7 @@ impl GSpan {
         }
     }
 
-    pub fn run(&self) -> (usize, MaxDFSCodeGraphResult) {
+    pub fn run(&self) -> MaxDFSCodeGraphResult {
         // 0. Prepare the Result
         let mut result = MaxDFSCodeGraphResult::default();
         result.set_config(
@@ -71,10 +71,7 @@ impl GSpan {
             );
         }
 
-        // 2. Report the single vertex fsgs
-        let mut next_gid: usize = 0;
-
-        // 3. Subgraphs > Vertices
+        // 2. Subgraphs > Vertices
         // root: [from_label][e_label][to_label] -> Projected
         let mut root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
@@ -110,12 +107,12 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
-                    let should_record = self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
-                    dfs_code.pop_with_set_result(to_label_value, &mut result, should_record);
+                    self.sub_mining(to_label_value, &mut dfs_code, &mut result);
+                    dfs_code.pop();
                 }
             }
         }
-        (next_gid, result)
+        result
     }
 
     fn find_frequent_single_vertex(
@@ -149,13 +146,12 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
-        next_gid: &mut usize,
         result: &mut MaxDFSCodeGraphResult,
     ) -> bool {
         if self.should_stop_mining(projected, dfs_code) {
             return false;
         }
-        *next_gid += 1;
+        result.add_value(dfs_code, projected);
 
         /*
          * We just outputted a frequent sub-graph. As it is frequent enough, so
@@ -179,8 +175,8 @@ impl GSpan {
                     e_label_key.clone(),
                     Vertex::NIL_V_LABEL,
                 );
-                let should_record = self.sub_mining(e_label_value, dfs_code, next_gid, result);
-                dfs_code.pop_with_set_result(e_label_value, result, should_record);
+                self.sub_mining(e_label_value, dfs_code, result);
+                dfs_code.pop();
             }
         }
         // .. forward
@@ -194,8 +190,8 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
-                    let should_record = self.sub_mining(to_label_value, dfs_code, next_gid, result);
-                    dfs_code.pop_with_set_result(to_label_value, result, should_record);
+                    self.sub_mining(to_label_value, dfs_code, result);
+                    dfs_code.pop();
                 }
             }
         }

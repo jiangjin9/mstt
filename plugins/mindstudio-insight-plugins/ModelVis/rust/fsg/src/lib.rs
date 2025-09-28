@@ -41,7 +41,7 @@ pub fn fsgs_bin(
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
-    let (_, result) = gspan.run();
+    let result = gspan.run();
 
     Ok(result.get_result(&context))
 }
@@ -61,7 +61,7 @@ pub fn fsgs_model(
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
-    let (_, result) = gspan.run();
+    let result = gspan.run();
 
     Ok(result.get_result(&context))
 }

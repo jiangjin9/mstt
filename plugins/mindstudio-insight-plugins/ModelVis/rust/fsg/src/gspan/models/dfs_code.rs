@@ -41,7 +41,12 @@ impl DFSCode {
         self.dfs_vec
             .push(DFS::from(from, to, from_label, e_label, to_label));
     }
+    
+    pub fn pop(&mut self) -> Option<DFS> {
+        self.dfs_vec.pop()
+    }
 
+    #[deprecated]
     pub fn pop_with_set_result(
         &mut self,
         projected: &Projected,
