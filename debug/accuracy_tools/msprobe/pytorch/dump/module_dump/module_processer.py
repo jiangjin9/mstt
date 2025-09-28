@@ -27,12 +27,16 @@ from msprobe.core.common.megatron_utils import wrap_megatron_step, get_micro_ste
 from msprobe.core.data_dump.scope import BaseScope, ModuleRangeScope, MixRangeScope
 from msprobe.pytorch.common.log import logger
 from msprobe.pytorch.common.utils import is_torch_nn_module, register_forward_pre_hook
-from msprobe.pytorch.dump.module_dump.hook_wrapper import wrap_setup_input_output_hook
+from msprobe.pytorch.dump.module_dump.hook_wrapper import wrap_setup_hook_func
+
 
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 torch_version_above_or_equal_21 = torch.__version__.split('+')[0] >= '2.1'
 if torch_version_above_or_equal_21:
     from torch.utils.checkpoint import _StopRecomputationError
+
+
+backward_info = {}
 
 
 def wrap_megatron_deallocate(func):
@@ -79,7 +83,6 @@ class ModuleProcesser:
 
     def __init__(self, scope):
         self.scope = scope if isinstance(scope, (ModuleRangeScope, MixRangeScope)) else None
-        wrap_setup_input_output_hook()
         try:
             from megatron.core.pipeline_parallel import schedules
             origin_func_id = id(schedules.deallocate_output_tensor)
@@ -164,12 +167,6 @@ class ModuleProcesser:
 
                 forward_pre_hook = self.build_module_hook(prefix_name, build_hook)
 
-                if self.has_register_backward_hook(module):
-                    logger.warning(
-                        f"The {prefix_name[:-1]} has registered deprecated register_backward_hook,"
-                        f"which may cause abnormal data dump. The backward data dump for this module will be skipped."
-                    )
-                    ModuleProcesser.module_with_backward_hook[prefix_name] = True
                 wrap_forward_with_hook_safety(module)
                 register_forward_pre_hook(module, forward_pre_hook)
 
@@ -204,31 +201,24 @@ class ModuleProcesser:
 
             hook_set = build_data_hook(BaseScope.Module_Type_Module, full_forward_name)
 
-            def get_backward_pre_hook(full_backward_name):
-                @ThreadSafe.synchronized
-                def backward_pre_hook_fn(module, grad_output):
-                    self.set_construct_info_in_pre_hook(full_backward_name)
-
-                return backward_pre_hook_fn
-
-            def get_backward_hook(backward_data_hook, full_backward_name):
-                @ThreadSafe.synchronized
-                def backward_hook_fn(module, grad_input, grad_output):
-                    new_output = backward_data_hook(module, grad_input, grad_output)
-                    self.set_construct_info_in_hook(full_backward_name, is_forward=False)
-                    return new_output
-
-                return backward_hook_fn
-
-            if not ModuleProcesser.module_with_backward_hook.get(module_name):
-                backward_pre_hook = get_backward_pre_hook(full_backward_name)
-                backward_hook = get_backward_hook(hook_set.backward_hook, full_backward_name)
-                if torch_version_above_or_equal_2:
-                    bw_hook = BackwardHook(module, [backward_hook], [backward_pre_hook])
-                else:
-                    bw_hook = BackwardHook(module, [backward_hook])
-                ModuleProcesser.module_bw_hook_kernels[full_forward_name] = bw_hook
-                args = bw_hook.setup_input_hook(args)
+            def setup_input_hook(index, grad_count, grad_index):
+                info = backward_info.setdefault(full_backward_name, {})
+                info.setdefault(Const.INPUT, [None] * grad_count)
+                info.setdefault("input_count", 0)
+                def input_grad_hook(grad_input, grad_output):
+                    info["input_count"] += 1
+                    info[Const.INPUT][index] = grad_output[grad_index]
+                    inputs_ready = all(x is not None for x in info.get(Const.INPUT, []))
+                    outputs_ready = all(x is not None for x in info.get(Const.OUTPUT, []))
+                    if inputs_ready and outputs_ready:
+                        bw_hook = hook_set.backward_hook
+                        module_input = info.get(Const.INPUT, ())
+                        module_output = info.get(Const.OUTPUT, ())
+                        bw_hook(module, module_input, module_output)
+                        self.set_construct_info_in_hook(full_backward_name, is_forward=False)
+                    return input_grad_hook
+            
+            args = wrap_setup_hook_func(args, setup_input_hook, True)
             return (args, kwargs) if torch_version_above_or_equal_2 else args
 
         @ThreadSafe.synchronized
@@ -238,6 +228,7 @@ class ModuleProcesser:
 
             index = ModuleProcesser.module_count.get(module_name)
             full_name = f'{module_name}{Const.FORWARD}{Const.SEP}{index}'
+            full_backward_name = f'{module_name}{Const.BACKWARD}{Const.SEP}{index}'
 
             hook_set = build_data_hook(BaseScope.Module_Type_Module, full_name)
             hook_result = hook_set.forward_hook(module, args, kwargs_or_output, output_or_kwargs)
@@ -248,9 +239,28 @@ class ModuleProcesser:
             else:
                 result = output_or_kwargs if torch_version_above_or_equal_2 else kwargs_or_output
 
-            bw_hook = ModuleProcesser.module_bw_hook_kernels.get(full_name)
-            if bw_hook:
-                result = bw_hook.setup_output_hook(result)
+            def setup_output_hook(index, grad_count, grad_index):
+                info = backward_info.setdefault(full_backward_name, {})
+                info.setdefault(Const.OUTPUT, [None] * grad_count)
+                info.setdefault("output_count", 0)
+                info.setdefault("has_exec", False)
+                def output_grad_hook(grad_input, grad_output):
+                    info["output_count"] += 1
+                    if not info["has_exec"]:
+                        self.set_construct_info_in_pre_hook(full_backward_name)
+                        info["has_exec"] = True
+                    info[Const.OUTPUT][index] = grad_output[grad_index]
+                    inputs_ready = all(x is not None for x in info.get(Const.INPUT, []))
+                    outputs_ready = all(x is not None for x in info.get(Const.OUTPUT, []))
+                    if (inputs_ready and outputs_ready) or not info.get(Const.INPUT):
+                        bw_hook = hook_set.backward_hook
+                        module_input = info.get(Const.INPUT, ())
+                        module_output = info.get(Const.OUTPUT, ())
+                        bw_hook(module, module_input, module_output)
+
+                    return output_grad_hook
+                
+            result = wrap_setup_hook_func(result, setup_output_hook, False)
 
             return result
 
