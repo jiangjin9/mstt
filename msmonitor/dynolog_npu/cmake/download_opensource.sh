@@ -36,9 +36,37 @@ cd ${path}
 extension=$(echo "${url}" | awk -F'[./]' '{print $NF}')
 if [[ "${extension}" == "gz" || "${extension}" == "zip" ]]; then
     fullname="${path}/$(basename "${url}")"
+
+      # 检查下载路径是否存在
+      if [[ ! -d "${path}" ]]; then
+          echo "Error: Download directory ${path} does not exist"
+          exit 1
+      fi
+
+      # 检查下载路径的属组权限
+      path_info=$(ls -ld "${path}")
+      path_permissions=$(echo "$path_info" | awk '{print $1}')
+      path_group=$(echo "$path_info" | awk '{print $4}')
+
+      # 检查当前用户是否有写入权限
+      current_user=$(whoami)
+      current_groups=$(groups)
+
+      # 检查三种可能的写入权限情况：
+      # 1. 用户是目录所有者且有写权限
+      # 2. 用户在目录属组中且属组有写权限
+      # 3. 其他用户有写权限
+      if [[ ! -w "${path}" ]]; then
+          echo "Error: Current user ${current_user} has no write permission on ${path}"
+          echo "Path permissions: ${path_permissions}"
+          echo "Path group: ${path_group}"
+          exit 1
+      fi
+
     if [[ -e ${fullname} ]]; then
         echo "Source ${fullname} is exists, will not download again."
     else
+        echo "Downloading ${url} to ${fullname}"
         curl -L "${url}" -o ${fullname}
         if [ $? -eq 0 ]; then
             echo "Download successful: ${url}"
