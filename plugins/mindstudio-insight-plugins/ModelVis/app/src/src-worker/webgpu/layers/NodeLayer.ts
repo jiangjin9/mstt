@@ -24,6 +24,8 @@ export class NodeLayer extends Layer {
     }
     prepareGPUCull(data: LayerData, style: LayerStyle, options: RenderOptions) {
         const nodes = data.nodes || [];
+        if (nodes.length === 0)
+            return;
         if (!this.gpuInstanceBuffer || this.gpuCapacity < nodes.length) {
             this.createOrResizeGpuBuffers(Math.max(nodes.length, 1));
         }
@@ -91,6 +93,15 @@ export class NodeLayer extends Layer {
     executeGPUCull(commandEncoder: GPUCommandEncoder) {
         if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline)
             return;
+
+        const zero = new Uint32Array([0, 0, 0, 0]);
+        zero[0] = 6;
+        zero[1] = 0;
+        zero[2] = Math.max(0, this.indexCount >>> 0);
+        zero[3] = 0;
+        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, zero.subarray(1, 2));
+        this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, zero);
+
         const pass = commandEncoder.beginComputePass();
         pass.setPipeline(this.cullPipeline);
         pass.setBindGroup(0, this.cullBindGroup);

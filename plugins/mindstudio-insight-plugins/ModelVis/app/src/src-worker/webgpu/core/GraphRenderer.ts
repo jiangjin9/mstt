@@ -10,7 +10,7 @@ export class GraphRenderer {
         this.painter = new Painter(this.canvas);
         await this.painter.initialize();
     }
-    render(style: GraphStyle, data: LayerData, options: RenderOptions) {
-        this.painter.render(style, data, options);
+    render(style: GraphStyle, data: LayerData, options: RenderOptions, redraw: boolean) {
+        this.painter.render(style, data, options, redraw);
     }
 }

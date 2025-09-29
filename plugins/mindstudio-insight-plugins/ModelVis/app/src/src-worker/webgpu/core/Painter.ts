@@ -54,8 +54,6 @@ export class Painter {
             format: this.format,
             alphaMode: "premultiplied",
         });
-        // await (document as any).fonts.load("48px 'JetBrains Mono'");
-        // await (document as any).fonts.ready;
         this.programManager = new ProgramManager(this.device, this.format, this.msaaSampleCount);
         await this.programManager.initialize();
         this.uniformBuffer = this.device.createBuffer({
@@ -72,7 +70,7 @@ export class Painter {
         this.layers.set("node-labels", new TextLayer(this.device, this.programManager.textProgram, this.uniformBuffer));
     }
 
-    render(style: GraphStyle, data: LayerData, options: RenderOptions) {
+    render(style: GraphStyle, data: LayerData, options: RenderOptions, redraw: boolean) {
         this.updateTransform(options);
         let clearColor = { r: 0, g: 0, b: 0, a: 0 } as GPUColor;
         const commandEncoder = this.device.createCommandEncoder();
@@ -81,11 +79,12 @@ export class Painter {
             ...options,
             uniformBuffer: this.uniformBuffer,
         };
-        for (const layerStyle of style.layers) {
-            // if (layerStyle.type==="text") continue
-            const layer = this.layers.get(layerStyle.id);
-            if (layer && "prepareGPUCull" in layer) {
-                (layer as any).prepareGPUCull(data, layerStyle, renderOptions);
+        if (!redraw) {
+            for (const layerStyle of style.layers) {
+                const layer = this.layers.get(layerStyle.id);
+                if (layer && "prepareGPUCull" in layer) {
+                    (layer as any).prepareGPUCull(data, layerStyle, renderOptions);
+                }
             }
         }
         for (const layerStyle of style.layers) {

@@ -15,6 +15,7 @@ export class EdgeLayer extends Layer {
     private gpuCapacity: number = 0;
     private cullWGSize: number = 128;
     private edgeWidth: number = 2;
+    private indexCount: number = -1;
 
     constructor(device: GPUDevice, private edgeProgram: EdgeProgram, private uniformBuffer: GPUBuffer) {
         super(device);
@@ -49,7 +50,14 @@ export class EdgeLayer extends Layer {
         if (points.length < 2) return segments;
 
         if (points.length === 2) {
-            segments.push({ p0: points[0], c1: points[0], c2: points[1], p1: points[1], kind: 0 });
+            const [p0, p1] = points;
+
+            const dx = p1.x - p0.x;
+            const dy = p1.y - p0.y;
+
+            const c1 = { x: p0.x + dx * (1 / 3), y: p0.y + dy * (1 / 3) };
+            const c2 = { x: p0.x + dx * (2 / 3), y: p0.y + dy * (2 / 3) };
+            segments.push({ p0, c1, c2, p1, kind: 0 });
         } else if (points.length === 3) {
             const [p0, q1, p1] = points;
             const c1 = { x: (2 / 3) * q1.x + (1 / 3) * p0.x, y: (2 / 3) * q1.y + (1 / 3) * p0.y };
@@ -62,15 +70,13 @@ export class EdgeLayer extends Layer {
                 const c2 = points[i + 2];
                 const p1 = points[i + 3];
                 segments.push({ p0, c1, c2, p1, kind: 0 });
-                if (i + 4 >= points.length) break;
             }
-            const lastIndex = points.indexOf(segments[segments.length - 1].p1 as any);
-            if (lastIndex < points.length - 1) {
+            // for循环截至时处理的最后一个数据的索引
+            const lastIndex = segments.length * 3;
+            if (lastIndex > -1 && lastIndex < points.length - 1) {
                 const remaining = points.slice(lastIndex);
-                if (remaining.length >= 2) {
-                    const subSegments = this.bezierSegmentsFromPoints(remaining);
-                    segments.push(...subSegments);
-                }
+                const subSegments = this.bezierSegmentsFromPoints(remaining);
+                segments.push(...subSegments);
             }
         }
         return segments;
@@ -79,8 +85,6 @@ export class EdgeLayer extends Layer {
     prepareGPUCull(data: LayerData, style: LayerStyle, options: RenderOptions) {
         const edges = data.edges || [];
         if (edges.length === 0)
-            return;
-        if (options.transform.scale < 0.4)
             return;
         const allSegments = [];
         for (const edge of edges) {
@@ -119,11 +123,13 @@ export class EdgeLayer extends Layer {
             packed[o + 12] = c2.x;
             packed[o + 13] = c2.y;
         })
+        this.indexCount = segCount
+
         this.device.queue.writeBuffer(this.edgeDataBuffer!, 0, packed);
         const u32 = new Uint32Array(4);
         u32[0] = 128;
         u32[1] = 0;
-        u32[2] = segCount >>> 0;
+        u32[2] = this.indexCount >>> 0;
         u32[3] = 0;
         this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, u32.subarray(1, 2));
         this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, u32);
@@ -149,11 +155,20 @@ export class EdgeLayer extends Layer {
     executeGPUCull(commandEncoder: GPUCommandEncoder) {
         if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline)
             return;
+
+        const u32 = new Uint32Array(4);
+        u32[0] = 128;
+        u32[1] = 0;
+        u32[2] = this.indexCount >>> 0;
+        u32[3] = 0;
+        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, u32.subarray(1, 2));
+        this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, u32);
+
         const pass = commandEncoder.beginComputePass();
         pass.setPipeline(this.cullPipeline);
         pass.setBindGroup(0, this.cullBindGroup);
         const WG = this.cullWGSize;
-        const workgroups = Math.ceil(Math.max(1, this.gpuCapacity) / WG);
+        const workgroups = Math.ceil(Math.max(1, this.indexCount) / WG);
         pass.dispatchWorkgroups(workgroups);
         pass.end();
         const finalize = commandEncoder.beginComputePass();

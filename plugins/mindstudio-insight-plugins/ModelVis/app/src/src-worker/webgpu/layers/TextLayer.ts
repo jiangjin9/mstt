@@ -49,7 +49,7 @@ export class TextLayer extends Layer {
     }
     prepareGPUCull(data: LayerData, style: LayerStyle, options: RenderOptions) {
         const nodes = data.nodes || [];
-        if (options.transform.scale < 0.8 || nodes.length === 0)
+        if (nodes.length === 0)
             return;
         if (!this.widthPipeline || !this.cullPipeline || !this.finalizePipeline) {
             this.buildComputePipeline();
@@ -196,6 +196,15 @@ export class TextLayer extends Layer {
     executeGPUCull(commandEncoder: GPUCommandEncoder) {
         if (!this.widthPipeline || !this.cullPipeline || !this.finalizePipeline || !this.cullBindGroup)
             return;
+
+        const args = new Uint32Array(4);
+        args[0] = 6;
+        args[1] = 0;
+        args[2] = 0;
+        args[3] = 0;
+        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, args.subarray(1, 2));
+        this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, args);
+
         const pass1 = commandEncoder.beginComputePass();
         pass1.setPipeline(this.widthPipeline);
         pass1.setBindGroup(0, this.widthBindGroup!);

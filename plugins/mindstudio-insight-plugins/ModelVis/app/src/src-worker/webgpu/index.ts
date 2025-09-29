@@ -61,10 +61,16 @@ const handleNewProj = (payload: NewProjectPayload) => {
 const handleResize = (payload: ResizePayload) => {
     const { width, height } = payload;
     viewport = { width, height }
-    render()
+    render(true)
 }
 
-const render = () => {
+const handleTransform = (payload: TransformPayload) => {
+    const { translate, zoom } = payload
+    transform = { ...translate, scale: zoom }
+    render(true)
+}
+
+const render = (redraw: boolean = false) => {
     if (graphRenderer === null) {
         return
     }
@@ -73,13 +79,7 @@ const render = () => {
         transform,
         viewport
     };
-    graphRenderer.render(DefaultStyle, layerData, renderOptions);
-}
-
-const handleTransform = (payload: TransformPayload) => {
-    const { translate, zoom } = payload
-    transform = { ...translate, scale: zoom }
-    render()
+    graphRenderer.render(DefaultStyle, layerData, renderOptions, redraw);
 }
 
 const handleHitTest = (payload: HitTestPayload) => {
