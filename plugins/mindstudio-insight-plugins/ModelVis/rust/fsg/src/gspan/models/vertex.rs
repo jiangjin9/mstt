@@ -26,6 +26,16 @@ impl Vertex {
     }
 }
 
+impl Default for Vertex {
+    fn default() -> Self {
+        Self {
+            name: Self::NIL_V_LABEL,
+            label: Self::NIL_V_LABEL,
+            edges: vec![],
+        }
+    }
+}
+
 impl PartialEq for Vertex {
     fn eq(&self, other: &Self) -> bool {
         self.label == other.label
