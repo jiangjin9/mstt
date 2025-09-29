@@ -19,10 +19,10 @@ import { DefaultStyle } from "./styles/DefaultStyle";
 import { getNodeBounds } from "src-worker/libs";
 import FuzzySearch from "src-worker/fuzzy-search";
 
-let graphRenderer: GraphRenderer = null;
+let graphRenderer: GraphRenderer;
 let renderData: NodesEdges;
 let transform = { x: 0, y: 0, scale: 1 }
-let viewport;
+let viewport: { width: number, height: number };
 
 const fuzzy = new FuzzySearch({
     keys: ["id", "opType"],
@@ -33,14 +33,14 @@ const handleRustLayout = (payload: RustLayoutPayload) => {
     renderData = payload.data;
 
     const dynamicNodes: RenderNode[] = []
-    // for (const node of renderData.nodes) {
-    //     if (node.dynamic || node.opType === "Concat") dynamicNodes.push(node)
-    // }
+    for (const node of renderData.nodes) {
+        if (node.dynamic || node.opType === "Concat") dynamicNodes.push(node)
+    }
 
-    // if (dynamicNodes.length) self.postMessage({
-    //     type: "dynamic-nodes",
-    //     dynamicNodes
-    // })
+    if (dynamicNodes.length) self.postMessage({
+        type: "dynamic-nodes",
+        dynamicNodes
+    })
 
     fuzzy.setCollection(renderData.nodes)
 }
@@ -74,23 +74,23 @@ const render = (redraw: boolean = false) => {
     if (graphRenderer === null) {
         return
     }
-    const layerData = { ...renderData };
+    const layerData: NodesEdges = { ...renderData };
     const renderOptions: RenderOptions = {
         transform,
         viewport
     };
-    graphRenderer.render(DefaultStyle, layerData, renderOptions, redraw);
+    graphRenderer.render(layerData, DefaultStyle, renderOptions, redraw);
 }
 
 const handleHitTest = (payload: HitTestPayload) => {
     const { clientX, clientY, allGraphs, translateCache } = payload
 
     const data = hitTest(clientX, clientY)
-    let currentGraph = null
+    let currentGraph: LayoutRet | null = null
     let translate = { x: 0, y: 0 }
     if (data?.id) {
         currentGraph = getSubgraph(allGraphs, data.id)
-        translate = translateCache[currentGraph?.name] ?? { x: 0, y: 0 }
+        translate = currentGraph === null ? { x: 0, y: 0 } : translateCache[currentGraph.name]
     }
     self.postMessage({ type: "hit-test/ret", data, currentGraph, translate })
 }
@@ -109,13 +109,13 @@ const hitTest = (cx: number, cy: number) => {
         }
     }
 
-    for (const edge of renderData.edges) if (isPointOnEdge(cx, cy, edge.points)) {
-        // HighlightTarget = edge
-        // highlight()
-        return {
-            type: "edge", source: edge.source, target: edge.target
-        }
-    }
+    // for (const edge of renderData.edges) if (isPointOnEdge(cx, cy, edge.points)) {
+    //     // HighlightTarget = edge
+    //     // highlight()
+    //     return {
+    //         type: "edge", source: edge.source, target: edge.target
+    //     }
+    // }
 
     // HighlightCtx.clearRect(0, 0, Width, Height)
     // HighlightTarget = null

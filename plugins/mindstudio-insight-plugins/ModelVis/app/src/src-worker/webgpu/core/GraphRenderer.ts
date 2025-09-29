@@ -1,4 +1,3 @@
-import { GraphStyle, RenderOptions, LayerData } from "../types";
 import { Painter } from "./Painter";
 export class GraphRenderer {
     private canvas: OffscreenCanvas;
@@ -10,7 +9,7 @@ export class GraphRenderer {
         this.painter = new Painter(this.canvas);
         await this.painter.initialize();
     }
-    render(style: GraphStyle, data: LayerData, options: RenderOptions, redraw: boolean) {
-        this.painter.render(style, data, options, redraw);
+    render(data: NodesEdges, style: GraphStyle, options: RenderOptions, redraw: boolean) {
+        this.painter.render(data, options, style, redraw);
     }
 }

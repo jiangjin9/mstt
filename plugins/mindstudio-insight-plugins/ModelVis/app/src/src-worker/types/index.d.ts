@@ -1,8 +1,8 @@
-export interface Point {
+interface Point {
     x: number;
     y: number;
 }
-export interface Node {
+interface Node {
     id: number;
     x: number;
     y: number;
@@ -15,7 +15,7 @@ export interface Node {
     text: string;
     opType?: string;
 }
-export interface Edge {
+interface Edge {
     id: number;
     fromNodeId: number;
     toNodeId: number;
@@ -23,16 +23,16 @@ export interface Edge {
     color: string;
     width: number;
 }
-export interface GraphStyle {
+interface GraphStyle {
     layers: LayerStyle[];
 }
-export interface LayerStyle {
+interface LayerStyle {
     id: string;
     type: "node" | "edge" | "text" | "background";
     paint: PaintStyle;
     layout?: LayoutStyle;
 }
-export interface PaintStyle {
+interface PaintStyle {
     "background-color"?: string;
     "background-pattern"?: "grid" | "none";
     "node-color"?: string;
@@ -47,16 +47,16 @@ export interface PaintStyle {
     "text-size"?: number;
     "text-opacity"?: number;
 }
-export interface LayoutStyle {
+interface LayoutStyle {
     "text-field"?: string;
     "text-size"?: number;
 }
-export interface Transform {
+interface Transform {
     scale: number;
     x: number;
     y: number;
 }
-export interface RenderOptions {
+interface RenderOptions {
     transform: Transform;
     viewport: {
         width: number;
@@ -66,7 +66,7 @@ export interface RenderOptions {
     debug?: boolean;
     uniformBuffer?: GPUBuffer;
 }
-export interface LayerData {
+interface LayerData {
     nodes: Node[];
     edges: Edge[];
     texts?: Array<{
@@ -76,4 +76,22 @@ export interface LayerData {
         size: number;
         color: string;
     }>;
+}
+
+interface GlyphInfo {
+    code: number;
+    uv: [number, number, number, number];
+    advance: number;
+    bearingX: number;
+    bearingY: number;
+    width: number;
+    height: number;
+}
+
+interface Segment {
+    kind: number;
+    p0: { x: number; y: number };
+    p1: { x: number; y: number };
+    c1: { x: number; y: number };
+    c2: { x: number; y: number };
 }

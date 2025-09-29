@@ -1,4 +1,4 @@
-import { GraphStyle } from "../types";
+
 export const DefaultStyle: GraphStyle = {
     layers: [
         {

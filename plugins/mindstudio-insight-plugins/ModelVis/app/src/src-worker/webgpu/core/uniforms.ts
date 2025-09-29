@@ -1,10 +1,3 @@
-import { mat3 } from "wgpu-matrix";
-
-export function buildTransform2D(scale: number, tx: number, ty: number) {
-    const S = mat3.scaling(scale, scale);
-    const T = mat3.translation(tx, ty);
-    return mat3.multiply(T, S);
-}
 
 export function packUniforms2D(scale: number, tx: number, ty: number, viewport: {
     width: number;

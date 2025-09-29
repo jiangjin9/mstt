@@ -3,7 +3,6 @@ export abstract class Program {
     protected format: GPUTextureFormat;
     public uniformBindGroupLayout: GPUBindGroupLayout;
     protected renderPipeline!: GPURenderPipeline;
-    protected vertexBuffer!: GPUBuffer;
     protected constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout) {
         this.device = device;
         this.format = format;
@@ -12,10 +11,7 @@ export abstract class Program {
     abstract initialize(): Promise<void>;
     abstract drawIndirect(params: any): void;
     protected createShaderModule(label: string, code: string): GPUShaderModule {
-        return this.device.createShaderModule({
-            label,
-            code
-        });
+        return this.device.createShaderModule({ label, code });
     }
     protected createVertexBuffer(size: number, label: string): GPUBuffer {
         return this.device.createBuffer({
@@ -25,6 +21,6 @@ export abstract class Program {
         });
     }
     destroy() {
-        this.vertexBuffer?.destroy();
+
     }
 }

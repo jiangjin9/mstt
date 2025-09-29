@@ -1,14 +1,13 @@
 import { Program } from "./Program";
-import { Node } from "../types";
 export class NodeProgram extends Program {
     private sampleCount: number;
-    private maxNodes = 1000000;
+
     constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount: number = 4) {
         super(device, format, uniformBindGroupLayout);
         this.sampleCount = sampleCount;
     }
+
     async initialize(): Promise<void> {
-        this.vertexBuffer = this.createVertexBuffer(this.maxNodes * 13 * 4, "Node Unified Vertex Buffer");
         const shaderModule = this.createShaderModule("Node Shader", this.getShaderCode());
         const pipelineLayout = this.device.createPipelineLayout({
             label: "Node Pipeline Layout",
@@ -65,6 +64,7 @@ export class NodeProgram extends Program {
             },
         });
     }
+
     drawIndirect(params: {
         renderPass: GPURenderPassEncoder;
         instanceBuffer: GPUBuffer;
@@ -77,114 +77,114 @@ export class NodeProgram extends Program {
         renderPass.setBindGroup(0, uniformBindGroup);
         renderPass.drawIndirect(argsBuffer, 0);
     }
+
     private getShaderCode(): string {
         return `
-      struct Uniforms {
-        transform: mat3x3<f32>,
-        resolution: vec2<f32>,
-      }
+            struct Uniforms {
+                transform: mat3x3<f32>,
+                resolution: vec2<f32>,
+            }
 
-      struct VertexOutput {
-        @builtin(position) position: vec4<f32>,
-        @location(0) color: vec4<f32>,
-        @location(1) local: vec2<f32>,
-        @location(2) size: vec2<f32>,
-        @location(3) strokeWidthPx: f32,
-        @location(4) dashLenPx: f32,
-        @location(5) gapLenPx: f32,
-        @location(6) mode: f32,
-      }
+            struct VertexOutput {
+                @builtin(position) position: vec4<f32>,
+                @location(0) color: vec4<f32>,
+                @location(1) local: vec2<f32>,
+                @location(2) size: vec2<f32>,
+                @location(3) strokeWidthPx: f32,
+                @location(4) dashLenPx: f32,
+                @location(5) gapLenPx: f32,
+                @location(6) mode: f32,
+            }
 
-      @group(0) @binding(0) var<uniform> uniforms: Uniforms;
+            @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 
-      var<private> quad_vertices: array<vec2<f32>, 6> = array<vec2<f32>, 6>(
-        vec2<f32>(0.0, 0.0),  
-        vec2<f32>(1.0, 0.0), 
-        vec2<f32>(1.0, 1.0), 
-        vec2<f32>(0.0, 0.0),  
-        vec2<f32>(1.0, 1.0), 
-        vec2<f32>(0.0, 1.0)   
-      );
+            var<private> quad_vertices: array<vec2<f32>, 6> = array<vec2<f32>, 6>(
+                vec2<f32>(0.0, 0.0),  
+                vec2<f32>(1.0, 0.0), 
+                vec2<f32>(1.0, 1.0), 
+                vec2<f32>(0.0, 0.0),  
+                vec2<f32>(1.0, 1.0), 
+                vec2<f32>(0.0, 1.0)   
+            );
 
-      @vertex
-      fn vs_main(
-        @builtin(vertex_index) vertex_index: u32,
-        @builtin(instance_index) instance_index: u32,
-        @location(0) instance_pos: vec2<f32>,
-        @location(1) instance_size: vec2<f32>,
-        @location(2) instance_color: vec4<f32>,
-        @location(3) strokeWidthPx: f32,
-        @location(4) dashLenPx: f32,
-        @location(5) gapLenPx: f32,
-        @location(6) mode: f32,
-        @location(7) zKey: f32,
-      ) -> VertexOutput {
-        let vertex = quad_vertices[vertex_index];
-        let world_pos = instance_pos + vertex * instance_size;
+            @vertex
+            fn vs_main(
+                @builtin(vertex_index) vertex_index: u32,
+                @builtin(instance_index) instance_index: u32,
+                @location(0) instance_pos: vec2<f32>,
+                @location(1) instance_size: vec2<f32>,
+                @location(2) instance_color: vec4<f32>,
+                @location(3) strokeWidthPx: f32,
+                @location(4) dashLenPx: f32,
+                @location(5) gapLenPx: f32,
+                @location(6) mode: f32,
+                @location(7) zKey: f32,
+            ) -> VertexOutput {
+                let vertex = quad_vertices[vertex_index];
+                let world_pos = instance_pos + vertex * instance_size;
+                let transformed = uniforms.transform * vec3<f32>(world_pos, 1.0);
+                let clip_pos = (transformed.xy / uniforms.resolution) * 2.0 - 1.0;
 
-        let transformed = uniforms.transform * vec3<f32>(world_pos, 1.0);
+                var output: VertexOutput;
+                // stable depth ordering across frames using per-instance zKey
+                output.position = vec4<f32>(clip_pos.x, -clip_pos.y, zKey, 1.0);
+                output.color = instance_color;
+                output.local = vertex;
+                output.size = instance_size;
+                output.strokeWidthPx = strokeWidthPx;
+                output.dashLenPx = dashLenPx;
+                output.gapLenPx = gapLenPx;
+                output.mode = mode;
+                return output;
+            }
 
-        let clip_pos = (transformed.xy / uniforms.resolution) * 2.0 - 1.0;
+            @fragment
+            fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
+                if (input.mode < 0.5) {
+                    // Fill
+                    return input.color;
+                }
+                // Stroke (ring + dash)
+                // Approximate pixel scale from transform (uniform scale expected)
+                let a = uniforms.transform[0].x; let b = uniforms.transform[0].y;
+                let c = uniforms.transform[1].x; let d = uniforms.transform[1].y;
+                let scaleX = max(1e-6, length(vec2<f32>(a, b)));
+                let scaleY = max(1e-6, length(vec2<f32>(c, d)));
+                let widthPx = input.size.x * scaleX;
+                let heightPx = input.size.y * scaleY;
 
-        var output: VertexOutput;
-        // stable depth ordering across frames using per-instance zKey
-        output.position = vec4<f32>(clip_pos.x, -clip_pos.y, zKey, 1.0);
-        output.color = instance_color;
-        output.local = vertex;
-        output.size = instance_size;
-        output.strokeWidthPx = strokeWidthPx;
-        output.dashLenPx = dashLenPx;
-        output.gapLenPx = gapLenPx;
-        output.mode = mode;
-        return output;
-      }
+                let u = input.local.x;
+                let v = input.local.y;
+                let du = min(u, 1.0 - u);
+                let dv = min(v, 1.0 - v);
+                let distOuterPx = min(du * widthPx, dv * heightPx);
+                if (distOuterPx > input.strokeWidthPx) { discard; }
 
-      @fragment
-      fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
-        if (input.mode < 0.5) {
-          // Fill
-          return input.color;
-        }
-        // Stroke (ring + dash)
-        // Approximate pixel scale from transform (uniform scale expected)
-        let a = uniforms.transform[0].x; let b = uniforms.transform[0].y;
-        let c = uniforms.transform[1].x; let d = uniforms.transform[1].y;
-        let scaleX = max(1e-6, length(vec2<f32>(a, b)));
-        let scaleY = max(1e-6, length(vec2<f32>(c, d)));
-        let widthPx = input.size.x * scaleX;
-        let heightPx = input.size.y * scaleY;
+                var s: f32;
+                if (dv <= du) {
+                    if (v <= 0.5) {
+                        s = u * widthPx;
+                    } else {
+                        s = (1.0 - u) * widthPx + widthPx + heightPx;
+                    }
+                    } else {
+                    if (u <= 0.5) {
+                        s = (1.0 - v) * heightPx + widthPx;
+                    } else {
+                        s = v * heightPx + 2.0 * widthPx + heightPx;
+                    }
+                }
 
-        let u = input.local.x;
-        let v = input.local.y;
-        let du = min(u, 1.0 - u);
-        let dv = min(v, 1.0 - v);
-        let distOuterPx = min(du * widthPx, dv * heightPx);
-        if (distOuterPx > input.strokeWidthPx) { discard; }
-
-        var s: f32;
-        if (dv <= du) {
-          if (v <= 0.5) {
-            s = u * widthPx;
-          } else {
-            s = (1.0 - u) * widthPx + widthPx + heightPx;
-          }
-        } else {
-          if (u <= 0.5) {
-            s = (1.0 - v) * heightPx + widthPx;
-          } else {
-            s = v * heightPx + 2.0 * widthPx + heightPx;
-          }
-        }
-
-        let period = max(0.0, input.dashLenPx + input.gapLenPx);
-        if (period > 0.0) {
-          let m = s - period * floor(s / period);
-          if (m > input.dashLenPx) { discard; }
-        }
-        return input.color;
-      }
-    `;
+                let period = max(0.0, input.dashLenPx + input.gapLenPx);
+                if (period > 0.0) {
+                    let m = s - period * floor(s / period);
+                if (m > input.dashLenPx) { discard; }
+                }
+                    return input.color;
+            }
+        `;
     }
+
     destroy() {
         super.destroy();
     }

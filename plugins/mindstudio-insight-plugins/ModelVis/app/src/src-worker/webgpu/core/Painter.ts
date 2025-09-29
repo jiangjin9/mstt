@@ -1,4 +1,3 @@
-import { GraphStyle, RenderOptions, LayerData } from "../types";
 import { ProgramManager } from "./ProgramManager";
 import { Layer } from "../layers/Layer";
 import { NodeLayer } from "../layers/NodeLayer";
@@ -42,6 +41,9 @@ export class Painter {
     }
     async initialize() {
         const adapter = await navigator.gpu.requestAdapter();
+        if (adapter === null) {
+            return
+        }
         this.device = await adapter.requestDevice({
             requiredLimits: {
                 maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize
@@ -70,7 +72,7 @@ export class Painter {
         this.layers.set("node-labels", new TextLayer(this.device, this.programManager.textProgram, this.uniformBuffer));
     }
 
-    render(style: GraphStyle, data: LayerData, options: RenderOptions, redraw: boolean) {
+    render(data: NodesEdges, options: RenderOptions, style: GraphStyle, redraw: boolean) {
         this.updateTransform(options);
         let clearColor = { r: 0, g: 0, b: 0, a: 0 } as GPUColor;
         const commandEncoder = this.device.createCommandEncoder();
@@ -142,7 +144,7 @@ export class Painter {
         for (const layerStyle of style.layers) {
             const layer = this.layers.get(layerStyle.id);
             if (layer) {
-                layer.render(renderPass, data, layerStyle, renderOptions, commandEncoder);
+                layer.render(renderPass, data, renderOptions, layerStyle, commandEncoder);
                 renderedLayers++;
             }
         }

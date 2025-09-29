@@ -1,35 +1,22 @@
 import atlasJSON from "./atlas/jetbrains-sdf.json";
 import atlasImage from "./atlas/jetbrains-sdf.png";
 
-export interface GlyphInfo {
-    code: number;
-    uv: [
-        number,
-        number,
-        number,
-        number
-    ];
-    advance: number;
-    bearingX: number;
-    bearingY: number;
-    width: number;
-    height: number;
-}
 export class GlyphAtlas {
     private device: GPUDevice;
     texture!: GPUTexture;
     sampler!: GPUSampler;
-    private width = 512;
-    private height = 512;
+    private width = 100;
+    private height = 100;
     private glyphMap = new Map<number, GlyphInfo>();
-    version = 0;
     private preferredChannel: "r" | "a" = "r";
     private preferredInvert = false;
+
     constructor(device: GPUDevice) {
         this.device = device;
         this.createTexture();
         this.createSampler();
     }
+
     private createTexture() {
         this.texture = this.device.createTexture({
             size: [this.width, this.height, 1],
@@ -39,6 +26,7 @@ export class GlyphAtlas {
                 GPUTextureUsage.RENDER_ATTACHMENT,
         });
     }
+
     private createSampler() {
         this.sampler = this.device.createSampler({
             magFilter: "linear",
@@ -54,7 +42,7 @@ export class GlyphAtlas {
             const canvas = new OffscreenCanvas(100, 100);
             const ctx = canvas.getContext("2d");
             if (ctx) {
-                ctx.drawImage(image, 0, 0, 100, 100);
+                ctx.drawImage(image, 0, 0, canvas.width, canvas.width);
                 const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const data = imageData.data;
                 if (data && data.length >= 4) {
@@ -150,36 +138,37 @@ export class GlyphAtlas {
                     advance: glyph.advance || 0.6,
                     bearingX: bearingX,
                     bearingY: bearingY,
-                    width: width,
-                    height: height,
+                    width,
+                    height,
                 };
                 this.glyphMap.set(code, info);
                 validGlyphs++;
             }
-            this.version++;
         }
         catch (e) {
             throw e;
         }
     }
+
     private async loadImage(): Promise<ImageBitmap> {
         const response = await fetch(atlasImage);
         const blob = await response.blob();
         const imageBitmap = await createImageBitmap(blob, { colorSpaceConversion: "none" });
         return imageBitmap;
     }
+
     getGlyph(charCode: number): GlyphInfo | undefined {
         return this.glyphMap.get(charCode);
     }
-    getCellSize(): number {
-        return 48;
-    }
+
     getPreferredChannel(): "r" | "a" {
         return this.preferredChannel;
     }
+
     getPreferredInvert(): boolean {
         return this.preferredInvert;
     }
+
     destroy() {
         this.texture?.destroy();
     }

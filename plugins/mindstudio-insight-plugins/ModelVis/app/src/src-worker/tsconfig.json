@@ -1,14 +1,23 @@
 {
     "compilerOptions": {
-        "module": "None",
+        "module": "ESNext",
         "target": "ESNext",
         "moduleResolution": "bundler",
+        "noEmit": true,
         "allowImportingTsExtensions": true,
         "baseUrl": "../",
         "lib": [
+            "ESNext",
             "WebWorker",
             "WebWorker.ImportScripts"
-        ]
+        ],
+        "types": [
+            "@webgpu/types"
+        ],
+        "strict": true,
+        "skipLibCheck": true,
+        "esModuleInterop": true,
+        "isolatedModules": true
     },
     "include": [
         "../types",

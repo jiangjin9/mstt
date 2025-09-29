@@ -1,14 +1,14 @@
 import { Program } from "./Program";
-import { Edge } from "../types";
+
 export class EdgeProgram extends Program {
   private sampleCount: number;
-  private maxVertices = 500000;
+
   constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount: number = 4) {
     super(device, format, uniformBindGroupLayout);
     this.sampleCount = sampleCount;
   }
+
   async initialize(): Promise<void> {
-    this.vertexBuffer = this.createVertexBuffer(this.maxVertices * 14 * 4, "Edge Instance Buffer");
     const shaderModule = this.createShaderModule("Edge Shader", this.getShaderCode());
     const pipelineLayout = this.device.createPipelineLayout({
       label: "Edge Pipeline Layout",
@@ -43,7 +43,6 @@ export class EdgeProgram extends Program {
       },
       primitive: {
         topology: "triangle-strip",
-        // topology:"triangle-list"
       },
       multisample: { count: this.sampleCount },
       depthStencil: {
@@ -53,6 +52,7 @@ export class EdgeProgram extends Program {
       },
     });
   }
+
   drawIndirect(params: {
     renderPass: GPURenderPassEncoder;
     instanceBuffer: GPUBuffer;
@@ -65,6 +65,7 @@ export class EdgeProgram extends Program {
     renderPass.setBindGroup(0, uniformBindGroup);
     renderPass.drawIndirect(argsBuffer, 0);
   }
+
   private getShaderCode(): string {
     return `
       struct Uniforms {
@@ -115,27 +116,27 @@ export class EdgeProgram extends Program {
         var finalPos = vec2f(0.0, 0.0);
 
         if (kind < 0.5) {
-            let numSegments = 64.0;
-            let vertexInPair = vertex_index % 2;
-            let segmentIdx = vertex_index / 2;
-            let t = f32(segmentIdx) / (numSegments - 1.0);
+          let numSegments = 64.0;
+          let vertexInPair = vertex_index % 2;
+          let segmentIdx = vertex_index / 2;
+          let t = f32(segmentIdx) / (numSegments - 1.0);
 
-            let pos = cubicBezier(t, p0s, c1s, c2s, p1s);
-            let tangent = derivative(t, p0s, c1s, c2s, p1s);
-            let tangentLength = length(tangent);
-            let safeTangent = select(tangent, vec2f(1.0, 0.0), tangentLength < 1e-5);
-            let normal = normalize(vec2f(-safeTangent.y, safeTangent.x));
-            let offset = normal * width * 0.5;
-            finalPos = pos;
+          let pos = cubicBezier(t, p0s, c1s, c2s, p1s);
+          let tangent = derivative(t, p0s, c1s, c2s, p1s);
+          let tangentLength = length(tangent);
+          let safeTangent = select(tangent, vec2f(1.0, 0.0), tangentLength < 1e-5);
+          let normal = normalize(vec2f(-safeTangent.y, safeTangent.x));
+          let offset = normal * width * 0.5;
+          finalPos = pos;
 
-            let isLastTriangleStrip = vertex_index >= 122u;
-            let shouldDrawArrow = kind == 1;
-            if (vertexInPair == 0) {
-              finalPos += offset;
-            }
-            else {
-              finalPos -= offset;
-            }
+          let isLastTriangleStrip = vertex_index >= 122u;
+          let shouldDrawArrow = kind == 1;
+          if (vertexInPair == 0) {
+            finalPos += offset;
+          }
+          else {
+            finalPos -= offset;
+          }
         } else {
           let finalDir = normalize(p1s - c2s);
           let finalNormal = vec2f(-finalDir.y, finalDir.x);
@@ -147,13 +148,13 @@ export class EdgeProgram extends Program {
 
           // 使用 0~5 的 vertex_index 绘制两个三角形：(0,1,2) 和 (2,1,3)
           switch (vertex_index) {
-              case 0u: { finalPos = p1s; break; }
-              case 1u: { finalPos = p1s - arrowLength * wing1Dir; break; }
-              case 2u: { finalPos = p1s - arrowLength * wing2Dir; break; }
-              case 3u: { finalPos = p1s - arrowLength * wing1Dir; break; }
-              case 4u: { finalPos = p1s; break; }
-              case 5u: { finalPos = p1s - arrowLength * wing2Dir; break; }
-              default: { finalPos = p1s; }
+            case 0u: { finalPos = p1s; break; }
+            case 1u: { finalPos = p1s - arrowLength * wing1Dir; break; }
+            case 2u: { finalPos = p1s - arrowLength * wing2Dir; break; }
+            case 3u: { finalPos = p1s - arrowLength * wing1Dir; break; }
+            case 4u: { finalPos = p1s; break; }
+            case 5u: { finalPos = p1s - arrowLength * wing2Dir; break; }
+            default: { finalPos = p1s; }
           }
         }
 
@@ -170,6 +171,7 @@ export class EdgeProgram extends Program {
       }
     `;
   }
+
   destroy() {
     super.destroy();
   }

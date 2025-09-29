@@ -1,5 +1,4 @@
 import { Layer } from "./Layer";
-import { LayerData, LayerStyle, RenderOptions } from "../types";
 import { TextProgram } from "../programs/TextProgram";
 export class TextLayer extends Layer {
     readonly type = "text";
@@ -25,6 +24,7 @@ export class TextLayer extends Layer {
     private charCount: number = 0;
     private nodeCount: number = 0;
     private paramBuffer?: GPUBuffer;
+
     constructor(device: GPUDevice, textProgram: TextProgram, uniformBuffer: GPUBuffer) {
         super(device);
         this.textProgram = textProgram;
@@ -34,12 +34,14 @@ export class TextLayer extends Layer {
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }],
         });
     }
-    render(renderPass: GPURenderPassEncoder, data: LayerData, style: LayerStyle, options: RenderOptions, commandEncoder?: GPUCommandEncoder) {
-        if (options.transform.scale < 0.8)
+
+    render(renderPass: GPURenderPassEncoder, data: NodesEdges, options: RenderOptions, style: LayerStyle) {
+        if (options.transform.scale < 0.75)
             return;
-        if (!this.gpuInstanceBuffer || !this.gpuArgsBuffer) {
+        if (this.gpuInstanceBuffer === undefined || this.gpuArgsBuffer === undefined) {
             return;
         }
+
         this.textProgram.drawIndirect({
             renderPass,
             instanceBuffer: this.gpuInstanceBuffer,
@@ -47,27 +49,44 @@ export class TextLayer extends Layer {
             uniformBindGroup: this.uniformBindGroup,
         });
     }
-    prepareGPUCull(data: LayerData, style: LayerStyle, options: RenderOptions) {
-        const nodes = data.nodes || [];
+
+    prepareGPUCull(data: NodesEdges, style: LayerStyle, options: RenderOptions) {
+        const { nodes, clusters } = data;
+
+        // 把clusters文字兼容过来，一起绘制
+        clusters.forEach(cluster => {
+            const { id, opType, points: [{ x, y }] } = cluster
+            nodes.push({
+                id,
+                opType,
+                x,
+                y: y - 20,
+                height: 20,
+                width: opType.length,
+                dynamic: false, // 为了统一数据格式，没有实际作用
+            })
+        })
+
         if (nodes.length === 0)
             return;
         if (!this.widthPipeline || !this.cullPipeline || !this.finalizePipeline) {
             this.buildComputePipeline();
         }
         const atlas = this.textProgram.getAtlas();
-        const color = this.parseColor((style.paint as any)?.["text-color"] || "#000000");
+        const color = this.parseColor("#000000");
         const nodeMetaF32: number[] = [];
         const nodeMetaU32: number[] = [];
         const charCodes: number[] = [];
         const charNodeIds: number[] = [];
         let nodeId = 0;
-        for (let i = 0; i < nodes.length; i++) {
-            const n = nodes[i];
-            const label = n.opType === "subgraph" ? n.id.toString().substring(0, 8) : n.opType ?? "";
+        nodes.forEach(node => {
+            const label = node.opType === "subgraph"
+                ? node.id.toString().substring(0, 10)
+                : node.opType.substring(0, 10) ?? "";
             if (label.length === 0)
-                continue;
-            const cx = n.x + n.width / 2;
-            const cy = n.y + n.height / 1.6;
+                return;
+            const cx = node.x + node.width / 2;
+            const cy = node.y + node.height / 1.6;
             const offset = charCodes.length;
             for (let k = 0; k < label.length; k++) {
                 const code = label.charCodeAt(k);
@@ -76,11 +95,11 @@ export class TextLayer extends Layer {
             }
             const len = charCodes.length - offset;
             if (len === 0)
-                continue;
+                return;
             nodeMetaF32.push(cx, cy, color[0], color[1], color[2], color[3]);
             nodeMetaU32.push(offset >>> 0, len >>> 0);
             nodeId++;
-        }
+        })
         const nodesWithText = nodeId;
         const charsTotal = charCodes.length;
         if (nodesWithText === 0 || charsTotal === 0) {
@@ -153,11 +172,7 @@ export class TextLayer extends Layer {
         }
         const params = new Uint32Array([this.nodeCount >>> 0, this.charCount >>> 0, 0, 0]);
         this.device.queue.writeBuffer(this.paramBuffer, 0, params);
-        const args = new Uint32Array(4);
-        args[0] = 6;
-        args[1] = 0;
-        args[2] = 0;
-        args[3] = 0;
+        const args = new Uint32Array([6, 0, 0, 0]);
         const zero = new Uint32Array([0]);
         this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, zero);
         this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, args);
@@ -193,15 +208,12 @@ export class TextLayer extends Layer {
             ],
         });
     }
+
     executeGPUCull(commandEncoder: GPUCommandEncoder) {
         if (!this.widthPipeline || !this.cullPipeline || !this.finalizePipeline || !this.cullBindGroup)
             return;
 
-        const args = new Uint32Array(4);
-        args[0] = 6;
-        args[1] = 0;
-        args[2] = 0;
-        args[3] = 0;
+        const args = new Uint32Array([6, 0, 0, 0]);
         this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, args.subarray(1, 2));
         this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, args);
 
@@ -223,6 +235,7 @@ export class TextLayer extends Layer {
         finalize.dispatchWorkgroups(1);
         finalize.end();
     }
+
     private createOrResizeNodeBuffers(capacity: number) {
         const f32Bytes = capacity * 8 * 4;
         const u32Bytes = capacity * 2 * 4;
@@ -244,6 +257,7 @@ export class TextLayer extends Layer {
         }
         this.nodeCapacity = capacity;
     }
+
     private createOrResizeCharBuffers(capacity: number) {
         const outBytes = capacity * 12 * 4;
         if (!this.charPackedBuffer || this.gpuCapacity < capacity) {
@@ -278,129 +292,130 @@ export class TextLayer extends Layer {
         }
         this.gpuCapacity = capacity;
     }
+
     private buildComputePipeline() {
         const widthWGSL = `
-        struct Glyph { data: array<f32>, } // 128*10 floats
-        struct NodeF32 { data: array<f32>, } // per node 8 floats (cx,cy,r,g,b,a,totalWidth,pad)
-        struct NodeU32 { data: array<u32>, } // per node 2 u32 (offset,len)
-        struct CharPacked { data: array<u32>, } // [code, nodeId] pairs
-        struct Params { nodeCount: u32, charCount: u32, _p0: u32, _p1: u32 }
+            struct Glyph { data: array<f32>, } // 128*10 floats
+            struct NodeF32 { data: array<f32>, } // per node 8 floats (cx,cy,r,g,b,a,totalWidth,pad)
+            struct NodeU32 { data: array<u32>, } // per node 2 u32 (offset,len)
+            struct CharPacked { data: array<u32>, } // [code, nodeId] pairs
+            struct Params { nodeCount: u32, charCount: u32, _p0: u32, _p1: u32 }
 
 
-        @group(0) @binding(1) var<storage, read> glyph: Glyph;
-        @group(0) @binding(2) var<storage, read_write> nodeF32: NodeF32;
-        @group(0) @binding(3) var<storage, read> nodeU32: NodeU32;
-        @group(0) @binding(5) var<storage, read> packed: CharPacked;
-        @group(0) @binding(9) var<storage, read> params: Params;
+            @group(0) @binding(1) var<storage, read> glyph: Glyph;
+            @group(0) @binding(2) var<storage, read_write> nodeF32: NodeF32;
+            @group(0) @binding(3) var<storage, read> nodeU32: NodeU32;
+            @group(0) @binding(5) var<storage, read> packed: CharPacked;
+            @group(0) @binding(9) var<storage, read> params: Params;
 
-        const FONT_SIZE: f32 = 20.0;
+            const FONT_SIZE: f32 = 14.0;
 
-        @compute @workgroup_size(${this.cullWGSize})
-        fn width_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
-          let id = gid.x; // node id
-          if (id >= params.nodeCount) { return; }
-          let baseU = id * 2u;
-          let off = nodeU32.data[baseU + 0u];
-          let len = nodeU32.data[baseU + 1u];
-          var total: f32 = 0.0;
-          for (var k: u32 = 0u; k < len; k = k + 1u) {
-            let code = packed.data[(off + k) * 2u] & 127u;
-            let gbase = code * 10u;
-            let adv = glyph.data[gbase + 0u];
-            total = total + adv * FONT_SIZE;
-          }
-          nodeF32.data[id * 8u + 6u] = total;
-        }
+            @compute @workgroup_size(${this.cullWGSize})
+            fn width_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+            let id = gid.x; // node id
+            if (id >= params.nodeCount) { return; }
+            let baseU = id * 2u;
+            let off = nodeU32.data[baseU + 0u];
+            let len = nodeU32.data[baseU + 1u];
+            var total: f32 = 0.0;
+            for (var k: u32 = 0u; k < len; k = k + 1u) {
+                let code = packed.data[(off + k) * 2u] & 127u;
+                let gbase = code * 10u;
+                let adv = glyph.data[gbase + 0u];
+                total = total + adv * FONT_SIZE;
+            }
+                nodeF32.data[id * 8u + 6u] = total;
+            }
         `;
         const cullWGSL = `
-        struct Uniforms { transform: mat3x3<f32>, resolution: vec2<f32>, }
-        struct Glyph { data: array<f32>, } // 128*10 floats
-        struct NodeF32 { data: array<f32>, } // per node 8 floats (cx,cy,r,g,b,a,totalWidth,pad)
-        struct NodeU32 { data: array<u32>, } // per node 2 u32 (offset,len)
-        struct CharPacked { data: array<u32>, }
-        struct OutChars { data: array<f32>, }    // 12 floats per instance
-        struct Counter { value: atomic<u32>, }
-        struct IndirectArgs { vertexCount: u32, instanceCount: u32, firstVertex: u32, firstInstance: u32, }
-        struct Params { nodeCount: u32, charCount: u32, _p0: u32, _p1: u32 }
+            struct Uniforms { transform: mat3x3<f32>, resolution: vec2<f32>, }
+            struct Glyph { data: array<f32>, } // 128*10 floats
+            struct NodeF32 { data: array<f32>, } // per node 8 floats (cx,cy,r,g,b,a,totalWidth,pad)
+            struct NodeU32 { data: array<u32>, } // per node 2 u32 (offset,len)
+            struct CharPacked { data: array<u32>, }
+            struct OutChars { data: array<f32>, }    // 12 floats per instance
+            struct Counter { value: atomic<u32>, }
+            struct IndirectArgs { vertexCount: u32, instanceCount: u32, firstVertex: u32, firstInstance: u32, }
+            struct Params { nodeCount: u32, charCount: u32, _p0: u32, _p1: u32 }
 
-        @group(0) @binding(0) var<uniform> uniforms: Uniforms;
-        @group(0) @binding(1) var<storage, read> glyph: Glyph;
-        @group(0) @binding(2) var<storage, read> nodeF32: NodeF32;
-        @group(0) @binding(3) var<storage, read> nodeU32: NodeU32;
-        @group(0) @binding(5) var<storage, read> packed: CharPacked;
-        @group(0) @binding(7) var<storage, read_write> outChars: OutChars;
-        @group(0) @binding(8) var<storage, read_write> counter: Counter;
-        @group(0) @binding(9) var<storage, read> params: Params;
+            @group(0) @binding(0) var<uniform> uniforms: Uniforms;
+            @group(0) @binding(1) var<storage, read> glyph: Glyph;
+            @group(0) @binding(2) var<storage, read> nodeF32: NodeF32;
+            @group(0) @binding(3) var<storage, read> nodeU32: NodeU32;
+            @group(0) @binding(5) var<storage, read> packed: CharPacked;
+            @group(0) @binding(7) var<storage, read_write> outChars: OutChars;
+            @group(0) @binding(8) var<storage, read_write> counter: Counter;
+            @group(0) @binding(9) var<storage, read> params: Params;
 
-        const FONT_SIZE: f32 = 20.0;
+            const FONT_SIZE: f32 = 14.0;
 
-        fn rectIntersectsScreen(p: vec2<f32>, s: vec2<f32>) -> bool {
-          let a = (uniforms.transform * vec3<f32>(p, 1.0)).xy;
-          let b = (uniforms.transform * vec3<f32>(p + s, 1.0)).xy;
-          let mn = min(a, b);
-          let mx = max(a, b);
-          let eps = 1.0;
-          let screenMin = vec2<f32>(-eps, -eps);
-          let screenMax = uniforms.resolution + vec2<f32>(eps, eps);
-          let disjoint = (mx.x <= screenMin.x) || (mn.x >= screenMax.x) || (mx.y <= screenMin.y) || (mn.y >= screenMax.y);
-          return !disjoint;
-        }
+            fn rectIntersectsScreen(p: vec2<f32>, s: vec2<f32>) -> bool {
+                let a = (uniforms.transform * vec3<f32>(p, 1.0)).xy;
+                let b = (uniforms.transform * vec3<f32>(p + s, 1.0)).xy;
+                let mn = min(a, b);
+                let mx = max(a, b);
+                let eps = 1.0;
+                let screenMin = vec2<f32>(-eps, -eps);
+                let screenMax = uniforms.resolution + vec2<f32>(eps, eps);
+                let disjoint = (mx.x <= screenMin.x) || (mn.x >= screenMax.x) || (mx.y <= screenMin.y) || (mn.y >= screenMax.y);
+                return !disjoint;
+            }
 
-        @compute @workgroup_size(${this.cullWGSize})
-        fn layout_cull(@builtin(global_invocation_id) gid: vec3<u32>) {
-          let j = gid.x; // char id
-          if (j >= params.charCount) { return; }
-          let nid = packed.data[j * 2u + 1u];
-          let baseU = nid * 2u;
-          let off = nodeU32.data[baseU + 0u];
-          let len = nodeU32.data[baseU + 1u];
+            @compute @workgroup_size(${this.cullWGSize})
+            fn layout_cull(@builtin(global_invocation_id) gid: vec3<u32>) {
+                let j = gid.x; // char id
+                if (j >= params.charCount) { return; }
+                let nid = packed.data[j * 2u + 1u];
+                let baseU = nid * 2u;
+                let off = nodeU32.data[baseU + 0u];
+                let len = nodeU32.data[baseU + 1u];
 
-          let local = j - off;
-          let code = packed.data[j * 2u] & 127u;
-          let gbase = code * 10u;
-          let adv = glyph.data[gbase + 0u];
-          let bearingX = glyph.data[gbase + 1u];
-          let bearingY = glyph.data[gbase + 2u];
-          let gw = glyph.data[gbase + 3u] * FONT_SIZE;
-          let gh = glyph.data[gbase + 4u] * FONT_SIZE;
-          let u0 = glyph.data[gbase + 5u];
-          let v0 = glyph.data[gbase + 6u];
-          let u1 = glyph.data[gbase + 7u];
-          let v1 = glyph.data[gbase + 8u];
+                let local = j - off;
+                let code = packed.data[j * 2u] & 127u;
+                let gbase = code * 10u;
+                let adv = glyph.data[gbase + 0u];
+                let bearingX = glyph.data[gbase + 1u];
+                let bearingY = glyph.data[gbase + 2u];
+                let gw = glyph.data[gbase + 3u] * FONT_SIZE;
+                let gh = glyph.data[gbase + 4u] * FONT_SIZE;
+                let u0 = glyph.data[gbase + 5u];
+                let v0 = glyph.data[gbase + 6u];
+                let u1 = glyph.data[gbase + 7u];
+                let v1 = glyph.data[gbase + 8u];
 
-          var pen: f32 = 0.0;
-          for (var k: u32 = 0u; k < local; k = k + 1u) {
-            let codeK = packed.data[(off + k) * 2u] & 127u;
-            let gk = codeK * 10u;
-            pen = pen + glyph.data[gk + 0u] * FONT_SIZE;
-          }
-          let widthTotal = nodeF32.data[nid * 8u + 6u];
-          let cx = nodeF32.data[nid * 8u + 0u];
-          let cy = nodeF32.data[nid * 8u + 1u];
-          let r = nodeF32.data[nid * 8u + 2u];
-          let g = nodeF32.data[nid * 8u + 3u];
-          let b = nodeF32.data[nid * 8u + 4u];
-          let a = nodeF32.data[nid * 8u + 5u];
-          let x = cx - widthTotal * 0.5 + pen + bearingX * FONT_SIZE;
-          let y = cy + 0.15 * FONT_SIZE + bearingY * FONT_SIZE;
-          let pos = vec2<f32>(x, y);
-          let size = vec2<f32>(gw, gh);
-          if (!rectIntersectsScreen(pos, size)) { return; }
-          let idx = atomicAdd(&counter.value, 1u);
-          let o = idx * 12u;
-          outChars.data[o + 0u] = pos.x;
-          outChars.data[o + 1u] = pos.y;
-          outChars.data[o + 2u] = size.x;
-          outChars.data[o + 3u] = size.y;
-          outChars.data[o + 4u] = u0;
-          outChars.data[o + 5u] = v0;
-          outChars.data[o + 6u] = u1;
-          outChars.data[o + 7u] = v1;
-          outChars.data[o + 8u] = r;
-          outChars.data[o + 9u] = g;
-          outChars.data[o + 10u] = b;
-          outChars.data[o + 11u] = a;
-        }
+                var pen: f32 = 0.0;
+                for (var k: u32 = 0u; k < local; k = k + 1u) {
+                    let codeK = packed.data[(off + k) * 2u] & 127u;
+                    let gk = codeK * 10u;
+                    pen = pen + glyph.data[gk + 0u] * FONT_SIZE;
+                }
+                let widthTotal = nodeF32.data[nid * 8u + 6u];
+                let cx = nodeF32.data[nid * 8u + 0u];
+                let cy = nodeF32.data[nid * 8u + 1u];
+                let r = nodeF32.data[nid * 8u + 2u];
+                let g = nodeF32.data[nid * 8u + 3u];
+                let b = nodeF32.data[nid * 8u + 4u];
+                let a = nodeF32.data[nid * 8u + 5u];
+                let x = cx - widthTotal * 0.5 + pen + bearingX * FONT_SIZE;
+                let y = cy + 0.15 * FONT_SIZE + bearingY * FONT_SIZE;
+                let pos = vec2<f32>(x, y);
+                let size = vec2<f32>(gw, gh);
+                if (!rectIntersectsScreen(pos, size)) { return; }
+                let idx = atomicAdd(&counter.value, 1u);
+                let o = idx * 12u;
+                outChars.data[o + 0u] = pos.x;
+                outChars.data[o + 1u] = pos.y;
+                outChars.data[o + 2u] = size.x;
+                outChars.data[o + 3u] = size.y;
+                outChars.data[o + 4u] = u0;
+                outChars.data[o + 5u] = v0;
+                outChars.data[o + 6u] = u1;
+                outChars.data[o + 7u] = v1;
+                outChars.data[o + 8u] = r;
+                outChars.data[o + 9u] = g;
+                outChars.data[o + 10u] = b;
+                outChars.data[o + 11u] = a;
+            }
         `;
         const finalizeWGSL = `
         struct Counter { value: atomic<u32>, }
@@ -431,19 +446,5 @@ export class TextLayer extends Layer {
             layout: "auto",
             compute: { module: this.device.createShaderModule({ code: finalizeWGSL }), entryPoint: "set_args" },
         });
-    }
-    private parseColor(hex: string): [
-        number,
-        number,
-        number,
-        number
-    ] {
-        const h = hex.replace("#", "");
-        if (h.length !== 6)
-            return [0, 0, 0, 1];
-        const r = parseInt(h.slice(0, 2), 16) / 255;
-        const g = parseInt(h.slice(2, 4), 16) / 255;
-        const b = parseInt(h.slice(4, 6), 16) / 255;
-        return [r, g, b, 1];
     }
 }
