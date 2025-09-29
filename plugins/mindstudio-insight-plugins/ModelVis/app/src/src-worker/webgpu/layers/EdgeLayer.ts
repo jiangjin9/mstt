@@ -49,19 +49,19 @@ export class EdgeLayer extends Layer {
         if (points.length < 2) return segments;
 
         if (points.length === 2) {
-            segments.push({ p0: points[0], c1: points[0], c2: points[1], p1: points[1] });
+            segments.push({ p0: points[0], c1: points[0], c2: points[1], p1: points[1], kind: 0 });
         } else if (points.length === 3) {
             const [p0, q1, p1] = points;
             const c1 = { x: (2 / 3) * q1.x + (1 / 3) * p0.x, y: (2 / 3) * q1.y + (1 / 3) * p0.y };
             const c2 = { x: (2 / 3) * q1.x + (1 / 3) * p1.x, y: (2 / 3) * q1.y + (1 / 3) * p1.y };
-            segments.push({ p0, c1, c2, p1 });
+            segments.push({ p0, c1, c2, p1, kind: 0 });
         } else {
             for (let i = 0; i <= points.length - 4; i += 3) {
                 const p0 = points[i];
                 const c1 = points[i + 1];
                 const c2 = points[i + 2];
                 const p1 = points[i + 3];
-                segments.push({ p0, c1, c2, p1 });
+                segments.push({ p0, c1, c2, p1, kind: 0 });
                 if (i + 4 >= points.length) break;
             }
             const lastIndex = points.indexOf(segments[segments.length - 1].p1 as any);
@@ -85,12 +85,10 @@ export class EdgeLayer extends Layer {
         const allSegments = [];
         for (const edge of edges) {
             const segments = this.bezierSegmentsFromPoints(edge.points);
-            for (let i = 0; i < segments.length; i++) {
-                allSegments.push({
-                    ...segments[i],
-                    kind: i === segments.length - 1
-                });
-            }
+            allSegments.push(...segments, {
+                ...segments[segments.length - 1],
+                kind: 1
+            })
         }
         const segCount = Math.max(1, allSegments.length);
 

@@ -82,6 +82,7 @@ export class Painter {
             uniformBuffer: this.uniformBuffer,
         };
         for (const layerStyle of style.layers) {
+            // if (layerStyle.type==="text") continue
             const layer = this.layers.get(layerStyle.id);
             if (layer && "prepareGPUCull" in layer) {
                 (layer as any).prepareGPUCull(data, layerStyle, renderOptions);
@@ -170,7 +171,7 @@ export class Painter {
             this.msaaHeight = h;
         }
     }
-    private updateTransform(options: RenderOptions) {
+    updateTransform(options: RenderOptions) {
         const { transform, viewport } = options;
         const data = packUniforms2D(transform.scale, transform.x, transform.y, viewport);
         this.device.queue.writeBuffer(this.uniformBuffer, 0, data.buffer, data.byteOffset, data.byteLength);
