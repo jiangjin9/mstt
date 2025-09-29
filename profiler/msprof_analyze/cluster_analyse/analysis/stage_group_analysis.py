@@ -107,8 +107,12 @@ class StageInfoAnalysis:
             logger.error(f"{Constant.COMMUNICATION_GROUP_JSON} has unexpected columns: {comm_group_df.columns}")
             return None
         # process rank_set
-        comm_group_df[TableConstant.RANK_SET] = comm_group_df[TableConstant.RANK_SET].apply(
-            lambda s: set(map(int, s.strip('()').split(','))))
+        try:
+            comm_group_df[TableConstant.RANK_SET] = comm_group_df[TableConstant.RANK_SET].apply(
+                lambda s: set(map(int, s.strip('()').split(','))))
+        except Exception as e:
+            logger.error(f"Process rank_set for communication group map with error: {e}")
+            return None
         return comm_group_df
 
     def extract_infos(self, comm_group_df):

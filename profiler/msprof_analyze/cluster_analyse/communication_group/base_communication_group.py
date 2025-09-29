@@ -19,6 +19,7 @@ from collections import defaultdict
 from copy import deepcopy
 from multiprocessing import Pool
 import pandas as pd
+from msprof_analyze.cluster_analyse.recipes.communication_group_map.communication_group_map import CommunicationGroupMap
 
 from msprof_analyze.cluster_analyse.cluster_utils.data_transfer_adapter import DataTransferAdapter
 from msprof_analyze.cluster_analyse.common_func.utils import double_hash
@@ -202,9 +203,10 @@ class BaseCommunicationGroup:
         # merge by group_name
         df = pd.merge(comm_group_df, parallel_group_df, on='group_name', how='left')
         df.fillna("", inplace=True)
-        if self.parallel_group_info:
-            df["rank_set"] = df["global_ranks"]
+        if not parallel_group_df.empty:
+            df = CommunicationGroupMap.update_rank_set(df)
 
         df = df.drop(columns=["global_ranks"])
         self.comm_group_parallel_info_df = df
+
 

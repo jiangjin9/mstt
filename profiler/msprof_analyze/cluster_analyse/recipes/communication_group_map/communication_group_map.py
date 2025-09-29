@@ -45,6 +45,24 @@ class CommunicationGroupMap(BaseRecipeAnalysis):
         return Constant.P2P if ("send" in op_name_lower or "receive" in op_name_lower or "recv" in op_name_lower) \
                else Constant.COLLECTIVE
 
+    @staticmethod
+    def update_rank_set(group_df):
+        """更新rank_set，优先使用global_ranks"""
+        rank_set_col = TableConstant.RANK_SET
+        global_ranks_col = CommunicationGroupMap.GLOBAL_RANKS
+        if rank_set_col not in group_df.columns or global_ranks_col not in group_df.columns:
+            logger.warning(f"Skip update rank_set, since {rank_set_col} or {global_ranks_col} column not in group_df.")
+            return group_df
+
+        mask = (group_df[global_ranks_col].notna() &
+                (group_df[global_ranks_col] != "") &
+                (group_df[global_ranks_col].astype(str) != "[]") &
+                (group_df[global_ranks_col] != group_df[rank_set_col]))
+
+        updated_df = group_df.copy()
+        updated_df.loc[mask, rank_set_col] = updated_df.loc[mask, global_ranks_col]
+        return updated_df
+
     def run(self, context):
         mapper_res = self.mapper_func(context)
         self.reducer_func(mapper_res)
@@ -71,16 +89,13 @@ class CommunicationGroupMap(BaseRecipeAnalysis):
         # merge by group_name
         group_df = pd.merge(comm_group_combined_df, parallel_info_combined_df, on=TableConstant.GROUP_NAME, how="left")
         group_df.fillna("", inplace=True)
+        # update rank_set, use global_ranks or rank_set
+        if not parallel_info_combined_df.empty:
+            group_df = self.update_rank_set(group_df)
         # column order
-        if parallel_info_combined_df.empty:
-            column_order = [TableConstant.TYPE, TableConstant.RANK_SET, TableConstant.GROUP_NAME,
-                            TableConstant.GROUP_ID, TableConstant.PG_NAME]
-            self.group_df = group_df[column_order]
-        else:
-            column_order = [TableConstant.TYPE, self.GLOBAL_RANKS, TableConstant.GROUP_NAME,
-                            TableConstant.GROUP_ID, TableConstant.PG_NAME]
-            self.group_df = group_df[column_order].copy()
-            self.group_df.rename(columns={self.GLOBAL_RANKS: TableConstant.RANK_SET}, inplace=True)
+        column_order = [TableConstant.TYPE, TableConstant.RANK_SET, TableConstant.GROUP_NAME,
+                        TableConstant.GROUP_ID, TableConstant.PG_NAME]
+        self.group_df = group_df[column_order]
 
     def save_db(self):
         self.dump_data(self.group_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
