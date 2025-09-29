@@ -28,7 +28,7 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 
 <img alt="Mac 安装问题打开报错" src="imgs/mac-error.png" width="259" />
  
-解决方法：控制台输入指令 `xattr -cr /Applications/LLMVisual.app`
+解决方法：控制台输入指令 `xattr -cr /Applications/ModelVis.app`
 
 ## 三、使用说明
 
@@ -61,10 +61,8 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 点击子图节点，页面将跳转以显示子图的布局。(子图节点有两种颜色。绿色表示子图布局完成，红色表示子图布局未完成。只有绿色的子图节点可点击。)
 ![点击子图节点](imgs/subgraph.png)
 ![子图内容展示](imgs/subgraph-2.png)
- 
 点击左下角工具提示中的面包屑导航上的上一个图表，页面将跳转到上一个图表。
 ![子图返回主图](imgs/subgraph-back.png)
- 
 ### 3.4 搜索节点、跳转
 点击左上角搜索框，输入节点名称，点击搜索按钮，将使相应的结果在屏幕上居中。
 ![搜索节点，点击结果](imgs/search.png)
@@ -93,3 +91,7 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 只允许导入 `kernel_details.csv` 和 `op_summary*.csv` 这两种命名方式的 CSV 文件。
 
 ![导入后显示耗时的计算结果](imgs/profiling-result.png)
+
+### 3.7 缩略图
+点击左下角工具提示中的 `Minimap` 按钮，可以打开缩略图，查看当前可视窗口展现的是模型的哪一部分。
+![显示缩略图](imgs/minimap.png)
