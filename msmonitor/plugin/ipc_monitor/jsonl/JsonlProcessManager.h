@@ -21,6 +21,7 @@
 #include <fstream>
 #include <unordered_set>
 #include "MsptiDataProcessBase.h"
+#include "data_dumper.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -48,7 +49,6 @@ public:
     void RunPostTask() override;
 
 private:
-    bool CheckAndInitJsonl();
     void ProcessApiData(msptiActivityApi *record);
     void ProcessCommunicationData(msptiActivityCommunication *record);
     void ProcessKernelData(msptiActivityKernel *record);
@@ -63,12 +63,10 @@ private:
     uint64_t sessionStartTime_{0};
     std::string savePath_;
     std::mutex fileMutex_;
-    std::string fileName_;
-    std::fstream jsonlFile_;
     std::atomic<uint32_t> reportInterval_{0};
+    DataDumper dataDumper_;
 
     std::mutex dataMutex_;
-    std::vector<std::string> jsonlData_;
     std::unordered_set<uint32_t> deviceSet_;
     // mstx data
     std::unordered_map<uint64_t, MstxHostData> mstxMarkerHostData_;
