@@ -71,14 +71,14 @@ ModelVis 是一个轻量级工具，用于可视化机器学习模型。受 [Net
 ![搜索结果跳转](imgs/search-result.png)
 
 ### 3.5 重复结构（FSG）搜索
-点击左下角工具提示中的 `FSG` 按钮，以切换 FSG (Frequently Substructure Graph) 功能的可见性。
+点击左下角工具提示中的 `FSG` 按钮，以切换 FSG (Frequent Substructure Graph) 功能的可见性。
 ![查找重复结构](imgs/find-fsg.png)
 
 选中表格一行，可查看这类重复结构中的一个图形在图中的位置。
 ![重复结构图形查看](imgs/fsg-position.png)
 1. 点击表格内的“上”、“下”箭头，可以上下跳转，查看某一个具体重复结构图形：
 ![跳转具体的重复结构图形的箭头按钮](imgs/fsg-change.png);
-2. 打开表头的“全部结构”开关，可以查看这类重复结构的全部图形：![显示全部重复结构图形的开关](imgs/fsg-all.png);
+2. 打开表头的“全部结构”开关，可以查看这类重复结构的全部图形：![显示全部重复结构图形的开关](imgs/fsg-all.png)。
 
 ### 3.6 Profiling 数据导入，耗时分析
 在 FSG 的模态框中点击 “导入CSV” 按钮以导入配置数据。
@@ -90,6 +90,7 @@ ModelVis 是一个轻量级工具，用于可视化机器学习模型。受 [Net
 > 获取 Profiling 数据的工具：[msprof](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/83RC1alpha001/devaids/Profiling/atlasprofiling_16_0010.html)
 
 ![导入 Profiling CSV 数据](imgs/profiling-csv.png)
+
 只允许导入 `kernel_details.csv` 和 `op_summary*.csv` 这两种命名方式的 CSV 文件。
 
 ![导入后显示耗时的计算结果](imgs/profiling-result.png)
