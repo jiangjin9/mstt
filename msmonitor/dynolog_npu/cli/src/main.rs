@@ -33,6 +33,7 @@ use commands::nputrace::NpuTraceConfig;
 use commands::nputrace::NpuTraceOptions;
 use commands::nputrace::NpuTraceTriggerConfig;
 use commands::npumonitor::NpuMonitorConfig;
+use commands::file::File;
 use commands::*;
 
 /// Instructions on adding a new Dyno CLI command:
@@ -684,6 +685,9 @@ fn main() -> Result<()> {
         cmd,
     } = Opts::parse();
 
+    if !File::check_dir(certs_dir, true) {
+        std::process::exit(1);
+    }
     let client = create_dyno_client(&hostname, port, &certs_dir)
         .expect("Couldn't connect to the server...");
 
@@ -808,6 +812,12 @@ fn main() -> Result<()> {
             mspti_activity_kind,
             log_file,
         } => {
+            if let Some(ref dir_path) = log_file {
+                if !File::check_dir(dir_path, true) {
+                    eprintln!("ERROR: Failed to validate or create log directory: {}", dir_path);
+                    return Err(anyhow::anyhow!("Log directory invalid: {}", dir_path));
+                }
+            }
             let npu_mon_config = NpuMonitorConfig {
                 npu_monitor_start,
                 npu_monitor_stop,
