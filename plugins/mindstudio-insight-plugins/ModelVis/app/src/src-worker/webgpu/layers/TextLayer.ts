@@ -67,7 +67,7 @@ export class TextLayer extends Layer {
             if (label.length === 0)
                 continue;
             const cx = n.x + n.width / 2;
-            const cy = n.y + n.height / 2;
+            const cy = n.y + n.height / 1.6;
             const offset = charCodes.length;
             for (let k = 0; k < label.length; k++) {
                 const code = label.charCodeAt(k);
