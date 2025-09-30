@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import signal
 import unittest
 import shutil
 import argparse
@@ -8,7 +9,8 @@ from dataclasses import dataclass
 
 from unittest.mock import patch
 from msprobe.visualization.graph_service import _compare_graph_result, _build_graph_result, _compare_graph_ranks, \
-    _compare_graph_steps, _build_graph_ranks, _build_graph_steps, _graph_service_command, _graph_service_parser
+    _compare_graph_steps, _build_graph_ranks, _build_graph_steps, _graph_service_command, _graph_service_parser, \
+    _pt_graph_service_command, _ms_graph_service_command
 from msprobe.core.common.utils import CompareException
 
 
@@ -25,8 +27,18 @@ class Args:
     parallel_params: tuple = None
 
 
+def reset_signal_to_default(signum):
+    current_handler = signal.getsignal(signum)
+
+    # 如果当前处理函数不是默认处理函数，则重置
+    if current_handler != signal.SIG_DFL:
+        signal.signal(signum, signal.SIG_DFL)
+
+
 class TestGraphService(unittest.TestCase):
     def setUp(self):
+        reset_signal_to_default(signal.SIGINT)
+        reset_signal_to_default(signal.SIGTERM)
         self.current_path = os.path.dirname(os.path.realpath(__file__))
         self.input = os.path.join(self.current_path, "input_format_correct")
         self.output = os.path.join(self.current_path, 'output')
@@ -131,7 +143,7 @@ class TestGraphService(unittest.TestCase):
             json.dump(self.input_param, f, indent=4)
 
         args = Args(input_path=self.output_json[0], output_path=self.output, framework='pytorch')
-        _graph_service_command(args)
+        _pt_graph_service_command(args)
         self.assert_log_info(mock_log_info, 'Exporting compare graph result successfully, the result file is saved in')
 
     @patch('msprobe.core.common.log.logger.info')
@@ -143,7 +155,7 @@ class TestGraphService(unittest.TestCase):
         with open(self.output_json[1], 'w') as f:
             json.dump(input_param1, f, indent=4)
         args = Args(input_path=self.output_json[1], output_path=self.output, framework='pytorch')
-        _graph_service_command(args)
+        _pt_graph_service_command(args)
         self.assert_log_info(mock_log_info, "Model graph exported successfully, the result file is saved in")
 
     @patch('msprobe.core.common.log.logger.info')
@@ -156,7 +168,7 @@ class TestGraphService(unittest.TestCase):
         with open(self.output_json[2], 'w') as f:
             json.dump(input_param2, f, indent=4)
         args = Args(input_path=self.output_json[2], output_path=self.output, framework='pytorch')
-        _graph_service_command(args)
+        _pt_graph_service_command(args)
         self.assert_log_info(mock_log_info, 'Successfully exported compare graph results.')
 
     @patch('msprobe.core.common.log.logger.info')
@@ -169,7 +181,7 @@ class TestGraphService(unittest.TestCase):
         with open(self.output_json[3], 'w') as f:
             json.dump(input_param3, f, indent=4)
         args = Args(input_path=self.output_json[3], output_path=self.output, framework='pytorch')
-        _graph_service_command(args)
+        _ms_graph_service_command(args)
         self.assert_log_info(mock_log_info, 'Successfully exported compare graph results.')
 
     @patch('msprobe.core.common.log.logger.info')
@@ -181,7 +193,7 @@ class TestGraphService(unittest.TestCase):
         with open(self.output_json[4], 'w') as f:
             json.dump(input_param4, f, indent=4)
         args = Args(input_path=self.output_json[4], output_path=self.output, framework='pytorch')
-        _graph_service_command(args)
+        _ms_graph_service_command(args)
         self.assert_log_info(mock_log_info, "Successfully exported build graph results.")
 
     @patch('msprobe.core.common.log.logger.info')
@@ -193,7 +205,7 @@ class TestGraphService(unittest.TestCase):
         with open(self.output_json[5], 'w') as f:
             json.dump(input_param5, f, indent=4)
         args = Args(input_path=self.output_json[5], output_path=self.output, framework='pytorch')
-        _graph_service_command(args)
+        _ms_graph_service_command(args)
         self.assert_log_info(mock_log_info, "Successfully exported build graph results.")
 
     @patch('msprobe.core.common.log.logger.info')
@@ -207,7 +219,7 @@ class TestGraphService(unittest.TestCase):
             json.dump(input_param6, f, indent=4)
         args = Args(input_path=self.output_json[6], output_path=self.output, framework='pytorch')
         with self.assertRaises(ValueError):
-            _graph_service_command(args)
+            _ms_graph_service_command(args)
 
     def test_graph_service_parser(self):
         parser = argparse.ArgumentParser()
