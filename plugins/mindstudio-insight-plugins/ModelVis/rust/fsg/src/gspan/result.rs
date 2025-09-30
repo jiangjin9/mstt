@@ -112,7 +112,7 @@ impl MaxDFSCodeGraphResult {
         self.value.iter().map(|e| e.1.len()).sum()
     }
 
-    pub fn merge(&mut self, other: MaxDFSCodeGraphResult) {
-        self.value.extend(other.value);
+    pub fn merge(&mut self, other: &MaxDFSCodeGraphResult) {
+        self.value.extend(&other.value);
     }
 }
