@@ -65,7 +65,7 @@ impl GSpan {
             usize,
             BTreeMap<usize, (FxHashSet<usize>, usize)>,
         > = BTreeMap::new();
-        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
         if self.max_pat_min <= 1 {
             self.find_frequent_single_vertex(
                 &mut single_vertex_graph_map,
