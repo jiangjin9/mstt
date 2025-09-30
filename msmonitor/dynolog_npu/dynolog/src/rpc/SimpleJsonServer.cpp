@@ -20,6 +20,7 @@
 #include <iostream>
 #include <termios.h>
 #include <algorithm>
+#include "dynolog/src/utils.h"
 
 constexpr int CLIENT_QUEUE_LEN = 50;
 
@@ -33,6 +34,9 @@ constexpr char DEL_ASCII = 127;
 
 SimpleJsonServerBase::SimpleJsonServerBase(int port) : port_(port)
 {
+    if (FLAGS_certs_dir != NO_CERTS_MODE && !PathUtils::DirPathCheck(FLAGS_certs_dir)) {
+        throw std::runtime_error("--certs-dir must be a valid directory!");
+    }
     try {
         initSocket();
         if (FLAGS_certs_dir != NO_CERTS_MODE) {
@@ -637,7 +641,8 @@ void SimpleJsonServerBase::load_private_key(SSL_CTX* ctx, const std::string& ser
     rewind(key_file);
 
     if (is_encrypted) {
-        char password[256] = {0};
+        constexpr size_t PASSWORD_BUFFER_SIZE = 256;
+        char password[PASSWORD_BUFFER_SIZE] = {0};
         std::cout << "Please enter the certificate password: ";
         get_password_with_stars(password, sizeof(password));
         std::cout << std::endl;
@@ -656,7 +661,7 @@ void SimpleJsonServerBase::load_private_key(SSL_CTX* ctx, const std::string& ser
 
         fclose(key_file);
         // 直接清空 char[] 密码
-        std::fill(std::begin(password), std::end(password), 0);
+        OPENSSL_cleanse(password, PASSWORD_BUFFER_SIZE);
 
         if (!pkey) {
             ERR_print_errors_fp(stderr);
