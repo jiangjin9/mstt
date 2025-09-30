@@ -17,9 +17,11 @@
 #include <openssl/x509_vfy.h>
 #include <openssl/x509v3.h>
 #include <string>
+#include <cstring>
 #include <iostream>
 #include <termios.h>
 #include <algorithm>
+#include "dynolog/src/utils.h"
 
 constexpr int CLIENT_QUEUE_LEN = 50;
 
@@ -33,6 +35,9 @@ constexpr char DEL_ASCII = 127;
 
 SimpleJsonServerBase::SimpleJsonServerBase(int port) : port_(port)
 {
+    if (FLAGS_certs_dir != NO_CERTS_MODE && !PathUtils::DirPathCheck(FLAGS_certs_dir)) {
+        throw std::runtime_error("--certs-dir must be a valid directory!");
+    }
     try {
         initSocket();
         if (FLAGS_certs_dir != NO_CERTS_MODE) {
@@ -656,7 +661,9 @@ void SimpleJsonServerBase::load_private_key(SSL_CTX* ctx, const std::string& ser
 
         fclose(key_file);
         // 直接清空 char[] 密码
-        std::fill(std::begin(password), std::end(password), 0);
+        if (memset_s(password, sizeof(password), 0, sizeof(password)) != 0) {
+            throw std::runtime_error("Memset failed when clear password buffer");
+        }
 
         if (!pkey) {
             ERR_print_errors_fp(stderr);
