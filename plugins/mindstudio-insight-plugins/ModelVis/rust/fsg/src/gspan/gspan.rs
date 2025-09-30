@@ -136,7 +136,7 @@ impl GSpan {
 
         // 合并所有并行结果
         for r in results {
-            result.merge(r);
+            result.merge(&r);
         }
 
         result
