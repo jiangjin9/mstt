@@ -46,9 +46,10 @@ class BaseHookManager(ABC):
     hook_handle_dict = {}
     params_grad_info = {}
 
-    def __init__(self, data_collector, config):
+    def __init__(self, data_collector, config, attl_manager=None):
         self.data_collector = data_collector
         self.config = config
+        self.attl_manager = attl_manager
 
     @property
     def _pid(self):
@@ -309,7 +310,9 @@ class BaseHookManager(ABC):
                 original_state = self.ensure_gc_enabled()
                 BaseHookManager.inner_switch[tid] = True
                 self.data_collector.update_api_or_module_name(full_name)
-
+                if getattr(self.config, "online_run_ut", False):
+                    BaseHookManager.inner_switch[tid] = False
+                    return
                 need_exchange = self._need_exchange(module) if hook_type == Const.MODULE else True
                 if need_exchange:
                     module_input_output = ModuleBackwardInputsOutputs(grad_input=grad_output, grad_output=grad_input)
