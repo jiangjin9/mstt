@@ -46,7 +46,7 @@ import {
     setVisibleNodes
 } from "./worker"
 
-const getColor = (name: string): string => {
+export const getColor = (name: string): string => {
     let category: OperatorCategory = "Unknown"
 
     for (const [c, list] of Object.entries(opCategories)) {

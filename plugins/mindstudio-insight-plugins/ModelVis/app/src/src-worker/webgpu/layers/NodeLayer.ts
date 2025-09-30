@@ -1,5 +1,6 @@
 import { Layer } from "./Layer";
 import { NodeProgram } from "../programs/NodeProgram";
+import { getColor } from "src-worker/render";
 export class NodeLayer extends Layer {
     readonly type = "node";
     private uniformBindGroup: GPUBindGroup;
@@ -14,6 +15,8 @@ export class NodeLayer extends Layer {
     private finalizeBindGroup?: GPUBindGroup;
     private gpuCapacity: number = 0;
     private cullWGSize: number = 128;
+    private strokeWidth: number = 2;
+
     constructor(device: GPUDevice, private nodeProgram: NodeProgram, private uniformBuffer: GPUBuffer) {
         super(device);
         this.uniformBindGroup = this.device.createBindGroup({
@@ -21,6 +24,7 @@ export class NodeLayer extends Layer {
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }]
         });
     }
+
     prepareGPUCull(data: NodesEdges, style: LayerStyle, options: RenderOptions) {
         const nodes = data.nodes || [];
         if (nodes.length === 0)
@@ -32,42 +36,39 @@ export class NodeLayer extends Layer {
             this.buildComputePipelines();
         }
         if (!this.nodeDataBuffer || this.indexCount !== nodes.length) {
-            const paint = style.paint || ({} as any);
-            const strokeColorDefault: string = (paint["node-stroke-color"] as string) ?? "#333333";
-            const strokeWidthDefault: number = (paint["node-stroke-width"] as number) ?? 2;
-            const colorDefault: string = (paint["node-color"] as string) ?? "#4CAF50";
             const packed = new Float32Array(nodes.length * 16);
-            for (let i = 0; i < nodes.length; i++) {
-                const n = nodes[i];
-                const o = i * 16;
-                packed[o + 0] = n.x;
-                packed[o + 1] = n.y;
-                packed[o + 2] = n.width;
-                packed[o + 3] = n.height;
-                const fill = this.parseColor(colorDefault);
-                packed[o + 4] = fill[0];
-                packed[o + 5] = fill[1];
-                packed[o + 6] = fill[2];
-                packed[o + 7] = fill[3];
-                const sc = this.parseColor(strokeColorDefault);
-                packed[o + 8] = sc[0];
-                packed[o + 9] = sc[1];
-                packed[o + 10] = sc[2];
-                packed[o + 11] = sc[3];
-                packed[o + 12] = strokeWidthDefault;
+            nodes.forEach((node, index) => {
+                const { x, y, width, height, opType, completed } = node
+                let fillColor = [0, 0, 0, 0];
+                let strokeColor = this.parseColor(getColor(opType));
+
+                if (opType === "subgraph") {
+                    fillColor = completed ? [0, 255, 0, 0.5] : [255, 0, 0, 0.5]
+                    strokeColor = this.parseColor(getColor("#00E5FF"))
+                }
+                const o = index * 16;
+                packed[o + 0] = x;
+                packed[o + 1] = y;
+                packed[o + 2] = width;
+                packed[o + 3] = height;
+                packed[o + 4] = fillColor[0];
+                packed[o + 5] = fillColor[1];
+                packed[o + 6] = fillColor[2];
+                packed[o + 7] = fillColor[3];
+                packed[o + 8] = strokeColor[0];
+                packed[o + 9] = strokeColor[1];
+                packed[o + 10] = strokeColor[2];
+                packed[o + 11] = strokeColor[3];
+                packed[o + 12] = this.strokeWidth;
                 packed[o + 13] = 0;
                 packed[o + 14] = 0;
                 packed[o + 15] = 0;
-            }
+            });
             this.device.queue.writeBuffer(this.nodeDataBuffer!, 0, packed);
             this.indexCount = nodes.length;
         }
-        const zero = new Uint32Array([0, 0, 0, 0]);
-        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, zero.subarray(0, 1));
-        zero[0] = 6;
-        zero[1] = 0;
-        zero[2] = Math.max(0, this.indexCount >>> 0);
-        zero[3] = 0;
+        const zero = new Uint32Array([6, 0, this.indexCount >>> 0, 0]);
+        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, zero.subarray(1, 2));
         this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, zero);
         const cullLayout = this.cullPipeline!.getBindGroupLayout(0);
         this.cullBindGroup = this.device.createBindGroup({
@@ -89,15 +90,12 @@ export class NodeLayer extends Layer {
             ]
         });
     }
+
     executeGPUCull(commandEncoder: GPUCommandEncoder) {
         if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline)
             return;
 
-        const zero = new Uint32Array([0, 0, 0, 0]);
-        zero[0] = 6;
-        zero[1] = 0;
-        zero[2] = Math.max(0, this.indexCount >>> 0);
-        zero[3] = 0;
+        const zero = new Uint32Array([6, 0, this.indexCount >>> 0, 0]);
         this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, zero.subarray(1, 2));
         this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, zero);
 
@@ -114,6 +112,7 @@ export class NodeLayer extends Layer {
         finalize.dispatchWorkgroups(1);
         finalize.end();
     }
+
     render(renderPass: GPURenderPassEncoder, data: NodesEdges, options: RenderOptions, style: LayerStyle) {
         if (this.gpuInstanceBuffer === undefined || this.gpuArgsBuffer === undefined) {
             return;
@@ -126,6 +125,7 @@ export class NodeLayer extends Layer {
             uniformBindGroup: this.uniformBindGroup,
         });
     }
+
     private createOrResizeGpuBuffers(capacityNodes: number) {
         const nodeBytes = capacityNodes * 16 * 4;
         if (!this.nodeDataBuffer || this.gpuCapacity < capacityNodes) {
@@ -161,6 +161,7 @@ export class NodeLayer extends Layer {
         }
         this.gpuCapacity = capacityNodes;
     }
+
     private buildComputePipelines() {
         const cullWGSL = `
             struct Uniforms {
@@ -178,9 +179,6 @@ export class NodeLayer extends Layer {
                 _pad: f32,
             }
             struct NodeInBuffer { data: array<NodeIn>, }
-
-
-
             struct InstanceBuffer { data: array<f32>, }
             struct Counter { value: atomic<u32>, }
             struct IndirectArgs { vertexCount: u32, instanceCount: u32, firstVertex: u32, firstInstance: u32, }
@@ -269,7 +267,7 @@ export class NodeLayer extends Layer {
                 instances.data[baseS + 11u] = 1.0;  // mode stroke
                 instances.data[baseS + 12u] = zStroke;
             }
-            `;
+        `;
         const finalizeWGSL = `
             struct Counter { value: atomic<u32>, }
             struct IndirectArgs { vertexCount: u32, instanceCount: u32, firstVertex: u32, firstInstance: u32, }
