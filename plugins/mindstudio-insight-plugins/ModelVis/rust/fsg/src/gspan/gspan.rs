@@ -50,7 +50,7 @@ impl GSpan {
         }
     }
 
-    pub fn run(&self) -> (usize, MaxDFSCodeGraphResult) {
+    pub fn run(&self) -> MaxDFSCodeGraphResult {
         // 0. Prepare the Result
         let mut result = MaxDFSCodeGraphResult::default();
         result.set_config(
@@ -73,9 +73,7 @@ impl GSpan {
             );
         }
 
-        // 2. Report the single vertex fsgs (if needed, you can handle output here)
-
-        // 3. Subgraphs > Vertices
+        // 2. Subgraphs > Vertices
         // root: [from_label][e_label][to_label] -> Projected
         let mut root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
@@ -116,7 +114,7 @@ impl GSpan {
             })
             .collect();
 
-        // 并行执行每个初始边的子树挖掘
+        // 并行执行每个初始边的子图挖掘
         let results: Vec<MaxDFSCodeGraphResult> = initial_tasks
             .into_par_iter()
             .map(|(from_label_key, e_label_key, to_label_key, to_label_value)| {
@@ -128,10 +126,9 @@ impl GSpan {
                     self.max_pat_max,
                 );
                 let mut local_dfs_code = DFSCode::new();
-                let mut local_next_gid = 0;
 
                 local_dfs_code.push(0, 1, from_label_key, e_label_key, to_label_key);
-                self.sub_mining(&to_label_value, &mut local_dfs_code, &mut local_next_gid, &mut local_result);
+                self.sub_mining(&to_label_value, &mut local_dfs_code, &mut local_result);
 
                 local_result
             })
@@ -142,10 +139,7 @@ impl GSpan {
             result.merge(r);
         }
 
-        // next_gid 无法精确统计（因为并行），但如果你不需要精确 gid，可以返回 0 或估算
-        // 如果你确实需要全局 gid，建议放弃并行或改用原子计数器（但通常不需要）
-        let next_gid = result.get_value_len(); // 或者 0，取决于你的用途
-        (next_gid, result)
+        result
     }
 
     fn find_frequent_single_vertex(
@@ -177,10 +171,9 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
-        next_gid: &mut usize,
         result: &mut MaxDFSCodeGraphResult,
     ) {
-        if self.should_stop_mining(projected, dfs_code, next_gid) {
+        if self.should_stop_mining(projected, dfs_code) {
             return;
         }
 
@@ -206,7 +199,7 @@ impl GSpan {
                     e_label_key.clone(),
                     Vertex::NIL_V_LABEL,
                 );
-                self.sub_mining(e_label_value, dfs_code, next_gid, result);
+                self.sub_mining(e_label_value, dfs_code, result);
                 dfs_code.pop_with_set_result(e_label_value, result);
             }
         }
@@ -221,7 +214,7 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
-                    self.sub_mining(to_label_value, dfs_code, next_gid, result);
+                    self.sub_mining(to_label_value, dfs_code, result);
                     dfs_code.pop_with_set_result(to_label_value, result);
                 }
             }
@@ -312,7 +305,6 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
-        next_gid: &mut usize,
     ) -> bool {
         // Check if the pattern is frequent enough, between graphs
         let sup: usize = support(projected);
@@ -337,8 +329,6 @@ impl GSpan {
         if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
             return true;
         }
-
-        *next_gid += 1;
 
         false
     }
