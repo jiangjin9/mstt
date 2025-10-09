@@ -92,7 +92,6 @@ class TestClusterAnalyseClusterAnalysis(unittest.TestCase):
                 "-d", "./tmp/prof",
                 "-o", "./tmp/out",
                 "-m", "all",
-                "--data_simplification",
                 "--force",
             ]
 
@@ -126,7 +125,6 @@ class TestClusterAnalyseClusterAnalysis(unittest.TestCase):
                 "-d", self.profiling_path,
                 "-o", self.output_path,
                 "-m", "communication_time",
-                "--data_simplification",
                 "--force",
                 "--parallel_mode", "sequential",
                 "--export_type", "notebook",
