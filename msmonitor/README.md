@@ -14,7 +14,7 @@ msMonitor是MindStudio推出的一站式在线监控工具，提供用户在集�
 
 
 ## 💻 版本说明
-msMonitor由三个文件组成，其中dyno和dynolog可以被打包为deb包或者rpm包。最新的预编译安装包和版本依赖请查看[msMonitor release](./docs/release_notes.md)。目前msMonitor支持在[PyTorch](https://gitee.com/ascend/pytorch)框架和[MindSpore](https://www.mindspore.cn/)框架上运行。 
+msMonitor由三个文件组成，其中dyno和dynolog可以被打包为deb包或者rpm包。最新的预编译安装包和版本依赖请查看[msMonitor release](./docs/release_notes.md)。目前msMonitor支持在[PyTorch](https://gitcode.com/Ascend/pytorch)框架和[MindSpore](https://www.mindspore.cn/)框架上运行。 
 
 | 文件名                                                                                                  | 用途                                                                                                                | 
 |------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
@@ -88,6 +88,6 @@ nputrace特性为用户提供动态触发AI框架（[Ascend PyTorch Profiler](ht
 ![MindStudio Insight TimeLine可视化效果图](./docs/resources/mindstudio_insight.png)
 
 ## 🔒 安全声明
-[msMonitor安全声明](./docs/security_statement.md)
+[mstt安全声明](../security_statement/mstt安全声明.md)
 ## ❓ FAQ
 [msMonitor FAQ](./docs/faq.md)

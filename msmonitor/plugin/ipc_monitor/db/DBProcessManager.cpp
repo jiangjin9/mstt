@@ -23,8 +23,10 @@ namespace ipc_monitor {
 namespace db {
 namespace {
 constexpr uint64_t MSTX_CONNECTION_ID_OFFSET = 4000000000ULL;
+constexpr int32_t INVALID_DEVICE_ID = -1;
 const std::string MSTX_TASK_TYPE = "MsTx";
 const std::string NA = "N/A";
+const std::string UNKNOWN = "UNKNOWN";
 const std::vector<std::tuple<uint16_t, std::string>> HCCL_DATA_TYPE = {
     {msptiCommunicationDataType::MSPTI_ACTIVITY_COMMUNICATION_INT8, "INT8"},
     {msptiCommunicationDataType::MSPTI_ACTIVITY_COMMUNICATION_INT16, "INT16"},
@@ -53,15 +55,15 @@ const std::vector<std::tuple<uint16_t, std::string>> MSTX_EVENT_TYPE = {
 
 const std::vector<std::tuple<std::string, std::string>> META_DATA = {
     {"SCHEMA_VERSION_MICRO", "1"},
-    {"SCHEMA_VERSION_MINOR", "1"},
-    {"SCHEMA_VERSION_MAJOR", "1"},
-    {"SCHEMA_VERSION", "1.1.1"}
+    {"SCHEMA_VERSION_MINOR", "2"},
+    {"SCHEMA_VERSION_MAJOR", "0"},
+    {"SCHEMA_VERSION", "1.2.0"}
 };
 
 constexpr uint16_t API_NODE_TYPE = 10000;
 const std::vector<std::tuple<uint16_t, std::string>> API_TYPE = {
     {5000, "runtime"},
-    {5500, "hccl"},
+    {5500, "communication"},
     {10000, "node"},
     {15000, "model"},
     {20000, "acl"},
@@ -90,10 +92,12 @@ public:
     ~IdPool() = default;
     uint64_t GetUint64Id(const std::string &key);
     StringIdFormat GetStringIdData();
+    void Clear();
+    bool IsEmpty();
 
 private:
-    uint64_t uint64Index_{0};
     std::mutex uint64IdMapMutex_;
+    uint64_t uint64Index_{0};
     std::unordered_map<std::string, uint64_t> uint64IdMap_;
 };
 
@@ -117,6 +121,19 @@ StringIdFormat IdPool::GetStringIdData()
         stringIdData.emplace_back(it.second, it.first);
     }
     return stringIdData;
+}
+
+void IdPool::Clear()
+{
+    std::lock_guard<std::mutex> lock(uint64IdMapMutex_);
+    uint64IdMap_.clear();
+    uint64Index_ = 0;
+}
+
+bool IdPool::IsEmpty()
+{
+    std::lock_guard<std::mutex> lock(uint64IdMapMutex_);
+    return uint64IdMap_.empty();
 }
 
 void DBProcessManager::SetReportInterval(uint32_t interval)
@@ -146,11 +163,18 @@ void DBProcessManager::ExecuteTask()
 bool DBProcessManager::CheckAndInitDB()
 {
     std::lock_guard<std::mutex> lock(dbMutex_);
-    if(msMonitorDB_.database == nullptr || msMonitorDB_.dbRunner == nullptr) {
+    if (IdPool::GetInstance()->IsEmpty()) {
+        return true;
+    }
+    if (msMonitorDB_.database == nullptr || msMonitorDB_.dbRunner == nullptr) {
+        auto dbPath = GetMsmonitorDbPath(savePath_);
+        if (!PathUtils::IsFileExist(dbPath) && !PathUtils::CreateFile(dbPath)) {
+            LOG(ERROR) << "DBProcessManager create db failed";
+            return false;
+        }
         std::shared_ptr<MsMonitorDB> msMonitorDB{nullptr};
         MakeSharedPtr(msMonitorDB);
         msMonitorDB_.database = msMonitorDB;
-        auto dbPath = GetMsmonitorDbPath(savePath_);
         LOG(INFO) << "msMonitor db will be save to " << dbPath;
         return msMonitorDB_.database != nullptr && msMonitorDB_.ConstructDBRunner(dbPath);
     }
@@ -159,7 +183,7 @@ bool DBProcessManager::CheckAndInitDB()
 
 bool DBProcessManager::SaveData()
 {
-    if(!CheckAndInitDB()) {
+    if (!CheckAndInitDB()) {
         LOG(ERROR) << "DBProcessManager init msmonitor db failed";
         return false;
     }
@@ -229,17 +253,39 @@ bool DBProcessManager::SaveRankDeviceData()
     if (msMonitorDB_.dbRunner->CheckTableExists(TABLE_RANK_DEVICE_MAP)) {
         return true;
     }
-    if (deviceSet_.empty()) {
-        return false;
-    }
     auto rankId = GetRankId();
-    std::vector<std::tuple<int32_t, uint32_t>> rankDeviceData;
-    rankDeviceData.reserve(deviceSet_.size());
-    for (auto deviceId : deviceSet_) {
-        rankDeviceData.emplace_back(rankId, deviceId);
+    std::vector<std::tuple<int32_t, int32_t>> rankDeviceData;
+    if (deviceSet_.empty()) {
+        rankDeviceData.emplace_back(rankId, INVALID_DEVICE_ID);
+    } else {
+        rankDeviceData.reserve(deviceSet_.size());
+        for (auto deviceId : deviceSet_) {
+            rankDeviceData.emplace_back(rankId, static_cast<int32_t>(deviceId));
+        }
     }
     if (!InsertDataToDB(rankDeviceData, TABLE_RANK_DEVICE_MAP, msMonitorDB_)) {
         LOG(ERROR) << "DBProcessManager insert rank device map data failed";
+        return false;
+    }
+    return true;
+}
+
+bool DBProcessManager::SaveNpuInfoData()
+{
+    if (msMonitorDB_.dbRunner->CheckTableExists(TABLE_NPU_INFO)) {
+        return true;
+    }
+    std::vector<std::tuple<int32_t, std::string>> npuInfoData;
+    if (deviceSet_.empty()) {
+        npuInfoData.emplace_back(INVALID_DEVICE_ID, UNKNOWN);
+    } else {
+        npuInfoData.reserve(deviceSet_.size());
+        for (auto deviceId : deviceSet_) {
+            npuInfoData.emplace_back(static_cast<int32_t>(deviceId), UNKNOWN);
+        }
+    }
+    if (!InsertDataToDB(npuInfoData, TABLE_NPU_INFO, msMonitorDB_)) {
+        LOG(ERROR) << "DBProcessManager insert npu info data failed";
         return false;
     }
     return true;
@@ -255,13 +301,14 @@ void DBProcessManager::RunPostTask()
             SaveConstantData();
             SaveParallelGroupData();
             SaveRankDeviceData();
+            SaveNpuInfoData();
         } else {
             LOG(ERROR) << "DBProcessManager init msmonitor db failed";
         }
     }
     sessionStartTime_ = 0;
     hasSavedData_ = false;
-    reportInterval_.store(DEFAULT_FLUSH_INTERVAL);
+    reportInterval_.store(0);
     deviceSet_.clear();
     apiData_.clear();
     computeTaskInfoData_.clear();
@@ -273,16 +320,20 @@ void DBProcessManager::RunPostTask()
     savePath_.clear();
     msMonitorDB_.database = nullptr;
     msMonitorDB_.dbRunner = nullptr;
+    IdPool::GetInstance()->Clear();
 }
 
 void DBProcessManager::ProcessApiData(msptiActivityApi *record)
 {
+    uint64_t endTime = record->end;
+    if (endTime < sessionStartTime_) {
+        return;
+    }
     std::lock_guard<std::mutex> lock(dataMutex_);
     uint64_t name = IdPool::GetInstance()->GetUint64Id(record->name);
     uint64_t globalTid = ConcatGlobalTid(record->pt.processId, record->pt.threadId);
     uint64_t connectionId = record->correlationId;
-    apiData_.emplace_back(static_cast<uint64_t>(record->start), static_cast<uint64_t>(record->end),
-        API_NODE_TYPE, globalTid, connectionId, name);
+    apiData_.emplace_back(static_cast<uint64_t>(record->start), endTime, API_NODE_TYPE, globalTid, connectionId, name);
 }
 
 std::string DBProcessManager::ConstructCommOpName(const std::string &opName, const std::string &groupName)
@@ -306,6 +357,10 @@ std::string DBProcessManager::ConstructCommOpName(const std::string &opName, con
 
 void DBProcessManager::ProcessCommunicationData(msptiActivityCommunication *record)
 {
+    uint64_t endTime = record->end;
+    if (endTime < sessionStartTime_) {
+        return;
+    }
     std::lock_guard<std::mutex> lock(dataMutex_);
     uint64_t groupName = IdPool::GetInstance()->GetUint64Id(record->commName);
     auto commOpName = ConstructCommOpName(record->name, record->commName);
@@ -314,13 +369,19 @@ void DBProcessManager::ProcessCommunicationData(msptiActivityCommunication *reco
     uint64_t algType = IdPool::GetInstance()->GetUint64Id(record->algType);
     uint64_t opType = IdPool::GetInstance()->GetUint64Id(record->name);
     uint64_t connectionId = record->correlationId;
-    communicationOpData_.emplace_back(opName, static_cast<uint64_t>(record->start), static_cast<uint64_t>(record->end),
+    uint32_t deviceId = record->ds.deviceId;
+    communicationOpData_.emplace_back(opName, static_cast<uint64_t>(record->start), endTime,
         connectionId, groupName, opId, 0, 0, static_cast<uint16_t>(record->dataType),
-        algType, static_cast<uint64_t>(record->count), opType);
+        algType, static_cast<uint64_t>(record->count), opType, deviceId);
+    deviceSet_.insert(deviceId);
 }
 
 void DBProcessManager::ProcessKernelData(msptiActivityKernel *record)
 {
+    uint64_t endTime = record->end;
+    if (endTime < sessionStartTime_) {
+        return;
+    }
     std::lock_guard<std::mutex> lock(dataMutex_);
     uint64_t opName = IdPool::GetInstance()->GetUint64Id(record->name);
     uint64_t taskType = IdPool::GetInstance()->GetUint64Id(record->type);
@@ -330,7 +391,7 @@ void DBProcessManager::ProcessKernelData(msptiActivityKernel *record)
         NAId, NAId, NAId, NAId, NAId, NAId, NAId, NAId, NAId, NAId);
     uint64_t connectionId = record->correlationId;
     uint32_t deviceId = record->ds.deviceId;
-    taskData_.emplace_back(static_cast<uint64_t>(record->start), static_cast<uint64_t>(record->end),
+    taskData_.emplace_back(static_cast<uint64_t>(record->start), endTime,
         deviceId, connectionId, globalTaskId, GetProcessId(), taskType, UINT32_MAX,
         static_cast<uint32_t>(record->ds.streamId), UINT32_MAX, UINT32_MAX);
     deviceSet_.insert(deviceId);
@@ -338,6 +399,9 @@ void DBProcessManager::ProcessKernelData(msptiActivityKernel *record)
 
 void DBProcessManager::ProcessMstxData(msptiActivityMarker *record)
 {
+    if (record->timestamp < sessionStartTime_) {
+        return;
+    }
     std::lock_guard<std::mutex> lock(dataMutex_);
     if (record->sourceKind == msptiActivitySourceKind::MSPTI_ACTIVITY_SOURCE_KIND_HOST) {
         ProcessMstxHostData(record);

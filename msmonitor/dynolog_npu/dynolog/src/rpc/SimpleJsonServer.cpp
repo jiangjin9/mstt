@@ -20,19 +20,23 @@
 #include <iostream>
 #include <termios.h>
 #include <algorithm>
-
-DEFINE_string(certs_dir, "", "TLS crets dir");
+#include "dynolog/src/utils.h"
 
 constexpr int CLIENT_QUEUE_LEN = 50;
+
+namespace dynolog {
+
+DEFINE_string(certs_dir, "", "TLS crets dir");
 const std::string NO_CERTS_MODE = "NO_CERTS";
 const size_t MIN_RSA_KEY_LENGTH = 3072;
 constexpr char BACKSPACE_ASCII = 8;
 constexpr char DEL_ASCII = 127;
 
-namespace dynolog {
-
 SimpleJsonServerBase::SimpleJsonServerBase(int port) : port_(port)
 {
+    if (FLAGS_certs_dir != NO_CERTS_MODE && !PathUtils::DirPathCheck(FLAGS_certs_dir)) {
+        throw std::runtime_error("--certs-dir must be a valid directory!");
+    }
     try {
         initSocket();
         if (FLAGS_certs_dir != NO_CERTS_MODE) {
@@ -108,14 +112,8 @@ void SimpleJsonServerBase::initSocket()
 
     /* Get port if assigned 0 */
     if (port_ == 0) {
-        socklen_t len_out = sizeof(server_addr);
-        ret = ::getsockname(sock_fd_, (struct sockaddr*)&server_addr, &len_out);
-        if (ret < 0 || len_out != sizeof(server_addr)) {
-            std::perror("getsockname()");
-        } else {
-        port_ = ntohs(server_addr.sin6_port);
-        LOG(INFO) << "System assigned port = " << ntohs(server_addr.sin6_port);
-        }
+        LOG(ERROR) << "RPC listening port is set to 0.";
+        throw std::runtime_error("RPC listening port is set to 0. Please specify a valid port number!");
     }
 
     LOG(INFO) << "Listening to connections on port " << port_;
@@ -172,6 +170,10 @@ public:
         }
 
         ssl_ = SSL_new(ctx);
+        if (ssl_ == nullptr) {
+            LOG(ERROR) << "Create SSL failed.";
+            return false;
+        }
         SSL_set_fd(ssl_, client_sock_fd_);
         if (SSL_accept(ssl_) <= 0) {
             ERR_print_errors_fp(stderr);
@@ -310,15 +312,15 @@ void SimpleJsonServerBase::run()
 
 void SimpleJsonServerBase::init_openssl()
 {
-    #if OPENSSL_VERSION_NUMBER >= 0x10100000L
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
     // OpenSSL 1.1.0+ (包括3.0+)
     OPENSSL_init_ssl(OPENSSL_INIT_LOAD_SSL_STRINGS |
                      OPENSSL_INIT_LOAD_CRYPTO_STRINGS, NULL);
-    #else
+#else
     // OpenSSL 1.0.x 及更早版本
     SSL_load_error_strings();
     OpenSSL_add_ssl_algorithms();
-    #endif
+#endif
 }
 
 SSL_CTX* SimpleJsonServerBase::create_context()
@@ -455,7 +457,7 @@ int get_password_with_stars(char* buf, size_t bufsize)
                 fflush(stdout);
             }
         } else {
-            secure_buf[idx++] = static_cast<char> (ch);
+            secure_buf[idx++] = static_cast<char>(ch);
             printf("*");
             fflush(stdout);
         }
@@ -482,11 +484,10 @@ void SimpleJsonServerBase::verify_certificate_version_and_algorithm(X509* cert)
         throw std::runtime_error("Failed to get signature algorithm");
     }
 
+    // 3. 检查安全证书签名算法 当前仅允许 RSA_SHA_256和RSA_SHA_512
     int sig_nid = OBJ_obj2nid(sig_alg->algorithm);
-    // 检查是否使用不安全的算法
-    if (sig_nid == NID_md2WithRSAEncryption ||
-        sig_nid == NID_md5WithRSAEncryption ||
-        sig_nid == NID_sha1WithRSAEncryption) {
+    if (sig_nid != NID_sha256WithRSAEncryption &&
+        sig_nid != NID_sha512WithRSAEncryption) {
         throw std::runtime_error("Certificate uses insecure signature algorithm: " + std::to_string(sig_nid));
     }
 }
