@@ -62,7 +62,6 @@ bool IpcClient::SendNpuStatus(int32_t status, const std::string& msgType)
         LOG(WARNING) << "Error when SyncSendMessage: " << e.what();
         return false;
     }
-    LOG(INFO) << "Send msmonitor status for pid " << npuStatus.pid << " for dynolog success!";
     return true;
 }
 
@@ -81,10 +80,9 @@ std::string IpcClient::IpcClientNpuConfig()
         req->pids[i] = pids_[i];
     }
     std::unique_ptr<Message> message;
-    try{
+    try {
         message = Message::ConstructMessage<NpuRequest, int32_t>(*req, MSG_TYPE_REQUEST, size);
-    }
-    catch (const std::exception &e) {
+    } catch (const std::exception &e) {
         LOG(ERROR) << "ConstructMessage failed: " << e.what();
         free(req);
         req = nullptr;

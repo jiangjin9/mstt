@@ -31,6 +31,7 @@ import {
     MAX_SCALE,
     MIN_SCALE,
     PREFIX_MAP,
+    DB_TYPE
 } from '../../../common/constant';
 import '../minimap/index';
 import '@vaadin/context-menu';
@@ -440,7 +441,7 @@ class Hierarchy extends PolymerElement {
                 event.stopPropagation();
             } else {
                 const contextMenuItems: Array<ContextMenuItem> = [];
-                if (this.graphType != 'Single') {
+                if (this.graphType !== 'Single') {
                     contextMenuItems.push({
                         text: '展开对应侧节点',
                         type: EXPAND_MATCHED_NODE,
@@ -726,6 +727,9 @@ class Hierarchy extends PolymerElement {
      * @returns
      */
     async changeNodeExpandState(nodeInfo) {
+        if (this.selection.type === DB_TYPE && (typeof (this.selection.rank) !== 'number' || typeof (this.selection.step) !== 'number')) {
+            return {}
+        }
         this.set('loading', true);
         const { success, data, error } = await this.useGraph.changeNodeExpandState(nodeInfo, this.selection);
         this.set('loading', false);

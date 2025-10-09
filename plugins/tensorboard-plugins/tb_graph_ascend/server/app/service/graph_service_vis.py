@@ -24,8 +24,8 @@ from ..utils.global_state import GraphState
 from ..utils.graph_utils import GraphUtils
 from ..model.layout_hierarchy_model import LayoutHierarchyModel
 from ..model.match_nodes_model import MatchNodesController
-from ..utils.global_state import NPU_PREFIX, BENCH_PREFIX, NPU, BENCH, SINGLE
-from ..utils.global_state import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
+from ..utils.constant import NPU_PREFIX, BENCH_PREFIX, NPU, BENCH, SINGLE, UN_MATCHED_VALUE
+from ..utils.constant import MAX_RELATIVE_ERR, MIN_RELATIVE_ERR, MEAN_RELATIVE_ERR, NORM_RELATIVE_ERR
 
 logger = tb_logging.get_logger()
 
@@ -43,9 +43,14 @@ class JsonGraphService(GraphServiceStrategy):
         read_bytes = 0
         chunk_size = 1024 * 1024 * 60  # 缓冲区
         json_data = None  # 最终存储的变量
+        _, error = GraphUtils.safe_load_data(run_path, f"{self.tag}.vis", True)
+        if error:
+            return {'success': False, 'error': '文件存在安全问题，读取文件失败'}
         file_path = os.path.join(run_path, f"{self.tag}.vis")
         file_path = os.path.normpath(file_path)  # 标准化路径
-        file_size = os.path.getsize(file_path)
+        file_size = os.path.getsize(file_path)  
+        if file_size == 0:
+            return {'success': False, 'error': '文件为空'}
         with open(file_path, 'r', encoding='utf-8') as f:
             while True:
                 chunk = f.read(chunk_size)
@@ -53,7 +58,7 @@ class JsonGraphService(GraphServiceStrategy):
                     break
                 read_bytes += len(chunk)
                 buffer += chunk
-                current_progress = min(95, int((read_bytes / file_size) * 100))
+                current_progress = min(95, int((read_bytes / file_size) * 100)) 
                 reading_info = {
                     'progress': current_progress,
                     'status': 'reading',
@@ -69,7 +74,7 @@ class JsonGraphService(GraphServiceStrategy):
                 json_data = GraphUtils.safe_json_loads(buffer)
                 yield f"data: {json.dumps({'progress': 99, 'status': 'loading'})}\n\n"
             except json.JSONDecodeError as e:
-                yield f"data: {json.dumps({'progress': current_progress, 'error': str(e)})}\n\n"
+                yield f"data: {json.dumps({'progress': current_progress, 'error': 'Failed to parse JSON'})}\n\n"
 
         if json_data is not None:  # 验证存储
             GraphState.set_global_value('current_file_data', json_data)
@@ -86,7 +91,7 @@ class JsonGraphService(GraphServiceStrategy):
         tag = self.tag
         graph_data, error_message = GraphUtils.get_graph_data({'run': run_name, 'tag': tag})
         if error_message or not graph_data:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
         config = {}
         try:
             # 读取全局信息,tag层面
@@ -115,6 +120,7 @@ class JsonGraphService(GraphServiceStrategy):
             config_files = GraphUtils.find_config_files(run_name)
             config['matchedConfigFiles'] = config_files or []
             config['task'] = graph_data.get('task')
+            GraphState.set_global_value("config_info", config)
             return {'success': True, 'data': config}
         except Exception as e:
             return {'success': False, 'error': '获取配置信息失败,请检查目录中第一个文件'}
@@ -123,7 +129,7 @@ class JsonGraphService(GraphServiceStrategy):
         micro_step = meta_data.get('microStep')
         graph_data, error_message = GraphUtils.get_graph_data({'run': self.run, 'tag': self.tag})
         if error_message or not graph_data:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
         result = {}
         try:
             if not graph_data.get(NPU):
@@ -171,14 +177,14 @@ class JsonGraphService(GraphServiceStrategy):
                 return {'success': True, 'data': result}
         except Exception as e:
             logger.error('get node list error:' + str(e))
-            return {'success': False, 'error': '获取节点列表失败:' + str(e)}
+            return {'success': False, 'error': 'Failed to get node list'}
 
     def change_node_expand_state(self, node_info, meta_data):
 
         try:
             graph_data, error_message = GraphUtils.get_graph_data(meta_data)
             if error_message:
-                return {'success': False, 'error': error_message}
+                return {'success': False, 'error': str(error_message)}
             if self.repo is None:
                 return {'success': False, 'error': 'initlize graph json failed'}
             graph_type = node_info.get('nodeType')
@@ -207,13 +213,13 @@ class JsonGraphService(GraphServiceStrategy):
         # 遍历所有的NPU节点，如果节点的精度值在values中，则返回该节点
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
      
         precision = []
-        is_filter_unmatch_nodes = True if '无匹配节点' in values else False
+        is_filter_unmatch_nodes = True if UN_MATCHED_VALUE in values else False
         try:
             if is_filter_unmatch_nodes:
-                values.remove('无匹配节点')
+                values.remove(UN_MATCHED_VALUE)
             # 单图
             if not graph_data.get(NPU):
                 node_list = GraphUtils.split_graph_data_by_microstep(graph_data.get('node', {}),
@@ -234,13 +240,13 @@ class JsonGraphService(GraphServiceStrategy):
             return {'success': True, 'data': precision}
         except Exception as e:
             logger.error('search precision node failed:' + str(e))
-            return {'success': False, 'error': '获取符合精度误差节点失败:' + str(e)}
+            return {'success': False, 'error': '获取符合精度误差节点失败'}
     
     def search_node_by_overflow(self, meta_data, values):
         # 遍历所有的NPU节点，如果节点的精度值在values中，则返回该节点
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
         overflow = []   
         try:
             # 单图
@@ -258,13 +264,13 @@ class JsonGraphService(GraphServiceStrategy):
                 return {'success': False, 'error': '多图模式下不支持溢出检测'}         
         except Exception as e:
             logger.error('search overflow node failed:' + str(e))
-            return {'success': False, 'error': '获取符合溢出检测节点失败:' + str(e)}
+            return {'success': False, 'error': '获取符合溢出检测节点失败'}
 
     def update_precision_error(self, meta_data, filter_value):
         try:
             graph_data, error_message = GraphUtils.get_graph_data(meta_data)
             if error_message:
-                return {'success': False, 'error': error_message}
+                return {'success': False, 'error': str(error_message)}
             npu_node_list = graph_data.get(NPU, {}).get('node', {})
             for _, node_info in npu_node_list.items():
                 output_statistical_diff = node_info.get('output_data', None)
@@ -296,7 +302,7 @@ class JsonGraphService(GraphServiceStrategy):
             return {'success': True, 'data': {}}
         except Exception as e:
             logger.error('update precision error error:' + str(e))
-            return {'success': False, 'error': str(e)}
+            return {'success': False, 'error': '更新精度误差失败'}
 
     def update_hierarchy_data(self, graph_type):
         if (graph_type == NPU or graph_type == BENCH):
@@ -308,7 +314,7 @@ class JsonGraphService(GraphServiceStrategy):
     def get_node_info(self, node_info, meta_data):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
         try:
             graph_type = node_info.get('nodeType')
             node_name = node_info.get('nodeName')
@@ -330,12 +336,12 @@ class JsonGraphService(GraphServiceStrategy):
             return {'success': True, 'data': result}
         except Exception as e:
             logger.error('get node info error:' + str(e))
-            return {'success': False, 'error': '获取节点信息失败:' + str(e), 'data': None}
+            return {'success': False, 'error': '获取节点信息失败', 'data': None}
 
     def add_match_nodes(self, npu_node_name, bench_node_name, meta_data, is_match_children):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
         task = graph_data.get('task')
         result = {}
         try:
@@ -351,7 +357,7 @@ class JsonGraphService(GraphServiceStrategy):
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported) '}
         except Exception as e:
-            return {'success': False, '操作失败': str(e), 'data': None}
+            return {'success': False, 'error': '操作失败', 'data': None}
 
     def add_match_nodes_by_config(self, config_file_name, meta_data):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
@@ -360,23 +366,28 @@ class JsonGraphService(GraphServiceStrategy):
         match_node_links, error = GraphUtils.safe_load_data(meta_data.get('run'), config_file_name)
         if error:
             return {'success': False, 'error': '读取配置文件失败'}
+        if not match_node_links:
+            return {'success': False, 'error': GraphUtils.t('matchNodeLinksNullError')}
         task = graph_data.get('task')
         try:
             # 根据任务类型计算误差
             if task == 'md5' or task == 'summary':
                 match_result = MatchNodesController.process_task_add_child_layer_by_config(graph_data,
                                                                                            match_node_links, task)
-                return self._generate_matched_result(match_result)
+                result = self._generate_matched_result(match_result)
+                if result.get('data'):
+                    result['data']['matchResult'] = [item.get('success', False) for item in match_result]
+                return result
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported)'}
         except Exception as e:
             logger.error(str(e))
-            return {'success': False, 'error': str(e), 'data': None}
+            return {'success': False, 'error': '操作失败', 'data': None}
 
     def delete_match_nodes(self, npu_node_name, bench_node_name, meta_data, is_unmatch_children):
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
         task = graph_data.get('task')
         try:
             # 根据任务类型计算误差
@@ -392,21 +403,21 @@ class JsonGraphService(GraphServiceStrategy):
             else:
                 return {'success': False, 'error': '任务类型不支持(Task type not supported) '}
         except Exception as e:
-            return {'success': False, '操作失败': str(e), 'data': None}
+            return {'success': False, 'error': '操作失败', 'data': None}
 
     def save_data(self, meta_data):
         if not meta_data:
             return {'success': False, 'error': '参数为空'}
         graph_data, error_message = GraphUtils.get_graph_data(meta_data)
         if error_message:
-            return {'success': False, 'error': error_message}
+            return {'success': False, 'error': str(error_message)}
 
         try:
             _, error = GraphUtils.safe_save_data(graph_data, self.run, f"{self.tag}.vis")
             if error:
                 return {'success': False, 'error': error}
         except (ValueError, IOError, PermissionError) as e:
-            return {'success': False, 'error': f"Error: {e}"}
+            return {'success': False, 'error': "Error: 保存文件失败"}
         return {'success': True}
 
     def update_colors(self, colors):
@@ -427,7 +438,7 @@ class JsonGraphService(GraphServiceStrategy):
             GraphUtils.safe_save_data(first_file_data, self.run, f"{first_run_tag}.vis")
             return {'success': True, 'error': None, 'data': {}}
         except Exception as e:
-            return {'success': False, 'error': str(e), 'data': None}
+            return {'success': False, 'error': '更新颜色失败', 'data': None}
 
     def save_matched_relations(self, meta_data):
         run = meta_data.get('run')
@@ -442,7 +453,7 @@ class JsonGraphService(GraphServiceStrategy):
             else:
                 return {'success': True, 'data': f"{tag}.vis.config"}
         except (ValueError, IOError, PermissionError) as e:
-            return {'success': False, 'error': f"Error: {e}"}
+            return {'success': False, 'error': f"Error: 操作失败"}
   
     def _generate_matched_result(self, match_result):
         update_data = []
