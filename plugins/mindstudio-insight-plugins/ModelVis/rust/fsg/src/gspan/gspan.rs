@@ -97,18 +97,19 @@ impl GSpan {
 
         // === 并行化首层扩展 ===
         let initial_tasks: Vec<_> = root
-            .into_iter() // ← consume root to avoid lifetime issues
+            .into_iter()
             .flat_map(|(from_label_key, from_label_value)| {
                 from_label_value
                     .into_iter()
                     .flat_map(move |(e_label_key, e_label_value)| {
                         e_label_value
                             .into_iter()
-                            .filter(move |(_, to_label_value)| {
-                                !(self.avoid_overlap && to_label_value.projections.len() <= 1)
-                            })
-                            .map(move |(to_label_key, to_label_value)| {
-                                (from_label_key, e_label_key.clone(), to_label_key, to_label_value)
+                            .filter_map(move |(to_label_key, to_label_value)| {
+                                if self.avoid_overlap && to_label_value.projections.len() <= 1 {
+                                    None
+                                } else {
+                                    Some((from_label_key, e_label_key.clone(), to_label_key, to_label_value))
+                                }
                             })
                     })
             })
