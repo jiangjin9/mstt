@@ -131,7 +131,7 @@ export const Thumbnail = () => {
     style={{
       contain: "strict",
       scrollbarWidth: "none",
-      display: showThumbnail ? "" : "none"
+      visibility: showThumbnail ? undefined : "hidden"
     }}
   >
     <canvas ref={refThumbnail} width={0} height={0} />
