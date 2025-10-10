@@ -19,13 +19,15 @@ use windows::{
 
 use self::FileErrorKind::*;
 
+#[derive(Debug, PartialEq)]
 pub enum FileErrorKind<'a> {
     ErrorNone,
+    InvalidPath(&'a str),
     InvalidFileName(&'a str),
     NoSuchFile(&'a str),
     DirNotSupported(&'a str),
     UnknownError(String, &'a str),
-    UnsupportedFIleType(&'a str),
+    UnsupportedFileType(&'a str),
     BadPermission(&'a str),
     InconsistentOwner(&'a str),
     BadFile(&'a str),
@@ -35,6 +37,11 @@ pub struct FileExt;
 
 impl FileExt {
     pub fn validate(path: &str) -> FileErrorKind {
+        // 检查路径是否包含 ".."
+        if path.contains("..") {
+            return InvalidPath(path);
+        }
+
         let mut metadata = fs::metadata(path);
 
         match metadata {
