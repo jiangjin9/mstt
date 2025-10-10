@@ -7,6 +7,12 @@ meta:
 
 # 错误定义
 errors:
+  InvalidPath:
+    code: 1100
+    en: "Invalid path: {}"
+    zh: "路径无效: {}"
+    fields: [ path ]
+
   InvalidFileName:
     code: 1101
     en: "Invalid file name: {}"
@@ -31,7 +37,7 @@ errors:
     zh: "未知错误: {}"
     fields: [error]
 
-  UnsupportedFIleType:
+  UnsupportedFileType:
     code: 1105
     en: "Unsupported file type: {}"
     zh: "不支持的文件类型: {}"
