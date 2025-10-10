@@ -51,6 +51,7 @@ bool DynoLogNpuMonitor::Init()
         LOG(ERROR) << "DynoLog npu monitor ipcClient init failed";
         return false;
     }
+
     bool res = ipcClient_.RegisterInstance(npuId_);
     if (res) {
         isInitialized_ = true;
