@@ -19,8 +19,8 @@ mod tests {
 
     #[test]
     fn test_dir_path() {
-        let result = FileExt::validate("..");
-        assert_eq!(result, FileErrorKind::DirNotSupported(".."));
+        let result = FileExt::validate("./src");
+        assert_eq!(result, FileErrorKind::DirNotSupported("./src"));
     }
 
     #[test]
