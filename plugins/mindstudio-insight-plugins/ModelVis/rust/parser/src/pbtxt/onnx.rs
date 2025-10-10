@@ -40,7 +40,7 @@ impl From<ModelProto> for Model {
     fn from(value: ModelProto) -> Self {
         let Some(graph) = value.graph.0 else { unreachable!() };
 
-        let mut ctx = RecursiveGraphParsingContext::new();
+        let mut ctx = RecursiveGraphParsingContext::new(0);
         ctx.process_all(&graph);
 
         transform_model(ctx)
@@ -79,6 +79,7 @@ fn transform_model(ctx: RecursiveGraphParsingContext) -> Model {
 ///   All parsed elements share the same lifetime (`'a`) tied to the input `GraphProto`,
 ///   ensuring safe access without runtime overhead.
 struct RecursiveGraphParsingContext<'a> {
+    depth: usize,
     name: &'a str,
     raw_nodes: Vec<&'a NodeProto>,
     nodes: HashMap<&'a str, Node>,
@@ -89,9 +90,12 @@ struct RecursiveGraphParsingContext<'a> {
     output_count_map: HashMap<&'a str, i32>,
 }
 
+const MAX_DEPTH: usize = 10;
+
 impl<'a> RecursiveGraphParsingContext<'a> {
-    fn new() -> Self {
+    fn new(depth: usize) -> Self {
         Self {
+            depth,
             name: "",
             raw_nodes: vec![],
             nodes: HashMap::new(),
@@ -207,9 +211,13 @@ impl<'a> RecursiveGraphParsingContext<'a> {
             TENSOR => value = TensorVal(TensorFormatter::fmt(attr.t.as_ref()?)),
             GRAPH => {
                 let graph = attr.g.as_ref()?;
-                let mut ctx = RecursiveGraphParsingContext::new();
-                ctx.process_all(graph);
-                self.subgraphes.push(Box::from(ctx));
+                if self.depth < MAX_DEPTH {
+                    let mut ctx = RecursiveGraphParsingContext::new(self.depth + 1);
+                    ctx.process_all(graph);
+                    self.subgraphes.push(Box::from(ctx));
+                } else {
+                    eprintln!("pbtxt/onnx::ERROR: Subgraph depth over {}", MAX_DEPTH);
+                }
                 return None;
             }
             SPARSE_TENSOR =>
