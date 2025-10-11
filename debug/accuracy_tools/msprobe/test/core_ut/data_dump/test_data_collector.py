@@ -357,7 +357,7 @@ class TestForwardDataCollect(unittest.TestCase):
         self.data_collector.data_processor.analyze_forward_input.return_value = mock_data
 
         self.data_collector.forward_input_data_collect(
-            "test", "module1", 123, "input_output", is_recompute=True
+            "test", "module1", 123, "input_output"
         )
 
         self.data_collector.set_is_recomputable.assert_called_once_with(mock_data, True)
