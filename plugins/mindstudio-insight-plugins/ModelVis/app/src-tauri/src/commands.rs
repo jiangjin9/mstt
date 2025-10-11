@@ -46,8 +46,18 @@ struct Point {
 
 fn line_curve(points: &[Point]) -> String {
     let n = points.len();
-    if n < 3 {
+    if n == 0 {
         return String::new();
+    }
+    if n == 1 {
+        return String::from(format!("M{},{}", points[0].x, points[0].y));
+    }
+    if n == 2 {
+        return String::from(format!(
+            "M{},{} L{},{}",
+            points[0].x, points[0].y,
+            points[1].x, points[1].y
+        ));
     }
 
     let mut path = format!("M{},{}", points[0].x, points[0].y);
@@ -118,15 +128,49 @@ struct RenderEdge {
     path: String,
 }
 
+fn compress_points(edge: &GraphEdge) -> Vec<Point> {
+    if let Some(points) = &edge.points {
+        if points.len() <= 2 {
+            let mut result = Vec::with_capacity(2);
+            for p in points {
+                result.push(Point { x: p.x, y: p.y });
+            }
+            return result;
+        }
+        
+        let mut result = Vec::with_capacity(points.len());
+        result.push(Point { x: points[0].x, y: points[0].y }); // 起点一定保留
+    
+        for i in 1..points.len() - 1 {
+            let prev = &points[i - 1];
+            let curr = &points[i];
+            let next = &points[i + 1];
+    
+            let is_prev_horizontal = prev.y == curr.y;
+            let is_next_horizontal = curr.y == next.y;
+            let is_prev_vertical = prev.x == curr.x;
+            let is_next_vertical = curr.x == next.x;
+    
+            // 如果当前点处于连续的水平线或垂直线上，则跳过
+            if (is_prev_horizontal && is_next_horizontal) || (is_prev_vertical && is_next_vertical) {
+                continue;
+            }
+    
+            // 方向改变，保留当前点
+            result.push(Point { x: curr.x, y: curr.y });
+        }
+    
+        // 保留终点
+        result.push(Point { x: points[points.len() - 1].x, y: points[points.len() - 1].y });
+        return result;
+    }
+    
+    vec![]
+}
+
 impl RenderEdge {
     fn new(source: String, target: String, edge: &GraphEdge) -> Self {
-        let mut points = Vec::new();
-
-        if let Some(ps) = &edge.points {
-            for p in ps {
-                points.push(Point { x: p.x, y: p.y });
-            }
-        }
+        let points = compress_points(edge);
 
         let path = line_curve(&points);
         let (x, y, width, height) = calc_edge_bounding(&points);
