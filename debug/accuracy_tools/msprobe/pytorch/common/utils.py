@@ -39,7 +39,6 @@ except ImportError:
 else:
     is_gpu = False
 
-
 torch_without_guard_version = torch.__version__ >= '2.1'
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 
@@ -388,7 +387,7 @@ def load_pkl(pt_path):
     return pt
 
 
-def is_recomputation():
+def is_recomputation(call_stack):
     """Check if the current operation is in the re-computation phase.
 
     This function inspects the current call stack to indicate whether the current operation is in the
@@ -402,11 +401,6 @@ def is_recomputation():
         bool: True if in the re-computation phase, False otherwise.
     """
     backward_function_indices = []
-    try:
-        call_stack = inspect.stack()
-    except Exception as e:
-        logger.warning(f"Failed to capture stack trace, recomputation validation may be incorrect, error info: {e}.")
-        return False
 
     # Identify the function 'backward' is being executed within the 'torch/_tensor.py' file.
     for frame_info in call_stack:
@@ -422,11 +416,13 @@ def is_recomputation():
     # Check if the execution is within 'torch/autograd/function.py' file
     for idx in backward_function_indices:
         # The Megatron and MindSpeed L0&L1 scenes
-        if idx + 1 < len(call_stack) and call_stack[idx + 1].filename.endswith('torch/autograd/function.py'):
+        if (idx + 1 < len(call_stack) and "megatron" in call_stack[idx].filename and
+                call_stack[idx + 1].filename.endswith('torch/autograd/function.py')):
             del call_stack
             return True
         # The latest MindSpeed L2 and ModelLink scenes
-        if idx + 2 < len(call_stack) and call_stack[idx + 2].filename.endswith('torch/autograd/function.py'):
+        if (idx + 2 < len(call_stack) and "megatron" in call_stack[idx].filename and
+                call_stack[idx + 2].filename.endswith('torch/autograd/function.py')):
             del call_stack
             return True
 

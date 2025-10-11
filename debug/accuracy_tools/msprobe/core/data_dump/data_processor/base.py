@@ -118,12 +118,14 @@ class BaseDataProcessor:
     @staticmethod
     def analyze_api_call_stack(name):
         try:
+            call_stack = inspect.stack()
             if name.startswith("Primitive"):
-                api_stack = inspect.stack()[4:]
+                api_stack = call_stack[4:]
             else:
-                api_stack = inspect.stack()[5:]
+                api_stack = call_stack[5:]
         except Exception as e:
             logger.warning(f"The call stack of <{name}> failed to retrieve, {e}.")
+            call_stack = None
             api_stack = None
         stack_str = []
         if api_stack:
@@ -137,7 +139,7 @@ class BaseDataProcessor:
                 stack_str.append(stack_line)
         else:
             stack_str.append(Const.WITHOUT_CALL_STACK)
-        return tuple(stack_str)
+        return tuple(stack_str), call_stack
 
     @staticmethod
     def transfer_type(data):

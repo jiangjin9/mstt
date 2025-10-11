@@ -95,6 +95,10 @@ class MindsporeDataProcessor(BaseDataProcessor):
             logger.warning(f"Failed to get process group ranks info with error info: {e}.")
         return group_info
 
+    @staticmethod
+    def is_recompute(call_stack):
+        return None
+
     @classmethod
     def get_special_types(cls):
         return super().get_special_types() + cls.mindspore_special_type

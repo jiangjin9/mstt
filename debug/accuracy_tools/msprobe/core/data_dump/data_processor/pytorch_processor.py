@@ -33,7 +33,7 @@ from msprobe.core.common.log import logger
 from msprobe.core.common.utils import convert_tuple, is_int
 from msprobe.core.data_dump.data_processor.base import BaseDataProcessor, ModuleBackwardInputsOutputs, \
     ModuleForwardInputsOutputs, TensorStatInfo
-from msprobe.pytorch.common.utils import save_pt
+from msprobe.pytorch.common.utils import save_pt, is_recomputation
 from msprobe.pytorch.free_benchmark import FreeBenchmarkCheck, UnequalRow
 
 is_gpu = False
@@ -276,6 +276,10 @@ class PytorchDataProcessor(BaseDataProcessor):
         except Exception as e:
             logger.warning(f"Failed to get value of torch.distributed.ReduceOp with error info: {e}.")
         return {"type": "torch.distributed.ReduceOp", "value": op_type}
+
+    @staticmethod
+    def is_recompute(call_stack):
+        return is_recomputation(call_stack)
 
     @classmethod
     def get_special_types(cls):
