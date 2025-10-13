@@ -7,14 +7,6 @@ const distanceToPointOnCubicBezier = (cx: number, cy: number, p0: Point, c1: Poi
     // 多起点搜索：避免局部最优
     const candidates: number[] = [0, 1]; // 端点必须检查
     const numSamples = 32; // 初始采样找候选点
-    let minDs = Infinity;
-
-    // 初始粗采样找潜在极小值区域
-    for (let i = 0; i <= numSamples; i++) {
-        const t = i / numSamples;
-        const dt = distanceSquared(t, p0, c1, c2, p1, cx, cy);
-        if (dt < minDs) minDs = dt;
-    }
 
     // 加入梯度接近零的采样点作为牛顿法起点
     for (let i = 1; i < numSamples; i++) {
@@ -55,7 +47,7 @@ const B = (t: number, p0: Point, c1: Point, c2: Point, p1: Point): { x: number; 
         x: u3 * p0.x + 3 * u2 * t * c1.x + 3 * u * t2 * c2.x + t3 * p1.x,
         y: u3 * p0.y + 3 * u2 * t * c1.y + 3 * u * t2 * c2.y + t3 * p1.y,
     };
-};
+}
 
 // 导数 B'(t)
 const BPrime = (t: number, p0: Point, c1: Point, c2: Point, p1: Point): { x: number; y: number } => {
@@ -66,7 +58,7 @@ const BPrime = (t: number, p0: Point, c1: Point, c2: Point, p1: Point): { x: num
         x: 3 * u2 * (c1.x - p0.x) + 6 * u * t * (c2.x - c1.x) + 3 * t2 * (p1.x - c2.x),
         y: 3 * u2 * (c1.y - p0.y) + 6 * u * t * (c2.y - c1.y) + 3 * t2 * (p1.y - c2.y),
     };
-};
+}
 
 // 距离平方函数 D(t) = |B(t) - P|^2
 const distanceSquared = (t: number, p0: Point, c1: Point, c2: Point, p1: Point, cx: number, cy: number): number => {
@@ -74,14 +66,14 @@ const distanceSquared = (t: number, p0: Point, c1: Point, c2: Point, p1: Point, 
     const dx = x - cx;
     const dy = y - cy;
     return dx * dx + dy * dy;
-};
+}
 
 // D'(t) = 2 * (B(t) - P) · B'(t)
 const gradient = (t: number, p0: Point, c1: Point, c2: Point, p1: Point, cx: number, cy: number): number => {
     const { x: bx, y: by } = B(t, p0, c1, c2, p1);
     const { x: dx, y: dy } = BPrime(t, p0, c1, c2, p1);
     return 2 * ((bx - cx) * dx + (by - cy) * dy);
-};
+}
 
 // 使用牛顿法求 D'(t) = 0 的根
 const newtonRaphson = (
@@ -105,7 +97,7 @@ const newtonRaphson = (
         t = tNew;
     }
     return Math.max(0, Math.min(1, t));
-};
+}
 
 // 将边分成 point 数相等的多份
 export const bezierSegmentsFromPoints = (points: RenderEdge['points']): Segment[] => {
