@@ -120,46 +120,45 @@ export class EdgeProgram extends Program {
                 var finalPos = vec2f(0.0, 0.0);
 
                 if (kind < 0.5) {
-                let numSegments = 64.0;
-                let vertexInPair = vertex_index % 2;
-                let segmentIdx = vertex_index / 2;
-                let t = f32(segmentIdx) / (numSegments - 1.0);
+                    let numSegments = 64.0;
+                    let vertexInPair = vertex_index % 2;
+                    let segmentIdx = vertex_index / 2;
+                    let t = f32(segmentIdx) / (numSegments - 1.0);
 
-                let pos = cubicBezier(t, p0s, c1s, c2s, p1s);
-                let tangent = derivative(t, p0s, c1s, c2s, p1s);
-                let tangentLength = length(tangent);
-                let safeTangent = select(tangent, vec2f(1.0, 0.0), tangentLength < 1e-5);
-                let normal = normalize(vec2f(-safeTangent.y, safeTangent.x));
-                let offset = normal * width * 0.5;
-                finalPos = pos;
+                    let pos = cubicBezier(t, p0s, c1s, c2s, p1s);
+                    let tangent = derivative(t, p0s, c1s, c2s, p1s);
+                    let tangentLength = length(tangent);
+                    let safeTangent = select(tangent, vec2f(1.0, 0.0), tangentLength < 1e-5);
+                    let normal = normalize(vec2f(-safeTangent.y, safeTangent.x));
+                    let offset = normal * width * 0.5;
+                    finalPos = pos;
 
-                let isLastTriangleStrip = vertex_index >= 122u;
-                let shouldDrawArrow = kind == 1;
-                if (vertexInPair == 0) {
-                    finalPos += offset;
-                }
-                else {
-                    finalPos -= offset;
-                }
+                    let isLastTriangleStrip = vertex_index >= 122u;
+                    let shouldDrawArrow = kind == 1;
+                    if (vertexInPair == 0) {
+                        finalPos += offset;
+                    } else {
+                        finalPos -= offset;
+                    }
                 } else {
-                let finalDir = normalize(p1s - c2s);
-                let finalNormal = vec2f(-finalDir.y, finalDir.x);
-                let arrowAngle = 30.0 * 3.1415926535 / 180.0;
-                let arrowLength = width * 8.0;
+                    let finalDir = normalize(p1s - c2s);
+                    let finalNormal = vec2f(-finalDir.y, finalDir.x);
+                    let arrowAngle = 30.0 * 3.1415926535 / 180.0;
+                    let arrowLength = width * 8.0;
 
-                let wing1Dir = normalize(cos(arrowAngle) * finalDir + sin(arrowAngle) * finalNormal);
-                let wing2Dir = normalize(cos(arrowAngle) * finalDir - sin(arrowAngle) * finalNormal);
+                    let wing1Dir = normalize(cos(arrowAngle) * finalDir + sin(arrowAngle) * finalNormal);
+                    let wing2Dir = normalize(cos(arrowAngle) * finalDir - sin(arrowAngle) * finalNormal);
 
-                // 使用 0~5 的 vertex_index 绘制两个三角形：(0,1,2) 和 (2,1,3)
-                switch (vertex_index) {
-                    case 0u: { finalPos = p1s; break; }
-                    case 1u: { finalPos = p1s - arrowLength * wing1Dir; break; }
-                    case 2u: { finalPos = p1s - arrowLength * wing2Dir; break; }
-                    case 3u: { finalPos = p1s - arrowLength * wing1Dir; break; }
-                    case 4u: { finalPos = p1s; break; }
-                    case 5u: { finalPos = p1s - arrowLength * wing2Dir; break; }
-                    default: { finalPos = p1s; }
-                }
+                    // 使用 0~5 的 vertex_index 绘制两个三角形：(0,1,2) 和 (2,1,3)
+                    switch (vertex_index) {
+                        case 0u: { finalPos = p1s; break; }
+                        case 1u: { finalPos = p1s - arrowLength * wing1Dir; break; }
+                        case 2u: { finalPos = p1s - arrowLength * wing2Dir; break; }
+                        case 3u: { finalPos = p1s - arrowLength * wing1Dir; break; }
+                        case 4u: { finalPos = p1s; break; }
+                        case 5u: { finalPos = p1s - arrowLength * wing2Dir; break; }
+                        default: { finalPos = p1s; }
+                    }
                 }
 
                 let clip_pos = (finalPos / uniforms.resolution) * 2.0 - 1.0;
