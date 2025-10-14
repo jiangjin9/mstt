@@ -37,7 +37,7 @@ pub fn fsgs_bin(
     if !context.is_available() {
         return Ok(vec![]);
     }
-    let graph = Graph::from_model_graph(&model, &mut context, true);
+    let graph = Graph::from_model_graph(&model, &mut context, true, false);
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
@@ -57,7 +57,7 @@ pub fn fsgs_model(
         return Ok(vec![]);
     }
 
-    let graph = Graph::from_model_graph(model, &mut context, true);
+    let graph = Graph::from_model_graph(model, &mut context, true, false);
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 

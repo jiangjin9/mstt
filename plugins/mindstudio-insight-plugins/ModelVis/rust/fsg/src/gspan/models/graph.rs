@@ -113,17 +113,62 @@ impl Graph {
 }
 
 impl Graph {
-    pub fn from_model_graph(raw: &Model, ctx: &mut Context, directed: bool) -> Graph {
-        let mut graph = Graph::new(0, directed);
+    pub fn from_model_graph(raw: &Model, ctx: &mut Context, directed: bool, strict_overlap: bool) -> Graph {
+        let mut graph = Graph::new(0, ctx.name_key.len(), directed);
         graph.name = raw.name.clone();
+
         for (id, val) in &raw.nodes {
             let key = ctx.name_key[id.as_str()];
-            let opkey = ctx.op_opkey[val.opType.as_str()];
-            graph.key_opkey.insert(key, opkey);
-            graph.add_vertex(key, opkey);
+
+            let opkey = if strict_overlap {
+                let mut input_vec: Vec<String> = val
+                    .input
+                    .iter()
+                    .filter_map(|v| raw.nodes.get(v).map(|n| n.opType.clone()))
+                    .collect();
+                input_vec.sort();
+
+                let mut output_vec: Vec<String> = val
+                    .output
+                    .iter()
+                    .filter_map(|v| raw.nodes.get(v).map(|n| n.opType.clone()))
+                    .collect();
+                output_vec.sort();
+
+                let label_key = format!(
+                    "{}|{}|{}",
+                    val.opType,
+                    input_vec.join(","),
+                    output_vec.join(",")
+                );
+
+                // 假设 ctx.op_opkey: HashMap<String, usize> 或 HashMap<&str, usize>
+                // 如果是 &str -> usize，则用 &label_key
+                ctx.op_opkey[&*label_key]
+            } else {
+                ctx.op_opkey[val.opType.as_str()]
+            };
+
+            graph.insert_vertex(key, opkey);
         }
-        graph.build_edges(&raw.edges, ctx);
+
+        let mut edges = dedup_pairs(raw.edges.clone());
+        edges.sort_unstable();
+        graph.build_edges(&edges, ctx);
 
         graph
     }
+}
+
+fn dedup_pairs(pairs: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+
+    for pair in pairs {
+        if seen.insert(pair.clone()) {
+            result.push(pair);
+        }
+    }
+
+    result
 }

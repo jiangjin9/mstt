@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use ahash::HashMap;
+use ahash::{HashMap, HashSet};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 use smartstring::alias::String;
 
@@ -28,9 +28,17 @@ pub struct Model {
     pub subgraphes: HashMap<String, Model>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct Subgraph {
-    pub(crate) name: String,
+impl Model {
+    pub fn populate_node_connections(&mut self) {
+        for (src, tgt) in &self.edges {
+            if let Some(src_node) = self.nodes.get_mut(src) {
+                src_node.output.push(tgt.clone());
+            }
+            if let Some(tgt_node) = self.nodes.get_mut(tgt) {
+                tgt_node.input.push(src.clone());
+            }
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Clone)]
