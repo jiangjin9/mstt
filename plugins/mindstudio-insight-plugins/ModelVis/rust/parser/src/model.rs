@@ -30,6 +30,19 @@ pub struct Model {
     pub clusters: HashMap<String, HashSet<String>>, // 图节点的嵌套关系 parent -> Set<node>（当子图选择平铺时使用）
 }
 
+impl Model {
+    pub fn populate_node_connections(&mut self) {
+        for (src, tgt) in &self.edges {
+            if let Some(src_node) = self.nodes.get_mut(src) {
+                src_node.output.push(tgt.clone());
+            }
+            if let Some(tgt_node) = self.nodes.get_mut(tgt) {
+                tgt_node.input.push(src.clone());
+            }
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Clone)]
 pub struct Tensor {
     #[serde(skip_serializing_if = "String::is_empty")]
