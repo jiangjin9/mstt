@@ -49,7 +49,7 @@ export class EdgeLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
+    prepareGPUCull(data: RenderData, options: RenderOptions): void {
         const edges = data[this.type] || [];
         const allSegments: Segment[] = [];
         edges.forEach((edge: RenderEdge) => {

@@ -5,7 +5,7 @@
 export abstract class Layer {
 
     abstract render(renderPass: GPURenderPassEncoder, options: RenderOptions, commandEncoder?: GPUCommandEncoder): void;
-    abstract prepareGPUCull(data: RenderDate, options: RenderOptions): void;
+    abstract prepareGPUCull(data: RenderData, options: RenderOptions): void;
     abstract executeGPUCull(commandEncoder: GPUCommandEncoder): void;
 
     constructor(protected device: GPUDevice) { }

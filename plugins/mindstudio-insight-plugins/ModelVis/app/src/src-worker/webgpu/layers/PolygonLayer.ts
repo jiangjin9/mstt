@@ -49,7 +49,7 @@ export class PolygonLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
+    prepareGPUCull(data: RenderData, options: RenderOptions): void {
         const polygons = data[this.type] ?? [];
 
         const allSegments: Array<{ p0: Point; p1: Point }> = [];

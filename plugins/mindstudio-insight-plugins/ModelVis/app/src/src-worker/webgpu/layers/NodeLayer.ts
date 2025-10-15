@@ -30,7 +30,7 @@ export class NodeLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
+    prepareGPUCull(data: RenderData, options: RenderOptions): void {
         const nodes = data[this.type] || [];
         if (!this.gpuInstanceBuffer || this.gpuCapacity < nodes.length) {
             this.createOrResizeGpuBuffers(Math.max(nodes.length, 1));
