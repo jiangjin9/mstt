@@ -60,7 +60,7 @@ export class PolygonProgram extends Program {
         instanceBuffer: GPUBuffer;
         argsBuffer: GPUBuffer;
         uniformBindGroup: GPUBindGroup;
-    }) {
+    }): void {
         const { renderPass, instanceBuffer, argsBuffer, uniformBindGroup } = params;
         renderPass.setPipeline(this.renderPipeline);
         renderPass.setVertexBuffer(0, instanceBuffer);
@@ -100,12 +100,11 @@ export class PolygonProgram extends Program {
                 let dir = p1s - p0s;
                 let len = max(length(dir), 1e-6);
                 let n = dir / len;
-                // width 已经是像素宽度
                 let widthPx = max(width, 0.5);
                 let perpS = vec2<f32>(-n.y, n.x) * (widthPx * 0.5);
 
                 // 端点向前后各延长，减小分段之间的缝隙
-                let extend = widthPx / 2.0; // 约等于线宽
+                let extend = widthPx / 2.0;
                 let p0e = p0s - n * extend;
                 let p1e = p1s + n * extend;
 
@@ -114,7 +113,6 @@ export class PolygonProgram extends Program {
                 // IMPORTANT: vertex_index 不会在实例间重置，因此要取模到 [0..5]
                 let idx: u32 = vertex_index % 6u;
                 var dist: f32 = 0.0;  // 沿线段的距离权重
-                // line quad in screen space: 6 vertices
                 switch (idx) {
                     case 0u: { posS = p0e + perpS; dist = 0.0; }
                     case 1u: { posS = p0e - perpS; dist = 0.0; }
@@ -154,11 +152,9 @@ export class PolygonProgram extends Program {
 
                 // 当前片段在线段上的屏幕距离
                 let distInPixels = in.dist * in.length;
-
                 // 计算虚线相位
                 let phase = distInPixels - patternPx * floor(distInPixels / patternPx);
-
-                // 裁剪：只保留 dash 部分
+                // 裁剪,只保留 dash 部分
                 if (phase >= dashPx) {
                     discard;
                 }
@@ -166,9 +162,5 @@ export class PolygonProgram extends Program {
                 return in.color;
             }
         `;
-    }
-
-    destroy() {
-        super.destroy();
     }
 }

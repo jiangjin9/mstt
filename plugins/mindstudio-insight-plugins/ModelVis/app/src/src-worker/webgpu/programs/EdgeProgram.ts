@@ -62,7 +62,7 @@ export class EdgeProgram extends Program {
         instanceBuffer: GPUBuffer;
         argsBuffer: GPUBuffer;
         uniformBindGroup: GPUBindGroup;
-    }) {
+    }): void {
         const { renderPass, instanceBuffer, argsBuffer, uniformBindGroup } = params;
         renderPass.setPipeline(this.renderPipeline);
         renderPass.setVertexBuffer(0, instanceBuffer);
@@ -133,8 +133,6 @@ export class EdgeProgram extends Program {
                     let offset = normal * width * 0.5;
                     finalPos = pos;
 
-                    let isLastTriangleStrip = vertex_index >= 122u;
-                    let shouldDrawArrow = kind == 1;
                     if (vertexInPair == 0) {
                         finalPos += offset;
                     } else {
@@ -149,7 +147,7 @@ export class EdgeProgram extends Program {
                     let wing1Dir = normalize(cos(arrowAngle) * finalDir + sin(arrowAngle) * finalNormal);
                     let wing2Dir = normalize(cos(arrowAngle) * finalDir - sin(arrowAngle) * finalNormal);
 
-                    // 使用 0~5 的 vertex_index 绘制两个三角形：(0,1,2) 和 (2,1,3)
+                    // 使用 0~5 的 vertex_index 绘制两个三角形：(0,1,2) 和 (3,4,5)
                     switch (vertex_index) {
                         case 0u: { finalPos = p1s; break; }
                         case 1u: { finalPos = p1s - arrowLength * wing1Dir; break; }
@@ -173,9 +171,5 @@ export class EdgeProgram extends Program {
                 return in.color;
             }
         `;
-    }
-
-    destroy() {
-        super.destroy();
     }
 }

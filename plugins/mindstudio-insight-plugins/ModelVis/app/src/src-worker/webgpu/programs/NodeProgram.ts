@@ -61,7 +61,7 @@ export class NodeProgram extends Program {
         instanceBuffer: GPUBuffer;
         argsBuffer: GPUBuffer;
         uniformBindGroup: GPUBindGroup;
-    }) {
+    }): void {
         const { renderPass, instanceBuffer, argsBuffer, uniformBindGroup } = params;
         renderPass.setPipeline(this.renderPipeline);
         renderPass.setVertexBuffer(0, instanceBuffer);
@@ -115,7 +115,6 @@ export class NodeProgram extends Program {
                 let clip_pos = (transformed.xy / uniforms.resolution) * 2.0 - 1.0;
 
                 var output: VertexOutput;
-                // stable depth ordering across frames using per-instance zKey
                 output.position = vec4<f32>(clip_pos.x, -clip_pos.y, zKey, 1.0);
                 output.color = instance_color;
                 output.local = vertex;
@@ -147,9 +146,8 @@ export class NodeProgram extends Program {
                         let yEnd = yStart - arrowHeight;
 
                         // 判断当前像素是否在箭头区域内
-                        if ((localPx.x >= xStart && localPx.x <= xEnd) &&
-                            (localPx.y <= yStart && localPx.y >= yEnd) &&
-                            (localPx.y > -(localPx.x - xStart) / (xEnd - xStart) * (yStart - yEnd) + yStart)) {
+                        if ((localPx.x >= xStart && localPx.x <= xEnd) && (localPx.y <= yStart && localPx.y >= yEnd)
+                            && (localPx.y > -(localPx.x - xStart) / (arrowWidth * arrowHeight) + yStart)) {
                             return input.color;
                         }
                             discard;
@@ -158,7 +156,6 @@ export class NodeProgram extends Program {
                     return input.color;
                 }
                 // Stroke (ring + dash)
-                // Approximate pixel scale from transform (uniform scale expected)
                 let a = uniforms.transform[0].x; let b = uniforms.transform[0].y;
                 let c = uniforms.transform[1].x; let d = uniforms.transform[1].y;
                 let scaleX = max(1e-6, length(vec2<f32>(a, b)));
@@ -180,7 +177,7 @@ export class NodeProgram extends Program {
                     } else {
                         s = (1.0 - u) * widthPx + widthPx + heightPx;
                     }
-                    } else {
+                } else {
                     if (u <= 0.5) {
                         s = (1.0 - v) * heightPx + widthPx;
                     } else {
@@ -190,9 +187,5 @@ export class NodeProgram extends Program {
                 return input.color;
             }
         `;
-    }
-
-    destroy() {
-        super.destroy();
     }
 }

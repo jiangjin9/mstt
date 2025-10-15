@@ -80,6 +80,7 @@ const newtonRaphson = (
     t: number, p0: Point, c1: Point, c2: Point, p1: Point, cx: number, cy: number,
     tolerance = 1e-6, maxIterations = 10,
 ): number => {
+    tolerance = tolerance === 0 ? 1e-6 : tolerance;
     for (let i = 0; i < maxIterations; i++) {
         const g = gradient(t, p0, c1, c2, p1, cx, cy);
         if (Math.abs(g) < tolerance) break;
@@ -126,8 +127,9 @@ export const bezierSegmentsFromPoints = (points: RenderEdge['points']): Segment[
         }
         // for循环截至时处理的最后一个数据的索引
         const lastIndex = segments.length * 3;
-        if (lastIndex > -1 && lastIndex < points.length - 1) {
+        if (lastIndex < points.length - 1) {
             const remaining = points.slice(lastIndex);
+            // 这里的递归逻辑只会调用一次，处理一次数据尾部不足四个点的情况
             const subSegments = bezierSegmentsFromPoints(remaining);
             segments.push(...subSegments);
         }

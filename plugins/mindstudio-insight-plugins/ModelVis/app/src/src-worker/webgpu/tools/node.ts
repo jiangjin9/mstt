@@ -113,7 +113,7 @@ export const getColor = (name: string, theme: Theme = "light"): string => {
     return categoryPalettes[category][index];
 }
 
-const collectPoints = (fsg: string[], nodes: RenderNode[]) => {
+const collectPoints = (fsg: string[], nodes: RenderNode[]): Point[] => {
     const points: Point[] = [];
 
     for (const { id, x, y, width, height } of nodes) {
@@ -130,7 +130,7 @@ const collectPoints = (fsg: string[], nodes: RenderNode[]) => {
 /**
  * ### Andrew's ConvexHull Algorithm
  */
-const convexHull = (points: Point[]) => {
+const convexHull = (points: Point[]): { opType: string; points: Point[] } => {
     if (points.length < 3) {
         return { opType: 'fsg', points };
     }
@@ -145,7 +145,7 @@ const convexHull = (points: Point[]) => {
     return { opType: 'fsg', points: res };
 }
 
-const buildHull = (sortedPoints: Point[], reverse = false) => {
+const buildHull = (sortedPoints: Point[], reverse = false): Point[] => {
     const res: Point[] = [];
     const points = reverse ? [...sortedPoints].reverse() : sortedPoints;
 
@@ -162,7 +162,7 @@ const buildHull = (sortedPoints: Point[], reverse = false) => {
 /**
  * If cross counts < 0, P isn't on the convex hull
  */
-const isClockwise = (points: Point[], p: Point) => {
+const isClockwise = (points: Point[], p: Point): boolean => {
     if (points.length < 2) {
         return false;
     }
@@ -171,11 +171,14 @@ const isClockwise = (points: Point[], p: Point) => {
     return crossProduct(points[len - 2], points[len - 1], p) <= 0;
 }
 
-const crossProduct = (o: Point, a: Point, b: Point) => {
+const crossProduct = (o: Point, a: Point, b: Point): number => {
     return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
 
-export const generatePath = (fsg: string[], nodes: RenderNode[]) => {
+export const generatePath = (fsg: string[], nodes: RenderNode[]): {
+    opType: string;
+    points: Point[];
+} => {
     const points = collectPoints(fsg, nodes);
     return convexHull(points);
 }

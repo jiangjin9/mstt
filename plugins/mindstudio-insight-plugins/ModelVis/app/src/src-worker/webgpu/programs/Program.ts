@@ -29,8 +29,4 @@ export abstract class Program {
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
         });
     }
-
-    destroy() {
-
-    }
 }
