@@ -20,6 +20,7 @@
 #include <iostream>
 #include <termios.h>
 #include <algorithm>
+#include "dynolog/src/utils.h"
 
 constexpr int CLIENT_QUEUE_LEN = 50;
 
@@ -33,6 +34,9 @@ constexpr char DEL_ASCII = 127;
 
 SimpleJsonServerBase::SimpleJsonServerBase(int port) : port_(port)
 {
+    if (FLAGS_certs_dir != NO_CERTS_MODE && !PathUtils::DirPathCheck(FLAGS_certs_dir)) {
+        throw std::runtime_error("--certs-dir must be a valid directory!");
+    }
     try {
         initSocket();
         if (FLAGS_certs_dir != NO_CERTS_MODE) {
@@ -480,11 +484,10 @@ void SimpleJsonServerBase::verify_certificate_version_and_algorithm(X509* cert)
         throw std::runtime_error("Failed to get signature algorithm");
     }
 
+    // 3. 检查安全证书签名算法 当前仅允许 RSA_SHA_256和RSA_SHA_512
     int sig_nid = OBJ_obj2nid(sig_alg->algorithm);
-    // 检查是否使用不安全的算法
-    if (sig_nid == NID_md2WithRSAEncryption ||
-        sig_nid == NID_md5WithRSAEncryption ||
-        sig_nid == NID_sha1WithRSAEncryption) {
+    if (sig_nid != NID_sha256WithRSAEncryption &&
+        sig_nid != NID_sha512WithRSAEncryption) {
         throw std::runtime_error("Certificate uses insecure signature algorithm: " + std::to_string(sig_nid));
     }
 }

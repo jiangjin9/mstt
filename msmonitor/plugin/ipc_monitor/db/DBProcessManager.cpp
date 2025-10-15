@@ -23,6 +23,7 @@ namespace ipc_monitor {
 namespace db {
 namespace {
 constexpr uint64_t MSTX_CONNECTION_ID_OFFSET = 4000000000ULL;
+constexpr int32_t INVALID_DEVICE_ID = -1;
 const std::string MSTX_TASK_TYPE = "MsTx";
 const std::string NA = "N/A";
 const std::string UNKNOWN = "UNKNOWN";
@@ -62,7 +63,7 @@ const std::vector<std::tuple<std::string, std::string>> META_DATA = {
 constexpr uint16_t API_NODE_TYPE = 10000;
 const std::vector<std::tuple<uint16_t, std::string>> API_TYPE = {
     {5000, "runtime"},
-    {5500, "hccl"},
+    {5500, "communication"},
     {10000, "node"},
     {15000, "model"},
     {20000, "acl"},
@@ -92,6 +93,7 @@ public:
     uint64_t GetUint64Id(const std::string &key);
     StringIdFormat GetStringIdData();
     void Clear();
+    bool IsEmpty();
 
 private:
     std::mutex uint64IdMapMutex_;
@@ -128,6 +130,12 @@ void IdPool::Clear()
     uint64Index_ = 0;
 }
 
+bool IdPool::IsEmpty()
+{
+    std::lock_guard<std::mutex> lock(uint64IdMapMutex_);
+    return uint64IdMap_.empty();
+}
+
 void DBProcessManager::SetReportInterval(uint32_t interval)
 {
     if (reportInterval_.load() != interval) {
@@ -155,11 +163,18 @@ void DBProcessManager::ExecuteTask()
 bool DBProcessManager::CheckAndInitDB()
 {
     std::lock_guard<std::mutex> lock(dbMutex_);
+    if (IdPool::GetInstance()->IsEmpty()) {
+        return true;
+    }
     if (msMonitorDB_.database == nullptr || msMonitorDB_.dbRunner == nullptr) {
+        auto dbPath = GetMsmonitorDbPath(savePath_);
+        if (!PathUtils::IsFileExist(dbPath) && !PathUtils::CreateFile(dbPath)) {
+            LOG(ERROR) << "DBProcessManager create db failed";
+            return false;
+        }
         std::shared_ptr<MsMonitorDB> msMonitorDB{nullptr};
         MakeSharedPtr(msMonitorDB);
         msMonitorDB_.database = msMonitorDB;
-        auto dbPath = GetMsmonitorDbPath(savePath_);
         LOG(INFO) << "msMonitor db will be save to " << dbPath;
         return msMonitorDB_.database != nullptr && msMonitorDB_.ConstructDBRunner(dbPath);
     }
@@ -238,14 +253,15 @@ bool DBProcessManager::SaveRankDeviceData()
     if (msMonitorDB_.dbRunner->CheckTableExists(TABLE_RANK_DEVICE_MAP)) {
         return true;
     }
-    if (deviceSet_.empty()) {
-        return false;
-    }
     auto rankId = GetRankId();
-    std::vector<std::tuple<int32_t, uint32_t>> rankDeviceData;
-    rankDeviceData.reserve(deviceSet_.size());
-    for (auto deviceId : deviceSet_) {
-        rankDeviceData.emplace_back(rankId, deviceId);
+    std::vector<std::tuple<int32_t, int32_t>> rankDeviceData;
+    if (deviceSet_.empty()) {
+        rankDeviceData.emplace_back(rankId, INVALID_DEVICE_ID);
+    } else {
+        rankDeviceData.reserve(deviceSet_.size());
+        for (auto deviceId : deviceSet_) {
+            rankDeviceData.emplace_back(rankId, static_cast<int32_t>(deviceId));
+        }
     }
     if (!InsertDataToDB(rankDeviceData, TABLE_RANK_DEVICE_MAP, msMonitorDB_)) {
         LOG(ERROR) << "DBProcessManager insert rank device map data failed";
@@ -259,13 +275,14 @@ bool DBProcessManager::SaveNpuInfoData()
     if (msMonitorDB_.dbRunner->CheckTableExists(TABLE_NPU_INFO)) {
         return true;
     }
+    std::vector<std::tuple<int32_t, std::string>> npuInfoData;
     if (deviceSet_.empty()) {
-        return false;
-    }
-    std::vector<std::tuple<uint32_t, std::string>> npuInfoData;
-    npuInfoData.reserve(deviceSet_.size());
-    for (auto deviceId : deviceSet_) {
-        npuInfoData.emplace_back(deviceId, UNKNOWN);
+        npuInfoData.emplace_back(INVALID_DEVICE_ID, UNKNOWN);
+    } else {
+        npuInfoData.reserve(deviceSet_.size());
+        for (auto deviceId : deviceSet_) {
+            npuInfoData.emplace_back(static_cast<int32_t>(deviceId), UNKNOWN);
+        }
     }
     if (!InsertDataToDB(npuInfoData, TABLE_NPU_INFO, msMonitorDB_)) {
         LOG(ERROR) << "DBProcessManager insert npu info data failed";
