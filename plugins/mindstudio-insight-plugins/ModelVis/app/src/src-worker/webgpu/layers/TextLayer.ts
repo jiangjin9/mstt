@@ -55,7 +55,7 @@ export class TextLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
+    prepareGPUCull(data: RenderData, options: RenderOptions): void {
         const { nodes, clusters } = data;
 
         // 把clusters文字兼容过来，一起绘制
