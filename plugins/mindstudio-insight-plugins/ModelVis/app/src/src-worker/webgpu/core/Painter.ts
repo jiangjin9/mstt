@@ -29,7 +29,7 @@ export class Painter {
         this.canvas = canvas;
     }
 
-    private ensureDepthTexture(width: number, height: number) {
+    private ensureDepthTexture(width: number, height: number): void {
         const w = Math.max(1, Math.floor(width));
         const h = Math.max(1, Math.floor(height));
         const needNew = !this.depthTexture || this.depthWidth !== w || this.depthHeight !== h;
@@ -47,10 +47,10 @@ export class Painter {
         }
     }
 
-    async initialize() {
+    async initialize(): Promise<boolean> {
         const adapter = await navigator.gpu.requestAdapter();
         if (adapter === null) {
-            return
+            return false;
         }
         this.device = await adapter.requestDevice({
             requiredLimits: {
@@ -71,9 +71,10 @@ export class Painter {
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
         await this.initializeLayers();
+        return true;
     }
 
-    private async initializeLayers() {
+    private async initializeLayers(): Promise<void> {
         this.layers.set("edge", new EdgeLayer(this.device, this.programManager.edgeProgram, this.uniformBuffer,
             { type: "edges" }));
         this.layers.set("highlightEdge", new EdgeLayer(this.device, this.programManager.highlightEdgeProgram, this.uniformBuffer,
@@ -89,7 +90,10 @@ export class Painter {
             { type: "fsg", color: '#6440B4', width: 3, isDashed: true }));
     }
 
-    render(data: RenderDate, options: RenderOptions, updateList: Array<LayerType>) {
+    render(data: RenderData, options: RenderOptions, updateList: Array<LayerType>): void {
+        if (this.context === null) {
+            return;
+        }
         this.updateTransform(options);
         let clearColor = { r: 0, g: 0, b: 0, a: 0 } as GPUColor;
         const commandEncoder = this.device.createCommandEncoder();
@@ -166,8 +170,8 @@ export class Painter {
         this.device.queue.submit([commandEncoder.finish()]);
     }
 
-    private ensureMsaaTexture(width: number, height: number) {
-        if (this.msaaSampleCount <= 1) {
+    private ensureMsaaTexture(width: number, height: number): void {
+        if (this.msaaSampleCount <= 1 || width < 1 || height < 1) {
             return;
         }
         const w = Math.max(1, Math.floor(width));
@@ -188,7 +192,7 @@ export class Painter {
         }
     }
 
-    updateTransform(options: RenderOptions) {
+    updateTransform(options: RenderOptions): void {
         const { transform, viewport } = options;
         const data = packUniforms2D(transform.scale, transform.x, transform.y, viewport);
         this.device.queue.writeBuffer(this.uniformBuffer, 0, data.buffer, data.byteOffset, data.byteLength);

@@ -11,14 +11,14 @@ import { generatePath } from "./tools/node";
 
 let graphRenderer: GraphRenderer | null = null;
 let thumbnailRenderer: Thumbnail | null = null;
-let renderData: RenderDate;
+let renderData: RenderData;
 let transform: RenderOptions["transform"];
 let viewport: RenderOptions["viewport"];
 let graphTheme: Theme = "light";
 
 const fuzzy = new FuzzySearch({ keys: ["id", "opType"], threshold: 0.6 });
 
-const handleRustLayout = (payload: RustLayoutPayload) => {
+const handleRustLayout = (payload: RustLayoutPayload): void => {
     renderData = payload.data;
     renderData.fsg = [];
 
@@ -34,7 +34,7 @@ const handleRustLayout = (payload: RustLayoutPayload) => {
     fuzzy.setCollection(renderData.nodes);
 }
 
-const render = (updateList: Array<LayerType> = []) => {
+const render = (updateList: Array<LayerType> = []): void => {
     if (graphRenderer === null) {
         return;
     }
@@ -43,7 +43,7 @@ const render = (updateList: Array<LayerType> = []) => {
     thumbnailRenderer?.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
-const setHighlightData = (highlightData: RenderEdge | RenderNode | null = null) => {
+const setHighlightData = (highlightData: RenderEdge | RenderNode | null = null): void => {
     if (highlightData === null) {
         renderData.highlightNode = [];
         renderData.highlightEdge = [];
@@ -59,7 +59,7 @@ const setHighlightData = (highlightData: RenderEdge | RenderNode | null = null) 
     }
 }
 
-const handleInit = async (payload: InitPayload) => {
+const handleInit = async (payload: InitPayload): Promise<void> => {
     const { offscreenCanvas, width, height, theme } = payload;
     viewport = { width, height };
     graphTheme = theme;
@@ -68,26 +68,26 @@ const handleInit = async (payload: InitPayload) => {
     render(["node", "edge", "text", "cluster", "fsg"]);
 }
 
-const handleNewProj = (payload: NewProjectPayload) => {
+const handleNewProj = (payload: NewProjectPayload): void => {
     renderData = payload.data;
     renderData.fsg = [];
     setHighlightData();
     render(["node", "edge", "text", "cluster", "fsg", "highlightNode", "highlightEdge"]);
 }
 
-const handleResize = (payload: ResizePayload) => {
+const handleResize = (payload: ResizePayload): void => {
     const { width, height } = payload;
     viewport = { width, height };
     render();
 }
 
-const handleTransform = (payload: TransformPayload) => {
+const handleTransform = (payload: TransformPayload): void => {
     const { translate, zoom } = payload;
     transform = { ...translate, scale: zoom };
     render();
 }
 
-const handleHitTest = (payload: HitTestPayload) => {
+const handleHitTest = (payload: HitTestPayload): void => {
     const { clientX, clientY, allGraphs, translateCache } = payload;
 
     const data = hitTest(clientX, clientY);
@@ -102,11 +102,12 @@ const handleHitTest = (payload: HitTestPayload) => {
     self.postMessage({ type: "hit-test/ret", data, currentGraph, translate });
 }
 
-const getNodeBounds = ({ x, y, width, height }: BoundingRect) => {
+const getNodeBounds = ({ x, y, width, height }: BoundingRect): [number, number, number, number] => {
     return [x, x + width, y, y + height];
 }
 
-const hitTest = (cx: number, cy: number) => {
+const hitTest = (cx: number, cy: number)
+    : { type: string; id?: string; source?: string; target?: string } | void => {
     for (const node of renderData.nodes) {
         const [x0, x1, y0, y1] = getNodeBounds(node);
         if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) {
@@ -128,37 +129,37 @@ const hitTest = (cx: number, cy: number) => {
     render(["highlightNode", "highlightEdge"]);
 }
 
-const handleSearch = (payload: SearchPayload) => {
+const handleSearch = (payload: SearchPayload): void => {
     self.postMessage({ type: "search/ret", nodes: fuzzy.search(payload.query) });
 }
 
-const handleToggleDynOp = (payload: ToggleDynOpPayload) => {
+const handleToggleDynOp = (payload: ToggleDynOpPayload): void => {
     renderData.showDynamicNodes = payload.mark;
     render(["node"]);
 }
 
-const handleInitFsg = (payload: InitFsgsPayload) => {
+const handleInitFsg = (payload: InitFsgsPayload): void => {
     renderData.fsg = payload.fsgs.map(fsg => generatePath(fsg, renderData.nodes));
     render(["fsg"]);
 }
 
-const handleToggleFsg = (payload: ToggleFsgsPayload) => {
+const handleToggleFsg = (payload: ToggleFsgsPayload): void => {
     if (!payload.display) {
         renderData.fsg = [];
         render(["fsg"]);
     }
 }
 
-const handleToggleTheme = (payload: ToggleThemePayload) => {
+const handleToggleTheme = (payload: ToggleThemePayload): void => {
     graphTheme = payload.theme;
     render(["node", "cluster", "text"]);
 }
 
-const handleThumbnailCanvasInit = (payload: InitThumbnailCanvas) => {
+const handleThumbnailCanvasInit = (payload: InitThumbnailCanvas): void => {
     thumbnailRenderer = new Thumbnail(payload.thumbnailCanvas, payload.rectCanvas);
 }
 
-const handleDrawThumbnail = () => {
+const handleDrawThumbnail = (): void => {
     if (renderData === undefined) {
         return;
     }
@@ -167,17 +168,17 @@ const handleDrawThumbnail = () => {
     thumbnailRenderer?.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
-const handleHighlight = (payload: HighlightPayload) => {
+const handleHighlight = (payload: HighlightPayload): void => {
     setHighlightData(payload.target);
     render(["highlightNode", "highlightEdge"]);
 }
 
-const handleClearHighlight = () => {
+const handleClearHighlight = (): void => {
     setHighlightData();
     render(["highlightNode", "highlightEdge"]);
 }
 
-const handleDestroy = () => {
+const handleDestroy = (): void => {
     graphRenderer = null;
     renderData = { nodes: [], edges: [], clusters: [] };
     transform = { x: 0, y: 0, scale: 1 };
@@ -209,8 +210,9 @@ const Handlers: PayloadHandlers = {
 self.onmessage = async (ev: MessageEvent<Payload>) => {
     const payload = ev.data;
     const handler = Handlers[payload.type];
-
-    if (typeof handler === 'function') {
-        await handler(payload);
-    }
+    try {
+        if (typeof handler === 'function') {
+            await handler(payload);
+        }
+    } catch { }
 }

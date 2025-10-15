@@ -11,12 +11,12 @@ export class GraphRenderer {
         this.canvas = canvas;
     }
 
-    async initialize() {
+    async initialize():Promise<boolean> {
         this.painter = new Painter(this.canvas);
-        await this.painter.initialize();
+        return await this.painter.initialize();
     }
 
-    render(data: RenderDate, options: RenderOptions, updateList: Array<LayerType>) {
+    render(data: RenderData, options: RenderOptions, updateList: Array<LayerType>): void {
         this.painter?.render(data, options, updateList);
     }
 }

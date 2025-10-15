@@ -25,7 +25,7 @@ export class Thumbnail {
         this.thumbnailRectCtx = this.thumbnailRectCanvas.getContext("2d");
     }
 
-    private computeThumbnailBox(nodes: RenderNode[]) {
+    private computeThumbnailBox(nodes: RenderNode[]): ThumbnailInfo {
         // 计算所有节点的包围盒
         let minX = Infinity;
         let minY = Infinity;
@@ -71,7 +71,7 @@ export class Thumbnail {
         return { thumbWidth, thumbHeight, scale, translateX, translateY };
     }
 
-    renderThumbnail(nodes: RenderNode[]) {
+    renderThumbnail(nodes: RenderNode[]): void {
         if (this.thumbnailCtx === null || nodes === null || nodes.length === 0) {
             return;
         }
@@ -97,7 +97,7 @@ export class Thumbnail {
         this.thumbnailCtx.restore();
     }
 
-    renderThumbnailRect(nodes: RenderNode[], renderOptions: RenderOptions) {
+    renderThumbnailRect(nodes: RenderNode[], renderOptions: RenderOptions): void {
         if (this.thumbnailRectCtx === null || nodes === null || nodes.length === 0 || this.thumbnailInfo === null) {
             return;
         }
@@ -131,10 +131,10 @@ export class Thumbnail {
             this.thumbnailRectCtx.strokeStyle = "#FF5353";
             this.thumbnailRectCtx.lineWidth = 1 / scale;
 
-            this.drowLine(this.thumbnailRectCtx, thumbViewportX, 0 - translateY / scale, thumbViewportX, thumbHeight / scale); // 左竖线
-            this.drowLine(this.thumbnailRectCtx, 0 - translateX / scale, thumbViewportY, thumbWidth / scale, thumbViewportY); // 上横线
-            this.drowLine(this.thumbnailRectCtx, thumbViewportX + thumbViewportW, 0 - translateY / scale, thumbViewportX + thumbViewportW, thumbHeight / scale); // 右竖线
-            this.drowLine(this.thumbnailRectCtx, 0 - translateX / scale, thumbViewportY + thumbViewportH, thumbWidth / scale, thumbViewportY + thumbViewportH); // 下横线
+            this.drawLine(this.thumbnailRectCtx, thumbViewportX, 0 - translateY / scale, thumbViewportX, thumbHeight / scale); // 左竖线
+            this.drawLine(this.thumbnailRectCtx, 0 - translateX / scale, thumbViewportY, thumbWidth / scale, thumbViewportY); // 上横线
+            this.drawLine(this.thumbnailRectCtx, thumbViewportX + thumbViewportW, 0 - translateY / scale, thumbViewportX + thumbViewportW, thumbHeight / scale); // 右竖线
+            this.drawLine(this.thumbnailRectCtx, 0 - translateX / scale, thumbViewportY + thumbViewportH, thumbWidth / scale, thumbViewportY + thumbViewportH); // 下横线
             // 区域填充
             this.thumbnailRectCtx.fillStyle = "rgba(255, 83, 83, 0.1)";
             this.thumbnailRectCtx.fillRect(thumbViewportX, thumbViewportY, thumbViewportW, thumbViewportH);
@@ -143,14 +143,14 @@ export class Thumbnail {
         this.thumbnailRectCtx.restore();
     }
 
-    private drowLine(ctx: OffscreenCanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
+    private drawLine(ctx: OffscreenCanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
         ctx.stroke();
     }
 
-    destroy() {
+    destroy(): void {
         this.thumbnailCanvas = null;
         this.thumbnailRectCanvas = null;
         this.thumbnailCtx = null;

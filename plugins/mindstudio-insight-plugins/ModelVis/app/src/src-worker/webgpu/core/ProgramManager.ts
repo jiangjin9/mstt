@@ -26,7 +26,7 @@ export class ProgramManager {
         this.sampleCount = sampleCount;
     }
 
-    async initialize() {
+    async initialize(): Promise<void> {
         this.createUniformBindGroupLayout();
         this.nodeProgram = new NodeProgram(this.device, this.format, this.uniformBindGroupLayout, this.sampleCount);
         await this.nodeProgram.initialize();
@@ -46,7 +46,7 @@ export class ProgramManager {
         await this.highlightEdgeProgram.initialize();
     }
 
-    private createUniformBindGroupLayout() {
+    private createUniformBindGroupLayout(): void {
         this.uniformBindGroupLayout = this.device.createBindGroupLayout({
             label: "Uniform Bind Group Layout",
             entries: [
@@ -65,7 +65,7 @@ export class ProgramManager {
         return this.uniformBindGroupLayout;
     }
 
-    destroy() {
+    destroy(): void {
         this.nodeProgram?.destroy();
         this.edgeProgram?.destroy();
         this.textProgram?.destroy();

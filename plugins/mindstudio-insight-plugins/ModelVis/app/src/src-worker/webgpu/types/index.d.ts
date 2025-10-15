@@ -37,7 +37,7 @@ interface Segment {
     c2: { x: number; y: number };
 }
 
-type RenderDate = NodesEdges & {
+type RenderData = NodesEdges & {
     [key: string]: any;
     showDynamicNodes?: boolean;
     fsg?: Array<{ points: Point[], opType: string }>;
@@ -45,7 +45,7 @@ type RenderDate = NodesEdges & {
     highlightNode?: RenderNode[];
 }
 
-type PolygonOption = {
+type LayerOption = {
     type: string;
     width?: number;
     color?: string;
