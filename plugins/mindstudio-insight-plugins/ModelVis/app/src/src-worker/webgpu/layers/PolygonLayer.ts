@@ -23,7 +23,7 @@ export class PolygonLayer extends Layer {
     private isDashed: boolean = false;
     private indexCount: number = -1;
 
-    constructor(device: GPUDevice, private edgeProgram: PolygonProgram, private uniformBuffer: GPUBuffer, polygonOption: PolygonOption) {
+    constructor(device: GPUDevice, private edgeProgram: PolygonProgram, private uniformBuffer: GPUBuffer, polygonOption: LayerOption) {
         super(device);
         this.type = polygonOption.type;
         this.edgeWidth = polygonOption.width ?? this.edgeWidth;
@@ -36,7 +36,7 @@ export class PolygonLayer extends Layer {
         });
     }
 
-    render(renderPass: GPURenderPassEncoder, options: RenderOptions) {
+    render(renderPass: GPURenderPassEncoder, options: RenderOptions): void {
         if (this.gpuInstanceBuffer === undefined || this.gpuArgsBuffer === undefined) {
             return;
         }
@@ -49,7 +49,7 @@ export class PolygonLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions) {
+    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
         const polygons = data[this.type] ?? [];
 
         const allSegments: Array<{ p0: Point; p1: Point }> = [];
@@ -107,7 +107,7 @@ export class PolygonLayer extends Layer {
         });
     }
 
-    executeGPUCull(commandEncoder: GPUCommandEncoder) {
+    executeGPUCull(commandEncoder: GPUCommandEncoder): void {
         if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline) {
             return;
         }
@@ -143,7 +143,7 @@ export class PolygonLayer extends Layer {
         return segments;
     }
 
-    private createOrResizeGpuBuffers(capacity: number) {
+    private createOrResizeGpuBuffers(capacity: number): void {
         const sizeBytes = capacity * 10 * 4;
         if (!this.edgeDataBuffer || this.gpuCapacity < capacity) {
             this.edgeDataBuffer?.destroy();
@@ -181,13 +181,13 @@ export class PolygonLayer extends Layer {
     private buildComputePipelines() {
         const cullWGSL = `
             struct Uniforms { transform: mat3x3<f32>, resolution: vec2<f32>, }
-            struct EdgeInBuffer { data: array<f32>, }
+            struct LineInBuffer { data: array<f32>, }
             struct InstanceBuffer { data: array<f32>, }
             struct Counter { value: atomic<u32>, }
             struct IndirectArgs { vertexCount: u32, instanceCount: u32, firstVertex: u32, firstInstance: u32, }
 
             @group(0) @binding(0) var<uniform> uniforms: Uniforms;
-            @group(0) @binding(1) var<storage, read> edgesIn: EdgeInBuffer;
+            @group(0) @binding(1) var<storage, read> lineList: LineInBuffer;
             @group(0) @binding(2) var<storage, read_write> instances: InstanceBuffer;
             @group(0) @binding(3) var<storage, read_write> counter: Counter;
             @group(0) @binding(4) var<storage, read_write> args: IndirectArgs;
@@ -219,11 +219,11 @@ export class PolygonLayer extends Layer {
                 if (i >= N) { return; }
 
                 let baseIn = i * 10u;
-                let p0 = vec2<f32>(edgesIn.data[baseIn + 0u], edgesIn.data[baseIn + 1u]);
-                let p1 = vec2<f32>(edgesIn.data[baseIn + 2u], edgesIn.data[baseIn + 3u]);
-                let col = vec4<f32>(edgesIn.data[baseIn + 4u], edgesIn.data[baseIn + 5u], edgesIn.data[baseIn + 6u], edgesIn.data[baseIn + 7u]);
-                let widthWorld = edgesIn.data[baseIn + 8u];
-                let lineType = edgesIn.data[baseIn + 9u];
+                let p0 = vec2<f32>(lineList.data[baseIn + 0u], lineList.data[baseIn + 1u]);
+                let p1 = vec2<f32>(lineList.data[baseIn + 2u], lineList.data[baseIn + 3u]);
+                let col = vec4<f32>(lineList.data[baseIn + 4u], lineList.data[baseIn + 5u], lineList.data[baseIn + 6u], lineList.data[baseIn + 7u]);
+                let widthWorld = lineList.data[baseIn + 8u];
+                let lineType = lineList.data[baseIn + 9u];
 
                 let s = maxScaleFrom(uniforms.transform);
                 let widthPx = clamp(widthWorld * s, 0.5, 64.0);

@@ -22,18 +22,18 @@ export class EdgeLayer extends Layer {
     private edgeColor: string = '#99CCC9';
     private indexCount: number = -1;
 
-    constructor(device: GPUDevice, private edgeProgram: EdgeProgram, private uniformBuffer: GPUBuffer, polygonOption: PolygonOption) {
+    constructor(device: GPUDevice, private edgeProgram: EdgeProgram, private uniformBuffer: GPUBuffer, edgeOption: LayerOption) {
         super(device);
-        this.type = polygonOption.type;
-        this.edgeWidth = polygonOption.width ?? this.edgeWidth;
-        this.edgeColor = polygonOption.color ?? this.edgeColor;
+        this.type = edgeOption.type;
+        this.edgeWidth = edgeOption.width ?? this.edgeWidth;
+        this.edgeColor = edgeOption.color ?? this.edgeColor;
         this.uniformBindGroup = this.device.createBindGroup({
             layout: this.edgeProgram.uniformBindGroupLayout,
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }],
         });
     }
 
-    render(renderPass: GPURenderPassEncoder, options: RenderOptions) {
+    render(renderPass: GPURenderPassEncoder, options: RenderOptions): void {
         if (options.transform.scale < 0.3) {
             return;
         }
@@ -49,7 +49,7 @@ export class EdgeLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions) {
+    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
         const edges = data[this.type] || [];
         const allSegments: Segment[] = [];
         edges.forEach((edge: RenderEdge) => {
@@ -82,7 +82,7 @@ export class EdgeLayer extends Layer {
             packed[o + 6] = c[2];
             packed[o + 7] = c[3];
             packed[o + 8] = this.edgeWidth;
-            packed[o + 9] = kind ? 1 : 0;
+            packed[o + 9] = kind;
             packed[o + 10] = c1.x;
             packed[o + 11] = c1.y;
             packed[o + 12] = c2.x;
@@ -113,7 +113,7 @@ export class EdgeLayer extends Layer {
         });
     }
 
-    executeGPUCull(commandEncoder: GPUCommandEncoder) {
+    executeGPUCull(commandEncoder: GPUCommandEncoder): void {
         if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline) {
             return;
         }
@@ -136,7 +136,7 @@ export class EdgeLayer extends Layer {
         finalize.end();
     }
 
-    private createOrResizeGpuBuffers(capacity: number) {
+    private createOrResizeGpuBuffers(capacity: number): void {
         const sizeBytes = capacity * 14 * 4;
         if (!this.edgeDataBuffer || this.gpuCapacity < capacity) {
             this.edgeDataBuffer?.destroy();
@@ -171,7 +171,7 @@ export class EdgeLayer extends Layer {
         this.gpuCapacity = capacity;
     }
 
-    private buildComputePipelines() {
+    private buildComputePipelines(): void {
         const cullWGSL = `
             struct Uniforms { transform: mat3x3<f32>, resolution: vec2<f32>, }
             struct EdgeInBuffer { data: array<f32>, }

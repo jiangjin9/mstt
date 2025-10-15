@@ -21,16 +21,16 @@ export class NodeLayer extends Layer {
     private cullWGSize: number = 128;
     private strokeWidth: number = 2;
 
-    constructor(device: GPUDevice, private nodeProgram: NodeProgram, private uniformBuffer: GPUBuffer, polygonOption: PolygonOption) {
+    constructor(device: GPUDevice, private nodeProgram: NodeProgram, private uniformBuffer: GPUBuffer, NodeOption: LayerOption) {
         super(device);
-        this.type = polygonOption.type;
+        this.type = NodeOption.type;
         this.uniformBindGroup = this.device.createBindGroup({
             layout: this.nodeProgram.uniformBindGroupLayout,
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }],
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions) {
+    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
         const nodes = data[this.type] || [];
         if (!this.gpuInstanceBuffer || this.gpuCapacity < nodes.length) {
             this.createOrResizeGpuBuffers(Math.max(nodes.length, 1));
@@ -101,7 +101,7 @@ export class NodeLayer extends Layer {
         });
     }
 
-    executeGPUCull(commandEncoder: GPUCommandEncoder) {
+    executeGPUCull(commandEncoder: GPUCommandEncoder): void {
         if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline) {
             return;
         }
@@ -113,8 +113,7 @@ export class NodeLayer extends Layer {
         const pass = commandEncoder.beginComputePass();
         pass.setPipeline(this.cullPipeline);
         pass.setBindGroup(0, this.cullBindGroup);
-        const WG = this.cullWGSize;
-        const workgroups = Math.ceil(Math.max(1, this.indexCount) / WG);
+        const workgroups = Math.ceil(Math.max(1, this.indexCount) / this.cullWGSize);
         pass.dispatchWorkgroups(workgroups);
         pass.end();
         const finalize = commandEncoder.beginComputePass();
@@ -124,7 +123,7 @@ export class NodeLayer extends Layer {
         finalize.end();
     }
 
-    render(renderPass: GPURenderPassEncoder, options: RenderOptions) {
+    render(renderPass: GPURenderPassEncoder, options: RenderOptions): void {
         if (this.gpuInstanceBuffer === undefined || this.gpuArgsBuffer === undefined) {
             return;
         }
@@ -137,7 +136,7 @@ export class NodeLayer extends Layer {
         });
     }
 
-    private createOrResizeGpuBuffers(capacityNodes: number) {
+    private createOrResizeGpuBuffers(capacityNodes: number): void {
         const nodeBytes = capacityNodes * 16 * 4;
         if (!this.nodeDataBuffer || this.gpuCapacity < capacityNodes) {
             this.nodeDataBuffer?.destroy();
@@ -173,7 +172,7 @@ export class NodeLayer extends Layer {
         this.gpuCapacity = capacityNodes;
     }
 
-    private buildComputePipelines() {
+    private buildComputePipelines(): void {
         const cullWGSL = `
             struct Uniforms {
                 transform: mat3x3<f32>,
