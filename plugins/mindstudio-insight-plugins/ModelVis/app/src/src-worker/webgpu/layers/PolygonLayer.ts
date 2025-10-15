@@ -70,17 +70,17 @@ export class PolygonLayer extends Layer {
         const packed = new Float32Array(segCount * 10);
         allSegments.forEach((item, index) => {
             const { p0, p1 } = item;
-            const o = index * 10;
-            packed[o + 0] = p0.x;
-            packed[o + 1] = p0.y;
-            packed[o + 2] = p1.x;
-            packed[o + 3] = p1.y;
-            packed[o + 4] = c[0];
-            packed[o + 5] = c[1];
-            packed[o + 6] = c[2];
-            packed[o + 7] = c[3];
-            packed[o + 8] = this.edgeWidth;
-            packed[o + 9] = this.isDashed ? 1 : 0;
+            const base = index * 10;
+            packed[base + 0] = p0.x;
+            packed[base + 1] = p0.y;
+            packed[base + 2] = p1.x;
+            packed[base + 3] = p1.y;
+            packed[base + 4] = c[0];
+            packed[base + 5] = c[1];
+            packed[base + 6] = c[2];
+            packed[base + 7] = c[3];
+            packed[base + 8] = this.edgeWidth;
+            packed[base + 9] = this.isDashed ? 1 : 0;
         })
         this.indexCount = segCount;
 

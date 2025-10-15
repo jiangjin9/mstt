@@ -72,21 +72,21 @@ export class EdgeLayer extends Layer {
         const packed = new Float32Array(segCount * 14);
         allSegments.forEach((item, index) => {
             const { p0, p1, c1, c2, kind } = item;
-            const o = index * 14;
-            packed[o + 0] = p0.x;
-            packed[o + 1] = p0.y;
-            packed[o + 2] = p1.x;
-            packed[o + 3] = p1.y;
-            packed[o + 4] = c[0];
-            packed[o + 5] = c[1];
-            packed[o + 6] = c[2];
-            packed[o + 7] = c[3];
-            packed[o + 8] = this.edgeWidth;
-            packed[o + 9] = kind;
-            packed[o + 10] = c1.x;
-            packed[o + 11] = c1.y;
-            packed[o + 12] = c2.x;
-            packed[o + 13] = c2.y;
+            const base = index * 14;
+            packed[base + 0] = p0.x;
+            packed[base + 1] = p0.y;
+            packed[base + 2] = p1.x;
+            packed[base + 3] = p1.y;
+            packed[base + 4] = c[0];
+            packed[base + 5] = c[1];
+            packed[base + 6] = c[2];
+            packed[base + 7] = c[3];
+            packed[base + 8] = this.edgeWidth;
+            packed[base + 9] = kind;
+            packed[base + 10] = c1.x;
+            packed[base + 11] = c1.y;
+            packed[base + 12] = c2.x;
+            packed[base + 13] = c2.y;
         })
         this.indexCount = segCount
 
