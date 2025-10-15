@@ -120,7 +120,7 @@ export class TextProgram extends Program {
         instanceBuffer: GPUBuffer;
         argsBuffer: GPUBuffer;
         uniformBindGroup: GPUBindGroup;
-    }) {
+    }): void {
         const { renderPass, instanceBuffer, argsBuffer, uniformBindGroup } = params;
         renderPass.setPipeline(this.renderPipeline);
         renderPass.setVertexBuffer(0, instanceBuffer);

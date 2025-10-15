@@ -39,9 +39,10 @@ export class TextLayer extends Layer {
         });
     }
 
-    render(renderPass: GPURenderPassEncoder, options: RenderOptions) {
-        if (options.transform.scale < 0.7)
+    render(renderPass: GPURenderPassEncoder, options: RenderOptions): void {
+        if (options.transform.scale < 0.7) {
             return;
+        }
         if (this.gpuInstanceBuffer === undefined || this.gpuArgsBuffer === undefined) {
             return;
         }
@@ -54,7 +55,7 @@ export class TextLayer extends Layer {
         });
     }
 
-    prepareGPUCull(data: RenderDate, options: RenderOptions) {
+    prepareGPUCull(data: RenderDate, options: RenderOptions): void {
         const { nodes, clusters } = data;
 
         // 把clusters文字兼容过来，一起绘制
@@ -85,13 +86,14 @@ export class TextLayer extends Layer {
             const label = text.opType === "subgraph"
                 ? text.id.toString().substring(0, 10)
                 : text.opType.substring(0, 10) ?? "";
-            if (label.length === 0)
+            if (label.length === 0) {
                 return;
+            }
             const cx = text.x + text.width / 2;
             const cy = text.y + text.height / 1.6;
             const offset = charCodes.length;
-            for (let k = 0; k < label.length; k++) {
-                const code = label.charCodeAt(k);
+            for (let i = 0; i < label.length; i++) {
+                const code = label.charCodeAt(i);
                 charCodes.push(code);
                 charNodeIds.push(nodeId);
             }
@@ -111,19 +113,19 @@ export class TextLayer extends Layer {
         }
         if (!this.glyphTableBuffer) {
             const table = new Float32Array(128 * 10);
-            for (let c = 0; c < 128; c++) {
-                const g = atlas.getGlyph(c);
-                const base = c * 10;
-                if (g) {
-                    table[base + 0] = g.advance;
-                    table[base + 1] = g.bearingX;
-                    table[base + 2] = g.bearingY;
-                    table[base + 3] = g.width;
-                    table[base + 4] = g.height;
-                    table[base + 5] = g.uv[0];
-                    table[base + 6] = g.uv[1];
-                    table[base + 7] = g.uv[2];
-                    table[base + 8] = g.uv[3];
+            for (let i = 0; i < 128; i++) {
+                const glyph = atlas.getGlyph(i);
+                const base = i * 10;
+                if (glyph) {
+                    table[base + 0] = glyph.advance;
+                    table[base + 1] = glyph.bearingX;
+                    table[base + 2] = glyph.bearingY;
+                    table[base + 3] = glyph.width;
+                    table[base + 4] = glyph.height;
+                    table[base + 5] = glyph.uv[0];
+                    table[base + 6] = glyph.uv[1];
+                    table[base + 7] = glyph.uv[2];
+                    table[base + 8] = glyph.uv[3];
                     table[base + 9] = 1.0;
                 }
                 else {
@@ -145,16 +147,16 @@ export class TextLayer extends Layer {
         }
         const nodeF32 = new Float32Array(this.nodeCapacity * 8);
         for (let i = 0; i < nodesWithText; i++) {
-            const o = i * 8;
-            const s = i * 6;
-            nodeF32[o + 0] = nodeMetaF32[s + 0];
-            nodeF32[o + 1] = nodeMetaF32[s + 1];
-            nodeF32[o + 2] = nodeMetaF32[s + 2];
-            nodeF32[o + 3] = nodeMetaF32[s + 3];
-            nodeF32[o + 4] = nodeMetaF32[s + 4];
-            nodeF32[o + 5] = nodeMetaF32[s + 5];
-            nodeF32[o + 6] = 0;
-            nodeF32[o + 7] = 0;
+            const base = i * 8;
+            const start = i * 6;
+            nodeF32[base + 0] = nodeMetaF32[start + 0];
+            nodeF32[base + 1] = nodeMetaF32[start + 1];
+            nodeF32[base + 2] = nodeMetaF32[start + 2];
+            nodeF32[base + 3] = nodeMetaF32[start + 3];
+            nodeF32[base + 4] = nodeMetaF32[start + 4];
+            nodeF32[base + 5] = nodeMetaF32[start + 5];
+            nodeF32[base + 6] = 0;
+            nodeF32[base + 7] = 0;
         }
         this.device.queue.writeBuffer(this.nodeMetaF32Buffer!, 0, nodeF32);
         this.device.queue.writeBuffer(this.nodeMetaU32Buffer!, 0, new Uint32Array(nodeMetaU32));
@@ -212,7 +214,7 @@ export class TextLayer extends Layer {
         });
     }
 
-    executeGPUCull(commandEncoder: GPUCommandEncoder) {
+    executeGPUCull(commandEncoder: GPUCommandEncoder): void {
         if (!this.widthPipeline || !this.cullPipeline || !this.finalizePipeline || !this.cullBindGroup) {
             return;
         }
@@ -240,7 +242,7 @@ export class TextLayer extends Layer {
         finalize.end();
     }
 
-    private createOrResizeNodeBuffers(capacity: number) {
+    private createOrResizeNodeBuffers(capacity: number): void {
         const f32Bytes = capacity * 8 * 4;
         const u32Bytes = capacity * 2 * 4;
         if (!this.nodeMetaF32Buffer || this.nodeCapacity < capacity) {
@@ -262,7 +264,7 @@ export class TextLayer extends Layer {
         this.nodeCapacity = capacity;
     }
 
-    private createOrResizeCharBuffers(capacity: number) {
+    private createOrResizeCharBuffers(capacity: number): void {
         const outBytes = capacity * 12 * 4;
         if (!this.charPackedBuffer || this.gpuCapacity < capacity) {
             this.charPackedBuffer?.destroy();
@@ -297,7 +299,7 @@ export class TextLayer extends Layer {
         this.gpuCapacity = capacity;
     }
 
-    private buildComputePipeline() {
+    private buildComputePipeline(): void {
         const widthWGSL = `
             struct Glyph { data: array<f32>, } // 128*10 floats
             struct NodeF32 { data: array<f32>, } // per node 8 floats (cx,cy,r,g,b,a,totalWidth,pad)

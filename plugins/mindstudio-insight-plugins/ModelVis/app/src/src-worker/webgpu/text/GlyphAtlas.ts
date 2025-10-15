@@ -21,7 +21,7 @@ export class GlyphAtlas {
         this.createSampler();
     }
 
-    private createTexture() {
+    private createTexture(): void {
         this.texture = this.device.createTexture({
             size: [this.width, this.height, 1],
             format: "rgba8unorm",
@@ -31,18 +31,18 @@ export class GlyphAtlas {
         });
     }
 
-    private createSampler() {
+    private createSampler(): void {
         this.sampler = this.device.createSampler({
             magFilter: "linear",
             minFilter: "linear",
         });
     }
 
-    async useAtlas() {
+    async useAtlas(): Promise<void> {
         const image = await this.loadImage();
         this.width = image.width;
         this.height = image.height;
-        const canvas = new OffscreenCanvas(100, 100);
+        const canvas = new OffscreenCanvas(image.width, image.height);
         const ctx = canvas.getContext("2d");
         if (ctx) {
             ctx.drawImage(image, 0, 0, canvas.width, canvas.width);
@@ -169,7 +169,7 @@ export class GlyphAtlas {
         return this.preferredInvert;
     }
 
-    destroy() {
+    destroy(): void {
         this.texture?.destroy();
     }
 }
