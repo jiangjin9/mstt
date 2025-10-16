@@ -1,6 +1,16 @@
+use std::{env::home_dir, fs::{create_dir, File}, io, io::{BufReader, BufWriter}, path::Path, time::Instant};
+use std::collections::VecDeque;
+use std::path::PathBuf;
 use crate::LayoutCancelHandle;
 use ahash::{HashMap, HashMapExt};
 use anyhow::Result;
+use parser::{parse_bin, Model, StdString};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use smartstring::alias::String;
+use fsg::{result::JSONResult, fsgs_model};
+use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager};
+use tauri::async_runtime::spawn_blocking;
+use tauri_plugin_shell::ShellExt;
 use csv_parser::operator::OperatorGroup;
 use csv_parser::parse_operator_csv;
 use fsg::fsgs_model;
@@ -18,37 +28,34 @@ use tokio::sync::oneshot;
 use path_validator::{FileErrorKind, FileExt};
 use crate::convex_hull::{compute_subgraph_polygons, Polygon};
 use crate::errors::{app_error::AppResult, convert::convert_error, fsg::FSGErrorEnum};
+use crate::errors::app_error::AppError;
+use serde_json::{json, Value};
+use std::process::{Command, Stdio};
+use std::io::Write;
+use tauri_plugin_shell::process::CommandEvent;
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct RenderNode {
+struct RenderNode {
     id: String,
-    pub(crate) x: i32,
-    pub(crate) y: i32,
-    pub(crate) width: i32,
-    pub(crate) height: i32,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
     opType: String,
 }
 
-#[allow(non_snake_case)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RenderPolygon {
-    id: String,
-    points: Polygon,
-    opType: String,
-}
-
-impl RenderNode {
-    fn new(id: String, node: &GraphNode, op_type: String) -> Self {
-        let x = (node.x - node.width / 2.0).round() as i32;
-        let y = (node.y - node.height / 2.0).round() as i32;
-        let width = node.width as i32;
-        let height = node.height as i32;
-
-        Self { id, x, y, width, height, opType: op_type }
-    }
-}
-
+// impl RenderNode {
+//     fn new(id: String, node: &GraphNode, op_type: String) -> Self {
+//         let x = (node.x - node.width / 2.0).round() as i32;
+//         let y = (node.y - node.height / 2.0).round() as i32;
+//         let width = node.width as i32;
+//         let height = node.height as i32;
+//
+//         Self { id, x, y, width, height, opType: op_type }
+//     }
+// }
+//
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 struct Point {
     x: f32,
@@ -60,48 +67,14 @@ fn line_curve(points: &[Point]) -> String {
     if n == 0 {
         return String::new();
     }
-    if n == 1 {
-        return String::from(format!("M{},{}", points[0].x, points[0].y));
-    }
-    if n == 2 {
-        return String::from(format!(
-            "M{},{} L{},{}",
-            points[0].x, points[0].y,
-            points[1].x, points[1].y
-        ));
-    }
 
     let mut path = format!("M{},{}", points[0].x, points[0].y);
 
-    for i in 1..n - 2 {
-        let p1 = points[i];
-        let p2 = points[i + 1];
-        let p3 = points[i + 2];
-
-        let x1 = (p1.x + p2.x) / 2.0;
-        let y1 = (p1.y + p2.y) / 2.0;
-
-        let x2 = (p2.x + p1.x) / 2.0;
-        let y2 = (p2.y + p1.y) / 2.0;
-
-        let x3 = (2.0 * p2.x + p3.x) / 3.0;
-        let y3 = (2.0 * p2.y + p3.y) / 3.0;
-
-        path.push_str(&format!("C{},{},{},{},{},{}", x1, y1, x2, y2, x3, y3));
+    for i in 1..n {
+        path.push_str(&format!(" L{},{}", points[i].x, points[i].y));
     }
 
-    let p1 = points[n - 2];
-    let p2 = points[n - 1];
-
-    let x1 = (p1.x + p2.x) / 2.0;
-    let y1 = (p1.y + p2.y) / 2.0;
-
-    let x2 = p2.x;
-    let y2 = p2.y;
-
-    path.push_str(&format!("C{},{},{},{},{},{}", x1, y1, x2, y2, x2, y2));
-
-    String::from(path)
+    path.parse().unwrap()
 }
 
 type BoundsArray = (i32, i32, i32, i32);
@@ -139,120 +112,71 @@ struct RenderEdge {
     path: String,
 }
 
-fn compress_points(edge: &GraphEdge) -> Vec<Point> {
-    if let Some(points) = &edge.points {
-        if points.len() <= 2 {
-            let mut result = Vec::with_capacity(2);
-            for p in points {
-                result.push(Point { x: p.x, y: p.y });
-            }
-            return result;
-        }
-        
-        let mut result = Vec::with_capacity(points.len());
-        result.push(Point { x: points[0].x, y: points[0].y }); // 起点一定保留
-    
-        for i in 1..points.len() - 1 {
-            let prev = &points[i - 1];
-            let curr = &points[i];
-            let next = &points[i + 1];
-    
-            let is_prev_horizontal = prev.y == curr.y;
-            let is_next_horizontal = curr.y == next.y;
-            let is_prev_vertical = prev.x == curr.x;
-            let is_next_vertical = curr.x == next.x;
-    
-            // 如果当前点处于连续的水平线或垂直线上，则跳过
-            if (is_prev_horizontal && is_next_horizontal) || (is_prev_vertical && is_next_vertical) {
-                continue;
-            }
-    
-            // 方向改变，保留当前点
-            result.push(Point { x: curr.x, y: curr.y });
-        }
-    
-        // 保留终点
-        result.push(Point { x: points[points.len() - 1].x, y: points[points.len() - 1].y });
-        return result;
-    }
-    
-    vec![]
-}
+// impl RenderEdge {
+//     fn new(source: String, target: String, edge: &GraphEdge) -> Self {
+//         let mut points = Vec::new();
+//
+//         if let Some(ps) = &edge.points {
+//             for p in ps {
+//                 points.push(Point { x: p.x, y: p.y });
+//             }
+//         }
+//
+//         let path = line_curve(&points);
+//         let (x, y, width, height) = calc_edge_bounding(&points);
+//
+//         Self { x, y, width, height, source, target, points, path }
+//     }
+// }
 
-impl RenderEdge {
-    fn new(source: String, target: String, edge: &GraphEdge) -> Self {
-        let points = compress_points(edge);
-
-        let path = line_curve(&points);
-        let (x, y, width, height) = calc_edge_bounding(&points);
-
-        Self { x, y, width, height, source, target, points, path }
-    }
-}
-
-fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderPolygon>) {
-    let mut g = LayoutGraph::default();
-
-    let mut counter: NodeKey = 0;
-
-    let mut name_key = HashMap::new();
-    let mut key_name = HashMap::new();
-
-    for key in model.nodes.keys() {
-        name_key.insert(key.clone(), counter);
-        key_name.insert(counter, key.clone());
-        counter += 1;
-    }
-
-    for (source, target) in &model.edges {
-        if let (Some(s), Some(t)) = (name_key.get(source), name_key.get(target)) {
-            g.set_edge(*s, *t, Some(GraphEdge::default()));
-        }
-    }
-
-    for (_, node) in &model.nodes {
-        let key = name_key[&node.name];
-        g.set_node(key, Some(GraphNode::of(0.0, 0.0, 100.0, 30.0)));
-    }
-
-    layout(&mut g);
-
-    let mut nodes = Vec::with_capacity(g.nodes.len());
-    let mut edges = Vec::with_capacity(g.edges.len());
-
-    let mut subgraph_map: HashMap<String, Vec<RenderNode>> = HashMap::new();
-    
-    for (id, node) in g.nodes.iter() {
-        let node_id = &key_name[id];
-        let op_type = model.nodes[node_id].opType.clone();
-        let node = RenderNode::new(node_id.clone(), node, op_type);
-        for (parent, nodes) in &model.clusters {
-            if nodes.contains(node_id) {
-                subgraph_map.entry(parent.clone()).or_insert_with(Vec::new).push(node.clone());
-            }
-        } 
-        nodes.push(node);
-    }
-    
-    let mut clusters = Vec::with_capacity(model.clusters.len());
-    for (parent, hull) in compute_subgraph_polygons(&subgraph_map) {
-        clusters.push(RenderPolygon {
-            id: parent,
-            points: hull,
-            opType: "subgraph".into(),
-        });
-    }
-
-    for (&id, edge) in g.edges.iter() {
-        let source = key_name[&id.source].clone();
-        let target = key_name[&id.target].clone();
-
-        let edge = RenderEdge::new(source, target, edge);
-        edges.push(edge);
-    }
-
-    (nodes, edges, clusters)
-}
+// fn layout_model(model: &Model) -> (Vec<RenderNode>, Vec<RenderEdge>) {
+//     let mut g = Graph::default();
+//
+//     let mut counter: Key = 0;
+//
+//     let mut name_key = HashMap::new();
+//     let mut key_name = HashMap::new();
+//
+//     for key in model.nodes.keys() {
+//         name_key.insert(key.clone(), counter);
+//         key_name.insert(counter, key.clone());
+//         counter += 1;
+//     }
+//
+//     for (source, target) in &model.edges {
+//         if let (Some(&s), Some(&t)) = (name_key.get(source), name_key.get(target)) {
+//             g.set_edge(s, t, Some(GraphEdge::of(s, t)));
+//         }
+//     }
+//
+//     for (_, node) in &model.nodes {
+//         let key = name_key[&node.name];
+//         g.set_node(key, Some(GraphNode::of(0.0, 0.0, 100.0, 30.0)));
+//     }
+//
+//     layout(&mut g);
+//
+//     let mut nodes = Vec::with_capacity(g.nodes.len());
+//     let mut edges = Vec::with_capacity(g.edge_values.len());
+//
+//     for (id, node) in &g.nodes {
+//         let node_id = &key_name[id];
+//         let op_type = model.nodes[node_id].opType.clone();
+//         let node = RenderNode::new(node_id.clone(), node, op_type);
+//         nodes.push(node);
+//     }
+//
+//     for (&id, edge) in &g.edge_values {
+//         let (s, t) = id.decode();
+//         let source = key_name[&s].clone();
+//         let target = key_name[&t].clone();
+//
+//         let edge = RenderEdge::new(source, target, edge);
+//         edges.push(edge);
+//     }
+//
+//     (nodes, edges)
+// }
 
 const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
 
@@ -261,7 +185,8 @@ pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
-    clusters: Vec<RenderPolygon>,
+    subgraphes: HashMap<String, LayoutRet>,
+    clusters: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -269,6 +194,56 @@ pub struct GraphLayer {
     name: String,
     paths: Vec<String>,
     children: Vec<GraphLayer>,
+}
+
+#[tauri::command]
+pub fn layout_bin(handle: AppHandle, path: String) -> AppResult<GraphLayer> {
+    let resolve_result = handle.path().resolve("resources/bin.ts", BaseDirectory::Resource);
+    let script_path;
+    match resolve_result {
+        Ok(p) => { script_path = p }
+        Err(error) => { return Err(AppError::Anyhow {
+            code: 9999, // 临时使用通用内部错误码
+            message_en: "Load resources fail".to_string(),
+            message_cn: "加载资源失败".to_string(),
+            backtrace: error.to_string(),
+        }); }
+    }
+
+    let s1 = Instant::now();
+    check_path(&path)?;
+    let model = parse_bin(&path)?;
+    println!("parse costs {:?}", s1.elapsed());
+
+    let tmp_folder = home_dir().unwrap().join(".llm_visual");
+    if !tmp_folder.exists() {
+        let result = create_dir_750(&tmp_folder);
+        match result {
+            Ok(_) => { /* do nothing */ }
+            Err(error) => { return Err(AppError::Anyhow {
+                code: 9999, // 临时使用通用内部错误码
+                message_en: "Create .llm_visual directory fail".to_string(),
+                message_cn: "创建 .llm_visual 文件夹失败".to_string(),
+                backtrace: error.to_string(),
+            }); }
+        }
+    }
+    let dst = tmp_folder.join("rs.json");
+    let s2 = Instant::now();
+    write_to_json(&model, dst);
+    println!("encode costs {:?}", s2.elapsed());
+
+    // 计算子图层级结构
+    let mut stack = vec![];
+    let layers = layer_recursive(&model, &mut stack);
+
+    // 异步 layout
+    let ts_path = script_path.to_str().unwrap().to_string();
+    tauri::async_runtime::spawn(async move {
+        layout_iterative(&handle, &tmp_folder, model, &ts_path).await
+    });
+
+    Ok(layers)
 }
 
 fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
@@ -293,65 +268,14 @@ fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
     layer
 }
 
-#[tauri::command]
-pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::State<'_, LayoutCancelHandle>)
-    -> AppResult<GraphLayer> {
-    // 1. 取消之前的 layout 任务
-    {
-        let mut guard = cancel_handle.sender.lock().await;
-        if let Some(sender) = guard.take() {
-            let _ = sender.send(()); // 触发取消
-        }
-    }
-
-    // 2. 创建新的取消通道
-    let (cancel_sender, cancel_receiver) = oneshot::channel::<()>();
-
-    // 3. 保存新 sender，用于后续取消
-    {
-        let mut guard = cancel_handle.sender.lock().await;
-        *guard = Some(cancel_sender);
-    }
-
-    let s1 = Instant::now();
-    check_path(&path)?;
-    let model = parse_bin(&path)?;
-    println!("parse costs {:?}", s1.elapsed());
-
-    // 计算子图层级结构
-    let mut stack = vec![];
-    let layers = layer_recursive(&model, &mut stack);
-
-    async_runtime::spawn(async move {
-        let is_cancelled = Arc::new(AtomicBool::new(false));
-        let is_cancelled_clone = is_cancelled.clone();
-
-        let task = async_runtime::spawn_blocking(move || {
-            layout_iterative(&handle, model, &is_cancelled_clone);
-        });
-
-        tokio::select! {
-            _ = cancel_receiver => {
-                is_cancelled.store(true, Ordering::Relaxed);
-            }
-            _ = task => {
-                // do nothing
-            }
-        }
-    });
-
-    Ok(layers)
-}
-
-fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicBool>) {
+async fn layout_iterative(handle: &AppHandle,
+                          tmp_folder: &PathBuf,
+                          model: Model,
+                          ts_path: &str,) {
     let mut to_process = VecDeque::new();
     to_process.push_back(model);
 
     while let Some(current_model) = to_process.pop_front() {
-        if is_cancelled.load(Ordering::Relaxed) {
-            println!("layout 中止");
-            return;
-        }
 
         // 首先处理当前模型
         let simple_model = Model {
@@ -360,10 +284,9 @@ fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicB
             edges: current_model.edges,
             parameters: current_model.parameters,
             subgraphes: HashMap::new(),
-            clusters: current_model.clusters,
         };
 
-        layout_single_graph(handle, simple_model);
+        layout_single_graph(handle, tmp_folder, simple_model, ts_path).await;
 
         // 将子图添加到待处理队列
         for (_, subgraph_model) in current_model.subgraphes {
@@ -373,21 +296,292 @@ fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<AtomicB
     println!("layout 完成");
 }
 
-fn layout_single_graph(handle: &AppHandle, model: Model) {
+pub fn model_to_elk(model: &Model) -> Value {
+    // children 节点
+    let children: Vec<Value> = model.nodes.values().map(|n| {
+        // 将数组序列化为字符串
+        let inputs_str = serde_json::to_string(&n.input).unwrap_or("[]".to_string());
+        let outputs_str = serde_json::to_string(&n.output).unwrap_or("[]".to_string());
+
+        json!({
+            "id": n.name,
+            "width": 100.0,
+            "height": 30.0,
+            "labels": [{ "text": n.opType }],
+            // properties 中所有值为字符串或布尔值，避免数组直接传入
+            "properties": {
+                "dynamic": n.dynamic,
+                "inputs": inputs_str,
+                "outputs": outputs_str
+            }
+        })
+    }).collect();
+
+    // edges 列表，ELK 要求 sources/targets 为数组
+    let edges: Vec<Value> = model.edges.iter().enumerate().map(|(i, (src, tgt))| {
+        json!({
+            "id": format!("e{}", i),
+            "sources": [src],
+            "targets": [tgt]
+        })
+    }).collect();
+
+    json!({
+        "id": model.name,
+        "children": children,
+        "edges": edges
+    })
+}
+
+
+pub async fn run_elk_layout(handle: &AppHandle, elk_json: &Value) -> Result<String, String> {
+    let json_str = serde_json::to_string(elk_json)
+        .map_err(|e| format!("Failed to serialize JSON: {}", e))?;
+
+    let tmp_folder = home_dir().unwrap().join(".llm_visual");
+    if !tmp_folder.exists() {
+        create_dir_750(&tmp_folder).map_err(|e| e.to_string())?;
+    }
+    let dst = tmp_folder.join("elk_input.json");
+
+    // 写入文件
+    std::fs::write(&dst, json_str).map_err(|e| format!("Failed to write JSON file: {}", e))?;
+
+    // 创建 sidecar 命令，并传入文件路径作为参数
+    let sidecar_command = handle.shell()
+        .sidecar("elk")
+        .map_err(|e| format!("Failed to create sidecar: {}", e))?
+        .args(&[dst.to_str().unwrap()]); // <-- 文件路径作为参数
+
+    let (mut rx, mut _child) = sidecar_command
+        .spawn()
+        .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
+
+    // 收集输出
+    let mut output = String::new();
+    while let Some(event) = rx.recv().await {
+        match event {
+            CommandEvent::Stdout(line) => {
+                let line_str = StdString::from_utf8_lossy(&line);
+                output.push_str(&line_str);
+            }
+            CommandEvent::Stderr(line) => {
+                let line_str = StdString::from_utf8_lossy(&line);
+                eprintln!("elk stderr: {}", line_str);
+            }
+            CommandEvent::Error(err) => {
+                return Err(format!("Process error: {}", err).into());
+            }
+            CommandEvent::Terminated(payload) => {
+                if payload.code != Some(0) {
+                    return Err(format!("Process exited with code: {:?}", payload.code).into());
+                }
+                break;
+            }
+            _ => {}
+        }
+    }
+
+    Ok(output)
+}
+
+#[derive(Debug, Deserialize)]
+struct ElkOutput {
+    children: Vec<ElkNode>,
+    edges: Vec<ElkEdge>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ElkEdge {
+    sources: Vec<String>,
+    targets: Vec<String>,
+    sections: Vec<ElkSection>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ElkSection {
+    #[serde(rename = "startPoint")]
+    start_point: Point,
+    #[serde(rename = "endPoint")]
+    end_point: Point,
+    #[serde(rename = "bendPoints")]
+    bend_points: Option<Vec<Point>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ElkNode {
+    id: String,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    labels: Option<Vec<ElkLabel>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ElkLabel {
+    text: String,
+}
+
+pub fn elk_to_jslayout(elk_output: &str) -> JSLayoutRet {
+    let elk: ElkOutput = serde_json::from_str(elk_output)
+        .expect("Failed to parse ELK output");
+
+    let nodes: Vec<JSNode> = elk.children.into_iter().map(|node| {
+        let op_type = node.labels
+            .and_then(|labels| labels.first().map(|label| label.text.clone()))
+            .unwrap_or_default();
+
+        JSNode {
+            id: node.id,
+            x: node.x,
+            y: node.y,
+            width: node.width,
+            height: node.height,
+            opType: op_type,
+        }
+    }).collect();
+
+    let edges: Vec<JSEdge> = elk.edges.into_iter().map(|edge| {
+        let points = if let Some(section) = edge.sections.first() {
+            let mut pts = Vec::new();
+            pts.push(section.start_point);
+            if let Some(bend_points) = &section.bend_points {
+                pts.extend(bend_points.iter().copied());
+            }
+            pts.push(section.end_point);
+            pts
+        } else {
+            vec![]
+        };
+
+        JSEdge {
+            source: edge.sources.first().cloned().unwrap_or_default(),
+            target: edge.targets.first().cloned().unwrap_or_default(),
+            points,
+        }
+    }).collect();
+
+    JSLayoutRet { nodes, edges }
+}
+
+
+async fn layout_single_graph(handle: &AppHandle, tmp_folder: &PathBuf, model: Model, ts_path: &str) {
+    use std::time::Instant;
     let s3 = Instant::now();
 
-    let (nodes, edges, clusters) = layout_model(&model);
-    println!("> v:{}, e:{}", nodes.len(), edges.len());
+    // 1. Model -> ELK JSON
+    let elk_json = model_to_elk(&model);
+
+    // 2. 调用 ELK 可执行
+    let out_json = run_elk_layout(handle, &elk_json).await.unwrap();
+
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
 
-    let result = LayoutRet {
-        model,
-        nodes,
-        edges,
-        clusters,
-    };
-    // 发送单图解析结果事件到前端
+    // 3. ELK JSON -> JSLayoutRet
+    let js_ret: JSLayoutRet = elk_to_jslayout(&out_json);
+    println!("> e:{}, v:{}", js_ret.edges.len(), js_ret.nodes.len());
+
+    // 4. 写出 ts.json 以兼容旧逻辑
+    let g = tmp_folder.join("ts.json");
+    {
+        let file = create_file_640(&g).expect("create ts.json");
+        let writer = BufWriter::new(file);
+        serde_json::to_writer_pretty(writer, &js_ret).expect("write ts.json");
+    }
+
+    // 5. 合并并 emit
+    let result = merge_ret(js_ret, model);
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
+}
+
+fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
+    let file = create_file_640(path).unwrap();
+    let writer = BufWriter::new(file);
+    serde_json::to_writer(writer, data).unwrap()
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct JSEdge {
+    source: String,
+    target: String,
+    points: Vec<Point>,
+}
+
+impl From<JSEdge> for RenderEdge {
+    fn from(value: JSEdge) -> Self {
+        let (x, y, width, height) = calc_edge_bounding(&value.points);
+        let path = line_curve(&value.points);
+
+        Self {
+            source: value.source,
+            target: value.target,
+            points: value.points,
+            x,
+            y,
+            width,
+            height,
+            path,
+        }
+    }
+}
+
+impl FromIterator<JSEdge> for Vec<RenderEdge> {
+    fn from_iter<T: IntoIterator<Item = JSEdge>>(iter: T) -> Self {
+        iter.into_iter().map(|j| RenderEdge::from(j)).collect()
+    }
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Deserialize, Serialize)]
+struct JSNode {
+    id: String,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    opType: String,
+}
+
+impl From<JSNode> for RenderNode {
+    fn from(value: JSNode) -> Self {
+        Self {
+            id: value.id,
+            x: value.x.round() as i32,
+            y: value.y.round() as i32,
+            width: value.width.round() as i32,
+            height: value.height.round() as i32,
+            opType: value.opType,
+        }
+    }
+}
+
+impl FromIterator<JSNode> for Vec<RenderNode> {
+    fn from_iter<T: IntoIterator<Item = JSNode>>(iter: T) -> Self {
+        iter.into_iter().map(|j| RenderNode::from(j)).collect()
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct JSLayoutRet {
+    nodes: Vec<JSNode>,
+    edges: Vec<JSEdge>,
+}
+
+fn merge_ret(jsr: JSLayoutRet, model: Model) -> LayoutRet {
+    LayoutRet {
+        nodes: jsr.nodes.into_iter().collect(),
+        edges: jsr.edges.into_iter().collect(),
+        model,
+        subgraphes: HashMap::new(),
+        clusters: vec![],
+    }
+}
+
+fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
+    let file = File::open(path).unwrap();
+    let reader = BufReader::new(file);
+    serde_json::from_reader::<_, T>(reader).unwrap()
 }
 
 #[tauri::command]
@@ -441,6 +635,49 @@ fn wrap<T>(src: Result<T>) -> AppResult<T> {
     src.map_err(|e| e.into())
 }
 
+fn create_file_640<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    #[cfg(unix)]
+    {
+        use std::{
+            fs::{OpenOptions, Permissions},
+            os::unix::fs::PermissionsExt,
+        };
+
+        let path = path.as_ref();
+        let file = OpenOptions::new().create(true).write(true).open(path)?;
+
+        let permissions = Permissions::from_mode(0o640);
+        file.set_permissions(permissions)?;
+
+        Ok(file)
+    }
+
+    #[cfg(windows)]
+    {
+        File::create(path)
+    }
+}
+
+fn create_dir_750<P: AsRef<Path>>(path: P) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
+
+        let path = path.as_ref();
+        create_dir_all(path)?;
+
+        let permissions = Permissions::from_mode(0o750);
+        fs::set_permissions(path, permissions)?;
+    }
+
+    #[cfg(windows)]
+    {
+        let path = path.as_ref();
+        create_dir(path)?
+    }
+
+    Ok(())
+}
 fn check_path(path: &str) -> AppResult<()> {
     let result = FileExt::validate(path);
     match result {
