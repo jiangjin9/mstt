@@ -31,6 +31,5 @@ thiserror = { workspace = true }
 path_validator = { path = "../../rust/path-validator" }
 csv_parser = { path = "../../rust/csv_parser" }
 parser = { path = "../../rust/parser" }
-layout = { path = "../../rust/layout" }
 fsg = { path = "../../rust/fsg" }
 build_errors = { path = "../../rust/build_errors" }
