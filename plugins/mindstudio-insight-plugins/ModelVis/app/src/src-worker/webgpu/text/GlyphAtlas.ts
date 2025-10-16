@@ -45,7 +45,7 @@ export class GlyphAtlas {
         const canvas = new OffscreenCanvas(image.width, image.height);
         const ctx = canvas.getContext("2d");
         if (ctx) {
-            ctx.drawImage(image, 0, 0, canvas.width, canvas.width);
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const data = imageData.data;
             if (data && data.length >= 4) {
