@@ -56,11 +56,11 @@ impl DFSCode {
     }
 
     pub fn get_dfs(&self, index: usize) -> &DFS {
-        self.dfs_vec.get(index).unwrap()
+        &self.dfs_vec[index]
     }
 
     pub fn to_graph(&self, graph_id: usize, directed: bool) -> Graph {
-        let mut g = Graph::new(graph_id, directed);
+        let mut g = Graph::new(graph_id, self.count_node(), directed);
         let mut edge_data = Vec::<(usize, usize, Option<String>)>::with_capacity(8);
         for it in &self.dfs_vec {
             if it.from_label != usize::MAX && !g.key_opkey.contains_key(&it.from) {

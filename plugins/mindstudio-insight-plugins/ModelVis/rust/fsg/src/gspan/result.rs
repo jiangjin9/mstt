@@ -113,6 +113,6 @@ impl MaxDFSCodeGraphResult {
     }
 
     pub fn merge(&mut self, other: &MaxDFSCodeGraphResult) {
-        self.value.extend(&other.value);
+        self.value.extend(other.value.iter().cloned());
     }
 }

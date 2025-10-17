@@ -88,7 +88,7 @@ impl GSpan {
                     let root_1 = root.entry(key_1).or_default();
                     let key_2 = edge.e_label.clone();
                     let root_2 = root_1.entry(key_2).or_default();
-                    let key_3 = g.get_vertex(edge.to).unwrap().label;
+                    let key_3 = g.get_vertex(edge.to).label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(g.id, edge, None);
                 }
@@ -272,7 +272,7 @@ impl GSpan {
                     let root_1 = new_fwd_root.entry(max_to_code).or_default();
                     let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
-                    let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
+                    let key_3 = self.trans[gid].get_vertex(it.to).label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(gid, it, Some(&a_projected));
                 }
@@ -293,7 +293,7 @@ impl GSpan {
                     let root_1 = new_fwd_root.entry(key_1).or_default();
                     let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
-                    let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
+                    let key_3 = self.trans[gid].get_vertex(it.to).label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(gid, it, Some(&a_projected));
                 }

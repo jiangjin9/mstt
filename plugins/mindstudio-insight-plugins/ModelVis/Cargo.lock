@@ -1168,8 +1168,10 @@ dependencies = [
 name = "fsg"
 version = "0.1.0"
 dependencies = [
+ "ahash",
  "anyhow",
  "parser",
+ "rayon",
  "rustc-hash",
  "serde",
  "serde_json",

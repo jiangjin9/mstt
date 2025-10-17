@@ -8,10 +8,13 @@ use parser::Model;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Context {
+    key_counter: usize,
+    op_key_counter: usize,
     pub name_key: HashMap<String, usize>,
     pub key_name: HashMap<usize, String>,
     pub op_opkey: HashMap<String, usize>,
     pub opkey_op: HashMap<usize, String>,
+    pub name_opkey: HashMap<String, usize>,
 }
 /// 对给定的有向图 Model 的 Node name opType 进行字典序排序
 fn lexicographical_sort(
@@ -79,10 +82,13 @@ fn lexicographical_sort_simple(model: &Model) -> Result<(Vec<String>, Vec<String
 impl Context {
     pub fn new() -> Self {
         Self {
+            key_counter: 0,
+            op_key_counter: 0,
             name_key: HashMap::new(),
             key_name: HashMap::new(),
             op_opkey: HashMap::new(),
             opkey_op: HashMap::new(),
+            name_opkey: HashMap::new(),
         }
     }
 
