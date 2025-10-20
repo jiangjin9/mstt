@@ -39,6 +39,17 @@ def patch_norm(value):
 
 setattr(mint, "norm", patch_norm)
 
+def get_tensor_layout(tensor):
+    interleaved = "Yes" if ("interleaved_parallel" in tensor.layout.alias_name) else "No"
+    layout_dic = {
+        'Device Matrix': tensor.layout.device_matrix,
+        'Alias Name': tensor.layout.alias_name,
+        'Partial': tensor.layout.partial,
+        'Tensor Map': tensor.layout.tensor_map,
+        'Interleaved': interleaved,
+        'Rank List': tensor.layout.rank_list
+    }
+    return layout_dic
 
 class TestMindsporeDataProcessor(unittest.TestCase):
     def setUp(self):
@@ -140,6 +151,10 @@ class TestMindsporeDataProcessor(unittest.TestCase):
             'dtype': 'Int32',
             'shape': (3,)
         }
+        if hasattr(tensor, "layout") and tensor.layout is not None:
+            expected_result['layout'] = get_tensor_layout(tensor)
+        if hasattr(tensor, "hsdp_effective_shard_size") and tensor.hsdp_effective_shard_size is not None:
+            expected_result['hsdp_shard_size'] = tensor.hsdp_effective_shard_size
         result = self.processor._analyze_tensor(tensor, suffix)
         # 删除不必要的字段
         result.pop('tensor_stat_index', None)
@@ -172,6 +187,10 @@ class TestTensorDataProcessor(unittest.TestCase):
             'shape': tensor.shape,
             'data_name': 'test_api.input.suffix.npy'
         }
+        if hasattr(tensor, "layout") and tensor.layout is not None:
+            expected['layout'] = get_tensor_layout(tensor)
+        if hasattr(tensor, "hsdp_effective_shard_size") and tensor.hsdp_effective_shard_size is not None:
+            expected['hsdp_shard_size'] = tensor.hsdp_effective_shard_size    
         result.pop('tensor_stat_index', None)
         self.assertEqual(expected, result)
 
