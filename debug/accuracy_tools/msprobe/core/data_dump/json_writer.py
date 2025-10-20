@@ -109,6 +109,10 @@ class DataWriter:
                         Const.MEAN: stat_values[2],
                         Const.NORM: stat_values[3],
                     }
+                    if Const.MS_FRAMEWORK in data["type"]:
+                        if layout := data.get("layout"):
+                            new_entries[Const.LAYOUT] = layout
+                        new_entries[Const.SHARD_SIZE] = data.get("hsdp_shard_size", 1)
                     del data[key]
 
                     # 重构字典顺序
