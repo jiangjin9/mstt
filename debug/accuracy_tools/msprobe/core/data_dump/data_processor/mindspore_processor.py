@@ -84,6 +84,8 @@ class MindsporeDataProcessor(BaseDataProcessor):
 
     @staticmethod
     def is_recompute(call_stack):
+        if call_stack:
+            del call_stack
         return None
 
     @staticmethod
