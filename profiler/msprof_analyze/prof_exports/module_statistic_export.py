@@ -89,6 +89,31 @@ QUERY_MSTX_RANGE_WITH_DOMAIN = """
     ORDER BY mstx.startNs
 """
 
+QUEYR_FWD_BWD_FLOW = """
+    SELECT 
+        c.connectionId as connectionId,
+        fwd_ids.value as fwd_name,
+        fwd_pa.startNs as fwd_ts,
+        fwd_pa.endNs as fwd_end,
+        bwd_ids.value as bwd_name,
+        bwd_pa.startNs as bwd_ts,
+        bwd_pa.endNs as bwd_end
+    FROM (
+        SELECT 
+            connectionId,
+            MIN(id) as min_id,
+            MAX(id) as max_id
+        FROM CONNECTION_IDS 
+        GROUP BY connectionId
+        HAVING COUNT(*) > 1
+    ) c
+    LEFT JOIN PYTORCH_API fwd_pa ON fwd_pa.connectionId = c.min_id
+    LEFT JOIN STRING_IDS fwd_ids ON fwd_ids.id = fwd_pa.name
+    LEFT JOIN PYTORCH_API bwd_pa ON bwd_pa.connectionId = c.max_id
+    LEFT JOIN STRING_IDS bwd_ids ON bwd_ids.id = bwd_pa.name
+    WHERE fwd_ids.value != 'Enqueue'
+    ORDER BY c.connectionId
+"""
 
 class FrameworkOpToKernelExport(BaseStatsExport):
 
@@ -111,3 +136,8 @@ class ModuleMstxRangeExport(BaseStatsExport):
             filter_statement = "AND str_domain.value = ?"
             self.set_params([domain_name.replace('"', "'")])  # 用单引号替换双引号
         self._query = QUERY_MSTX_RANGE_WITH_DOMAIN.format(filter_statement)
+
+class FwdBwdFlowExport(BaseStatsExport):
+    def __init__(self, db_path, recipe_name):
+        super().__init__(db_path, recipe_name)
+        self._query = QUEYR_FWD_BWD_FLOW

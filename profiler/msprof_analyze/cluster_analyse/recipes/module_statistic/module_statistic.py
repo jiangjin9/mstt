@@ -20,7 +20,8 @@ import pandas as pd
 
 from msprof_analyze.cluster_analyse.common_func.excel_utils import ExcelUtils
 from msprof_analyze.prof_common.db_manager import DBManager
-from msprof_analyze.prof_exports.module_statistic_export import FrameworkOpToKernelExport, ModuleMstxRangeExport
+from msprof_analyze.prof_exports.module_statistic_export import (FrameworkOpToKernelExport, ModuleMstxRangeExport,
+                                                                 FwdBwdFlowExport)
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
@@ -128,21 +129,31 @@ class ModuleStatistic(BaseRecipeAnalysis):
         # Query Data
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
         rank_id = data_map.get(Constant.RANK_ID)
-        module_export = ModuleMstxRangeExport(profiler_db_path, self._recipe_name, domain_name=self.MODULE_DOMAIN_NAME)
+        module_export = ModuleMstxRangeExport(profiler_db_path, self._recipe_name, domain_name='default')
         module_df = module_export.read_export_db()  # module_df columns：["startNs", "endNs", "name"]
         if module_df is None or module_df.empty:
             logger.error(f"Can not export mstx range event with domain: {self.MODULE_DOMAIN_NAME}, from rank {rank_id}")
             return rank_id, pd.DataFrame()
+        mstx_time_columns = ['startNs', 'endNs']
+        module_df[mstx_time_columns] = module_df[mstx_time_columns].astype(int)
+
         # kernel_df columns：["kernel_name", "kernel_ts", "kernel_end", "op_name", "op_ts", "op_end"]
         kernel_df = self._query_framework_op_to_kernel(profiler_db_path)
         if kernel_df is None or kernel_df.empty:
             logger.error(f"Can not export framework op to kernel mapper from rank {rank_id}")
             return rank_id, pd.DataFrame()
-        # Convert time related columns' type to be int
-        mstx_time_columns = ['startNs', 'endNs']
-        module_df[mstx_time_columns] = module_df[mstx_time_columns].astype(int)
         kernel_time_columns = ['kernel_ts', 'kernel_end', 'op_ts', 'op_end']
         kernel_df[kernel_time_columns] = kernel_df[kernel_time_columns].astype(int)
+
+        # fwd_bwd_df
+        fwd_bwd_export = FwdBwdFlowExport(profiler_db_path, self._recipe_name)
+        fwd_bwd_df = fwd_bwd_export.read_export_db()
+        if fwd_bwd_df is not None and not fwd_bwd_df.empty:
+            fwdbwd_time_columns = ['fwd_ts', 'fwd_end', 'bwd_ts', 'bwd_end']
+            fwd_bwd_df[fwdbwd_time_columns] = fwd_bwd_df[fwdbwd_time_columns].astype(int)
+            bwd_module_df = self._fake_bwd_module_event(module_df, fwd_bwd_df)
+            module_df = pd.concat([module_df, bwd_module_df])
+
 
         # Build Tree
         root = self._build_node_tree(module_df, kernel_df)
@@ -344,3 +355,98 @@ class ModuleStatistic(BaseRecipeAnalysis):
             return pd.DataFrame()
         return stat_df
 
+    def _fake_bwd_module_event(self, module_df, fwd_bwd_df):
+        # fwd_bwd_df columns: ["connectionId", "fwd_name", "fwd_ts", "fwd_end", "bwd_name", "bwd_ts", "bwd_end"]
+        if fwd_bwd_df.empty:
+            logger.debug(f"Skipping fake bwd")
+            return pd.DataFrame()
+        # create module nodes
+        nodes = []
+        for _, row in module_df.iterrows():
+            nodes.append(TreeNode(
+                row['startNs'],
+                row['endNs'],
+                NodeType.MODULE_EVENT_NODE,
+                row['name']
+            ))
+        # create fwd cpu_op nodes
+        for _, row in fwd_bwd_df.iterrows():
+            nodes.append(TreeNode(
+                row['fwd_ts'],
+                row['fwd_end'],
+                NodeType.CPU_OP_EVENT,
+                row['fwd_name']
+            ))
+
+        # build_tree
+        nodes.sort(key=lambda x: (x.start, -x.end))
+
+        global_start = min(module_df['startNs'].min(), fwd_bwd_df['fwd_ts'].min())
+        global_end = max(module_df['endNs'].max(), fwd_bwd_df['fwd_end'].max())
+        root = TreeNode(global_start, global_end, NodeType.MODULE_EVENT_NODE, "")
+        stack = [root]
+
+        for node in nodes:
+            # 找到最近的能包含当前节点的父节点
+            while stack[-1].start > node.start or stack[-1].end < node.end:
+                stack.pop()
+
+            # 添加到父节点的children中
+            stack[-1].add_child(node)
+            stack.append(node)
+
+        # get module_name for fwd nodes
+        results = []
+
+        def traverse(node, module_deque, depth=0):
+            if depth > self.MAX_TRAVERSE_DEPTH:
+                logger.warning(f"Max traversal depth {self.MAX_TRAVERSE_DEPTH} reached, traversal stopped. "
+                               f"Some information may be lost")
+                return
+            if node.node_type != NodeType.MODULE_EVENT_NODE:
+                return
+            for op_child in node.children:
+                if op_child.node_type == NodeType.MODULE_EVENT_NODE:
+                    module_deque.append(node.name)
+                    traverse(op_child, module_deque, depth + 1)
+                    module_deque.pop()
+                if op_child.node_type == NodeType.CPU_OP_EVENT:
+                    module = node.name
+                    module_parent = "/".join(module_deque)
+                    # 跳过没有module归属的op
+                    if not module and not module_parent:
+                        continue
+                    results.append({
+                        'module_parent': module_parent,
+                        'module': module + "_backward",
+                        'module_start': node.start,
+                        'module_end': node.end,
+                        'fwd_name': op_child.name,
+                        'fwd_ts': op_child.start,
+                        'fwd_end': op_child.end,
+                    })
+
+        traverse(root, deque(), 0)
+        if not results:
+            return pd.DataFrame()
+        # 转换为DataFrame并排序
+        df = pd.DataFrame(results)
+        df = df.sort_values(by=['module_start', 'fwd_ts'], ascending=[True, True])
+
+        # merge with fwd_bwd_df
+        new_df = pd.merge(df, fwd_bwd_df, on=['fwd_name', 'fwd_ts', 'fwd_end'], how='inner')
+
+        # fake bwd_module_df
+        new_module_event = []
+        for _, row in new_df.iterrows():
+            new_module_event.append({
+                "name": row['module_parent'],
+                'startNs': row['bwd_ts'] - 0.001,
+                'endNs': row['bwd_end'] + 0.001
+            })
+            new_module_event.append({
+                "name": row['module'],
+                'startNs': row['bwd_ts'],
+                'endNs': row['bwd_end']
+            })
+        return pd.DataFrame(new_module_event)
