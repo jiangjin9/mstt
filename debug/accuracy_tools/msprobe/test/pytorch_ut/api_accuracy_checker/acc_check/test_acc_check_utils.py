@@ -17,11 +17,11 @@ import unittest
 
 import torch
 
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import *
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import *
 from msprobe.core.common.file_utils import create_directory, write_csv
 
 
-class TestRunUtUtils(unittest.TestCase):
+class TestAccCheckUtils(unittest.TestCase):
     def setUp(self):
         save_path = "temp_save_path"
         create_directory(save_path)
@@ -69,7 +69,7 @@ class TestRunUtUtils(unittest.TestCase):
     def test_exec_api_functional_api(self):
         api_name = "sigmoid"
         args = (torch.tensor([1]))
-        kwargs={}
+        kwargs = {}
         api_type = "Functional"
         exec_params = ExecParams(api_type, api_name, "cpu", args, kwargs, False, None)
         result = exec_api(exec_params)

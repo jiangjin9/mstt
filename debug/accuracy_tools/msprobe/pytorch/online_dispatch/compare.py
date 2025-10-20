@@ -13,13 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import csv
-import json
 import os
 import sys
 from collections import namedtuple
 
-from msprobe.core.common.const import CompareConst, FileCheckConst
+from msprobe.core.common.const import CompareConst
 from msprobe.core.common.file_utils import read_csv, get_json_contents, write_csv
 from msprobe.core.common.utils import check_op_str_pattern_valid
 from msprobe.pytorch.online_dispatch.single_compare import single_benchmark_compare_wrap
@@ -165,7 +163,7 @@ class Saver:
 
 class Comparator:
 
-    def __init__(self, result_csv_path, details_csv_path, is_continue_run_ut, stack_info_json_path=None):
+    def __init__(self, result_csv_path, details_csv_path, is_continue_acc_check, stack_info_json_path=None):
         self.save_path = result_csv_path
         self.detail_save_path = details_csv_path
         if stack_info_json_path:
@@ -174,7 +172,7 @@ class Comparator:
             self.stack_info = None
         self.saver = Saver(result_csv_path, details_csv_path, self.stack_info)
 
-        if is_continue_run_ut and not os.path.exists(self.save_path) and not os.path.exists(self.detail_save_path):
+        if is_continue_acc_check and not os.path.exists(self.save_path) and not os.path.exists(self.detail_save_path):
             self.saver.write_csv_title()
 
     @staticmethod
