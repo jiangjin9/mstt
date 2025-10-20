@@ -6,7 +6,7 @@ import sys
 from msprobe.core.common.log import logger
 
 
-def run_ut():
+def acc_check():
     cur_dir = os.path.realpath(os.path.dirname(__file__))
     ut_path = cur_dir
     cov_dir = os.path.dirname(cur_dir)
@@ -56,7 +56,7 @@ def run_ut():
 
 
 if __name__ == "__main__":
-    if run_ut():
+    if acc_check():
         sys.exit(0)
     else:
         sys.exit(1)

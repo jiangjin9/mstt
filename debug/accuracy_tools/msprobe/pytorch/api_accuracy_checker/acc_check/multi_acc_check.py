@@ -16,7 +16,6 @@
 # limitations under the License.
 
 import subprocess
-import json
 import os
 import sys
 import argparse
@@ -26,13 +25,13 @@ import threading
 from collections import namedtuple
 from itertools import cycle
 from tqdm import tqdm
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import _run_ut_parser, preprocess_forward_content
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import get_validated_result_csv_path, \
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import _acc_check_parser, preprocess_forward_content
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import get_validated_result_csv_path, \
     get_validated_details_csv_path
 from msprobe.pytorch.api_accuracy_checker.compare.compare import Comparator
 from msprobe.pytorch.common import parse_json_info_forward_backward
 from msprobe.pytorch.common.log import logger
-from msprobe.core.common.file_utils import FileChecker, check_file_suffix, check_link, FileOpen, \
+from msprobe.core.common.file_utils import FileChecker, check_link, \
     create_directory, load_json, save_json, read_csv
 from msprobe.core.common.file_utils import remove_path
 from msprobe.core.common.const import FileCheckConst, Const
@@ -101,7 +100,7 @@ ParallelUTConfig = namedtuple('ParallelUTConfig', ['api_files', 'out_path', 'num
                                                    'result_csv_path', 'total_items', 'config_path'])
 
 
-def run_parallel_ut(config):
+def acc_check_parallel(config):
     processes = []
     device_id_cycle = cycle(config.device_id)
     if config.save_error_data_flag:
@@ -111,9 +110,9 @@ def run_parallel_ut(config):
 
     def create_cmd(api_info, dev_id):
         dirname, filename = os.path.split(os.path.abspath(__file__))
-        run_ut_path = os.path.join(dirname, "run_ut.py")
+        acc_check_path = os.path.join(dirname, "acc_check.py")
         cmd = [
-            sys.executable, run_ut_path,
+            sys.executable, acc_check_path,
             '-api_info', api_info,
             *(['-o', config.out_path] if config.out_path else []),
             '-d', str(dev_id),
@@ -228,9 +227,9 @@ def main():
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
     parser = argparse.ArgumentParser(description='Run UT in parallel')
-    _run_ut_parser(parser)
+    _acc_check_parser(parser)
     parser.add_argument('-n', '--num_splits', type=int, choices=range(1, 65), default=8,
                         help='Number of splits for parallel processing. Range: 1-64')
     args = parser.parse_args()
     config = prepare_config(args)
-    run_parallel_ut(config)
+    acc_check_parallel(config)

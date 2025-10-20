@@ -36,7 +36,7 @@ static const std::string CFG_CONTENT = R"({
         "overflow_nums": 1,
         "check_mode":"all"
     },
-    "run_ut": {
+    "acc_check": {
         "white_list": [],
         "black_list": [],
         "error_data_path": "./"

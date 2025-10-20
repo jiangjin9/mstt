@@ -1,6 +1,6 @@
 # coding=utf-8
 import unittest
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_overflow_check import *
+from msprobe.pytorch.api_accuracy_checker.acc_check.run_overflow_check import *
 
 
 class TestRunOverflowCheck(unittest.TestCase):
