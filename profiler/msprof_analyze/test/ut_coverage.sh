@@ -38,7 +38,7 @@ rm -f .coverage
 # 运行单元测试并生成覆盖率报告
 coverage run --branch --source="${srccode}" -m pytest -s "${test_code}" --junit-xml=./final.xml
 coverage xml -o coverage.xml
-coverage report >python_coverage_report.log
+coverage report -m --skip-covered>python_coverage_report.log
 
 # 如果设置了 diff 参数，比较覆盖率差异
 if [[ -n "$1" && "$1" == "diff" ]]; then
