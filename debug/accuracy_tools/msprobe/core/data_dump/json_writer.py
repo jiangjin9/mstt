@@ -104,6 +104,7 @@ class DataWriter:
                         Const.TYPE: data["type"],
                         Const.DTYPE: data["dtype"],
                         Const.SHAPE: data["shape"],
+                        Const.LAYOUT: data["layout"],
                         Const.MAX: stat_values[0],
                         Const.MIN: stat_values[1],
                         Const.MEAN: stat_values[2],
