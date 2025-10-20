@@ -127,6 +127,8 @@ class TestDebuggerSave(unittest.TestCase):
                 "shape": [
                 2
                 ],
+                "layout": None,
+                "shard_size": 1,
                 "Max": 2.0,
                 "Min": 1.0,
                 "Mean": 1.5,
@@ -158,6 +160,8 @@ class TestDebuggerSave(unittest.TestCase):
                 "shape": [
                 2
                 ],
+                "layout": None,
+                "shard_size": 1,
                 "Max": 2.0,
                 "Min": 1.0,
                 "Mean": 1.5,
@@ -194,6 +198,8 @@ class TestDebuggerSave(unittest.TestCase):
                 "shape": [
                 2
                 ],
+                "layout": None,
+                "shard_size": 1,
                 "Max": 2.0,
                 "Min": 1.0,
                 "Mean": 1.5,
@@ -232,6 +238,8 @@ class TestDebuggerSave(unittest.TestCase):
                 "shape": [
                 2
                 ],
+                "layout": None,
+                "shard_size": 1,
                 "data_name": "data_dict.0.debug.a.pt",
                 "Max": 2.0,
                 "Min": 1.0,
@@ -273,6 +281,8 @@ class TestDebuggerSave(unittest.TestCase):
                     "shape": [
                     2
                     ],
+                    "layout": None,
+                    "shard_size": 1,
                     "Max": 2.0,
                     "Min": 1.0,
                     "Mean": 1.5,
@@ -313,6 +323,8 @@ class TestDebuggerSave(unittest.TestCase):
                 "shape": [
                     2
                 ],
+                "layout": None,
+                "shard_size": 1,
                 "Max": 2.0,
                 "Min": 1.0,
                 "Mean": 1.5,
@@ -331,6 +343,8 @@ class TestDebuggerSave(unittest.TestCase):
                 "shape": [
                     2
                 ],
+                "layout": None,
+                "shard_size": 1,
                 "Max": 1.0,
                 "Min": 1.0,
                 "Mean": 1.0,
@@ -377,6 +391,8 @@ class TestDebuggerSave(unittest.TestCase):
                     "shape": [
                     2
                     ],
+                    "layout": None,
+                    "shard_size": 1,
                     "Max": 2.0,
                     "Min": 1.0,
                     "Mean": 1.5,
@@ -399,6 +415,8 @@ class TestDebuggerSave(unittest.TestCase):
                     "shape": [
                     2
                     ],
+                    "layout": None,
+                    "shard_size": 1,
                     "Max": 1.0,
                     "Min": 1.0,
                     "Mean": 1.0,
