@@ -185,6 +185,17 @@ class MindsporeDataProcessor(BaseDataProcessor):
             'dtype': str(tensor.dtype),
             'shape': tensor.shape
         }
+        if hasattr(tensor, "layout") and tensor.layout:
+            interleaved = "Yes" if ("interleaved_parallel" in tensor.layout.alias_name) else "No"
+            layout_dic = {
+                'Device Matrix': tensor.layout.device_matrix,
+                'Alias Name': tensor.layout.alias_name,
+                'Partial': tensor.layout.partial,
+                'Tensor Map': tensor.layout.tensor_map,
+                'Interleaved': interleaved,
+                'Rank List': tensor.layout.rank_list
+            }
+            tensor_json['layout'] = layout_dic
 
         # 将统计值存入全局 buffer，并返回占位索引
         stat_values = [

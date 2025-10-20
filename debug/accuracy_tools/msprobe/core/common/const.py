@@ -238,6 +238,7 @@ class Const:
     TYPE = 'type'
     DTYPE = 'dtype'
     SHAPE = 'shape'
+    LAYOUT = 'layout'
     STACK_INFO = 'stack_info'
     MAX = 'Max'
     MIN = 'Min'
