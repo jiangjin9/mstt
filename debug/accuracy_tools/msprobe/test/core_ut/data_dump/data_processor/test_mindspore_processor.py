@@ -39,6 +39,17 @@ def patch_norm(value):
 
 setattr(mint, "norm", patch_norm)
 
+def get_tensor_layout(tensor):
+    interleaved = "Yes" if ("interleaved_parallel" in tensor.layout._alias_name) else "No"
+    layout_dic = {
+        'Device Matrix': tensor.layout._device_shape,
+        'Alias Name': tensor.layout._alias_name,
+        'Partial': tensor.layout._partial,
+        'Tensor Map': tensor.layout._alias_tensor_map,
+        'Interleaved': interleaved,
+        'Rank List': tensor.layout._rank_list
+    }
+    return layout_dic
 
 class TestMindsporeDataProcessor(unittest.TestCase):
     def setUp(self):
@@ -135,10 +146,12 @@ class TestMindsporeDataProcessor(unittest.TestCase):
         self.config.summary_mode = 'md5'
         self.config.async_dump = False
         suffix = "test_tensor"
+        tensor_layout = get_tensor_layout(tensor) if hasattr(tensor, "layout") and tensor.layout else None
         expected_result = {
             'type': 'mindspore.Tensor',
             'dtype': 'Int32',
-            'shape': (3,)
+            'shape': (3,),
+            'layout': tensor_layout
         }
         result = self.processor._analyze_tensor(tensor, suffix)
         # 删除不必要的字段
@@ -166,10 +179,12 @@ class TestTensorDataProcessor(unittest.TestCase):
         suffix = 'suffix'
         result = self.processor._analyze_tensor(tensor, suffix)
         mock_save.assert_called_once()
+        tensor_layout = get_tensor_layout(tensor) if hasattr(tensor, "layout") and tensor.layout else None
         expected = {
             'type': 'mindspore.Tensor',
             'dtype': str(tensor.dtype),
             'shape': tensor.shape,
+            'layout': tensor_layout,
             'data_name': 'test_api.input.suffix.npy'
         }
         result.pop('tensor_stat_index', None)
