@@ -60,7 +60,8 @@ class Comparator:
     COLUMN_BACKWARD_SUCCESS = "Backward Test Success"
     COLUMN_STACK_INFO = "Traceback callstack info"
 
-    def __init__(self, result_csv_path, details_csv_path, is_continue_acc_check, stack_info_json_path=None, config=None):
+    def __init__(self, result_csv_path, details_csv_path, is_continue_acc_check,
+                 stack_info_json_path=None, config=None):
         self.save_path_str = result_csv_path
         self.detail_save_path_str = details_csv_path
         self.save_path_list = [result_csv_path]
@@ -236,7 +237,6 @@ class Comparator:
     def record_results(self, args):
         self.write_summary_csv(args)
         self.write_detail_csv(args)
-
 
     def compare_output(self, full_api_name, data_info):
         """Get compare result and write to result and detail csv.

@@ -49,8 +49,8 @@ from msprobe.pytorch.pt_config import parse_json_config
 from msprobe.core.common.const import Const, FileCheckConst, CompareConst
 from msprobe.core.common.utils import safe_get_value, CompareException, is_int, check_op_str_pattern_valid
 from msprobe.pytorch.common.utils import seed_all
-from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import generate_cpu_params, generate_device_params, \
-    ExecParams
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import generate_cpu_params, \
+    generate_device_params, ExecParams
 
 
 current_time = time.strftime("%Y%m%d%H%M%S")
