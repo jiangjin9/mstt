@@ -32,7 +32,6 @@ pub fn fsgs_bin(
     max_vertices: usize,
 ) -> Result<Vec<JSONResult>> {
     let mut model = parse_bin(path)?;
-    model.populate_node_connections();
 
     let mut context = get_context(&model, false);
     if !context.is_available() {
@@ -48,12 +47,11 @@ pub fn fsgs_bin(
 }
 
 pub fn fsgs_model(
-    model: &mut Model,
+    model: &Model,
     min_inner_support: usize,
     min_vertices: usize,
     max_vertices: usize,
 ) -> Result<Vec<JSONResult>> {
-    model.populate_node_connections();
 
     let mut context = get_context(model, false);
     if !context.is_available() {
