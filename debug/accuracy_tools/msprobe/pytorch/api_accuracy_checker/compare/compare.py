@@ -60,7 +60,8 @@ class Comparator:
     COLUMN_BACKWARD_SUCCESS = "Backward Test Success"
     COLUMN_STACK_INFO = "Traceback callstack info"
 
-    def __init__(self, result_csv_path, details_csv_path, is_continue_run_ut, stack_info_json_path=None, config=None):
+    def __init__(self, result_csv_path, details_csv_path, is_continue_acc_check,
+                 stack_info_json_path=None, config=None):
         self.save_path_str = result_csv_path
         self.detail_save_path_str = details_csv_path
         self.save_path_list = [result_csv_path]
@@ -68,7 +69,7 @@ class Comparator:
 
         self.registry = self._register_compare_func()
 
-        if not is_continue_run_ut:
+        if not is_continue_acc_check:
             self.write_csv_title()
         if stack_info_json_path:
             self.stack_info = get_json_contents(stack_info_json_path)
@@ -81,7 +82,7 @@ class Comparator:
 
     @staticmethod
     def print_pretest_result():
-        logger.info("Successfully completed run_ut/multi_run_ut.")
+        logger.info("Successfully completed acc_check/multi_acc_check.")
 
     @staticmethod
     def _compare_dropout(bench_output, device_output):
@@ -104,8 +105,8 @@ class Comparator:
         return CompareConst.PASS, compare_column, ""
 
     @staticmethod
-    def _get_run_ut_detail(test_result):
-        """get run_ut detail before write to csv, called by online run_ut"""
+    def _get_acc_check_detail(test_result):
+        """get acc_check detail before write to csv, called by online acc_check"""
         test_rows = []
         try:
             subject_prefix = test_result[0]
@@ -227,7 +228,7 @@ class Comparator:
         write_csv(test_rows, save_path)
 
     def write_detail_csv(self, test_result):
-        test_rows = self._get_run_ut_detail(test_result)
+        test_rows = self._get_acc_check_detail(test_result)
         detail_save_path = self.get_path_from_rank(test_result[-1],
                                                    self.detail_save_path_list,
                                                    self.detail_save_path_str)
@@ -236,7 +237,6 @@ class Comparator:
     def record_results(self, args):
         self.write_summary_csv(args)
         self.write_detail_csv(args)
-
 
     def compare_output(self, full_api_name, data_info):
         """Get compare result and write to result and detail csv.

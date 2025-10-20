@@ -16,15 +16,15 @@ install_pytest() {
     fi
 }
 
-run_ut() {
+acc_check() {
     install_pytest
 
     export PYTHONPATH=${SRC_DIR}:${PYTHONPATH}
-    python3 run_ut.py
+    python3 acc_check.py
 }
 
 main() {
-    cd ${TEST_DIR} && run_ut
+    cd ${TEST_DIR} && acc_check
 }
 
 main $@

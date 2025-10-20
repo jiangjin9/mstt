@@ -16,9 +16,9 @@
 import os
 import re
 
-from msprobe.core.common.const import Const, FileCheckConst
+from msprobe.core.common.const import Const
 from msprobe.core.common.exceptions import MsprobeException
-from msprobe.core.common.file_utils import FileOpen, load_json, check_file_or_directory_path, FileChecker
+from msprobe.core.common.file_utils import FileOpen, load_json
 from msprobe.core.common.log import logger
 from msprobe.core.common.utils import is_int
 from msprobe.core.common_config import BaseConfig, CommonConfig
@@ -38,7 +38,6 @@ class TensorConfig(BaseConfig):
         self.check_config()
         self._check_summary_mode()
         self._check_file_format()
-
 
     def _check_file_format(self):
         if self.file_format is not None and self.file_format not in ["npy", "bin"]:
@@ -216,7 +215,7 @@ class FreeBenchmarkCheckConfig(BaseConfig):
             )
 
 
-class RunUTConfig(BaseConfig):
+class AccCheckConfig(BaseConfig):
     WrapApi = get_ops()
 
     def __init__(self, json_config):
@@ -225,7 +224,7 @@ class RunUTConfig(BaseConfig):
         self.black_list = json_config.get("black_list", Const.DEFAULT_LIST)
         self.error_data_path = json_config.get("error_data_path", Const.DEFAULT_PATH)
 
-        self.check_run_ut_config()
+        self.check_acc_check_config()
 
     @classmethod
     def check_filter_list_config(cls, key, filter_list):
@@ -243,10 +242,10 @@ class RunUTConfig(BaseConfig):
             raise Exception("error_data_path: %s does not exist" % error_data_path)
 
 
-    def check_run_ut_config(self):
-        RunUTConfig.check_filter_list_config(Const.WHITE_LIST, self.white_list)
-        RunUTConfig.check_filter_list_config(Const.BLACK_LIST, self.black_list)
-        RunUTConfig.check_error_data_path_config(self.error_data_path)
+    def check_acc_check_config(self):
+        AccCheckConfig.check_filter_list_config(Const.WHITE_LIST, self.white_list)
+        AccCheckConfig.check_filter_list_config(Const.BLACK_LIST, self.black_list)
+        AccCheckConfig.check_error_data_path_config(self.error_data_path)
 
 
 class GradToolConfig(BaseConfig):
@@ -275,7 +274,7 @@ TaskDict = {
     Const.STATISTICS: StatisticsConfig,
     Const.OVERFLOW_CHECK: OverflowCheckConfig,
     Const.FREE_BENCHMARK: FreeBenchmarkCheckConfig,
-    Const.RUN_UT: RunUTConfig,
+    Const.ACC_CHECK: AccCheckConfig,
     Const.GRAD_PROBE: GradToolConfig,
     Const.STRUCTURE: StructureConfig
 }

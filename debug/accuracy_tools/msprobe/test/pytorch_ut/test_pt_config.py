@@ -1,11 +1,9 @@
-import os
-import shutil
 import unittest
 from unittest.mock import patch
 
 from msprobe.core.common.const import Const
 from msprobe.pytorch.pt_config import parse_json_config, parse_task_config, \
-    StatisticsConfig, OverflowCheckConfig, FreeBenchmarkCheckConfig, RunUTConfig, GradToolConfig
+    StatisticsConfig, OverflowCheckConfig, FreeBenchmarkCheckConfig, AccCheckConfig, GradToolConfig
 
 
 class TestPtConfig(unittest.TestCase):
@@ -68,15 +66,15 @@ class TestPtConfig(unittest.TestCase):
         self.assertEqual(result.preheat_step, 15)
         self.assertEqual(result.max_sample, 20)
 
-        run_ut_config = {
-            "run_ut": {
+        acc_check_config = {
+            "acc_check": {
                 "white_list": ["conv2d"],
                 "black_list": ["matmul"],
                 "error_data_path": '/home/dump_path'
             }
         }
         with patch('os.path.exists', return_value=True) as mocked_exists:
-            result = parse_task_config(Const.RUN_UT, run_ut_config)
+            result = parse_task_config(Const.ACC_CHECK, acc_check_config)
             self.assertEqual(result.white_list, ["conv2d"])
             self.assertEqual(result.black_list, ["matmul"])
             self.assertEqual(result.error_data_path, '/home/dump_path')

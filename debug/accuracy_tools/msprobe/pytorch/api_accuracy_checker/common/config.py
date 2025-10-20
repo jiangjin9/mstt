@@ -19,12 +19,13 @@ import os
 from collections import namedtuple
 from msprobe.core.common.file_utils import load_yaml, check_file_or_directory_path
 from msprobe.core.common.utils import is_int
-from msprobe.pytorch.pt_config import RunUTConfig
+from msprobe.pytorch.pt_config import AccCheckConfig
 
 
-RunUtConfig = namedtuple('RunUtConfig', ['forward_content', 'backward_content', 'result_csv_path', 'details_csv_path',
-                                         'save_error_data', 'is_continue_run_ut', 'real_data_path', 'white_list',
-                                         'black_list', 'error_data_path'])
+AccCheckConfigTuple = namedtuple('AccCheckConfigTuple', ['forward_content', 'backward_content',
+                                                         'result_csv_path', 'details_csv_path', 'save_error_data',
+                                                         'is_continue_acc_check', 'real_data_path', 'white_list',
+                                                         'black_list', 'error_data_path'])
 
 
 class Config:
@@ -56,11 +57,11 @@ class Config:
         if key == 'precision' and (value < 0 or value > 20):
             raise ValueError("precision must be greater than or equal to 0 and less than 21")
         if key == 'white_list':
-            RunUTConfig.check_filter_list_config(key, value)
+            AccCheckConfig.check_filter_list_config(key, value)
         if key == 'black_list':
-            RunUTConfig.check_filter_list_config(key, value)
+            AccCheckConfig.check_filter_list_config(key, value)
         if key == 'error_data_path':
-            RunUTConfig.check_error_data_path_config(value)
+            AccCheckConfig.check_error_data_path_config(value)
         return value
 
 
@@ -82,16 +83,15 @@ class CheckerConfig:
         self.white_list = task_config.white_list
         self.black_list = task_config.black_list
         self.error_data_path = task_config.error_data_path
-    
 
-    def get_run_ut_config(self, **config_params):
-        return RunUtConfig(
+    def get_acc_check_config(self, **config_params):
+        return AccCheckConfigTuple(
             forward_content=config_params.get('forward_content'),
             backward_content=config_params.get('backward_content'),
             result_csv_path=config_params.get('result_csv_path'),
             details_csv_path=config_params.get('details_csv_path'),
             save_error_data=config_params.get('save_error_data'),
-            is_continue_run_ut=config_params.get('is_continue_run_ut'),
+            is_continue_acc_check=config_params.get('is_continue_acc_check'),
             real_data_path=config_params.get('real_data_path'),
             white_list=self.white_list.copy() if self.white_list else [],
             black_list=self.black_list.copy() if self.black_list else [],
