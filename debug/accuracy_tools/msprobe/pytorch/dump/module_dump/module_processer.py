@@ -146,17 +146,24 @@ class ModuleProcesser:
         modules_and_names_with_index = self.get_modules_and_names(models, recursive, module_names)
         for index, modules_and_names in modules_and_names_with_index.items():
             model = models if index == "-1" else models[int(index)]
-            for name, module in modules_and_names:
-                if recursive and module == model:
+            is_verl = "verl" in sys.modules
+        
+            for idx, (name, module) in enumerate(modules_and_names):
+                should_skip = (
+                    (recursive and module == model) or
+                    not is_torch_nn_module(module) or
+                    module.__class__.__name__ == "FullyShardedDataParallel" or
+                    (is_verl and (idx == 1 or idx == len(modules_and_names) - 1))
+                )
+                
+                if should_skip:
+                    if not is_torch_nn_module(module):
+                        logger.warning(
+                            f"The module dump does not support {type(module)} type. "
+                            f"The data dump for this module will be skipped."
+                        )
                     continue
-                if not is_torch_nn_module(module):
-                    logger.warning(
-                        f"The module dump does not support {type(module)} type. "
-                        f"The data dump for this module will be skipped."
-                    )
-                    continue
-                if module.__class__.__name__ == "FullyShardedDataParallel":
-                    continue
+
                 setattr(module, 'msprobe_hook', True)
                 module_index = (index + Const.SEP) if index != "-1" else ""
                 prefix_name = f'{BaseScope.Module_Type_Module}{Const.SEP}{module_index}{name}{Const.SEP}' + \
