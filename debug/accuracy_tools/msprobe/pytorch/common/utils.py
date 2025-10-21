@@ -39,7 +39,6 @@ except ImportError:
 else:
     is_gpu = False
 
-
 torch_without_guard_version = torch.__version__ >= '2.1'
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 
@@ -277,6 +276,24 @@ class Const:
         "int32_to_int64": ["cross_entropy"]
     }
 
+    DROPOUT_API_LIST = [
+        "Functional.dropout.",
+        "Functional.dropout1d.",
+        "Functional.dropout2d.",
+        "Functional.dropout3d.",
+        "Functional.alpha_dropout.",
+        "Functional.feature_alpha_dropout.",
+        "Torch.dropout.",
+        "Torch.dropout_.",
+        "Torch.alpha_dropout.",
+        "Torch.alpha_dropout_.",
+        "Torch.feature_alpha_dropout.",
+        "Torch.feature_alpha_dropout_.",
+        "Torch.feature_dropout.",
+        "Torch.feature_dropout_.",
+        "NPU._npu_dropout."
+    ]
+
 
 def get_tensor_rank(in_feat, out_feat):
     if dist.is_initialized():
@@ -401,12 +418,14 @@ def is_recomputation():
     Returns:
         bool: True if in the re-computation phase, False otherwise.
     """
+    if not call_stack:
+        try:
+            call_stack = inspect.stack()
+        except Exception as e:
+            logger.warning(
+                f"Failed to capture stack trace, recomputation validation may be incorrect, error info: {e}.")
+            return False
     backward_function_indices = []
-    try:
-        call_stack = inspect.stack()
-    except Exception as e:
-        logger.warning(f"Failed to capture stack trace, recomputation validation may be incorrect, error info: {e}.")
-        return False
 
     # Identify the function 'backward' is being executed within the 'torch/_tensor.py' file.
     for frame_info in call_stack:
@@ -416,7 +435,8 @@ def is_recomputation():
 
     # Identify indices in the call stack where the specific function is being executed
     for idx, frame_info in enumerate(call_stack):
-        if frame_info.function == Const.BACKWARD or frame_info.function == 'checkpoint_function_backward':
+        if (frame_info.function == Const.BACKWARD or frame_info.function == 'checkpoint_function_backward' and
+                "megatron" in frame_info.filename):
             backward_function_indices.append(idx)
 
     # Check if the execution is within 'torch/autograd/function.py' file
@@ -471,24 +491,3 @@ def register_forward_hook(module, forward_hook):
         module.register_forward_hook(forward_hook, with_kwargs=True)
     else:
         module.register_forward_hook(forward_hook)
-
-
-def save_api_data(api_data):
-    """Save data to io stream"""
-    try:
-        io_buff = io.BytesIO()
-        torch.save(api_data, io_buff)
-    except Exception as e:
-        raise RuntimeError(f"save api_data to io_buff failed") from e
-    return io_buff
-
-
-def load_api_data(api_data_bytes):
-    """Load data from bytes stream"""
-    try:
-        buffer = io.BytesIO(api_data_bytes)
-        buffer = torch.load(buffer, map_location="cpu")
-    except Exception as e:
-        raise RuntimeError(f"load api_data from bytes failed") from e
-    return buffer
-
