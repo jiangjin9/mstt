@@ -19,6 +19,6 @@ class TestReadNpyData(unittest.TestCase):
 
         result = read_npy_data('/fake/dir', 'file_name.npy')
 
-        mock_file_checker.assert_called_once_with('/fake/path/to/file.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX, False)
+        mock_file_checker.assert_called_once_with('/fake/path/to/file.npy', FileCheckConst.FILE, FileCheckConst.READ_ABLE, FileCheckConst.NUMPY_SUFFIX)
         mock_load_npy.assert_called_once_with('/fake/path/to/file.npy')
         self.assertTrue(np.array_equal(result, np.array([1.0, 2.0, 3.0])))
