@@ -31,7 +31,7 @@ from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import get_v
 from msprobe.pytorch.api_accuracy_checker.compare.compare import Comparator
 from msprobe.pytorch.common import parse_json_info_forward_backward
 from msprobe.pytorch.common.log import logger
-from msprobe.core.common.file_utils import FileChecker, check_link, \
+from msprobe.core.common.file_utils import FileChecker, check_file_suffix, check_link, FileOpen, \
     create_directory, load_json, save_json, read_csv
 from msprobe.core.common.file_utils import remove_path
 from msprobe.core.common.const import FileCheckConst, Const
