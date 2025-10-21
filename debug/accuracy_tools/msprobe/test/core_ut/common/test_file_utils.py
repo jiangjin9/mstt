@@ -1,10 +1,9 @@
+import tempfile
 import unittest
 from unittest.mock import patch, mock_open, MagicMock
 from zipfile import ZipFile, ZipInfo
-import tempfile
 
 import pytest
-
 from msprobe.core.common.file_utils import *
 
 
@@ -512,12 +511,12 @@ class TestDirectoryChecks:
         self.test_dir = tmp_path / "test_dir"
         self.test_file = tmp_path / "test_file"
 
-    def test_check_dirpath_before_read(self):
+    def test_check_dirpath_permission(self):
         with patch('msprobe.core.common.file_utils.check_others_writable', return_value=True), \
                 patch('msprobe.core.common.file_utils.check_path_owner_consistent',
                       side_effect=FileCheckException(0)), \
                 patch('msprobe.core.common.file_utils.logger') as mock_logger:
-            check_dirpath_before_read(self.test_dir)
+            check_dirpath_permission(self.test_dir)
             assert mock_logger.warning.call_count == 2
 
     def test_check_file_or_directory_path(self):
