@@ -583,6 +583,23 @@ class GraphUtils:
             return False
 
         return True
+    
+    @staticmethod
+    def escape_html(input_str):
+        """
+        将字符串中的特殊 HTML 字符转义为 HTML 实体。
+        """
+        html_escape_map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+            '/': '&#x2F;',
+        }
+        # 使用 str.translate 配合 str.maketrans 提高性能
+        translate_table = str.maketrans(html_escape_map)
+        return input_str.translate(translate_table)
 
     @staticmethod
     def validate_colors_param(colors_json: str):
@@ -629,5 +646,7 @@ class GraphUtils:
             desc = value.get('description', '')
             if not GraphUtils.is_safe_string(desc):
                 return False, f"description 包含恶意内容或格式错误: {key}", {}
+            desc=f'{desc}<a href=\'console.log(123)\'></a>'
+            value['description'] = GraphUtils.escape_html(desc)
 
         return True, None, colors_json
