@@ -16,19 +16,19 @@ use tokio::sync::oneshot;
 use crate::commands::Point;
 use crate::commands::utils::check_path;
 use crate::errors::app_error::AppResult;
-use crate::commands::utils::elk::{elk_to_js_layout, model_to_elk, run_elk_layout, JSEdge, JSLayoutRet, JSNode};
+use crate::commands::utils::elk::{layout_by_elk, JSEdge, JSLayoutRet, JSNode};
 
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Serialize, Encode, Decode)]
 pub struct RenderNode {
     #[bincode(with_serde)]
-    id: String,
+    pub id: String,
     pub x: i32,
     pub y: i32,
     pub width: i32,
     pub height: i32,
     #[bincode(with_serde)]
-    opType: String,
+    pub opType: String,
 }
 
 impl From<JSNode> for RenderNode {
@@ -90,17 +90,17 @@ fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
 
 #[derive(Clone, Serialize, Encode, Decode, Debug)]
 pub struct RenderEdge {
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
     #[bincode(with_serde)]
-    source: String,
+    pub source: String,
     #[bincode(with_serde)]
-    target: String,
-    points: Vec<Point>,
+    pub target: String,
+    pub points: Vec<Point>,
     #[bincode(with_serde)]
-    path: String,
+    pub path: String,
 }
 
 impl From<JSEdge> for RenderEdge {
@@ -258,19 +258,11 @@ async fn layout_iterative(handle: &AppHandle, model: Model, is_cancelled: &Arc<A
 async fn layout_single_graph(handle: &AppHandle, model: Model) {
     let s3 = Instant::now();
 
-    // 1. Model -> ELK JSON
-    let elk_json = model_to_elk(&model);
-
-    // 2. 调用 ELK 可执行
-    let out_json = run_elk_layout(handle, &elk_json).await.unwrap();
-
+    let js_ret = layout_by_elk(&handle, &model).await;
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
-
-    // 3. ELK JSON -> JSLayoutRet
-    let js_ret: JSLayoutRet = elk_to_js_layout(&out_json);
     println!("> e:{}, v:{}", js_ret.edges.len(), js_ret.nodes.len());
-
-    // 4. 合并 emit
+    // 合并 emit
     let result = merge_ret(js_ret, model);
+
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
 }

@@ -6,7 +6,7 @@ pub mod cache_tests {
     use std::{env, fs};
     use std::time::SystemTime;
     use parser::parse_bin;
-    use visualization_lib::commands::layout_bin::layout_model;
+    use visualization_lib::commands::layout_bin::{RenderEdge, RenderNode};
     use visualization_lib::commands::utils::cache::{load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 
     #[test]
@@ -17,14 +17,33 @@ pub mod cache_tests {
         let cache_path = current_dir.join(r#"tests\data\cache"#);
         
         let model = parse_bin(path).unwrap();
-        let (nodes, edges, clusters) = layout_model(&model);
-        println!("> encode v:{}, e:{}", nodes.len(), edges.len());
+        println!("> encode v:{}, e:{}", model.nodes.len(), model.edges.len());
 
         let name = &model.name.clone();
         let result = LayoutCacheEntry {
-            nodes,
-            edges,
-            clusters,
+            nodes: model.nodes.into_iter().map(|(_, v)| {
+                RenderNode {
+                    id: v.name,
+                    x: 0,
+                    y: 0,
+                    width: 30,
+                    height: 10,
+                    opType: v.opType,
+                }
+            }).collect(),
+            edges: model.edges.into_iter().map(|(f, t)| {
+                RenderEdge {
+                    source: f,
+                    target: t,
+                    points: vec![],
+                    x: 0,
+                    y: 0,
+                    width: 30,
+                    height: 10,
+                    path: smartstring::alias::String::from(""),
+                }
+            }).collect(),
+            clusters: vec![],
             create_at: SystemTime::now(),
         };
 

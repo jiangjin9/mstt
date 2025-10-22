@@ -16,6 +16,7 @@ use crate::errors::app_error::AppResult;
 pub struct LayoutCacheEntry {
     pub nodes: Vec<RenderNode>,
     pub edges: Vec<RenderEdge>,
+    pub clusters: Vec<String>,
     pub create_at: SystemTime,
 }
 
