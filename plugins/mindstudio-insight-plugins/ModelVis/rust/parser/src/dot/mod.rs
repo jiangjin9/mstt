@@ -13,13 +13,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub mod record_field;
 
 use std::{
     fs::File,
     io::{BufReader, Read},
 };
 
-use ahash::{HashMap, HashMapExt};
+use ahash::{HashMap, HashMapExt, HashSet, HashSetExt};
 use anyhow::{Result, anyhow};
 use graphviz_rust::dot_structures::{
     Attribute, Edge as DotEdge, EdgeTy, Graph, GraphAttributes, Id, Node as DotNode, Stmt,
@@ -27,7 +28,11 @@ use graphviz_rust::dot_structures::{
 };
 use smartstring::alias::String;
 
-use crate::{AttrValue, Model, Node, StdString, Subgraph};
+use crate::{AttrValue, Model, Node, StdString};
+use crate::dot::record_field::parse_record_label;
+
+static IGNORE_NODE_ATTRS: [&'static str; 7] = ["pos", "fillcolor", "fontcolor", "height", "rects",
+    "style", "width"];
 
 pub fn read_dot(path: &str) -> Result<StdString> {
     let file = File::open(path)?;
@@ -43,6 +48,8 @@ struct DotParsingContext {
     edges: Vec<(String, String)>,
     graph_attributes: HashMap<String, String>,
     subgraphs: HashMap<String, Model>,
+    clusters: HashMap<String, HashSet<String>>,
+    current_subgraph: Option<String>,
 }
 
 impl DotParsingContext {
@@ -52,6 +59,8 @@ impl DotParsingContext {
             edges: Vec::new(),
             graph_attributes: HashMap::new(),
             subgraphs: HashMap::new(),
+            clusters: HashMap::new(),
+            current_subgraph: None,
         }
     }
 
@@ -79,16 +88,13 @@ impl DotParsingContext {
 
     fn process_subgraph(&mut self, sg: &DotSubgraph) -> Result<()> {
         let name = plain_id(&sg.id)?;
-        
-        let mut ctx = DotParsingContext::new();
+        let prev_parent = self.current_subgraph.take();
+        self.current_subgraph = Some(name);
         for stmt in &sg.stmts {
-            ctx.process_statement(stmt)?;
+            self.process_statement(stmt)?;
         }
-        ctx.populate_node_connections();
 
-        self.subgraphs
-            .entry(name.clone())
-            .or_insert_with(|| ctx.into_model(name));
+        self.current_subgraph = prev_parent;
 
         Ok(())
     }
@@ -96,22 +102,41 @@ impl DotParsingContext {
     fn process_node(&mut self, n: &DotNode) -> Result<()> {
         let node_id = plain_id(&n.id.0)?;
 
-        let mut op_type = node_id.clone();
+        let op_type: String = if let Some(pos) = node_id.rfind('_') {
+            &node_id[0..pos]
+        } else {
+            &node_id
+        }.to_string().into();
         let mut attributes = HashMap::new();
+        let mut is_record = false;
+        let mut label_raw: String = String::new();
 
         for attr in &n.attributes {
             let key = plain_id(&attr.0)?;
-            if &key == "pos" {
-                return Ok(());
+            if IGNORE_NODE_ATTRS.contains(&key.as_str()) {
+                continue;
             }
-
             let value = plain_id(&attr.1)?;
-
-            if key == "label" {
-                op_type = value.clone();
+            // shape=record 是记录式节点，label 将会是：label="{{Name=a|Age=b}|{Math=c|Physics=d|Chem=e}|Grade=f}"
+            if key == "shape" && value == "record" {
+                is_record = true;
+                continue;
             }
+            if key != "label" {
+                attributes.insert(key, AttrValue::StringLike(value));
+                continue;
+            }
+            label_raw = value;
+        }
 
-            attributes.insert(key, AttrValue::StringLike(value));
+        if is_record {
+            // 解析 label 的值
+            let structured = parse_record_label(label_raw.as_str())?;
+            for kv in structured.into_iter() {
+                attributes.insert(kv.key, AttrValue::StringLike(kv.value));
+            }
+        } else {
+            attributes.insert(String::from("label"), AttrValue::StringLike(label_raw));
         }
 
         let node = Node {
@@ -126,14 +151,23 @@ impl DotParsingContext {
 
         self.nodes.insert(node_id.clone(), node);
 
+        if let Some(subgraph) = &self.current_subgraph {
+            self.clusters.entry(subgraph.clone()).or_insert_with(HashSet::new).insert(node_id);
+        }
+
         Ok(())
     }
 
     fn ensure_node_exists(&mut self, node_id: String) {
         if !self.nodes.contains_key(&node_id) {
+            let op_type: String = if let Some(pos) = node_id.find('_') {
+                &node_id[0..pos]
+            } else {
+                &node_id
+            }.to_string().into();
             let node = Node {
                 name: node_id.clone(),
-                opType: node_id.clone(),
+                opType: op_type,
                 input: Vec::new(),
                 output: Vec::new(),
                 attributes: HashMap::new(),
@@ -141,6 +175,10 @@ impl DotParsingContext {
                 dynamic: false,
             };
             self.nodes.insert(node_id.clone(), node);
+
+            if let Some(subgraph) = &self.current_subgraph {
+                self.clusters.entry(subgraph.clone()).or_insert_with(HashSet::new).insert(node_id);
+            }
         }
     }
 
@@ -182,30 +220,34 @@ impl DotParsingContext {
     }
 
     fn process_attribute(&mut self, attr: &Attribute) -> Result<()> {
-        let key = plain_id(&attr.0)?;
-        if &key == "pos" {
-            return Ok(());
-        }
-
-        let value = plain_id(&attr.1)?;
-        self.graph_attributes.insert(key, value);
-        Ok(())
-    }
-
-    fn process_graph_attribute(&mut self, ga: &GraphAttributes) -> Result<()> {
-        let attributes = match ga {
-            GraphAttributes::Graph(attrs) => attrs,
-            _ => return Ok(()),
-        };
-
-        for attr in attributes {
+        if self.current_subgraph.is_none() {
             let key = plain_id(&attr.0)?;
-            if &key == "pos" || &key == "bb" || &key == "size" {
-                continue;
+            if &key == "pos" {
+                return Ok(());
             }
 
             let value = plain_id(&attr.1)?;
             self.graph_attributes.insert(key, value);
+        }
+        Ok(())
+    }
+
+    fn process_graph_attribute(&mut self, ga: &GraphAttributes) -> Result<()> {
+        if self.current_subgraph.is_none() {
+            let attributes = match ga {
+                GraphAttributes::Graph(attrs) => attrs,
+                _ => return Ok(()),
+            };
+
+            for attr in attributes {
+                let key = plain_id(&attr.0)?;
+                if &key == "pos" || &key == "bb" || &key == "size" {
+                    continue;
+                }
+
+                let value = plain_id(&attr.1)?;
+                self.graph_attributes.insert(key, value);
+            }
         }
 
         Ok(())
@@ -226,7 +268,14 @@ impl DotParsingContext {
 fn plain_id(id: &Id) -> Result<String> {
     match id {
         Id::Plain(p) => Ok(String::from(p)),
-        Id::Escaped(e) => Ok(String::new()),
+        Id::Escaped(s) => {
+            let s = s.trim();
+            if s.starts_with('"') && s.ends_with('"') && s.len() >= 2 {
+                Ok(String::from(&s[1..s.len() - 1]))
+            } else {
+                Ok(String::from(s))
+            }
+        },
         _ => Err(anyhow!(format!("Only Plaint Text id is supported, actual: {id}"))),
     }
 }
