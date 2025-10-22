@@ -12,7 +12,7 @@ from msprobe.core.common.utils import CompareException
 from msprobe.pytorch.api_accuracy_checker.compare.compare import Comparator
 from msprobe.pytorch.api_accuracy_checker.compare.compare_utils import DETAIL_TEST_ROWS
 from msprobe.pytorch.api_accuracy_checker.compare.compare_column import CompareColumn
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import UtDataInfo
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import UtDataInfo
 
 current_time = time.strftime("%Y%m%d%H%M%S")
 RESULT_FILE_NAME = "accuracy_checking_result_" + current_time + ".csv"
@@ -26,8 +26,8 @@ class TestCompare(unittest.TestCase):
         os.mkdir(self.output_path, mode=0o750)
         self.result_csv_path = os.path.join(self.output_path, RESULT_FILE_NAME)
         self.details_csv_path = os.path.join(self.output_path, DETAILS_FILE_NAME)
-        self.is_continue_run_ut = False
-        self.compare = Comparator(self.result_csv_path, self.details_csv_path, self.is_continue_run_ut)
+        self.is_continue_acc_check = False
+        self.compare = Comparator(self.result_csv_path, self.details_csv_path, self.is_continue_acc_check)
 
     def tearDown(self) -> None:
         if os.path.exists(self.output_path):
@@ -354,7 +354,7 @@ class TestCompare(unittest.TestCase):
 
         self.assertEqual(status, "pass")
 
-    def test_get_run_ut_detail_success(self):
+    def test_get_acc_check_detail_success(self):
         # Arrange
         test_result = [
             "test_subject",  # subject_prefix
@@ -365,7 +365,7 @@ class TestCompare(unittest.TestCase):
         ]
         
         # Act
-        result = self.compare._get_run_ut_detail(test_result)
+        result = self.compare._get_acc_check_detail(test_result)
 
         # Assert
         expected_result = [
@@ -377,7 +377,7 @@ class TestCompare(unittest.TestCase):
         self.assertEqual(result, expected_result)
 
     @patch('msprobe.pytorch.api_accuracy_checker.compare.compare.logger')
-    def test_get_run_ut_detail_index_error(self, mock_logger):
+    def test_get_acc_check_detail_index_error(self, mock_logger):
         # Arrange
         test_result = [
             "test_subject",  # subject_prefix
@@ -386,7 +386,7 @@ class TestCompare(unittest.TestCase):
 
         # Act and Assert
         with self.assertRaises(CompareException):
-            self.compare._get_run_ut_detail(test_result)
+            self.compare._get_acc_check_detail(test_result)
         mock_logger.error.assert_called_once_with("List index out of bounds when writing detail CSV.")
 
     @patch('msprobe.pytorch.api_accuracy_checker.compare.compare.write_csv')
@@ -435,7 +435,7 @@ class TestCompare(unittest.TestCase):
         mock_write_csv.assert_called_once()
 
     @patch('msprobe.pytorch.api_accuracy_checker.compare.compare.write_csv')
-    @patch('msprobe.pytorch.api_accuracy_checker.compare.compare.Comparator._get_run_ut_detail')
+    @patch('msprobe.pytorch.api_accuracy_checker.compare.compare.Comparator._get_acc_check_detail')
     @patch('msprobe.pytorch.api_accuracy_checker.compare.compare.Comparator.get_path_from_rank')
     def test_write_detail_csv(self, mock_get_path, mock_get_detail, mock_write_csv):
         test_result = ['test_result']

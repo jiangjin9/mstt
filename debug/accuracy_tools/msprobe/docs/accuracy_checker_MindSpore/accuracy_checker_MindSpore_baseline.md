@@ -1,8 +1,8 @@
 # MindSpore 场景的精度预检基线
 
-## "multi_run_ut"模式精度预检耗时参考基线
+## "multi_acc_check"模式精度预检耗时参考基线
 
-该基线为MindSpore框架下，使用"multi_run_ut"模式精度预检耗时参考基线。本基线测试了38B语言大模型在不同卡数下耗时的变化。
+该基线为MindSpore框架下，使用"multi_acc_check"模式精度预检耗时参考基线。本基线测试了38B语言大模型在不同卡数下耗时的变化。
 
 ### 38B语言大模型
 

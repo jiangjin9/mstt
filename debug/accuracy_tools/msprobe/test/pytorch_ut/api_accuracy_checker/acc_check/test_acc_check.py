@@ -5,10 +5,10 @@ import shutil
 import tempfile
 import unittest
 from unittest.mock import patch, DEFAULT
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import *
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import *
 from msprobe.core.common.file_utils import get_json_contents, create_directory, save_json, write_csv
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import UtDataInfo, exec_api
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import UtDataInfo, exec_api
 
 base_dir = os.path.dirname(os.path.realpath(__file__))
 forward_file = os.path.join(base_dir, "forward.json")
@@ -61,21 +61,21 @@ class TestFileCheck(unittest.TestCase):
         args = Args(config_path=self.soft_json_path, api_info_path=self.hard_json_path, out_path=self.hard_path)
 
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.SOFT_LINK_ERROR)
 
     def test_api_info_path_soft_link_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.soft_json_path, out_path=self.hard_path)
 
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.SOFT_LINK_ERROR)
 
     def test_out_path_soft_link_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.hard_json_path, out_path=self.soft_path)
 
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.SOFT_LINK_ERROR)
 
     def test_result_csv_path_soft_link_check(self):
@@ -83,63 +83,63 @@ class TestFileCheck(unittest.TestCase):
                     result_csv_path=self.csv_path)
 
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.SOFT_LINK_ERROR)
 
     def test_config_path_empty_check(self):
         args = Args(config_path=self.empty_path, api_info_path=self.hard_json_path, out_path=self.hard_path)
 
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_api_info_path_empty_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.empty_path, out_path=self.hard_path)
 
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_out_path_empty_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.hard_json_path, out_path=self.empty_path)
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_result_csv_path_empty_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.hard_json_path, out_path=self.hard_path,
                     result_csv_path=self.empty_path)
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_config_path_invalid_check(self):
         args = Args(config_path=123, api_info_path=self.hard_json_path, out_path=self.hard_path)
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_api_info_path_invalid_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path="123", out_path=self.hard_path)
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_out_path_invalid_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.hard_json_path, out_path=123)
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
     def test_result_csv_path_invalid_check(self):
         args = Args(config_path=self.hard_json_path, api_info_path=self.hard_json_path, out_path=self.hard_path,
                     result_csv_path=123)
         with self.assertRaises(Exception) as context:
-            run_ut_command(args)
+            acc_check_command(args)
             self.assertEqual(context.exception.code, FileCheckException.ILLEGAL_PATH_ERROR)
 
 
-class TestRunUtMethods(unittest.TestCase):
+class TestAccCheckMethods(unittest.TestCase):
     def test_exec_api(self):
         api_info = copy.deepcopy(api_info_dict)
 
@@ -244,21 +244,21 @@ class TestRunUtMethods(unittest.TestCase):
         self.assertTrue(result)
 
     def test_check_need_grad_given_out_kwarg_then_return_false(self):
-        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import check_need_grad
+        from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import check_need_grad
 
         api_info_dict = {"input_kwargs": {"out": True}}
         result = check_need_grad(api_info_dict)
         self.assertFalse(result)
 
     def test_check_need_grad_given_no_out_kwarg_then_return_true(self):
-        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import check_need_grad
+        from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import check_need_grad
 
         api_info_dict = {"input_kwargs": {}}
         result = check_need_grad(api_info_dict)
         self.assertTrue(result)
 
     def test_preprocess_forward_content_given_duplicate_apis_then_filter(self):
-        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import preprocess_forward_content
+        from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import preprocess_forward_content
 
         forward_content = {
             "torch.add_1": {"input_args": [{"value": 1}], "input_kwargs": {}},
@@ -274,7 +274,7 @@ class TestRunUtMethods(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.test_dir = self.temp_dir.name
 
-        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import initialize_save_error_data
+        from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import initialize_save_error_data
 
         error_data_path = os.path.join(self.test_dir, "error_data")
         result = initialize_save_error_data(error_data_path)
