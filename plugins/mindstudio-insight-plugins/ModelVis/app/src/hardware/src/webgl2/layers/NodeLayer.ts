@@ -81,8 +81,6 @@ export class NodeLayer extends Layer {
   render(data: LayerData, style: LayerStyle, options: PaintContext) {
     const allNodes = data[this.type] ?? []
 
-    if (!allNodes.length) return
-
     this.updateSpatialIndex(allNodes)
 
     const strokeWidthDefault = style.paint["node-stroke-width"]

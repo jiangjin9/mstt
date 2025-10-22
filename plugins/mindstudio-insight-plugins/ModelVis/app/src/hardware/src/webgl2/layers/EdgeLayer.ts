@@ -74,7 +74,7 @@ export class EdgeLayer extends Layer {
   render(data: LayerData, style: LayerStyle, options: PaintContext) {
     const { transform, viewport } = options
     const edges = data[this.type] ?? []
-    if (!edges.length || transform.scale < 0.4) return
+    if (transform.scale < 0.4) return
 
     const allSegments: Segment[] = [];
     edges.forEach((edge: RenderEdge) => {

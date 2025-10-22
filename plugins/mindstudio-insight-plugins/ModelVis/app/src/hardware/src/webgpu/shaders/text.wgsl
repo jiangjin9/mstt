@@ -59,14 +59,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4f {
     let adaptiveW = max(fwidth(sigDist), 0.001);
 
     var w: f32 = adaptiveW;
-    if (in.scale > 1.8) {
-        w = adaptiveW;
+    if (in.scale > 1.4) {
+      w = adaptiveW;
+    } else if (in.scale > 1.2){
+      w = in.scale * 0.3;
     } else if (in.scale > 1.0) {
-        w = in.scale * 0.2;
+      w = in.scale * 0.6;
+    } else if (in.scale > 0.88) {
+      w = in.scale * 0.7;
+    } else if (in.scale > 0.8) {
+      w = in.scale * 0.9;
+    } else if (in.scale > 0.7) {
+      w = in.scale * 1.0;
     } else {
-        w = (1.0 - in.scale) * 2.0;
+      w = in.scale * 1.3;
     }
-
     let alpha = smoothstep(-w, w, d);
 
     return vec4f(in.color.rgb, in.color.a * alpha);

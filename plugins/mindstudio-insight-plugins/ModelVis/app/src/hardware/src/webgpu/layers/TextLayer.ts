@@ -41,7 +41,7 @@ export class TextLayer extends Layer {
   }
 
   render(renderPass: GPURenderPassEncoder, data: LayerData, options: PaintContext) {
-    if (options.transform.scale < 0.8) return
+    if (options.transform.scale < 0.65) return
     if (!this.gpuInstanceBuffer || !this.gpuArgsBuffer) return
     this.textProgram.drawIndirect({
       renderPass,
