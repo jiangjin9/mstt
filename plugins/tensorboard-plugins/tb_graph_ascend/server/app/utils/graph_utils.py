@@ -448,7 +448,7 @@ class GraphUtils:
                 # 如果是root用户，跳过后续权限检查
                 if current_uid == 0:
                     logger.warning("Security: Running as root, permission checks bypassed. Proceed with caution.")
-                    return True, None
+                    return True, None 
                 # 属主检查
                 if st.st_uid != current_uid:
                     raise PermissionError(
