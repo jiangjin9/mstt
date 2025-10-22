@@ -79,6 +79,7 @@ class DataWriter:
                         "type": data["type"],
                         "dtype": data["dtype"],
                         "shape": data["shape"],
+                        "layout": data["layout"],
                         "Max": stat_values[0],
                         "Min": stat_values[1],
                         "Mean": stat_values[2],
