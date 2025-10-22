@@ -298,7 +298,7 @@ def extract_tensors_grad(args, depth=0):
         if isinstance(arg, torch.Tensor):
             grads.append(arg.grad)
         elif isinstance(arg, (list, tuple)):
-            grads.extend(extract_tensors_grad(arg, depth+1))
+            grads.extend(extract_tensors_grad(arg, depth + 1))
     return grads
 
 
