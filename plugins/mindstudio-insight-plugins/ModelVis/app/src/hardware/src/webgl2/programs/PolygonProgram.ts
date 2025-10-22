@@ -1,0 +1,52 @@
+import shaders from "../shaders"
+import { Program } from "./Program"
+
+export class PolygonProgram extends Program {
+  maxNodes = 100000
+  uniformLoc: Record<string, WebGLUniformLocation | null> = {}
+
+  async initialize() {
+    this.instanceBuffer = this.createBuffer(this.maxNodes * 10 * 4)
+    const { vertexShader, fragmentShader } = shaders.polygon
+    this.program = this.createProgram(vertexShader, fragmentShader)
+    const gl = this.gl
+    this.uniformLoc.uScale = gl.getUniformLocation(this.program, "uScale")
+    this.uniformLoc.uTranslate = gl.getUniformLocation(this.program, "uTranslate")
+    this.uniformLoc.uResolution = gl.getUniformLocation(this.program, "uResolution")
+    this.vao = gl.createVertexArray()!
+    gl.bindVertexArray(this.vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer)
+    const stride = 10 * 4
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, stride, 0)
+    gl.vertexAttribDivisor(0, 1)
+    gl.enableVertexAttribArray(1)
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 8)
+    gl.vertexAttribDivisor(1, 1)
+    gl.enableVertexAttribArray(2)
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 16)
+    gl.vertexAttribDivisor(2, 1)
+    gl.enableVertexAttribArray(3)
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 32)
+    gl.vertexAttribDivisor(3, 1)
+    gl.enableVertexAttribArray(4)
+    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 36)
+    gl.vertexAttribDivisor(4, 1)
+    gl.bindVertexArray(null)
+  }
+
+  draw(params: {
+    instanceCount: number
+    uniformData: Float32Array
+  }) {
+    const gl = this.gl
+    const { instanceCount, uniformData } = params
+    gl.useProgram(this.program)
+    gl.uniform2f(this.uniformLoc.uScale, uniformData[0], uniformData[1])
+    gl.uniform2f(this.uniformLoc.uTranslate, uniformData[8], uniformData[9])
+    gl.uniform2f(this.uniformLoc.uResolution, uniformData[12], uniformData[13])
+    gl.bindVertexArray(this.vao)
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, instanceCount)
+    gl.bindVertexArray(null)
+  }
+}

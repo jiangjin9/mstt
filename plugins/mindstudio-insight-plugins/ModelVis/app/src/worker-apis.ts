@@ -56,8 +56,10 @@ export const drawThumbnail = () => {
 export const workerNewProj = (data: NodesEdges) =>
     WebWorker.postMessage({ type: "new-proj", data })
 
-export const workerTransform = (translate: Translate, zoom: number) =>
+export const workerTransform = (translate: Translate, zoom: number) =>{
     WebWorker.postMessage({ type: "transform", translate, zoom })
+
+}
 
 type MainThreadResizePayload = Omit<ResizePayload, "type">
 export const workerResize = (payload: MainThreadResizePayload) => {

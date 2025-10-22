@@ -46,19 +46,19 @@ const useWorkerMessage = () => {
                     break
 
                 case "hit-test/ret": {
-                    const ret = payload?.data
-                    if (ret?.id) {
+                    const { type = null, data } = payload.data
+
+                    if (type === "node") {
                         if (payload.currentGraph) {
                             setCurrentGraph(payload.currentGraph)
                             setTranslate(payload.translate)
                         } else {
-                            update(ret.id)
+                            update(data.id)
                         }
                     }
-                    else if (ret?.source) update({
-                        source: ret?.source, target: ret?.target
-                    })
-                    else clear()
+                    else if (type === "edge") {
+                        update({ source: data.source, target: data.target })
+                    } else clear()
                     break
                 }
 
@@ -69,7 +69,8 @@ const useWorkerMessage = () => {
                 case "thumbnail/info":
                     setThumbnailInfo(payload.thumbnailInfo)
                     break
-
+                default:
+                    console.log(payload)
             }
         }
 

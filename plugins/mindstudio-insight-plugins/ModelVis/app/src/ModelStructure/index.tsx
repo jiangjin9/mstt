@@ -111,8 +111,8 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
       return oVal
     }))
 
-    const px = (clientX - bbox.left - translate.x) / zoom
-    const py = (clientY - bbox.top - translate.y) / zoom
+    const px = clientX - bbox.left
+    const py = clientY - bbox.top
 
     workerHitTest(px, py, allGraphs, translateCache)
   }

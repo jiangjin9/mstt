@@ -22,7 +22,11 @@ export default defineConfig({
     plugins: [pluginJoinCls(), pluginReact(), pluginSvgr()],
     tools: {
         rspack(_, { addRules }) {
-            addRules([{ test: /\.lottie$/, type: "asset/resource" }])
+            addRules([
+                { test: /\.lottie$/, type: "asset/resource" },
+                { test: /\.wgsl$/, type: 'asset/source', },
+                { test: /\.glsl$/, type: "asset/source" }
+            ])
         },
         postcss: (_, { addPlugins }) => {
             addPlugins(require("@tailwindcss/postcss"))

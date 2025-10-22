@@ -52,7 +52,7 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
       x: innerWidth / 2 - (x + width / 2) * zoom,
       y: innerHeight / 2 - (y + height / 2) * zoom
     }, 500)
-    workerHighlight(node)
+    workerHighlight([{ type: "node", data: node }])
   }
 
   return <div
