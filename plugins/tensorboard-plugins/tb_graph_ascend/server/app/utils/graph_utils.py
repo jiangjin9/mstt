@@ -646,7 +646,6 @@ class GraphUtils:
             desc = value.get('description', '')
             if not GraphUtils.is_safe_string(desc):
                 return False, f"description 包含恶意内容或格式错误: {key}", {}
-            desc=f'{desc}<a href=\'console.log(123)\'></a>'
             value['description'] = GraphUtils.escape_html(desc)
 
         return True, None, colors_json
