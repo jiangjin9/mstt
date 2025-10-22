@@ -11,7 +11,6 @@ use rayon::prelude::*;
 use crate::gspan::{
     misc::{
         get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, is_inner_support_greater,
-        support,
     },
     models::{
         dfs_code::DFSCode, edge::Edge, graph::Graph, history::History, projected::Projected,
@@ -61,16 +60,20 @@ impl GSpan {
         );
 
         // 1. Find single node frequent fsg, if requested
-        let mut single_vertex_graph_map: BTreeMap<
-            usize,
-            BTreeMap<usize, (FxHashSet<usize>, usize)>,
-        > = BTreeMap::new();
-        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
+        // FIXME: 待处理 == 1 时，result 应如何加入 single_vertex_frequent_map, single_vertex_label_frequent_map,
         if self.max_pat_min <= 1 {
+            let mut single_vertex_graph_map: BTreeMap<
+                usize,
+                BTreeMap<usize, (FxHashSet<usize>, usize)>,
+            > = BTreeMap::new();
+            let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
             self.find_frequent_single_vertex(
                 &mut single_vertex_graph_map,
                 &mut single_vertex_label_frequent_map,
             );
+        }
+        if self.max_pat_max < 2 {
+            return result;
         }
 
         // 2. Subgraphs > Vertices
@@ -139,7 +142,6 @@ impl GSpan {
         for r in results {
             result.merge(&r);
         }
-
         result
     }
 
@@ -168,19 +170,23 @@ impl GSpan {
         }
     }
 
+    /// 挖掘算法，如果是停止挖掘，则说明结果不符合要求，返回 false
+    /// 如果函数正常完成，则说明结构符合要求，返回 true
     fn sub_mining(
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
         result: &mut MaxDFSCodeGraphResult,
-    ) {
+    ) -> bool {
+        // FIXME: 投影去重：处理星形图导致的投影爆炸问题（原理是提前去除非 min-DFSCode 的投影）
         if self.should_stop_mining(projected, dfs_code) {
-            return;
+            return false;
         }
+        result.add_value(dfs_code, projected);
 
         /*
          * We just outputted a frequent sub-graph. As it is frequent enough, so
-         * mingt be its (n+1)-extension-graphs, hence we enumerate them all.
+         * might be its (n+1)-extension-graphs, hence we enumerate them all.
          */
         let min_rm_path = dfs_code.build_rm_path();
         let min_label = dfs_code.get_dfs(0).from_label;
@@ -201,7 +207,7 @@ impl GSpan {
                     Vertex::NIL_V_LABEL,
                 );
                 self.sub_mining(e_label_value, dfs_code, result);
-                dfs_code.pop_with_set_result(e_label_value, result);
+                dfs_code.pop();
             }
         }
         // .. forward
@@ -216,10 +222,11 @@ impl GSpan {
                         to_label_key,
                     );
                     self.sub_mining(to_label_value, dfs_code, result);
-                    dfs_code.pop_with_set_result(to_label_value, result);
+                    dfs_code.pop();
                 }
             }
         }
+        true
     }
 
     pub fn generate_next_root<'a>(
@@ -242,12 +249,12 @@ impl GSpan {
         // Enumerate all possible one edge extensions of the current substructure.
         for a_projected in projected.projections.iter() {
             let gid = a_projected.gid;
-            let history = History::build(a_projected);
+            let history = History::build(&self.trans[gid], a_projected);
 
             // backward
             for i in (0..min_rm_path.len()).rev() {
                 let e = get_backward(
-                    self.trans.get(gid).unwrap(),
+                    &self.trans[gid],
                     history.histories.get(min_rm_path[i]).unwrap(),
                     history.histories.get(min_rm_path[0]).unwrap(),
                     &history,
@@ -288,7 +295,7 @@ impl GSpan {
                 if edges.is_empty() {
                     continue;
                 }
-                for it in &edges {
+                for it in edges {
                     let key_1 = dfs_code.get_dfs(*a_rm_path).from;
                     let root_1 = new_fwd_root.entry(key_1).or_default();
                     let key_2 = &it.e_label;
@@ -302,16 +309,17 @@ impl GSpan {
         (new_fwd_root, new_bck_root)
     }
 
+    /// 停止挖掘函数，其中的支持度算法使用单图模式，如果是多图情况需要用下方的函数
+    /// // Check if the pattern is frequent enough, between graphs
+    /// let sup: usize = support(projected);
+    /// if sup < self.min_sup {
+    ///     return true;
+    /// }
     fn should_stop_mining(
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
     ) -> bool {
-        // Check if the pattern is frequent enough, between graphs
-        let sup: usize = support(projected);
-        if sup < self.min_sup {
-            return true;
-        }
         // Check if the pattern is frequent enough, within graphs
         if !is_inner_support_greater(projected, self.inner_min_sup) {
             return true;
@@ -392,7 +400,7 @@ impl GSpan {
     /**
      * 根据当前的 DFSCode 序列重构出图
      * 以边序列遍历方式递归构造这幅图的最小 min-DFSCode
-     * 每一步递归过程都对 DFSCode 序列合 min-DFSCode 序列进行对比，一旦有某个 DFSCode 不同，那么这个 DFSCode 就不是最小的，可以剪枝
+     * 每一步递归过程都对 DFSCode 序列和 min-DFSCode 序列进行对比，一旦有某个 DFSCode 不同，那么这个 DFSCode 就不是最小的，可以剪枝
      */
     fn is_min_dfscode(
         &self,
@@ -486,7 +494,10 @@ impl GSpan {
         let mut new_to: usize = 0;
         // 逆序获取 min_rm_path
         // min_rm_path 原本是从大到小的 dfs_vec 索引，逆过来就是从小到大
-        for i in (1..min_rm_path.len()).rev() {
+        // 在无向图情况，不需要让最开始的边找后向边，因为无向图中两个顶点之间后向边就是前向边，因此计数到 1 为止
+        // 在有向图情况，两个顶点之间后向边和前向边不同，需要让最开始的边找后向边，要不计数到 0 为止
+        let end: usize = if self.directed { 0 } else { 1 };
+        for i in (end..min_rm_path.len()).rev() {
             root = self.generate_e_p_map(projected, graph_is_min, &min_rm_path, i);
             if root.is_some() {
                 new_to = dfs_code_is_min.get_dfs(min_rm_path[i]).from;
@@ -548,7 +559,7 @@ impl GSpan {
         // 遍历产物 子图
         for cur in projected.projections.iter() {
             let cur = &**cur;
-            let history: History = History::build(cur);
+            let history: History = History::build(graph_is_min, cur);
             // 获取最尾边重点到当前边起点的反向边
             let backward_edge = get_backward(
                 graph_is_min,
@@ -579,7 +590,7 @@ impl GSpan {
         let mut root: BTreeMap<String, BTreeMap<usize, Projected>> = BTreeMap::new();
 
         for cur in projected.projections.iter() {
-            let history: History = History::build(cur);
+            let history: History = History::build(graph_is_min, cur);
             let edges = generate_edges(&history);
             if !edges.is_empty() {
                 for it in edges {

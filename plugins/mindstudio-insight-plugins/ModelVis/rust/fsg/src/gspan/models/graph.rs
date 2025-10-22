@@ -2,7 +2,6 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use std::collections::{HashMap, HashSet};
-
 use crate::context::Context;
 use crate::gspan::models::{edge::Edge, vertex::Vertex};
 use parser::Model;
@@ -14,7 +13,7 @@ pub struct Graph {
     pub name: String,
     pub edge_size: usize,
     pub directed: bool, // 默认为 false，没有方向的情况下，边(a,b)两个节点a,b都应该记录边(a,b)和(b,a)
-    pub vertices: Vec<Vertex>,
+    pub vertices: Vec<Vertex>, // 在外层 context 的设计中，vertex.name 映射到了连续的数字中，因此可以用数组下标表示 vertex.name
     pub key_opkey: HashMap<usize, usize>,
 }
 
@@ -32,7 +31,7 @@ impl Graph {
 
     pub fn insert_vertex(&mut self, name: usize, label: usize) {
         self.key_opkey.insert(name, label);
-        self.vertices[name] = Vertex::new(name, label)
+        self.vertices[name] = Vertex::new(name, label);
     }
 
     pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
@@ -68,8 +67,6 @@ impl Graph {
 
     fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
         for (from, to) in edges {
-            // label 小的节点为 from
-            // label 大的节点为 to
             // 默认要 from 节点添加 (from, to) 的边
             let f_id = ctx.name_key[from.as_str()];
             let t_id = ctx.name_key[to.as_str()];
@@ -91,12 +88,10 @@ impl Graph {
     }
 }
 
-
 impl Graph {
     pub fn from_model_graph(raw: &Model, ctx: &mut Context, directed: bool, strict_coincide: bool) -> Graph {
         let mut graph = Graph::new(0, ctx.name_key.len(), directed);
         graph.name = raw.name.clone();
-
         for (id, val) in &raw.nodes {
             let key = ctx.name_key[id.as_str()];
 

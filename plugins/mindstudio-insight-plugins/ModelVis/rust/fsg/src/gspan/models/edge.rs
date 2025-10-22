@@ -1,7 +1,6 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::sync::atomic::{AtomicUsize, Ordering};
 use smartstring::alias::String;
 
 #[derive(Debug, Clone, Eq, PartialEq)]

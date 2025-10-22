@@ -5,7 +5,6 @@ use smartstring::alias::String;
 
 use crate::{
     context::Context, gspan::{
-        misc::{is_inner_support_greater, support},
         models::{dfs_code::DFSCode, projected::Projected},
     }, io::output::{Instance, NodeId, Structure}
 };
@@ -47,19 +46,6 @@ impl MaxDFSCodeGraphResult {
     }
 
     pub fn add_value(&mut self, dfs_code: &DFSCode, projected: &Projected) -> bool {
-        // Check if the pattern is frequent enough, between graphs
-        let sup: usize = support(projected);
-        if sup < self.min_sup {
-            return false;
-        }
-        // Check if the pattern is frequent enough, inner graph
-        if !is_inner_support_greater(projected, self.inner_min_sup) {
-            return false;
-        }
-        // Check if the dfs_code vertices.len in [max_pat_min, max_pat_max]
-        if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
-            return false;
-        }
         if self.max_pat_min > 0 && dfs_code.count_node() < self.max_pat_min {
             return false;
         }
@@ -76,7 +62,7 @@ impl MaxDFSCodeGraphResult {
                 let mut optype_struct = String::new();
                 if let Some(first) = v.1.iter().next() {
                     if let Some(graph_id) = first.iter().next().map(|(gid, _)| *gid) {
-                        let g = v.0.to_graph(graph_id, false);
+                        let g = v.0.to_graph(graph_id, true);
                         optype_struct = g.vertices.iter()
                             .map(|v| ctx.opkey_op[&v.label].clone()).collect::<Vec<String>>().join(",").into();
                     }
