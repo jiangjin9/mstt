@@ -1,15 +1,10 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 use smartstring::alias::String;
 use ahash::{HashMap, HashMapExt};
-use serde::{Deserialize, Serialize};
-use crate::commands::RenderNode;
-
-// 2D 点
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-#[derive(PartialEq)]
-pub struct Point {
-    pub x: f32,
-    pub y: f32,
-}
+use crate::commands::layout_bin::RenderNode;
+use crate::commands::Point;
 
 // 多边形：点的有序列表（逆时针）
 pub type Polygon = Vec<Point>;

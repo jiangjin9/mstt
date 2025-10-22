@@ -10,12 +10,37 @@ use serde::de::DeserializeOwned;
 use smartstring::alias::String;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
-use crate::commands::{JSEdge, JSLayoutRet, JSNode, Point};
+use crate::commands::Point;
+
 pub type StdString = std::string::String;
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct JSEdge {
+    pub source: String,
+    pub target: String,
+    pub points: Vec<Point>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Deserialize, Serialize)]
+pub struct JSNode {
+    pub id: String,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub opType: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct JSLayoutRet {
+    pub nodes: Vec<JSNode>,
+    pub edges: Vec<JSEdge>,
+}
 
 #[derive(Debug, Deserialize)]
 struct ElkOutput {
@@ -55,7 +80,19 @@ struct ElkLabel {
     text: String,
 }
 
-pub fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
+pub async fn layout_by_elk<T>(handle: &AppHandle<T>, model: &Model) -> JSLayoutRet
+where T: Runtime {
+    // 1. Model -> ELK JSON
+    let elk_json = model_to_elk(&model);
+
+    // 2. 调用 ELK 可执行
+    let out_json = run_elk_layout::<T>(handle, &elk_json).await.unwrap();
+
+    // 3. ELK JSON -> JSLayoutRet
+    elk_to_js_layout(&out_json)
+}
+
+fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
     let elk: ElkOutput = serde_json::from_str(elk_output)
         .expect("Failed to parse ELK output");
 
@@ -97,7 +134,7 @@ pub fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
     JSLayoutRet { nodes, edges }
 }
 
-pub fn model_to_elk(model: &Model) -> Value {
+fn model_to_elk(model: &Model) -> Value {
     // children 节点
     let children: Vec<Value> = model.nodes.values().map(|n| {
         // 将数组序列化为字符串
@@ -134,7 +171,8 @@ pub fn model_to_elk(model: &Model) -> Value {
     })
 }
 
-pub async fn run_elk_layout(handle: &AppHandle, elk_json: &Value) -> Result<String, String> {
+async fn run_elk_layout<T>(handle: &AppHandle<T>, elk_json: &Value) -> Result<String, String>
+where T: Runtime {
     let tmp_folder = home_dir().unwrap().join(".llm_visual");
     if !tmp_folder.exists() {
         create_dir_750(&tmp_folder).map_err(|e| e.to_string())?;
