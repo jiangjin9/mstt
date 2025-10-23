@@ -54,7 +54,7 @@
 
 - 或： 构建 whl 包安装
   ```
-  python setup.py bdist_wheel
+  python setup.py secure_build
   ```
   在 `plugins/tensorboard-plugins/tb_graph_ascend/dist` 目录下取出 whl 包，使用以下指令安装（此处{version}为 whl 包实际版本）
   ```
