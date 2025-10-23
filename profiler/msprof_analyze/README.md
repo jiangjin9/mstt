@@ -311,6 +311,7 @@ msprof-analyze advisor all -d ./prof_data -o ./advisor_output
 华为公司：
 
 - 昇腾计算MindStudio开发部
+- 华为云昇腾云服务
 - 昇腾计算生态使能部
 - 2012网络实验室
 
