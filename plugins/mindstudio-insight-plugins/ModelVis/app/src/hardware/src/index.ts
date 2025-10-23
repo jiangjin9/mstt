@@ -1,6 +1,8 @@
 import type { RendererOptions } from "./shared"
 import type { Renderer } from "./shared/Renderer"
 import { selectBackend } from "./shared/detection"
+import { WebGPURenderer } from "./webgpu/WebGPURenderer"
+import { WebGL2Renderer } from "./webgl2/WebGL2Renderer"
 
 /**
  * Create a renderer with automatic backend selection
@@ -29,10 +31,10 @@ export const createRenderer = async (
   let renderer: Renderer
 
   if (backend === "webgpu") {
-    const { WebGPURenderer } = await import("./webgpu/WebGPURenderer")
+    // const { WebGPURenderer } = await import("./webgpu/WebGPURenderer")
     renderer = new WebGPURenderer(canvas, devicePixelRatio, options)
   } else {
-    const { WebGL2Renderer } = await import("./webgl2/WebGL2Renderer")
+    // const { WebGL2Renderer } = await import("./webgl2/WebGL2Renderer")
     renderer = new WebGL2Renderer(canvas, devicePixelRatio, options)
   }
 

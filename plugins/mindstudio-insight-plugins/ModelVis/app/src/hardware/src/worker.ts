@@ -53,8 +53,9 @@ const handleResize = (payload: ResizePayload) => {
     viewport = { width, height };
     renderer?.updateCanvasSize(viewport)
 
+    if (renderData?.nodes === undefined || thumbnailRenderer === null) return
     const renderOptions: RenderOptions = { transform, viewport, theme: graphTheme };
-    thumbnailRenderer?.renderThumbnailRect(renderData.nodes, renderOptions);
+    thumbnailRenderer.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
 const handleTransform = (payload: TransformPayload) => {
@@ -62,8 +63,9 @@ const handleTransform = (payload: TransformPayload) => {
     transform = { ...translate, scale: zoom };
     renderer?.setTransform(transform)
 
+    if (renderData?.nodes === undefined || thumbnailRenderer === null) return
     const renderOptions: RenderOptions = { transform, viewport, theme: graphTheme };
-    thumbnailRenderer?.renderThumbnailRect(renderData.nodes, renderOptions);
+    thumbnailRenderer.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
 const handleHitTest = (payload: HitTestPayload) => {
@@ -113,12 +115,12 @@ const handleThumbnailCanvasInit = (payload: InitThumbnailCanvas) => {
 }
 
 const handleDrawThumbnail = () => {
-    if (renderData === undefined) {
+    if (renderData?.node === undefined || thumbnailRenderer === null) {
         return;
     }
-    thumbnailRenderer?.renderThumbnail(renderData.nodes);
+    thumbnailRenderer.renderThumbnail(renderData.nodes);
     const renderOptions: RenderOptions = { transform, viewport, theme: graphTheme };
-    thumbnailRenderer?.renderThumbnailRect(renderData.nodes, renderOptions);
+    thumbnailRenderer.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
 const handleHighlight = (payload: HighlightPayload) => {

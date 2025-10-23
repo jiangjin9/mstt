@@ -31,6 +31,7 @@ import {
   useState
 } from "react"
 import {
+  currentGraphAtom,
   modelPathAtom,
   searchResultAtom,
   searchVisibleAtom,
@@ -69,7 +70,7 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
 
 export const SearchModal = () => {
   const [query, setQuery] = useState("")
-  const path = useAtomValue(modelPathAtom)
+  const currentGraph = useAtomValue(currentGraphAtom)
   const deferredQuery = useDeferredValue(query)
 
   const nodes = useAtomValue(searchResultAtom)
@@ -93,7 +94,9 @@ export const SearchModal = () => {
 
   useEffect(() => {
     setQuery("")
-  }, [path])
+    console.log(currentGraph);
+    
+  }, [currentGraph.name])
 
   return <div
     ref={ref}

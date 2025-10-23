@@ -81,7 +81,7 @@ export class WebGPURenderer implements Renderer {
       this.hitTester.updateNodeData(this.data.nodes ?? [])
       this.hitTester.updateEdgeData(this.data?.edges ?? [])
     }
-    this.renderFrame(["edges", "nodes", "node-labels", "cluster", "fsg"])
+    this.renderFrame(["edges", "nodes", "node-labels", "cluster", "fsg", "highlightNodes", "highlightEdges"])
     return this
   }
 
@@ -114,6 +114,7 @@ export class WebGPURenderer implements Renderer {
 
   setTheme(theme: Theme): this {
     this.theme = theme
+    this.renderFrame(["nodes", "node-labels", "cluster"])
     return this
   }
 
@@ -278,6 +279,6 @@ export class WebGPURenderer implements Renderer {
       viewport,
       highlightStyle: this.highlightStyle,
       theme: this.theme
-    },updataList)
+    }, updataList)
   }
 }
