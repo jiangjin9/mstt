@@ -826,8 +826,8 @@ class GraphRepoDB(GraphRepo):
             if 'conn' in locals() and conn:
                 try:
                     conn.close()
-                except Exception as e:
-                    pass  # 忽略关闭时的异常
+                except Exception as close_error:
+                    logger.error(f"Failed to close database connection: {close_error}")
             self.conn = None
             return None
     
