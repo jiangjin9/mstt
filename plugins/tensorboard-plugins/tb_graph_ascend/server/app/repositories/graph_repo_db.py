@@ -823,6 +823,11 @@ class GraphRepoDB(GraphRepo):
         
         except Exception as e:
             logger.error(f"Failed to connect to database: {e}")
+            if 'conn' in locals() and conn:
+                try:
+                    conn.close()
+                except:
+                    pass  # 忽略关闭时的异常
             self.conn = None
             return None
     
