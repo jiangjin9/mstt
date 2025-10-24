@@ -826,7 +826,7 @@ class GraphRepoDB(GraphRepo):
             if 'conn' in locals() and conn:
                 try:
                     conn.close()
-                except:
+                except Exception as e:
                     pass  # 忽略关闭时的异常
             self.conn = None
             return None
