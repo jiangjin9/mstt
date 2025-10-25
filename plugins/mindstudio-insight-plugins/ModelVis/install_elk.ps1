@@ -50,9 +50,6 @@ try {
         exit 1
     }
 
-    # 执行 native 编译
-    Write-Host "Executing mvn clean -Pnative native:compile..." -ForegroundColor Cyan
-    mvn @MavenArgs clean -Pnative native:compile
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Native compilation failed!"
         exit 1

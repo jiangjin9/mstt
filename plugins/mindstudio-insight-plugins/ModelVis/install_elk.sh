@@ -37,12 +37,8 @@ fi
 cd "$ELKRUNNER_DIR"
 
 # 执行 mvn install
-echo "🔵 Executing mvn install (installing dependencies)..."
+echo "🔵 Executing mvn install..."
 mvn "${MAVEN_ARGS[@]}" install -DskipTests
-
-# 执行 native 编译
-echo "🔵 Executing mvn clean -Pnative native:compile..."
-mvn "${MAVEN_ARGS[@]}" clean -Pnative native:compile
 
 # 确定目标可执行文件名（Linux/macOS 无 .exe）
 NATIVE_EXE="$ELKRUNNER_DIR/target/ELKRunner"
