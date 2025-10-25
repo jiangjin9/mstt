@@ -380,7 +380,7 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
     serde_json::from_reader::<_, T>(reader).unwrap()
 }
 
-fn write_to_json<T: Serialize, P: AsRef<Path>>( &T, path: P) {
+fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
     let file = create_file_640(path).unwrap();
     let writer = BufWriter::new(file);
     serde_json::to_writer(writer, data).unwrap()

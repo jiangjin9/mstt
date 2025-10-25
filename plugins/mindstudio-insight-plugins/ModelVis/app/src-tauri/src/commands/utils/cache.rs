@@ -10,7 +10,7 @@ use anyhow::{anyhow, Result};
 use std::time::SystemTime;
 use bincode::{Decode, Encode};
 use crate::errors::app_error::AppResult;
-use crate::commmands::utils::elk::{RenderEdge, RenderNode, RenderPolygon};
+use crate::commands::utils::elk::{RenderEdge, RenderNode, RenderPolygon};
 
 #[derive(Encode, Decode, Debug, Clone)]
 pub struct LayoutCacheEntry {
