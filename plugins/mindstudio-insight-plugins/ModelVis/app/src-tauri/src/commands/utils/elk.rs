@@ -6,6 +6,8 @@ use std::fs::{create_dir, File};
 use std::io;
 use std::io::{BufReader, BufWriter};
 use std::path::Path;
+use ahash::{HashMap, HashMapExt};
+use bincode::{Decode, Encode};
 use serde::de::DeserializeOwned;
 use smartstring::alias::String;
 use serde::{Deserialize, Serialize};
@@ -15,31 +17,116 @@ use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
 use crate::commands::Point;
+use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
 
 pub type StdString = std::string::String;
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct JSEdge {
+
+#[derive(Clone, Serialize, Encode, Decode, Debug)]
+pub struct RenderEdge {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    #[bincode(with_serde)]
     pub source: String,
+    #[bincode(with_serde)]
     pub target: String,
     pub points: Vec<Point>,
+    #[bincode(with_serde)]
+    pub path: String,
+}
+
+type BoundsArray = (i32, i32, i32, i32);
+fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+
+    for point in points {
+        min_x = min_x.min(point.x);
+        min_y = min_y.min(point.y);
+        max_x = max_x.max(point.x);
+        max_y = max_y.max(point.y);
+    }
+
+    (
+        min_x.round() as i32,
+        min_y.round() as i32,
+        (max_x - min_x).round() as i32,
+        (max_y - min_y).round() as i32,
+    )
+}
+
+fn line_curve(points: &[Point]) -> String {
+    let n = points.len();
+    if n == 0 {
+        return String::new();
+    }
+
+    let mut path = format!("M{},{}", points[0].x, points[0].y);
+
+    for i in 1..n {
+        path.push_str(&format!(" L{},{}", points[i].x, points[i].y));
+    }
+
+    path.parse().unwrap()
+}
+
+impl From<ElkEdge> for RenderEdge {
+    fn from(value: ElkEdge) -> Self {
+        let section = &value.sections[0];
+        let mut pts = Vec::new();
+        pts.push(section.start_point);
+        if let Some(bend_pts) = &section.bend_points {
+            pts.extend(bend_pts.iter().copied());
+        }
+        pts.push(section.end_point);
+
+        let (x, y, width, height) = calc_edge_bounding(&pts);
+        let path = line_curve(&pts);
+        Self {
+            source: value.sources.first().cloned().unwrap_or_default(),
+            target: value.targets.first().cloned().unwrap_or_default(),
+            points: pts,
+            x,
+            y,
+            width,
+            height,
+            path,
+        }
+    }
 }
 
 #[allow(non_snake_case)]
-#[derive(Debug, Deserialize, Serialize)]
-pub struct JSNode {
+#[derive(Debug, Clone, Serialize, Encode, Decode)]
+pub struct RenderNode {
+    #[bincode(with_serde)]
     pub id: String,
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    #[bincode(with_serde)]
     pub opType: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct JSLayoutRet {
-    pub nodes: Vec<JSNode>,
-    pub edges: Vec<JSEdge>,
+    pub nodes: Vec<RenderNode>,
+    pub edges: Vec<RenderEdge>,
+    pub clusters: Vec<RenderPolygon>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Clone, Serialize, Deserialize, Encode, Decode)]
+pub struct RenderPolygon {
+    #[bincode(with_serde)]
+    id: String,
+    points: Polygon,
+    #[bincode(with_serde)]
+    opType: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -48,21 +135,30 @@ struct ElkOutput {
     edges: Vec<ElkEdge>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone)]
 struct ElkEdge {
     sources: Vec<String>,
     targets: Vec<String>,
-    sections: Vec<ElkSection>,
+    #[serde(default)]
+    sections: Vec<ElkSection>,  // 如果 edges 没有 sections，也不会报错
+    #[serde(default)]
+    id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone)]
 struct ElkSection {
     #[serde(rename = "startPoint")]
     start_point: Point,
     #[serde(rename = "endPoint")]
     end_point: Point,
     #[serde(rename = "bendPoints")]
-    bend_points: Option<Vec<Point>>,
+    bend_points: Option<Vec<Point>>,  // 可以为 None
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(rename = "incomingShape", default)]
+    incoming_shape: Option<String>,
+    #[serde(rename = "outgoingShape", default)]
+    outgoing_shape: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -73,6 +169,10 @@ struct ElkNode {
     width: f32,
     height: f32,
     labels: Option<Vec<ElkLabel>>,
+    #[serde(default)]
+    children: Vec<ElkNode>, // 子图节点
+    #[serde(default)]
+    edges: Vec<ElkEdge>,    // 子图内部边
 }
 
 #[derive(Debug, Deserialize)]
@@ -92,52 +192,102 @@ where T: Runtime {
     elk_to_js_layout(&out_json)
 }
 
-fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
-    let elk: ElkOutput = serde_json::from_str(elk_output)
-        .expect("Failed to parse ELK output");
+fn collect_recursive(
+    node: &mut ElkNode,
+    parent_offset: (f32, f32),
+    nodes: &mut Vec<RenderNode>,
+    edges: &mut Vec<RenderEdge>,
+    clusters: &mut Vec<RenderPolygon>,
+) {
+    let (ox, oy) = parent_offset;
 
-    let nodes: Vec<JSNode> = elk.children.into_iter().map(|node| {
-        let op_type = node.labels
-            .and_then(|labels| labels.first().map(|label| label.text.clone()))
-            .unwrap_or_default();
+    // 当前节点信息
+    let op_type = node.labels
+        .as_ref()
+        .and_then(|labels| labels.first().map(|label| label.text.clone()))
+        .unwrap_or_default();
 
-        JSNode {
-            id: node.id,
-            x: node.x,
-            y: node.y,
-            width: node.width,
-            height: node.height,
+    let abs_x = node.x + ox;
+    let abs_y = node.y + oy;
+
+    if node.children.is_empty() {
+        nodes.push(RenderNode {
+            id: node.id.clone(),
+            x: abs_x.round() as i32,
+            y: abs_y.round() as i32,
+            width: node.width.round() as i32,
+            height: node.height.round() as i32,
             opType: op_type,
-        }
-    }).collect();
+        });
+    } else {
+        let poly = compute_subgraph_polygons(&RenderNode {
+            id: node.id.clone(),
+            x: abs_x.round() as i32,
+            y: abs_y.round() as i32,
+            width: node.width.round() as i32,
+            height: node.height.round() as i32,
+            opType: op_type.clone(),
+        });
+        clusters.push(RenderPolygon {
+            id: node.id.clone(),
+            points: poly,
+            opType: op_type,
+        });
+    }
 
-    let edges: Vec<JSEdge> = elk.edges.into_iter().map(|edge| {
-        let points = if let Some(section) = edge.sections.first() {
-            let mut pts = Vec::new();
-            pts.push(section.start_point);
-            if let Some(bend_points) = &section.bend_points {
-                pts.extend(bend_points.iter().copied());
+    // 当前节点内的边（相对坐标要加上父节点偏移）
+    for edge in &mut node.edges {
+        for section in &mut edge.sections {
+
+            // 起点终点加偏移
+            section.start_point.x += abs_x;
+            section.start_point.y += abs_y;
+
+            section.end_point.x += abs_x;
+            section.end_point.y += abs_y;
+
+            if let Some(bend_pts) = &mut section.bend_points {
+                for mut bp in &mut bend_pts.iter_mut() {
+                    bp.x += abs_x;
+                    bp.y += abs_y;
+                }
             }
-            pts.push(section.end_point);
-            pts
-        } else {
-            vec![]
-        };
-
-        JSEdge {
-            source: edge.sources.first().cloned().unwrap_or_default(),
-            target: edge.targets.first().cloned().unwrap_or_default(),
-            points,
         }
-    }).collect();
+        edges.push(edge.clone().into());
+    }
 
-    JSLayoutRet { nodes, edges }
+    // 递归子节点，累积偏移
+    let new_offset = (abs_x, abs_y);
+    for mut child in &mut node.children {
+        collect_recursive(&mut child, new_offset, nodes, edges, clusters);
+    }
 }
 
-fn model_to_elk(model: &Model) -> Value {
-    // children 节点
-    let children: Vec<Value> = model.nodes.values().map(|n| {
-        // 将数组序列化为字符串
+fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
+    let mut elk: ElkOutput = serde_json::from_str(elk_output)
+        .expect("Failed to parse ELK output");
+
+    let mut nodes = Vec::new();
+    let mut edges = Vec::new();
+    let mut clusters = Vec::new();
+
+    // 递归收集节点和边（带偏移）
+
+    // 处理顶层节点和边
+    for mut node in &mut elk.children {
+        collect_recursive(&mut node, (0.0, 0.0), &mut nodes, &mut edges, &mut clusters);
+    }
+
+    for edge in elk.edges {
+        edges.push(edge.into());
+    }
+
+    JSLayoutRet { nodes, edges, clusters }
+}
+
+pub fn model_to_elk(model: &Model) -> Value {
+    // 当前层的节点
+    let mut children: Vec<Value> = model.nodes.values().map(|n| {
         let inputs_str = serde_json::to_string(&n.input).unwrap_or("[]".to_string());
         let outputs_str = serde_json::to_string(&n.output).unwrap_or("[]".to_string());
 
@@ -146,7 +296,6 @@ fn model_to_elk(model: &Model) -> Value {
             "width": 100.0,
             "height": 30.0,
             "labels": [{ "text": n.opType }],
-            // properties 中所有值为字符串或布尔值，避免数组直接传入
             "properties": {
                 "dynamic": n.dynamic,
                 "inputs": inputs_str,
@@ -155,15 +304,21 @@ fn model_to_elk(model: &Model) -> Value {
         })
     }).collect();
 
-    // edges 列表，ELK 要求 sources/targets 为数组
+    // 子 subgraph 节点，递归生成
+    for sub_model in model.clusters.values() {
+        children.push(model_to_elk(sub_model));
+    }
+
+    // 当前层的边
     let edges: Vec<Value> = model.edges.iter().enumerate().map(|(i, (src, tgt))| {
         json!({
-            "id": format!("e{}", i),
+            "id": format!("{}_e{}", model.name, i),
             "sources": [src],
             "targets": [tgt]
         })
     }).collect();
 
+    // 当前层 JSON
     json!({
         "id": model.name,
         "children": children,
@@ -186,13 +341,12 @@ where T: Runtime {
     let sidecar_command = handle.shell()
         .sidecar("elk")
         .map_err(|e| format!("Failed to create sidecar: {}", e))?
-        .args(&[dst.to_str().unwrap()]); // <-- 文件路径作为参数
+        .args(&[dst.to_str().unwrap()]);
 
     let (mut rx, mut _child) = sidecar_command
         .spawn()
         .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
 
-    // 收集输出
     let mut output = String::new();
     while let Some(event) = rx.recv().await {
         match event {
@@ -226,12 +380,11 @@ fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
     serde_json::from_reader::<_, T>(reader).unwrap()
 }
 
-fn write_to_json<T: Serialize, P: AsRef<Path>>(data: &T, path: P) {
+fn write_to_json<T: Serialize, P: AsRef<Path>>( &T, path: P) {
     let file = create_file_640(path).unwrap();
     let writer = BufWriter::new(file);
     serde_json::to_writer(writer, data).unwrap()
 }
-
 
 fn create_file_640<P: AsRef<Path>>(path: P) -> io::Result<File> {
     #[cfg(unix)]
@@ -243,10 +396,8 @@ fn create_file_640<P: AsRef<Path>>(path: P) -> io::Result<File> {
 
         let path = path.as_ref();
         let file = OpenOptions::new().create(true).write(true).open(path)?;
-
         let permissions = Permissions::from_mode(0o640);
         file.set_permissions(permissions)?;
-
         Ok(file)
     }
 
@@ -260,10 +411,8 @@ fn create_dir_750<P: AsRef<Path>>(path: P) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::{fs, fs::Permissions, os::unix::fs::PermissionsExt};
-
         let path = path.as_ref();
         create_dir_all(path)?;
-
         let permissions = Permissions::from_mode(0o750);
         fs::set_permissions(path, permissions)?;
     }

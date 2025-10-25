@@ -27,7 +27,7 @@ pub struct Model {
     pub parameters: HashMap<String, String>,
     pub subgraphes: HashMap<String, Model>,
     // 当 subgraph 在主图中显示时，将这种 subgraph 称为 Cluster
-    pub clusters: HashMap<String, HashSet<String>>, // 图节点的嵌套关系 parent -> Set<node>（当子图选择平铺时使用）
+    pub clusters: HashMap<String, Model>, // 图节点的嵌套关系 parent -> Set<node>（当子图选择平铺时使用）
 }
 
 impl Model {

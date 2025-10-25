@@ -20,7 +20,7 @@ try {
 
     # 检查 ELKRunner 目录是否存在
     if (-Not (Test-Path $ELKRunnerDir)) {
-        Write-Error "ELKRunner 目录不存在：$ELKRunnerDir"
+        Write-Error "ELKRunner directory does not exist: $ELKRunnerDir"
         exit 1
     }
 
@@ -28,33 +28,33 @@ try {
     $MavenArgs = @()
     if ($SettingsPath) {
         if (Test-Path $SettingsPath) {
-            Write-Host "使用指定的 Maven settings 文件：$SettingsPath" -ForegroundColor Yellow
+            Write-Host "Using specified Maven settings file: $SettingsPath" -ForegroundColor Yellow
             $MavenArgs += "-s"
             $MavenArgs += $SettingsPath
         } else {
-            Write-Error "指定的 settings 文件不存在：$SettingsPath"
+            Write-Error "Specified settings file does not exist: $SettingsPath"
             exit 1
         }
     } else {
-        Write-Host "未指定 settings 文件，使用默认 Maven 配置。" -ForegroundColor Gray
+        Write-Host "No settings file specified; using default Maven configuration." -ForegroundColor Gray
     }
 
     # 进入 ELKRunner 目录
     Set-Location $ELKRunnerDir
 
     # 执行 mvn install
-    Write-Host "正在执行 mvn install（安装依赖）..." -ForegroundColor Cyan
+    Write-Host "Executing mvn install (installing dependencies)..." -ForegroundColor Cyan
     mvn @MavenArgs install -DskipTests
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "mvn install 失败！"
+        Write-Error "mvn install failed!"
         exit 1
     }
 
     # 执行 native 编译
-    Write-Host "正在执行 mvn clean -Pnative native:compile..." -ForegroundColor Cyan
+    Write-Host "Executing mvn clean -Pnative native:compile..." -ForegroundColor Cyan
     mvn @MavenArgs clean -Pnative native:compile
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Native 编译失败！"
+        Write-Error "Native compilation failed!"
         exit 1
     }
 
@@ -62,7 +62,7 @@ try {
     $NativeExePath = Join-Path (Join-Path $ELKRunnerDir "target") "ELKRunner.exe"
 
     if (-Not (Test-Path $NativeExePath)) {
-        Write-Error "未找到生成的 ELKRunner.exe：$NativeExePath"
+        Write-Error "Generated ELKRunner.exe not found: $NativeExePath"
         exit 1
     }
 
@@ -76,10 +76,10 @@ try {
     }
 
     # 复制文件
-    Write-Host "正在复制并重命名可执行文件到：$TargetExePath" -ForegroundColor Green
+    Write-Host "Copying and renaming executable to: $TargetExePath" -ForegroundColor Green
     Copy-Item -Path $NativeExePath -Destination $TargetExePath -Force
 
-    Write-Host "✅ 构建完成！可执行文件已放置在：$TargetExePath" -ForegroundColor Green
+    Write-Host "✅ Build completed! Executable placed at: $TargetExePath" -ForegroundColor Green
 
 } finally {
     # 无论成功或失败，都静默切回原始目录（无输出）
