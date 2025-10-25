@@ -13,19 +13,19 @@ import polygonCullShader from "./polygon_cull.wgsl"
 import polygonFinalizeShader from "./polygon_finalize.wgsl"
 
 const shaders = {
-  node: nodeShader,
-  edge: edgeShader,
-  text: textShader,
-  nodeCull: nodeCullShader,
-  nodeFinalize: nodeFinalizeShader,
-  edgeCull: edgeCullShader,
-  edgeFinalize: edgeFinalizeShader,
-  textWidth: textWidthShader,
-  textCull: textCullShader,
-  textFinalize: textFinalizeShader,
-  polygon: polygonShader,
-  polygonCull: polygonCullShader,
-  polygonFinalize: polygonFinalizeShader,
-} as const
+    node: nodeShader,
+    edge: edgeShader,
+    text: textShader,
+    nodeCull: nodeCullShader,
+    nodeFinalize: nodeFinalizeShader,
+    edgeCull: edgeCullShader,
+    edgeFinalize: edgeFinalizeShader,
+    textWidth: textWidthShader,
+    textCull: textCullShader,
+    textFinalize: textFinalizeShader,
+    polygon: polygonShader,
+    polygonCull: polygonCullShader,
+    polygonFinalize: polygonFinalizeShader,
+}
 
 export default shaders

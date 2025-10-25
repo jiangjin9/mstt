@@ -1,7 +1,6 @@
 import { hexToRgba } from "../../shared"
-import type { LayerData, LayerStyle, PaintContext, Point, Transform, Viewport } from "../../shared"
-import { bezierSegmentsFromPoints, processEdgesWithHighlight } from "../../shared/edge-processing"
-import type { EdgeProgram, PolygonProgram } from "../programs"
+import type { LayerStyle } from "../../shared"
+import type { PolygonProgram } from "../programs"
 import { Layer } from "./Layer"
 
 type BoundingBox = {
@@ -20,12 +19,7 @@ const bezierBoundingBox = (p0: Point, p1: Point): BoundingBox => {
     return { minX, minY, maxX, maxY }
 }
 
-const boxIntersectsScreen = (
-    bbox: BoundingBox,
-    expandPx: number,
-    transform: Transform,
-    viewport: Viewport
-): boolean => {
+const boxIntersectsScreen = (bbox: BoundingBox, expandPx: number, transform: Transform, viewport: RenderOptions['viewport']): boolean => {
     const minX = bbox.minX * transform.scale + transform.x
     const minY = bbox.minY * transform.scale + transform.y
     const maxX = bbox.maxX * transform.scale + transform.x
@@ -40,8 +34,7 @@ const boxIntersectsScreen = (
     const screenMinY = -margin
     const screenMaxY = viewport.height + margin
 
-    const disjoint =
-        mx_x <= screenMinX || mn_x >= screenMaxX || mx_y <= screenMinY || mn_y >= screenMaxY
+    const disjoint = mx_x <= screenMinX || mn_x >= screenMaxX || mx_y <= screenMinY || mn_y >= screenMaxY
 
     return !disjoint
 }
@@ -79,7 +72,7 @@ export class PolygonLayer extends Layer {
         return segments;
     }
 
-    render(data: LayerData, style: LayerStyle, options: PaintContext) {
+    render(data: RenderDate, style: LayerStyle, options: RenderOptions) {
         const { transform, viewport } = options
         const polygons = data[this.type] ?? []
         if (!polygons.length || transform.scale < 0.4) return

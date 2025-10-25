@@ -1,8 +1,10 @@
-import type { LayerData, PaintContext } from "../../shared"
+import type { LayerStyle } from "../../shared"
 
 export abstract class Layer {
 
-  protected constructor(protected device: GPUDevice) {}
+    protected constructor(protected device: GPUDevice) { }
 
-  abstract render(renderPass: GPURenderPassEncoder, data: LayerData, options: PaintContext): void
+    abstract render(renderPass: GPURenderPassEncoder, data: RenderDate, options: RenderOptions): void
+    abstract prepareGPUCull(data: RenderDate, style: LayerStyle, options: RenderOptions): void
+    abstract executeGPUCull(commandEncoder: GPUCommandEncoder): void
 }

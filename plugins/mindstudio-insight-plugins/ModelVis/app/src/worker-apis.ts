@@ -104,7 +104,7 @@ export const workerSearch = (query: string) =>
 export const workerHitTest = (clientX: number, clientY: number, allGraphs: LayoutRet, translateCache: { [key: string]: Translate }) =>
     WebWorker.postMessage({ type: "hit-test", clientX, clientY, allGraphs, translateCache })
 
-export const workerHighlight = (target: RenderNode | RenderEdge) =>
+export const workerHighlight = (target: HitTestResult[]) =>
     WebWorker.postMessage({ type: "highlight", target })
 
 export const workerToggleDynOp = (mark: boolean) =>

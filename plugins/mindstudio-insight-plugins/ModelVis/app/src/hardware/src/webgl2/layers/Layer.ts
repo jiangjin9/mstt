@@ -1,7 +1,7 @@
-import type { LayerData, LayerStyle, PaintContext } from "../../shared"
+import type { LayerStyle } from "../../shared"
 
 export abstract class Layer {
-  protected constructor(protected gl: WebGL2RenderingContext) {}
+    protected constructor(protected gl: WebGL2RenderingContext) { }
 
-  abstract render(data: LayerData, style: LayerStyle, options: PaintContext): void
+    abstract render(data: RenderDate, style: LayerStyle, options: RenderOptions): void
 }

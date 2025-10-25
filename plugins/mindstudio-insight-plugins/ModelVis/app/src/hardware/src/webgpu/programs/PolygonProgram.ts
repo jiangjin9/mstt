@@ -5,12 +5,7 @@ import { ALPHA_BLEND, DEPTH_STENCIL_OVERLAY } from "./config"
 export class PolygonProgram extends Program {
     sampleCount: number
 
-    constructor(
-        device: GPUDevice,
-        format: GPUTextureFormat,
-        uniformBindGroupLayout: GPUBindGroupLayout,
-        sampleCount = 4
-    ) {
+    constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount = 4) {
         super(device, format, uniformBindGroupLayout)
         this.sampleCount = sampleCount
     }

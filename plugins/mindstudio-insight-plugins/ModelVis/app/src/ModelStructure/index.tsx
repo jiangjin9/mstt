@@ -36,6 +36,7 @@ import {
   searchVisibleAtom
 } from "stores"
 import {
+  drawThumbnail,
   workerHitTest,
   workerInit,
   workerLayoutRs,
@@ -147,6 +148,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     } catch (_e) {
       workerNewProj(data)
     }
+    drawThumbnail()
   }, [data])
 
   useEffect(() => {

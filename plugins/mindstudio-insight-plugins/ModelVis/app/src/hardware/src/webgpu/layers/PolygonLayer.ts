@@ -1,6 +1,5 @@
-import { bezierSegmentsFromPoints } from "hardware/src/shared/edge-processing"
-import { hexToRgba, processEdgesWithHighlight } from "../../shared"
-import type { LayerData, LayerStyle, PaintContext } from "../../shared"
+import { hexToRgba } from "../../shared"
+import type { LayerStyle } from "../../shared"
 import type { PolygonProgram } from "../programs"
 import shaders from "../shaders"
 import { Layer } from "./Layer"
@@ -22,23 +21,21 @@ export class PolygonLayer extends Layer {
     private edgeWidthDefult: number = 1;
     private edgeColorDefult: string = '#000000';
     private isDashedDefult: boolean = false;
+    polygonProgram: PolygonProgram;
+    uniformBuffer: GPUBuffer
 
-    constructor(
-        device: GPUDevice,
-        private polygonProgram: PolygonProgram,
-        private uniformBuffer: GPUBuffer,
-        polygonOption: PolygonOption
-    ) {
+    constructor(device: GPUDevice, polygonProgram: PolygonProgram, uniformBuffer: GPUBuffer, polygonOption: PolygonOption) {
         super(device)
         this.type = polygonOption.type;
-
+        this.polygonProgram = polygonProgram;
+        this.uniformBuffer = uniformBuffer
         this.uniformBindGroup = this.device.createBindGroup({
             layout: this.polygonProgram.uniformBindGroupLayout,
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }]
         })
     }
 
-    render(renderPass: GPURenderPassEncoder, data: LayerData, options: PaintContext) {
+    render(renderPass: GPURenderPassEncoder, data: RenderDate, options: RenderOptions) {
         if (this.gpuInstanceBuffer && this.gpuArgsBuffer) {
             this.polygonProgram.drawIndirect({
                 renderPass,
@@ -63,7 +60,7 @@ export class PolygonLayer extends Layer {
         return segments;
     }
 
-    prepareGPUCull(data: LayerData, style: LayerStyle, options: PaintContext) {
+    prepareGPUCull(data: RenderDate, style: LayerStyle, options: RenderOptions) {
         const polygons = data[this.type] ?? [];
 
         const allSegments: Array<{ p0: Point; p1: Point }> = [];
@@ -101,13 +98,7 @@ export class PolygonLayer extends Layer {
         }
 
         this.device.queue.writeBuffer(this.polygonDataBuffer!, 0, packed)
-        // const u32 = new Uint32Array(4)
-        // u32[0] = 128
-        // u32[1] = 0
-        // u32[2] = this.indexCount >>> 0
-        // u32[3] = 0
-        // this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, u32.subarray(1, 2))
-        // this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, u32)
+
         this.cullBindGroup = this.device.createBindGroup({
             layout: this.cullPipeline!.getBindGroupLayout(0),
             entries: [

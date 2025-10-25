@@ -8,22 +8,22 @@ import polygonVertexShader from "./polygon.vertex.glsl"
 import polygonFragmentShader from "./polygon.fragment.glsl"
 
 const shaders = {
-  node: {
-    vertexShader: nodeVertexShader,
-    fragmentShader: nodeFragmentShader
-  },
-  edge: {
-    vertexShader: edgeVertexShader,
-    fragmentShader: edgeFragmentShader
-  },
-  text: {
-    vertexShader: textVertexShader,
-    fragmentShader: textFragmentShader
-  },
-  polygon: {
-    vertexShader: polygonVertexShader,
-    fragmentShader: polygonFragmentShader
-  },
+    node: {
+        vertexShader: nodeVertexShader,
+        fragmentShader: nodeFragmentShader
+    },
+    edge: {
+        vertexShader: edgeVertexShader,
+        fragmentShader: edgeFragmentShader
+    },
+    text: {
+        vertexShader: textVertexShader,
+        fragmentShader: textFragmentShader
+    },
+    polygon: {
+        vertexShader: polygonVertexShader,
+        fragmentShader: polygonFragmentShader
+    },
 } as const
 
 export default shaders

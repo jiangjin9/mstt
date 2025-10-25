@@ -94,8 +94,6 @@ export const SearchModal = () => {
 
   useEffect(() => {
     setQuery("")
-    console.log(currentGraph);
-    
   }, [currentGraph.name])
 
   return <div

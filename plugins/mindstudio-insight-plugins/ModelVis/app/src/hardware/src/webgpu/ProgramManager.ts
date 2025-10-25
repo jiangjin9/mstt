@@ -2,107 +2,103 @@ import GlyphAtlas from "./GlyphAtlas"
 import { EdgeProgram, NodeProgram, PolygonProgram, TextProgram } from "./programs"
 
 class ProgramManager {
-  device: GPUDevice
-  format: GPUTextureFormat
-  sampleCount: number
-  nodeProgram!: NodeProgram
-  edgeProgram!: EdgeProgram
-  textProgram!: TextProgram
-  clusterProgram!: PolygonProgram;
-  fsgProgram!: PolygonProgram;
-  highlightEdgeProgram!: EdgeProgram
-  highlightNodeProgram!: NodeProgram
-  uniformBindGroupLayout!: GPUBindGroupLayout
+    device: GPUDevice
+    format: GPUTextureFormat
+    sampleCount: number
+    nodeProgram!: NodeProgram
+    edgeProgram!: EdgeProgram
+    textProgram!: TextProgram
+    clusterProgram!: PolygonProgram;
+    fsgProgram!: PolygonProgram;
+    highlightEdgeProgram!: EdgeProgram
+    highlightNodeProgram!: NodeProgram
+    uniformBindGroupLayout!: GPUBindGroupLayout
 
-  constructor(device: GPUDevice, format: GPUTextureFormat, sampleCount = 4) {
-    this.device = device
-    this.format = format
-    this.sampleCount = sampleCount
-  }
+    constructor(device: GPUDevice, format: GPUTextureFormat, sampleCount = 4) {
+        this.device = device
+        this.format = format
+        this.sampleCount = sampleCount
+    }
 
-  async initialize() {
-    this.createUniformBindGroupLayout()
-    this.nodeProgram = new NodeProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.nodeProgram.initialize()
-    this.edgeProgram = new EdgeProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.edgeProgram.initialize()
-    const atlas = await GlyphAtlas.create(
-      this.device,
-      "../../public/atlas/jetbrains-sdf.png",
-      "../../public/atlas/jetbrains-sdf.json"
-    )
-    this.textProgram = new TextProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      atlas,
-      this.sampleCount
-    )
-    await this.textProgram.initialize()
+    async initialize() {
+        this.createUniformBindGroupLayout()
+        this.nodeProgram = new NodeProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.nodeProgram.initialize()
+        this.edgeProgram = new EdgeProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.edgeProgram.initialize()
+        const atlas = await GlyphAtlas.create(this.device)
+        this.textProgram = new TextProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            atlas,
+            this.sampleCount
+        )
+        await this.textProgram.initialize()
 
-    this.clusterProgram = new PolygonProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.clusterProgram.initialize()
+        this.clusterProgram = new PolygonProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.clusterProgram.initialize()
 
-    this.clusterProgram = new PolygonProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.clusterProgram.initialize()
+        this.clusterProgram = new PolygonProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.clusterProgram.initialize()
 
-    this.fsgProgram = new PolygonProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.fsgProgram.initialize()
+        this.fsgProgram = new PolygonProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.fsgProgram.initialize()
 
-    this.highlightEdgeProgram = new EdgeProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.highlightEdgeProgram.initialize()
+        this.highlightEdgeProgram = new EdgeProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.highlightEdgeProgram.initialize()
 
-    this.highlightNodeProgram = new NodeProgram(
-      this.device,
-      this.format,
-      this.uniformBindGroupLayout,
-      this.sampleCount
-    )
-    await this.highlightNodeProgram.initialize()
-  }
+        this.highlightNodeProgram = new NodeProgram(
+            this.device,
+            this.format,
+            this.uniformBindGroupLayout,
+            this.sampleCount
+        )
+        await this.highlightNodeProgram.initialize()
+    }
 
-  private createUniformBindGroupLayout() {
-    this.uniformBindGroupLayout = this.device.createBindGroupLayout({
-      label: "Uniform Bind Group Layout",
-      entries: [
-        {
-          binding: 0,
-          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-          buffer: { type: "uniform" }
-        }
-      ]
-    })
-  }
+    private createUniformBindGroupLayout() {
+        this.uniformBindGroupLayout = this.device.createBindGroupLayout({
+            label: "Uniform Bind Group Layout",
+            entries: [
+                {
+                    binding: 0,
+                    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+                    buffer: { type: "uniform" }
+                }
+            ]
+        })
+    }
 }
 
 export default ProgramManager

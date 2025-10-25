@@ -1,29 +1,21 @@
 import type { HitTester } from "./HitTester"
-import type { Interactions } from "./Interactions"
-import type {
-  BackendType,
-  GraphStyle,
-  HighlightStyle,
-  HitTestOptions,
-  HitTestResult,
-  LayerData,
-  Transform
-} from "./types"
+import type { BackendType, GraphStyle, } from "./types"
 
 export interface Renderer {
-  readonly canvas: HTMLCanvasElement
-  readonly backend: BackendType
-  readonly interactions?: Interactions
-  readonly hitTester?: HitTester
+    readonly canvas: OffscreenCanvas
+    readonly backend: BackendType
+    readonly hitTester?: HitTester
 
-  initialize(): Promise<void>
-  setData(data: LayerData): this
-  setStyle(style: GraphStyle): this
-  setHighlightStyle(style: HighlightStyle): this
-  fitBounds(padding?: number): this
-  requestRender(): void
-  queryAtPoint(screenX: number, screenY: number, options?: HitTestOptions): HitTestResult[]
-  getTransform(): Transform
-  setTransform(transform: Partial<Transform>, notify?: boolean): this
-  destroy(): void
+    initialize(): Promise<void>
+    setData(data: RenderDate): this
+    setStyle(style: GraphStyle): this
+    requestRender(updataList?: string[]): void
+    queryAtPoint(screenX: number, screenY: number): HitTestResult[]
+    setTransform(transform: Transform): this
+    setTheme(theme: Theme): this
+    updateCanvasSize(viewport: RenderOptions["viewport"]): this
+    setHighlightData(highlightData: HitTestResult[]): this
+    setDynamicNodes(dynamicNodes: RenderNode[]): this
+    setFsgData(fsgData: RenderDate["fsg"]): this
+    destroy(): void
 }

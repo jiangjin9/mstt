@@ -25,26 +25,26 @@ out float vMode;
 out float vIsDynamic;
 
 const vec2 quadVertices[6] = vec2[6](
-  vec2(0.0, 0.0),
-  vec2(1.0, 0.0),
-  vec2(1.0, 1.0),
-  vec2(0.0, 0.0),
-  vec2(1.0, 1.0),
-  vec2(0.0, 1.0)
+    vec2(0.0, 0.0),
+    vec2(1.0, 0.0),
+    vec2(1.0, 1.0),
+    vec2(0.0, 0.0),
+    vec2(1.0, 1.0),
+    vec2(0.0, 1.0)
 );
 
 void main() {
-  vec2 vertex = quadVertices[gl_VertexID];
-  vec2 worldPos = aInstancePos + vertex * aInstanceSize;
-  vec2 transformed = worldPos * uScale + uTranslate;
-  vec2 clipPos = (transformed / uResolution) * 2.0 - 1.0;
-  gl_Position = vec4(clipPos.x, -clipPos.y, aZKey, 1.0);
-  vColor = aInstanceColor;
-  vLocal = vertex;
-  vSize = aInstanceSize;
-  vStrokeWidthPx = max(aStrokeWidthPx * uScale.x * 0.5, 1.0);
-  vDashLenPx = aDashLenPx;
-  vGapLenPx = aGapLenPx;
-  vMode = aMode;
-  vIsDynamic = aIsDynamic;
+    vec2 vertex = quadVertices[gl_VertexID];
+    vec2 worldPos = aInstancePos + vertex * aInstanceSize;
+    vec2 transformed = worldPos * uScale + uTranslate;
+    vec2 clipPos = (transformed / uResolution) * 2.0 - 1.0;
+    gl_Position = vec4(clipPos.x, -clipPos.y, aZKey, 1.0);
+    vColor = aInstanceColor;
+    vLocal = vertex;
+    vSize = aInstanceSize;
+    vStrokeWidthPx = max(aStrokeWidthPx * uScale.x * 0.5, 1.0);
+    vDashLenPx = aDashLenPx;
+    vGapLenPx = aGapLenPx;
+    vMode = aMode;
+    vIsDynamic = aIsDynamic;
 }

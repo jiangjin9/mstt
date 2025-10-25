@@ -3,11 +3,13 @@
  */
 
 import { getSubgraph } from "libs";
-import { Renderer } from "./shared/Renderer";
-import { createRenderer } from "./index";
+import type { Renderer } from "./shared/Renderer";
 import { generatePath } from "src-worker/webgpu/tools/node";
 import { FuzzySearch } from "src-worker/webgpu/tools/fuzzySearch";
 import { Thumbnail } from "src-worker/webgpu/nativeCanvas/Thumbnail";
+import { selectBackend } from "./shared/detection"
+import { WebGPURenderer } from "./webgpu/WebGPURenderer"
+import { WebGL2Renderer } from "./webgl2/WebGL2Renderer"
 
 let renderer: Renderer | null = null;
 let thumbnailRenderer: Thumbnail | null = null;
@@ -18,6 +20,22 @@ let viewport: RenderOptions["viewport"];
 let graphTheme: Theme
 
 const fuzzy = new FuzzySearch({ keys: ["id", "opType"], threshold: 0.6 });
+
+const createRenderer = async (canvas: OffscreenCanvas, devicePixelRatio: number): Promise<Renderer> => {
+    const backend = await selectBackend()
+
+    let renderer: Renderer
+
+    if (backend === "webgpu") {
+        renderer = new WebGPURenderer(canvas, devicePixelRatio)
+    } else {
+        renderer = new WebGL2Renderer(canvas, devicePixelRatio)
+    }
+
+    await renderer.initialize()
+
+    return renderer
+}
 
 const handleRustLayout = (payload: RustLayoutPayload) => {
     renderData = payload.data;
@@ -69,16 +87,17 @@ const handleTransform = (payload: TransformPayload) => {
 }
 
 const handleHitTest = (payload: HitTestPayload) => {
+    if (renderer === null) return
     const { clientX, clientY, allGraphs, translateCache } = payload;
-    const hitDataList = renderer?.queryAtPoint(clientX, clientY)
-    renderer?.setHighlightData(hitDataList)
+    const hitDataList = renderer.queryAtPoint(clientX, clientY)
+    renderer.setHighlightData(hitDataList)
 
     const firstHitdata = hitDataList?.[0]
 
     let currentGraph: LayoutRet | null = null;
     let translate = { x: 0, y: 0 };
     if (firstHitdata?.type === "node") {
-        currentGraph = getSubgraph(allGraphs, firstHitdata.data.id);
+        currentGraph = getSubgraph(allGraphs, (firstHitdata.data as RenderNode).id);
         if (currentGraph !== null) {
             translate = translateCache[currentGraph.name] ?? { x: 0, y: 0 };
         }
@@ -115,11 +134,9 @@ const handleThumbnailCanvasInit = (payload: InitThumbnailCanvas) => {
 }
 
 const handleDrawThumbnail = () => {
-    if (renderData?.node === undefined || thumbnailRenderer === null) {
-        return;
-    }
-    thumbnailRenderer.renderThumbnail(renderData.nodes);
+    if (thumbnailRenderer === null) return
     const renderOptions: RenderOptions = { transform, viewport, theme: graphTheme };
+    thumbnailRenderer.renderThumbnail(renderData.nodes);
     thumbnailRenderer.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
@@ -133,12 +150,11 @@ const handleClearHighlight = () => {
 }
 
 const handleDestroy = () => {
-    renderer = null;
+    renderer?.destroy();
     renderData = { nodes: [], edges: [], clusters: [] };
     transform = { x: 0, y: 0, scale: 1 };
     viewport = { width: 0, height: 0 };
     thumbnailRenderer?.destroy();
-    renderer?.destroy();
 }
 
 const Handlers: PayloadHandlers = {

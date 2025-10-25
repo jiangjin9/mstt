@@ -58,8 +58,13 @@ type HitTestPayload = {
 
 type HighlightPayload = {
     type: "highlight"
-    target: RenderNode | RenderEdge
+    target: HitTestResult[]
 }
+
+type HitTestResult = {
+    type: "node" | "edge"
+    data: RenderNode | RenderEdge
+  }
 
 type InitFsgsPayload = {
     type: "init-fsgs"

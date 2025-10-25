@@ -17,7 +17,7 @@ import { useAtomValue } from "jotai"
 import { joinCls } from "libs"
 import { useEffect, useRef } from "react"
 import { nodesEdgesAtom, showThumbnailAtom, thumbnailInfoAtom, translateAtom, zoomAtom } from "stores"
-import { drawThumbnail, thumbnailCanvasInit } from "worker-apis"
+import { thumbnailCanvasInit } from "worker-apis"
 
 export const Thumbnail = () => {
   const refContainer = useRef<HTMLDivElement>(null)
@@ -113,10 +113,6 @@ export const Thumbnail = () => {
   useEffect(() => {
     proxyCanvas()
   }, [])
-
-  useEffect(() => {
-    drawThumbnail()
-  }, [data])
 
   useEffect(() => {
     autoScroll()
