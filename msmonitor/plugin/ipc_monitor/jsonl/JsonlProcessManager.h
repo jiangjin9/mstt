@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef IPC_MONITOR_JSONL_PROCESS_MANAGER_H
-#define IPC_MONITOR_JSONL_PROCESS_MANAGER_H
+#ifndef MSMONITOR_JSONL_PROCESS_MANAGER_H
+#define MSMONITOR_JSONL_PROCESS_MANAGER_H
 
 #include <atomic>
 #include <mutex>
-#include <fstream>
 #include <unordered_set>
+#include <unordered_map>
 #include "MsptiDataProcessBase.h"
-#include "data_dumper.h"
+#include "jsonl/JsonlDataDumper.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
@@ -64,7 +64,7 @@ private:
     std::string savePath_;
     std::mutex fileMutex_;
     std::atomic<uint32_t> reportInterval_{0};
-    DataDumper dataDumper_;
+    JsonlDataDumper dataDumper_;
 
     std::mutex dataMutex_;
     std::unordered_set<uint32_t> deviceSet_;
@@ -76,4 +76,4 @@ private:
 } // namespace jsonl
 } // namespace ipc_monitor
 } // namespace dynolog_npu
-#endif // IPC_MONITOR_JSONL_PROCESS_MANAGER_H
+#endif // MSMONITOR_JSONL_PROCESS_MANAGER_H

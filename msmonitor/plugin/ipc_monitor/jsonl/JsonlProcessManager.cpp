@@ -22,7 +22,6 @@ namespace dynolog_npu {
 namespace ipc_monitor {
 namespace jsonl {
 namespace {
-constexpr uint32_t CAPACITY = 1048576;
 std::string GetCommunicationDataTypeName(msptiCommunicationDataType dataType)
 {
     static const std::unordered_map<msptiCommunicationDataType, std::string> HCCL_DATA_TYPE = {
@@ -50,6 +49,23 @@ std::string GetMsmonitorJsonlName(const std::string &outputPath)
     auto identity = join({std::to_string(GetProcessId()), getCurrentTimestamp(), std::to_string(GetRankId())}, "_");
     return outputPath + "/msmonitor_" + identity + ".jsonl";
 }
+
+uint32_t GetRingBufferCapacity()
+{
+    constexpr uint32_t DEFAULT_CAPACITY = 1048576; // 1024 * 1024
+    const char* capacityEnvVal = getenv("MSMONITOR_JSONL_BUFFER_CAPACITY");
+    std::string capacityStr = capacityEnvVal != nullptr ? capacityEnvVal : "";
+    uint32_t capacity = DEFAULT_CAPACITY;
+    if (!capacityStr.empty()) {
+        if (Str2Uint32(capacity, capacityStr)) {
+            return capacity;
+        } else {
+            LOG(WARNING) << "Jsonl GetRingBufferCapacity invalid capacity: " << capacityStr
+                         << ", use default capacity: " << DEFAULT_CAPACITY;
+        }
+    }
+    return DEFAULT_CAPACITY;
+}
 } // namecpace
 
 void JsonlProcessManager::SetReportInterval(uint32_t interval)
@@ -69,7 +85,7 @@ void JsonlProcessManager::RunPreTask()
     sessionStartTime_ = getCurrentTimestamp64();
     auto fileName = GetMsmonitorJsonlName(savePath_);
     LOG(INFO) << "JsonlProcessManager data will be save to: " << fileName;
-    dataDumper_.Init(fileName, CAPACITY);
+    dataDumper_.Init(fileName, GetRingBufferCapacity());
     dataDumper_.Start();
 }
 
@@ -105,7 +121,6 @@ bool JsonlProcessManager::SaveData()
     }
 
     LOG(INFO) << "JsonlProcessManager SaveData";
-    // dataDumper_.Flush();
     return true;
 }
 
