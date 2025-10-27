@@ -9,14 +9,14 @@ use std::path::{Path, PathBuf};
 use anyhow::{anyhow, Result};
 use std::time::SystemTime;
 use bincode::{Decode, Encode};
-use crate::commands::layout_bin::{RenderEdge, RenderNode};
 use crate::errors::app_error::AppResult;
+use crate::commands::utils::elk::{RenderEdge, RenderNode, RenderPolygon};
 
 #[derive(Encode, Decode, Debug, Clone)]
 pub struct LayoutCacheEntry {
     pub nodes: Vec<RenderNode>,
     pub edges: Vec<RenderEdge>,
-    pub clusters: Vec<usize>,
+    pub clusters: Vec<RenderPolygon>,
     pub create_at: SystemTime,
 }
 

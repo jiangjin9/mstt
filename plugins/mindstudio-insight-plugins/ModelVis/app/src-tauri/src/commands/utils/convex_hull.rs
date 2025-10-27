@@ -3,46 +3,33 @@
  */
 use smartstring::alias::String;
 use ahash::{HashMap, HashMapExt};
-use crate::commands::layout_bin::RenderNode;
 use crate::commands::Point;
+use crate::commands::utils::elk::RenderNode;
 
 // 多边形：点的有序列表（逆时针）
 pub type Polygon = Vec<Point>;
 
 // 计算每个子图的凸包外边框（带 2px 间隙）
 pub fn compute_subgraph_polygons(
-    subgraph_map: &HashMap<String, Vec<RenderNode>>,
-) -> HashMap<String, Polygon> {
-    let mut result = HashMap::new();
-    let padding = 6.0;
+    subgraph: &RenderNode,
+) -> Polygon {
+    let padding = 0.0;
 
-    for (key, nodes) in subgraph_map {
-        if nodes.is_empty() {
-            continue;
-        }
+    let mut points = Vec::new();
 
-        let mut points = Vec::new();
+    // 步骤1: 收集每个节点扩展后的四个角点
+    let left = subgraph.x as f32 - padding;
+    let right = subgraph.x as f32 + subgraph.width as f32 + padding;
+    let top = subgraph.y as f32 - padding;
+    let bottom = subgraph.y as f32 + subgraph.height as f32 + padding;
 
-        // 步骤1: 收集每个节点扩展后的四个角点
-        for node in nodes {
-            let left = node.x as f32 - padding;
-            let right = node.x as f32 + node.width as f32 + padding;
-            let top = node.y as f32 - padding;
-            let bottom = node.y as f32 + node.height as f32 + padding;
+    points.push(Point { x: left, y: top });
+    points.push(Point { x: right, y: top });
+    points.push(Point { x: right, y: bottom });
+    points.push(Point { x: left, y: bottom });
 
-            points.push(Point { x: left, y: top });
-            points.push(Point { x: right, y: top });
-            points.push(Point { x: right, y: bottom });
-            points.push(Point { x: left, y: bottom });
-        }
-
-        // 步骤2: 计算凸包
-        if let Some(hull) = convex_hull(&points) {
-            result.insert(key.clone(), hull);
-        }
-    }
-
-    result
+    // 步骤2: 计算凸包
+    convex_hull(&points).unwrap_or_else(|| points)
 }
 
 // Andrew's Monotone Chain Algorithm for Convex Hull

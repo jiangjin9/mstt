@@ -11,124 +11,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
-use bincode::{Decode, Encode};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
-use crate::commands::Point;
 use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
                                     load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 use crate::commands::utils::check_path;
 use crate::errors::app_error::AppResult;
-use crate::commands::utils::elk::{layout_by_elk, JSEdge, JSNode};
-
-#[allow(non_snake_case)]
-#[derive(Debug, Clone, Serialize, Encode, Decode)]
-pub struct RenderNode {
-    #[bincode(with_serde)]
-    pub id: String,
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-    #[bincode(with_serde)]
-    pub opType: String,
-}
-
-impl From<JSNode> for RenderNode {
-    fn from(value: JSNode) -> Self {
-        Self {
-            id: value.id,
-            x: value.x.round() as i32,
-            y: value.y.round() as i32,
-            width: value.width.round() as i32,
-            height: value.height.round() as i32,
-            opType: value.opType,
-        }
-    }
-}
-
-impl FromIterator<JSNode> for Vec<RenderNode> {
-    fn from_iter<T: IntoIterator<Item = JSNode>>(iter: T) -> Self {
-        iter.into_iter().map(|j| RenderNode::from(j)).collect()
-    }
-}
-
-fn line_curve(points: &[Point]) -> String {
-    let n = points.len();
-    if n == 0 {
-        return String::new();
-    }
-
-    let mut path = format!("M{},{}", points[0].x, points[0].y);
-
-    for i in 1..n {
-        path.push_str(&format!(" L{},{}", points[i].x, points[i].y));
-    }
-
-    path.parse().unwrap()
-}
-
-type BoundsArray = (i32, i32, i32, i32);
-
-fn calc_edge_bounding(points: &[Point]) -> BoundsArray {
-    let mut min_x = f32::INFINITY;
-    let mut min_y = f32::INFINITY;
-    let mut max_x = f32::NEG_INFINITY;
-    let mut max_y = f32::NEG_INFINITY;
-
-    for point in points {
-        min_x = min_x.min(point.x);
-        min_y = min_y.min(point.y);
-        max_x = max_x.max(point.x);
-        max_y = max_y.max(point.y);
-    }
-
-    (
-        min_x.round() as i32,
-        min_y.round() as i32,
-        (max_x - min_x).round() as i32,
-        (max_y - min_y).round() as i32,
-    )
-}
-
-#[derive(Clone, Serialize, Encode, Decode, Debug)]
-pub struct RenderEdge {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-    #[bincode(with_serde)]
-    pub source: String,
-    #[bincode(with_serde)]
-    pub target: String,
-    pub points: Vec<Point>,
-    #[bincode(with_serde)]
-    pub path: String,
-}
-
-impl From<JSEdge> for RenderEdge {
-    fn from(value: JSEdge) -> Self {
-        let (x, y, width, height) = calc_edge_bounding(&value.points);
-        let path = line_curve(&value.points);
-
-        Self {
-            source: value.source,
-            target: value.target,
-            points: value.points,
-            x,
-            y,
-            width,
-            height,
-            path,
-        }
-    }
-}
-
-impl FromIterator<JSEdge> for Vec<RenderEdge> {
-    fn from_iter<T: IntoIterator<Item = JSEdge>>(iter: T) -> Self {
-        iter.into_iter().map(|j| RenderEdge::from(j)).collect()
-    }
-}
+use crate::commands::utils::elk::{layout_by_elk, RenderEdge, RenderNode, RenderPolygon};
 
 const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
 
@@ -137,7 +26,7 @@ pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
-    clusters: Vec<usize>,
+    clusters: Vec<RenderPolygon>,
 }
 
 #[derive(Serialize)]
@@ -262,7 +151,8 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
             let js_ret = layout_by_elk(&handle, &model).await;
             let nodes = js_ret.nodes.into_iter().collect();
             let edges = js_ret.edges.into_iter().collect();
-            (nodes, edges, vec![])
+            let clusters = js_ret.clusters.into_iter().collect();
+            (nodes, edges, clusters)
         } else {
             (vec![], vec![], vec![])
         };

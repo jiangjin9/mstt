@@ -6,6 +6,7 @@ import org.eclipse.elk.core.RecursiveGraphLayoutEngine;
 import org.eclipse.elk.core.options.CoreOptions;
 import org.eclipse.elk.alg.layered.options.NodePlacementStrategy;
 import org.eclipse.elk.core.options.Direction;
+import org.eclipse.elk.core.options.HierarchyHandling;
 import org.eclipse.elk.core.util.NullElkProgressMonitor;
 import org.eclipse.elk.graph.json.ElkGraphJson;
 
@@ -42,6 +43,8 @@ public class Main {
         graph.setProperty(LayeredOptions.NODE_PLACEMENT_STRATEGY, nodeCount > 10000 ? NodePlacementStrategy.BRANDES_KOEPF :NodePlacementStrategy.LINEAR_SEGMENTS);
 
         graph.setProperty(LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 40.0);
+
+        graph.setProperty(CoreOptions.HIERARCHY_HANDLING, HierarchyHandling.INCLUDE_CHILDREN);
 
         graph.setProperty(CoreOptions.DIRECTION, Direction.DOWN);
 

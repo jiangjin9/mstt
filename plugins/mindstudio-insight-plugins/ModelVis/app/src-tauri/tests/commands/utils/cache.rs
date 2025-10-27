@@ -6,7 +6,7 @@ pub mod cache_tests {
     use std::{env, fs};
     use std::time::SystemTime;
     use parser::parse_bin;
-    use visualization_lib::commands::layout_bin::{RenderEdge, RenderNode};
+    use visualization_lib::commands::utils::elk::{RenderEdge, RenderNode};
     use visualization_lib::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path, load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 
     #[test]
