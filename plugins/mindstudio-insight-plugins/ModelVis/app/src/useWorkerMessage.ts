@@ -46,18 +46,21 @@ const useWorkerMessage = () => {
                     break
 
                 case "hit-test/ret": {
-                    const { type = null, data } = payload.data
+                    const { type = null, data:hitData } = payload.data
 
                     if (type === "node") {
+                        if (hitData.opType === 'subgraph' && !hitData.completed) {
+                            break
+                        }
                         if (payload.currentGraph) {
                             setCurrentGraph(payload.currentGraph)
                             setTranslate(payload.translate)
                         } else {
-                            update(data.id)
+                            update(hitData.id)
                         }
                     }
                     else if (type === "edge") {
-                        update({ source: data.source, target: data.target })
+                        update({ source: hitData.source, target: hitData.target })
                     } else clear()
                     break
                 }
