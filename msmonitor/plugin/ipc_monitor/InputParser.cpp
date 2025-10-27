@@ -53,6 +53,13 @@ bool isValidKind(const std::string& kindStrs)
     });
 }
 
+bool isValidExportType(const std::string& s)
+{
+    std::string lowerS = s;
+    std::transform(lowerS.begin(), lowerS.end(), lowerS.begin(), ::tolower);
+    return lowerS == "db" || lowerS == "jsonl";
+}
+
 bool isUint32(const std::string& s)
 {
     if (s.empty() || s.find_first_not_of("0123456789") != std::string::npos) {
@@ -90,7 +97,8 @@ std::unordered_map<std::string, Rule> rules = {
     {REPORT_INTERVAL_S_KEY, {true, isUint32, "valid values: uint32"}},
     {NPU_MONITOR_START_KEY, {true, isBool, "valid values: true/True, false/False"}},
     {NPU_MONITOR_STOP_KEY, {true, isBool, "valid values: true/True, false/False"}},
-    {NPU_MONITOR_SAVE_PATH, {true, isValidPath, "valid path (max length 4096 characters)"}}
+    {NPU_MONITOR_SAVE_PATH, {true, isValidPath, "valid path (max length 4096 characters)"}},
+    {NPU_MONITOR_EXPORT_TYPE, {true, isValidExportType, "valid values: DB/Jsonl"}},
 };
 
 bool validateArgs(const std::unordered_map<std::string, std::string>& args,
