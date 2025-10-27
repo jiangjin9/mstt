@@ -28,6 +28,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useRef,
   useState
 } from "react"
 import {
@@ -81,7 +82,7 @@ export const SearchModal = () => {
 
   const close = useCallback(() => setVisible(false), [])
   const ref = useClickOutside<HTMLDivElement>(close)
-
+  const inputRef = useRef<HTMLInputElement>(null)
   const startAnimation = useAnimatedTranslate()
 
   const handleChange = (ev: ChangeEvent<HTMLInputElement>) =>
@@ -96,6 +97,12 @@ export const SearchModal = () => {
     setQuery("")
   }, [currentGraph.name])
 
+  useEffect(() => {
+    if (visible) {
+      inputRef.current?.focus()
+    }
+  }, [visible])
+
   return <div
     ref={ref}
     className={joinCls(
@@ -107,10 +114,10 @@ export const SearchModal = () => {
   >
     <div className="relative mb-8">
       <input
+        ref={inputRef}
         type="text"
         value={query}
         onChange={handleChange}
-        autoFocus
         placeholder={t("searchNodeEdge")}
         className={joinCls(
           "h-12 w-full pr-3 pl-9 text-sm lg:h-14 lg:pl-12 lg:text-base",
