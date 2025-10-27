@@ -69,8 +69,6 @@ const useWorkerMessage = () => {
                 case "thumbnail/info":
                     setThumbnailInfo(payload.thumbnailInfo)
                     break
-                default:
-                    console.log(payload)
             }
         }
 
