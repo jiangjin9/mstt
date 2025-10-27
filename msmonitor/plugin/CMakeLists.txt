@@ -19,6 +19,7 @@ find_package(sqlite3 MODULE REQUIRED)
 
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/ipc_monitor
+    ${CMAKE_CURRENT_SOURCE_DIR}/ipc_monitor/utils
     ${CMAKE_CURRENT_SOURCE_DIR}/ipc_monitor/metric
     ${CMAKE_CURRENT_SOURCE_DIR}/ipc_monitor/mspti_monitor
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/securec/include
