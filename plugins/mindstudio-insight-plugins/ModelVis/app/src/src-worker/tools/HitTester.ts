@@ -1,10 +1,10 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import { pointToEdgeDistance } from './edge'
 import { pointToNodeDistance } from './node'
 
-/**
- * Performs spatial queries for hit testing on rendered features.
- * Uses spatial indexing for efficient querying.
- */
 export class HitTester {
     constructor(private cachedNodes: RenderNode[] = [], private cachedEdges: RenderEdge[] = []) { }
 

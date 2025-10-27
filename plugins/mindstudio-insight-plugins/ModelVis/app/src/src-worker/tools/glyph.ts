@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import atlasImage from '../atlas/jetbrains-sdf.png';
 
 export type GlyphInfo = {

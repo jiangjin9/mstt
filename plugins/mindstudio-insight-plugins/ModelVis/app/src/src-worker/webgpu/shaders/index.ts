@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import edgeShader from './edge.wgsl'
 import edgeCullShader from './edge_cull.wgsl'
 import edgeFinalizeShader from './edge_finalize.wgsl'

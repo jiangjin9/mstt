@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 struct Uniforms { transform: mat3x3<f32>, resolution: vec2<f32> }
 
 struct PolygonInBuffer { data: array<f32> }

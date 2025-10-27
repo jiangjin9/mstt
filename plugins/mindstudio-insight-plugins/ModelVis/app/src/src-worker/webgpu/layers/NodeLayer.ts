@@ -1,5 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 
-import type { SpatialIndex } from 'src-worker/tools/spatial'
 import type { NodeProgram } from '../programs'
 import shaders from '../shaders'
 import { Layer } from './Layer'
@@ -22,8 +24,6 @@ export class NodeLayer extends Layer {
     private finalizePipeline?: GPUComputePipeline
     private cullBindGroup?: GPUBindGroup
     private finalizeBindGroup?: GPUBindGroup
-    private spatialIndex: SpatialIndex<RenderNode> | null = null
-    private cachedNodes: RenderNode[] = []
 
     constructor(device: GPUDevice, nodeProgram: NodeProgram, uniformBuffer: GPUBuffer, nodeOption: PolygonOption) {
         super(device)
@@ -34,14 +34,6 @@ export class NodeLayer extends Layer {
             layout: this.nodeProgram.uniformBindGroupLayout,
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }]
         })
-    }
-
-    updateSpatialIndex(nodes: RenderNode[]) {
-        if (!this.spatialIndex) return
-        if (this.cachedNodes !== nodes) {
-            this.cachedNodes = nodes
-            this.spatialIndex.build(nodes)
-        }
     }
 
     prepareGPUCull(data: RenderData, style: LayerStyle, options: RenderOptions) {

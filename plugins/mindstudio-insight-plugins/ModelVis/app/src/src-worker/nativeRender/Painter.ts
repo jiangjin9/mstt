@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import { getColor } from 'src-worker/tools/color'
 import { B, bezierSegmentsFromPoints } from 'src-worker/tools/edge'
 import { rectIntersectsScreen } from 'src-worker/tools/intersect'

@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import ProgramManager from './ProgramManager'
 import { EdgeLayer, type Layer, NodeLayer, TextLayer, PolygonLayer } from './layers'
 

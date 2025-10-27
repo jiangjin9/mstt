@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import edgeFragmentShader from './edge.fragment.glsl'
 import edgeVertexShader from './edge.vertex.glsl'
 import nodeFragmentShader from './node.fragment.glsl'

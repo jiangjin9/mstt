@@ -25,13 +25,13 @@ const fuzzy = new FuzzySearch({ keys: ['id', 'opType'], threshold: 0.6 });
 const createRenderer = async (canvas: OffscreenCanvas, hlOffscreenCanvas: OffscreenCanvas, devicePixelRatio: number): Promise<Renderer> => {
     const backend = await selectBackend()
     let renderer: Renderer
-    // if (backend === 'WebGPU') {
-    renderer = new WebGPURenderer(canvas, devicePixelRatio)
-    // } else if (backend === 'WebGL2') {
-    // renderer = new WebGL2Renderer(canvas, devicePixelRatio)
-    // } else {
-    //     renderer = new NativeRenderer(canvas, hlOffscreenCanvas, devicePixelRatio)
-    // }
+    if (backend === 'WebGPU') {
+        renderer = new WebGPURenderer(canvas, devicePixelRatio)
+    } else if (backend === 'WebGL2') {
+        renderer = new WebGL2Renderer(canvas, devicePixelRatio)
+    } else {
+        renderer = new NativeRenderer(canvas, hlOffscreenCanvas, devicePixelRatio)
+    }
     await renderer.initialize()
     return renderer
 }

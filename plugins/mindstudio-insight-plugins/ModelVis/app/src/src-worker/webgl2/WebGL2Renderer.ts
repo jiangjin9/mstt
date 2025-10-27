@@ -1,3 +1,6 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 
 import { DefaultStyle, mergeStyle } from 'src-worker/tools/paintStyle'
 import { HitTester } from '../tools/HitTester'

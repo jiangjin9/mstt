@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import type { NodeProgram } from '../programs'
 import { Layer } from './Layer'
 import { rectIntersectsScreen } from 'src-worker/tools/intersect'

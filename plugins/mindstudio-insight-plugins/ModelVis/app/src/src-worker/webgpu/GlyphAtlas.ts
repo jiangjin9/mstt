@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 import { type GlyphInfo, loadGlyphAtlasImage, processGlyphMetadata } from '../tools/glyph'
 import atlasJSON from '../atlas/jetbrains-sdf.json';
 

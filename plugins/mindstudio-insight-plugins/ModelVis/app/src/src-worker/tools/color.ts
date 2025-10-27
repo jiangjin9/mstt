@@ -1,3 +1,6 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 
 /**
  * Parses a hex color string to RGBA components normalized to [0, 1].

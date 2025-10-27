@@ -1,3 +1,7 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 struct Uniforms { transform: mat3x3f, viewport: vec2f, time: f32, pad: f32 }
 
 struct VSOut {

@@ -1,3 +1,6 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 
 import { lineSegmentsFromPoints, boxIntersectsScreen, lineBoundingBox } from 'src-worker/tools/edge'
 import { hexToRgba } from 'src-worker/tools/color'
