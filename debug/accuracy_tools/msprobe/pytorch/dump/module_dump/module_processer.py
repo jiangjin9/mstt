@@ -199,6 +199,8 @@ class ModuleProcesser:
 
             if not hasattr(module, 'msprobe_forward_hook'):
                 forward_hooks_dict = getattr(module, '_forward_hooks', OrderedDict())
+                if type(forward_hooks_dict) is dict:
+                    forward_hooks_dict = OrderedDict(forward_hooks_dict)
                 handle = RemovableHandle(forward_hooks_dict)
                 forward_hooks_dict[handle.id] = forward_hook
                 forward_hooks_dict.move_to_end(handle.id, last=False)
