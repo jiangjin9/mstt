@@ -95,6 +95,25 @@ ORDER BY
     MSTX_EVENTS.startNs
     '''
 
+SLOW_START_RANGE_QUERY = '''
+SELECT
+    MSG_IDS.value AS "msg",
+    MSTX_EVENTS.startNs AS "slow_start_start_ts",
+    MSTX_EVENTS.endNs AS "slow_start_end_ts",
+    MSTX_EVENTS.globalTid AS "tid"
+FROM
+    MSTX_EVENTS
+LEFT JOIN
+    STRING_IDS AS MSG_IDS
+    ON MSTX_EVENTS.message = MSG_IDS.id
+WHERE
+    MSTX_EVENTS.eventType = 2 {}
+AND
+    MSTX_EVENTS.connectionId != 4294967295
+ORDER BY
+    MSTX_EVENTS.startNs
+    '''
+
 
 class MstxRangeExport(BaseStatsExport):
 
@@ -102,3 +121,10 @@ class MstxRangeExport(BaseStatsExport):
         super().__init__(db_path, recipe_name, step_range)
         filter_statement = "AND MSTX_EVENTS.startNs >= ? AND MSTX_EVENTS.startNs <= ?" if step_range else ""
         self._query = RANGE_QUERY.format(filter_statement)
+
+class MstxSlowStartRangeExport(BaseStatsExport):
+
+    def __init__(self, db_path, recipe_name, step_range):
+        super().__init__(db_path, recipe_name, step_range)
+        filter_statement = "AND MSTX_EVENTS.startNs >= ? AND MSTX_EVENTS.startNs <= ?" if step_range else ""
+        self._query = SLOW_START_RANGE_QUERY.format(filter_statement)
