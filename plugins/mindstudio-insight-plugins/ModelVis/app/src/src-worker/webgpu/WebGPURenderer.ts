@@ -91,7 +91,7 @@ export class WebGPURenderer implements Renderer {
 
     setTransform(transform: Transform): this {
         this.transform = transform
-        this.requestRender([])
+        this.renderFrame([])
         return this
     }
 
@@ -112,7 +112,7 @@ export class WebGPURenderer implements Renderer {
             this.canvas.width = w
             this.canvas.height = h
         }
-        this.requestRender([])
+        this.renderFrame([])
         return this
     }
 
