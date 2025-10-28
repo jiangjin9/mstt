@@ -231,14 +231,6 @@ PyTorch 精度比对是以 CPU 或 GPU 的计算结果为标杆，通过计算�
 
 精度比对从三个层面评估 API 的精度，依次是：真实数据模式、统计数据模式和 MD5 模式。比对结果分别有不同的表头。
 
-三种模式表示采集的不同类型数据。数据采集操作参见[PyTorch 场景的精度数据采集](05.data_dump_PyTorch.md)。
-
-真实数据模式：数据采集时配置config.json中task字段为"tensor"，落盘统计量和全量tensor。
-
-统计数据模式：数据采集时配置config.json中task字段为"statistics"，summary_mode字段为"statistics"，仅落盘统计量。
-
-MD5模式：数据采集时配置config.json中task字段为"statistics"，summary_mode字段为"md5"，仅落盘统计量和md5值。
-
 **公共表头**：
 
 |dump 数据模式|NPU Name (NPU 的 API 名)|Bench Name (bench 的 API 名)|NPU Dtype (NPU 数据类型)|Bench Dtype (bench 数据类型)|NPU Tensor Shape (NPU 张量形状)|Bench Tensor Shape (bench 张量形状)| NPU Requires_grad (NPU tensor是否计算梯度) | Bench Requires_grad (Bench tensor是否计算梯度) |

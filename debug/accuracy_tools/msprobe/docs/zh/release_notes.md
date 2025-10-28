@@ -1,18 +1,13 @@
-# 安装
+# 版本说明
 
-推荐使用 [miniconda](https://docs.anaconda.com/miniconda/) 管理环境依赖。
+## 版本配套说明
 
-```bash
-conda create -n msprobe python
-conda activate msprobe
-```
+- msprobe支持AscendPyTorch 1.11.0或更高版本，支持的PyTorch和CANN以及PyTorch和python软件版本配套关系请参见《[Ascend Extension for PyTorch插件](https://gitcode.com/Ascend/pytorch)》。
+- msprobe支持MindSpore 2.4.0或更高版本，支持的MindSpore和CANN以及MindSpore和python软件版本配套关系请参见《[MindSpore版本发布列表](https://www.mindspore.cn/versions)》。
+- msprobe支持MSAdapter 2.1.0。
+- msprobe支持的固件驱动版本与配套CANN软件支持的固件驱动版本相同，开发者可通过“[昇腾社区-固件与驱动](https://www.hiascend.com/hardware/firmware-drivers/community?product=2&model=28&cann=8.0.RC3.alpha003&driver=1.0.25.alpha)”页面根据产品型号与CANN软件版本获取配套的固件与驱动。
 
-## 1 从 PyPI 安装
-```shell
-pip install mindstudio-probe
-```
-
-## 2 下载 whl 包安装
+msProbe详细版本配套关系及对应软件包下载链接如下：
 
 |  版本   |    发布日期    |支持 PyTorch 版本|支持 MindSpore 版本|                                                                下载链接                                                                |校验码|
 |:-----:|:----------:|:--:|:--:|:----------------------------------------------------------------------------------------------------------------------------------:|:--:|
@@ -34,37 +29,10 @@ pip install mindstudio-probe
 | 1.0.1 | 2024.07.25 | 2.0/2.1/2.2 | 2.4.0 | [mindstudio_probe-1.0.1-py3-none-any.whl](https://ptdbg.obs.myhuaweicloud.com/msprobe/1.0/mindstudio_probe-1.0.1-py3-none-any.whl) | b699e224e4d4e3bcf9412c54fa858a1ee370f0d7a2bc69cb3f1273ac14a6dc82 |
 
 
-```bash
-sha256sum {name}.whl # 验证whl包，若校验码一致，则whl包在下载中没有受损
-```
 
-```bash
-pip install ./mindstudio_probe-{version}-py3-none-any.whl # 安装whl包
-```
-若覆盖安装，请在命令行末尾添加 `--force-reinstall` 参数。  
-上面提供的whl包链接不包含adump功能，如果需要使用adump功能，请参考[从源码安装](#3-从源码安装)下载源码编译whl包。
+## 特性变更说明
 
-## 3 从源码安装
-
-```shell
-git clone https://gitcode.com/Ascend/mstt.git
-cd mstt/debug/accuracy_tools
-
-pip install setuptools wheel
-
-python setup.py bdist_wheel [--include-mod=[adump]] [--no-check]
-cd ./dist
-pip install ./mindstudio_probe*.whl
-```
-
-|参数|说明|是否必选|
-|--|--|:--:|
-|--include-mod|指定可选模块，可取值`adump`，表示在编whl包时加入adump模块。默认未配置该参数，表示编基础包。<br>&#8226; adump模块用于MindSpore静态图场景L2级别的dump。<br>&#8226; 仅MindSpore 2.5.0及以上版本支持adump模块。<br>&#8226; 若使用源码安装，编译环境需支持GCC 7.5或以上版本，和CMake 3.14或以上版本。<br>&#8226; 生成的whl包仅限编译时使用的python版本和处理器架构可用。|否|
-|--no-check|指定可选模块`adump`后，会下载所依赖的三方库包，下载过程会进行证书校验。--no-check可以跳过证书校验。|否|
-
-# 特性变更说明
-
-## 8.1.1
+### 8.1.1
 
 【数据采集】
 
@@ -85,15 +53,15 @@ pip install ./mindstudio_probe*.whl
 
 【训练检查】
 
-- 新增模块，用于[训练前配置项](./docs/31.config_check.md)对齐
+- 新增模块，用于训练前配置对齐
 - 支持三方库，环境变量，训练超参，模型权重，输入数据及随机性函数检查
-- 支持 [checkpoint 比对](./docs/32.ckpt_compare.md)
+- 支持checkpoint比对
 
 【单算子API自动生成脚本】
 
 - 新增支持 MindSpore 框架
 
-## 1.2.0
+### 1.2.0
 
 【数据采集】
 
@@ -115,7 +83,7 @@ pip install ./mindstudio_probe*.whl
 - 支持graph结构分页展示，支持graph批量构建和比对
 - 支持溢出检测模式
 
-## 1.1.1
+### 1.1.1
 
 【数据采集】
 
@@ -145,7 +113,7 @@ pip install ./mindstudio_probe*.whl
 
 - 新增分级可视化构图比对工具，支持单数据构图、溢出检测、双数据比对构图、同时支持传入映射文件，支持跨框架或同框架比对
 
-## 1.1.0
+### 1.1.0
 
 【总体】
 
@@ -170,7 +138,7 @@ pip install ./mindstudio_probe*.whl
 
 - 增加了梯度工具中关于 JIT 限制的说明
 
-## 1.0.4
+### 1.0.4
 
 【数据采集】
 
@@ -190,7 +158,7 @@ pip install ./mindstudio_probe*.whl
 - 补充了 PyTorch 场景的性能基线报告
 - 支持 MindSpore 场景下的 change_value 扰动模式
 
-## 1.0.3
+### 1.0.3
 
 【精度预检】
 
@@ -202,48 +170,3 @@ pip install ./mindstudio_probe*.whl
 
 - 使用便捷，无需在训练流程里插入代码
 - 可以精准定位问题出现的 step
-
-# 查看 msprobe 工具信息
-
-```bash
-pip show mindstudio-probe
-```
-
-示例如下：
-
-```bash
-Name: mindstudio-probe
-Version: 1.0.x
-Summary: Pytorch Ascend Probe Utils
-Home-page: https://gitcode.com/Ascend/mstt/tree/master/debug/accuracy_tools/msprobe
-Author: Ascend Team
-Author-email: pmail_mindstudio@huawei.com
-License: Apache License 2.0
-Location: /home/xxx/miniconda3/envs/xxx/lib/python3.x/site-packages/mindstudio_probe-1.0.x-py3.x.egg
-Requires: einops, matplotlib, numpy, openpyxl, pandas, pyOpenSSL, pyyaml, rich, tqdm, twisted, wheel
-Required-by: 
-```
-
-# Ascend 生态链接
-
-## 1 安装 CANN 包
-
-1.1 根据 CPU 架构和 NPU 型号选择 toolkit 和 kernel，可以参考 [CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/700/envdeployment/instg/instg_0001.html)和[昇腾社区](https://www.hiascend.cn/developer/download/community/result?module=cann)。
-
-1.2 运行示例
-```bash
-Ascend-cann-toolkit_x.x.x_linux-xxxx.run --full --install-path={cann_path}
-Ascend-cann-kernels_x.x.x_linux.run --install --install-path={cann_path}
-```
-
-1.3 配置环境变量
-```bash
-source {cann_path}/ascend-toolkit/set_env.sh
-```
-## 2 安装 PyTorch_NPU 
-
-链接：[https://gitcode.com/Ascend/pytorch](https://gitcode.com/Ascend/pytorch)。
-
-## 3 安装 MindSpeed LLM
-
-链接：[https://gitee.com/ascend/MindSpeed-LLM](https://gitee.com/ascend/MindSpeed-LLM)。
