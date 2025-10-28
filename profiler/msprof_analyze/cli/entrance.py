@@ -16,14 +16,16 @@
 # limitations under the License.
 import logging
 import click
+import os
 
 from msprof_analyze.cli.analyze_cli import analyze_cli
 from msprof_analyze.cli.complete_cli import auto_complete_cli
 from msprof_analyze.cli.compare_cli import compare_cli
 from msprof_analyze.cli.cluster_cli import cluster_cli
 from msprof_analyze.advisor.version import print_version_callback, cli_version
+from msprof_analyze.prof_common.logger import get_logger
 
-logger = logging.getLogger()
+logger = get_logger()
 CONTEXT_SETTINGS = dict(help_option_names=['-H', '-h', '--help'],
                         max_content_width=160)
 
@@ -34,6 +36,13 @@ COMMAND_PRIORITY = {
     "auto-completion": 4
 }
 
+def check_root():
+    if os.name != 'nt' and os.getuid() == 0:
+            logger.warning(
+                "Security Warning: Do not run this tool as root. "
+                "Running with elevated privileges may compromise system security. "
+                "Use a regular user account."
+            )
 
 class SpecialHelpOrder(click.Group):
 
@@ -75,6 +84,7 @@ class SpecialHelpOrder(click.Group):
 @click.pass_context
 def msprof_analyze_cli(ctx, **kwargs):
     """如果没有子命令，默认执行 cluster"""
+    check_root()
     if ctx.invoked_subcommand is None:
         ctx.invoke(cluster_cli)
 
