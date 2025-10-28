@@ -221,6 +221,9 @@ protected:
         ctxt->msghdr.msg_controllen = CMSG_SPACE(fileDesSize);
 
         struct cmsghdr *cmsg = CMSG_FIRSTHDR(&ctxt->msghdr);
+        if (!cmsg) {
+            throw std::runtime_error("CMSG_FIRSTHDR returned nullptr.");
+        }
         cmsg->cmsg_level = SOL_SOCKET;
         cmsg->cmsg_type = SCM_RIGHTS;
         cmsg->cmsg_len = CMSG_LEN(fileDesSize);
