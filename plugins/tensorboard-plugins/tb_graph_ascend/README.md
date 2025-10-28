@@ -22,7 +22,8 @@
   ```
   pip install tb-graph_ascend_{version}-py3-none-any.whl
   ```
-
+- 请注意: 如果在Linux/Unix环境上安装使用，请在whl包安装之前对本环境的umask码进行校验，确保解压后的前端文件对当前文件的所属组（同组用户）只存在读取，不可写入，以规避可能出现的安全风险。
+ 
 #### 2.2 从源代码安装
 
 1. 从仓库下载源码并切换到 master 分支:
