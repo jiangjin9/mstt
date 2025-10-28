@@ -5,7 +5,7 @@
 训练状态轻量化监控工具，能够在较低性能损耗下收集和记录模型训练过程中的激活值、权重梯度、优化器状态和通信算子的中间值，实时呈现训练状态。
 
 ## 安装
-参见[msprobe安装](./01.installation.md)。
+参见[msprobe安装](./msprobe_install_guide.md)。
 
 要求：
 
@@ -384,7 +384,7 @@ export MONITOR_OUTPUT_DIR=/xxx/output_dir
   
   如下图所示为梯度监控结果示例，配置`step_count_per_record`为5，连续监控10个step，每个csv文件记录了5个step的梯度数据。其中`grad_reduced_0-4.csv`为step0至step4共计5个step的聚合后梯度数据，`grad_unreduced_0-4.csv`为step0至step4共计5个step的聚合前梯度数据。
 
-  ![step_count_per_record](img/monitor/step_count_per_record.png)
+  ![step_count_per_record](../figures/monitor/step_count_per_record.png)
 
 ### mbs粒度梯度监控
 
