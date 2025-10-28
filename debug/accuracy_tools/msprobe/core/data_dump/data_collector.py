@@ -23,6 +23,7 @@ from msprobe.core.data_dump.json_writer import DataWriter
 from msprobe.core.common.log import logger
 from msprobe.core.common.const import Const
 from msprobe.core.data_dump.data_processor.factory import DataProcessorFactory
+from msprobe.core.common.megatron_utils import MegatronStepInfo, get_micro_step, is_megatron
 
 
 def build_data_collector(config):
@@ -97,13 +98,13 @@ class DataCollector:
         logger.debug(msg)
         self.data_writer.update_data(data_info)
 
-    def call_stack_collect(self, name):
-        stack_info = self.data_processor.analyze_api_call_stack(name)
+    def call_stack_collect(self, data_info, name):
+        stack_info, is_recompute = self.data_processor.analyze_api_call_stack(name)
         self.data_writer.update_stack(name, stack_info)
+        self.set_is_recomputable(data_info, is_recompute)
 
-    def forward_input_data_collect(self, name, module, pid, module_input_output, is_recompute=None):
+    def forward_input_data_collect(self, name, module, pid, module_input_output):
         try:
-
             if self.config.task == Const.FREE_BENCHMARK:
                 backward_name = name.replace(Const.FORWARD, Const.BACKWARD)
                 if self.check_scope_and_pid(self.scope, backward_name, pid):
@@ -116,10 +117,9 @@ class DataCollector:
             data_info = {}
             if self.config.task != Const.STRUCTURE:
                 data_info = self.data_processor.analyze_forward_input(name, module, module_input_output)
-            self.set_is_recomputable(data_info, is_recompute)
             if self.config.level == Const.LEVEL_L2:
                 return
-            self.call_stack_collect(name)
+            self.call_stack_collect(data_info, name)
             self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
         except Exception as e:
@@ -131,9 +131,8 @@ class DataCollector:
                 error_type=error_type
             )
 
-    def forward_output_data_collect(self, name, module, pid, module_input_output, is_recompute=None):
+    def forward_output_data_collect(self, name, module, pid, module_input_output):
         try:
-
             self.update_construct(name)
             if not self.check_scope_and_pid(self.scope, name, pid):
                 return
@@ -141,6 +140,7 @@ class DataCollector:
             data_info = {}
             if self.config.task != Const.STRUCTURE:
                 data_info = self.data_processor.analyze_forward_output(name, module, module_input_output)
+            is_recompute = self.data_processor.is_recompute()
             self.set_is_recomputable(data_info, is_recompute)
             if self.config.level == Const.LEVEL_L2:
                 return
@@ -170,7 +170,7 @@ class DataCollector:
                 error_type=error_type
             )
 
-    def forward_data_collect(self, name, module, pid, module_input_output, is_recompute=None):
+    def forward_data_collect(self, name, module, pid, module_input_output):
         try:
 
             self.update_construct(name)
@@ -179,8 +179,7 @@ class DataCollector:
             data_info = {}
             if self.config.task != Const.STRUCTURE:
                 data_info = self.data_processor.analyze_forward(name, module, module_input_output)
-            self.set_is_recomputable(data_info, is_recompute)
-            self.call_stack_collect(name)
+            self.call_stack_collect(data_info, name)
             self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
         except Exception as e:
@@ -191,7 +190,7 @@ class DataCollector:
                 error_type=error_type
             )
 
-    def backward_data_collect_only_tensor(self, name, module, pid, module_input_output, is_recompute=None):
+    def backward_data_collect_only_tensor(self, name, module, pid, module_input_output):
         try:
             if not self.check_scope_and_pid(self.scope, name, pid):
                 return
@@ -205,7 +204,7 @@ class DataCollector:
                 error_type=error_type
             )
 
-    def backward_data_collect(self, name, module, pid, module_input_output, is_recompute=None):
+    def backward_data_collect(self, name, module, pid, module_input_output):
         try:
             self.update_construct(name)
             if not self.check_scope_and_pid(self.scope, name, pid):
@@ -228,7 +227,7 @@ class DataCollector:
                 error_type=error_type
             )
 
-    def backward_input_data_collect(self, name, module, pid, module_input_output, is_recompute=None):
+    def backward_input_data_collect(self, name, module, pid, module_input_output):
         try:
             self.update_construct(name)
             if not self.check_scope_and_pid(self.scope, name, pid):
@@ -236,7 +235,6 @@ class DataCollector:
             data_info = {}
             if self.config.task != Const.STRUCTURE:
                 data_info = self.data_processor.analyze_backward_input(name, module, module_input_output)
-            self.set_is_recomputable(data_info, is_recompute)
             self.handle_data(name, data_info)
 
         except Exception as e:
@@ -247,7 +245,7 @@ class DataCollector:
                 error_type=error_type
             )
 
-    def backward_output_data_collect(self, name, module, pid, module_input_output, is_recompute=None):
+    def backward_output_data_collect(self, name, module, pid, module_input_output):
         try:
             self.update_construct(name)
             if not self.check_scope_and_pid(self.scope, name, pid):
@@ -255,7 +253,6 @@ class DataCollector:
             data_info = {}
             if self.config.task != Const.STRUCTURE:
                 data_info = self.data_processor.analyze_backward_output(name, module, module_input_output)
-            self.set_is_recomputable(data_info, is_recompute)
             self.handle_data(name, data_info)
 
         except Exception as e:
@@ -270,15 +267,20 @@ class DataCollector:
         if self.config.level not in DataCollector.level_without_construct:
             if self.optimizer_status in [Const.OPTIMIZER, Const.CLIP_GRAD]:
                 if self.optimizer_status_first_start[self.optimizer_status]:
-                    self.data_writer.update_construct({self.optimizer_status: None})
+                    self.data_writer.update_construct(
+                        {self.optimizer_status: None if not is_megatron() else [None, get_micro_step()]})
                     self.optimizer_status_first_start[self.optimizer_status] = False
-                self.data_writer.update_construct({name: self.optimizer_status})
+                self.data_writer.update_construct(
+                    {name: self.optimizer_status if not is_megatron() else [self.optimizer_status, get_micro_step()]})
             else:
                 if self.config.level == Const.LEVEL_MIX and \
                   not (name.startswith(Const.MODULE) or name.startswith(Const.CELL)):
                     self.data_writer.update_construct(
                         {name: self.module_processor.api_parent_node.get(threading.get_ident())}
                     )
+            if MegatronStepInfo.is_megatron:
+                micro_step_number = max(MegatronStepInfo.forward_micro_step, MegatronStepInfo.backward_micro_step)
+                self.data_writer.update_construct({Const.MEGATRON_MICRO_STEP_NUMBER: micro_step_number})
 
             self.data_writer.update_construct(self.module_processor.module_node)
 
@@ -302,25 +304,16 @@ class DataCollector:
         self.data_processor.update_iter(current_iter)
 
     def params_data_collect(self, name, param_name, pid, data):
-        try:
-            grad_name = name + Const.SEP + Const.PARAMS_GRAD
-            self.update_api_or_module_name(grad_name)
-            if not self.check_scope_and_pid(self.scope, name, pid) and not self.backward_module_names.get(name):
-                if self.data_writer.cache_data.get("data"):
-                    self.data_writer.cache_data.get("data").pop(grad_name, None)
-                    self.params_grad_record[grad_name] = False
-                return
-            data_info = self.data_processor.analyze_params(grad_name, param_name, data)
-            self.handle_data(grad_name, data_info, flush=self.data_processor.is_terminated)
-            self.params_grad_record[grad_name] = False
-        except Exception as e:
-            error_type = type(e).__name__
-            tb = traceback.format_exc()
-            self.data_writer.write_error_log(
-                f"[ERROR] params_data_collect failed: "
-                f"name={name}, param_name={param_name}, pid={pid}\n{tb}",
-                error_type=error_type
-            )
+        grad_name = name + Const.SEP + Const.PARAMS_GRAD
+        self.update_api_or_module_name(grad_name)
+        if not self.check_scope_and_pid(self.scope, name, pid) and not self.backward_module_names.get(name):
+            if self.data_writer.cache_data.get("data"):
+                self.data_writer.cache_data.get("data").pop(grad_name, None)
+                self.params_grad_record[grad_name] = False
+            return
+        data_info = self.data_processor.analyze_params(grad_name, param_name, data)
+        self.handle_data(grad_name, data_info, flush=self.data_processor.is_terminated)
+        self.params_grad_record[grad_name] = False
 
     def params_data_collect_in_bw_hook(self, params_dict, name):
         try:

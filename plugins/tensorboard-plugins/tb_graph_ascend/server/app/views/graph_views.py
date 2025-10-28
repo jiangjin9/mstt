@@ -22,7 +22,8 @@ from tensorboard.backend import http_util
 from ..service import ServiceFactory, GraphServiceStrategy
 from ..utils.file_check_wrapper import check_file_type
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import DataType
+from ..utils.constant import DataType
+from ..utils.global_state import GraphState
 
 
 class GraphView:
@@ -33,29 +34,37 @@ class GraphView:
     @wrappers.Request.application
     def static_file_route(request):
         filename = os.path.basename(request.path)
+
         extension = os.path.splitext(filename)[1]
         if extension == '.html':
-            mimetype = 'text/html'
+            content_type = 'text/html'
         elif extension == '.js':
-            mimetype = 'application/javascript'
+            content_type = 'application/javascript'
         else:
-            mimetype = 'application/octet-stream'
-        current_dir = Path(__file__).resolve().parent
-        server_dir = current_dir.parent.parent
-        filepath = server_dir / "static" / filename
+            content_type = 'application/octet-stream'
+
         try:
+            # 添加白名单校验
+            if filename != 'index.html' and filename != 'index.js':
+                raise exceptions.NotFound('404 Not Found') from e
+            current_dir = Path(__file__).resolve().parent
+            server_dir = current_dir.parent.parent
+            dir_path = (server_dir / "static").resolve()
+            filepath = (server_dir / "static" / filename).resolve()  # resolve() 规范化路径
+            if not GraphUtils.is_relative_to(filepath, dir_path):
+                raise exceptions.NotFound('404 Not Found')
+            # 前端打包后产生的内部输入文件，不需要要安全校验
             with open(filepath, 'rb') as infile:
                 contents = infile.read()
         except IOError as e:
             raise exceptions.NotFound('404 Not Found') from e
-        return Response(contents, content_type=mimetype, headers={"X-Content-Type-Options": "nosniff"})
+        return Response(contents, content_type=content_type, headers={"X-Content-Type-Options": "nosniff"})
 
     @staticmethod
     @wrappers.Request.application
     def load_meta_dir(request):
         """Scan logdir for directories containing .vis files, modified to return a tuple of (run, tag)."""
-        is_safe_check = GraphUtils.safe_json_loads(request.args.get('isSafeCheck'))
-        result = GraphServiceStrategy.load_meta_dir(is_safe_check)
+        result = GraphServiceStrategy.load_meta_dir()
         response = http_util.Respond(request, result, "application/json")
         return response
 
@@ -68,6 +77,9 @@ class GraphView:
             'tag': request.args.get('tag'),
             'type': request.args.get('type'),
         }
+        lang = request.args.get('lang')
+        
+        GraphState.set_global_value('lang', lang)
         strategy = GraphView._get_strategy(meta_data)
         if meta_data.get('type') == DataType.DB.value:
             result = strategy.load_graph_data()
@@ -83,7 +95,8 @@ class GraphView:
                 }
             )
         else: 
-            return http_util.Respond(request, {'success': False, 'message': 'type error'}, "application/json")
+            result = {'success': False, 'error': GraphUtils.t('typeError')}
+            return http_util.Respond(request, result, "application/json")
 
     # 获取当前图数据配置信息
     @staticmethod
@@ -113,20 +126,21 @@ class GraphView:
     # 根据精度误差搜索节点
     @staticmethod
     @wrappers.Request.application
+    @check_file_type
     def search_node(request):
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'))
         meta_data = data.get("metaData")
         search_type = data.get("type")
         values = data.get("values")
         strategy = GraphView._get_strategy(meta_data)
-        if(search_type == 'precision'):
+        if search_type == 'precision':
             result = strategy.search_node_by_precision(meta_data, values)
-        elif(search_type == 'overflow'):
+        elif search_type == 'overflow':
             result = strategy.search_node_by_overflow(meta_data, values)
         else:
             result = {
                 'success': False,
-                'message': "type error"
+                'error': GraphUtils.t('searchTypeError')
             }
         return http_util.Respond(request, result, "application/json") 
     
@@ -150,10 +164,9 @@ class GraphView:
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
         node_info = GraphUtils.safe_get_node_info(data)
         result = {'success': False, 'error': ''}
-        if node_info is None or not isinstance(node_info, dict):
-            result['error'] = 'The query parameter nodeInfo and its sub-items must exist and must be a dictionary.'
-            return http_util.Respond(request, result, "application/json")
         meta_data = data.get('metaData')
+        if node_info is None or not isinstance(node_info, dict):
+            result['error'] = GraphUtils.t('nodeInfoError') 
         strategy = GraphView._get_strategy(meta_data)
         hierarchy = strategy.change_node_expand_state(node_info, meta_data)
         return http_util.Respond(request, json.dumps(hierarchy), "application/json")
@@ -178,10 +191,11 @@ class GraphView:
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
         node_info = GraphUtils.safe_get_node_info(data)
         result = {'success': False, 'error': ''}
-        if node_info is None or not isinstance(node_info, dict):
-            result['error'] = 'The query parameter nodeInfo and its sub-items must exist and must be a dictionary.'
-            return http_util.Respond(request, result, "application/json")
         meta_data = data.get('metaData')
+        if node_info is None or not isinstance(node_info, dict):
+            result['error'] = GraphUtils.t('nodeInfoError') 
+            return http_util.Respond(request, result, "application/json")
+        
         strategy = GraphView._get_strategy(meta_data)
         node_detail = strategy.get_node_info(node_info, meta_data)
         return http_util.Respond(request, json.dumps(node_detail), "application/json")
@@ -245,6 +259,13 @@ class GraphView:
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
         meta_data = data.get('metaData')
         colors = GraphUtils.safe_json_loads(data.get('colors'))
+        success, error_msg, colors = GraphUtils.validate_colors_param(colors)
+        if not success:
+            result = {
+                'success': False,
+                'error': error_msg
+            }
+            return http_util.Respond(request, json.dumps(result), "application/json")
         strategy = GraphView._get_strategy(meta_data, no_tag=True)
         update_result = strategy.update_colors(colors)
         return http_util.Respond(request, json.dumps(update_result), "application/json")

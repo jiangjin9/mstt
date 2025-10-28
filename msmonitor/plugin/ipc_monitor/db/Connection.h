@@ -82,6 +82,7 @@ public:
 
 private:
     bool InsertCmd(const std::string &tableName, uint32_t colNum);
+    void FinalizeStmt();
     bool BindParameters(int32_t value);
     bool BindParameters(uint32_t value);
     bool BindParameters(int64_t value);
@@ -186,7 +187,7 @@ bool Connection::ExecuteQuery(const std::string &sql, std::vector<std::tuple<Arg
     if (!QueryCmd(sql)) {
         return false;
     }
-    while(true) {
+    while (true) {
         auto rc = sqlite3_step(stmt_);
         if (rc != SQLITE_ROW) {
             if (rc != SQLITE_DONE) {
