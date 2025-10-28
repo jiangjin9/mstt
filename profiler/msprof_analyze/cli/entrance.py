@@ -16,6 +16,7 @@
 # limitations under the License.
 import logging
 import click
+import os
 
 from msprof_analyze.cli.analyze_cli import analyze_cli
 from msprof_analyze.cli.complete_cli import auto_complete_cli
@@ -34,6 +35,11 @@ COMMAND_PRIORITY = {
     "auto-completion": 4
 }
 
+def check_root():
+    if os.name != 'nt' and os.getuid() == 0:
+            logger.warning("""Security Warning: Do not run this tool as root. 
+                           Running with elevated privileges may compromise system security. 
+                           Use a regular user account.""")
 
 class SpecialHelpOrder(click.Group):
 
@@ -75,6 +81,7 @@ class SpecialHelpOrder(click.Group):
 @click.pass_context
 def msprof_analyze_cli(ctx, **kwargs):
     """如果没有子命令，默认执行 cluster"""
+    check_root()
     if ctx.invoked_subcommand is None:
         ctx.invoke(cluster_cli)
 
