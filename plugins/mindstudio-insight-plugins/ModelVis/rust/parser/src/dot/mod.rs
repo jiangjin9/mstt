@@ -300,8 +300,6 @@ pub fn parse_dot(raw: &str) -> Result<Model> {
         Graph::DiGraph { id, stmts, .. } => {
             let mut ctx = DotParsingContext::new();
 
-            println!("{:#?}", stmts);
-
             for stmt in &stmts {
                 ctx.process_statement(stmt)?;
             }
