@@ -1,3 +1,6 @@
+/*
+ * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
 package com.huawei;
 
 import org.eclipse.elk.alg.layered.options.CrossingMinimizationStrategy;
