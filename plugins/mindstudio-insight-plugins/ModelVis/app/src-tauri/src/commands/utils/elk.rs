@@ -263,102 +263,6 @@ fn collect_recursive(
     }
 }
 
-fn distance(p1: &Point, p2: &Point) -> f32 {
-    ((p2.x - p1.x).powi(2) + (p2.y - p1.y).powi(2)).sqrt()
-}
-
-/// 在开放折线上按弧长比例插入 n 个新点，使总点数为 2n
-pub fn subdivide_uniform_by_length(points: &[Point]) -> Vec<Point> {
-    if points.is_empty() {
-        return Vec::new();
-    }
-    if points.len() == 1 {
-        // 无法细分，复制点凑数？或返回原样
-        return points.to_vec();
-    }
-
-    let n = points.len();
-    let total_insert = n; // 要插入 n 个点，使总数为 2n
-
-    // 1. 计算每段长度
-    let mut seg_lengths: Vec<f32> = Vec::with_capacity(n - 1);
-    for i in 0..n - 1 {
-        seg_lengths.push(distance(&points[i], &points[i + 1]));
-    }
-
-    let total_len: f32 = seg_lengths.iter().sum();
-
-    // 防止除零（所有点重合）
-    if total_len == 0.0 {
-        // 所有点相同，直接复制原数组并补足到 2n
-        let mut result = points.to_vec();
-        while result.len() < 2 * n {
-            result.push(points[0].clone());
-        }
-        return result;
-    }
-
-    // 2. 计算每段理想插入点数（浮点）
-    let mut ideal: Vec<f32> = seg_lengths
-        .iter()
-        .map(|&len| (len / total_len) * total_insert as f32)
-        .collect();
-
-    // 3. 使用最大余数法分配整数点数
-    let mut allocated: Vec<usize> = vec![0; ideal.len()];
-    let mut sum_allocated = 0;
-
-    // 先取 floor
-    for i in 0..ideal.len() {
-        allocated[i] = ideal[i].floor() as usize;
-        sum_allocated += allocated[i];
-    }
-
-    // 计算剩余要分配的数量
-    let mut remaining = total_insert - sum_allocated;
-
-    // 构建 (余数, index) 并按余数降序排序
-    let mut remainders: Vec<(f32, usize)> = ideal
-        .into_iter()
-        .enumerate()
-        .map(|(i, v)| (v - v.floor(), i))
-        .collect();
-    remainders.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-
-    // 分配剩余点给余数最大的段
-    for i in 0..remaining {
-        if i < remainders.len() {
-            allocated[remainders[i].1] += 1;
-        }
-    }
-
-    // 4. 构建结果
-    let mut result = Vec::with_capacity(2 * n);
-    for i in 0..n - 1 {
-        // 添加起点
-        result.push(points[i].clone());
-
-        let k = allocated[i]; // 本段要插入 k 个点
-        if k > 0 {
-            let dx = (points[i + 1].x - points[i].x) / (k + 1) as f32;
-            let dy = (points[i + 1].y - points[i].y) / (k + 1) as f32;
-            for j in 1..=k {
-                result.push(Point {
-                    x: points[i].x + dx * j as f32,
-                    y: points[i].y + dy * j as f32,
-                });
-            }
-        }
-    }
-    // 添加最后一个点
-    result.push(points[n - 1].clone());
-
-    // 安全检查（可选）
-    debug_assert_eq!(result.len(), 2 * n, "Result length should be 2n");
-
-    result
-}
-
 fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
     let mut elk: ElkOutput = serde_json::from_str(elk_output)
         .expect("Failed to parse ELK output");
@@ -375,9 +279,7 @@ fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
     }
 
     for edge in elk.edges {
-        let mut render_edge: RenderEdge = edge.into();
-        render_edge.points = subdivide_uniform_by_length(&render_edge.points);
-        edges.push(render_edge);
+        edges.push(edge.into());
     }
 
     JSLayoutRet { nodes, edges, clusters }
