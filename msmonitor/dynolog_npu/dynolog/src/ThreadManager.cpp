@@ -20,6 +20,7 @@
 #include <gflags/gflags.h>
 #include <chrono>
 #include <cstdlib>
+#include <csignal>
 #include "dynolog/src/utils.h"
 #include "dynolog/src/Logger.h"
 
@@ -199,6 +200,7 @@ void ThreadManager::start_threads()
     // use simple json RPC server for now
     server_ = std::make_unique<SimpleJsonServer<ServiceHandler>>(handler, FLAGS_port);
     if (server_) {
+        std::signal(SIGPIPE, SIG_IGN);
         server_->run();
     }
 }
