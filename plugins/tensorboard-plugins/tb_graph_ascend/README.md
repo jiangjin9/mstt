@@ -54,7 +54,7 @@
 
 - 或： 构建 whl 包安装 用户应确保在安全的环境下进行 whl 包的构建
   ```
-  python setup.py secure_build.py 
+  python setup.py secure_build.py
   ```
   在 `plugins/tensorboard-plugins/tb_graph_ascend/dist` 目录下取出 whl 包，使用以下指令安装（此处{version}为 whl 包实际版本）
   ```
@@ -229,6 +229,8 @@ MicroStep 是指在一次完整的权重更新前执行的多次前向和反向�
 ```
 tensorboard --logdir out_path --bind_all --port [可选，端口号]
 ```
+
+默认为 6006 端口，以下示例以 --port 6008 为例
 
 启动后会打印日志:
 
