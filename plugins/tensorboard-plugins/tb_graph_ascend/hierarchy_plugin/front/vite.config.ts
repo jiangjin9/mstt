@@ -1,18 +1,17 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    viteSingleFile(), // 必须放在最后
+  ],
   css: {
     preprocessorOptions: {
       less: {
         javascriptEnabled: true,
-        // Ant Design 5 主题定制（可选）
-        modifyVars: {
-          // '@primary-color': '#1890ff',
-        },
       },
     },
   },
