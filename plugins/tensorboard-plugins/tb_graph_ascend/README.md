@@ -230,6 +230,8 @@ MicroStep 是指在一次完整的权重更新前执行的多次前向和反向�
 tensorboard --logdir out_path --bind_all --port [可选，端口号]
 ```
 
+默认为 6006 端口，以下示例以 --port 6008 为例
+
 启动后会打印日志:
 
 ![tensorboard_1](./doc/images/tensorboard_1.png)
