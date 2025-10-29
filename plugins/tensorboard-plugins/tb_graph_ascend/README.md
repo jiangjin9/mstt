@@ -52,9 +52,9 @@
    python setup.py develop
    ```
 
-- 或： 构建 whl 包安装 用户应确保在安全的环境下进行whl包的构建
+- 或： 构建 whl 包安装 用户应确保在安全的环境下进行 whl 包的构建
   ```
-  python setup.py secure_build.py 
+  python setup.py secure_build.py
   ```
   在 `plugins/tensorboard-plugins/tb_graph_ascend/dist` 目录下取出 whl 包，使用以下指令安装（此处{version}为 whl 包实际版本）
   ```
@@ -81,59 +81,27 @@
 
 ## 4.启动 tensorboard
 
-### 4.1 可直连的服务器
+1. 启动 TensorBoard
 
-将生成 vis 文件的路径**out_path**传入--logdir
+   ```
+   tensorboard --logdir output_path
+   ```
 
-```
-tensorboard --logdir out_path --bind_all --port [可选，端口号]
-```
+   注意：确保默认端口 6006 可连通。
 
-启动后会打印日志:
+   如果需要切换端口号需要在尾部加上指定的端口号，如`--port=6007`
 
-![tensorboard_1](./doc/images/tensorboard_1.png)
+   ```
+   tensorboard --logdir output_path --port=6007
+   ```
 
-ubuntu 是机器地址，6008 是端口号。
+2. 在浏览器上打开 tensorboard
 
-**注意，ubuntu 需要替换为真实的服务器地址，例如真实的服务器地址为 10.123.456.78，则需要在浏览器窗口输入http://10.123.456.78:6008**
+   在浏览器中打开 URL： `http://localhost:6006`。
 
-### 4.2 不可直连的服务器
+   注意：如果`--logdir` 指定目录下的文件太大或太多，请等候，刷新浏览器查看加载结果。
 
-**如果链接打不开，可以尝试以下方法，选择其一即可：**
-
-1.本地电脑网络手动设置代理，例如 Windows10 系统，在【手动设置代理】中添加服务器地址（例如 10.123.456.78）
-
-![proxy](./doc/images/proxy.png)
-
-然后，在服务器中输入：
-
-```
-tensorboard --logdir out_path --bind_all --port 6008[可选，端口号]
-```
-
-最后，在浏览器窗口输入http://10.123.456.78:6008
-
-**注意，如果当前服务器开启了防火墙，则此方法无效，需要关闭防火墙，或者尝试后续方法**
-
-2.或者使用 vscode 连接服务器，在 vscode 终端输入：
-
-```
-tensorboard --logdir out_path
-```
-
-![tensorboard_2](./doc/images/tensorboard_2.png)
-
-按住 CTRL 点击链接即可
-
-3.或者将构图结果件 vis 文件从服务器传输至本地电脑，在本地电脑中安装 tb_graph_ascend 插件查看构图结果
-
-电脑终端输入：
-
-```
-tensorboard --logdir out_path
-```
-
-按住 CTRL 点击链接即可
+3. 建议在本地启动 tensorboard，如果网络浏览器与启动 TensorBoard 的机器不在同一台机器上，需要远程启动，可参照[远程启动方式](#413-远程查看数据)，但需用户自行评估**安全风险**。
 
 ## 5.浏览器查看
 
@@ -252,17 +220,63 @@ MicroStep 是指在一次完整的权重更新前执行的多次前向和反向�
 
 如果网络浏览器与启动 TensorBoard 的机器不在同一台机器上， TensorBoard 提供了远程查看数据的指令启动方式，但此种方式会将服务器对应端口在局域网内公开（全零监听），请用户自行关注安全风险。
 
-- 在启动指令尾部加上`--bind_all`或`--host={服务器IP}`参数启用远程查看方式，如：
+- 在启动指令尾部加上`--bind_all`或`--host={服务器IP}`参数启用远程查看方式
+
+**(1) 可直连的服务器**
+
+将生成 vis 文件的路径**out_path**传入--logdir
 
 ```
-
-tensorboard --logdir output_path --port=6006 --host=xxx.xxx.xxx.xxx
-或
-tensorboard --logdir output_path --port=6006 --bind_all
-
+tensorboard --logdir out_path --bind_all --port [可选，端口号]
 ```
 
-- 在打开浏览器访问界面时，需将 URL 内主机名由`localhost`替换为主机的 ip 地址，如`http://xxx.xxx.xxx.xxx:6006`
+默认为 6006 端口，以下示例以 --port 6008 为例
+
+启动后会打印日志:
+
+![tensorboard_1](./doc/images/tensorboard_1.png)
+
+ubuntu 是机器地址，6008 是端口号。
+
+**注意，ubuntu 需要替换为真实的服务器地址，例如真实的服务器地址为 10.123.456.78，则需要在浏览器窗口输入http://10.123.456.78:6008**
+
+**(2) 不可直连的服务器**
+
+**如果链接打不开，可以尝试以下方法，选择其一即可：**
+
+1.本地电脑网络手动设置代理，例如 Windows10 系统，在【手动设置代理】中添加服务器地址（例如 10.123.456.78）
+
+![proxy](./doc/images/proxy.png)
+
+然后，在服务器中输入：
+
+```
+tensorboard --logdir out_path --bind_all --port 6008[可选，端口号]
+```
+
+最后，在浏览器窗口输入http://10.123.456.78:6008
+
+**注意，如果当前服务器开启了防火墙，则此方法无效，需要关闭防火墙，或者尝试后续方法**
+
+2.或者使用 vscode 连接服务器，在 vscode 终端输入：
+
+```
+tensorboard --logdir out_path
+```
+
+![tensorboard_2](./doc/images/tensorboard_2.png)
+
+按住 CTRL 点击链接即可
+
+3.或者将构图结果件 vis 文件从服务器传输至本地电脑，在本地电脑中安装 tb_graph_ascend 插件查看构图结果
+
+电脑终端输入：
+
+```
+tensorboard --logdir out_path
+```
+
+按住 CTRL 点击链接即可
 
 ### 4.2 通信矩阵
 
