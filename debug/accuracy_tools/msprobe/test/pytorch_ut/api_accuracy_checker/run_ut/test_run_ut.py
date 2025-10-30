@@ -283,5 +283,6 @@ class TestRunUtMethods(unittest.TestCase):
         self.assertIn("ut_error_data", result)
         self.temp_dir.cleanup()
 
+
 if __name__ == '__main__':
     unittest.main()
