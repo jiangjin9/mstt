@@ -212,7 +212,8 @@ class MindsporeDataProcessor(BaseDataProcessor):
         tensor_json = {
             'type': 'mindspore.Tensor',
             'dtype': str(tensor.dtype),
-            'shape': tensor.shape
+            'shape': tensor.shape,
+            'addr': id(tensor)
         }
 
         # 将统计值存入全局 buffer，并返回占位索引

@@ -394,6 +394,7 @@ class PytorchDataProcessor(BaseDataProcessor):
         tensor_json.update({'type': self.tensor_handler.get_tensor_type(tensor)})
         tensor_json.update({'dtype': str(common_tensor.dtype)})
         tensor_json.update({"shape": common_tensor.shape})
+        tensor_json.update({"addr": common_tensor.data_ptr()})
 
         stat_values = [
             tensor_stat.max,

@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from msprobe.core.overflow_check.checker import AnomalyDetector
-from msprobe.visualization.graph.base_node import BaseNode
+from msprobe.visualization.graph.base_node import BaseNode, NodeEdge
 from msprobe.visualization.graph.node_op import NodeOp
 from msprobe.visualization.utils import GraphConst
 from msprobe.core.common.log import logger
@@ -34,6 +34,7 @@ class Graph:
         self.rank = 0
         self.compare_mode = GraphConst.SUMMARY_COMPARE
         self.micro_step_num = micro_step_num
+        self.edges = []
 
     def __str__(self):
         infos = [f'{str(self.node_map.get(node_id))}' for node_id in self.node_map]
@@ -142,6 +143,74 @@ class Graph:
 
         visit(self.root)
         return order
+
+    def dfs(self):
+        """
+        通过深度优先遍历graph，获得排过序的node列表
+        """
+        visited = set()
+        order = []
+
+        @recursion_depth_decorator('msprobe.visualization.graph.graph.Graph.get_nodes_order.visit', max_depth=500)
+        def _dfs(node):
+            if node.id in visited:
+                return
+            visited.add(node.id)
+            for sub_node in node.subnodes:
+                _dfs(sub_node)
+            # sort
+            order.append(node)
+            # edge
+            if node.subnodes:
+                self.add_node_edge(node.subnodes)
+
+        _dfs(self.root)
+        return order
+
+    def add_node_edge(self, nodes):
+        input_info, output_info = {}, {}
+
+        def get_data_info(info, graph_node, is_input=True):
+            data_values = graph_node.input_data.values() if is_input else graph_node.output_data.values()
+            flag = Const.INPUT if is_input else Const.OUTPUT
+            for data in data_values:
+                if data.get(Const.STATE) and data.get(Const.STATE) != flag:
+                    continue
+                if data.get(Const.TYPE) != Const.TENSOR_TYPE:
+                    continue
+                digest = self.get_data_digest(data)
+                if not digest:
+                    continue
+                if digest in info:
+                    info.get(digest).append(graph_node)
+                else:
+                    info[digest] = [graph_node]
+
+        for node in nodes:
+            get_data_info(input_info, node)
+            get_data_info(output_info, node, False)
+
+        for data_digest, node_o_list in output_info.items():
+            node_i_list = input_info.get(data_digest, [])
+            for node_o in node_o_list:
+                for node_i in node_i_list:
+                    edge = NodeEdge(node_o, node_i)
+                    if edge in self.edges:
+                        continue
+                    node_o.add_output_edge(edge)
+                    self.edges.append(edge)
+
+    def get_data_digest(self, data_dict: dict):
+        if self.compare_mode == GraphConst.SUMMARY_COMPARE:
+            return (f'{data_dict.get(Const.DTYPE)}_{data_dict.get(Const.SHAPE)}_{data_dict.get(Const.MAX)}_'
+                    f'{data_dict.get(Const.MIN)}_{data_dict.get(Const.MEAN)}_{data_dict.get(Const.NORM)}_'
+                    f'{data_dict.get("addr")}')
+        if self.compare_mode == GraphConst.MD5_COMPARE:
+            pass
+        elif self.compare_mode == GraphConst.REAL_DATA_COMPARE:
+            pass
+        else:
+            pass
 
     def add_node(self, node_op, node_id, up_node=None, id_accumulation=False):
         """
