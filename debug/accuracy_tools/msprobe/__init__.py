@@ -14,3 +14,4 @@
 # limitations under the License.
 
 from msprobe.core.grad_probe.grad_compare import GradComparator
+from msprobe.pytorch import set_fx_dump_config, set_ge_dump_config
