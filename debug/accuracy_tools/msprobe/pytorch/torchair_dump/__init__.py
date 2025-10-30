@@ -1,0 +1,1 @@
+from torchair_dump import set_fx_dump_config, set_ge_dump_config
