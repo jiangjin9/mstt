@@ -38,6 +38,9 @@ class BaseNode:
         self.batch_p2p_info = []
         self.rank = 0
         self.parallel_merge_info = []
+        # 数据流向关系（边）
+        self.input_edges = []  # 输入边（其他节点 -> 当前节点）
+        self.output_edges = []  # 输出边（当前节点 -> 其他节点）
 
     def __str__(self):
         info = f'id:\t{self.id}'
@@ -52,6 +55,13 @@ class BaseNode:
         if not compare_data(self.output_data, other.output_data):
             return False
         return True
+
+    def add_output_edge(self, edge):
+        """添加输出边并关联到目标节点的输入边"""
+        if isinstance(edge, NodeEdge) and edge.source == self:
+            self.output_edges.append(edge)
+            if edge not in edge.target.input_edges:
+                edge.target.input_edges.append(edge)
 
     def fuzzy_eq(self, other):
         if not compare_data_fuzzy(self.input_data, other.input_data):
@@ -105,3 +115,12 @@ class BaseNode:
             ancestors.append(current_node.id)
             current_node = current_node.upnode
         return list(reversed(ancestors))
+
+
+class NodeEdge:
+    """表示节点之间的数据流向关系"""
+
+    def __init__(self, source_node, target_node):
+        self.source = source_node  # 源节点
+        self.target = target_node  # 目标节点
+        self.id = source_node.id + '-->' + target_node.id

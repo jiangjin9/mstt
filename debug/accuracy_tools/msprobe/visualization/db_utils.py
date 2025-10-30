@@ -50,7 +50,9 @@ node_columns = {
     'data_source': TEXT,
     'dump_data_dir': TEXT,
     'step': INTEGER_NOT_NULL,
-    'rank': INTEGER_NOT_NULL
+    'rank': INTEGER_NOT_NULL,
+    'input_edges': TEXT,
+    'output_edges': TEXT
 }
 
 config_columns = {
@@ -203,10 +205,11 @@ def node_to_db(graph, db_name):
     insert_sql = create_insert_sql_from_dict('tb_nodes', node_columns)
     data = []
     stack_dict = {}
-    for i, node in enumerate(graph.get_sorted_nodes()):
+    for i, node in enumerate(graph.dfs()):
         stack_info_text = json.dumps(node.stack_info)
         if stack_info_text not in stack_dict:
             stack_dict[stack_info_text] = get_stack_unique_id(graph, stack_dict)
+        input_edges, output_edges = get_format_edges(node)
         data.append((get_node_unique_id(graph, node), get_graph_unique_id(graph), i, node.id, node.op.value,
                      node.upnode.id if node.upnode else '',
                      json.dumps([node.id for node in node.subnodes]) if node.subnodes else '',
@@ -217,9 +220,20 @@ def node_to_db(graph, db_name):
                      json.dumps(node.matched_distributed), 0,
                      json.dumps(format_node_data(node.input_data, node.id, graph.compare_mode)),
                      json.dumps(format_node_data(node.output_data, node.id, graph.compare_mode)),
-                     graph.data_source, graph.data_path, graph.step, graph.rank))
+                     graph.data_source, graph.data_path, graph.step, graph.rank, json.dumps(input_edges),
+                     json.dumps(output_edges)))
     to_db(db_name, create_table_sql, insert_sql, data)
     stack_to_db(stack_dict, db_name)
+
+
+def get_format_edges(node):
+    input_edges = []
+    output_edges = []
+    if node.input_edges:
+        input_edges = [edge.source.id for edge in node.input_edges]
+    if node.output_edges:
+        output_edges = [edge.target.id for edge in node.output_edges]
+    return input_edges, output_edges
 
 
 def config_to_db(config, db_name):
