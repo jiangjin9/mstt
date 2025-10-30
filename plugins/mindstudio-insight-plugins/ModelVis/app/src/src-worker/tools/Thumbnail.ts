@@ -121,16 +121,16 @@ export class Thumbnail {
         let newScrollLeft = this.scroll.scrollLeft;
         let newScrollTop = this.scroll.scrollTop;
 
-        if (paddedViewRight > newScrollLeft + canvasWidth) {
-            newScrollLeft = paddedViewRight - canvasWidth;
-        } else if (paddedViewLeft < newScrollLeft) {
+        if (canvasWidth < ex + margin * 2 || paddedViewLeft < newScrollLeft) {
             newScrollLeft = paddedViewLeft;
+        } else if (paddedViewRight > newScrollLeft + canvasWidth) {
+            newScrollLeft = paddedViewRight - canvasWidth;
         }
 
-        if (paddedViewBottom > newScrollTop + canvasHeight) {
-            newScrollTop = paddedViewBottom - canvasHeight;
-        } else if (paddedViewTop < newScrollTop) {
+        if (canvasHeight < ey + margin * 2 || paddedViewTop < newScrollTop) {
             newScrollTop = paddedViewTop;
+        } else if (paddedViewBottom > newScrollTop + canvasHeight) {
+            newScrollTop = paddedViewBottom - canvasHeight;
         }
         this.scroll = { scrollLeft: newScrollLeft, scrollTop: newScrollTop };
 

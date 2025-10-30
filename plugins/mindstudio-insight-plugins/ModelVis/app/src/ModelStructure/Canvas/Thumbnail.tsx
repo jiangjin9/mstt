@@ -91,14 +91,14 @@ export const Thumbnail = () => {
     let newScrollTop = scrollTop
 
     // 水平方向：如果视窗超出左侧或右侧
-    if (targetLeft < scrollLeft) {
+    if (containerWidth < thumbViewportWidth + margin * 2 || targetLeft < scrollLeft) {
       newScrollLeft = targetLeft
     } else if (targetRight > scrollLeft + containerWidth) {
       newScrollLeft = targetRight - containerWidth
     }
 
     // 垂直方向：如果视窗超出顶部或底部
-    if (targetTop < scrollTop) {
+    if (containerHeight < thumbViewportHeight + margin * 2 || targetTop < scrollTop) {
       newScrollTop = targetTop
     } else if (targetBottom > scrollTop + containerHeight) {
       newScrollTop = targetBottom - containerHeight
