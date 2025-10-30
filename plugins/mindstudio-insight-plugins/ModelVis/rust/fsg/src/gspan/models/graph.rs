@@ -67,6 +67,9 @@ impl Graph {
 
     fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
         for (from, to) in edges {
+            if !ctx.name_key.contains_key(from.as_str()) || !ctx.name_key.contains_key(to.as_str()) {
+                continue;
+            }
             // 默认要 from 节点添加 (from, to) 的边
             let f_id = ctx.name_key[from.as_str()];
             let t_id = ctx.name_key[to.as_str()];

@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tokio::sync::oneshot;
+use crate::commands::Point;
 use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
                                     load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 use crate::commands::utils::check_path;
@@ -144,7 +145,7 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
     let s3 = Instant::now();
 
     let loaded = load_subgraph_layout(&cache_path)?;
-    let (nodes, edges, clusters) = if let Some(cache) = loaded {
+    let (nodes, mut edges, clusters) = if let Some(cache) = loaded {
         (cache.nodes, cache.edges, cache.clusters)
     } else {
         let (nodes, edges, clusters) = if model.nodes.len() > 0 {
@@ -162,6 +163,10 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
     };
     println!("> v:{}, e:{}", nodes.len(), edges.len());
     println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
+    
+    for edge in edges.iter_mut() {
+        edge.points = subdivide_uniform_by_length(&edge.points);
+    }
 
     let result = LayoutRet {
         model,
@@ -172,4 +177,100 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
 
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
     Ok(())
+}
+
+
+fn distance(p1: &Point, p2: &Point) -> f32 {
+    ((p2.x - p1.x).powi(2) + (p2.y - p1.y).powi(2)).sqrt()
+}
+
+/// 在开放折线上按弧长比例插入 n 个新点，使总点数为 2n
+pub fn subdivide_uniform_by_length(points: &[Point]) -> Vec<Point> {
+    if points.is_empty() {
+        return Vec::new();
+    }
+    if points.len() == 1 {
+        // 无法细分，复制点凑数？或返回原样
+        return points.to_vec();
+    }
+
+    const MAX_LEN_PER_LINE: f32 = 1000f32;
+    let n = points.len();
+
+    // 1. 计算每段长度
+    let mut seg_lengths: Vec<f32> = Vec::with_capacity(n - 1);
+    for i in 0..n - 1 {
+        seg_lengths.push(distance(&points[i], &points[i + 1]));
+    }
+
+    let total_len: f32 = seg_lengths.iter().sum();
+
+    // 长度是否超过
+    if total_len < (n as f32 * MAX_LEN_PER_LINE) {
+        // 所有点相同，直接复制原数组
+        return points.to_vec();
+    }
+
+    let except_n = (total_len / MAX_LEN_PER_LINE).ceil() as usize;
+    let total_insert = except_n - n; // 要插入 n 个点，使总数为 except_n
+
+    // 2. 计算每段理想插入点数（浮点）
+    let ideal: Vec<f32> = seg_lengths
+        .iter()
+        .map(|&len| (len / total_len) * total_insert as f32)
+        .collect();
+
+    // 3. 使用最大余数法分配整数点数
+    let mut allocated: Vec<usize> = vec![0; ideal.len()];
+    let mut sum_allocated = 0;
+
+    // 先取 floor
+    for i in 0..ideal.len() {
+        allocated[i] = ideal[i].floor() as usize;
+        sum_allocated += allocated[i];
+    }
+
+    // 计算剩余要分配的数量
+    let mut remaining = total_insert - sum_allocated;
+
+    // 构建 (余数, index) 并按余数降序排序
+    let mut remainders: Vec<(f32, usize)> = ideal
+        .into_iter()
+        .enumerate()
+        .map(|(i, v)| (v - v.floor(), i))
+        .collect();
+    remainders.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+
+    // 分配剩余点给余数最大的段
+    for i in 0..remaining {
+        if i < remainders.len() {
+            allocated[remainders[i].1] += 1;
+        }
+    }
+
+    // 4. 构建结果
+    let mut result = Vec::with_capacity(except_n);
+    for i in 0..n - 1 {
+        // 添加起点
+        result.push(points[i].clone());
+
+        let k = allocated[i]; // 本段要插入 k 个点
+        if k > 0 {
+            let dx = (points[i + 1].x - points[i].x) / (k + 1) as f32;
+            let dy = (points[i + 1].y - points[i].y) / (k + 1) as f32;
+            for j in 1..=k {
+                result.push(Point {
+                    x: points[i].x + dx * j as f32,
+                    y: points[i].y + dy * j as f32,
+                });
+            }
+        }
+    }
+    // 添加最后一个点
+    result.push(points[n - 1].clone());
+
+    // 安全检查（可选）
+    debug_assert_eq!(result.len(), except_n, "Result length should be 2n");
+
+    result
 }
