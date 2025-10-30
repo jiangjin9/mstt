@@ -8,9 +8,16 @@
 #include <fmt/format.h>
 #include <glog/logging.h>
 #include <nlohmann/json.hpp>
+#include <unordered_map>
 #include "dynolog/src/rpc/SimpleJsonServer.h"
 
 namespace dynolog {
+
+const std::unordered_map<int32_t, std::string> PROFILER_STATUS = {
+    {0, "Idle"},
+    {1, "Running"},
+    {2, "Ready"},
+};
 
 template <class TServiceHandler = ServiceHandler>
 class SimpleJsonServer : public SimpleJsonServerBase {
@@ -89,6 +96,25 @@ inline std::string GetCommandStatus(const std::string& configStr)
     }
 }
 
+inline nlohmann::json GetStatus()
+{
+    using json = nlohmann::json;
+    json response;
+    response["npu-trace"] = "unknown";
+    response["npu-monitor"] = "unknown";
+    auto npuTraceStatus = LibkinetoConfigManager::getInstance()->getNpuTraceStatus();
+    auto npuMonitorStatus = LibkinetoConfigManager::getInstance()->getNpuMonitorStatus();
+    auto it = PROFILER_STATUS.find(npuTraceStatus);
+    if (it != PROFILER_STATUS.end()) {
+        response["nputrace"] = it->second;
+    }
+    it = PROFILER_STATUS.find(npuMonitorStatus);
+    if (it != PROFILER_STATUS.end()) {
+        response["npu-monitor"] = it->second;
+    }
+    return response;
+}
+
 template <class TServiceHandler>
 nlohmann::json SimpleJsonServer<TServiceHandler>::handleSetKinetOnDemandRequest(const nlohmann::json& request)
 {
@@ -140,7 +166,7 @@ std::string SimpleJsonServer<TServiceHandler>::processOneImpl(const std::string&
     }
 
     if (request["fn"] == "getStatus") {
-        response["status"] = handler_->getStatus();
+        response = GetStatus();
     } else if (request["fn"] == "getVersion") {
         response["version"] = handler_->getVersion();
     } else if (request["fn"] == "setKinetOnDemandRequest") {
