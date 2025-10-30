@@ -21,6 +21,7 @@ import '@vaadin/icons';
 import '@vaadin/select';
 import '@vaadin/button';
 
+
 import * as _ from 'lodash';
 import { customElement, property } from '@polymer/decorators';
 import { html, PolymerElement } from '@polymer/polymer';
@@ -29,11 +30,13 @@ import { LegacyElementMixin } from '../polymer/legacy_element_mixin';
 import { PaperCheckboxElement } from '../polymer/irons_and_papers';
 import '../polymer/irons_and_papers';
 
+import i18next from '../common/i18n'
 import './components/tf_main_controler';
 import './components/tf_manual_match/index';
 import './components/tf_color_select/index';
 import './components/tf_linkage_search_combox/index';
 import type { MetaDirType, MinimapVis } from './type';
+import type { SelectionType } from '../graph_ascend/type';
 
 @customElement('graph-controls-board')
 class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
@@ -75,11 +78,13 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       }
       .minimap-control {
         font-size: var(--tb-graph-controls-title-font-size);
-        height: 36px;
-        line-height: 36px;
+        height: 42px;
+        display: flex;
+        flex-wrap: wrap;
       }
-      .right-checkbox {
-        margin-left: 8px;
+
+      .left-checkbox {
+        margin-right: 12px;
       }
 
       .icon-button {
@@ -110,6 +115,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
       .tabs {
         display: flex;
+        height: 40px;
         border-bottom: 1px solid #ccc;
       }
 
@@ -127,6 +133,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       }
 
       .tab-content {
+        position: relative;
         background: rgb(255, 255, 255);
         padding: 0 20px;
         flex-grow: 1;
@@ -147,6 +154,17 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         font-weight: 400;
         cursor: pointer;
       }
+      .setting-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .language-button{
+        font-size: var(--tb-graph-controls-title-font-size);
+        font-weight: 400;
+        cursor: pointer;
+        color: black;
+      }
 
       .hidden {
         display: none;
@@ -156,6 +174,38 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         font-size: var(--tb-graph-controls-title-font-size);
         margin-left: -4px;
       }
+
+      .vaadin-details-selected {
+        display: flex;
+        padding-top: 0;
+      }
+      
+      .vaadin-details-title {
+        font-size: 14px;
+        color: #333333;
+        font-weight: 600;
+        margin-bottom: 0;
+      }
+
+      .vaadin-details vaadin-details-summary {
+        font-size: 15px;
+        color: #333333;
+        font-weight: 600;
+      }
+
+      .loading-wrapper{
+          position: absolute;
+          width: 90%;
+          height: 90%;
+          z-index: 999;
+          color: rgba(37, 37, 37, 0.8);
+          background-color: rgba(255, 255, 255, 0.76);
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          font-size: 20px;
+          font-weight: 600;
+      }
       paper-checkbox {
         --paper-checkbox-unchecked-color: gray; /* 选中时的颜色 */
         user-select: none;
@@ -163,38 +213,37 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     </style>
 
     <div class="tabs">
-      <button class="tab-button" on-tap="_showNodeControls">设置</button>
-      <button class="tab-button" on-tap="_showMatch">匹配</button>
+      <button class="tab-button" on-tap="_showNodeControls">[[t('settings')]]</button>
+      <button class="tab-button" on-tap="_showMatch">[[t('function')]]</button>
     </div>
     <div id="nodes-content" class="tab-content">
-      <div class="fit-screen">
-        <vaadin-icon icon="vaadin:viewport" on-click="_clickSetting"></vaadin-icon>
-        <vaadin-button theme="tertiary contrast" on-click="_fit">自适应屏幕</vaadin-button>
+      <div class='setting-title'>
+        <div class="fit-screen">
+          <vaadin-icon icon="vaadin:viewport" on-click="_clickSetting"></vaadin-icon>
+          <vaadin-button theme="tertiary contrast" on-click="_fit">[[t('fit')]]</vaadin-button>
+        </div>
+        <vaadin-button class='language-button' theme="tertiary-inline" on-click="changeLanguage">中|en</vaadin-button>
       </div>
-
       <div class="minimap-control">
-        <paper-checkbox checked on-change="_toggleNpuMinimap">调试侧缩略图</paper-checkbox>
+        <paper-checkbox class="left-checkbox" checked on-change="_toggleNpuMinimap">[[t('show_debug_minimap')]]</paper-checkbox>
         <template is="dom-if" if="[[!isSingleGraph]]">
-          <paper-checkbox class="right-checkbox" checked on-click="_toggleBenchMinimap">标杆侧缩略图</paper-checkbox>
+          <paper-checkbox  checked on-click="_toggleBenchMinimap">[[t('show_bench_minimap')]]</paper-checkbox>
         </template>
       </div>
-      <vaadin-checkbox class="sync-expand-checkbox" label="是否同步展开对应侧节点" checked={{isSyncExpand}}></vaadin-checkbox>
+      <vaadin-checkbox class="sync-expand-checkbox" label="[[t('shouldExpandNodesSync')]]" checked={{isSyncExpand}}></vaadin-checkbox>
       <div class="container-wrapper">
         <tf-main-controler
+          t="[[t]]"
           meta-dir="[[metaDir]]"
           selection="{{selection}}"
           microsteps="[[microsteps]]"
+          ranks="[[ranks]]"
+          steps="[[steps]]"
         ></tf-main-controler>
       </div>
-      <div class="container-wrapper">
-        <tf-linkage-search-combox
-          nodelist="[[nodelist]]"
-          selected-node="{{selectedNode}}"
-          is-compare-graph="[[!isSingleGraph]]"
-        >
-        </tf-linkage-search-combox>
-      </div>
+   
       <tf-color-select
+        t="[[t]]"
         colors="{{colors}}"
         task=[[task]]
         is-overflow-filter="{{isOverflowFilter}}"
@@ -207,7 +256,22 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
     </div>
     <div id="directory-content" class="tab-content hidden"></div>
     <div id="match-content" class="tab-content hidden">
+        <template is='dom-if' if='[[loading]]'>
+          <div class='loading-wrapper'>
+              Loading......
+          </div>
+      </template>
+      <vaadin-details class="vaadin-details" summary="[[t('node_search')]]" opened>
+        <tf-linkage-search-combox
+          t="[[t]]"
+          nodelist="[[nodelist]]"           
+          selected-node="{{selectedNode}}"
+          is-compare-graph="[[!isSingleGraph]]"
+        >
+        </tf-linkage-search-combox>
+      </vaadin-details>
       <tf-manual-match
+        t="[[t]]"
         unmatched="[[unmatched]]"
         selected-node="{{selectedNode}}"
         selection="[[selection]]"
@@ -216,8 +280,15 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
         bench-match-nodes="[[benchMatchNodes]]"
         matched-config-files="[[matchedConfigFiles]]"
       ></tf-manual-match>
+
     </div>
   `;
+
+  @property({ type: Object })
+  t: Function = (key) => i18next.t(key);
+
+  @property({ type: Boolean })
+  loading: boolean = false;
 
   @property({ type: Object })
   metaDir: MetaDirType = {} as MetaDirType;
@@ -229,7 +300,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   isSingleGraph = false;
 
   @property({ type: Object, notify: true })
-  selection: Selection = {} as Selection;
+  selection: SelectionType = {} as SelectionType;
 
   // 全量节点数据，支撑各种节点的搜索
   @property({ type: Object })
@@ -260,9 +331,30 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   @property({ type: Object, notify: true })
   colors: any;
 
+  @property({ type: Object, notify: true })
+  loadAllNodeList: Function = () => { };
+
+  @property({ type: Object, notify: true })
+  needLoadAllNodeList: boolean = true;
+
+
+
   override ready(): void {
     super.ready();
-    this._showTabContent('设置', 'nodes-content');
+    this._showTabContent(this.t('settings'), 'nodes-content');
+  }
+
+  changeLanguage() {
+    const currentLang = i18next.language === 'en' ? 'zh-CN' : 'en';
+    i18next.changeLanguage(currentLang).then(() => {
+      //更新语言后重新渲染
+      const t = this.t;
+      this.set('t', null);
+      this.set('t', t);
+      const selection = { ...this.selection, lang: currentLang }
+      this.set('selection', selection);
+
+    });
   }
 
   _showTabContent(buttonText, contentId): void {
@@ -293,11 +385,17 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
 
   // 使用示例
   _showNodeControls(): void {
-    this._showTabContent('设置', 'nodes-content');
+    this._showTabContent(this.t('settings'), 'nodes-content');
   }
 
-  _showMatch(): void {
-    this._showTabContent('匹配', 'match-content');
+  async _showMatch(): Promise<void> {
+    this._showTabContent(this.t('function'), 'match-content');
+    if (this.loadAllNodeList && this.needLoadAllNodeList) {
+      this.set('loading', true)
+      await this.loadAllNodeList(this.selection);
+      this.set('needLoadAllNodeList', false) //已经加载过一次,不需要再加载
+      this.set('loading', false)
+    }
   }
 
   _fit(): void {
