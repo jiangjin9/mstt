@@ -21,8 +21,9 @@ import { Notification } from '@vaadin/notification';
 import { PolymerElement, html } from '@polymer/polymer';
 import { customElement, property, observe } from '@polymer/decorators';
 import { isEmpty } from 'lodash';
-import type { SelectionType } from '../../../graph_ascend/type';
+import type { SelectedItemType, SelectionType } from '../../../graph_ascend/type';
 import type { MetaDirType } from '../../type';
+import { DB_TYPE } from '../../../common/constant';
 @customElement('tf-main-controler')
 class MainController extends PolymerElement {
   // 定义模板
@@ -61,11 +62,18 @@ class MainController extends PolymerElement {
     </style>
 
     <div class="control-holder">
-      <vaadin-combo-box label="目录" items="[[runs]]" value="{{selectedRun}}"></vaadin-combo-box>
-      <vaadin-combo-box label="文件" items="[[tags]]" value="{{selectedTag}}"></vaadin-combo-box>
+      <vaadin-combo-box label="[[t('run')]]" items="[[runs]]" value="{{selectedRun}}"></vaadin-combo-box>
+      <vaadin-combo-box label="[[t('tag')]]" items="[[tags]]" value="{{selectedTag}}"></vaadin-combo-box>
+      <template is="dom-if" if="[[isDBType]]">
+        <vaadin-combo-box label="Step" items="[[steps]]" value="{{selectedStep}}"></vaadin-combo-box>
+        <vaadin-combo-box label="Rank" items="[[ranks]]" value="{{selectedRank}}"></vaadin-combo-box>
+      </template>
       <vaadin-combo-box label="MicroStep" items="[[microsteps]]" value="{{selectedMicroStep}}"></vaadin-combo-box>
     </div>
   `;
+
+  @property({ type: Object })
+  t: Function = () => '';
 
   @property({ type: Object })
   metaDir: MetaDirType = {};
@@ -79,14 +87,29 @@ class MainController extends PolymerElement {
   @property({ type: Array })
   tags = [];
 
+  @property({ type: Boolean })
+  isDBType = false;
+
   @property({ type: Array })
   microsteps = [];
+
+  @property({ type: Array })
+  steps: Array<SelectedItemType> = [];
+
+  @property({ type: Array })
+  ranks: Array<SelectedItemType> = [];
 
   @property({ type: String })
   selectedRun = '';
 
   @property({ type: String })
   selectedTag = '';
+
+  @property({ type: Number })
+  selectedRank;
+
+  @property({ type: Number })
+  selectedStep;
 
   @property({ type: Number })
   selectedMicroStep = -1;
@@ -98,7 +121,23 @@ class MainController extends PolymerElement {
     }
     const runs = Object.keys(this.metaDir);
     this.set('runs', runs);
-    this.set('selectedRun', runs[0]);
+    this.set('selectedRun', runs?.[0]);
+  }
+
+  @observe('ranks')
+  _ranksChanged(): void {
+    if (isEmpty(this.ranks)) {
+      return;
+    }
+    this.set('selectedRank', this.ranks?.[0]?.value);
+  }
+
+  @observe('steps')
+  _stepsChanged(): void {
+    if (isEmpty(this.steps)) {
+      return;
+    }
+    this.set('selectedStep', this.steps?.[0]?.value);
   }
 
   @observe('selectedRun')
@@ -106,18 +145,21 @@ class MainController extends PolymerElement {
     if (isEmpty(this.metaDir)) {
       return;
     }
-    const tags = this.metaDir[this.selectedRun];
+    const { type, tags } = this.metaDir[this.selectedRun];
     this.set('tags', tags);
-    this.set('selectedTag', tags[0]);
-    const selection = {
+    const selection: SelectionType = {
       ...this.selection,
       run: this.selectedRun,
-      tag: tags[0],
+      tag: tags?.[0],
       microStep: -1,
+      type,
+      lang: 'zh-CN'
     };
-    this.set('selectedTag', tags[0]);
-    this.set('selectedMicroStep', -1);
+    const isDBType = type === DB_TYPE;
     this.set('selection', selection);
+    this.set('isDBType', isDBType);
+    this.set('selectedTag', tags?.[0]);
+    this.set('selectedMicroStep', -1);
   }
 
   @observe('selectedTag')
@@ -130,8 +172,36 @@ class MainController extends PolymerElement {
       tag: this.selectedTag,
       microStep: -1,
     };
-    this.set('selectedMicroStep', -1);
     this.set('selection', selection);
+    this.set('selectedMicroStep', -1);
+  }
+
+  @observe('selectedStep')
+  _selectedStepChanged(): void {
+    if (isEmpty(this.metaDir)) {
+      return;
+    }
+    const selection = {
+      ...this.selection,
+      step: this.selectedStep,
+      microStep: -1,
+    };
+    this.set('selection', selection);
+    this.set('selectedMicroStep', -1);
+  }
+
+  @observe('selectedRank')
+  _selectedRankChanged(): void {
+    if (isEmpty(this.metaDir)) {
+      return;
+    }
+    const selection = {
+      ...this.selection,
+      rank: this.selectedRank,
+      microStep: -1,
+    };
+    this.set('selection', selection);
+    this.set('selectedMicroStep', -1);
   }
 
   @observe('selectedMicroStep')
@@ -153,14 +223,22 @@ class MainController extends PolymerElement {
 
   _getTagChanged(event): void {
     const detail = event.detail;
-    if (!detail?.rankId || detail?.rankId >= this.tags.length) {
-      Notification.show('提示：目标文件不存在', {
+    if (detail?.rankId !== undefined && this.isDBType) {
+      setTimeout(() => {
+        this.set('selectedRank', detail?.rankId);
+      })
+    }
+    else if (detail?.rankId !== undefined && !this.isDBType && detail?.rankId <= this.tags.length) {
+      setTimeout(() => {
+        this.set('selectedTag', this.tags[detail?.rankId]);
+      })
+    }
+    else {
+      Notification.show(this.t('invalid_rank_id'), {
         position: 'middle',
         duration: 2000,
         theme: 'warning',
       });
-      return;
     }
-    this.set('selectedTag', this.tags[detail?.rankId]);
   }
 }
