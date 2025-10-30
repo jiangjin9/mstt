@@ -85,7 +85,7 @@ class CSVWriter:
                 if "rank" not in out_row:
                     out_row["rank"] = monitor_data.get("rank", "")
                 if "ts" not in out_row:
-                    out_row["ts"] = datetime.utcnow().timestamp()
+                    out_row["ts"] = datetime.now(datetime.timezone.utc).timestamp()
                 if "step" not in out_row:
                     out_row["step"] = r.get("step", "")
                 writer.writerow(out_row)
