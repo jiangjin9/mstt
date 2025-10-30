@@ -54,12 +54,13 @@
 
 - 或： 构建 whl 包安装 用户应确保在安全的环境下进行 whl 包的构建
   ```
-  python setup.py secure_build.py
+  python secure_build.py
   ```
   在 `plugins/tensorboard-plugins/tb_graph_ascend/dist` 目录下取出 whl 包，使用以下指令安装（此处{version}为 whl 包实际版本）
   ```
   pip install tb-graph_ascend_{version}-py3-none-any.whl
   ```
+- 请注意: 如果在Linux/Unix环境上安装使用，请在whl包安装之前对本环境的umask码进行确认(建议至少配置为0022)，确保pip安装后的文件对其他用户及同组用户不可写，以规避可能出现的安全风险。
 
 ### 3. 解析数据说明
 
