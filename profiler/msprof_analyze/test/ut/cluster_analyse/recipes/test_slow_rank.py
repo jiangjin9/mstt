@@ -121,12 +121,14 @@ class TestSlowRankAnalysis(unittest.TestCase):
                 "rankId": [0, 0],
                 "groupName": ["100%enp189s0f1_55000_0_1738895521183247", "100%enp189s0f1_55000_0_1738895521183247"],
                 "opName": ["hcom_broadcast__559_0_1", "hcom_broadcast__559_0_1"],
-                "communication_time": [16225.3, 555.7]
+                "startNs": [10.0, 20.0],
+                "communication_time": [16225.3, 555.7],
             }),
             pd.DataFrame({
                 "rankId": [1, 1],
                 "groupName": ["100%enp189s0f1_55000_0_1738895521183247", "100%enp189s0f1_55000_0_1738895521183247"],
                 "opName": ["hcom_broadcast__559_0_1", "hcom_broadcast__559_0_1"],
+                "startNs": [15.0, 22.0],
                 "communication_time": [24224.1, 555.6]
             })
         ]
