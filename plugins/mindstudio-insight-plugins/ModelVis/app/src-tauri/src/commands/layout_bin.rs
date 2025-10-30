@@ -194,7 +194,7 @@ pub fn subdivide_uniform_by_length(points: &[Point]) -> Vec<Point> {
         return points.to_vec();
     }
 
-    const MAX_LEN_PER_LINE: f32 = 1000f32;
+    const MAX_LEN_PER_LINE: f32 = 10000f32;
     let n = points.len();
 
     // 1. 计算每段长度
