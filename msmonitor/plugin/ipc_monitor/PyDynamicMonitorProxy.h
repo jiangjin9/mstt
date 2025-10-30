@@ -25,7 +25,7 @@ namespace ipc_monitor {
 
 enum RunningState: int32_t {
     INIT = 0,
-    FINALIZE = 1
+    FINALIZE = -1
 };
 
 class PyDynamicMonitorProxy : public Singleton<PyDynamicMonitorProxy> {
