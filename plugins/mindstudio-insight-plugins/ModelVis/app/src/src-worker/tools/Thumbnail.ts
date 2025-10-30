@@ -16,6 +16,7 @@ export class Thumbnail {
     private thumbnailCtx: OffscreenCanvasRenderingContext2D | null;
     private thumbnailRectCtx: OffscreenCanvasRenderingContext2D | null;
     private thumbnailInfo: ThumbnailInfo | null = null;
+    private scroll = { scrollLeft: 0, scrollTop: 0 };
 
     constructor(thumbnailCanvas: OffscreenCanvas, thumbnailRectCanvas: OffscreenCanvas) {
         this.thumbnailCanvas = thumbnailCanvas;
@@ -103,44 +104,53 @@ export class Thumbnail {
         }
 
         const { thumbWidth, thumbHeight, translateX, translateY, scale } = this.thumbnailInfo;
-        this.thumbnailRectCtx.canvas.width = thumbWidth;
-        this.thumbnailRectCtx.canvas.height = thumbHeight;
-        this.thumbnailRectCtx.clearRect(0, 0, thumbWidth, thumbHeight);
-        this.thumbnailRectCtx.save();
-        this.thumbnailRectCtx.translate(translateX, translateY);
-        this.thumbnailRectCtx.scale(scale, scale);
-
-        // 绘制视窗框
-        this.thumbnailRectCtx.save();
         const { transform, viewport } = renderOptions;
-        const sx = -transform.x / transform.scale;
-        const sy = -transform.y / transform.scale;
-        const ex = (viewport.width - transform.x) / transform.scale;
-        const ey = (viewport.height - transform.y) / transform.scale;
+        const sx = 0 - transform.x / transform.scale * scale + translateX;
+        const sy = 0 - transform.y / transform.scale * scale + translateY;
+        const ex = viewport.width / transform.scale * scale;
+        const ey = viewport.height / transform.scale * scale;
+        const canvasWidth = this.thumbnailRectCtx.canvas.width;
+        const canvasHeight = this.thumbnailRectCtx.canvas.height;
 
-        const viewportWidth = ex - sx;
-        const viewportHeight = ey - sy;
+        const margin = 10
+        const paddedViewLeft = sx - margin;
+        const paddedViewRight = sx + ex + margin;
+        const paddedViewTop = sy - margin;
+        const paddedViewBottom = sy + ey + margin;
 
-        if (viewportWidth > 0 && viewportHeight > 0) {
-            // 视窗框在缩略图上的坐标
-            const thumbViewportX = sx;
-            const thumbViewportY = sy;
-            const thumbViewportW = viewportWidth;
-            const thumbViewportH = viewportHeight;
+        let newScrollLeft = this.scroll.scrollLeft;
+        let newScrollTop = this.scroll.scrollTop;
 
-            this.thumbnailRectCtx.strokeStyle = '#FF5353';
-            this.thumbnailRectCtx.lineWidth = 1 / scale;
-
-            this.drowLine(this.thumbnailRectCtx, thumbViewportX, 0 - translateY / scale, thumbViewportX, thumbHeight / scale); // 左竖线
-            this.drowLine(this.thumbnailRectCtx, 0 - translateX / scale, thumbViewportY, thumbWidth / scale, thumbViewportY); // 上横线
-            this.drowLine(this.thumbnailRectCtx, thumbViewportX + thumbViewportW, 0 - translateY / scale, thumbViewportX + thumbViewportW, thumbHeight / scale); // 右竖线
-            this.drowLine(this.thumbnailRectCtx, 0 - translateX / scale, thumbViewportY + thumbViewportH, thumbWidth / scale, thumbViewportY + thumbViewportH); // 下横线
-            // 区域填充
-            this.thumbnailRectCtx.fillStyle = 'rgba(255, 83, 83, 0.1)';
-            this.thumbnailRectCtx.fillRect(thumbViewportX, thumbViewportY, thumbViewportW, thumbViewportH);
+        if (paddedViewRight > newScrollLeft + canvasWidth) {
+            newScrollLeft = paddedViewRight - canvasWidth;
+        } else if (paddedViewLeft < newScrollLeft) {
+            newScrollLeft = paddedViewLeft;
         }
-        this.thumbnailRectCtx.restore();
-        this.thumbnailRectCtx.restore();
+
+        if (paddedViewBottom > newScrollTop + canvasHeight) {
+            newScrollTop = paddedViewBottom - canvasHeight;
+        } else if (paddedViewTop < newScrollTop) {
+            newScrollTop = paddedViewTop;
+        }
+        this.scroll = { scrollLeft: newScrollLeft, scrollTop: newScrollTop };
+
+        const thumbY = sy - Math.max(Math.min(newScrollTop, thumbHeight - canvasHeight), 0);
+        const thumbX = sx - Math.max(Math.min(newScrollLeft, thumbWidth - canvasWidth), 0);
+        this.thumbnailRectCtx.canvas.width = canvasWidth;
+        this.thumbnailRectCtx.canvas.height = canvasHeight;
+        this.thumbnailRectCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+        // 绘制框
+        this.thumbnailRectCtx.strokeStyle = '#FF5353';
+        this.thumbnailRectCtx.lineWidth = 1;
+        this.drowLine(this.thumbnailRectCtx, thumbX, 0, thumbX, canvasHeight);
+        this.drowLine(this.thumbnailRectCtx, thumbX + ex, 0, thumbX + ex, canvasHeight);
+        this.drowLine(this.thumbnailRectCtx, 0, thumbY, canvasWidth, thumbY);
+        this.drowLine(this.thumbnailRectCtx, 0, thumbY + ey, canvasWidth, thumbY + ey);
+
+        // 填充
+        this.thumbnailRectCtx.fillStyle = 'rgba(255, 83, 83, 0.1)';
+        this.thumbnailRectCtx.fillRect(thumbX, thumbY, ex, ey);
     }
 
     private drowLine(ctx: OffscreenCanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {

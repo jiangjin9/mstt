@@ -119,18 +119,27 @@ export const Thumbnail = () => {
   }, [translate, zoom, thumbnailInfo, showThumbnail])
 
   return <div
-    ref={refContainer}
     className={joinCls(
-      "absolute right-1 top-13 z-10 w-[202px] h-[302px] overflow-auto ",
+      "absolute right-1 top-13 z-10 w-[202px] h-[302px] ",
       "border border-gray-500 dark:border-gray-200 bg-white dark:bg-dark-primary"
     )}
     style={{
-      contain: "strict",
-      scrollbarWidth: "none",
       visibility: showThumbnail ? undefined : "hidden"
     }}
   >
-    <canvas ref={refThumbnail} width={0} height={0} />
-    <canvas ref={refRect} width={0} height={0} className="absolute top-0 left-0" />
+    <div
+      ref={refContainer}
+      className={joinCls(
+        "w-[200px] h-[300px] overflow-auto ",
+        ""
+      )}
+      style={{
+        contain: "strict",
+        scrollbarWidth: "none",
+      }}
+    >
+      <canvas ref={refThumbnail} width={0} height={0} />
+    </div>
+    <canvas ref={refRect} width={200} height={300} className="absolute top-0 left-0" />
   </div>
 }
