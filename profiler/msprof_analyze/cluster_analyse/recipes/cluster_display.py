@@ -167,6 +167,79 @@ def display_boxplot(figs, x_axis, min_ds, q1_ds, median_ds, q3_ds, max_ds, mean_
         figs.append(fig)
 
 
+def display_boxplot(figs, x_axis, min_ds, q1_ds, median_ds, q3_ds, max_ds, mean_ds, category=None,
+                    orientation="v", title=None, x_title=None, y_title="Time", legend_title="Legend"):
+    fig = go.Figure()
+
+    # 定义颜色方案
+    if category is not None:
+        # 获取唯一的类别
+        unique_categories = list(set(category))
+        # 定义颜色列表
+        colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd',
+                  '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
+
+        # 为每个类别添加箱线图
+        for i, cat in enumerate(unique_categories):
+            # 获取当前类别的索引
+            cat_indices = [idx for idx, c in enumerate(category) if c == cat]
+
+            # 提取当前类别的数据
+            cat_x_axis = [x_axis[idx] for idx in cat_indices] if isinstance(x_axis, list) else x_axis
+            cat_min_ds = [min_ds[idx] for idx in cat_indices] if isinstance(min_ds, list) else min_ds
+            cat_q1_ds = [q1_ds[idx] for idx in cat_indices] if isinstance(q1_ds, list) else q1_ds
+            cat_median_ds = [median_ds[idx] for idx in cat_indices] if isinstance(median_ds, list) else median_ds
+            cat_q3_ds = [q3_ds[idx] for idx in cat_indices] if isinstance(q3_ds, list) else q3_ds
+            cat_max_ds = [max_ds[idx] for idx in cat_indices] if isinstance(max_ds, list) else max_ds
+            cat_mean_ds = [mean_ds[idx] for idx in cat_indices] if isinstance(mean_ds, list) else mean_ds
+
+            # 选择颜色（循环使用颜色列表）
+            color = colors[i % len(colors)]
+
+            fig.add_trace(
+                go.Box(
+                    x=cat_x_axis,
+                    lowerfence=cat_min_ds,
+                    q1=cat_q1_ds,
+                    median=cat_median_ds,
+                    q3=cat_q3_ds,
+                    upperfence=cat_max_ds,
+                    mean=cat_mean_ds,
+                    name=str(cat),  # 使用类别名称作为图例标签
+                    marker_color=color,
+                    line_color=color
+                )
+            )
+    else:
+        # 如果没有提供category，使用原来的单一颜色
+        fig.add_trace(
+            go.Box(
+                x=x_axis,
+                lowerfence=min_ds,
+                q1=q1_ds,
+                median=median_ds,
+                q3=q3_ds,
+                upperfence=max_ds,
+                mean=mean_ds
+            )
+        )
+
+    fig.update_traces(orientation=orientation)
+    fig.update_layout(
+        xaxis_title=x_title,
+        yaxis_title=y_title,
+        legend_title=legend_title,
+        title=title,
+        height=1024
+    )
+    fig.show()
+
+    if isinstance(figs, list):
+        figs.append(fig)
+
+    return fig
+
+
 def display_graph(figs, x_axis, y_axes, title=None,
                   x_title=None, y_title=None, legend_title="Legend"):
     if isinstance(y_axes, pd.DataFrame):
