@@ -2,7 +2,7 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use std::env::home_dir;
-use std::fs::{create_dir, File};
+use std::fs::{create_dir, create_dir_all, File};
 use std::io;
 use std::io::{BufReader, BufWriter};
 use std::path::Path;
