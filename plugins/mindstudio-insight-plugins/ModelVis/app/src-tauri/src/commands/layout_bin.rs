@@ -22,22 +22,30 @@ use crate::commands::utils::elk::{layout_by_elk, RenderEdge, RenderNode, RenderP
 
 const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
 
+type PathList = Vec<String>;
+
 #[derive(Clone, Serialize)]
 pub struct LayoutRet {
     model: Model,
     nodes: Vec<RenderNode>,
     edges: Vec<RenderEdge>,
     clusters: Vec<RenderPolygon>,
+    paths: PathList,
+}
+
+struct GraphQueueItem {
+    paths: PathList,
+    model: Model,
 }
 
 #[derive(Serialize)]
 pub struct GraphLayer {
     name: String,
-    paths: Vec<String>,
+    paths: PathList,
     children: Vec<GraphLayer>,
 }
 
-fn layer_recursive(model: &Model, parent_list: &mut Vec<String>) -> GraphLayer {
+fn layer_recursive(model: &Model, parent_list: &mut PathList) -> GraphLayer {
     let name = model.name.clone();
     parent_list.push(name.clone());
     let layer = if model.subgraphes.is_empty() {
@@ -112,36 +120,45 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
 
 async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_cancelled: &Arc<AtomicBool>) {
     let mut to_process = VecDeque::new();
-    to_process.push_back(model);
+    to_process.push_back(GraphQueueItem {
+        paths: vec![model.name.clone()],
+        model,
+    });
 
-    while let Some(current_model) = to_process.pop_front() {
+    while let Some(item) = to_process.pop_front() {
         if is_cancelled.load(Ordering::Relaxed) {
             println!("layout 中止");
         }
 
+        let mut current_paths = item.paths.clone();
         // 首先处理当前模型
         let simple_model = Model {
-            name: current_model.name,
-            nodes: current_model.nodes,
-            edges: current_model.edges,
-            parameters: current_model.parameters,
+            name: item.model.name,
+            nodes: item.model.nodes,
+            edges: item.model.edges,
+            parameters: item.model.parameters,
             subgraphes: HashMap::new(),
-            clusters: current_model.clusters,
+            clusters: item.model.clusters,
         };
 
         let cache_path = get_subgraph_layout_cache_path(&path, &simple_model.name);
-        layout_single_graph(handle, cache_path, simple_model).await
+        layout_single_graph(handle, cache_path, simple_model, item.paths).await
             .expect("Error: layout_single_graph failed!");
 
         // 将子图添加到待处理队列
-        for (_, subgraph_model) in current_model.subgraphes {
-            to_process.push_back(subgraph_model);
+        for (_, subgraph_model) in item.model.subgraphes {
+            current_paths.push(subgraph_model.name.clone());
+            to_process.push_back(GraphQueueItem {
+                model: subgraph_model,
+                paths: current_paths.clone(),
+            });
+            current_paths.pop();
         }
     }
     println!("layout 完成");
 }
 
-async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Model) -> AppResult<()> {
+async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Model, paths: PathList) -> AppResult<()> {
     let s3 = Instant::now();
 
     let loaded = load_subgraph_layout(&cache_path)?;
@@ -173,6 +190,7 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
         nodes,
         edges,
         clusters,
+        paths,
     };
 
     handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
