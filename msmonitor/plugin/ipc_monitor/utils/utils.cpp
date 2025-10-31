@@ -23,6 +23,7 @@
 #include <chrono>
 #include <fstream>
 #include <sstream>
+#include <filesystem>
 #include <iomanip>
 #include <random>
 #include <unordered_map>
@@ -416,9 +417,11 @@ std::string PathUtils::DirName(const std::string &path)
     if (path.empty()) {
         return "";
     }
-    std::string tempPath = std::string(path.begin(), path.end());
-    char* cPath = dirname(const_cast<char *>(tempPath.data()));
-    return cPath ? std::string(cPath) : "";
+    std::filesystem::path fsPath(path);
+    if (fsPath.empty()) {
+        return "";
+    }
+    return fsPath.parent_path().filename().string();
 }
 
 bool PathUtils::CreateFile(const std::string &path)

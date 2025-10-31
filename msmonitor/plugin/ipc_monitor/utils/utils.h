@@ -71,7 +71,10 @@ enum class ErrCode {
 
 std::string formatErrorCode(SubModule submodule, ErrCode errorCode);
 
-#define IPC_ERROR(error) formatErrorCode(SubModule::IPC, error)
+inline std::string IPC_ERROR(ErrCode error)
+{
+    return formatErrorCode(SubModule::IPC, error);
+}
 
 template<typename T, typename V>
 inline T ReinterpretConvert(V ptr)

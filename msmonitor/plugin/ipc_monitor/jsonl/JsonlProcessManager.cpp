@@ -54,7 +54,7 @@ std::string GetMsmonitorJsonlName(const std::string &outputPath)
 uint32_t GetRingBufferCapacity()
 {
     constexpr uint32_t DEFAULT_CAPACITY = 1048576; // 1024 * 1024
-    const char* capacityEnvVal = getenv("MSMONITOR_JSONL_BUFFER_CAPACITY");
+    const char* capacityEnvVal = std::getenv("MSMONITOR_JSONL_BUFFER_CAPACITY");
     std::string capacityStr = capacityEnvVal != nullptr ? capacityEnvVal : "";
     uint32_t capacity = DEFAULT_CAPACITY;
     if (!capacityStr.empty()) {
