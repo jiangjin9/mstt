@@ -113,7 +113,7 @@ class BaseRecipeAnalysis(ABC):
             )
         )
 
-    def dump_data(self, data, file_name, table_name=None, index=True, custom_db_path=None):
+    def dump_data(self, data, file_name, table_name=None, index=True, custom_db_path=None, unit=None):
         if data is None:
             logger.warning(f"No data to dump, skipping.")
             return
@@ -132,7 +132,10 @@ class BaseRecipeAnalysis(ABC):
         else:
             result_csv = os.path.join(self.output_path, file_name)
             logger.info(f"Exporting data to CSV file: {result_csv}")
-            data = convert_unit(data, self.DB_UNIT, self.UNIT)
+            if unit:
+                data = convert_unit(data, self.DB_UNIT, unit)
+            else:
+                data = convert_unit(data, self.DB_UNIT, self.UNIT)
             FileManager.create_csv_from_dataframe(result_csv, data, index=index)
 
     def create_notebook(self, filename, notebook_template_dir=None, replace_dict=None):
