@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import gc
 import os
 import threading
 from abc import ABC, abstractmethod
@@ -53,17 +54,23 @@ class BaseHookManager(ABC):
     def _pid(self):
         return os.getpid()
 
-    @property
-    @abstractmethod
-    def _is_recompute(self):
-        pass
-
     @staticmethod
     def reset_status():
         BaseHookManager.inner_switch = defaultdict(bool)
         BaseHookManager.inner_api_count = defaultdict(int)
-        BaseHookManager.hook_handle_dict.clear()
         BaseHookManager.params_grad_info.clear()
+
+    @staticmethod
+    def ensure_gc_enabled():
+        is_gc_disabled = not gc.isenabled()
+        if is_gc_disabled:
+            gc.enable()
+        return is_gc_disabled
+
+    @staticmethod
+    def restore_gc_state(original_state):
+        if original_state:
+            gc.disable()
 
     @staticmethod
     def _clear_input_kwargs(module, tid):
@@ -103,7 +110,7 @@ class BaseHookManager(ABC):
         pass
 
     @abstractmethod
-    def _register_backward_pre_hook(self, module, full_backward_name, output):
+    def _register_backward_pre_hook(self, module, full_backward_name, args, kwargs, output):
         pass
 
     @abstractmethod
@@ -168,9 +175,11 @@ class BaseHookManager(ABC):
             if not self._should_execute_hook(Const.MODULE, tid):
                 return
             with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
                 BaseHookManager.inner_switch[tid] = True
                 self.data_collector.params_data_collect(ori_name, param_name, self._pid, grad)
                 BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
             return
 
         return hook_fn
@@ -185,6 +194,7 @@ class BaseHookManager(ABC):
                 return None
 
             with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
                 self._register_forward_hook(module, api_name)
                 BaseHookManager.inner_api_count[tid] += 1
                 if BaseHookManager.inner_api_count[tid] != 1:
@@ -205,10 +215,10 @@ class BaseHookManager(ABC):
                         full_forward_name,
                         module,
                         self._pid,
-                        module_input_output,
-                        self._is_recompute
+                        module_input_output
                     )
                 BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
                 return args
 
         return forward_pre_hook
@@ -221,6 +231,7 @@ class BaseHookManager(ABC):
                 return None
 
             with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
                 if hook_type == Const.API:
                     if BaseHookManager.inner_api_count[tid] != 1:
                         if BaseHookManager.inner_api_count[tid] > 1:
@@ -240,7 +251,7 @@ class BaseHookManager(ABC):
                 if hook_type == Const.API:
                     full_forward_name = api_name + str(self._get_count(api_name)) + Const.SEP + Const.FORWARD
                     full_backward_name = api_name + str(self._get_count(api_name)) + Const.SEP + Const.BACKWARD
-                    output = self._register_backward_pre_hook(module, full_backward_name, output)
+                    output = self._register_backward_pre_hook(module, full_backward_name, args, kwargs, output)
 
                 with self._no_grad_context():
                     if hook_type == Const.MODULE:
@@ -253,8 +264,7 @@ class BaseHookManager(ABC):
                             api_name,
                             module,
                             self._pid,
-                            module_input_output,
-                            self._is_recompute
+                            module_input_output
                         )
                         self._init_params_grad_info(module, params_dict)
                     else:
@@ -263,8 +273,7 @@ class BaseHookManager(ABC):
                             full_forward_name,
                             module,
                             self._pid,
-                            module_input_output,
-                            self._is_recompute
+                            module_input_output
                         )
                         self._add_count(api_name)
                         BaseHookManager.inner_api_count[tid] -= 1
@@ -276,6 +285,7 @@ class BaseHookManager(ABC):
                         return forward_new_output
 
                 BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
                 return output
 
         return forward_hook
@@ -287,6 +297,7 @@ class BaseHookManager(ABC):
                 return
 
             with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
                 BaseHookManager.inner_switch[tid] = True
                 self.data_collector.update_api_or_module_name(full_name)
 
@@ -299,12 +310,12 @@ class BaseHookManager(ABC):
                     full_name,
                     module,
                     self._pid,
-                    module_input_output,
-                    self._is_recompute
+                    module_input_output
                 )
                 if hook_type == Const.MODULE:
                     params_dict = self._get_params_dict(module)
                     self.data_collector.params_data_collect_in_bw_hook(params_dict, full_name)
                 BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
 
         return backward_hook

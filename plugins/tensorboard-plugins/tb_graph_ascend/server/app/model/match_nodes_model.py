@@ -15,7 +15,7 @@
 # ==============================================================================
 
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import ADD_MATCH_KEYS, MODULE, NPU, BENCH
+from ..utils.constant import ADD_MATCH_KEYS, MODULE, NPU, BENCH
 from ..utils.global_state import GraphState
 
 
@@ -31,10 +31,12 @@ class MatchNodesController:
 
     @staticmethod
     def process_task_add(graph_data, npu_node_name, bench_node_name, task): 
+        if not all([graph_data, npu_node_name, bench_node_name, task]):
+            return {'success': False, 'error': GraphUtils.t('parameterError')}
         if not MatchNodesController.is_same_node_type(graph_data, npu_node_name, bench_node_name):
             return [{
                 'success': False,
-                'error': '节点类型不一致,无法添加匹配关系'
+                'error': GraphUtils.t('nodesTypeError')
             }]
         opposite_npu_node_name = GraphUtils.get_opposite_node_name(npu_node_name)
         opposite_bench_node_name = GraphUtils.get_opposite_node_name(bench_node_name)
@@ -47,12 +49,13 @@ class MatchNodesController:
             opposite_result = MatchNodesController.process_summary_task_add(graph_data, opposite_npu_node_name,
                                                                             opposite_bench_node_name)
         else:
-            return [{'success': False, 'error': 'task类型错误'},
-                    {'success': False, 'error': 'task类型错误'}]
+            return [{'success': False, 'error': GraphUtils.t('taskTypeWrong')},
+                    {'success': False, 'error': GraphUtils.t('taskTypeWrong')}]
         return [match_result, opposite_result]
 
     @staticmethod
     def process_task_delete(graph_data, npu_node_name, bench_node_name, task):
+
         opposite_npu_node_name = GraphUtils.get_opposite_node_name(npu_node_name)
         opposite_bench_node_name = GraphUtils.get_opposite_node_name(bench_node_name)
         if task == 'md5':
@@ -64,8 +67,8 @@ class MatchNodesController:
             opposite_result = MatchNodesController.process_summary_task_delete(graph_data, opposite_npu_node_name,
                                                                                opposite_bench_node_name)
         else:
-            return [{'success': False, 'error': 'task类型错误'},
-                    {'success': False, 'error': 'task类型错误'}]
+            return [{'success': False, 'error': GraphUtils.t('taskTypeWrong')},
+                    {'success': False, 'error': GraphUtils.t('taskTypeWrong')}]
         return [match_result, opposite_result]
 
     @staticmethod
@@ -83,12 +86,12 @@ class MatchNodesController:
     @staticmethod
     def process_task_add_child_layer(graph_data, npu_node_name, bench_node_name, task):
         if not all([graph_data, npu_node_name, bench_node_name, task]):
-            return [{'success': False, 'error': '参数错误'}]
+            return [{'success': False, 'error': GraphUtils.t('parameterError')}]
      
         if not MatchNodesController.is_same_node_type(graph_data, npu_node_name, bench_node_name):
             return [{
                 'success': False,
-                'error': '节点类型不一致,无法添加匹配关系'
+                'error': GraphUtils.t('nodesTypeError')
             }]
         # DB：找到目标节点所有子节点和标杆侧所有子节点
         npu_nodes = graph_data.get('NPU', {}).get('node', {})
@@ -142,19 +145,26 @@ class MatchNodesController:
                             process_child_layer(npu_subnodes, bench_subnodes)
 
         def extract_module_name(subnode_name):
-            splited_subnode_name = subnode_name.split('.')
-            if len(splited_subnode_name) < 4:
+            split_subnode_name = subnode_name.split('.')
+            if len(split_subnode_name) < 4:
                 return ""
-            module_name = splited_subnode_name[-4] if not splited_subnode_name[-4].isdigit() else splited_subnode_name[
-                -5]
-            return module_name
+            elif not split_subnode_name[-4].isdigit():
+                return split_subnode_name[-4]
+            elif len(split_subnode_name) > 5:
+                return split_subnode_name[-5]
+            else:
+                return ""
 
         def extract_api_name(subnode_name):
-            splited_subnode_name = subnode_name.split('.')
-            if len(splited_subnode_name) < 2:
+            split_subnode_name = subnode_name.split('.')
+            if len(split_subnode_name) < 2:
                 return ""
-            api_name = splited_subnode_name[-2] if not splited_subnode_name[-2].isdigit() else splited_subnode_name[-3]
-            return api_name
+            elif not split_subnode_name[-2].isdigit():
+                return split_subnode_name[-2]
+            elif len(split_subnode_name) > 2:
+                return split_subnode_name[-3]
+            else:
+                return ""
 
         npu_subnodes = npu_nodes.get(npu_node_name, {}).get('subnodes', [])
         bench_subnodes = bench_nodes.get(bench_node_name, {}).get('subnodes', [])
@@ -168,7 +178,7 @@ class MatchNodesController:
     @staticmethod
     def process_task_delete_child_layer(graph_data, npu_node_name, bench_node_name, task):
         if not all([graph_data, npu_node_name, bench_node_name, task]):
-            return [{'success': False, 'error': '参数错误'}]
+            return [{'success': False, 'error': GraphUtils.t('parameterError')}]
         result = []
         npu_nodes = graph_data.get('NPU', {}).get('node', {})
         bench_nodes = graph_data.get('Bench', {}).get('node', {})
@@ -207,7 +217,7 @@ class MatchNodesController:
         npu_node_data = graph_data.get('NPU', {}).get('node', {}).get(npu_node_name)
         bench_node_data = graph_data.get('Bench', {}).get('node', {}).get(bench_node_name)
         if not npu_node_data or not bench_node_data:
-            return {'success': False, 'error': f'{npu_node_name, bench_node_name}节点不存在'}
+            return {'success': False, 'error': f'{npu_node_name, bench_node_name}{GraphUtils.t('nodeNotExist')}'}
         # 去除节点名称前缀
         npu_input_data = GraphUtils.remove_prefix(npu_node_data.get('input_data', {}), npu_node_name + '.')
         bench_input_data = GraphUtils.remove_prefix(bench_node_data.get('input_data', {}), bench_node_name + '.')
@@ -264,12 +274,12 @@ class MatchNodesController:
         if not intput_statistical_diff or not output_statistical_diff:
             return {
                 'success': False,
-                'error': f'{npu_node_name, bench_node_name}输入或输出统计误差值为空',
+                'error': f'{npu_node_name, bench_node_name}{GraphUtils.t('ioEmptyError')}',
             }
         if precision_error == -1:
             return {
                 'success': False,
-                'error': f'{npu_node_name, bench_node_name}输出统计误差值为空，计算精度误差失败',
+                'error': f'{npu_node_name, bench_node_name}{GraphUtils.t('outputEmptyError')}',
             }
         # 在原始数据上，添加匹配节点，和匹配节点信息
         # JSON：处理JSON更新
@@ -311,14 +321,14 @@ class MatchNodesController:
                 bench_node_name) != npu_node_name:
             return {
                 'success': False,
-                'error': f"操作失败：{npu_node_name}或{bench_node_name}节点未匹配，请先匹配节点",
+                'error': f"{GraphUtils.t('operationFailed')}{npu_node_name}{GraphUtils.t('or')}{bench_node_name}{GraphUtils.t('nodeUnmatchError')}",
             }
         npu_node_data = graph_data.get('NPU', {}).get('node', {}).get(npu_node_name)
         bench_node_data = graph_data.get('Bench', {}).get('node', {}).get(bench_node_name)
         if not npu_node_data or not bench_node_data:
             return {
                 'success': False,
-                'error': "f操作失败：{npu_node_name}或{bench_node_name}节点不存在",
+                'error': f"{GraphUtils.t('operationFailed')}{npu_node_name}{GraphUtils.t('or')}{bench_node_name}{GraphUtils.t('nodeNotExist')}",
             }
         # 在原始数据上，删除匹配节点，和匹配节点信息
         # JSON：处理JSON更新
@@ -360,14 +370,14 @@ class MatchNodesController:
                 bench_node_name) != npu_node_name:
             return {
                 'success': False,
-                 'error': f"操作失败：{npu_node_name,bench_node_name}节点未匹配，请先匹配节点",
+                 'error': f"{GraphUtils.t('operationFailed')}{npu_node_name,bench_node_name}{GraphUtils.t('nodeUnmatchError')}",
             }
         npu_node_data = graph_data.get('NPU', {}).get('node', {}).get(npu_node_name)
         bench_node_data = graph_data.get('Bench', {}).get('node', {}).get(bench_node_name)
         if not npu_node_data or not bench_node_data:
             return {
                 'success': False,
-                'error': f"操作失败：{npu_node_name}或{bench_node_name}节点不存在",
+                'error': f"{GraphUtils.t('operationFailed')}{npu_node_name}{GraphUtils.t('or')}{bench_node_name}{GraphUtils.t('nodeNotExist')}",
             }
         # DB：更新数据的节点信息，直接返回新的结果，此处暂时不做更新
         # JSON：处理JSON更新
@@ -375,7 +385,7 @@ class MatchNodesController:
         bench_node_data['matched_node_link'] = []
         input_data = MatchNodesController.delete_matched_node_data(npu_node_data.get('input_data'))
         output_data = MatchNodesController.delete_matched_node_data(npu_node_data.get('output_data'))
-        # 防止 KeyError 或 TypeError
+        # 防止 KeyError {GraphUtils.t('or')} TypeError
         npu_node_data.get('data', {}).pop('precision_index', None)
         # DB: data只有DB会用到
         data = [
@@ -469,21 +479,22 @@ class MatchNodesController:
             mean_diff_rel = abs(mean_diff_abs / (bench_mean if bench_mean != 0 else 1))
 
             # 将结果记录到字典中
-            result[npu_node_name + '.' + npu_data_keys[len(result)]] = dict(
-                zip(
-                    ADD_MATCH_KEYS,
-                    [
-                        max_diff_abs,
-                        min_diff_abs,
-                        mean_diff_abs,
-                        norm_diff_abs,
-                        max_diff_rel,
-                        min_diff_rel,
-                        mean_diff_rel,
-                        norm_diff_rel,
-                    ],
+            if len(npu_data_keys) > len(result):
+                result[npu_node_name + '.' + npu_data_keys[len(result)]] = dict(
+                    zip(
+                        ADD_MATCH_KEYS,
+                        [
+                            max_diff_abs,
+                            min_diff_abs,
+                            mean_diff_abs,
+                            norm_diff_abs,
+                            max_diff_rel,
+                            min_diff_rel,
+                            mean_diff_rel,
+                            norm_diff_rel,
+                        ],
+                    )
                 )
-            )
 
         return result
 

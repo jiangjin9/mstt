@@ -23,7 +23,8 @@ from tensorboard.util import tb_logging
 
 from .app.views.graph_views import GraphView
 from .app.utils.graph_utils import GraphUtils
-from .app.utils.global_state import GraphState, Extension
+from .app.utils.global_state import GraphState
+from .app.utils.constant import Extension
 
 logger = tb_logging.get_logger()
 
@@ -51,7 +52,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
         GraphState.set_global_value('logdir', self.logdir)
 
     def get_plugin_apps(self):
-        return {
+        return {     
             '/index.js': GraphView.static_file_route,
             '/index.html': GraphView.static_file_route,
             "/load_meta_dir": GraphView.load_meta_dir,
@@ -76,12 +77,18 @@ class GraphsPlugin(base_plugin.TBPlugin):
 
         def _is_vis(path, file_name):
             return os.path.isfile(path) and (file_name.endswith(DB_EXT) or file_name.endswith(JSON_EXT))
-
+        
+        _, error = GraphUtils.safe_check_load_file_path(self.logdir, True)
+        if error:
+            return False
         for content in os.listdir(self.logdir):
             content_path = os.path.join(self.logdir, content)
             if _is_vis(content_path, content):
                 return True
             if os.path.isdir(content_path):
+                _, error = GraphUtils.safe_check_load_file_path(content_path, True)
+                if error:
+                    continue
                 for file in os.listdir(content_path):
                     if _is_vis(os.path.join(content_path, file), file):
                         return True

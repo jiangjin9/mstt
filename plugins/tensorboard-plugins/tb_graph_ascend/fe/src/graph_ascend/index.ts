@@ -29,6 +29,7 @@ import '@vaadin/confirm-dialog'
 import { Notification } from '@vaadin/notification';
 import request from '../utils/request';
 import type { SelectedItemType, SelectionType, ProgressType, GraphConfigType, GraphAllNodeType, NodeListType, UnmatchedNodeType } from './type';
+import i18next from '../common/i18n';
 
 @customElement('graph-ascend')
 class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
@@ -71,6 +72,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             <div class="center" slot="center">
                 <div class="graph-board-wrapper">
                     <graph-board
+                        t="[[t]]"
                         id="graph-board"
                         colors="{{colors}}"
                         selection="[[selection]]"
@@ -94,15 +96,11 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
         </graph-board-layout>
         <vaadin-confirm-dialog
           id="safe-dialog"
-          header="您尝试访问的文件或路径未通过系统的安全校验，是否关闭默认安全模式继续?"
-          cancel-button-visible
-          cancel-text="继续"
-          confirm-text="取消"
+          header="您尝试访问的文件或路径未通过系统的安全校验"
           opened="[[safeDialogOpened]]"
-          cancel="[[onSafeDialogCancel]]"
         >
         <div class='file-list-error'>
-            <p> <vaadin-icon id="safe-warning" icon="vaadin:warning"></vaadin-icon>如果您仍坚持继续，请知悉以下风险：</p>
+            <p> <vaadin-icon id="safe-warning" icon="vaadin:warning"></vaadin-icon>请知悉以下风险：</p>
             <div>非授权路径访问可能存在信息泄露和文件内容篡改。 文件过大或格式异常，可能导致性能问题或服务中断。路径中存在软链接或权限不当，可能存在越权访问和数据篡改风险。</div>
             <P>继续操作将由您自行承担相关后果。如非明确知晓风险，请取消操作并联系管理员处理。</p>
             <div class="error-info">
@@ -155,6 +153,8 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             }
         </style>
     `;
+    @property({ type: Object })
+    t: Function = (key) => i18next.t(key);
 
     @property({ type: Object })
     metaDir: Record<string, string> = {};
@@ -266,9 +266,8 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
 
     override async ready(): Promise<void> {
         super.ready();
-        const { data, error } = await this.useGraphAscend.loadGraphFileInfoList(true);
+        const { data, error } = await this.useGraphAscend.loadGraphFileInfoList();
         const safeDialog = this.shadowRoot?.querySelector('#safe-dialog') as HTMLElement;
-        safeDialog.addEventListener('cancel', this.onSafeDialogCancel as any);
         if (!isEmpty(error)) {
             this.set('safeDialogOpened', true);
             this.set('fileListError', error);
@@ -280,28 +279,16 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             { passive: true },
         );
     }
-    // 关闭默认安全模式继续
-    onSafeDialogCancel = async () => {
-        const { data, error } = await this.useGraphAscend.loadGraphFileInfoList(false);
-        if (!isEmpty(error)) {
-            Notification.show('文件列表加载失败', {
-                position: 'middle',
-                duration: 2000,
-                theme: 'error',
-            });
-            return;
-        }
-        this.set('metaDir', data);
-    }
+
     loadDBGraphData = async (metaData: SelectionType, isInitDB: boolean = false) => {
         if (isInitDB) {
-            this.progreesLoading('正在初始化数据库', '请稍后', { progress: 10, progressValue: 10, done: false });
+            this.progreesLoading(this.t('initializing_database'), this.t('please_wait'), { progress: 10, progressValue: 10, done: false });
             await request({ url: 'loadGraphData', method: 'GET', params: metaData });
             await this.loadGraphConfig(metaData)
         }
-        this.progreesLoading('正在初始化图', '请稍后', { progress: 90, progressValue: 90, done: false });
+        this.progreesLoading(this.t('initializing_graph'), this.t('please_wait'), { progress: 90, progressValue: 90, done: false });
         this.initGraphBoard(); // 先读取配置，再加载图,顺序很重要
-        this.progreesLoading('初始化完成', '请稍后', { progress: 100, progressValue: 100, done: true });
+        this.progreesLoading(this.t('initialization_complete'), this.t('please_wait'), { progress: 100, progressValue: 100, done: true });
     }
 
 
@@ -311,14 +298,14 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             this.eventSource = null;
         }
 
-        this.eventSource = new EventSource(`loadGraphData?run=${metaData.run}&tag=${metaData.tag}&type=${metaData.type}`);
+        this.eventSource = new EventSource(`loadGraphData?run=${metaData.run}&tag=${metaData.tag}&type=${metaData.type}&lang=${metaData.lang}`);
         this.eventSource.onmessage = async (e) => {
             const data = safeJSONParse(e.data);
             if (data?.error) {
-                this.progreesError('初始化图失败', data.error);
+                this.progreesError(this.t('graph_initialization_fail'), data.error);
             }
             if (data?.status === 'reading') {
-                this.progressReading('正在读取文件', data);
+                this.progressReading(this.t('reading_file'), data);
             }
             if (data?.status === 'loading') {
                 if (data.done) {
@@ -327,19 +314,19 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
                     try {
                         await this.loadGraphConfig(metaData)
                         this.initGraphBoard(); // 先读取配置，再加载图,顺序很重要
-                        this.progreesLoading('初始化完成', '请稍后', data);
+                        this.progreesLoading(this.t('initialization_complete'), this.t('please_wait'), data);
                     } catch (error) {
-                        this.progreesError('初始化图失败', error);
+                        this.progreesError(this.t('graph_initialization_fail'), error);
                     }
                 } else {
-                    this.progreesLoading('正在解析文件', '正在初始化模型，请稍后.', data);
+                    this.progreesLoading(this.t('parsing_file'), this.t('initializing_model'), data);
                 }
             }
         };
 
         this.eventSource.onerror = (e) => {
             if (!this.progressData || !this.progressData.done) {
-                this.progreesError('加载失败', '请检查文件格式是否正确');
+                this.progreesError(this.t('loadig_fail'), this.t('file_format_wrong'));
             }
             this.eventSource?.close();
         };
@@ -373,7 +360,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
                     value: rank,
                 }))
                 this.set('ranks', ranksArray);
-                selection['rank'] = ranks[0]
+                selection.rank = ranks[0]
             }
             if (steps.length > 0) {
                 const stepsArray = steps.map((step) => ({
@@ -381,11 +368,11 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
                     value: step,
                 }))
                 this.set('steps', stepsArray);
-                selection['step'] = steps[0]
+                selection.step = steps[0]
             }
             this.set('selection', selection);
         } else {
-            Notification.show(`图配置加载失败:${error}`, {
+            Notification.show(`${this.t('load_image_config_fail')}:${error}`, {
                 position: 'middle',
                 duration: 2000,
                 theme: 'error',
@@ -412,7 +399,7 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
             this.set('nodelist', nodelist);
             this.set('unmatched', unmatched);
         } else {
-            Notification.show(`图节点列表加载失败:${error}`, {
+            Notification.show(`${this.t('load_graph_node_list_fail')}:${error}`, {
                 position: 'middle',
                 duration: 2000,
                 theme: 'error',
@@ -421,11 +408,6 @@ class TfGraphDashboard extends LegacyElementMixin(PolymerElement) {
     };
 
     initGraphBoard = () => {
-        const isFileChange = this.currentSelection?.run !== this.selection?.run || this.currentSelection?.tag !== this.selection?.tag;
-        const isDBChange = this.currentSelection?.rank !== this.selection?.rank || this.currentSelection?.step !== this.selection?.step;
-        if (!isFileChange && !isDBChange && this.currentSelection?.microStep === this.selection?.microStep) {
-            return;
-        }
         (this.shadowRoot?.querySelector('#graph-board') as any)?.initGraphHierarchy(this.jumpToNode);
         if (this.jumpToNode) {
             this.set('selectedNode', this.jumpToNode);

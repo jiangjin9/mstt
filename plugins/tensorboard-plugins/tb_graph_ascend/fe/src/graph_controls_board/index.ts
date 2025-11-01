@@ -36,6 +36,7 @@ import './components/tf_manual_match/index';
 import './components/tf_color_select/index';
 import './components/tf_linkage_search_combox/index';
 import type { MetaDirType, MinimapVis } from './type';
+import type { SelectionType } from '../graph_ascend/type';
 
 @customElement('graph-controls-board')
 class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) {
@@ -229,7 +230,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
           <paper-checkbox  checked on-click="_toggleBenchMinimap">[[t('show_bench_minimap')]]</paper-checkbox>
         </template>
       </div>
-      <vaadin-checkbox class="sync-expand-checkbox" label="是否同步展开对应侧节点" checked={{isSyncExpand}}></vaadin-checkbox>
+      <vaadin-checkbox class="sync-expand-checkbox" label="[[t('shouldExpandNodesSync')]]" checked={{isSyncExpand}}></vaadin-checkbox>
       <div class="container-wrapper">
         <tf-main-controler
           t="[[t]]"
@@ -299,7 +300,7 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
   isSingleGraph = false;
 
   @property({ type: Object, notify: true })
-  selection: Selection = {} as Selection;
+  selection: SelectionType = {} as SelectionType;
 
   // 全量节点数据，支撑各种节点的搜索
   @property({ type: Object })
@@ -350,6 +351,8 @@ class TfGraphControls extends LegacyElementMixin(DarkModeMixin(PolymerElement)) 
       const t = this.t;
       this.set('t', null);
       this.set('t', t);
+      const selection = { ...this.selection, lang: currentLang }
+      this.set('selection', selection);
 
     });
   }

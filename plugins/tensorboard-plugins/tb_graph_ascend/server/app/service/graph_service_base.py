@@ -18,7 +18,8 @@ from abc import ABC, abstractmethod
 
 from tensorboard.util import tb_logging
 from ..utils.graph_utils import GraphUtils
-from ..utils.global_state import GraphState, NPU, BENCH, Extension, DataType
+from ..utils.global_state import GraphState
+from ..utils.constant import Extension, DataType
 
 logger = tb_logging.get_logger()
 DB_EXT = Extension.DB.value
@@ -36,7 +37,7 @@ class GraphServiceStrategy(ABC):
         self.tag = tag
 
     @staticmethod
-    def load_meta_dir(is_safe_check):
+    def load_meta_dir():
         """
         Scan logdir for directories containing .vis(.db) files. If the directory contains .vis.db files,
         it is considered a db type and the .vis files are ignored. Otherwise, it is considered a json type.
@@ -46,6 +47,18 @@ class GraphServiceStrategy(ABC):
         first_run_tags = GraphState.get_global_value('first_run_tags', {})
         meta_dir = {}
         error_list = []
+        success, error = GraphUtils.safe_check_load_file_path(logdir, True)
+        if not success:
+            error_list.append({
+                'run': logdir,
+                'tag': '',
+                'info': f'Error logdir:  {str(error)}'
+            })
+            result = {
+                'data': meta_dir,
+                'error': error_list
+            }
+            return {'success': False, 'error': error_list}
         for root, _, files in GraphUtils.walk_with_max_depth(logdir, 2):
             run_abs = os.path.abspath(root)
             run = os.path.basename(run_abs)  # 不允许同名目录，否则有问题
@@ -53,11 +66,11 @@ class GraphServiceStrategy(ABC):
                 if file.endswith(DB_EXT):
                     tag = file[:-len(DB_EXT)]
                     _, error = GraphUtils.safe_load_data(run_abs, file, True)
-                    if error and is_safe_check:
+                    if error:
                         error_list.append({
                             'run': run,
                             'tag': tag,
-                            'info': f'Error: {error}'
+                            'info': f'Error: {str(error)}'
                         })
                         logger.error(f'Error: File run:"{run_abs},tag:{tag}" is not accessible. Error: {error}')
                         continue
@@ -68,7 +81,7 @@ class GraphServiceStrategy(ABC):
                 if file.endswith(JSON_EXT):
                     tag = os.path.splitext(file)[0]
                     _, error = GraphUtils.safe_load_data(run_abs, file, True)
-                    if error and is_safe_check:
+                    if error:
                         error_list.append({
                             'run': run,
                             'tag': tag,
@@ -83,7 +96,7 @@ class GraphServiceStrategy(ABC):
                         meta_dir.get(run).get('tags').append(tag)
         meta_dir = GraphUtils.sort_data(meta_dir)
         for run, value in meta_dir.items():
-            first_run_tags[run] = value.get('tags')[0]
+            first_run_tags[run] = value.get('tags')[0] if value.get('tags') else ''
         GraphState.set_global_value('runs', runs)
         GraphState.set_global_value('first_run_tags', first_run_tags)
         result = {
@@ -123,7 +136,7 @@ class GraphServiceStrategy(ABC):
         pass
 
     @abstractmethod
-    def add_match_nodes_by_config(self, config_file, meta_data):
+    def add_match_nodes_by_config(self, config_file_name, meta_data):
         pass
 
     @abstractmethod
@@ -139,6 +152,6 @@ class GraphServiceStrategy(ABC):
         pass
 
     @abstractmethod
-    def save_matched_relations(self):
+    def save_matched_relations(self, meta_data):
         pass
     

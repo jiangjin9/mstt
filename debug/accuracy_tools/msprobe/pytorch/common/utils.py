@@ -39,7 +39,6 @@ except ImportError:
 else:
     is_gpu = False
 
-
 torch_without_guard_version = torch.__version__ >= '2.1'
 torch_version_above_or_equal_2 = torch.__version__.split('+')[0] >= '2.0'
 
@@ -277,6 +276,24 @@ class Const:
         "int32_to_int64": ["cross_entropy"]
     }
 
+    DROPOUT_API_LIST = [
+        "Functional.dropout.",
+        "Functional.dropout1d.",
+        "Functional.dropout2d.",
+        "Functional.dropout3d.",
+        "Functional.alpha_dropout.",
+        "Functional.feature_alpha_dropout.",
+        "Torch.dropout.",
+        "Torch.dropout_.",
+        "Torch.alpha_dropout.",
+        "Torch.alpha_dropout_.",
+        "Torch.feature_alpha_dropout.",
+        "Torch.feature_alpha_dropout_.",
+        "Torch.feature_dropout.",
+        "Torch.feature_dropout_.",
+        "NPU._npu_dropout."
+    ]
+
 
 def get_tensor_rank(in_feat, out_feat):
     if dist.is_initialized():
@@ -338,57 +355,7 @@ def save_pt(tensor, filepath):
     change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
 
 
-class TypeCheckingUnpickler(pickle.Unpickler):
-    """
-    This class is a subclass of pickle.Unpickler, which is used to unpickle pickled objects.
-    It overrides the find_class method to add type checking functionality.
-    """
-    allowed_types = [
-        "str",
-        "ApiData",
-        "OrderedDict",
-        "_rebuild_tensor_v2",  # from torch.utils
-        "_load_from_bytes"  # from torch.storage
-    ]
-
-    def find_class(self, module, name):
-        """
-        Method to find the class of the object to be unpickled.
-        Throws pickle.UnpicklingError If the object type is not in the allowed types list.
-        """
-        if name in self.allowed_types:
-            return super().find_class(module, name)
-        raise pickle.UnpicklingError("Unsupported object type: {}.{}".format(module, name))
-
-
-def save_pkl(tensor, filepath):
-    """Save ApiData or str objection by pickle"""
-    check_path_before_create(filepath)
-    filepath = os.path.realpath(filepath)
-    try:
-        with FileOpen(filepath, 'wb') as f:
-            pickle.dump(tensor, f)
-    except Exception as e:
-        logger.error("Save pt file failed, please check according possible error causes: "
-                     "1. out of disk space or disk error, "
-                     "2. no permission to write files, etc.")
-        raise RuntimeError(f"save pt file {filepath} failed") from e
-    change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
-
-
-def load_pkl(pt_path):
-    """Load ApiData or str objection by pickle for accuracy_checker_online"""
-    check_file_or_directory_path(pt_path)
-    pt_path = os.path.realpath(pt_path)
-    try:
-        with FileOpen(pt_path, 'rb') as f:
-            pt = TypeCheckingUnpickler(f).load()
-    except Exception as e:
-        raise RuntimeError(f"load pt file {pt_path} failed: {e}") from e
-    return pt
-
-
-def is_recomputation():
+def is_recomputation(call_stack=None):
     """Check if the current operation is in the re-computation phase.
 
     This function inspects the current call stack to indicate whether the current operation is in the
@@ -401,12 +368,14 @@ def is_recomputation():
     Returns:
         bool: True if in the re-computation phase, False otherwise.
     """
+    if not call_stack:
+        try:
+            call_stack = inspect.stack()
+        except Exception as e:
+            logger.warning(
+                f"Failed to capture stack trace, recomputation validation may be incorrect, error info: {e}.")
+            return False
     backward_function_indices = []
-    try:
-        call_stack = inspect.stack()
-    except Exception as e:
-        logger.warning(f"Failed to capture stack trace, recomputation validation may be incorrect, error info: {e}.")
-        return False
 
     # Identify the function 'backward' is being executed within the 'torch/_tensor.py' file.
     for frame_info in call_stack:
@@ -416,7 +385,8 @@ def is_recomputation():
 
     # Identify indices in the call stack where the specific function is being executed
     for idx, frame_info in enumerate(call_stack):
-        if frame_info.function == Const.BACKWARD or frame_info.function == 'checkpoint_function_backward':
+        if (frame_info.function == Const.BACKWARD or frame_info.function == 'checkpoint_function_backward' and
+                "megatron" in frame_info.filename):
             backward_function_indices.append(idx)
 
     # Check if the execution is within 'torch/autograd/function.py' file

@@ -42,10 +42,6 @@ class MindsporeHookManager(BaseHookManager):
     cell_backward_pre_hook = []
     cell_backward_hook = []
 
-    @property
-    def _is_recompute(self):
-        return None
-
     @staticmethod
     def reset_status():
         BaseHookManager.reset_status()
@@ -116,7 +112,7 @@ class MindsporeHookManager(BaseHookManager):
             args = bw_hook(args) if is_backward_hook_output_a_view() else bw_hook(*args)
         return args
 
-    def _register_backward_pre_hook(self, module, full_backward_name, output):
+    def _register_backward_pre_hook(self, module, full_backward_name, args, kwargs, output):
         if not _pynative_executor.requires_grad():
             return output
 
@@ -203,10 +199,12 @@ class MindsporeHookManager(BaseHookManager):
                 return
 
             with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
                 BaseHookManager.inner_switch[tid] = True
                 module_input = ModuleBackwardInputs(grad_input=grad_input)
                 self.data_collector.update_api_or_module_name(full_name)
                 self.data_collector.backward_input_data_collect(full_name, module, self._pid, module_input)
                 BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
 
         return backward_pre_hook
