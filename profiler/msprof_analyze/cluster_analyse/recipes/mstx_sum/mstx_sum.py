@@ -189,10 +189,10 @@ class MstxSum(BaseRecipeAnalysis):
             logger.error("Unknown export type.")
 
     def save_notebook(self):
-        self.dump_data(self.mark_stats, "mark_stats.csv")
-        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv")
-        self.dump_data(self.all_cann_stats, "all_cann_stats.csv")
-        self.dump_data(self.all_device_stats, "all_device_stats.csv")
+        self.dump_data(self.mark_stats, "mark_stats.csv", unit="Ms")
+        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv", unit="Ms")
+        self.dump_data(self.all_cann_stats, "all_cann_stats.csv", unit="Ms")
+        self.dump_data(self.all_device_stats, "all_device_stats.csv", unit="Ms")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 
