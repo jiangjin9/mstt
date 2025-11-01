@@ -131,6 +131,87 @@ def handle_range_data(range_df: pd.DataFrame) -> list:
     return res
 
 
+class TreeNode:
+    def __init__(self, start, end, name):
+        self.start = start
+        self.end = end
+        self.name = name
+        self.children = []
+
+    def add_child(self, node):
+        self.children.append(node)
+
+
+class TreeBuilder:
+    def __init__(self, df):
+        self.df = df
+        self.root = None
+        self.MAX_TRAVERSE_DEPTH = 100  # Set maximum traversal depth
+
+    def build_tree(self):
+        # Initialize root node
+        self.root = self._create_root_node()
+
+        # Build a tree structure
+        nodes = self._create_nodes()
+        self._build_node_tree(nodes)
+
+        # Update msg column
+        self.update_msg(self.root, "")
+
+        # Write the updated msg column back to the DataFrame
+        self.flatten_tree(self.root)
+
+    def _create_root_node(self):
+        global_start = self.df["cann_start_ts"].min()
+        global_end = self.df["cann_end_ts"].max()
+        root = TreeNode(global_start, global_end, "")
+        return root
+
+    def _create_nodes(self):
+        nodes = []
+        for _, row in self.df.iterrows():
+            node = TreeNode(
+                row['cann_start_ts'],
+                row['cann_end_ts'],
+                row['msg']
+            )
+            nodes.append(node)
+        return nodes
+
+    def _build_node_tree(self, nodes):
+        # Sort by start time in ascending order and end time in descending order
+        nodes.sort(key=lambda x: (x.start, -x.end))
+
+        # Build a tree structure
+        stack = [self.root]
+
+        for node in nodes:
+            # Find the nearest parent node that contains the current node
+            while stack[-1].start > node.start or stack[-1].end < node.end:
+                stack.pop()
+
+            # Add to the parent's children
+            stack[-1].add_child(node)
+            stack.append(node)
+
+    def update_msg(self, node, path=""):
+        if node.name:
+            if path:
+                node.name = path + "::" + node.name
+            else:
+                node.name = node.name
+        for child in node.children:
+            self.update_msg(child, node.name)
+
+    def flatten_tree(self, node):
+        if node.name:
+            self.df.loc[
+                (self.df["cann_start_ts"] == node.start) & (self.df["cann_end_ts"] == node.end), "msg"] = node.name
+        for child in node.children:
+            self.flatten_tree(child)
+
+
 class MstxSum(BaseRecipeAnalysis):
     TABLE_FRAMEWORK_STATS = "MSTXAllFrameworkStats"
     TABLE_CANN_STATS = "MSTXAllCannStats"
@@ -189,10 +270,10 @@ class MstxSum(BaseRecipeAnalysis):
             logger.error("Unknown export type.")
 
     def save_notebook(self):
-        self.dump_data(self.mark_stats, "mark_stats.csv")
-        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv")
-        self.dump_data(self.all_cann_stats, "all_cann_stats.csv")
-        self.dump_data(self.all_device_stats, "all_device_stats.csv")
+        self.dump_data(self.mark_stats, "mark_stats.csv", unit="Ms")
+        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv", unit="Ms")
+        self.dump_data(self.all_cann_stats, "all_cann_stats.csv", unit="Ms")
+        self.dump_data(self.all_device_stats, "all_device_stats.csv", unit="Ms")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 
@@ -211,6 +292,8 @@ class MstxSum(BaseRecipeAnalysis):
             step_df = pd.DataFrame({"start_ns": [0], "end_ns": [float("inf")], "step_id": [0]})
         mark_df = MstxMarkExport(profiler_db_path, analysis_class, step_range).read_export_db()
         range_df = MstxRangeExport(profiler_db_path, analysis_class, step_range).read_export_db()
+        tree_builder = TreeBuilder(range_df)
+        tree_builder.build_tree()
         mstx_res = []
         if not mark_df.empty:
             mstx_res += handle_mark_data(mark_df, rank_id)
