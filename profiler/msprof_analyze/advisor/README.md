@@ -383,3 +383,50 @@ Jupyter Notebook使用方式如下：
 5. 单击运行按钮执行性能数据分析。
 
    分析结果详细内容会在.ipynb页面下展示。
+
+## 工具使用（异步调用接口）
+本模块同时也提供了异步分析接口，允许启动分析任务后非阻塞地查询任务状态。   
+  
+Python接口导入： `from msprof_analyze.advisor.analyzer.analyzer_controller import AnalyzerController`  
+  
+具体接口如下：
+
+| 接口    | 说明                                                                                                                                                                                                                                                                                                                                                                                                            |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 函数    | async_do_analysis                                                                                                                                                                                                                                                                                                                                                                                             |
+| 函数功能  | 在异步子进程中拉起advisor分析                                                                                                                                                                                                                                                                                                                                                                                            |
+| 输入说明  | 必选参数：<br/> * dimensions：分析维度 <br/> 可选参数，取值请参考[enum_parameters.yaml](./config/enum_parameters.yaml)：<br/> * cann_version: cann包版本 <br/> * profiling_type: 性能数据类型<br/> * profiling_version: 性能数据版本<br/> * analysis_dimensions: 可覆盖dimensions参数<br/> * advisor_analyze_processes: 分析使用的进程数<br/> * disable_profiling_comparison: 禁用算子对比 <br/> * disable_affinity_api: 禁用affinity api分析<br/> * output_path: 分析输出路径 |
+| 返回值说明 | 已启动的异步分析子进程                                                                                                                                                                                                                                                                                                                                                                                          |
+
+
+| 接口   | 说明                                              |
+|------|-------------------------------------------------|
+| 函数   | get_response_by_pid                             |
+| 函数功能 | advisor分析子进程状态                                  |
+| 输入说明 | pid: 子进程号                                       |
+| 返回值说明 | advisor分析子进程状态，取值有'failed', 'success', 'running' |
+
+
+使用示例如下：
+```python
+import time
+
+from msprof_analyze.advisor.analyzer.analyzer_controller import AnalyzerController
+from msprof_analyze.advisor.interface.interface import Interface
+
+# initialize a global analyzer controller
+analyzer_controller = AnalyzerController()
+analysis_kwargs = dict(advisor_analyze_processes=2, disable_profiling_comparison=True)
+
+async_analysis_process = analyzer_controller.async_do_analysis(
+                     dimension=Interface.all_dimension, **analysis_kwargs)
+
+# query the job status every second
+while True:
+    response = analyzer_controller.get_response_by_pid(async_analysis_process.pid)
+    print(f'analysis response is {response}')
+    if response.get("status") in ["success", "failed"]:
+        async_analysis_process.join()
+        break
+    time.sleep(1)
+```
