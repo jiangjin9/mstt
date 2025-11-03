@@ -45,11 +45,10 @@ std::string Rstrip(const std::string &str1, const std::string &str2)
 
 bool PathUtils::Access(const std::string &path, const int &mode)
 {
-    if (path.empty()) {
-        LOG(ERROR) << "The file path is empty.";
-        return false;
+    if (IsRoot()) {
+        return true;
     }
-  return access(path.c_str(), mode) == 0;
+    return access(path.c_str(), mode) == 0;
 }
 
 bool PathUtils::Exist(const std::string &path)
@@ -86,6 +85,25 @@ bool PathUtils::IsFile(const std::string &path)
     return fileStat.st_mode & S_IFREG;
 }
 
+bool PathUtils::IsOwner(const std::string &path)
+{
+    if (IsRoot()) {
+        return true;
+    }
+    struct stat info;
+    if (stat(path.c_str(), &info) != 0) {
+        LOG(ERROR) << "Error: Cannot stat path: " << path;
+        return false;
+    }
+    uid_t current_uid = getuid();
+    if (info.st_uid != current_uid) {
+        LOG(ERROR) << "Error: Path is not owned by current user";
+        return false;
+    }
+    return true;
+}
+
+
 bool PathUtils::DirPathCheck(const std::string &path)
 {
     if (path.empty()) {
@@ -116,6 +134,10 @@ bool PathUtils::DirPathCheck(const std::string &path)
     }
     if (!Access(path, DIR_CHECK_MODE)) {
         LOG(ERROR) << "The path has no r-x access: " << path;
+        return false;
+    }
+    if (!IsOwner(path)) {
+        LOG(ERROR) << "The path is not owned by current user: " << path;
         return false;
     }
     return true;
