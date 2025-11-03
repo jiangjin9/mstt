@@ -26,7 +26,7 @@ struct PathUtils {
     static bool Access(const std::string &path, const int &mode);
     static bool Exist(const std::string &path);
     static bool IsSoftLink(const std::string &path);
-    static bool IsFile(const std::string &path);
+    static bool IsOwner(const std::string &path);
 };
 bool IsRoot();
 }
