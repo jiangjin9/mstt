@@ -117,15 +117,16 @@ class ArgsManager:
 
     @classmethod
     def check_output_path(cls, output_path: str):
-        PathManager.check_input_directory_path(output_path)
-        PathManager.make_dir_safety(output_path)
-        PathManager.check_path_writeable(output_path)
+        if os.path.exists(output_path):
+            PathManager.check_output_directory_path(output_path)
+        else:
+            PathManager.make_dir_safety(output_path)
 
     @classmethod
     def parse_profiling_path(cls, file_path: str):
-        PathManager.input_path_common_check(file_path)
         # 处理输入为单个文件的情况
         if os.path.isfile(file_path):
+            PathManager.check_input_file_path(file_path)
             (split_file_path, split_file_name) = os.path.split(file_path)
             (shot_name, extension) = os.path.splitext(split_file_name)
             if extension == ".json":
@@ -143,7 +144,7 @@ class ArgsManager:
             else:
                 msg = f"Invalid profiling path suffix: {file_path}"
                 raise RuntimeError(msg)
-
+        PathManager.check_input_directory_path(file_path)
         path_dict = {}
         sub_dirs = os.listdir(file_path)
         for dir_name in sub_dirs:
