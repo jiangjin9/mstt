@@ -383,3 +383,28 @@ Jupyter Notebook使用方式如下：
 5. 单击运行按钮执行性能数据分析。
 
    分析结果详细内容会在.ipynb页面下展示。
+
+## 工具使用（异步调用接口）
+本工具提供异步分析接口，允许启动分析任务后非阻塞地查询任务状态。 使用示例如下：
+```python
+import time
+
+from msprof_analyze.advisor.analyzer.analyzer_controller import AnalyzerController
+from msprof_analyze.advisor.interface.interface import Interface
+
+# initialize a global analyzer controller
+analyzer_controller = AnalyzerController()
+analysis_kwargs = dict(advisor_analyze_processes=2, disable_profiling_comparison=True)
+
+async_analysis_process = analyzer_controller.async_do_analysis(
+                     dimension=Interface.all_dimension, **analysis_kwargs)
+
+# query the job status every second
+while True:
+    response = analyzer_controller.get_response_by_pid(async_analysis_process.pid)
+    print(f'analysis response is {response}')
+    if response.get("status") in ["success", "failed"]:
+        async_analysis_process.join()
+        break
+    time.sleep(1)
+```
