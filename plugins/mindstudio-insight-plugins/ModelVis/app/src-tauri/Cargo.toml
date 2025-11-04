@@ -21,6 +21,7 @@ build_errors = { path = "../../rust/build_errors" }
 tauri = { version = "2.5.1", features = ["unstable", "devtools"] }
 tauri-plugin-dialog = "2.2.1"
 tauri-plugin-shell = "2.2.1"
+tauri-plugin-log = "2"
 tokio = { version = "1.45.0", features = ["sync", "macros"] }
 blake3 = "1.6.1"
 smartstring = { workspace = true }

@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tauri::{async_runtime, AppHandle, Emitter};
+use tauri_plugin_log::log;
 use tokio::sync::oneshot;
 use crate::commands::Point;
 use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
@@ -90,7 +91,7 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
     let s1 = Instant::now();
     check_path(&path)?;
     let model = parse_bin(&path)?;
-    println!("parse costs {:?}", s1.elapsed());
+    log::info!("parse costs {:?}", s1.elapsed());
 
     // 计算子图层级结构
     let mut stack = vec![];
@@ -102,6 +103,7 @@ pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::S
         let is_cancelled_clone = is_cancelled.clone();
 
         let task = async_runtime::spawn(async move {
+            log::info!("layout task start!");
             layout_iterative(&handle, graph_dir, model, &is_cancelled_clone).await;
         });
 
@@ -127,7 +129,7 @@ async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_ca
 
     while let Some(item) = to_process.pop_front() {
         if is_cancelled.load(Ordering::Relaxed) {
-            println!("layout 中止");
+            log::warn!("layout 中止");
         }
 
         let mut current_paths = item.paths.clone();
@@ -155,12 +157,13 @@ async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_ca
             current_paths.pop();
         }
     }
-    println!("layout 完成");
+    log::info!("layout 完成");
 }
 
 async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Model, paths: PathList) -> AppResult<()> {
     let s3 = Instant::now();
 
+    log::info!("layout start {}", &model.name);
     let loaded = load_subgraph_layout(&cache_path)?;
     let (nodes, mut edges, clusters) = if let Some(cache) = loaded {
         (cache.nodes, cache.edges, cache.clusters)
@@ -178,8 +181,8 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
         save_subgraph_layout(&cache_path, &cache)?;
         (cache.nodes, cache.edges, cache.clusters)
     };
-    println!("> v:{}, e:{}", nodes.len(), edges.len());
-    println!("layout costs {:?} {:?}", &model.name, s3.elapsed());
+    log::info!("> v:{}, e:{}", nodes.len(), edges.len());
+    log::info!("layout costs {} {:?}", &model.name, s3.elapsed());
     
     for edge in edges.iter_mut() {
         edge.points = subdivide_uniform_by_length(&edge.points);
