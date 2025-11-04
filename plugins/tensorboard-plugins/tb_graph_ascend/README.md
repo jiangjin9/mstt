@@ -237,9 +237,9 @@ tensorboard --logdir out_path --bind_all --port [可选，端口号]
 
 ![tensorboard_1](./doc/images/tensorboard_1.png)
 
-ubuntu 是机器地址，6008 是端口号。
+DESKTOP-F7A7KD0.localdomain 是机器地址，6008 是端口号。
 
-**注意，ubuntu 需要替换为真实的服务器地址，例如真实的服务器地址为 10.123.456.78，则需要在浏览器窗口输入http://10.123.456.78:6008**
+**DESKTOP-F7A7KD0.localdomain 需要替换为真实的服务器地址，例如真实的服务器地址为 10.123.456.78，则需要在浏览器窗口输入http://10.123.456.78:6008**
 
 **(2) 不可直连的服务器**
 
