@@ -5,7 +5,7 @@
 import { type WindowSize } from "features"
 import { ConfigProvider, theme, Tree } from "antd"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useEffect, useRef, useState } from "react"
+import { ChangeEvent, useEffect, useRef, useState } from "react"
 import {
   currentGraphAtom,
   graphDataAtom,
@@ -22,6 +22,9 @@ import { clsx } from "libs"
 import UpIcon from "icons/up.svg?react"
 import LoadingIcon from "icons/loading.svg?react"
 import LoadedIcon from "icons/loaded.svg?react"
+import Search from "antd/lib/input/Search"
+
+const REGEX = /^[a-zA-Z0-9\s\-_.,;:!?'"()[\]{}%*+=/|]*$/
 
 export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boolean }) => {
   const refTree = useRef<any>(null)
@@ -30,6 +33,7 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
   const graphData = useAtomValue(graphDataAtom)
   const [currentGraph, setCurrentGraph] = useAtom(currentGraphAtom)
   const [selectedKeys, setSelectedKeys] = useState<Array<string[]>>([])
+  const [searchValue, setSearchValue] = useState<string>('')
   const setModelData = useSetAtom(modelDataAtom)
   const setNodesEdges = useSetAtom(nodesEdgesAtom)
   const setLoading = useSetAtom(loadingAtom)
@@ -42,6 +46,28 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
       setLoading(true)
       setSelectedKeys(selectedKeys)
     }
+  }
+
+  const searchChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const { value } = e.target
+    if (REGEX.test(value)) {
+      setSearchValue(e.target.value)
+    }
+  }
+
+  const titleRender = (item: LayoutRet) => {
+    let spanDom = <>{item.name}</>
+    const index = item.name.indexOf(searchValue);
+    if (searchValue.length > 0 && index > -1) {
+      const beforeStr = item.name.substring(0, index);
+      const afterStr = item.name.slice(index + searchValue.length);
+      spanDom = <>{beforeStr}<span style={{ color: 'red' }}>{searchValue}</span>{afterStr}</>
+    }
+
+    return <div className="flex">
+      {graphData[item.paths.join('')] === undefined ? <LoadingIcon height={24} /> : <LoadedIcon height={24} />}
+      <div className="pl-2">{spanDom}</div>
+    </div>;
   }
 
   useEffect(() => {
@@ -66,8 +92,6 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
 
       setTranslate(translateCache[selectedKeys[0].join('')] ?? { x: 0, y: 0 })
       setCurrentGraph({ name: selectGraphData.model.name, paths: selectGraphData.paths, children: [] })
-      console.log(selectedKeys[0], selectGraphData);
-
       setLoading(false)
     }
   }, [selectedKeys, graphData])
@@ -76,31 +100,27 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
     refTree.current?.scrollTo({ key: selectedKeys[0], align: 'top' })
   }, [isOpen])
 
+  useEffect(() => {
+    setSearchValue('')
+  }, [modelPath])
+
   return <ConfigProvider
     theme={{
       algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      components: {
-        Tree: {
-          indentSize: 5
-        },
-      },
+      components: { Tree: { indentSize: 5 } },
     }}
   >
+    <Search style={{ marginBottom: 8 }} size="small" placeholder="Search" onChange={searchChange} value={searchValue} />
     <Tree
       key={modelPath}
       ref={refTree}
-      treeData={[graphTree]}
+      treeData={[graphTree] as any}
       height={height}
       fieldNames={{ title: 'name', key: 'paths' }}
       defaultExpandAll={true}
       selectedKeys={selectedKeys as any}
       onSelect={onSelect as any}
-      titleRender={(item: any) => {
-        return <div className="flex">
-          {graphData[item.paths.join('')] === undefined ? <LoadingIcon height={24} /> : <LoadedIcon height={24} />}
-          <div className="pl-2">{item.name}</div>
-        </div>;
-      }}
+      titleRender={titleRender as any}
     />
   </ConfigProvider>
 }
