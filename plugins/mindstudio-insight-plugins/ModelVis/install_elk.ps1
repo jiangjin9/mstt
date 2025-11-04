@@ -20,7 +20,7 @@ try {
 
     # 检查 ELKRunner 目录是否存在
     if (-Not (Test-Path $ELKRunnerDir)) {
-        Write-Error "ELKRunner directory does not exist: $ELKRunnerDir"
+        # Write-Error "ELKRunner directory does not exist: $ELKRunnerDir"
         exit 1
     }
 
@@ -28,30 +28,30 @@ try {
     $MavenArgs = @()
     if ($SettingsPath) {
         if (Test-Path $SettingsPath) {
-            Write-Host "Using specified Maven settings file: $SettingsPath" -ForegroundColor Yellow
+            # Write-Host "Using specified Maven settings file: $SettingsPath" -ForegroundColor Yellow
             $MavenArgs += "-s"
             $MavenArgs += $SettingsPath
         } else {
-            Write-Error "Specified settings file does not exist: $SettingsPath"
+            # Write-Error "Specified settings file does not exist: $SettingsPath"
             exit 1
         }
     } else {
-        Write-Host "No settings file specified; using default Maven configuration." -ForegroundColor Gray
+        # Write-Host "No settings file specified; using default Maven configuration." -ForegroundColor Gray
     }
 
     # 进入 ELKRunner 目录
     Set-Location $ELKRunnerDir
 
     # 执行 mvn install
-    Write-Host "Executing mvn install (installing dependencies)..." -ForegroundColor Cyan
+    # Write-Host "Executing mvn install (installing dependencies)..." -ForegroundColor Cyan
     mvn @MavenArgs install -DskipTests
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "mvn install failed!"
+        # Write-Error "mvn install failed!"
         exit 1
     }
 
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Native compilation failed!"
+        # Write-Error "Native compilation failed!"
         exit 1
     }
 
@@ -59,7 +59,7 @@ try {
     $NativeExePath = Join-Path (Join-Path $ELKRunnerDir "target") "ELKRunner.exe"
 
     if (-Not (Test-Path $NativeExePath)) {
-        Write-Error "Generated ELKRunner.exe not found: $NativeExePath"
+        # Write-Error "Generated ELKRunner.exe not found: $NativeExePath"
         exit 1
     }
 
@@ -73,10 +73,10 @@ try {
     }
 
     # 复制文件
-    Write-Host "Copying and renaming executable to: $TargetExePath" -ForegroundColor Green
+    # Write-Host "Copying and renaming executable to: $TargetExePath" -ForegroundColor Green
     Copy-Item -Path $NativeExePath -Destination $TargetExePath -Force
 
-    Write-Host "✅ Build completed! Executable placed at: $TargetExePath" -ForegroundColor Green
+    # Write-Host "✅ Build completed! Executable placed at: $TargetExePath" -ForegroundColor Green
 
 } finally {
     # 无论成功或失败，都静默切回原始目录（无输出）

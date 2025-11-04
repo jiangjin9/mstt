@@ -2,6 +2,7 @@ pub mod commands;
 mod errors;
 
 use tauri::async_runtime;
+use tauri_plugin_log::{Target, TargetKind};
 use tokio::runtime::Builder;
 use tokio::sync::{oneshot, Mutex};
 use crate::commands::analyze_duration::analyze_duration;
@@ -27,6 +28,13 @@ pub fn run() {
     async_runtime::set(runtime.handle().clone());
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_log::Builder::new()
+            .targets([
+                Target::new(TargetKind::Stdout),
+                Target::new(TargetKind::LogDir { file_name: None }), // 使用默认文件名
+            ])
+            .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal) // 使用本地时间
+            .build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(LayoutCancelHandle {
