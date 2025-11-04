@@ -185,6 +185,10 @@ void IPCMonitor::getLibkinetoOnDemandRequest(
     std::unique_ptr<ipcfabric::Message> ret =
         ipcfabric::Message::constructMessage<decltype(ret_config)>(
             ret_config, kLibkinetoRequest);
+    if (!ret) {
+        LOG(ERROR) << "Failed to construct message for config: IPC sync_send fail";
+        return;
+    }
     if (!ipc_manager_->sync_send(*ret, msg->src)) {
         LOG(ERROR) << "Failed to return config to libkineto: IPC sync_send fail";
     }
@@ -210,6 +214,10 @@ void IPCMonitor::registerLibkinetoContext(
     std::unique_ptr<ipcfabric::Message> ret =
         ipcfabric::Message::constructMessage<decltype(size)>(
             size, kLibkinetoContext);
+    if (!ret) {
+        LOG(ERROR) << "Failed to construct message for ctxt: IPC sync_send fail";
+        return;
+    }
     if (!ipc_manager_->sync_send(*ret, msg->src)) {
         LOG(ERROR) << "Failed to send ctxt from dyno: IPC sync_send fail";
     }
