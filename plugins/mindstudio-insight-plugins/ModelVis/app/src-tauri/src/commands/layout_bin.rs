@@ -163,7 +163,7 @@ async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_ca
 async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Model, paths: PathList) -> AppResult<()> {
     let s3 = Instant::now();
 
-    log::info!("layout start {}", &model.name);
+    log::info!("layout start {} {}/{}", &model.name, &model.nodes.len(), &model.edges.len());
     let loaded = load_subgraph_layout(&cache_path)?;
     let (nodes, mut edges, clusters) = if let Some(cache) = loaded {
         (cache.nodes, cache.edges, cache.clusters)
