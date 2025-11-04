@@ -65,7 +65,6 @@ public class Main {
 
         // 公共参数
         graph.setProperty(LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 40.0);
-        graph.setProperty(LayeredOptions.SPACING_NODE_NODE, 20.0);
 
         // 有向图：使用平均出度（更准确）
         double avgOutDegree = nodeCount > 0 ? (double) edgeCount / nodeCount : 0.0;
@@ -78,8 +77,6 @@ public class Main {
             graph.setProperty(LayeredOptions.CROSSING_MINIMIZATION_STRATEGY, CrossingMinimizationStrategy.LAYER_SWEEP);
             graph.setProperty(LayeredOptions.THOROUGHNESS, 2);
             graph.setProperty(LayeredOptions.LAYERING_STRATEGY, LayeringStrategy.NETWORK_SIMPLEX);
-            // 有向图建议启用反馈边处理（默认通常已开）
-            graph.setProperty(LayeredOptions.FEEDBACK_EDGES, true);
 
         } else if (nodeCount <= 10000) {
             // 中图：保守使用 BRANDES_KOEPF
@@ -87,15 +84,13 @@ public class Main {
             graph.setProperty(LayeredOptions.CROSSING_MINIMIZATION_STRATEGY, CrossingMinimizationStrategy.LAYER_SWEEP);
             graph.setProperty(LayeredOptions.THOROUGHNESS, 1);
             graph.setProperty(LayeredOptions.LAYERING_STRATEGY, LayeringStrategy.LONGEST_PATH);
-            graph.setProperty(LayeredOptions.FEEDBACK_EDGES, true);
 
         } else if (nodeCount <= 20000) {
             // 大图：进一步降级
             graph.setProperty(LayeredOptions.NODE_PLACEMENT_STRATEGY, NodePlacementStrategy.BRANDES_KOEPF);
-            graph.setProperty(LayeredOptions.CROSSING_MINIMIZATION_STRATEGY, CrossingMinimizationStrategy.INTERACTIVE);
-            graph.setProperty(LayeredOptions.THOROUGHNESS, 0);
+            graph.setProperty(LayeredOptions.CROSSING_MINIMIZATION_STRATEGY, CrossingMinimizationStrategy.LAYER_SWEEP);
+            graph.setProperty(LayeredOptions.THOROUGHNESS, 1);
             graph.setProperty(LayeredOptions.LAYERING_STRATEGY, LayeringStrategy.LONGEST_PATH);
-            graph.setProperty(LayeredOptions.FEEDBACK_EDGES, true);
 
         } else {
             // 超大图：极速 + 简化
