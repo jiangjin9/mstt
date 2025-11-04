@@ -68,7 +68,7 @@ tb-graph-ascend工具在开发态的依赖webpack-dev-server, 4.x版本已被识
 
    风险提示：使用该功能会在本地生成精度数据，用户需加强对相关精度数据文件的保护，请在需要模型精度分析时使用，分析完毕后及时关闭。
 
-4. 为了避免远程代码注入攻击，如涉及到--trust-remote-code参数，请将其设置为False。 
+4. 为了避免远程代码注入攻击，如涉及到--trust-remote-code参数，请将其设置为False。
 
 ## 公网地址声明
 
@@ -87,15 +87,15 @@ python等脚本语言，源码发布，建议直接使用资料说明的公开�
 ## 通信安全加固
 
 
-  **1.dynolog原生全零监听安全风险** 
+  **1.dynolog原生全零监听安全风险**
 
  **背景：** msmonitor引入了开源第三方库dynolog。msmonitor对dynolog进行了NPU适配，适配引入的文件msmonitor/dynolog_npu/dynolog/src/rpc/SimpleJsonServer.cpp中包含全零监听代码，为保证工具功能和易用性，未对原生dynolog全零监听还没进行修改。
 
- **风险：** 该库的dynolog/src/rpc/SimpleJsonServer.cpp文件包含全零监听功能（bind to in6addr_any）,存在网络暴露安全风险。该安全风来源于dynolog开源三方库。
- 
-  **风险消减措施：** 在默认安全模式下，需提供根证书、服务端证书、服务端私钥文件、客户端证书、客户端私钥文件、证书吊销列表文件，用户需保证提供的证书文件的有效性、合法性，同时用户需保证证书所在的目录文件权限为700、证书等文件权限为600；建议用户配置 iptables 等防火墙机制限制对 RPC 端口的网络访问。
+ **风险：** 该库的dynolog/src/rpc/SimpleJsonServer.cpp文件包含全零监听功能（bind to in6addr_any）,通过 IPv6 套接字处理连接请求，默认支持同时兼容 IPv4 与 IPv6 协议，存在网络暴露安全风险。该安全风来源于dynolog开源三方库。
 
-  **2.模型分级可视化tensorboard插件** 
+  **风险消减措施：** 在默认安全模式下，需提供根证书、服务端证书、服务端私钥文件、客户端证书、客户端私钥文件、证书吊销列表文件，用户需保证提供的证书文件的有效性、合法性，同时用户需保证证书所在的目录文件权限为700、证书等文件权限为600；建议用户配置 iptables 等防火墙机制限制对 RPC 端口的网络访问；若需限制 IPv4 协议访问 dynolog 服务的能力，可执行命令`echo 1 > /proc/sys/net/ipv6/bindv6only`，确保该服务仅允许通过 IPv6 访问。
+
+  **2.模型分级可视化tensorboard插件**
 
  **背景：** 模型分级可视化插件（plugins/tensorboard-plugins/tb_graph_ascend）基于tensorboard底座开发和调试，安装插件完毕，需要启动tensorboard后使用。
 
