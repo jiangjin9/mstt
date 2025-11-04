@@ -178,11 +178,14 @@ impl GSpan {
         dfs_code: &mut DFSCode,
         result: &mut MaxDFSCodeGraphResult,
     ) -> bool {
+        let dfs_code_node_num = dfs_code.count_node();
         // FIXME: 投影去重：处理星形图导致的投影爆炸问题（原理是提前去除非 min-DFSCode 的投影）
-        if self.should_stop_mining(projected, dfs_code) {
+        if self.should_stop_mining(projected, dfs_code, dfs_code_node_num) {
             return false;
         }
-        result.add_value(dfs_code, projected);
+        if self.max_pat_min <= dfs_code_node_num && dfs_code_node_num <= self.max_pat_max {
+            result.add_value(dfs_code, projected);
+        }
 
         /*
          * We just outputted a frequent sub-graph. As it is frequent enough, so
@@ -319,6 +322,7 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
+        dfs_code_node_num: usize
     ) -> bool {
         // Check if the pattern is frequent enough, within graphs
         if !is_inner_support_greater(projected, self.inner_min_sup) {
@@ -335,7 +339,7 @@ impl GSpan {
          * still add edges within an existing sub-graph, without increasing the
          * number of nodes.
          */
-        if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
+        if self.max_pat_max >= self.max_pat_min && dfs_code_node_num > self.max_pat_max {
             return true;
         }
 
