@@ -101,8 +101,8 @@ export const workerToggleTheme = (theme: Theme) =>
 export const workerSearch = (query: string) =>
     WebWorker.postMessage({ type: "search", query })
 
-export const workerHitTest = (clientX: number, clientY: number, allGraphs: LayoutRet, translateCache: { [key: string]: Translate }) =>
-    WebWorker.postMessage({ type: "hit-test", clientX, clientY, allGraphs, translateCache })
+export const workerHitTest = (clientX: number, clientY: number) =>
+    WebWorker.postMessage({ type: "hit-test", clientX, clientY })
 
 export const workerHighlight = (target: HitTestResult[]) =>
     WebWorker.postMessage({ type: "highlight", target })

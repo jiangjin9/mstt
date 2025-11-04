@@ -100,6 +100,7 @@ type GraphData = {
     nodes: RenderNode[]
     edges: RenderEdge[]
     clusters: Clusters[]
+    paths: string[]
 }
 
 type Subgraphs = {

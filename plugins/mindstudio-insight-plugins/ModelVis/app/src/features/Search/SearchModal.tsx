@@ -33,7 +33,6 @@ import {
 } from "react"
 import {
   currentGraphAtom,
-  modelPathAtom,
   searchResultAtom,
   searchVisibleAtom,
   zoomAtom,
@@ -95,7 +94,7 @@ export const SearchModal = () => {
 
   useEffect(() => {
     setQuery("")
-  }, [currentGraph.name])
+  }, [currentGraph.paths])
 
   useEffect(() => {
     if (visible) {

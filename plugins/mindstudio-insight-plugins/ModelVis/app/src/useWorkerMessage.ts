@@ -15,13 +15,11 @@
 
 import { useSetAtom } from "jotai"
 import {
-    currentGraphAtom,
     dynamicNodesAtom,
     searchResultAtom,
-    subgraphesAtom,
     thumbnailInfoAtom,
-    translateAtom,
     useSelectionHistory,
+    graphDataAtom
 } from "./stores"
 import WebWorker from "./worker"
 import { listen } from "@tauri-apps/api/event";
@@ -32,10 +30,8 @@ const PARSE_GRAPH_EVENT = "parse_graph_success"
 const useWorkerMessage = () => {
     const setSearchResult = useSetAtom(searchResultAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
-    const setCurrentGraph = useSetAtom(currentGraphAtom)
-    const setTranslate = useSetAtom(translateAtom)
-    const setSubGraphs = useSetAtom(subgraphesAtom)
     const setThumbnailInfo = useSetAtom(thumbnailInfoAtom)
+    const setGraphData = useSetAtom(graphDataAtom)
     const { update, clear } = useSelectionHistory()
 
     useEffect(() => {
@@ -46,20 +42,11 @@ const useWorkerMessage = () => {
                     break
 
                 case "hit-test/ret": {
-                    const { type = null, data:hitData } = payload.data
+                    const { type = null, data: hitData } = payload.data
 
                     if (type === "node") {
-                        if (hitData.opType === 'subgraph' && !hitData.completed) {
-                            break
-                        }
-                        if (payload.currentGraph) {
-                            setCurrentGraph(payload.currentGraph)
-                            setTranslate(payload.translate)
-                        } else {
-                            update(hitData.id)
-                        }
-                    }
-                    else if (type === "edge") {
+                        update(hitData.id)
+                    } else if (type === "edge") {
                         update({ source: hitData.source, target: hitData.target })
                     } else clear()
                     break
@@ -76,10 +63,9 @@ const useWorkerMessage = () => {
         }
 
         listen<GraphData>(PARSE_GRAPH_EVENT, (event: any) => {
-            const { model } = event.payload
-            if (model?.name) {
-                setSubGraphs((oVal) => {
-                    oVal[model.name] = event.payload
+            if (event.payload.model?.name) {
+                setGraphData(oVal => {
+                    oVal[event.payload.paths.join('')] = event.payload
                     return { ...oVal }
                 })
             }

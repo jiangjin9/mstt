@@ -1,0 +1,14 @@
+<svg width="15" height="15" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景圆 (可选，表示成功状态的圆盘) -->
+  <circle cx="24" cy="24" r="20" fill="#52c41a" /> <!-- 绿色背景 -->
+
+  <!-- 对勾 (Checkmark) -->
+  <path 
+    d="M16 24 L22 30 L34 18" 
+    fill="none" 
+    stroke="#ffffff" 
+    stroke-width="4" 
+    stroke-linecap="round" 
+    stroke-linejoin="round"
+  />
+</svg>

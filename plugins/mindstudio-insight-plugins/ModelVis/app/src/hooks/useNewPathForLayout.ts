@@ -22,11 +22,15 @@ import {
     loadingAtom,
     modelPathAtom,
     fsgVisibleAtom,
-    translateAtom, useSelectionHistory, useZoom, currentGraphAtom, allGraphAtom,
+    translateAtom,
+    useSelectionHistory,
+    useZoom,
+    currentGraphAtom,
+    graphTreeAtom,
     fsgPanelVisibleAtom,
-    subgraphesAtom,
     dynamicNodesAtom,
     showThumbnailAtom,
+    graphDataAtom,
 } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 
@@ -36,32 +40,30 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const [modelPath, setModelPath] = useAtom(modelPathAtom)
     const history = useSelectionHistory()
     const setCurrentGraphAtom = useSetAtom(currentGraphAtom)
-    const setAllGraphAtom = useSetAtom(<any>allGraphAtom)
+    const setGraphTreeAtom = useSetAtom(graphTreeAtom)
+    const setGraphData = useSetAtom(graphDataAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
     const setFsgPanelVisible = useSetAtom(fsgPanelVisibleAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
     const setShowThumbnailAtom = useSetAtom(showThumbnailAtom)
-    const [translate, setTranslate] = useAtom(translateAtom)
-    const [zoom, , resetZoom] = useZoom()
+    const setTranslate = useSetAtom(translateAtom)
+    const [, , , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
-    const setSubgraphs = useSetAtom(subgraphesAtom)
     const { recentProjCacheAdd } = useRecentProjectStorage()
     const t = useI18n()
     const { error } = useMessage()
 
     return async (path: string | null) => {
         if (!path || path === modelPath) return
-
+        setLoading(true)
         setFsgPanelVisible(false)
         setModelPath(path)
 
         const start = performance.now()
-        setLoading(true)
         history.clear()
-        setSubgraphs({})
         setCurrentGraphAtom({ children: [], name: '', paths: [] })
-        setAllGraphAtom({ children: [], name: '', paths: [] })
+        setGraphData({})
         setDynamicVisible(false)
         setDynamicNodes(null)
         setFsgsVisible(false)
@@ -70,27 +72,23 @@ export const useNewPathForLayout = (): LayoutNewPath => {
         let res = null
         try {
             res = await invoke<LayoutRet>("layout_bin", { path })
+            if (res !== null) {
+                setCurrentGraphAtom(res)
+                setGraphTreeAtom(res)
+                recentProjCacheAdd(path)
+
+                resetZoom()
+                setTranslate({ x: 0, y: 0 })
+            }
         } catch (err) {
             error(err as RequestError)
+            setLoading(false)
             return
         } finally {
-            setLoading(false)
         }
         toast.success(t("parseAndTransfer", { time: Math.round(performance.now() - start) }), {
             richColors: true,
             closeButton: true
         })
-
-        if (res !== null) {
-            setCurrentGraphAtom(res)
-            setAllGraphAtom(res)
-
-            if (translate.x !== 0 || translate.y !== 0) setTranslate({
-                x: 0,
-                y: 0
-            })
-            if (zoom !== 1) resetZoom()
-            recentProjCacheAdd(path)
-        }
     }
 }

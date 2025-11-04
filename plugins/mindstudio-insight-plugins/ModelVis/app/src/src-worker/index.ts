@@ -2,7 +2,6 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import { getSubgraph } from 'libs';
 import type { Renderer } from './tools/Renderer';
 import { generatePath } from 'src-worker/tools/node';
 import { FuzzySearch } from 'src-worker/tools/FuzzySearch';
@@ -87,21 +86,13 @@ const handleTransform = (payload: TransformPayload) => {
 
 const handleHitTest = (payload: HitTestPayload) => {
     if (renderer === null) return
-    const { clientX, clientY, allGraphs, translateCache } = payload;
+    const { clientX, clientY } = payload;
     const hitDataList = renderer.queryAtPoint(clientX, clientY)
     renderer.setHighlightData(hitDataList)
 
     const firstHitdata = hitDataList?.[0]
 
-    let currentGraph: LayoutRet | null = null;
-    let translate = { x: 0, y: 0 };
-    if (firstHitdata?.type === 'node') {
-        currentGraph = getSubgraph(allGraphs, (firstHitdata.data as RenderNode).id);
-        if (currentGraph !== null) {
-            translate = translateCache[currentGraph.name] ?? { x: 0, y: 0 };
-        }
-    }
-    self.postMessage({ type: 'hit-test/ret', data: firstHitdata ?? {}, currentGraph, translate });
+    self.postMessage({ type: 'hit-test/ret', data: firstHitdata ?? {} });
 }
 
 const handleSearch = (payload: SearchPayload) => {
