@@ -84,7 +84,7 @@ def split_json_file(input_file, num_splits, filter_api, device_id):
         save_json(split_filename, temp_data)
         split_files.append(split_filename)
 
-    return split_files, total_items
+    return split_files, total_items, num_splits
 
 
 def signal_handler(signum, frame):
@@ -199,7 +199,9 @@ def prepare_config(args):
     create_directory(out_path)
     out_path_checker = FileChecker(out_path, FileCheckConst.DIR, ability=FileCheckConst.WRITE_ABLE)
     out_path = out_path_checker.common_check()
-    split_files, total_items = split_json_file(api_info, args.num_splits, args.filter_api, args.device_id)
+    split_files, total_items, modified_num_splits = split_json_file(api_info, args.num_splits,
+                                                                    args.filter_api, args.device_id)
+    args.num_splits = modified_num_splits
     config_path = args.config_path if args.config_path else None
     if config_path:
         config_path_checker = FileChecker(config_path, FileCheckConst.FILE,
