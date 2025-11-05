@@ -17,8 +17,9 @@ import {
   translateCacheAtom,
   themeAtom,
   modelPathAtom,
+  useZoom,
 } from "stores"
-import { clsx } from "libs"
+import { clsx, joinCls } from "libs"
 import UpIcon from "icons/up.svg?react"
 import LoadingIcon from "icons/loading.svg?react"
 import LoadedIcon from "icons/loaded.svg?react"
@@ -26,13 +27,21 @@ import Search from "antd/lib/input/Search"
 
 const REGEX = /^[a-zA-Z0-9\s\-_.,;:!?'"()[\]{}%*+=/|]*$/
 
-export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boolean }) => {
+
+type SubGraphListType = {
+  height: number,
+  isOpen: boolean,
+  selectedKeys: Array<string[]>,
+  setSelectedKeys: (value: Array<string[]>) => void,
+}
+
+const SubGraphList = ({ height, isOpen, selectedKeys, setSelectedKeys }: SubGraphListType) => {
   const refTree = useRef<any>(null)
   const globalTheme = useAtomValue(themeAtom)
   const graphTree = useAtomValue(graphTreeAtom)
   const graphData = useAtomValue(graphDataAtom)
   const [currentGraph, setCurrentGraph] = useAtom(currentGraphAtom)
-  const [selectedKeys, setSelectedKeys] = useState<Array<string[]>>([])
+  const [expandedKeys, setExpandedKeys] = useState<Array<string[]>>([])
   const [searchValue, setSearchValue] = useState<string>('')
   const setModelData = useSetAtom(modelDataAtom)
   const setNodesEdges = useSetAtom(nodesEdgesAtom)
@@ -40,12 +49,17 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
   const [translate, setTranslate] = useAtom(translateAtom)
   const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
   const modelPath = useAtomValue(modelPathAtom)
+  const [zoom] = useZoom()
 
   const onSelect = (selectedKeys: Array<string[]>) => {
     if (selectedKeys.length > 0 && graphData[selectedKeys[0].join('')] !== undefined) {
       setLoading(true)
       setSelectedKeys(selectedKeys)
     }
+  }
+
+  const onExpand = (expandedKeys: Array<string[]>) => {
+    setExpandedKeys(expandedKeys)
   }
 
   const searchChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -66,13 +80,15 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
 
     return <div className="flex">
       {graphData[item.paths.join('')] === undefined ? <LoadingIcon height={24} /> : <LoadedIcon height={24} />}
-      <div className="pl-2">{spanDom}</div>
-    </div>;
+      <div className="pl-2 max-w-[160px] truncate hover:...">{spanDom}</div>
+    </div>
   }
 
   useEffect(() => {
-    if (graphTree?.paths)
+    if (graphTree?.paths) {
       setSelectedKeys([graphTree.paths])
+      setExpandedKeys([graphTree.paths])
+    }
   }, [graphTree])
 
   useEffect(() => {
@@ -85,12 +101,22 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
         edges: selectGraphData.edges,
         clusters: selectGraphData.clusters
       })
+
       setTranslateCache((oVal => {
         oVal[currentGraph.paths.join('')] = translate
         return oVal
       }))
+      if (translateCache[selectedKeys[0].join('')] === undefined) {
+        console.log(selectedKeys[0]);
 
-      setTranslate(translateCache[selectedKeys[0].join('')] ?? { x: 0, y: 0 })
+        const firstNode = selectGraphData.nodes[0]
+        setTranslate({
+          x: innerWidth / 2 - (firstNode.x + firstNode.width / 2) * zoom,
+          y: innerHeight / 4 - (firstNode.y + firstNode.height / 2) * zoom
+        })
+      } else {
+        setTranslate(translateCache[selectedKeys[0].join('')])
+      }
       setCurrentGraph({ name: selectGraphData.model.name, paths: selectGraphData.paths, children: [] })
       setLoading(false)
     }
@@ -102,6 +128,7 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
 
   useEffect(() => {
     setSearchValue('')
+    setExpandedKeys([])
   }, [modelPath])
 
   return <ConfigProvider
@@ -115,19 +142,53 @@ export const SubGraphList = ({ height, isOpen }: { height: number, isOpen: boole
       key={modelPath}
       ref={refTree}
       treeData={[graphTree] as any}
-      height={height}
+      height={height - 50}
       fieldNames={{ title: 'name', key: 'paths' }}
       defaultExpandAll={true}
       selectedKeys={selectedKeys as any}
       onSelect={onSelect as any}
+      expandedKeys={expandedKeys as any}
+      onExpand={onExpand as any}
       titleRender={titleRender as any}
     />
   </ConfigProvider>
 }
 
+const GraphPath = ({ setSelectedKeys }: { setSelectedKeys: (value: Array<string[]>) => void }) => {
+  const currentGraph = useAtomValue(currentGraphAtom)
+
+  if (!currentGraph || currentGraph.paths.length < 1) return null
+
+  const onClickPath = (index: number) => {
+    if (index < 0) return
+    const newPath = currentGraph.paths.slice(0, index + 1)
+    setSelectedKeys([newPath])
+  }
+
+  return <div className={joinCls(
+    "absolute bottom-20 left-16 z-50 px-4 py-2.5",
+    "grid gap-x-2 rounded-xl",
+    "auto-cols-min grid-flow-col content-center",
+    "bg-neutral-100 dark:bg-dark-light"
+  )}>
+    {currentGraph.paths.map(((item, index) => <div key={item}>
+      {
+        index === currentGraph.paths.length - 1 ?
+          <span className="text-[#1677FF]">{item}</span> :
+          <>
+            <span className="cursor-pointer hover:text-[#4096FF]" onClick={() => onClickPath(index)}>{item}</span>
+            <span className="mx-1 text-xl">/</span>
+          </>
+      }
+    </div>
+    ))}
+  </div>
+}
+
 export const SubGraphListDrawer = ({ width, height }: WindowSize) => {
   const [open, setOpen] = useState(false)
   const modelPath = useAtomValue(modelPathAtom)
+  const [selectedKeys, setSelectedKeys] = useState<Array<string[]>>([])
 
   const onClick = () => {
     setOpen(oVal => !oVal)
@@ -137,22 +198,25 @@ export const SubGraphListDrawer = ({ width, height }: WindowSize) => {
     setOpen(false)
   }, [modelPath])
 
-  return <div className={clsx(
-    "absolute z-50 w-64 bg-white dark:bg-dark-secondary top-1 p-1 shadow-lg",
-    open ? "left-0" : '-left-64',
-  )}
-    style={{ height: height - 100 }}>
-    <div className="w-[100%] p-1">
-      <SubGraphList height={height - 120} isOpen={open} />
+  return <>
+    <div className={clsx(
+      "absolute z-50 w-64 bg-white dark:bg-dark-secondary top-0 p-1 shadow-lg z-100",
+      open ? "left-0" : '-left-64',
+    )}
+      style={{ height: height }}>
+      <div className="w-[100%] p-1">
+        <SubGraphList height={height} isOpen={open} selectedKeys={selectedKeys} setSelectedKeys={setSelectedKeys} />
+      </div>
+      <div className="absolute left-64 h-[50px] bg-white/80 dark:bg-dark-secondary/80 cursor-pointer"
+        style={{ top: (height) / 2 - 75 }}
+        onClick={onClick}>
+        <UpIcon className={clsx(
+          "h-[50px]",
+          open ? "-rotate-90" : "rotate-90",
+        )} />
+      </div>
     </div>
-    <div className="absolute left-64 h-[50px] bg-white/80 dark:bg-dark-secondary cursor-pointer"
-      style={{ top: (height) / 2 - 75 }}
-      onClick={onClick}>
-      <UpIcon className={clsx(
-        "h-[50px]",
-        open ? "-rotate-90" : "rotate-90",
-      )} />
-    </div>
-  </div>
+    <GraphPath setSelectedKeys={setSelectedKeys} />
+  </>
 }
 
