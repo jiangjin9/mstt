@@ -1,17 +1,82 @@
 pub mod commands;
 mod errors;
 
-use tauri::async_runtime;
-use tauri_plugin_log::{Target, TargetKind};
+use tauri::{async_runtime, Manager, Window, WindowEvent};
+use tauri_plugin_log::{log, Target, TargetKind};
 use tokio::runtime::Builder;
-use tokio::sync::{oneshot, Mutex};
+use std::sync::{Arc, Mutex};
+use tauri_plugin_shell::process::CommandChild;
+use tokio::sync::oneshot;
+use tokio::sync::oneshot::Receiver;
 use crate::commands::analyze_duration::analyze_duration;
 use crate::commands::layout_bin::layout_bin;
 use crate::commands::mine_fsg::mine_fsg;
 
-// layout_bin 专用：取消令牌（用于中断正在运行的任务）
-pub struct LayoutCancelHandle {
-    sender: Mutex<Option<oneshot::Sender<()>>>,
+pub struct AppState {
+    layout_cancel_sender: Mutex<Option<oneshot::Sender<()>>>, // layout_bin 专用：取消令牌（用于中断正在运行的任务）
+    layout_sidecar_child: Arc<Mutex<Option<CommandChild>>>, // layout_bin 专用：取消Sidecar（用于中断正在运行的sidecar）
+}
+
+impl AppState {
+    fn init() -> Self {
+        Self {
+            layout_cancel_sender: Mutex::new(None),
+            layout_sidecar_child: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    pub fn stop(&self) {
+        self.send_cancel_info();
+        self.cleanup_sidecar();
+    }
+
+    pub fn send_cancel_info(&self) {
+        if let Ok(mut guard) = self.layout_cancel_sender.lock() {
+            if let Some(sender) = guard.take() {
+                let _ = sender.send(());
+            }
+        }
+    }
+
+    pub fn update_cancel_sender(&self) -> Receiver<()> {
+        // 1. 创建新的取消通道
+        let (cancel_sender, cancel_receiver) = oneshot::channel::<()>();
+
+        // 2. 保存新 sender，用于后续取消
+        {
+            if let Ok(mut guard) = self.layout_cancel_sender.lock() {
+                *guard = Some(cancel_sender);
+            }
+        }
+
+        cancel_receiver
+    }
+
+    fn cleanup_sidecar(&self) {
+        if let Ok(mut guard) = self.layout_sidecar_child.lock() {
+            if let Some(old_child) = guard.take() {
+                log::info!("sidecar kill");
+                let _ = old_child.kill();
+            }
+        }
+    }
+
+    pub fn set_sidecar_child(&self, child: CommandChild) {
+        if let Ok(mut guard) = self.layout_sidecar_child.lock() {
+            *guard = Some(child);
+        }
+    }
+}
+
+fn on_window_event(window: &Window, event: &WindowEvent) {
+    // Get a handle to the app so we can get the global state.
+    let app_handle = window.app_handle();
+
+    // Lock the mutex to mutably access the state.
+    if let WindowEvent::CloseRequested { .. } = event {
+        let s = app_handle.state::<AppState>();
+        s.stop();
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -37,10 +102,9 @@ pub fn run() {
             .build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
-        .manage(LayoutCancelHandle {
-            sender: Mutex::new(None),
-        })
+        .manage(AppState::init())
         .invoke_handler(tauri::generate_handler![layout_bin, mine_fsg, analyze_duration])
+        .on_window_event(on_window_event)
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

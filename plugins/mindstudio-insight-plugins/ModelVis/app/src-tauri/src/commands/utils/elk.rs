@@ -6,18 +6,19 @@ use std::fs::{create_dir, create_dir_all, File};
 use std::io;
 use std::io::{BufReader, BufWriter};
 use std::path::Path;
-use ahash::{HashMap, HashMapExt};
 use bincode::{Decode, Encode};
 use serde::de::DeserializeOwned;
 use smartstring::alias::String;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
+use crate::AppState;
 use crate::commands::Point;
 use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
+use crate::errors::app_error::AppResult;
 
 pub type StdString = std::string::String;
 
@@ -180,16 +181,16 @@ struct ElkLabel {
     text: String,
 }
 
-pub async fn layout_by_elk<T>(handle: &AppHandle<T>, model: &Model) -> JSLayoutRet
+pub async fn layout_by_elk<T>(handle: &AppHandle<T>, model: &Model) -> AppResult<JSLayoutRet>
 where T: Runtime {
     // 1. Model -> ELK JSON
     let elk_json = model_to_elk(&model);
 
     // 2. 调用 ELK 可执行
-    let out_json = run_elk_layout::<T>(handle, &elk_json).await.unwrap();
+    let out_json = run_elk_layout::<T>(handle, &elk_json).await.expect("run elk failed.");
 
     // 3. ELK JSON -> JSLayoutRet
-    elk_to_js_layout(&out_json)
+    Ok(elk_to_js_layout(&out_json))
 }
 
 fn collect_recursive(
@@ -343,9 +344,12 @@ where T: Runtime {
         .map_err(|e| format!("Failed to create sidecar: {}", e))?
         .args(&[dst.to_str().unwrap()]);
 
-    let (mut rx, mut _child) = sidecar_command
+    let (mut rx, _child) = sidecar_command
         .spawn()
         .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
+
+    let state = handle.state::<AppState>();
+    state.set_sidecar_child(_child);
 
     let mut output = String::new();
     while let Some(event) = rx.recv().await {

@@ -1,7 +1,7 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use crate::LayoutCancelHandle;
+use crate::AppState;
 use ahash::{HashMap, HashMapExt};
 use parser::{parse_bin, Model};
 use serde::Serialize;
@@ -13,7 +13,6 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tauri_plugin_log::log;
-use tokio::sync::oneshot;
 use crate::commands::Point;
 use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
                                     load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
@@ -69,24 +68,12 @@ fn layer_recursive(model: &Model, parent_list: &mut PathList) -> GraphLayer {
 }
 
 #[tauri::command]
-pub async fn layout_bin(handle: AppHandle, path: String, cancel_handle: tauri::State<'_, LayoutCancelHandle>)
+pub async fn layout_bin(handle: AppHandle, path: String, state: tauri::State<'_, AppState>)
                         -> AppResult<GraphLayer> {
     // 1. 取消之前的 layout 任务
-    {
-        let mut guard = cancel_handle.sender.lock().await;
-        if let Some(sender) = guard.take() {
-            let _ = sender.send(()); // 触发取消
-        }
-    }
+    state.send_cancel_info();
 
-    // 2. 创建新的取消通道
-    let (cancel_sender, cancel_receiver) = oneshot::channel::<()>();
-
-    // 3. 保存新 sender，用于后续取消
-    {
-        let mut guard = cancel_handle.sender.lock().await;
-        *guard = Some(cancel_sender);
-    }
+    let cancel_receiver = state.update_cancel_sender();
 
     let s1 = Instant::now();
     check_path(&path)?;
@@ -130,6 +117,7 @@ async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_ca
     while let Some(item) = to_process.pop_front() {
         if is_cancelled.load(Ordering::Relaxed) {
             log::warn!("layout 中止");
+            return;
         }
 
         let mut current_paths = item.paths.clone();
@@ -169,7 +157,7 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
         (cache.nodes, cache.edges, cache.clusters)
     } else {
         let (nodes, edges, clusters) = if model.nodes.len() > 0 {
-            let js_ret = layout_by_elk(&handle, &model).await;
+            let js_ret = layout_by_elk(&handle, &model).await?;
             let nodes = js_ret.nodes.into_iter().collect();
             let edges = js_ret.edges.into_iter().collect();
             let clusters = js_ret.clusters.into_iter().collect();
