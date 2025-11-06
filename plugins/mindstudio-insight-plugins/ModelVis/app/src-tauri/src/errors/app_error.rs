@@ -4,7 +4,7 @@
 use serde::Serialize;
 use thiserror::Error;
 
-#[derive(Error, Debug, Serialize)]
+#[derive(Error, Debug, Serialize, Clone)]
 pub enum AppError {
     #[error("{message_en}")]
     File {
@@ -14,6 +14,12 @@ pub enum AppError {
     },
     #[error("{message_en}")]
     FSG {
+        code: u32,
+        message_en: String,
+        message_cn: String,
+    },
+    #[error("{message_en}")]
+    Layout {
         code: u32,
         message_en: String,
         message_cn: String,

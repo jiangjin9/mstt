@@ -12,13 +12,15 @@ use smartstring::alias::String;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_log::log;
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
 use crate::AppState;
 use crate::commands::Point;
 use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
-use crate::errors::app_error::AppResult;
+use crate::errors::app_error::{AppError, AppResult};
+use crate::errors::layout::LayoutErrorEnum;
 
 pub type StdString = std::string::String;
 
@@ -187,10 +189,16 @@ where T: Runtime {
     let elk_json = model_to_elk(&model);
 
     // 2. 调用 ELK 可执行
-    let out_json = run_elk_layout::<T>(handle, &elk_json).await.expect("run elk failed.");
-
-    // 3. ELK JSON -> JSLayoutRet
-    Ok(elk_to_js_layout(&out_json))
+    match run_elk_layout::<T>(handle, &elk_json).await {
+        Ok(out_json) => {
+            // 3. ELK JSON -> JSLayoutRet
+            Ok(elk_to_js_layout(&out_json))
+        },
+        Err(err) => {
+            log::error!("run elk failed: {}", err);
+            Err(LayoutErrorEnum::ELKRunFail.into())
+        }
+    }
 }
 
 fn collect_recursive(
@@ -352,6 +360,7 @@ where T: Runtime {
     state.set_sidecar_child(_child);
 
     let mut output = String::new();
+    let mut error = String::new();
     while let Some(event) = rx.recv().await {
         match event {
             CommandEvent::Stdout(line) => {
@@ -360,7 +369,7 @@ where T: Runtime {
             }
             CommandEvent::Stderr(line) => {
                 let line_str = StdString::from_utf8_lossy(&line);
-                eprintln!("elk stderr: {}", line_str);
+                error.push_str(&line_str);
             }
             CommandEvent::Error(err) => {
                 return Err(format!("Process error: {}", err).into());
@@ -373,6 +382,10 @@ where T: Runtime {
             }
             _ => {}
         }
+    }
+
+    if !error.is_empty() {
+        log::error!("{}", &error);
     }
 
     Ok(output)

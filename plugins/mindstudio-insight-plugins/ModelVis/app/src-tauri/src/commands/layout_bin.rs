@@ -20,7 +20,8 @@ use crate::commands::utils::check_path;
 use crate::errors::app_error::AppResult;
 use crate::commands::utils::elk::{layout_by_elk, RenderEdge, RenderNode, RenderPolygon};
 
-const PARSE_GRAPH_EVENT: &str = "parse_graph_success";
+const PARSE_GRAPH_SUCCESS_EVENT: &str = "parse_graph_success";
+const PARSE_GRAPH_FAIL_EVENT: &str = "parse_graph_fail";
 
 type PathList = Vec<String>;
 
@@ -132,8 +133,12 @@ async fn layout_iterative(handle: &AppHandle, path: PathBuf, model: Model, is_ca
         };
 
         let cache_path = get_subgraph_layout_cache_path(&path, &simple_model.name);
-        layout_single_graph(handle, cache_path, simple_model, item.paths).await
-            .expect("Error: layout_single_graph failed!");
+        match layout_single_graph(handle, cache_path, simple_model, item.paths).await {
+            Err(err) => {
+                handle.emit(PARSE_GRAPH_FAIL_EVENT, err).unwrap();
+            },
+            _ => {},
+        }
 
         // 将子图添加到待处理队列
         for (_, subgraph_model) in item.model.subgraphes {
@@ -184,7 +189,7 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
         paths,
     };
 
-    handle.emit(PARSE_GRAPH_EVENT, result).unwrap();
+    handle.emit(PARSE_GRAPH_SUCCESS_EVENT, result).unwrap();
     Ok(())
 }
 
