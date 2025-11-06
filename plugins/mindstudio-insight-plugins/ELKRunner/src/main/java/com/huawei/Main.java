@@ -3,7 +3,6 @@ package com.huawei;
 import org.eclipse.elk.alg.layered.options.*;
 import org.eclipse.elk.core.IGraphLayoutEngine;
 import org.eclipse.elk.core.RecursiveGraphLayoutEngine;
-import org.eclipse.elk.core.math.ElkPadding;
 import org.eclipse.elk.core.options.*;
 import org.eclipse.elk.core.util.NullElkProgressMonitor;
 import org.eclipse.elk.graph.ElkNode;
@@ -97,17 +96,15 @@ public class Main {
             // 核心极速配置
             graph.setProperty(LayeredOptions.NODE_PLACEMENT_STRATEGY, NodePlacementStrategy.SIMPLE);
             graph.setProperty(LayeredOptions.CROSSING_MINIMIZATION_STRATEGY, CrossingMinimizationStrategy.NONE);
-            graph.setProperty(LayeredOptions.THOROUGHNESS, 0);
-            graph.setProperty(LayeredOptions.LAYERING_STRATEGY, LayeringStrategy.COFFMAN_GRAHAM); // 更省内存
+            graph.setProperty(LayeredOptions.THOROUGHNESS, 1);
+            graph.setProperty(LayeredOptions.LAYERING_STRATEGY, LayeringStrategy.LONGEST_PATH);
             graph.setProperty(LayeredOptions.FEEDBACK_EDGES, false);
 
             // 关键：禁用所有非必要计算
             graph.setProperty(CoreOptions.PORT_CONSTRAINTS, PortConstraints.FIXED_POS);
-            graph.setProperty(LayeredOptions.PADDING, new ElkPadding(0.0));
 
             // 间距缩小
-            graph.setProperty(LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 20.0);
-            graph.setProperty(LayeredOptions.SPACING_NODE_NODE, 8.0);
+            graph.setProperty(LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 30.0);
         }
     }
 
