@@ -23,6 +23,7 @@
 #include <sys/stat.h>
 #include <unordered_map>
 #include <glog/logging.h>
+#include <nlohmann/json.hpp>
 
 namespace dynolog {
 
@@ -161,5 +162,39 @@ bool PathUtils::DirPathCheck(const std::string &path)
 bool IsRoot()
 {
     return getuid() == 0;
+}
+
+class JsonDepthCheckSAX : public nlohmann::json_sax_t {
+public:
+    bool start_object() override
+    {
+        depth_++;
+        if (depth_ > MAX_DEPTH) {
+            throw std::runtime_error("JSON depth exceeds maximum allowed depth");
+        }
+        return true;
+    }
+
+    bool end_object() override
+    {
+        depth_--;
+        return true;
+    }
+
+private:
+    int depth_ = 0;
+    const int MAX_DEPTH = 10;
+};
+
+bool CheckJsonDepth(const std::string &json_str)
+{
+    JsonDepthCheckSAX sax;
+    try {
+        nlohmann::json::sax_parse(json_str, &sax);
+    } catch (const std::exception &e) {
+        LOG(ERROR) << "JSON depth check failed: " << e.what();
+        return false;
+    }
+    return true;
 }
 }
