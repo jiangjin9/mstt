@@ -425,51 +425,62 @@ pub fn model_to_elk(model: &Model) -> Value {
 }
 
 async fn run_elk_layout<T>(handle: &AppHandle<T>, elk_json: &Value) -> Result<String, String>
-where T: Runtime {
-    let tmp_folder = home_dir().unwrap().join(".llm_visual");
+where
+    T: Runtime,
+{
+    let tmp_folder = handle
+        .path()
+        .temp_dir()
+        .map_err(|e| format!("Failed to get system temp dir: {}", e))?
+        .join(".llm_visual");
+
     if !tmp_folder.exists() {
         create_dir_750(&tmp_folder).map_err(|e| e.to_string())?;
     }
-    let dst = tmp_folder.join("elk_input.json");
 
-    // 写入文件
+    let dst = tmp_folder.join("elk_input.json");
     write_to_json(&elk_json, &dst);
 
-    // 创建 sidecar 命令，并传入文件路径作为参数
-    let sidecar_command = handle.shell()
-        .sidecar("elk")
-        .map_err(|e| format!("Failed to create sidecar: {}", e))?
-        .args(&[dst.to_str().unwrap()]);
+    // 执行 sidecar 逻辑，并捕获结果
+    let result = {
+        let sidecar_command = handle
+            .shell()
+            .sidecar("elk")
+            .map_err(|e| format!("Failed to create sidecar: {}", e))?
+            .args(&[dst.to_str().unwrap()]);
 
-    let (mut rx, mut _child) = sidecar_command
-        .spawn()
-        .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
+        let (mut rx, mut _child) = sidecar_command
+            .spawn()
+            .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
 
-    let mut output = String::new();
-    while let Some(event) = rx.recv().await {
-        match event {
-            CommandEvent::Stdout(line) => {
-                let line_str = StdString::from_utf8_lossy(&line);
-                output.push_str(&line_str);
-            }
-            CommandEvent::Stderr(line) => {
-                let line_str = StdString::from_utf8_lossy(&line);
-                eprintln!("elk stderr: {}", line_str);
-            }
-            CommandEvent::Error(err) => {
-                return Err(format!("Process error: {}", err).into());
-            }
-            CommandEvent::Terminated(payload) => {
-                if payload.code != Some(0) {
-                    return Err(format!("Process exited with code: {:?}", payload.code).into());
+        let mut output = String::new();
+        loop {
+            match rx.recv().await {
+                Some(CommandEvent::Stdout(line)) => {
+                    output.push_str(&String::from_utf8_lossy(&line));
                 }
-                break;
+                Some(CommandEvent::Stderr(line)) => {
+                    eprintln!("elk stderr: {}", String::from_utf8_lossy(&line));
+                }
+                Some(CommandEvent::Error(err)) => {
+                    break Err(format!("Process error: {}", err));
+                }
+                Some(CommandEvent::Terminated(payload)) => {
+                    if payload.code != Some(0) {
+                        break Err(format!("Process exited with code: {:?}", payload.code));
+                    }
+                    break Ok(output);
+                }
+                None => break Ok(output), // channel closed
+                _ => continue,
             }
-            _ => {}
         }
-    }
+    };
 
-    Ok(output)
+    // 👇 无论成功失败，都删除临时文件
+    let _ = std::fs::remove_file(&dst);
+
+    result
 }
 
 fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
