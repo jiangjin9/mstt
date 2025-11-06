@@ -1,0 +1,16 @@
+{
+    "name": "mindstudio-opsuite-server",
+    "version": "1.0.0",
+    "description": "Backend server for MindStudio Opsuite",
+    "main": "app.js",
+    "scripts": {
+        "start": "node start_server.js",
+        "start-static": "node static-server.js",
+        "dev": "node app.js"
+    },
+    "dependencies": {
+        "express": "^4.18.2",
+        "cors": "^2.8.5",
+        "body-parser": "^1.20.2"
+    }
+}
