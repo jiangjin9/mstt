@@ -14,10 +14,31 @@
  * limitations under the License.
  */
 
-import React from "react";
-import Dashboard from "./pages/dashboard";
+.dashboard-layout {
+    height: 100vh;
+    overflow: hidden;
+    overflow: hidden;
+}
 
-const App: React.FC = () => {
-  return <Dashboard />;
-};
-export default App;
+.control-sider {
+    background: var(--color-bg-container);
+    color: white;
+    border-right: 1px solid #e6e6e6;
+}
+
+
+.header {
+    height: 40px;
+    padding: 0;
+    background: var(--color-bg-container);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #e6e6e6;
+}
+
+.footer {
+    height: 475px;
+    padding: 0;
+    background: var(--color-bg-container);
+}

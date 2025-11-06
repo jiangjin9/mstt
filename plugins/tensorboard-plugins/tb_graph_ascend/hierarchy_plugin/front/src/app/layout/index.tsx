@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-import { Layout, ConfigProvider, theme, Typography } from "antd";
-import "./index.less";
+import { Layout, ConfigProvider, theme } from "antd";
 import useParentTheme from "./useTheme";
+import AppContent from "../content";
+import AppSider from "../sider";
+import "./index.less";
 
 const { defaultAlgorithm, darkAlgorithm } = theme;
-const { Header, Sider, Content, Footer } = Layout;
-const Text = Typography.Text;
+const { Sider, Content } = Layout;
 
-const Dashboard = () => {
-  const { themeType, themeToken } = useParentTheme();
+const App = () => {
+  const { themeType, themeToken, troggleTheme } = useParentTheme();
 
   return (
     <ConfigProvider
@@ -32,23 +33,16 @@ const Dashboard = () => {
         token: themeToken,
       }}
     >
-      <Layout className="dashboard-layout">
-        <Sider width={48} className="sider">
-          <Text>Sider</Text>
+      <Layout>
+        <Sider width={44} className="sider">
+          <AppSider troggleTheme={troggleTheme} />
         </Sider>
-        <Layout>
-          <Sider width={240} className="control-sider">
-            <Text>Control Sider</Text>
-          </Sider>
-          <Layout>
-            <Header className="header">Header</Header>
-            <Content className="content">Content</Content>
-            <Footer className="footer">Footer</Footer>
-          </Layout>
-        </Layout>
+        <Content className="content">
+          <AppContent />
+        </Content>
       </Layout>
     </ConfigProvider>
   );
 };
 
-export default Dashboard;
+export default App;

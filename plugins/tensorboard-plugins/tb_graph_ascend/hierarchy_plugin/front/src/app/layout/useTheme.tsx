@@ -22,6 +22,7 @@ type ThemeType = "light" | "dark";
 interface ParentThemeResult {
   themeType: ThemeType;
   themeToken: NonNullable<ThemeConfig["token"]>;
+  troggleTheme: () => void;
 }
 
 const useParentTheme = (): ParentThemeResult => {
@@ -72,6 +73,10 @@ const useParentTheme = (): ParentThemeResult => {
     };
   }, []);
 
+  const troggleTheme = () => {
+    setThemeType((prev) => (prev === "light" ? "dark" : "light"));
+  };
+
   // 根据 themeType 返回 token
   const themeToken =
     themeType === "dark"
@@ -84,7 +89,7 @@ const useParentTheme = (): ParentThemeResult => {
           colorBgLayout: "#ffffff",
         };
 
-  return { themeType, themeToken };
+  return { themeType, themeToken, troggleTheme };
 };
 
 export default useParentTheme;

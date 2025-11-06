@@ -13,3 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+export enum CURRENT_TAB {
+    FILE_TAB,
+    PRECISION_TAB,
+    MATCH_TAB,
+    SEARCH_TAB,
+    VISUALIZD_TAB,
+}
+
+export enum CURRENT_PAGE {
+    DASHBOARD,
+    VISUALIZATION,
+}
+
+export enum CURRENT_BOARD_SIDER {
+    PRECISION_SIDER,
+    MATCH_SIDER,
+    SEARCH_SIDER,
+}
+
