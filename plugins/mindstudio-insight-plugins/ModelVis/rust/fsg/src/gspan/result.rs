@@ -58,9 +58,8 @@ impl MaxDFSCodeGraphResult {
     }
 
     pub fn get_result(&self, ctx: &Context) -> Vec<JSONResult> {
-        self.value
-            .iter()
-            .map(|v| {
+        self.value.iter().enumerate()
+            .map(|(idx, v)| {
                 let mut optype_struct = String::new();
                 if let Some(first) = v.1.iter().next() {
                     if let Some(graph_id) = first.0.iter().next().map(|(gid, _)| *gid) {
@@ -89,7 +88,7 @@ impl MaxDFSCodeGraphResult {
                     inner_min_sup: 0,
                     inner_max_sup: 0,
                     total: instances.len(),
-                    structure: Structure { tid: 0, vertices: vec![], edges: vec![] },
+                    structure: Structure { tid: idx, vertices: vec![], edges: vec![] },
                     instances,
                 };
             })
