@@ -31,7 +31,7 @@ constexpr const char* TASK_STATISTICS = "statistics";
 constexpr const char* TASK_DUMP_TENSOR = "tensor";
 constexpr const char* TASK_OVERFLOW_CHECK = "overflow_check";
 constexpr const char* TASK_FREE_BENCHMARK = "free_benchmark";
-constexpr const char* TASK_RUN_UT = "run_ut";
+constexpr const char* TASK_RUN_UT = "acc_check";
 constexpr const char* TASK_GRAD_PROBE = "grad_probe";
 
 constexpr const char* LEVEL0 = "L0";

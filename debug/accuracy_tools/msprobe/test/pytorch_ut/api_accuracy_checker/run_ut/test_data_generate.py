@@ -7,7 +7,7 @@ import math
 import numpy as np
 import torch
 
-from msprobe.pytorch.api_accuracy_checker.run_ut.data_generate import *
+from msprobe.pytorch.api_accuracy_checker.acc_check.data_generate import *
 from msprobe.core.common.file_utils import get_json_contents, create_directory
 from msprobe.pytorch.common.utils import save_pt
 

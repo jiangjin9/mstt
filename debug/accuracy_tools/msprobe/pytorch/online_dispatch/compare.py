@@ -165,7 +165,7 @@ class Saver:
 
 class Comparator:
 
-    def __init__(self, result_csv_path, details_csv_path, is_continue_run_ut, stack_info_json_path=None):
+    def __init__(self, result_csv_path, details_csv_path, is_continue_acc_check, stack_info_json_path=None):
         self.save_path = result_csv_path
         self.detail_save_path = details_csv_path
         if stack_info_json_path:
@@ -174,7 +174,7 @@ class Comparator:
             self.stack_info = None
         self.saver = Saver(result_csv_path, details_csv_path, self.stack_info)
 
-        if is_continue_run_ut and not os.path.exists(self.save_path) and not os.path.exists(self.detail_save_path):
+        if is_continue_acc_check and not os.path.exists(self.save_path) and not os.path.exists(self.detail_save_path):
             self.saver.write_csv_title()
 
     @staticmethod

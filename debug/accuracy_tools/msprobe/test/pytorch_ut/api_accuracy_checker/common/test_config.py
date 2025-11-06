@@ -68,7 +68,7 @@ class TestConfig(unittest.TestCase):
         checker_config.load_config(self.task_config)
 
 
-    def test_get_run_ut_config(self):
+    def test_get_acc_check_config(self):
         forward_content = {'api1': 'data1', 'api2': 'data2'}
         backward_content = {'api3': 'data3'}
         result_csv_path = '/path/to/result.csv'
@@ -86,18 +86,18 @@ class TestConfig(unittest.TestCase):
             'result_csv_path': result_csv_path,
             'details_csv_path': details_csv_path,
             'save_error_data': save_error_data,
-            'is_continue_run_ut': api_result_csv_path,
+            'is_continue_acc_check': api_result_csv_path,
             'real_data_path': real_data_path,
             'error_data_path': error_data_path
         }
 
-        run_ut_config = checker_config.get_run_ut_config(**config_params)
+        acc_check_config = checker_config.get_acc_check_config(**config_params)
 
-        self.assertEqual(run_ut_config.forward_content, forward_content)
-        self.assertEqual(run_ut_config.backward_content, backward_content)
-        self.assertEqual(run_ut_config.result_csv_path, result_csv_path)
-        self.assertEqual(run_ut_config.details_csv_path, details_csv_path)
-        self.assertEqual(run_ut_config.save_error_data, save_error_data)
-        self.assertEqual(run_ut_config.is_continue_run_ut, api_result_csv_path)
-        self.assertEqual(run_ut_config.real_data_path, real_data_path)
-        self.assertEqual(run_ut_config.error_data_path, error_data_path)
+        self.assertEqual(acc_check_config.forward_content, forward_content)
+        self.assertEqual(acc_check_config.backward_content, backward_content)
+        self.assertEqual(acc_check_config.result_csv_path, result_csv_path)
+        self.assertEqual(acc_check_config.details_csv_path, details_csv_path)
+        self.assertEqual(acc_check_config.save_error_data, save_error_data)
+        self.assertEqual(acc_check_config.is_continue_acc_check, api_result_csv_path)
+        self.assertEqual(acc_check_config.real_data_path, real_data_path)
+        self.assertEqual(acc_check_config.error_data_path, error_data_path)

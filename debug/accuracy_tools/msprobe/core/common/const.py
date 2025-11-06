@@ -113,7 +113,7 @@ class Const:
     TENSOR = "tensor"
     OVERFLOW_CHECK = "overflow_check"
     FREE_BENCHMARK = "free_benchmark"
-    RUN_UT = "run_ut"
+    RUN_UT = "acc_check"
     GRAD_PROBE = "grad_probe"
     STRUCTURE = "structure"
     EXCEPTION_DUMP = "exception_dump"
@@ -626,7 +626,7 @@ class CompareConst:
     YELLOW = "FFFF00"
     BLUE = "0000FF"
 
-    # run_ut const
+    # acc_check const
     MAX_TOKENS = 65536
     SPECIAL_SPARSE_MOED = 4
 
