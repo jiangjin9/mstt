@@ -35,9 +35,9 @@ else:
 import torch
 from tqdm import tqdm
 
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import BackwardMessage, UtDataInfo, \
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import BackwardMessage, UtDataInfo, \
     get_validated_result_csv_path, get_validated_details_csv_path, exec_api, record_skip_info, is_unsupported_api
-from msprobe.pytorch.api_accuracy_checker.run_ut.data_generate import gen_api_params, gen_args
+from msprobe.pytorch.api_accuracy_checker.acc_check.data_generate import gen_api_params, gen_args
 from msprobe.pytorch.api_accuracy_checker.common.utils import api_info_preprocess, \
     initialize_save_path, UtDataProcessor, extract_basic_api_segments, ApiData
 from msprobe.pytorch.api_accuracy_checker.compare.compare import Comparator
@@ -51,7 +51,7 @@ from msprobe.pytorch.pt_config import parse_json_config
 from msprobe.core.common.const import Const, FileCheckConst, CompareConst
 from msprobe.core.common.utils import safe_get_value, CompareException, is_int, check_op_str_pattern_valid
 from msprobe.pytorch.common.utils import seed_all
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import generate_cpu_params, generate_device_params, \
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import generate_cpu_params, generate_device_params, \
     ExecParams
 
 
@@ -86,7 +86,7 @@ tqdm_params = {
 seed_all()
 
 
-def run_ut(config):
+def acc_check(config):
     logger.info("start UT test")
 
     logger.info(f"UT task result will be saved in {config.result_csv_path}")
@@ -94,7 +94,7 @@ def run_ut(config):
 
     if config.save_error_data:
         logger.info(f"UT task error_data will be saved in {config.error_data_path}")
-    compare = Comparator(config.result_csv_path, config.details_csv_path, config.is_continue_run_ut, config=config)
+    compare = Comparator(config.result_csv_path, config.details_csv_path, config.is_continue_acc_check, config=config)
 
 
     csv_df = read_csv(config.result_csv_path)
@@ -316,7 +316,7 @@ def initialize_save_error_data(error_data_path):
     return error_data_path
 
 
-def _run_ut_parser(parser):
+def _acc_check_parser(parser):
     parser.add_argument("-api_info", "--api_info_file", dest="api_info_file", default="", type=str,
                         help="<Optional> The api param tool result file: generate from api param tool, "
                              "a json file.",
@@ -392,15 +392,15 @@ def preprocess_forward_content(forward_content):
     return processed_content
 
 
-def _run_ut(parser=None):
+def _acc_check(parser=None):
     if not parser:
         parser = argparse.ArgumentParser()
-    _run_ut_parser(parser)
+    _acc_check_parser(parser)
     args = parser.parse_args(sys.argv[1:])
-    run_ut_command(args)
+    acc_check_command(args)
 
 
-def run_ut_command(args):
+def acc_check_command(args):
     if args.config_path:
         config_path_checker = FileChecker(args.config_path, FileCheckConst.FILE, 
                                           FileCheckConst.READ_ABLE, FileCheckConst.JSON_SUFFIX)
@@ -479,14 +479,14 @@ def run_ut_command(args):
         'result_csv_path': result_csv_path,
         'details_csv_path': details_csv_path,
         'save_error_data': save_error_data,
-        'is_continue_run_ut': args.result_csv_path,
+        'is_continue_acc_check': args.result_csv_path,
         'real_data_path': real_data_path,
         'error_data_path': error_data_path
     }
-    run_ut_config = checker_config.get_run_ut_config(**config_params)
-    run_ut(run_ut_config)
+    acc_check_config = checker_config.get_acc_check_config(**config_params)
+    acc_check(acc_check_config)
     logger.info("UT task completed.")
 
 
 if __name__ == '__main__':
-    _run_ut()
+    _acc_check()

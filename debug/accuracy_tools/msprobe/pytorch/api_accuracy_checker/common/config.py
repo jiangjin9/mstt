@@ -23,7 +23,7 @@ from msprobe.pytorch.pt_config import RunUTConfig
 
 
 RunUtConfig = namedtuple('RunUtConfig', ['forward_content', 'backward_content', 'result_csv_path', 'details_csv_path',
-                                         'save_error_data', 'is_continue_run_ut', 'real_data_path', 'white_list',
+                                         'save_error_data', 'is_continue_acc_check', 'real_data_path', 'white_list',
                                          'black_list', 'error_data_path'])
 
 
@@ -84,14 +84,14 @@ class CheckerConfig:
         self.error_data_path = task_config.error_data_path
     
 
-    def get_run_ut_config(self, **config_params):
+    def get_acc_check_config(self, **config_params):
         return RunUtConfig(
             forward_content=config_params.get('forward_content'),
             backward_content=config_params.get('backward_content'),
             result_csv_path=config_params.get('result_csv_path'),
             details_csv_path=config_params.get('details_csv_path'),
             save_error_data=config_params.get('save_error_data'),
-            is_continue_run_ut=config_params.get('is_continue_run_ut'),
+            is_continue_acc_check=config_params.get('is_continue_acc_check'),
             real_data_path=config_params.get('real_data_path'),
             white_list=self.white_list.copy() if self.white_list else [],
             black_list=self.black_list.copy() if self.black_list else [],

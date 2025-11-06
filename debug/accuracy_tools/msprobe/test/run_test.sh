@@ -16,15 +16,15 @@ install_pytest() {
     fi
 }
 
-run_ut() {
+r1un_ut() {
     install_pytest
 
     export PYTHONPATH=${SRC_DIR}:${PYTHONPATH}
-    python3 run_ut.py
+    python3 r1un_ut.py
 }
 
 main() {
-    cd ${TEST_DIR} && run_ut
+    cd ${TEST_DIR} && r1un_ut
 }
 
 main $@

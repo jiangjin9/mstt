@@ -17,7 +17,7 @@ import unittest
 
 import torch
 
-from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut_utils import *
+from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check_utils import *
 from msprobe.core.common.file_utils import create_directory, write_csv
 
 

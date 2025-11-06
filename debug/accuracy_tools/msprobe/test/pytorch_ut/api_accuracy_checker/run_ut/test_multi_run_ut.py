@@ -7,7 +7,7 @@ import json
 import signal
 from msprobe.core.common.file_utils import create_directory, save_json, write_csv
 from msprobe.core.common.exceptions import FileCheckException
-from msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut import split_json_file, signal_handler, run_parallel_ut, \
+from msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check import split_json_file, signal_handler, run_parallel_ut, \
     prepare_config, main, ParallelUTConfig
 
 
@@ -143,7 +143,7 @@ class TestMultiRunUT(unittest.TestCase):
             {'key3': 'TRUE', 'key4': 'TRUE'}
         ]
 
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.FileOpen')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.FileOpen')
     def test_split_json_file(self, mock_FileOpen):
         mock_FileOpen.return_value.__enter__.return_value = mock_open(read_data=self.test_json_content).return_value
         num_splits = 2
@@ -151,7 +151,7 @@ class TestMultiRunUT(unittest.TestCase):
         self.assertEqual(len(split_files), num_splits)
         self.assertEqual(total_items, len(self.test_data.get('data')))
 
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.remove_path')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.remove_path')
     @patch('subprocess.Popen')
     @patch('os.path.exists', return_value=True)
     @patch('builtins.open', new_callable=mock_open)
@@ -186,10 +186,10 @@ class TestMultiRunUT(unittest.TestCase):
 
     @patch('os.remove')
     @patch('os.path.realpath', side_effect=lambda x: x)
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.check_link')
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.check_file_suffix')
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.FileChecker')
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.split_json_file',
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.check_link')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.check_file_suffix')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.FileChecker')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.split_json_file',
            return_value=(['forward_split1.json', 'forward_split2.json'], 2))
     def test_prepare_config(self, mock_split_json_file, mock_FileChecker, mock_check_file_suffix, mock_check_link,
                             mock_realpath, mock_remove):
@@ -216,8 +216,8 @@ class TestMultiRunUT(unittest.TestCase):
 
 
     @patch('argparse.ArgumentParser.parse_args')
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.prepare_config')
-    @patch('msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut.run_parallel_ut')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.prepare_config')
+    @patch('msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check.run_parallel_ut')
     def test_main(self, mock_run_parallel_ut, mock_prepare_config, mock_parse_args):
         main()
         mock_parse_args.assert_called()

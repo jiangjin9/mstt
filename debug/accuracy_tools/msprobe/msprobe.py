@@ -45,8 +45,8 @@ def main():
     subparsers = parser.add_subparsers()
     subparsers.add_parser('parse')
     compare_cmd_parser = subparsers.add_parser('compare')
-    run_ut_cmd_parser = subparsers.add_parser('run_ut')
-    multi_run_ut_cmd_parser = subparsers.add_parser('multi_run_ut')
+    acc_check_cmd_parser = subparsers.add_parser('run_ut')
+    multi_acc_check_cmd_parser = subparsers.add_parser('multi_run_ut')
     api_precision_compare_cmd_parser = subparsers.add_parser('api_precision_compare')
     run_overflow_check_cmd_parser = subparsers.add_parser('run_overflow_check')
     code_mapping_cmd_parser = subparsers.add_parser('code_mapping')
@@ -68,21 +68,21 @@ def main():
     root_privilege_warning()
     framework_args = parser.parse_args(sys.argv[1:3])
     if framework_args.framework == Const.PT_FRAMEWORK:
-        from msprobe.pytorch.api_accuracy_checker.run_ut.run_ut import _run_ut_parser, run_ut_command
+        from msprobe.pytorch.api_accuracy_checker.acc_check.acc_check import _acc_check_parser, acc_check_command
         from msprobe.pytorch.parse_tool.cli import parse as cli_parse
-        from msprobe.pytorch.api_accuracy_checker.run_ut.multi_run_ut import prepare_config, run_parallel_ut
+        from msprobe.pytorch.api_accuracy_checker.acc_check.multi_acc_check import prepare_config, run_parallel_ut
         from msprobe.pytorch.api_accuracy_checker.compare.api_precision_compare import _api_precision_compare_parser, \
             _api_precision_compare_command
-        from msprobe.pytorch.api_accuracy_checker.run_ut.run_overflow_check import _run_overflow_check_parser, \
+        from msprobe.pytorch.api_accuracy_checker.acc_check.run_overflow_check import _run_overflow_check_parser, \
             _run_overflow_check_command
         from msprobe.visualization.graph_service import _pt_graph_service_parser, _pt_graph_service_command
         from msprobe.pytorch.api_accuracy_checker.generate_op_script.op_generator import _op_generator_parser, \
             _run_operator_generate_commond
         from msprobe.nan_analyze.analyzer import _nan_analyze_parser, _run_nan_analyze
 
-        _run_ut_parser(run_ut_cmd_parser)
-        _run_ut_parser(multi_run_ut_cmd_parser)
-        multi_run_ut_cmd_parser.add_argument('-n', '--num_splits', type=int, choices=range(1, 65), default=8,
+        _acc_check_parser(acc_check_cmd_parser)
+        _acc_check_parser(multi_acc_check_cmd_parser)
+        multi_acc_check_cmd_parser.add_argument('-n', '--num_splits', type=int, choices=range(1, 65), default=8,
                                              help='Number of splits for parallel processing. Range: 1-64')
         _api_precision_compare_parser(api_precision_compare_cmd_parser)
         _run_overflow_check_parser(run_overflow_check_cmd_parser)
@@ -92,9 +92,9 @@ def main():
     elif framework_args.framework == Const.MS_FRAMEWORK:
         from msprobe.mindspore.api_accuracy_checker.cmd_parser import add_api_accuracy_checker_argument
         from msprobe.visualization.graph_service import _ms_graph_service_parser, _ms_graph_service_command
-        add_api_accuracy_checker_argument(run_ut_cmd_parser)
+        add_api_accuracy_checker_argument(acc_check_cmd_parser)
         from msprobe.mindspore.api_accuracy_checker.cmd_parser import multi_add_api_accuracy_checker_argument
-        multi_add_api_accuracy_checker_argument(multi_run_ut_cmd_parser)
+        multi_add_api_accuracy_checker_argument(multi_acc_check_cmd_parser)
         from msprobe.mindspore.code_mapping.cmd_parser import add_ir_parser_arguments
         add_ir_parser_arguments(code_mapping_cmd_parser)
 
@@ -109,11 +109,11 @@ def main():
         if not is_torch_available:
             logger.error("PyTorch does not exist, please install PyTorch library")
             raise Exception("PyTorch does not exist, please install PyTorch library")
-        if sys.argv[3] == "run_ut":
-            run_ut_command(args)
+        if sys.argv[3] == "acc_check":
+            acc_check_command(args)
         elif sys.argv[3] == "parse":
             cli_parse()
-        elif sys.argv[3] == "multi_run_ut":
+        elif sys.argv[3] == "multi_acc_check":
             config = prepare_config(args)
             run_parallel_ut(config)
         elif sys.argv[3] == "api_precision_compare":
@@ -143,10 +143,10 @@ def main():
             compare_cli(args)
         elif sys.argv[3] == "merge_result":
             merge_result_cli(args)
-        elif sys.argv[3] == "run_ut":
+        elif sys.argv[3] == "acc_check":
             from msprobe.mindspore.api_accuracy_checker.main import api_checker_main
             api_checker_main(args)
-        elif sys.argv[3] == "multi_run_ut":
+        elif sys.argv[3] == "multi_acc_check":
             from msprobe.mindspore.api_accuracy_checker.main import mul_api_checker_main
             mul_api_checker_main(args)
         elif sys.argv[3] == "graph":
