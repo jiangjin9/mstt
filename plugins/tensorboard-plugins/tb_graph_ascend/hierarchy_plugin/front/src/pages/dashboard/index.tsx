@@ -14,65 +14,34 @@
  * limitations under the License.
  */
 
-import { useState } from "react";
-import { Layout, ConfigProvider, theme } from "antd";
+import { Layout, ConfigProvider, theme, Typography } from "antd";
 import "./index.less";
+import useParentTheme from "./useTheme";
 
+const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Header, Sider, Content, Footer } = Layout;
+const Text = Typography.Text;
 
 const Dashboard = () => {
-  const { defaultAlgorithm, darkAlgorithm } = theme;
-
-  const getInitialTheme = () => {
-    return (localStorage.getItem("app-theme") as "light" | "dark") || "light";
-  };
-
-  const [themeType, setThemeType] = useState<"light" | "dark">(
-    getInitialTheme()
-  );
-
-  const toggleTheme = () => {
-    const newTheme = themeType === "light" ? "dark" : "light";
-    setThemeType(newTheme);
-    localStorage.setItem("app-theme", newTheme);
-  };
-
-  const getThemeToken = (themeType: "light" | "dark") => {
-    if (themeType === "dark") {
-      return {
-        colorBgContainer: "#1a1a1a",
-        colorBgLayout: "#0f0f0f",
-      };
-    } else {
-      return {
-        colorBgContainer: "#ffffffff",
-        colorBgLayout: "#ffffffff",
-      };
-    }
-  };
+  const { themeType, themeToken } = useParentTheme();
 
   return (
     <ConfigProvider
       theme={{
         algorithm: themeType === "dark" ? darkAlgorithm : defaultAlgorithm,
-        token: getThemeToken(themeType),
+        token: themeToken,
       }}
     >
       <Layout className="dashboard-layout">
         <Sider width={48} className="sider">
-          Sider
+          <Text>Sider</Text>
         </Sider>
         <Layout>
           <Sider width={240} className="control-sider">
-            <div>Control Sider</div>
+            <Text>Control Sider</Text>
           </Sider>
           <Layout>
-            <Header className="header">
-              <span>Header</span>
-              <button onClick={toggleTheme}>
-                切换为 {themeType === "light" ? "暗色" : "亮色"}
-              </button>
-            </Header>
+            <Header className="header">Header</Header>
             <Content className="content">Content</Content>
             <Footer className="footer">Footer</Footer>
           </Layout>

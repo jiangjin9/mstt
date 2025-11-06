@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && cp dist/index.html ../server/static/",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -14,7 +14,6 @@
     "axios": "^1.13.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-router-dom": "^7.9.4",
     "zustand": "^5.0.8"
   },
   "devDependencies": {
