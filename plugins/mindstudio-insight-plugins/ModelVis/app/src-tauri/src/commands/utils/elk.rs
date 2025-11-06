@@ -457,27 +457,26 @@ where
         loop {
             match rx.recv().await {
                 Some(CommandEvent::Stdout(line)) => {
-                    output.push_str(&String::from_utf8_lossy(&line));
+                    output.push_str(&StdString::from_utf8_lossy(&line));
                 }
                 Some(CommandEvent::Stderr(line)) => {
-                    eprintln!("elk stderr: {}", String::from_utf8_lossy(&line));
+                    eprintln!("elk stderr: {}", StdString::from_utf8_lossy(&line));
                 }
                 Some(CommandEvent::Error(err)) => {
-                    break Err(format!("Process error: {}", err));
+                    break Err(format!("Process error: {}", err).into());
                 }
                 Some(CommandEvent::Terminated(payload)) => {
                     if payload.code != Some(0) {
-                        break Err(format!("Process exited with code: {:?}", payload.code));
+                        break Err(format!("Process exited with code: {:?}", payload.code).into());
                     }
-                    break Ok(output);
+                    break Ok(output.into());
                 }
-                None => break Ok(output), // channel closed
+                None => break Ok(output.into()), // channel closed
                 _ => continue,
             }
         }
     };
 
-    // 👇 无论成功失败，都删除临时文件
     let _ = std::fs::remove_file(&dst);
 
     result
