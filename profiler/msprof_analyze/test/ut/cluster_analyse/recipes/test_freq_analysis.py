@@ -16,10 +16,14 @@
 
 import random
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 
 from msprof_analyze.cluster_analyse.recipes.freq_analysis.freq_analysis import FreqAnalysis
+from msprof_analyze.prof_common.constant import Constant
+
+NAMESPACE = "msprof_analyze.cluster_analyse.recipes"
 
 
 class TestFreqAnalysis(unittest.TestCase):
@@ -81,3 +85,15 @@ class TestFreqAnalysis(unittest.TestCase):
         recipe.reducer_func(mapper_res)
         self.assertEqual(recipe.free_freq_ranks, rank_case[1])
         self.assertEqual(recipe.abnormal_freq_ranks, rank_case[2])
+
+    @patch("msprof_analyze.prof_common.path_manager.PathManager.check_output_directory_path")
+    @patch(NAMESPACE + ".base_recipe_analysis.BaseRecipeAnalysis.dump_data")
+    @patch(NAMESPACE + ".base_recipe_analysis.BaseRecipeAnalysis.mapper_func")
+    def test_run_should_save_db(self, mock_mapper_func, mock_dump_data, mock_check_output_directory_path):
+        mock_mapper_func.return_value = [
+            ([800, 1800], 0),
+            ([800, 1800, 1150], 1),
+        ]
+        params = {Constant.EXPORT_TYPE: Constant.DB}
+        recipe = FreqAnalysis(params)
+        recipe.run(context=None)
