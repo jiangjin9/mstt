@@ -23,21 +23,11 @@ import {
   ApartmentOutlined,
 } from "@ant-design/icons";
 
+import MetaContent from "./MetaContent";
+
 import styles from "./index.module.less";
 import useGlobalStore from "../../store/useGlobalStore";
-import {
-  CURRENT_BOARD_SIDER,
-  CURRENT_PAGE,
-  CURRENT_TAB,
-} from "../../common/constant";
-
-const text = <span>标题</span>;
-const content = (
-  <div>
-    <p>内容</p>
-    <p>内容</p>
-  </div>
-);
+import { CURRENT_PAGE, CURRENT_TAB } from "../../common/constant";
 
 const AppSider = (params: any) => {
   const { troggleTheme } = params;
@@ -50,7 +40,7 @@ const AppSider = (params: any) => {
 
   return (
     <div className={styles.siderContainer}>
-      <Popover placement="left" title={text} overlay={content} trigger="click">
+      <Popover placement="left" content={MetaContent} trigger="click">
         <Button
           className={
             styles.siderButton +
