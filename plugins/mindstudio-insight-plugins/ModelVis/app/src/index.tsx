@@ -19,6 +19,7 @@ import App from "./App"
 import "styles/index.css"
 import "./bootstrap"
 import WorkerMessage from "ModelStructure/common/WorkerMessage"
+import ListenEvent from "ModelStructure/common/ListenEvent"
 
 const root = createRoot(document.getElementById("root") as HTMLDivElement)
 
@@ -26,5 +27,6 @@ root.render(
   <StrictMode>
     <App />
     <WorkerMessage />
+    <ListenEvent />
   </StrictMode>
 )

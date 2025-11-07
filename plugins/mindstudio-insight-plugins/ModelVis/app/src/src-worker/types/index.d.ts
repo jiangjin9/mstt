@@ -45,6 +45,14 @@ type RenderData = NodesEdges & {
     highlightNode?: RenderNode[];
 }
 
+type NodesMap = {
+    [key: string]: RenderNode
+}
+
+type EdgesMap = {
+    [key: string]: RenderEdge
+}
+
 type PolygonOption = {
     type: string;
     width?: number;

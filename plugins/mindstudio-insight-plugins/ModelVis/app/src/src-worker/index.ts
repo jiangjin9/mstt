@@ -3,13 +3,14 @@
  */
 
 import type { Renderer } from './tools/Renderer';
-import { generatePath } from 'src-worker/tools/node';
+import { generatePath, nodesArrayToMap } from 'src-worker/tools/node';
 import { FuzzySearch } from 'src-worker/tools/FuzzySearch';
 import { Thumbnail } from 'src-worker/tools/Thumbnail';
 import { selectBackend } from './tools/detection'
 import { WebGPURenderer } from './webgpu/WebGPURenderer'
 import { WebGL2Renderer } from './webgl2/WebGL2Renderer'
 import { NativeRenderer } from './nativeRender/NativeRenderer'
+import { edgesArrayToMap } from './tools/edge';
 
 let renderer: Renderer | null = null;
 let thumbnailRenderer: Thumbnail | null = null;
@@ -18,6 +19,12 @@ let dynamicNodes: RenderNode[] = []
 let transform: RenderOptions['transform'];
 let viewport: RenderOptions['viewport'];
 let graphTheme: Theme
+
+// 为了方便fsg高亮时筛选数据，保留一份以 node.id 或 edge.source->edge.target 为key的数据
+let nodesIdMap: NodesMap = {}
+let edgesIdMap: EdgesMap = {}
+let fsgHighlightData: HitTestResult[] = []
+let hitHighlightData: HitTestResult[] = []
 
 const fuzzy = new FuzzySearch({ keys: ['id', 'opType'], threshold: 0.6 });
 
@@ -37,7 +44,6 @@ const createRenderer = async (canvas: OffscreenCanvas, hlOffscreenCanvas: Offscr
 
 const handleRustLayout = (payload: RustLayoutPayload) => {
     renderData = payload.data;
-
     dynamicNodes = [];
     for (const node of renderData.nodes) {
         if (node.dynamic || node.opType === 'Concat') dynamicNodes.push(node);
@@ -48,6 +54,8 @@ const handleRustLayout = (payload: RustLayoutPayload) => {
     }
 
     fuzzy.setCollection(renderData.nodes);
+    nodesIdMap = nodesArrayToMap(renderData.nodes)
+    edgesIdMap = edgesArrayToMap(renderData.edges)
 }
 
 const handleInit = async (payload: InitPayload) => {
@@ -62,6 +70,8 @@ const handleInit = async (payload: InitPayload) => {
 const handleNewProj = (payload: NewProjectPayload) => {
     renderData = payload.data;
     renderer?.setData(renderData)
+    nodesIdMap = nodesArrayToMap(renderData.nodes)
+    edgesIdMap = edgesArrayToMap(renderData.edges)
 }
 
 const handleResize = (payload: ResizePayload) => {
@@ -88,11 +98,12 @@ const handleHitTest = (payload: HitTestPayload) => {
     if (renderer === null) return
     const { clientX, clientY } = payload;
     const hitDataList = renderer.queryAtPoint(clientX, clientY)
-    renderer.setHighlightData(hitDataList)
 
     const firstHitdata = hitDataList?.[0]
-
     self.postMessage({ type: 'hit-test/ret', data: firstHitdata ?? {} });
+
+    hitHighlightData = hitDataList
+    renderHighlightData()
 }
 
 const handleSearch = (payload: SearchPayload) => {
@@ -105,13 +116,24 @@ const handleToggleDynOp = (payload: ToggleDynOpPayload) => {
 }
 
 const handleInitFsg = (payload: InitFsgsPayload) => {
-    const fsg = payload.fsgs.map(fsg => generatePath(fsg, renderData.nodes));
+    const fsg: RenderData['fsg'] = []
+    fsgHighlightData = []
+    payload.fsgNodes.forEach(nodeIds => {
+        fsg.push(generatePath(nodeIds, nodesIdMap))
+        nodeIds.forEach(nodeId => fsgHighlightData.push({ type: 'node', data: nodesIdMap[nodeId] }))
+    })
+    payload.fsgEdges.forEach(edges => edges.forEach(
+        ({ from, to }) => fsgHighlightData.push({ type: 'edge', data: edgesIdMap[`${from}->${to}`] })
+    ))
     renderer?.setFsgData(fsg)
+    renderHighlightData()
 }
 
 const handleToggleFsg = (payload: ToggleFsgsPayload) => {
     if (!payload.display) {
         renderer?.setFsgData([])
+        fsgHighlightData = []
+        renderHighlightData()
     }
 }
 
@@ -133,11 +155,17 @@ const handleDrawThumbnail = () => {
 }
 
 const handleHighlight = (payload: HighlightPayload) => {
-    renderer?.setHighlightData(payload.target)
+    hitHighlightData = payload.target
+    renderHighlightData()
 }
 
 const handleClearHighlight = () => {
-    renderer?.setHighlightData([])
+    hitHighlightData = []
+    renderHighlightData()
+}
+
+const renderHighlightData = () => {
+    renderer?.setHighlightData(fsgHighlightData.concat(hitHighlightData))
 }
 
 const handleDestroy = () => {
@@ -146,6 +174,9 @@ const handleDestroy = () => {
     renderData = { nodes: [], edges: [], clusters: [] };
     transform = { x: 0, y: 0, scale: 1 };
     viewport = { width: 0, height: 0 };
+    nodesIdMap = {}
+    edgesIdMap = {}
+    fsgHighlightData = []
 }
 
 const Handlers: PayloadHandlers = {

@@ -14,9 +14,8 @@
 // limitations under the License.
 
 import { joinCls } from "libs"
-import { useContext } from "react"
 import { Tooltip } from "ui"
-import PropertiesContext from "../context"
+import { useI18n } from "hooks"
 
 type MetadataItemProps = {
   i18nKey: string
@@ -25,7 +24,7 @@ type MetadataItemProps = {
 }
 
 const MetadataItem = ({ i18nKey, value, tooltip }: MetadataItemProps) => {
-  const { t } = useContext(PropertiesContext)
+  const t = useI18n()
 
   const valueLabel = <div className={joinCls(
     "font-mono font-semibold text-slate-700 text-sm dark:text-slate-200",
@@ -55,8 +54,6 @@ type Props = {
 }
 
 const Metadata = ({ node }: Props) => {
-  const { t } = useContext(PropertiesContext)
-
   const opType = node.opType
   const split = node.output?.[0]?.split(":");
   const name = node.output.length === 0

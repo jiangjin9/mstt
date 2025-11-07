@@ -18,8 +18,7 @@ export class EdgeLayer extends Layer {
 
     constructor(gl: WebGL2RenderingContext, edgeProgram: EdgeProgram, uniformData: Float32Array, edgeOption: PolygonOption) {
         super(gl)
-        this.type = edgeOption.type;
-        this.maxCapacity = this.type === 'edges' ? this.maxCapacity : 100
+        this.type = edgeOption.type
         this.edgeProgram = edgeProgram
         this.edgeInstanceData = new Float32Array(this.maxCapacity * 14)
         this.uniformData = uniformData

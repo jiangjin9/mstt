@@ -56,9 +56,8 @@ export const drawThumbnail = () => {
 export const workerNewProj = (data: NodesEdges) =>
     WebWorker.postMessage({ type: "new-proj", data })
 
-export const workerTransform = (translate: Translate, zoom: number) =>{
+export const workerTransform = (translate: Translate, zoom: number) => {
     WebWorker.postMessage({ type: "transform", translate, zoom })
-
 }
 
 type MainThreadResizePayload = Omit<ResizePayload, "type">
@@ -110,8 +109,9 @@ export const workerHighlight = (target: HitTestResult[]) =>
 export const workerToggleDynOp = (mark: boolean) =>
     WebWorker.postMessage({ type: "toggle-dyn-op", mark })
 
-export const workerInitFsgs = (fsgs: string[][]) =>
-    WebWorker.postMessage({ type: "init-fsgs", fsgs })
+export const workerInitFsgs = (fsgNodes: FsgTableRow['nodes'], fsgEdges: FsgTableRow['edges']) => {
+    WebWorker.postMessage({ type: "init-fsgs", fsgNodes, fsgEdges })
+}
 
 export const workerToggleFsgs = (display: boolean) =>
     WebWorker.postMessage({ type: "toggle-fsgs", display })

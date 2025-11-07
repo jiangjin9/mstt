@@ -216,3 +216,11 @@ export const boxIntersectsScreen = (bbox: BoundingBox, expandPx: number, transfo
 
     return !disjoint
 }
+
+export const edgesArrayToMap = (edgesArray: NodesEdges['edges']): EdgesMap => {
+    const edgesMap: EdgesMap = {}
+    edgesArray.forEach(edge => {
+        edgesMap[`${edge.source}->${edge.target}`] = edge
+    })
+    return edgesMap
+}

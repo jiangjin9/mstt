@@ -24,8 +24,7 @@ export class NodeLayer extends Layer {
     ) {
         super(gl)
         this.nodeProgram = nodeProgram
-        this.type = nodeOption.type;
-        this.maxCapacity = this.type === 'nodes' ? this.maxCapacity : 10
+        this.type = nodeOption.type
         this.instanceData = new Float32Array(this.maxCapacity * 2 * 14)
         this.uniformData = uniformData
     }

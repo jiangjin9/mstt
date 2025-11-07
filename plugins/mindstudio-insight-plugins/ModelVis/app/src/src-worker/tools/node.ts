@@ -2,17 +2,19 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-const collectPoints = (fsg: string[], nodes: RenderNode[]) => {
+const collectPoints = (nodeIds: string[], nodesMap: NodesMap) => {
     const points: Point[] = [];
 
-    for (const { id, x, y, width, height } of nodes) {
-        if (fsg.includes(id)) {
-            points.push({ x, y });
-            points.push({ x: x + width, y });
-            points.push({ x: x + width, y: y + height });
-            points.push({ x, y: y + height });
-        }
-    }
+    nodeIds.forEach(nodeId => {
+        if (nodesMap[nodeId] === undefined) return;
+        const { x, y, width, height } = nodesMap[nodeId];
+        points.push(
+            { x, y },
+            { x: x + width, y },
+            { x: x + width, y: y + height },
+            { x, y: y + height },
+        );
+    });
     return points;
 }
 
@@ -64,8 +66,8 @@ const crossProduct = (o: Point, a: Point, b: Point) => {
     return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
 
-export const generatePath = (fsg: string[], nodes: RenderNode[]) => {
-    const points = collectPoints(fsg, nodes);
+export const generatePath = (nodeIds: string[], nodesMap: NodesMap) => {
+    const points = collectPoints(nodeIds, nodesMap);
     return convexHull(points);
 }
 
@@ -76,4 +78,12 @@ export const pointToNodeDistance = (px: number, py: number, node: RenderNode): n
     const dy = Math.abs(py - cy) - node.height / 2
 
     return Math.max(dx, dy)
+}
+
+export const nodesArrayToMap = (nodesArray: NodesEdges['nodes']): NodesMap => {
+    const nodesMap: NodesMap = {}
+    nodesArray.forEach(node => {
+        nodesMap[node.id] = node
+    })
+    return nodesMap
 }

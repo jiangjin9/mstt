@@ -62,11 +62,12 @@ type HighlightPayload = {
 type HitTestResult = {
     type: "node" | "edge"
     data: RenderNode | RenderEdge
-  }
+}
 
 type InitFsgsPayload = {
     type: "init-fsgs"
-    fsgs: string[][]
+    fsgNodes: string[][]
+    fsgEdges: FsgInstance['edges'][]
 }
 
 type ToggleFsgsPayload = {

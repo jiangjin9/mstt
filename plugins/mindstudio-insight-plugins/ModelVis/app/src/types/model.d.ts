@@ -67,6 +67,7 @@ type ModelData = {
     name: string
     nodes: ModelNodes
     parameters: ModelParameters
+    clusters: { [key: string]: ModelData }
 }
 
 type RenderNode = BoundingRect & {
@@ -121,12 +122,17 @@ type NodeId = {
 type FsgInstance = {
     node_num: number
     node_ids: NodeId[]
+    edges: Array<{
+        from: string
+        to: string
+    }>
 }
 
 type FsgRet = {
     optype_struct: string
     total: number
     instances: FsgInstance[]
+    structure: { tid: number | string }
 }
 
 type FsgTableRow = {
@@ -139,6 +145,7 @@ type FsgTableRow = {
     meanMteTime: number
     totalMteTime: number
     nodes: string[][]
+    edges: FsgInstance['edges'][]
     fsgIndex: number
 }
 

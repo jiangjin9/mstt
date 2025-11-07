@@ -35,6 +35,7 @@ import {
   currentGraphAtom,
   searchResultAtom,
   searchVisibleAtom,
+  useSelectionHistory,
   zoomAtom,
 } from "stores"
 import { workerHighlight, workerSearch } from "worker-apis"
@@ -47,6 +48,7 @@ type NodeProps = {
 const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
   const { id, opType, x, y, width, height } = node
   const zoom = useAtomValue(zoomAtom)
+  const { update } = useSelectionHistory()
 
   const scrollToOp = () => {
     startAnimation({
@@ -54,6 +56,7 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
       y: innerHeight / 2 - (y + height / 2) * zoom
     }, 500)
     workerHighlight([{ type: "node", data: node }])
+    update(node.id)
   }
 
   return <div

@@ -107,8 +107,6 @@ const SubGraphList = ({ height, isOpen, selectedKeys, setSelectedKeys }: SubGrap
         return oVal
       }))
       if (translateCache[selectedKeys[0].join('')] === undefined) {
-        console.log(selectedKeys[0]);
-
         const firstNode = selectGraphData.nodes[0]
         setTranslate({
           x: innerWidth / 2 - (firstNode.x + firstNode.width / 2) * zoom,

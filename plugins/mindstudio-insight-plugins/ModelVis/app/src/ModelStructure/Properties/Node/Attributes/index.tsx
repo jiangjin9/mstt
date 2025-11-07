@@ -13,13 +13,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useContext } from "react"
 import Divider from "../../Divider"
-import PropertiesContext from "../../context"
 import { Attribute } from "./Attribute"
+import { useI18n } from "hooks"
 
 export const getAttributes = (attributes: [string, AttrValue][], renderList: JSX.Element[]) => {
-  const { t } = useContext(PropertiesContext)
+  const t = useI18n()
 
   if (!attributes.length) {
     return

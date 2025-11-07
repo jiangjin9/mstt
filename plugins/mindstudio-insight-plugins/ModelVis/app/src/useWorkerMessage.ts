@@ -19,19 +19,17 @@ import {
     searchResultAtom,
     thumbnailInfoAtom,
     useSelectionHistory,
-    graphDataAtom
 } from "./stores"
 import WebWorker from "./worker"
-import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
-const PARSE_GRAPH_EVENT = "parse_graph_success"
+
+
 
 const useWorkerMessage = () => {
     const setSearchResult = useSetAtom(searchResultAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
     const setThumbnailInfo = useSetAtom(thumbnailInfoAtom)
-    const setGraphData = useSetAtom(graphDataAtom)
     const { update, clear } = useSelectionHistory()
 
     useEffect(() => {
@@ -61,15 +59,6 @@ const useWorkerMessage = () => {
                     break
             }
         }
-
-        listen<GraphData>(PARSE_GRAPH_EVENT, (event: any) => {
-            if (event.payload.model?.name) {
-                setGraphData(oVal => {
-                    oVal[event.payload.paths.join('')] = event.payload
-                    return { ...oVal }
-                })
-            }
-        })
     }, [])
 }
 
