@@ -36,7 +36,7 @@ export default async function request<T = any>(options: RequestOptions): Promise
                 params.metaData.type = 'rank' in params.metaData ? 'db' : 'json';
             }
         }
-        const baseURL = '/api';
+        const baseURL = '/data/plugin/graph_ascend';
         const fullUrl = baseURL ? `${baseURL.replace(/\/$/, '')}/${url.replace(/^\//, '')}` : url;
 
         const response: AxiosResponse<T> = await axios({

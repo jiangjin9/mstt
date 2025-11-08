@@ -18,37 +18,47 @@ import styles from "./index.module.less";
 
 import CustomSelect from "../../../components/CustomSelect";
 import useGraphStore from "../../../store/useGraphStore";
+import { useEffect } from "react";
 
 const MetaContent = () => {
-  const { currentMetaDir, metaDirOptions } = useGraphStore();
+  const {
+    currentMetaDir,
+    metaDirOptions,
+    currentMeataFile,
+    metaFileOptions,
+    setCurrentMetaDir,
+    updateCurrentMetaFileByDir,
+  } = useGraphStore();
+
+  useEffect(() => {
+    updateCurrentMetaFileByDir(currentMetaDir);
+  }, [currentMetaDir]);
   const handleChange = (value: string) => {
     console.log(`selected ${value}`);
   };
+
   return (
     <div className={styles.metaContent}>
       <div className={styles.metaItem}>
         <CustomSelect
           label="目录"
-          defaultValue={currentMetaDir}
+          value={currentMetaDir}
           style={{ width: 368, marginBottom: 16 }}
-          onChange={handleChange}
+          onChange={(value) => {
+            setCurrentMetaDir(value);
+          }}
           options={metaDirOptions}
         />
         <CustomSelect
           label="文件"
-          defaultValue="lucy"
+          value={currentMeataFile}
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
-          options={[
-            { value: "jack", label: "Jack" },
-            { value: "lucy", label: "Lucy" },
-            { value: "Yiminghe", label: "yiminghe" },
-            { value: "disabled", label: "Disabled", disabled: true },
-          ]}
+          options={metaFileOptions}
         />
         <CustomSelect
           label="Step"
-          defaultValue="lucy"
+          value="lucy"
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
           options={[

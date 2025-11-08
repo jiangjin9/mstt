@@ -22,22 +22,39 @@ import type { DefaultOptionType } from 'antd/es/select';
 
 
 interface GraphStorType {
+    currentMetaDir: string;
+    currentMeataFile: string;
     metaData: ApiResponse<MetaDataType>;
     metaDirOptions: DefaultOptionType[];
-    currentMetaDir: string;
+    metaFileOptions: DefaultOptionType[];
 
     setCurrentMetaDir: (dir: string) => void;
-
     featchMetaData: () => Promise<void>;
+    updateCurrentMetaFileByDir: (dir: string) => void;
 }
 
-const useGraphStore = create<GraphStorType>((set) => ({
+const useGraphStore = create<GraphStorType>((set, get) => ({
+    currentMetaDir: '',
+    currentMeataFile: '',
     metaData: {} as ApiResponse<MetaDataType>,
     metaDirOptions: [] as DefaultOptionType[],
-    currentMetaDir: '',
-
+    metaFileOptions: [] as DefaultOptionType[],
 
     setCurrentMetaDir: (dir: string) => set({ currentMetaDir: dir }),
+    setCurrentMeataFile: (file: string) => set({ currentMeataFile: file }),
+
+    updateCurrentMetaFileByDir: (dir: string) => {
+        const metaFileList = get().metaData?.data?.[dir]?.tags || [];
+        const metaFileOptions = metaFileList.map((item) => {
+            return {
+                value: item,
+                label: item,
+            };
+        })
+        const currentMetaFile = get().metaData?.data?.[dir]?.tags[0];
+        set({ currentMeataFile: currentMetaFile });
+        set({ metaFileOptions: metaFileOptions });
+    },
 
     featchMetaData: async () => {
         const result = await loadGraphFileInfoList<MetaDataType>();

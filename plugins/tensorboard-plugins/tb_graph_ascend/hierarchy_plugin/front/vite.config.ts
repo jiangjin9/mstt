@@ -24,7 +24,7 @@ export default defineConfig({
     port: 3000,
     open: true,
     proxy: {
-      '/api': {
+      '/data/plugin/graph_ascend': {
         target: 'http://127.0.0.1:6006',
         changeOrigin: true,
         secure: false,

@@ -34,7 +34,7 @@ interface GlobalStateType {
 
 }
 
-const useGlobalStore = create<GlobalStateType>((set, get) => ({
+const useGlobalStore = create<GlobalStateType>((set) => ({
     metaData: {} as ApiResponse<MetaDataType>,
     currentTab: CURRENT_TAB.PRECISION_TAB,
     currentPage: CURRENT_PAGE.DASHBOARD,
