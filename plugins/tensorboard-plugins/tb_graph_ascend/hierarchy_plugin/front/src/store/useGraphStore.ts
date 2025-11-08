@@ -17,33 +17,74 @@ import { create } from 'zustand';
 import { loadGraphFileInfoList } from '../api/board';
 
 import type { ApiResponse } from '../common/type';
-import type { MetaDataType } from './types/useGlobalStaore';
+import type { MetaDataType } from './types/useGlobalStore';
 import type { DefaultOptionType } from 'antd/es/select';
+import type { CurrentMetaDataType } from '../common/type';
 
 
 interface GraphStorType {
     currentMetaDir: string;
-    currentMeataFile: string;
+    currentMetaFile: string;
+    currentMetaFileType: 'json' | 'db';
+    currentMetaStep: number;
+    currentMetaRank: number;
+    currentMetaMicroStep: number;
+
+    currentLang: string;
+
+
     metaData: ApiResponse<MetaDataType>;
     metaDirOptions: DefaultOptionType[];
     metaFileOptions: DefaultOptionType[];
 
     setCurrentMetaDir: (dir: string) => void;
-    featchMetaData: () => Promise<void>;
     updateCurrentMetaFileByDir: (dir: string) => void;
+
+    getCurrentMeta: () => CurrentMetaDataType;
+
+    fetchMetaData: () => Promise<void>;
+
 }
 
 const useGraphStore = create<GraphStorType>((set, get) => ({
     currentMetaDir: '',
-    currentMeataFile: '',
+    currentMetaFile: '',
+    currentMetaFileType: 'db',
+    currentMetaStep: 0,
+    currentMetaRank: 0,
+    currentMetaMicroStep: 0,
+    currentLang: 'zh-CN',
+
     metaData: {} as ApiResponse<MetaDataType>,
     metaDirOptions: [] as DefaultOptionType[],
     metaFileOptions: [] as DefaultOptionType[],
+    currentMetaDataType: {} as CurrentMetaDataType,
 
+    getCurrentMeta: () => {
+        const currentMetaDir = get().currentMetaDir;
+        const currentMetaFile = get().currentMetaFile;
+        const currentMetaFileType = get().currentMetaFileType;
+        return {
+            run: currentMetaDir,
+            tag: currentMetaFile,
+            type: currentMetaFileType,
+            lang: 'zh-CN',
+            microStep: 0,
+            step: 0,
+            rank: 0,
+        }
+
+    },
     setCurrentMetaDir: (dir: string) => set({ currentMetaDir: dir }),
-    setCurrentMeataFile: (file: string) => set({ currentMeataFile: file }),
+    setCurrentMetaFile: (file: string) => set({ currentMetaFile: file }),
+    setCurrentMetaFileType: (type: GraphStorType['currentMetaFileType']) => set({ currentMetaFileType: type }),
+    setCurrentMetaStep: (step: number) => set({ currentMetaStep: step }),
+    setCurrentMetaRank: (rank: number) => set({ currentMetaRank: rank }),
+    setCurrentMetaMicroStep: (microStep: number) => set({ currentMetaMicroStep: microStep }),
+    setCurrentLang: (lang: string) => set({ currentLang: lang }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
+        const type = get().metaData?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
         const metaFileList = get().metaData?.data?.[dir]?.tags || [];
         const metaFileOptions = metaFileList.map((item) => {
             return {
@@ -52,11 +93,12 @@ const useGraphStore = create<GraphStorType>((set, get) => ({
             };
         })
         const currentMetaFile = get().metaData?.data?.[dir]?.tags[0];
-        set({ currentMeataFile: currentMetaFile });
+        set({ currentMetaFileType: type });
+        set({ currentMetaFile: currentMetaFile });
         set({ metaFileOptions: metaFileOptions });
     },
 
-    featchMetaData: async () => {
+    fetchMetaData: async () => {
         const result = await loadGraphFileInfoList<MetaDataType>();
         const metaDirectory = Object.keys(result.data || {});
         const metaDirOptions = metaDirectory.map((item) => {

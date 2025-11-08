@@ -19,3 +19,13 @@ export interface ApiResponse<T = any> {
     data?: T; // 响应数据
     error?: string; // 错误信息
 }
+
+export interface CurrentMetaDataType {
+    run: string;
+    tag: string;
+    type: 'json' | 'db';
+    lang: 'zh-CN' | 'en';
+    microStep?: number;
+    step?: number;
+    rank?: number;
+}

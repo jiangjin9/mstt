@@ -19,7 +19,7 @@ export enum CURRENT_TAB {
     PRECISION_TAB,
     MATCH_TAB,
     SEARCH_TAB,
-    VISUALIZD_TAB,
+    VISUALIZED_TAB,
 }
 
 export enum CURRENT_PAGE {

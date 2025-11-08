@@ -17,6 +17,7 @@
 import { Layout } from "antd";
 import "./index.less";
 import BoardSider from "./components/BoardSider";
+import BoardContent from "./components/BoardContent";
 
 const { Header, Sider, Content, Footer } = Layout;
 
@@ -28,7 +29,9 @@ const Dashboard = () => {
       </Sider>
       <Layout>
         <Header className="header">Header</Header>
-        <Content className="content">Content</Content>
+        <Content className="content">
+          <BoardContent />
+        </Content>
         <Footer className="footer">Footer</Footer>
       </Layout>
     </Layout>

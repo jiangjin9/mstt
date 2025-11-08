@@ -29,7 +29,7 @@ import useGlobalStore from "../../store/useGlobalStore";
 import { CURRENT_PAGE, CURRENT_TAB } from "../../common/constant";
 
 const AppSider = (params: any) => {
-  const { troggleTheme } = params;
+  const { toggleTheme } = params;
   const { currentTab, setCurrentTab, setCurrentPage } = useGlobalStore();
 
   return (
@@ -89,12 +89,12 @@ const AppSider = (params: any) => {
         className={
           styles.siderButton +
           " " +
-          (currentTab === CURRENT_TAB.VISUALIZD_TAB ? styles.activeTab : "")
+          (currentTab === CURRENT_TAB.VISUALIZED_TAB ? styles.activeTab : "")
         }
         icon={<ApartmentOutlined />}
         variant="text"
         onClick={() => {
-          setCurrentTab(CURRENT_TAB.VISUALIZD_TAB);
+          setCurrentTab(CURRENT_TAB.VISUALIZED_TAB);
           setCurrentPage(CURRENT_PAGE.VISUALIZATION);
         }}
       />
@@ -102,7 +102,7 @@ const AppSider = (params: any) => {
         className={styles.siderButton}
         shape="circle"
         onClick={() => {
-          troggleTheme();
+          toggleTheme();
         }}
         variant="text"
       >

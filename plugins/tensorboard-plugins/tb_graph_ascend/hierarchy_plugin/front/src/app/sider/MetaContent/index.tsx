@@ -24,7 +24,7 @@ const MetaContent = () => {
   const {
     currentMetaDir,
     metaDirOptions,
-    currentMeataFile,
+    currentMetaFile,
     metaFileOptions,
     setCurrentMetaDir,
     updateCurrentMetaFileByDir,
@@ -51,7 +51,7 @@ const MetaContent = () => {
         />
         <CustomSelect
           label="文件"
-          value={currentMeataFile}
+          value={currentMetaFile}
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
           options={metaFileOptions}

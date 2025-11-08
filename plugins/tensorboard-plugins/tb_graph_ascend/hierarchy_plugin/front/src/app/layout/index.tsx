@@ -15,7 +15,7 @@
  */
 
 import { Layout, ConfigProvider, theme } from "antd";
-import useParentTheme from "./useTheme";
+import useTheme from "./useTheme";
 import AppContent from "../content";
 import AppSider from "../sider";
 import "./index.less";
@@ -26,11 +26,11 @@ const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Sider, Content } = Layout;
 
 const App = () => {
-  const { themeType, themeToken, troggleTheme } = useParentTheme();
-  const { featchMetaData } = useGraphStore();
+  const { themeType, themeToken, toggleTheme } = useTheme();
+  const { fetchMetaData } = useGraphStore();
 
   useEffect(() => {
-    featchMetaData();
+    fetchMetaData();
   }, []);
 
   return (
@@ -42,7 +42,7 @@ const App = () => {
     >
       <Layout>
         <Sider width={44} className="sider">
-          <AppSider troggleTheme={troggleTheme} />
+          <AppSider troggleTheme={toggleTheme} />
         </Sider>
         <Content className="content">
           <AppContent />

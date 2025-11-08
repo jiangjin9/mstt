@@ -17,7 +17,7 @@ import { create } from 'zustand';
 import { CURRENT_PAGE, CURRENT_BOARD_SIDER, CURRENT_TAB } from '../common/constant';
 
 import type { ApiResponse } from '../common/type';
-import type { MetaDataType } from './types/useGlobalStaore';
+import type { MetaDataType } from './types/useGlobalStore';
 
 
 
