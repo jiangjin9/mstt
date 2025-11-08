@@ -23,5 +23,14 @@ export default defineConfig({
   server: {
     port: 3000,
     open: true,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:6006',
+        changeOrigin: true,
+        secure: false,
+        // 重写路径：/xxx → /data/plugin/graph_ascend/xxx
+        rewrite: (path) => path.replace(/^\/api/, '/data/plugin/graph_ascend'),
+      },
+    },
   },
 })

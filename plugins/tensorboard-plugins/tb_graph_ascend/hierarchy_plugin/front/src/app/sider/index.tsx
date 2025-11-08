@@ -24,19 +24,13 @@ import {
 } from "@ant-design/icons";
 
 import MetaContent from "./MetaContent";
-
 import styles from "./index.module.less";
 import useGlobalStore from "../../store/useGlobalStore";
 import { CURRENT_PAGE, CURRENT_TAB } from "../../common/constant";
 
 const AppSider = (params: any) => {
   const { troggleTheme } = params;
-  const { currentTab } = useGlobalStore((state) => state);
-  const setCurrentTab = useGlobalStore((state) => state.setCurrentTab);
-  const setCurrentPage = useGlobalStore((state) => state.setCurrentPage);
-  const isActivate = (tab: CURRENT_TAB) => {
-    return currentTab === tab;
-  };
+  const { currentTab, setCurrentTab, setCurrentPage } = useGlobalStore();
 
   return (
     <div className={styles.siderContainer}>
@@ -45,7 +39,7 @@ const AppSider = (params: any) => {
           className={
             styles.siderButton +
             " " +
-            (isActivate(CURRENT_TAB.FILE_TAB) ? styles.activeTab : "")
+            (currentTab === CURRENT_TAB.FILE_TAB ? styles.activeTab : "")
           }
           icon={<FileOutlined />}
           variant="text"
@@ -55,7 +49,7 @@ const AppSider = (params: any) => {
         className={
           styles.siderButton +
           " " +
-          (isActivate(CURRENT_TAB.PRECISION_TAB) ? styles.activeTab : "")
+          (currentTab === CURRENT_TAB.PRECISION_TAB ? styles.activeTab : "")
         }
         icon={<AppstoreOutlined />}
         variant="text"
@@ -68,7 +62,7 @@ const AppSider = (params: any) => {
         className={
           styles.siderButton +
           " " +
-          (isActivate(CURRENT_TAB.MATCH_TAB) ? styles.activeTab : "")
+          (currentTab === CURRENT_TAB.MATCH_TAB ? styles.activeTab : "")
         }
         icon={<NodeIndexOutlined />}
         variant="text"
@@ -82,7 +76,7 @@ const AppSider = (params: any) => {
         className={
           styles.siderButton +
           " " +
-          (isActivate(CURRENT_TAB.SEARCH_TAB) ? styles.activeTab : "")
+          (currentTab === CURRENT_TAB.SEARCH_TAB ? styles.activeTab : "")
         }
         icon={<SearchOutlined />}
         variant="text"
@@ -95,7 +89,7 @@ const AppSider = (params: any) => {
         className={
           styles.siderButton +
           " " +
-          (isActivate(CURRENT_TAB.VISUALIZD_TAB) ? styles.activeTab : "")
+          (currentTab === CURRENT_TAB.VISUALIZD_TAB ? styles.activeTab : "")
         }
         icon={<ApartmentOutlined />}
         variant="text"

@@ -15,9 +15,12 @@
  */
 
 import styles from "./index.module.less";
+
 import CustomSelect from "../../../components/CustomSelect";
+import useGraphStore from "../../../store/useGraphStore";
 
 const MetaContent = () => {
+  const { currentMetaDir, metaDirOptions } = useGraphStore();
   const handleChange = (value: string) => {
     console.log(`selected ${value}`);
   };
@@ -26,15 +29,10 @@ const MetaContent = () => {
       <div className={styles.metaItem}>
         <CustomSelect
           label="目录"
-          defaultValue="lucy"
+          defaultValue={currentMetaDir}
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
-          options={[
-            { value: "jack", label: "Jack" },
-            { value: "lucy", label: "Lucy" },
-            { value: "Yiminghe", label: "yiminghe" },
-            { value: "disabled", label: "Disabled", disabled: true },
-          ]}
+          options={metaDirOptions}
         />
         <CustomSelect
           label="文件"

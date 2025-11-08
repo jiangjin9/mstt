@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import axios, { type AxiosResponse, AxiosError } from 'axios';
+import type { ApiResponse } from './type';
 interface RequestOptions {
     url: string; // 请求地址
     method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; // 请求方法，默认为 GET
@@ -22,11 +23,7 @@ interface RequestOptions {
     headers?: Record<string, string>; // 自定义请求头
     timeout?: number; // 超时时间（毫秒），默认 10 秒
 }
-interface ApiResponse<T = any> {
-    success: boolean; // 是否成功
-    data?: T; // 响应数据
-    error?: string; // 错误信息
-}
+
 export default async function request<T = any>(options: RequestOptions): Promise<ApiResponse<T>> {
     const { url, method = 'GET', data = null, params = null, headers = {}, timeout = 60000 * 3 } = options;
     const controller = new AbortController();
@@ -39,9 +36,11 @@ export default async function request<T = any>(options: RequestOptions): Promise
                 params.metaData.type = 'rank' in params.metaData ? 'db' : 'json';
             }
         }
+        const baseURL = '/api';
+        const fullUrl = baseURL ? `${baseURL.replace(/\/$/, '')}/${url.replace(/^\//, '')}` : url;
 
         const response: AxiosResponse<T> = await axios({
-            url,
+            url: fullUrl,
             method,
             data,
             params,

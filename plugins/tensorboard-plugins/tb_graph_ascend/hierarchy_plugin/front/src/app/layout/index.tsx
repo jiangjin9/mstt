@@ -19,12 +19,19 @@ import useParentTheme from "./useTheme";
 import AppContent from "../content";
 import AppSider from "../sider";
 import "./index.less";
+import { useEffect } from "react";
+import useGraphStore from "../../store/useGraphStore";
 
 const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Sider, Content } = Layout;
 
 const App = () => {
   const { themeType, themeToken, troggleTheme } = useParentTheme();
+  const { featchMetaData } = useGraphStore();
+
+  useEffect(() => {
+    featchMetaData();
+  }, []);
 
   return (
     <ConfigProvider

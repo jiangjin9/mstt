@@ -16,22 +16,36 @@
 import { create } from 'zustand';
 import { CURRENT_PAGE, CURRENT_BOARD_SIDER, CURRENT_TAB } from '../common/constant';
 
+import type { ApiResponse } from '../common/type';
+import type { MetaDataType } from './types/useGlobalStaore';
+
+
+
 interface GlobalStateType {
+
     currentTab: CURRENT_TAB
     currentPage: CURRENT_PAGE;
     currentBoardSider: CURRENT_BOARD_SIDER;
+
+
     setCurrentTab: (tab: GlobalStateType['currentTab']) => void;
     setCurrentPage: (page: GlobalStateType['currentPage']) => void;
     setCurrentBoardSider: (sider: GlobalStateType['currentBoardSider']) => void;
+
 }
 
-const useGlobalStore = create<GlobalStateType>((set) => ({
+const useGlobalStore = create<GlobalStateType>((set, get) => ({
+    metaData: {} as ApiResponse<MetaDataType>,
     currentTab: CURRENT_TAB.PRECISION_TAB,
     currentPage: CURRENT_PAGE.DASHBOARD,
     currentBoardSider: CURRENT_BOARD_SIDER.PRECISION_SIDER,
+
+    currentMetaDir: '',
+
     setCurrentTab: (tab: GlobalStateType['currentTab']) => set({ currentTab: tab }),
     setCurrentPage: (page: GlobalStateType['currentPage']) => set({ currentPage: page }),
-    setCurrentBoardSider: (sider: GlobalStateType['currentBoardSider']) => set({ currentBoardSider: sider })
+    setCurrentBoardSider: (sider: GlobalStateType['currentBoardSider']) => set({ currentBoardSider: sider }),
+
 }))
 
 export default useGlobalStore;
