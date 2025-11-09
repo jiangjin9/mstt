@@ -54,16 +54,10 @@ class BaseHookManager(ABC):
     def _pid(self):
         return os.getpid()
 
-    @property
-    @abstractmethod
-    def _is_recompute(self):
-        pass
-
     @staticmethod
     def reset_status():
         BaseHookManager.inner_switch = defaultdict(bool)
         BaseHookManager.inner_api_count = defaultdict(int)
-        BaseHookManager.hook_handle_dict.clear()
         BaseHookManager.params_grad_info.clear()
 
     @staticmethod
@@ -116,7 +110,7 @@ class BaseHookManager(ABC):
         pass
 
     @abstractmethod
-    def _register_backward_pre_hook(self, module, full_backward_name, output):
+    def _register_backward_pre_hook(self, module, full_backward_name, args, kwargs, output):
         pass
 
     @abstractmethod
@@ -221,8 +215,7 @@ class BaseHookManager(ABC):
                         full_forward_name,
                         module,
                         self._pid,
-                        module_input_output,
-                        self._is_recompute
+                        module_input_output
                     )
                 BaseHookManager.inner_switch[tid] = False
                 self.restore_gc_state(original_state)
@@ -258,7 +251,7 @@ class BaseHookManager(ABC):
                 if hook_type == Const.API:
                     full_forward_name = api_name + str(self._get_count(api_name)) + Const.SEP + Const.FORWARD
                     full_backward_name = api_name + str(self._get_count(api_name)) + Const.SEP + Const.BACKWARD
-                    output = self._register_backward_pre_hook(module, full_backward_name, output)
+                    output = self._register_backward_pre_hook(module, full_backward_name, args, kwargs, output)
 
                 with self._no_grad_context():
                     if hook_type == Const.MODULE:
@@ -271,8 +264,7 @@ class BaseHookManager(ABC):
                             api_name,
                             module,
                             self._pid,
-                            module_input_output,
-                            self._is_recompute
+                            module_input_output
                         )
                         self._init_params_grad_info(module, params_dict)
                     else:
@@ -281,8 +273,7 @@ class BaseHookManager(ABC):
                             full_forward_name,
                             module,
                             self._pid,
-                            module_input_output,
-                            self._is_recompute
+                            module_input_output
                         )
                         self._add_count(api_name)
                         BaseHookManager.inner_api_count[tid] -= 1
@@ -319,8 +310,7 @@ class BaseHookManager(ABC):
                     full_name,
                     module,
                     self._pid,
-                    module_input_output,
-                    self._is_recompute
+                    module_input_output
                 )
                 if hook_type == Const.MODULE:
                     params_dict = self._get_params_dict(module)

@@ -110,7 +110,7 @@ class TestFormDataProcessor(unittest.TestCase):
 
     @patch('pandas.read_csv')
     @patch.object(PathManager, 'check_file_size')
-    @patch.object(PathManager, 'check_path_readable')
+    @patch.object(PathManager, 'check_input_file_path')
     @patch('pathlib.Path.rglob')
     def test_read_summary_data_invalid_path(self, mock_rglob, mock_check_readable, mock_check_size, mock_read_csv):
         test_file = os.path.join(self.temp_dir, 'invalid_path', 'op_summary_1.csv')
@@ -134,7 +134,7 @@ class TestFormDataProcessor(unittest.TestCase):
 
     @patch('pandas.read_csv')
     @patch.object(PathManager, 'check_file_size')
-    @patch.object(PathManager, 'check_path_readable')
+    @patch.object(PathManager, 'check_input_file_path')
     @patch('pathlib.Path.rglob')
     def test_read_summary_data_invalid_node_path(self, mock_rglob, mock_check_readable, mock_check_size, mock_read_csv):
         test_file = os.path.join(self.temp_dir, 'device_0', 'invalid_node', 'op_summary_1.csv')
@@ -192,18 +192,46 @@ class TestOpSummaryAnalyzerBase(unittest.TestCase):
 
     @patch.object(PathManager, 'check_path_length')
     @patch.object(PathManager, 'remove_path_safety')
-    @patch.object(PathManager, 'check_path_writeable')
+    @patch.object(PathManager, 'check_output_directory_path')
     @patch.object(PathManager, 'make_dir_safety')
-    def test_on_rm_error(self, mock_make_dir, mock_check_writeable, mock_remove_path, mock_check_length):
-        mock_func = MagicMock()
-        mock_path = '/test/path'
-        mock_exc_info = (ValueError, ValueError("Some error"), None)
-        
-        with patch('os.chmod') as mock_chmod, patch('os.unlink') as mock_unlink:
-            OpSummaryAnalyzerBase.on_rm_error(mock_func, mock_path, mock_exc_info)
-            mock_chmod.assert_called_once_with(mock_path, stat.S_IWRITE)
-            mock_unlink.assert_called_once_with(mock_path)
+    def test_calculate_view_data(self, mock_make_dir, mock_check_output, mock_remove_path, mock_check_length):
+        summary_data = pd.DataFrame({
+            'Op Name': ['test_op'],
+            "Input Shapes": "1",
+            "Input Data Types": "Float",
+            "Output Shapes": "2",
+            'Task Duration(us)': [100],
+            "device_id": 1,
+            "node_id": 1
+        })
+        analyzer = OpSummaryAnalyzerBase('ASCEND_NEW', 'TimeToCsvAnalyzer', 'test_dir')
+        analyzer.columns_to_view = ['Task Duration(us)']
+        analyzer.calculate_fun = ['mean']
+        analyzer.attrs_to_group = ['Op Name']
+        result = analyzer.calculate_view_data(summary_data)
+        self.assertEqual(len(result), 1)
 
+
+class TestTimeToCsvAnalyzer(unittest.TestCase):
+    @patch.object(PathManager, 'check_path_length')
+    @patch.object(PathManager, 'remove_path_safety')
+    @patch.object(PathManager, 'check_output_directory_path')
+    @patch.object(PathManager, 'make_dir_safety')
+    def test_generate_deliverable(self, mock_make_dir, mock_check_output, mock_remove_path, mock_check_length):
+        analyzer = TimeToCsvAnalyzer('ASCEND_NEW', 'test_dir')
+        summary_data = pd.DataFrame({
+            'Op Name': ['test_op'],
+            "Input Shapes": "1",
+            "Input Data Types": "Float",
+            "Output Shapes": "2",
+            'Task Duration(us)': [100],
+            "device_id": 1,
+            "node_id": 1
+        })
+        with patch('pandas.DataFrame.to_csv'), \
+             patch("os.chmod") as mock_to_csv:
+            result = analyzer.generate_deliverable(summary_data, 1)
+            mock_to_csv.assert_called_once()
 
 
 class TestStatisticalInfoToHtmlAnalyzer(unittest.TestCase):
@@ -220,10 +248,10 @@ class TestStatisticalInfoToHtmlAnalyzer(unittest.TestCase):
 
     @patch.object(PathManager, 'check_path_length')
     @patch.object(PathManager, 'remove_path_safety')
-    @patch.object(PathManager, 'check_path_writeable')
+    @patch.object(PathManager, 'check_output_directory_path')
     @patch.object(PathManager, 'make_dir_safety')
-    def test_get_cal_num(self, mock_make_dir, mock_check_writeable, mock_remove_path, mock_check_length):
-        analyzer = StatisticalInfoToHtmlAnalyzer('ASCEND_NEW', 5, self.temp_dir)
+    def test_get_cal_num(self, mock_make_dir, mock_check_output, mock_remove_path, mock_check_length):
+        analyzer = StatisticalInfoToHtmlAnalyzer('ASCEND_NEW', 5, 'test_dir')
         result = analyzer.get_cal_num(10)
         self.assertEqual(result, 2)
         result = analyzer.get_cal_num(16)
@@ -235,7 +263,21 @@ class TestStatisticalInfoToHtmlAnalyzer(unittest.TestCase):
 
 
 class TestDeliverableGenerator(unittest.TestCase):
-    temp_dir = os.path.join(os.path.dirname(__file__), 'DT_CLUSTER_PREPROCESS')
+    @patch('pathlib.Path.rglob')
+    @patch.object(PathManager, 'check_file_size')
+    @patch.object(PathManager, 'check_input_file_path')
+    @patch.object(PathManager, 'check_output_directory_path')
+    @patch('pandas.read_csv')
+    def test_init(self, mock_pand_read, mock_check_output, mock_check_file, mock_file_size, mock_rglob):
+        mock_rglob.return_value = [MagicMock()]
+        params = {
+            'dir': 'test_dir',
+            'type': 'all',
+            'top_n': 10
+        }
+        with patch.object(PathManager, 'input_path_common_check'):
+            generator = DeliverableGenerator(params)
+            self.assertEqual(len(generator.analyzers), 2)
 
     def setUp(self):
         if os.path.exists(self.temp_dir):
@@ -248,8 +290,11 @@ class TestDeliverableGenerator(unittest.TestCase):
 
     @patch.object(FormDataProcessor, 'get_chip_type')
     @patch('pathlib.Path.rglob')
-    @patch.object(PathManager, 'input_path_common_check')
-    def test_init_invalid_type(self, mock_input_check, mock_rglob, mock_get_chip_type):
+    @patch.object(PathManager, 'check_file_size')
+    @patch.object(PathManager, 'check_input_file_path')
+    @patch.object(PathManager, 'check_output_directory_path')
+    @patch('pandas.read_csv')
+    def test_run(self, mock_pand_read, mock_check_output, mock_check_file, mock_file_size, mock_rglob):
         mock_rglob.return_value = [MagicMock()]
         mock_get_chip_type.return_value = 'ASCEND_NEW'
         
