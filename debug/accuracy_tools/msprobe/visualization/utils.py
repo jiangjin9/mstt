@@ -317,6 +317,7 @@ class ProcessInfo:
     current_progress = 0
     process_running = True
     error_msg = []
+    info_dict = {}
 
     @classmethod
     def reset(cls):
@@ -324,10 +325,34 @@ class ProcessInfo:
         cls.process_running = True
         cls.error_msg = []
 
+    @classmethod
+    def update_current_progress(cls, value):
+        if cls.current_progress != value:
+            cls.current_progress = value
+            cls.print_info()
+
+    @classmethod
+    def update_process_running(cls, value):
+        if cls.process_running != value:
+            cls.process_running = value
+            cls.print_info()
+
+    @classmethod
+    def update_error_msg(cls, value):
+        cls.error_msg.append(value)
+        cls.print_info()
+
+    @classmethod
+    def print_info(cls):
+        cls.info_dict["current_progress"] = cls.current_progress
+        cls.info_dict["process_running"] = cls.process_running
+        cls.info_dict["error_msg"] = cls.error_msg
+        logger.info(f'PROGRESS: {json.dumps(cls.info_dict)}')
+
 
 def get_log_msg_wrapper(fn):
     def decorated(self, msg):
-        ProcessInfo.error_msg.append(msg)
+        ProcessInfo.update_error_msg(msg)
         return fn(self, msg)
 
     return decorated
@@ -349,7 +374,7 @@ def monitor_progress(pbar_info, pbar, all_task_ids):
             break
         # 总进度取所有进程进度的平均值，但不超过数据库后处理进度
         current_progress = min(sum(task_progress.values()) // len(task_progress), POST_DB_PROCESS)
-        ProcessInfo.current_progress = current_progress // pbar_info.step_total
+        ProcessInfo.update_current_progress(current_progress // pbar_info.step_total)
         pbar.n = current_progress
         pbar.refresh()
         # 检查是否所有任务都已完成: 数据库后处理是否完成
@@ -379,7 +404,7 @@ def update_pbar_info(pbar_info, current_data, total_data):
             progress -= 1
         pbar_info.pbar.n = progress
         pbar_info.pbar.refresh()
-        ProcessInfo.current_progress = progress
+        ProcessInfo.update_current_progress(progress)
     elif pbar_info.progress_dict is not None:
         pbar_info.progress_dict[pbar_info.task_id] = progress
 
@@ -391,12 +416,12 @@ def post_process_db_pbar(pbar_info):
     elif pbar_info.pbar is not None:
         pbar_info.pbar.n = pbar_info.total
         pbar_info.pbar.refresh()
-        ProcessInfo.current_progress = pbar_info.total
+        ProcessInfo.update_current_progress(pbar_info.total)
 
 
 def post_process_pbar(pbar_info, pbar):
     pbar.n = pbar_info.total
-    ProcessInfo.current_progress = pbar_info.total // pbar_info.step_total
+    ProcessInfo.update_current_progress(pbar_info.total // pbar_info.step_total)
     pbar.set_description("[Graph] All tasks completed")
     pbar.refresh()
 

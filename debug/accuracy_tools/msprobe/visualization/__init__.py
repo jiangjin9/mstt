@@ -13,5 +13,5 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msprobe.visualization.public_interface import GraphArgs, build_or_compare_graph
+from msprobe.visualization.public_interface import GraphArgs, build_or_compare_graph, get_process_info
 from msprobe.visualization.utils import ParallelParam, ProcessInfo

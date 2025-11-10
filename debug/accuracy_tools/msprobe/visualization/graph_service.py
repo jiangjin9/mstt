@@ -588,7 +588,7 @@ def _run_with_progress(param, args, config: ProgressConfig):
     except Exception as e:
         logger.error(f"An unexpected error occurred: {e}")
     finally:
-        ProcessInfo.process_running = False
+        ProcessInfo.update_process_running(False)
         if config.use_monitor_thread and pbar_info:
             pbar_info.stop_monitor = True
 

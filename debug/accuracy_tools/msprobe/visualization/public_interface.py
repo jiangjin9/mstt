@@ -12,7 +12,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import json
+import time
 from dataclasses import dataclass
 
 from msprobe.core.common.log import logger, BaseLogger
@@ -21,6 +22,7 @@ from msprobe.visualization.graph_service import _graph_service_command
 
 # 记录error日志，给前端展示
 BaseLogger.error = get_log_msg_wrapper(BaseLogger.error)
+
 
 @dataclass
 class GraphArgs:
@@ -73,4 +75,24 @@ def build_or_compare_graph(args: GraphArgs):
     except Exception as e:
         logger.error(f"An unexpected error occurred: {e}")
     finally:
-        ProcessInfo.process_running = False
+        ProcessInfo.update_process_running(False)
+
+
+def get_process_info(proc, process):
+    try:
+        while True:
+            line = proc.stdout.readline()
+            if line == '':
+                if proc.poll() is not None:
+                    break
+            else:
+                line = line.strip()
+                if 'PROGRESS: ' in line:
+                    line = line.split('PROGRESS: ')[-1]
+                    info_dict = json.loads(line)
+                    process.current_progress = info_dict.get('current_progress')
+                    process.process_running = info_dict.get('process_running')
+                    process.error_msg = info_dict.get('error_msg')
+            time.sleep(0.1)
+    finally:
+        proc.stdout.close()
