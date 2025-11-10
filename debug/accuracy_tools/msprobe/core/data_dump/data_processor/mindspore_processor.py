@@ -31,7 +31,8 @@ from msprobe.core.common.file_utils import path_len_exceeds_limit
 from msprobe.mindspore.common.utils import convert_bf16_to_fp32, save_tensor_as_npy
 from msprobe.mindspore.common.log import logger
 from msprobe.mindspore.dump.hook_cell.api_register import get_api_register
-from msprobe.mindspore.common.utils import is_mindtorch
+from msprobe.mindspore.common.utils import is_mindtorch, cast_to_float_if_fp8
+from msprobe.mindspore.common.const import Const as MsConst
 
 has_adump = True
 try:
@@ -208,12 +209,31 @@ class MindsporeDataProcessor(BaseDataProcessor):
         return p2pop_info
 
     def _analyze_tensor(self, tensor, suffix):
+        dtype = str(tensor.dtype)
+        tensor = cast_to_float_if_fp8(tensor)
         tensor_stat = self.get_stat_info(tensor)
         tensor_json = {
             'type': 'mindspore.Tensor',
-            'dtype': str(tensor.dtype),
+            'dtype': dtype,
             'shape': tensor.shape
         }
+        if hasattr(tensor, "layout") and tensor.layout is not None:
+            layout_dic = {}
+            if hasattr(tensor.layout, "device_matrix") and tensor.layout.device_matrix is not None:
+                layout_dic['Device Matrix'] = tensor.layout.device_matrix
+            if hasattr(tensor.layout, "alias_name") and tensor.layout.alias_name is not None: 
+                layout_dic['Alias Name'] = tensor.layout.alias_name
+                interleaved = "Yes" if ("interleaved_parallel" in tensor.layout.alias_name) else "No"
+                layout_dic['Interleaved'] = interleaved
+            if hasattr(tensor.layout, "partial") and tensor.layout.partial is not None: 
+                layout_dic['Partial'] = tensor.layout.partial
+            if hasattr(tensor.layout, "tensor_map") and tensor.layout.tensor_map is not None: 
+                layout_dic['Tensor Map'] = tensor.layout.tensor_map
+            if hasattr(tensor.layout, "rank_list") and tensor.layout.rank_list is not None: 
+                layout_dic['Rank List'] = tensor.layout.rank_list
+            tensor_json['layout'] = layout_dic
+        if hasattr(tensor, "hsdp_effective_shard_size") and tensor.hsdp_effective_shard_size is not None:
+            tensor_json['hsdp_shard_size'] = tensor.hsdp_effective_shard_size
 
         # 将统计值存入全局 buffer，并返回占位索引
         stat_values = [
@@ -246,6 +266,7 @@ class MindsporeDataProcessor(BaseDataProcessor):
         dump_data_name, file_path = self.get_save_file_path(suffix)
         single_arg = MindsporeDataProcessor._analyze_tensor(self, tensor, suffix)
         single_arg.update({"data_name": dump_data_name})
+        tensor = cast_to_float_if_fp8(tensor)
         if self.config.async_dump:
             self._async_dump_cache[file_path] = tensor.copy()
         else:
@@ -329,6 +350,7 @@ class OverflowCheckDataProcessor(MindsporeDataProcessor):
     def maybe_save_overflow_data(self):
         if self.has_overflow:
             for file_path, tensor in self.cached_tensors_and_file_paths.items():
+                tensor = cast_to_float_if_fp8(tensor)
                 save_tensor_as_npy(tensor, file_path)
             self.real_overflow_nums += 1
             if self.overflow_nums != -1 and self.real_overflow_nums >= self.overflow_nums:
