@@ -342,11 +342,7 @@ int LibkinetoConfigManager::processCount(const std::string& jobId) const
     return count;
 }
 
-void LibkinetoConfigManager::updateNpuStatus(
-    const std::string& jobId,
-    int32_t pid,
-    int32_t status,
-    const std::string& msgType)
+void LibkinetoConfigManager::updateNpuStatus(NpuStatus& status,const std::string& msgType)
 {
     // jobId, pid为预留参数，目前无用
     std::lock_guard<std::mutex> guard(mutex_);
