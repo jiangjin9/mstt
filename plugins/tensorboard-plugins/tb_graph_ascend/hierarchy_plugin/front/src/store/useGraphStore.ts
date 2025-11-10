@@ -29,9 +29,7 @@ interface GraphStorType {
     currentMetaStep: number;
     currentMetaRank: number;
     currentMetaMicroStep: number;
-
-    currentLang: string;
-
+    currentLang: 'zh-CN' | 'en';
 
     metaData: ApiResponse<MetaDataType>;
     metaDirOptions: DefaultOptionType[];
@@ -40,13 +38,13 @@ interface GraphStorType {
     setCurrentMetaDir: (dir: string) => void;
     updateCurrentMetaFileByDir: (dir: string) => void;
 
-    getCurrentMeta: () => CurrentMetaDataType;
+    getCurrentSelection: () => CurrentMetaDataType;
 
     fetchMetaData: () => Promise<void>;
 
 }
 
-const useGraphStore = create<GraphStorType>((set, get) => ({
+const useGraphStore = create<GraphStorType>()((set, get) => ({
     currentMetaDir: '',
     currentMetaFile: '',
     currentMetaFileType: 'db',
@@ -60,19 +58,17 @@ const useGraphStore = create<GraphStorType>((set, get) => ({
     metaFileOptions: [] as DefaultOptionType[],
     currentMetaDataType: {} as CurrentMetaDataType,
 
-    getCurrentMeta: () => {
-        const currentMetaDir = get().currentMetaDir;
-        const currentMetaFile = get().currentMetaFile;
-        const currentMetaFileType = get().currentMetaFileType;
-        return {
-            run: currentMetaDir,
-            tag: currentMetaFile,
-            type: currentMetaFileType,
-            lang: 'zh-CN',
-            microStep: 0,
-            step: 0,
-            rank: 0,
+    getCurrentSelection: () => {
+        const selection = {
+            run: get().currentMetaDir,
+            tag: get().currentMetaFile,
+            type: get().currentMetaFileType,
+            lang: get().currentLang,
+            microStep: get().currentMetaMicroStep,
+            step: get().currentMetaStep,
+            rank: get().currentMetaRank,
         }
+        return selection;
 
     },
     setCurrentMetaDir: (dir: string) => set({ currentMetaDir: dir }),
@@ -81,7 +77,7 @@ const useGraphStore = create<GraphStorType>((set, get) => ({
     setCurrentMetaStep: (step: number) => set({ currentMetaStep: step }),
     setCurrentMetaRank: (rank: number) => set({ currentMetaRank: rank }),
     setCurrentMetaMicroStep: (microStep: number) => set({ currentMetaMicroStep: microStep }),
-    setCurrentLang: (lang: string) => set({ currentLang: lang }),
+    setCurrentLang: (lang: 'zh-CN' | 'en') => set({ currentLang: lang }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
         const type = get().metaData?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];

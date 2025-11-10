@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-import { Layout } from "antd";
-import "./index.less";
-import BoardSider from "./components/BoardSider";
-import BoardContent from "./components/BoardContent";
+import { Layout } from 'antd';
+import './index.less';
+import BoardSider from './components/BoardSider';
+import BoardContent from './components/BoardContent';
 
 const { Header, Sider, Content, Footer } = Layout;
 

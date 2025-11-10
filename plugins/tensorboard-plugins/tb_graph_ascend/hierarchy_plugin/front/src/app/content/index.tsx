@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { CURRENT_PAGE } from "../../common/constant";
+import { CURRENT_PAGE } from '../../common/constant';
 
-import Dashboard from "./dashboard";
-import Visualization from "./visualization";
-import useGlobalStore from "../../store/useGlobalStore";
+import Dashboard from './dashboard';
+import Visualization from './visualization';
+import useGlobalStore from '../../store/useGlobalStore';
 
 const AppContent = () => {
   const currentPage = useGlobalStore((state) => state.currentPage);

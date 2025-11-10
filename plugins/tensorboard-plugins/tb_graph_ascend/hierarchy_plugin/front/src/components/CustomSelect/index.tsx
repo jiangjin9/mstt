@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { Select, Typography } from "antd";
-import styles from "./index.module.less";
-import type { SelectProps } from "antd";
+import { Select, Typography } from 'antd';
+import styles from './index.module.less';
+import type { SelectProps } from 'antd';
 
 const { Text } = Typography;
 

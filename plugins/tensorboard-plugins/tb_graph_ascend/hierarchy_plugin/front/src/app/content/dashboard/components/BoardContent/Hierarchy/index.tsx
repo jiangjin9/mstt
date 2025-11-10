@@ -13,17 +13,41 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { memo, useEffect, useRef } from 'react';
+import { GRAPH_TYPE } from '../../../../../../common/constant';
+import useHierarchy from './useHierarchy';
+import useGraphStore from '../../../../../../store/useGraphStore';
+import { message, Spin } from 'antd';
+interface HierarchyProps {
+  graphType: GRAPH_TYPE;
+}
 
-const Hierarchy = () => {
-  const initHierarchy = () => {};
+const Hierarchy = (params: HierarchyProps) => {
+  const [messageApi, contextHolder] = message.useMessage();
+  const graph = useRef(null);
+  const container = useRef(null);
+  const { graphType } = params;
+  const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
+  const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
+  const getCurrentSelection = useGraphStore((state) => state.getCurrentSelection);
+  const { hierarchyObject, expanding, initHierarchy } = useHierarchy(messageApi);
+  console.log('hierarchyObject', hierarchyObject);
+
+  useEffect(() => {
+    if (!currentMetaDir || !currentMetaFile) return;
+    initHierarchy(graphType, getCurrentSelection());
+  }, [currentMetaDir, currentMetaFile]);
 
   return (
-    <div className="board-content">
-      <svg id="graph">
-        <g id="root" transform="translate(36,72) scale(1.8)"></g>
-      </svg>
-    </div>
+    <Spin spinning={expanding}>
+      <div className="board-content">
+        {contextHolder}
+        <svg id="graph" ref={graph}>
+          <g id="root" ref={container} transform="translate(36,72) scale(1.8)"></g>
+        </svg>
+      </div>
+    </Spin>
   );
 };
 
-export default Hierarchy;
+export default memo(Hierarchy);

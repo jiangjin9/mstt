@@ -18,4 +18,6 @@ import request from '../common/request';
 
 export const loadGraphFileInfoList = <T>() => request<T>({ url: 'load_meta_dir', method: 'POST' });
 
-export const loadGraphConfig = <T>(params: { dir: string }) => request<T>({ url: 'loadGraphConfigInfo', method: 'POST', params });
+export const loadGraphConfig = <T>(params: any) => request<T>({ url: 'loadGraphConfigInfo', method: 'POST', data: params });
+
+export const changeNodeExpandState = <T>(params: any) => request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });

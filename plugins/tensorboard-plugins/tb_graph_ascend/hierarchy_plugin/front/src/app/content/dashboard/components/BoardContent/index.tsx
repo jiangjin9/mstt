@@ -13,12 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import Hierarchy from "./Hierarchy";
+import { GRAPH_TYPE } from "../../../../../common/constant";
 
 const BoardContent = () => {
   return (
     <div className="board-content">
       <div className="board-content__title">Board Content</div>
-      <div className="board-content__content">Content</div>
+      <div className="board-content__content">
+        <Hierarchy graphType={GRAPH_TYPE.NPU} />
+      </div>
     </div>
   );
 };

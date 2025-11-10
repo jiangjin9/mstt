@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-import { Layout, ConfigProvider, theme } from "antd";
-import useTheme from "./useTheme";
-import AppContent from "../content";
-import AppSider from "../sider";
-import "./index.less";
-import { useEffect } from "react";
-import useGraphStore from "../../store/useGraphStore";
+import { Layout, ConfigProvider, theme } from 'antd';
+import useTheme from './useTheme';
+import AppContent from '../content';
+import AppSider from '../sider';
+import './index.less';
+import { useEffect } from 'react';
+import useGraphStore from '../../store/useGraphStore';
 
 const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Sider, Content } = Layout;
@@ -36,13 +36,13 @@ const App = () => {
   return (
     <ConfigProvider
       theme={{
-        algorithm: themeType === "dark" ? darkAlgorithm : defaultAlgorithm,
+        algorithm: themeType === 'dark' ? darkAlgorithm : defaultAlgorithm,
         token: themeToken,
       }}
     >
       <Layout>
         <Sider width={44} className="sider">
-          <AppSider troggleTheme={toggleTheme} />
+          <AppSider toggleTheme={toggleTheme} />
         </Sider>
         <Content className="content">
           <AppContent />
