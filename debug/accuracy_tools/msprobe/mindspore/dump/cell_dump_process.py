@@ -600,7 +600,7 @@ def is_download_finished(directory, save_flag):
 
 
 def process_step(dump_path, flag_path, step, step_list):
-    if step not in step_list:
+    if step_list and step not in step_list:
         return
 
     if not os.path.exists(dump_path):
@@ -716,7 +716,10 @@ def process_statistics_step(dump_path, step, step_list):
     if rank_id is not None:
         rank_dir_kbk = CoreConst.RANK + CoreConst.REPLACEMENT_CHARACTER + str(rank_id)
     rank_path_kbk = os.path.join(dump_path, rank_dir_kbk)
-
+    
+    if not os.path.exists(os.path.join(rank_path_kbk, "Net")):
+        logger.warning('No grap cell data is dumped.')
+        return
     # 按相同step数将csv文件名分组存入file_dict
     file_dict = {}
     depth_limit = 4
