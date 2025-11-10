@@ -29,7 +29,7 @@ class ThresholdOPAnalyzer(BaseAnalyzer):
 
     def __init__(self, collection_path, **kwargs) -> None:
         super().__init__(collection_path, **kwargs)
-        self.checker = ThresholdOPAnalyzer(self.cann_version, self.collection_path)
+        self.checker = ThresholdOPChecker(self.cann_version, self.collection_path)
         self.html_render = HTMLRender()
         self.result = OptimizeResult()
         self.html = None
