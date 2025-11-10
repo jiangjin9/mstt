@@ -1,0 +1,324 @@
+# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import os
+import copy
+from typing import List, Dict
+
+from msprof_analyze.advisor.dataset.stack.db_stack_finder import DBManager
+from msprof_analyze.advisor.analyzer.computation.operator_checker import logger
+from msprof_analyze.advisor.analyzer.computation.aicpu.aicpu_checker import AicpuChecker
+from msprof_analyze.advisor.dataset.stack.timeline_stack_finder import TimelineOpStackFinder
+from msprof_analyze.advisor.dataset.dataset import Dataset
+from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
+from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
+from msprof_analyze.prof_common.file_manager import FileManager
+from msprof_analyze.prof_common.constant import Constant
+from msprof_analyze.prof_common.path_manager import PathManager
+from msprof_analyze.advisor.config.config import Config
+
+class ThresholdOPChecker(AicpuChecker):
+    PROBLEM = "problem"
+    DESCRIPTION = "description"
+    SUGGESTION = "suggestion"
+    RULES = "rules"
+    YAML_RULES_PATH = "threshold_op_rules.yaml"
+    _MAX_THRESHOLD = 0.2
+    _MIN_THRESHOLD = 0.05
+    SUGGESTION_INFO_ITEMS = "suggestions"
+    STACK_INFO_ITEMS = "stack_info"
+    OP_INFO_LIST = "op_info_list"
+
+
+    def __init__(self, cann_version: str, collection_path: str = ""):
+        super().__init__(cann_version)
+        self.rules: Dict = {}
+        self.op_checker = None
+        self.total_task_time: float = 0.0
+        self.collection_path = collection_path
+        self.op_computation_time: Dict = {}
+        self.load_threshold_op_rules()
+        self._priority = "low"
+
+    @property
+    def priority(self):
+        return self._priority
+    
+    def load_threshold_op_rules(self):
+        language = AdditionalArgsManager.language
+        rule_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
+            self.RULES,
+            language,
+            self.YAML_RULES_PATH        
+        )
+        if not os.path.exists(rule_path):
+            logger.warning("Skip analyze threashold issues, because %s does not exist.", rule_path)
+        self.rules = FileManager.read_yaml_file(rule_path)
+        self._problem = self.rules.get(self.PROBLEM)
+        self._description = self.rules.get(self.DESCRIPTION)
+        self._suggestion = [self.rules.get(self.SUGGESTION)]
+        for checker, checker_rule in self.rules.items():
+            if not isinstance(checker_rule, (list, dict)):
+                continue
+            self.op_checker = ExampleSuggestionChecker(checker_rule)
+
+    def check(self, profiling_data: ProfilingDataset) -> bool:
+        if not self._check_summary(profiling_data):
+            return False
+        op_summary = profiling_data.op_summary
+        self.total_task_time = op_summary.get_total_task_duration()
+        op_time_duration: Dict = {}
+        self._op_list = []
+        for op_info in op_summary.op_list:
+            task_duration = float(op_info.get_attr("task_duration", Constant.DEFAULT_DURATION_ZERO))
+            if self.op_checker.contains(op_info.op_type):
+                self._op_list.append(op_info)
+                if op_info.op_type not in op_time_duration:
+                    op_time_duration[op_info.op_type] = 0.0
+                op_time_duration[op_info.op_type] += task_duration
+        
+        for op, op_time in op_time_duration.items():
+            task_time = self.total_task_time
+            step_time = self.step_trace_time_last_step_time()
+            if task_time < 1e-9 or step_time < 1e-9:
+                return False
+            computation_time_ratio = op_time / self.total_task_time * 100
+            step_time_ratio = op_time / step_time * 100
+            
+            if (computation_time_ratio >= self._MIN_THRESHOLD 
+                and step_time_ratio <= computation_time_ratio):
+                self._priority = 'mid'
+                self.op_computation_time[op] = {
+                    "op_time": op_time,
+                    "computation_time_ratio": computation_time_ratio,
+                    "step_time_ratio": step_time_ratio,
+                    "priority": 'mid0'
+                }
+                if (computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio >= self._MIN_THRESHOLD):
+                    self.op_computation_time[op]['priority'] = 'high'
+                    self._priority = 'high'
+                if (computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio < self._MIN_THRESHOLD):
+                    self.op_computation_time[op]['priority'] = 'mid1'
+
+        self._op_list = list(filter(lambda op: op.op_type in self.op_computation_time, self._op_list))
+        if not self._op_list:
+            return False
+        op_name_list = []
+        for op in self._op_list:
+            if op.op_name not in op_name_list:
+                op_name_list.append(op.op_name)
+        stack_record = self.get_operator_stack_info(profiling_data, op_name_list)
+        self._op_list.sort(key=lambda x: int(x.task_id))
+        stack_record.sort(key=lambda x: x[0])
+        task_id_to_stack = dict()
+        for stack in stack_record:
+            task_id_to_stack[stack[0]] = stack[-1]
+
+        for op in self._op_list:
+            stack.task_id_to_stack.get(int(op.task_id))
+            op.add_attr(self.STACK_INFO_ITEMS, stack)
+        
+        return True
+    
+    def make_render(self, html_render, add_render_list=True, **kwargs):
+        priority = kwargs.get("priority")
+        return html_render.render_template(
+            key="computation",
+            template_dir="templates",
+            template_name="operator_threshold.html",
+            format_result=self.format_operator_result(Constant.OPERATOR_LIST_UNLIMIT),
+            add_render_list=add_render_list,
+            priority_background_color=priority,
+            with_stack_doc_url=Config().timeline_with_stack_doc_url,
+            rank=kwargs.get("rank")
+        )
+    
+    def format_operator_result(self, limit, rank=None):
+        if rank is not None:
+            self._problem = self.rank_id.format(rank) + self._problem.lower()
+        suggestion_list = []
+        for suggestion in self._suggestion:
+            suggestion_list.append(suggestion.replace('\n','<br>'))
+        logger.debug("suggestion list is %s", suggestion_list)
+        format_result = {
+            "suggestion": '<br>'.join(suggestion_list),
+            "description": self._get_description(
+                self._description,
+                self.get_op_type_list(self._op_list)[:self._MAX_TUNE_OP_NUM]
+            ),
+            "problem": self._problem
+        }
+        statistic = self.group_op_by_key(copy.deepcopy(self._op_list), op_key='op_type', limit=limit)
+        format_result["statistic"] = statistic
+        stack_key_list = ["stack_info", "input_data_types", "output_data_types"]
+        if statistic:
+            for _, info in statistic:
+                op_info_list = self.group_op_info_by_stack(info.get(self.OP_INFO_LIST), stack_key_list, limit)
+                info[self.OP_INFO_LIST] = op_info_list
+        return format_result
+    
+    def group_op_by_key(
+            self,
+            op_list,
+            op_key='op_type',
+            limit: int = Constant.OPERATOR_LIST_UNLIMIT
+    ):
+        if not op_list:
+            op_list = []
+        statistic = {}
+        for op_info in op_list:
+            op_type = op_info.get_attr(op_key)
+            statistic_op_key = statistic.get(op_type, {})
+            summary = statistic_op_key.get("summary", {})
+            if summary:
+                if summary.get("counts"):
+                    summary["counts"] += 1
+                stack_info = op_info.get_attr("stack_info")
+                if stack_info:
+                    op_info.stack_info = stack_info.replace('\r\n', '<br/>')
+                if statistic_op_key.get(self.OP_INFO_LIST) is None:
+                    statistic_op_key[self.OP_INFO_LIST] = []
+                statistic_op_key[self.OP_INFO_LIST].append(op_info)
+            else:
+                statistic[op_type] = {"summary": {}, self.OP_INFO_LIST:[]}
+                statistic[op_type]["summary"]["op_type"] = op_info.get_attr(
+                    "op_type",
+                    Constant.DEFAULT_OPERATOR_TYPE
+                )
+                summary_item = statistic[op_type]["summary"]
+                if op_type in self.op_computation_time:
+                    op_computation_duration = self.op_computation_time[op_type].get("op_time", 0.0)
+                    op_computation_ratio = self.op_computation_time[op_type].get("computation_time_ratio", 0.0)
+                    op_step_time_ratio = self.op_computation_time[op_type].get("step_time_ratio", 0.0)
+                    op_priority = self.op_computation_time[op_type].get("priority", 0.0)
+                    summary_item["total_duration"] = op_computation_duration
+                    summary_item["op_computation_ratio"] = op_computation_ratio
+                    summary_item["op_step_time_ratio"] = op_step_time_ratio
+                    summary_item["op_priority"] = op_priority
+                    statistic["suggestion"] = self.op_checker.get_suggestion_by_type(op_type)
+                summary_item["counts"] = 1
+                stack_info = op_info.get_attr("stack_info")
+                if stack_info:
+                    op_info.stack_info = stack_info.replace('\r\n', '<br/>')
+                statistic[op_type]["op_info_list"] = [op_info]
+
+        if statistic:
+            is_sort = False
+            for op_type in statistic.keys():
+                if "tota_duration" in statistic[op_type]["summary"]:
+                    is_sort = True
+                    statistic[op_type]["summary"]["total_duration"] = round(
+                        statistic[op_type]["summary"]["total_duration"],
+                        2
+                    )
+            if is_sort:
+                if limit > 0:
+                    statistic = sorted(
+                        statistic.items(),
+                        key=lambda kv: kv[1]["summary"]["total_duration"],
+                        reverse=True
+                    )[:limit]
+                else:
+                    statistic = sorted(
+                        statistic.items(),
+                        key=lambda kv: kv[1]["summary"]["total_duration"],
+                        reverse=True
+                    )
+        else:
+            logger.warning("%s checker do not has results to format html", str(self.__class__.__name__))
+        return statistic
+    
+    def group_op_info_by_stack(
+            self,
+            op_info_list,
+            op_key_list: List = None,
+            limit: int = Constant.OPERATOR_LIST_UNLIMIT
+    ):
+        if not op_info_list:
+            op_info_list = []
+        if not op_key_list:
+            op_key_list = ["stack_info", "input_data_types", "output_data_types"]
+        
+        op_key = '+'.join(op_key_list)
+        for op_info in op_info_list:
+            attribute = ""
+            for _op in op_key_list:
+                if op_info.get_attr(_op):
+                    attribute += op_info.get_attr(_op)
+            op_info.add_attr(op_key, attribute)
+        return self.group_op_by_key(op_info_list, op_key, limit)
+    
+
+    def check_op_attr(self, op_info) -> List[str]:
+        suggestions = []
+        for _, checker in self.op_checker.items():
+            suggestions.extend(checker.check(op_info))
+        return suggestions
+
+    @staticmethod
+    def get_profile_path(collection_path):
+        for root, _, files in PathManager.limited_depth_walk(collection_path):
+            for file in files:
+                if file.startswith("profiler_info"):
+                    return root
+        return ""
+    
+    def step_trace_time_last_step_time(self) -> float:
+        profile_path = self.get_profile_path(self.collection_path)
+        step_trace_time_path = os.path.join(profile_path, Constant.SINGLE_OUTPUT, Constant.STEP_TIME_CSV)
+        csv_data = FileManager.read_csv_file(step_trace_time_path, StepTraceBean)
+        if not csv_data:
+            logger.info("step_trace_time.csv is empty:%s", step_trace_time_path)
+            return 0.0
+        return csv_data[-1].step_time
+
+
+class ExampleSuggestionChecker:
+    def __init__(self, check_rules: List[Dict]) -> None:
+        self.check_rules = check_rules if check_rules is not None else []
+        self.op_list = self.check_rules[0]['op_list']
+    
+    def contains(self, op_name: str) -> bool:
+        return op_name in self.op_list
+    
+    def get_suggestion_by_type(self, op_type) -> str:
+        if op_type not in self.op_list:
+            logger.info("op_type is not supported %s", op_type)
+            return ""
+        index = self.op_list.index(op_type) + 1
+        check_item = self.check_rules[index][op_type]
+        url = check_item.get('url', "")
+        suggestion = check_item.get('suggestion', "").format(url)
+        return suggestion
+
+class StepTraceBean:
+    ZERO_VALUE = 0.0
+    COMPUTING = "Computing"
+    COMMUNICATION_NOT_OVERLAPPED = "Communication(Not Overlapped)"
+    FREE = 'Free'
+
+    def __init__(self, data: Dict) -> None:
+        self._data = data
+
+    @property
+    def step_time(self):
+        if not self._data:
+            return self.ZERO_VALUE
+        compution_time = float(self._data.get(self.COMPUTING, 0))
+        step_time = (float(compution_time) 
+                     + float(self._data.get(self.COMMUNICATION_NOT_OVERLAPPED, 0)) 
+                     + float(self._data.get(self.FREE,0)))
+        return step_time
