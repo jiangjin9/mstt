@@ -42,11 +42,15 @@ class TConfig(Base):
     __tablename__ = "t_config"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    #build,debug,sanitizer,opprof
     config_type = Column(String, nullable=False)
+    #build.sh的位置
     script = Column(String, nullable=False)
     custom_options = Column(String, nullable=True)
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
+    #TODO: modify op_ids to single op id
     op_ids = Column(Text)
+    op_example_id = Column(Text)
     create_by = Column(String)
     create_time = Column(DateTime, default=func.now())
     update_by = Column(String)

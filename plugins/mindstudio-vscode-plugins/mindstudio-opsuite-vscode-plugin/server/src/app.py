@@ -16,15 +16,18 @@
 
 from functools import wraps
 from configs.log import app_logger
-from flask import Flask, request, jsonify, make_response, Blueprint
+from flask import Flask, request, jsonify, make_response
 
-from routers import configuration, extension, project
+from routers import configuration, extension, project, command
 
 app = Flask(__name__)
 
 app.register_blueprint(configuration.configuration_bp, url_prefix='/api/v1/config')
 app.register_blueprint(extension.extension_bp, url_prefix='/api/v1/extension')
 app.register_blueprint(project.project_bp, url_prefix='/api/v1/projects')
+
+app.register_blueprint(command.command_bp, url_prefix='/api/v1/command')
+
 
 
 def add_cors_headers(response):
@@ -70,21 +73,5 @@ def health_check():
     return jsonify({'code': 0, 'data': {'status': 'healthy', 'service': 'vscode-local-service'}})
 
 
-@api_bp.route('/command/get_build_op_command', methods=['GET'])
-@cors_enabled
-def handle_build_op():
-    """
-        处理编译算子的命令
-    """
-    if "config_id" not in request.args:
-        return jsonify({'code': 0, 'data': -1, 'message': 'config_id is missing'})
-
-    config_id = request.args.get("config_id")
-
-
-    return jsonify({'code': 0, 'data': 0, 'message': 'ok'})
-
-
-app.register_blueprint(api_bp)
 
 
