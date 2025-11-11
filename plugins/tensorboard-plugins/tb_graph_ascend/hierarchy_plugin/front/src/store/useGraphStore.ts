@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 import { create } from 'zustand';
-import { loadGraphFileInfoList } from '../api/board';
+import { loadGraphConfig, loadGraphFileInfoList } from '../api/board';
 
 import type { ApiResponse } from '../common/type';
-import type { MetaDataType } from './types/useGlobalStore';
+import type { GraphConfigType, MetaDataType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
-
 
 interface GraphStorType {
     currentMetaDir: string;
@@ -41,6 +40,8 @@ interface GraphStorType {
     getCurrentSelection: () => CurrentMetaDataType;
 
     fetchMetaData: () => Promise<void>;
+
+    fetchGraphConfig: () => Promise<void>;
 
 }
 
@@ -108,7 +109,15 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
         if (metaDirOptions.length > 0) {
             set({ currentMetaDir: metaDirOptions[0].value });
         }
+    },
+
+    fetchGraphConfig: async () => {
+        const selection = get().getCurrentSelection();
+        const configInfo = await loadGraphConfig<GraphConfigType>({ metaData: selection });
+        console.log(configInfo);
     }
+
+
 }))
 
 export default useGraphStore;

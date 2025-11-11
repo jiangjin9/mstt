@@ -30,7 +30,7 @@ const App = () => {
   const { fetchMetaData } = useGraphStore();
 
   useEffect(() => {
-    fetchMetaData();
+    fetchMetaData(); // fetch metadata when the app is mounted
   }, []);
 
   return (

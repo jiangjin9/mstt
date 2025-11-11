@@ -14,9 +14,3 @@
  * limitations under the License.
  */
 
-export interface MetaDataType {
-    [key: string]: {
-        type: string;
-        tags: string[];
-    };
-}     

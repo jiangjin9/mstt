@@ -18,10 +18,21 @@ import { Layout } from 'antd';
 import './index.less';
 import BoardSider from './BoardSider';
 import BoardContent from './BoardContent';
+import useGraphStore from '../../../store/useGraphStore';
+import { useEffect } from 'react';
 
 const { Header, Sider, Content, Footer } = Layout;
 
 const Dashboard = () => {
+  const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
+  const fetchGraphConfig = useGraphStore((state) => state.fetchGraphConfig);
+
+  useEffect(() => {
+    if (currentMetaFile) {
+      fetchGraphConfig();
+    }
+  }, [currentMetaFile]);
+
   return (
     <Layout className="dashboard-layout">
       <Sider width={400} className="control-sider">

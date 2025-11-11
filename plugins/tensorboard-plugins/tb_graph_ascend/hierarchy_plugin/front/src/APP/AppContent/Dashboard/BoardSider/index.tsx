@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { CURRENT_TAB } from "../../../../../common/constant";
-import useGlobalStore from "../../../../../store/useGlobalStore";
-import MatchSider from "./MatchSider";
-import PrecisionSider from "./PrecisionSider";
-import SearchSider from "./SearchSider";
+import { CURRENT_TAB } from '../../../../common/constant';
+import useGlobalStore from '../../../../store/useGlobalStore';
+import MatchSider from './MatchSider';
+import PrecisionSider from './PrecisionSider';
+import SearchSider from './SearchSider';
 
 const BoardSider = () => {
   const currentTab = useGlobalStore((state) => state.currentTab);
