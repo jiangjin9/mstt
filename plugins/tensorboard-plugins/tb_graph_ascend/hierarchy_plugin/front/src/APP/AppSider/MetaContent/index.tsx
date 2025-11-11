@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import styles from "./index.module.less";
+import styles from './index.module.less';
 
-import CustomSelect from "../../../components/CustomSelect";
-import useGraphStore from "../../../store/useGraphStore";
-import { useEffect } from "react";
+import CustomSelect from '../../../components/CustomSelect';
+import useGraphStore from '../../../store/useGraphStore';
+import { useEffect } from 'react';
 
 const MetaContent = () => {
   const {
@@ -62,10 +62,10 @@ const MetaContent = () => {
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
           options={[
-            { value: "jack", label: "Jack" },
-            { value: "lucy", label: "Lucy" },
-            { value: "Yiminghe", label: "yiminghe" },
-            { value: "disabled", label: "Disabled", disabled: true },
+            { value: 'jack', label: 'Jack' },
+            { value: 'lucy', label: 'Lucy' },
+            { value: 'Yiminghe', label: 'yiminghe' },
+            { value: 'disabled', label: 'Disabled', disabled: true },
           ]}
         />
         <CustomSelect
@@ -74,10 +74,10 @@ const MetaContent = () => {
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
           options={[
-            { value: "jack", label: "Jack" },
-            { value: "lucy", label: "Lucy" },
-            { value: "Yiminghe", label: "yiminghe" },
-            { value: "disabled", label: "Disabled", disabled: true },
+            { value: 'jack', label: 'Jack' },
+            { value: 'lucy', label: 'Lucy' },
+            { value: 'Yiminghe', label: 'yiminghe' },
+            { value: 'disabled', label: 'Disabled', disabled: true },
           ]}
         />
         <CustomSelect
@@ -86,10 +86,10 @@ const MetaContent = () => {
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
           options={[
-            { value: "jack", label: "Jack" },
-            { value: "lucy", label: "Lucy" },
-            { value: "Yiminghe", label: "yiminghe" },
-            { value: "disabled", label: "Disabled", disabled: true },
+            { value: 'jack', label: 'Jack' },
+            { value: 'lucy', label: 'Lucy' },
+            { value: 'Yiminghe', label: 'yiminghe' },
+            { value: 'disabled', label: 'Disabled', disabled: true },
           ]}
         />
       </div>

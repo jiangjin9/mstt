@@ -17,7 +17,7 @@
 import { CURRENT_PAGE } from '../../common/constant';
 
 import Dashboard from './Dashboard';
-import Visualization from './Visualization';
+import Visualization from './visualization';
 import useGlobalStore from '../../store/useGlobalStore';
 
 const AppContent = () => {
