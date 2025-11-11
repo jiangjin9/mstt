@@ -1,7 +1,7 @@
 problem: "Threshold Operator"
 description: "Some operators have a disproportionately high time consumption ratio, both in overall execution and in single-step execution, such as：\n"
 suggestion: "Modify the code to avoid using such bottleneck operators"
-THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20AI%20CPU%20Operator%20Replacement.md"
+THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20Threshold%20Operator%20Replacement.md"
 
 ExampleSuggestionChecker:
   - op_list:

@@ -1,7 +1,7 @@
 problem: "瓶颈算子"
 description: "一些算子执行耗时占比和单步执行中耗时占比过大，比如：\n"
 suggestion: "修改代码避免使用这类瓶颈算子"
-THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20AI%20CPU%20Operator%20Replacement.md"
+THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20Threshold%20Operator%20Replacement.md"
 
 ExampleSuggestionChecker:
   - op_list:
