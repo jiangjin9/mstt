@@ -10,7 +10,7 @@
                 <th>Suggestion</th>
             </tr>
             <tr>
-                <td>{{ format_result.record.description|safe }}</td>
+                <td>{{ format_result.description|safe }}</td>
                 <td>{{ format_result.suggestion|safe }}</td>
             </tr>
         </table>
@@ -24,7 +24,7 @@
                         <th>Counts</th>
                         <th>Elapsed Time(us)</th>
                         <th>Compution Ratio(%)</th>
-                        <th>Step Time Ratio(us)</th>
+                        <th>Step Time Ratio(%)</th>
                     </tr>
                     <tr>
                         <td>{{ op_info.summary.op_type|safe }}</td>
@@ -40,7 +40,7 @@
                     </p>
                 </div>
                 <div class="separator"></div>
-                {% for _, stacks in op_info.op_info_list.items %}
+                {% for _, stacks in op_info.op_info_list.items() %}
                     {% if not stacks.op_info_list[0].stack_info %}
                         <a style="font-weight: bold">Suggestion: </a>
                         <a>These APIs have no stack. If parameter 'with_stack=False' was set while profiling, please refer to</a>

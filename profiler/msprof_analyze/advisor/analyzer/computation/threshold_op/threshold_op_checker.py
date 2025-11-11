@@ -16,7 +16,7 @@ import os
 import copy
 from typing import List, Dict
 
-from msprof_analyze.advisor.dataset.stack.db_stack_finder import DBManager
+from msprof_analyze.advisor.dataset.stack.db_stack_finder import DBStackFinder
 from msprof_analyze.advisor.analyzer.computation.operator_checker import logger
 from msprof_analyze.advisor.analyzer.computation.aicpu.aicpu_checker import AicpuChecker
 from msprof_analyze.advisor.dataset.stack.timeline_stack_finder import TimelineOpStackFinder
@@ -57,7 +57,7 @@ class ThresholdOPChecker(AicpuChecker):
         return self._priority
     
     def load_threshold_op_rules(self):
-        language = AdditionalArgsManager.language
+        language = AdditionalArgsManager().language
         rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             self.RULES,
@@ -95,16 +95,16 @@ class ThresholdOPChecker(AicpuChecker):
             step_time = self.step_trace_time_last_step_time()
             if task_time < 1e-9 or step_time < 1e-9:
                 return False
-            computation_time_ratio = op_time / self.total_task_time * 100
-            step_time_ratio = op_time / step_time * 100
+            computation_time_ratio = op_time / self.total_task_time
+            step_time_ratio = op_time / step_time
             
             if (computation_time_ratio >= self._MIN_THRESHOLD 
                 and step_time_ratio <= computation_time_ratio):
                 self._priority = 'mid'
                 self.op_computation_time[op] = {
                     "op_time": op_time,
-                    "computation_time_ratio": computation_time_ratio,
-                    "step_time_ratio": step_time_ratio,
+                    "computation_time_ratio": computation_time_ratio * 100,
+                    "step_time_ratio": step_time_ratio * 100,
                     "priority": 'mid0'
                 }
                 if (computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio >= self._MIN_THRESHOLD):
@@ -128,10 +128,36 @@ class ThresholdOPChecker(AicpuChecker):
             task_id_to_stack[stack[0]] = stack[-1]
 
         for op in self._op_list:
-            stack.task_id_to_stack.get(int(op.task_id))
+            stack = task_id_to_stack.get(int(op.task_id))
             op.add_attr(self.STACK_INFO_ITEMS, stack)
         
         return True
+
+    def get_operator_stack_info(self, profiling_dataset: ProfilingDataset, op_name_list: List[str]):
+        if not op_name_list:
+            return []
+        if profiling_dataset.data_type == Constant.TEXT:
+            return self.query_stack_from_timeline_json(collection_path=profiling_dataset.collection_path,
+                                                       op_name_list=op_name_list)
+        elif profiling_dataset.data_type == Constant.DB and hasattr(profiling_dataset, "op_summary"):
+            db_path = profiling_dataset.op_summary.file_path
+            return self.query_stack_from_db(db_path, op_name_list, Constant.AI_CPU)
+        return []
+
+    def query_stack_from_timeline_json(self, collection_path, op_name_list):
+        data: Dict[str, Dataset] = {}
+        event_dataset = ComputationAnalysisDataset(collection_path=collection_path,
+                                                   data=data)
+
+        # disable multiprocessing, avoid cost time of enable new process for light task
+        api_stack_finder = TimelineOpStackFinder()
+        api_stack_finder.get_api_stack_by_op_name(event_dataset, op_name_list, Constant.AI_CPU,
+                                                  disable_multiprocess=True)
+        return api_stack_finder.get_stack_record()
+
+    def query_stack_from_db(self, db_path, op_name_list, task_type):
+        stack_helper = DBStackFinder(db_path)
+        return stack_helper.get_task_stack_by_op_name(op_name_list, task_type)
     
     def make_render(self, html_render, add_render_list=True, **kwargs):
         priority = kwargs.get("priority")
@@ -208,7 +234,7 @@ class ThresholdOPChecker(AicpuChecker):
                     summary_item["op_computation_ratio"] = op_computation_ratio
                     summary_item["op_step_time_ratio"] = op_step_time_ratio
                     summary_item["op_priority"] = op_priority
-                    statistic["suggestion"] = self.op_checker.get_suggestion_by_type(op_type)
+                    summary_item["suggestion"] = self.op_checker.get_suggestion_by_type(op_type)
                 summary_item["counts"] = 1
                 stack_info = op_info.get_attr("stack_info")
                 if stack_info:
@@ -218,7 +244,7 @@ class ThresholdOPChecker(AicpuChecker):
         if statistic:
             is_sort = False
             for op_type in statistic.keys():
-                if "tota_duration" in statistic[op_type]["summary"]:
+                if "total_duration" in statistic[op_type]["summary"]:
                     is_sort = True
                     statistic[op_type]["summary"]["total_duration"] = round(
                         statistic[op_type]["summary"]["total_duration"],

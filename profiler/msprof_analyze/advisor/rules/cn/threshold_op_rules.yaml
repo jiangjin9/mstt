@@ -5,39 +5,39 @@ THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master
 
 ExampleSuggestionChecker:
   - op_list:
-    [ IndexPutV2, RepeatInterleave, where, ReduceSum, BatchMatMulV2, Gatherelement, Nonzero]
+      [ IndexPutV2, RepeatInterleave, where, ReduceSum, BatchMatMulV2, Gatherelement, Nonzero]
 
   - IndexPutV2:
-    op_type: IndexPutV2
-    url: *THRESHOLD_OP_URL
-    suggestion: "将索引操作转换成矩阵加乘操作，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
+      op_type: IndexPutV2
+      url: *THRESHOLD_OP_URL
+      suggestion: "将索引操作转换成矩阵加乘操作，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - RepeatInterleave:
-    op_type: RepeatInterleave
-    url: *THRESHOLD_OP_URL
-    suggestion: "RepeatInterleave仅优化0维进行算子操作，建议进行数据轴转换计算，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
+      op_type: RepeatInterleave
+      url: *THRESHOLD_OP_URL
+      suggestion: "RepeatInterleave仅优化0维进行算子操作，建议进行数据轴转换计算，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - where:
-    op_type: where
-    url: *THRESHOLD_OP_URL
-    suggestion: "建议用lerp代替where进行计算，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
+      op_type: where
+      url: *THRESHOLD_OP_URL
+      suggestion: "建议用lerp代替where进行计算，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - ReduceSum:
-    op_type: ReduceSum
-    url: *THRESHOLD_OP_URL
-    suggestion: "如果为onehot+reducesum算子组合，可用zeros+scatter算子组合进行替代，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
+      op_type: ReduceSum
+      url: *THRESHOLD_OP_URL
+      suggestion: "如果为onehot+reducesum算子组合，可用zeros+scatter算子组合进行替代，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - BatchMatMulV2:
-    op_type: BatchMatMulV2
-    url: *THRESHOLD_OP_URL
-    suggestion: "该算子在输出shape为(1,1)的时候性能会出现劣化，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试修改代码计算方式。"
+      op_type: BatchMatMulV2
+      url: *THRESHOLD_OP_URL
+      suggestion: "该算子在输出shape为(1,1)的时候性能会出现劣化，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试修改代码计算方式。"
 
   - Gatherelement:
-    op_type: Gatherelement
-    url: *THRESHOLD_OP_URL
-    suggestion: "Gatherelement算子可用torch.index_select函数进行替换，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
+      op_type: Gatherelement
+      url: *THRESHOLD_OP_URL
+      suggestion: "Gatherelement算子可用torch.index_select函数进行替换，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - Nonzero:
-    op_type: Nonzero
-    url: *THRESHOLD_OP_URL
-    suggestion: "将mask转换为index利用乘法替换，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
+      op_type: Nonzero
+      url: *THRESHOLD_OP_URL
+      suggestion: "将mask转换为index利用乘法替换，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
