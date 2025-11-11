@@ -54,8 +54,7 @@ tb-graph-ascend工具在开发态的依赖webpack-dev-server, 4.x版本已被识
 
 ## 数据安全声明
 
-1. 工具使用过程中需要加载和保存数据，部分接口直接或间接使用风险模块pickle，可能存在数据风险，如torch.load等接口，可参考[torch.load](https://pytorch.org/docs/main/generated/torch.load.html#torch.load)了解具体风险。
-2. 工具使用过程中通常会从硬盘中读取您从互联网所下载的模型权重（通过您提供的命令行参数或配置文件），使用非可信的模型权重可能会导致未知的安全风险，建议您在使用工具前通过SHA256校验等方法，确保模型权重可信后再传递给工具。
+​    工具使用过程中需要加载和保存数据，部分接口直接或间接使用风险模块pickle，可能存在数据风险，如torch.load等接口，可参考[torch.load](https://pytorch.org/docs/main/generated/torch.load.html#torch.load)了解具体风险。
 
 ## 构建安全声明
 
