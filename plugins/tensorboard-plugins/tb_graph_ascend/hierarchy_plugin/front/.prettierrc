@@ -9,5 +9,5 @@
   "trailingComma": "all",
   "proseWrap": "always",
   "endOfLine": "lf",
-  "printWidth": 220
+  "printWidth": 120
 }

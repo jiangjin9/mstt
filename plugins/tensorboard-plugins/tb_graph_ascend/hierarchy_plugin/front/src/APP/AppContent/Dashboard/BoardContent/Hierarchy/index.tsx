@@ -14,32 +14,51 @@
  * limitations under the License.
  */
 import { memo, useEffect, useRef } from 'react';
-import { GRAPH_TYPE } from '../../../../../../common/constant';
+import { GRAPH_TYPE, PREFIX_MAP } from '../../../../../common/constant';
 import useHierarchy from './useHierarchy';
-import useGraphStore from '../../../../../../store/useGraphStore';
+import useGraphStore from '../../../../../store/useGraphStore';
 import { message, Spin } from 'antd';
 interface HierarchyProps {
   graphType: GRAPH_TYPE;
 }
 
 const Hierarchy = (params: HierarchyProps) => {
-  const [messageApi, contextHolder] = message.useMessage();
+  const { graphType } = params;
   const graph = useRef(null);
   const container = useRef(null);
-  const { graphType } = params;
+
+  const [messageApi, contextHolder] = message.useMessage(); // antd
+
   const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
   const getCurrentSelection = useGraphStore((state) => state.getCurrentSelection);
-  const { hierarchyObject, expanding, initHierarchy } = useHierarchy(messageApi);
-  console.log('hierarchyObject', hierarchyObject);
+
+  const hierarchyInstance = useHierarchy(messageApi);
+  console.log('hierarchyObject', hierarchyInstance.hierarchyObject);
 
   useEffect(() => {
     if (!currentMetaDir || !currentMetaFile) return;
     initHierarchy(graphType, getCurrentSelection());
   }, [currentMetaDir, currentMetaFile]);
 
+  const initHierarchy = (graphType: GRAPH_TYPE, selection: any) => {
+    const nodeInfo = {
+      nodeName: 'root',
+      nodeType: graphType,
+    };
+    const params = {
+      nodeInfo,
+      metaData: selection,
+    };
+    hierarchyInstance.requestChangeNodeExpandState(params);
+  };
+
+  const renderGraph = (selectedNode: string, transform: any) => {
+    console.log('renderGraph', selectedNode, transform);
+  };
+
   return (
-    <Spin spinning={expanding}>
+    <Spin spinning={hierarchyInstance.expanding}>
       <div className="board-content">
         {contextHolder}
         <svg id="graph" ref={graph}>

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { createRoot } from "react-dom/client";
-import "./index.css";
-import App from "./app/layout";
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './APP';
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById('root')!).render(<App />);

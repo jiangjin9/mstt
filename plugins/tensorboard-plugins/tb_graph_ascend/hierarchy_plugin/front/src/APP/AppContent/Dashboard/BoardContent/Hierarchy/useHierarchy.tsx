@@ -15,13 +15,12 @@
  */
 
 import { useRequest } from 'ahooks';
-import { changeNodeExpandState } from '../../../../../../api/board';
-import type { GRAPH_TYPE } from '../../../../../../common/constant';
+import { changeNodeExpandState } from '../../../../../api/board';
 
 interface useHierarchyInterface {
   hierarchyObject: any;
   expanding: boolean;
-  initHierarchy: (graphType: any, selection: any) => void;
+  requestChangeNodeExpandState: (params: any) => void;
 }
 
 const useHierarchy = (messageApi: any): useHierarchyInterface => {
@@ -33,35 +32,19 @@ const useHierarchy = (messageApi: any): useHierarchyInterface => {
     async (params) => {
       const res = await changeNodeExpandState(params);
       if (!res.success) {
-        messageApi.open({
-          type: 'error',
-          content: res.error,
-          duration: 3,
-        });
+        messageApi.open({ type: 'error', content: res.error, duration: 3 });
       }
-      return res;
+      return res.data;
     },
     {
       manual: true,
     },
   );
 
-  const initHierarchy = (graphType: GRAPH_TYPE, selection: any) => {
-    const nodeInfo = {
-      nodeName: 'root',
-      nodeType: graphType,
-    };
-    const params = {
-      nodeInfo,
-      metaData: selection,
-    };
-    requestChangeNodeExpandState(params);
-  };
-
   return {
-    hierarchyObject,
     expanding,
-    initHierarchy,
+    hierarchyObject,
+    requestChangeNodeExpandState,
   };
 };
 

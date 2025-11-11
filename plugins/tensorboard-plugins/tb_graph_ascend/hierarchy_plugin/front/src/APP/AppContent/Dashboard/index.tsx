@@ -16,8 +16,8 @@
 
 import { Layout } from 'antd';
 import './index.less';
-import BoardSider from './components/BoardSider';
-import BoardContent from './components/BoardContent';
+import BoardSider from './BoardSider';
+import BoardContent from './BoardContent';
 
 const { Header, Sider, Content, Footer } = Layout;
 

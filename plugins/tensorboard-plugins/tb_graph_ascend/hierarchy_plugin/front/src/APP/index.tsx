@@ -16,11 +16,11 @@
 
 import { Layout, ConfigProvider, theme } from 'antd';
 import useTheme from './useTheme';
-import AppContent from '../content';
-import AppSider from '../sider';
+import AppContent from './AppContent';
+import AppSider from './AppSider';
 import './index.less';
 import { useEffect } from 'react';
-import useGraphStore from '../../store/useGraphStore';
+import useGraphStore from '../store/useGraphStore';
 
 const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Sider, Content } = Layout;

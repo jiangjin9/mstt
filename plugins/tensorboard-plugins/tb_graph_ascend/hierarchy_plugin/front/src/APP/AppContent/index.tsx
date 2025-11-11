@@ -13,17 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Hierarchy from "./Hierarchy";
-import { GRAPH_TYPE } from "../../../../../common/constant";
 
-const BoardContent = () => {
-  return (
-    <div className="board-content">
-      <div className="board-content__title">Board Content</div>
-      <div className="board-content__content">
-        <Hierarchy graphType={GRAPH_TYPE.NPU} />
-      </div>
-    </div>
-  );
+import { CURRENT_PAGE } from '../../common/constant';
+
+import Dashboard from './Dashboard';
+import Visualization from './Visualization';
+import useGlobalStore from '../../store/useGlobalStore';
+
+const AppContent = () => {
+  const currentPage = useGlobalStore((state) => state.currentPage);
+  const showContent = () => {
+    switch (currentPage) {
+      case CURRENT_PAGE.DASHBOARD:
+        return <Dashboard />;
+      case CURRENT_PAGE.VISUALIZATION:
+        return <Visualization />;
+    }
+  };
+  return <div>{showContent()}</div>;
 };
-export default BoardContent;
+
+export default AppContent;
