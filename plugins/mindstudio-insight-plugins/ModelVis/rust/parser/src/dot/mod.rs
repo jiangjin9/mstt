@@ -20,7 +20,7 @@ use std::{
     io::{BufReader, Read},
 };
 
-use ahash::{HashMap, HashMapExt, HashSet, HashSetExt};
+use ahash::{HashMap, HashMapExt};
 use anyhow::{Result, anyhow};
 use graphviz_rust::dot_structures::{
     Attribute, Edge as DotEdge, EdgeTy, Graph, GraphAttributes, Id, Node as DotNode, Stmt,
@@ -48,8 +48,6 @@ struct DotParsingContext {
     edges: Vec<(String, String)>,
     graph_attributes: HashMap<String, String>,
     subgraphs: HashMap<String, Model>,
-    clusters: HashMap<String, HashSet<String>>,
-    current_subgraph: Option<String>,
 }
 
 impl DotParsingContext {
@@ -59,8 +57,6 @@ impl DotParsingContext {
             edges: Vec::new(),
             graph_attributes: HashMap::new(),
             subgraphs: HashMap::new(),
-            clusters: HashMap::new(),
-            current_subgraph: None,
         }
     }
 
@@ -70,7 +66,8 @@ impl DotParsingContext {
             nodes: self.nodes,
             edges: self.edges,
             parameters: self.graph_attributes,
-            subgraphes: self.subgraphs,
+            subgraphes: HashMap::new(),
+            clusters: self.subgraphs,
         }
     }
 
@@ -88,13 +85,15 @@ impl DotParsingContext {
 
     fn process_subgraph(&mut self, sg: &DotSubgraph) -> Result<()> {
         let name = plain_id(&sg.id)?;
-        let prev_parent = self.current_subgraph.take();
-        self.current_subgraph = Some(name);
+        let mut ctx = DotParsingContext::new();
         for stmt in &sg.stmts {
-            self.process_statement(stmt)?;
+            ctx.process_statement(stmt)?;
         }
+        ctx.populate_node_connections();
 
-        self.current_subgraph = prev_parent;
+        self.subgraphs
+            .entry(name.clone())
+            .or_insert_with(|| ctx.into_model(name));
 
         Ok(())
     }
@@ -151,35 +150,37 @@ impl DotParsingContext {
 
         self.nodes.insert(node_id.clone(), node);
 
-        if let Some(subgraph) = &self.current_subgraph {
-            self.clusters.entry(subgraph.clone()).or_insert_with(HashSet::new).insert(node_id);
-        }
-
         Ok(())
     }
 
-    fn ensure_node_exists(&mut self, node_id: String) {
-        if !self.nodes.contains_key(&node_id) {
-            let op_type: String = if let Some(pos) = node_id.find('_') {
-                &node_id[0..pos]
-            } else {
-                &node_id
-            }.to_string().into();
-            let node = Node {
-                name: node_id.clone(),
-                opType: op_type,
-                input: Vec::new(),
-                output: Vec::new(),
-                attributes: HashMap::new(),
-                tensors: Vec::new(),
-                dynamic: false,
-            };
-            self.nodes.insert(node_id.clone(), node);
-
-            if let Some(subgraph) = &self.current_subgraph {
-                self.clusters.entry(subgraph.clone()).or_insert_with(HashSet::new).insert(node_id);
-            }
+    fn ensure_node_exists(&mut self, node_id: &str) {
+        // 1. 当前图查找
+        if self.nodes.contains_key(node_id) {
+            return;
         }
+
+        // 2. 在子图中查找
+        if self.subgraphs.iter().any(|s| has_node_in_model(s.1, node_id)) {
+            return;
+        }
+
+        // 3. 都没找到，则在当前图中创建
+        let op_type: String = if let Some(pos) = node_id.find('_') {
+            &node_id[0..pos]
+        } else {
+            &node_id
+        }.to_string().into();
+
+        let node = Node {
+            name: node_id.to_string().parse().unwrap(),
+            opType: op_type,
+            input: Vec::new(),
+            output: Vec::new(),
+            attributes: HashMap::new(),
+            tensors: Vec::new(),
+            dynamic: false,
+        };
+        self.nodes.insert(String::from(node_id), node);
     }
 
     fn process_edge(&mut self, e: &DotEdge) -> Result<()> {
@@ -189,8 +190,8 @@ impl DotParsingContext {
                     let src_id = plain_id(&src.0)?;
                     let tgt_id = plain_id(&tgt.0)?;
 
-                    self.ensure_node_exists(src_id.clone());
-                    self.ensure_node_exists(tgt_id.clone());
+                    self.ensure_node_exists(&src_id);
+                    self.ensure_node_exists(&tgt_id);
 
                     self.edges.push((src_id, tgt_id));
 
@@ -207,8 +208,8 @@ impl DotParsingContext {
                         let src_id = plain_id(&src.0)?;
                         let tgt_id = plain_id(&tgt.0)?;
 
-                        self.ensure_node_exists(src_id.clone());
-                        self.ensure_node_exists(tgt_id.clone());
+                        self.ensure_node_exists(&src_id);
+                        self.ensure_node_exists(&tgt_id);
 
                         self.edges.push((src_id, tgt_id));
                     }
@@ -220,34 +221,30 @@ impl DotParsingContext {
     }
 
     fn process_attribute(&mut self, attr: &Attribute) -> Result<()> {
-        if self.current_subgraph.is_none() {
-            let key = plain_id(&attr.0)?;
-            if &key == "pos" {
-                return Ok(());
-            }
-
-            let value = plain_id(&attr.1)?;
-            self.graph_attributes.insert(key, value);
+        let key = plain_id(&attr.0)?;
+        if &key == "pos" {
+            return Ok(());
         }
+
+        let value = plain_id(&attr.1)?;
+        self.graph_attributes.insert(key, value);
         Ok(())
     }
 
     fn process_graph_attribute(&mut self, ga: &GraphAttributes) -> Result<()> {
-        if self.current_subgraph.is_none() {
-            let attributes = match ga {
-                GraphAttributes::Graph(attrs) => attrs,
-                _ => return Ok(()),
-            };
+        let attributes = match ga {
+            GraphAttributes::Graph(attrs) => attrs,
+            _ => return Ok(()),
+        };
 
-            for attr in attributes {
-                let key = plain_id(&attr.0)?;
-                if &key == "pos" || &key == "bb" || &key == "size" {
-                    continue;
-                }
-
-                let value = plain_id(&attr.1)?;
-                self.graph_attributes.insert(key, value);
+        for attr in attributes {
+            let key = plain_id(&attr.0)?;
+            if &key == "pos" || &key == "bb" || &key == "size" {
+                continue;
             }
+
+            let value = plain_id(&attr.1)?;
+            self.graph_attributes.insert(key, value);
         }
 
         Ok(())
@@ -263,6 +260,20 @@ impl DotParsingContext {
             }
         }
     }
+}
+
+fn has_node_in_model(model: &Model, node_id: &str) -> bool {
+    let mut queue: Vec<&Model> = vec![model];
+    while queue.len() > 0 {
+        let m = queue.pop().unwrap();
+        if m.nodes.contains_key(node_id) {
+            return true;
+        }
+        for x in m.subgraphes.values() {
+            queue.push(x);
+        }
+    }
+    false
 }
 
 fn plain_id(id: &Id) -> Result<String> {
