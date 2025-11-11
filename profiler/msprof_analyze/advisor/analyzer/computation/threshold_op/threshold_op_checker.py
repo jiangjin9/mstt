@@ -151,7 +151,7 @@ class ThresholdOPChecker(AicpuChecker):
 
         # disable multiprocessing, avoid cost time of enable new process for light task
         api_stack_finder = TimelineOpStackFinder()
-        api_stack_finder.get_api_stack_by_op_name(event_dataset, op_name_list, Constant.AI_CPU,
+        api_stack_finder.get_api_stack_by_op_name(event_dataset, op_name_list,
                                                   disable_multiprocess=True)
         return api_stack_finder.get_stack_record()
 
