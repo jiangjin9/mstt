@@ -30,6 +30,7 @@ export PYTHONPATH="${profiler_path}:${test_code}:${PYTHONPATH}"
 
 # 创建输出目录
 mkdir -p "$output_dir"
+chmod -R 750 "$output_dir"
 cd "$output_dir"
 
 # 删除旧的覆盖率文件
