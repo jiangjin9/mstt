@@ -26,7 +26,9 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        viewport: { width: 1920, height: 1080 }
+        viewport: { width: 1920, height: 1080 },
+        // 赋予粘贴板写入权限才能使用复制功能
+        permissions: ['clipboard-write']
       }
     }
   ],
