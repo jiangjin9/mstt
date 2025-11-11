@@ -26,11 +26,21 @@ pub struct Model {
     pub edges: Vec<(String, String)>,
     pub parameters: HashMap<String, String>,
     pub subgraphes: HashMap<String, Model>,
+    // 当 subgraph 在主图中显示时，将这种 subgraph 称为 Cluster
+    pub clusters: HashMap<String, Model>, // 图节点的嵌套关系 parent -> Set<node>（当子图选择平铺时使用）
 }
 
-#[derive(Debug, Serialize)]
-pub struct Subgraph {
-    pub(crate) name: String,
+impl Model {
+    pub fn populate_node_connections(&mut self) {
+        for (src, tgt) in &self.edges {
+            if let Some(src_node) = self.nodes.get_mut(src) {
+                src_node.output.push(tgt.clone());
+            }
+            if let Some(tgt_node) = self.nodes.get_mut(tgt) {
+                tgt_node.input.push(src.clone());
+            }
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Clone)]

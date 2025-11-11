@@ -1,7 +1,7 @@
 {
     "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
     "productName": "ModelVis",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "identifier": "ModelVis",
     "build": {
         "beforeDevCommand": "bun run dev",
@@ -24,6 +24,7 @@
     "bundle": {
         "copyright": "Copyright © 2025 Huawei Technologies Co., Ltd. All Rights Reserved.",
         "publisher": "Huawei Technologies CO.,Ltd.",
+        "resources": ["LICENSE"],
         "windows": {
             "nsis": {
                 "installerIcon": "icons/icon.ico"
@@ -43,11 +44,7 @@
         ],
         "licenseFile": "LICENSE",
         "externalBin": [
-            "bin/bun"
-        ],
-        "resources": [
-            "LICENSE",
-            "resources/*"
+            "bin/elk"
         ]
     }
 }
