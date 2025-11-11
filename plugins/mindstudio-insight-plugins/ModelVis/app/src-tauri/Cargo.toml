@@ -24,6 +24,7 @@ tauri-plugin-shell = "2.2.1"
 tauri-plugin-log = "2"
 tokio = { version = "1.45.0", features = ["sync", "macros"] }
 blake3 = "1.6.1"
+chrono = "0.4.39"
 smartstring = { workspace = true }
 ahash = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }

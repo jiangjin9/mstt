@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{anyhow, Result};
 use std::time::SystemTime;
 use bincode::{Decode, Encode};
+use chrono::{DateTime, Local};
 use crate::errors::app_error::AppResult;
 use crate::commands::utils::elk::{RenderEdge, RenderNode, RenderPolygon};
 
@@ -38,12 +39,15 @@ fn generate_cache_dirname<P: AsRef<Path>>(file_path: P) -> Result<String> {
     Ok(format!("{}_{}_{}", filename, short_hash, last_modified))
 }
 
-/// 获取文件最后修改时间（Unix 时间戳，秒）
-fn get_last_modified_time<P: AsRef<Path>>(path: P) -> Result<u64> {
+/// 获取文件最后修改时间（yyyymmdd_HHMMSS 格式）
+fn get_last_modified_time<P: AsRef<Path>>(path: P) -> Result<String> {
     let metadata = std::fs::metadata(path)?;
     let modified = metadata.modified()?;
-    let timestamp = modified.duration_since(SystemTime::UNIX_EPOCH)?.as_secs();
-    Ok(timestamp)
+    // 直接将SystemTime转换为DateTime<Local>
+    let datetime: DateTime<Local> = modified.into();
+
+    // 格式化为 yyyymmdd_HHMMSS
+    Ok(datetime.format("%Y%m%d-%H%M%S").to_string())
 }
 
 /// 计算大文件的 BLAKE3 哈希（同步阻塞，适合大文件）
@@ -69,7 +73,7 @@ pub fn get_graph_cache_dir<P: AsRef<Path>>(
     graph_file_path: P,
 ) -> AppResult<PathBuf> {
     let cache_root = graph_file_path.as_ref()
-        .parent().unwrap_or_else(|| Path::new(".")).join("cache");
+        .parent().unwrap_or_else(|| Path::new(".")).join("modelvis_cache");
     let dirname = generate_cache_dirname(&graph_file_path)?;
     let dir_path = cache_root.join(dirname);
 

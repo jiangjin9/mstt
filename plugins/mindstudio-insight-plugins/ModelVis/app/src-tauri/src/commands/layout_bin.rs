@@ -157,25 +157,20 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
     let s3 = Instant::now();
 
     log::info!("layout start {} {}/{}", &model.name, &model.nodes.len(), &model.edges.len());
-    let loaded = load_subgraph_layout(&cache_path)?;
-    let (nodes, mut edges, clusters) = if let Some(cache) = loaded {
-        (cache.nodes, cache.edges, cache.clusters)
-    } else {
-        let (nodes, edges, clusters) = if model.nodes.len() > 0 {
-            let js_ret = layout_by_elk(&handle, &model).await?;
-            let nodes = js_ret.nodes.into_iter().collect();
-            let edges = js_ret.edges.into_iter().collect();
-            let clusters = js_ret.clusters.into_iter().collect();
-            (nodes, edges, clusters)
-        } else {
-            (vec![], vec![], vec![])
-        };
-        let cache = LayoutCacheEntry { nodes, edges, clusters, create_at: SystemTime::now() };
-        save_subgraph_layout(&cache_path, &cache)?;
-        (cache.nodes, cache.edges, cache.clusters)
+    let (nodes, mut edges, clusters) = match load_subgraph_layout(&cache_path) {
+        Ok(loaded) => {
+            if let Some(cache) = loaded {
+                (cache.nodes, cache.edges, cache.clusters)
+            } else {
+                run_layout(handle, &model, &cache_path).await?
+            }
+        },
+        Err(err) => {
+            log::warn!("{:?}", err);
+            run_layout(handle, &model, &cache_path).await?
+        }
     };
-    log::info!("> v:{}, e:{}", nodes.len(), edges.len());
-    log::info!("layout costs {} {:?}", &model.name, s3.elapsed());
+    log::info!("> v:{}, e:{} layout costs {} {:?}", nodes.len(), edges.len(), &model.name, s3.elapsed());
     
     for edge in edges.iter_mut() {
         edge.points = subdivide_uniform_by_length(&edge.points);
@@ -193,13 +188,29 @@ async fn layout_single_graph(handle: &AppHandle, cache_path: PathBuf, model: Mod
     Ok(())
 }
 
+async fn run_layout(handle: &AppHandle, model: &Model, cache_path: &PathBuf) -> AppResult<(Vec<RenderNode>, Vec<RenderEdge>, Vec<RenderPolygon>)> {
+    let (nodes, edges, clusters) = if model.nodes.len() > 0 {
+        let js_ret = layout_by_elk(&handle, &model).await?;
+        let nodes = js_ret.nodes.into_iter().collect();
+        let edges = js_ret.edges.into_iter().collect();
+        let clusters = js_ret.clusters.into_iter().collect();
+        (nodes, edges, clusters)
+    } else {
+        (vec![], vec![], vec![])
+    };
+    let cache = LayoutCacheEntry { nodes, edges, clusters, create_at: SystemTime::now() };
+    if save_subgraph_layout(&cache_path, &cache).is_err() {
+        log::warn!("save layout cache fail");
+    }
+    Ok((cache.nodes, cache.edges, cache.clusters))
+}
 
 fn distance(p1: &Point, p2: &Point) -> f32 {
     ((p2.x - p1.x).powi(2) + (p2.y - p1.y).powi(2)).sqrt()
 }
 
 /// 在开放折线上按弧长比例插入 n 个新点，使总点数为 2n
-pub fn subdivide_uniform_by_length(points: &[Point]) -> Vec<Point> {
+fn subdivide_uniform_by_length(points: &[Point]) -> Vec<Point> {
     if points.is_empty() {
         return Vec::new();
     }
