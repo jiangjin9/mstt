@@ -26,11 +26,11 @@ const BoardContent = () => {
     setMessageApi(messageApi);
   }, []);
 
-  return (        
-    <div className="board-content">
+  return (
+    <div className="board-content" style={{ height: '100%', width: '100%', overflow: 'hidden' }}>
       {contextHolder}
       <div className="board-content__title">Board Content</div>
-      <div className="board-content__content">
+      <div className="board-content__content" style={{ height: '100%', width: '100%' }}>
         <Hierarchy graphType={GRAPH_TYPE.NPU} />
       </div>
     </div>

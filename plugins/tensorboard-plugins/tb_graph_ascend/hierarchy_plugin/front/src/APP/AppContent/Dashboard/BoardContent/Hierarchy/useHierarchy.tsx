@@ -14,38 +14,8 @@
  * limitations under the License.
  */
 
-import { useRequest } from 'ahooks';
-import { changeNodeExpandState } from '../../../../../api/board';
+interface useHierarchyInterface {}
 
-interface useHierarchyInterface {
-  hierarchyObject: any;
-  expanding: boolean;
-  requestChangeNodeExpandState: (params: any) => void;
-}
-
-const useHierarchy = (messageApi: any): useHierarchyInterface => {
-  const {
-    data: hierarchyObject,
-    loading: expanding,
-    run: requestChangeNodeExpandState,
-  } = useRequest(
-    async (params) => {
-      const res = await changeNodeExpandState(params);
-      if (!res.success) {
-        messageApi.open({ type: 'error', content: res.error, duration: 3 });
-      }
-      return res.data;
-    },
-    {
-      manual: true,
-    },
-  );
-
-  return {
-    expanding,
-    hierarchyObject,
-    requestChangeNodeExpandState,
-  };
-};
+const useHierarchy = (messageApi: any) => {};
 
 export default useHierarchy;

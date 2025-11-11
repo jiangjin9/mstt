@@ -25,5 +25,5 @@ export const loadGraphFileInfoList = <T>() => request<T>({ url: 'load_meta_dir',
 
 export const loadGraphConfig = <T>(params: RequestGraphConfigParamsType) => request<T>({ url: 'loadGraphConfigInfo', method: 'POST', data: params });
 
-export const changeNodeExpandState = <T>(params: any) => request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });
+export const requestChangeNodeExpandState = <T>(params: any) => request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });
 

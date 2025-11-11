@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import type { PrecisionColorType } from "../../APP/AppContent/Dashboard/type";
+
 export interface FileInfoListType {
     [key: string]: {
         type: string;
@@ -24,10 +26,7 @@ export interface FileInfoListType {
 
 export interface GraphConfigType {
     tooltips: string;
-    colors: Record<string, {
-        value: number[];
-        color: string;
-    }>;
+    colors: PrecisionColorType;
     overflowCheck: boolean;
     microSteps: number;
     isSingleGraph: boolean;

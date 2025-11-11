@@ -40,7 +40,7 @@ const Dashboard = () => {
       </Sider>
       <Layout>
         <Header className="header">Header</Header>
-        <Content className="content">
+        <Content className="content" style={{ height: '100%', width: '100%' }}>
           <BoardContent />
         </Content>
         <Footer className="footer">Footer</Footer>
