@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { memo, useEffect, useRef } from 'react';
-import { GRAPH_TYPE, PREFIX_MAP } from '../../../../../common/constant';
+import { GRAPH_TYPE } from '../../../../../common/constant';
 import useHierarchy from './useHierarchy';
 import useGraphStore from '../../../../../store/useGraphStore';
 import { message, Spin } from 'antd';
@@ -31,7 +31,7 @@ const Hierarchy = (params: HierarchyProps) => {
 
   const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
-  const getCurrentSelection = useGraphStore((state) => state.getCurrentSelection);
+  const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
 
   const hierarchyInstance = useHierarchy(messageApi);
   console.log('hierarchyObject', hierarchyInstance.hierarchyObject);
@@ -60,7 +60,7 @@ const Hierarchy = (params: HierarchyProps) => {
   return (
     <Spin spinning={hierarchyInstance.expanding}>
       <div className="board-content">
-        {contextHolder}
+   
         <svg id="graph" ref={graph}>
           <g id="root" ref={container} transform="translate(36,72) scale(1.8)"></g>
         </svg>

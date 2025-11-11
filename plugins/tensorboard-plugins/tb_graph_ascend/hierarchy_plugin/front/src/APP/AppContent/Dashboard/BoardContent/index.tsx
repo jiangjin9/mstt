@@ -15,10 +15,20 @@
  */
 import Hierarchy from './Hierarchy';
 import { GRAPH_TYPE } from '../../../../common/constant';
-
+import { message } from 'antd';
+import useGraphStore from '../../../../store/useGraphStore';
+import { useEffect } from 'react';
 const BoardContent = () => {
-  return (
+  const setMessageApi = useGraphStore((state) => state.setMessageApi);
+  const [messageApi, contextHolder] = message.useMessage(); // antd
+
+  useEffect(() => {
+    setMessageApi(messageApi);
+  }, []);
+
+  return (        
     <div className="board-content">
+      {contextHolder}
       <div className="board-content__title">Board Content</div>
       <div className="board-content__content">
         <Hierarchy graphType={GRAPH_TYPE.NPU} />

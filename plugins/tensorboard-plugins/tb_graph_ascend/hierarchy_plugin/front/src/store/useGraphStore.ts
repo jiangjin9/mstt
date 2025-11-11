@@ -17,11 +17,13 @@ import { create } from 'zustand';
 import { loadGraphConfig, loadGraphFileInfoList } from '../api/board';
 
 import type { ApiResponse } from '../common/type';
-import type { GraphConfigType, MetaDataType } from './types/useGraphStore';
+import type { GraphConfigType, FileInfoListType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
 
 interface GraphStorType {
+    messageApi: any;
+
     currentMetaDir: string;
     currentMetaFile: string;
     currentMetaFileType: 'json' | 'db';
@@ -30,37 +32,63 @@ interface GraphStorType {
     currentMetaMicroStep: number;
     currentLang: 'zh-CN' | 'en';
 
-    metaData: ApiResponse<MetaDataType>;
+    fileInfoList: ApiResponse<FileInfoListType>;
     metaDirOptions: DefaultOptionType[];
     metaFileOptions: DefaultOptionType[];
 
+    colors: GraphConfigType['colors'];
+    tooltips: GraphConfigType['tooltips'];
+    overflowCheck: GraphConfigType['overflowCheck'];
+    isSingleGraph: GraphConfigType['isSingleGraph'];
+    task: GraphConfigType['task'];
+
+    matchedConfigFilesOptions: DefaultOptionType[];
+    microStepOptions: DefaultOptionType[];
+    stepOptions: DefaultOptionType[];
+    rankOptions: DefaultOptionType[];
+
+
+    setMessageApi: (messageApi: any) => void;
+
     setCurrentMetaDir: (dir: string) => void;
+
     updateCurrentMetaFileByDir: (dir: string) => void;
 
-    getCurrentSelection: () => CurrentMetaDataType;
+    getCurrentMetaData: () => CurrentMetaDataType;
 
-    fetchMetaData: () => Promise<void>;
+    fetchFileInfoList: () => Promise<void>;
 
     fetchGraphConfig: () => Promise<void>;
 
 }
 
 const useGraphStore = create<GraphStorType>()((set, get) => ({
+    messageApi: null,
     currentMetaDir: '',
     currentMetaFile: '',
-    currentMetaFileType: 'db',
+    currentMetaFileType: "db",
     currentMetaStep: 0,
     currentMetaRank: 0,
-    currentMetaMicroStep: 0,
+    currentMetaMicroStep: -1,
     currentLang: 'zh-CN',
 
-    metaData: {} as ApiResponse<MetaDataType>,
+    fileInfoList: {} as ApiResponse<FileInfoListType>,
     metaDirOptions: [] as DefaultOptionType[],
     metaFileOptions: [] as DefaultOptionType[],
-    currentMetaDataType: {} as CurrentMetaDataType,
 
-    getCurrentSelection: () => {
-        const selection = {
+    colors: {},
+    tooltips: '',
+    overflowCheck: false,
+    isSingleGraph: false,
+    task: '',
+    matchedConfigFilesOptions: [],
+
+    stepOptions: [],
+    rankOptions: [],
+    microStepOptions: [],
+
+    getCurrentMetaData: () => {
+        const currentMetaData = {
             run: get().currentMetaDir,
             tag: get().currentMetaFile,
             type: get().currentMetaFileType,
@@ -69,9 +97,12 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
             step: get().currentMetaStep,
             rank: get().currentMetaRank,
         }
-        return selection;
+        return currentMetaData;
 
     },
+
+    setMessageApi: (messageApi: any) => set({ messageApi: messageApi }),
+
     setCurrentMetaDir: (dir: string) => set({ currentMetaDir: dir }),
     setCurrentMetaFile: (file: string) => set({ currentMetaFile: file }),
     setCurrentMetaFileType: (type: GraphStorType['currentMetaFileType']) => set({ currentMetaFileType: type }),
@@ -81,30 +112,31 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     setCurrentLang: (lang: 'zh-CN' | 'en') => set({ currentLang: lang }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
-        const type = get().metaData?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
-        const metaFileList = get().metaData?.data?.[dir]?.tags || [];
+        const type = get().fileInfoList?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
+        const metaFileList = get().fileInfoList?.data?.[dir]?.tags || [];
         const metaFileOptions = metaFileList.map((item) => {
             return {
                 value: item,
                 label: item,
             };
         })
-        const currentMetaFile = get().metaData?.data?.[dir]?.tags[0];
+        const currentMetaFile = get().fileInfoList?.data?.[dir]?.tags[0];
         set({ currentMetaFileType: type });
         set({ currentMetaFile: currentMetaFile });
         set({ metaFileOptions: metaFileOptions });
     },
 
-    fetchMetaData: async () => {
-        const result = await loadGraphFileInfoList<MetaDataType>();
+    fetchFileInfoList: async () => {
+        const result = await loadGraphFileInfoList<FileInfoListType>();
         const metaDirectory = Object.keys(result.data || {});
         const metaDirOptions = metaDirectory.map((item) => {
             return {
                 value: item,
+
                 label: item,
             };
         });
-        set({ metaData: result });
+        set({ fileInfoList: result });
         set({ metaDirOptions: metaDirOptions });
         if (metaDirOptions.length > 0) {
             set({ currentMetaDir: metaDirOptions[0].value });
@@ -112,9 +144,59 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     },
 
     fetchGraphConfig: async () => {
-        const selection = get().getCurrentSelection();
-        const configInfo = await loadGraphConfig<GraphConfigType>({ metaData: selection });
-        console.log(configInfo);
+        const messageApi = get().messageApi;
+        const selection = get().getCurrentMetaData();
+        const { success, data, error } = await loadGraphConfig<GraphConfigType>({ metaData: selection });
+        if (success) {
+            set({ colors: data?.colors });
+            set({ tooltips: data?.tooltips });
+            set({ overflowCheck: data?.overflowCheck });
+            set({ isSingleGraph: data?.isSingleGraph });
+            set({ task: data?.task });
+            const matchedConfigFilesOptions = data?.matchedConfigFiles.map((item) => {
+                return {
+                    value: item,
+                    label: item,
+                };
+            })
+            matchedConfigFilesOptions?.unshift({
+                value: '',
+                label: '未选择',
+            })
+            set({ matchedConfigFilesOptions: matchedConfigFilesOptions });
+            if (Number(data?.microSteps)) {
+                const microStepOptions = Array.from({ length: Number(data?.microSteps) + 1 }, (_, index) => ({
+                    label: index === 0 ? 'ALL' : String(index - 1),
+                    value: index - 1,
+                }));
+                set({ microStepOptions: microStepOptions });
+            }
+            if (data?.steps && data?.steps?.length > 0) {
+                const stepOptions = data?.steps.map((item) => {
+                    return {
+                        value: item,
+                        label: item,
+                    };
+                })
+                set({ stepOptions: stepOptions });
+                set({ currentMetaStep: data?.steps[0] });
+            }
+
+            if (data?.ranks && data?.ranks?.length > 0) {
+                const rankOptions = data?.ranks.map((item) => {
+                    return {
+                        value: item,
+                        label: item,
+                    };
+                })
+                set({ rankOptions: rankOptions });
+                set({ currentMetaRank: data?.ranks[0] });
+            }
+
+        } else {
+            messageApi.error(error);
+        }
+
     }
 
 

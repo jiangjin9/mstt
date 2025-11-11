@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-import type { CurrentMetaDataType } from "../../common/type";
-
-export interface MetaDataType {
+export interface FileInfoListType {
     [key: string]: {
         type: string;
         tags: string[];

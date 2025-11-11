@@ -23,9 +23,15 @@ import { useEffect } from 'react';
 const MetaContent = () => {
   const {
     currentMetaDir,
+    currentMetaStep,
+    currentMetaRank,
+    currentMetaMicroStep,
     metaDirOptions,
     currentMetaFile,
     metaFileOptions,
+    stepOptions,
+    rankOptions,
+    microStepOptions,
     setCurrentMetaDir,
     updateCurrentMetaFileByDir,
   } = useGraphStore();
@@ -58,39 +64,24 @@ const MetaContent = () => {
         />
         <CustomSelect
           label="Step"
-          value="lucy"
+          value={currentMetaStep}
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
-          options={[
-            { value: 'jack', label: 'Jack' },
-            { value: 'lucy', label: 'Lucy' },
-            { value: 'Yiminghe', label: 'yiminghe' },
-            { value: 'disabled', label: 'Disabled', disabled: true },
-          ]}
+          options={stepOptions}
         />
         <CustomSelect
           label="Rank"
-          defaultValue="lucy"
+          defaultValue={currentMetaRank}
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
-          options={[
-            { value: 'jack', label: 'Jack' },
-            { value: 'lucy', label: 'Lucy' },
-            { value: 'Yiminghe', label: 'yiminghe' },
-            { value: 'disabled', label: 'Disabled', disabled: true },
-          ]}
+          options={rankOptions}
         />
         <CustomSelect
           label="MicroStep"
-          defaultValue="lucy"
+          defaultValue={currentMetaMicroStep}
           style={{ width: 368, marginBottom: 16 }}
           onChange={handleChange}
-          options={[
-            { value: 'jack', label: 'Jack' },
-            { value: 'lucy', label: 'Lucy' },
-            { value: 'Yiminghe', label: 'yiminghe' },
-            { value: 'disabled', label: 'Disabled', disabled: true },
-          ]}
+          options={microStepOptions}
         />
       </div>
     </div>

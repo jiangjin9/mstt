@@ -27,10 +27,10 @@ const { Sider, Content } = Layout;
 
 const App = () => {
   const { themeType, themeToken, toggleTheme } = useTheme();
-  const { fetchMetaData } = useGraphStore();
+  const { fetchFileInfoList } = useGraphStore();
 
   useEffect(() => {
-    fetchMetaData(); // fetch metadata when the app is mounted
+    fetchFileInfoList(); // fetch metadata when the app is mounted
   }, []);
 
   return (
