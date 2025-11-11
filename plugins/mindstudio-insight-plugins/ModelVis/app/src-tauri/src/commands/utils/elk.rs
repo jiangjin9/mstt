@@ -2,22 +2,25 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 use std::env::home_dir;
-use std::fs::{create_dir, File};
+use std::fs::{create_dir, create_dir_all, File};
 use std::io;
 use std::io::{BufReader, BufWriter};
 use std::path::Path;
-use ahash::{HashMap, HashMapExt};
 use bincode::{Decode, Encode};
 use serde::de::DeserializeOwned;
 use smartstring::alias::String;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_log::log;
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
+use crate::AppState;
 use crate::commands::Point;
 use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
+use crate::errors::app_error::{AppError, AppResult};
+use crate::errors::layout::LayoutErrorEnum;
 
 pub type StdString = std::string::String;
 
@@ -180,16 +183,22 @@ struct ElkLabel {
     text: String,
 }
 
-pub async fn layout_by_elk<T>(handle: &AppHandle<T>, model: &Model) -> JSLayoutRet
+pub async fn layout_by_elk<T>(handle: &AppHandle<T>, model: &Model) -> AppResult<JSLayoutRet>
 where T: Runtime {
     // 1. Model -> ELK JSON
     let elk_json = model_to_elk(&model);
 
     // 2. 调用 ELK 可执行
-    let out_json = run_elk_layout::<T>(handle, &elk_json).await.unwrap();
-
-    // 3. ELK JSON -> JSLayoutRet
-    elk_to_js_layout(&out_json)
+    match run_elk_layout::<T>(handle, &elk_json).await {
+        Ok(out_json) => {
+            // 3. ELK JSON -> JSLayoutRet
+            Ok(elk_to_js_layout(&out_json))
+        },
+        Err(err) => {
+            log::error!("run elk failed: {}", err);
+            Err(LayoutErrorEnum::ELKRunFail.into())
+        }
+    }
 }
 
 fn collect_recursive(
@@ -263,102 +272,6 @@ fn collect_recursive(
     }
 }
 
-fn distance(p1: &Point, p2: &Point) -> f32 {
-    ((p2.x - p1.x).powi(2) + (p2.y - p1.y).powi(2)).sqrt()
-}
-
-/// 在开放折线上按弧长比例插入 n 个新点，使总点数为 2n
-pub fn subdivide_uniform_by_length(points: &[Point]) -> Vec<Point> {
-    if points.is_empty() {
-        return Vec::new();
-    }
-    if points.len() == 1 {
-        // 无法细分，复制点凑数？或返回原样
-        return points.to_vec();
-    }
-
-    let n = points.len();
-    let total_insert = n; // 要插入 n 个点，使总数为 2n
-
-    // 1. 计算每段长度
-    let mut seg_lengths: Vec<f32> = Vec::with_capacity(n - 1);
-    for i in 0..n - 1 {
-        seg_lengths.push(distance(&points[i], &points[i + 1]));
-    }
-
-    let total_len: f32 = seg_lengths.iter().sum();
-
-    // 防止除零（所有点重合）
-    if total_len == 0.0 {
-        // 所有点相同，直接复制原数组并补足到 2n
-        let mut result = points.to_vec();
-        while result.len() < 2 * n {
-            result.push(points[0].clone());
-        }
-        return result;
-    }
-
-    // 2. 计算每段理想插入点数（浮点）
-    let mut ideal: Vec<f32> = seg_lengths
-        .iter()
-        .map(|&len| (len / total_len) * total_insert as f32)
-        .collect();
-
-    // 3. 使用最大余数法分配整数点数
-    let mut allocated: Vec<usize> = vec![0; ideal.len()];
-    let mut sum_allocated = 0;
-
-    // 先取 floor
-    for i in 0..ideal.len() {
-        allocated[i] = ideal[i].floor() as usize;
-        sum_allocated += allocated[i];
-    }
-
-    // 计算剩余要分配的数量
-    let mut remaining = total_insert - sum_allocated;
-
-    // 构建 (余数, index) 并按余数降序排序
-    let mut remainders: Vec<(f32, usize)> = ideal
-        .into_iter()
-        .enumerate()
-        .map(|(i, v)| (v - v.floor(), i))
-        .collect();
-    remainders.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-
-    // 分配剩余点给余数最大的段
-    for i in 0..remaining {
-        if i < remainders.len() {
-            allocated[remainders[i].1] += 1;
-        }
-    }
-
-    // 4. 构建结果
-    let mut result = Vec::with_capacity(2 * n);
-    for i in 0..n - 1 {
-        // 添加起点
-        result.push(points[i].clone());
-
-        let k = allocated[i]; // 本段要插入 k 个点
-        if k > 0 {
-            let dx = (points[i + 1].x - points[i].x) / (k + 1) as f32;
-            let dy = (points[i + 1].y - points[i].y) / (k + 1) as f32;
-            for j in 1..=k {
-                result.push(Point {
-                    x: points[i].x + dx * j as f32,
-                    y: points[i].y + dy * j as f32,
-                });
-            }
-        }
-    }
-    // 添加最后一个点
-    result.push(points[n - 1].clone());
-
-    // 安全检查（可选）
-    debug_assert_eq!(result.len(), 2 * n, "Result length should be 2n");
-
-    result
-}
-
 fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
     let mut elk: ElkOutput = serde_json::from_str(elk_output)
         .expect("Failed to parse ELK output");
@@ -375,9 +288,7 @@ fn elk_to_js_layout(elk_output: &str) -> JSLayoutRet {
     }
 
     for edge in elk.edges {
-        let mut render_edge: RenderEdge = edge.into();
-        render_edge.points = subdivide_uniform_by_length(&render_edge.points);
-        edges.push(render_edge);
+        edges.push(edge.into());
     }
 
     JSLayoutRet { nodes, edges, clusters }
@@ -425,61 +336,59 @@ pub fn model_to_elk(model: &Model) -> Value {
 }
 
 async fn run_elk_layout<T>(handle: &AppHandle<T>, elk_json: &Value) -> Result<String, String>
-where
-    T: Runtime,
-{
-    let tmp_folder = handle
-        .path()
-        .temp_dir()
-        .map_err(|e| format!("Failed to get system temp dir: {}", e))?
-        .join(".llm_visual");
-
+where T: Runtime {
+    let tmp_folder = home_dir().unwrap().join(".llm_visual");
     if !tmp_folder.exists() {
         create_dir_750(&tmp_folder).map_err(|e| e.to_string())?;
     }
-
     let dst = tmp_folder.join("elk_input.json");
+
+    // 写入文件
     write_to_json(&elk_json, &dst);
 
-    // 执行 sidecar 逻辑，并捕获结果
-    let result = {
-        let sidecar_command = handle
-            .shell()
-            .sidecar("elk")
-            .map_err(|e| format!("Failed to create sidecar: {}", e))?
-            .args(&[dst.to_str().unwrap()]);
+    // 创建 sidecar 命令，并传入文件路径作为参数
+    let sidecar_command = handle.shell()
+        .sidecar("elk")
+        .map_err(|e| format!("Failed to create sidecar: {}", e))?
+        .args(&[dst.to_str().unwrap()]);
 
-        let (mut rx, mut _child) = sidecar_command
-            .spawn()
-            .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
+    let (mut rx, _child) = sidecar_command
+        .spawn()
+        .map_err(|e| format!("Failed to spawn sidecar: {}", e))?;
 
-        let mut output = String::new();
-        loop {
-            match rx.recv().await {
-                Some(CommandEvent::Stdout(line)) => {
-                    output.push_str(&StdString::from_utf8_lossy(&line));
-                }
-                Some(CommandEvent::Stderr(line)) => {
-                    eprintln!("elk stderr: {}", StdString::from_utf8_lossy(&line));
-                }
-                Some(CommandEvent::Error(err)) => {
-                    break Err(format!("Process error: {}", err).into());
-                }
-                Some(CommandEvent::Terminated(payload)) => {
-                    if payload.code != Some(0) {
-                        break Err(format!("Process exited with code: {:?}", payload.code).into());
-                    }
-                    break Ok(output.into());
-                }
-                None => break Ok(output.into()), // channel closed
-                _ => continue,
+    let state = handle.state::<AppState>();
+    state.set_sidecar_child(_child);
+
+    let mut output = String::new();
+    let mut error = String::new();
+    while let Some(event) = rx.recv().await {
+        match event {
+            CommandEvent::Stdout(line) => {
+                let line_str = StdString::from_utf8_lossy(&line);
+                output.push_str(&line_str);
             }
+            CommandEvent::Stderr(line) => {
+                let line_str = StdString::from_utf8_lossy(&line);
+                error.push_str(&line_str);
+            }
+            CommandEvent::Error(err) => {
+                return Err(format!("Process error: {}", err).into());
+            }
+            CommandEvent::Terminated(payload) => {
+                if payload.code != Some(0) {
+                    return Err(format!("Process exited with code: {:?}", payload.code).into());
+                }
+                break;
+            }
+            _ => {}
         }
-    };
+    }
 
-    let _ = std::fs::remove_file(&dst);
+    if !error.is_empty() {
+        log::error!("{}", &error);
+    }
 
-    result
+    Ok(output)
 }
 
 fn read_from<'a, T: DeserializeOwned, P: AsRef<Path>>(path: P) -> T {
