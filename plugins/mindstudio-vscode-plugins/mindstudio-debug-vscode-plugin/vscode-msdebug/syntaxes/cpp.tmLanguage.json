@@ -1,0 +1,16 @@
+{
+    "scopeName": "source.cpp",
+    "name": "ascendc",
+    "patterns": [
+      { "include": "#keywords" }
+    ],
+    "repository": {
+      "keywords": {
+        "patterns": [{
+          "name": "keyword.control.cpp",
+          "match": "\\b(if|constexpr)\\b"
+        }]
+      }
+    }
+  }
+  
