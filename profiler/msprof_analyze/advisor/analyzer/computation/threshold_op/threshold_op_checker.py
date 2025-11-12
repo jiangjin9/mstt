@@ -12,7 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 import os
 import copy
 from typing import List, Dict
@@ -32,18 +31,19 @@ from msprof_analyze.prof_common.path_manager import PathManager
 from msprof_analyze.advisor.config.config import Config
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
 
+
 class ThresholdOPChecker(AicpuChecker):
     PROBLEM = "problem"
     DESCRIPTION = "description"
     SUGGESTION = "suggestion"
     RULES = "rules"
     YAML_RULES_PATH = "threshold_op_rules.yaml"
+    HTML_TEMPLATE = "operator_threshold.html"
     _MAX_THRESHOLD = 0.2
     _MIN_THRESHOLD = 0.05
     SUGGESTION_INFO_ITEMS = "suggestions"
     STACK_INFO_ITEMS = "stack_info"
     OP_INFO_LIST = "op_info_list"
-
 
     def __init__(self, cann_version: str, collection_path: str = ""):
         super().__init__(cann_version)
@@ -168,7 +168,7 @@ class ThresholdOPChecker(AicpuChecker):
         return html_render.render_template(
             key="computation",
             template_dir="templates",
-            template_name=self.YAML_RULES_PATH,
+            template_name=self.HTML_TEMPLATE,
             format_result=self.format_operator_result(Constant.OPERATOR_LIST_UNLIMIT),
             add_render_list=add_render_list,
             priority_background_color=priority,
@@ -235,7 +235,7 @@ class ThresholdOPChecker(AicpuChecker):
                     op_computation_duration = op_property.get("op_time", 0.0)
                     op_computation_ratio = op_property.get("computation_time_ratio", 0.0)
                     op_step_time_ratio = op_property.get("step_time_ratio", 0.0)
-                    op_priority = op_info.get("priority", OperatorPriority.LOW)
+                    op_priority = op_property.get("priority", OperatorPriority.LOW)
                     summary_item["total_duration"] = op_computation_duration
                     summary_item["op_computation_ratio"] = op_computation_ratio
                     summary_item["op_step_time_ratio"] = op_step_time_ratio

@@ -39,7 +39,7 @@ else:
     valid_lens = valid_lens.reshape(-1)
 ```
 
-## Nozero
+## Nonzero
 `Nozero`一般和index操作相关。将mask转换成index对于所有值为0的张量在某些计算中可以利用乘法进行替代，比如要对mask的tensor求和，`tensor_a[mask].sum()`就相当于`(tensor_a * mask).sum()`。
 
 例如：
@@ -80,13 +80,14 @@ out = torch.lerp(x, y, (x < y).float())
 
 例如：
 ```python
-output = tourh.matmul(a,b)# a[bs,1,n], b[n,1]
+output = torch.matmul(a,b) # a[bs,1,n], b[n,1]
 ```
 
 替换代码如下：
 ```python
-a = torch_reshape(A, [-1, a.shape[2]])
-torch_result = torch.matmul(A.to(device), B.to(device)) # a[bs, n], b[n,1]
+a_ = a.permute(0, 2, 1)
+a_ = a_.reshape(-1, a.shape[2])
+output = torch.matmul(a.t(), b) # a[bs, n], b[n,1]
 ```
 
 ## Gatherelement
