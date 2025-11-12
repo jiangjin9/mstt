@@ -1,0 +1,14 @@
+{
+  "scopeName": "source.cpp.extra",
+  "injectionSelector": "L:source.cpp",
+  "patterns": [
+    {
+      "match": "\\b(const|if|constexpr|aaa)\\b",
+      "name": "keyword.control.cpp.extra"
+    },
+    {
+      "match": "\\b(bbb)\\b",
+      "name": "keyword.access.cpp.extra"
+    }
+  ]
+}
