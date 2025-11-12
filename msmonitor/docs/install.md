@@ -11,7 +11,7 @@ git clone https://gitcode.com/Ascend/mstt.git
 ```
 
 ### 2. 安装依赖
-dynolog的编译依赖，确保安装了以下依赖：
+dynolog的编译依赖，确保安装了以下依赖，用户手动安装的第三方依赖由用户自行保证相关的安全问题，避免安装问题导致存在明显的漏洞版本：
 <table>
   <tr>
    <td>Language
