@@ -29,22 +29,11 @@
   ],
   "main": "./out/extension",
   "contributes": {
-    "languages": [
-      {
-        "id": "cpp",
-        "aliases": ["cpp"],
-        "extensions": [
-          ".cpp",
-          ".c",
-          ".h"
-        ]
-      }
-    ],
     "grammars": [
       {
-        "language": "cpp",
-        "scopeName": "source.cpp",
-        "path": "./syntaxes/cpp.tmLanguage.json"
+        "path": "./syntaxes/cpp-extra.json",
+        "scopeName": "source.cpp.extra",
+        "injectTo": ["source.cpp"]
       }
     ],
     "views": {
