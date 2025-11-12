@@ -573,7 +573,6 @@ class TrainerMon:
             return
 
         get_metrics(self.ops, grad_dict, self.eps, self.grad_context.post)
-        return self.grad_context.post, self.grad_context.pre
 
     def generate_param_map(self, tag, param_tensor):
         metrics = {}
@@ -995,6 +994,7 @@ class TrainerMon:
             if self.monitor_mbs_grad or (param.micro_step == self.micro_batch_number):
                 grad_dict[key] = grad
             get_metrics(self.ops, grad_dict, self.eps, self.grad_context.pre)
+
             if param.micro_step == self.micro_batch_number:
                 param.micro_step = 0
 
