@@ -1,6 +1,5 @@
 # 瓶颈算子API替换样例
-
-部分AI_VECTOR_CORE/CUBE类型的算子下发和执行会包含多个小算子，这些算子下发和执行耗时在一定场景下过大。当这类算子成为运行瓶颈，可根据如下样例进行替换。
+特定场景下，部分AI_VECTOR_CORE/CUBE类型的算子下发和执行效率较低，单算子耗时通常占单步任务的10%甚至更多。当这类算子成为运行瓶颈，可根据如下样例进行替换。
 
 ## IndexPutV2
 当调用索引进行赋值的时候算子触发调用。由于昇腾SIMD（Single Instruction, Multiple Data, 单指令， 多数据）架构特点，我们希望每个指令能够融合更多数据，避免多次进行小数据的随机访问。因此遇到矩阵索引等操作时，可以对其进行替换，如替换成乘法操作。
@@ -77,7 +76,7 @@ out = torch.lerp(x, y, (x < y).float())
 ```
 
 ## BatchMatmalV2
-调用torch.matmul的时候触发。该算子在输入shape：[b,n,1] 与[n,1]，输入为[b,1,1]时性能会劣化，当`BatchMatmalV2`输出shape为[1,1]时候需要规避。具体优化方式是将b与1进行合轴，此时二维张量相乘规避该算子用`MatMul`算子。
+基于`torch.matmul`进行矩阵乘计算时，如果输入的shape中存在特定轴的维度为1且不参与矩阵运算，会导致使能昇腾`BatchMatMulV2`算子，造成性能劣化。如输入shape为`[b, n, 1]`和`[n, 1] `或者输入shape为`[1, m, n]`和`[1, n, k]`，可以通过消除维度为1的轴来规避`BatchMutMulV2`算子。
 
 例如：
 ```python
@@ -91,7 +90,7 @@ torch_result = torch.matmul(A.to(device), B.to(device)) # a[bs, n], b[n,1]
 ```
 
 ## Gatherelement
-调用torch.gather的时候触发。当前NPU调用`Gatherelement`算子会用性能劣化，使用`torch.index_select`替换`torch.gather`函数，修改时需要注意修改索引。
+调用torch.gather的时候触发。当前NPU调用`Gatherelement`算子会导致性能劣化，使用`torch.index_select`替换`torch.gather`函数，修改时需要注意修改索引。
 
 例如：
 ```python

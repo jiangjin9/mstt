@@ -12,6 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 import logging
 
 from msprof_analyze.advisor.analyzer.base_analyzer import BaseAnalyzer
@@ -65,14 +66,15 @@ class ThresholdOPAnalyzer(BaseAnalyzer):
             self.result.add_tune_op_list(tune_op_list)
 
         return self.result
-    
-    def get_priority(self, checker):
+
+    @staticmethod
+    def get_priority(checker):
         if not checker or not checker.priority:
             return PriorityBackgroundColor.low
-        if checker.priority == OperatorPriority.high:
+        if checker.priority == OperatorPriority.HIGH:
             return PriorityBackgroundColor.high
-        elif (checker.priority == OperatorPriority.mid0
-              or checker.priority == OperatorPriority.mid1):
+        elif (checker.priority == OperatorPriority.MEDIUM_HIGH
+              or checker.priority == OperatorPriority.MEDIUM_LOW):
             return PriorityBackgroundColor.medium
         else:
             return PriorityBackgroundColor.low

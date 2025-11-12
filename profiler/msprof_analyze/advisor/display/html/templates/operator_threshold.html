@@ -16,7 +16,7 @@
         </table>
         <div class="collapsible">
             {% for op_type, op_info in format_result.statistic %}
-            <div class="collapsible-header">{{ op_type|safe }}</div>
+            <div class="collapsible-header" style="background-color: {{ op_info.summary.op_color }};">{{ op_type|safe }}</div>
             <div class="collapsible-content">
                 <table>
                     <tr>
@@ -37,6 +37,9 @@
                 <div>
                     <p>
                         <b>Suggestion:</b> <u>{{op_info.summary.suggestion|safe}}</u>
+                        {% if op_info.summary.op_priority == 2 %}
+                            current CPU and communication time relatively high, Please check the related problem.
+                        {% endif %}
                     </p>
                 </div>
                 <div class="separator"></div>
