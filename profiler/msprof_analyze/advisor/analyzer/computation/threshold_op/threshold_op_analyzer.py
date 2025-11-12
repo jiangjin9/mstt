@@ -19,7 +19,7 @@ from msprof_analyze.advisor.dataset.profiling.profiling_dataset import Profiling
 from msprof_analyze.advisor.display.html.render import HTMLRender
 from msprof_analyze.advisor.result.result import OptimizeResult
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker import ThresholdOPChecker
+from msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker import ThresholdOPChecker, OperatorPriority
 
 logger = logging.getLogger()
 
@@ -69,9 +69,10 @@ class ThresholdOPAnalyzer(BaseAnalyzer):
     def get_priority(self, checker):
         if not checker or not checker.priority:
             return PriorityBackgroundColor.low
-        if checker.priority == 'high':
+        if checker.priority == OperatorPriority.high:
             return PriorityBackgroundColor.high
-        elif checker.priority == 'mid':
+        elif (checker.priority == OperatorPriority.mid0
+              or checker.priority == OperatorPriority.mid1):
             return PriorityBackgroundColor.medium
         else:
             return PriorityBackgroundColor.low

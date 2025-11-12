@@ -15,6 +15,7 @@
 import os
 import copy
 from typing import List, Dict
+from enum import Enum
 
 from msprof_analyze.advisor.dataset.stack.db_stack_finder import DBStackFinder
 from msprof_analyze.advisor.analyzer.computation.operator_checker import logger
@@ -50,19 +51,19 @@ class ThresholdOPChecker(AicpuChecker):
         self.collection_path = collection_path
         self.op_computation_time: Dict = {}
         self.load_threshold_op_rules()
-        self._priority = "low"
+        self._priority = OperatorPriority.low
 
     @property
     def priority(self):
         return self._priority
-    
+
     def load_threshold_op_rules(self):
         language = AdditionalArgsManager().language
         rule_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
             self.RULES,
             language,
-            self.YAML_RULES_PATH        
+            self.YAML_RULES_PATH
         )
         if not os.path.exists(rule_path):
             logger.warning("Skip analyze threashold issues, because %s does not exist.", rule_path)
@@ -89,7 +90,7 @@ class ThresholdOPChecker(AicpuChecker):
                 if op_info.op_type not in op_time_duration:
                     op_time_duration[op_info.op_type] = 0.0
                 op_time_duration[op_info.op_type] += task_duration
-        
+
         for op, op_time in op_time_duration.items():
             task_time = self.total_task_time
             step_time = self.step_trace_time_last_step_time()
@@ -97,21 +98,22 @@ class ThresholdOPChecker(AicpuChecker):
                 return False
             computation_time_ratio = op_time / self.total_task_time
             step_time_ratio = op_time / step_time
-            
-            if (computation_time_ratio >= self._MIN_THRESHOLD 
+
+            if (computation_time_ratio >= self._MIN_THRESHOLD
                 and step_time_ratio <= computation_time_ratio):
-                self._priority = 'mid'
+                self._priority = OperatorPriority.mid0 # 总体优先级，决定最外部的优先级颜色
                 self.op_computation_time[op] = {
                     "op_time": op_time,
                     "computation_time_ratio": computation_time_ratio * 100,
                     "step_time_ratio": step_time_ratio * 100,
-                    "priority": 'mid0'
+                    "priority": OperatorPriority.mid0 # 单个算子优先级，决定给出不同优先级建议
                 }
-                if (computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio >= self._MIN_THRESHOLD):
-                    self.op_computation_time[op]['priority'] = 'high'
-                    self._priority = 'high'
-                if (computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio < self._MIN_THRESHOLD):
-                    self.op_computation_time[op]['priority'] = 'mid1'
+                if computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio >= self._MIN_THRESHOLD:
+                    self.op_computation_time[op]['priority'] = OperatorPriority.high
+                    self._priority = OperatorPriority.high
+                if computation_time_ratio >= self._MAX_THRESHOLD and step_time_ratio < self._MIN_THRESHOLD:
+                    self.op_computation_time[op]['priority'] = OperatorPriority.mid1
+                    self._priority = OperatorPriority.mid1
 
         self._op_list = list(filter(lambda op: op.op_type in self.op_computation_time, self._op_list))
         if not self._op_list:
@@ -130,7 +132,7 @@ class ThresholdOPChecker(AicpuChecker):
         for op in self._op_list:
             stack = task_id_to_stack.get(int(op.task_id))
             op.add_attr(self.STACK_INFO_ITEMS, stack)
-        
+
         return True
 
     def get_operator_stack_info(self, profiling_dataset: ProfilingDataset, op_name_list: List[str]):
@@ -158,20 +160,20 @@ class ThresholdOPChecker(AicpuChecker):
     def query_stack_from_db(self, db_path, op_name_list, task_type):
         stack_helper = DBStackFinder(db_path)
         return stack_helper.get_task_stack_by_op_name(op_name_list, task_type)
-    
+
     def make_render(self, html_render, add_render_list=True, **kwargs):
         priority = kwargs.get("priority")
         return html_render.render_template(
             key="computation",
             template_dir="templates",
-            template_name="operator_threshold.html",
+            template_name=self.YAML_RULES_PATH,
             format_result=self.format_operator_result(Constant.OPERATOR_LIST_UNLIMIT),
             add_render_list=add_render_list,
             priority_background_color=priority,
             with_stack_doc_url=Config().timeline_with_stack_doc_url,
             rank=kwargs.get("rank")
         )
-    
+
     def format_operator_result(self, limit, rank=None):
         if rank is not None:
             self._problem = self.rank_id.format(rank) + self._problem.lower()
@@ -180,12 +182,12 @@ class ThresholdOPChecker(AicpuChecker):
             suggestion_list.append(suggestion.replace('\n','<br>'))
         logger.debug("suggestion list is %s", suggestion_list)
         format_result = {
-            "suggestion": '<br>'.join(suggestion_list),
-            "description": self._get_description(
+            self.SUGGESTION: '<br>'.join(suggestion_list),
+            self.DESCRIPTION: self._get_description(
                 self._description,
                 self.get_op_type_list(self._op_list)[:self._MAX_TUNE_OP_NUM]
             ),
-            "problem": self._problem
+            self.PROBLEM: self._problem
         }
         statistic = self.group_op_by_key(copy.deepcopy(self._op_list), op_key='op_type', limit=limit)
         format_result["statistic"] = statistic
@@ -195,7 +197,7 @@ class ThresholdOPChecker(AicpuChecker):
                 op_info_list = self.group_op_info_by_stack(info.get(self.OP_INFO_LIST), stack_key_list, limit)
                 info[self.OP_INFO_LIST] = op_info_list
         return format_result
-    
+
     def group_op_by_key(
             self,
             op_list,
@@ -220,11 +222,11 @@ class ThresholdOPChecker(AicpuChecker):
                 statistic_op_key[self.OP_INFO_LIST].append(op_info)
             else:
                 statistic[op_type] = {"summary": {}, self.OP_INFO_LIST:[]}
-                statistic[op_type]["summary"]["op_type"] = op_info.get_attr(
+                summary_item = statistic[op_type]["summary"]
+                summary_item["op_type"] = op_info.get_attr(
                     "op_type",
                     Constant.DEFAULT_OPERATOR_TYPE
                 )
-                summary_item = statistic[op_type]["summary"]
                 if op_type in self.op_computation_time:
                     op_computation_duration = self.op_computation_time[op_type].get("op_time", 0.0)
                     op_computation_ratio = self.op_computation_time[op_type].get("computation_time_ratio", 0.0)
@@ -251,18 +253,13 @@ class ThresholdOPChecker(AicpuChecker):
                         2
                     )
             if is_sort:
+                statistic = sorted(
+                    statistic.items(),
+                    key=lambda kv: kv[1]["summary"]["total_duration"],
+                    reverse=True
+                )
                 if limit > 0:
-                    statistic = sorted(
-                        statistic.items(),
-                        key=lambda kv: kv[1]["summary"]["total_duration"],
-                        reverse=True
-                    )[:limit]
-                else:
-                    statistic = sorted(
-                        statistic.items(),
-                        key=lambda kv: kv[1]["summary"]["total_duration"],
-                        reverse=True
-                    )
+                    statistic = statistic[:limit]
         else:
             logger.warning("%s checker do not has results to format html", str(self.__class__.__name__))
         return statistic
@@ -348,3 +345,9 @@ class StepTraceBean:
                      + float(self._data.get(self.COMMUNICATION_NOT_OVERLAPPED, 0)) 
                      + float(self._data.get(self.FREE,0)))
         return step_time
+
+class OperatorPriority(Enum):
+    high = 3 # 高优先级算子
+    mid1 = 2 # 中高优先级算子
+    mid0 = 1 # 中低优先级算子
+    low = 0 # 低优先级算子
