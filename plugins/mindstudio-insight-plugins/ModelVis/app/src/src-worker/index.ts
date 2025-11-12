@@ -154,6 +154,24 @@ const handleDrawThumbnail = () => {
     thumbnailRenderer.renderThumbnailRect(renderData.nodes, renderOptions);
 }
 
+const handleChangeThumbnailView = (payload: ChangeThumbnailViewPayload) => {
+    if (thumbnailRenderer === null) return;
+    thumbnailRenderer.changeThumbnailView(payload.width, payload.height);
+    const renderOptions: RenderOptions = { transform, viewport, theme: graphTheme };
+    thumbnailRenderer.renderThumbnailRect(renderData?.nodes ?? [], renderOptions, false);
+}
+
+const handleChangeThumbnailScroll = (payload: ChangeThumbnailScrollPayload) => {
+    if (thumbnailRenderer === null) return;
+    thumbnailRenderer.changeThumbnailScroll(payload.scrollLeft, payload.scrollTop);
+}
+
+const handleMoveThumbnailRect = () => {
+    if (thumbnailRenderer === null) return;
+    const renderOptions: RenderOptions = { transform, viewport, theme: graphTheme };
+    thumbnailRenderer.renderThumbnailRect(renderData?.nodes ?? [], renderOptions, false);
+}
+
 const handleHighlight = (payload: HighlightPayload) => {
     hitHighlightData = payload.target
     renderHighlightData()
@@ -194,6 +212,9 @@ const Handlers: PayloadHandlers = {
     'thumbnailCanvasInit': handleThumbnailCanvasInit,
     'drawThumbnail': handleDrawThumbnail,
     'highlight': handleHighlight,
+    'changeThumbnailView': handleChangeThumbnailView,
+    'moveThumbnailRect': handleMoveThumbnailRect,
+    'changeThumbnailScroll': handleChangeThumbnailScroll,
     'clear-highlight': handleClearHighlight,
     'destroy': handleDestroy,
 }

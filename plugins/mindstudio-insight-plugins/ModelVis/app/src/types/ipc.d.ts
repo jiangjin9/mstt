@@ -88,6 +88,18 @@ type DestroyPayload = {
     type: "destroy"
 }
 
+type ChangeThumbnailViewPayload = {
+    type: "changeThumbnailView",
+    width: number,
+    height: number,
+}
+
+type ChangeThumbnailScrollPayload = {
+    type: "changeThumbnailScroll",
+    scrollLeft: number, 
+    scrollTop: number,
+}
+
 type Payload =
     | RustLayoutPayload
     | InitPayload

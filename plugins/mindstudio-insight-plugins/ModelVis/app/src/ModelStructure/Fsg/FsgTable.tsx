@@ -34,6 +34,7 @@ import { clsx } from 'libs'
 
 let opDuration: OpDuration = {}
 let fsgDataCach: FsgRet[] = []
+let lastRequestedPath: string | null
 
 const getOpStructAvgTime = (opStruct: string, type: TimeType): number => {
   const opList = opStruct.split(',')
@@ -50,7 +51,6 @@ const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
       nodes.push(i.node_ids.map(n => n.nid))
       edges.push(i.edges)
     })
-console.log(item,'item');
 
     const meanDuration = getOpStructAvgTime(item.optype_struct, 'avg_duration_us')
     const meanMteTime = getOpStructAvgTime(item.optype_struct, 'avg_memory_move_time_us')
@@ -86,8 +86,6 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void,
       ellipsis: true,
       sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg),
       render: (value, record) => {
-        console.log(record);
-        
         return <div className='flex w-full'>
           <div id={`jumpFsg_${record.key}`} className='w-[16px]'>
             <UpIcon
@@ -198,12 +196,16 @@ export const FsgTable = () => {
   const data = useAtomValue(nodesEdgesAtom)
   const globalTheme = useAtomValue(themeAtom)
   const queryFsg = async (repeat: number, min: number, max: number) => {
+    lastRequestedPath = path
     setLoading(true)
     try {
-      const res = await invoke<FsgRet[]>(
+      let res = await invoke<FsgRet[]>(
         'mine_fsg',
         { path, minSup: repeat, min, max, name: currentGraph.name }
       )
+      if (lastRequestedPath !== path) {
+        res = []
+      }
       const fsgs = dedup(sortedFsgs(res))
       setFsgData(fsgs)
       fsgDataCach = res
@@ -213,11 +215,15 @@ export const FsgTable = () => {
     setLoading(false)
   }
   const exportOpDuration = async (path: string): Promise<void> => {
+    lastRequestedPath = path
     setLoading(true)
     try {
       const res = await invoke<OpDuration>('analyze_duration', { path })
-
-      opDuration = res
+      if (lastRequestedPath !== path) {
+        opDuration = {}
+      } else {
+        opDuration = res
+      }
     } catch (err) {
       error(err as RequestError)
     }
@@ -253,6 +259,7 @@ export const FsgTable = () => {
   }
 
   useEffect(() => {
+    lastRequestedPath = null
     setFsgData([])
     setLoading(false)
     setSelectedRow(undefined)

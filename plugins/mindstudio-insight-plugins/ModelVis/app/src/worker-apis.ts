@@ -118,3 +118,15 @@ export const workerToggleFsgs = (display: boolean) =>
 
 export const workerCleanUp = () =>
     WebWorker.postMessage({ type: "destroy" })
+
+export const workerChangeThumbnailView = (width: number, height: number) => {
+    WebWorker.postMessage({ type: "changeThumbnailView", width, height })
+}
+
+export const workerChangeThumbnailScroll = (scrollLeft: number, scrollTop: number) => {
+    WebWorker.postMessage({ type: "changeThumbnailScroll", scrollLeft, scrollTop })
+}
+
+export const workerMoveThumbnailRect = () => {
+    WebWorker.postMessage({ type: "moveThumbnailRect" })
+}
