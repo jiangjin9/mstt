@@ -33,7 +33,8 @@ language = {
         'getNodeInfoError': '获取节点信息失败',
         'taskTypeError': '任务类型不支持',
         'matchNodeError': '匹配节点失败',
-        'loadConfigFileError': '读取配置文件失败'
+        'loadConfigFileError': '读取配置文件失败',
+        'serverError': '服务异常，请稍后重试'
     },
     EN: {
         'typeError': 'File type error',
@@ -50,6 +51,7 @@ language = {
         'getNodeInfoError': 'get node info failed',
         'taskTypeError': 'task type not support',
         'matchNodeError': 'match node failed',
-        'loadConfigFileError': 'load config file failed'
+        'loadConfigFileError': 'load config file failed',
+        'serverError': 'server error, please try again later'
     }
 }
