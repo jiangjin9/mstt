@@ -1,0 +1,37 @@
+# Copyright (c) 2025, Huawei Technologies.
+# All Rights Reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+import json
+from tensorboard.backend import http_util
+from werkzeug.wrappers.request import Request
+
+def request_method(allowed_method):
+   def decorator(func):
+        def wrapper(*args, **kwargs):
+            try:
+                if len(args) <= 0:
+                    raise RuntimeError('Illegal function call, at least 1 parameter is required but got 0')
+                request = args[0]
+                if not isinstance(request, Request):
+                    raise RuntimeError('The request "parameter" is not in a format supported by werkzeug')
+                actual_method = request.method.upper()
+                expected_method = allowed_method.upper()
+                if actual_method != expected_method:
+                    raise RuntimeError(f"Method Not Allowed: expected '{expected_method}', got '{actual_method}'")
+            except Exception as e:
+                raise RuntimeError(str(e))
+            return func(*args, **kwargs)
+        return wrapper
+   return decorator
