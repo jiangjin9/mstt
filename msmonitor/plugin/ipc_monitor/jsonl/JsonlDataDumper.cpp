@@ -24,33 +24,59 @@
 namespace dynolog_npu {
 namespace ipc_monitor {
 namespace jsonl {
-JsonlDataDumper::JsonlDataDumper() : path_(""), start_(false), init_(false) {}
-
-JsonlDataDumper::~JsonlDataDumper()
+namespace {
+uint32_t GetRotateLogLines()
 {
-    UnInit();
+    constexpr uint32_t DEFAULT_LINES = 1024 * 16;
+    const char* linesEnvVal = std::getenv("MSMONITOR_JSONL_ROTATE_LINES");
+    std::string linesStr = linesEnvVal != nullptr ? linesEnvVal : "";
+    uint32_t lines = DEFAULT_LINES;
+    if (!linesStr.empty()) {
+        if (Str2Uint32(lines, linesStr)) {
+            return lines;
+        } else {
+            LOG(WARNING) << "Jsonl GetRotateLogLines invalid lines: " << linesStr
+                         << ", use default lines: " << DEFAULT_LINES;
+        }
+    }
+    return DEFAULT_LINES;
 }
 
-void JsonlDataDumper::Init(const std::string &path, size_t capacity = kDefaultRingBuffer)
+uint32_t GetRotateLogMaxFiles()
 {
-    path_ = path;
-    data_chunk_buf_.Init(capacity);
+    constexpr uint32_t DEFAULT_MAX_FILES = 5;
+    const char* maxFilesEnvVal = std::getenv("MSMONITOR_JSONL_ROTATE_MAX_FILES");
+    std::string maxFilesStr = maxFilesEnvVal != nullptr ? maxFilesEnvVal : "";
+    uint32_t maxFiles = DEFAULT_MAX_FILES;
+    if (!maxFilesStr.empty()) {
+        if (Str2Uint32(maxFiles, maxFilesStr)) {
+            return maxFiles;
+        } else {
+            LOG(WARNING) << "Jsonl GetRotateLogMaxFiles invalid maxFiles: " << maxFilesStr
+                         << ", use default maxFiles: " << DEFAULT_MAX_FILES;
+        }
+    }
+    return DEFAULT_MAX_FILES;
+}
+}
+
+void JsonlDataDumper::Init(const std::string &dirPath, size_t capacity = kDefaultRingBuffer)
+{
+    dumpDir_ = dirPath;
+    data_buf_.Init(capacity);
     init_.store(true);
+    rotate_logger_ = std::make_unique<RotateLogger>(dumpDir_, GetRotateLogLines(), GetRotateLogMaxFiles());
 }
 
 void JsonlDataDumper::UnInit()
 {
     if (init_.load()) {
-        data_chunk_buf_.UnInit();
+        data_buf_.UnInit();
         init_.store(false);
         start_.store(false);
-        for (auto &f : fd_map_) {
-            if (f.second != nullptr) {
-                fclose(f.second);
-                f.second = nullptr;
-            }
+        if (rotate_logger_ != nullptr) {
+            rotate_logger_->UnInit();
         }
-        fd_map_.clear();
     }
 }
 
@@ -71,21 +97,17 @@ void JsonlDataDumper::Stop()
     Flush();
 }
 
-void JsonlDataDumper::GatherAndDumpData()
+void JsonlDataDumper::DumpData()
 {
-    std::string data;
-    uint64_t batchSize = 0;
-    while (batchSize < kBatchMaxLen) {
+    uint32_t batchSize = 0;
+    while (batchSize < kNotifyInterval) {
         std::unique_ptr<nlohmann::json> json = nullptr;
-        if (!data_chunk_buf_.Pop(json) || json == nullptr) {
+        if (!data_buf_.Pop(json) || json == nullptr) {
             break;
         }
         std::string encodeData = json->dump() + "\n";
-        batchSize += encodeData.length();
-        data.append(std::move(encodeData));
-    }
-    if (data.size() > 0) {
-        Dump(data);
+        rotate_logger_->Log(encodeData);
+        ++batchSize;
     }
 }
 
@@ -95,8 +117,8 @@ void JsonlDataDumper::Run()
         if (!start_.load()) {
             break;
         }
-        if (data_chunk_buf_.Size() > kNotifyInterval) {
-            GatherAndDumpData();
+        if (data_buf_.Size() > kNotifyInterval) {
+            DumpData();
         } else {
             usleep(kMaxWaitTimeUs);
         }
@@ -105,39 +127,17 @@ void JsonlDataDumper::Run()
 
 void JsonlDataDumper::Flush()
 {
-    while (data_chunk_buf_.Size() != 0) {
-        GatherAndDumpData();
+    while (data_buf_.Size() != 0) {
+        DumpData();
     }
 }
 
-void JsonlDataDumper::Report(std::unique_ptr<nlohmann::json> data)
+void JsonlDataDumper::Record(std::unique_ptr<nlohmann::json> data)
 {
     if (!start_.load() || data == nullptr) {
         return;
     }
-    data_chunk_buf_.Push(std::move(data));
-}
-
-void JsonlDataDumper::Dump(const std::string &data)
-{
-    FILE *fd = nullptr;
-    const std::string dump_file = path_;
-    auto iter = fd_map_.find(dump_file);
-    if (iter == fd_map_.end()) {
-        if (!PathUtils::IsFileExist(dump_file) && !PathUtils::CreateFile(dump_file)) {
-            LOG(ERROR) << "JsonlDataDumper cerate file failed: " << dump_file;
-            return;
-        }
-        fd = fopen(dump_file.c_str(), "ab");
-        if (fd == nullptr) {
-            LOG(ERROR) << "JsonlDataDumper open file failed: " << dump_file;
-            return;
-        }
-        fd_map_.insert({ dump_file, fd });
-    } else {
-        fd = iter->second;
-    }
-    fwrite(data.data(), sizeof(char), data.size(), fd);
+    data_buf_.Push(std::move(data));
 }
 } // namespace jsonl
 } // namespace ipc_monitor
