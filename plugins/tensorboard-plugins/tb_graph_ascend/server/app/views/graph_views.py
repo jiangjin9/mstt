@@ -71,7 +71,7 @@ class GraphView:
             result = GraphServiceStrategy.load_meta_dir()
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 读取当前图数据
@@ -121,7 +121,7 @@ class GraphView:
             response = Response(json.dumps(result), content_type="application/json", headers=security_headers)
             return response
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 获取当前图所有节点列表
@@ -138,7 +138,7 @@ class GraphView:
             response = Response(json.dumps(result), content_type="application/json", headers=security_headers)
             return response
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)              
     
     # 根据精度误差搜索节点
@@ -164,7 +164,7 @@ class GraphView:
                 }
             return Response(json.dumps(result), content_type="application/json", headers=security_headers) 
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 更新误差节点
@@ -181,7 +181,7 @@ class GraphView:
             result = strategy.update_precision_error(meta_data, filter_value)
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 展开关闭节点
@@ -201,7 +201,7 @@ class GraphView:
             hierarchy = strategy.change_node_expand_state(node_info, meta_data)
             return Response(json.dumps(hierarchy), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 更新当前图节点信息
@@ -218,7 +218,7 @@ class GraphView:
             hierarchy = strategy.update_hierarchy_data(graph_type)
             return Response(json.dumps(hierarchy), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 获取当前节点对应节点的信息看板数据
@@ -239,7 +239,7 @@ class GraphView:
             node_detail = strategy.get_node_info(node_info, meta_data)
             return Response(json.dumps(node_detail), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 根据配置文件添加匹配节点
@@ -256,7 +256,7 @@ class GraphView:
             match_result = strategy.add_match_nodes_by_config(config_file, meta_data)
             return Response(json.dumps(match_result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 添加匹配节点
@@ -275,7 +275,7 @@ class GraphView:
             match_result = strategy.add_match_nodes(npu_node_name, bench_node_name, meta_data, is_match_children)
             return Response(json.dumps(match_result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 取消节点匹配
@@ -294,7 +294,7 @@ class GraphView:
             match_result = strategy.delete_match_nodes(npu_node_name, bench_node_name, meta_data, is_unmatch_children)
             return Response(json.dumps(match_result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 保存匹配节点列表
@@ -310,7 +310,7 @@ class GraphView:
             save_result = strategy.save_data(meta_data)
             return Response(json.dumps(save_result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 更新颜色信息
@@ -334,7 +334,7 @@ class GraphView:
             update_result = strategy.update_colors(colors)
             return Response(json.dumps(update_result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     # 保存匹配关系
@@ -350,7 +350,7 @@ class GraphView:
             save_result = strategy.save_matched_relations(meta_data)
             return Response(json.dumps(save_result), content_type="application/json", headers=security_headers)
         except Exception as e:
-            result = {'success': False, 'error': '服务异常，请稍后重试'}
+            result = {'success': False, 'error': GraphUtils.t('serviceError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
     @staticmethod
