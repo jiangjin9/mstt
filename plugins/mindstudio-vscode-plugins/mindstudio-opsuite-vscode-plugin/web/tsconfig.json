@@ -5,8 +5,8 @@
     "strict": true,
     "jsx": "preserve",
     "moduleResolution": "bundler",
-    "declaration": true,
-    "emitDeclarationOnly": true,
+    "declaration": false, 
+    "emitDeclarationOnly": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
