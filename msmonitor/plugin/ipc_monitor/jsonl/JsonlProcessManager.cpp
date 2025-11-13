@@ -45,12 +45,6 @@ std::string GetCommunicationDataTypeName(msptiCommunicationDataType dataType)
     return it != HCCL_DATA_TYPE.end() ? it->second : "INVALID_TYPE";
 }
 
-std::string GetMsmonitorJsonlName(const std::string &outputPath)
-{
-    auto identity = join({std::to_string(GetProcessId()), getCurrentTimestamp(), std::to_string(GetRankId())}, "_");
-    return outputPath + "/msmonitor_" + identity + ".jsonl";
-}
-
 uint32_t GetRingBufferCapacity()
 {
     constexpr uint32_t DEFAULT_CAPACITY = 1048576; // 1024 * 1024
@@ -84,9 +78,8 @@ void JsonlProcessManager::SetReportInterval(uint32_t interval)
 void JsonlProcessManager::RunPreTask()
 {
     sessionStartTime_ = getCurrentTimestamp64();
-    auto fileName = GetMsmonitorJsonlName(savePath_);
-    LOG(INFO) << "JsonlProcessManager data will be save to: " << fileName;
-    dataDumper_.Init(fileName, GetRingBufferCapacity());
+    LOG(INFO) << "JsonlProcessManager data will be save to: " << savePath_;
+    dataDumper_.Init(savePath_, GetRingBufferCapacity());
     dataDumper_.Start();
 }
 
@@ -134,7 +127,7 @@ bool JsonlProcessManager::SaveParallelGroupData()
         {"kind", parallel_group_info_key},
         {"value", iter->second}
     };
-    dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+    dataDumper_.Record(std::make_unique<nlohmann::json>(json));
     return true;
 }
 
@@ -148,7 +141,7 @@ bool JsonlProcessManager::SaveRankDeviceData()
         {"rank", GetRankId()},
         {"device", std::vector<uint32_t>(deviceSet_.begin(), deviceSet_.end())}
     };
-    dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+    dataDumper_.Record(std::make_unique<nlohmann::json>(json));
     return true;
 }
 
@@ -168,7 +161,7 @@ void JsonlProcessManager::ProcessApiData(msptiActivityApi *record)
         {"threadId", static_cast<uint32_t>(record->pt.threadId)},
         {"correlationId", static_cast<uint64_t>(record->correlationId)}
     };
-    dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+    dataDumper_.Record(std::make_unique<nlohmann::json>(json));
 }
 
 void JsonlProcessManager::ProcessCommunicationData(msptiActivityCommunication *record)
@@ -192,7 +185,7 @@ void JsonlProcessManager::ProcessCommunicationData(msptiActivityCommunication *r
         {"algType", std::string(record->algType)},
         {"correlationId", static_cast<uint64_t>(record->correlationId)}
     };
-    dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+    dataDumper_.Record(std::make_unique<nlohmann::json>(json));
     deviceSet_.insert(deviceId);
 }
 
@@ -214,7 +207,7 @@ void JsonlProcessManager::ProcessKernelData(msptiActivityKernel *record)
         {"type", std::string(record->type)},
         {"correlationId", static_cast<uint64_t>(record->correlationId)}
     };
-    dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+    dataDumper_.Record(std::make_unique<nlohmann::json>(json));
     deviceSet_.insert(deviceId);
 }
 
@@ -250,7 +243,7 @@ void JsonlProcessManager::ProcessMstxHostData(msptiActivityMarker *record)
             {"threadId", static_cast<uint32_t>(record->objectId.pt.threadId)},
             {"id", connectionId}
         };
-        dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+        dataDumper_.Record(std::make_unique<nlohmann::json>(json));
         if (record->flag == msptiActivityFlag::MSPTI_ACTIVITY_FLAG_MARKER_INSTANTANEOUS_WITH_DEVICE) {
             mstxMarkerHostData_.emplace(connectionId, MstxHostData{timestamp, domain, message});
         }
@@ -272,7 +265,7 @@ void JsonlProcessManager::ProcessMstxHostData(msptiActivityMarker *record)
                 {"threadId", static_cast<uint32_t>(record->objectId.pt.threadId)},
                 {"id", connectionId}
             };
-            dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+            dataDumper_.Record(std::make_unique<nlohmann::json>(json));
             if (record->flag == msptiActivityFlag::MSPTI_ACTIVITY_FLAG_MARKER_END) {
                 mstxRangeHostData_.erase(it);
             }
@@ -298,7 +291,7 @@ void JsonlProcessManager::ProcessMstxDeviceData(msptiActivityMarker *record)
             {"streamId", static_cast<uint32_t>(record->objectId.ds.streamId)},
             {"id", connectionId}
         };
-        dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+        dataDumper_.Record(std::make_unique<nlohmann::json>(json));
         if (it != mstxMarkerHostData_.end()) {
             mstxMarkerHostData_.erase(it);
         }
@@ -319,7 +312,7 @@ void JsonlProcessManager::ProcessMstxDeviceData(msptiActivityMarker *record)
                 {"streamId", static_cast<uint32_t>(record->objectId.ds.streamId)},
                 {"id", connectionId}
             };
-            dataDumper_.Report(std::make_unique<nlohmann::json>(json));
+            dataDumper_.Record(std::make_unique<nlohmann::json>(json));
             mstxRangeDeviceData_.erase(it);
             if (hostIt != mstxRangeHostData_.end()) {
                 mstxRangeHostData_.erase(hostIt);
