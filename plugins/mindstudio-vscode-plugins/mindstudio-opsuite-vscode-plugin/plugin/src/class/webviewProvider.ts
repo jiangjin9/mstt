@@ -220,7 +220,6 @@ export class WebviewProvider {
      */
     private handleWebviewMessage(message: any): void {
         console.log('处理 Webview 消息:', message);
-
         switch (message.command) {
             case 'alert':
                 vscode.window.showErrorMessage(message.text);
@@ -238,7 +237,6 @@ export class WebviewProvider {
                     vscode.window.showWarningMessage(`Opsuite加载异常: ${message.message}`);
                 }
                 break;
-
             default:
                 console.warn('未知的 Webview 消息:', message);
         }
@@ -250,12 +248,10 @@ export class WebviewProvider {
     public dispose(): void {
         console.log('WebviewProvider dispose');
         this.isDisposed = true;
-
         if (this.panel) {
             this.panel.dispose();
             this.panel = undefined;
         }
-
         // 停止服务
         this.serviceManager.stopServices();
     }
