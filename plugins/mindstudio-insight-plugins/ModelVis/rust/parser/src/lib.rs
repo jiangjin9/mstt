@@ -42,11 +42,17 @@ pub use string_ext::SmartStringExt;
 pub type StdString = String;
 
 pub fn parse_bin(path: &str) -> Result<Model> {
-    if path.ends_with(".pbtxt") { return parse_onnx_pbtxt(path) }
+    if path.ends_with(".pbtxt") {
+        let mut model = parse_onnx_pbtxt(path)?;
+        model.populate_node_connections();
+        return Ok(model);
+    }
 
     if path.ends_with(".dot") {
         let content = read_dot(path)?;
-        return parse_dot(&content)
+        let mut model = parse_dot(&content)?;
+        model.populate_node_connections();
+        return Ok(model);
     }
 
     match FileType::from(path) {

@@ -134,6 +134,7 @@ impl From<ModelProto> for Model {
             edges,
             parameters,
             subgraphes: HashMap::new(),
+            clusters: HashMap::new(),
         }
     }
 }
