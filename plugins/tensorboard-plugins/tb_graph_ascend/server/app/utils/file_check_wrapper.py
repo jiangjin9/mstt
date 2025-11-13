@@ -14,8 +14,7 @@
 # limitations under the License.
 # ==============================================================================
 import json
-from tensorboard.backend import http_util
-from werkzeug import  Response
+from werkzeug import Response
 from werkzeug.wrappers.request import Request
 from ..utils.constant import security_headers
 from ..utils.graph_utils import GraphUtils
@@ -23,7 +22,6 @@ from ..utils.global_state import GraphState
 
 
 def check_file_type(func):
-
     def wrapper(*args, **kwargs):
         try:
             if len(args) <= 0:
