@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 from werkzeug import wrappers, Response, exceptions
 from tensorboard.backend import http_util
+from ..utils.request_method import request_method
 from ..service import ServiceFactory, GraphServiceStrategy
 from ..utils.file_check_wrapper import check_file_type
 from ..utils.graph_utils import GraphUtils
@@ -32,6 +33,7 @@ class GraphView:
     # 静态文件路由
     @staticmethod
     @wrappers.Request.application
+
     def static_file_route(request):
         filename = os.path.basename(request.path)
 
@@ -62,19 +64,21 @@ class GraphView:
 
     @staticmethod
     @wrappers.Request.application
+    @request_method('GET')
     def load_meta_dir(request):
         try:
             """Scan logdir for directories containing .vis files, modified to return a tuple of (run, tag)."""
             result = GraphServiceStrategy.load_meta_dir()
-            response = http_util.Respond(request, result, "application/json")
+            response = http_util.Respond(request, json.dumps(result), "application/json")
             return response
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 读取当前图数据
     @staticmethod
     @wrappers.Request.application
+    @request_method('GET')
     def load_graph_data(request):
         try:
             meta_data = {
@@ -100,15 +104,16 @@ class GraphView:
                 )
             else: 
                 result = {'success': False, 'error': GraphUtils.t('typeError')}
-                return http_util.Respond(request, result, "application/json")
+                return http_util.Respond(request, json.dumps(result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 获取当前图数据配置信息
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def load_graph_config_info(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -116,32 +121,34 @@ class GraphView:
             strategy = GraphView._get_strategy(meta_data)
             result = strategy.load_graph_config_info()
             # 创建响应对象
-            response = http_util.Respond(request, result, "application/json")
+            response = http_util.Respond(request, json.dumps(result), "application/json")
             return response
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 获取当前图所有节点列表
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def load_graph_all_node_list(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
             meta_data = data.get('metaData')
             strategy = GraphView._get_strategy(meta_data)
             result = strategy.load_graph_all_node_list(meta_data)
-            response = http_util.Respond(request, result, "application/json")
+            response = http_util.Respond(request, json.dumps(result), "application/json")
             return response
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")              
+            return http_util.Respond(request, json.dumps(result), "application/json")              
     
     # 根据精度误差搜索节点
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def search_node(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'))
@@ -158,15 +165,16 @@ class GraphView:
                     'success': False,
                     'error': GraphUtils.t('searchTypeError')
                 }
-            return http_util.Respond(request, result, "application/json") 
+            return http_util.Respond(request, json.dumps(result), "application/json") 
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 更新误差节点
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def update_precision_error(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'))
@@ -174,15 +182,16 @@ class GraphView:
             filter_value = data.get("filterValue")
             strategy = GraphView._get_strategy(meta_data)
             result = strategy.update_precision_error(meta_data, filter_value)
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 展开关闭节点
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def change_node_expand_state(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -196,12 +205,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(hierarchy), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 更新当前图节点信息
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def update_hierarchy_data(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -212,12 +222,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(hierarchy), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 获取当前节点对应节点的信息看板数据
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def get_node_info(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -232,12 +243,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(node_detail), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 根据配置文件添加匹配节点
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def add_match_nodes_by_config(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -248,12 +260,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(match_result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 添加匹配节点
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def add_match_nodes(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -266,12 +279,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(match_result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 取消节点匹配
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def delete_match_nodes(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -284,12 +298,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(match_result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 保存匹配节点列表
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def save_data(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -299,12 +314,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(save_result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 更新颜色信息
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def update_colors(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -322,12 +338,13 @@ class GraphView:
             return http_util.Respond(request, json.dumps(update_result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     # 保存匹配关系
     @staticmethod
     @wrappers.Request.application
     @check_file_type
+    @request_method('POST')
     def save_matched_relations(request):
         try:
             data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
@@ -337,7 +354,7 @@ class GraphView:
             return http_util.Respond(request, json.dumps(save_result), "application/json")
         except Exception as e:
             result = {'success': False, 'error': '服务异常，请稍后重试'}
-            return http_util.Respond(request, result, "application/json")
+            return http_util.Respond(request, json.dumps(result), "application/json")
 
     @staticmethod
     def _get_strategy(meta_data, no_tag=False):
