@@ -31,7 +31,8 @@ def request_method(allowed_method):
                 if actual_method != expected_method:
                     raise RuntimeError(f"Method Not Allowed: expected '{expected_method}', got '{actual_method}'")
             except Exception as e:
-                raise RuntimeError(str(e))
+                result = {'success': False, 'error': str(e)}
+                return http_util.Respond(request, result, "application/json")
             return func(*args, **kwargs)
         return wrapper
    return decorator
