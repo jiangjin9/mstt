@@ -13,12 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import json
 from tensorboard.backend import http_util
 from werkzeug.wrappers.request import Request
 
+
 def request_method(allowed_method):
-   def decorator(func):
+    def decorator(func):
         def wrapper(*args, **kwargs):
             try:
                 if len(args) <= 0:
@@ -35,4 +35,4 @@ def request_method(allowed_method):
                 return http_util.Respond(request, result, "application/json")
             return func(*args, **kwargs)
         return wrapper
-   return decorator
+    return decorator
