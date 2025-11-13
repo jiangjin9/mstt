@@ -125,6 +125,7 @@ struct PathUtils {
     static bool CreateFile(const std::string &path);
     static bool IsSoftLink(const std::string &path);
     static bool DirPathCheck(const std::string &path);
+    static bool IsOwner(const std::string &path);
 };
 } // namespace ipc_monitor
 } // namespace dynolog_npu

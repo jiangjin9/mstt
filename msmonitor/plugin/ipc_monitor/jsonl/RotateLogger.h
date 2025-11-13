@@ -1,0 +1,50 @@
+/*
+ * Copyright (C) 2025-2025. Huawei Technologies Co., Ltd. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef IPC_MONITOR_ROTATE_LOGGER_H
+#define IPC_MONITOR_ROTATE_LOGGER_H
+
+#include <cstdio>
+#include <string>
+
+namespace dynolog_npu {
+namespace ipc_monitor {
+namespace jsonl {
+
+class RotateLogger {
+public:
+    RotateLogger(const std::string& logDir, const size_t maxLines = 1000, const size_t maxFiles = 5)
+        : logDir_(logDir), maxLines_(maxLines), maxFiles_(maxFiles) {}
+    ~RotateLogger();
+    void UnInit();
+    void Log(std::string message);
+
+private:
+    bool OpenNewFile();
+    void Rotate();
+    void ManageFiles();
+
+private:
+    std::string logDir_;
+    size_t maxLines_{1000};
+    size_t maxFiles_{5};
+    std::FILE* logFile_{nullptr};
+    size_t curLines_{0};
+};
+} // namespace jsonl
+} // namespace ipc_monitor
+} // namespace dynolog_npu
+#endif

@@ -24,37 +24,36 @@
 #include <nlohmann/json.hpp>
 #include "thread.h"
 #include "RingBuffer.h"
+#include "RotateLogger.h"
 
 namespace dynolog_npu {
 namespace ipc_monitor {
 namespace jsonl {
-constexpr uint32_t kDefaultRingBuffer = 1024;
-constexpr uint32_t kBatchMaxLen = 10 * 1024 * 1024; // 10 MB
+constexpr uint32_t kDefaultRingBuffer = 1024 * 8;
 constexpr uint32_t kMaxWaitTimeUs = 1024;
-constexpr uint32_t kNotifyInterval = 256;
+constexpr uint32_t kNotifyInterval = 1024;
 
 class JsonlDataDumper : public Thread {
 public:
-    explicit JsonlDataDumper();
-    virtual ~JsonlDataDumper();
-    void Init(const std::string &path, size_t capacity);
+    explicit JsonlDataDumper() : dumpDir_(""), start_(false), init_(false) {}
+    virtual ~JsonlDataDumper() { UnInit(); }
+    void Init(const std::string &dirPath, size_t capacity);
     void UnInit();
-    void Report(std::unique_ptr<nlohmann::json> data);
+    void Record(std::unique_ptr<nlohmann::json> data);
     void Start();
     void Stop();
 
 private:
     void Flush();
-    void Dump(const std::string &data);
     void Run();
-    void GatherAndDumpData();
+    void DumpData();
 
 private:
-    std::string path_;
+    std::string dumpDir_;
     std::atomic<bool> start_;
     std::atomic<bool> init_;
-    RingBuffer<std::unique_ptr<nlohmann::json>> data_chunk_buf_;
-    std::unordered_map<std::string, FILE *> fd_map_;
+    RingBuffer<std::unique_ptr<nlohmann::json>> data_buf_;
+    std::unique_ptr<RotateLogger> rotate_logger_{nullptr};
 };
 } // namespace jsonl
 } // namespace ipc_monitor
