@@ -15,11 +15,11 @@
  */
 
 import { Layout } from 'antd';
-import './index.less';
 import BoardSider from './BoardSider';
 import BoardContent from './BoardContent';
 import useGraphStore from '../../../store/useGraphStore';
 import { useEffect } from 'react';
+import styles from './index.module.less';
 
 const { Header, Sider, Content, Footer } = Layout;
 
@@ -34,16 +34,16 @@ const Dashboard = () => {
   }, [currentMetaFile]);
 
   return (
-    <Layout className="dashboard-layout">
-      <Sider width={400} className="control-sider">
+    <Layout className={styles.dashboardLayout}>
+      <Sider width={400} className={styles.controlSider}>
         <BoardSider />
       </Sider>
       <Layout>
-        <Header className="header">Header</Header>
-        <Content className="content" style={{ height: '100%', width: '100%' }}>
+        <Header className={styles.header}>Header</Header>
+        <Content className={styles.content}>
           <BoardContent />
         </Content>
-        <Footer className="footer">Footer</Footer>
+        <Footer className={styles.footer}>Footer</Footer>
       </Layout>
     </Layout>
   );

@@ -15,7 +15,6 @@
  */
 import { memo, useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { Spin } from 'antd';
 import { isEmpty } from 'lodash';
 
 import useHierarchy from './useHierarchy';
@@ -89,8 +88,6 @@ const Hierarchy = (params: HierarchyProps) => {
 
   useEffect(() => {
     if (isEmpty(hierarchyObject)) return;
-
-    console.log('hierarchyObject=========renderGraph', hierarchyObject);
     renderGraph(hierarchyObject, '');
   }, [hierarchyObject]);
 

@@ -18,9 +18,9 @@ import { Layout, ConfigProvider, theme } from 'antd';
 import useTheme from './useTheme';
 import AppContent from './AppContent';
 import AppSider from './AppSider';
-import './index.less';
 import { useEffect } from 'react';
 import useGraphStore from '../store/useGraphStore';
+import styles from './index.module.less';
 
 const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Sider, Content } = Layout;
@@ -41,10 +41,10 @@ const App = () => {
       }}
     >
       <Layout>
-        <Sider width={44} className="sider">
+        <Sider width={44} className={styles.sider}>
           <AppSider toggleTheme={toggleTheme} />
         </Sider>
-        <Content className="content">
+        <Content className={styles.content}>
           <AppContent />
         </Content>
       </Layout>
