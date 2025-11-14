@@ -34,15 +34,18 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 
 ### 3.1 文件导入
 打开第一页，然后点击页面中间的上传按钮。
+
 ![文件导入](imgs/import.png)
 ![文件导入方法二](imgs/import-2.png)
 
 ### 3.2 图可视化展示
 选择文件后，应用程序将显示图形数据的布局。
+
 ![可视化展示图形布局](imgs/visual.png)
 
 #### 3.2.1 查看节点、边详情
 点击一个节点将显示其名称、操作类型、输入和输出.
+
 ![节点信息](imgs/visual-node.png)
 ![边信息](imgs/visual-edge.png)
 
@@ -53,31 +56,40 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 我们这里沿用 PyTorch 的说法。
 
 显示动态节点的列表，点击后滚动到该节点。
+
 ![动态形状算子](imgs/dynamic-shape-op.png)
 
 ### 3.3 子图跳转
-> 注意：子图跳转功能依赖模型结构信息，具有子图的模型才会显示这个功能。
+> 注意：子图跳转功能依赖模型结构信息，具有子图的模型才能进行跳转。
 
-点击子图节点，页面将跳转以显示子图的布局。(子图节点有两种颜色。绿色表示子图布局完成，红色表示子图布局未完成。只有绿色的子图节点可点击。)
+点击子图列表中以加载完成的子图名称，页面将跳转以显示子图的布局。
+
 ![点击子图节点](imgs/subgraph.png)
 ![子图内容展示](imgs/subgraph-2.png)
  
 点击左下角工具提示中的面包屑导航上的上一个图表，页面将跳转到上一个图表。
+
 ![子图返回主图](imgs/subgraph-back.png)
  
 ### 3.4 搜索节点、跳转
 点击左上角搜索框，输入节点名称，点击搜索按钮，将使相应的结果在屏幕上居中。
+
 ![搜索节点，点击结果](imgs/search.png)
 ![搜索结果跳转](imgs/search-result.png)
 
 ### 3.5 重复结构（FSG）搜索
 点击左下角工具提示中的 `FSG` 按钮，以切换 FSG (Frequently Substructure Graph) 功能的可见性。
+
 ![查找重复结构](imgs/find-fsg.png)
 
 选中表格一行，可查看这类重复结构中的一个图形在图中的位置。
+
 ![重复结构图形查看](imgs/fsg-position.png)
+
 1. 点击表格内的“上”、“下”箭头，可以上下跳转，查看某一个具体重复结构图形：
+
 ![跳转具体的重复结构图形的箭头按钮](imgs/fsg-change.png)
+
 2. 打开表头的“全部结构”开关，可以查看这类重复结构的全部图形：![显示全部重复结构图形的开关](imgs/fsg-all.png)
 
 ### 3.6 Profiling 数据导入，耗时分析
@@ -90,13 +102,23 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 > 获取 Profiling 数据的工具：[msprof](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/83RC1alpha001/devaids/Profiling/atlasprofiling_16_0010.html)
 
 ![导入 Profiling CSV 数据](imgs/profiling-csv.png)
+
 只允许导入 `kernel_details.csv` 和 `op_summary*.csv` 这两种命名方式的 CSV 文件。
 
 ![导入后显示耗时的计算结果](imgs/profiling-result.png)
 
 ### 3.7 缩略图
 点击左下角工具提示中的 `Minimap` 按钮，可以打开缩略图，查看当前可视窗口展现的是模型的哪一部分。
-![显示缩略图](imgs/minimap.png)
+
+![显示缩略图](imgs/show-minimap.png)
+
+1. 可以通过拖拽缩略图的左侧和下侧来放大缩小缩略图的显示范围
+
+![缩放缩略图](imgs/zoom-minimap.png)
+
+2. 点击缩略图中的具体内容，可以让主画布跳转到对应的位置
+
+![点击缩略图](imgs/click-minimap.png)
 
 ## 4 打包时依赖
 
