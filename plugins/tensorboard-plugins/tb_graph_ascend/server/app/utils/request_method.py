@@ -13,8 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-from tensorboard.backend import http_util
+import json
 from werkzeug.wrappers.request import Request
+from werkzeug import Response
+from ..utils.graph_utils import GraphUtils
+from ..utils.constant import security_headers
 
 
 def request_method(allowed_method):
@@ -32,7 +35,11 @@ def request_method(allowed_method):
                     raise RuntimeError(f"Method Not Allowed: expected '{expected_method}', got '{actual_method}'")
             except Exception as e:
                 result = {'success': False, 'error': str(e)}
-                return http_util.Respond(request, result, "application/json")
-            return func(*args, **kwargs)
+                return Response(json.dumps(result), content_type="application/json", headers=security_headers)
+            try:
+                return func(*args, **kwargs)
+            except Exception as e:
+                result = {'success': False, 'error': GraphUtils.t('serverError')}
+                return Response(json.dumps(result), content_type="application/json", headers=security_headers)
         return wrapper
     return decorator
