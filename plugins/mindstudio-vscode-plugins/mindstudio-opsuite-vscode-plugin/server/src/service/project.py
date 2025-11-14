@@ -5,7 +5,6 @@
 #  ==============================================================================
 
 import shutil
-from http.client import HTTPException
 from pathlib import Path
 
 from sqlalchemy import select
@@ -47,7 +46,7 @@ def ensure_launch_json_exists(project_path):
     # 检查resource目录下的launch.json是否存在
     if not resource_launch_json_path.exists():
         app_logger.error("✗ 资源文件不存在: launch")
-        raise HTTPException("✗ 资源文件不存在: launch")
+        raise InValidRequestException("✗ 资源文件不存在: launch")
 
     try:
         # 确保.vscode目录存在
@@ -60,7 +59,7 @@ def ensure_launch_json_exists(project_path):
 
     except Exception as e:
         app_logger.error(f"✗ 拷贝launch.json失败: {e}")
-        raise HTTPException from e
+        raise Exception from e
 
 
 def create_project(data):
@@ -75,7 +74,7 @@ def create_project(data):
         ensure_launch_json_exists(project_config.project_path)
     except Exception as e:
         db.rollback()
-        raise HTTPException from e
+        raise Exception from e
     return project_config.id
 
 

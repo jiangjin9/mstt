@@ -3,9 +3,6 @@
 #  This source code is licensed under the MIT license found in the
 #  LICENSE file in the root directory of this source tree.
 #  ==============================================================================
-from http.client import HTTPException
-from typing import Optional
-
 from pydantic import BaseModel
 from sqlalchemy import select, update, and_
 from sqlalchemy.orm import Session
@@ -61,6 +58,6 @@ class BaseConfiguration(BaseModel):
             db.commit()
         except Exception as e:
             db.rollback()
-            raise HTTPException from e
+            raise Exception from e
         return project_config.id
 

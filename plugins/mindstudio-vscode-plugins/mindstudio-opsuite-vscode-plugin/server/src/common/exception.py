@@ -4,15 +4,14 @@
 #  LICENSE file in the root directory of this source tree.
 #  ==============================================================================
 class ServerException(Exception):
-    pass
-
-
-class InValidRequestException(ServerException):
-    status_code = 400
-
+    status_code = None
     def __init__(self, message, status_code=None, payload=None):
         super().__init__()
         self.message = message
         if status_code is not None:
             self.status_code = status_code
         self.payload = payload
+
+
+class InValidRequestException(ServerException):
+    status_code = 400
