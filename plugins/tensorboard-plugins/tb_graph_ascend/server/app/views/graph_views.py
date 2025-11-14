@@ -33,7 +33,6 @@ class GraphView:
     # 静态文件路由
     @staticmethod
     @wrappers.Request.application
-
     def static_file_route(request):
         filename = os.path.basename(request.path)
 
@@ -99,7 +98,6 @@ class GraphView:
             result = {'success': False, 'error': GraphUtils.t('typeError')}
             return Response(json.dumps(result), content_type="application/json", headers=security_headers)
 
-
     # 获取当前图数据配置信息
     @staticmethod
     @wrappers.Request.application
@@ -114,7 +112,6 @@ class GraphView:
         response = Response(json.dumps(result), content_type="application/json", headers=security_headers)
         return response
 
-
     # 获取当前图所有节点列表
     @staticmethod
     @wrappers.Request.application
@@ -126,9 +123,8 @@ class GraphView:
         strategy = GraphView._get_strategy(meta_data)
         result = strategy.load_graph_all_node_list(meta_data)
         response = Response(json.dumps(result), content_type="application/json", headers=security_headers)
-        return response
-             
-    
+        return response          
+
     # 根据精度误差搜索节点
     @staticmethod
     @wrappers.Request.application
