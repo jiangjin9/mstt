@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use rustc_hash::FxHashSet;
 use smartstring::alias::String;
+use std::sync::Arc;
+use rayon::prelude::*;
 
 use crate::gspan::{
     misc::{
@@ -19,7 +21,7 @@ use crate::gspan::{
 };
 
 pub struct GSpan {
-    trans: Vec<Graph>,    // 图列表
+    trans: Arc<Vec<Graph>>,    // 图列表
     min_sup: usize,       // Min support, 相同结果在不同图中出现的最小次数
     inner_min_sup: usize, // 相同结构在同一图中出现的最小次数
     max_pat_min: usize,   // Minimum number of patterns(vertices) to be output
@@ -38,7 +40,7 @@ impl GSpan {
         directed: bool,
     ) -> GSpan {
         GSpan {
-            trans: graphs,
+            trans: Arc::new(graphs),
             min_sup,
             inner_min_sup,
             max_pat_min,
@@ -48,7 +50,7 @@ impl GSpan {
         }
     }
 
-    pub fn run(&self) -> (usize, MaxDFSCodeGraphResult) {
+    pub fn run(&self) -> MaxDFSCodeGraphResult {
         // 0. Prepare the Result
         let mut result = MaxDFSCodeGraphResult::default();
         result.set_config(
@@ -71,14 +73,11 @@ impl GSpan {
             );
         }
 
-        // 2. Report the single vertex fsgs
-        let mut next_gid: usize = 0;
-
-        // 3. Subgraphs > Vertices
+        // 2. Subgraphs > Vertices
         // root: [from_label][e_label][to_label] -> Projected
         let mut root: BTreeMap<usize, BTreeMap<String, BTreeMap<usize, Projected>>> =
             BTreeMap::new();
-        for g in &self.trans {
+        for g in self.trans.iter() {
             for from in &g.vertices {
                 let edges: Vec<&Edge> = get_forward_edges(&g, from);
                 if edges.is_empty() {
@@ -95,27 +94,53 @@ impl GSpan {
                 }
             }
         }
-        let mut dfs_code = DFSCode::new();
-        for (&from_label_key, from_label_value) in root.iter() {
-            for (e_label_key, e_label_value) in from_label_value.iter() {
-                for (&to_label_key, to_label_value) in e_label_value.iter() {
-                    // 防止覆盖的情况下，如果初始结构只有一个，则在他基础上扩展来的子图都是覆盖的，因此过滤掉
-                    if self.avoid_overlap && to_label_value.projections.len() <= 1 {
-                        continue;
-                    }
-                    dfs_code.push(
-                        0,
-                        1,
-                        from_label_key,
-                        e_label_key.clone(),
-                        to_label_key,
-                    );
-                    self.sub_mining(to_label_value, &mut dfs_code, &mut next_gid, &mut result);
-                    dfs_code.pop_with_set_result(to_label_value, &mut result);
-                }
-            }
+
+        // === 并行化首层扩展 ===
+        let initial_tasks: Vec<_> = root
+            .into_iter()
+            .flat_map(|(from_label_key, from_label_value)| {
+                from_label_value
+                    .into_iter()
+                    .flat_map(move |(e_label_key, e_label_value)| {
+                        e_label_value
+                            .into_iter()
+                            .filter_map(move |(to_label_key, to_label_value)| {
+                                if self.avoid_overlap && to_label_value.projections.len() <= 1 {
+                                    None
+                                } else {
+                                    Some((from_label_key, e_label_key.clone(), to_label_key, to_label_value))
+                                }
+                            })
+                    })
+            })
+            .collect();
+
+        // 并行执行每个初始边的子图挖掘
+        let results: Vec<MaxDFSCodeGraphResult> = initial_tasks
+            .into_par_iter()
+            .map(|(from_label_key, e_label_key, to_label_key, to_label_value)| {
+                let mut local_result = MaxDFSCodeGraphResult::default();
+                local_result.set_config(
+                    self.min_sup,
+                    self.inner_min_sup,
+                    self.max_pat_min,
+                    self.max_pat_max,
+                );
+                let mut local_dfs_code = DFSCode::new();
+
+                local_dfs_code.push(0, 1, from_label_key, e_label_key, to_label_key);
+                self.sub_mining(&to_label_value, &mut local_dfs_code, &mut local_result);
+
+                local_result
+            })
+            .collect();
+
+        // 合并所有并行结果
+        for r in results {
+            result.merge(&r);
         }
-        (next_gid, result)
+
+        result
     }
 
     fn find_frequent_single_vertex(
@@ -123,7 +148,7 @@ impl GSpan {
         single_vertex_graph_map: &mut BTreeMap<usize, BTreeMap<usize, (FxHashSet<usize>, usize)>>,
         single_vertex_label_frequent_map: &mut BTreeMap<usize, usize>,
     ) {
-        for graph in &self.trans {
+        for graph in self.trans.iter() {
             for vertex in &graph.vertices {
                 let key = vertex.label;
                 let d = single_vertex_graph_map.entry(graph.id).or_default();
@@ -147,10 +172,9 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
-        next_gid: &mut usize,
         result: &mut MaxDFSCodeGraphResult,
     ) {
-        if self.should_stop_mining(projected, dfs_code, next_gid) {
+        if self.should_stop_mining(projected, dfs_code) {
             return;
         }
 
@@ -176,7 +200,7 @@ impl GSpan {
                     e_label_key.clone(),
                     Vertex::NIL_V_LABEL,
                 );
-                self.sub_mining(e_label_value, dfs_code, next_gid, result);
+                self.sub_mining(e_label_value, dfs_code, result);
                 dfs_code.pop_with_set_result(e_label_value, result);
             }
         }
@@ -191,7 +215,7 @@ impl GSpan {
                         e_label_key.clone(),
                         to_label_key,
                     );
-                    self.sub_mining(to_label_value, dfs_code, next_gid, result);
+                    self.sub_mining(to_label_value, dfs_code, result);
                     dfs_code.pop_with_set_result(to_label_value, result);
                 }
             }
@@ -282,7 +306,6 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
-        next_gid: &mut usize,
     ) -> bool {
         // Check if the pattern is frequent enough, between graphs
         let sup: usize = support(projected);
@@ -307,8 +330,6 @@ impl GSpan {
         if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
             return true;
         }
-
-        *next_gid += 1;
 
         false
     }
