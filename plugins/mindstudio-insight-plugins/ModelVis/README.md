@@ -71,7 +71,7 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 ### 3.3 子图跳转
 > 注意：子图跳转功能依赖模型结构信息，具有子图的模型才能进行跳转。
 
-点击子图列表中以加载完成的子图名称，页面将跳转以显示子图的布局。
+点击子图列表中已加载完成的子图名称，页面将跳转显示子图的布局。
 
 ![点击子图节点](imgs/subgraph.png)
 ![子图内容展示](imgs/subgraph-2.png)
@@ -131,14 +131,14 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 
 ## 4 打包时依赖
 
-确保安装 Maven 与 Graalvm 并配置好环境变量
+确保安装 Maven 与 GraalVM 并配置好环境变量
 
-其中Graalvm的环境变量设置：
+其中 GraalVM 的环境变量设置：
 ```
-GRAALVM_HOME = "{Graalvm安装路径}"
-PATH += "{Graalvm安装路径}/bin"
+GRAALVM_HOME = "{GraalVM安装路径}"
+PATH += "{GraalVM安装路径}/bin"
 ```
 
 环境配置好后，根据您的操作系统，选择`install_elk.ps1`(Windows), `install_elk.sh`(Linux/Macos) 运行脚本即可
 
-脚本可以接受一个参数，表示您的Maven setting文件的路径，若您需要切换Maven源
+若您需要切换Maven源，脚本可以接受一个参数，表示您的Maven setting文件的路径。
