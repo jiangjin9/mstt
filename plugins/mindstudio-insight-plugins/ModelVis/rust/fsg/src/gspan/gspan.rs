@@ -11,7 +11,6 @@ use rayon::prelude::*;
 use crate::gspan::{
     misc::{
         get_backward, get_forward_edges, get_forward_pure, get_forward_rm_path, is_inner_support_greater,
-        support,
     },
     models::{
         dfs_code::DFSCode, edge::Edge, graph::Graph, history::History, projected::Projected,
@@ -61,16 +60,20 @@ impl GSpan {
         );
 
         // 1. Find single node frequent fsg, if requested
-        let mut single_vertex_graph_map: BTreeMap<
-            usize,
-            BTreeMap<usize, (FxHashSet<usize>, usize)>,
-        > = BTreeMap::new();
-        let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
+        // FIXME: 待处理 == 1 时，result 应如何加入 single_vertex_frequent_map, single_vertex_label_frequent_map,
         if self.max_pat_min <= 1 {
+            let mut single_vertex_graph_map: BTreeMap<
+                usize,
+                BTreeMap<usize, (FxHashSet<usize>, usize)>,
+            > = BTreeMap::new();
+            let mut single_vertex_label_frequent_map: BTreeMap<usize, usize> = BTreeMap::new(); // 一个 graph 内重复的 vertex 的频繁度只记录一次
             self.find_frequent_single_vertex(
                 &mut single_vertex_graph_map,
                 &mut single_vertex_label_frequent_map,
             );
+        }
+        if self.max_pat_max < 2 {
+            return result;
         }
 
         // 2. Subgraphs > Vertices
@@ -88,7 +91,7 @@ impl GSpan {
                     let root_1 = root.entry(key_1).or_default();
                     let key_2 = edge.e_label.clone();
                     let root_2 = root_1.entry(key_2).or_default();
-                    let key_3 = g.get_vertex(edge.to).unwrap().label;
+                    let key_3 = g.get_vertex(edge.to).label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(g.id, edge, None);
                 }
@@ -139,7 +142,6 @@ impl GSpan {
         for r in results {
             result.merge(&r);
         }
-
         result
     }
 
@@ -168,14 +170,21 @@ impl GSpan {
         }
     }
 
+    /// 挖掘算法，如果是停止挖掘，则说明结果不符合要求，返回 false
+    /// 如果函数正常完成，则说明结构符合要求，返回 true
     fn sub_mining(
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
         result: &mut MaxDFSCodeGraphResult,
-    ) {
-        if self.should_stop_mining(projected, dfs_code) {
-            return;
+    ) -> bool {
+        let dfs_code_node_num = dfs_code.count_node();
+        // FIXME: 投影去重：处理星形图导致的投影爆炸问题（原理是提前去除非 min-DFSCode 的投影）
+        if self.should_stop_mining(projected, dfs_code, dfs_code_node_num) {
+            return false;
+        }
+        if self.max_pat_min <= dfs_code_node_num && dfs_code_node_num <= self.max_pat_max {
+            result.add_value(dfs_code, projected);
         }
 
         /*
@@ -201,7 +210,7 @@ impl GSpan {
                     Vertex::NIL_V_LABEL,
                 );
                 self.sub_mining(e_label_value, dfs_code, result);
-                dfs_code.pop_with_set_result(e_label_value, result);
+                dfs_code.pop();
             }
         }
         // .. forward
@@ -216,10 +225,11 @@ impl GSpan {
                         to_label_key,
                     );
                     self.sub_mining(to_label_value, dfs_code, result);
-                    dfs_code.pop_with_set_result(to_label_value, result);
+                    dfs_code.pop();
                 }
             }
         }
+        true
     }
 
     pub fn generate_next_root<'a>(
@@ -272,7 +282,7 @@ impl GSpan {
                     let root_1 = new_fwd_root.entry(max_to_code).or_default();
                     let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
-                    let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
+                    let key_3 = self.trans[gid].get_vertex(it.to).label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(gid, it, Some(&a_projected));
                 }
@@ -288,12 +298,12 @@ impl GSpan {
                 if edges.is_empty() {
                     continue;
                 }
-                for it in &edges {
+                for it in edges {
                     let key_1 = dfs_code.get_dfs(*a_rm_path).from;
                     let root_1 = new_fwd_root.entry(key_1).or_default();
                     let key_2 = &it.e_label;
                     let root_2 = root_1.entry(key_2.clone()).or_default();
-                    let key_3 = self.trans[gid].get_vertex(it.to).unwrap().label;
+                    let key_3 = self.trans[gid].get_vertex(it.to).label;
                     let root_3 = root_2.entry(key_3).or_insert(Projected::new(self.avoid_overlap));
                     root_3.push(gid, it, Some(&a_projected));
                 }
@@ -312,6 +322,7 @@ impl GSpan {
         &self,
         projected: &Projected,
         dfs_code: &mut DFSCode,
+        dfs_code_node_num: usize
     ) -> bool {
         // Check if the pattern is frequent enough, within graphs
         if !is_inner_support_greater(projected, self.inner_min_sup) {
@@ -328,7 +339,7 @@ impl GSpan {
          * still add edges within an existing sub-graph, without increasing the
          * number of nodes.
          */
-        if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
+        if self.max_pat_max >= self.max_pat_min && dfs_code_node_num > self.max_pat_max {
             return true;
         }
 
@@ -487,7 +498,10 @@ impl GSpan {
         let mut new_to: usize = 0;
         // 逆序获取 min_rm_path
         // min_rm_path 原本是从大到小的 dfs_vec 索引，逆过来就是从小到大
-        for i in (1..min_rm_path.len()).rev() {
+        // 在无向图情况，不需要让最开始的边找后向边，因为无向图中两个顶点之间后向边就是前向边，因此计数到 1 为止
+        // 在有向图情况，两个顶点之间后向边和前向边不同，需要让最开始的边找后向边，要不计数到 0 为止
+        let end: usize = if self.directed { 0 } else { 1 };
+        for i in (end..min_rm_path.len()).rev() {
             root = self.generate_e_p_map(projected, graph_is_min, &min_rm_path, i);
             if root.is_some() {
                 new_to = dfs_code_is_min.get_dfs(min_rm_path[i]).from;
