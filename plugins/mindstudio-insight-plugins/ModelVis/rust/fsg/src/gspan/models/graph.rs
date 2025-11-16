@@ -13,42 +13,41 @@ pub struct Graph {
     pub name: String,
     pub edge_size: usize,
     pub directed: bool, // 默认为 false，没有方向的情况下，边(a,b)两个节点a,b都应该记录边(a,b)和(b,a)
-    pub vertices: Vec<Vertex>,
+    pub vertices: Vec<Vertex>, // 在外层 context 的设计中，vertex.name 映射到了连续的数字中，因此可以用数组下标表示 vertex.name
     pub key_opkey: HashMap<usize, usize>,
 }
 
 impl Graph {
-    pub fn new(id: usize, directed: bool) -> Graph {
+    pub fn new(id: usize, v_len: usize, directed: bool) -> Graph {
         Graph {
             id,
             name: String::new(),
             edge_size: 0,
             directed,
-            vertices: Vec::with_capacity(32),
+            vertices: (0..v_len).map(|_i| Vertex::default()).collect(),
             key_opkey: HashMap::new(),
         }
     }
 
     pub fn insert_vertex(&mut self, name: usize, label: usize) {
         self.key_opkey.insert(name, label);
-        let vertex = Vertex::new(name, label);
-        self.vertices.push(vertex);
+        self.vertices[name] = Vertex::new(name, label);
     }
 
     pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
         for (from, to, e_label) in data {
             // 默认要 from 节点添加 (from, to) 的边
-            let f_label = self.get_vertex(from).unwrap().label;
-            let t_label = self.get_vertex(to).unwrap().label;
+            let f_label = self.get_vertex(from).label;
+            let t_label = self.get_vertex(to).label;
             let edge =
                 Edge::new(self.edge_size, from, to, f_label, t_label, e_label.clone());
 
-            self.get_vertex_mut(from).unwrap().push(edge);
-            
+            self.get_vertex_mut(from).push(edge);
+
             if !self.directed {
                 let reverse_edge =
                     Edge::new(self.edge_size, to, from, t_label, f_label, e_label);
-                self.get_vertex_mut(to).unwrap().push(reverse_edge);
+                self.get_vertex_mut(to).push(reverse_edge);
             }
             self.edge_size += 1;
         }
@@ -56,23 +55,21 @@ impl Graph {
 }
 
 impl Graph {
-    pub fn get_vertex(&self, name: usize) -> Option<&Vertex> {
-        self.vertices.iter().find(|x| x.name == name)
+    pub fn get_vertex(&self, name: usize) -> &Vertex {
+        // SAFETY: caller must ensure `name < self.vertices.len()`
+        &self.vertices[name]
     }
 
-    fn get_vertex_mut(&mut self, name: usize) -> Option<&mut Vertex> {
-        self.vertices.iter_mut().find(|x| x.name == name)
-    }
-
-    fn add_vertex(&mut self, name: usize, optype: usize) {
-        let vertex = Vertex::new(name, optype);
-        self.vertices.push(vertex);
+    fn get_vertex_mut(&mut self, name: usize) -> &mut Vertex {
+        // SAFETY: caller must ensure `name < self.vertices.len()`
+        &mut self.vertices[name]
     }
 
     fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
         for (from, to) in edges {
-            // label 小的节点为 from
-            // label 大的节点为 to
+            if !ctx.name_key.contains_key(from.as_str()) || !ctx.name_key.contains_key(to.as_str()) {
+                continue;
+            }
             // 默认要 from 节点添加 (from, to) 的边
             let f_id = ctx.name_key[from.as_str()];
             let t_id = ctx.name_key[to.as_str()];
@@ -82,12 +79,12 @@ impl Graph {
             let edge =
                 Edge::new(self.edge_size, f_id, t_id, f_label, t_label, Some(Edge::NIL_E_LABEL.into()));
 
-            self.get_vertex_mut(f_id).unwrap().push(edge);
+            self.get_vertex_mut(f_id).push(edge);
 
             if !self.directed {
                 let reverse_edge =
                     Edge::new(self.edge_size, t_id, f_id, t_label, f_label, Some(Edge::NIL_E_LABEL.into()));
-                self.get_vertex_mut(t_id).unwrap().push(reverse_edge);
+                self.get_vertex_mut(t_id).push(reverse_edge);
             }
             self.edge_size += 1;
         }
