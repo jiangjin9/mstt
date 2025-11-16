@@ -9,7 +9,8 @@
 		"preview": "rsbuild preview",
 		"tauri-dev": "tauri dev",
 		"tauri-release": "tauri build",
-		"tauri-icon": "tauri icon app.svg"
+		"tauri-icon": "tauri icon app.svg",
+		"cargo-test": "cd .. && cargo tarpaulin --out Html --output-dir reports/backend-coverage"
 	},
 	"lint-staged": {
 		"*.{ts,mjs,d.ts,tsx,json,jsonc}": [

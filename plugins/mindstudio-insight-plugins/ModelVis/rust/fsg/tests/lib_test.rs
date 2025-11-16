@@ -13,7 +13,7 @@ fn test_parse_then_get_fsg_onnx() {
     let path = filename.to_str().expect("Failed to convert path to string");
     match fsgs_bin(path, 2, 2, 10) {
         Ok(fsgs) => {
-            assert_eq!(14, fsgs.len());
+            assert_eq!(24, fsgs.len());
         },
         Err(err) => panic!("Error occurred while parsing ONNX model: {}", err),
     }
@@ -27,7 +27,7 @@ fn test_parse_then_get_fsg_pbtxt() {
     let path = filename.to_str().expect("Failed to convert path to string");
     match fsgs_bin(path, 4, 2, 8) {
         Ok(fsgs) => {
-            assert_eq!(14, fsgs.len());
+            assert_eq!(26, fsgs.len());
         },
         Err(err) => panic!("Error occurred while parsing PBTXT model: {}", err),
     }

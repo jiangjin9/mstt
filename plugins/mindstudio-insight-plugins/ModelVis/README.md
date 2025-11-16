@@ -129,7 +129,7 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 
 ![点击缩略图](imgs/click-minimap.png)
 
-## 4 打包时依赖
+## 四 打包时依赖
 
 确保安装 Maven 与 GraalVM 并配置好环境变量
 
@@ -142,3 +142,23 @@ PATH += "{GraalVM安装路径}/bin"
 环境配置好后，根据您的操作系统，选择`install_elk.ps1`(Windows), `install_elk.sh`(Linux/Macos) 运行脚本即可
 
 若您需要切换Maven源，脚本可以接受一个参数，表示您的Maven setting文件的路径。
+
+## 五 开发者测试与覆盖率
+
+当需要运行测试用例，检查测试覆盖率时，需要做以下步骤。
+
+### 5.1 安装 cargo-tarpaulin
+
+```bash
+cargo install cargo-tarpaulin
+```
+
+### 5.2 运行测试脚本
+
+在 `app/package.json` 中启动脚本
+
+```bash
+bun run cargo-test
+```
+
+完成后，将会生成 `reports` 文件夹记录测试覆盖率
