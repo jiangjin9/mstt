@@ -4,8 +4,12 @@
 use std::collections::BTreeMap;
 use ahash::HashMap;
 use std::string::ToString;
+use anyhow::anyhow;
 use serde::Serialize;
-use crate::parser::{OperatorFromKernelDetail, OperatorFromOpSummary};
+use crate::get_filename;
+use crate::parser::operator::data_parser::{OperatorFromKernelDetail, OperatorFromOpSummary, ParseOperatorFile};
+
+pub mod data_parser;
 
 #[derive(Debug, Serialize)]
 pub struct Operator {
@@ -22,7 +26,7 @@ pub struct OperatorGroup {
     pub avg_memory_move_time_us: f64,
 }
 
-pub fn group_times_by_op_type(operators: &Vec<Operator>) -> HashMap<String, OperatorGroup> {
+fn group_times_by_op_type(operators: &Vec<Operator>) -> HashMap<String, OperatorGroup> {
     // 创建一个临时 HashMap 用于存储每种类型的操作符信息
     let mut type_map: BTreeMap<String, (f64, f64, usize)> = BTreeMap::new();
 
@@ -67,4 +71,39 @@ impl From<OperatorFromOpSummary> for Operator {
             memory_move_time_us: value.aiv_mte2_time_us + value.aiv_mte3_time_us,
         }
     }
+}
+
+
+const KERNEL_DETAIL_CSV: &str = "kernel_details.csv";
+
+pub fn is_valid_operator_csv(name: &str) -> bool {
+    // 情况1：精确匹配
+    if name == KERNEL_DETAIL_CSV {
+        return true;
+    }
+
+    // 情况2：匹配 op_summary{*}.csv
+    if !name.starts_with("op_summary") || !name.ends_with(".csv") {
+        return false;
+    }
+
+    true
+}
+
+pub(crate) fn get_parse_file(name: &str) -> ParseOperatorFile {
+    if name == KERNEL_DETAIL_CSV {
+        return ParseOperatorFile::KernelDetail;
+    }
+    ParseOperatorFile::OpSummary
+}
+
+pub fn parse_operator_csv(path: &str) -> anyhow::Result<HashMap<String, OperatorGroup>> {
+    let name = get_filename(path)?;
+    if !is_valid_operator_csv(&name) {
+        return Err(anyhow!("Invalid CSV filename: {}", &name));
+    }
+    let file_type = get_parse_file(&name);
+    let operators = data_parser::parse_operator(path, file_type)?;
+
+    Ok(group_times_by_op_type(&operators))
 }

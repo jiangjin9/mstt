@@ -1,38 +1,15 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::fs::File;
-use std::io::BufReader;
+use crate::parser::operator::Operator;
+use crate::parser::{parse_micros_f64, ParseError};
+use crate::utils::check_csv_injection;
+use anyhow::Result;
 use csv::Reader;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
-use thiserror::Error;
-use crate::operator::Operator;
-use crate::utils::check_csv_injection;
-
-// 自定义解析函数：将字符串解析为 f64（自动提取数字，忽略单位）
-fn parse_micros_f64<'de, D>(deserializer: D) -> Result<f64, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let s = String::deserialize(deserializer)?;
-    if s.starts_with("N/A") { // 如果 csv 有 N/A, 返回-1，在之后的操作中会过滤掉负数的行
-        return Ok(-1.0);
-    }
-    // 只保留数字、小数点、负号
-    let cleaned: String = s
-        .chars()
-        .filter(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
-        .collect();
-
-    if cleaned.is_empty() {
-        return Err(serde::de::Error::custom("empty or invalid number"));
-    }
-
-    cleaned
-        .parse::<f64>()
-        .map_err(|_| serde::de::Error::custom("failed to parse as f64"))
-}
+use std::fs::File;
+use std::io::BufReader;
 
 // 设置来自 kernel_detail.csv 文件的解析
 #[derive(Debug, Deserialize)]
@@ -72,20 +49,8 @@ pub struct OperatorFromOpSummary {
     pub aiv_mte3_time_us: f64,
 }
 
-#[derive(Error, Debug)]
-pub enum ParseError {
-    #[error("CSV format error: {0}")]
-    CsvError(#[from] csv::Error),
-
-    #[error("IO error: {0}")]
-    IoError(#[from] std::io::Error),
-
-    #[error("File is empty or has invalid data")]
-    EmptyData,
-}
-
 #[derive(Debug)]
-pub enum ParseFile {
+pub(crate) enum ParseOperatorFile {
     KernelDetail,
     OpSummary,
 }
@@ -135,38 +100,38 @@ impl OperatorInfo for OperatorFromOpSummary {
     }
 }
 
-pub fn parse_operator(path: &str, parse_file: ParseFile) -> Result<Vec<Operator>, ParseError> {
+pub(crate) fn parse_operator(path: &str, parse_file: ParseOperatorFile) -> Result<Vec<Operator>, ParseError> {
     let file = File::open(path)?;
     let reader = BufReader::new(file);
 
     // 解析 CSV 文件
     let result = match parse_file {
-        ParseFile::KernelDetail => {
-            parse_csv::<_, OperatorFromKernelDetail>(reader)?
+        ParseOperatorFile::KernelDetail => {
+            parse_csv_data::<_, OperatorFromKernelDetail>(reader)?
         },
-        ParseFile::OpSummary => {
-            parse_csv::<_, OperatorFromOpSummary>(reader)?
+        ParseOperatorFile::OpSummary => {
+            parse_csv_data::<_, OperatorFromOpSummary>(reader)?
         },
     };
 
     Ok(result) // 返回解析后的 Operator 列表
 }
 
-fn valid_operator<T: OperatorInfo>(row_count: usize, operator: &T) -> bool {
+fn invalid_operator<T: OperatorInfo>(row_count: usize, operator: &T) -> bool {
     operator.name() == "" || check_csv_injection(&operator.name(), row_count) ||
         operator.type_field() == "" || check_csv_injection(&operator.type_field(), row_count) ||
         operator.duration_us() < 0.0 || operator.aiv_mte2_time_us() < 0.0 ||
         operator.aiv_mte3_time_us() < 0.0
 }
 
-pub fn parse_csv<R: std::io::Read, T>(reader: R) -> Result<Vec<Operator>, ParseError>
+pub fn parse_csv_data<R: std::io::Read, T>(reader: R) -> Result<Vec<Operator>, ParseError>
 where T: OperatorInfo + DeserializeOwned + Into<Operator>, {
     let mut reader = Reader::from_reader(reader);
     let mut operators = Vec::new();
 
     for (row_count, result) in reader.deserialize().enumerate() {
         let op_detail: T = result?;
-        if valid_operator(row_count + 1, &op_detail) {
+        if invalid_operator(row_count + 1, &op_detail) {
             continue;
         }
         let operator: Operator = op_detail.into(); // 转换
