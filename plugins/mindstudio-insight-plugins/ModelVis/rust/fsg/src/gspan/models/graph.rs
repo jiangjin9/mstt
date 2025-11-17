@@ -113,14 +113,14 @@ impl Graph {
 }
 
 impl Graph {
-    pub fn from_model_graph(raw: &Model, ctx: &mut Context, directed: bool, strict_overlap: bool) -> Graph {
+    pub fn from_model_graph(raw: &Model, ctx: &mut Context, directed: bool, strict_coincide: bool) -> Graph {
         let mut graph = Graph::new(0, ctx.name_key.len(), directed);
         graph.name = raw.name.clone();
 
         for (id, val) in &raw.nodes {
             let key = ctx.name_key[id.as_str()];
 
-            let opkey = if strict_overlap {
+            let opkey = if strict_coincide {
                 let mut input_vec: Vec<String> = val
                     .input
                     .iter()

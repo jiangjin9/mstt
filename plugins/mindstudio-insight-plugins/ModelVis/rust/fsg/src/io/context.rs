@@ -16,9 +16,9 @@ pub struct Context {
 /// 对给定的有向图 Model 的 Node name opType 进行字典序排序
 fn lexicographical_sort(
     model: &Model,
-    strict_overlap: bool,
+    strict_coincide: bool,
 ) -> Result<(Vec<String>, Vec<String>), &'static str> {
-    if strict_overlap {
+    if strict_coincide {
         lexicographical_sort_strict(model)
     } else {
         lexicographical_sort_simple(model)
@@ -86,9 +86,9 @@ impl Context {
         }
     }
 
-    pub fn generate_context(&mut self, model: &Model, strict_overlap: bool,) {
+    pub fn generate_context(&mut self, model: &Model, strict_coincide: bool,) {
         // Model 是有向无环图，字典序排序 ID 和标签
-        match lexicographical_sort(&model, strict_overlap) {
+        match lexicographical_sort(&model, strict_coincide) {
             Ok((n_vec, l_vec)) => {
                 for (idx, id) in n_vec.into_iter().enumerate() {
                     self.name_key.insert(id.clone(), idx);
