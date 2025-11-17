@@ -16,7 +16,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from msprof_analyze.advisor.analyzer.computation.threshold_op_threshold_op_analyzer import ThresholdOPAnalyzer
+from msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_analyzer import VectorBottleneckOPAnalyzer
 from msprof_analyze.advisor.result.result import OptimzeResult
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
 
@@ -26,8 +26,8 @@ class TestThresholdOPAnalyzer(unittest.TestCase):
         self.analyzer = ThresholdOPAnalyzer(self.collection_path)
 
 
-    @patch('msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker.ProfilingDataset')
-    @patch('msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker.ThresholdOPChecker')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.ProfilingDataset')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.ThresholdOPChecker')
     def test_optimize(self, mock_checker, mock_dataset):
         mock_checker_instance = MagicMock()
         mock_checker.return_value = mock_checker_instance

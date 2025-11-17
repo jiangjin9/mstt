@@ -17,7 +17,7 @@ import unittest
 from typing import Container
 from unittest.mock import MagicMock, patch
 
-from msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker import ThresholdOPChecker
+from msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_checker import VectorBottleneckOPChecker
 from msprof_analyze.prof_common.constant import Constant
 
 class TestThresholdOPChecker(unittest.TestCase):
@@ -26,8 +26,8 @@ class TestThresholdOPChecker(unittest.TestCase):
         self.collection_path = "/path/to/collection"
         self.checker = ThresholdOPChecker(self.collection_path)
 
-    @patch('msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker.FileManager')
-    @patch('msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker.AdditionalArgsManager')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.FileManager')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.AdditionalArgsManager')
     def test_load_threshold_op_rules(self, mock_lan, mock_filer):
         mock_lan.return_value.language = 'en'
         mock_filer.read_yaml_file.return_value = {
@@ -42,7 +42,7 @@ class TestThresholdOPChecker(unittest.TestCase):
         self.assertEqual(self.checker._suggestion, ['Suggestion'])
         self.assertIsNotNone(self.checker.op_checker)
 
-    @patch('msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker.ProfilingDataset')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.ProfilingDataset')
     def test_check(self, mock_data):
         mock_data.op_summary.get_total_task_duration.return_value = 100
         mock_data.op_summary.op_list = [

@@ -32,13 +32,13 @@ from msprof_analyze.advisor.config.config import Config
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
 
 
-class ThresholdOPChecker(AicpuChecker):
+class VectorBottleneckOPChecker(AicpuChecker):
     PROBLEM = "problem"
     DESCRIPTION = "description"
     SUGGESTION = "suggestion"
     RULES = "rules"
-    YAML_RULES_PATH = "threshold_op_rules.yaml"
-    HTML_TEMPLATE = "operator_threshold.html"
+    YAML_RULES_PATH = "vector_bottleneck_op_rules.yaml"
+    HTML_TEMPLATE = "operator_bottleneck.html"
     _MAX_THRESHOLD = 0.2
     _MIN_THRESHOLD = 0.05
     SUGGESTION_INFO_ITEMS = "suggestions"

@@ -19,17 +19,17 @@ from msprof_analyze.advisor.dataset.profiling.profiling_dataset import Profiling
 from msprof_analyze.advisor.display.html.render import HTMLRender
 from msprof_analyze.advisor.result.result import OptimizeResult
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
-from msprof_analyze.advisor.analyzer.computation.threshold_op.threshold_op_checker import ThresholdOPChecker, OperatorPriority
+from msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_checker import VectorBottleneckOPChecker, OperatorPriority
 
 logger = logging.getLogger()
 
 
-class ThresholdOPAnalyzer(BaseAnalyzer):
+class VectorBottleneckOPAnalyzer(BaseAnalyzer):
     dataset_cls_list = [ProfilingDataset]
 
     def __init__(self, collection_path, **kwargs) -> None:
         super().__init__(collection_path, **kwargs)
-        self.checker = ThresholdOPChecker(self.cann_version, self.collection_path)
+        self.checker = VectorBottleneckOPChecker(self.cann_version, self.collection_path)
         self.html_render = HTMLRender()
         self.result = OptimizeResult()
         self.html = None
