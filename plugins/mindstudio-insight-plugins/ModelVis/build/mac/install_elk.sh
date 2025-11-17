@@ -7,11 +7,10 @@
 
 set -e
 
-# 获取脚本所在目录（例如: .../some/nested/ModelVis）
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# 向上三级得到项目根目录（ELKRunner 所在目录）
-PROJECT_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
+MODELVIS_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
+PROJECT_ROOT="$(dirname "$MODELVIS_DIR")"
 ELKRUNNER_DIR="$PROJECT_ROOT/ELKRunner"
 
 # 检查 ELKRunner 是否存在
@@ -69,7 +68,7 @@ case "${UNAME_SYS}" in
         ;;
 esac
 
-TARGET_BIN_DIR="$SCRIPT_DIR/app/src-tauri/bin"
+TARGET_BIN_DIR="$MODELVIS_DIR/app/src-tauri/bin"
 TARGET_EXE="$TARGET_BIN_DIR/$TARGET_NAME"
 
 mkdir -p "$TARGET_BIN_DIR"
