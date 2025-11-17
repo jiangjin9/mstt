@@ -11,13 +11,11 @@ param(
 $OriginalLocation = Get-Location
 
 try {
-    # 获取当前脚本所在目录（例如：...\some\nested\ModelVis）
-    $ModelVisDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
+    $Parent1 = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
-    # 向上三级：ModelVis -> nested -> some -> project-root
-    $Parent1 = Split-Path -Parent $ModelVisDir      # ...\some\nested
-    $Parent2 = Split-Path -Parent $Parent1          # ...\some
-    $ProjectRoot = Split-Path -Parent $Parent2      # ...\project-root
+    $Parent2 = Split-Path -Parent $Parent1
+    $ModelVisDir = Split-Path -Parent $Parent2
+    $ProjectRoot = Split-Path -Parent $ModelVisDir
 
     # ELKRunner 位于项目根目录
     $ELKRunnerDir = Join-Path $ProjectRoot "ELKRunner"
