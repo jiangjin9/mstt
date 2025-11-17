@@ -17,8 +17,32 @@ use prost_build::Config;
 
 fn main() {
     let mut config = Config::new();
-    config.type_attribute(".", "#[derive(serde::Serialize)]");
-    config
-        .compile_protos(&["proto/mindir.proto", "proto/geir.proto", "proto/onnx.proto"], &["proto"])
-        .unwrap();
+    config.type_attribute(".", "#[derive(serde::Deserialize, serde::Serialize)]")
+        .field_attribute(
+            "TensorDescriptor.dtype",
+            "#[serde(deserialize_with = \"crate::serde_helper::data_type_from_str\")]",
+        )
+        .field_attribute(
+            "TensorDescriptor.name",
+            "#[serde(deserialize_with = \"crate::serde_helper::default_name\")]",
+        );
+
+    // 给所有 attr 字段加自定义反序列化
+    for field in &[
+        "ModelDef.attr",
+        "GraphDef.attr",
+        "OpDef.attr",
+        "TensorDescriptor.attr",
+        "NamedAttrs.attr",
+    ] {
+        config.field_attribute(
+            field,
+            "#[serde(deserialize_with = \"crate::serde_helper::attr_from_list\")]",
+        );
+    }
+
+    config.compile_protos(
+        &["proto/mindir.proto", "proto/geir.proto", "proto/onnx.proto"],
+        &["proto"],
+    ).unwrap();
 }
