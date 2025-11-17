@@ -314,10 +314,8 @@ impl GSpan {
 
     /// 停止挖掘函数，其中的支持度算法使用单图模式，如果是多图情况需要用下方的函数
     /// // Check if the pattern is frequent enough, between graphs
-    /// let sup: usize = support(projected);
-    /// if sup < self.min_sup {
-    ///     return true;
-    /// }
+    /// sup = support(projected);
+    /// if sup < min_sup return true;
     fn should_stop_mining(
         &self,
         projected: &Projected,

@@ -17,14 +17,12 @@ use crate::gspan::{
  */
 #[derive(Debug, Clone)]
 pub struct DFSCode {
-    has_record_result: bool,
     pub dfs_vec: Vec<DFS>,
 }
 
 impl DFSCode {
     pub fn new() -> DFSCode {
         DFSCode {
-            has_record_result: false,
             dfs_vec: Vec::with_capacity(32),
         }
     }
@@ -37,26 +35,11 @@ impl DFSCode {
         e_label: String,
         to_label: usize,
     ) {
-        self.has_record_result = false;
         self.dfs_vec
             .push(DFS::from(from, to, from_label, e_label, to_label));
     }
     
     pub fn pop(&mut self) -> Option<DFS> {
-        self.dfs_vec.pop()
-    }
-
-    #[deprecated]
-    pub fn pop_with_set_result(
-        &mut self,
-        projected: &Projected,
-        result: &mut MaxDFSCodeGraphResult,
-        should_record: bool,
-    ) -> Option<DFS> {
-        if should_record && !self.has_record_result {
-            // 记录尽可能远的深度搜索的结果
-            self.has_record_result = result.add_value(self, projected);
-        }
         self.dfs_vec.pop()
     }
 

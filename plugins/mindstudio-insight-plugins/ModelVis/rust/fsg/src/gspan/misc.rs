@@ -81,37 +81,45 @@ pub fn get_backward<'a, 'b>(
         // 找到一个边的终点是e1的起点
         if g.directed {
             // **有向图情况**
-            // 设 X-e2->A-edge->B-e1->C, (X 为未知数，可能是 B、C 或其他节点) 则有 e1 (B.label, e_label, C.label), e2 (X.label, e_label, A.label)
-            // 已知 e1, e2 在 DFSCode 的最右路径中，最右路径要求都是正向边
-            // 又知能进入此方法的 DFSCode 是 min-DFSCode，边按字典序排序, 其中 e1 在 e2 前，，则有 e1 < e2, 即：
-            //   B.label < X.label || (B.label == X.label && e_label < e_label) || (B.label == X.label && e_label == e_label && C.label <= A.label)
-            // e1 (B, e_label, C), edge (A, e_label, B), 要使 e1 <= edge，则有：
-            //   B.label < A.label || (B.label == A.label && e_label < e_label) || (B.label == A.label && e_label == e_label && C.label <= B.label)
-            // 那么就要判断：
-            //   1. B.label < A.label
-            //   2. B.label == A.label && e_label < e_label
-            //   3. B.label == A.label && e_label == e_label, 此时可推出 C.label <= A.label == B.label，因此这种情况一定有 e1 <= edge
+            // 设 (X)-e2->(A)-edge->(B)-e1->(C), (X 为未知数，可能是 B、C 或其他节点) 则有:
+            // e1 (B.label, e_label, C.label), e2 (X.label, e_label, A.label), edge (A.label, e_label, B.label)
+            // 已知 e1, e2 在 DFSCode 的最右路径中，又知能进入此方法的 DFSCode 是 min-DFSCode，边按字典序排序, 其中 e1 在 e2 前
+            // 要使 e1 <= edge，则需要有：
+            //   B.label < A.label || (B.label == A.label && e1.e_label < edge.e_label) || (B.label == A.label && e1.e_label == edge.e_label && C.label <= B.label)
+            // 那么就要判断以下三种情况中存在一种是 true：
+            //   1. 有 B.label < A.label
+            //   2. 当 B.label == A.label 时，有 e1.e_label < edge.e_label
+            //   3. 当 B.label == A.label && e1.e_label == edge.e_label 时，需有 C.label <= B.label
+            //      使用反证法证明 C.label <= B.label:
+            //        已知此方法的 DFSCode 是 min-DFSCode，且 e1 < e2 (e1 在 e2 前), e1 <= edge (希望达到的目标)
+            //        假设 C.label > B.label，当 B.label == A.label && e1.e_label == edge.e_label 时，有：
+            //        edge (A.label, e_label, B.label) < e1 (B.label, e_label, C.label)
+            //        与已知 e1 <= edge 矛盾，因此假设不成立，证得 C.label <= B.label
+            //      情况 3 恒为 true，因此可以省略对他的判断
             // 按上面的逻辑代码应该是:
-            // if g.key_opkey[&e1.from] < g.key_opkey[&e2.to] || (g.key_opkey[&e1.from] == g.key_opkey[&e2.to] && e1.e_label <= edge.e_label) {
-            //     return Some(&edge);
-            // }
+            //   若 g.key_opkey[&e1.from] < g.key_opkey[&e2.to] ||
+            //      (g.key_opkey[&e1.from] == g.key_opkey[&e2.to] && e1.e_label <= edge.e_label) 返回 edge
             // 然而，在我们的应用中 e_label 都是默认值，因此改成判断 B.label 与 A.label 的关系，加速运算
             if g.key_opkey[&e1.from] <= g.key_opkey[&e2.to] {
                 return Some(&edge);
             }
         } else {
             // **无向图情况**
-            // 设 X-e2-A-edge-B-e1-C, (X 为未知数，可能是 B、C 或其他节点) 则有 e1 (B.label, e_label, C.label), e2 (X.label, e_label, A.label)
+            // 设 (X)-e2-(A)-edge-(B)-e1-(C), (X 为未知数，可能是 B、C 或其他节点) 则有:
+            // e1 (B.label, e_label, C.label), e2 (X.label, e_label, A.label)
             // 已知 e1, e2 在 DFSCode 的最右路径中，最右路径要求都是正向边，因此有 B.label <= C.label, X.label <= A.label,
             // 又知能进入此方法的 DFSCode 是 min-DFSCode，边按字典序排序, 其中 e1 在 e2 前，，则有 e1 < e2, 即：
-            //   B.label < X.label || (B.label == X.label && e_label < e_label) || (B.label == X.label && e_label == e_label && C.label <= A.label)
-            // 可以推出一定有：B.label <= X.label <= A.label
-            // e1 (B.label, e_label, C.label), edge (A.label, e_label, B.label), 其中 B.label <= A.label, e_label 相等, C >= B
-            // 要使 e1 <= edge，则必须有 C <= B, 可以推出 C == B
+            //   B.label < X.label || (B.label == X.label && e1.e_label < e2.e_label) || (B.label == X.label && e1.e_label == e2.e_label && C.label <= A.label)
+            // 可以推出有：B.label < X.label <= A.label || B.label == X.label <= A.label，即 B.label <= A.label
+            // 对于 e1 (B.label, e_label, C.label), edge (A.label, e_label, B.label), 已知其中 B.label <= A.label
+            // 需判断：1. e1 < edge;
+            // 当 B.label < A.label 时，e1 < edge 恒为 true，证得 1。但是从 B.label < A.label 得知 edge 是反向边，舍弃；
+            // 当 B.label == A.label 时，要使 e1 <= edge，则要判断以下两种情况中存在一种是 true：
+            //   1. 有 e1.e_label < edge.e_label
+            //   2. 当 e1.e_label == edge.e_label 时，需有 C.label <= B.label
+            //      已知 B.label == A.label，等价于判断 C.label <= A.label
             // 按上面的逻辑代码应该是:
-            // if e1.e_label < edge.e_label || (e1.e_label == edge.e_label && g.key_opkey[&e1.to] <= g.key_opkey[&e2.to]) {
-            //     return Some(&edge);
-            // }
+            //   若 e1.e_label < edge.e_label || (e1.e_label == edge.e_label && g.key_opkey[&e1.to] <= g.key_opkey[&e2.to]) 返回 edge
             // 然而，在我们的应用中 e_label 都是默认值，因此改成判断 C.label 与 B.label 的关系，加速运算
             if g.key_opkey[&e1.to] <= g.key_opkey[&e2.to] {
                 return Some(&edge);
