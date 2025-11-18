@@ -34,7 +34,8 @@ import { clsx } from 'libs'
 
 let opDuration: OpDuration = {}
 let fsgDataCach: FsgRet[] = []
-let lastRequestedPath: string | null
+let lastFsgRequestedParam: string | null
+let lastOpTimeRequestedParam: string | null
 
 const getOpStructAvgTime = (opStruct: string, type: TimeType): number => {
   const opList = opStruct.split(',')
@@ -196,14 +197,12 @@ export const FsgTable = () => {
   const data = useAtomValue(nodesEdgesAtom)
   const globalTheme = useAtomValue(themeAtom)
   const queryFsg = async (repeat: number, min: number, max: number) => {
-    lastRequestedPath = path
+    const param = { path, minSup: repeat, min, max, name: currentGraph.name }
+    lastFsgRequestedParam = JSON.stringify(param)
     setLoading(true)
     try {
-      let res = await invoke<FsgRet[]>(
-        'mine_fsg',
-        { path, minSup: repeat, min, max, name: currentGraph.name }
-      )
-      if (lastRequestedPath !== path) {
+      let res = await invoke<FsgRet[]>('mine_fsg', param)
+      if (lastFsgRequestedParam !== JSON.stringify(param)) {
         res = []
       }
       const fsgs = dedup(sortedFsgs(res))
@@ -215,11 +214,11 @@ export const FsgTable = () => {
     setLoading(false)
   }
   const exportOpDuration = async (path: string): Promise<void> => {
-    lastRequestedPath = path
+    lastOpTimeRequestedParam = path
     setLoading(true)
     try {
       const res = await invoke<OpDuration>('analyze_duration', { path })
-      if (lastRequestedPath !== path) {
+      if (lastOpTimeRequestedParam !== path) {
         opDuration = {}
       } else {
         opDuration = res
@@ -258,15 +257,25 @@ export const FsgTable = () => {
     }
   }
 
-  useEffect(() => {
-    lastRequestedPath = null
+  const commonClear = () => {
+    lastFsgRequestedParam = null
     setFsgData([])
     setLoading(false)
     setSelectedRow(undefined)
     setIsFullDisplay(false)
-    opDuration = {}
     fsgDataCach = []
+    workerInitFsgs([], [])
+  }
+
+  useEffect(() => {
+    commonClear()
+    lastOpTimeRequestedParam = null
+    opDuration = {}
   }, [path])
+
+  useEffect(() => {
+    commonClear()
+  }, [currentGraph])
 
   useEffect(() => {
     if (selectedRow === undefined) {

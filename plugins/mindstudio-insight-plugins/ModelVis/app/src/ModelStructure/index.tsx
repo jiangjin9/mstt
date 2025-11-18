@@ -30,10 +30,12 @@ import {
   themeAtom,
   translateAtom,
   useZoom,
-  searchVisibleAtom
+  searchVisibleAtom,
+  currentGraphAtom
 } from "stores"
 import {
   drawThumbnail,
+  workerHighlight,
   workerHitTest,
   workerInit,
   workerLayoutRs,
@@ -59,6 +61,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [zoom, zoomIn, zoomOut] = useZoom()
   const theme = useAtomValue(themeAtom)
   const fsgVis = useAtomValue(fsgVisibleAtom)
+  const currentGraph = useAtomValue(currentGraphAtom)
 
   const ref = useRef<HTMLCanvasElement>(null!)
   const hlRef = useRef<HTMLCanvasElement>(null!)
@@ -151,6 +154,10 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   useEffect(() => workerTransform(translate, zoom), [translate, zoom])
 
   useEffect(() => workerToggleTheme(theme), [theme])
+
+  useEffect(() => {
+    workerHighlight([])
+  }, [currentGraph])
 
   return <>
     <canvas

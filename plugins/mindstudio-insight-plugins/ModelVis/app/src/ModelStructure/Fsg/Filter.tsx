@@ -17,7 +17,7 @@ import { useI18n } from 'hooks'
 import { joinCls, openDialog } from 'libs'
 import { useEffect, useState } from 'react'
 import { useAtomValue } from "jotai"
-import { modelPathAtom } from "../../stores"
+import { currentGraphAtom, modelPathAtom } from "../../stores"
 import { toast } from "sonner";
 import { Button, Switch } from 'antd'
 
@@ -41,6 +41,7 @@ const Filter = (props: {
   const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
   const [loadingQueryBtn, setLoadingQueryBtn] = useState<boolean>(false)
   const path = useAtomValue(modelPathAtom)
+  const currentGraph = useAtomValue(currentGraphAtom)
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>, type: string): void => {
     const value = parseInt((e.target as HTMLInputElement).value)
@@ -87,6 +88,11 @@ const Filter = (props: {
     setMinNodes(2)
     setMaxNodes(3)
   }, [path])
+
+  useEffect(() => {
+    setLoadingQueryBtn(false)
+    setLoadingExportBtn(false)
+  }, [currentGraph])
 
   return <div className='py-2 w-full text-sm flex flex-wrap gap-y-2 items-center'>
     <div>
