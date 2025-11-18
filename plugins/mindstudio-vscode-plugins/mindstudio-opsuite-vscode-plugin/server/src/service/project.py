@@ -59,22 +59,27 @@ def ensure_launch_json_exists(project_path):
 
     except Exception as e:
         app_logger.error(f"✗ 拷贝launch.json失败: {e}")
-        raise Exception from e
+        raise Exception("服务异常") from e
 
 
 def create_project(data):
     project_config = Project(**data)
+    project_find = query_project_by_path(project_config.project_path)
+    if project_find:
+        return project_find.id
     db: Session = next(get_db())
     try:
         db.add(project_config)
-        db.flush()
-        db.commit()
-
         # 检查project_config.project_path的.vscode文件夹下是否有launch.json，如果没有新建
         ensure_launch_json_exists(project_config.project_path)
+        db.commit()
+    except InValidRequestException as e:
+        db.rollback()
+        raise e
     except Exception as e:
         db.rollback()
-        raise Exception from e
+        app_logger.error(e)
+        raise Exception("服务异常") from e
     return project_config.id
 
 
@@ -82,4 +87,10 @@ def query_project_by_id(project_id):
     db: Session = next(get_db())
     project = db.scalars(
         select(Project).where(Project.id == project_id)).first()
+    return project
+
+def query_project_by_path(project_path):
+    db: Session = next(get_db())
+    project = db.scalars(
+        select(Project).where(Project.project_path == project_path)).first()
     return project

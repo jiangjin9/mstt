@@ -32,6 +32,7 @@ class EnvironmentSettings(BaseSettings):
     # 环境类型
     environment: str = "production"
     log_level: str = "INFO"
+    ascend_env = True
 
     class Config:
         env_file = env_file
