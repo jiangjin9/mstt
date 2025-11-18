@@ -8,6 +8,7 @@ import re
 import subprocess
 
 from configs.log import app_logger
+from configs.config import settings
 
 
 class AscendUtil:
@@ -25,8 +26,9 @@ class AscendUtil:
         self.refresh_ascend_env()
 
     def refresh_util(self):
-        self.refresh_ascend_env()
-        self.refresh_soc_version()
+        if settings.ascend_env:
+            self.refresh_ascend_env()
+            self.refresh_soc_version()
 
     def refresh_ascend_env(self):
         """
@@ -69,6 +71,7 @@ class AscendUtil:
                     names.append((npu_id, name))
             if len(names) > 0:
                 self.soc_version = names[0][1]
+                app_logger.debug(f"soc_version: {self.soc_version}")
             else:
                 raise Exception('soc_version does not match in npu-smi info')
             return names[0]
