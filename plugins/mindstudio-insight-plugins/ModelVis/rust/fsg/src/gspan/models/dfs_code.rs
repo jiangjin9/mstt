@@ -1,8 +1,8 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
+use std::cmp::max;
 use smartstring::alias::String;
-use std::collections::HashSet;
 
 use super::projected::Projected;
 use crate::gspan::{
@@ -17,14 +17,12 @@ use crate::gspan::{
  */
 #[derive(Debug, Clone)]
 pub struct DFSCode {
-    is_push_result: bool,
     pub dfs_vec: Vec<DFS>,
 }
 
 impl DFSCode {
     pub fn new() -> DFSCode {
         DFSCode {
-            is_push_result: false,
             dfs_vec: Vec::with_capacity(32),
         }
     }
@@ -37,30 +35,20 @@ impl DFSCode {
         e_label: String,
         to_label: usize,
     ) {
-        self.is_push_result = false;
         self.dfs_vec
             .push(DFS::from(from, to, from_label, e_label, to_label));
     }
-
-    pub fn pop_with_set_result(
-        &mut self,
-        projected: &Projected,
-        result: &mut MaxDFSCodeGraphResult,
-    ) -> Option<DFS> {
-        if !self.is_push_result {
-            // 记录尽可能远的深度搜索的结果
-
-            self.is_push_result = result.add_value(self, projected);
-        }
+    
+    pub fn pop(&mut self) -> Option<DFS> {
         self.dfs_vec.pop()
     }
 
     pub fn get_dfs(&self, index: usize) -> &DFS {
-        self.dfs_vec.get(index).unwrap()
+        &self.dfs_vec[index]
     }
 
     pub fn to_graph(&self, graph_id: usize, directed: bool) -> Graph {
-        let mut g = Graph::new(graph_id, directed);
+        let mut g = Graph::new(graph_id, self.count_node(), directed);
         let mut edge_data = Vec::<(usize, usize, Option<String>)>::with_capacity(8);
         for it in &self.dfs_vec {
             if it.from_label != usize::MAX && !g.key_opkey.contains_key(&it.from) {
@@ -92,12 +80,12 @@ impl DFSCode {
         rm_path
     }
 
+    /// 加速运算 node 数
     pub fn count_node(&self) -> usize {
-        let mut count = HashSet::new();
+        let mut node_count: usize = 0;
         for dfs in &self.dfs_vec {
-            count.insert(&dfs.from);
-            count.insert(&dfs.to);
+            node_count = max(node_count, max(dfs.from, dfs.to) + 1);
         }
-        count.len()
+        node_count
     }
 }
