@@ -181,8 +181,13 @@ class PrecisionDebugger(BasePrecisionDebugger):
         if instance.service:
             with ThreadSafe():
                 instance.service.step()
-        if is_graph_mode_cell_dump_allowed(instance.config):
+        is_graph_mode = instance.config.execution_mode in [MsConst.GRAPH_GE_MODE, MsConst.GRAPH_KBYK_MODE]
+        is_cell_dump_allowed = instance.config.level in [MsConst.CELL, MsConst.CELL_AND_KERNEL]
+        if is_graph_mode and is_cell_dump_allowed:
             GraphModeCellDump.step(instance.config.dump_path, instance.config.step, instance.config.task)
+        if Runtime.run_mode == MsConst.PYNATIVE_GRAPH_MODE and is_cell_dump_allowed:
+            dump_path = os.join(instance.config.dump_path, MsConst.GRAPH_MODE)
+            GraphModeCellDump.step(dump_path, instance.config.step, instance.config.task)
         if enable_dynamic_kbyk_dump and instance.config.level_ori == Const.LEVEL_L2:
             _dump_step(1)
         if cls._is_kernel_dump() and _msprobe_c:
