@@ -82,8 +82,9 @@ class DBConnection:
         # 权限常量定义
         file_path = os.path.normpath(file_path)  # 标准化路径
         real_path = os.path.realpath(file_path)
-        st = os.stat(real_path)
+     
         try:
+            st = os.stat(real_path)
             # 安全验证：路径长度检查
             if len(real_path) > FILE_PATH_MAX_LENGTH:
                 raise PermissionError(f"Path length exceeds limit")

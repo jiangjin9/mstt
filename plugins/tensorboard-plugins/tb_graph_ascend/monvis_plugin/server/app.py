@@ -28,9 +28,12 @@ class MonVis(base_plugin.TBPlugin):
     def __init__(self, context):
         super().__init__(context)
         self._log_dir = context.logdir
-        self.db_path = os.path.join(self._log_dir, "monitor_metrics.db")
-        self.monvis_controller = MonvisController(self.db_path)
-        self.is_db_connected = self.monvis_controller.is_db_connected
+        try:
+            self.db_path = os.path.join(self._log_dir, "monitor_metrics.db")
+            self.monvis_controller = MonvisController(self.db_path)
+            self.is_db_connected = self.monvis_controller.is_db_connected
+        except Exception as e:
+            self.is_db_connected = False
 
     def get_plugin_apps(self) -> Dict[str, Any]:
         """Return all HTTP routes for the plugin."""
