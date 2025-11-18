@@ -27,3 +27,8 @@ def list_directories(file_type):
 def set_ascend_env_script():
     path = request.args.get('path')
     ascend_util.set_ascend_env_script(path)
+    return {
+        'code': 0,
+        'data': 0,
+        'message': 'success'
+    }
