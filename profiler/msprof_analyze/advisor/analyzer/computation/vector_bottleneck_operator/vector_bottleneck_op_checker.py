@@ -349,7 +349,7 @@ class ExampleSuggestionChecker:
         if self._INPUT_SHAPE_LIMIT not in rule_item:
             return True
         input_shape_part = input_shape_str.strip('"').split(';')
-        input_shapes = [tuple(map(int, part.split(';'))) for part in input_shape_part]
+        input_shapes = [tuple(map(int, part.split(','))) for part in input_shape_part]
         for shape_limit in rule_item[self._INPUT_SHAPE_LIMIT]:
             is_shape_limit = True # 存在input shape依赖
             for i, shape in enumerate(shape_limit):
