@@ -173,7 +173,8 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void,
 
 export const FsgTable = () => {
   const t = useI18n()
-  const [loading, setLoading] = useState<boolean>(false)
+  const [loadingExportCsv, setLoadingExportCsv] = useState<boolean>(false)
+  const [loadingQueryFsg, setLoadingQueryFsg] = useState<boolean>(false)
   const [fsgData, setFsgData] = useState<FsgTableRow[]>([])
   const [isFullDisplay, setIsFullDisplay] = useState<boolean>(false)
   const [selectedRow, setSelectedRow] = useState<FsgTableRow | undefined>()
@@ -199,11 +200,11 @@ export const FsgTable = () => {
   const queryFsg = async (repeat: number, min: number, max: number) => {
     const param = { path, minSup: repeat, min, max, name: currentGraph.name }
     lastFsgRequestedParam = JSON.stringify(param)
-    setLoading(true)
+    setLoadingQueryFsg(true)
     try {
       let res = await invoke<FsgRet[]>('mine_fsg', param)
       if (lastFsgRequestedParam !== JSON.stringify(param)) {
-        res = []
+        return
       }
       const fsgs = dedup(sortedFsgs(res))
       setFsgData(fsgs)
@@ -211,15 +212,15 @@ export const FsgTable = () => {
     } catch (err) {
       error(err as RequestError)
     }
-    setLoading(false)
+    setLoadingQueryFsg(false)
   }
   const exportOpDuration = async (path: string): Promise<void> => {
     lastOpTimeRequestedParam = path
-    setLoading(true)
+    setLoadingExportCsv(true)
     try {
       const res = await invoke<OpDuration>('analyze_duration', { path })
       if (lastOpTimeRequestedParam !== path) {
-        opDuration = {}
+        return
       } else {
         opDuration = res
       }
@@ -228,7 +229,7 @@ export const FsgTable = () => {
     }
     const fsgs = dedup(sortedFsgs(fsgDataCach))
     setFsgData(fsgs)
-    setLoading(false)
+    setLoadingExportCsv(false)
   }
 
   const onRow = (record: FsgTableRow) => {
@@ -260,7 +261,7 @@ export const FsgTable = () => {
   const commonClear = () => {
     lastFsgRequestedParam = null
     setFsgData([])
-    setLoading(false)
+    setLoadingQueryFsg(false)
     setSelectedRow(undefined)
     setIsFullDisplay(false)
     fsgDataCach = []
@@ -271,6 +272,7 @@ export const FsgTable = () => {
     commonClear()
     lastOpTimeRequestedParam = null
     opDuration = {}
+    setLoadingExportCsv(false)
   }, [path])
 
   useEffect(() => {
@@ -289,7 +291,14 @@ export const FsgTable = () => {
   }, [isFullDisplay])
 
   return <>
-    <Filter onQuery={queryFsg} exportOpDuration={exportOpDuration} isFullDisplay={isFullDisplay} setIsFullDisplay={setIsFullDisplay} />
+    <Filter
+      onQuery={queryFsg}
+      exportOpDuration={exportOpDuration}
+      isFullDisplay={isFullDisplay}
+      setIsFullDisplay={setIsFullDisplay}
+      loadingQueryBtn={loadingQueryFsg}
+      loadingExportBtn={loadingExportCsv}
+    />
     <ConfigProvider
       theme={{
         algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
@@ -299,7 +308,7 @@ export const FsgTable = () => {
       <Table
         key={path}
         size='small'
-        loading={loading}
+        loading={loadingQueryFsg || loadingExportCsv}
         columns={columns}
         dataSource={fsgData}
         onRow={onRow}

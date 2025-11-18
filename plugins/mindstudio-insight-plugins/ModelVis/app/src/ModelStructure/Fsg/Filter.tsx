@@ -33,15 +33,14 @@ const Filter = (props: {
   exportOpDuration: (path: string) => Promise<void>;
   isFullDisplay: boolean;
   setIsFullDisplay: (value: boolean) => void;
+  loadingQueryBtn: boolean;
+  loadingExportBtn: boolean;
 }) => {
   const t = useI18n()
   const [repeatTimes, setRepeatTimes] = useState<number>(2)
   const [minNodes, setMinNodes] = useState<number>(2)
   const [maxNodes, setMaxNodes] = useState<number>(3)
-  const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
-  const [loadingQueryBtn, setLoadingQueryBtn] = useState<boolean>(false)
   const path = useAtomValue(modelPathAtom)
-  const currentGraph = useAtomValue(currentGraphAtom)
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>, type: string): void => {
     const value = parseInt((e.target as HTMLInputElement).value)
@@ -65,9 +64,7 @@ const Filter = (props: {
       toast.warning(t('fsg.invalidQueryWarning'))
       return
     }
-    setLoadingQueryBtn(true)
     await props.onQuery(repeatTimes, minNodes, maxNodes)
-    setLoadingQueryBtn(false)
   }
 
   const exportCSV = async (): Promise<void> => {
@@ -76,23 +73,14 @@ const Filter = (props: {
     if (path == null) {
       return
     }
-    setLoadingExportBtn(true)
     await props.exportOpDuration(path)
-    setLoadingExportBtn(false)
   }
 
   useEffect(() => {
-    setLoadingQueryBtn(false)
-    setLoadingExportBtn(false)
     setRepeatTimes(2)
     setMinNodes(2)
     setMaxNodes(3)
   }, [path])
-
-  useEffect(() => {
-    setLoadingQueryBtn(false)
-    setLoadingExportBtn(false)
-  }, [currentGraph])
 
   return <div className='py-2 w-full text-sm flex flex-wrap gap-y-2 items-center'>
     <div>
@@ -113,8 +101,8 @@ const Filter = (props: {
         onInput={(e) => handleInput(e, 'max')}
       />
     </div>
-    <Button type="primary" onClick={handleQuery} className="mr-2" loading={loadingQueryBtn}>{t('fsg.query')}</Button>
-    <Button type="primary" onClick={exportCSV} className="mr-2" loading={loadingExportBtn}>{t('fsg.importCSV')}</Button>
+    <Button type="primary" onClick={handleQuery} className="mr-2" loading={props.loadingQueryBtn}>{t('fsg.query')}</Button>
+    <Button type="primary" onClick={exportCSV} className="mr-2" loading={props.loadingExportBtn}>{t('fsg.importCSV')}</Button>
     <div>
       <span>{t('fsg.allStructures')} </span>
       <Switch size="small" value={props.isFullDisplay} onClick={(value) => props.setIsFullDisplay(value)} />
