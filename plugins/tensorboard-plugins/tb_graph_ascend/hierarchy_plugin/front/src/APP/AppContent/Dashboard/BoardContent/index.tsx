@@ -18,20 +18,21 @@ import { GRAPH_TYPE } from '../../../../common/constant';
 import { message } from 'antd';
 import useGraphStore from '../../../../store/useGraphStore';
 import { useEffect } from 'react';
+import styles from './index.module.less';
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
   const [messageApi, contextHolder] = message.useMessage(); // antd
-
   useEffect(() => {
     setMessageApi(messageApi);
   }, []);
 
   return (
-    <div className="board-content" style={{ height: '100%', width: '100%', overflow: 'hidden' }}>
+    <div className={styles.boardContentWrapper}>
       {contextHolder}
-      <div className="board-content__title">Board Content</div>
-      <div className="board-content__content" style={{ height: '100%', width: '100%' }}>
+      <div className={styles.boardContent}>
         <Hierarchy graphType={GRAPH_TYPE.NPU} />
+        <div className={styles.splitter}></div>
+        <Hierarchy graphType={GRAPH_TYPE.BENCH} />
       </div>
     </div>
   );

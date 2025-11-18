@@ -32,6 +32,8 @@ interface GraphStorType {
     currentMetaMicroStep: number;
     currentLang: 'zh-CN' | 'en';
 
+    selectedNode: string;
+
     fileInfoList: ApiResponse<FileInfoListType>;
     metaDirOptions: DefaultOptionType[];
     metaFileOptions: DefaultOptionType[];
@@ -51,6 +53,14 @@ interface GraphStorType {
     setMessageApi: (messageApi: any) => void;
 
     setCurrentMetaDir: (dir: string) => void;
+    setCurrentMetaFile: (file: string) => void;
+    setCurrentMetaFileType: (type: GraphStorType['currentMetaFileType']) => void;
+    setCurrentMetaStep: (step: number) => void;
+    setCurrentMetaRank: (rank: number) => void;
+    setCurrentMetaMicroStep: (microStep: number) => void;
+    setCurrentLang: (lang: 'zh-CN' | 'en') => void;
+
+    setSelectedNode: (node: string) => void;
 
     updateCurrentMetaFileByDir: (dir: string) => void;
 
@@ -70,7 +80,9 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     currentMetaStep: 0,
     currentMetaRank: 0,
     currentMetaMicroStep: -1,
-    currentLang: 'zh-CN',
+    currentLang: "zh-CN",
+
+    selectedNode: "",
 
     fileInfoList: {} as ApiResponse<FileInfoListType>,
     metaDirOptions: [] as DefaultOptionType[],
@@ -110,6 +122,8 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     setCurrentMetaRank: (rank: number) => set({ currentMetaRank: rank }),
     setCurrentMetaMicroStep: (microStep: number) => set({ currentMetaMicroStep: microStep }),
     setCurrentLang: (lang: 'zh-CN' | 'en') => set({ currentLang: lang }),
+
+    setSelectedNode: (node: string) => set({ selectedNode: node }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
         const type = get().fileInfoList?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
