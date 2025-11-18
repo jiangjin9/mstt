@@ -65,29 +65,20 @@ impl Graph {
         &mut self.vertices[name]
     }
 
-    fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
-        for (from, to) in edges {
-            if !ctx.name_key.contains_key(from.as_str()) || !ctx.name_key.contains_key(to.as_str()) {
-                continue;
-            }
-            // 默认要 from 节点添加 (from, to) 的边
-            let f_id = ctx.name_key[from.as_str()];
-            let t_id = ctx.name_key[to.as_str()];
-            let f_label = self.key_opkey[&f_id];
-            let t_label = self.key_opkey[&t_id];
+    fn transform_edges(&self, edges: &Vec<(String, String)>, ctx: &Context) -> Vec<(usize, usize)> {
+        edges.iter().filter_map(|(from, to)| {
+            // 检查 from 和 to 是否存在于 name_key 中
+            let f_id = match ctx.name_key.get(from.as_str()) {
+                Some(&id) => id,
+                None => return None,
+            };
+            let t_id = match ctx.name_key.get(to.as_str()) {
+                Some(&id) => id,
+                None => return None,
+            };
 
-            let edge =
-                Edge::new(self.edge_size, f_id, t_id, f_label, t_label, Some(Edge::NIL_E_LABEL.into()));
-
-            self.get_vertex_mut(f_id).push(edge);
-
-            if !self.directed {
-                let reverse_edge =
-                    Edge::new(self.edge_size, t_id, f_id, t_label, f_label, Some(Edge::NIL_E_LABEL.into()));
-                self.get_vertex_mut(t_id).push(reverse_edge);
-            }
-            self.edge_size += 1;
-        }
+            Some((f_id, t_id))
+        }).collect()
     }
 }
 
@@ -131,21 +122,26 @@ impl Graph {
             graph.insert_vertex(key, opkey);
         }
 
-        let mut edges = dedup_pairs(raw.edges.clone());
-        edges.sort_unstable();
-        graph.build_edges(&edges, ctx);
+        let mut key_edges = graph.transform_edges(&raw.edges, ctx);
+        key_edges = dedup_pairs::<(usize, usize)>(&key_edges);
+        key_edges.sort_unstable(); // 保证 vertex 的 edges 按 to 的大小顺序排列
+        let edges = key_edges.iter().map(|&(f, t)| {
+            (f, t, Some(Edge::NIL_E_LABEL.into()))
+        }).collect();
+        graph.build_edge(edges);
 
         graph
     }
 }
 
-fn dedup_pairs(pairs: Vec<(String, String)>) -> Vec<(String, String)> {
+fn dedup_pairs<T>(pairs: &Vec<T>) -> Vec<T>
+where T: Eq + std::hash::Hash + Clone {
     let mut seen = HashSet::new();
     let mut result = Vec::new();
 
     for pair in pairs {
-        if seen.insert(pair.clone()) {
-            result.push(pair);
+        if seen.insert(pair) {
+            result.push(pair.clone());
         }
     }
 

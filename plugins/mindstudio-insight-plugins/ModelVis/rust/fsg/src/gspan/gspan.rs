@@ -497,7 +497,7 @@ impl GSpan {
         // 逆序获取 min_rm_path
         // min_rm_path 原本是从大到小的 dfs_vec 索引，逆过来就是从小到大
         // 在无向图情况，不需要让最开始的边找后向边，因为无向图中两个顶点之间后向边就是前向边，因此计数到 1 为止
-        // 在有向图情况，两个顶点之间后向边和前向边不同，需要让最开始的边找后向边，要不计数到 0 为止
+        // 在有向图情况，两个顶点之间后向边和前向边不同，需要让最开始的边找后向边，要计数到 0 为止
         let end: usize = if self.directed { 0 } else { 1 };
         for i in (end..min_rm_path.len()).rev() {
             root = self.generate_e_p_map(projected, graph_is_min, &min_rm_path, i);
@@ -562,7 +562,7 @@ impl GSpan {
         for cur in projected.projections.iter() {
             let cur = &**cur;
             let history: History = History::build(graph_is_min, cur);
-            // 获取最尾边重点到当前边起点的反向边
+            // 获取最尾边终点到当前边起点的反向边
             let backward_edge = get_backward(
                 graph_is_min,
                 history.histories[min_rm_path[i]], // 路径当前边
