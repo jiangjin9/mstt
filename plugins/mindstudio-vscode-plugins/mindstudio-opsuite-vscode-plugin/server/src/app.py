@@ -9,7 +9,7 @@ from functools import wraps
 from flask import Flask, request, jsonify, make_response
 
 from common.exception import ServerException
-from routers import configuration, extension, project, ops_prototype, ops
+from routers import configuration, extension, project, ops_prototype, ops, system_api
 
 app = Flask(__name__)
 
@@ -18,6 +18,7 @@ app.register_blueprint(extension.extension_bp, url_prefix='/api/v1/extension')
 app.register_blueprint(project.project_bp, url_prefix='/api/v1/projects')
 app.register_blueprint(ops_prototype.ops_prototype_bp, url_prefix='/api/v1/ops_prototype')
 app.register_blueprint(ops.ops_bp, url_prefix='/api/v1/ops')
+app.register_blueprint(system_api.system_bp, url_prefix='/api/v1/sys')
 
 
 def add_cors_headers(response):
