@@ -16,7 +16,7 @@ def generate_structure():
     data = request.get_json()
     if not data or 'project_id' not in data or 'ops_prototype_file' not in data:
         raise InValidRequestException('request body must contain project_id, ops_prototype_file')
-    ops.generate_operator_structure(data['project_id'], data['ops_prototype_file'])
+    ops.generate_operator_structure(data)
     return {
         'code': 0,
         'data': 0,

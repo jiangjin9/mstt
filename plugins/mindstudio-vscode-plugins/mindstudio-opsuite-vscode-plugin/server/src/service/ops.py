@@ -7,9 +7,22 @@ import json
 import subprocess
 from pathlib import Path
 
+from pydantic import BaseModel
+from sqlalchemy import select, and_
+from sqlalchemy.orm import Session
+
 from common.exception import InValidRequestException
+from configs.db import get_db
 from configs.log import app_logger
 from service.project import query_project_by_id
+from utils.ascend_util import ascend_util
+from models.models import Operator
+
+
+class OpsCreateBase(BaseModel):
+    project_id: int
+    ops_prototype_file: str
+    soc_version: str = None
 
 
 def _read_ops_prototype(ops_prototype_file):
@@ -59,22 +72,23 @@ def _execute_assistant_script(project_path, op_class, op_name):
         raise Exception("Unexpect error when executing assistant script: {e}") from e
 
 
-def _execute_msopgen(project_path, op_class, op_name, ops_prototype_file):
+def _execute_msopgen(ops_create, op_class, op_name):
     try:
-        op_class_dir = project_path / op_class
+        op_class_dir = ops_create.project_path / op_class
         op_class_dir.mkdir(exist_ok=True)
-        core_v = "310P3"
+        soc_version = ops_create.soc_version if ops_create.soc_version is not None else ascend_util.soc_version
+        cann_env = ascend_util.cann_env
 
         cmd = [
             "msopgen",
-            "-i", str(ops_prototype_file),
-            "-c", f"ai_core-ascend{core_v}",
+            "-i", str(ops_create.ops_prototype_file),
+            "-c", f"ai_core-ascend{soc_version}",
             "-lan", "cpp",
             "-out", op_name
         ]
 
         app_logger.debug(f"executing msopgen script: {' '.join(cmd)}")
-        result = subprocess.run(cmd, cwd=op_class_dir, capture_output=True, text=True, check=True)
+        result = subprocess.run(cmd, cwd=op_class_dir, capture_output=True, text=True, check=True, env=cann_env)
 
         app_logger.debug(f"STDOUT: {result.stdout}")
         return True
@@ -86,22 +100,45 @@ def _execute_msopgen(project_path, op_class, op_name, ops_prototype_file):
         raise Exception("Unexpect error when executing msopgen: {e}") from e
 
 
+def generate_operator_structure(data):
+    ops_create = OpsCreateBase(**data)
 
-
-
-def generate_operator_structure(project_id, ops_prototype_file):
-    project = query_project_by_id(project_id)
+    project = query_project_by_id(ops_create.project_id)
     if not project:
-        app_logger.error(f"Project with id {project_id} not found")
-        raise InValidRequestException("Project with id {} not found".format(project_id))
+        app_logger.error(f"Project with id {ops_create.project_id} not found")
+        raise InValidRequestException("Project with id {} not found".format(ops_create.project_id))
+
+    if is_op_name_exist(ops_create.project_id, ops_create.op_name):
+        app_logger.warn(f"opname is exist: {ops_create.op_name}")
+        raise InValidRequestException(f"opname is exist: {ops_create.op_name}")
 
     project_path = Path(project.project_path)
 
-    op_class, op_name = _read_ops_prototype(ops_prototype_file)
+    op_class, op_name = _read_ops_prototype(ops_create.ops_prototype_file)
 
-    assistant_script = project_path / "scripts" / "assistant.py"
+    op = Operator(
+        project_id=ops_create.project_id,
+        op_name=op_name,
+        op_class=op_class
+    )
+    db: Session = next(get_db())
+    try:
+        db.add(op)
+        db.flush()
+        db.commit()
+        assistant_script = project_path / "scripts" / "assistant.py"
+        if assistant_script.exists():
+            return _execute_assistant_script(project_path, op_class, op_name)
+        else:
+            return _execute_msopgen(ops_create, op_class, op_name)
+    except Exception as e:
+        db.rollback()
+        app_logger.error(f"Error executing assistant script: {e}")
+        raise Exception("Error executing assistant script: {e}")
 
-    if assistant_script.exists():
-        return _execute_assistant_script(project_path, op_class, op_name)
-    else:
-        return _execute_msopgen(project_path, op_class, op_name, ops_prototype_file)
+
+def is_op_name_exist(project_id, op_name):
+    db: Session = next(get_db())
+    project = db.scalars(
+        select(Operator).where(and_(Operator.op_name == op_name, Operator.project_id == project_id))).first()
+    return project is not None

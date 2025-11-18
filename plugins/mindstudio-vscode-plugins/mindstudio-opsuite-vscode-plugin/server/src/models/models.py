@@ -32,8 +32,11 @@ class TConfig(Base):
     __tablename__ = "t_config"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    config_name = Column(String, nullable=False)
     config_type = Column(String, nullable=False)
     script = Column(String, nullable=False)
+    target_dir = Column(String, nullable=False)
+    target_file = Column(String, nullable=False)
     custom_options = Column(String, nullable=True)
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
     op_ids = Column(Text)

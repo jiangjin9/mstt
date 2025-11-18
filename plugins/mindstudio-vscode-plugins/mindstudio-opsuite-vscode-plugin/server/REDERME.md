@@ -29,6 +29,7 @@ uv sync不仅安装和更新包，还卸载多余的包，可以使的pyinstalle
   pip install uv
 ```
 ##### 2.创建虚拟环境
+如果本地python版本是3.11直接创建，不是的话命令改为```uv venv --python 3.11``,如果下载速度较慢,建议配置UV_PYTHON_INSTALL_MIRROR
 ```shell
   uv venv
 ```
