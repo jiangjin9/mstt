@@ -72,9 +72,9 @@ def _execute_assistant_script(project_path, op_class, op_name):
         raise Exception("Unexpect error when executing assistant script: {e}") from e
 
 
-def _execute_msopgen(ops_create, op_class, op_name):
+def _execute_msopgen(ops_create, project_path, op_class, op_name):
     try:
-        op_class_dir = ops_create.project_path / op_class
+        op_class_dir = project_path / op_class
         op_class_dir.mkdir(exist_ok=True)
         soc_version = ops_create.soc_version if ops_create.soc_version is not None else ascend_util.soc_version
         cann_env = ascend_util.cann_env
@@ -108,13 +108,11 @@ def generate_operator_structure(data):
         app_logger.error(f"Project with id {ops_create.project_id} not found")
         raise InValidRequestException("Project with id {} not found".format(ops_create.project_id))
 
-    if is_op_name_exist(ops_create.project_id, ops_create.op_name):
-        app_logger.warn(f"opname is exist: {ops_create.op_name}")
-        raise InValidRequestException(f"opname is exist: {ops_create.op_name}")
-
     project_path = Path(project.project_path)
-
     op_class, op_name = _read_ops_prototype(ops_create.ops_prototype_file)
+    if is_op_name_exist(ops_create.project_id, op_name):
+        app_logger.warn(f"opname is exist: {op_name}")
+        raise InValidRequestException(f"opname is exist: {op_name}")
 
     op = Operator(
         project_id=ops_create.project_id,
@@ -124,13 +122,13 @@ def generate_operator_structure(data):
     db: Session = next(get_db())
     try:
         db.add(op)
-        db.flush()
-        db.commit()
         assistant_script = project_path / "scripts" / "assistant.py"
         if assistant_script.exists():
-            return _execute_assistant_script(project_path, op_class, op_name)
+            op_id = _execute_assistant_script(project_path, op_class, op_name)
         else:
-            return _execute_msopgen(ops_create, op_class, op_name)
+            op_id =  _execute_msopgen(ops_create, project_path, op_class, op_name)
+        db.commit()
+        return op_id
     except Exception as e:
         db.rollback()
         app_logger.error(f"Error executing assistant script: {e}")
