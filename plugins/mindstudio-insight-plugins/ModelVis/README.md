@@ -98,3 +98,17 @@ ModelVis 是一个轻量级工具，用于可视化机器学习模型。受 [Net
 ### 3.7 缩略图
 点击左下角工具提示中的 `Minimap` 按钮，可以打开缩略图，查看当前可视窗口展现的是模型的哪一部分。
 ![显示缩略图](imgs/minimap.png)
+
+## 4 打包时依赖
+
+确保安装 Maven 与 GraalVM 并配置好环境变量
+
+其中 GraalVM 的环境变量设置：
+```
+GRAALVM_HOME = "{GraalVM安装路径}"
+PATH += "{GraalVM安装路径}/bin"
+```
+
+环境配置好后，根据您的操作系统，在`/build`目录下选择您的系统，运行`build_release`脚本即可
+
+若您需要切换Maven源，脚本可以接受一个参数，表示您的Maven setting文件的路径。
