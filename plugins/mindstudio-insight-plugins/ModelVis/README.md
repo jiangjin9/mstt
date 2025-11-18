@@ -147,6 +147,6 @@ GRAALVM_HOME = "{GraalVM安装路径}"
 PATH += "{GraalVM安装路径}/bin"
 ```
 
-环境配置好后，根据您的操作系统，选择`install_elk.ps1`(Windows), `install_elk.sh`(Linux/Macos) 运行脚本即可
+环境配置好后，根据您的操作系统，在`/build`目录下选择您的系统，运行`build_release`脚本即可
 
 若您需要切换Maven源，脚本可以接受一个参数，表示您的Maven setting文件的路径。
