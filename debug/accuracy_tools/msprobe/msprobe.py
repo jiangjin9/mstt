@@ -24,7 +24,7 @@ from msprobe.core.compare.compare_cli import compare_cli
 from msprobe.core.compare.merge_result.merge_result_cli import _merge_result_parser, merge_result_cli
 from msprobe.core.config_check.config_check_cli import _config_checking_parser, \
             _run_config_checking_command
-
+from msprobe.core.data_dump.dump2monvis import _monvis_service_parser, _monvis_command
 
 def is_module_available(module_name):
     spec = importlib.util.find_spec(module_name)
@@ -55,9 +55,11 @@ def main():
     merge_result_parser = subparsers.add_parser('merge_result')
     config_checking_parser = subparsers.add_parser('config_check')
     nan_analyze_parser = subparsers.add_parser('nan_analyze')
+    monvis_parser = subparsers.add_parser('monvis')
     _config_checking_parser(config_checking_parser)
     _compare_parser(compare_cmd_parser)
     _merge_result_parser(merge_result_parser)
+    _monvis_service_parser(monvis_parser)
 
     is_torch_available = is_module_available("torch")
 
@@ -134,7 +136,8 @@ def main():
             _run_nan_analyze(args)
         elif sys.argv[3] == "diff_analyze":
             _run_diff_analyze(args)
-
+        elif sys.argv[3] == "monvis":
+            _monvis_command(args)
     else:
         if not is_module_available(Const.MS_FRAMEWORK):
             logger.error("MindSpore does not exist, please install MindSpore library")
@@ -156,6 +159,8 @@ def main():
             code_mapping_main(args)
         elif sys.argv[3] == "config_check":
             _run_config_checking_command(args)
+        elif sys.argv[3] == "monvis":
+            _monvis_command(args)
 
 
 if __name__ == "__main__":
