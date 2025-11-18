@@ -1,8 +1,7 @@
 /*
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
-use std::collections::HashMap;
-
+use std::collections::{HashMap, HashSet};
 use crate::context::Context;
 use crate::gspan::models::{edge::Edge, vertex::Vertex};
 use parser::Model;
@@ -14,101 +13,72 @@ pub struct Graph {
     pub name: String,
     pub edge_size: usize,
     pub directed: bool, // 默认为 false，没有方向的情况下，边(a,b)两个节点a,b都应该记录边(a,b)和(b,a)
-    pub vertices: Vec<Vertex>,
+    pub vertices: Vec<Vertex>, // 在外层 context 的设计中，vertex.name 映射到了连续的数字中，因此可以用数组下标表示 vertex.name
     pub key_opkey: HashMap<usize, usize>,
 }
 
 impl Graph {
-    pub fn new(id: usize, directed: bool) -> Graph {
+    pub fn new(id: usize, v_len: usize, directed: bool) -> Graph {
         Graph {
             id,
             name: String::new(),
             edge_size: 0,
             directed,
-            vertices: Vec::with_capacity(32),
+            vertices: (0..v_len).map(|_i| Vertex::default()).collect(),
             key_opkey: HashMap::new(),
         }
     }
 
     pub fn insert_vertex(&mut self, name: usize, label: usize) {
         self.key_opkey.insert(name, label);
-        let vertex = Vertex::new(name, label);
-        self.vertices.push(vertex);
+        self.vertices[name] = Vertex::new(name, label);
     }
 
     pub fn build_edge(&mut self, data: Vec<(usize, usize, Option<String>)>) {
         for (from, to, e_label) in data {
             // 默认要 from 节点添加 (from, to) 的边
-            if let Some(f_vertex) = self.vertices.iter_mut().find(|x| x.name == from) {
-                if let Some(to_label) = self.key_opkey.get(&to) {
-                    let edge =
-                        Edge::new(from, to, f_vertex.label.clone(), to_label.clone(), e_label.clone());
-                    f_vertex.push(edge);
-                    self.edge_size += 1;
-                }
-            }
+            let f_label = self.get_vertex(from).label;
+            let t_label = self.get_vertex(to).label;
+            let edge =
+                Edge::new(self.edge_size, from, to, f_label, t_label, e_label.clone());
+
+            self.get_vertex_mut(from).push(edge);
+
             if !self.directed {
-                // 无向图，要 to 节点添加 (to, from) 的边
-                if let Some(t_vertex) = self.vertices.iter_mut().find(|x| x.name == to) {
-                    if let Some(from_label) = self.key_opkey.get(&from) {
-                        let edge =
-                            Edge::new(to, from, from_label.clone(), t_vertex.label.clone(), e_label);
-                        t_vertex.push(edge);
-                        // 不必重复添加 edge_size
-                    }
-                }
+                let reverse_edge =
+                    Edge::new(self.edge_size, to, from, t_label, f_label, e_label);
+                self.get_vertex_mut(to).push(reverse_edge);
             }
+            self.edge_size += 1;
         }
     }
 }
 
 impl Graph {
-    pub fn get_vertex(&self, name: usize) -> Option<&Vertex> {
-        self.vertices.iter().find(|x| x.name == name)
+    pub fn get_vertex(&self, name: usize) -> &Vertex {
+        // SAFETY: caller must ensure `name < self.vertices.len()`
+        &self.vertices[name]
     }
 
-    fn get_vertex_mut(&mut self, name: usize) -> Option<&mut Vertex> {
-        self.vertices.iter_mut().find(|x| x.name == name)
+    fn get_vertex_mut(&mut self, name: usize) -> &mut Vertex {
+        // SAFETY: caller must ensure `name < self.vertices.len()`
+        &mut self.vertices[name]
     }
 
-    fn add_vertex(&mut self, name: usize, optype: usize) {
-        let vertex = Vertex::new(name, optype);
-        self.vertices.push(vertex);
-    }
+    fn transform_edges(&self, edges: &Vec<(String, String)>, ctx: &Context) -> Vec<(usize, usize)> {
+        edges.iter().filter_map(|(from, to)| {
+            // 检查 from 和 to 是否存在于 name_key 中
+            let f_id = match ctx.name_key.get(from.as_str()) {
+                Some(&id) => id,
+                None => return None,
+            };
+            let t_id = match ctx.name_key.get(to.as_str()) {
+                Some(&id) => id,
+                None => return None,
+            };
 
-    fn build_edges(&mut self, edges: &Vec<(String, String)>, ctx: &Context) {
-        for (from, to) in edges {
-            // 默认要 from 节点添加 (from, to) 的边
-            if let Some(f_vertex) = self.get_vertex_mut(ctx.name_key[from.as_str()]) {
-                if let Some(&to_label) = ctx.name_opkey.get(to.as_str()) {
-                    let edge = Edge::new(
-                        ctx.name_key[from.as_str()],
-                        ctx.name_key[to.as_str()],
-                        f_vertex.label,
-                        to_label,
-                        Some(Edge::NIL_E_LABEL.into()),
-                    );
-                    f_vertex.push(edge);
-                    self.edge_size += 1;
-                }
-            }
-            if !self.directed {
-                // 无向图，要 to 节点添加 (to, from) 的边
-                if let Some(t_vertex) = self.get_vertex_mut(ctx.name_key[to.as_str()]) {
-                    if let Some(&from_label) = ctx.name_opkey.get(from.as_str()) {
-                        let edge = Edge::new(
-                            ctx.name_key[to.as_str()],
-                            ctx.name_key[from.as_str()],
-                            from_label,
-                            t_vertex.label,
-                            Some(Edge::NIL_E_LABEL.into()),
-                        );
-                        t_vertex.push(edge);
-                        // 不必重复添加 edge_size
-                    }
-                }
-            }
-        }
+            Some((f_id, t_id))
+        }).collect()
     }
 }
 
@@ -152,21 +122,26 @@ impl Graph {
             graph.insert_vertex(key, opkey);
         }
 
-        let mut edges = dedup_pairs(raw.edges.clone());
-        edges.sort_unstable();
-        graph.build_edges(&edges, ctx);
+        let mut key_edges = graph.transform_edges(&raw.edges, ctx);
+        key_edges = dedup_pairs::<(usize, usize)>(&key_edges);
+        key_edges.sort_unstable(); // 保证 vertex 的 edges 按 to 的大小顺序排列
+        let edges = key_edges.iter().map(|&(f, t)| {
+            (f, t, Some(Edge::NIL_E_LABEL.into()))
+        }).collect();
+        graph.build_edge(edges);
 
         graph
     }
 }
 
-fn dedup_pairs(pairs: Vec<(String, String)>) -> Vec<(String, String)> {
+fn dedup_pairs<T>(pairs: &Vec<T>) -> Vec<T>
+where T: Eq + std::hash::Hash + Clone {
     let mut seen = HashSet::new();
     let mut result = Vec::new();
 
     for pair in pairs {
-        if seen.insert(pair.clone()) {
-            result.push(pair);
+        if seen.insert(pair) {
+            result.push(pair.clone());
         }
     }
 
