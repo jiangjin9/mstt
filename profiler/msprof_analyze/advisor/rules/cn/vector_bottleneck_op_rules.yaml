@@ -1,7 +1,10 @@
 problem: "瓶颈算子"
 description: "一些算子执行耗时占比和单步执行中耗时占比过大，比如：\n"
 suggestion: "修改代码避免使用这类瓶颈算子"
-THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20Threshold%20Operator%20Replacement.md"
+THRESHOLD_OP_URL: &THRESHOLD_OP_URL "https://gitcode.com/Ascend/mstt/blob/master/profiler/msprof_analyze/advisor/doc/Samples%20of%20Vector%20Bottleneck%20Operator%20Replacement.md"
+INDEXPUT_V2_URL: &INDEXPUT_V2_URL "https://www.hiascend.com/document/detail/zh/Pytorch/720/ptmoddevg/trainingmigrguide/performance_tuning_0041.html"
+NONZERO_URL: &NONZERO_URL "https://www.hiascend.com/document/detail/zh/Pytorch/720/ptmoddevg/trainingmigrguide/performance_tuning_0042.html"
+WHERE_URL: &WHERE_URL "https://www.hiascend.com/document/detail/zh/Pytorch/720/ptmoddevg/trainingmigrguide/performance_tuning_0043.html"
 
 ExampleSuggestionChecker:
   - op_list:
@@ -9,7 +12,7 @@ ExampleSuggestionChecker:
 
   - IndexPutV2:
       op_type: IndexPutV2
-      url: *THRESHOLD_OP_URL
+      url: *INDEXPUT_V2_URL
       suggestion: "将索引操作转换成矩阵加乘操作，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - RepeatInterleave:
@@ -19,7 +22,7 @@ ExampleSuggestionChecker:
 
   - where:
       op_type: where
-      url: *THRESHOLD_OP_URL
+      url: *WHERE_URL
       suggestion: "建议用lerp代替where进行计算，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"
 
   - ReduceSum:
@@ -31,6 +34,8 @@ ExampleSuggestionChecker:
       op_type: BatchMatMulV2
       url: *THRESHOLD_OP_URL
       suggestion: "该算子在输出shape为(1,1)的时候性能会出现劣化，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试修改代码计算方式。"
+      input_shape_limit: [[[-2,1],[-1,1]], [[0,1],[0,1]]]
+#      [[[-2,1],[-1,1]]表示第一个输入的索引-2位置为1，第二个输入索引-1位置为1，如(b,1,n) (n,1)
 
   - Gatherelement:
       op_type: Gatherelement
@@ -39,5 +44,5 @@ ExampleSuggestionChecker:
 
   - Nonzero:
       op_type: Nonzero
-      url: *THRESHOLD_OP_URL
+      url: *NONZERO_URL
       suggestion: "将mask转换为index利用乘法替换，请参考<a href='{}' target='_blank'>链接</a>修改源码，尝试用等价的算子替换算子。"

@@ -1,4 +1,4 @@
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025-2026, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -29,7 +29,6 @@ class VectorBottleneckOPAnalyzer(BaseAnalyzer):
 
     def __init__(self, collection_path, **kwargs) -> None:
         super().__init__(collection_path, **kwargs)
-        self.checker = VectorBottleneckOPChecker(self.cann_version, self.collection_path)
         self.html_render = HTMLRender()
         self.result = OptimizeResult()
         self.html = None
@@ -37,7 +36,7 @@ class VectorBottleneckOPAnalyzer(BaseAnalyzer):
     @BaseAnalyzer.check_data((ProfilingDataset.get_key(), ))
     def optimize(self, **kwargs) -> OptimizeResult:
         profiling_data = self.get_first_data_by_key(self.dataset_list, ProfilingDataset.get_key())
-        checker = self.checker
+        checker = VectorBottleneckOPChecker(self.cann_version, self.collection_path)
         rank = kwargs.get("rank")
         add_render_list = kwargs.get("add_render_list", True)
         if not checker.pre_check(profiling_data):

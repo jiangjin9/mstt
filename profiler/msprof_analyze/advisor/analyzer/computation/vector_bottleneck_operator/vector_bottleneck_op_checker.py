@@ -1,4 +1,4 @@
-# Copyright (c) 2024, Huawei Technologies Co., Ltd.
+# Copyright (c) 2025-2026, Huawei Technologies Co., Ltd.
 # All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0  (the "License");
@@ -16,10 +16,10 @@ import os
 import copy
 from typing import List, Dict
 from enum import Enum
+import collections
 
 from msprof_analyze.advisor.dataset.stack.db_stack_finder import DBStackFinder
-from msprof_analyze.advisor.analyzer.computation.operator_checker import logger
-from msprof_analyze.advisor.analyzer.computation.aicpu.aicpu_checker import AicpuChecker
+from msprof_analyze.advisor.analyzer.computation.operator_checker import logger, OperatorChecker
 from msprof_analyze.advisor.dataset.stack.timeline_stack_finder import TimelineOpStackFinder
 from msprof_analyze.advisor.dataset.dataset import Dataset
 from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
@@ -30,9 +30,10 @@ from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.path_manager import PathManager
 from msprof_analyze.advisor.config.config import Config
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
+from msprof_analyze.advisor.utils.utils import convert_to_float
 
 
-class VectorBottleneckOPChecker(AicpuChecker):
+class VectorBottleneckOPChecker(OperatorChecker):
     PROBLEM = "problem"
     DESCRIPTION = "description"
     SUGGESTION = "suggestion"
@@ -44,6 +45,7 @@ class VectorBottleneckOPChecker(AicpuChecker):
     SUGGESTION_INFO_ITEMS = "suggestions"
     STACK_INFO_ITEMS = "stack_info"
     OP_INFO_LIST = "op_info_list"
+    FLOAT_ZERO = 1e-9
 
     def __init__(self, cann_version: str, collection_path: str = ""):
         super().__init__(cann_version)
@@ -83,20 +85,29 @@ class VectorBottleneckOPChecker(AicpuChecker):
             return False
         op_summary = profiling_data.op_summary
         self.total_task_time = op_summary.get_total_task_duration()
-        op_time_duration: Dict = {}
+        op_time_duration = collections.defaultdict(float)
         self._op_list = []
         for op_info in op_summary.op_list:
-            task_duration = float(op_info.get_attr("task_duration", Constant.DEFAULT_DURATION_ZERO))
-            if self.op_checker.contains(op_info.op_type):
+            task_duration = convert_to_float(op_info.get_attr("task_duration", Constant.DEFAULT_DURATION_ZERO))
+            if self.op_checker.contains(op_info.op_type, op_info.input_shapes):
                 self._op_list.append(op_info)
-                if op_info.op_type not in op_time_duration:
-                    op_time_duration[op_info.op_type] = 0.0
                 op_time_duration[op_info.op_type] += task_duration
 
+        self._check_operator_priority(op_time_duration)
+        self._op_list = list(filter(lambda op: op.op_type in self.op_computation_time, self._op_list))
+        if not self._op_list:
+            return False
+        op_name_list = {}
+        for op in self._op_list:
+            op_name_list[op.op_name] = op.task_type
+        self._get_stack_record(profiling_data, op_name_list)
+        return True
+
+    def _check_operator_priority(self, op_time_duration):
         for op, op_time in op_time_duration.items():
             task_time = self.total_task_time
             step_time = self.step_trace_time_last_step_time()
-            if task_time < 1e-9 or step_time < 1e-9:
+            if task_time < self.FLOAT_ZERO or step_time < self.FLOAT_ZERO:
                 return False
             computation_time_ratio = op_time / self.total_task_time
             step_time_ratio = op_time / step_time
@@ -117,13 +128,7 @@ class VectorBottleneckOPChecker(AicpuChecker):
                     self.op_computation_time[op]['priority'] = OperatorPriority.MEDIUM_HIGH
                     self._priority = OperatorPriority.MEDIUM_HIGH
 
-        self._op_list = list(filter(lambda op: op.op_type in self.op_computation_time, self._op_list))
-        if not self._op_list:
-            return False
-        op_name_list = []
-        for op in self._op_list:
-            if op.op_name not in op_name_list:
-                op_name_list.append(op.op_name)
+    def _get_stack_record(self, profiling_data: ProfilingDataset, op_name_list: dict):
         stack_record = self.get_operator_stack_info(profiling_data, op_name_list)
         self._op_list.sort(key=lambda x: int(x.task_id))
         stack_record.sort(key=lambda x: x[0])
@@ -135,33 +140,37 @@ class VectorBottleneckOPChecker(AicpuChecker):
             stack = task_id_to_stack.get(int(op.task_id))
             op.add_attr(self.STACK_INFO_ITEMS, stack)
 
-        return True
-
-    def get_operator_stack_info(self, profiling_dataset: ProfilingDataset, op_name_list: List[str]):
+    def get_operator_stack_info(self, profiling_dataset: ProfilingDataset, op_name_list: dict):
         if not op_name_list:
             return []
         if profiling_dataset.data_type == Constant.TEXT:
             return self.query_stack_from_timeline_json(collection_path=profiling_dataset.collection_path,
-                                                       op_name_list=op_name_list)
+                                                       op_name_list=list(op_name_list.keys()))
         elif profiling_dataset.data_type == Constant.DB and hasattr(profiling_dataset, "op_summary"):
             db_path = profiling_dataset.op_summary.file_path
-            return self.query_stack_from_db(db_path, op_name_list, Constant.AI_CPU)
+            return self.query_stack_from_db(db_path, op_name_list)
         return []
 
     def query_stack_from_timeline_json(self, collection_path, op_name_list):
         data: Dict[str, Dataset] = {}
         event_dataset = ComputationAnalysisDataset(collection_path=collection_path,
                                                    data=data)
-
-        # disable multiprocessing, avoid cost time of enable new process for light task
         api_stack_finder = TimelineOpStackFinder()
         api_stack_finder.get_api_stack_by_op_name(event_dataset, op_name_list,
                                                   disable_multiprocess=True)
         return api_stack_finder.get_stack_record()
 
-    def query_stack_from_db(self, db_path, op_name_list, task_type):
+    def query_stack_from_db(self, db_path, op_name_list):
         stack_helper = DBStackFinder(db_path)
-        return stack_helper.get_task_stack_by_op_name(op_name_list, task_type)
+        stack_list = []
+        for op_name, task_type in op_name_list.items():
+            stack = stack_helper.get_task_stack_by_op_name([op_name], task_type)
+            for stack_info in stack:
+                if '\n' in stack_info[-1]:
+                    break
+                stack_info[-1] = stack_info[-1].replace(';', ';\r\n')
+                stack_list.extend(stack)
+        return stack_list
 
     def make_render(self, html_render, add_render_list=True, **kwargs):
         priority = kwargs.get("priority")
@@ -224,14 +233,14 @@ class VectorBottleneckOPChecker(AicpuChecker):
                     statistic_op_key[self.OP_INFO_LIST] = []
                 statistic_op_key[self.OP_INFO_LIST].append(op_info)
             else:
-                statistic[op_type] = {"summary": {}, self.OP_INFO_LIST:[]}
+                statistic[op_type] = {"summary": {}, self.OP_INFO_LIST: []}
                 summary_item = statistic[op_type]["summary"]
                 summary_item["op_type"] = op_info.get_attr(
                     "op_type",
                     Constant.DEFAULT_OPERATOR_TYPE
                 )
                 if op_type in self.op_computation_time:
-                    op_property  = self.op_computation_time[op_type]
+                    op_property = self.op_computation_time[op_type]
                     op_computation_duration = op_property.get("op_time", 0.0)
                     op_computation_ratio = op_property.get("computation_time_ratio", 0.0)
                     op_step_time_ratio = op_property.get("step_time_ratio", 0.0)
@@ -247,7 +256,6 @@ class VectorBottleneckOPChecker(AicpuChecker):
                 if stack_info:
                     op_info.stack_info = stack_info.replace('\r\n', '<br/>')
                 statistic[op_type]["op_info_list"] = [op_info]
-
         if not statistic:
             logger.warning("%s checker do not has results to format html", str(self.__class__.__name__))
             return None
@@ -267,7 +275,6 @@ class VectorBottleneckOPChecker(AicpuChecker):
             )
             if limit > 0:
                 statistic = statistic[:limit]
-
         return statistic
 
     @staticmethod
@@ -279,7 +286,6 @@ class VectorBottleneckOPChecker(AicpuChecker):
         else:
             return PriorityBackgroundColor.low
 
-    
     def group_op_info_by_stack(
             self,
             op_info_list,
@@ -290,7 +296,6 @@ class VectorBottleneckOPChecker(AicpuChecker):
             op_info_list = []
         if not op_key_list:
             op_key_list = ["stack_info", "input_data_types", "output_data_types"]
-        
         op_key = '+'.join(op_key_list)
         for op_info in op_info_list:
             attribute = ""
@@ -299,7 +304,6 @@ class VectorBottleneckOPChecker(AicpuChecker):
                     attribute += op_info.get_attr(_op)
             op_info.add_attr(op_key, attribute)
         return self.group_op_by_key(op_info_list, op_key, limit)
-    
 
     def check_op_attr(self, op_info) -> List[str]:
         suggestions = []
@@ -324,14 +328,42 @@ class VectorBottleneckOPChecker(AicpuChecker):
             return 0.0
         return csv_data[-1].step_time
 
-
 class ExampleSuggestionChecker:
+    _INPUT_SHAPE_LIMIT = "input_shape_limit"
+
     def __init__(self, check_rules: List[Dict]) -> None:
         self.check_rules = check_rules if check_rules is not None else []
-        self.op_list = self.check_rules[0]['op_list']
+        self.op_list = None
+        if self.check_rules:
+            self.op_list = self.check_rules[0]['op_list']
     
-    def contains(self, op_name: str) -> bool:
-        return op_name in self.op_list
+    def contains(self, op_type: str, input_shape_str: str) -> bool:
+        if not self.op_list:
+            return False
+        if not self.op_list or op_type not in self.op_list:
+            return False
+        index = self.op_list.index(op_type) + 1
+        rule_item = self.check_rules[index].get(op_type, {})
+        if not rule_item:
+            return False
+        if self._INPUT_SHAPE_LIMIT not in rule_item:
+            return True
+        input_shape_part = input_shape_str.strip('"').split(';')
+        input_shapes = [tuple(map(int, part.split(';'))) for part in input_shape_part]
+        for shape_limit in rule_item[self._INPUT_SHAPE_LIMIT]:
+            is_shape_limit = True # 存在input shape依赖
+            for i, shape in enumerate(shape_limit):
+                try:
+                    if input_shapes[i][shape[0]] != shape[1]:
+                        is_shape_limit = False
+                        break
+                except IndexError:
+                    logger.info('index out of range.')
+                    is_shape_limit = False
+                    break
+            if is_shape_limit:
+                return True
+        return False
     
     def get_suggestion_by_type(self, op_type) -> str:
         if op_type not in self.op_list:
@@ -356,10 +388,10 @@ class StepTraceBean:
     def step_time(self):
         if not self._data:
             return self.ZERO_VALUE
-        compution_time = float(self._data.get(self.COMPUTING, 0))
-        step_time = (float(compution_time) 
-                     + float(self._data.get(self.COMMUNICATION_NOT_OVERLAPPED, 0)) 
-                     + float(self._data.get(self.FREE,0)))
+        computation_time = convert_to_float(self._data.get(self.COMPUTING, 0))
+        step_time = (computation_time
+                     + convert_to_float(self._data.get(self.COMMUNICATION_NOT_OVERLAPPED, 0))
+                     + convert_to_float(self._data.get(self.FREE,0)))
         return step_time
 
 class OperatorPriority(Enum):

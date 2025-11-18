@@ -76,7 +76,7 @@ out = torch.lerp(x, y, (x < y).float())
 ```
 
 ## BatchMatmalV2
-基于`torch.matmul`进行矩阵乘计算时，如果输入的shape中存在特定轴的维度为1且不参与矩阵运算，会导致使能昇腾`BatchMatMulV2`算子，造成性能劣化。如输入shape为`[b, n, 1]`和`[n, 1] `或者输入shape为`[1, m, n]`和`[1, n, k]`，可以通过消除维度为1的轴来规避`BatchMutMulV2`算子。
+基于`torch.matmul`进行矩阵乘计算时，如果输入的shape中存在特定轴的维度为1且不参与矩阵运算，会导致使能昇腾`BatchMatMulV2`算子，造成性能劣化。如输入shape为`[b, 1, n]`和`[n, 1] `或者输入shape为`[1, m, n]`和`[1, n, k]`，可以通过消除维度为1的轴来规避`BatchMutMulV2`算子。
 
 例如：
 ```python
