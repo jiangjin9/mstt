@@ -24,11 +24,14 @@ CREATE INDEX IF NOT EXISTS idx_project_path ON t_project (project_path);
 CREATE TABLE IF NOT EXISTS t_config
 (
     id             INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, -- 项目ID，主键自增
-    config_type    TEXT    NOT NULL,                           -- 项目名称
+    config_name    TEXT    NOT NULL,                           -- 配置名称
+    config_type    TEXT    NOT NULL,                           -- 配置类型
     script         TEXT    NOT NULL,                           -- 脚本、可执行文件路径
-    custom_options TEXT    NOT NULL,                           -- 脚本参数
+    custom_options TEXT,                                       -- 脚本参数
+    target_dir     TEXT    NOT NULL,                           -- 编译产物位置
+    target_file    TEXT    NOT NULL,                           -- 编译产物名
     project_id     INTEGER NOT NULL,                           -- 所属项目ID
-    op_ids         TEXT,                                       -- 算子ID
+    op         TEXT,                                           -- 算子
     create_by      TEXT,                                       -- 创建人
     create_time    DATETIME DEFAULT CURRENT_TIMESTAMP,         -- 创建时间
     update_by      TEXT,                                       -- 更新人
