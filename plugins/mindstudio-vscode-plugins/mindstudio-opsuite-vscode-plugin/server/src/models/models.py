@@ -76,7 +76,7 @@ class Operator(Base):
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
     op_class = Column(String, nullable=False)
     op_name = Column(String, nullable=False)
-    examples = Column(Text, nullable=False)
+    examples = Column(Text, nullable=True)
     create_by = Column(String)
     create_time = Column(DateTime, default=func.now())
     update_by = Column(String)
