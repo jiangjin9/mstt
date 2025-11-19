@@ -129,6 +129,8 @@ ModelVis 是轻量级工具，用于可视化机器学习模型。受 [Netron](h
 
 ![点击缩略图](imgs/click-minimap.png)
 
+3. 滚动鼠标滚轮可以上下移动缩略图，按住Shift滚动鼠标滚轮可以左右移动缩略图
+
 ## 4 打包时依赖
 
 确保安装 Maven 与 GraalVM 并配置好环境变量
