@@ -8,7 +8,6 @@ import plotly.graph_objects as go
 from msprof_analyze.cluster_analyse.recipes.cluster_display import (
     COLOR_PALETTE,
     create_legend_color_map,
-    create_box_trace,
     display_duration_boxplots_with_legend
 )
 
@@ -40,30 +39,6 @@ class TestCreateLegendColorMap(unittest.TestCase):
         for i, legend in enumerate(unique_legends):
             expected_color = COLOR_PALETTE[i % len(COLOR_PALETTE)]
             self.assertEqual(color_map[legend], expected_color)
-
-
-class TestCreateBoxTrace(unittest.TestCase):
-
-    def test_create_vertical_box_trace(self):
-        """测试创建垂直箱线图trace"""
-        sample_data_values = (1.0, 2.0, 3.0, 4.0, 5.0, 2.5)
-
-        trace = create_box_trace(
-            box_name='test_name',
-            data_values=sample_data_values,
-            legend_name="test_value",
-            legend_prefix="Prefix",
-            orientation="v",
-            show_legend=True,
-            color="red"
-        )
-
-        self.assertIsInstance(trace, go.Box)
-        self.assertEqual(trace.name, "Prefix test_value")
-        self.assertTrue(trace.showlegend)
-        self.assertEqual(trace.marker.color, "red")
-        self.assertEqual(trace.line.color, "red")
-        self.assertEqual(trace.legendgroup, "test_value")
 
 
 class TestDisplayDurationBoxplotsWithLegend(unittest.TestCase):
@@ -102,14 +77,11 @@ class TestDisplayDurationBoxplotsWithLegend(unittest.TestCase):
         display_duration_boxplots_with_legend(
             figs=figs,
             stats_df=self.sample_stats_df,
-            legend_column="Legend",
+            legend_col_name="Legend",
             orientation="v",
             title="Test Title",
             x_title="X Title",
             y_title="Y Title",
-            legend_title="Legend Title",
-            legend_prefix="Prefix",
-            height=500
         )
 
         # 验证figs列表被更新
@@ -134,7 +106,7 @@ class TestDisplayDurationBoxplotsWithLegend(unittest.TestCase):
         display_duration_boxplots_with_legend(
             figs=figs,
             stats_df=self.sample_stats_df_no_legend,
-            legend_column=None,
+            legend_col_name=None,
             orientation="h"
         )
 
@@ -154,7 +126,7 @@ class TestDisplayDurationBoxplotsWithLegend(unittest.TestCase):
         display_duration_boxplots_with_legend(
             figs=figs,
             stats_df=self.sample_stats_df,
-            legend_column="Legend",
+            legend_col_name="Legend",
             orientation="h"
         )
 
@@ -173,7 +145,7 @@ class TestDisplayDurationBoxplotsWithLegend(unittest.TestCase):
         display_duration_boxplots_with_legend(
             figs=figs,
             stats_df=self.sample_stats_df_no_legend,
-            legend_column="NonExistentColumn"
+            legend_col_name="NonExistentColumn"
         )
 
         fig = figs[0]
@@ -197,6 +169,6 @@ class TestDisplayDurationBoxplotsWithLegend(unittest.TestCase):
         display_duration_boxplots_with_legend(
             figs=figs,
             stats_df=incomplete_df,
-            legend_column=None
+            legend_col_name=None
         )
         mock_logger.error.assert_called_once()

@@ -126,7 +126,7 @@ class SlowRankAnalysis(BaseRecipeAnalysis):
 
     def save_db(self, ):
         self.dump_data(self.perpector_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "SlowRank")
-        self.dump_data(self.stat_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "SlowOpStat")
+        self.dump_data(self.stat_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "SlowOpStats")
 
     def save_notebook(self):
         self.dump_data(self.perpector_df, "rank_stats.csv")
@@ -215,10 +215,10 @@ class SlowRankVoteAnalysis:
                 # 计算统计信息
                 stats = self.calculate_basic_stats(time_list)
                 record.append({
-                    'slowRank': ",".join(str(rank_id) for rank_id in slow_ranks),
-                    'opName': op_name,
-                    'groupName': group_name,
-                    'timestamp': min(start_times),
+                    'SlowRank': ",".join(str(rank_id) for rank_id in slow_ranks),
+                    'OpName': op_name,
+                    'GroupName': group_name,
+                    'Timestamp': min(start_times),
                     **stats
                 })
 
@@ -229,6 +229,6 @@ class SlowRankVoteAnalysis:
 
         stats_df = pd.DataFrame(record)
         if not stats_df.empty:
-            stats_df = stats_df.sort_values(by='timestamp').reset_index(drop=True)
+            stats_df = stats_df.sort_values(by='Timestamp').reset_index(drop=True)
         return perpector_df, stats_df
 
