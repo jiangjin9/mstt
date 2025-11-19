@@ -6,20 +6,15 @@
  */
 
 import * as vscode from 'vscode';
-import RemoteServer from './class/RemoteServer';
-import { RemoteServerOpener } from './class/RemoteServerOpener';
 import { ServiceManager } from './class/serviceManager';
-import { RemoteServerConfig } from './class/types';
 import { WebviewProvider } from './class/webviewProvider';
+
 
 /**
  * 插件激活入口函数
  * @param context VSCode扩展上下文
  */
 export function activate(context: vscode.ExtensionContext) {
-    let remoteOpener: RemoteServerOpener;
-    remoteOpener = new RemoteServerOpener(context);
-
     // 初始化服务管理器
     const serviceManager = new ServiceManager(context);
 

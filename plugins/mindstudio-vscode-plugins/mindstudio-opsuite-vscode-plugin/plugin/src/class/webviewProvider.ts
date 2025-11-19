@@ -10,6 +10,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ServiceManager } from './serviceManager';
+import { PermanentStorage } from './PermanentStorage'
+import webviewMessageList from './WebviewMessageList'
 
 /**
  * Webview提供者 - 负责创建和管理Webview面板
@@ -17,33 +19,39 @@ import { ServiceManager } from './serviceManager';
 export class WebviewProvider {
     private panel: vscode.WebviewPanel | undefined;
     private serviceManager: ServiceManager;
+    private storage: PermanentStorage;
     private isDisposed: boolean = false;
+    private isRemote: boolean = false;
+    private sshData: Object | undefined;
 
     constructor(private context: vscode.ExtensionContext, serviceManager: ServiceManager) {
-        console.log('WebviewProvider 初始化');
         this.serviceManager = serviceManager;
+        this.storage = new PermanentStorage(context);
+        this.isRemote = vscode.env.remoteName !== undefined;
+        this.sshData = this.storage.get('sshData', {});
+    }
+
+    public async setSSHData(data: Object) {
+        this.storage.set('sshdata', data)
     }
 
     /**
      * 显示Webview面板
      */
     public async show(router: string): Promise<void> {
-        console.log('显示 Webview 面板');
         try {
             if (this.serviceManager.static === 'end') {
                 const ports = await this.serviceManager.startServices();
-                console.log(`服务启动完成 - 前端: ${ports.frontendPort}, 后端: ${ports.backendPort}`);
             }
 
             // 创建或显示面板
             if (this.panel) {
-                console.log('面板已存在，显示面板',router);
                 this.panel.reveal();
                 this.updateWebviewUrl(router);
             } else {
-                console.log('创建新面板',router);
                 await this.createPanel(router);
             }
+
         } catch (error) {
             const errorMsg = `打开MindStudio Opsuite失败: ${error}`;
             console.error(errorMsg);
@@ -54,9 +62,8 @@ export class WebviewProvider {
     /**
      * 创建Webview面板
      */
-    private async createPanel(router:string=''): Promise<void> {
+    private async createPanel(router: string = ''): Promise<void> {
         try {
-            console.log('创建 Webview 面板实例');
             this.panel = vscode.window.createWebviewPanel(
                 'mindstudioOpsuite',
                 'MindStudio Opsuite',
@@ -70,18 +77,15 @@ export class WebviewProvider {
 
             // 设置Webview内容
             await this.updateWebviewContent(router);
-            console.log('Webview 内容已设置');
 
             // 处理面板关闭事件
             this.panel.onDidDispose(() => {
-                console.log('Webview 面板已关闭');
                 this.dispose();
             }, null, this.context.subscriptions);
 
             // 处理Webview消息
             this.panel.webview.onDidReceiveMessage(
-                (message:any) => {
-                    console.log('收到 Webview 消息:', message);
+                (message: any) => {
                     this.handleWebviewMessage(message);
                 },
                 undefined,
@@ -89,16 +93,14 @@ export class WebviewProvider {
             );
 
         } catch (error) {
-            const errorMsg = `创建Opsuite面板失败: ${error}`;
-            console.error(errorMsg);
-            vscode.window.showErrorMessage(errorMsg);
+            console.error(error);
         }
     }
 
     /**
      * 更新Webview内容
      */
-    private async updateWebviewContent(router:string): Promise<void> {
+    private async updateWebviewContent(router: string): Promise<void> {
         if (!this.panel) {
             return;
         }
@@ -106,12 +108,9 @@ export class WebviewProvider {
         try {
             const htmlContent = await this.getWebviewContent(router);
             this.panel.webview.html = htmlContent;
-            console.log('Webview HTML 内容已更新');
         } catch (error) {
-            console.error('更新 Webview 内容失败:', error);
             // 如果读取文件失败，使用fallback内容
             this.panel.webview.html = this.getFallbackHtml(router);
-            console.log('使用 Fallback HTML 内容');
         }
     }
 
@@ -124,7 +123,6 @@ export class WebviewProvider {
         }
 
         const frontendUrl = this.serviceManager.getFrontendUrl(router);
-        console.log('更新 Webview URL:', frontendUrl);
         this.panel.webview.postMessage({
             command: 'setUrl',
             url: frontendUrl
@@ -134,9 +132,8 @@ export class WebviewProvider {
     /**
      * 从模板文件读取并生成Webview HTML内容
      */
-    private async getWebviewContent(router:string  = ''): Promise<string> {
+    private async getWebviewContent(router: string = ''): Promise<string> {
         const frontendUrl = this.serviceManager.getFrontendUrl(router);
-        console.log('获取 Webview 内容，前端URL:', frontendUrl);
 
         try {
             // 读取模板文件
@@ -147,17 +144,14 @@ export class WebviewProvider {
                 'webview.html'
             );
 
-            console.log('模板文件路径:', templatePath);
 
             let htmlContent = await fs.promises.readFile(templatePath, 'utf-8');
 
             // 替换模板变量
             htmlContent = htmlContent.replace(/{{FRONTEND_URL}}/g, frontendUrl);
 
-            console.log('模板文件读取成功');
             return htmlContent;
         } catch (error) {
-            console.error('读取模板文件失败:', error);
             throw new Error(`无法读取模板文件: ${error}`);
         }
     }
@@ -165,9 +159,8 @@ export class WebviewProvider {
     /**
      * 获取fallback HTML内容（当模板文件读取失败时使用）
      */
-    private getFallbackHtml(router:string = ''): string {
+    private getFallbackHtml(router: string = ''): string {
         const frontendUrl = this.serviceManager.getFrontendUrl(router);
-        console.log('使用 Fallback HTML，URL:', frontendUrl);
 
         return `
             <!DOCTYPE html>
@@ -219,26 +212,10 @@ export class WebviewProvider {
      * 处理来自Webview的消息
      */
     private handleWebviewMessage(message: any): void {
-        console.log('处理 Webview 消息:', message);
-        switch (message.command) {
-            case 'alert':
-                vscode.window.showErrorMessage(message.text);
-                break;
-
-            case 'info':
-                vscode.window.showInformationMessage(message.text);
-                break;
-
-            case 'loaded':
-                if (message.status === 'success') {
-                    console.log('Opsuite 在 Webview 中加载成功');
-                } else if (message.status === 'error') {
-                    console.error('Opsuite 在 Webview 中加载失败:', message.message);
-                    vscode.window.showWarningMessage(`Opsuite加载异常: ${message.message}`);
-                }
-                break;
-            default:
-                console.warn('未知的 Webview 消息:', message);
+        for (const messageItem of webviewMessageList) {
+            if (message.command === messageItem.command) {
+                messageItem.callback(message, this);
+            }
         }
     }
 
@@ -246,7 +223,6 @@ export class WebviewProvider {
      * 清理资源
      */
     public dispose(): void {
-        console.log('WebviewProvider dispose');
         this.isDisposed = true;
         if (this.panel) {
             this.panel.dispose();

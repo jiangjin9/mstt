@@ -12,4 +12,20 @@ import App from './App.vue'
 import router from './router'
 import 'ant-design-vue/dist/reset.css'
 
+import { message, messageItem } from './untils/Message';
+const item: messageItem = {
+    command: 'iframeSetSSHData',
+    callback: (message: any) => localStorage.setItem('sshData', JSON.stringify(message.data))
+}
+
+const getDisposed: messageItem = {
+    command: 'iframeGetDisposed',
+    callback: (message: any) => localStorage.setItem('isRemote', JSON.stringify(message.data))
+}
+
+message.addMessageListener(item)
+message.addMessageListener(getDisposed)
+
+message.sendMessageToParent({ command: 'vscodeGetssh' });
+
 createApp(App).use(router).use(antd).mount('#app')

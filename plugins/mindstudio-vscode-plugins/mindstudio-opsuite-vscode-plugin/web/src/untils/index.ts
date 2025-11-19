@@ -4,7 +4,14 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  */
-export function sendMessageToParent(message: any, origin: string) {
-    console.log('iframe发送消息：', message, origin)
-    window.parent.postMessage(message, origin)
+
+import { message } from "./Message"
+
+export function getLocalData(key: string) {
+    return JSON.parse(localStorage.getItem(key) || '{}')
+}
+
+export function setLoaclData(key: string, value: any) {
+    localStorage.setItem(key, JSON.stringify(value))
+    message.sendMessageToParent({ command: 'vscodeUpdateLocalData', key, value })
 }

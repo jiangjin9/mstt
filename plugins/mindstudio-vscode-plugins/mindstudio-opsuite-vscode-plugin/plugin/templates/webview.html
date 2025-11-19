@@ -198,19 +198,10 @@
             }
         });
 
-        // 监听来自VSCode扩展的消息
+        // 监听来自VSCode扩展和iframe的消息
         window.addEventListener('message', event => {
             const message = event.data;
-            console.log("panel接受消息：", message)
-            if (vscode) {
-                vscode.postMessage({
-                    command: 'message',
-                    message: message
-                });
-            } else {
-                console.log("panel发送消息失败：", message)
-            }
-
+            console.log('外层页面接收到的message:', message)
             switch (message.command) {
                 case 'retry':
                     retryLoading();
@@ -219,6 +210,20 @@
                     iframe.src = message.url;
                     break;
             }
+
+            if (message.command.indexOf('vscode') === 0) {
+                if (vscode) {
+                    vscode.postMessage({
+                        command: message.command,
+                        message
+                    });
+                }
+            }
+
+            if (message.command.indexOf('iframe') === 0) {
+                iframe.contentWindow.postMessage(message, '*')
+            }
+
         });
     </script>
 </body>
