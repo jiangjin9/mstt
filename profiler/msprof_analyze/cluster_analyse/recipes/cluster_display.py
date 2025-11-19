@@ -285,32 +285,9 @@ def create_legend_color_map(legends, color_palette=None):
     return legend_color_map, unique_legends
 
 
-def create_box_trace(box_name, data_values, legend_name, legend_prefix, orientation, show_legend, color=None):
-    """创建单个箱线图 trace"""
-    min_val, q1_val, median_val, q3_val, max_val, mean_val = data_values
-
-    return go.Box(
-        x=[box_name] if orientation == "v" else None,
-        y=[box_name] if orientation == "h" else None,
-        lowerfence=[min_val],
-        q1=[q1_val],
-        median=[median_val],
-        q3=[q3_val],
-        upperfence=[max_val],
-        mean=[mean_val],
-        boxpoints=False,
-        name=f"{legend_prefix} {legend_name}",
-        showlegend=show_legend,
-        marker_color=color,
-        line_color=color,
-        legendgroup=str(legend_name)
-    )
-
-
-def display_duration_boxplots_with_legend(figs, stats_df: pd.DataFrame,
-                                          legend_column=None, legend_title="Legend", legend_prefix="",
+def display_duration_boxplots_with_legend(figs, stats_df: pd.DataFrame, legend_col_name=None,
                                           orientation="v", title=None, x_title="Names", y_title="Time",
-                                          height=1024, color_palette=None):
+                                          color_palette=None):
     # 提取统计数据
     x_axis = stats_df.index
     mean_ds = stats_df.get("Mean(Us)", None)
@@ -330,8 +307,8 @@ def display_duration_boxplots_with_legend(figs, stats_df: pd.DataFrame,
     # 创建颜色映射
     legend_ds = None
     legend_color_map = {}
-    if legend_column is not None and legend_column in stats_df.columns:
-        legend_ds = stats_df[legend_column]
+    if legend_col_name is not None and legend_col_name in stats_df.columns:
+        legend_ds = stats_df[legend_col_name]
         legend_color_map, unique_legends = create_legend_color_map(legend_ds, color_palette=color_palette)
 
     fig = go.Figure()
@@ -347,23 +324,25 @@ def display_duration_boxplots_with_legend(figs, stats_df: pd.DataFrame,
         if show_legend:
             added_legend.add(legend_value)
 
-        # 准备数据值
-        data_values = (
-            min_ds.iloc[i], q1_ds.iloc[i], median_ds.iloc[i],
-            q3_ds.iloc[i], max_ds.iloc[i], mean_ds.iloc[i]
-        )
-
         # 创建并添加 trace
-        trace = create_box_trace(
-            box_name=name,
-            data_values=data_values,
-            legend_name=legend_value,
-            color=color,
-            orientation=orientation,
-            show_legend=show_legend,
-            legend_prefix=legend_prefix
+        fig.add_trace(
+            go.Box(
+                x=[name] if orientation == "v" else None,
+                y=[name] if orientation == "h" else None,
+                lowerfence=[min_ds.iloc[i]],
+                q1=[q1_ds.iloc[i]],
+                median=[median_ds.iloc[i]],
+                q3=[q3_ds.iloc[i]],
+                upperfence=[max_ds.iloc[i]],
+                mean=[mean_ds.iloc[i]],
+                boxpoints=False,
+                name=f"{legend_col_name} {legend_value}",
+                showlegend=show_legend,
+                marker_color=color,
+                line_color=color,
+                legendgroup=str(legend_value)
+            )
         )
-        fig.add_trace(trace)
 
     # 更新图表布局
     axis_config = {
@@ -375,9 +354,8 @@ def display_duration_boxplots_with_legend(figs, stats_df: pd.DataFrame,
     fig.update_layout(
         xaxis_title=x_title,
         yaxis_title=y_title,
-        legend_title=legend_title,
         title=title,
-        height=height,
+        height=1024,
         xaxis=axis_config if orientation == "v" else {},
         yaxis=axis_config if orientation == "h" else {}
     )
