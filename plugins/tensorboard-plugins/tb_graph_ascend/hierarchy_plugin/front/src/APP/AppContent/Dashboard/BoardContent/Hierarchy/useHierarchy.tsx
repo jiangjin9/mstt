@@ -21,12 +21,14 @@ import { isEmpty, set, throttle } from 'lodash';
 import {
   BASE_NODE_COLOR,
   BENCH_NODE_COLOR,
+  BENCH_PREFIX,
   BENCH_STROKE_COLOR,
   DURATION_TIME,
   GRAPH_TYPE,
   NO_MATCHED_NODE_COLOR,
   NODE_TYPE,
   NODE_TYPE_STYLES,
+  NPU_PREFIX,
   OVERFLOW_COLOR,
   PREFIX_MAP,
   SELECTED_STROKE_COLOR,
@@ -67,7 +69,9 @@ export const useHierarchyGraph = ({
   setSelectedNode,
 }: UseHierarchyGraphProps) => {
   const containerRef = useRef<SVGGElement>(null);
+  const graphRef = useRef<SVGSVGElement>(null);
   const cleanEventListener = useRef<() => void>(undefined);
+  const [rootName, setRootName] = useState('');
   const [hierarchyObject, setHierarchyObject] = useState<HierarchyObjectType>({});
   const [expanding, setExpanding] = useState(false);
   const [needChangeNodeCenter, setNeedChangeNodeCenter] = useState(false);
@@ -331,14 +335,15 @@ export const useHierarchyGraph = ({
   // 绑定事件
   // ======================
   // 总绑定事件方法，管理所有事件的绑定和解绑
-  const bindEventListener = (element: SVGGElement) => {
-    const cleanSelectedNodeEvent = bindSelectedNodeEvent(element);
+  const bindEventListener = (container: SVGGElement, graph: SVGSVGElement) => {
+    const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
+    const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
     return () => {
       cleanSelectedNodeEvent();
+      cleanChangeNodeExpandStateEvent();
     };
   };
   const bindSelectedNodeEvent = (container: SVGGElement) => {
-    console.log('bindSelectedNodeEvent', container);
     const onSelectNodeEvent = (event: any) => {
       console.log('onSelectNodeEvent');
       event.preventDefault();
@@ -357,6 +362,73 @@ export const useHierarchyGraph = ({
     };
   };
 
+  const bindChangeNodeExpandStateEvent = (container: SVGGElement, graph: SVGSVGElement) => {
+    const onDoubleClickNodeEvent = async (event: any) => {
+      event.preventDefault();
+      let target;
+      let selectedNode;
+      //判断是点击展开，还是同步展开
+      const isClickGraph = isEmpty(event.detail?.nodeName);
+      if (isClickGraph) {
+        target = event.target as HTMLElement;
+        selectedNode = target.getAttribute('name');
+      } else {
+        selectedNode = event.detail.nodeName;
+        selectedNode = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+        const curGraphType = event.detail.graphType;
+        const originNodeExpandState = event.detail.nodeExpandState;
+        const targetNodeExpandState = hierarchyObject[selectedNode]?.expand;
+        //保持展开状态同步,如果一侧展开，一侧为展开，则不触发对应测的展开或者收起的操作
+        if (curGraphType === graphType || originNodeExpandState === targetNodeExpandState) {
+          return;
+        }
+      }
+      const nodeName = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
+
+      const nodeInfo = {
+        nodeName,
+        nodeType: graphType,
+      };
+      console.log('nodeInfo', nodeInfo);
+      console.log('rootName', rootName);
+      if (hierarchyObject[nodeInfo.nodeName || '']?.nodeType === NODE_TYPE.UNEXPANDED_NODE || nodeName === rootName) {
+        return;
+      }
+      await changeNodeExpandState(nodeInfo);
+      // 如果是点击展开，触发同步展开事件，通知展开对应节点
+      //   if (isClickGraph && this.isSyncExpand && this.graphType !== 'Single') {
+      //     const findRes = this.findMatchedNodeName(nodeName);
+      //     const changeMatchNodeExpandState = new CustomEvent('changeMatchNodeExpandState', {
+      //       detail: {
+      //         nodeName: findRes.matchedNodeName, // 通知通信图展开对应节点
+      //         nodeExpandState: findRes?.selectedNode?.expand,
+      //         graphType: this.graphType,
+      //       },
+      //       bubbles: true, // 允许事件冒泡
+      //       composed: true, // 允许跨 Shadow DOM 边界
+      //     });
+      //     this.dispatchEvent(changeMatchNodeExpandState);
+      //   }
+      //   const transform = this.changeNodeCenter(nodeName);
+      //   this.set('needChangeNodeCenter', true);
+      //   this.renderGraph(this.hierarchyData, this.hightLightNodeName, transform);
+      // };
+    };
+    const onDoubleClickGraphEvent = (event: any) => {
+      event.preventDefault();
+    };
+
+    const throttleDoubleClickNodeEvent = throttle(onDoubleClickNodeEvent, 16);
+    document.addEventListener('changeMatchNodeExpandState', throttleDoubleClickNodeEvent);
+    container.addEventListener('dblclick', throttleDoubleClickNodeEvent);
+    graph?.addEventListener('dblclick', onDoubleClickGraphEvent); // 防止双击选中文本
+    return () => {
+      container.removeEventListener('dblclick', throttleDoubleClickNodeEvent);
+      graph?.removeEventListener('dblclick', onDoubleClickGraphEvent);
+      document.removeEventListener('changeMatchNodeExpandState', throttleDoubleClickNodeEvent);
+    };
+  };
+
   // 初始化
   const initHierarchy = async (selection: any) => {
     if (isEmpty(selection) || !graphType) return;
@@ -364,10 +436,10 @@ export const useHierarchyGraph = ({
     if (success) {
       // 清空container下面的所有子元素
       cleanEventListener.current?.();
-      if (containerRef.current) {
+      if (containerRef.current && graphRef.current) {
         containerRef.current.innerHTML = '';
         d3.select(containerRef.current).attr('transform', 'translate(32,32) scale(1.8)');
-        cleanEventListener.current = bindEventListener(containerRef.current);
+        cleanEventListener.current = bindEventListener(containerRef.current, graphRef.current);
       }
     }
   };
@@ -382,11 +454,13 @@ export const useHierarchyGraph = ({
   useEffect(() => {
     if (!isEmpty(hierarchyObject)) {
       renderGraph(hierarchyObject, selectedNode);
+      setRootName(() => Object.keys(hierarchyObject)[0]);
     }
   }, [hierarchyObject, colors, selectedNode]);
 
   return {
     expanding,
+    graphRef,
     containerRef,
     hierarchyObject,
     changeNodeExpandState,

@@ -182,7 +182,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
                 const microStepOptions = Array.from({ length: Number(data?.microSteps) + 1 }, (_, index) => ({
                     label: index === 0 ? 'ALL' : String(index - 1),
                     value: index - 1,
-                }));
+                }));          
                 set({ microStepOptions: microStepOptions });
             }
             if (data?.steps && data?.steps?.length > 0) {

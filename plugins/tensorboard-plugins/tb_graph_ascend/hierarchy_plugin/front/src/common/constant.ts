@@ -76,7 +76,7 @@ export enum NODE_TYPE {
 
 
 export const DURATION_TIME = 160; // 动画时间
-export const SELECTED_STROKE_COLOR = 'rgb(31, 63, 207)'; // 选中节点颜色
+export const SELECTED_STROKE_COLOR = 'rgba(128, 150, 247, 1)'; // 选中节点颜色
 export const BENCH_NODE_COLOR = 'rgba(255, 255, 255, 1)'; // 基准模型节点颜色
 export const BENCH_STROKE_COLOR = 'rgb(161, 161, 161)'; // 基准模型边框颜色
 export const NO_MATCHED_NODE_COLOR = 'rgb(199, 199, 199)'; // 未匹配节点颜色

@@ -31,27 +31,27 @@ const Hierarchy = (params: HierarchyProps) => {
   const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
   const messageApi = useGraphStore((state) => state.messageApi);
-  const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
   const colors = useGraphStore((state) => state.colors); // 如果 preProcessData 需要
   const selectedNode = useGraphStore((state) => state.selectedNode);
   const setSelectedNode = useGraphStore((state) => state.setSelectedNode);
+  const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
 
   // 使用自定义 Hook
-  const { containerRef, expanding } = useHierarchyGraph({
+  const { containerRef, graphRef, expanding } = useHierarchyGraph({
+    colors,
     graphType,
+    messageApi,
+    selectedNode,
     currentMetaDir,
     currentMetaFile,
-    getCurrentSelection,
-    messageApi,
-    colors,
-    selectedNode,
     setSelectedNode,
+    getCurrentSelection,
   });
 
   return (
     <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
       <div className="board-content " style={{ height: '100%', width: '100%' }}>
-        <svg id="graph" style={{ height: '100%', width: '100%' }}>
+        <svg id="graph" ref={graphRef} style={{ height: '100%', width: '100%' }}>
           <g id="root" ref={containerRef} transform="translate(36,72) scale(1.8)"></g>
         </svg>
       </div>
