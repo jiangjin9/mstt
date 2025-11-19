@@ -44,7 +44,7 @@ import type {
   PreProcessDataType,
   UseGraphType,
 } from '../../type'; // 注意路径根据你的项目调整
-import { darkenColor, maybeTruncateString, parseTransform } from '../../..//../../common/utils';
+import { changeGraphPosition, darkenColor, maybeTruncateString, parseTransform } from '../../..//../../common/utils';
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
 
 interface UseHierarchyGraphProps {
@@ -70,11 +70,11 @@ export const useHierarchyGraph = ({
 }: UseHierarchyGraphProps) => {
   const containerRef = useRef<SVGGElement>(null);
   const graphRef = useRef<SVGSVGElement>(null);
+  const needChangeNodeCenter = useRef(true);
   const cleanEventListener = useRef<() => void>(undefined);
   const [rootName, setRootName] = useState('');
   const [hierarchyObject, setHierarchyObject] = useState<HierarchyObjectType>({});
   const [expanding, setExpanding] = useState(false);
-  const [needChangeNodeCenter, setNeedChangeNodeCenter] = useState(false);
 
   // ======================
   // 数据预处理
@@ -300,12 +300,15 @@ export const useHierarchyGraph = ({
     return { x: 36, y: 72, scale: 1.8 };
   };
 
-  const renderGraph = (hierarchyObject: HierarchyObjectType, selectedNode: string) => {
+  const renderGraph = (
+    hierarchyObject: HierarchyObjectType,
+    selectedNode: string,
+    transform = getContainerTransform(),
+  ) => {
     if (!containerRef.current) return;
     const prefix = PREFIX_MAP[graphType];
     const selectedNodeName = selectedNode.startsWith(prefix) ? selectedNode : `${prefix}${selectedNode}`;
     const config = { colors, isOverflowFilter: false, graphType };
-    const transform = getContainerTransform();
     const renderData = preProcessData(hierarchyObject, selectedNodeName, config, transform);
     const containerD3 = d3.select(containerRef.current);
     bindInnerRect(containerD3, renderData);
@@ -316,6 +319,38 @@ export const useHierarchyGraph = ({
   // ======================
   // API 与状态更新
   // ======================
+  const changeSelectNode = async (selectedNode: string) => {
+    if (!selectedNode) {
+      //this.set('hightLightNodeName', '');
+      return;
+    }
+    const selectedNodeType = selectedNode.startsWith(NPU_PREFIX) ? 'NPU' : 'Bench';
+    if (graphType !== 'Single' && selectedNodeType !== graphType) {
+      return;
+    } // 如果选中的节点类型和当前图类型不一致，则不处理
+    const nodeName = selectedNode.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
+    // 如果选中节点是当前图节点图中不存在，则展开其父节点，直到图中存在
+    if (!hierarchyObject[nodeName]) {
+      const nodeInfo = {
+        nodeName,
+        nodeType: graphType,
+      };
+      await changeNodeExpandState(nodeInfo);
+    }
+    // 是否需要居中
+    if (needChangeNodeCenter.current) {
+      changeNodeCenter(nodeName);
+    } else {
+      needChangeNodeCenter.current = true;
+    }
+    // 高亮匹配的节点
+    // if (graphType !== 'Single') {
+    //   const matchedNodes = hierarchyObject[nodeName]?.matchedNodeLink;
+    //   this.hightLightMatchedNode?.(matchedNodes, this.graphType);
+    // }
+    //this.set('hightLightNodeName', selectedNode); // 设置高亮节点
+  };
+
   const changeNodeExpandState = async (nodeInfo: { nodeName: string; nodeType: GraphType }) => {
     const params = {
       nodeInfo,
@@ -331,6 +366,36 @@ export const useHierarchyGraph = ({
     }
     return { success, data };
   };
+
+  // ======================
+  // 工具方法
+  // ======================
+  /**
+   * 当前节点居中
+   * @param nodeName 节点名称
+   */
+  const changeNodeCenter = (nodeName: string) => {
+    if (!nodeName) {
+      return getContainerTransform();
+    }
+    const nodeNameReal = nodeName?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
+    const selectedNode = hierarchyObject[nodeNameReal]; // 获取当前节点
+    if (!selectedNode) {
+      return getContainerTransform();
+    }
+    const transformStr = containerRef.current?.getAttribute('transform') || '';
+    const initialTransform = parseTransform(transformStr); // 保存初始位置
+    const clientWidth = graphRef.current?.clientWidth || 0;
+    const clientHeight = graphRef.current?.clientHeight || 0;
+    const root = hierarchyObject[rootName];
+    const newX = clientWidth / 2 - (root?.width * initialTransform.scale) / 2;
+    const newY = clientHeight / 2 - (selectedNode?.y * initialTransform.scale + 7.5) - 100;
+    changeGraphPosition(containerRef.current as unknown as HTMLElement, newX, newY, initialTransform.scale, 350);
+    // const newTransform = d3.zoomIdentity.translate(newX, newY).scale(initialTransform.scale);
+    // this.minimap?.zoom(newTransform);
+    return { x: newX, y: newY, scale: initialTransform.scale };
+  };
+
   // ======================
   // 绑定事件
   // ======================
@@ -345,14 +410,12 @@ export const useHierarchyGraph = ({
   };
   const bindSelectedNodeEvent = (container: SVGGElement) => {
     const onSelectNodeEvent = (event: any) => {
-      console.log('onSelectNodeEvent');
       event.preventDefault();
+      needChangeNodeCenter.current = false;
       const target: HTMLElement = event.target as HTMLElement;
       const selectedNode = target.getAttribute('name');
-      console.log('selectedNode', selectedNode);
       if (selectedNode) {
         setSelectedNode(selectedNode);
-        setNeedChangeNodeCenter(false);
       }
     };
     const throttleSelectNodeEvent = throttle(onSelectNodeEvent, 16);
@@ -384,17 +447,19 @@ export const useHierarchyGraph = ({
         }
       }
       const nodeName = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
-
       const nodeInfo = {
         nodeName,
         nodeType: graphType,
       };
-      console.log('nodeInfo', nodeInfo);
-      console.log('rootName', rootName);
-      if (hierarchyObject[nodeInfo.nodeName || '']?.nodeType === NODE_TYPE.UNEXPANDED_NODE || nodeName === rootName) {
+      if (
+        hierarchyObject[nodeInfo.nodeName || '']?.nodeType === NODE_TYPE.UNEXPANDED_NODE ||
+        nodeName === rootName ||
+        !nodeName
+      ) {
         return;
       }
       await changeNodeExpandState(nodeInfo);
+      needChangeNodeCenter.current = true;
       // 如果是点击展开，触发同步展开事件，通知展开对应节点
       //   if (isClickGraph && this.isSyncExpand && this.graphType !== 'Single') {
       //     const findRes = this.findMatchedNodeName(nodeName);
@@ -410,8 +475,7 @@ export const useHierarchyGraph = ({
       //     this.dispatchEvent(changeMatchNodeExpandState);
       //   }
       //   const transform = this.changeNodeCenter(nodeName);
-      //   this.set('needChangeNodeCenter', true);
-      //   this.renderGraph(this.hierarchyData, this.hightLightNodeName, transform);
+
       // };
     };
     const onDoubleClickGraphEvent = (event: any) => {
@@ -432,13 +496,12 @@ export const useHierarchyGraph = ({
   // 初始化
   const initHierarchy = async (selection: any) => {
     if (isEmpty(selection) || !graphType) return;
-    const { success } = await changeNodeExpandState({ nodeName: 'root', nodeType: graphType });
-    if (success) {
+    const { success, data } = await changeNodeExpandState({ nodeName: 'root', nodeType: graphType });
+    if (success && !isEmpty(data)) {
       // 清空container下面的所有子元素
       cleanEventListener.current?.();
       if (containerRef.current && graphRef.current) {
         containerRef.current.innerHTML = '';
-        d3.select(containerRef.current).attr('transform', 'translate(32,32) scale(1.8)');
         cleanEventListener.current = bindEventListener(containerRef.current, graphRef.current);
       }
     }
@@ -453,6 +516,7 @@ export const useHierarchyGraph = ({
   // 自动重绘
   useEffect(() => {
     if (!isEmpty(hierarchyObject)) {
+      changeSelectNode(selectedNode);
       renderGraph(hierarchyObject, selectedNode);
       setRootName(() => Object.keys(hierarchyObject)[0]);
     }
