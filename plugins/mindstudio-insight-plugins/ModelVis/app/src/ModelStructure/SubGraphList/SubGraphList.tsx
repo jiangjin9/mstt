@@ -24,6 +24,7 @@ import UpIcon from "icons/up.svg?react"
 import LoadingIcon from "icons/loading.svg?react"
 import LoadedIcon from "icons/loaded.svg?react"
 import Search from "antd/lib/input/Search"
+import { useI18n } from "hooks"
 
 const REGEX = /^[a-zA-Z0-9\s\-_.,;:!?'"()[\]{}%*+=/|]*$/
 
@@ -50,6 +51,7 @@ const SubGraphList = ({ height, isOpen, selectedKeys, setSelectedKeys }: SubGrap
   const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
   const modelPath = useAtomValue(modelPathAtom)
   const [zoom] = useZoom()
+  const t = useI18n()
 
   const onSelect = (selectedKeys: Array<string[]>) => {
     if (selectedKeys.length > 0 && graphData[selectedKeys[0].join('')] !== undefined) {
@@ -135,7 +137,7 @@ const SubGraphList = ({ height, isOpen, selectedKeys, setSelectedKeys }: SubGrap
       components: { Tree: { indentSize: 5 } },
     }}
   >
-    <Search style={{ marginBottom: 8 }} size="small" placeholder="Search" onChange={searchChange} value={searchValue} />
+    <Search style={{ marginBottom: 8 }} size="small" placeholder={t("search")} onChange={searchChange} value={searchValue} />
     <Tree
       key={modelPath}
       ref={refTree}
