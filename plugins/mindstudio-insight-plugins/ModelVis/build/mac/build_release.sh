@@ -21,6 +21,8 @@ if [ ! -f "$INSTALL_SCRIPT" ]; then
     exit 1
 fi
 
+chmod +x "$INSTALL_SCRIPT"
+
 echo "🚀 Step 1: Building and installing ELKRunner..."
 if [ $# -eq 1 ]; then
     "$INSTALL_SCRIPT" "$1"
