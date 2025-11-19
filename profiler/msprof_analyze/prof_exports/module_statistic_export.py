@@ -111,7 +111,7 @@ QUEYR_FWD_BWD_FLOW = """
     LEFT JOIN STRING_IDS fwd_ids ON fwd_ids.id = fwd_pa.name
     LEFT JOIN PYTORCH_API bwd_pa ON bwd_pa.connectionId = c.max_id
     LEFT JOIN STRING_IDS bwd_ids ON bwd_ids.id = bwd_pa.name
-    WHERE fwd_ids.value != 'Enqueue'
+    WHERE fwd_ids.value NOT LIKE 'Enqueue%' AND fwd_ids.value NOT LIKE 'Dequeue%'
     ORDER BY c.connectionId
 """
 
