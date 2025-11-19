@@ -23,6 +23,7 @@ from msprof_analyze.advisor.analyzer.computation.operator_checker import logger,
 from msprof_analyze.advisor.dataset.stack.timeline_stack_finder import TimelineOpStackFinder
 from msprof_analyze.advisor.dataset.dataset import Dataset
 from msprof_analyze.advisor.dataset.profiling.profiling_dataset import ProfilingDataset
+from msprof_analyze.advisor.dataset.profiling.db_step_time_finder import DBStepTimeFinder
 from msprof_analyze.advisor.dataset.timeline_event_dataset import ComputationAnalysisDataset
 from msprof_analyze.prof_common.additional_args_manager import AdditionalArgsManager
 from msprof_analyze.prof_common.file_manager import FileManager
@@ -52,6 +53,7 @@ class VectorBottleneckOPChecker(OperatorChecker):
         self.rules: Dict = {}
         self.op_checker = None
         self.total_task_time: float = 0.0
+        self.step_time: float = 0.0
         self.collection_path = collection_path
         self.op_computation_time: Dict = {}
         self.load_threshold_op_rules()
@@ -85,6 +87,7 @@ class VectorBottleneckOPChecker(OperatorChecker):
             return False
         op_summary = profiling_data.op_summary
         self.total_task_time = op_summary.get_total_task_duration()
+        self.step_time = self.get_step_time(profiling_data)
         op_time_duration = collections.defaultdict(float)
         self._op_list = []
         for op_info in op_summary.op_list:
@@ -105,12 +108,10 @@ class VectorBottleneckOPChecker(OperatorChecker):
 
     def _check_operator_priority(self, op_time_duration):
         for op, op_time in op_time_duration.items():
-            task_time = self.total_task_time
-            step_time = self.step_trace_time_last_step_time()
-            if task_time < self.FLOAT_ZERO or step_time < self.FLOAT_ZERO:
+            if self.total_task_time < self.FLOAT_ZERO or self.step_time < self.FLOAT_ZERO:
                 return False
             computation_time_ratio = op_time / self.total_task_time
-            step_time_ratio = op_time / step_time
+            step_time_ratio = op_time / self.step_time
 
             if (computation_time_ratio >= self._MIN_THRESHOLD
                 and step_time_ratio <= computation_time_ratio):
@@ -139,6 +140,13 @@ class VectorBottleneckOPChecker(OperatorChecker):
         for op in self._op_list:
             stack = task_id_to_stack.get(int(op.task_id))
             op.add_attr(self.STACK_INFO_ITEMS, stack)
+
+    def get_step_time(self, profiling_dataset: ProfilingDataset) -> float:
+        if profiling_dataset.data_type == Constant.TEXT:
+            return self.step_trace_time_last_step_time()
+        elif profiling_dataset.data_type == Constant.DB:
+            return DBStepTimeFinder(profiling_dataset.op_summary.file_path).get_last_step_time()
+        return 0.0
 
     def get_operator_stack_info(self, profiling_dataset: ProfilingDataset, op_name_list: dict):
         if not op_name_list:
