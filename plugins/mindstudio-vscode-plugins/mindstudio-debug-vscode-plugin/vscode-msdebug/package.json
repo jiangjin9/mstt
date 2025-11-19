@@ -199,6 +199,11 @@
                 "description": "The path of coredump file. If mode is coredump, it must be specified.",
                 "default": ""
               },
+              "operatorObjectFile": {
+                "type": "string",
+                "description": "The absolute path of operator's object file. If mode is coredump, it is optional.",
+                "default": ""
+              },
               "cwd": {
                 "type": "string",
                 "description": "The current working directory (cwd) for the debuggee process."

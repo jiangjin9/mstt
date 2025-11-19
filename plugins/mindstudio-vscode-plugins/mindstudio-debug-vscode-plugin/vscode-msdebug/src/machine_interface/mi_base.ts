@@ -143,14 +143,18 @@ export class MIBase extends EventEmitter {
 		});
 	}
 
-	async load(cwd: string, target: string, mode:string = '', skipEnvCheck = false): Promise<any> {
+	async load(cwd: string, target: string, mode:string = '', skipEnvCheck = false, operatorObjectFile = ''): Promise<any> {
 		let userHome = await getUserHomePath();
 		if (!skipEnvCheck && !validatePath(cwd, userHome)) {
 			throw new Error(`Invalid path for cwd param.cwd=${cwd}`);
 		}
 
-		if (!path.isAbsolute(target) && isFileExist(cwd, target)) {
+		if (!path.isAbsolute(target) && isFileExist(target, cwd)) {
 			target = path.join(cwd, target);
+		}
+
+		if (operatorObjectFile != '' && (!path.isAbsolute(operatorObjectFile) || !isFileExist(operatorObjectFile))) {
+			throw new Error(`Invalid path for cwd param.operatorObjectFile=${operatorObjectFile}`);
 		}
 
 		if (!skipEnvCheck && !validatePath(target, userHome)) {
@@ -175,7 +179,7 @@ export class MIBase extends EventEmitter {
 			this.process.on("error", (err) => {
 				this.emit("error-fatal", err);
 			});
-			const promises = this.initCommands(target, [], mode);
+			const promises = this.initCommands(target, [], mode, operatorObjectFile);
 
 			Promise.all(promises).then(() => {
 				this.emit("debug-ready");
@@ -184,9 +188,13 @@ export class MIBase extends EventEmitter {
 		});
 	}
 
-	protected initCommands(target: string, targetArgs: string[] = [], mode:string){
+	protected initCommands(target: string, targetArgs: string[] = [], mode:string, operatorObjectFile:string = ''){
 		if (mode == 'msdebug-coredump') {
-			return [this.sendRaw("target create --core \"" + escape(target) + "\"")];
+			var cmd = "target create --core \"" + escape(target) + "\""
+			if (operatorObjectFile != '') {
+				cmd = cmd + " \"" + escape(operatorObjectFile) + "\""
+			}
+			return [this.sendRaw(cmd)];
 		}
 		const cmds = [
 			this.sendCommand("gdb-set target-async on"),
