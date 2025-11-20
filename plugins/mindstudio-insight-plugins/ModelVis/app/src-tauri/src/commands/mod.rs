@@ -8,6 +8,7 @@ pub mod layout_bin;
 pub(crate) mod analyze_duration;
 pub(crate) mod mine_fsg;
 pub mod utils;
+pub mod csv_parse;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Encode, Decode)]
 #[derive(PartialEq)]
