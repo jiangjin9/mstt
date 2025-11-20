@@ -66,7 +66,7 @@ class FreqAnalysis(BaseRecipeAnalysis):
             free_ranks_df["rankId"] = self.free_freq_ranks
             free_ranks_df["aicoreFrequency"] = str([self.FREE_FREQ, self.COMMON_FREQ])
             free_ranks_df.set_index(["rankId"], inplace=True)
-            self.dump_data(free_ranks_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "FreeFrequencyRanks")
+            self.dump_data(free_ranks_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, table_name="FreeFrequencyRanks")
         else:
             logger.info("No rank found with free time.")
         if len(self.abnormal_freq_ranks) > 0:
@@ -76,7 +76,8 @@ class FreqAnalysis(BaseRecipeAnalysis):
                                                        orient="index", columns=["aicoreFrequency"])
             abnormal_ranks_df = abnormal_ranks_df.reset_index().rename(columns={"index": "rankId"})
             abnormal_ranks_df.set_index(["rankId"], inplace=True)
-            self.dump_data(abnormal_ranks_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "AbnormalFrequencyRanks")
+            self.dump_data(abnormal_ranks_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
+                           table_name="AbnormalFrequencyRanks")
         else:
             logger.info("No rank found with abnormal aicore frequency.")
         if len(self.free_freq_ranks) > 0 or len(self.abnormal_freq_ranks) > 0:
