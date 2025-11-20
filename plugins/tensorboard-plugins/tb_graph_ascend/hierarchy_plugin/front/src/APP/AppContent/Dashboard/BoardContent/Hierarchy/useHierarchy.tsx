@@ -72,8 +72,8 @@ export const useHierarchyGraph = ({
   const graphRef = useRef<SVGSVGElement>(null);
   const needChangeNodeCenter = useRef(true);
   const cleanEventListener = useRef<() => void>(undefined);
-  const [rootName, setRootName] = useState('');
-  const [hierarchyObject, setHierarchyObject] = useState<HierarchyObjectType>({});
+  const hierarchyObjectRef = useRef<HierarchyObjectType>({});
+  const rootNameRef = useRef<string>('');
   const [expanding, setExpanding] = useState(false);
 
   // ======================
@@ -327,7 +327,9 @@ export const useHierarchyGraph = ({
     const selectedNodeType = selectedNode.startsWith(NPU_PREFIX) ? 'NPU' : 'Bench';
     if (graphType !== 'Single' && selectedNodeType !== graphType) {
       return;
-    } // 如果选中的节点类型和当前图类型不一致，则不处理
+    }
+    const hierarchyObject = hierarchyObjectRef.current;
+    // 如果选中的节点类型和当前图类型不一致，则不处理
     const nodeName = selectedNode.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
     // 如果选中节点是当前图节点图中不存在，则展开其父节点，直到图中存在
     if (!hierarchyObject[nodeName]) {
@@ -360,7 +362,7 @@ export const useHierarchyGraph = ({
     const { success, data, error } = await requestChangeNodeExpandState<HierarchyObjectType>(params);
     setExpanding(false);
     if (success) {
-      setHierarchyObject(data || {});
+      hierarchyObjectRef.current = data || {};
     } else {
       messageApi.error(error);
     }
@@ -378,6 +380,7 @@ export const useHierarchyGraph = ({
     if (!nodeName) {
       return getContainerTransform();
     }
+    const hierarchyObject = hierarchyObjectRef.current;
     const nodeNameReal = nodeName?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
     const selectedNode = hierarchyObject[nodeNameReal]; // 获取当前节点
     if (!selectedNode) {
@@ -387,7 +390,7 @@ export const useHierarchyGraph = ({
     const initialTransform = parseTransform(transformStr); // 保存初始位置
     const clientWidth = graphRef.current?.clientWidth || 0;
     const clientHeight = graphRef.current?.clientHeight || 0;
-    const root = hierarchyObject[rootName];
+    const root = hierarchyObject[rootNameRef.current];
     const newX = clientWidth / 2 - (root?.width * initialTransform.scale) / 2;
     const newY = clientHeight / 2 - (selectedNode?.y * initialTransform.scale + 7.5) - 100;
     changeGraphPosition(containerRef.current as unknown as HTMLElement, newX, newY, initialTransform.scale, 350);
@@ -430,6 +433,7 @@ export const useHierarchyGraph = ({
       event.preventDefault();
       let target;
       let selectedNode;
+      const hierarchyObject = hierarchyObjectRef.current;
       //判断是点击展开，还是同步展开
       const isClickGraph = isEmpty(event.detail?.nodeName);
       if (isClickGraph) {
@@ -451,11 +455,8 @@ export const useHierarchyGraph = ({
         nodeName,
         nodeType: graphType,
       };
-      if (
-        hierarchyObject[nodeInfo.nodeName || '']?.nodeType === NODE_TYPE.UNEXPANDED_NODE ||
-        nodeName === rootName ||
-        !nodeName
-      ) {
+      const nodeType = hierarchyObject[nodeInfo.nodeName || '']?.nodeType;
+      if (!nodeName || nodeType === NODE_TYPE.UNEXPANDED_NODE || nodeName === rootNameRef.current) {
         return;
       }
       await changeNodeExpandState(nodeInfo);
@@ -501,8 +502,10 @@ export const useHierarchyGraph = ({
       // 清空container下面的所有子元素
       cleanEventListener.current?.();
       if (containerRef.current && graphRef.current) {
+        setSelectedNode(''); // 初始化时，清空选中节点
         containerRef.current.innerHTML = '';
         cleanEventListener.current = bindEventListener(containerRef.current, graphRef.current);
+        rootNameRef.current = Object.keys(data)[0];
       }
     }
   };
@@ -515,19 +518,16 @@ export const useHierarchyGraph = ({
 
   // 自动重绘
   useEffect(() => {
+    const hierarchyObject = hierarchyObjectRef.current;
     if (!isEmpty(hierarchyObject)) {
       changeSelectNode(selectedNode);
       renderGraph(hierarchyObject, selectedNode);
-      setRootName(() => Object.keys(hierarchyObject)[0]);
     }
-  }, [hierarchyObject, colors, selectedNode]);
+  }, [hierarchyObjectRef.current, colors, selectedNode]);
 
   return {
     expanding,
     graphRef,
     containerRef,
-    hierarchyObject,
-    changeNodeExpandState,
-    renderGraph,
   };
 };
