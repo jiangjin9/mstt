@@ -105,22 +105,28 @@ class BaseRecipeAnalysis(ABC):
             )
         )
 
-    def dump_data(self, data, file_name, table_name=None, index=True, custom_db_path=None):
-        if table_name:
-            result_db = custom_db_path if custom_db_path else os.path.join(self.output_path, file_name)
-            conn, cursor = DBManager.create_connect_db(result_db)
-            if isinstance(data, pd.DataFrame):
-                data.to_sql(table_name, conn, if_exists='replace', index=index)
-            else:
-                logger.error(f"Unknown dump data type: {type(data)}")
-            DBManager.destroy_db_connect(conn, cursor)
+    def dump_data(self, data, file_name, **kwargs):
+        if kwargs.get('table_name'):
+            self.dump_to_database(data, file_name, **kwargs)
         else:
-            result_csv = os.path.join(self.output_path, file_name)
-            if isinstance(data, pd.DataFrame):
-                data = convert_unit(data, self.DB_UNIT, self.UNIT)
-                data.to_csv(result_csv, index=index)
-            else:
-                logger.error(f"Unknown dump data type: {type(data)}")
+            self.dump_to_csv(data, file_name, **kwargs)
+
+    def dump_to_database(self, data, file_name, table_name, index=True, custom_db_path=None):
+        result_db = custom_db_path if custom_db_path else os.path.join(self.output_path, file_name)
+        conn, cursor = DBManager.create_connect_db(result_db)
+        if isinstance(data, pd.DataFrame):
+            data.to_sql(table_name, conn, if_exists='replace', index=index)
+        else:
+            logger.error(f"Unknown dump data type: {type(data)}")
+        DBManager.destroy_db_connect(conn, cursor)
+
+    def dump_to_csv(self, data, file_name, index=True, unit=None):
+        result_csv = os.path.join(self.output_path, file_name)
+        if isinstance(data, pd.DataFrame):
+            data = convert_unit(data, self.DB_UNIT, unit or self.UNIT)
+            data.to_csv(result_csv, index=index)
+        else:
+            logger.error(f"Unknown dump data type: {type(data)}")
 
     def create_notebook(self, filename, notebook_template_dir=None, replace_dict=None):
         if notebook_template_dir is None:
