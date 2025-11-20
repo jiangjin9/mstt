@@ -17,11 +17,10 @@ from collections import namedtuple
 import os
 import pandas as pd
 
-from msprof_analyze.cluster_analyse.common_func.utils import describe_duration
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
-from msprof_analyze.prof_exports.mstx_mark_export import MstxMarkExport
+from msprof_analyze.prof_exports.mstx_event_export import MstxMarkExport, MstxRangeExport
 from msprof_analyze.prof_exports.mstx_step_export import MstxStepExport
 
 logger = get_logger()
@@ -43,16 +42,28 @@ def format_mark_info(df: pd.DataFrame, start_idx, stop_idx, name) -> MarkInfo:
     )
 
 
-def rename_mark_msg_name(mark_stats_df: pd.DataFrame):
+def format_range_info(df: pd.DataFrame, idx, name) -> MarkInfo:
+    range_series = df.iloc[idx]
+    return MarkInfo(
+        name=name,
+        framework_duration=float(0),
+        cann_duration=float(range_series["cann_end_ts"] - range_series["cann_start_ts"]),
+        device_duration=float(range_series["device_end_ts"] - range_series["device_start_ts"]),
+        tid=range_series["tid"],
+        start_ns=range_series["cann_start_ts"]
+    )
+
+
+def rename_mark_msg_name(mstx_stats_df: pd.DataFrame):
     msg_idx_counter = {}
-    for idx, mark_info in enumerate(mark_stats_df.itertuples(index=False)):
+    for idx, mark_info in enumerate(mstx_stats_df.itertuples(index=False)):
         msg_idx_counter.setdefault(mark_info.step_id, {}).setdefault(mark_info.name, []).append(idx)
     for msg_dict in msg_idx_counter.values():
         for msg, idx_list in msg_dict.items():
             if len(idx_list) <= 1:
                 continue
             for i, idx in enumerate(idx_list):
-                mark_stats_df.loc[idx, 'name'] = f"{msg}_{i}"
+                mstx_stats_df.loc[idx, 'name'] = f"{msg}_{i}"
 
 
 def compute_step_id(mark_stat, step_stats_df: pd.DataFrame):
@@ -80,6 +91,126 @@ def format_columns(df: pd.DataFrame):
     return formatted_df[cols]
 
 
+def handle_mark_data(mark_df: pd.DataFrame, rank_id: int) -> list:
+    res = []
+    mark_df["framework_ts"] = mark_df["framework_ts"].astype("int64")
+    mark_info = {}
+    mismatch_msg = []
+    for idx, row in enumerate(mark_df.itertuples(index=False)):
+        if row.msg.endswith(MstxSum.START_SUFFIX):
+            msg = row.msg[:-len(MstxSum.START_SUFFIX)]
+            mark_info.setdefault(row.tid, {}).setdefault(msg, []).append(idx)
+        elif row.msg.endswith(MstxSum.STOP_SUFFIX):
+            msg = row.msg[:-len(MstxSum.STOP_SUFFIX)]
+            idx_list = mark_info.get(row.tid, {}).get(msg, [])
+            if not idx_list:
+                mismatch_msg.append((row.msg, idx))
+                continue
+            start_idx = idx_list.pop()
+            res.append(format_mark_info(mark_df, start_idx, idx, msg))
+
+    # 统计未匹配上的mark信息
+    for msg_info in mark_info.values():
+        for msg, idx_list in msg_info.items():
+            if not idx_list:
+                continue
+            mismatch_msg.extend((msg + MstxSum.START_SUFFIX, idx) for idx in idx_list)
+    if mismatch_msg:
+        mismatch_msg.sort(key=lambda msg: msg[1])
+        logger.warning(f"The following mark messages do not match anyone in "
+                       f"rank {rank_id}: {','.join(msg[0] for msg in mismatch_msg)}.")
+
+    return res
+
+
+def handle_range_data(range_df: pd.DataFrame) -> list:
+    res = []
+    for idx, row in enumerate(range_df.itertuples(index=False)):
+        res.append(format_range_info(range_df, idx, row.msg))
+    return res
+
+
+class TreeNode:
+    def __init__(self, start, end, name):
+        self.start = start
+        self.end = end
+        self.name = name
+        self.children = []
+
+    def add_child(self, node):
+        self.children.append(node)
+
+
+class TreeBuilder:
+    def __init__(self, df):
+        self.df = df
+        self.root = None
+        self.MAX_TRAVERSE_DEPTH = 100  # Set maximum traversal depth
+
+    def build_tree(self):
+        # Initialize root node
+        self.root = self._create_root_node()
+
+        # Build a tree structure
+        nodes = self._create_nodes()
+        self._build_node_tree(nodes)
+
+        # Update msg column
+        self.update_msg(self.root, "")
+
+        # Write the updated msg column back to the DataFrame
+        self.flatten_tree(self.root)
+
+    def _create_root_node(self):
+        global_start = self.df["cann_start_ts"].min()
+        global_end = self.df["cann_end_ts"].max()
+        root = TreeNode(global_start, global_end, "")
+        return root
+
+    def _create_nodes(self):
+        nodes = []
+        for _, row in self.df.iterrows():
+            node = TreeNode(
+                row['cann_start_ts'],
+                row['cann_end_ts'],
+                row['msg']
+            )
+            nodes.append(node)
+        return nodes
+
+    def _build_node_tree(self, nodes):
+        # Sort by start time in ascending order and end time in descending order
+        nodes.sort(key=lambda x: (x.start, -x.end))
+
+        # Build a tree structure
+        stack = [self.root]
+
+        for node in nodes:
+            # Find the nearest parent node that contains the current node
+            while stack[-1].start > node.start or stack[-1].end < node.end:
+                stack.pop()
+
+            # Add to the parent's children
+            stack[-1].add_child(node)
+            stack.append(node)
+
+    def update_msg(self, node, path=""):
+        if node.name:
+            if path:
+                node.name = path + "::" + node.name
+            else:
+                node.name = node.name
+        for child in node.children:
+            self.update_msg(child, node.name)
+
+    def flatten_tree(self, node):
+        if node.name:
+            self.df.loc[
+                (self.df["cann_start_ts"] == node.start) & (self.df["cann_end_ts"] == node.end), "msg"] = node.name
+        for child in node.children:
+            self.flatten_tree(child)
+
+
 class MstxSum(BaseRecipeAnalysis):
     TABLE_FRAMEWORK_STATS = "MSTXAllFrameworkStats"
     TABLE_CANN_STATS = "MSTXAllCannStats"
@@ -101,30 +232,86 @@ class MstxSum(BaseRecipeAnalysis):
     def base_dir(self):
         return os.path.basename(os.path.dirname(__file__))
 
+    def stats_format_columns(self, df: pd.DataFrame):
+        rename_map = {
+            "25%": "Q1Ns", "50%": "MedianNs", "75%": "Q3Ns",
+            0.25: "Q1Ns", 0.5: "MedianNs", 0.75: "Q3Ns",
+            "Q1": "Q1Ns", "Q3": "Q3Ns", "min": "MinNs", "max": "MaxNs",
+            "median": "MedianNs", "sum": "SumNs", "std": "StdNs",
+            "mean": "MeanNs", "count": "Count"
+        }
+
+        formatted_df = df.rename(rename_map, axis="columns")
+        stats_cols = ["Count", "MeanNs", "StdNs", "MinNs", "Min_Rank", "Q1Ns", "MedianNs",
+                      "Q3Ns", "MaxNs", "Max_Rank", "SumNs", "Dispersion(%)"]
+        other_cols = [col for col in formatted_df.columns if col not in stats_cols]
+        return formatted_df[stats_cols + other_cols]
+
+    def describe_duration(self, grouped_df, duration_col, rank_col):
+        stats_df = grouped_df[duration_col].describe()
+        stats_df['SumNs'] = grouped_df[duration_col].sum()
+        max_ranks, min_ranks = [], []
+        for _, group in grouped_df:
+            duration_series, rank_series = group[duration_col], group[rank_col]
+            if duration_series.empty:
+                max_rank = min_rank = None
+            elif duration_series.max() == 0 and duration_series.min() == 0:
+                max_rank = min_rank = 0
+            else:
+                max_idx, min_idx = duration_series.idxmax(), duration_series.idxmin()
+                max_rank = rank_series.get(max_idx)
+                min_rank = rank_series.get(min_idx)
+            max_ranks.append(max_rank)
+            min_ranks.append(min_rank)
+        stats_df['Max_Rank'], stats_df['Min_Rank'] = max_ranks, min_ranks
+        stats_df['Dispersion(%)'] = ((stats_df['max'] - stats_df['75%']) / stats_df['SumNs']).fillna(0) * 100
+        return self.stats_format_columns(stats_df)
+
     def reducer_func(self, mapper_res):
         mapper_res = list(filter(lambda df: df is not None, mapper_res))
         if not mapper_res:
             logger.error("Mapper data is None.")
             return
-        self.mark_stats = pd.concat(mapper_res)
         all_fwk_stats = []
         all_cann_stats = []
         all_device_stats = []
+        self.mark_stats = pd.concat(mapper_res)
+        self.mark_stats.reset_index(inplace=True)
+        self.mark_stats.rename(columns={'index': 'Index'}, inplace=True)
+        self.calculate_ratio('CannDurationNs')
+        self.calculate_ratio('FrameworkDurationNs')
+        self.calculate_ratio('DeviceDurationNs')
+        self.mark_stats = self.mark_stats.sort_values(by='CannDurationRatio(%)', ascending=False)
+        self.mark_stats = self.mark_stats.reindex(columns=["Name", "FrameworkDurationNs", "FrameworkDurationRatio(%)",
+                                                           "CannDurationNs", "CannDurationRatio(%)",
+                                                           "DeviceDurationNs", "DeviceDurationRatio(%)",
+                                                           "Rank", "StepId"])
+        self.mark_stats = self.mark_stats.reset_index(drop=True)
         mark_step_df = self.mark_stats.groupby("StepId")
         for step_id, df in mark_step_df:
             name_gdf = df.groupby("Name")
-            fwk_stats = describe_duration(name_gdf["FrameworkDurationNs"]).assign(StepId=step_id)
-            fwk_stats.sort_values(by=["SumNs"], inplace=True, ascending=False)
+            fwk_stats = self.describe_duration(name_gdf, "FrameworkDurationNs", "Rank").assign(StepId=step_id)
+            fwk_stats.sort_values(by=["Dispersion(%)"], inplace=True, ascending=False)
             all_fwk_stats.append(fwk_stats)
-            cann_stats = describe_duration(name_gdf["CannDurationNs"]).assign(StepId=step_id)
-            cann_stats.sort_values(by=["SumNs"], inplace=True, ascending=False)
+            cann_stats = self.describe_duration(name_gdf, "CannDurationNs", "Rank").assign(StepId=step_id)
+            cann_stats.sort_values(by=["Dispersion(%)"], inplace=True, ascending=False)
             all_cann_stats.append(cann_stats)
-            device_stats = describe_duration(name_gdf["DeviceDurationNs"]).assign(StepId=step_id)
-            device_stats.sort_values(by=["SumNs"], inplace=True, ascending=False)
+            device_stats = self.describe_duration(name_gdf, "DeviceDurationNs", "Rank").assign(StepId=step_id)
+            device_stats.sort_values(by=["Dispersion(%)"], inplace=True, ascending=False)
             all_device_stats.append(device_stats)
         self.all_fwk_stats = pd.concat(all_fwk_stats)
         self.all_cann_stats = pd.concat(all_cann_stats)
         self.all_device_stats = pd.concat(all_device_stats)
+
+    def calculate_ratio(self, calculate_type):
+        self.mark_stats['total_DurationNs'] = self.mark_stats.groupby('Rank')[calculate_type].transform('sum')
+        non_zero_rows = self.mark_stats['total_DurationNs'] != 0
+        self.mark_stats.loc[non_zero_rows, calculate_type.replace('Ns', '') + "Ratio(%)"] = (self.mark_stats.loc[
+                                                                                                 non_zero_rows, calculate_type] /
+                                                                                             self.mark_stats.loc[
+                                                                                                 non_zero_rows, 'total_DurationNs']) * 100
+        self.mark_stats.loc[~non_zero_rows, calculate_type.replace('Ns', '') + "Ratio(%)"] = 0
+        self.mark_stats = self.mark_stats.drop(columns=['total_DurationNs'], errors='ignore')
 
     def run(self, context):
         mapper_res = self.mapper_func(context)
@@ -138,10 +325,10 @@ class MstxSum(BaseRecipeAnalysis):
             logger.error("Unknown export type.")
 
     def save_notebook(self):
-        self.dump_data(self.mark_stats, "mark_stats.csv")
-        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv")
-        self.dump_data(self.all_cann_stats, "all_cann_stats.csv")
-        self.dump_data(self.all_device_stats, "all_device_stats.csv")
+        self.dump_data(self.mark_stats, "mark_stats.csv", index=False, unit="Ms")
+        self.dump_data(self.all_fwk_stats, "all_fwk_stats.csv", unit="Ms")
+        self.dump_data(self.all_cann_stats, "all_cann_stats.csv", unit="Ms")
+        self.dump_data(self.all_device_stats, "all_device_stats.csv", unit="Ms")
         self.create_notebook("stats.ipynb")
         self.add_helper_file("cluster_display.py")
 
@@ -154,44 +341,25 @@ class MstxSum(BaseRecipeAnalysis):
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
         rank_id = data_map.get(Constant.RANK_ID)
-        step_df = MstxStepExport(profiler_db_path, analysis_class).read_export_db()
+        step_range = data_map.get(Constant.STEP_RANGE)
+        step_df = MstxStepExport(profiler_db_path, analysis_class, step_range).read_export_db()
         if step_df is None or step_df.empty:
             step_df = pd.DataFrame({"start_ns": [0], "end_ns": [float("inf")], "step_id": [0]})
-        mark_df = MstxMarkExport(profiler_db_path, analysis_class).read_export_db()
-        if mark_df is None or mark_df.empty:
-            logger.warning(f"There is no mark data in {profiler_db_path}.")
+        mark_df = MstxMarkExport(profiler_db_path, analysis_class, step_range).read_export_db()
+        range_df = MstxRangeExport(profiler_db_path, analysis_class, step_range).read_export_db()
+        tree_builder = TreeBuilder(range_df)
+        tree_builder.build_tree()
+        mstx_res = []
+        if not mark_df.empty:
+            mstx_res += handle_mark_data(mark_df, rank_id)
+        if not range_df.empty:
+            mstx_res += handle_range_data(range_df)
+        if not mstx_res:
+            logger.warning(f"There is no mstx data in {profiler_db_path}.")
             return None
-        mark_df["framework_ts"] = mark_df["framework_ts"].astype("int64")
 
-        mark_info = {}
-        mark_res = []
-        mismatch_msg = []
-        for idx, row in enumerate(mark_df.itertuples(index=False)):
-            if row.msg.endswith(MstxSum.START_SUFFIX):
-                msg = row.msg[:-len(MstxSum.START_SUFFIX)]
-                mark_info.setdefault(row.tid, {}).setdefault(msg, []).append(idx)
-            elif row.msg.endswith(MstxSum.STOP_SUFFIX):
-                msg = row.msg[:-len(MstxSum.STOP_SUFFIX)]
-                idx_list = mark_info.get(row.tid, {}).get(msg, [])
-                if not idx_list:
-                    mismatch_msg.append((row.msg, idx))
-                    continue
-                start_idx = idx_list.pop()
-                mark_res.append(format_mark_info(mark_df, start_idx, idx, msg))
-
-        # 统计未匹配上的mark信息
-        for msg_info in mark_info.values():
-            for msg, idx_list in msg_info.items():
-                if not idx_list:
-                    continue
-                mismatch_msg.extend((msg + MstxSum.START_SUFFIX, idx) for idx in idx_list)
-        if mismatch_msg:
-            mismatch_msg.sort(key=lambda msg: msg[1])
-            logger.warning(f"The following mark messages do not match anyone in "
-                           f"rank {rank_id}: {','.join(msg[0] for msg in mismatch_msg)}.")
-
-        mark_stats_df = pd.DataFrame(mark_res).assign(Rank=rank_id)
-        mark_stats_df["step_id"] = mark_stats_df.apply(compute_step_id, axis=1, step_stats_df=step_df)
-        rename_mark_msg_name(mark_stats_df)
-        mark_stats_df = format_columns(mark_stats_df).set_index("Name", drop=True)
-        return mark_stats_df
+        mstx_stats_df = pd.DataFrame(mstx_res).assign(Rank=rank_id)
+        mstx_stats_df["step_id"] = mstx_stats_df.apply(compute_step_id, axis=1, step_stats_df=step_df)
+        rename_mark_msg_name(mstx_stats_df)
+        mstx_stats_df = format_columns(mstx_stats_df).set_index("Name", drop=True)
+        return mstx_stats_df
