@@ -82,33 +82,34 @@ msprof-analyze advisor命令行包含如下三个参数：
 
 下表中字段为advisor的完整功能点，由all、computation和schedule控制启动。
 
-| dimension  | mode                                  | 参数释义                                                                                | 支持场景                         |
-| ---------- |---------------------------------------|-------------------------------------------------------------------------------------| ------------------------------------ |
-| overall    | Overall Summary                       | 计算、通信、空闲等维度对性能数据进行拆解                                                                | PyTorch、MindSpore |
-|            | Environment Variable Issues | 环境变量设置推荐                                                                            | PyTorch |
-|     | slow rank                             | 慢卡识别                                                                                | PyTorch、MindSpore            |
-|            | slow link                             | 慢链路识别                                                                               | PyTorch、MindSpore          |
-| computation | AICPU Issues              | AI CPU调优                                                                            | PyTorch、MindSpore          |
-|            | Operator Dynamic Shape Issues | 识别动态Shape算子                                                                         | PyTorch   |
-| | AI Core Performance Analysis | MatMul、FlashAttentionScore、AI_VECTOR_CORE和MIX_AIV类算子的性能分析                           | PyTorch |
-|            | Block Dim Issues                   | Block Dim算子调优                                                                       | PyTorch、MindSpore   |
-|            | Operator No Bound Issues     | 算子瓶颈分析                                                                              | PyTorch、MindSpore |
-|            | Fusion Issues                    | 融合算子图调优                                                                             | PyTorch、MindSpore       |
-|            | AI Core Frequency Issues | AI Core算子降频分析                                                                       | PyTorch、MindSpore |
-|communication| Packet Analysis                       | 通信小包检测                                                                              |PyTorch、MindSpore                          |
-|| Bandwidth Contention Analysis | 通信计算带宽抢占检测                                                                          |PyTorch、MindSpore |
-|| Communication Retransmission Analysis | 通信重传检测                                                                              |PyTorch、MindSpore |
-|| Byte Alignment Analysis | 通信算子字节对齐检测，传输类型为SDMA的通信算子，数据量需要被512字节整除，保证传输带宽不会下降                                  |PyTorch、MindSpore |
-| schedule | Affinity API Issues     | 亲和API替换调优                                                                           | PyTorch、MindSpore     |
-|            | Operator Dispatch Issues   | 识别算子下发问题（路径3/路径5）                                                                   | PyTorch |
-| | SyncBatchNorm Issues | BatchNorm同步检测                                                                       | PyTorch、MindSpore |
-| | Synchronize Stream Issues | 流同步检测                                                                               | PyTorch、MindSpore |
-| | GC Analysis | 识别异常垃圾回收事件。需要Ascend PyTorch Profiler采集时开启experimental_config下的gc_detect_threshold功能 | PyTorch |
-| | Fusible Operator Analysis | 检测具有Host瓶颈或者MTE瓶颈的算子序列，可用于代码优化或开发可融合算子                                              | PyTorch、MindSpore |
-| dataloader | Slow Dataloader Issues | 异常dataloader检测                                                                      | PyTorch、MindSpore |
-| memory | Memory Operator Issues | 识别异常的内存申请释放操作                                                                       | PyTorch、MindSpore |
+| dimension  | mode                                              | 参数释义                                                                                | 支持场景                         |
+| ---------- |---------------------------------------------------|-------------------------------------------------------------------------------------| ------------------------------------ |
+| overall    | Overall Summary                                   | 计算、通信、空闲等维度对性能数据进行拆解                                                                | PyTorch、MindSpore |
+|            | Environment Variable Issues                       | 环境变量设置推荐                                                                            | PyTorch |
+|     | slow rank                                         | 慢卡识别                                                                                | PyTorch、MindSpore            |
+|            | slow link                                         | 慢链路识别                                                                               | PyTorch、MindSpore          |
+| computation | AICPU Issues                                      | AI CPU调优                                                                            | PyTorch、MindSpore          |
+|            | Operator Dynamic Shape Issues                     | 识别动态Shape算子                                                                         | PyTorch   |
+| | AI Core Performance Analysis                      | MatMul、FlashAttentionScore、AI_VECTOR_CORE和MIX_AIV类算子的性能分析                           | PyTorch |
+|            | Block Dim Issues                                  | Block Dim算子调优                                                                       | PyTorch、MindSpore   |
+|            | Operator No Bound Issues                          | 算子瓶颈分析                                                                              | PyTorch、MindSpore |
+|            | Fusion Issues                                     | 融合算子图调优                                                                             | PyTorch、MindSpore       |
+|            | AI Core Frequency Issues                          | AI Core算子降频分析                                                                       | PyTorch、MindSpore |
+|            | Vector Bottleneck operator Issues                 | 高耗时占比算子性能调优                                                                         | PyTorch、MindSpore |
+|communication| Packet Analysis                                   | 通信小包检测                                                                              |PyTorch、MindSpore                          |
+|| Bandwidth Contention Analysis                     | 通信计算带宽抢占检测                                                                          |PyTorch、MindSpore |
+|| Communication Retransmission Analysis             | 通信重传检测                                                                              |PyTorch、MindSpore |
+|| Byte Alignment Analysis                           | 通信算子字节对齐检测，传输类型为SDMA的通信算子，数据量需要被512字节整除，保证传输带宽不会下降                                  |PyTorch、MindSpore |
+| schedule | Affinity API Issues                               | 亲和API替换调优                                                                           | PyTorch、MindSpore     |
+|            | Operator Dispatch Issues                          | 识别算子下发问题（路径3/路径5）                                                                   | PyTorch |
+| | SyncBatchNorm Issues                              | BatchNorm同步检测                                                                       | PyTorch、MindSpore |
+| | Synchronize Stream Issues                         | 流同步检测                                                                               | PyTorch、MindSpore |
+| | GC Analysis                                       | 识别异常垃圾回收事件。需要Ascend PyTorch Profiler采集时开启experimental_config下的gc_detect_threshold功能 | PyTorch |
+| | Fusible Operator Analysis                         | 检测具有Host瓶颈或者MTE瓶颈的算子序列，可用于代码优化或开发可融合算子                                              | PyTorch、MindSpore |
+| dataloader | Slow Dataloader Issues                            | 异常dataloader检测                                                                      | PyTorch、MindSpore |
+| memory | Memory Operator Issues                            | 识别异常的内存申请释放操作                                                                       | PyTorch、MindSpore |
 | comparison | Kernel compare of Rank\* Step\* and Rank\* Step\* | 识别标杆和待比对性能数据的Kernel数据（无标杆场景是集群内部快慢卡的性能数据对比，有标杆场景是两个集群之间存在明显耗时差异的相同卡之间的性能数据对比）       | PyTorch、MindSpore |
-|  | Api compare of Rank\* Step\* and Rank\* Step\* | 识别标杆和待比对性能数据的API数据（无标杆场景是集群内部快慢卡的性能数据对比，有标杆场景是两个集群之间存在明显耗时差异的相同卡之间的性能数据对比）          | PyTorch |
+|  | Api compare of Rank\* Step\* and Rank\* Step\*    | 识别标杆和待比对性能数据的API数据（无标杆场景是集群内部快慢卡的性能数据对比，有标杆场景是两个集群之间存在明显耗时差异的相同卡之间的性能数据对比）          | PyTorch |
 
 集群场景时自动进行cluster和overall的environment_variable_analysis解析，单卡时自动进行overall解析。
 
