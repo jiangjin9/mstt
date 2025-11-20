@@ -38,7 +38,7 @@ class DBStepTimeFinder:
             AND endNs >= startNs
     """
 
-    def get_last_step_time(self) -> float:
+    def get_avg_step_time(self) -> float:
         if not DBManager.check_tables_in_db(self._db_path, self.related_table):
             return 0.0
         if not self._query_step_time(self.QUERY_AVG_STEP_TIME_SQL):
